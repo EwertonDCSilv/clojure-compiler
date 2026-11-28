@@ -16,6 +16,7 @@ Todos os comandos devem ser executados na raiz do repositório.
 - Rust/Cargo compatible with Cargo.lock (Cranelift requires 1.94; validated here
   with Rust 1.97.1);
 - GNU Make;
+- Python 3.9+ (standard library only) for offline corpus checks in `make test`;
 - compilador C disponível como `cc` ou definido em `CC`;
 - GNU `time` em `/usr/bin/time` para benchmarks;
 - `cargo-llvm-cov` e `llvm-tools-preview` para cobertura;
@@ -252,3 +253,16 @@ The latest full Native × JVM publication ran `make benchmark-page-refresh` on
 comparisons, all three CSVs, the Pages dataset and 18 regenerated SVGs. Source,
 compiler, input and raw-file hashes live in
 [publication provenance](../benchmarks/results/native-jvm-metadata.json).
+
+## Pinned upstream dependency/blocker checks
+
+```bash
+make pedestal-upstream-check       # offline manifest/source integrity
+make test-pedestal-upstream-audit  # isolated tests, no JVM/cache/network
+make pedestal-upstream-audit       # bounded native read/build versus baseline
+```
+
+Corpus regeneration is an explicit local JVM operation over an already resolved
+basis. [Corpus instructions](../tests/upstream/pedestal/0.8.2-beta-10/README.md)
+describe its exact scope, cache hashes and limitations. It is not a dependency
+resolver or a native application compatibility claim.

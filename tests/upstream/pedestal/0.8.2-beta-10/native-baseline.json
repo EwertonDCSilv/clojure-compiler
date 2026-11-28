@@ -1,0 +1,98 @@
+{
+  "compiler_sha256": "58e8eccdb71d271a4af073042f18123fa23cb55fa043fa5b6eb7551710fd0b88",
+  "observations": [
+    {
+      "namespace": "io.pedestal.service.protocols",
+      "role": "native-source-candidate",
+      "source_sha256": "4cfb5705d099107cda0e8c1508da474d4d935d3e7587bf8a712d82bd243eea20",
+      "steps": [
+        {
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "phase": "read",
+          "status": "pass"
+        },
+        {
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "phase": "build",
+          "status": "pass"
+        }
+      ]
+    },
+    {
+      "namespace": "io.pedestal.interceptor",
+      "role": "native-source-candidate",
+      "source_sha256": "b532d9e88fb793f06b359528d1d5de05c6cb239a74f47bf6fd6e762d5089a1b2",
+      "steps": [
+        {
+          "code": "E0012",
+          "diagnostic": "error[E0012]: literal de regex (#\"...\") n\u00e3o \u00e9 suportado\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:49:72\n49 |           [namespace-name & raw-function-ids] (string/split class-name #\"\\$\")\n                                                                            ^\n  help: use a feature `regex` quando dispon\u00edvel; fora do MVP inicial\n",
+          "exit_code": 1,
+          "phase": "read",
+          "status": "gap"
+        }
+      ]
+    },
+    {
+      "namespace": "io.pedestal.interceptor.chain",
+      "role": "native-source-candidate",
+      "source_sha256": "cf0b7682f4b45e8428fcbab4effaa22051dba90db45c47c24f99a51f43051b7e",
+      "steps": [
+        {
+          "code": "E0003",
+          "diagnostic": "error[E0003]: delimitador inesperado `)`\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor/chain.clj:41:77\n41 |     (ex-info (str throwable-str \" in Interceptor \" interceptor-name message')\n                                                                                 ^\n",
+          "exit_code": 1,
+          "phase": "read",
+          "status": "gap"
+        }
+      ]
+    },
+    {
+      "namespace": "io.pedestal.http.route",
+      "role": "native-source-candidate",
+      "source_sha256": "f54a358838765f30301cf910bf25644f3d31bd7a69999ad3cf5c95cfe5639344",
+      "steps": [
+        {
+          "code": "E0012",
+          "diagnostic": "error[E0012]: literal de regex (#\"...\") n\u00e3o \u00e9 suportado\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route.clj:228:28\n228 |     (str/split context-str #\"/\")))\n                                 ^\n  help: use a feature `regex` quando dispon\u00edvel; fora do MVP inicial\n",
+          "exit_code": 1,
+          "phase": "read",
+          "status": "gap"
+        }
+      ]
+    },
+    {
+      "namespace": "io.pedestal.connector",
+      "role": "native-source-candidate",
+      "source_sha256": "886ca70021303450e454a0425b87a7e6efffdc240809334b735385826495e367",
+      "steps": [
+        {
+          "code": "E0010",
+          "diagnostic": "error[E0010]: syntax-quote (`) ainda n\u00e3o \u00e9 suportado\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/connector.clj:85:3\n85 |   `(let [connector-map# ~connector-map]\n       ^\n  help: fora do escopo do MVP inicial; ver specs/LANGUAGE_SCOPE.md\n",
+          "exit_code": 1,
+          "phase": "read",
+          "status": "gap"
+        }
+      ]
+    },
+    {
+      "namespace": "io.pedestal.http.http-kit",
+      "role": "jvm-provider-reference",
+      "source_sha256": "2cff64722c5b05b7b757cb9f7709f5085f6321705f46566bbd07a54070375528",
+      "steps": [
+        {
+          "code": "E0017",
+          "diagnostic": "error[E0017]: keyword auto-resolvida (::) n\u00e3o suportada no MVP inicial\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/http_kit.clj:45:13\n45 |     {:name  ::async-responder\n                 ^^\n  help: use uma keyword qualificada expl\u00edcita `:ns/nome`\n",
+          "exit_code": 1,
+          "phase": "read",
+          "status": "gap"
+        }
+      ]
+    }
+  ],
+  "scope": "unchanged standalone entry files; no JAR/source dependency loader or execution",
+  "source_commit": "6052e70f67a358e709ed6bf3bd67a17888c43517"
+}

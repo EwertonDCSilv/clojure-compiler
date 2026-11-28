@@ -17,8 +17,8 @@ Tracking: [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
 
 | Step | Delivery and exit gate | Tracking | Status |
 | --- | --- | --- | --- |
-| 1 | Compile unchanged `io.pedestal.service.protocols`; execute its nil extension offline, normally and under GC stress | [#196](https://github.com/EwertonDCSilv/clojure-compiler/issues/196), 8 SP | Implemented in [draft PR #197](https://github.com/EwertonDCSilv/clojure-compiler/pull/197) |
-| 2 | Pin the selected upstream dependency graph, hashes and first-blocker report; accept a superseding ADR before changing P2/P3 compatibility contracts | #8; register scoped tasks | Planned |
+| 1 | Compile unchanged `io.pedestal.service.protocols`; execute its nil extension offline, normally and under GC stress | [#196](https://github.com/EwertonDCSilv/clojure-compiler/issues/196), 8 SP | Merged in [PR #197](https://github.com/EwertonDCSilv/clojure-compiler/pull/197) |
+| 2 | Pin the selected upstream dependency graph, hashes and first-blocker report; accept a superseding ADR before changing P2/P3 compatibility contracts | [#198](https://github.com/EwertonDCSilv/clojure-compiler/issues/198), 8 SP | Corpus/audit implemented; ADR-0019 proposed for review |
 | 3 | Read required syntax with source spans and JVM differential evidence | #74 → #70 → #10/#11; #13 | Planned |
 | 4 | Compile user macros, destructuring and the core functions exercised by the corpus | Register one task per capability | Planned |
 | 5 | Execute original interceptor namespaces with explicit native dependency contracts and differential chain tests | #42/#44/#45/#64; register implementation slices | Planned |
@@ -29,9 +29,20 @@ Tracking: [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
 Current audited source: `73f6dd4`, 2026-11-28; 389 active cases pass. The starting
 point above intentionally records the state before the first slice.
 
+## Corpus and audit delivery (#198)
+
+41 reference artifacts and 90 declared-source namespaces are locked; six original
+entries are pinned. The bounded native audit builds the protocol source and records
+five reader gaps (regex, apostrophe-bearing symbol, syntax-quote and auto-keyword).
+[Inventory](specs/PEDESTAL_UPSTREAM_INVENTORY.md) and
+[corpus reproduction](tests/upstream/pedestal/0.8.2-beta-10/README.md) carry the evidence.
+[ADR-0019](specs/adr/0019-upstream-pedestal-source-and-native-provider.md) remains
+**Proposed**: accept its direction before changing P2/P3 contracts. Next language
+work remains separately tracked under step 3; no new capability is claimed here.
+
 ## Tasks to register before their implementation
 
-- Corpus/ADR and deterministic offline source-dependency loading.
+- Deterministic offline source-dependency loading (corpus/audit tracked in #198).
 - Protocol identity across namespaces and any required inline record methods.
 - User macros: local expansion, then expansion across namespaces.
 - Sequential destructuring, then map destructuring.

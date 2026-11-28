@@ -187,6 +187,10 @@ para reproduzir uma medição histórica.
 ADRs aceitas não são reescritas para representar o estado posterior. Uma mudança
 fundamental deve criar uma nova ADR que substitua explicitamente a anterior.
 
+- [0019](adr/0019-upstream-pedestal-source-and-native-provider.md) — **Proposed**:
+  original Pedestal source over an explicit native provider, with pinned dependency
+  inventory and measured reader/build blockers; P1 contracts remain unchanged.
+
 ## Resumo das decisões
 
 | Área | Implementação atual | Alvo |

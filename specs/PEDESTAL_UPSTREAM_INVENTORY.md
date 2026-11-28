@@ -1,96 +1,86 @@
-# Upstream Pedestal inventory (ADR-0013 Gate 7)
+# Pedestal upstream dependency and blocker inventory
 
-This document pins the upstream Pedestal source snapshot the native connector is
-measured against, inventories its namespaces, records the first compilation
-blocker for each P2 candidate, and states whether compiling upstream Pedestal (P2)
-is useful before proposing direct protocol compatibility (P3).
+Tracking: [#198](https://github.com/EwertonDCSilv/clojure-compiler/issues/198),
+[epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
+Native audit baseline: `6052e70`, 2026-11-28.
 
-It is an analysis record, not an implementation contract. The P1 connector
-([`PEDESTAL_NATIVE_CONNECTOR_SPEC.md`](PEDESTAL_NATIVE_CONNECTOR_SPEC.md)) and
-[ADR-0013](adr/0013-compiled-clojure-pedestal-native-connector.md) remain the
-authority on what the compiler ships.
+## Locked scope
 
-## Pinned snapshot
+[The corpus](../tests/upstream/pedestal/0.8.2-beta-10/README.md) pins the existing
+resolved JVM reference basis: **41 artifacts**, **90 declared-source namespaces**,
+**144 imported type names**, and **six byte-exact entry files**. Fourteen artifacts
+provide the namespace sources. All three reference roots are explicit:
 
-| Component | Coordinate | Version | Repository |
-| --- | --- | --- | --- |
-| Pedestal http-kit connector | `io.pedestal/pedestal.http-kit` | 0.8.2-beta-10 | Clojars |
-| Pedestal service | `io.pedestal/pedestal.service` | 0.8.2-beta-10 | Clojars |
-| Pedestal route | `io.pedestal/pedestal.route` | 0.8.2-beta-10 | Clojars |
-| Pedestal interceptor | `io.pedestal/pedestal.interceptor` | 0.8.2-beta-10 | Clojars |
-| http-kit | `http-kit/http-kit` | 2.8.1 | Clojars |
-| Clojure | `org.clojure/clojure` | 1.12.5 | Maven Central |
-
-This is the same beta the upstream Level E fixture `e.pedestal.hello_world_api`
-targets, the HTTP benchmark ([`benchmarks/http/`](../benchmarks/http/README.md))
-runs, and the interceptor-chain differential
-([`tests/differential/pedestal/`](../tests/differential/pedestal/README.md))
-compares against.
-
-## Namespace inventory
-
-Enumerated from the pinned jars. The P1 connector reimplements the *behavior* of
-the starred rows in the compiled subset under `cljn.*`; it does not compile these
-files.
-
-| Artifact | Namespaces |
-| --- | --- |
-| pedestal.interceptor | `io.pedestal.interceptor` ★, `io.pedestal.interceptor.chain` ★, `.chain.debug`, `.impl`, `.specs` |
-| pedestal.route | `io.pedestal.http.route` ★, `.definition`, `.definition.table`, `.definition.terse`, `.definition.verbose`, `.internal`, `.linear-search`, `.map-tree`, `.path`, `.prefix-tree`, `.sawtooth`, `.sawtooth.impl`, `.specs`, `.types` |
-| pedestal.service | `io.pedestal.connector` ★, `.connector.dev`, `.connector.specs`, `.connector.test`, `io.pedestal.http.body-params`, `.content-negotiation`, `.cors`, `.csrf`, `.params`, `.response`, `.ring-middlewares`, `.secure-headers`, `.sse`, `.tracing`, `io.pedestal.json*`, `io.pedestal.service.data`, `.impl`, `.interceptors`, `.protocols`, `.resources*`, `.websocket` |
-| pedestal.http-kit | `io.pedestal.http.http-kit` ★, `.impl`, `.response`, `.specs` |
-| pedestal.common | `io.pedestal.environment`, `io.pedestal.internal` |
-| pedestal.log | `io.pedestal.log` |
-| pedestal.telemetry | `io.pedestal.metrics*`, `io.pedestal.tracing*`, `io.pedestal.telemetry.*` |
-
-## First compilation blocker per P2 candidate
-
-The unchanged `io.pedestal.service.protocols` source from the pinned artifact now
-compiles through the native pipeline (issue #196). Its `ResponseBufferSize` nil
-extension executes in normal and GC-stress conformance cases. The byte-exact source
-and license live in [the pinned test corpus](../tests/upstream/pedestal/0.8.2-beta-10/README.md).
-This prerequisite does not implement cross-namespace protocol identity or the native
-`PedestalConnector`; the complete upstream application remains pending.
-
-Each blocker is a construct outside the P1 compiled subset (ADR-0013 §9). "First"
-means the earliest one encountered; a namespace usually has several.
-
-| Namespace | First blocker | Also requires |
+| Root | Version | Role |
 | --- | --- | --- |
-| `io.pedestal.interceptor.chain` | `clojure.core.async` (`go`/channel-driven async execution) | Java interop (`java.util.concurrent.atomic.AtomicLong`), stateful terminators |
-| `io.pedestal.http.http-kit` | Java interop (`import org.httpkit.server.AsyncChannel`) | `clojure.core.async`, `atom`, the http-kit Java/Clojure server |
-| `io.pedestal.connector` | user `defmacro` (`with-routes`) | `io.pedestal.service.protocols`, ring middlewares, cors/secure-headers graph |
-| `io.pedestal.http.route` | protocol/record route expansion and multiple matcher backends | terse/table/verbose definition macros, spec |
-| `io.pedestal.service.interceptors` | ring-middleware Java interop | content negotiation, protocols |
+| `org.clojure/clojure` | 1.12.5 | manual reader/reference runtime |
+| `io.pedestal/pedestal.http-kit` | 0.8.2-beta-10 | existing upstream application/JVM provider reference |
+| `org.slf4j/slf4j-simple` | 2.0.17 | reference logging |
 
-The recurring blockers are the constructs ADR-0013 §9 explicitly keeps out of P1:
-`clojure.core.async`, Java interop and Java exception classes, user-defined macros
-and syntax-quote, protocols/records used pervasively, and mutable `atom`/`ref`
-state. `http-kit` itself is a Java-backed server and cannot be compiled without a
-general Java-interop and native-socket-server story well beyond the P1 loopback
-provider.
+The [manifest](../tests/upstream/pedestal/0.8.2-beta-10/manifest.json) records every
+selected artifact version, resolved dependency edge, JAR/POM hash and namespace
+source hash. Its `requires`, `require_specs` and `imports` fields expose source,
+macro and platform boundaries. It retains fully qualified coordinate names rather
+than collapsing `group/artifact` to a bare name.
 
-## P2 usefulness decision
+This is the resolved **reference graph**, not a declaration that all its artifacts
+must ship in the native binary. HTTP-Kit and `AsyncChannel` are JVM-provider
+boundaries. In particular, a generated record class named in an import is not
+necessarily an external Java implementation: imported names require individual
+classification before any native adaptation.
 
-**P2 (compiling selected upstream namespaces) is not useful yet.** Every P1
-candidate namespace is blocked by capabilities the compiler does not have, and the
-smallest, most self-contained one (`io.pedestal.interceptor.chain`) already needs
-`core.async` and Java interop. Compiling it would deliver nothing the native
-`cljn.pedestal.chain` does not already provide — and the differential harness
-already proves the two agree on the observable order/termination/unwind/recovery
-contract.
+The static namespace graph reads declared `:require`, `:use` and `:require-macros`
+clauses for `:clj`. It excludes implicit core bindings, dynamic/body-level loading,
+resources, data readers and execution paths. Source presence is not native support.
+No source declaration was evaluated or dependency downloaded to build this inventory.
 
-The prerequisites that would make P2 worth revisiting, in dependency order:
+## First observed native blocker
 
-1. General Java interop (`import`, member access, `new`) and Java exception
-   identity — required by http-kit, ring middlewares, and telemetry.
-2. `clojure.core.async` or an equivalent asynchronous execution model — required by
-   the upstream chain and connector.
-3. User-defined macros and syntax-quote — required by `with-routes` and the route
-   definition namespaces.
-4. Pervasive protocol/record dispatch and Maven dependency resolution.
+`make pedestal-upstream-audit` reads each original entry, then attempts build only
+if reading succeeds. It does not load source from JARs or execute the application.
+The [raw baseline](../tests/upstream/pedestal/0.8.2-beta-10/native-baseline.json)
+retains source hashes, exact diagnostic text/spans and the compiler hash.
 
-Until at least (1)–(3) exist, the project stays on P1: reimplement the observable
-Pedestal semantics in the compiled subset and hold the line with the conformance
-fixture, the HTTP benchmark, and the interceptor-chain differential. **No P3
-protocol-compatibility work is proposed.**
+| Original namespace | Phase | Result | Code | Line:column | First observed construct |
+| --- | --- | --- | --- | --- | --- |
+| `io.pedestal.service.protocols` | build | pass | — | — | standalone source builds |
+| `io.pedestal.interceptor` | read | gap | E0012 | 49:72 | regex literal |
+| `io.pedestal.interceptor.chain` | read | gap | E0003 | 41:77 | delimiter near an apostrophe-bearing symbol (`message'`) |
+| `io.pedestal.http.route` | read | gap | E0012 | 228:28 | regex literal |
+| `io.pedestal.connector` | read | gap | E0010 | 85:3 | syntax-quote |
+| `io.pedestal.http.http-kit` | read | gap | E0017 | 45:13 | auto-resolved keyword |
+
+Thus the first five failed entries currently stop in the reader, before reaching
+most of their dependency/platform requirements. Earlier descriptions of async,
+Java or user macros as the *first compilation error* were architectural inventories,
+not measured reader/build results; the table above corrects that distinction.
+
+The protocol source remains unchanged and builds through the native pipeline.
+Its normal/GC-stress execution is protected by the existing issue-196 conformance
+cases. This audit adds no fixture promotion or new language capability.
+
+## Dependency boundaries after the reader
+
+- Original interceptors require exception formatting, internal helpers, strings
+  and JVM/Clojure classes.
+- The chain requires `clojure.core.async`, queue/atomic types, logging and interceptor
+  helpers; imports such as `go`, `<!` and `take!` cannot be silently removed.
+- Routing includes the definition/matcher namespace graph, record types, string
+  operations and URL encoding/decoding.
+- The connector requires its original development/service interceptors, route,
+  protocols, body parameters, Ring middleware, CORS, headers and tracing graph.
+- HTTP-Kit requires its JVM server/AsyncChannel and async stack. It remains a
+  reference provider; the target application uses an explicit native connector.
+
+## Architectural decision boundary
+
+ADR-0013 originally concluded that P2 was not useful before general Java interop,
+async and user macros, and did not propose P3. That accepted decision is retained
+as history. The selected original-source/native-provider direction is proposed in
+[ADR-0019](adr/0019-upstream-pedestal-source-and-native-provider.md); it supersedes
+that sequencing only upon review/acceptance. P1 ownership and GC/provider contracts
+remain unchanged. The corpus itself does not accept or implement P2/P3 compatibility.
+
+Next deliveries follow [ROADMAP_PEDESTAL.md](../ROADMAP_PEDESTAL.md), beginning with
+the measured reader gaps. Full upstream HTTP remains planned, and the HTTP-Kit
+application fixture remains pending.

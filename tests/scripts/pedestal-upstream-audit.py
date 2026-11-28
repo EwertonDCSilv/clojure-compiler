@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""Offline integrity contracts for the Pedestal source/dependency inventory."""
+
+import hashlib
+import importlib.util
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+import zipfile
+import subprocess
+import sys
+
+sys.dont_write_bytecode = True
+
+ROOT = Path(__file__).resolve().parents[2]
+SPEC = importlib.util.spec_from_file_location(
+    "pedestal_audit", ROOT / "scripts/pedestal-upstream-audit.py"
+)
+AUDIT = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(AUDIT)
+
+
+class Integrity(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.source = self.root / "demo.clj"
+        self.source.write_text("(ns demo)\n")
+        self.lock = self.root / "manifest.json"
+        self.data = {
+            "schema": 1,
+            "roots": ["demo/demo"],
+            "artifacts": [{"coordinate": "demo/demo", "version": "1",
+                           "dependencies": [], "jar_sha256": "a" * 64}],
+            "namespaces": [{"name": "demo", "artifact": "demo/demo",
+                            "requires": [], "source_sha256": self.digest()}],
+            "entries": [{"namespace": "demo", "path": "demo.clj"}],
+        }
+
+    def digest(self):
+        return hashlib.sha256(self.source.read_bytes()).hexdigest()
+
+    def write(self):
+        self.lock.write_text(json.dumps(self.data))
+
+    def test_valid_lock_and_source(self):
+        self.write()
+        self.assertEqual(AUDIT.verify(self.lock)["schema"], 1)
+
+    def test_changed_source_is_rejected(self):
+        self.write()
+        self.source.write_text("(ns altered)\n")
+        with self.assertRaisesRegex(ValueError, "source hash"):
+            AUDIT.verify(self.lock)
+
+    def test_unpinned_artifact_dependency_is_rejected(self):
+        self.data["artifacts"][0]["dependencies"] = ["missing/library"]
+        self.write()
+        with self.assertRaisesRegex(ValueError, "unpinned dependency"):
+            AUDIT.verify(self.lock)
+
+    def test_unsafe_source_path_is_rejected(self):
+        self.data["entries"][0]["path"] = "../outside.clj"
+        self.write()
+        with self.assertRaisesRegex(ValueError, "unsafe path"):
+            AUDIT.verify(self.lock)
+
+    def test_duplicate_coordinates_are_rejected(self):
+        self.data["artifacts"].append(self.data["artifacts"][0].copy())
+        self.write()
+        with self.assertRaisesRegex(ValueError, "duplicate artifact"):
+            AUDIT.verify(self.lock)
+
+    def test_unrecorded_namespace_edge_is_rejected(self):
+        self.data["namespaces"][0]["requires"] = ["missing.namespace"]
+        self.write()
+        with self.assertRaisesRegex(ValueError, "unrecorded namespace dependency"):
+            AUDIT.verify(self.lock)
+
+    def test_missing_source_is_rejected(self):
+        self.write()
+        self.source.unlink()
+        with self.assertRaisesRegex(ValueError, "source hash"):
+            AUDIT.verify(self.lock)
+
+    def test_cached_archive_and_its_source_are_verified(self):
+        jar = self.root / "demo.jar"
+        with zipfile.ZipFile(jar, "w") as archive:
+            archive.writestr("demo.clj", self.source.read_bytes())
+        pom = self.root / "demo.pom"
+        pom.write_text("<project/>")
+        self.data["artifacts"][0].update({
+            "jar": "demo.jar", "pom": "demo.pom",
+            "jar_sha256": AUDIT.digest(jar.read_bytes()),
+            "pom_sha256": AUDIT.digest(pom.read_bytes()),
+        })
+        self.data["namespaces"][0]["resource"] = "demo.clj"
+        self.write()
+        AUDIT.verify(self.lock, self.root)
+        jar.write_bytes(b"changed archive")
+        with self.assertRaisesRegex(ValueError, "artifact hash mismatch"):
+            AUDIT.verify(self.lock, self.root)
+
+    def test_gap_diagnostic_is_preserved_and_path_normalized(self):
+        result = subprocess.CompletedProcess([], 1, "", f"error[E0012]: regex\n --> {ROOT}/demo.clj:3:4\n")
+        with patch.object(AUDIT.subprocess, "run", return_value=result):
+            value = AUDIT.measure(Path("compiler"), "read", self.source, self.root / "out")
+        self.assertEqual(value["status"], "gap")
+        self.assertEqual(value["code"], "E0012")
+        self.assertIn("./demo.clj:3:4", value["diagnostic"])
+
+    def test_crash_and_timeout_are_tool_failures(self):
+        with patch.object(AUDIT.subprocess, "run", return_value=subprocess.CompletedProcess([], -11, "", "")):
+            with self.assertRaisesRegex(ValueError, "tool failure"):
+                AUDIT.measure(Path("compiler"), "build", self.source, self.root / "out")
+        with patch.object(AUDIT.subprocess, "run", side_effect=subprocess.TimeoutExpired([], 30)):
+            with self.assertRaisesRegex(ValueError, "timeout"):
+                AUDIT.measure(Path("compiler"), "read", self.source, self.root / "out")
+        with patch.object(AUDIT.subprocess, "run", return_value=subprocess.CompletedProcess([], 1, "", "")):
+            with self.assertRaisesRegex(ValueError, "missing diagnostic"):
+                AUDIT.measure(Path("compiler"), "read", self.source, self.root / "out")
+
+    def test_versioned_corpus_integrity_and_baseline(self):
+        lock = AUDIT.verify(AUDIT.CORPUS / "manifest.json")
+        baseline = json.loads((AUDIT.CORPUS / "native-baseline.json").read_text())
+        self.assertEqual({e["namespace"] for e in lock["entries"]},
+                         {e["namespace"] for e in baseline["observations"]})
+        self.assertEqual(len(lock["entries"]), 6)
+        self.assertEqual(len(lock["artifacts"]), 41)
+        self.assertEqual(len(lock["namespaces"]), 90)
+
+    def hygiene(self, relative, text):
+        path = self.root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        return subprocess.run([str(ROOT / "scripts/check-file-hygiene.sh"), relative],
+                              cwd=self.root, capture_output=True, text=True)
+
+    def test_pinned_source_keeps_its_original_whitespace(self):
+        result = self.hygiene("tests/upstream/pedestal/test/io/pedestal/example.clj", "(ns example)  \n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_pinned_source_still_rejects_conflict_markers(self):
+        result = self.hygiene("tests/upstream/pedestal/test/io/pedestal/example.clj", "<<<<<<< HEAD\n")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("merge-conflict marker", result.stderr)
+
+    def test_corpus_documentation_still_checks_whitespace(self):
+        result = self.hygiene("tests/upstream/pedestal/test/README.md", "documentation  \n")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("trailing whitespace", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -27,6 +27,8 @@ EXERCISM_COMPARE_ARGS ?=
 CONFORMANCE_ARGS ?=
 COVERAGE_ARGS ?=
 AGENT_GUARD_ARGS ?=
+PEDESTAL_BASIS ?=
+PEDESTAL_M2 ?= $(HOME)/.m2/repository
 BENCHMARK_OUTPUT_DIR ?= target/benchmarks
 CRACKING_COMPARISON_CSV ?= $(BENCHMARK_OUTPUT_DIR)/cracking-comparison.csv
 CORMEN_COMPARISON_CSV ?= $(BENCHMARK_OUTPUT_DIR)/cormen-comparison.csv
@@ -39,6 +41,7 @@ EXERCISM_COMPARISON_CSV ?= $(BENCHMARK_OUTPUT_DIR)/exercism-comparison.csv
 	test test-runtime test-runtime-sanitize test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh coverage \
 	compatibility reader-syntax-coverage compatibility-list compatibility-oracle \
 	exercism-compatibility \
+	pedestal-upstream-check pedestal-upstream-pin pedestal-upstream-audit test-pedestal-upstream-audit \
 	benchmarks benchmarks-cracking benchmarks-cormen benchmarks-cormen-ir benchmarks-exercism benchmarks-list \
 	benchmarks-charts benchmark-page-refresh \
 	benchmarks-ci benchmarks-compare benchmarks-compare-cracking \
@@ -71,6 +74,9 @@ help:
 		"  benchmarks-compare       Compara as três suítes com Clojure/JVM AOT" \
 		"  benchmark-page-refresh   Testa, mede Native × JVM e atualiza a página" \
 		"  exercism-compatibility   Audita 101 práticas, 13 conceitos e 493 arquivos Exercism" \
+		"  pedestal-upstream-check Verifica o corpus Pedestal fixado, sem JVM ou rede" \
+		"  pedestal-upstream-audit Mede os bloqueios nativos das seis entradas originais" \
+		"  pedestal-upstream-pin   Regera o inventário de uma basis JVM local já resolvida" \
 		"  install                  Instala clojure-native em ~/.local/bin" \
 		"  all                      Executa qualidade, cobertura, compatibilidade e benchmarks" \
 		"  ci                       Reproduz os comandos usados pelo GitHub Actions" \
@@ -164,7 +170,7 @@ lint-c:
 lint-clojure:
 	scripts/lint-clojure.sh
 
-test: test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh
+test: test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-pedestal-upstream-audit
 	$(CARGO) test --workspace
 
 test-agent-guard:
@@ -197,6 +203,19 @@ test-cormen-build-gate:
 
 test-coverage-report:
 	tests/scripts/coverage-report.sh
+
+test-pedestal-upstream-audit:
+	python3 tests/scripts/pedestal-upstream-audit.py
+	python3 scripts/pedestal-upstream-audit.py check
+
+pedestal-upstream-check:
+	python3 scripts/pedestal-upstream-audit.py check
+
+pedestal-upstream-pin:
+	python3 scripts/pedestal-upstream-audit.py pin --basis "$(PEDESTAL_BASIS)" --m2 "$(PEDESTAL_M2)"
+
+pedestal-upstream-audit: release
+	python3 scripts/pedestal-upstream-audit.py audit --compiler "$(abspath $(CLI_BINARY))" --check
 
 test-benchmark-page-refresh:
 	tests/scripts/refresh-benchmark-page.sh

@@ -40,6 +40,7 @@ compatibility boundaries, implementation plans, and architectural decisions live
 | [`specs/conformance/README.md`](specs/conformance/README.md) | Executable A–E compatibility contract |
 | [`specs/PEDESTAL_NATIVE_CONNECTOR_SPEC.md`](specs/PEDESTAL_NATIVE_CONNECTOR_SPEC.md) | Planned native HTTP connector and Pedestal-compatible subset |
 | [`ROADMAP_PEDESTAL.md`](ROADMAP_PEDESTAL.md) | Original Pedestal namespaces → native connector; delivered slice and planned work |
+| [Pinned upstream corpus](tests/upstream/pedestal/0.8.2-beta-10/README.md) | Dependency lock, original sources and reproducible native blockers |
 | [`benchmarks/README.md`](benchmarks/README.md) | Catalog and methodology for 98 Native × JVM performance workloads |
 
 ## Current capabilities
@@ -102,6 +103,7 @@ only the conformance cases marked `active` are implemented today.
 - Rust and Cargo compatible with Cargo.lock (Cranelift requires Rust 1.94;
   this snapshot was validated with Rust 1.97.1).
 - GNU Make.
+- Python 3.9+ (standard library only) for the offline corpus checks in `make test`.
 - A C compiler available as `cc`, or through the `CC` environment variable.
 - GNU `time` at `/usr/bin/time` for benchmarks.
 - `cargo-llvm-cov` and the `llvm-tools-preview` Rust component for `make coverage`,

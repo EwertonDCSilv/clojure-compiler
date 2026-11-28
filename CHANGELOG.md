@@ -10,6 +10,12 @@ tags.
 
 ### Added
 
+- Pin the Pedestal upstream reference dependency graph (41 artifacts, 90 namespace
+  declarations and six unchanged entry sources), with JAR/POM/source hashes, offline
+  integrity checks and bounded native blocker auditing. Add a Proposed P2/P3 native
+  provider ADR and update the focused roadmap; no language/runtime capability or
+  conformance status changes are implied (issue #198).
+
 - Publish the issue-196 paired Cormen report and all 420 samples, including confidence
   intervals, checksum evidence and the unpromoted optimization-gate result. Synchronize
   audited source, support boundaries, roadmap and conformance counts across project
