@@ -18,13 +18,22 @@ byte spans into a [`SourceMap`](../src/compiler/clojure-span/src/lib.rs).
 
 - Whitespace, commas, comments, and a leading shebang are trivia.
 - Literals cover nil, booleans, integers, floats, strings, symbols, and keywords.
+- Symbolic tokens retain embedded `'`, `#`, and `%`; numeric tokens stop at all
+  reader macros. Leading quote/dispatch behavior and exact UTF-8 spans are preserved
+  ([issue #74](https://github.com/EwertonDCSilv/clojure-compiler/issues/74)).
 - Lists, vectors, maps, and sets may nest.
-- Reader macros cover quote, syntax quote, unquote, dereference, var quote,
+- Reader macros cover quote, dereference, var quote,
   anonymous functions, metadata, and discard.
+- **Planned:** syntax quote, unquote, regex and auto-resolved keywords remain
+  unsupported, as recorded by the reader coverage catalog.
 - Invalid delimiters, escapes, and tokens produce deterministic diagnostics.
 
 Reader recognition does not imply native execution support. A form may parse
 successfully and still be rejected by analysis or lowering.
+
+The token-state distinction follows the character-by-character scanner model in
+*Engineering a Compiler*, second edition, §2.2 (Recognizing Words), checked against
+the pinned Clojure/JVM 1.12.5 reader rather than importing another language's grammar.
 
 ## 2. Known expansion
 

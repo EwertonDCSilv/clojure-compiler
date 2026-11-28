@@ -523,7 +523,7 @@ behavior = "Uses grammar-specific terminating rules for symbols, keywords, and n
 issue = 74
 dependencies = [26]
 decision = "A single generic delimiter predicate is insufficient."
-normal = ["a.literals.symbols"]
+normal = ["a.lexical.macro_boundaries"]
 boundary = ["a.lexical.macro_boundaries_boundary"]
 error = ["a.lexical.macro_boundaries_error"]
 

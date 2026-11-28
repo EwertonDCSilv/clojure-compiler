@@ -4,7 +4,7 @@ Este diretório reúne os guias correntes do `clojure-compiler` e a página publ
 GitHub Pages. O repositório se chama `clojure-compiler`; o executável produzido se chama
 `clojure-native`.
 
-> Snapshot documentado: [`HEAD 73f6dd4`](https://github.com/EwertonDCSilv/clojure-compiler/commit/73f6dd4c485f204a7d9ad18324b5f07787e4d89a)
+> Snapshot documentado: [Reader #74](https://github.com/EwertonDCSilv/clojure-compiler/issues/74), based on `342197e`
 > em 2026-11-28. Consulte [SNAPSHOT.md](SNAPSHOT.md) para distinguir o HEAD auditado do
 > commit do compilador medido.
 

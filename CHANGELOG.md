@@ -8,6 +8,13 @@ tags.
 
 ## [Unreleased]
 
+### Fixed
+
+- Preserve apostrophes inside symbols and keywords, and separate numeric token
+  boundaries from symbolic tokens for every reader macro (issue #74). Add UTF-8,
+  EOF, macro-matrix and native/JVM conformance evidence. The unchanged Pedestal
+  interceptor chain now reaches its next reader gap, auto-resolved keywords.
+
 ### Added
 
 - Pin the Pedestal upstream reference dependency graph (41 artifacts, 90 namespace

@@ -2,7 +2,7 @@
 
 Tracking: [#198](https://github.com/EwertonDCSilv/clojure-compiler/issues/198),
 [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
-Native audit baseline: `6052e70`, 2026-11-28.
+Native audit: issue #74 on `342197e`, 2026-11-28; the baseline records the compiler hash.
 
 ## Locked scope
 
@@ -45,7 +45,7 @@ retains source hashes, exact diagnostic text/spans and the compiler hash.
 | --- | --- | --- | --- | --- | --- |
 | `io.pedestal.service.protocols` | build | pass | — | — | standalone source builds |
 | `io.pedestal.interceptor` | read | gap | E0012 | 49:72 | regex literal |
-| `io.pedestal.interceptor.chain` | read | gap | E0003 | 41:77 | delimiter near an apostrophe-bearing symbol (`message'`) |
+| `io.pedestal.interceptor.chain` | read | gap | E0017 | 54:18 | auto-resolved keyword (`::error`); apostrophe-bearing symbols now read |
 | `io.pedestal.http.route` | read | gap | E0012 | 228:28 | regex literal |
 | `io.pedestal.connector` | read | gap | E0010 | 85:3 | syntax-quote |
 | `io.pedestal.http.http-kit` | read | gap | E0017 | 45:13 | auto-resolved keyword |
@@ -57,7 +57,9 @@ not measured reader/build results; the table above corrects that distinction.
 
 The protocol source remains unchanged and builds through the native pipeline.
 Its normal/GC-stress execution is protected by the existing issue-196 conformance
-cases. This audit adds no fixture promotion or new language capability.
+cases. Issue #74 fixes macro/token boundaries and promotes the corresponding
+reader fixtures; the chain's next blocker is explicit reader context (#70), then
+auto-resolved keywords (#11). No complete interceptor namespace builds yet.
 
 ## Dependency boundaries after the reader
 

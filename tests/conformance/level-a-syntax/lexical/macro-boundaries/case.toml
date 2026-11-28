@@ -1,0 +1,11 @@
+id = "a.lexical.macro_boundaries"
+level = "A"
+area = "syntax/lexical"
+status = "active"
+class = "spec"
+target = "reader"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "Symbolic tokens retain quote, # and %; numeric tokens stop at every reader macro."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/74"

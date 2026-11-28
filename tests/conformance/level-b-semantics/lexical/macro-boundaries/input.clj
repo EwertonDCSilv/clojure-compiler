@@ -1,0 +1,5 @@
+(defn increment' [n] (+ n 1))
+(def foo#bar 40)
+(def %foo 1)
+(println (increment' (+ foo#bar %foo)))
+(println (+ 1%foo))

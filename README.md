@@ -13,7 +13,7 @@ runtime. The repository is named `clojure-compiler`; its command-line binary is
 > Clojure and is not production-ready.
 
 > Audited implementation snapshot:
-> [`HEAD 73f6dd4`](https://github.com/EwertonDCSilv/clojure-compiler/commit/73f6dd4c485f204a7d9ad18324b5f07787e4d89a)
+> [Reader #74](https://github.com/EwertonDCSilv/clojure-compiler/issues/74), based on `342197e`
 > (2026-11-28).
 > See the [snapshot policy and current measurements](docs/SNAPSHOT.md).
 
@@ -199,8 +199,8 @@ install `clj-kondo` and expose it on `PATH` or through `CLJ_KONDO_BIN`. Delibera
 invalid conformance fixtures are excluded, while both bootstrap cores, examples,
 algorithm benchmarks, and the JVM oracle are checked with warnings treated as errors.
 
-The executable compatibility matrix currently contains 532 cases across levels A–E:
-389 active, 44 expected failures, and 99 pending. Counts are verified by
+The executable compatibility matrix currently contains 534 cases across levels A–E:
+393 active, 44 expected failures, and 97 pending. Counts are verified by
 `make compatibility`. Levels D
 and E now
 include executable pure-library and standalone-application slices in addition to
@@ -213,8 +213,8 @@ offline without a JVM, checks fixture integrity, and writes reports to
 
 Reader syntax progress uses a separate frozen Clojure 1.12.5 denominator, so missing
 syntax cannot disappear merely because no fixture exists. The initial catalog has 46
-capabilities and 129 applicable normal/boundary/error scenarios: 38.76% have active
-native evidence and 24.03% have strict equal-JVM evidence.
+capabilities and 129 applicable normal/boundary/error scenarios: 40.31% have active
+native evidence and 24.81% have strict equal-JVM evidence.
 
 ```bash
 make reader-syntax-coverage

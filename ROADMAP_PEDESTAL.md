@@ -19,26 +19,36 @@ Tracking: [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
 | --- | --- | --- | --- |
 | 1 | Compile unchanged `io.pedestal.service.protocols`; execute its nil extension offline, normally and under GC stress | [#196](https://github.com/EwertonDCSilv/clojure-compiler/issues/196), 8 SP | Merged in [PR #197](https://github.com/EwertonDCSilv/clojure-compiler/pull/197) |
 | 2 | Pin the selected upstream dependency graph, hashes and first-blocker report; accept a superseding ADR before changing P2/P3 compatibility contracts | [#198](https://github.com/EwertonDCSilv/clojure-compiler/issues/198), 8 SP | Corpus/audit implemented; ADR-0019 proposed for review |
-| 3 | Read required syntax with source spans and JVM differential evidence | #74 → #70 → #10/#11; #13 | Planned |
+| 3 | Read required syntax with source spans and JVM differential evidence | #74 → #70 → #10/#11; #13 | #74 implemented and tested; #70 next; remaining syntax planned |
 | 4 | Compile user macros, destructuring and the core functions exercised by the corpus | Register one task per capability | Planned |
 | 5 | Execute original interceptor namespaces with explicit native dependency contracts and differential chain tests | #42/#44/#45/#64; register implementation slices | Planned |
 | 6 | Compile original routing/connector namespaces; connect their protocol to native HTTP using Ring maps and native streams | Register adapter and integration tasks | Planned |
 | 7 | Pass real HTTP 200/404/405/500, timeout/disconnect, restart, shutdown and resource-leak contracts | #66 is delivered; register remaining hardening tasks | Planned |
 | 8 | Add bounded concurrent HTTP without losing GC, cancellation or backpressure guarantees | #58–#65; refine tasks above 8 SP | Planned |
 
-Current audited source: `73f6dd4`, 2026-11-28; 389 active cases pass. The starting
+Current slice: #74 on `342197e`, 2026-11-28; 393 active cases pass. The starting
 point above intentionally records the state before the first slice.
 
 ## Corpus and audit delivery (#198)
 
 41 reference artifacts and 90 declared-source namespaces are locked; six original
 entries are pinned. The bounded native audit builds the protocol source and records
-five reader gaps (regex, apostrophe-bearing symbol, syntax-quote and auto-keyword).
+five reader gaps (regex, syntax-quote and auto-keyword). Issue #74 removes the
+apostrophe-bearing symbol blocker; `interceptor.chain` now reaches `::error` at 54:18.
 [Inventory](specs/PEDESTAL_UPSTREAM_INVENTORY.md) and
 [corpus reproduction](tests/upstream/pedestal/0.8.2-beta-10/README.md) carry the evidence.
 [ADR-0019](specs/adr/0019-upstream-pedestal-source-and-native-provider.md) remains
 **Proposed**: accept its direction before changing P2/P3 contracts. Next language
-work remains separately tracked under step 3; no new capability is claimed here.
+work remains separately tracked under step 3.
+
+## Reader macro boundaries (#74)
+
+- Four failing-first regressions now pass, including a 64-row macro/state matrix,
+  signed numeric starts, UTF-8 spans and EOF diagnostics.
+- Four active conformance cases cover normal, boundary, error and native execution;
+  the three eligible reader/build-run cases match Clojure/JVM 1.12.5.
+- The full inventory is 534 cases: 393 active, 44 expected failures, 97 pending.
+- Next: #70 explicit reader context, before #10 syntax quote and #11 auto-keywords.
 
 ## Tasks to register before their implementation
 

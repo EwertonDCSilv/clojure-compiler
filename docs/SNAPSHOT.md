@@ -3,12 +3,35 @@
 [Documentation index](README.md) · [Overview](overview.md) ·
 [Benchmark catalog](../benchmarks/README.md)
 
-The implementation audited on **2026-11-28** is
-[`73f6dd4`](https://github.com/EwertonDCSilv/clojure-compiler/commit/73f6dd4c485f204a7d9ad18324b5f07787e4d89a),
-on `feature/196-extend-protocol-native-nil`, in [draft PR #197](https://github.com/EwertonDCSilv/clojure-compiler/pull/197).
-This source marker precedes the documentation commit and does not claim a merge or release.
+## Current reader slice — issue #74
 
-## Executable state
+On **2026-11-28**, `feature/74-reader-macro-boundaries` starts from `342197e`
+(`feature/198-pedestal-upstream-corpus`) in the same worktree. Symbolic tokens
+retain embedded quote, `#` and `%`; numeric tokens stop at every reader macro.
+The macro matrix covers 64 state/character combinations and exact UTF-8/EOF spans.
+
+Full conformance passes: **534 cases, 393 active passed, 44 expected failures,
+97 pending**, without unexpected results. The three eligible lexical fixtures
+match Clojure/JVM 1.12.5. Four new unit regressions failed before implementation;
+all 17 reader tests and its doctest now pass.
+
+The six original Pedestal entry sources retain their exact bytes. The chain now
+reaches auto-resolved `::error` (E0017, 54:18), after the former `message'` blocker.
+Only `service.protocols` builds; the complete upstream HTTP flow remains planned.
+See [the roadmap](../ROADMAP_PEDESTAL.md) and
+[the reviewed native observation](../tests/upstream/pedestal/0.8.2-beta-10/native-baseline.json).
+
+The measurements below retain their original compiler provenance. No new runtime
+performance result is attributed to this reader change.
+
+## Previous implementation snapshot — issue #196
+
+The implementation audited on **2026-11-28** was
+[`73f6dd4`](https://github.com/EwertonDCSilv/clojure-compiler/commit/73f6dd4c485f204a7d9ad18324b5f07787e4d89a),
+on `feature/196-extend-protocol-native-nil`, in [PR #197](https://github.com/EwertonDCSilv/clojure-compiler/pull/197),
+now merged. This historical source marker precedes its documentation commit.
+
+### Executable state at that snapshot
 
 - 532 conformance cases: **389 active passed, 44 expected failures, 99 pending**;
   no failures or unexpected passes in the full verification.

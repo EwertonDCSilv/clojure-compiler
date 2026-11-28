@@ -1,5 +1,5 @@
 {
-  "compiler_sha256": "58e8eccdb71d271a4af073042f18123fa23cb55fa043fa5b6eb7551710fd0b88",
+  "compiler_sha256": "a23c3bf52a70713588d50def9caf6d226fd72ba9c112e01bc6dc92ea47f26de8",
   "observations": [
     {
       "namespace": "io.pedestal.service.protocols",
@@ -42,8 +42,8 @@
       "source_sha256": "cf0b7682f4b45e8428fcbab4effaa22051dba90db45c47c24f99a51f43051b7e",
       "steps": [
         {
-          "code": "E0003",
-          "diagnostic": "error[E0003]: delimitador inesperado `)`\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor/chain.clj:41:77\n41 |     (ex-info (str throwable-str \" in Interceptor \" interceptor-name message')\n                                                                                 ^\n",
+          "code": "E0017",
+          "diagnostic": "error[E0017]: keyword auto-resolvida (::) n\u00e3o suportada no MVP inicial\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor/chain.clj:54:18\n54 |   (assoc context ::error t))\n                      ^^\n  help: use uma keyword qualificada expl\u00edcita `:ns/nome`\n",
           "exit_code": 1,
           "phase": "read",
           "status": "gap"
@@ -93,6 +93,6 @@
       ]
     }
   ],
-  "scope": "unchanged standalone entry files; no JAR/source dependency loader or execution",
-  "source_commit": "6052e70f67a358e709ed6bf3bd67a17888c43517"
+  "scope": "issue #74 implementation on parent 342197e; unchanged standalone entry files; no JAR/source dependency loader or execution",
+  "source_commit": "342197e646a9807db3b206ea6c739985b64cfcf7"
 }

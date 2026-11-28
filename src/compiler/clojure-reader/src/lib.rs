@@ -5,6 +5,8 @@
 //! string, character, symbol, keyword, collection, metadata, quote, dereference,
 //! var-quote, discard, and anonymous-function syntax. It performs no macro
 //! expansion or name resolution.
+//! Symbolic tokens retain embedded quote, `#`, and `%`; numeric tokens stop at
+//! every reader macro. A leading quote or `#` still invokes its reader macro.
 //!
 //! Unsupported reader features fail with stable diagnostics rather than being
 //! accepted approximately. These currently include syntax quote, unquote,
@@ -73,6 +75,12 @@ struct Reader<'a> {
     pos: usize,
     #[allow(dead_code)]
     text: &'a str,
+}
+
+#[derive(Clone, Copy)]
+enum TokenKind {
+    Symbolic,
+    Number,
 }
 
 impl<'a> Reader<'a> {
@@ -509,7 +517,7 @@ impl<'a> Reader<'a> {
                 )
                 .with_help("use uma keyword qualificada explícita `:ns/nome`"));
         }
-        let tok = self.read_token_str();
+        let tok = self.read_token_str(TokenKind::Symbolic);
         if tok.is_empty() {
             return Err(self.err("E0018", "keyword vazia", self.span_from(start)));
         }
@@ -519,18 +527,26 @@ impl<'a> Reader<'a> {
 
     /// Reads a numeric literal, scalar literal, or symbol.
     fn read_atom(&mut self, start: u32) -> Result<SForm, Diagnostic> {
-        let tok = self.read_token_str();
+        let kind = if self.peek().is_some_and(|c| {
+            c.is_ascii_digit()
+                || (matches!(c, '+' | '-') && self.peek2().is_some_and(|c| c.is_ascii_digit()))
+        }) {
+            TokenKind::Number
+        } else {
+            TokenKind::Symbolic
+        };
+        let tok = self.read_token_str(kind);
         let span = self.span_from(start);
         if tok.is_empty() {
             let c = self.peek().unwrap_or('?');
             self.bump();
             return Err(self.err("E0019", format!("caractere inesperado `{c}`"), span));
         }
-        let form = self.classify_token(&tok, span)?;
+        let form = self.classify_token(&tok, span, kind)?;
         Ok(Spanned::new(form, span))
     }
 
-    fn classify_token(&self, tok: &str, span: Span) -> Result<Form, Diagnostic> {
+    fn classify_token(&self, tok: &str, span: Span, kind: TokenKind) -> Result<Form, Diagnostic> {
         match tok {
             "nil" => return Ok(Form::Nil),
             "true" => return Ok(Form::Bool(true)),
@@ -539,13 +555,7 @@ impl<'a> Reader<'a> {
             _ => {}
         }
 
-        let bytes = tok.as_bytes();
-        let first = bytes[0];
-        let numeric_start = first.is_ascii_digit()
-            || ((first == b'-' || first == b'+')
-                && bytes.get(1).is_some_and(|b| b.is_ascii_digit()));
-
-        if numeric_start {
+        if matches!(kind, TokenKind::Number) {
             return self.parse_number(tok, span);
         }
         Ok(Form::Symbol(parse_name(tok)))
@@ -579,10 +589,10 @@ impl<'a> Reader<'a> {
         Err(self.err("E0022", format!("número inválido: `{tok}`"), span))
     }
 
-    fn read_token_str(&mut self) -> String {
+    fn read_token_str(&mut self, kind: TokenKind) -> String {
         let mut s = String::new();
         while let Some(c) = self.peek() {
-            if is_terminator(c) {
+            if is_terminator(c, kind) {
                 break;
             }
             s.push(c);
@@ -592,25 +602,13 @@ impl<'a> Reader<'a> {
     }
 }
 
-fn is_terminator(c: char) -> bool {
-    c.is_whitespace()
-        || matches!(
-            c,
-            ',' | '('
-                | ')'
-                | '['
-                | ']'
-                | '{'
-                | '}'
-                | '"'
-                | ';'
-                | '@'
-                | '^'
-                | '`'
-                | '\''
-                | '~'
-                | '\\'
-        )
+/// Numeric tokens stop at every macro; symbolic tokens retain quote, # and %.
+fn is_terminator(c: char, kind: TokenKind) -> bool {
+    match c {
+        '\'' | '#' | '%' => matches!(kind, TokenKind::Number),
+        ',' | '(' | ')' | '[' | ']' | '{' | '}' | '"' | ';' | '@' | '^' | '`' | '~' | '\\' => true,
+        _ => c.is_whitespace(),
+    }
 }
 
 /// Splits `namespace/name`; a slash at either edge remains part of the name.

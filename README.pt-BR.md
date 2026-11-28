@@ -13,7 +13,7 @@ chama `clojure-native`.
 > documentado de Clojure e ainda não está pronto para produção.
 
 > Snapshot auditado da implementação:
-> [`HEAD 73f6dd4`](https://github.com/EwertonDCSilv/clojure-compiler/commit/73f6dd4c485f204a7d9ad18324b5f07787e4d89a)
+> [Reader #74](https://github.com/EwertonDCSilv/clojure-compiler/issues/74), based on `342197e`
 > (2026-11-28).
 > Consulte a [política do snapshot e as medições atuais](docs/SNAPSHOT.md).
 
@@ -200,8 +200,8 @@ outras plataformas, instale `clj-kondo` e exponha o executável no `PATH` ou em
 dois cores de bootstrap, exemplos, benchmarks de algoritmos e o oracle JVM são
 verificados com warnings tratados como erro.
 
-A matriz executável de compatibilidade contém 532 casos nos níveis A–E:
-389 ativos, 44 falhas esperadas e 99 pendentes. As contagens são verificadas por
+A matriz executável de compatibilidade contém 534 casos nos níveis A–E:
+393 ativos, 44 falhas esperadas e 97 pendentes. As contagens são verificadas por
 `make compatibility`. Os níveis D e E
 agora incluem recortes executáveis de bibliotecas puras e aplicações autônomas, além de
 lacunas esperadas concretas e inventário de projetos, incluindo uma API HTTP Hello
@@ -213,8 +213,8 @@ offline e sem JVM, confere a integridade das fixtures e grava relatórios em
 
 O progresso da sintaxe do Reader usa um denominador separado e congelado do Clojure
 1.12.5, impedindo que uma sintaxe sem fixture desapareça do cálculo. O catálogo inicial
-possui 46 capacidades e 129 cenários aplicáveis de caso normal, limite e erro: 38,76%
-têm evidência nativa ativa e 24,03% têm igualdade estrita comprovada com a JVM.
+possui 46 capacidades e 129 cenários aplicáveis de caso normal, limite e erro: 40,31%
+têm evidência nativa ativa e 24,81% têm igualdade estrita comprovada com a JVM.
 
 ```bash
 make reader-syntax-coverage
