@@ -1,0 +1,11 @@
+id = "b.records_protocols.extend_protocol"
+level = "B"
+area = "semantics/extend-protocol"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "not-applicable"
+timeout_ms = 15000
+gc_stress = true
+reason = "Native Vector target spelling differs from JVM class names; tracked by issue 196."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/196"

@@ -115,3 +115,10 @@ com Clojure/JVM AOT e tiveram checksums idênticos.
 4. Compile e execute o caso, depois registre o resultado em `expected.tsv`.
 5. Atualize este README e o [catálogo central](../README.md).
 6. Rode `make benchmarks-cormen` e `make test`.
+
+## Cross-commit native comparison
+
+The [2026-11-28 report](results/issue-196/README.md) compares master `6568db6` with
+`da33eff`, using 30 cases, seven alternating pairs, scale 25 and identical native
+profiles. All 420 checksums match; aggregate intervals include equality. This is
+separate from the opt-in IR admission experiment and the Native × JVM reference.

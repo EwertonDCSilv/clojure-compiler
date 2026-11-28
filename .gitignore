@@ -17,3 +17,4 @@ src/compiler/clojure-codegen/fuzz-corpus/
 .cpcache/
 
 osaca-analysis/
+books/

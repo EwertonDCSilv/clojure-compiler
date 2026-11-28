@@ -1,0 +1,12 @@
+(ns protocol.slice)
+(defprotocol Describe (label [x]) (amount [x]))
+(defrecord Nil [n])
+(extend-protocol Describe
+  nil (label [x] "nil") (amount [x] 0)
+  String (label [x] "str") (amount [x] (count x))
+  Vector (label [x] "vec") (amount [x] (count x))
+  Nil (label [x] "record") (amount [x] (:n x)))
+(println (label nil) (amount nil))
+(println (label "abc") (amount "abc"))
+(println (label [1 2]) (amount [1 2]))
+(println (label (->Nil 9)) (amount (->Nil 9)))

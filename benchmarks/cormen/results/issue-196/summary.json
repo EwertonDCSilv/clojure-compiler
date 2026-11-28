@@ -1,0 +1,95 @@
+{
+  "samples": 420,
+  "paired_cases": 210,
+  "cases": 30,
+  "repetitions": 7,
+  "scale": 25,
+  "checksum_mismatches": 0,
+  "profiles": {
+    "control": {
+      "wall_median_total_s": 23.46,
+      "cpu_median_total_s": 23.34,
+      "rss_median_of_case_medians_kib": 13860.0,
+      "repetition_totals": {
+        "wall_time_s": [
+          23.67,
+          23.38,
+          22.36,
+          23.81,
+          23.46,
+          22.89,
+          23.57
+        ],
+        "cpu_total_s": [
+          23.52,
+          23.21,
+          22.22,
+          23.66,
+          23.34,
+          22.73,
+          23.42
+        ]
+      }
+    },
+    "candidate": {
+      "wall_median_total_s": 22.85,
+      "cpu_median_total_s": 22.7,
+      "rss_median_of_case_medians_kib": 13866.0,
+      "repetition_totals": {
+        "wall_time_s": [
+          22.52,
+          24.09,
+          22.53,
+          23.32,
+          22.85,
+          23.75,
+          22.81
+        ],
+        "cpu_total_s": [
+          22.34,
+          23.93,
+          22.43,
+          23.169999999999998,
+          22.7,
+          23.58,
+          22.66
+        ]
+      }
+    }
+  },
+  "ratios": {
+    "wall_time_s": {
+      "paired_median": 0.9794204115917682,
+      "all": [
+        0.9514152936206167,
+        1.0303678357570574,
+        1.0076028622540252,
+        0.9794204115917682,
+        0.973998294970162,
+        1.037570991699432,
+        0.9677556215528214
+      ]
+    },
+    "cpu_total_s": {
+      "paired_median": 0.9792899408284023,
+      "all": [
+        0.9498299319727891,
+        1.031021111589832,
+        1.0094509450945095,
+        0.9792899408284023,
+        0.9725792630676949,
+        1.0373955125384953,
+        0.9675491033304867
+      ]
+    }
+  },
+  "promotion_gate": "NOT PROMOTED",
+  "confirmed_case_regressions": [],
+  "cases_above_point_estimate_ceiling": [
+    "02-sorting-and-order-statistics/01-insertion-sort.clj",
+    "02-sorting-and-order-statistics/04-merge-sort.clj",
+    "03-data-structures/05-binary-search-tree.clj",
+    "05-graph-algorithms/03-topological-sort.clj",
+    "06-number-theory-and-string-matching/04-rabin-karp.clj"
+  ]
+}

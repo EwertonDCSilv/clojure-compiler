@@ -8,6 +8,30 @@ tags.
 
 ## [Unreleased]
 
+### Added
+
+- Publish the issue-196 paired Cormen report and all 420 samples, including confidence
+  intervals, checksum evidence and the unpromoted optimization-gate result. Synchronize
+  audited source, support boundaries, roadmap and conformance counts across project
+  guides, specifications and the six-language HTML page. Preserve the separately
+  measured Native/JVM reference and its original provenance.
+
+- Support top-level `extend-protocol` and literal-nil `extend-type` targets through
+  the existing protocol dispatch ABI. Pin and compile Pedestal 0.8.2-beta-10's
+  unchanged `service.protocols` source, including its nil extension under GC stress
+  (issue #196). Qualified protocol identity and full Pedestal remain future work.
+- Add the focused upstream-Pedestal/native-HTTP roadmap and track the first
+  `extend-protocol` delivery under issue #196.
+- Add the staged OSACA assembly-analysis scripts for contributor investigations.
+- Reference the three local compiler/assembly books from shared agent rules and
+  skills, with task-specific consultation, checked chapter citations, and explicit
+  limits for missing Git-ignored PDFs and platform-specific assumptions.
+- Share repository-local rules and five skills for Codex, Claude, Cursor, and
+  GitHub Copilot, adapting the `templates-clinicos` instruction pattern to compiler
+  TDD, GC/ABI safety, documentation, performance, and dependency updates. Keep
+  `AGENTS.md` as the common entry point and expose the same skill sources through
+  relative Codex discovery symlinks.
+
 ### Fixed
 - `benchmarks/cracking/run.sh` and `benchmarks/cracking/compare-clojure.sh` (shared
   by `benchmarks/cormen/` and `benchmarks/exercism/` via `exec`): pin `LC_ALL=C` so
@@ -20,6 +44,11 @@ tags.
   those measure/render already-corrupted input, they don't produce it.
 
 ### Changed
+
+- Refresh all 98 Native/JVM benchmark workloads through ten complete Make publication
+  rounds (980 matching comparisons), measured on 2026-11-28 with compiler `73f6dd4`.
+  Publish fresh per-case median CSVs, Pages data, 18 regenerated SVGs and synchronized
+  README/report tables, with raw-file and compiler/input hashes recorded for audit.
 - Refresh `benchmarks/*/results/extreme.csv`, their charts, and
   `docs/assets/benchmarks/` from a clean 10-round run (native `-O3` link +
   D1 `gc_sp` fix): the published dashboard now reflects the current

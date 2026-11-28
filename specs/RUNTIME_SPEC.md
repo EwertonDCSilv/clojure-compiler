@@ -122,11 +122,20 @@ O subconjunto atual implementa:
 - `defrecord` com construtor `->Nome`, acesso por keyword, `assoc`, `keys`, `count`,
   igualdade e impressão nominal;
 - `defprotocol`, gerando funções de dispatch;
-- `extend-type` para records e tipos embutidos;
+- `extend-type` and top-level `extend-protocol` for records, builtins, and literal `nil`;
 - lookup por `(method_id, type_key(primeiro-argumento))`;
 - tabela de métodos mantida como root permanente do GC.
 
-Impls inline em `defrecord`, `extend-protocol`, `deftype`, `reify`, hierarquias e
+`extend-protocol` expands into ordered `extend-type` declarations before analysis.
+Only single-arity methods with simple parameters are supported. Literal `nil` uses
+the existing type key 1010; a record named `Nil` retains its distinct record key.
+Protocol method names remain project-wide identifiers; qualified protocol identity
+and same-named methods from different protocols are not implemented by this slice.
+Design reference: Cooper and Torczon, *Engineering a Compiler*, second edition,
+section 4.4, on syntax-directed translation. Here the frontend rewrites forms
+before semantic analysis and reuses the existing dispatch representation.
+
+Impls inline em `defrecord`, `deftype`, `reify`, hierarquias e
 devirtualização continuam futuros.
 
 O runtime também implementa `defmulti`/`defmethod`: a função de dispatch recebe os
@@ -172,8 +181,11 @@ normal e capturado. O snapshot aceita uma única cláusula catch-all: o símbolo
 é sintaticamente aceito, mas ainda não participa do dispatch.
 
 Erros de tipo, aridade, overflow, divisão por zero e índices inválidos continuam
-diagnósticos fatais e não são convertidos em valores capturáveis. Hierarquia de
-exceções, `ex-info`/`ex-data` e stack trace de fonte também permanecem futuros.
+diagnósticos fatais e não são convertidos em valores capturáveis. Typed exception hierarchies and source stack traces remain planned.
+Compiled `ex-info` accepts a message and data value and returns a tagged map;
+`ex-message` extracts its message. `ex-data` extracts its data, returns other thrown
+maps as-is, and returns nil for non-map values. Native I/O errors use directly thrown
+maps rather than JVM `ExceptionInfo` objects.
 
 ## I/O e recursos externos
 

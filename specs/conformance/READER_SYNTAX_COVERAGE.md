@@ -87,6 +87,14 @@ At the catalog introduction:
 The live command is authoritative; this baseline records the initial denominator and
 is not a substitute for rerunning the report.
 
+## Current measured state — 2026-11-28
+
+The denominator remains 46 capabilities and 129 applicable scenarios. Traceability
+is now 129/129 (100%); native support remains 50/129 (38.76%). Strict equal-oracle
+evidence is 31/129 (24.03%), with 98 scenarios remaining for strict parity. Capability
+classification remains 12 complete, 13 partial and 21 missing. The introduction
+baseline above is retained as history, not a claim about current coverage.
+
 ## Commands and reports
 
 ```bash

@@ -1,72 +1,88 @@
-# Snapshot documentado
+# Audited implementation and measurements
 
-[Índice da documentação](README.md) ·
-[Visão geral](overview.md) ·
-[Resultados dos benchmarks](../benchmarks/README.md)
+[Documentation index](README.md) · [Overview](overview.md) ·
+[Benchmark catalog](../benchmarks/README.md)
 
-Esta documentação descreve o repositório no **HEAD documentado
-[`424ba20`](https://github.com/EwertonDCSilv/clojure-compiler/commit/424ba20e88fd91a641675e4d9d9bf111c63fc164)**
-de 2026-07-28.
+The implementation audited on **2026-11-28** is
+[`73f6dd4`](https://github.com/EwertonDCSilv/clojure-compiler/commit/73f6dd4c485f204a7d9ad18324b5f07787e4d89a),
+on `feature/196-extend-protocol-native-nil`, in [draft PR #197](https://github.com/EwertonDCSilv/clojure-compiler/pull/197).
+This source marker precedes the documentation commit and does not claim a merge or release.
 
-O marcador é o commit de código e resultados que serviu de entrada para a revisão
-documental. O commit que grava esta própria revisão será necessariamente posterior;
-isso evita tentar manter uma referência Git autorreferente, cujo hash mudaria ao
-escrevê-lo no próprio commit. Toda atualização de estado deve avançar este marcador
-para o HEAD que foi efetivamente auditado.
+## Executable state
 
-## Mudanças incluídas
+- 532 conformance cases: **389 active passed, 44 expected failures, 99 pending**;
+  no failures or unexpected passes in the full verification.
+- Native `cljn.pedestal.*` serves HTTP, with routing, synchronous interceptors,
+  response serialization, lifecycle and GC-stress contracts.
+- Top-level `extend-protocol` and literal-nil `extend-type` reuse existing protocol
+  dispatch. Implementations require single-arity methods with simple parameters.
+- Unchanged Pedestal 0.8.2-beta-10 `io.pedestal.service.protocols` compiles and its
+  nil extension executes normally and under GC stress. Full upstream namespace
+  compilation, protocol identity across namespaces and connector integration remain
+  **Planned** in [ROADMAP_PEDESTAL.md](../ROADMAP_PEDESTAL.md).
+- Shared Codex, Claude, Cursor and Copilot rules, five skills and local book references
+  are integrated. See [AGENTS.md](../AGENTS.md) and [CONTRIBUTING.md](../CONTRIBUTING.md).
+- Rust modules and tests have undergone incremental modularization. The optional
+  scalar IR exists in `clojure-ir`; broader lowering and optimization work remain
+  bounded by their specifications and admission gates.
 
-| Commit | Estado documentado |
-| --- | --- |
-| [`7607bef`](https://github.com/EwertonDCSilv/clojure-compiler/commit/7607bef9f951b25711307f5f7c936053bc34baf8)–[`2d9f0db`](https://github.com/EwertonDCSilv/clojure-compiler/commit/2d9f0db) | implementação incremental de I/O nativo: streams dinâmicos, arquivos, filesystem, reader de runtime, argv, `Char`, `Bytes` e `Path` |
-| [`8521e2c`](https://github.com/EwertonDCSilv/clojure-compiler/commit/8521e2c)–[`f923f28`](https://github.com/EwertonDCSilv/clojure-compiler/commit/f923f28) | corpus Exercism fixado, suíte de oito benchmarks e separação entre inventários de desempenho e conformidade |
-| [`12dc120`](https://github.com/EwertonDCSilv/clojure-compiler/commit/12dc120)–[`5ab131a`](https://github.com/EwertonDCSilv/clojure-compiler/commit/5ab131a) | `Float` nativo boxeado, aritmética numérica mista e promoção dos casos de conformidade |
-| [`4c10f69`](https://github.com/EwertonDCSilv/clojure-compiler/commit/4c10f69) | promoção de 13 casos estáveis de I/O de `xfail` para `active` |
-| [`1dc69b5`](https://github.com/EwertonDCSilv/clojure-compiler/commit/1dc69b5b126c193c30e9f24fdddd549abb7ce4cb) | gates de documentação e fluxo TDD em todo o repositório |
-| [`2df79df`](https://github.com/EwertonDCSilv/clojure-compiler/commit/2df79df)–[`fdd319c`](https://github.com/EwertonDCSilv/clojure-compiler/commit/fdd319c) | globais permanentes de topo, loader estático multi-arquivo e isolamento de símbolos por namespace |
-| [`29c0822`](https://github.com/EwertonDCSilv/clojure-compiler/commit/29c0822)–[`ab1af4d`](https://github.com/EwertonDCSilv/clojure-compiler/commit/ab1af4d) | primeiro corte executável do connector Pedestal em memória: request/response, cadeia de interceptors, roteamento e lifecycle síncrono |
-| [`02a7141`](https://github.com/EwertonDCSilv/clojure-compiler/commit/02a7141)–[`3e71bc1`](https://github.com/EwertonDCSilv/clojure-compiler/commit/3e71bc1996b689233c80516b4b4aff52259c2cdf) | parser HTTP/1.x estrito e serializador de respostas HTTP/1.1 |
-| [`2714a7a`](https://github.com/EwertonDCSilv/clojure-compiler/commit/2714a7a)–[`424ba20`](https://github.com/EwertonDCSilv/clojure-compiler/commit/424ba20e88fd91a641675e4d9d9bf111c63fc164) | IR de otimização opcional, gate Cormen pareado e experimento isolado da ADR-0015 para valores internos, roots e ABI |
+## Paired native comparison — 2026-11-28
 
-O runtime C já está fisicamente separado por subsistema em
-[`src/compiler/clojure-codegen/runtime/`](../src/compiler/clojure-codegen/runtime/), mas continua
-compilado como uma única unidade de tradução. A modularização dos grandes arquivos Rust
-e a expansão sistemática de seus testes são propostas separadas nas ADRs
-[0012](../specs/adr/0012-rust-crate-modularization.md) e
-[0011](../specs/adr/0011-rust-crate-unit-testing-strategy.md); elas não são apresentadas
-como concluídas neste snapshot.
+Control `6568db6` (master) versus integrated candidate `da33eff`; all 30 Cormen
+cases, seven alternating pairs, scale 25, 420 valid samples on CPU 2.
 
-## Benchmark de referência
+| Metric | Master | Integrated branch |
+| --- | ---: | ---: |
+| Wall time, median repetition total | 23.46 s | 22.85 s |
+| CPU time, median repetition total | 23.34 s | 22.70 s |
+| RSS, median of per-case medians | 13,860 KiB | 13,866 KiB |
 
-As medições Native e Clojure/JVM foram refeitas no commit
-[`a1ecebd`](https://github.com/EwertonDCSilv/clojure-compiler/commit/a1ecebd).
-As três suítes usam escala 25×. O compilador nativo usa Cranelift
-`--opt-level none`, enquanto o outro caminho usa Clojure 1.12.5 sobre Java 21. O
-snapshot publica a mediana por caso de dez execuções completas de cada suíte e retém
-as amostras brutas em `target/` durante a geração.
+Paired candidate/control ratios: wall **0.9794**, 95% CI **0.9678–1.0304**;
+CPU **0.9793**, 95% CI **0.9675–1.0310**. Every checksum matches. Aggregate
+intervals include equality; no global improvement or confirmed case/chapter
+regression is established. The optimization gate reports **NOT PROMOTED**, because
+its aggregate-improvement and individual point-estimate requirements are not met.
+No optimization was added or promoted by the agent-guide merge.
 
-| Suíte | Parede nativo/JVM | CPU nativo/JVM | RSS mediano nativo/JVM |
+The [versioned report and raw samples](../benchmarks/cormen/results/issue-196/README.md)
+record methodology, hashes, dispersion, individual cases, limitations and reproduction.
+
+## Published Native × JVM reference
+
+The fresh Native × JVM reference uses compiler **`73f6dd4`**, measured on
+**2026-11-28**. All suites use scale 25, Clojure 1.12.5/Java 21, and per-case
+medians from ten complete Native × JVM rounds.
+
+| Suite | Native/JVM wall | Native/JVM CPU | Native/JVM median RSS |
 | --- | ---: | ---: | ---: |
-| Cracking | 8,23 / 23,18 s | 8,06 / 49,68 s | 4,6 / 117,2 MiB |
-| Cormen/CLRS | 30,60 / 16,74 s | 30,38 / 31,82 s | 13,2 / 270,2 MiB |
-| Exercism | 35,05 / 8,48 s | 35,00 / 12,47 s | 7,7 / 430,9 MiB |
+| Cracking | 5.10 / 23.99 s | 4.90 / 50.56 s | 4.7 / 119.4 MiB |
+| Cormen/CLRS | 23.41 / 17.32 s | 23.19 / 32.64 s | 13.4 / 271.4 MiB |
+| Exercism | 18.72 / 8.68 s | 18.66 / 12.65 s | 7.8 / 429.1 MiB |
 
-Todos os 98 casos terminaram com status `OK` e checksums Native/JVM equivalentes. Os
-detalhes por caso estão nos relatórios
-[Cracking](../benchmarks/cracking/results/README.md),
-[Cormen](../benchmarks/cormen/results/README.md) e
+All 98 checksums match across ten complete rounds (980 Native/JVM comparisons).
+`make benchmark-page-refresh` remeasured both runtimes and regenerated all three
+CSVs, the Pages dataset and 18 SVGs. The earlier native-only A/B above remains a
+separate experiment. [Publication provenance](../benchmarks/results/native-jvm-metadata.json)
+records source/compiler/input hashes and all 30 raw CSV hashes.
+See [Cracking](../benchmarks/cracking/results/README.md),
+[Cormen](../benchmarks/cormen/results/README.md), and
 [Exercism](../benchmarks/exercism/results/README.md).
-A mediana de parede nativa do Cormen ficou 11,7% abaixo do pico publicado
-imediatamente anterior, enquanto todos os checksums permaneceram estáveis. O gate
-pareado definido na ADR-0014 continua sendo a referência para promover ou atribuir
-uma otimização.
 
-## Como conferir o marcador
+## Validation and limits
+
+`make pre-commit`, `make docs-check`, `make pre-push` and runtime sanitizers passed
+after integration. Local HTTP tests require socket access; the sandboxed attempt
+failed with EPERM and the unrestricted rerun passed. Full conformance and the
+three eligible protocol-extension JVM oracle cases passed for the feature slice.
+
+`make coverage` fails the versioned ratchet on both measured master and candidate.
+Analyzer line coverage improves **82.62% → 83.48%**; other crates are unchanged.
+Changed executable Rust lines cover **44/44 (100%)**. No baseline or limit was reduced.
+This is a known failing gate, so the snapshot does not claim all CI gates are green.
 
 ```bash
-git show --stat 424ba20
-git diff 424ba20..HEAD
+git show --stat 73f6dd4
+git diff 73f6dd4..HEAD
 ```
 
-O primeiro comando mostra o snapshot auditado. O segundo evidencia alterações
-posteriores que ainda precisam ser incorporadas numa futura revisão documental.
+The first command identifies the audited source; the second exposes subsequent work.

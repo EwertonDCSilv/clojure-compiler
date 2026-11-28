@@ -99,11 +99,11 @@ tests/conformance/
 └── level-e-ecosystem/
 ```
 
-O inventário atual contém 461 casos:
+The current inventory contains 532 cases:
 
-- 225 `active`: executados e bloqueantes;
-- 204 `xfail`: precisam falhar pela razão declarada; um passe inesperado também bloqueia;
-- 32 `pending`: schema e checksum são validados, mas o caso não é executado.
+- 389 `active`: executable, blocking contracts;
+- 44 `xfail`: must fail for their declared reason; an unexpected pass also blocks;
+- 99 `pending`: schema/checksum inventory, not implementation evidence.
 
 Níveis A–C classificam a sintaxe, a semântica e a biblioteca realmente executáveis.
 O nível D executa bibliotecas puras autocontidas, incluindo recuperação por exceção, e
@@ -181,8 +181,11 @@ denominator.
 - no mínimo 82% de linhas;
 - no mínimo 30% de linhas em cada arquivo medido.
 
-No último resultado registrado, o workspace atingiu 84,08% de regiões, 82,66% de
-funções e 83,45% de linhas.
+A historical global result recorded 84.08% regions, 82.66% functions and 83.45% lines.
+The 2026-11-28 measurements on master `6568db6` and candidate `da33eff` both fail the
+versioned per-crate/module ratchet. Analyzer line coverage improves 82.62% → 83.48%;
+other crates are unchanged. Changed executable Rust lines cover 44/44 (100%).
+No thresholds were reduced; see [the audited snapshot](../docs/SNAPSHOT.md).
 
 ## Benchmarks
 
@@ -212,7 +215,7 @@ columns remain contextual and are not rewritten by that native A/B gate.
 `scripts/conformance.sh verify --status active --ir-opt safe` executes the active
 compiled corpus through the opt-in IR adapter. The dedicated performance gate is
 `make benchmarks-cormen-ir`; passing ordinary conformance alone does not promote the
-profile. The current seven-pair, scale-25 result passes at 0.9568 wall and 0.9565 CPU
+profile. The historically recorded seven-pair, scale-25 result passed at 0.9568 wall and 0.9565 CPU
 candidate/control while preserving every Cormen checksum.
 
 ADR-0015 candidates use the same paired runner with an explicit control:
@@ -227,6 +230,14 @@ benchmarks/cormen/compare-ir.sh \
 
 The first ADR-0015 run was correctly rejected at 1.0066 wall and 1.0054 CPU because it
 regressed in aggregate and exceeded the per-case median point-estimate ceiling.
+
+## Current cross-commit native evidence
+
+The [issue-196 report](../benchmarks/cormen/results/issue-196/README.md) records
+420 matching samples across seven Cormen pairs at scale 25. Both compilers use the
+same `none` profiles. Aggregate intervals include equality and the unchanged
+optimization-promotion gate reports **NOT PROMOTED**. This is separate from the
+historical none-versus-safe admission result and the ten-round Native/JVM reference.
 
 ## Aceite
 

@@ -72,3 +72,45 @@ fn macros_expand() {
 fn unresolved_is_error() {
     assert_eq!(err("(defn f [] (nope 1))").items[0].code, "E0101");
 }
+
+#[test]
+fn extend_protocol_distinguishes_literal_nil_from_a_record_named_nil() {
+    let program = prog(
+        "(defprotocol P (value [x]))
+         (defrecord Nil [])
+         (extend-protocol P nil (value [x] 0) Nil (value [x] 1))",
+    );
+    let keys: Vec<_> = program
+        .main_body
+        .iter()
+        .filter_map(|expr| match expr {
+            Ast::RegisterMethod { key, .. } => Some(key.as_ref()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(keys.len(), 2);
+    assert!(matches!(keys[0], Ast::Int(1010)));
+    assert!(matches!(keys[1], Ast::Keyword(name) if name == "Nil"));
+}
+
+#[test]
+fn extend_type_accepts_literal_nil_with_the_existing_dispatch_key() {
+    let program = prog("(defprotocol P (value [x])) (extend-type nil P (value [x] nil))");
+    assert!(matches!(
+        &program.main_body[0],
+        Ast::RegisterMethod { key, .. } if matches!(key.as_ref(), Ast::Int(1010))
+    ));
+}
+
+#[test]
+fn extend_protocol_unknown_target_retains_the_source_diagnostic() {
+    let source = "(defprotocol P (value [x])) (extend-protocol P Missing (value [x] x))";
+    let diagnostics = err(source);
+    assert_eq!(diagnostics.items.len(), 1);
+    let diagnostic = &diagnostics.items[0];
+    assert_eq!(
+        diagnostic.message,
+        "tipo desconhecido em extend-type: Missing"
+    );
+    assert_eq!(diagnostic.span.unwrap().start, 28);
+}

@@ -3,7 +3,7 @@
 [Índice da documentação](README.md) · [Visão geral](overview.md) ·
 [Arquitetura](architecture.md) · [README em português](../README.pt-BR.md)
 
-> Comandos revisados no [`HEAD 424ba20`](https://github.com/EwertonDCSilv/clojure-compiler/commit/424ba20e88fd91a641675e4d9d9bf111c63fc164).
+> Comandos revisados no [`HEAD 73f6dd4`](https://github.com/EwertonDCSilv/clojure-compiler/commit/73f6dd4c485f204a7d9ad18324b5f07787e4d89a).
 > Veja o [snapshot documentado](SNAPSHOT.md).
 
 O repositório se chama `clojure-compiler`; os comandos abaixo usam o binário
@@ -13,7 +13,8 @@ Todos os comandos devem ser executados na raiz do repositório.
 
 ## Requisitos
 
-- Rust 1.74 ou mais recente, com Cargo;
+- Rust/Cargo compatible with Cargo.lock (Cranelift requires 1.94; validated here
+  with Rust 1.97.1);
 - GNU Make;
 - compilador C disponível como `cc` ou definido em `CC`;
 - GNU `time` em `/usr/bin/time` para benchmarks;
@@ -141,7 +142,7 @@ são investigadas.
 
 `--ir-opt none|safe` seleciona separadamente a IR mantida pelo compilador. `none`
 continua sendo o padrão estável. `safe` é opt-in e a implementação continua parcial,
-mas o perfil atual passou `make benchmarks-cormen-ir`: 0,9568 em wall e 0,9565 em CPU
+e o resultado historicamente registrado de `make benchmarks-cormen-ir` foi: 0,9568 em wall e 0,9565 em CPU
 contra o pipeline direto no gate de sete pares e escala 25.
 
 O bundle diagnóstico da ADR-0015 exige o perfil `safe`:
@@ -225,3 +226,29 @@ text and interpretation remain subject to human review.
 Consulte o [catálogo central](../benchmarks/README.md) e os READMEs de
 [`Cracking`](../benchmarks/cracking/README.md) e
 [`Cormen`](../benchmarks/cormen/README.md) para filtros, repetições e caminhos de saída.
+
+## Current protocol and HTTP boundaries
+
+Top-level `extend-protocol` accepts the existing single-arity protocol subset and
+literal nil. The unchanged upstream protocol source is an offline conformance input:
+
+```bash
+scripts/conformance.sh verify --area extend-protocol
+```
+
+Native `cljn.pedestal.*` serves HTTP. Compiling the remaining original Pedestal
+namespaces and connecting them to the native provider follows
+[ROADMAP_PEDESTAL.md](../ROADMAP_PEDESTAL.md). Agent workflows and local book
+references are shared through [AGENTS.md](../AGENTS.md).
+
+For the measured master-versus-branch experiment, use the
+[paired Cormen report](../benchmarks/cormen/results/issue-196/README.md), which links
+all 420 samples and compiler hashes. Both profiles are `none`; this is distinct from
+the historical opt-in `safe` gate described above. Its optimization-promotion result
+is **NOT PROMOTED**, with aggregate confidence intervals including equality.
+
+The latest full Native × JVM publication ran `make benchmark-page-refresh` on
+2026-11-28 with compiler `73f6dd4`: ten rounds, 98 workloads, 980 matching
+comparisons, all three CSVs, the Pages dataset and 18 regenerated SVGs. Source,
+compiler, input and raw-file hashes live in
+[publication provenance](../benchmarks/results/native-jvm-metadata.json).

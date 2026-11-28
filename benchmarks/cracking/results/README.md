@@ -1,168 +1,150 @@
-# Comparação extrema de referência
+# Cracking: Native × Clojure/JVM
 
-[Catálogo dos benchmarks](../../README.md) ·
-[Guia da suíte](../README.md)
+[Benchmark catalog](../../README.md) · [Suite guide](../README.md) ·
+[CSV](extreme.csv) · [Measurement provenance](../../results/native-jvm-metadata.json)
 
-Arquivo: [`extreme.csv`](extreme.csv)
-
-Snapshot do relatório:
-[`HEAD a1ecebd`](https://github.com/EwertonDCSilv/clojure-compiler/commit/a1ecebd).
-
-Medições Native × Clojure/JVM refeitas em 2026-07-29 no commit `a1ecebd` como
-parte de:
+Measured on **2026-11-28**, compiler
+[`73f6dd4`](https://github.com/EwertonDCSilv/clojure-compiler/commit/73f6dd4c485f204a7d9ad18324b5f07787e4d89a).
+The official publication command was:
 
 ```bash
-make benchmark-page-refresh
+CARGO_NET_OFFLINE=true make benchmark-page-refresh
 ```
 
-Os dois lados foram recompilados e executados em dez rodadas completas. O agregador
-publicou a mediana de cada caso somente após validar esquema, escala, versão, status e
-igualdade dos checksums em todas as amostras.
+Ten complete rounds compare all 98 workloads: 60 belong to this suite.
+The workflow validates case identity, scale 25, Clojure 1.12.5, statuses and
+checksums across every round before publishing per-case medians. It regenerates
+`docs/assets/benchmarks/data.js` and invokes `make benchmarks-charts` for all 18 SVGs.
+Raw CSVs remain in `target/benchmark-page-refresh.RufklN/`; the provenance file records
+all 30 raw CSV hashes, source inputs and the verified release-compiler hash.
 
-## Ambiente
+The earlier [native-only Cormen A/B](../../cormen/results/issue-196/README.md) remains
+a separate experiment; its unpromoted optimization result is not replaced here.
 
-| Item | Valor |
+## Environment and methodology
+
+| Item | Value |
 | --- | --- |
-| Arquitetura | x86_64 |
-| Sistema | Linux 6.14.0-37-generic |
+| Host | Linux 6.14.0-37-generic, x86_64 |
 | CPU | AMD Ryzen 5 8600G, 6 cores / 12 threads |
-| Memória | 30 GiB |
-| Rust | rustc 1.97.1 |
-| Compilador C | GCC 14.2.0 |
-| Java | OpenJDK 21.0.9 |
-| Clojure/JVM | Clojure 1.12.5, AOT |
-| Build do compilador | Cargo `--release` |
-| Multiplicador interno | 25× |
-| GC | configuração normal |
+| Affinity / governor | 0-11 / performance |
+| Rust / C | Rust 1.97.1 / GCC 14.2.0 |
+| JVM | OpenJDK 21.0.9, Clojure 1.12.5 AOT, HotSpot enabled |
+| Native compiler | Cargo release; IR none; Cranelift none; C runtime -O3 |
+| Workload | scale 25, normal GC, ten complete rounds |
 
-## Resumo desta execução
+Compilation and execution are measured separately. Execution includes process
+startup; the JVM can use parallel JIT/GC. This is a fresh Native/JVM comparison,
+not a paired cross-commit experiment establishing an optimization's causal effect.
+A native duration below the timer resolution can be zero; its time ratio remains
+blank rather than being replaced with a fabricated minimum.
 
-- 60 casos comparados, todos com status `OK` e checksums idênticos.
-- O nativo teve menor tempo de parede em 57 casos; Clojure/JVM em 3.
-- Mediana de `wall_speedup_vs_clojure`: 3,393× entre os casos mensuráveis.
-- Tempos de parede acumulados: nativo 8,23 s; Clojure/JVM 23,18 s.
-- Tempos de CPU acumulados: nativo 8,06 s; Clojure/JVM 49,68 s.
-- O nativo teve menor tempo de CPU nos 60 casos.
-- Mediana de `cpu_speedup_vs_clojure`: 8,069× entre os casos mensuráveis.
-- O nativo apresentou RSS menor em 59 dos 60 casos.
-- Mediana de `rss_ratio_clojure_over_native`: 34,014×.
-- Maior RSS nativo: 193,8 MiB em
-  `07-object-oriented-design/06-record-updates.clj`.
-- Maior RSS Clojure/JVM: 498,0 MiB em
-  `06-math-and-logic/05-integer-square-root.clj`.
-- Compilação acumulada: 13.060 ms no nativo e 30.064 ms no Clojure/JVM AOT.
+## Result
 
-Em relação ao artefato publicado imediatamente anterior, a mediana reduziu o agregado
-nativo de 8,46 para 8,23 s de parede (-2,7%) e de 8,26 para 8,06 s de CPU (-2,4%).
-Diferenças de frequência, JIT e carga da máquina ainda impedem atribuir o delta
-isoladamente às mudanças do compilador.
+- **60/60** workloads: OK, matching Native/JVM checksums in all ten rounds.
+- Wall time totals: Native **5.10 s**, JVM **23.99 s**.
+- CPU totals: Native **4.90 s**, JVM **50.56 s**.
+- Median per-case RSS: Native **4.7 MiB**, JVM **119.4 MiB**.
+- Native uses less wall time in **60** cases, less CPU in
+  **60**, and less RSS in **59**.
+- Median ratios JVM/Native: wall **5.881×**,
+  CPU **14.208×**, RSS **33.215×**.
+- Compilation totals: Native **89866 ms**, JVM AOT
+  **31364 ms**.
 
-## Gráficos comparativos
+Totals above sum the per-case median values. They are not a median of whole-round
+sums, and must not be substituted for the ratios from the paired native A/B gate.
 
-Os gráficos são gerados diretamente do [`extreme.csv`](extreme.csv) por
-[`render-benchmark-charts.rs`](../../render-benchmark-charts.rs). Tempo e CPU usam uma
-escala logarítmica de razão: verde à direita favorece o nativo e laranja à esquerda
-favorece Clojure/JVM. Memória mostra os valores absolutos dos dois processos em MiB.
+## Charts
 
-### Tempo de parede
+Generated from this CSV by the Makefile:
 
-[![Comparação do tempo de parede por caso](charts/wall-time.svg)](charts/wall-time.svg)
+### Wall time
 
-### Tempo total de CPU
+[![Native/JVM wall time by case](charts/wall-time.svg)](charts/wall-time.svg)
 
-[![Comparação do tempo total de CPU por caso](charts/cpu-time.svg)](charts/cpu-time.svg)
+### Total CPU
 
-### Pico de memória RSS
+[![Native/JVM CPU by case](charts/cpu-time.svg)](charts/cpu-time.svg)
 
-[![Comparação do pico de memória RSS por caso](charts/memory-rss.svg)](charts/memory-rss.svg)
+### Peak RSS
 
-## Resumo por teste
+[![Native/JVM peak RSS by case](charts/memory-rss.svg)](charts/memory-rss.svg)
 
-`N/J` mostra os valores absolutos nativo/Clojure. O delta é
-`(nativo - Clojure) / Clojure`: negativo favorece o nativo; positivo favorece a JVM.
+## Per-case summary
+
+Generated with `LC_ALL=C benchmarks/render-benchmark-summary.sh`.
+`N/J` denotes Native/JVM; delta is `(Native - JVM) / JVM`.
 
 | Caso | Tempo N/J (s) | Δ tempo | CPU N/J (s) | Δ CPU | RSS N/J (MiB) | Δ RSS |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `01-arrays-and-strings/01-vector-sum.clj` | 0.00 / 0.34 | -100.0% | 0.00 / 0.72 | -100.0% | 1.4 / 95.3 | -98.5% |
-| `01-arrays-and-strings/02-reverse-vector.clj` | 0.03 / 0.34 | -91.2% | 0.02 / 0.74 | -97.3% | 16.0 / 110.1 | -85.5% |
-| `01-arrays-and-strings/03-rotate-left.clj` | 0.03 / 0.35 | -91.4% | 0.02 / 0.82 | -97.6% | 10.4 / 116.4 | -91.1% |
-| `01-arrays-and-strings/04-compact-adjacent.clj` | 0.06 / 0.34 | -82.6% | 0.05 / 0.76 | -93.4% | 16.1 / 116.0 | -86.1% |
-| `01-arrays-and-strings/05-matrix-diagonals.clj` | 0.01 / 0.34 | -97.0% | 0.01 / 0.72 | -98.6% | 1.5 / 95.5 | -98.4% |
-| `01-arrays-and-strings/06-rolling-hash.clj` | 0.00 / 0.34 | -100.0% | 0.00 / 0.74 | -100.0% | 1.5 / 118.2 | -98.8% |
-| `02-linked-lists/01-remove-value.clj` | 0.03 / 0.35 | -91.5% | 0.03 / 0.80 | -96.2% | 4.5 / 116.8 | -96.1% |
-| `02-linked-lists/02-kth-from-end.clj` | 0.02 / 0.34 | -94.1% | 0.02 / 0.74 | -97.3% | 1.5 / 96.1 | -98.5% |
-| `02-linked-lists/03-stable-partition.clj` | 0.04 / 0.40 | -90.0% | 0.04 / 1.01 | -96.0% | 4.6 / 151.0 | -96.9% |
-| `02-linked-lists/04-reversed-digits.clj` | 0.10 / 0.41 | -75.9% | 0.10 / 0.86 | -89.0% | 4.8 / 213.0 | -97.8% |
-| `02-linked-lists/05-palindrome-list.clj` | 0.06 / 0.35 | -82.9% | 0.06 / 0.77 | -92.9% | 4.6 / 115.2 | -96.0% |
-| `02-linked-lists/06-merge-sorted.clj` | 0.02 / 0.35 | -94.3% | 0.02 / 0.79 | -97.5% | 4.4 / 104.7 | -95.8% |
-| `03-stacks-and-queues/01-stack-drain.clj` | 0.03 / 0.35 | -91.5% | 0.03 / 0.77 | -96.8% | 4.6 / 128.1 | -96.4% |
-| `03-stacks-and-queues/02-min-stack.clj` | 0.13 / 0.34 | -61.8% | 0.12 / 0.78 | -84.6% | 16.5 / 116.3 | -85.8% |
-| `03-stacks-and-queues/03-queue-two-stacks.clj` | 0.36 / 0.41 | -9.9% | 0.36 / 0.90 | -59.2% | 14.3 / 202.0 | -92.9% |
-| `03-stacks-and-queues/04-balanced-tokens.clj` | 0.06 / 0.34 | -82.4% | 0.06 / 0.75 | -92.0% | 1.5 / 98.8 | -98.5% |
-| `03-stacks-and-queues/05-monotonic-spans.clj` | 0.01 / 0.33 | -97.0% | 0.01 / 0.73 | -98.6% | 1.4 / 95.7 | -98.5% |
-| `03-stacks-and-queues/06-round-robin.clj` | 0.19 / 0.51 | -62.7% | 0.19 / 1.05 | -81.9% | 4.8 / 322.0 | -98.5% |
-| `04-trees-and-graphs/01-tree-height.clj` | 0.17 / 0.34 | -50.0% | 0.17 / 0.74 | -77.0% | 5.3 / 95.5 | -94.5% |
-| `04-trees-and-graphs/02-bst-search.clj` | 0.04 / 0.34 | -88.2% | 0.04 / 0.74 | -94.6% | 1.4 / 95.9 | -98.5% |
-| `04-trees-and-graphs/03-level-sums.clj` | 0.03 / 0.33 | -90.9% | 0.03 / 0.74 | -95.9% | 1.4 / 95.8 | -98.5% |
-| `04-trees-and-graphs/04-balanced-tree.clj` | 0.11 / 0.35 | -68.6% | 0.10 / 0.78 | -87.1% | 5.3 / 97.6 | -94.6% |
-| `04-trees-and-graphs/05-graph-reachability.clj` | 0.09 / 0.45 | -80.0% | 0.09 / 0.95 | -90.6% | 5.3 / 228.9 | -97.7% |
-| `04-trees-and-graphs/06-connected-components.clj` | 0.13 / 0.44 | -70.5% | 0.13 / 0.95 | -86.3% | 6.5 / 212.4 | -96.9% |
-| `05-bit-manipulation/01-popcount.clj` | 0.22 / 0.45 | -51.1% | 0.22 / 0.88 | -75.0% | 1.4 / 233.0 | -99.4% |
-| `05-bit-manipulation/02-bit-parity.clj` | 0.47 / 0.63 | -25.4% | 0.47 / 1.08 | -56.5% | 1.4 / 364.9 | -99.6% |
-| `05-bit-manipulation/03-hamming-distance.clj` | 0.19 / 0.43 | -56.3% | 0.18 / 0.85 | -78.4% | 1.4 / 232.5 | -99.4% |
-| `05-bit-manipulation/04-reverse-low-bits.clj` | 0.09 / 0.36 | -75.3% | 0.09 / 0.78 | -88.4% | 1.4 / 114.9 | -98.8% |
-| `05-bit-manipulation/05-power-of-two.clj` | 0.49 / 0.40 | +22.5% | 0.48 / 0.82 | -41.5% | 1.4 / 232.2 | -99.4% |
-| `05-bit-manipulation/06-insert-bit-field.clj` | 0.04 / 0.35 | -88.6% | 0.04 / 0.78 | -94.8% | 1.4 / 116.0 | -98.8% |
-| `06-math-and-logic/01-euclidean-gcd.clj` | 0.32 / 0.51 | -37.3% | 0.31 / 0.94 | -66.8% | 1.4 / 364.2 | -99.6% |
-| `06-math-and-logic/02-least-common-multiple.clj` | 0.14 / 0.38 | -63.2% | 0.14 / 0.80 | -82.5% | 1.4 / 161.8 | -99.1% |
-| `06-math-and-logic/03-prime-count.clj` | 0.08 / 0.35 | -77.1% | 0.07 / 0.76 | -90.7% | 1.4 / 108.7 | -98.7% |
-| `06-math-and-logic/04-factorial-trailing-zeros.clj` | 0.04 / 0.40 | -90.0% | 0.04 / 0.80 | -95.0% | 1.4 / 231.7 | -99.4% |
-| `06-math-and-logic/05-integer-square-root.clj` | 0.30 / 0.58 | -48.7% | 0.30 / 1.03 | -71.0% | 1.4 / 498.0 | -99.7% |
-| `06-math-and-logic/06-modular-power.clj` | 0.25 / 0.49 | -49.5% | 0.25 / 0.94 | -73.4% | 1.4 / 366.9 | -99.6% |
-| `07-object-oriented-design/01-point-record.clj` | 0.09 / 0.34 | -73.5% | 0.09 / 0.78 | -88.4% | 58.1 / 111.1 | -47.7% |
-| `07-object-oriented-design/02-shape-protocol.clj` | 0.10 / 0.34 | -70.6% | 0.09 / 0.76 | -88.1% | 59.6 / 110.0 | -45.8% |
-| `07-object-oriented-design/03-payroll-protocol.clj` | 0.07 / 0.34 | -80.9% | 0.06 / 0.76 | -92.1% | 27.5 / 108.6 | -74.7% |
-| `07-object-oriented-design/04-card-records.clj` | 0.21 / 0.34 | -38.2% | 0.20 / 0.77 | -73.4% | 65.9 / 101.7 | -35.2% |
-| `07-object-oriented-design/05-file-tree-protocol.clj` | 0.09 / 0.37 | -75.7% | 0.09 / 0.89 | -89.8% | 45.9 / 128.2 | -64.2% |
-| `07-object-oriented-design/06-record-updates.clj` | 0.42 / 0.35 | +20.0% | 0.42 / 0.80 | -47.2% | 193.8 / 118.4 | +63.7% |
-| `08-recursion-and-dp/01-fibonacci.clj` | 0.18 / 0.35 | -48.6% | 0.18 / 0.76 | -76.3% | 1.4 / 115.0 | -98.8% |
-| `08-recursion-and-dp/02-staircase-ways.clj` | 0.03 / 0.34 | -91.0% | 0.03 / 0.74 | -95.9% | 1.5 / 101.1 | -98.6% |
-| `08-recursion-and-dp/03-grid-paths.clj` | 0.17 / 0.41 | -56.8% | 0.17 / 0.86 | -80.2% | 18.1 / 234.0 | -92.3% |
-| `08-recursion-and-dp/04-coin-change.clj` | 0.28 / 0.51 | -45.1% | 0.28 / 1.01 | -72.9% | 20.4 / 364.9 | -94.4% |
-| `08-recursion-and-dp/05-longest-increasing-subsequence.clj` | 0.13 / 0.35 | -62.9% | 0.13 / 0.81 | -84.0% | 8.3 / 116.4 | -92.9% |
-| `08-recursion-and-dp/06-subset-sum.clj` | 0.19 / 0.45 | -57.8% | 0.18 / 0.90 | -80.0% | 18.1 / 320.1 | -94.3% |
-| `09-sorting-and-searching/01-binary-search.clj` | 0.19 / 0.38 | -49.3% | 0.19 / 0.79 | -75.8% | 1.4 / 128.1 | -98.9% |
-| `09-sorting-and-searching/02-insertion-sort.clj` | 0.04 / 0.38 | -89.3% | 0.04 / 0.92 | -95.6% | 4.6 / 124.7 | -96.3% |
-| `09-sorting-and-searching/03-bubble-sort-vector.clj` | 0.13 / 0.37 | -64.9% | 0.12 / 0.81 | -84.6% | 18.3 / 162.1 | -88.7% |
-| `09-sorting-and-searching/04-merge-sorted-vectors.clj` | 0.07 / 0.38 | -82.7% | 0.06 / 0.88 | -93.2% | 15.5 / 120.5 | -87.1% |
-| `09-sorting-and-searching/05-rotated-search.clj` | 0.16 / 0.37 | -56.8% | 0.16 / 0.78 | -79.5% | 1.4 / 116.3 | -98.8% |
-| `09-sorting-and-searching/06-frequency-table.clj` | 0.10 / 0.38 | -73.7% | 0.10 / 0.84 | -88.1% | 9.0 / 117.6 | -92.3% |
-| `10-moderate-problems/01-maximum-subarray.clj` | 0.37 / 0.34 | +10.4% | 0.37 / 0.73 | -49.3% | 5.3 / 96.9 | -94.6% |
-| `10-moderate-problems/02-pair-sum-count.clj` | 0.13 / 0.34 | -62.3% | 0.12 / 0.77 | -84.4% | 1.4 / 95.9 | -98.5% |
-| `10-moderate-problems/03-mastermind-score.clj` | 0.20 / 0.40 | -50.0% | 0.20 / 0.93 | -78.5% | 5.9 / 128.9 | -95.4% |
-| `10-moderate-problems/04-peak-population.clj` | 0.24 / 0.37 | -35.1% | 0.23 / 0.82 | -72.0% | 6.0 / 115.9 | -94.8% |
-| `10-moderate-problems/05-arithmetic-swap.clj` | 0.04 / 0.36 | -88.9% | 0.04 / 0.77 | -94.8% | 1.4 / 168.6 | -99.2% |
-| `10-moderate-problems/06-board-lengths.clj` | 0.22 / 0.51 | -56.9% | 0.22 / 1.02 | -78.5% | 8.0 / 284.0 | -97.2% |
-## Como ler a comparação
+| `01-arrays-and-strings/01-vector-sum.clj` | 0.00 / 0.35 | -100.0% | 0.00 / 0.73 | -100.0% | 1.6 / 98.7 | -98.4% |
+| `01-arrays-and-strings/02-reverse-vector.clj` | 0.02 / 0.35 | -94.3% | 0.01 / 0.75 | -98.7% | 16.2 / 109.5 | -85.2% |
+| `01-arrays-and-strings/03-rotate-left.clj` | 0.02 / 0.36 | -94.4% | 0.01 / 0.84 | -98.8% | 10.5 / 120.3 | -91.3% |
+| `01-arrays-and-strings/04-compact-adjacent.clj` | 0.04 / 0.36 | -90.3% | 0.03 / 0.76 | -96.1% | 16.2 / 115.7 | -86.0% |
+| `01-arrays-and-strings/05-matrix-diagonals.clj` | 0.01 / 0.34 | -97.1% | 0.01 / 0.76 | -98.7% | 1.8 / 94.8 | -98.2% |
+| `01-arrays-and-strings/06-rolling-hash.clj` | 0.00 / 0.35 | -100.0% | 0.00 / 0.75 | -100.0% | 1.6 / 113.4 | -98.6% |
+| `02-linked-lists/01-remove-value.clj` | 0.02 / 0.37 | -94.6% | 0.01 / 0.81 | -98.8% | 4.7 / 120.1 | -96.1% |
+| `02-linked-lists/02-kth-from-end.clj` | 0.01 / 0.34 | -97.1% | 0.01 / 0.76 | -98.7% | 1.6 / 94.8 | -98.3% |
+| `02-linked-lists/03-stable-partition.clj` | 0.02 / 0.41 | -95.1% | 0.02 / 0.96 | -97.9% | 4.8 / 135.4 | -96.5% |
+| `02-linked-lists/04-reversed-digits.clj` | 0.06 / 0.43 | -86.2% | 0.06 / 0.91 | -93.4% | 5.0 / 212.9 | -97.7% |
+| `02-linked-lists/05-palindrome-list.clj` | 0.03 / 0.37 | -91.9% | 0.03 / 0.79 | -96.2% | 4.8 / 114.3 | -95.8% |
+| `02-linked-lists/06-merge-sorted.clj` | 0.01 / 0.37 | -97.3% | 0.01 / 0.82 | -98.8% | 4.7 / 104.4 | -95.5% |
+| `03-stacks-and-queues/01-stack-drain.clj` | 0.01 / 0.37 | -95.9% | 0.01 / 0.78 | -98.7% | 4.6 / 126.5 | -96.3% |
+| `03-stacks-and-queues/02-min-stack.clj` | 0.10 / 0.35 | -71.8% | 0.09 / 0.79 | -88.5% | 16.4 / 116.4 | -85.9% |
+| `03-stacks-and-queues/03-queue-two-stacks.clj` | 0.29 / 0.43 | -31.4% | 0.28 / 0.89 | -68.0% | 14.4 / 201.3 | -92.8% |
+| `03-stacks-and-queues/04-balanced-tokens.clj` | 0.03 / 0.37 | -91.9% | 0.03 / 0.76 | -96.1% | 1.5 / 100.4 | -98.5% |
+| `03-stacks-and-queues/05-monotonic-spans.clj` | 0.01 / 0.34 | -97.1% | 0.01 / 0.78 | -98.7% | 1.6 / 97.7 | -98.4% |
+| `03-stacks-and-queues/06-round-robin.clj` | 0.12 / 0.51 | -76.5% | 0.12 / 1.01 | -88.2% | 5.0 / 321.7 | -98.5% |
+| `04-trees-and-graphs/01-tree-height.clj` | 0.12 / 0.35 | -67.1% | 0.11 / 0.76 | -85.4% | 5.3 / 97.5 | -94.5% |
+| `04-trees-and-graphs/02-bst-search.clj` | 0.02 / 0.35 | -94.3% | 0.02 / 0.73 | -97.3% | 1.5 / 93.6 | -98.4% |
+| `04-trees-and-graphs/03-level-sums.clj` | 0.02 / 0.34 | -94.1% | 0.02 / 0.76 | -97.4% | 1.5 / 94.6 | -98.4% |
+| `04-trees-and-graphs/04-balanced-tree.clj` | 0.07 / 0.35 | -80.3% | 0.06 / 0.81 | -92.5% | 5.4 / 100.1 | -94.6% |
+| `04-trees-and-graphs/05-graph-reachability.clj` | 0.05 / 0.47 | -89.2% | 0.04 / 0.98 | -95.9% | 5.4 / 233.2 | -97.7% |
+| `04-trees-and-graphs/06-connected-components.clj` | 0.06 / 0.46 | -86.8% | 0.06 / 0.98 | -94.4% | 6.8 / 216.2 | -96.8% |
+| `05-bit-manipulation/01-popcount.clj` | 0.13 / 0.48 | -72.9% | 0.13 / 0.92 | -85.9% | 1.6 / 235.2 | -99.3% |
+| `05-bit-manipulation/02-bit-parity.clj` | 0.30 / 0.67 | -54.9% | 0.30 / 1.10 | -72.9% | 1.5 / 363.1 | -99.6% |
+| `05-bit-manipulation/03-hamming-distance.clj` | 0.11 / 0.45 | -75.6% | 0.11 / 0.90 | -87.7% | 1.5 / 236.0 | -99.4% |
+| `05-bit-manipulation/04-reverse-low-bits.clj` | 0.05 / 0.37 | -86.5% | 0.05 / 0.80 | -93.7% | 1.5 / 115.2 | -98.7% |
+| `05-bit-manipulation/05-power-of-two.clj` | 0.28 / 0.42 | -34.5% | 0.27 / 0.85 | -68.4% | 1.5 / 231.2 | -99.3% |
+| `05-bit-manipulation/06-insert-bit-field.clj` | 0.02 / 0.36 | -94.4% | 0.02 / 0.81 | -97.5% | 1.5 / 115.6 | -98.7% |
+| `06-math-and-logic/01-euclidean-gcd.clj` | 0.15 / 0.52 | -71.2% | 0.15 / 0.94 | -84.1% | 1.5 / 361.5 | -99.6% |
+| `06-math-and-logic/02-least-common-multiple.clj` | 0.07 / 0.41 | -83.1% | 0.07 / 0.83 | -91.6% | 1.5 / 160.2 | -99.0% |
+| `06-math-and-logic/03-prime-count.clj` | 0.04 / 0.36 | -88.9% | 0.04 / 0.79 | -94.9% | 1.5 / 110.6 | -98.6% |
+| `06-math-and-logic/04-factorial-trailing-zeros.clj` | 0.04 / 0.41 | -90.4% | 0.04 / 0.83 | -95.2% | 1.5 / 231.5 | -99.3% |
+| `06-math-and-logic/05-integer-square-root.clj` | 0.19 / 0.61 | -68.9% | 0.18 / 1.06 | -83.0% | 1.5 / 488.6 | -99.7% |
+| `06-math-and-logic/06-modular-power.clj` | 0.13 / 0.51 | -74.5% | 0.13 / 0.95 | -86.4% | 1.5 / 363.0 | -99.6% |
+| `07-object-oriented-design/01-point-record.clj` | 0.06 / 0.35 | -82.9% | 0.05 / 0.75 | -93.3% | 58.3 / 106.8 | -45.4% |
+| `07-object-oriented-design/02-shape-protocol.clj` | 0.07 / 0.35 | -80.0% | 0.06 / 0.76 | -92.1% | 59.8 / 109.5 | -45.4% |
+| `07-object-oriented-design/03-payroll-protocol.clj` | 0.04 / 0.36 | -88.9% | 0.04 / 0.79 | -94.9% | 27.6 / 112.1 | -75.4% |
+| `07-object-oriented-design/04-card-records.clj` | 0.13 / 0.35 | -62.9% | 0.12 / 0.77 | -83.8% | 66.0 / 100.9 | -34.6% |
+| `07-object-oriented-design/05-file-tree-protocol.clj` | 0.06 / 0.39 | -84.4% | 0.06 / 0.91 | -93.4% | 46.2 / 127.5 | -63.7% |
+| `07-object-oriented-design/06-record-updates.clj` | 0.24 / 0.35 | -30.0% | 0.24 / 0.79 | -69.6% | 194.1 / 116.0 | +67.3% |
+| `08-recursion-and-dp/01-fibonacci.clj` | 0.08 / 0.37 | -78.4% | 0.08 / 0.80 | -90.0% | 1.5 / 120.9 | -98.7% |
+| `08-recursion-and-dp/02-staircase-ways.clj` | 0.02 / 0.34 | -94.1% | 0.02 / 0.72 | -97.2% | 1.6 / 98.9 | -98.3% |
+| `08-recursion-and-dp/03-grid-paths.clj` | 0.12 / 0.42 | -70.2% | 0.12 / 0.84 | -86.3% | 18.2 / 230.5 | -92.1% |
+| `08-recursion-and-dp/04-coin-change.clj` | 0.24 / 0.51 | -52.5% | 0.23 / 1.01 | -77.3% | 20.6 / 367.2 | -94.4% |
+| `08-recursion-and-dp/05-longest-increasing-subsequence.clj` | 0.09 / 0.37 | -77.0% | 0.08 / 0.83 | -90.4% | 8.3 / 116.0 | -92.9% |
+| `08-recursion-and-dp/06-subset-sum.clj` | 0.15 / 0.47 | -66.7% | 0.14 / 0.90 | -83.9% | 18.3 / 319.6 | -94.3% |
+| `09-sorting-and-searching/01-binary-search.clj` | 0.10 / 0.40 | -73.4% | 0.10 / 0.81 | -87.7% | 1.5 / 127.0 | -98.8% |
+| `09-sorting-and-searching/02-insertion-sort.clj` | 0.03 / 0.39 | -92.2% | 0.03 / 0.95 | -96.9% | 4.6 / 125.7 | -96.3% |
+| `09-sorting-and-searching/03-bubble-sort-vector.clj` | 0.10 / 0.38 | -73.3% | 0.09 / 0.79 | -88.6% | 18.4 / 159.6 | -88.5% |
+| `09-sorting-and-searching/04-merge-sorted-vectors.clj` | 0.04 / 0.38 | -88.2% | 0.04 / 0.89 | -96.0% | 15.6 / 122.8 | -87.3% |
+| `09-sorting-and-searching/05-rotated-search.clj` | 0.09 / 0.39 | -76.6% | 0.09 / 0.80 | -88.7% | 1.6 / 118.7 | -98.7% |
+| `09-sorting-and-searching/06-frequency-table.clj` | 0.04 / 0.39 | -89.7% | 0.04 / 0.88 | -95.5% | 9.3 / 116.9 | -92.1% |
+| `10-moderate-problems/01-maximum-subarray.clj` | 0.24 / 0.34 | -30.4% | 0.24 / 0.74 | -67.6% | 5.4 / 100.3 | -94.6% |
+| `10-moderate-problems/02-pair-sum-count.clj` | 0.07 / 0.35 | -80.3% | 0.07 / 0.76 | -90.8% | 1.5 / 98.1 | -98.4% |
+| `10-moderate-problems/03-mastermind-score.clj` | 0.09 / 0.41 | -78.3% | 0.09 / 0.94 | -90.5% | 6.1 / 128.0 | -95.3% |
+| `10-moderate-problems/04-peak-population.clj` | 0.19 / 0.38 | -50.0% | 0.18 / 0.83 | -77.8% | 6.2 / 114.0 | -94.6% |
+| `10-moderate-problems/05-arithmetic-swap.clj` | 0.03 / 0.37 | -91.9% | 0.03 / 0.76 | -96.1% | 1.7 / 169.3 | -99.0% |
+| `10-moderate-problems/06-board-lengths.clj` | 0.11 / 0.52 | -78.8% | 0.11 / 1.03 | -89.3% | 8.3 / 287.3 | -97.1% |
 
-- `wall_speedup_vs_clojure` é tempo Clojure dividido pelo tempo nativo.
-- `cpu_speedup_vs_clojure` é CPU Clojure dividida pela CPU nativa.
-- `rss_ratio_clojure_over_native` é RSS Clojure dividido pelo RSS nativo.
-- Nas três colunas, valores maiores que `1` favorecem o nativo; valores menores que `1`
-  favorecem Clojure/JVM.
+## Historical experiments
 
-Os dois caminhos foram compilados antes de suas respectivas execuções medidas: o
-binário pelo `clojure-compiler` e o namespace JVM por AOT. Os custos aparecem
-separadamente em
-`native_compile_wall_ms` e `clojure_compile_wall_ms`.
+These separately dated experiments retain their original measurements and inputs.
+They were not rerun by this Native/JVM publication.
 
-Os valores são uma fotografia desta máquina; frequência dinâmica, carga do sistema,
-toolchain, JIT e sistema operacional afetam o resultado. Para conclusões estatísticas,
-repita as medições no mesmo ambiente e compare distribuições, não apenas uma execução.
-
-O compilador release foi reconstruído antes das medições no commit `a1ecebd`.
-
-## Validação do fast path de multiplicação
+### Validação do fast path de multiplicação
 
 Comparação do baseline `18f58cc` com o commit candidato
 `ADR-0006: fast path de fixnum para *`, ambos construídos em release e executados com

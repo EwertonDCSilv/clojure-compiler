@@ -14,6 +14,12 @@ The scope includes all ten Rust crates, the native C runtime,
 generators, and tests. This initiative does not change behavior, APIs, names, or
 architecture.
 
+This plan retains its original ten-crate, 26-function inventory and dated completion
+baseline below. At the 2026-11-28 audit, the workspace has eleven crates (including
+`clojure-ir`) and 30 compiled-core functions. Current architecture, support and
+validation results are indexed in [the snapshot](../docs/SNAPSHOT.md); the historical
+counts below do not describe the current workspace.
+
 ## Documentation standard
 
 - Add `//!` documentation to every crate, module, and executable. Describe its

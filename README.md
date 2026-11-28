@@ -12,9 +12,9 @@ runtime. The repository is named `clojure-compiler`; its command-line binary is
 > Experimental project under active development. It implements a documented subset of
 > Clojure and is not production-ready.
 
-> Documented snapshot and benchmark compiler:
-> [`HEAD 424ba20`](https://github.com/EwertonDCSilv/clojure-compiler/commit/424ba20e88fd91a641675e4d9d9bf111c63fc164)
-> (2026-07-28).
+> Audited implementation snapshot:
+> [`HEAD 73f6dd4`](https://github.com/EwertonDCSilv/clojure-compiler/commit/73f6dd4c485f204a7d9ad18324b5f07787e4d89a)
+> (2026-11-28).
 > See the [snapshot policy and current measurements](docs/SNAPSHOT.md).
 
 ## Overview
@@ -39,6 +39,7 @@ compatibility boundaries, implementation plans, and architectural decisions live
 | [`CHANGELOG.md`](CHANGELOG.md) | Unreleased work and published release history |
 | [`specs/conformance/README.md`](specs/conformance/README.md) | Executable A–E compatibility contract |
 | [`specs/PEDESTAL_NATIVE_CONNECTOR_SPEC.md`](specs/PEDESTAL_NATIVE_CONNECTOR_SPEC.md) | Planned native HTTP connector and Pedestal-compatible subset |
+| [`ROADMAP_PEDESTAL.md`](ROADMAP_PEDESTAL.md) | Original Pedestal namespaces → native connector; delivered slice and planned work |
 | [`benchmarks/README.md`](benchmarks/README.md) | Catalog and methodology for 98 Native × JVM performance workloads |
 
 ## Current capabilities
@@ -64,20 +65,26 @@ compatibility boundaries, implementation plans, and architectural decisions live
   interprocedural linear-parameter pattern.
 - Immediate-only constant vector literals are built once per compiled site, cached, and
   kept as permanent GC roots instead of being reconstructed on every evaluation.
-- Records and protocol dispatch through `defrecord`, `defprotocol`, and `extend-type`.
+- Records and protocol dispatch through `defrecord`, `defprotocol`, `extend-type`,
+  and top-level `extend-protocol`, including literal `nil` targets. Protocol
+  implementations currently require single-arity methods with simple parameters.
 - Native `throw` and `try`/`catch`/`finally`, including nested unwind and GC-safe
   lexical captures.
 - Value-based multimethod dispatch through `defmulti` and `defmethod`, with `:default`
   fallback.
-- A compiled 26-function `clojure.core` subset including `map`, `filter`, `reduce`,
+- A compiled 30-function `clojure.core` subset including `map`, `filter`, `reduce`,
   `range`, `into`, `mapv`, `take`, `drop`, and `comp`.
 - Precise, non-moving, single-threaded mark-sweep GC with generated shadow-stack roots.
 - Direct root-stack loads/stores in generated code, removing root helper calls from hot
   paths.
 - The C runtime is split into subsystem files for maintenance while remaining one
   translation unit with the same ABI.
-- An initial in-memory native HTTP/Pedestal slice: strict HTTP/1.x parsing, response
-  serialization, deterministic routing, and synchronous interceptor execution.
+- Native `cljn.pedestal.*` HTTP server with deterministic routing, synchronous
+  interceptors, strict HTTP/1.x parsing, response serialization and lifecycle tests.
+- The unchanged upstream Pedestal `io.pedestal.service.protocols` namespace compiles
+  and executes its nil extension normally and under GC stress. The full upstream
+  application and native connector integration remain planned in
+  [`ROADMAP_PEDESTAL.md`](ROADMAP_PEDESTAL.md).
 
 For detailed implementation status, see [`specs/README.md`](specs/README.md). The
 optimization roadmap and its decision record are in
@@ -92,7 +99,8 @@ only the conformance cases marked `active` are implemented today.
 
 ## Requirements
 
-- Rust 1.74 or newer and Cargo.
+- Rust and Cargo compatible with Cargo.lock (Cranelift requires Rust 1.94;
+  this snapshot was validated with Rust 1.97.1).
 - GNU Make.
 - A C compiler available as `cc`, or through the `CC` environment variable.
 - GNU `time` at `/usr/bin/time` for benchmarks.
@@ -189,8 +197,9 @@ install `clj-kondo` and expose it on `PATH` or through `CLJ_KONDO_BIN`. Delibera
 invalid conformance fixtures are excluded, while both bootstrap cores, examples,
 algorithm benchmarks, and the JVM oracle are checked with warnings treated as errors.
 
-The executable compatibility matrix currently contains 460 cataloged cases across
-levels A–E. Its live active/xfail counts are produced by `make compatibility`. Levels D
+The executable compatibility matrix currently contains 532 cases across levels A–E:
+389 active, 44 expected failures, and 99 pending. Counts are verified by
+`make compatibility`. Levels D
 and E now
 include executable pure-library and standalone-application slices in addition to
 concrete expected gaps and project inventory, including a Pedestal Hello World HTTP API
@@ -203,7 +212,7 @@ offline without a JVM, checks fixture integrity, and writes reports to
 Reader syntax progress uses a separate frozen Clojure 1.12.5 denominator, so missing
 syntax cannot disappear merely because no fixture exists. The initial catalog has 46
 capabilities and 129 applicable normal/boundary/error scenarios: 38.76% have active
-native evidence and 24.81% have strict equal-JVM evidence.
+native evidence and 24.03% have strict equal-JVM evidence.
 
 ```bash
 make reader-syntax-coverage
@@ -242,22 +251,28 @@ make benchmarks-cracking CRACKING_ARGS="--chapter 08 --scale 10"
   deterministic Native × JVM workloads. The broader 114-solution support inventory is
   tracked separately by the conformance suite.
 
-Reference snapshots are pinned in each suite report. All three suites use compiler
-`424ba20`; Cracking and Cormen run at scale 25×, while Exercism uses upstream snapshot
-`4a4c4fd` at scale 5×:
+The published Native × JVM reference uses compiler `73f6dd4`, measured on
+2026-11-28 at scale 25× with per-case medians from ten complete rounds. Exercism
+pins upstream revision `4a4c4fd`.
 
 | Suite | Native/JVM wall | Native/JVM CPU | Native/JVM median RSS |
 | --- | ---: | ---: | ---: |
-| Cracking | 8.05 / 23.02 s | 7.91 / 47.35 s | 4.6 / 114.8 MiB |
-| Cormen/CLRS | 27.23 / 16.95 s | 27.09 / 32.08 s | 13.2 / 270.8 MiB |
-| Exercism (scale 5×) | 7.15 / 4.43 s | 7.12 / 8.44 s | 8.1 / 244.2 MiB |
+| Cracking | 5.10 / 23.99 s | 4.90 / 50.56 s | 4.7 / 119.4 MiB |
+| Cormen/CLRS | 23.41 / 17.32 s | 23.19 / 32.64 s | 13.4 / 271.4 MiB |
+| Exercism | 18.72 / 8.68 s | 18.66 / 12.65 s | 7.8 / 429.1 MiB |
 
-All 98 benchmark cases have matching native/JVM checksums. The Cormen native run uses
-15.6% less aggregate CPU than the JVM, although its aggregate wall time is still
-higher. Its native wall total is 9.4% below the preceding single-run snapshot; paired
-repetitions remain necessary before attributing that change to the compiler. In the
-external corpus, 10 of 114 complete upstream solutions currently build;
-the other 104 have a versioned first-blocker classification.
+All 98 Native/JVM checksums match. These results were freshly measured with
+`make benchmark-page-refresh`: ten complete
+rounds, 980 validated Native/JVM comparisons, regenerated data and all 18 SVGs.
+[Measurement provenance](benchmarks/results/native-jvm-metadata.json) records input,
+compiler and raw-sample hashes.
+
+The [2026-11-28 paired native comparison](benchmarks/cormen/results/issue-196/README.md)
+compares master `6568db6` with integrated branch `da33eff`: 30 Cormen cases,
+seven alternating pairs, scale 25, 420 valid samples. Paired wall/CPU ratios are
+0.9794/0.9793, with 95% intervals including equality; no global improvement or
+confirmed case/chapter regression is established. The optimization promotion gate
+reports **NOT PROMOTED**. This comparison does not replace the Native × JVM reference.
 
 ## Project layout
 
@@ -267,6 +282,7 @@ the other 104 have a versioned first-blocker classification.
 | `src/compiler/clojure-reader` | Reader and parser |
 | `src/compiler/clojure-interp` | Bootstrap interpreter |
 | `src/compiler/clojure-analyzer` | Analysis, macro expansion, closures, records, and protocols |
+| `src/compiler/clojure-ir` | Optional verified scalar optimization IR |
 | `src/compiler/clojure-codegen` | Cranelift code generation and embedded C runtime |
 | `src/compiler/clojure-native-cli` | `read`, `eval`, `run`, and `build` commands |
 | `src/compiler/clojure-test-support` | Conformance runner, schema, oracle, and reports |
@@ -283,8 +299,9 @@ the other 104 have a versioned first-blocker classification.
 - User-defined macros, lazy/infinite sequences, dynamic namespace loading, and general
   dependency resolution are not available on the native path. Static local multi-file
   source loading is supported.
-- Exception catches are currently catch-all: typed catch hierarchies, multiple catch
-  clauses, `ex-info`, and conversion of fatal runtime faults into catchable values
+- Compiled `ex-info`, `ex-data` and `ex-message` use native tagged maps rather
+  than JVM exception objects. Exception catches are currently catch-all: typed catch hierarchies, multiple catch
+  clauses, and conversion of general fatal runtime faults into catchable values
   remain incomplete.
 - Multimethod dispatch requires an explicit function and supports equality plus
   `:default`; hierarchy dispatch through `derive`/`isa?` is not implemented.

@@ -11,7 +11,9 @@ compiler's current behavior by compatibility levels A–E from
 [`COMPATIBILITY_SPEC.md`](../COMPATIBILITY_SPEC.md). Classification follows the code
 that is executable today, rather than aspirational scope documents.
 
-Current inventory: **461 cases** — 319 active, 110 expected failures, and 32 pending.
+Current inventory: **532 cases** — 389 active, 44 expected failures, and 99 pending.
+Issue #196 adds native protocol-extension contracts and normal/GC-stress execution
+of the unchanged upstream Pedestal `service.protocols` source.
 The I/O inventory remains intentionally incremental. Output, flushing, dynamic
 redirection, `slurp`/`spit`, `read-string`, string-backed streams, and the first
 compiled `cljn.io` path/filesystem wrappers have active coverage; the remaining
