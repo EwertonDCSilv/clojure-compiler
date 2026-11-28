@@ -8,6 +8,17 @@ tags.
 
 ## [Unreleased]
 
+### Added
+
+- Reference the three local compiler/assembly books from shared agent rules and
+  skills, with task-specific consultation, checked chapter citations, and explicit
+  limits for missing Git-ignored PDFs and platform-specific assumptions.
+- Share repository-local rules and five skills for Codex, Claude, Cursor, and
+  GitHub Copilot, adapting the `templates-clinicos` instruction pattern to compiler
+  TDD, GC/ABI safety, documentation, performance, and dependency updates. Keep
+  `AGENTS.md` as the common entry point and expose the same skill sources through
+  relative Codex discovery symlinks.
+
 ### Fixed
 - `benchmarks/cracking/run.sh` and `benchmarks/cracking/compare-clojure.sh` (shared
   by `benchmarks/cormen/` and `benchmarks/exercism/` via `exec`): pin `LC_ALL=C` so

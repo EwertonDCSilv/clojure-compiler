@@ -3,6 +3,79 @@
 These instructions apply to every AI-assisted change in this repository. Treat the
 linked specifications as requirements, not optional background reading.
 
+## Shared agent configuration
+
+Codex reads this file directly. Claude imports it through `CLAUDE.md`; Cursor and
+GitHub Copilot use their repository instruction adapters. Keep common policy here
+and in the linked rules, rather than maintaining separate policies for each tool.
+
+Before editing or reviewing, read the rules relevant to the affected paths and task:
+
+| Task or paths | Rule |
+| --- | --- |
+| Compiler crates, stdlib, CLI, or module boundaries | [Project structure](.claude/rules/project-structure.md) |
+| Behavior changes, tests, or conformance fixtures | [TDD and conformance](.claude/rules/tdd-and-conformance.md) |
+| Codegen, runtime, rooting, exceptions, or native I/O | [Runtime safety](.claude/rules/runtime-safety.md) |
+| Documentation, comments, Rust APIs, C ABI, or Clojure docstrings | [Documentation](.claude/rules/documentation.md) |
+| Optimizations, generated code, or benchmark results | [Performance](.claude/rules/performance.md) |
+| Cargo dependencies, tool versions, Actions, or pinned external sources | [Dependency updates](.claude/rules/dependency-updates.md) |
+| Validation, commits, issues, or pull requests | [Validation and delivery](.claude/rules/validation-and-delivery.md) |
+
+Reusable skills live in `.claude/skills/`. `.agents/skills/` contains relative
+symlinks to the same skill directories for Codex discovery. Cursor and Copilot can
+also discover these repository skill locations. Read the applicable `SKILL.md`
+before following its workflow; skill discovery does not replace mandatory rules.
+
+| Skill | Use when |
+| --- | --- |
+| [compiler-tdd](.claude/skills/compiler-tdd/SKILL.md) | Implementing or fixing compiler, runtime, CLI, or stdlib behavior |
+| [runtime-gc-safety](.claude/skills/runtime-gc-safety/SKILL.md) | Changing roots, allocation, ABI, unwinding, or native resource ownership |
+| [compiler-documentation](.claude/skills/compiler-documentation/SKILL.md) | Writing or reviewing technical contracts and docstrings |
+| [compiler-performance](.claude/skills/compiler-performance/SKILL.md) | Evaluating optimizations or generated-code performance |
+| [dependency-updates](.claude/skills/dependency-updates/SKILL.md) | Updating dependencies, toolchain pins, or external corpus versions |
+
+## General working rules
+
+- Inspect the owning code, callers, tests, and applicable specification before
+  choosing a solution. Keep the smallest complete change and reuse existing code.
+- Preserve unrelated tracked and untracked work. Do not reset, clean, or rewrite
+  another contributor's changes to simplify the task.
+- Keep compiler semantics in the owning pipeline layer. Do not introduce
+  application-specific shortcuts into the reader, analyzer, or codegen.
+- Treat code and executable fixtures as evidence; issue state, README counts, and
+  accepted ADRs alone do not prove that a capability is implemented.
+- Communicate in the user's language. Report the result, actual checks, remaining
+  limitations, and any baseline failure without claiming unexecuted validation.
+- Continue work within the authorized scope. Ask for missing information only when it
+  affects a necessary decision; do not request the same authorization repeatedly.
+- Keep configuration repository-local. Do not change global agent settings, models,
+  credentials, or permission policies as part of routine project work.
+
+## Book references
+
+Use the following books as technical references for implementation and review.
+Before choosing a non-trivial compiler algorithm or explaining generated machine
+code, consult the relevant sections when the local PDF is available. Read only the
+material needed for the task, rather than loading complete books into context.
+
+| Reference | Local PDF | Apply to |
+| --- | --- | --- |
+| *Engineering a Compiler*, Keith D. Cooper and Linda Torczon, second edition | [PDF](<books/Engineering a Compiler.pdf>) | Frontend design, intermediate representations, control/data-flow analysis, instruction selection, scheduling, and register allocation |
+| *Writing a C Compiler*, Nora Sandler (2024) | [PDF](<books/Sandler Nora - Writing a C Compiler - 2024.pdf>) | Incremental compiler construction, parsing, semantic analysis, lowering, function calls, and optimization |
+| *Modern X86 Assembly Language Programming*, Kusswurm | [PDF](books/Modern-X86-Assembly-Language-Programming_-32-bit-64-bit-SSE-and-AVX-Kusswurm-2014_compressed.pdf) | x86/x86-64 instructions, addressing, registers, SIMD, and assembly-level performance investigation |
+
+- Cite the title and consulted chapter or section when a book informs a design,
+  review finding, or technical explanation. Include page numbers only after checking
+  the local edition; do not invent citations or claim unread material was consulted.
+- Adapt the principles to Clojure semantics, Cranelift, the host ABI, and this
+  runtime's GC model. Do not copy C semantics, platform-specific calling conventions,
+  or historical processor performance assumptions without verification.
+- Books supplement the repository specifications and ADRs. They do not override
+  project contracts, active fixtures, TDD, or measured correctness/performance gates.
+- `books/` is a local, Git-ignored library. If a PDF is absent, disclose that limit
+  when relevant and proceed using the available project references; do not download,
+  redistribute, or add the PDFs to version control as part of a coding task.
+
 ## Required references
 
 Before editing code, tests, fixtures, or technical documentation, read:
