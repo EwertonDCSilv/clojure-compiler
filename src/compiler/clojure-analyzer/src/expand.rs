@@ -3,8 +3,9 @@
 //! AOT compilation does not execute a general macro interpreter. This module
 //! expands the supported `clojure.core` macros (`when`, `when-not`, `if-not`,
 //! `cond`, `and`, `or`, `->`, `->>`, and `doto`) into forms handled directly by
-//! semantic analysis. Special forms, `let`, and `defn` remain intact, and quoted
-//! data is never traversed.
+//! semantic analysis. Top-level `extend-protocol` becomes ordered `extend-type`
+//! declarations. Special forms, `let`, and `defn` remain intact, and quoted data
+//! is never traversed.
 //!
 //! Expansion mirrors the bootstrap interpreter without creating a dependency on
 //! it. Generated symbols use a deterministic per-call counter.
@@ -19,7 +20,61 @@ use clojure_syntax::{Form, SForm};
 /// appropriate source diagnostic.
 pub fn expand_all(forms: &[SForm]) -> Vec<SForm> {
     let mut ex = Expander { g: 0 };
-    forms.iter().cloned().map(|f| ex.expand(f)).collect()
+    forms
+        .iter()
+        .flat_map(|form| expand_protocol(form).unwrap_or_else(|| vec![form.clone()]))
+        .map(|form| ex.expand(form))
+        .collect()
+}
+
+/// Desugars a top-level protocol extension without crossing expression boundaries.
+///
+/// Targets and method forms retain their original spans. Validate every target
+/// before returning any declarations so malformed tails cannot be discarded.
+/// Only the existing single-arity, simple-parameter method subset is supported.
+fn expand_protocol(form: &SForm) -> Option<Vec<SForm>> {
+    let Form::List(items) = &form.node else {
+        return None;
+    };
+    if !matches!(items.first()?.node.strip_meta(), Form::Symbol(n) if n.ns.is_none() && n.name == "extend-protocol")
+    {
+        return None;
+    }
+    let protocol = items.get(1)?;
+    if !matches!(protocol.node.strip_meta(), Form::Symbol(_)) {
+        return None;
+    }
+    let mut output = Vec::new();
+    let mut index = 2;
+    while let Some(target) = items.get(index) {
+        if !matches!(target.node.strip_meta(), Form::Nil | Form::Symbol(_)) {
+            return None;
+        }
+        let mut declaration = vec![
+            Spanned::new(Form::sym("extend-type"), form.span),
+            target.clone(),
+            protocol.clone(),
+        ];
+        index += 1;
+        while let Some(method) = items.get(index) {
+            let Form::List(parts) = method.node.strip_meta() else {
+                break;
+            };
+            if !matches!(parts.first()?.node.strip_meta(), Form::Symbol(n) if n.ns.is_none()) {
+                return None;
+            }
+            let Form::Vector(params) = parts.get(1)?.node.strip_meta() else {
+                return None;
+            };
+            if !params.iter().all(|p| matches!(p.node.strip_meta(), Form::Symbol(n) if n.ns.is_none() && n.name != "&")) {
+                return None;
+            }
+            declaration.push(method.clone());
+            index += 1;
+        }
+        output.push(Spanned::new(Form::List(declaration), form.span));
+    }
+    Some(output)
 }
 
 struct Expander {

@@ -1,0 +1,70 @@
+# Pedestal upstream → native HTTP
+
+Target: compile selected original Pedestal **0.8.2-beta-10** namespaces and run
+them through a native connector, without a JVM in the application executable.
+Tracking: [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
+
+## Baseline — 2026-11-28
+
+- Native `cljn.pedestal.*` already serves HTTP; it does not compile upstream Pedestal.
+- Native verification: 385 active passed, 44 expected failures, 99 pending.
+- `GET /greet`, 404, and SIGTERM shutdown pass normally and under GC stress.
+- Upstream `service.protocols` reads successfully but fails on `extend-protocol`.
+- Other first blockers: syntax-quote (`connector`), regex (`interceptor`/`route`),
+  and apostrophes inside symbols (`interceptor.chain`).
+
+## Delivery sequence
+
+| Step | Delivery and exit gate | Tracking | Status |
+| --- | --- | --- | --- |
+| 1 | Compile unchanged `io.pedestal.service.protocols`; execute its nil extension offline, normally and under GC stress | [#196](https://github.com/EwertonDCSilv/clojure-compiler/issues/196), 8 SP | Implemented locally; awaiting review |
+| 2 | Pin the selected upstream dependency graph, hashes and first-blocker report; accept a superseding ADR before changing P2/P3 compatibility contracts | #8; register scoped tasks | Planned |
+| 3 | Read required syntax with source spans and JVM differential evidence | #74 → #70 → #10/#11; #13 | Planned |
+| 4 | Compile user macros, destructuring and the core functions exercised by the corpus | Register one task per capability | Planned |
+| 5 | Execute original interceptor namespaces with explicit native dependency contracts and differential chain tests | #42/#44/#45/#64; register implementation slices | Planned |
+| 6 | Compile original routing/connector namespaces; connect their protocol to native HTTP using Ring maps and native streams | Register adapter and integration tasks | Planned |
+| 7 | Pass real HTTP 200/404/405/500, timeout/disconnect, restart, shutdown and resource-leak contracts | #66 is delivered; register remaining hardening tasks | Planned |
+| 8 | Add bounded concurrent HTTP without losing GC, cancellation or backpressure guarantees | #58–#65; refine tasks above 8 SP | Planned |
+
+## Tasks to register before their implementation
+
+- Corpus/ADR and deterministic offline source-dependency loading.
+- Protocol identity across namespaces and any required inline record methods.
+- User macros: local expansion, then expansion across namespaces.
+- Sequential destructuring, then map destructuring.
+- Required core/string/regex/queue operations, split by function family.
+- Native contracts for platform operations used by the pinned dependency graph.
+- Executable `core.async` subset; #64 currently plans compatibility rather than
+  implementing every required API. Upstream imports `go`, `<!`, and `take!` even
+  when the first application's requests are synchronous.
+- Native implementation of the upstream connector protocol and Ring/stream adapters.
+- An upstream-plus-native application fixture and focused provider hardening cases.
+
+## Execution rules
+
+- Implement one registered task of at most 8 SP per feature branch and draft PR.
+- Run the feature guard, Red → Green → Refactor, focused tests and conformance.
+- Require docs, pre-commit and pre-push gates; apply sanitizer/GC/performance gates
+  at affected boundaries. Record exact results rather than projected support.
+- Keep pinned upstream files byte-exact. Do not replace `io.pedestal.*` with local
+  lookalikes or silently remove imports to claim upstream compilation.
+- Preserve the HTTP-Kit fixture as pending until its actual dependencies work.
+  The native-adapter application receives its own acceptance fixture.
+
+## First-slice evidence
+
+- Red: analyzer tests and all four new conformance cases failed before implementation.
+- Green: the unchanged upstream source executes in normal and GC-stress cases.
+- Full conformance: 389 passed, 44 expected failures, 99 pending; no unexpected result.
+- Three eligible extension cases match Clojure/JVM 1.12.5; native `Vector` spelling
+  is explicitly excluded from that oracle.
+- All 98 existing benchmark objects and embedded runtime sources are byte-identical
+  to the control compiler. This is artifact evidence, not a new timing measurement.
+- The coverage ratchet fails on both refreshed `master` and this branch. Measured
+  analyzer line coverage increases from 82.62% to 83.48%; other crates are unchanged.
+  The registered thresholds remain intact.
+
+References: [connector spec](specs/PEDESTAL_NATIVE_CONNECTOR_SPEC.md),
+[upstream inventory](specs/PEDESTAL_UPSTREAM_INVENTORY.md),
+[ADR-0013](specs/adr/0013-compiled-clojure-pedestal-native-connector.md),
+[TDD](specs/TDD_WORKFLOW.md).

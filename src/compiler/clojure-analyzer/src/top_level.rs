@@ -509,6 +509,7 @@ pub(crate) fn match_extend_type(
     }
     let typename = match items.get(1).map(|f| f.node.strip_meta()) {
         Some(Form::Symbol(t)) if t.ns.is_none() => t.name.clone(),
+        Some(Form::Nil) => "nil".to_string(),
         _ => return None,
     };
     let mut impls = Vec::new();
@@ -598,7 +599,7 @@ pub(crate) fn key_for(typename: &str, records: &std::collections::HashSet<String
         "Vector" | "PersistentVector" => 1005,
         "Map" | "PersistentArrayMap" | "PersistentHashMap" => 1006,
         "Set" | "PersistentHashSet" => 1007,
-        "Nil" => 1010,
+        "Nil" | "nil" => 1010,
         "Boolean" | "Bool" => 1011,
         _ => return None,
     };

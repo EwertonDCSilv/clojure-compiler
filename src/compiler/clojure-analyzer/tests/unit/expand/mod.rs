@@ -74,3 +74,49 @@ fn malformed_or_unknown_forms_remain_for_analyzer_diagnostics() {
         "(unknown (if true (do 1)))"
     );
 }
+
+#[test]
+fn extend_protocol_expands_each_target_without_changing_method_order() {
+    assert_eq!(
+        expanded("(extend-protocol P nil (value [x] nil) String (value [x] (when x 1)) (label [x] x))"),
+        "(extend-type nil P (value [x] nil))\n(extend-type String P (value [x] (if x (do 1))) (label [x] x))"
+    );
+    assert_eq!(expanded("(extend-protocol P)"), "");
+    assert_eq!(expanded("(extend-protocol P nil)"), "(extend-type nil P)");
+}
+
+#[test]
+fn extend_protocol_preserves_target_and_method_spans() {
+    let forms = clojure_reader::read_all(7, "(extend-protocol P nil (value [x] x))").unwrap();
+    let Form::List(original) = &forms[0].node else {
+        panic!("expected source list");
+    };
+    let result = expand_all(&forms);
+    let Form::List(rewritten) = &result[0].node else {
+        panic!("expected expanded list");
+    };
+    assert_eq!(result[0].span, forms[0].span);
+    assert_eq!(rewritten[1].span, original[2].span);
+    assert_eq!(rewritten[2].span, original[1].span);
+    assert_eq!(rewritten[3].span, original[3].span);
+}
+
+#[test]
+fn extend_protocol_keeps_quoted_and_malformed_declarations_for_diagnostics() {
+    for source in [
+        "(quote (extend-protocol P nil (value [x] x)))",
+        "(extend-protocol)",
+        "(extend-protocol 1 nil (value [x] x))",
+        "(extend-protocol P 1 (value [x] x))",
+        "(extend-protocol P nil (value))",
+        "(extend-protocol P nil ())",
+        "(extend-protocol P nil (1 [x] x))",
+        "(extend-protocol P nil (value x x))",
+        "(extend-protocol P nil (value [x & xs] x))",
+        "(extend-protocol P nil (value ([x] x) ([x y] y)))",
+        "(extend-protocol P nil (value [x] x) false)",
+        "[(extend-protocol P nil (value [x] x))]",
+    ] {
+        assert_eq!(expanded(source), source, "source: {source}");
+    }
+}

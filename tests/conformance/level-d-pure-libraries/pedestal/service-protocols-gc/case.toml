@@ -1,0 +1,11 @@
+id = "d.pedestal.service_protocols_gc"
+level = "D"
+area = "semantics/extend-protocol"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Native protocol extension contract tracked by issue 196."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/196"

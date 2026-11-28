@@ -45,6 +45,13 @@ files.
 
 ## First compilation blocker per P2 candidate
 
+The unchanged `io.pedestal.service.protocols` source from the pinned artifact now
+compiles through the native pipeline (issue #196). Its `ResponseBufferSize` nil
+extension executes in normal and GC-stress conformance cases. The byte-exact source
+and license live in [the pinned test corpus](../tests/upstream/pedestal/0.8.2-beta-10/README.md).
+This prerequisite does not implement cross-namespace protocol identity or the native
+`PedestalConnector`; the complete upstream application remains pending.
+
 Each blocker is a construct outside the P1 compiled subset (ADR-0013 §9). "First"
 means the earliest one encountered; a namespace usually has several.
 

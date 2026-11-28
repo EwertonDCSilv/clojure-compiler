@@ -8,6 +8,15 @@ tags.
 
 ## [Unreleased]
 
+### Added
+
+- Support top-level `extend-protocol` and literal-nil `extend-type` targets through
+  the existing protocol dispatch ABI. Pin and compile Pedestal 0.8.2-beta-10's
+  unchanged `service.protocols` source, including its nil extension under GC stress
+  (issue #196). Qualified protocol identity and full Pedestal remain future work.
+- Add the focused upstream-Pedestal/native-HTTP roadmap and track the first
+  `extend-protocol` delivery under issue #196.
+
 ### Fixed
 - `benchmarks/cracking/run.sh` and `benchmarks/cracking/compare-clojure.sh` (shared
   by `benchmarks/cormen/` and `benchmarks/exercism/` via `exec`): pin `LC_ALL=C` so

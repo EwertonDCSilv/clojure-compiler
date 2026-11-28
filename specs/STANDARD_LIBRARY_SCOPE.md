@@ -27,10 +27,14 @@ entra hoje em `clojure-native build` do alvo de compatibilidade.
 | Strings/IO | `str`, `print`, `println` |
 | Funções | closures, aridades múltiplas/variádicas e `apply` |
 | Macros conhecidas | `when`, `when-not`, `if-not`, `cond`, `and`, `or`, `->`, `->>` |
-| Tipos/dispatch | `defrecord`, `defprotocol`, `extend-type`, `defmulti`, `defmethod` |
+| Tipos/dispatch | `defrecord`, `defprotocol`, `extend-type`, `extend-protocol`, `defmulti`, `defmethod` |
 
 Isso não implica todas as aridades e coerções de Clojure/JVM. O contrato exato é dado
 pelos casos `active` e `xfail` da suíte de conformidade.
+
+Top-level `extend-protocol` supports the existing single-arity protocol subset,
+including literal `nil`, through `extend-type`. Dynamic extension and qualified
+protocol identity remain unsupported; see [RUNTIME_SPEC](RUNTIME_SPEC.md#protocolos-e-records).
 
 ### `clojure.core` compilado
 
@@ -87,7 +91,7 @@ fora do runtime nativo.
 - `defmacro` de usuário, syntax-quote executável e `macroexpand`;
 - `lazy-seq`, sequências infinitas e chunked seqs;
 - atoms, delays e futures;
-- `deftype`, `reify`, `extend-protocol` e hierarquias de multimétodos;
+- `deftype`, `reify` e hierarquias de multimétodos;
 - `disj!`, `pop!`, edit tokens e invalidação completa de transients;
 - require dinâmico, classpath/JAR e bibliotecas JVM.
 - APIs públicas completas de `clojure.edn`, `cljn.io` e `cljn.process`, além dos

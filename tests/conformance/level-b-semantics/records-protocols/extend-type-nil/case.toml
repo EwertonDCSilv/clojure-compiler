@@ -1,0 +1,11 @@
+id = "b.records_protocols.extend_type_nil"
+level = "B"
+area = "semantics/extend-protocol"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "Native protocol extension contract tracked by issue 196."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/196"
