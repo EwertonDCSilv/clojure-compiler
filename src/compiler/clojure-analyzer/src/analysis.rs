@@ -158,7 +158,7 @@ impl<'a> Analyzer<'a> {
                 Ok(Ast::MapLit(out))
             }
             Form::List(items) => self.analyze_list(items, f.span, tail),
-            Form::Meta { .. } => unreachable!(),
+            other => Err(unsupported_literal(other, f.span)),
         }
     }
 

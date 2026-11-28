@@ -44,21 +44,22 @@ retains source hashes, exact diagnostic text/spans and the compiler hash.
 | Original namespace | Phase | Result | Code | Line:column | First observed construct |
 | --- | --- | --- | --- | --- | --- |
 | `io.pedestal.service.protocols` | build | pass | — | — | standalone source builds |
-| `io.pedestal.interceptor` | read | gap | E0012 | 49:72 | regex literal |
+| `io.pedestal.interceptor` | build | gap | — | — | missing source namespace `clojure.string`; complete entry reads |
 | `io.pedestal.interceptor.chain` | build | gap | — | — | missing source namespace `clojure.core.async`; complete entry reads |
-| `io.pedestal.http.route` | read | gap | E0012 | 228:28 | regex literal |
+| `io.pedestal.http.route` | build | gap | — | — | missing source namespace `clojure.string`; complete entry reads |
 | `io.pedestal.connector` | build | gap | — | — | missing source namespace `io.pedestal.http.route`; complete entry reads |
-| `io.pedestal.http.http-kit` | read | gap | E0012 | 191:84 | regex literal; auto-keywords now read |
+| `io.pedestal.http.http-kit` | build | gap | — | — | missing source namespace `clojure.string`; complete entry reads |
 
-Three entries stop at regex in the reader; chain and connector pass reading and
-reach missing dependencies in standalone builds. The audit does not supply source
-paths from the locked JAR graph, so missing source is not evidence of a failing
-implementation inside that dependency. Only the protocol entry builds successfully.
+All six entries now pass reading. Five standalone builds reach missing source
+namespaces (`clojure.string`, `clojure.core.async` or `io.pedestal.http.route`). The
+audit does not supply source paths from the locked JAR graph; these loader failures
+are not evidence of failures inside those dependencies. Only the protocol entry builds.
 
-Issues #74/#70/#10/#11 deliver token boundaries, explicit context, auto-keywords and
-syntax quote. Original source hashes remain unchanged. The protocol's normal and
-GC-stress execution remain protected by issue-196 conformance cases. Regex (#13)
-is the next reader slice; full interceptor and connector execution remain planned.
+Issues #74/#70/#10/#11/#13 deliver token boundaries, explicit context, auto-keywords,
+syntax quote and opaque regex literals. Patterns are not compiled or matched. Original
+source hashes are unchanged. Protocol execution remains protected by normal/GC-stress
+issue-196 cases. Further language/core/macro and dependency slices remain planned
+under the focused roadmap; no complete original HTTP application is claimed.
 
 ## Dependency boundaries after the reader
 

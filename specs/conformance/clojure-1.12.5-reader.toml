@@ -337,10 +337,10 @@ source = "clojure.lang.LispReader RegexReader"
 behavior = "Reads regex literals with the same lexical escape and termination rules."
 issue = 13
 dependencies = []
-decision = "Native representation may differ, but reader structure must remain explicit."
+decision = "Opaque typed pattern text; matching and closed-pattern validation are deferred. JVM validates while reading; the dedicated manual oracle checks this explicit phase difference."
 normal = ["a.reader_macros.regex"]
-boundary = ["a.reader_macros.regex"]
-error = ["a.reader_macros.regex_error"]
+boundary = ["a.reader_macros.regex_boundary", "a.reader_macros.regex_validation_deferred"]
+error = ["a.reader_macros.regex_error", "a.reader_macros.regex_escape_error", "a.reader_macros.regex_native_execution"]
 
 [[capability]]
 id = "reader-macro.anonymous-function"

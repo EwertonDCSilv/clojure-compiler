@@ -2,7 +2,8 @@
 //!
 //! [`Value`] is a safe Rust representation used only while interpreting source
 //! during bootstrap. It is not the tagged 64-bit `Value` ABI used by generated
-//! native code and the C runtime. Sharing uses [`Rc`]; lists are immutable cons
+//! native code and the C runtime. Sharing uses [`Rc`]; opaque regex literals retain
+//! the syntax layer's [`Arc`] identity without an engine. Lists are immutable cons
 //! cells, while vectors, maps, and sets use copy-on-write vectors suitable for
 //! the bootstrap path. Native persistent data structures and garbage collection
 //! belong to `clojure-codegen` and its C runtime.
@@ -10,6 +11,7 @@
 use clojure_syntax::{Name, SForm};
 use std::fmt;
 use std::rc::Rc;
+use std::sync::Arc;
 
 /// Backwards-compatible exported name for syntax-level names.
 pub use clojure_syntax::Name as SymName;
@@ -29,6 +31,11 @@ pub enum Value {
     Char(char),
     /// An immutable UTF-8 string.
     Str(Rc<str>),
+    /// Opaque regex text shared with its source literal; matching is not implemented.
+    ///
+    /// Equality uses allocation identity. Cloning/evaluating the same literal
+    /// preserves identity; separately read literals remain distinct.
+    Regex(Arc<str>),
     /// A symbolic name treated as data.
     Symbol(Rc<Name>),
     /// An internable keyword name, stored directly during bootstrap.
@@ -253,6 +260,7 @@ impl Value {
             Value::Float(_) => "float",
             Value::Char(_) => "char",
             Value::Str(_) => "string",
+            Value::Regex(_) => "regex",
             Value::Symbol(_) => "symbol",
             Value::Keyword(_) => "keyword",
             Value::List(_) => "list",
@@ -276,7 +284,8 @@ impl Value {
 ///
 /// `nil` and `false` remain distinct, numeric categories do not widen
 /// (`1 != 1.0`), lists and vectors compare sequentially, and map or set
-/// insertion order is ignored.
+/// insertion order is ignored. Opaque regex values compare by shared literal
+/// identity, preserving the distinction between separately read patterns.
 impl PartialEq for Value {
     fn eq(&self, other: &Value) -> bool {
         use Value::*;
@@ -287,6 +296,7 @@ impl PartialEq for Value {
             (Float(a), Float(b)) => a == b,
             (Char(a), Char(b)) => a == b,
             (Str(a), Str(b)) => a == b,
+            (Regex(a), Regex(b)) => Arc::ptr_eq(a, b),
             (Symbol(a), Symbol(b)) => a == b,
             (Keyword(a), Keyword(b)) => a == b,
             (List(a), List(b)) => a.iter().eq(b.iter()),
@@ -365,6 +375,9 @@ fn write_value(out: &mut String, v: &Value, readable: bool) {
             } else {
                 out.push_str(s);
             }
+        }
+        Value::Regex(pattern) => {
+            let _ = write!(out, "#\"{pattern}\"");
         }
         Value::Symbol(n) => {
             let _ = write!(out, "{n}");

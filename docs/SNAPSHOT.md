@@ -3,7 +3,32 @@
 [Documentation index](README.md) · [Overview](overview.md) ·
 [Benchmark catalog](../benchmarks/README.md)
 
-## Current reader slice — issue #11
+## Current reader slice — issue #13
+
+On **2026-11-28**, `feature/13-regex-literals` starts from `f7bcf0e` in the same
+worktree. [Opaque regex forms](../specs/REGEX_READER_SPEC.md) retain raw escapes and
+UTF-8 spans. Bootstrap data preserves identity; native compilation rejects execution.
+Closed-pattern validation and matching remain explicitly planned for a native engine.
+
+The first four reader tests, two bootstrap tests and CLI test failed with E0012.
+The manual JVM oracle verifies 17 valid patterns/read-back, four malformed literals,
+three deferred-validation differences, line endings and identity/printing behavior.
+Full conformance passes **413 active, 41 expected failures, 92 pending** (546 total).
+Reader evidence is 63/129 native (48.84%), 38/129 strict JVM (29.46%); the catalog
+classifies 17 complete, 11 partial and 18 missing capabilities with 100% traceability.
+
+All six unchanged original Pedestal entries pass reading. Five standalone builds
+reach missing `clojure.string`, `clojure.core.async` or `io.pedestal.http.route`;
+only the protocol entry builds. Next: refine/register the step-4 quote/core/macro
+slices and the offline dependency boundary. HTML, translations, SVGs and published
+performance data remain unchanged in this delivery.
+
+Coverage: the regex scanner covers 20/20 lines and 2/2 functions. Global lines,
+functions and regions are 83.92%/83.15%/84.51%, above their 82% minima. The complete
+coverage gate still fails the existing 0% `clojure-test-support/src/main.rs` file
+and historical ratchet gaps; thresholds and the versioned baseline remain intact.
+
+## Previous reader slice — issue #11
 
 On **2026-11-28**, `feature/11-syntax-quote` starts from `446ae3a` in the same
 worktree. [Syntax quote](../specs/SYNTAX_QUOTE_SPEC.md) expands collection templates,

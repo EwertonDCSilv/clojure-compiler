@@ -10,7 +10,7 @@ The reader expands backtick templates into spanned constructor forms. Nonempty
 lists use `clojure.core/seq` and `concat`; vectors, maps and sets additionally use
 `apply` with their respective constructor. Empty lists use `clojure.core/list`.
 Keywords, numbers, strings and characters are self-evaluating; nil, booleans and
-resolved symbols use `quote`. Generated operators are qualified in `clojure.core`.
+resolved symbols and opaque regex literals use `quote`. Generated operators are qualified in `clojure.core`.
 
 Unquote contributes its operand; collection splicing contributes a sequence to
 `concat`. A root splice reports E0026. Standalone `~x` and `~@xs` read as qualified

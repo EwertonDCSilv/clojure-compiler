@@ -54,6 +54,9 @@ compatibility boundaries, implementation plans, and architectural decisions live
 - [Syntax quote](specs/SYNTAX_QUOTE_SPEC.md) expands templates, unquote/splicing,
   metadata and scoped gensyms with symbolic namespace/Var/class resolution (#11).
   General template execution still depends on native quote/core/macro support.
+- [Regex literals](specs/REGEX_READER_SPEC.md) retain typed opaque patterns and raw
+  escapes (#13). Bootstrap data preserves their identity; native matching and closed-
+  pattern validation remain planned.
 - Bootstrap interpreter used by `eval`, scripts, and macro infrastructure.
 - Cranelift AOT code generation for standalone native executables.
 - Static multi-file source loading with namespace-qualified top-level globals.
@@ -206,8 +209,8 @@ install `clj-kondo` and expose it on `PATH` or through `CLJ_KONDO_BIN`. Delibera
 invalid conformance fixtures are excluded, while both bootstrap cores, examples,
 algorithm benchmarks, and the JVM oracle are checked with warnings treated as errors.
 
-The executable compatibility matrix currently contains 542 cases across levels A–E:
-407 active, 42 expected failures, and 93 pending. Counts are verified by
+The executable compatibility matrix currently contains 546 cases across levels A–E:
+413 active, 41 expected failures, and 92 pending. Counts are verified by
 `make compatibility`. Levels D
 and E now
 include executable pure-library and standalone-application slices in addition to
@@ -220,8 +223,8 @@ offline without a JVM, checks fixture integrity, and writes reports to
 
 Reader syntax progress uses a separate frozen Clojure 1.12.5 denominator, so missing
 syntax cannot disappear merely because no fixture exists. The initial catalog has 46
-capabilities and 129 applicable normal/boundary/error scenarios: 46.51% have active
-native evidence and 28.68% have strict equal-JVM evidence.
+capabilities and 129 applicable normal/boundary/error scenarios: 48.84% have active
+native evidence and 29.46% have strict equal-JVM evidence.
 
 ```bash
 make reader-syntax-coverage

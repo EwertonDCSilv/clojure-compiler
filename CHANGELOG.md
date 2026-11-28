@@ -21,6 +21,12 @@ tags.
 
 ### Added
 
+- Read regex literals as typed opaque patterns (issue #13), preserving raw escapes,
+  Unicode, deterministic read-back and full-token EOF diagnostics. Preserve regex
+  identity in bootstrap data and reject native execution explicitly. Defer closed-
+  pattern validation and matching to the future engine, with JVM differences recorded.
+  All six pinned Pedestal entries now pass reading; only the protocol entry builds.
+
 - Expand syntax quote, unquote, splicing and template-local gensyms in the reader
   (issue #11), with UTF-8 spans, explicit metadata and namespace/Var/class resolution.
   Add an opt-in pinned core identity profile and static source bindings, 48 JVM

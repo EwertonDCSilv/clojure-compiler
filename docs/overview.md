@@ -26,6 +26,8 @@ and require no JVM or Java bytecode at runtime.
 - [Syntax quote](../specs/SYNTAX_QUOTE_SPEC.md) expands collections, metadata,
   unquote/splicing and scoped gensyms with source resolution. Reading does not imply
   native quote/core/user-macro execution.
+- [Regex literals](../specs/REGEX_READER_SPEC.md) preserve raw pattern text in typed
+  source/bootstrap values. Native matching and closed-pattern validation remain planned.
 - Functions, closures, higher-order calls, fixed/multiple/variadic arities, `apply`,
   `if`, `do`, `let`, `loop/recur`, and the supported core macro expansions.
 - Tagged fixnums, boxed doubles and supported mixed arithmetic; persistent lists,
@@ -59,10 +61,10 @@ plans require their own correctness and paired Cormen admission evidence.
 
 ## Verification
 
-The A–E inventory contains **542 cases: 407 active, 42 expected failures and 93
+The A–E inventory contains **546 cases: 413 active, 41 expected failures and 92
 pending**. Full verification passed with no unexpected result. Reader syntax has
-46 capabilities and 129 applicable scenarios: native evidence 46.51%, strict JVM
-parity 28.68%, traceability 100%. Counts describe different denominators.
+46 capabilities and 129 applicable scenarios: native evidence 48.84%, strict JVM
+parity 29.46%, traceability 100%. Counts describe different denominators.
 
 ```bash
 make quality

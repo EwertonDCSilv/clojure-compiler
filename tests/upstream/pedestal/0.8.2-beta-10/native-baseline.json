@@ -1,5 +1,5 @@
 {
-  "compiler_sha256": "b5757d4cf04e6e92f46353af13a363fc87192d9f0186cea2e52f8372e104381f",
+  "compiler_sha256": "ebb91959dfc3d48313eec16d4e1fdbae0ad964c6a1fddf12b7ada99589f5fecc",
   "observations": [
     {
       "namespace": "io.pedestal.service.protocols",
@@ -28,10 +28,17 @@
       "source_sha256": "b532d9e88fb793f06b359528d1d5de05c6cb239a74f47bf6fd6e762d5089a1b2",
       "steps": [
         {
-          "code": "E0012",
-          "diagnostic": "error[E0012]: literal de regex (#\"...\") n\u00e3o \u00e9 suportado\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:49:72\n49 |           [namespace-name & raw-function-ids] (string/split class-name #\"\\$\")\n                                                                            ^\n  help: use a feature `regex` quando dispon\u00edvel; fora do MVP inicial\n",
-          "exit_code": 1,
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
           "phase": "read",
+          "status": "pass"
+        },
+        {
+          "code": null,
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.string\n",
+          "exit_code": 1,
+          "phase": "build",
           "status": "gap"
         }
       ]
@@ -63,10 +70,17 @@
       "source_sha256": "f54a358838765f30301cf910bf25644f3d31bd7a69999ad3cf5c95cfe5639344",
       "steps": [
         {
-          "code": "E0012",
-          "diagnostic": "error[E0012]: literal de regex (#\"...\") n\u00e3o \u00e9 suportado\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route.clj:228:28\n228 |     (str/split context-str #\"/\")))\n                                 ^\n  help: use a feature `regex` quando dispon\u00edvel; fora do MVP inicial\n",
-          "exit_code": 1,
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
           "phase": "read",
+          "status": "pass"
+        },
+        {
+          "code": null,
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.string\n",
+          "exit_code": 1,
+          "phase": "build",
           "status": "gap"
         }
       ]
@@ -98,15 +112,22 @@
       "source_sha256": "2cff64722c5b05b7b757cb9f7709f5085f6321705f46566bbd07a54070375528",
       "steps": [
         {
-          "code": "E0012",
-          "diagnostic": "error[E0012]: literal de regex (#\"...\") n\u00e3o \u00e9 suportado\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/http_kit.clj:191:84\n191 |     (let [client-protocols (into #{} (map string/trim) (string/split client-header #\",\"))]\n                                                                                         ^\n  help: use a feature `regex` quando dispon\u00edvel; fora do MVP inicial\n",
-          "exit_code": 1,
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
           "phase": "read",
+          "status": "pass"
+        },
+        {
+          "code": null,
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.string\n",
+          "exit_code": 1,
+          "phase": "build",
           "status": "gap"
         }
       ]
     }
   ],
   "scope": "unchanged standalone entry files; no JAR/source dependency loader or execution",
-  "source_commit": "446ae3a30bc10a9000761bf07c830f363a6d8f1d"
+  "source_commit": "f7bcf0e2ab2be344f431a00176b1fbde9ef3de03"
 }

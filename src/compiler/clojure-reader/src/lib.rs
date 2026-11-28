@@ -3,7 +3,8 @@
 //! [`read_all`] tokenizes one source buffer and returns [`SForm`] values whose
 //! [`Span`] offsets refer to that exact buffer. The reader recognizes numeric,
 //! string, character, symbol, keyword, collection, metadata, quote, dereference,
-//! var-quote, discard, anonymous functions and syntax quote. Syntax quote expands
+//! var-quote, discard, opaque regex literals, anonymous functions and syntax quote.
+//! Syntax quote expands
 //! constructor forms; user macros are not evaluated. Auto-keywords and quoted
 //! names use an explicit namespace/alias context.
 //! Symbolic tokens retain embedded quote, `#`, and `%`; numeric tokens stop at
@@ -12,14 +13,15 @@
 //! snapshot, while [`read_source`] follows static top-level namespace declarations.
 //!
 //! Unsupported reader features fail with stable diagnostics rather than being
-//! accepted approximately. These include reader conditionals, regex literals,
-//! ratios and arbitrary-precision numeric literals.
+//! accepted approximately. These include reader conditionals, ratios
+//! and arbitrary-precision numeric literals. Regex pattern validation is deferred.
 
 use clojure_diagnostics::{Diagnostic, Diagnostics};
 use clojure_span::{SourceId, Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 
 mod context;
+mod regex;
 mod source_context;
 mod syntax_quote;
 
@@ -350,13 +352,7 @@ impl<'a> Reader<'a> {
                 Ok(Spanned::new(Form::List(vec![op, inner]), span))
             }
             Some('(') => self.read_anon_fn(start),
-            Some('"') => Err(self
-                .err(
-                    "E0012",
-                    "literal de regex (#\"...\") não é suportado",
-                    self.span_from(start),
-                )
-                .with_help("use a feature `regex` quando disponível; fora do MVP inicial")),
+            Some('"') => self.read_regex(start),
             Some('?') => Err(self.err(
                 "E0013",
                 "reader conditional (#?) não é suportado no MVP inicial",

@@ -400,3 +400,11 @@ pub(crate) fn unsupported(msg: impl Into<String>, span: Span) -> Diagnostic {
         .with_span(span)
         .with_help("fora do subconjunto compilável atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md")
 }
+
+/// Rejects a structural literal without a native representation or engine.
+pub(crate) fn unsupported_literal(form: &clojure_syntax::Form, span: Span) -> Diagnostic {
+    unsupported(
+        format!("literal {} ainda não é compilável", form.kind()),
+        span,
+    )
+}

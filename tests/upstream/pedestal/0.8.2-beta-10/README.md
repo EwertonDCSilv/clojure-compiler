@@ -39,16 +39,16 @@ compares phase/status/code and normalized diagnostic text/spans with the baselin
 make pedestal-upstream-audit
 ```
 
-Only the protocol entry builds. Three entries stop at regex in the reader; chain
-and connector read successfully and then reach missing source dependencies. These
-are recorded gaps, not successful compilation. Crashes/timeouts fail the
-tool. A changed outcome requires investigation before reviewing a baseline update.
-The audit does not load dependency sources from JARs or execute the upstream server.
+Only the protocol entry builds. All six original entries now pass reading; the
+other five standalone builds reach missing source namespaces. These are recorded
+gaps, not successful compilation. Crashes/timeouts fail the tool. Investigate changed
+outcomes before reviewing a baseline update. The audit does not load dependencies
+from JARs or execute the upstream server.
 
-Issues #10/#11 resolve auto-keywords and syntax quote. The chain and connector
-now pass reading; standalone builds reach missing `clojure.core.async` and
-`io.pedestal.http.route`, respectively. HTTP-Kit reaches regex at 191:84 (E0012).
-The original six sources and their hashes are unchanged.
+Issues #10/#11/#13 resolve auto-keywords, syntax quote and opaque regex literals.
+The interceptor, route and HTTP-Kit builds reach missing `clojure.string`; chain
+reaches `clojure.core.async`; connector reaches `io.pedestal.http.route`. Pattern
+validation/matching remain planned. Original source bytes and hashes are unchanged.
 
 For a full local-cache integrity check, including all 90 original namespace sources:
 

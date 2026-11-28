@@ -1,0 +1,11 @@
+id = "a.reader_macros.regex_native_execution"
+level = "A"
+area = "syntax/reader-macros"
+status = "active"
+class = "spec"
+target = "build-error"
+oracle = "not-applicable"
+timeout_ms = 10000
+gc_stress = false
+reason = "A typed regex cannot silently lower to a native string; engine execution is planned."
+tracking = "specs/REGEX_READER_SPEC.md"
