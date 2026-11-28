@@ -23,6 +23,16 @@
 
 ---
 
+## Current implementation boundary — 2026-11-28
+
+The design below remains incremental. Native `cljn.pedestal.*` already serves HTTP
+with routing, synchronous interceptors, lifecycle and GC-stress contracts. Issue
+#196 additionally compiles the unchanged upstream `io.pedestal.service.protocols`
+source and executes its nil extension. It does not implement the remaining upstream
+namespaces or qualified protocol identity. The focused delivery sequence is
+[ROADMAP_PEDESTAL.md](../ROADMAP_PEDESTAL.md); source provenance is recorded in
+[PEDESTAL_UPSTREAM_INVENTORY.md](PEDESTAL_UPSTREAM_INVENTORY.md).
+
 ## 1. Resumo executivo
 
 O projeto deve oferecer um connector HTTP nativo capaz de transformar requisições de

@@ -10,6 +10,12 @@ tags.
 
 ### Added
 
+- Publish the issue-196 paired Cormen report and all 420 samples, including confidence
+  intervals, checksum evidence and the unpromoted optimization-gate result. Synchronize
+  audited source, support boundaries, roadmap and conformance counts across project
+  guides, specifications and the six-language HTML page. Preserve the separately
+  measured Native/JVM reference and its original provenance.
+
 - Support top-level `extend-protocol` and literal-nil `extend-type` targets through
   the existing protocol dispatch ABI. Pin and compile Pedestal 0.8.2-beta-10's
   unchanged `service.protocols` source, including its nil extension under GC stress

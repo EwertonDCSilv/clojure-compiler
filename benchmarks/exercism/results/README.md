@@ -1,5 +1,9 @@
 # Exercism external comparison
 
+Latest cross-commit native evidence: [2026-11-28 Cormen A/B](../../cormen/results/issue-196/README.md). It records
+master versus the integrated branch, 30 cases and seven pairs; it does not remeasure
+this Native × JVM reference or change its original compiler/date.
+
 [Suite guide](../README.md) ·
 [Upstream attribution](../UPSTREAM.md) ·
 [Implementation plan](../IMPLEMENTATION_PLAN.md) ·

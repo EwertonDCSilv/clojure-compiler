@@ -3,7 +3,7 @@
 [Índice da documentação](README.md) · [Visão geral](overview.md) ·
 [Arquitetura](architecture.md) · [README em português](../README.pt-BR.md)
 
-> Comandos revisados no [`HEAD 424ba20`](https://github.com/EwertonDCSilv/clojure-compiler/commit/424ba20e88fd91a641675e4d9d9bf111c63fc164).
+> Comandos revisados no [`HEAD da33eff`](https://github.com/EwertonDCSilv/clojure-compiler/commit/da33eff3a880ff89b7193526be044bbfb3542ba7).
 > Veja o [snapshot documentado](SNAPSHOT.md).
 
 O repositório se chama `clojure-compiler`; os comandos abaixo usam o binário
@@ -13,7 +13,8 @@ Todos os comandos devem ser executados na raiz do repositório.
 
 ## Requisitos
 
-- Rust 1.74 ou mais recente, com Cargo;
+- Rust/Cargo compatible with Cargo.lock (Cranelift requires 1.94; validated here
+  with Rust 1.97.1);
 - GNU Make;
 - compilador C disponível como `cc` ou definido em `CC`;
 - GNU `time` em `/usr/bin/time` para benchmarks;
@@ -225,3 +226,23 @@ text and interpretation remain subject to human review.
 Consulte o [catálogo central](../benchmarks/README.md) e os READMEs de
 [`Cracking`](../benchmarks/cracking/README.md) e
 [`Cormen`](../benchmarks/cormen/README.md) para filtros, repetições e caminhos de saída.
+
+## Current protocol and HTTP boundaries
+
+Top-level `extend-protocol` accepts the existing single-arity protocol subset and
+literal nil. The unchanged upstream protocol source is an offline conformance input:
+
+```bash
+scripts/conformance.sh verify --area extend-protocol
+```
+
+Native `cljn.pedestal.*` serves HTTP. Compiling the remaining original Pedestal
+namespaces and connecting them to the native provider follows
+[ROADMAP_PEDESTAL.md](../ROADMAP_PEDESTAL.md). Agent workflows and local book
+references are shared through [AGENTS.md](../AGENTS.md).
+
+For the measured master-versus-branch experiment, use the
+[paired Cormen report](../benchmarks/cormen/results/issue-196/README.md), which links
+all 420 samples and compiler hashes. Both profiles are `none`; this is distinct from
+the historical opt-in `safe` gate described above. Its optimization-promotion result
+is **NOT PROMOTED**, with aggregate confidence intervals including equality.

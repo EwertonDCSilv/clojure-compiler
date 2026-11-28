@@ -181,8 +181,11 @@ denominator.
 - no mínimo 82% de linhas;
 - no mínimo 30% de linhas em cada arquivo medido.
 
-No último resultado registrado, o workspace atingiu 84,08% de regiões, 82,66% de
-funções e 83,45% de linhas.
+A historical global result recorded 84.08% regions, 82.66% functions and 83.45% lines.
+The 2026-11-28 measurements on master `6568db6` and candidate `da33eff` both fail the
+versioned per-crate/module ratchet. Analyzer line coverage improves 82.62% → 83.48%;
+other crates are unchanged. Changed executable Rust lines cover 44/44 (100%).
+No thresholds were reduced; see [the audited snapshot](../docs/SNAPSHOT.md).
 
 ## Benchmarks
 
@@ -227,6 +230,14 @@ benchmarks/cormen/compare-ir.sh \
 
 The first ADR-0015 run was correctly rejected at 1.0066 wall and 1.0054 CPU because it
 regressed in aggregate and exceeded the per-case median point-estimate ceiling.
+
+## Current cross-commit native evidence
+
+The [issue-196 report](../benchmarks/cormen/results/issue-196/README.md) records
+420 matching samples across seven Cormen pairs at scale 25. Both compilers use the
+same `none` profiles. Aggregate intervals include equality and the unchanged
+optimization-promotion gate reports **NOT PROMOTED**. This is separate from the
+historical none-versus-safe admission result and the ten-round Native/JVM reference.
 
 ## Aceite
 

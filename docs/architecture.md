@@ -20,6 +20,7 @@ and in the native runtime source.
 | `clojure-value` | [Bootstrap-interpreter values](../src/compiler/clojure-value/src/lib.rs) |
 | `clojure-interp` | [Bootstrap evaluation and its boundary from the native ABI](../src/compiler/clojure-interp/src/lib.rs) |
 | `clojure-analyzer` | [Expansion, lexical resolution, captures, `recur`, dispatch, and transient analysis](../src/compiler/clojure-analyzer/src/lib.rs) |
+| `clojure-ir` | [Optional scalar optimization IR and verification](../src/compiler/clojure-ir/src/lib.rs) |
 | `clojure-codegen` | [Cranelift lowering, GC frames, ABI imports, and object emission](../src/compiler/clojure-codegen/src/lib.rs) |
 | `clojure-native-cli` | [`read`, `eval`, `run`, and the AOT build orchestration](../src/compiler/clojure-native-cli/src/main.rs) |
 | `clojure-test-support` | [Fixture schema, isolation, comparisons, checksums, oracle, and reports](../src/compiler/clojure-test-support/src/lib.rs) |
@@ -52,8 +53,9 @@ indexed by [`COMPILER_PIPELINE.md`](../specs/COMPILER_PIPELINE.md).
 After semantic analysis, a conservative post-pass recognizes fresh vector
 accumulators used linearly. It covers local loops and the initial
 interprocedural linear-parameter pattern. Capture, aliasing, or an unknown call
-forces the persistent path. The pass annotates the existing AST; there is no
-separate HIR or LIR today.
+forces the persistent path. The pass annotates the existing AST. Optional `--ir-opt safe`
+routes supported scalar functions through `clojure-ir`; unsupported functions retain
+the direct path. Broader lowering remains planned.
 
 ## Native value and call model
 
@@ -62,7 +64,7 @@ pointers to objects tracked by the native collector. Frequent integer
 operations have guarded Cranelift fast paths; type errors, overflow, and other
 general cases use checked C ABI functions.
 
-Every compiled function uses `(self, argc, argv)`. That uniform convention
+The general compiled calling convention uses `(self, argc, argv)`. That uniform convention
 supports fixed, multiple, and variadic arities, closures, indirect calls, and
 `apply`. `loop`/`recur` lowers to a native backedge without growing the C stack.
 The source of truth for tags and layouts is
@@ -103,7 +105,9 @@ The contracts and remaining planned stages are in
 [`ADR-0007`](../specs/adr/0007-native-io-and-runtime-reader.md).
 
 The collector is precise, non-moving, single-threaded mark-sweep. Each compiled
-function opens a frame in the shadow stack. Codegen emits direct root-slot and
+function with root slots opens a shadow-stack frame. Zero-slot functions omit
+the frame only when temporary-root accounting proves a balanced return; see
+[ADR-0017](../specs/adr/0017-selective-zero-slot-gc-frames.md). Codegen emits direct root-slot and
 stack-pointer accesses, while runtime entry/exit operations delimit the frame.
 Any heap value live across an allocating ABI call must remain rooted.
 `CLJN_GC_STRESS=1` collects at every allocation to exercise that contract.
@@ -148,3 +152,12 @@ Normative behavior and planned work remain in the
 [specifications](../specs/README.md). Documentation policy, templates, and
 critical contract markers are defined in
 [`DOCUMENTATION_STYLE.md`](../specs/DOCUMENTATION_STYLE.md).
+
+## Protocol expansion and Pedestal
+
+Top-level `extend-protocol` rewrites to ordered `extend-type` declarations before
+analysis, retaining target/method spans. Literal nil uses existing dispatch key 1010;
+a record named `Nil` keeps its nominal key. No runtime ABI change is needed.
+The pinned original Pedestal protocol source exercises this path in normal and
+GC-stress execution; namespace-qualified protocol identity and the remaining upstream
+connector are planned in [the roadmap](../ROADMAP_PEDESTAL.md).

@@ -1,0 +1,20 @@
+schema=clojure-compiler-ir-ab-v1
+git_head=da33eff3a880ff89b7193526be044bbfb3542ba7
+git_worktree=dirty
+recorded_at_utc=2026-11-28T13:19:35Z
+kernel=Linux 6.14.0-37-generic x86_64 GNU/Linux
+cpu=AMD Ryzen 5 8600G w/ Radeon 760M Graphics
+affinity=2
+cpu_governor===> /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor <==
+rustc=rustc 1.97.1 (8bab26f4f 2026-07-14)
+cc=cc (Ubuntu 14.2.0-19ubuntu2) 14.2.0
+cranelift_codegen=0.134.2
+control_compiler=/home/ewert/github/clojure-compiled/target/performance/issue196-merged/control-native
+control_compiler_sha256=02be29112b4cbfbdc15476d7d2f94ba11e3d10f82595a2086275bd4903cc9082
+candidate_compiler=/home/ewert/github/clojure-compiled/target/performance/issue196-merged/candidate-native
+candidate_compiler_sha256=58e8eccdb71d271a4af073042f18123fa23cb55fa043fa5b6eb7551710fd0b88
+repetitions=7
+scale=25
+chapter=all
+control=--ir-opt none --opt-level none
+candidate=--ir-opt none --ir-experiment none --opt-level none

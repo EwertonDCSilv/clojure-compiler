@@ -9,13 +9,13 @@ Este diretório registra a arquitetura, o escopo e as decisões do compilador na
 nome do produto e do binário é `clojure-native`; o repositório se chama
 `clojure-compiler`.
 
-> Snapshot documentado: [`HEAD 424ba20`](https://github.com/EwertonDCSilv/clojure-compiler/commit/424ba20e88fd91a641675e4d9d9bf111c63fc164)
-> em 2026-07-28. A política e o benchmark de referência estão em
+> Snapshot documentado: [`HEAD da33eff`](https://github.com/EwertonDCSilv/clojure-compiler/commit/da33eff3a880ff89b7193526be044bbfb3542ba7)
+> em 2026-11-28. A política e o benchmark de referência estão em
 > [`docs/SNAPSHOT.md`](../docs/SNAPSHOT.md).
 
 ## Estado executável
 
-Em 2026-07-28, o workspace já possui um corte vertical funcional:
+Em 2026-11-28, o workspace já possui um corte vertical funcional:
 
 - Reader com spans, reader macros e diagnósticos com arquivo, linha e coluna.
 - Interpretador de bootstrap para `eval`, `run` e infraestrutura de macros.
@@ -28,8 +28,9 @@ Em 2026-07-28, o workspace já possui um corte vertical funcional:
   `->>`.
 - Vetores persistentes em trie bitmap de 32 vias. Mapas e sets começam em representação
   compacta e promovem para HAMT de 32 vias.
-- `defrecord`, `defprotocol` e `extend-type`, com dispatch para records e tipos
-  embutidos.
+- `defrecord`, `defprotocol`, `extend-type` and top-level `extend-protocol`,
+  with record, builtin and literal-nil targets. Implementations currently require
+  single-arity methods with simple parameters.
 - `throw` e `try`/`catch`/`finally` nativos com unwind aninhado e restauração da
   shadow stack.
 - `defmulti`/`defmethod` com dispatch por igualdade de valor e fallback `:default`.
@@ -39,7 +40,7 @@ Em 2026-07-28, o workspace já possui um corte vertical funcional:
   acumuladores lineares de `loop`, inclusive no primeiro subconjunto interprocedural.
 - Hoisting por site de vetores literais constantes formados somente por imediatos, com
   cache registrado como root permanente do GC.
-- `clojure.core` compilável com 26 funções pré-carregadas em todo `build`.
+- `clojure.core` compilável com 30 funções pré-carregadas em todo `build`.
 - Fast paths nativos verificados para `+`, `-`, `*`, `quot`, `mod`, `inc`, `dec`,
   `<`, `<=`, `>` e `>=`; igualdade estrutural permanece no runtime.
 - GC mark-sweep preciso, não móvel e single-thread, validado com
@@ -52,34 +53,34 @@ Em 2026-07-28, o workspace já possui um corte vertical funcional:
   redirecionamento cobertos pela matriz executável.
 
 O workspace possui uma suíte Rust bloqueante. A matriz em
-[`tests/conformance/`](../tests/conformance) possui 461 casos: 319 ativos, 110 falhas
-esperadas e 32 itens pendentes. Os níveis D e E
+[`tests/conformance/`](../tests/conformance) contains 532 cases: 389 active, 44 expected failures and 99 pending. Os níveis D e E
 agora combinam recortes executáveis com lacunas `xfail` e projetos `pending`. O gate de
 cobertura exige 82% globais para linhas, funções e regiões, além de 30% de linhas por
 arquivo.
 
-O benchmark numérico de 100 milhões de iterações caiu de 3,02 s para 0,66 s após os
-fast paths e os stores diretos de roots. No snapshot mais recente, Cracking acumula
-8,05 s nativos contra 23,02 s na JVM; Cormen acumula 27,23 s contra 16,95 s de parede,
-mas 27,09 s contra 32,08 s de CPU. Os 98 checksums são equivalentes. A queda de 9,4%
-na parede nativa do Cormen contra o snapshot anterior é positiva, mas ainda exige
-medições pareadas antes de ser atribuída ao compilador. O corpus
-externo Exercism audita 101 soluções práticas e 13 exemplares conceituais oficiais:
-10 compilam e 104 registram o primeiro bloqueador. Oito cargas adequadas formam uma
-suíte de desempenho Native × JVM separada; os demais casos pertencem ao relatório de
-conformidade. A varredura literal do checkout cobre 493 arquivos Clojure, dos quais
-117 compilam isoladamente.
-A metodologia,
-ressalvas e evolução estão na [ADR-0009](adr/0009-benchmark-performance-study.md), em
-[`benchmarks/exercism/`](../benchmarks/exercism) e em
-[`docs/SNAPSHOT.md`](../docs/SNAPSHOT.md).
+Native HTTP is implemented through `cljn.pedestal.*`. Issue #196 additionally
+compiles the unchanged upstream `io.pedestal.service.protocols` source and executes
+its nil extension normally and under GC stress. Full original Pedestal and native
+connector integration remain **Planned** in [the roadmap](../ROADMAP_PEDESTAL.md).
+
+The [2026-11-28 native comparison](../benchmarks/cormen/results/issue-196/README.md)
+records 30 Cormen cases, seven alternating pairs and 420 matching samples for
+master `6568db6` versus `da33eff`. Wall/CPU paired ratios are 0.9794/0.9793; their
+95% intervals include equality. The promotion gate reports **NOT PROMOTED**.
+The 98-workload Native × JVM reference retains its separately measured compiler
+`a1ecebd`, date 2026-07-29 and ten-round medians. See
+[SNAPSHOT.md](../docs/SNAPSHOT.md) for both datasets and actual validation.
+
+Coverage is a known failing ratchet on both measured master and candidate; no
+threshold has been reduced. Shared agent rules and local book references live in
+[AGENTS.md](../AGENTS.md). Source and active fixtures determine current support.
 
 ## Limites atuais
 
 As specs descrevem tanto o que existe quanto o alvo futuro; marcações de fase e
 `[FUTURO]` não devem ser lidas como funcionalidade entregue. O caminho nativo ainda não
 oferece bignums, ratios, BigDecimal, macros definidas pelo usuário, lazy-seq, namespaces
-dinâmicos, projetos multi-arquivo ou interop Java. Exceções ainda não têm hierarquia
+dinâmicos, interop Java. Exceções ainda não têm hierarquia
 tipada e multimétodos ainda não usam hierarquias. O runtime já expõe valores e
 primitivas para streams, arquivos, bytes, paths, filesystem, contexto de processo e
 leitura de dados. O gate completo de I/O continua aberto porque APIs derivadas, opções
@@ -100,7 +101,8 @@ Ordem sugerida:
 8. [STANDARD_LIBRARY_SCOPE.md](STANDARD_LIBRARY_SCOPE.md) — biblioteca entregue e alvo.
 9. [IO_SPEC.md](IO_SPEC.md) — gate proposto de streams, arquivos, processo e readers.
 10. [PEDESTAL_NATIVE_CONNECTOR_SPEC.md](PEDESTAL_NATIVE_CONNECTOR_SPEC.md) — **Planejado**:
-    connector HTTP nativo e subconjunto de aplicação compatível com Pedestal.
+    full upstream namespace compilation and native connector integration; native
+    `cljn.pedestal.*` HTTP and the upstream protocol-source slice already execute.
 11. [OPTIMIZATION_IR_SPEC.md](OPTIMIZATION_IR_SPEC.md) — **Partially implemented**:
     optional verified scalar IR; the current scalar profile passed its Cormen gate,
     while whole-function lowering and root-plan consumption remain open.
@@ -120,6 +122,7 @@ Ordem sugerida:
 Documentos operacionais:
 
 - [../docs/README.md](../docs/README.md) — índice dos guias correntes.
+- [../ROADMAP_PEDESTAL.md](../ROADMAP_PEDESTAL.md) — original Pedestal to native HTTP.
 - [../docs/usage.md](../docs/usage.md) — CLI, Makefile, instalação e gates.
 - [conformance/README.md](conformance/README.md) — suíte executável A–E.
 - [conformance/READER_SYNTAX_COVERAGE.md](conformance/READER_SYNTAX_COVERAGE.md) —
@@ -195,7 +198,7 @@ fundamental deve criar uma nova ADR que substitua explicitamente a anterior.
 | Otimização | fast paths inteiros, stores diretos, auto-transient, hoisting e IR escalar `safe` opt-in | whole-function IR, roots virtuais e ABI interna especializada admitidos somente pelos gates Cormen |
 | Coleções | lista, trie vetorial, HAMT, sorted map/set por LLRB e transients iniciais | CHAMP e transients com edit tokens |
 | Operações de coleção | dispatch fechado por tag para `assoc`/`nth` | capabilities extensíveis com fast paths nativos |
-| I/O | output, flush, redirecionamento, texto em arquivo e streams de string | filesystem amplo, binários e reader/EDN completo conforme IO_SPEC |
+| I/O | active text/byte/stream, filesystem, random-access and supported EDN contracts | complete API/option/error parity under IO_SPEC |
 | Plataforma | compilação e link para o host | matriz multiplataforma ampliada |
 
 ## Convenções

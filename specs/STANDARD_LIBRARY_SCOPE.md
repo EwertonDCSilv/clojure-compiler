@@ -38,7 +38,7 @@ protocol identity remain unsupported; see [RUNTIME_SPEC](RUNTIME_SPEC.md#protoco
 
 ### `clojure.core` compilado
 
-O arquivo de bootstrap define 26 funções:
+O arquivo de bootstrap define 30 funções:
 
 | Família | Funções |
 | --- | --- |
@@ -47,9 +47,11 @@ O arquivo de bootstrap define 26 funções:
 | Redução/construção | `reduce`, `into`, `count-if` |
 | Sequência | `reverse`, `take`, `drop`, `range`, `second`, `last`, `concat` |
 | Predicados/HOF | `every?`, `some`, `comp`, `identity` |
+| Exceptions | `ex-info`, `ex-data`, `ex-message` |
+| Runtime reader | `read` |
 
-Cada função tem na matriz executável cenários normal, limite e alternativo, além de um
-caso separado de aridade inválida.
+Active function-level conformance cases define supported arities, normal behavior,
+boundaries and errors; they do not imply complete JVM API parity.
 
 ### Namespaces
 
@@ -59,14 +61,16 @@ caso separado de aridade inválida.
 | `clojure.string` | ainda não carregável | pending |
 | `clojure.set` | ainda não carregável | pending |
 | `clojure.walk` | ainda não carregável | pending |
-| `clojure.edn` | ainda não carregável | pending |
+| `clojure.edn` | bundled native `read` / `read-string` subset | active and remaining gaps |
+| `cljn.io` / `cljn.process` | bundled native I/O and process-context slices | active and remaining gaps |
+| `cljn.http.*` / `cljn.pedestal.*` | bundled native HTTP, routing and synchronous service | active and planned expansion |
 | `clojure.test` | ainda não carregável | pending |
 
 As pastas pending tornam o escopo futuro auditável, mas não contam como suporte.
 
-O inventário de I/O amplia essa regra: partes de `clojure.core` já estão `active`,
-enquanto `clojure.edn`, `cljn.io`, `cljn.process` e contratos incompletos permanecem
-`xfail` conforme [IO_SPEC](IO_SPEC.md). O runtime possuir uma primitiva não promove,
+The I/O inventory includes active `clojure.core`, `clojure.edn`, `cljn.io` and
+`cljn.process` slices. Remaining API/options/errors stay `xfail` or `pending` under
+[IO_SPEC](IO_SPEC.md). O runtime possuir uma primitiva não promove,
 por si só, a API pública correspondente.
 
 ## Alvo progressivo
@@ -87,7 +91,7 @@ fora do runtime nativo.
 ## Recursos ainda não entregues
 
 - `/` com ratios, `rem`, bignums e BigDecimal;
-- `ex-info`, hierarquia tipada/múltiplos catches e tradução de falhas fatais do runtime;
+- Typed exception hierarchies, multiple catches and general fatal-fault conversion;
 - `defmacro` de usuário, syntax-quote executável e `macroexpand`;
 - `lazy-seq`, sequências infinitas e chunked seqs;
 - atoms, delays e futures;

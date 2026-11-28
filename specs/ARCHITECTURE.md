@@ -33,7 +33,7 @@ O core compilável em `src/compiler/clojure-native-cli/src/core_compiled.clj` é
 com o programa do usuário em todo `build`.
 
 No snapshot documentado em
-[`424ba20`](https://github.com/EwertonDCSilv/clojure-compiler/commit/424ba20e88fd91a641675e4d9d9bf111c63fc164),
+[`da33eff`](https://github.com/EwertonDCSilv/clojure-compiler/commit/da33eff3a880ff89b7193526be044bbfb3542ba7),
 o analyzer também executa um pós-passe conservador de unicidade para acumuladores de
 vetor. O primeiro subconjunto interprocedural propaga um parâmetro linear entre funções
 de topo; ausência de prova mantém o caminho persistente.
@@ -49,6 +49,7 @@ de topo; ausência de prova mantém o caminho persistente.
 | `clojure-value` | representação de valores do interpretador |
 | `clojure-interp` | interpretador tree-walking de bootstrap |
 | `clojure-analyzer` | resolução léxica, AST, macros conhecidas e validações |
+| `clojure-ir` | optional verified scalar IR, opt-in through `--ir-opt safe` |
 | `clojure-codegen` | codegen Cranelift e runtime C embutido |
 | `clojure-native-cli` | comandos `read`, `eval`, `run` e `build` |
 | `clojure-test-support` | conformidade, schema, checksums, oracle e relatórios |
@@ -137,3 +138,12 @@ plataformas validadas até existirem jobs e fixtures ativos.
 
 O gate de I/O é ainda mais estreito: Linux x86_64 é sua primeira plataforma
 bloqueante, com operação síncrona, bloqueante e UTF-8 estrito.
+
+## Upstream protocol prerequisite
+
+Top-level `extend-protocol` expands into existing `extend-type` declarations. Nil
+uses the existing dispatch ABI, preserving nominal record identity. The unchanged
+Pedestal protocol source is executable in normal/GC-stress conformance; the full
+namespace graph and native adapter remain planned in
+[ROADMAP_PEDESTAL.md](../ROADMAP_PEDESTAL.md). Shared contributor rules and technical
+book references are indexed by [AGENTS.md](../AGENTS.md).

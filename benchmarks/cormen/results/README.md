@@ -1,5 +1,9 @@
 # Comparação extrema de referência — Cormen/CLRS
 
+Latest cross-commit native evidence: [2026-11-28 Cormen A/B](issue-196/README.md). It records
+master versus the integrated branch, 30 cases and seven pairs; it does not remeasure
+this Native × JVM reference or change its original compiler/date.
+
 [Catálogo dos benchmarks](../../README.md) ·
 [Guia da suíte](../README.md)
 

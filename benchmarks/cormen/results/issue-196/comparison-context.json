@@ -1,0 +1,12 @@
+{
+  "control_commit": "6568db6c7f52f7c1e49f6a36580453a748833b59",
+  "candidate_commit": "da33eff3a880ff89b7193526be044bbfb3542ba7",
+  "merged_branch": "chore/shared-agent-guidance",
+  "comparison": "native execution across commits; identical default IR and Cranelift profiles",
+  "suite": "Cormen/CLRS: 30 cases, seven alternating pairs, scale 25",
+  "cpu_affinity": "2",
+  "governor": "performance",
+  "tracked_tree_clean": true,
+  "untracked_notes_excluded": true,
+  "note": "The existing analyzer includes a 3% optimization-promotion requirement. This task integrates agent configuration and does not introduce or promote an optimization."
+}

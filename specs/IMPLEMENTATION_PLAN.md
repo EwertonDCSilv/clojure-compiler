@@ -128,12 +128,14 @@ Legenda de dependência: "→ Fase N" = depende da fase N.
 
 ## Fase 10 — Protocols e records (**subconjunto entregue**)
 
-- *Entregue:* `defprotocol`, `defrecord` e `extend-type`, dispatch pelo tipo do primeiro
-  argumento, suporte a records e builtins e casos de conformidade/GC stress.
-- *Restante:* `extend-protocol`, impls inline, `deftype`, `reify`,
-  `defmulti`/`defmethod`, hierarquias, cache e devirtualização.
-- *Aceite final:* protocols, records e multimethods equivalentes ao oracle no
-  subconjunto declarado.
+- **Delivered:** `defprotocol`, `defrecord`, `extend-type`, top-level
+  `extend-protocol` and literal nil, dispatch on the first argument, and
+  value-based `defmulti`/`defmethod`. Native and GC-stress cases define the subset.
+- **Planned:** inline implementations, qualified protocol identity, multi-arity
+  protocol implementations, `deftype`, `reify`, hierarchies, caching and devirtualization.
+- Final acceptance requires oracle parity within the declared subset. The first
+  unchanged upstream protocol namespace is delivered in #196; the remaining Pedestal
+  flow is tracked in [ROADMAP_PEDESTAL.md](../ROADMAP_PEDESTAL.md).
 
 ---
 

@@ -143,7 +143,9 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 
 | Recurso | MVP | Depois | Fora | Observações |
 | --- | :-: | :-: | :-: | --- |
-| `defprotocol` / `extend`/`extend-protocol` | | ✅ | | Fase 10 |
+| `defprotocol` / `extend-type` | | ✅ | | existing single-arity subset, including literal nil |
+| `extend-protocol` | | ✅ | | implemented at top level for the same subset (#196) |
+| dynamic `extend` | | ✅ | | Planned |
 | `defrecord` | | ✅ | | Fase 10 |
 | `deftype` | | ✅ | | sem interfaces Java |
 | `reify` | | ✅ | | |

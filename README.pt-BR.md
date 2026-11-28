@@ -12,9 +12,9 @@ chama `clojure-native`.
 > Projeto experimental em desenvolvimento ativo. Ele implementa um subconjunto
 > documentado de Clojure e ainda não está pronto para produção.
 
-> Snapshot documentado e compilador medido:
-> [`HEAD 424ba20`](https://github.com/EwertonDCSilv/clojure-compiler/commit/424ba20e88fd91a641675e4d9d9bf111c63fc164)
-> (2026-07-28).
+> Snapshot auditado da implementação:
+> [`HEAD da33eff`](https://github.com/EwertonDCSilv/clojure-compiler/commit/da33eff3a880ff89b7193526be044bbfb3542ba7)
+> (2026-11-28).
 > Consulte a [política do snapshot e as medições atuais](docs/SNAPSHOT.md).
 
 ## Visão geral
@@ -39,6 +39,7 @@ arquiteturais ficam em [`specs/`](specs/README.md).
 | [`CHANGELOG.md`](CHANGELOG.md) | Trabalho ainda não lançado e histórico das releases |
 | [`specs/conformance/README.md`](specs/conformance/README.md) | Contrato executável de compatibilidade A–E |
 | [`specs/PEDESTAL_NATIVE_CONNECTOR_SPEC.md`](specs/PEDESTAL_NATIVE_CONNECTOR_SPEC.md) | Connector HTTP nativo planejado e subconjunto compatível com Pedestal |
+| [`ROADMAP_PEDESTAL.md`](ROADMAP_PEDESTAL.md) | Original Pedestal namespaces → native connector; delivered slice and planned work |
 | [`benchmarks/README.md`](benchmarks/README.md) | Catálogo e metodologia de 98 cargas de desempenho Native × JVM |
 
 ## Recursos atuais
@@ -65,19 +66,25 @@ arquiteturais ficam em [`specs/`](specs/README.md).
   padrão suportado de parâmetro linear interprocedural.
 - Vetores literais constantes formados somente por imediatos são construídos uma vez
   por site compilado, mantidos em cache e registrados como roots permanentes do GC.
-- Records e dispatch de protocolos com `defrecord`, `defprotocol` e `extend-type`.
+- Records e protocolos com `defrecord`, `defprotocol`, `extend-type` e
+  `extend-protocol` no topo, incluindo alvos `nil`. Implementações de protocolos
+  aceitam atualmente métodos de aridade única com parâmetros simples.
 - `throw` e `try`/`catch`/`finally` nativos, incluindo unwind aninhado e capturas
   léxicas seguras sob GC.
 - Dispatch de multimétodos por valor com `defmulti`, `defmethod` e fallback `:default`.
-- Subconjunto compilado de `clojure.core` com 26 funções, incluindo `map`, `filter`,
+- Subconjunto compilado de `clojure.core` com 30 funções, incluindo `map`, `filter`,
   `reduce`, `range`, `into`, `mapv`, `take`, `drop` e `comp`.
 - GC mark-sweep preciso, não móvel e single-thread com shadow stack de roots gerado.
 - Loads/stores diretos na pilha de roots no código gerado, retirando chamadas auxiliares
   dos caminhos quentes.
 - O runtime C está separado por subsistema para manutenção, mas continua compilado como
   uma única unidade de tradução com a mesma ABI.
-- Um primeiro recorte HTTP/Pedestal nativo em memória: parsing HTTP/1.x estrito,
-  serialização de respostas, roteamento determinístico e interceptors síncronos.
+- Servidor HTTP nativo `cljn.pedestal.*`, com roteamento, interceptors síncronos,
+  parsing HTTP/1.x, serialização e testes de lifecycle.
+- O namespace original `io.pedestal.service.protocols` do Pedestal compila e executa
+  sua extensão para nil normalmente e sob GC stress. A aplicação upstream completa
+  e sua integração com o connector nativo seguem no
+  [roadmap](ROADMAP_PEDESTAL.md).
 
 O estado detalhado está em [`specs/README.md`](specs/README.md). O roteiro de otimização
 e sua decisão arquitetural estão em [`specs/optime.md`](specs/optime.md) e na
@@ -92,7 +99,8 @@ os casos de conformidade marcados como `active`.
 
 ## Requisitos
 
-- Rust 1.74 ou mais recente e Cargo.
+- Rust e Cargo compatíveis com Cargo.lock (Cranelift exige Rust 1.94;
+  este snapshot foi validado com Rust 1.97.1).
 - GNU Make.
 - Um compilador C disponível como `cc` ou configurado pela variável de ambiente `CC`.
 - GNU `time` em `/usr/bin/time` para os benchmarks.
@@ -190,8 +198,8 @@ outras plataformas, instale `clj-kondo` e exponha o executável no `PATH` ou em
 dois cores de bootstrap, exemplos, benchmarks de algoritmos e o oracle JVM são
 verificados com warnings tratados como erro.
 
-A matriz executável de compatibilidade contém atualmente 461 casos catalogados nos
-níveis A–E. As contagens correntes de ativos e falhas esperadas são produzidas por
+A matriz executável de compatibilidade contém 532 casos nos níveis A–E:
+389 ativos, 44 falhas esperadas e 99 pendentes. As contagens são verificadas por
 `make compatibility`. Os níveis D e E
 agora incluem recortes executáveis de bibliotecas puras e aplicações autônomas, além de
 lacunas esperadas concretas e inventário de projetos, incluindo uma API HTTP Hello
@@ -204,7 +212,7 @@ offline e sem JVM, confere a integridade das fixtures e grava relatórios em
 O progresso da sintaxe do Reader usa um denominador separado e congelado do Clojure
 1.12.5, impedindo que uma sintaxe sem fixture desapareça do cálculo. O catálogo inicial
 possui 46 capacidades e 129 cenários aplicáveis de caso normal, limite e erro: 38,76%
-têm evidência nativa ativa e 24,81% têm igualdade estrita comprovada com a JVM.
+têm evidência nativa ativa e 24,03% têm igualdade estrita comprovada com a JVM.
 
 ```bash
 make reader-syntax-coverage
@@ -243,22 +251,25 @@ make benchmarks-cracking CRACKING_ARGS="--chapter 08 --scale 10"
   cargas determinísticas Native × JVM. O inventário mais amplo de suporte às 114
   soluções é mantido separadamente pela suíte de conformidade.
 
-Os snapshots ficam fixados no relatório de cada suíte. As três suítes usam o compilador
-`424ba20`; Cracking e Cormen rodam em escala 25×, enquanto Exercism usa o snapshot
-upstream `4a4c4fd` e escala 5×:
+A referência Native × JVM publicada usa o compilador `a1ecebd`, medido em
+2026-07-29 na escala 25×, com medianas por caso de dez rodadas completas. Exercism
+fixa a revisão upstream `4a4c4fd`.
 
 | Suíte | Parede nativo/JVM | CPU nativo/JVM | RSS mediano nativo/JVM |
 | --- | ---: | ---: | ---: |
-| Cracking | 8,05 / 23,02 s | 7,91 / 47,35 s | 4,6 / 114,8 MiB |
-| Cormen/CLRS | 27,23 / 16,95 s | 27,09 / 32,08 s | 13,2 / 270,8 MiB |
-| Exercism (escala 5×) | 7,15 / 4,43 s | 7,12 / 8,44 s | 8,1 / 244,2 MiB |
+| Cracking | 8,23 / 23,18 s | 8,06 / 49,68 s | 4,6 / 117,2 MiB |
+| Cormen/CLRS | 30,60 / 16,74 s | 30,38 / 31,82 s | 13,2 / 270,2 MiB |
+| Exercism | 35,05 / 8,48 s | 35,00 / 12,47 s | 7,7 / 430,9 MiB |
 
-Os 98 casos de benchmark possuem checksums nativo/JVM equivalentes. No Cormen, o nativo
-usa 15,6% menos CPU acumulada que a JVM, embora o tempo de parede agregado ainda seja
-maior. O total nativo de parede ficou 9,4% abaixo do snapshot anterior de uma execução;
-repetições pareadas continuam necessárias antes de atribuir essa variação ao
-compilador. No corpus externo, 10 das 114 soluções upstream completas compilam; as outras 104
-possuem classificação versionada do primeiro bloqueador.
+Os 98 checksums coincidem. As medições mantêm a data e o compilador originais;
+não foram refeitas nesta atualização documental.
+
+A [comparação nativa pareada de 2026-11-28](benchmarks/cormen/results/issue-196/README.md)
+compara master `6568db6` com a branch integrada `da33eff`: 30 casos Cormen,
+sete pares alternados, escala 25 e 420 amostras válidas. As razões pareadas de
+parede/CPU são 0,9794/0,9793; os intervalos de 95% incluem empate. Não há ganho global
+ou regressão por caso/capítulo estatisticamente confirmados. Gate de promoção:
+**NOT PROMOTED**. Essa comparação não substitui a referência Native × JVM.
 
 ## Estrutura do projeto
 
@@ -268,6 +279,7 @@ possuem classificação versionada do primeiro bloqueador.
 | `src/compiler/clojure-reader` | Reader e parser |
 | `src/compiler/clojure-interp` | Interpretador de bootstrap |
 | `src/compiler/clojure-analyzer` | Análise, expansão de macros, closures, records e protocolos |
+| `src/compiler/clojure-ir` | IR escalar opcional com verificação |
 | `src/compiler/clojure-codegen` | Codegen Cranelift e runtime C embutido |
 | `src/compiler/clojure-native-cli` | Comandos `read`, `eval`, `run` e `build` |
 | `src/compiler/clojure-test-support` | Runner, schema, oracle e relatórios de conformidade |
@@ -284,8 +296,9 @@ possuem classificação versionada do primeiro bloqueador.
 - Macros definidas pelo usuário, sequências lazy/infinitas, carregamento dinâmico de
   namespaces e resolução geral de dependências não estão disponíveis no caminho
   nativo. O carregamento estático de fontes locais multi-arquivo já é suportado.
-- Os catches ainda são catch-all: hierarquia tipada, múltiplas cláusulas de catch,
-  `ex-info` e conversão de falhas fatais do runtime em valores capturáveis permanecem
+- `ex-info`, `ex-data` e `ex-message` compilados usam mapas nativos tagueados.
+  Os catches ainda são catch-all: hierarquia tipada, múltiplas cláusulas de catch
+  e conversão geral de falhas fatais em valores capturáveis permanecem
   incompletos.
 - Multimétodos exigem uma função de dispatch explícita e suportam igualdade mais
   `:default`; dispatch por hierarquia com `derive`/`isa?` ainda não existe.

@@ -4,7 +4,7 @@ Target: compile selected original Pedestal **0.8.2-beta-10** namespaces and run
 them through a native connector, without a JVM in the application executable.
 Tracking: [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
 
-## Baseline — 2026-11-28
+## Starting point before #196 — 2026-11-28
 
 - Native `cljn.pedestal.*` already serves HTTP; it does not compile upstream Pedestal.
 - Native verification: 385 active passed, 44 expected failures, 99 pending.
@@ -17,7 +17,7 @@ Tracking: [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
 
 | Step | Delivery and exit gate | Tracking | Status |
 | --- | --- | --- | --- |
-| 1 | Compile unchanged `io.pedestal.service.protocols`; execute its nil extension offline, normally and under GC stress | [#196](https://github.com/EwertonDCSilv/clojure-compiler/issues/196), 8 SP | Implemented locally; awaiting review |
+| 1 | Compile unchanged `io.pedestal.service.protocols`; execute its nil extension offline, normally and under GC stress | [#196](https://github.com/EwertonDCSilv/clojure-compiler/issues/196), 8 SP | Implemented in [draft PR #197](https://github.com/EwertonDCSilv/clojure-compiler/pull/197) |
 | 2 | Pin the selected upstream dependency graph, hashes and first-blocker report; accept a superseding ADR before changing P2/P3 compatibility contracts | #8; register scoped tasks | Planned |
 | 3 | Read required syntax with source spans and JVM differential evidence | #74 → #70 → #10/#11; #13 | Planned |
 | 4 | Compile user macros, destructuring and the core functions exercised by the corpus | Register one task per capability | Planned |
@@ -25,6 +25,9 @@ Tracking: [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
 | 6 | Compile original routing/connector namespaces; connect their protocol to native HTTP using Ring maps and native streams | Register adapter and integration tasks | Planned |
 | 7 | Pass real HTTP 200/404/405/500, timeout/disconnect, restart, shutdown and resource-leak contracts | #66 is delivered; register remaining hardening tasks | Planned |
 | 8 | Add bounded concurrent HTTP without losing GC, cancellation or backpressure guarantees | #58–#65; refine tasks above 8 SP | Planned |
+
+Current audited source: `da33eff`, 2026-11-28; 389 active cases pass. The starting
+point above intentionally records the state before the first slice.
 
 ## Tasks to register before their implementation
 
@@ -63,6 +66,12 @@ Tracking: [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
 - The coverage ratchet fails on both refreshed `master` and this branch. Measured
   analyzer line coverage increases from 82.62% to 83.48%; other crates are unchanged.
   The registered thresholds remain intact.
+
+- Native Cormen comparison: 30 cases, seven alternating pairs, scale 25; 420 valid
+  samples with matching checksums. Paired wall/CPU ratios 0.9794/0.9793 have intervals
+  including equality; no global gain is established and the gate is **NOT PROMOTED**.
+  See the [versioned report](benchmarks/cormen/results/issue-196/README.md).
+- Shared agent guidance and local book references are integrated; see [AGENTS.md](AGENTS.md).
 
 References: [connector spec](specs/PEDESTAL_NATIVE_CONNECTOR_SPEC.md),
 [upstream inventory](specs/PEDESTAL_UPSTREAM_INVENTORY.md),

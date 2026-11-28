@@ -429,6 +429,16 @@ Esse fluxo preserva as medições `clojure_*`, exige a mesma escala e recalcula 
 comparativas. A metodologia e o ambiente da rodada precisam continuar documentados no
 README da respectiva pasta `results/`.
 
+## Latest paired native comparison — 2026-11-28
+
+[Report, raw samples and provenance](cormen/results/issue-196/README.md): master
+`6568db6` versus integrated branch `da33eff`, 30 Cormen cases, seven alternating
+pairs, scale 25 and 420 matching samples. Both use the default `none` profiles.
+Wall/CPU ratios are **0.9794/0.9793**, with 95% intervals including equality.
+No global gain or confirmed case/chapter regression is established. The unchanged
+optimization admission gate reports **NOT PROMOTED**. The Native × JVM reference
+above retains its measured compiler/date and ten-round dataset.
+
 ## Metodologia e limites
 
 - Compilação e execução são medidas separadamente.

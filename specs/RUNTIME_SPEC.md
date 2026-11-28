@@ -181,8 +181,11 @@ normal e capturado. O snapshot aceita uma única cláusula catch-all: o símbolo
 é sintaticamente aceito, mas ainda não participa do dispatch.
 
 Erros de tipo, aridade, overflow, divisão por zero e índices inválidos continuam
-diagnósticos fatais e não são convertidos em valores capturáveis. Hierarquia de
-exceções, `ex-info`/`ex-data` e stack trace de fonte também permanecem futuros.
+diagnósticos fatais e não são convertidos em valores capturáveis. Typed exception hierarchies and source stack traces remain planned.
+Compiled `ex-info` accepts a message and data value and returns a tagged map;
+`ex-message` extracts its message. `ex-data` extracts its data, returns other thrown
+maps as-is, and returns nil for non-map values. Native I/O errors use directly thrown
+maps rather than JVM `ExceptionInfo` objects.
 
 ## I/O e recursos externos
 
