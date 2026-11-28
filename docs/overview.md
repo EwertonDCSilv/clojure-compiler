@@ -3,7 +3,7 @@
 [Documentation index](README.md) · [Usage](usage.md) ·
 [Architecture](architecture.md) · [Specifications](../specs/README.md)
 
-Audited source: **da33eff**, 2026-11-28. [Snapshot and evidence](SNAPSHOT.md).
+Audited source: **73f6dd4**, 2026-11-28. [Snapshot and evidence](SNAPSHOT.md).
 
 `clojure-compiler` builds `clojure-native`, an experimental Rust/Cranelift compiler
 for a documented Clojure subset. Generated executables link an embedded C runtime
@@ -74,8 +74,8 @@ samples. Wall/CPU ratios are 0.9794/0.9793; both confidence intervals include eq
 There is no demonstrated global improvement or confirmed per-case/chapter regression;
 the optimization-promotion gate reports **NOT PROMOTED**.
 
-The 98-workload Native × JVM reference remains pinned to its separately measured
-compiler/date. [Benchmark catalog](../benchmarks/README.md) and
+The 98-workload Native × JVM reference was freshly measured on 2026-11-28 using
+compiler `73f6dd4` and `make benchmark-page-refresh` (ten rounds and 980 comparisons). [Benchmark catalog](../benchmarks/README.md) and
 [snapshot](SNAPSHOT.md) provide its actual totals and limitations.
 
 ## Planned compatibility

@@ -3,7 +3,7 @@
 [Índice da documentação](README.md) · [Visão geral](overview.md) ·
 [Arquitetura](architecture.md) · [README em português](../README.pt-BR.md)
 
-> Comandos revisados no [`HEAD da33eff`](https://github.com/EwertonDCSilv/clojure-compiler/commit/da33eff3a880ff89b7193526be044bbfb3542ba7).
+> Comandos revisados no [`HEAD 73f6dd4`](https://github.com/EwertonDCSilv/clojure-compiler/commit/73f6dd4c485f204a7d9ad18324b5f07787e4d89a).
 > Veja o [snapshot documentado](SNAPSHOT.md).
 
 O repositório se chama `clojure-compiler`; os comandos abaixo usam o binário
@@ -142,7 +142,7 @@ são investigadas.
 
 `--ir-opt none|safe` seleciona separadamente a IR mantida pelo compilador. `none`
 continua sendo o padrão estável. `safe` é opt-in e a implementação continua parcial,
-mas o perfil atual passou `make benchmarks-cormen-ir`: 0,9568 em wall e 0,9565 em CPU
+e o resultado historicamente registrado de `make benchmarks-cormen-ir` foi: 0,9568 em wall e 0,9565 em CPU
 contra o pipeline direto no gate de sete pares e escala 25.
 
 O bundle diagnóstico da ADR-0015 exige o perfil `safe`:
@@ -246,3 +246,9 @@ For the measured master-versus-branch experiment, use the
 all 420 samples and compiler hashes. Both profiles are `none`; this is distinct from
 the historical opt-in `safe` gate described above. Its optimization-promotion result
 is **NOT PROMOTED**, with aggregate confidence intervals including equality.
+
+The latest full Native × JVM publication ran `make benchmark-page-refresh` on
+2026-11-28 with compiler `73f6dd4`: ten rounds, 98 workloads, 980 matching
+comparisons, all three CSVs, the Pages dataset and 18 regenerated SVGs. Source,
+compiler, input and raw-file hashes live in
+[publication provenance](../benchmarks/results/native-jvm-metadata.json).

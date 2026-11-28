@@ -13,7 +13,7 @@ runtime. The repository is named `clojure-compiler`; its command-line binary is
 > Clojure and is not production-ready.
 
 > Audited implementation snapshot:
-> [`HEAD da33eff`](https://github.com/EwertonDCSilv/clojure-compiler/commit/da33eff3a880ff89b7193526be044bbfb3542ba7)
+> [`HEAD 73f6dd4`](https://github.com/EwertonDCSilv/clojure-compiler/commit/73f6dd4c485f204a7d9ad18324b5f07787e4d89a)
 > (2026-11-28).
 > See the [snapshot policy and current measurements](docs/SNAPSHOT.md).
 
@@ -251,18 +251,21 @@ make benchmarks-cracking CRACKING_ARGS="--chapter 08 --scale 10"
   deterministic Native × JVM workloads. The broader 114-solution support inventory is
   tracked separately by the conformance suite.
 
-The published Native × JVM reference uses compiler `a1ecebd`, measured on
-2026-07-29 at scale 25× with per-case medians from ten complete rounds. Exercism
+The published Native × JVM reference uses compiler `73f6dd4`, measured on
+2026-11-28 at scale 25× with per-case medians from ten complete rounds. Exercism
 pins upstream revision `4a4c4fd`.
 
 | Suite | Native/JVM wall | Native/JVM CPU | Native/JVM median RSS |
 | --- | ---: | ---: | ---: |
-| Cracking | 8.23 / 23.18 s | 8.06 / 49.68 s | 4.6 / 117.2 MiB |
-| Cormen/CLRS | 30.60 / 16.74 s | 30.38 / 31.82 s | 13.2 / 270.2 MiB |
-| Exercism | 35.05 / 8.48 s | 35.00 / 12.47 s | 7.7 / 430.9 MiB |
+| Cracking | 5.10 / 23.99 s | 4.90 / 50.56 s | 4.7 / 119.4 MiB |
+| Cormen/CLRS | 23.41 / 17.32 s | 23.19 / 32.64 s | 13.4 / 271.4 MiB |
+| Exercism | 18.72 / 8.68 s | 18.66 / 12.65 s | 7.8 / 429.1 MiB |
 
-All 98 Native/JVM checksums match. These measurements retain their original date
-and compiler; they were not remeasured for this documentation update.
+All 98 Native/JVM checksums match. These results were freshly measured with
+`make benchmark-page-refresh`: ten complete
+rounds, 980 validated Native/JVM comparisons, regenerated data and all 18 SVGs.
+[Measurement provenance](benchmarks/results/native-jvm-metadata.json) records input,
+compiler and raw-sample hashes.
 
 The [2026-11-28 paired native comparison](benchmarks/cormen/results/issue-196/README.md)
 compares master `6568db6` with integrated branch `da33eff`: 30 Cormen cases,

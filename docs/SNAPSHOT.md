@@ -4,7 +4,7 @@
 [Benchmark catalog](../benchmarks/README.md)
 
 The implementation audited on **2026-11-28** is
-[`da33eff`](https://github.com/EwertonDCSilv/clojure-compiler/commit/da33eff3a880ff89b7193526be044bbfb3542ba7),
+[`73f6dd4`](https://github.com/EwertonDCSilv/clojure-compiler/commit/73f6dd4c485f204a7d9ad18324b5f07787e4d89a),
 on `feature/196-extend-protocol-native-nil`, in [draft PR #197](https://github.com/EwertonDCSilv/clojure-compiler/pull/197).
 This source marker precedes the documentation commit and does not claim a merge or release.
 
@@ -49,18 +49,21 @@ record methodology, hashes, dispersion, individual cases, limitations and reprod
 
 ## Published Native × JVM reference
 
-These separate measurements remain pinned to compiler **`a1ecebd`**, measured on
-**2026-07-29**. All suites use scale 25, Clojure 1.12.5/Java 21, and per-case
+The fresh Native × JVM reference uses compiler **`73f6dd4`**, measured on
+**2026-11-28**. All suites use scale 25, Clojure 1.12.5/Java 21, and per-case
 medians from ten complete Native × JVM rounds.
 
 | Suite | Native/JVM wall | Native/JVM CPU | Native/JVM median RSS |
 | --- | ---: | ---: | ---: |
-| Cracking | 8.23 / 23.18 s | 8.06 / 49.68 s | 4.6 / 117.2 MiB |
-| Cormen/CLRS | 30.60 / 16.74 s | 30.38 / 31.82 s | 13.2 / 270.2 MiB |
-| Exercism | 35.05 / 8.48 s | 35.00 / 12.47 s | 7.7 / 430.9 MiB |
+| Cracking | 5.10 / 23.99 s | 4.90 / 50.56 s | 4.7 / 119.4 MiB |
+| Cormen/CLRS | 23.41 / 17.32 s | 23.19 / 32.64 s | 13.4 / 271.4 MiB |
+| Exercism | 18.72 / 8.68 s | 18.66 / 12.65 s | 7.8 / 429.1 MiB |
 
-All 98 reference checksums match. The paired native experiment does not remeasure
-JVM or replace these CSVs, charts or their ten-round publication contract.
+All 98 checksums match across ten complete rounds (980 Native/JVM comparisons).
+`make benchmark-page-refresh` remeasured both runtimes and regenerated all three
+CSVs, the Pages dataset and 18 SVGs. The earlier native-only A/B above remains a
+separate experiment. [Publication provenance](../benchmarks/results/native-jvm-metadata.json)
+records source/compiler/input hashes and all 30 raw CSV hashes.
 See [Cracking](../benchmarks/cracking/results/README.md),
 [Cormen](../benchmarks/cormen/results/README.md), and
 [Exercism](../benchmarks/exercism/results/README.md).
@@ -78,8 +81,8 @@ Changed executable Rust lines cover **44/44 (100%)**. No baseline or limit was r
 This is a known failing gate, so the snapshot does not claim all CI gates are green.
 
 ```bash
-git show --stat da33eff
-git diff da33eff..HEAD
+git show --stat 73f6dd4
+git diff 73f6dd4..HEAD
 ```
 
 The first command identifies the audited source; the second exposes subsequent work.

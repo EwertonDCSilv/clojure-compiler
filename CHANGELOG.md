@@ -44,6 +44,11 @@ tags.
   those measure/render already-corrupted input, they don't produce it.
 
 ### Changed
+
+- Refresh all 98 Native/JVM benchmark workloads through ten complete Make publication
+  rounds (980 matching comparisons), measured on 2026-11-28 with compiler `73f6dd4`.
+  Publish fresh per-case median CSVs, Pages data, 18 regenerated SVGs and synchronized
+  README/report tables, with raw-file and compiler/input hashes recorded for audit.
 - Refresh `benchmarks/*/results/extreme.csv`, their charts, and
   `docs/assets/benchmarks/` from a clean 10-round run (native `-O3` link +
   D1 `gc_sp` fix): the published dashboard now reflects the current

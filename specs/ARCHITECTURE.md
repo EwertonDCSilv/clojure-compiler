@@ -33,7 +33,7 @@ O core compilável em `src/compiler/clojure-native-cli/src/core_compiled.clj` é
 com o programa do usuário em todo `build`.
 
 No snapshot documentado em
-[`da33eff`](https://github.com/EwertonDCSilv/clojure-compiler/commit/da33eff3a880ff89b7193526be044bbfb3542ba7),
+[`73f6dd4`](https://github.com/EwertonDCSilv/clojure-compiler/commit/73f6dd4c485f204a7d9ad18324b5f07787e4d89a),
 o analyzer também executa um pós-passe conservador de unicidade para acumuladores de
 vetor. O primeiro subconjunto interprocedural propaga um parâmetro linear entre funções
 de topo; ausência de prova mantém o caminho persistente.

@@ -1,56 +1,69 @@
-# Exercism external comparison
+# Exercism: Native × Clojure/JVM
 
-Latest cross-commit native evidence: [2026-11-28 Cormen A/B](../../cormen/results/issue-196/README.md). It records
-master versus the integrated branch, 30 cases and seven pairs; it does not remeasure
-this Native × JVM reference or change its original compiler/date.
+[Benchmark catalog](../../README.md) · [Suite guide](../README.md) ·
+[CSV](extreme.csv) · [Measurement provenance](../../results/native-jvm-metadata.json)
 
-[Suite guide](../README.md) ·
-[Upstream attribution](../UPSTREAM.md) ·
-[Implementation plan](../IMPLEMENTATION_PLAN.md) ·
-[Practice matrix](compilation.tsv) ·
-[Conformance corpus](../../../tests/conformance/level-d-pure-libraries/external/exercism/README.md)
+Measured on **2026-11-28**, compiler
+[`73f6dd4`](https://github.com/EwertonDCSilv/clojure-compiler/commit/73f6dd4c485f204a7d9ad18324b5f07787e4d89a).
+The official publication command was:
 
-Files:
+```bash
+CARGO_NET_OFFLINE=true make benchmark-page-refresh
+```
 
-- [`compilation.tsv`](compilation.tsv): build result for all 101 upstream reference
-  solutions;
-- [`all-files.tsv`](all-files.tsv): individual build result for all 493 `.clj`/`.cljc`
-  files in the checkout;
-- [`extreme.csv`](extreme.csv): current Native × Clojure/JVM comparison for all eight
-  promoted workloads.
+Ten complete rounds compare all 98 workloads: 8 belong to this suite.
+The workflow validates case identity, scale 25, Clojure 1.12.5, statuses and
+checksums across every round before publishing per-case medians. It regenerates
+`docs/assets/benchmarks/data.js` and invokes `make benchmarks-charts` for all 18 SVGs.
+Raw CSVs remain in `target/benchmark-page-refresh.RufklN/`; the provenance file records
+all 30 raw CSV hashes, source inputs and the verified release-compiler hash.
 
-The concept compilation matrix is stored with the conformance fixtures at
-[`compilation.tsv`](../../../tests/conformance/level-d-pure-libraries/external/exercism/compilation.tsv).
-It is a compatibility inventory and is not part of this performance report.
+The earlier [native-only Cormen A/B](../../cormen/results/issue-196/README.md) remains
+a separate experiment; its unpromoted optimization result is not replaced here.
 
-## Snapshots
+[Upstream attribution](../UPSTREAM.md) · [Practice inventory](compilation.tsv) ·
+[All-files inventory](all-files.tsv) · [Implementation plan](../IMPLEMENTATION_PLAN.md)
 
-| Component | Revision |
-| --- | --- |
-| Compiler checkout used for performance | `a1ecebd` |
-| Measurement date | 2026-07-29 |
-| [`exercism/clojure`](https://github.com/exercism/clojure) | [`4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190`](https://github.com/exercism/clojure/tree/4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190) |
-| Clojure/JVM | 1.12.5, AOT with HotSpot enabled |
-| Internal load multiplier | 25× |
+Pinned upstream: `exercism/clojure` revision `4a4c4fd0eb5a232ad1e5f2b81c751bfbfcbd0190`.
 
-The performance CSV contains per-case medians from ten complete rounds. The
-compatibility inventory remains associated with its separately documented upstream
-and compiler snapshots.
-
-## Environment
+## Environment and methodology
 
 | Item | Value |
 | --- | --- |
-| Architecture | x86_64 |
-| System | Linux 6.14.0-37-generic |
+| Host | Linux 6.14.0-37-generic, x86_64 |
 | CPU | AMD Ryzen 5 8600G, 6 cores / 12 threads |
-| Memory | 30.5 GiB |
-| Rust | rustc 1.97.1 |
-| C compiler | GCC 14.2.0 |
-| Java | OpenJDK 21.0.9 |
-| Native build | Cargo `--release`, default Cranelift level |
+| Affinity / governor | 0-11 / performance |
+| Rust / C | Rust 1.97.1 / GCC 14.2.0 |
+| JVM | OpenJDK 21.0.9, Clojure 1.12.5 AOT, HotSpot enabled |
+| Native compiler | Cargo release; IR none; Cranelift none; C runtime -O3 |
+| Workload | scale 25, normal GC, ten complete rounds |
 
-## Compatibility result
+Compilation and execution are measured separately. Execution includes process
+startup; the JVM can use parallel JIT/GC. This is a fresh Native/JVM comparison,
+not a paired cross-commit experiment establishing an optimization's causal effect.
+A native duration below the timer resolution can be zero; its time ratio remains
+blank rather than being replaced with a fabricated minimum.
+
+## Result
+
+- **8/8** workloads: OK, matching Native/JVM checksums in all ten rounds.
+- Wall time totals: Native **18.72 s**, JVM **8.68 s**.
+- CPU totals: Native **18.66 s**, JVM **12.65 s**.
+- Median per-case RSS: Native **7.8 MiB**, JVM **429.1 MiB**.
+- Native uses less wall time in **3** cases, less CPU in
+  **4**, and less RSS in **7**.
+- Median ratios JVM/Native: wall **0.594×**,
+  CPU **1.166×**, RSS **59.058×**.
+- Compilation totals: Native **12027 ms**, JVM AOT
+  **4149 ms**.
+
+Totals above sum the per-case median values. They are not a median of whole-round
+sums, and must not be substituted for the ratios from the paired native A/B gate.
+
+## Separate compatibility inventory
+
+The compatibility matrices below retain their original corpus/compiler audit;
+this performance publication does not rerun `make exercism-compatibility`.
 
 - 101 public reference implementations compiled.
 - 7 passed `clojure-native build`.
@@ -65,50 +78,34 @@ and compiler snapshots.
   (`25`), regex (`16`), unavailable namespaces/other compiler gaps (`16`) and missing
   core macros (`8`).
 
-## Performance result
-
-- 8/8 workloads produced identical Native and JVM checksums.
-- Accumulated wall time: Native `35.05 s`, JVM `8.48 s`.
-- Accumulated CPU time: Native `35.00 s`, JVM `12.47 s`.
-- Native used less wall time in 1 case and less CPU in 3 cases.
-- Native used less RSS in 7 cases. `knapsack` remains the exception at
-  `1,736.2 MiB` natively versus `396.5 MiB` on the JVM.
-- Median RSS: Native `7.7 MiB`, JVM `430.9 MiB`.
-- `prime-factors` remains the main native deficit: `18.84 s` versus `3.41 s` wall time.
-- The newly promoted `annalyns-infiltration` workload completed with matching
-  checksum; Native used `5.58 s` versus `1.26 s` JVM wall time.
-
-The accumulated wall result favors the JVM because `prime-factors`, `knapsack`, and
-`annalyns-infiltration` dominate this small suite. Median memory favors Native. This
-is an engineering baseline, not a general performance claim. The older 5× snapshot
-must not be compared numerically with this 25× result.
-
 ## Charts
+
+Generated from this CSV by the Makefile:
 
 ### Wall time
 
-[![Wall-time comparison](charts/wall-time.svg)](charts/wall-time.svg)
+[![Native/JVM wall time by case](charts/wall-time.svg)](charts/wall-time.svg)
 
 ### Total CPU
 
-[![CPU comparison](charts/cpu-time.svg)](charts/cpu-time.svg)
+[![Native/JVM CPU by case](charts/cpu-time.svg)](charts/cpu-time.svg)
 
 ### Peak RSS
 
-[![RSS comparison](charts/memory-rss.svg)](charts/memory-rss.svg)
+[![Native/JVM peak RSS by case](charts/memory-rss.svg)](charts/memory-rss.svg)
 
 ## Per-case summary
 
-`N/J` means Native/Clojure JVM. Delta is `(Native - JVM) / JVM`: negative values favor
-Native.
+Generated with `LC_ALL=C benchmarks/render-benchmark-summary.sh`.
+`N/J` denotes Native/JVM; delta is `(Native - JVM) / JVM`.
 
 | Caso | Tempo N/J (s) | Δ tempo | CPU N/J (s) | Δ CPU | RSS N/J (MiB) | Δ RSS |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `01-practice/01-accumulate.clj` | 0.90 / 0.70 | +27.7% | 0.90 / 1.19 | -24.4% | 8.1 / 465.3 | -98.3% |
-| `01-practice/02-binary-search.clj` | 0.58 / 0.46 | +26.1% | 0.58 / 0.88 | -34.1% | 1.4 / 232.8 | -99.4% |
-| `01-practice/03-hello-world.clj` | 0.79 / 0.33 | +139.4% | 0.79 / 0.71 | +10.5% | 7.5 / 94.8 | -92.1% |
-| `01-practice/04-knapsack.clj` | 5.26 / 1.14 | +363.4% | 5.25 / 1.79 | +192.8% | 1736.2 / 396.5 | +337.8% |
-| `01-practice/05-prime-factors.clj` | 18.84 / 3.41 | +452.6% | 18.82 / 4.00 | +371.1% | 15.8 / 961.9 | -98.4% |
-| `01-practice/06-square-root.clj` | 0.23 / 0.36 | -36.1% | 0.23 / 0.78 | -70.3% | 1.4 / 115.6 | -98.8% |
-| `01-practice/07-two-fer.clj` | 2.87 / 0.82 | +250.0% | 2.86 / 1.34 | +113.4% | 7.9 / 467.8 | -98.3% |
-| `02-concept/01-annalyns-infiltration.clj` | 5.58 / 1.26 | +342.9% | 5.57 / 1.78 | +211.8% | 1.4 / 593.2 | -99.8% |
+| `01-practice/01-accumulate.clj` | 0.55 / 0.73 | -24.7% | 0.55 / 1.22 | -55.3% | 8.2 / 467.4 | -98.2% |
+| `01-practice/02-binary-search.clj` | 0.28 / 0.47 | -40.4% | 0.27 / 0.90 | -69.8% | 1.6 / 233.4 | -99.3% |
+| `01-practice/03-hello-world.clj` | 0.47 / 0.34 | +39.7% | 0.47 / 0.73 | -36.1% | 7.6 / 100.8 | -92.4% |
+| `01-practice/04-knapsack.clj` | 3.45 / 1.16 | +197.4% | 3.44 / 1.77 | +94.4% | 1736.5 / 390.8 | +344.3% |
+| `01-practice/05-prime-factors.clj` | 9.07 / 3.47 | +161.4% | 9.05 / 4.06 | +122.9% | 16.0 / 949.9 | -98.3% |
+| `01-practice/06-square-root.clj` | 0.18 / 0.37 | -51.4% | 0.18 / 0.80 | -77.4% | 1.5 / 120.8 | -98.7% |
+| `01-practice/07-two-fer.clj` | 1.77 / 0.84 | +111.3% | 1.77 / 1.36 | +30.1% | 8.0 / 470.3 | -98.3% |
+| `02-concept/01-annalyns-infiltration.clj` | 2.94 / 1.30 | +125.8% | 2.94 / 1.81 | +62.2% | 1.5 / 594.8 | -99.7% |

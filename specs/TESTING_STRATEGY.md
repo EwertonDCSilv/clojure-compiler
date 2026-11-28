@@ -215,7 +215,7 @@ columns remain contextual and are not rewritten by that native A/B gate.
 `scripts/conformance.sh verify --status active --ir-opt safe` executes the active
 compiled corpus through the opt-in IR adapter. The dedicated performance gate is
 `make benchmarks-cormen-ir`; passing ordinary conformance alone does not promote the
-profile. The current seven-pair, scale-25 result passes at 0.9568 wall and 0.9565 CPU
+profile. The historically recorded seven-pair, scale-25 result passed at 0.9568 wall and 0.9565 CPU
 candidate/control while preserving every Cormen checksum.
 
 ADR-0015 candidates use the same paired runner with an explicit control:

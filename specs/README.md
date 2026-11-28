@@ -9,7 +9,7 @@ Este diretório registra a arquitetura, o escopo e as decisões do compilador na
 nome do produto e do binário é `clojure-native`; o repositório se chama
 `clojure-compiler`.
 
-> Snapshot documentado: [`HEAD da33eff`](https://github.com/EwertonDCSilv/clojure-compiler/commit/da33eff3a880ff89b7193526be044bbfb3542ba7)
+> Snapshot documentado: [`HEAD 73f6dd4`](https://github.com/EwertonDCSilv/clojure-compiler/commit/73f6dd4c485f204a7d9ad18324b5f07787e4d89a)
 > em 2026-11-28. A política e o benchmark de referência estão em
 > [`docs/SNAPSHOT.md`](../docs/SNAPSHOT.md).
 
@@ -67,8 +67,9 @@ The [2026-11-28 native comparison](../benchmarks/cormen/results/issue-196/README
 records 30 Cormen cases, seven alternating pairs and 420 matching samples for
 master `6568db6` versus `da33eff`. Wall/CPU paired ratios are 0.9794/0.9793; their
 95% intervals include equality. The promotion gate reports **NOT PROMOTED**.
-The 98-workload Native × JVM reference retains its separately measured compiler
-`a1ecebd`, date 2026-07-29 and ten-round medians. See
+The 98-workload Native × JVM reference was freshly measured with compiler
+`73f6dd4`, date 2026-11-28 and ten-round medians (980 comparisons); the Make publication regenerated all
+three CSVs, Pages data and 18 SVGs. See
 [SNAPSHOT.md](../docs/SNAPSHOT.md) for both datasets and actual validation.
 
 Coverage is a known failing ratchet on both measured master and candidate; no

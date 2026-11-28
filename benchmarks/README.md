@@ -371,20 +371,22 @@ make benchmarks-compare-exercism EXERCISM_COMPARE_ARGS="--scale 5"
 
 ## Consulte os resultados
 
-Snapshot medido em 2026-07-29 no compilador `a1ecebd`, com medianas por caso de dez
+Snapshot medido em 2026-11-28 no compilador `73f6dd4`, com medianas por caso de dez
 rodadas completas:
 
-| Suíte | Parede Native/JVM | CPU Native/JVM | RSS mediano Native/JVM |
+| Suíte | Parede nativo/JVM | CPU nativo/JVM | RSS mediano nativo/JVM |
 | --- | ---: | ---: | ---: |
-| Cracking | 8,23 / 23,18 s | 8,06 / 49,68 s | 4,6 / 117,2 MiB |
-| Cormen/CLRS | 30,60 / 16,74 s | 30,38 / 31,82 s | 13,2 / 270,2 MiB |
-| Exercism | 35,05 / 8,48 s | 35,00 / 12,47 s | 7,7 / 430,9 MiB |
+| Cracking | 5,10 / 23,99 s | 4,90 / 50,56 s | 4,7 / 119,4 MiB |
+| Cormen/CLRS | 23,41 / 17,32 s | 23,19 / 32,64 s | 13,4 / 271,4 MiB |
+| Exercism | 18,72 / 8,68 s | 18,66 / 12,65 s | 7,8 / 429,1 MiB |
 
-Os 98 casos terminaram com status `OK` e checksums equivalentes.
-No Cormen, a mediana reduziu em 11,7% o pico do artefato anterior, mas ficou 12,4%
-acima do snapshot de uma rodada em `424ba20`. Essa diferença continua subordinada ao
-gate pareado da [ADR-0014](../specs/adr/0014-optional-optimization-ir.md), não como
-causalidade atribuída.
+All 98 cases have matching Native/JVM checksums across ten complete rounds
+(980 comparisons). The official `make benchmark-page-refresh` publication rebuilt
+the three CSVs, Pages dataset and all 18 SVGs. Raw rounds remain under
+`target/benchmark-page-refresh.RufklN/`; source/compiler/input hashes and
+all 30 raw CSV hashes are recorded in
+[measurement provenance](results/native-jvm-metadata.json). These Native/JVM medians
+do not establish a cross-commit causal optimization gain.
 
 | Suíte | Relatório comentado | CSV comparativo de referência |
 | --- | --- | --- |
@@ -437,7 +439,7 @@ pairs, scale 25 and 420 matching samples. Both use the default `none` profiles.
 Wall/CPU ratios are **0.9794/0.9793**, with 95% intervals including equality.
 No global gain or confirmed case/chapter regression is established. The unchanged
 optimization admission gate reports **NOT PROMOTED**. The Native × JVM reference
-above retains its measured compiler/date and ten-round dataset.
+above was remeasured separately by the full ten-round publication workflow.
 
 ## Metodologia e limites
 

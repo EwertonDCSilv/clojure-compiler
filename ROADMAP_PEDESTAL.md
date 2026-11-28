@@ -26,7 +26,7 @@ Tracking: [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
 | 7 | Pass real HTTP 200/404/405/500, timeout/disconnect, restart, shutdown and resource-leak contracts | #66 is delivered; register remaining hardening tasks | Planned |
 | 8 | Add bounded concurrent HTTP without losing GC, cancellation or backpressure guarantees | #58–#65; refine tasks above 8 SP | Planned |
 
-Current audited source: `da33eff`, 2026-11-28; 389 active cases pass. The starting
+Current audited source: `73f6dd4`, 2026-11-28; 389 active cases pass. The starting
 point above intentionally records the state before the first slice.
 
 ## Tasks to register before their implementation
@@ -72,6 +72,10 @@ point above intentionally records the state before the first slice.
   including equality; no global gain is established and the gate is **NOT PROMOTED**.
   See the [versioned report](benchmarks/cormen/results/issue-196/README.md).
 - Shared agent guidance and local book references are integrated; see [AGENTS.md](AGENTS.md).
+
+- Fresh Native × JVM publication: `make benchmark-page-refresh`, compiler `73f6dd4`, 2026-11-28,
+  ten complete rounds, 980 matching comparisons, updated CSVs/Pages data and 18 SVGs.
+  [Provenance](benchmarks/results/native-jvm-metadata.json) records the measured inputs.
 
 References: [connector spec](specs/PEDESTAL_NATIVE_CONNECTOR_SPEC.md),
 [upstream inventory](specs/PEDESTAL_UPSTREAM_INVENTORY.md),

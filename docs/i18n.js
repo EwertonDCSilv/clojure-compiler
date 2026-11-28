@@ -14,7 +14,7 @@
   const messages = {
     pt: {
       "features.pedestalRoadmap": "Roadmap do Pedestal original",
-      "benchmarks.reference": "Referência Native × JVM: a1ecebd · 2026-07-29 · escala 25 · medianas de dez rodadas.",
+      "benchmarks.reference": "Referência Native × JVM: 73f6dd4 · 2026-11-28 · escala 25 · medianas de dez rodadas.",
       "benchmarks.nativeAbTitle": "Cormen nativo: master × branch integrada",
       "benchmarks.nativeAbMethod": "2026-11-28 · 30 casos · 7 pares alternados · escala 25 · 420 amostras com checksums iguais.",
       "benchmarks.nativeAbResult": "Medianas dos totais: parede 23,46 → 22,85 s; CPU 23,34 → 22,70 s. RSS mediano por caso: 13.860 → 13.866 KiB. Razões pareadas de parede/CPU: 0,9794/0,9793.",
@@ -150,7 +150,7 @@
       "honesty.label": "Experimental por design",
       "honesty.bodyHtml":
         "<strong>Este projeto ainda não é um substituto para Clojure/JVM.</strong> Interop Java, bignums, sequências lazy, namespaces dinâmicos e resolução geral de dependências continuam fora do caminho nativo. Fontes locais multi-arquivo já podem ser carregadas estaticamente.",
-      "honesty.status": "Experimental · da33eff",
+      "honesty.status": "Experimental · 73f6dd4",
       "start.kicker": "Comece em minutos",
       "start.title": "Do clone ao binário nativo.",
       "start.lead":
@@ -172,7 +172,7 @@
       "stats.behaviors": "comportamentos implementados",
       "stats.benchmarks": "benchmarks de algoritmos",
       "stats.jvm": "no runtime do binário",
-      "stats.note": "Snapshot da33eff · 2026-11-28 · 389 ativos, 44 falhas esperadas e 99 pendentes",
+      "stats.note": "Snapshot 73f6dd4 · 2026-11-28 · 389 ativos, 44 falhas esperadas e 99 pendentes",
       "cta.title": "Explore. Compile. Contribua.",
       "cta.body":
         "O código, as especificações, os benchmarks e as decisões arquiteturais estão abertos. Veja o estado atual e ajude a construir o próximo passo.",
@@ -186,7 +186,7 @@
 
     es: {
       "features.pedestalRoadmap": "Hoja de ruta de Pedestal original",
-      "benchmarks.reference": "Referencia Native × JVM: a1ecebd · 2026-07-29 · escala 25 · medianas de diez rondas.",
+      "benchmarks.reference": "Referencia Native × JVM: 73f6dd4 · 2026-11-28 · escala 25 · medianas de diez rondas.",
       "benchmarks.nativeAbTitle": "Cormen nativo: master × rama integrada",
       "benchmarks.nativeAbMethod": "2026-11-28 · 30 casos · 7 pares alternados · escala 25 · 420 muestras con checksums iguales.",
       "benchmarks.nativeAbResult": "Medianas de los totales: tiempo 23,46 → 22,85 s; CPU 23,34 → 22,70 s. RSS mediano por caso: 13.860 → 13.866 KiB. Razones pareadas de tiempo/CPU: 0,9794/0,9793.",
@@ -322,7 +322,7 @@
       "honesty.label": "Experimental por diseño",
       "honesty.bodyHtml":
         "<strong>Este proyecto aún no sustituye a Clojure/JVM.</strong> La interoperabilidad Java, bignums, secuencias lazy, namespaces dinámicos y la resolución general de dependencias siguen fuera de la ruta nativa. Las fuentes locales multiarchivo ya pueden cargarse de forma estática.",
-      "honesty.status": "Experimental · da33eff",
+      "honesty.status": "Experimental · 73f6dd4",
       "start.kicker": "Empieza en minutos",
       "start.title": "Del clon al binario nativo.",
       "start.lead":
@@ -344,7 +344,7 @@
       "stats.behaviors": "comportamientos implementados",
       "stats.benchmarks": "benchmarks de algoritmos",
       "stats.jvm": "en el runtime del binario",
-      "stats.note": "Snapshot da33eff · 2026-11-28 · 389 activos, 44 fallos esperados y 99 pendientes",
+      "stats.note": "Snapshot 73f6dd4 · 2026-11-28 · 389 activos, 44 fallos esperados y 99 pendientes",
       "cta.title": "Explora. Compila. Contribuye.",
       "cta.body":
         "El código, las especificaciones, los benchmarks y las decisiones de arquitectura son abiertos. Consulta el estado actual y ayuda a construir el siguiente paso.",
@@ -358,7 +358,7 @@
 
     en: {
       "features.pedestalRoadmap": "Original Pedestal roadmap",
-      "benchmarks.reference": "Native × JVM reference: a1ecebd · 2026-07-29 · scale 25 · ten-round medians.",
+      "benchmarks.reference": "Native × JVM reference: 73f6dd4 · 2026-11-28 · scale 25 · ten-round medians.",
       "benchmarks.nativeAbTitle": "Native Cormen: master × integrated branch",
       "benchmarks.nativeAbMethod": "2026-11-28 · 30 cases · 7 alternating pairs · scale 25 · 420 samples with matching checksums.",
       "benchmarks.nativeAbResult": "Median totals: wall 23.46 → 22.85 s; CPU 23.34 → 22.70 s. Median per-case RSS: 13,860 → 13,866 KiB. Paired wall/CPU ratios: 0.9794/0.9793.",
@@ -494,7 +494,7 @@
       "honesty.label": "Experimental by design",
       "honesty.bodyHtml":
         "<strong>This project is not yet a replacement for Clojure/JVM.</strong> Java interop, bignums, lazy sequences, dynamic namespaces, and general dependency resolution remain outside the native path. Local multi-file sources can now be loaded statically.",
-      "honesty.status": "Experimental · da33eff",
+      "honesty.status": "Experimental · 73f6dd4",
       "start.kicker": "Start in minutes",
       "start.title": "From clone to native binary.",
       "start.lead":
@@ -516,7 +516,7 @@
       "stats.behaviors": "implemented behaviors",
       "stats.benchmarks": "algorithm benchmarks",
       "stats.jvm": "in the binary runtime",
-      "stats.note": "Snapshot da33eff · 2026-11-28 · 389 active, 44 expected failures and 99 pending",
+      "stats.note": "Snapshot 73f6dd4 · 2026-11-28 · 389 active, 44 expected failures and 99 pending",
       "cta.title": "Explore. Compile. Contribute.",
       "cta.body":
         "The code, specifications, benchmarks, and architecture decisions are open. See the current status and help build the next step.",
@@ -530,7 +530,7 @@
 
     fr: {
       "features.pedestalRoadmap": "Feuille de route du Pedestal original",
-      "benchmarks.reference": "Référence Native × JVM : a1ecebd · 2026-07-29 · échelle 25 · médianes de dix séries.",
+      "benchmarks.reference": "Référence Native × JVM : 73f6dd4 · 2026-11-28 · échelle 25 · médianes de dix séries.",
       "benchmarks.nativeAbTitle": "Cormen natif : master × branche intégrée",
       "benchmarks.nativeAbMethod": "2026-11-28 · 30 cas · 7 paires alternées · échelle 25 · 420 échantillons avec checksums identiques.",
       "benchmarks.nativeAbResult": "Médianes des totaux : temps 23,46 → 22,85 s ; CPU 23,34 → 22,70 s. RSS médian par cas : 13 860 → 13 866 KiB. Rapports appariés temps/CPU : 0,9794/0,9793.",
@@ -666,7 +666,7 @@
       "honesty.label": "Expérimental par conception",
       "honesty.bodyHtml":
         "<strong>Ce projet ne remplace pas encore Clojure/JVM.</strong> L'interop Java, les bignums, les séquences lazy, les namespaces dynamiques et la résolution générale des dépendances restent hors de la voie native. Les sources locales multi-fichiers peuvent désormais être chargées statiquement.",
-      "honesty.status": "Expérimental · da33eff",
+      "honesty.status": "Expérimental · 73f6dd4",
       "start.kicker": "Démarrez en quelques minutes",
       "start.title": "Du clone au binaire natif.",
       "start.lead":
@@ -688,7 +688,7 @@
       "stats.behaviors": "comportements implémentés",
       "stats.benchmarks": "benchmarks d'algorithmes",
       "stats.jvm": "dans le runtime du binaire",
-      "stats.note": "Snapshot da33eff · 2026-11-28 · 389 actifs, 44 échecs attendus et 99 en attente",
+      "stats.note": "Snapshot 73f6dd4 · 2026-11-28 · 389 actifs, 44 échecs attendus et 99 en attente",
       "cta.title": "Explorez. Compilez. Contribuez.",
       "cta.body":
         "Le code, les spécifications, les benchmarks et les décisions d'architecture sont ouverts. Consultez l'état actuel et contribuez à la prochaine étape.",
@@ -702,7 +702,7 @@
 
     ru: {
       "features.pedestalRoadmap": "План поддержки исходного Pedestal",
-      "benchmarks.reference": "Эталон Native × JVM: a1ecebd · 2026-07-29 · масштаб 25 · медианы десяти запусков.",
+      "benchmarks.reference": "Эталон Native × JVM: 73f6dd4 · 2026-11-28 · масштаб 25 · медианы десяти запусков.",
       "benchmarks.nativeAbTitle": "Нативный Cormen: master × объединённая ветка",
       "benchmarks.nativeAbMethod": "2026-11-28 · 30 тестов · 7 чередующихся пар · масштаб 25 · 420 измерений с одинаковыми контрольными суммами.",
       "benchmarks.nativeAbResult": "Медианы суммарного времени: 23,46 → 22,85 с; CPU 23,34 → 22,70 с. Медианный RSS по тестам: 13 860 → 13 866 KiB. Парные отношения времени/CPU: 0,9794/0,9793.",
@@ -838,7 +838,7 @@
       "honesty.label": "Экспериментальный по замыслу",
       "honesty.bodyHtml":
         "<strong>Проект пока не заменяет Clojure/JVM.</strong> Java interop, bignums, ленивые последовательности, динамические namespaces и общая система разрешения зависимостей остаются за пределами нативного пути. Локальные многофайловые исходники уже можно загружать статически.",
-      "honesty.status": "Эксперимент · da33eff",
+      "honesty.status": "Эксперимент · 73f6dd4",
       "start.kicker": "Начните за несколько минут",
       "start.title": "От клонирования до нативного бинарного файла.",
       "start.lead":
@@ -860,7 +860,7 @@
       "stats.behaviors": "реализованных поведений",
       "stats.benchmarks": "алгоритмических бенчмарков",
       "stats.jvm": "в runtime бинарного файла",
-      "stats.note": "Snapshot da33eff · 2026-11-28 · 389 активных, 44 ожидаемых сбоя и 99 ожидающих",
+      "stats.note": "Snapshot 73f6dd4 · 2026-11-28 · 389 активных, 44 ожидаемых сбоя и 99 ожидающих",
       "cta.title": "Изучайте. Компилируйте. Участвуйте.",
       "cta.body":
         "Код, спецификации, бенчмарки и архитектурные решения открыты. Ознакомьтесь с текущим состоянием и помогите сделать следующий шаг.",
@@ -874,7 +874,7 @@
 
     ch: {
       "features.pedestalRoadmap": "原始 Pedestal 路线图",
-      "benchmarks.reference": "Native × JVM 参考：a1ecebd · 2026-07-29 · 规模 25 · 十轮中位数。",
+      "benchmarks.reference": "Native × JVM 参考：73f6dd4 · 2026-11-28 · 规模 25 · 十轮中位数。",
       "benchmarks.nativeAbTitle": "原生 Cormen：master × 合并分支",
       "benchmarks.nativeAbMethod": "2026-11-28 · 30 个案例 · 7 组交替配对 · 规模 25 · 420 个样本的校验和一致。",
       "benchmarks.nativeAbResult": "总量中位数：耗时 23.46 → 22.85 秒；CPU 23.34 → 22.70 秒。各案例 RSS 中位数的中位数：13,860 → 13,866 KiB。耗时/CPU 配对比率：0.9794/0.9793。",
@@ -1003,7 +1003,7 @@
       "honesty.label": "有意保持实验性",
       "honesty.bodyHtml":
         "<strong>本项目目前还不能替代 Clojure/JVM。</strong> Java interop、bignums、惰性序列、动态 namespaces 和通用依赖解析仍不在原生路径范围内。本地多文件源码现在可以静态加载。",
-      "honesty.status": "实验中 · da33eff",
+      "honesty.status": "实验中 · 73f6dd4",
       "start.kicker": "几分钟即可开始",
       "start.title": "从克隆到原生二进制文件。",
       "start.lead": "以 release 模式构建 CLI，将任何兼容示例转换为适用于宿主平台的独立可执行文件。",
@@ -1023,7 +1023,7 @@
       "stats.behaviors": "已实现行为",
       "stats.benchmarks": "算法基准测试",
       "stats.jvm": "二进制 runtime 中",
-      "stats.note": "Snapshot da33eff · 2026-11-28 · 389 个有效案例、44 个预期失败、99 个待实现",
+      "stats.note": "Snapshot 73f6dd4 · 2026-11-28 · 389 个有效案例、44 个预期失败、99 个待实现",
       "cta.title": "探索。编译。贡献。",
       "cta.body": "代码、规范、基准测试和架构决策全部开放。查看当前状态，一起构建下一步。",
       "cta.button": "在 GitHub 上打开",

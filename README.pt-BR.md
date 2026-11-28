@@ -13,7 +13,7 @@ chama `clojure-native`.
 > documentado de Clojure e ainda não está pronto para produção.
 
 > Snapshot auditado da implementação:
-> [`HEAD da33eff`](https://github.com/EwertonDCSilv/clojure-compiler/commit/da33eff3a880ff89b7193526be044bbfb3542ba7)
+> [`HEAD 73f6dd4`](https://github.com/EwertonDCSilv/clojure-compiler/commit/73f6dd4c485f204a7d9ad18324b5f07787e4d89a)
 > (2026-11-28).
 > Consulte a [política do snapshot e as medições atuais](docs/SNAPSHOT.md).
 
@@ -251,18 +251,20 @@ make benchmarks-cracking CRACKING_ARGS="--chapter 08 --scale 10"
   cargas determinísticas Native × JVM. O inventário mais amplo de suporte às 114
   soluções é mantido separadamente pela suíte de conformidade.
 
-A referência Native × JVM publicada usa o compilador `a1ecebd`, medido em
-2026-07-29 na escala 25×, com medianas por caso de dez rodadas completas. Exercism
+A referência Native × JVM publicada usa o compilador `73f6dd4`, medido em
+2026-11-28 na escala 25×, com medianas por caso de dez rodadas completas. Exercism
 fixa a revisão upstream `4a4c4fd`.
 
 | Suíte | Parede nativo/JVM | CPU nativo/JVM | RSS mediano nativo/JVM |
 | --- | ---: | ---: | ---: |
-| Cracking | 8,23 / 23,18 s | 8,06 / 49,68 s | 4,6 / 117,2 MiB |
-| Cormen/CLRS | 30,60 / 16,74 s | 30,38 / 31,82 s | 13,2 / 270,2 MiB |
-| Exercism | 35,05 / 8,48 s | 35,00 / 12,47 s | 7,7 / 430,9 MiB |
+| Cracking | 5,10 / 23,99 s | 4,90 / 50,56 s | 4,7 / 119,4 MiB |
+| Cormen/CLRS | 23,41 / 17,32 s | 23,19 / 32,64 s | 13,4 / 271,4 MiB |
+| Exercism | 18,72 / 8,68 s | 18,66 / 12,65 s | 7,8 / 429,1 MiB |
 
-Os 98 checksums coincidem. As medições mantêm a data e o compilador originais;
-não foram refeitas nesta atualização documental.
+Os 98 checksums coincidem. As medições foram refeitas com `make benchmark-page-refresh`: dez rodadas completas,
+980 comparações Native/JVM validadas, novos dados e 18 SVGs regenerados. A
+[proveniência](benchmarks/results/native-jvm-metadata.json) registra os hashes do
+compilador, das entradas e das amostras brutas.
 
 A [comparação nativa pareada de 2026-11-28](benchmarks/cormen/results/issue-196/README.md)
 compara master `6568db6` com a branch integrada `da33eff`: 30 casos Cormen,
