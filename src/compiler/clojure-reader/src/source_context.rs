@@ -1,76 +1,176 @@
-//! Derives immutable reader snapshots from static top-level namespace declarations.
+//! Derives snapshots from literal top-level namespace and Var declarations.
 //!
-//! This is source-file reading policy, not namespace evaluation or module loading.
-//! Only declared require aliases enter the snapshot; an existing namespace name
-//! alone does not make it an alias for an auto-keyword.
+//! This source-file policy neither evaluates forms nor loads namespaces/classes.
+//! Literal aliases, named refers, imports and core exclusions/renames are visible
+//! to later forms. Dynamic declarations and `:refer :all` require evaluation and
+//! are deliberately outside this reader boundary.
 
 use crate::Resolver;
-use clojure_syntax::{Form, SForm};
+use clojure_syntax::{Form, Name, SForm};
 use std::collections::BTreeMap;
 
-/// Returns the snapshot declared by a top-level `ns`, without evaluating the form.
+/// Returns the snapshot after a supported static top-level declaration.
 pub(super) fn after_form(
     form: &SForm,
+    current: &Resolver,
     namespaces: &mut BTreeMap<String, Resolver>,
 ) -> Option<Resolver> {
     let Form::List(items) = form.node.strip_meta() else {
         return None;
     };
-    if !matches!(items.first().map(|f| f.node.strip_meta()), Some(Form::Symbol(n)) if n.ns.is_none() && n.name == "ns")
-    {
-        return None;
-    }
-    let Form::Symbol(namespace) = items.get(1)?.node.strip_meta() else {
+    let Form::Symbol(head) = items.first()?.node.strip_meta() else {
         return None;
     };
-    let name = namespace.to_string();
-    let mut resolver = namespaces
-        .get(&name)
-        .cloned()
-        .unwrap_or_else(|| Resolver::new(&name));
-    let mut aliases = Vec::new();
-    for clause in items.iter().skip(2) {
-        if let Form::List(parts) = clause.node.strip_meta() {
-            if matches!(parts.first().map(|f| f.node.strip_meta()), Some(Form::Keyword(k)) if k.ns.is_none() && k.name == "require")
-            {
-                for spec in parts.iter().skip(1) {
-                    collect_aliases(spec, "", &mut aliases);
+    if head.ns.is_some() {
+        return None;
+    }
+    let Form::Symbol(name) = items.get(1)?.node.strip_meta() else {
+        return None;
+    };
+    let resolver = if head.name == "ns" {
+        let namespace = name.to_string();
+        let mut snapshot = namespaces
+            .get(&namespace)
+            .cloned()
+            .unwrap_or_else(|| current.fresh_namespace(&namespace));
+        for clause in items.iter().skip(2) {
+            let Form::List(parts) = clause.node.strip_meta() else {
+                continue;
+            };
+            let Some(Form::Keyword(kind)) = parts.first().map(|f| f.node.strip_meta()) else {
+                continue;
+            };
+            if kind.ns.is_some() {
+                continue;
+            }
+            match kind.name.as_str() {
+                "require" => {
+                    for spec in &parts[1..] {
+                        snapshot = require(spec, "", snapshot);
+                    }
                 }
+                "import" => {
+                    for spec in &parts[1..] {
+                        snapshot = import(spec, snapshot);
+                    }
+                }
+                "refer-clojure" => {
+                    if let Some(Form::Vector(excluded)) = option(&parts[1..], "exclude") {
+                        for name in excluded {
+                            if let Form::Symbol(name) = name.node.strip_meta() {
+                                snapshot = snapshot.without_var(name);
+                            }
+                        }
+                    }
+                    if let Some(Form::Map(renamed)) = option(&parts[1..], "rename") {
+                        for (from, to) in renamed {
+                            if let (Form::Symbol(from), Form::Symbol(to)) =
+                                (from.node.strip_meta(), to.node.strip_meta())
+                            {
+                                if let Some(identity) = snapshot.resolve_var(from).cloned() {
+                                    snapshot =
+                                        snapshot.without_var(from).with_var(to.clone(), identity);
+                                }
+                            }
+                        }
+                    }
+                }
+                _ => {}
             }
         }
-    }
-    for (alias, target) in aliases {
-        resolver = resolver.with_alias(alias, target);
-    }
-    namespaces.insert(name, resolver.clone());
+        snapshot
+    } else if matches!(
+        head.name.as_str(),
+        "def" | "defn" | "defn-" | "defmacro" | "defonce" | "defmulti"
+    ) && name.ns.is_none()
+    {
+        current.clone().with_var(
+            name.clone(),
+            Name::qualified(current.current_namespace(), &name.name),
+        )
+    } else {
+        return None;
+    };
+    // INVARIANT: namespace history contains independent owned snapshots.
+    namespaces.insert(resolver.current_namespace().to_string(), resolver.clone());
     Some(resolver)
 }
 
-fn collect_aliases(form: &SForm, prefix: &str, aliases: &mut Vec<(String, String)>) {
+fn option<'a>(parts: &'a [SForm], key: &str) -> Option<&'a Form> {
+    parts.windows(2).find_map(|pair| {
+        matches!(pair[0].node.strip_meta(), Form::Keyword(k) if k.ns.is_none() && k.name == key)
+            .then(|| pair[1].node.strip_meta())
+    })
+}
+
+fn require(form: &SForm, prefix: &str, mut resolver: Resolver) -> Resolver {
     match form.node.strip_meta() {
         Form::Vector(parts) => {
             let Some(Form::Symbol(target)) = parts.first().map(|f| f.node.strip_meta()) else {
-                return;
+                return resolver;
             };
-            for pair in parts[1..].windows(2) {
-                if matches!(pair[0].node.strip_meta(), Form::Keyword(k) if k.ns.is_none() && matches!(k.name.as_str(), "as" | "as-alias"))
-                {
-                    if let Form::Symbol(alias) = pair[1].node.strip_meta() {
-                        if alias.ns.is_none() {
-                            aliases.push((alias.name.clone(), format!("{prefix}{target}")));
-                        }
+            let namespace = format!("{prefix}{target}");
+            for key in ["as", "as-alias"] {
+                if let Some(Form::Symbol(alias)) = option(&parts[1..], key) {
+                    if alias.ns.is_none() {
+                        resolver = resolver.with_alias(&alias.name, &namespace);
                     }
+                }
+            }
+            if let Some(Form::Vector(names)) = option(&parts[1..], "refer") {
+                for name in names {
+                    let Form::Symbol(original) = name.node.strip_meta() else {
+                        continue;
+                    };
+                    let renamed = match option(&parts[1..], "rename") {
+                        Some(Form::Map(pairs)) => pairs.iter().find_map(|(from, to)| {
+                            if from.node.strip_meta() == &name.node {
+                                if let Form::Symbol(to) = to.node.strip_meta() {
+                                    return Some(to);
+                                }
+                            }
+                            None
+                        }),
+                        _ => None,
+                    };
+                    resolver = resolver.with_var(
+                        renamed.unwrap_or(original).clone(),
+                        Name::qualified(&namespace, &original.name),
+                    );
                 }
             }
         }
         Form::List(parts) => {
             if let Some(Form::Symbol(namespace)) = parts.first().map(|f| f.node.strip_meta()) {
                 let prefix = format!("{prefix}{namespace}.");
-                for spec in parts.iter().skip(1) {
-                    collect_aliases(spec, &prefix, aliases);
+                for spec in &parts[1..] {
+                    resolver = require(spec, &prefix, resolver);
                 }
             }
         }
         _ => {}
     }
+    resolver
+}
+
+fn import(form: &SForm, mut resolver: Resolver) -> Resolver {
+    match form.node.strip_meta() {
+        Form::Symbol(class) => {
+            if let Some((_, local)) = class.name.rsplit_once('.') {
+                resolver = resolver.with_class(Name::simple(local), class.clone());
+            }
+        }
+        Form::List(parts) | Form::Vector(parts) => {
+            if let Some(Form::Symbol(package)) = parts.first().map(|f| f.node.strip_meta()) {
+                for class in &parts[1..] {
+                    if let Form::Symbol(class) = class.node.strip_meta() {
+                        resolver = resolver
+                            .with_class(class.clone(), Name::simple(format!("{package}.{class}")));
+                    }
+                }
+            }
+        }
+        _ => {}
+    }
+    resolver
 }

@@ -162,7 +162,7 @@ fn errors_have_spans() {
 fn unsupported_are_diagnosed() {
     assert_eq!(read_all(0, "1/2").unwrap_err().items[0].code, "E0020");
     assert_eq!(read_all(0, "42N").unwrap_err().items[0].code, "E0021");
-    assert_eq!(read_all(0, "`x").unwrap_err().items[0].code, "E0010");
+    assert_eq!(dump("`x"), "(quote x)");
 }
 
 #[test]
@@ -191,7 +191,7 @@ fn structural_errors_have_stable_codes() {
         ("\"open", "E0007"),
         (r#""\u12x4""#, "E0008"),
         (r#""\q""#, "E0009"),
-        ("~@x", "E0011"),
+        ("`~@x", "E0026"),
         (r#"#"x""#, "E0012"),
         ("#?x", "E0013"),
         ("#z", "E0014"),

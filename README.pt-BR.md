@@ -48,6 +48,9 @@ arquiteturais ficam em [`specs/`](specs/README.md).
 
 - Reader com spans de código-fonte, macros de leitura, suporte a Unicode e diagnósticos
   determinísticos.
+- [Syntax quote](specs/SYNTAX_QUOTE_SPEC.md) expands templates, unquote/splicing,
+  metadata and scoped gensyms with explicit source resolution (#11). General native
+  template execution still requires quote/core/macro support.
 - Interpretador de bootstrap usado por `eval`, scripts e infraestrutura de macros.
 - Geração AOT com Cranelift para executáveis nativos autônomos.
 - Carregamento estático de fontes multi-arquivo com globais de topo qualificados por
@@ -201,8 +204,8 @@ outras plataformas, instale `clj-kondo` e exponha o executável no `PATH` ou em
 dois cores de bootstrap, exemplos, benchmarks de algoritmos e o oracle JVM são
 verificados com warnings tratados como erro.
 
-A matriz executável de compatibilidade contém 536 casos nos níveis A–E:
-399 ativos, 43 falhas esperadas e 94 pendentes. As contagens são verificadas por
+A matriz executável de compatibilidade contém 542 casos nos níveis A–E:
+407 ativos, 42 falhas esperadas e 93 pendentes. As contagens são verificadas por
 `make compatibility`. Os níveis D e E
 agora incluem recortes executáveis de bibliotecas puras e aplicações autônomas, além de
 lacunas esperadas concretas e inventário de projetos, incluindo uma API HTTP Hello
@@ -214,8 +217,8 @@ offline e sem JVM, confere a integridade das fixtures e grava relatórios em
 
 O progresso da sintaxe do Reader usa um denominador separado e congelado do Clojure
 1.12.5, impedindo que uma sintaxe sem fixture desapareça do cálculo. O catálogo inicial
-possui 46 capacidades e 129 cenários aplicáveis de caso normal, limite e erro: 44,19%
-têm evidência nativa ativa e 27,13% têm igualdade estrita comprovada com a JVM.
+possui 46 capacidades e 129 cenários aplicáveis de caso normal, limite e erro: 46,51%
+têm evidência nativa ativa e 28,68% têm igualdade estrita comprovada com a JVM.
 
 ```bash
 make reader-syntax-coverage

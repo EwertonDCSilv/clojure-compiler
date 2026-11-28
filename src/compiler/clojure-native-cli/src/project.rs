@@ -186,8 +186,12 @@ pub(crate) fn load_deps(
             (path.display().to_string(), text)
         };
         let sid = sm.add(source_name, text.clone());
-        let forms = clojure_reader::read_source(sid, &text, &clojure_reader::Resolver::new("user"))
-            .map_err(|d| d.render(sm))?;
+        let forms = clojure_reader::read_source(
+            sid,
+            &text,
+            &clojure_reader::Resolver::new("user").with_clojure_core(),
+        )
+        .map_err(|d| d.render(sm))?;
         let mut sub = parse_requires(&forms);
         sub.extend(implicit_builtin_requires(&forms));
         // A built-in module may reference its own qualified names (for example a

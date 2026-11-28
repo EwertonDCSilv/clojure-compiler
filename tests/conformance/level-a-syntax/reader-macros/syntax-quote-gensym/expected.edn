@@ -1,0 +1,2 @@
+(clojure.core/apply clojure.core/vector (clojure.core/seq (clojure.core/concat (clojure.core/list (quote x__0_0__auto__)) (clojure.core/list (quote x__0_0__auto__)) (clojure.core/list (quote y__0_1__auto__)))))
+(clojure.core/apply clojure.core/vector (clojure.core/seq (clojure.core/concat (clojure.core/list (quote x__0_2__auto__)))))

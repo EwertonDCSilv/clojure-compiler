@@ -3,17 +3,17 @@
 //! [`read_all`] tokenizes one source buffer and returns [`SForm`] values whose
 //! [`Span`] offsets refer to that exact buffer. The reader recognizes numeric,
 //! string, character, symbol, keyword, collection, metadata, quote, dereference,
-//! var-quote, discard, and anonymous-function syntax. It performs no macro
-//! expansion. Auto-keywords use an explicit namespace/alias context.
+//! var-quote, discard, anonymous functions and syntax quote. Syntax quote expands
+//! constructor forms; user macros are not evaluated. Auto-keywords and quoted
+//! names use an explicit namespace/alias context.
 //! Symbolic tokens retain embedded quote, `#`, and `%`; numeric tokens stop at
 //! every reader macro. A leading quote or `#` still invokes its reader macro.
 //! [`read_all`] is structural; [`read_all_with_context`] fixes one immutable
 //! snapshot, while [`read_source`] follows static top-level namespace declarations.
 //!
 //! Unsupported reader features fail with stable diagnostics rather than being
-//! accepted approximately. These currently include syntax quote, unquote,
-//! reader conditionals, regex literals, ratios, arbitrary-precision numeric
-//! literals.
+//! accepted approximately. These include reader conditionals, regex literals,
+//! ratios and arbitrary-precision numeric literals.
 
 use clojure_diagnostics::{Diagnostic, Diagnostics};
 use clojure_span::{SourceId, Span, Spanned};
@@ -21,6 +21,7 @@ use clojure_syntax::{Form, Name, SForm};
 
 mod context;
 mod source_context;
+mod syntax_quote;
 
 pub use context::{ReaderContext, Resolver};
 
@@ -53,9 +54,9 @@ pub fn read_all(src: SourceId, text: &str) -> Result<Vec<SForm>, Diagnostics> {
 
 /// Reads forms with a fixed explicit context, without applying `ns` declarations.
 ///
-/// Ordinary symbols remain structural. Auto-keywords use the supplied namespace
-/// and aliases. The caller's snapshot is never modified.
-/// The snapshot is copied once for this read.
+/// Ordinary symbols remain structural. Auto-keywords and syntax quote use the
+/// supplied namespace, aliases and symbolic bindings. The caller's snapshot is
+/// copied once for this read and never modified.
 ///
 /// # Errors
 ///
@@ -72,13 +73,15 @@ pub fn read_all_with_context(
 /// Reads a source file using static namespace/alias declarations in source order.
 ///
 /// Starts from `initial`, then snapshots top-level `(ns ...)` declarations and
-/// their `:require` aliases (`:as`/`:as-alias`, including prefix libspecs). Revisiting
+/// their literal aliases, named refers and imports, plus top-level Var names.
+/// Core exclusions/renames are applied to the optional identity profile. Revisiting
 /// a namespace reuses bindings declared earlier in this source. No source is
 /// evaluated and no dependency is loaded. Ordinary symbols remain structural.
 ///
 /// # Errors
 ///
-/// Returns the first structural or auto-keyword resolution error with byte spans.
+/// Returns the first structural or resolution error with byte spans, including
+/// E0026 for a root splice and E0027 for invalid syntax-quote metadata.
 pub fn read_source(
     src: SourceId,
     text: &str,
@@ -116,7 +119,11 @@ fn read_forms(
         match r.read_form() {
             Ok(f) => {
                 if source_mode {
-                    if let Some(resolver) = source_context::after_form(&f, &mut namespaces) {
+                    if let Some(resolver) = source_context::after_form(
+                        &f,
+                        r.resolver.as_ref().expect("source resolver"),
+                        &mut namespaces,
+                    ) {
                         r.resolver = Some(resolver);
                     }
                 }
@@ -145,6 +152,8 @@ struct Reader<'a> {
     #[allow(dead_code)]
     text: &'a str,
     resolver: Option<Resolver>,
+    gensyms: Option<std::collections::BTreeMap<String, Name>>,
+    next_gensym: usize,
 }
 
 #[derive(Clone, Copy)]
@@ -163,6 +172,8 @@ impl<'a> Reader<'a> {
             pos: 0,
             text,
             resolver: None,
+            gensyms: None,
+            next_gensym: 0,
         }
     }
 
@@ -272,29 +283,8 @@ impl<'a> Reader<'a> {
             '\'' => self.read_wrapper(start, "quote"),
             '@' => self.read_wrapper(start, "deref"),
             '^' => self.read_meta(start),
-            '`' => {
-                self.bump();
-                Err(self
-                    .err(
-                        "E0010",
-                        "syntax-quote (`) ainda não é suportado",
-                        self.span_from(start),
-                    )
-                    .with_help("fora do escopo do MVP inicial; ver specs/LANGUAGE_SCOPE.md"))
-            }
-            '~' => {
-                self.bump();
-                if self.peek() == Some('@') {
-                    self.bump();
-                }
-                Err(self
-                    .err(
-                        "E0011",
-                        "unquote (~/~@) fora de syntax-quote",
-                        self.span_from(start),
-                    )
-                    .with_help("só é válido dentro de `; não suportado no MVP inicial"))
-            }
+            '`' => self.read_syntax_quote(start),
+            '~' => self.read_unquote(start),
             '#' => self.read_dispatch(start),
             _ => self.read_atom(start),
         }
@@ -312,8 +302,29 @@ impl<'a> Reader<'a> {
     fn read_meta(&mut self, start: u32) -> Result<SForm, Diagnostic> {
         self.bump(); // ^
         let meta = self.read_form()?;
+        // INVARIANT: malformed metadata fails even when unquote skips expansion.
+        if self.gensyms.is_some()
+            && !matches!(
+                meta.node,
+                Form::Symbol(_) | Form::Str(_) | Form::Keyword(_) | Form::Vector(_) | Form::Map(_)
+            )
+        {
+            return Err(self.err("E0027", "metadata inválida em syntax-quote", meta.span));
+        }
         let form = self.read_form()?;
         let span = self.span_from(start);
+        if self.gensyms.is_some()
+            && !matches!(
+                form.node.strip_meta(),
+                Form::Symbol(_) | Form::List(_) | Form::Vector(_) | Form::Map(_) | Form::Set(_)
+            )
+        {
+            return Err(self.err(
+                "E0027",
+                "metadata de syntax-quote requer símbolo ou coleção",
+                span,
+            ));
+        }
         Ok(Spanned::new(
             Form::Meta {
                 meta: Box::new(meta),

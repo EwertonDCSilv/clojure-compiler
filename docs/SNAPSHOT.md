@@ -3,7 +3,32 @@
 [Documentation index](README.md) · [Overview](overview.md) ·
 [Benchmark catalog](../benchmarks/README.md)
 
-## Current reader slice — issue #10
+## Current reader slice — issue #11
+
+On **2026-11-28**, `feature/11-syntax-quote` starts from `446ae3a` in the same
+worktree. [Syntax quote](../specs/SYNTAX_QUOTE_SPEC.md) expands collection templates,
+unquote/splicing, explicit metadata and scoped gensyms. CLI source reading uses a
+pinned identity profile; empty/fixed resolver APIs retain their explicit contracts.
+
+The focused tests failed first. Native fixtures and the manual Clojure 1.12.5
+oracle verify 48 expansions and 12 invalid inputs. Full conformance passes
+**407 active, 42 expected failures, 93 pending** (542 total), with no unexpected
+result. The active Level-A JVM oracle passes 32 cases with four declared
+differences. Reader metrics are 60/129 native (46.51%) and 37/129 strict JVM (28.68%).
+Map/set source traversal and deterministic gensym spelling remain explicit differences.
+
+The unchanged chain and connector now read completely; standalone builds reach
+missing `clojure.core.async` and `io.pedestal.http.route`. The protocol remains the
+only entry that builds. General native quote/core/user-macro support is still planned.
+Next: #13 regex. HTML, translations, SVGs and published performance data are unchanged.
+
+Coverage: syntax-quote expansion covers 241/252 lines (95.63%) and 26/26 functions;
+the context profile covers 94/94 lines and 17/17 functions. Global lines/functions/
+regions are 83.45%/82.41%/84.06%, above their 82% minimums. `make coverage` still fails
+the existing per-file minimum (`clojure-test-support/src/main.rs`: 0%) and historical
+ratchet gaps. No threshold or baseline is lowered.
+
+## Previous reader slice — issue #10
 
 On **2026-11-28**, `feature/10-auto-resolved-keywords` starts from `086767e`
 (`feature/70-reader-context`) in the same worktree. Auto-keywords resolve through

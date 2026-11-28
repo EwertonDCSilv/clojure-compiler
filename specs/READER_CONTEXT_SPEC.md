@@ -1,7 +1,8 @@
 # Explicit reader resolution context
 
 Tracking: [#70](https://github.com/EwertonDCSilv/clojure-compiler/issues/70),
-[#10](https://github.com/EwertonDCSilv/clojure-compiler/issues/10).
+[#10](https://github.com/EwertonDCSilv/clojure-compiler/issues/10),
+[#11](https://github.com/EwertonDCSilv/clojure-compiler/issues/11).
 Implementation: [`context.rs`](../src/compiler/clojure-reader/src/context.rs).
 
 ## Delivered contract
@@ -14,9 +15,11 @@ insertion order. The API has no global state, callbacks, class loader or analyze
 dependency and performs no I/O or source evaluation.
 
 Callers validate namespace spelling and supply canonical `Name` values, using their
-namespace/name split. The API does not create namespaces, infer core bindings,
+namespace/name split. `Resolver::new` does not create namespaces, infer core bindings,
 discover Vars or verify that a class exists. Class identities remain source symbols,
-not JVM objects. Caller-provided bindings are the complete resolution environment.
+not JVM objects. Caller-provided bindings are the complete resolution environment unless the caller
+selects `with_clojure_core()`. This opt-in adds pinned core/default class identities;
+existing explicit bindings win. It does not add runtime functions.
 
 | Operation | Result |
 | --- | --- |
@@ -63,15 +66,16 @@ context (E0023). `read_all_with_context` clones one explicit snapshot for the re
 `ns` forms remain data and do not modify that snapshot.
 
 `read_source` starts from an explicit resolver and applies only literal top-level
-`ns` declarations after each complete form. It tracks `:require` aliases (`:as`
-and `:as-alias`, including prefix libspecs) in source order. Revisited namespaces
+`ns` declarations after each complete form. It tracks literal aliases, named refers,
+imports, core exclusions/renames and top-level Var declarations in source order.
+See [syntax-quote policy and limits](SYNTAX_QUOTE_SPEC.md). Revisited namespaces
 reuse bindings declared earlier in that source. Quoted, discarded and nested `ns`
 forms do not change the context; nothing is evaluated or loaded. This is not general
 namespace/macro execution or validation of every namespace clause.
 
 CLI `read`/`build` and each loaded dependency file use source mode with an explicit
-`user` default. `:as-alias` does not request a dependency file. Prefix libspec reader
-qualification does not extend the separate dependency loader's supported grammar.
+`user` default with the opt-in identity profile. `:as-alias` does not request a
+dependency file. Prefix libspec reader qualification does not extend the separate dependency loader's supported grammar.
 The bootstrap interpreter and native runtime `read-string` retain their own contracts.
 
 Auto-keywords resolve `::name` through the current namespace and `::alias/name`
@@ -82,12 +86,12 @@ Ordinary keyword/symbol grammar outside this branch remains tracked separately.
 | Feature | Context operation | Status / tracking |
 | --- | --- | --- |
 | Auto-resolved keywords | Strict current namespace / alias lookup | Delivered in #10 |
-| Syntax quote | Ordinary symbol/class/Var resolution, then expansion | **Planned**, #11 |
+| Syntax quote | Ordinary symbol/class/Var resolution, then expansion | Delivered in #11 |
 | Namespaced maps | Strict namespace lookup before key qualification | **Planned**, #20 |
 | Metadata class identities | Symbolic class lookup; no class loading | **Planned**, #24 |
 
-The context-resolver normal and unknown-alias A–E cases are now active. Its syntax
-quote boundary case remains pending under #11; the context capability is partial.
+The context-resolver normal, syntax-quote boundary and unknown-alias A–E cases
+are active. The context capability is complete in the frozen reader catalog.
 
 ## Executable evidence
 

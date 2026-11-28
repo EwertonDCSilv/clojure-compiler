@@ -50,7 +50,10 @@ compatibility boundaries, implementation plans, and architectural decisions live
   diagnostics.
 - Source auto-keywords (`::k`, `::alias/k`) resolve through explicit namespace/alias
   snapshots. Static source mode follows `ns` declarations; fixed-context and
-  structural Rust APIs remain separate. Syntax quote remains planned (#11).
+  structural Rust APIs remain separate.
+- [Syntax quote](specs/SYNTAX_QUOTE_SPEC.md) expands templates, unquote/splicing,
+  metadata and scoped gensyms with symbolic namespace/Var/class resolution (#11).
+  General template execution still depends on native quote/core/macro support.
 - Bootstrap interpreter used by `eval`, scripts, and macro infrastructure.
 - Cranelift AOT code generation for standalone native executables.
 - Static multi-file source loading with namespace-qualified top-level globals.
@@ -203,8 +206,8 @@ install `clj-kondo` and expose it on `PATH` or through `CLJ_KONDO_BIN`. Delibera
 invalid conformance fixtures are excluded, while both bootstrap cores, examples,
 algorithm benchmarks, and the JVM oracle are checked with warnings treated as errors.
 
-The executable compatibility matrix currently contains 536 cases across levels A–E:
-399 active, 43 expected failures, and 94 pending. Counts are verified by
+The executable compatibility matrix currently contains 542 cases across levels A–E:
+407 active, 42 expected failures, and 93 pending. Counts are verified by
 `make compatibility`. Levels D
 and E now
 include executable pure-library and standalone-application slices in addition to
@@ -217,8 +220,8 @@ offline without a JVM, checks fixture integrity, and writes reports to
 
 Reader syntax progress uses a separate frozen Clojure 1.12.5 denominator, so missing
 syntax cannot disappear merely because no fixture exists. The initial catalog has 46
-capabilities and 129 applicable normal/boundary/error scenarios: 44.19% have active
-native evidence and 27.13% have strict equal-JVM evidence.
+capabilities and 129 applicable normal/boundary/error scenarios: 46.51% have active
+native evidence and 28.68% have strict equal-JVM evidence.
 
 ```bash
 make reader-syntax-coverage

@@ -3,7 +3,7 @@
 [Índice da documentação](README.md) · [Visão geral](overview.md) ·
 [Arquitetura](architecture.md) · [README em português](../README.pt-BR.md)
 
-> Comandos revisados no [Reader #10](https://github.com/EwertonDCSilv/clojure-compiler/issues/10), based on `086767e`.
+> Comandos revisados no [Reader #11](https://github.com/EwertonDCSilv/clojure-compiler/issues/11), based on `446ae3a`.
 > Veja o [snapshot documentado](SNAPSHOT.md).
 
 O repositório se chama `clojure-compiler`; os comandos abaixo usam o binário

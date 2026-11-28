@@ -1,0 +1,18 @@
+{
+  "artifacts": {
+    "clojure-1.12.5.jar": "dfdee131460216a84fef22e537bb0d0579965f8f70338d748323dff26f8e5a8b",
+    "core.specs.alpha-0.4.74.jar": "eb73ac08cf49ba840c88ba67beef11336ca554333d9408808d78946e0feb9ddb",
+    "spec.alpha-0.5.238.jar": "94cd99b6ea639641f37af4860a643b6ed399ee5a8be5d717cff0b663c8d75077"
+  },
+  "classes": 96,
+  "clojure": "1.12.5",
+  "core_vars": 679,
+  "files": {
+    "clojure-1.12.5-resolver.tsv": "ff411e049157831ae56f50807b0441316c0700c5416d44aa68ac06ad49dbf3cb",
+    "clojure-1.12.5-specials.txt": "a5ae01f00bdfb687b5efe6733ca13ca7e49c3d225af0a43e5a68dcd7ad9da21a"
+  },
+  "generator": "scripts/reader-resolution-export.clj",
+  "reference": "# Clojure 1.12.5; Java 21.0.9",
+  "schema": 1,
+  "specials": 24
+}

@@ -1,6 +1,7 @@
 //! Immutable name-resolution snapshots for context-sensitive reader features.
 //!
-//! Callers supply namespace, alias, Var and symbolic class bindings explicitly.
+//! Callers supply namespace, alias, Var and symbolic class bindings explicitly,
+//! optionally selecting a pinned core identity profile.
 //! Lookups never evaluate source, load classes, inspect the analyzer or consult
 //! global state. Auto-keywords consume this contract through contextual/source
 //! reading; ordinary [`crate::read_all`] remains structural.
@@ -21,6 +22,7 @@ pub struct Resolver {
     aliases: BTreeMap<String, String>,
     vars: BTreeMap<String, Name>,
     classes: BTreeMap<String, Name>,
+    core_profile: bool,
 }
 
 impl Resolver {
@@ -31,6 +33,46 @@ impl Resolver {
             aliases: BTreeMap::new(),
             vars: BTreeMap::new(),
             classes: BTreeMap::new(),
+            core_profile: false,
+        }
+    }
+
+    /// Adds pinned Clojure 1.12.5 core Var and default class identities.
+    ///
+    /// Existing explicit bindings win. This opt-in profile performs no JVM calls,
+    /// class loading or runtime feature installation. Source-file reading carries
+    /// the profile, but not namespace-local bindings, into newly declared namespaces.
+    pub fn with_clojure_core(mut self) -> Self {
+        self.core_profile = true;
+        for row in include_str!("../data/clojure-1.12.5-resolver.tsv")
+            .lines()
+            .skip(1)
+        {
+            let mut columns = row.split('\t');
+            let kind = columns.next().expect("pinned binding kind");
+            let local = columns.next().expect("pinned local name");
+            let target = columns.next().expect("pinned identity");
+            let identity = target.split_once('/').map_or_else(
+                || Name::simple(target),
+                |(ns, name)| Name::qualified(ns, name),
+            );
+            let bindings = if kind == "var" {
+                &mut self.vars
+            } else {
+                &mut self.classes
+            };
+            bindings.entry(local.to_string()).or_insert(identity);
+        }
+        self
+    }
+
+    /// Seeds a new namespace with the selected profile, excluding local bindings.
+    pub(super) fn fresh_namespace(&self, namespace: &str) -> Self {
+        let snapshot = Self::new(namespace);
+        if self.core_profile {
+            snapshot.with_clojure_core()
+        } else {
+            snapshot
         }
     }
 
@@ -43,6 +85,12 @@ impl Resolver {
     /// Returns a snapshot mapping a source symbol to its supplied Var identity.
     pub fn with_var(mut self, symbol: Name, identity: Name) -> Self {
         self.vars.insert(symbol.to_string(), identity);
+        self
+    }
+
+    /// Removes one local Var identity for a literal core exclusion or rename.
+    pub(super) fn without_var(mut self, symbol: &Name) -> Self {
+        self.vars.remove(&symbol.to_string());
         self
     }
 
@@ -77,7 +125,7 @@ impl Resolver {
 
 /// Explicit choice between structural reading and a borrowed resolution snapshot.
 ///
-/// Auto-keywords (#10) consume this context. Syntax quote (#11), namespaced maps
+/// Auto-keywords (#10) and syntax quote (#11) consume this context. Namespaced maps
 /// (#20) and metadata class resolution (#24) remain planned consumers.
 #[derive(Clone, Copy, Debug, Default)]
 pub enum ReaderContext<'a> {

@@ -1,0 +1,11 @@
+id = "a.reader_macros.unquote_structural"
+level = "A"
+area = "syntax/reader-macros"
+status = "active"
+class = "spec"
+target = "reader"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "Standalone unquote reads structurally; the analyzer rejects unsupported execution separately."
+tracking = "specs/READER_CONTEXT_SPEC.md"

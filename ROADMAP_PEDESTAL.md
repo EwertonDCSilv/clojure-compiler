@@ -19,22 +19,22 @@ Tracking: [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
 | --- | --- | --- | --- |
 | 1 | Compile unchanged `io.pedestal.service.protocols`; execute its nil extension offline, normally and under GC stress | [#196](https://github.com/EwertonDCSilv/clojure-compiler/issues/196), 8 SP | Merged in [PR #197](https://github.com/EwertonDCSilv/clojure-compiler/pull/197) |
 | 2 | Pin the selected upstream dependency graph, hashes and first-blocker report; accept a superseding ADR before changing P2/P3 compatibility contracts | [#198](https://github.com/EwertonDCSilv/clojure-compiler/issues/198), 8 SP | Corpus/audit implemented; ADR-0019 proposed for review |
-| 3 | Read required syntax with source spans and JVM differential evidence | #74 → #70 → #10/#11; #13 | #74/#70/#10 implemented/tested; #11 syntax quote next |
+| 3 | Read required syntax with source spans and JVM differential evidence | #74 → #70 → #10/#11; #13 | #74/#70/#10/#11 implemented/tested; #13 regex next |
 | 4 | Compile user macros, destructuring and the core functions exercised by the corpus | Register one task per capability | Planned |
 | 5 | Execute original interceptor namespaces with explicit native dependency contracts and differential chain tests | #42/#44/#45/#64; register implementation slices | Planned |
 | 6 | Compile original routing/connector namespaces; connect their protocol to native HTTP using Ring maps and native streams | Register adapter and integration tasks | Planned |
 | 7 | Pass real HTTP 200/404/405/500, timeout/disconnect, restart, shutdown and resource-leak contracts | #66 is delivered; register remaining hardening tasks | Planned |
 | 8 | Add bounded concurrent HTTP without losing GC, cancellation or backpressure guarantees | #58–#65; refine tasks above 8 SP | Planned |
 
-Current slice: #10 on `086767e`, 2026-11-28; 399 active cases pass. The starting
+Current slice: #11 on `446ae3a`, 2026-11-28; 407 active cases pass. The starting
 point above intentionally records the state before the first slice.
 
 ## Corpus and audit delivery (#198)
 
 41 reference artifacts and 90 declared-source namespaces are locked; six original
 entries are pinned. The bounded native audit builds the protocol source and records
-five reader gaps (regex and syntax quote). Issues #74/#10 remove the symbol and
-auto-keyword blockers: the chain reaches syntax quote at 351:3, HTTP-Kit regex at 191:84.
+three reader gaps (regex) and two standalone dependency gaps. Issues #74/#10/#11
+allow the full chain and connector sources to read; HTTP-Kit stops at regex at 191:84.
 [Inventory](specs/PEDESTAL_UPSTREAM_INVENTORY.md) and
 [corpus reproduction](tests/upstream/pedestal/0.8.2-beta-10/README.md) carry the evidence.
 [ADR-0019](specs/adr/0019-upstream-pedestal-source-and-native-provider.md) remains
@@ -74,7 +74,24 @@ work remains separately tracked under step 3.
   Level-A JVM oracle: 28 pass and two declared expected differences.
 - The pinned chain advances from `::error` at 54:18 to syntax quote at 351:3;
   HTTP-Kit advances from 45:13 to regex at 191:84. No extra full namespace builds.
-- Next: #11 syntax quote/unquote/splicing/gensym, then remaining reader gaps (#13).
+- Followed by #11 syntax quote/unquote/splicing/gensym (delivered below).
+
+## Syntax quote (#11)
+
+- Templates expand list/vector/map/set constructors, unquote/splicing, metadata and
+  scoped gensyms with source namespace, Var and symbolic class resolution.
+- Three initial reader tests and the CLI identity test failed first; static-binding
+  tests also failed before implementation. The oracle verifies 48 expanded forms
+  using bijective gensym renaming and 12 rejected templates on Clojure 1.12.5.
+- Full conformance: 407 active pass, 42 expected failures, 93 pending (542 total).
+  Reader evidence: 60/129 native (46.51%), 37/129 strict JVM (28.68%). Gensym spelling
+  and native map/set source traversal are explicit differences.
+- Original chain and connector pass the reader; standalone builds reach missing
+  `clojure.core.async` and `io.pedestal.http.route`, respectively. Regex still blocks
+  the other three entries. No additional full namespace builds are claimed.
+- General native quote/core function support and user macro execution remain planned
+  under step 4. [Contract and commands](specs/SYNTAX_QUOTE_SPEC.md).
+- Next: #13 regex; pass its issue/project estimate guard before implementation.
 
 ## Tasks to register before their implementation
 

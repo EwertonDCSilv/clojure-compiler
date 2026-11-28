@@ -1,0 +1,2 @@
+(clojure.core/unquote x)
+(clojure.core/unquote-splicing xs)

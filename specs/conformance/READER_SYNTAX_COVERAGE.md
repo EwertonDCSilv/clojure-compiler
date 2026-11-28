@@ -90,9 +90,9 @@ is not a substitute for rerunning the report.
 ## Current measured state — 2026-11-28
 
 The denominator remains 46 capabilities and 129 applicable scenarios. Traceability
-is 129/129 (100%); native support is 57/129 (44.19%). Strict equal-oracle evidence is
-35/129 (27.13%), with 94 scenarios remaining for strict parity. Classification is
-14 complete, 13 partial and 19 missing. The introduction baseline remains historical.
+is 129/129 (100%); native support is 60/129 (46.51%). Strict equal-oracle evidence is
+37/129 (28.68%), with 92 scenarios remaining for strict parity. Classification is
+16 complete, 11 partial and 19 missing. The introduction baseline remains historical.
 
 Issue #10 completes auto-keyword normal/boundary/error scenarios and activates the
 context namespace/unknown-alias cases. The context capability remains partial until

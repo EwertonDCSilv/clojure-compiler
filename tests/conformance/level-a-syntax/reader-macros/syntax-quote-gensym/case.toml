@@ -1,0 +1,11 @@
+id = "a.reader_macros.syntax_quote_gensym"
+level = "A"
+area = "syntax/reader-macros"
+status = "active"
+class = "expected-diff"
+target = "reader"
+oracle = "expected-diff"
+timeout_ms = 10000
+gc_stress = false
+reason = "Native gensyms use deterministic source IDs and read-local ordinals; bijective JVM identity parity is covered by the dedicated reader oracle."
+tracking = "specs/READER_CONTEXT_SPEC.md"

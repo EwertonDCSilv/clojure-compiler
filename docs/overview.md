@@ -22,7 +22,10 @@ and require no JVM or Java bytecode at runtime.
   tokens; normal, boundary and native execution cases match Clojure/JVM 1.12.5.
 - Source auto-keywords resolve through explicit namespace/alias snapshots. CLI
   reading/building follows static declarations; [Rust APIs](../specs/READER_CONTEXT_SPEC.md)
-  also provide fixed-context and structural modes. Syntax quote remains planned.
+  also provide fixed-context and structural modes.
+- [Syntax quote](../specs/SYNTAX_QUOTE_SPEC.md) expands collections, metadata,
+  unquote/splicing and scoped gensyms with source resolution. Reading does not imply
+  native quote/core/user-macro execution.
 - Functions, closures, higher-order calls, fixed/multiple/variadic arities, `apply`,
   `if`, `do`, `let`, `loop/recur`, and the supported core macro expansions.
 - Tagged fixnums, boxed doubles and supported mixed arithmetic; persistent lists,
@@ -56,10 +59,10 @@ plans require their own correctness and paired Cormen admission evidence.
 
 ## Verification
 
-The A–E inventory contains **536 cases: 399 active, 43 expected failures and 94
+The A–E inventory contains **542 cases: 407 active, 42 expected failures and 93
 pending**. Full verification passed with no unexpected result. Reader syntax has
-46 capabilities and 129 applicable scenarios: native evidence 44.19%, strict JVM
-parity 27.13%, traceability 100%. Counts describe different denominators.
+46 capabilities and 129 applicable scenarios: native evidence 46.51%, strict JVM
+parity 28.68%, traceability 100%. Counts describe different denominators.
 
 ```bash
 make quality

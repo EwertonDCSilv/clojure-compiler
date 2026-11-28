@@ -21,11 +21,18 @@ tags.
 
 ### Added
 
+- Expand syntax quote, unquote, splicing and template-local gensyms in the reader
+  (issue #11), with UTF-8 spans, explicit metadata and namespace/Var/class resolution.
+  Add an opt-in pinned core identity profile and static source bindings, 48 JVM
+  expansion checks and 12 invalid-template contracts. Original Pedestal chain
+  and connector sources now read successfully; standalone builds reach missing
+  dependencies. General native quote/core execution remains separately tracked.
+
 - Resolve source auto-keywords through explicit namespace/alias snapshots (issue
   #10), including static `:as`/`:as-alias` declarations and isolated dependency
   files. Add fixed-context/source reader APIs, full-token diagnostics and JVM
   differential evidence. The unchanged Pedestal chain reaches syntax quote at
-  351:3; HTTP-Kit reaches regex at 191:84. Syntax quote remains tracked in #11.
+  351:3; HTTP-Kit reaches regex at 191:84. Syntax quote is delivered separately in #11.
 
 - Add an immutable reader resolution contract with explicit structural/resolved
   modes, namespace/alias lookup, Var and symbolic class identities, and spanned
