@@ -10,6 +10,10 @@ tags.
 
 ### Fixed
 
+- Restore the project HTML and translations to their pre-2026-11-28 format while
+  preserving the published performance data and SVGs. Limit future page updates
+  to performance information; compiler task progress stays in Markdown guides.
+
 - Preserve apostrophes inside symbols and keywords, and separate numeric token
   boundaries from symbolic tokens for every reader macro (issue #74). Add UTF-8,
   EOF, macro-matrix and native/JVM conformance evidence. The unchanged Pedestal

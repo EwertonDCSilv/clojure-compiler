@@ -2244,8 +2244,8 @@
         "@type": "SoftwareSourceCode",
         "name": "clojure-native",
         "description": "Compilador nativo experimental de Clojure sem JVM.",
-        "version": "0.0.3+reader70",
-        "dateModified": "2026-11-28",
+        "version": "0.0.2+424ba20",
+        "dateModified": "2026-07-28",
         "codeRepository": "https://github.com/EwertonDCSilv/clojure-compiler",
         "license": [
           "https://opensource.org/license/mit",
@@ -2403,13 +2403,13 @@
             </div>
             <a
               class="snapshot-link"
-              href="https://github.com/EwertonDCSilv/clojure-compiler/issues/70"
+              href="https://github.com/EwertonDCSilv/clojure-compiler/commit/424ba20e88fd91a641675e4d9d9bf111c63fc164"
               target="_blank"
               rel="noreferrer"
             >
-              <span>Issue</span>
-              <code>Reader #70</code>
-              <time datetime="2026-11-28">2026-11-28</time>
+              <span>HEAD</span>
+              <code>424ba20</code>
+              <time datetime="2026-07-28">2026-07-28</time>
             </a>
           </div>
 
@@ -2604,14 +2604,17 @@
             <article class="feature-card small reveal">
               <span class="card-tag" data-i18n="features.abstractionsTag">Abstrações</span>
               <h3 data-i18n="features.protocolsTitle">Protocols &amp; records</h3>
-              <p data-i18n-html="features.protocolsBody"><code>defrecord</code>, <code>defprotocol</code>, <code>extend-type</code> e <code>extend-protocol</code> no topo, com métodos de aridade única e alvos nil.</p>
+              <p data-i18n-html="features.protocolsBody">
+                <code>defrecord</code>, <code>defprotocol</code>,
+                <code>extend-type</code> e dispatch sobre tipos embutidos.
+              </p>
             </article>
 
             <article class="feature-card small reveal">
               <span class="card-tag">clojure.core</span>
               <h3 data-i18n="features.coreTitle">Core compilado</h3>
               <p data-i18n-html="features.coreBody">
-                30 funções, incluindo <code>map</code>, <code>filter</code>,
+                26 funções, incluindo <code>map</code>, <code>filter</code>,
                 <code>reduce</code>, <code>range</code>, <code>into</code> e
                 <code>comp</code>.
               </p>
@@ -2621,11 +2624,11 @@
               <span class="card-tag" data-i18n="features.integrationTag">
                 Integração nativa
               </span>
-              <h3 data-i18n="features.integrationTitle">Módulos e HTTP nativo</h3>
-              <p data-i18n="features.integrationBody">Servidor HTTP cljn.pedestal.*, roteamento e interceptors síncronos. O namespace original service.protocols já compila; o fluxo upstream completo segue planejado.</p>
-              <a class="benchmark-link"
-                 href="https://github.com/EwertonDCSilv/clojure-compiler/blob/master/ROADMAP_PEDESTAL.md"
-                 data-i18n="features.pedestalRoadmap">Roadmap do Pedestal original</a>
+              <h3 data-i18n="features.integrationTitle">Módulos e HTTP em memória</h3>
+              <p data-i18n="features.integrationBody">
+                Fontes locais multi-arquivo, namespaces isolados, roteamento e
+                interceptors síncronos com parsing e serialização HTTP.
+              </p>
             </article>
           </div>
 
@@ -2639,7 +2642,7 @@
                 multi-arquivo já podem ser carregadas estaticamente.
               </p>
             </div>
-            <span class="honesty-status" data-i18n="honesty.status">Experimental · Reader #70</span>
+            <span class="honesty-status" data-i18n="honesty.status">v0.0.2 · em evolução</span>
           </aside>
         </div>
       </section>
@@ -2660,8 +2663,6 @@
             Compare os 98 programas com a mesma carga e checksums idênticos. Escolha a
             suíte e alterne entre tempo, CPU e memória sem sair da página.
           </p>
-
-          <p class="metric-note" data-i18n="benchmarks.reference">Referência Native × JVM: 73f6dd4 · 2026-11-28 · escala 25 · medianas de dez rodadas.</p>
 
           <div class="benchmark-dashboard reveal">
             <div class="benchmark-controls">
@@ -2878,18 +2879,6 @@
               </a>
             </div>
           </div>
-
-          <aside class="honesty reveal" aria-labelledby="native-ab-title">
-            <div>
-              <h3 id="native-ab-title" data-i18n="benchmarks.nativeAbTitle">Cormen nativo: master × branch integrada</h3>
-              <p data-i18n="benchmarks.nativeAbMethod">2026-11-28 · 30 casos · 7 pares alternados · escala 25 · 420 amostras com checksums iguais.</p>
-              <p data-i18n="benchmarks.nativeAbResult">Medianas dos totais: parede 23,46 → 22,85 s; CPU 23,34 → 22,70 s. RSS mediano por caso: 13.860 → 13.866 KiB. Razões pareadas de parede/CPU: 0,9794/0,9793.</p>
-              <p data-i18n="benchmarks.nativeAbConclusion">Os intervalos de 95% incluem empate: não há ganho global comprovado nem regressão por caso/capítulo confirmada. Gate de promoção de otimizações: não promovido.</p>
-              <a class="benchmark-link"
-                 href="https://github.com/EwertonDCSilv/clojure-compiler/blob/master/benchmarks/cormen/results/issue-196/README.md"
-                 data-i18n="benchmarks.nativeAbReport">Relatório A/B e amostras</a>
-            </div>
-          </aside>
         </div>
       </section>
 
@@ -2907,7 +2896,7 @@
               aria-label="Requisitos"
               data-i18n-aria-label="a11y.requirements"
             >
-              <span>Rust 1.97.1</span>
+              <span>Rust 1.74+</span>
               <span>Cargo</span>
               <span data-i18n="start.cCompiler">Compilador C</span>
             </div>
@@ -2952,11 +2941,11 @@
 
           <div class="stats-grid reveal">
             <div class="stat">
-              <span class="stat-value">534</span>
+              <span class="stat-value">528</span>
               <span class="stat-label" data-i18n="stats.cases">casos na matriz A–E</span>
             </div>
             <div class="stat">
-              <span class="stat-value">393<sup data-i18n="stats.active">ATIVOS</sup></span>
+              <span class="stat-value">385<sup data-i18n="stats.active">ATIVOS</sup></span>
               <span class="stat-label" data-i18n="stats.behaviors">comportamentos implementados</span>
             </div>
             <div class="stat">
@@ -2968,7 +2957,9 @@
               <span class="stat-label" data-i18n="stats.jvm">no runtime do binário</span>
             </div>
           </div>
-          <p class="metric-note" data-i18n="stats.note">Reader #70 · 2026-11-28 · 393 ativos, 44 falhas esperadas e 97 pendentes</p>
+          <p class="metric-note" data-i18n="stats.note">
+            números documentados no repositório · versão 0.0.2
+          </p>
         </div>
       </section>
 
