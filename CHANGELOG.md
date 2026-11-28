@@ -16,6 +16,15 @@ tags.
   (issue #196). Qualified protocol identity and full Pedestal remain future work.
 - Add the focused upstream-Pedestal/native-HTTP roadmap and track the first
   `extend-protocol` delivery under issue #196.
+- Add the staged OSACA assembly-analysis scripts for contributor investigations.
+- Reference the three local compiler/assembly books from shared agent rules and
+  skills, with task-specific consultation, checked chapter citations, and explicit
+  limits for missing Git-ignored PDFs and platform-specific assumptions.
+- Share repository-local rules and five skills for Codex, Claude, Cursor, and
+  GitHub Copilot, adapting the `templates-clinicos` instruction pattern to compiler
+  TDD, GC/ABI safety, documentation, performance, and dependency updates. Keep
+  `AGENTS.md` as the common entry point and expose the same skill sources through
+  relative Codex discovery symlinks.
 
 ### Fixed
 - `benchmarks/cracking/run.sh` and `benchmarks/cracking/compare-clojure.sh` (shared

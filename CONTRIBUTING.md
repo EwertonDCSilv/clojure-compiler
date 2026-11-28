@@ -10,6 +10,33 @@ Repository instructions for Codex, Cursor, GitHub Copilot, and Claude are rooted
 [`AGENTS.md`](AGENTS.md). Tool-specific files import or point to that authority instead
 of maintaining divergent copies.
 
+The root guide routes tasks to shared rules in `.claude/rules/`, following the same
+central-guide, scoped-rule, and reusable-skill pattern as `templates-clinicos`, adapted
+to this Rust/C/Clojure compiler. Existing specifications remain normative.
+
+| Assistant | Entry point | Repository skills |
+| --- | --- | --- |
+| Codex | `AGENTS.md` | `.agents/skills/<name>/SKILL.md` |
+| Claude | `CLAUDE.md` imports `AGENTS.md` | `.claude/skills/<name>/SKILL.md` |
+| Cursor | `.cursor/rules/compiler-documentation-and-tdd.mdc` | shared skill directories |
+| GitHub Copilot | `.github/copilot-instructions.md` | shared skill directories |
+
+Author skills once under `.claude/skills/`; the directories under `.agents/skills/`
+are relative symlinks to those same sources. Keep symlinks enabled in the checkout.
+The five workflows cover compiler TDD, GC/ABI safety, documentation, performance,
+and dependency updates. Each links to its owning rule instead of duplicating policy.
+Read the relevant rule even when a client does not automatically load a skill.
+
+Discovery locations follow the official documentation for
+[Codex](https://learn.chatgpt.com/docs/build-skills),
+[Claude](https://code.claude.com/docs/en/skills),
+[Cursor](https://cursor.com/docs/skills), and
+[Copilot](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills).
+Open a new agent session after changing this configuration and inspect the client's
+skill list. Repository checks validate the files and links; they do not launch each
+assistant or prove that every client version loads them. No global configuration,
+model selection, credentials, or permission overrides are installed.
+
 All behavior-changing work follows the Red–Green–Refactor cycle in
 [`specs/TDD_WORKFLOW.md`](specs/TDD_WORKFLOW.md). Documentation follows
 [`specs/DOCUMENTATION_STYLE.md`](specs/DOCUMENTATION_STYLE.md) and is updated with the
