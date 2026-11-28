@@ -3,7 +3,26 @@
 [Documentation index](README.md) · [Overview](overview.md) ·
 [Benchmark catalog](../benchmarks/README.md)
 
-## Current reader slice — issue #74
+## Current reader slice — issue #70
+
+On **2026-11-28**, `feature/70-reader-context` starts from `862bb6e`
+(`feature/74-reader-macro-boundaries`) in the same worktree. The public Rust API
+provides immutable namespace/alias/Var/class snapshots and explicit structural or
+resolved mode. Five integration tests cover three fixtures, strict diagnostics/spans,
+resolution precedence and concurrent snapshot isolation. The manual Clojure 1.12.5
+resolver oracle verifies those fixtures and namespace/alias behavior.
+
+The [context contract](../specs/READER_CONTEXT_SPEC.md) is delivered independently of
+its **Planned** parser consumers (#10/#11/#20/#24). The CLI remains structural; A–E
+counts and reader-support percentages are unchanged. The upstream chain still stops
+at `::error` (E0017, 54:18). Original Pedestal sources retain their exact bytes.
+
+The new context module covers **65/65 lines, 12/12 functions and 100/100 regions**.
+`make coverage` still fails: global function coverage is 81.38%, below 82%, and the
+separate versioned ratchet reports existing crate/module gaps. No threshold or
+baseline was lowered. These results do not establish that every CI gate is green.
+
+## Previous reader slice — issue #74
 
 On **2026-11-28**, `feature/74-reader-macro-boundaries` starts from `342197e`
 (`feature/198-pedestal-upstream-corpus`) in the same worktree. Symbolic tokens

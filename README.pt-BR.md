@@ -13,7 +13,7 @@ chama `clojure-native`.
 > documentado de Clojure e ainda não está pronto para produção.
 
 > Snapshot auditado da implementação:
-> [Reader #74](https://github.com/EwertonDCSilv/clojure-compiler/issues/74), based on `342197e`
+> [Reader #70](https://github.com/EwertonDCSilv/clojure-compiler/issues/70), based on `862bb6e`
 > (2026-11-28).
 > Consulte a [política do snapshot e as medições atuais](docs/SNAPSHOT.md).
 
@@ -37,6 +37,7 @@ arquiteturais ficam em [`specs/`](specs/README.md).
 | [`docs/architecture.md`](docs/architecture.md) | Crates, pipeline AOT, runtime e GC |
 | [`docs/SNAPSHOT.md`](docs/SNAPSHOT.md) | HEAD auditado, commit medido e resultados atuais |
 | [`CHANGELOG.md`](CHANGELOG.md) | Trabalho ainda não lançado e histórico das releases |
+| [Reader context API](specs/READER_CONTEXT_SPEC.md) | Immutable resolution snapshot, structural mode and planned syntax consumers |
 | [`specs/conformance/README.md`](specs/conformance/README.md) | Contrato executável de compatibilidade A–E |
 | [`specs/PEDESTAL_NATIVE_CONNECTOR_SPEC.md`](specs/PEDESTAL_NATIVE_CONNECTOR_SPEC.md) | Connector HTTP nativo planejado e subconjunto compatível com Pedestal |
 | [`ROADMAP_PEDESTAL.md`](ROADMAP_PEDESTAL.md) | Original Pedestal namespaces → native connector; delivered slice and planned work |

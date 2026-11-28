@@ -17,6 +17,12 @@ tags.
 
 ### Added
 
+- Add an immutable reader resolution contract with explicit structural/resolved
+  modes, namespace/alias lookup, Var and symbolic class identities, and spanned
+  missing-context/unknown-alias diagnostics (issue #70). Add three public-API
+  fixtures and a manual Clojure 1.12.5 resolver oracle. Parser integration remains
+  planned under #10/#11/#20/#24; no syntax fixture is promoted by this contract.
+
 - Pin the Pedestal upstream reference dependency graph (41 artifacts, 90 namespace
   declarations and six unchanged entry sources), with JAR/POM/source hashes, offline
   integrity checks and bounded native blocker auditing. Add a Proposed P2/P3 native

@@ -9,7 +9,7 @@ Este diretório registra a arquitetura, o escopo e as decisões do compilador na
 nome do produto e do binário é `clojure-native`; o repositório se chama
 `clojure-compiler`.
 
-> Snapshot documentado: [Reader #74](https://github.com/EwertonDCSilv/clojure-compiler/issues/74), based on `342197e`
+> Snapshot documentado: [Reader #70](https://github.com/EwertonDCSilv/clojure-compiler/issues/70), based on `862bb6e`
 > em 2026-11-28. A política e o benchmark de referência estão em
 > [`docs/SNAPSHOT.md`](../docs/SNAPSHOT.md).
 
@@ -217,3 +217,7 @@ fundamental deve criar uma nova ADR que substitua explicitamente a anterior.
 
 Estas specs são vivas. A classificação executável da compatibilidade é sempre baseada
 no código e nas fixtures atuais, não em itens aspiracionais.
+
+The [explicit reader context API](READER_CONTEXT_SPEC.md) (#70) supplies immutable
+namespace/alias/Var/class snapshots. Syntax integration remains planned under
+#10/#11/#20/#24; its Rust contract fixtures do not promote pending syntax cases.

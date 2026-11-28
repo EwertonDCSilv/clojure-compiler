@@ -31,6 +31,11 @@ byte spans into a [`SourceMap`](../src/compiler/clojure-span/src/lib.rs).
 Reader recognition does not imply native execution support. A form may parse
 successfully and still be rejected by analysis or lowering.
 
+The [explicit reader context contract](READER_CONTEXT_SPEC.md) provides immutable
+namespace, alias, Var and symbolic class resolution through the library API (#70).
+`read_all` remains structural; context-sensitive parser consumers are **Planned**
+under #10/#11/#20/#24. No JVM classes are loaded by this contract.
+
 The token-state distinction follows the character-by-character scanner model in
 *Engineering a Compiler*, second edition, §2.2 (Recognizing Words), checked against
 the pinned Clojure/JVM 1.12.5 reader rather than importing another language's grammar.

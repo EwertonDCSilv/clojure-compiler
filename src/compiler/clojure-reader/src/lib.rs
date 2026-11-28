@@ -7,6 +7,8 @@
 //! expansion or name resolution.
 //! Symbolic tokens retain embedded quote, `#`, and `%`; numeric tokens stop at
 //! every reader macro. A leading quote or `#` still invokes its reader macro.
+//! [`Resolver`] and [`ReaderContext`] provide a separate immutable resolution
+//! contract; context-sensitive parser integration remains planned.
 //!
 //! Unsupported reader features fail with stable diagnostics rather than being
 //! accepted approximately. These currently include syntax quote, unquote,
@@ -16,6 +18,10 @@
 use clojure_diagnostics::{Diagnostic, Diagnostics};
 use clojure_span::{SourceId, Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
+
+mod context;
+
+pub use context::{ReaderContext, Resolver};
 
 /// Reads every top-level form from `text`.
 ///

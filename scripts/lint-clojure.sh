@@ -38,7 +38,8 @@ lint_scope \
   examples \
   benchmarks/cracking \
   benchmarks/cormen \
-  tests/conformance/oracle/runner.clj
+  tests/conformance/oracle/runner.clj \
+  src/compiler/clojure-reader/tests/fixtures/context/oracle.clj
 
 # The pinned Exercism reference solution for two-fer intentionally names its
 # parameter `name`. Preserve the external source and scope that one upstream

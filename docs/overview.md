@@ -3,7 +3,7 @@
 [Documentation index](README.md) · [Usage](usage.md) ·
 [Architecture](architecture.md) · [Specifications](../specs/README.md)
 
-Current slice: **Reader #74**, based on `342197e`, 2026-11-28. [Snapshot and evidence](SNAPSHOT.md).
+Current slice: **Reader #70**, based on `862bb6e`, 2026-11-28. [Snapshot and evidence](SNAPSHOT.md).
 
 `clojure-compiler` builds `clojure-native`, an experimental Rust/Cranelift compiler
 for a documented Clojure subset. Generated executables link an embedded C runtime
@@ -20,6 +20,8 @@ and require no JVM or Java bytecode at runtime.
 
 - Reader macro boundaries preserve apostrophes in symbols and separate numeric
   tokens; normal, boundary and native execution cases match Clojure/JVM 1.12.5.
+- Immutable reader resolver snapshots through the [Rust API](../specs/READER_CONTEXT_SPEC.md);
+  syntax consumers remain planned and CLI reading remains structural.
 - Functions, closures, higher-order calls, fixed/multiple/variadic arities, `apply`,
   `if`, `do`, `let`, `loop/recur`, and the supported core macro expansions.
 - Tagged fixnums, boxed doubles and supported mixed arithmetic; persistent lists,

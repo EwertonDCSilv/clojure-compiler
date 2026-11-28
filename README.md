@@ -13,7 +13,7 @@ runtime. The repository is named `clojure-compiler`; its command-line binary is
 > Clojure and is not production-ready.
 
 > Audited implementation snapshot:
-> [Reader #74](https://github.com/EwertonDCSilv/clojure-compiler/issues/74), based on `342197e`
+> [Reader #70](https://github.com/EwertonDCSilv/clojure-compiler/issues/70), based on `862bb6e`
 > (2026-11-28).
 > See the [snapshot policy and current measurements](docs/SNAPSHOT.md).
 
@@ -37,6 +37,7 @@ compatibility boundaries, implementation plans, and architectural decisions live
 | [`docs/architecture.md`](docs/architecture.md) | Crates, AOT pipeline, runtime, and GC |
 | [`docs/SNAPSHOT.md`](docs/SNAPSHOT.md) | Audited HEAD, measured compiler commit, and current results |
 | [`CHANGELOG.md`](CHANGELOG.md) | Unreleased work and published release history |
+| [Reader context API](specs/READER_CONTEXT_SPEC.md) | Immutable resolution snapshot, structural mode and planned syntax consumers |
 | [`specs/conformance/README.md`](specs/conformance/README.md) | Executable A–E compatibility contract |
 | [`specs/PEDESTAL_NATIVE_CONNECTOR_SPEC.md`](specs/PEDESTAL_NATIVE_CONNECTOR_SPEC.md) | Planned native HTTP connector and Pedestal-compatible subset |
 | [`ROADMAP_PEDESTAL.md`](ROADMAP_PEDESTAL.md) | Original Pedestal namespaces → native connector; delivered slice and planned work |
@@ -47,6 +48,8 @@ compatibility boundaries, implementation plans, and architectural decisions live
 
 - Reader with source spans, reader macros, Unicode handling, and deterministic
   diagnostics.
+- Immutable reader namespace/alias/Var/class context through the Rust API;
+  context-sensitive parser integration remains planned.
 - Bootstrap interpreter used by `eval`, scripts, and macro infrastructure.
 - Cranelift AOT code generation for standalone native executables.
 - Static multi-file source loading with namespace-qualified top-level globals.

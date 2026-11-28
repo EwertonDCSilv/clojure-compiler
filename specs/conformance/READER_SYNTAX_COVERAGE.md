@@ -97,6 +97,10 @@ macro/token-boundary scenarios; its error target remains outside the JVM runner.
 The introduction baseline above is retained as history, not a claim about current
 coverage.
 
+Issue #70 delivers the [immutable context API](../READER_CONTEXT_SPEC.md), tested
+through Rust integration fixtures. Its catalog fixtures still require #10/#11 parser
+consumers and remain pending; the API alone changes none of the percentages above.
+
 ## Commands and reports
 
 ```bash
