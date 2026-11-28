@@ -10,6 +10,7 @@ tags.
 
 ### Added
 
+- Add the staged OSACA assembly-analysis scripts for contributor investigations.
 - Reference the three local compiler/assembly books from shared agent rules and
   skills, with task-specific consultation, checked chapter citations, and explicit
   limits for missing Git-ignored PDFs and platform-specific assumptions.
