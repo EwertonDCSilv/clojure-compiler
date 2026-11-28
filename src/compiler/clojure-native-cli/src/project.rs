@@ -56,6 +56,7 @@ pub(crate) fn builtin_source(ns: &str) -> Option<&'static str> {
 ///
 /// Only literal `(ns name (:require spec...))` is inspected. Each spec is a bare
 /// namespace symbol or a vector whose head is the namespace symbol (ADR-0013).
+/// `:as-alias` declares only reader qualification and does not load a dependency.
 pub(crate) fn parse_requires(forms: &[clojure_syntax::SForm]) -> Vec<String> {
     use clojure_syntax::Form;
     let mut out = Vec::new();
@@ -82,7 +83,12 @@ pub(crate) fn parse_requires(forms: &[clojure_syntax::SForm]) -> Vec<String> {
             }
             for spec in citems.iter().skip(1) {
                 let ns_sym = match spec.node.strip_meta() {
-                    Form::Vector(v) => v.first().map(|x| x.node.strip_meta()),
+                    Form::Vector(v) => {
+                        if v.iter().any(|f| matches!(f.node.strip_meta(), Form::Keyword(k) if k.ns.is_none() && k.name == "as-alias")) {
+                            continue;
+                        }
+                        v.first().map(|x| x.node.strip_meta())
+                    }
                     other @ Form::Symbol(_) => Some(other),
                     _ => None,
                 };
@@ -180,7 +186,8 @@ pub(crate) fn load_deps(
             (path.display().to_string(), text)
         };
         let sid = sm.add(source_name, text.clone());
-        let forms = clojure_reader::read_all(sid, &text).map_err(|d| d.render(sm))?;
+        let forms = clojure_reader::read_source(sid, &text, &clojure_reader::Resolver::new("user"))
+            .map_err(|d| d.render(sm))?;
         let mut sub = parse_requires(&forms);
         sub.extend(implicit_builtin_requires(&forms));
         // A built-in module may reference its own qualified names (for example a

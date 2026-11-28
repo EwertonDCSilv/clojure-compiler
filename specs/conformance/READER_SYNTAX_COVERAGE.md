@@ -90,16 +90,14 @@ is not a substitute for rerunning the report.
 ## Current measured state — 2026-11-28
 
 The denominator remains 46 capabilities and 129 applicable scenarios. Traceability
-is 129/129 (100%); native support is 52/129 (40.31%). Strict equal-oracle
-evidence is 32/129 (24.81%), with 97 scenarios remaining for strict parity. Capability
-classification is 13 complete, 12 partial and 21 missing. Issue #74 completes
-macro/token-boundary scenarios; its error target remains outside the JVM runner.
-The introduction baseline above is retained as history, not a claim about current
-coverage.
+is 129/129 (100%); native support is 57/129 (44.19%). Strict equal-oracle evidence is
+35/129 (27.13%), with 94 scenarios remaining for strict parity. Classification is
+14 complete, 13 partial and 19 missing. The introduction baseline remains historical.
 
-Issue #70 delivers the [immutable context API](../READER_CONTEXT_SPEC.md), tested
-through Rust integration fixtures. Its catalog fixtures still require #10/#11 parser
-consumers and remain pending; the API alone changes none of the percentages above.
+Issue #10 completes auto-keyword normal/boundary/error scenarios and activates the
+context namespace/unknown-alias cases. The context capability remains partial until
+its #11 syntax quote boundary works. Error targets remain outside the JVM runner;
+the active alias case executes normally and under native GC stress.
 
 ## Commands and reports
 

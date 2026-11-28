@@ -44,8 +44,9 @@ are recorded language gaps, not successful compilation. Crashes/timeouts fail th
 tool. A changed outcome requires investigation before reviewing a baseline update.
 The audit does not load dependency sources from JARs or execute the upstream server.
 
-Issue #74 preserves apostrophes in symbols: the chain now reaches `::error` at
-54:18 (E0017), replacing the earlier delimiter error near `message'` at 41:77.
+Issue #10 resolves static auto-keywords: the chain reaches syntax quote at
+351:3 (E0010), after the former `::error` blocker at 54:18. HTTP-Kit reaches
+regex at 191:84 (E0012), after the former auto-keyword blocker at 45:13.
 The original six sources and their hashes are unchanged.
 
 For a full local-cache integrity check, including all 90 original namespace sources:

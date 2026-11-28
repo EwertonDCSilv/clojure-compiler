@@ -1,0 +1,12 @@
+:company.demo/local
+:company.demo/1
+:example.target/key
+:example.target//
+:example.target/b/c
+:example.target/:x
+:example.target/x:y
+:example.target/x#
+:example.target/ação'
+:example.target/true
+:example.target/λ
+:example.target/١

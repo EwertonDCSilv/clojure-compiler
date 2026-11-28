@@ -1,5 +1,5 @@
 {
-  "compiler_sha256": "a23c3bf52a70713588d50def9caf6d226fd72ba9c112e01bc6dc92ea47f26de8",
+  "compiler_sha256": "03c1d3ac39cfb1656166bad84ee28e31b3f06771eb60a0eb6f84277b1da768ab",
   "observations": [
     {
       "namespace": "io.pedestal.service.protocols",
@@ -42,8 +42,8 @@
       "source_sha256": "cf0b7682f4b45e8428fcbab4effaa22051dba90db45c47c24f99a51f43051b7e",
       "steps": [
         {
-          "code": "E0017",
-          "diagnostic": "error[E0017]: keyword auto-resolvida (::) n\u00e3o suportada no MVP inicial\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor/chain.clj:54:18\n54 |   (assoc context ::error t))\n                      ^^\n  help: use uma keyword qualificada expl\u00edcita `:ns/nome`\n",
+          "code": "E0010",
+          "diagnostic": "error[E0010]: syntax-quote (`) ainda n\u00e3o \u00e9 suportado\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor/chain.clj:351:3\n351 |   `(update ~context :bindings assoc (var ~var) ~value))\n        ^\n  help: fora do escopo do MVP inicial; ver specs/LANGUAGE_SCOPE.md\n",
           "exit_code": 1,
           "phase": "read",
           "status": "gap"
@@ -84,8 +84,8 @@
       "source_sha256": "2cff64722c5b05b7b757cb9f7709f5085f6321705f46566bbd07a54070375528",
       "steps": [
         {
-          "code": "E0017",
-          "diagnostic": "error[E0017]: keyword auto-resolvida (::) n\u00e3o suportada no MVP inicial\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/http_kit.clj:45:13\n45 |     {:name  ::async-responder\n                 ^^\n  help: use uma keyword qualificada expl\u00edcita `:ns/nome`\n",
+          "code": "E0012",
+          "diagnostic": "error[E0012]: literal de regex (#\"...\") n\u00e3o \u00e9 suportado\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/http_kit.clj:191:84\n191 |     (let [client-protocols (into #{} (map string/trim) (string/split client-header #\",\"))]\n                                                                                         ^\n  help: use a feature `regex` quando dispon\u00edvel; fora do MVP inicial\n",
           "exit_code": 1,
           "phase": "read",
           "status": "gap"
@@ -93,6 +93,6 @@
       ]
     }
   ],
-  "scope": "issue #74 implementation on parent 342197e; unchanged standalone entry files; no JAR/source dependency loader or execution",
-  "source_commit": "342197e646a9807db3b206ea6c739985b64cfcf7"
+  "scope": "issue #10 implementation on parent 086767e; unchanged standalone entry files; no JAR/source dependency loader or execution",
+  "source_commit": "086767e3a9bb4faf64403ac2b166133bc6f17136"
 }

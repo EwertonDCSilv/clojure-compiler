@@ -1,0 +1,11 @@
+id = "a.literals.auto_keyword_malformed"
+level = "A"
+area = "syntax/literals"
+status = "active"
+class = "spec"
+target = "build-error"
+oracle = "not-applicable"
+timeout_ms = 10000
+gc_stress = false
+reason = "An extra leading colon is malformed before namespace resolution."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/10"

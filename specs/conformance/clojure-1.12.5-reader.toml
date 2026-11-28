@@ -177,8 +177,8 @@ issue = 10
 dependencies = [70]
 decision = "Resolution requires an explicit immutable reader context."
 normal = ["a.literals.auto_keyword"]
-boundary = ["a.literals.auto_keyword"]
-error = ["a.literals.auto_resolved_keyword_error"]
+boundary = ["a.literals.auto_keyword_alias"]
+error = ["a.literals.auto_resolved_keyword_error", "a.literals.auto_keyword_malformed"]
 
 [[capability]]
 id = "collection.list"
@@ -609,7 +609,7 @@ source = "clojure.lang.LispReader.Resolver"
 behavior = "Supplies deterministic immutable resolution context to context-sensitive reader forms."
 issue = 70
 dependencies = []
-decision = "The immutable #70 API has no singleton/classloader; these syntax fixtures remain pending until #10/#11 consume it."
+decision = "No singleton/classloader: namespace and alias errors are active under #10; the syntax quote boundary remains pending under #11."
 normal = ["a.architecture.context_resolver_normal"]
 boundary = ["a.architecture.context_resolver_boundary"]
 error = ["a.architecture.context_resolver_error"]

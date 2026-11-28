@@ -4,22 +4,23 @@
 //! [`Span`] offsets refer to that exact buffer. The reader recognizes numeric,
 //! string, character, symbol, keyword, collection, metadata, quote, dereference,
 //! var-quote, discard, and anonymous-function syntax. It performs no macro
-//! expansion or name resolution.
+//! expansion. Auto-keywords use an explicit namespace/alias context.
 //! Symbolic tokens retain embedded quote, `#`, and `%`; numeric tokens stop at
 //! every reader macro. A leading quote or `#` still invokes its reader macro.
-//! [`Resolver`] and [`ReaderContext`] provide a separate immutable resolution
-//! contract; context-sensitive parser integration remains planned.
+//! [`read_all`] is structural; [`read_all_with_context`] fixes one immutable
+//! snapshot, while [`read_source`] follows static top-level namespace declarations.
 //!
 //! Unsupported reader features fail with stable diagnostics rather than being
 //! accepted approximately. These currently include syntax quote, unquote,
 //! reader conditionals, regex literals, ratios, arbitrary-precision numeric
-//! literals, and auto-resolved keywords.
+//! literals.
 
 use clojure_diagnostics::{Diagnostic, Diagnostics};
 use clojure_span::{SourceId, Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 
 mod context;
+mod source_context;
 
 pub use context::{ReaderContext, Resolver};
 
@@ -33,6 +34,7 @@ pub use context::{ReaderContext, Resolver};
 ///
 /// Returns the first lexical or structural error as a [`Diagnostics`]
 /// collection. Successfully read forms before that error are not returned.
+/// Auto-keywords require explicit context and return E0023 in this structural API.
 ///
 /// # Examples
 ///
@@ -46,7 +48,61 @@ pub use context::{ReaderContext, Resolver};
 /// assert_eq!(forms[0].span.source, 7);
 /// ```
 pub fn read_all(src: SourceId, text: &str) -> Result<Vec<SForm>, Diagnostics> {
+    read_forms(src, text, ReaderContext::Structural, false)
+}
+
+/// Reads forms with a fixed explicit context, without applying `ns` declarations.
+///
+/// Ordinary symbols remain structural. Auto-keywords use the supplied namespace
+/// and aliases. The caller's snapshot is never modified.
+/// The snapshot is copied once for this read.
+///
+/// # Errors
+///
+/// Returns the first reader error, including E0023 for required missing context,
+/// E0024 for an unknown alias or E0025 for a malformed auto-keyword.
+pub fn read_all_with_context(
+    src: SourceId,
+    text: &str,
+    context: ReaderContext<'_>,
+) -> Result<Vec<SForm>, Diagnostics> {
+    read_forms(src, text, context, false)
+}
+
+/// Reads a source file using static namespace/alias declarations in source order.
+///
+/// Starts from `initial`, then snapshots top-level `(ns ...)` declarations and
+/// their `:require` aliases (`:as`/`:as-alias`, including prefix libspecs). Revisiting
+/// a namespace reuses bindings declared earlier in this source. No source is
+/// evaluated and no dependency is loaded. Ordinary symbols remain structural.
+///
+/// # Errors
+///
+/// Returns the first structural or auto-keyword resolution error with byte spans.
+pub fn read_source(
+    src: SourceId,
+    text: &str,
+    initial: &Resolver,
+) -> Result<Vec<SForm>, Diagnostics> {
+    read_forms(src, text, ReaderContext::Resolved(initial), true)
+}
+
+fn read_forms(
+    src: SourceId,
+    text: &str,
+    context: ReaderContext<'_>,
+    source_mode: bool,
+) -> Result<Vec<SForm>, Diagnostics> {
     let mut r = Reader::new(src, text);
+    if let ReaderContext::Resolved(resolver) = context {
+        r.resolver = Some(resolver.clone());
+    }
+    let mut namespaces = std::collections::BTreeMap::new();
+    if source_mode {
+        if let Some(resolver) = &r.resolver {
+            namespaces.insert(resolver.current_namespace().to_string(), resolver.clone());
+        }
+    }
     let mut forms = Vec::new();
     let mut diags = Diagnostics::new();
     loop {
@@ -58,7 +114,14 @@ pub fn read_all(src: SourceId, text: &str) -> Result<Vec<SForm>, Diagnostics> {
             break;
         }
         match r.read_form() {
-            Ok(f) => forms.push(f),
+            Ok(f) => {
+                if source_mode {
+                    if let Some(resolver) = source_context::after_form(&f, &mut namespaces) {
+                        r.resolver = Some(resolver);
+                    }
+                }
+                forms.push(f);
+            }
             Err(d) => {
                 diags.push(d);
                 break; // Recovery is intentionally limited to the first error.
@@ -81,6 +144,7 @@ struct Reader<'a> {
     pos: usize,
     #[allow(dead_code)]
     text: &'a str,
+    resolver: Option<Resolver>,
 }
 
 #[derive(Clone, Copy)]
@@ -98,6 +162,7 @@ impl<'a> Reader<'a> {
             len: text.len() as u32,
             pos: 0,
             text,
+            resolver: None,
         }
     }
 
@@ -513,21 +578,34 @@ impl<'a> Reader<'a> {
 
     fn read_keyword(&mut self, start: u32) -> Result<SForm, Diagnostic> {
         self.bump(); // ':'
-        if self.peek() == Some(':') {
+        let auto = self.peek() == Some(':');
+        if auto {
             self.bump();
-            return Err(self
-                .err(
-                    "E0017",
-                    "keyword auto-resolvida (::) não suportada no MVP inicial",
-                    self.span_from(start),
-                )
-                .with_help("use uma keyword qualificada explícita `:ns/nome`"));
         }
         let tok = self.read_token_str(TokenKind::Symbolic);
         if tok.is_empty() {
             return Err(self.err("E0018", "keyword vazia", self.span_from(start)));
         }
-        let name = parse_name(&tok);
+        let name = if auto {
+            let span = self.span_from(start);
+            if !valid_auto_keyword(&tok) {
+                return Err(self.err(
+                    "E0025",
+                    format!("keyword auto-resolvida inválida `::{tok}`"),
+                    span,
+                ));
+            }
+            let (alias, name) = tok
+                .split_once('/')
+                .map_or((None, tok.as_str()), |(a, n)| (Some(a), n));
+            let context = self
+                .resolver
+                .as_ref()
+                .map_or(ReaderContext::Structural, ReaderContext::Resolved);
+            Name::qualified(context.resolve_namespace(alias, span)?, name)
+        } else {
+            parse_name(&tok)
+        };
         Ok(Spanned::new(Form::Keyword(name), self.span_from(start)))
     }
 
@@ -606,6 +684,27 @@ impl<'a> Reader<'a> {
         }
         s
     }
+}
+
+/// Checks the auto-keyword branch of LispReader's token grammar before resolution.
+fn valid_auto_keyword(token: &str) -> bool {
+    if token.starts_with(':') || token.ends_with(':') || token.contains("::") {
+        return false;
+    }
+    if let Some(mut slash) = token.rfind('/') {
+        if token.ends_with("//") {
+            slash -= 1; // The final name may be the division symbol `/`.
+        }
+        let prefix = &token[..slash];
+        let last_name = &token[slash + 1..];
+        return !prefix.is_empty()
+            && !prefix.ends_with(':')
+            && last_name
+                .chars()
+                .next()
+                .is_some_and(|c| !c.is_ascii_digit());
+    }
+    true
 }
 
 /// Numeric tokens stop at every macro; symbolic tokens retain quote, # and %.

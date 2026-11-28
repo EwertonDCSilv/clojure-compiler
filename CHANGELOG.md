@@ -21,6 +21,12 @@ tags.
 
 ### Added
 
+- Resolve source auto-keywords through explicit namespace/alias snapshots (issue
+  #10), including static `:as`/`:as-alias` declarations and isolated dependency
+  files. Add fixed-context/source reader APIs, full-token diagnostics and JVM
+  differential evidence. The unchanged Pedestal chain reaches syntax quote at
+  351:3; HTTP-Kit reaches regex at 191:84. Syntax quote remains tracked in #11.
+
 - Add an immutable reader resolution contract with explicit structural/resolved
   modes, namespace/alias lookup, Var and symbolic class identities, and spanned
   missing-context/unknown-alias diagnostics (issue #70). Add three public-API

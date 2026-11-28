@@ -3,7 +3,30 @@
 [Documentation index](README.md) · [Overview](overview.md) ·
 [Benchmark catalog](../benchmarks/README.md)
 
-## Current reader slice — issue #70
+## Current reader slice — issue #10
+
+On **2026-11-28**, `feature/10-auto-resolved-keywords` starts from `086767e`
+(`feature/70-reader-context`) in the same worktree. Auto-keywords resolve through
+explicit fixed-context or static-source APIs. CLI `read`/`build` and dependency files
+use per-file snapshots; no namespace declaration is evaluated or alias-only library
+loaded. Structural reading still requires explicit context for these forms.
+
+Five CLI tests failed with E0017 before implementation and now pass. The pinned JVM
+oracle verifies 12 valid and 13 invalid tokens. Full conformance passes **399 active,
+43 expected failures, 94 pending** (536 cases); Level A passes 49 active and five
+expected failures. Its JVM oracle passes 28 cases with two declared differences.
+Reader metrics are 57/129 native (44.19%), 35/129 strict parity (27.13%).
+
+Original source hashes remain unchanged. The Pedestal chain now reaches syntax quote
+at 351:3 (E0010), HTTP-Kit regex at 191:84 (E0012). Only the protocol entry builds.
+The next task is #11 syntax quote/unquote/splicing/gensym. The public HTML and its
+translations retain their restored format; no performance publication is changed.
+
+The new source-context module covers 57/58 lines (98.28%) and 7/7 functions.
+`make coverage` still fails the global function minimum: 81.75% versus 82%
+(lines 83.08%, regions 83.65%). Thresholds and the versioned baseline remain intact.
+
+## Previous reader slice — issue #70
 
 On **2026-11-28**, `feature/70-reader-context` starts from `862bb6e`
 (`feature/74-reader-macro-boundaries`) in the same worktree. The public Rust API

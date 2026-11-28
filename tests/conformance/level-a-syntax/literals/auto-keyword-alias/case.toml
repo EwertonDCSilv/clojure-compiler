@@ -1,0 +1,11 @@
+id = "a.literals.auto_keyword_alias"
+level = "A"
+area = "syntax/literals"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "Static namespace and alias-only declarations qualify keywords without loading a dependency."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/10"

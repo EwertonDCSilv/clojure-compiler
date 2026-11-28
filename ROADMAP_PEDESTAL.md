@@ -19,22 +19,22 @@ Tracking: [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
 | --- | --- | --- | --- |
 | 1 | Compile unchanged `io.pedestal.service.protocols`; execute its nil extension offline, normally and under GC stress | [#196](https://github.com/EwertonDCSilv/clojure-compiler/issues/196), 8 SP | Merged in [PR #197](https://github.com/EwertonDCSilv/clojure-compiler/pull/197) |
 | 2 | Pin the selected upstream dependency graph, hashes and first-blocker report; accept a superseding ADR before changing P2/P3 compatibility contracts | [#198](https://github.com/EwertonDCSilv/clojure-compiler/issues/198), 8 SP | Corpus/audit implemented; ADR-0019 proposed for review |
-| 3 | Read required syntax with source spans and JVM differential evidence | #74 → #70 → #10/#11; #13 | #74 and #70 contract implemented/tested; #10 next; parser consumers planned |
+| 3 | Read required syntax with source spans and JVM differential evidence | #74 → #70 → #10/#11; #13 | #74/#70/#10 implemented/tested; #11 syntax quote next |
 | 4 | Compile user macros, destructuring and the core functions exercised by the corpus | Register one task per capability | Planned |
 | 5 | Execute original interceptor namespaces with explicit native dependency contracts and differential chain tests | #42/#44/#45/#64; register implementation slices | Planned |
 | 6 | Compile original routing/connector namespaces; connect their protocol to native HTTP using Ring maps and native streams | Register adapter and integration tasks | Planned |
 | 7 | Pass real HTTP 200/404/405/500, timeout/disconnect, restart, shutdown and resource-leak contracts | #66 is delivered; register remaining hardening tasks | Planned |
 | 8 | Add bounded concurrent HTTP without losing GC, cancellation or backpressure guarantees | #58–#65; refine tasks above 8 SP | Planned |
 
-Current slice: #70 on `862bb6e`, 2026-11-28; 393 active cases pass. The starting
+Current slice: #10 on `086767e`, 2026-11-28; 399 active cases pass. The starting
 point above intentionally records the state before the first slice.
 
 ## Corpus and audit delivery (#198)
 
 41 reference artifacts and 90 declared-source namespaces are locked; six original
 entries are pinned. The bounded native audit builds the protocol source and records
-five reader gaps (regex, syntax-quote and auto-keyword). Issue #74 removes the
-apostrophe-bearing symbol blocker; `interceptor.chain` now reaches `::error` at 54:18.
+five reader gaps (regex and syntax quote). Issues #74/#10 remove the symbol and
+auto-keyword blockers: the chain reaches syntax quote at 351:3, HTTP-Kit regex at 191:84.
 [Inventory](specs/PEDESTAL_UPSTREAM_INVENTORY.md) and
 [corpus reproduction](tests/upstream/pedestal/0.8.2-beta-10/README.md) carry the evidence.
 [ADR-0019](specs/adr/0019-upstream-pedestal-source-and-native-provider.md) remains
@@ -48,7 +48,7 @@ work remains separately tracked under step 3.
 - Four active conformance cases cover normal, boundary, error and native execution;
   the three eligible reader/build-run cases match Clojure/JVM 1.12.5.
 - The full inventory is 534 cases: 393 active, 44 expected failures, 97 pending.
-- Followed by #70 explicit reader context, before #10 syntax quote and #11 auto-keywords.
+- Followed by #70 explicit reader context, before #10 auto-keywords and #11 syntax quote.
 
 ## Explicit reader context (#70)
 
@@ -58,8 +58,23 @@ work remains separately tracked under step 3.
   precedence and concurrent snapshot isolation; the manual JVM resolver oracle passes.
 - Parser consumers remain **Planned** under #10/#11/#20/#24. The A–E inventory,
   frozen reader metrics and upstream first blockers are unchanged by the API alone.
-- [Contract and commands](specs/READER_CONTEXT_SPEC.md). Next: #10 syntax quote,
-  followed by #11 auto-keywords; each task must pass its guard before implementation.
+- [Contract and commands](specs/READER_CONTEXT_SPEC.md). The next consumer is #10 auto-keywords,
+  followed by #11 syntax quote; each task must pass its guard before implementation.
+
+## Auto-resolved keywords (#10)
+
+- Fixed-context/source reader APIs resolve `::name` and `::alias/name`; source mode
+  follows top-level static `ns` declarations with per-file snapshots.
+- CLI `read`/`build` and dependency files use an explicit `user` default. Alias-only
+  declarations qualify keywords without loading a library. Structural reading stays
+  explicit and reports missing context.
+- Five CLI regressions failed with E0017 before implementation; all now pass.
+  The manual JVM oracle verifies 12 valid and 13 invalid grammar cases.
+- Full conformance: 399 active pass, 43 expected failures, 94 pending (536 total).
+  Level-A JVM oracle: 28 pass and two declared expected differences.
+- The pinned chain advances from `::error` at 54:18 to syntax quote at 351:3;
+  HTTP-Kit advances from 45:13 to regex at 191:84. No extra full namespace builds.
+- Next: #11 syntax quote/unquote/splicing/gensym, then remaining reader gaps (#13).
 
 ## Tasks to register before their implementation
 

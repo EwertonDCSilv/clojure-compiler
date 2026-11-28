@@ -2,8 +2,8 @@
 //!
 //! Callers supply namespace, alias, Var and symbolic class bindings explicitly.
 //! Lookups never evaluate source, load classes, inspect the analyzer or consult
-//! global state. Parser integration belongs to the syntax features that use this
-//! contract; ordinary [`crate::read_all`] remains structural.
+//! global state. Auto-keywords consume this contract through contextual/source
+//! reading; ordinary [`crate::read_all`] remains structural.
 
 use clojure_diagnostics::Diagnostic;
 use clojure_span::Span;
@@ -77,8 +77,8 @@ impl Resolver {
 
 /// Explicit choice between structural reading and a borrowed resolution snapshot.
 ///
-/// This context is intended for #10 syntax quote, #11 auto-keywords, #20 namespaced
-/// maps and #24 metadata. Those syntaxes are not enabled by constructing it.
+/// Auto-keywords (#10) consume this context. Syntax quote (#11), namespaced maps
+/// (#20) and metadata class resolution (#24) remain planned consumers.
 #[derive(Clone, Copy, Debug, Default)]
 pub enum ReaderContext<'a> {
     /// Preserve names as supplied; operations requiring a namespace diagnose it.

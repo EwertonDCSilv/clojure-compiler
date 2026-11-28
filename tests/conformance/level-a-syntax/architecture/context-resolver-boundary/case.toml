@@ -7,5 +7,5 @@ target = "reader"
 oracle = "not-applicable"
 timeout_ms = 10000
 gc_stress = false
-reason = "Pending parser integration with #10 syntax quote; the immutable #70 resolver contract is covered by Rust public-API fixtures."
+reason = "Pending parser integration with #11 syntax quote; namespace and alias consumers are active under #10."
 tracking = "specs/conformance/clojure-1.12.5-reader.toml"

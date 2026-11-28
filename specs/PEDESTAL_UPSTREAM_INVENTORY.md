@@ -2,7 +2,7 @@
 
 Tracking: [#198](https://github.com/EwertonDCSilv/clojure-compiler/issues/198),
 [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
-Native audit: issue #74 on `342197e`, 2026-11-28; the baseline records the compiler hash.
+Native audit: issue #10 on `086767e`, 2026-11-28; the baseline records the compiler hash.
 
 ## Locked scope
 
@@ -45,10 +45,10 @@ retains source hashes, exact diagnostic text/spans and the compiler hash.
 | --- | --- | --- | --- | --- | --- |
 | `io.pedestal.service.protocols` | build | pass | — | — | standalone source builds |
 | `io.pedestal.interceptor` | read | gap | E0012 | 49:72 | regex literal |
-| `io.pedestal.interceptor.chain` | read | gap | E0017 | 54:18 | auto-resolved keyword (`::error`); apostrophe-bearing symbols now read |
+| `io.pedestal.interceptor.chain` | read | gap | E0010 | 351:3 | syntax quote; apostrophe-bearing symbols and auto-keywords now read |
 | `io.pedestal.http.route` | read | gap | E0012 | 228:28 | regex literal |
 | `io.pedestal.connector` | read | gap | E0010 | 85:3 | syntax-quote |
-| `io.pedestal.http.http-kit` | read | gap | E0017 | 45:13 | auto-resolved keyword |
+| `io.pedestal.http.http-kit` | read | gap | E0012 | 191:84 | regex literal; auto-keywords now read |
 
 Thus the first five failed entries currently stop in the reader, before reaching
 most of their dependency/platform requirements. Earlier descriptions of async,
@@ -57,9 +57,9 @@ not measured reader/build results; the table above corrects that distinction.
 
 The protocol source remains unchanged and builds through the native pipeline.
 Its normal/GC-stress execution is protected by the existing issue-196 conformance
-cases. Issue #74 fixes macro/token boundaries and promotes the corresponding
-reader fixtures; the chain's next blocker is explicit reader context (#70), then
-auto-resolved keywords (#11). No complete interceptor namespace builds yet.
+cases. Issues #74/#70/#10 deliver token boundaries, an explicit context and
+auto-keywords. The chain's next blocker is syntax quote (#11); HTTP-Kit reaches
+regex (#13). No complete interceptor namespace builds yet.
 
 ## Dependency boundaries after the reader
 

@@ -1,6 +1,7 @@
 # Explicit reader resolution context
 
-Tracking: [#70](https://github.com/EwertonDCSilv/clojure-compiler/issues/70).
+Tracking: [#70](https://github.com/EwertonDCSilv/clojure-compiler/issues/70),
+[#10](https://github.com/EwertonDCSilv/clojure-compiler/issues/10).
 Implementation: [`context.rs`](../src/compiler/clojure-reader/src/context.rs).
 
 ## Delivered contract
@@ -57,20 +58,36 @@ precedence and alias behavior are verified with the pinned JVM reader.
 
 ## Integration boundary
 
-`read_all` and the CLI remain structural. This delivery adds the resolution API;
-it does not add a context parameter that current syntax would ignore. The following
-parser consumers are **Planned**, with context passed explicitly when implemented:
+`read_all` remains structural: ordinary keywords work, while auto-keywords require
+context (E0023). `read_all_with_context` clones one explicit snapshot for the read;
+`ns` forms remain data and do not modify that snapshot.
 
-| Feature | Context operation | Tracking |
+`read_source` starts from an explicit resolver and applies only literal top-level
+`ns` declarations after each complete form. It tracks `:require` aliases (`:as`
+and `:as-alias`, including prefix libspecs) in source order. Revisited namespaces
+reuse bindings declared earlier in that source. Quoted, discarded and nested `ns`
+forms do not change the context; nothing is evaluated or loaded. This is not general
+namespace/macro execution or validation of every namespace clause.
+
+CLI `read`/`build` and each loaded dependency file use source mode with an explicit
+`user` default. `:as-alias` does not request a dependency file. Prefix libspec reader
+qualification does not extend the separate dependency loader's supported grammar.
+The bootstrap interpreter and native runtime `read-string` retain their own contracts.
+
+Auto-keywords resolve `::name` through the current namespace and `::alias/name`
+through an existing alias. Empty tokens report E0018, malformed auto-keyword grammar
+E0025, missing context E0023 and unknown aliases E0024, with full-token byte spans.
+Ordinary keyword/symbol grammar outside this branch remains tracked separately.
+
+| Feature | Context operation | Status / tracking |
 | --- | --- | --- |
-| Syntax quote | Ordinary symbol/class/Var resolution, then syntax-specific expansion | #10 |
-| Auto-resolved keywords | Strict current namespace / alias lookup | #11 |
-| Namespaced maps | Strict namespace lookup before key qualification | #20 |
-| Metadata class identities | Symbolic class lookup; no class loading | #24 |
+| Auto-resolved keywords | Strict current namespace / alias lookup | Delivered in #10 |
+| Syntax quote | Ordinary symbol/class/Var resolution, then expansion | **Planned**, #11 |
+| Namespaced maps | Strict namespace lookup before key qualification | **Planned**, #20 |
+| Metadata class identities | Symbolic class lookup; no class loading | **Planned**, #24 |
 
-The existing context-resolver A–E fixtures contain auto-keywords or syntax quote.
-They remain `pending` until those consumers work. Completing the API alone does not
-increase the frozen reader-support percentages or advance an upstream first blocker.
+The context-resolver normal and unknown-alias A–E cases are now active. Its syntax
+quote boundary case remains pending under #11; the context capability is partial.
 
 ## Executable evidence
 
@@ -97,3 +114,20 @@ java -cp '/path/to/local-clojure-1.12.5-jars/*' clojure.main \
 The script rejects versions other than 1.12.5 and resolves/downloads no dependency.
 JVM availability is not required by the native tests. Structural missing-context
 diagnostics are a native API contract, not an assertion of JVM error-text parity.
+
+## Auto-keyword differential evidence
+
+`tests/auto_keywords.rs` exercises the fixed/structural/source modes, namespaces,
+aliases, token grammar, UTF-8 spans and source isolation. A second pinned JVM oracle
+compares 12 valid and 13 invalid tokens using an explicit resolver:
+
+```bash
+java -cp '/path/to/local-clojure-1.12.5-jars/*' clojure.main \
+  src/compiler/clojure-reader/tests/fixtures/auto_keywords/oracle.clj
+```
+
+`::1` is a valid value whose qualified printed keyword is not reader-round-trippable
+on the JVM. Its expected fixture records printed text; native assertions compare the
+actual keyword identities. Grammar and resolution follow the pinned
+[LispReader implementation](https://github.com/clojure/clojure/blob/clojure-1.12.5/src/jvm/clojure/lang/LispReader.java)
+and [reader reference](https://clojure.org/reference/reader#_literals).

@@ -9,7 +9,7 @@ Este diretório registra a arquitetura, o escopo e as decisões do compilador na
 nome do produto e do binário é `clojure-native`; o repositório se chama
 `clojure-compiler`.
 
-> Snapshot documentado: [Reader #70](https://github.com/EwertonDCSilv/clojure-compiler/issues/70), based on `862bb6e`
+> Snapshot documentado: [Reader #10](https://github.com/EwertonDCSilv/clojure-compiler/issues/10), based on `086767e`
 > em 2026-11-28. A política e o benchmark de referência estão em
 > [`docs/SNAPSHOT.md`](../docs/SNAPSHOT.md).
 
@@ -53,7 +53,7 @@ Em 2026-11-28, o workspace já possui um corte vertical funcional:
   redirecionamento cobertos pela matriz executável.
 
 O workspace possui uma suíte Rust bloqueante. A matriz em
-[`tests/conformance/`](../tests/conformance) contains 534 cases: 393 active, 44 expected failures and 97 pending. Os níveis D e E
+[`tests/conformance/`](../tests/conformance) contains 536 cases: 399 active, 43 expected failures and 94 pending. Os níveis D e E
 agora combinam recortes executáveis com lacunas `xfail` e projetos `pending`. O gate de
 cobertura exige 82% globais para linhas, funções e regiões, além de 30% de linhas por
 arquivo.
@@ -219,5 +219,5 @@ Estas specs são vivas. A classificação executável da compatibilidade é semp
 no código e nas fixtures atuais, não em itens aspiracionais.
 
 The [explicit reader context API](READER_CONTEXT_SPEC.md) (#70) supplies immutable
-namespace/alias/Var/class snapshots. Syntax integration remains planned under
-#10/#11/#20/#24; its Rust contract fixtures do not promote pending syntax cases.
+namespace/alias/Var/class snapshots. Auto-keywords consume it in #10 through
+fixed-context/source APIs; further syntax integration is planned under #11/#20/#24.

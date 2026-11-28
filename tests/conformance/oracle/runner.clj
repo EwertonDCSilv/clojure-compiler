@@ -2,14 +2,15 @@
   (:import [java.io PushbackReader FileReader]))
 
 (defn read-all [path]
-  (with-open [reader (PushbackReader. (FileReader. path))]
-    (let [eof (Object.)]
-      (loop []
-        (let [form (read {:eof eof} reader)]
-          (when-not (identical? eof form)
-            (binding [*print-meta* true]
-              (prn form))
-            (recur)))))))
+  (binding [*ns* (the-ns 'user) *read-eval* false]
+    (with-open [reader (PushbackReader. (FileReader. path))]
+      (let [eof (Object.)]
+        (loop []
+          (let [form (read {:eof eof} reader)]
+            (when-not (identical? eof form)
+              (binding [*print-meta* true]
+                (prn form))
+              (recur))))))))
 
 (let [[mode path & program-args] *command-line-args*]
   (binding [*command-line-args* (seq program-args)]

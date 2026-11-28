@@ -197,7 +197,7 @@ fn structural_errors_have_stable_codes() {
         ("#z", "E0014"),
         ("\\", "E0015"),
         (r"\unknown", "E0016"),
-        ("::auto", "E0017"),
+        ("::auto", "E0023"),
         (":", "E0018"),
     ];
     for (source, code) in cases {

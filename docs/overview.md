@@ -3,7 +3,7 @@
 [Documentation index](README.md) · [Usage](usage.md) ·
 [Architecture](architecture.md) · [Specifications](../specs/README.md)
 
-Current slice: **Reader #70**, based on `862bb6e`, 2026-11-28. [Snapshot and evidence](SNAPSHOT.md).
+Current slice: **Reader #10**, based on `086767e`, 2026-11-28. [Snapshot and evidence](SNAPSHOT.md).
 
 `clojure-compiler` builds `clojure-native`, an experimental Rust/Cranelift compiler
 for a documented Clojure subset. Generated executables link an embedded C runtime
@@ -20,8 +20,9 @@ and require no JVM or Java bytecode at runtime.
 
 - Reader macro boundaries preserve apostrophes in symbols and separate numeric
   tokens; normal, boundary and native execution cases match Clojure/JVM 1.12.5.
-- Immutable reader resolver snapshots through the [Rust API](../specs/READER_CONTEXT_SPEC.md);
-  syntax consumers remain planned and CLI reading remains structural.
+- Source auto-keywords resolve through explicit namespace/alias snapshots. CLI
+  reading/building follows static declarations; [Rust APIs](../specs/READER_CONTEXT_SPEC.md)
+  also provide fixed-context and structural modes. Syntax quote remains planned.
 - Functions, closures, higher-order calls, fixed/multiple/variadic arities, `apply`,
   `if`, `do`, `let`, `loop/recur`, and the supported core macro expansions.
 - Tagged fixnums, boxed doubles and supported mixed arithmetic; persistent lists,
@@ -55,10 +56,10 @@ plans require their own correctness and paired Cormen admission evidence.
 
 ## Verification
 
-The A–E inventory contains **534 cases: 393 active, 44 expected failures and 97
+The A–E inventory contains **536 cases: 399 active, 43 expected failures and 94
 pending**. Full verification passed with no unexpected result. Reader syntax has
-46 capabilities and 129 applicable scenarios: native evidence 40.31%, strict JVM
-parity 24.81%, traceability 100%. Counts describe different denominators.
+46 capabilities and 129 applicable scenarios: native evidence 44.19%, strict JVM
+parity 27.13%, traceability 100%. Counts describe different denominators.
 
 ```bash
 make quality

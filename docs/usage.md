@@ -3,7 +3,7 @@
 [Índice da documentação](README.md) · [Visão geral](overview.md) ·
 [Arquitetura](architecture.md) · [README em português](../README.pt-BR.md)
 
-> Comandos revisados no [Reader #70](https://github.com/EwertonDCSilv/clojure-compiler/issues/70), based on `862bb6e`.
+> Comandos revisados no [Reader #10](https://github.com/EwertonDCSilv/clojure-compiler/issues/10), based on `086767e`.
 > Veja o [snapshot documentado](SNAPSHOT.md).
 
 O repositório se chama `clojure-compiler`; os comandos abaixo usam o binário
@@ -59,6 +59,17 @@ make install PREFIX=/usr DESTDIR=/tmp/pacote
 # Diretório final explícito
 make install BINDIR=/opt/clojure-native/bin
 ```
+
+## Source keyword resolution
+
+`read` and `build` resolve `::name` from an explicit `user` default and subsequent
+static top-level `ns` declarations. `::alias/name` uses declared `:as`/`:as-alias`
+bindings; an alias-only declaration does not load a library. Each dependency file
+starts with its own context. Declarations are inspected without evaluation.
+
+The Rust library exposes separate structural, fixed-context and source-file APIs;
+see [the context contract](../specs/READER_CONTEXT_SPEC.md). This does not extend
+the bootstrap interpreter or native runtime `read-string` namespace contract.
 
 ## Rotinas do Makefile
 

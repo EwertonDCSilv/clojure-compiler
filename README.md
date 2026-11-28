@@ -13,7 +13,7 @@ runtime. The repository is named `clojure-compiler`; its command-line binary is
 > Clojure and is not production-ready.
 
 > Audited implementation snapshot:
-> [Reader #70](https://github.com/EwertonDCSilv/clojure-compiler/issues/70), based on `862bb6e`
+> [Reader #10](https://github.com/EwertonDCSilv/clojure-compiler/issues/10), based on `086767e`
 > (2026-11-28).
 > See the [snapshot policy and current measurements](docs/SNAPSHOT.md).
 
@@ -48,8 +48,9 @@ compatibility boundaries, implementation plans, and architectural decisions live
 
 - Reader with source spans, reader macros, Unicode handling, and deterministic
   diagnostics.
-- Immutable reader namespace/alias/Var/class context through the Rust API;
-  context-sensitive parser integration remains planned.
+- Source auto-keywords (`::k`, `::alias/k`) resolve through explicit namespace/alias
+  snapshots. Static source mode follows `ns` declarations; fixed-context and
+  structural Rust APIs remain separate. Syntax quote remains planned (#11).
 - Bootstrap interpreter used by `eval`, scripts, and macro infrastructure.
 - Cranelift AOT code generation for standalone native executables.
 - Static multi-file source loading with namespace-qualified top-level globals.
@@ -202,8 +203,8 @@ install `clj-kondo` and expose it on `PATH` or through `CLJ_KONDO_BIN`. Delibera
 invalid conformance fixtures are excluded, while both bootstrap cores, examples,
 algorithm benchmarks, and the JVM oracle are checked with warnings treated as errors.
 
-The executable compatibility matrix currently contains 534 cases across levels A–E:
-393 active, 44 expected failures, and 97 pending. Counts are verified by
+The executable compatibility matrix currently contains 536 cases across levels A–E:
+399 active, 43 expected failures, and 94 pending. Counts are verified by
 `make compatibility`. Levels D
 and E now
 include executable pure-library and standalone-application slices in addition to
@@ -216,8 +217,8 @@ offline without a JVM, checks fixture integrity, and writes reports to
 
 Reader syntax progress uses a separate frozen Clojure 1.12.5 denominator, so missing
 syntax cannot disappear merely because no fixture exists. The initial catalog has 46
-capabilities and 129 applicable normal/boundary/error scenarios: 40.31% have active
-native evidence and 24.81% have strict equal-JVM evidence.
+capabilities and 129 applicable normal/boundary/error scenarios: 44.19% have active
+native evidence and 27.13% have strict equal-JVM evidence.
 
 ```bash
 make reader-syntax-coverage
