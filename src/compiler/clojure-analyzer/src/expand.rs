@@ -4,12 +4,15 @@
 //! expands the supported `clojure.core` macros (`when`, `when-not`, `if-not`,
 //! `cond`, `and`, `or`, `->`, `->>`, and `doto`) into forms handled directly by
 //! semantic analysis. Top-level `extend-protocol` becomes ordered `extend-type`
-//! declarations. Special forms, `let`, and `defn` remain intact, and quoted data
-//! is never traversed.
+//! declarations. `let`, `loop`, `fn`, `defn`, and `defn-` with vector binding
+//! patterns are rewritten by [`crate::destructure`]; without patterns they remain
+//! intact. Other special forms are kept, and quoted data is never traversed.
 //!
-//! Expansion mirrors the bootstrap interpreter without creating a dependency on
-//! it. Generated symbols use a deterministic per-call counter.
+//! Core-macro expansion mirrors the bootstrap interpreter without creating a
+//! dependency on it; destructuring is implemented only for the compiled pipeline.
+//! Generated symbols use a deterministic per-call counter.
 
+use crate::destructure;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, SForm};
 
@@ -145,6 +148,18 @@ impl Expander {
         let list = |v: Vec<SForm>| Spanned::new(Form::List(v), span);
         let nilf = || Spanned::new(Form::Nil, span);
 
+        // Malformed patterns stay unexpanded; the analyzer reports them through
+        // the same grammar in `destructure`, so the error is not lost here.
+        let mut gensym = |prefix: &str| self.gensym(prefix);
+        let destructured = match name {
+            "let" => destructure::expand_let(args, span, &mut gensym),
+            "loop" => destructure::expand_loop(args, span, &mut gensym),
+            "fn" | "defn" | "defn-" => destructure::expand_fn(name, args, span, &mut gensym),
+            _ => Ok(None),
+        };
+        if let Ok(Some(expanded)) = destructured {
+            return Some(expanded);
+        }
         match name {
             "when" => {
                 let test = args.first()?.clone();

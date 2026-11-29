@@ -3,7 +3,24 @@
 [Documentation index](README.md) · [Overview](overview.md) ·
 [Benchmark catalog](../benchmarks/README.md)
 
-## Current reader slice — issue #13
+## Current language slice — issue #210
+
+On **2026-11-28**, `feature/210-sequential-destructuring` is stacked on #13
+(`bcb5134`, [draft PR #209](https://github.com/EwertonDCSilv/clojure-compiler/pull/209)).
+Vector binding patterns in `let`, `loop`, `fn`, `defn` and `defn-` (positional,
+nested, `&` rest, `:as`) expand into primitive `nth`/`rest`/`empty?` bindings before
+analysis. Malformed patterns report E0110 at the offending element; associative
+patterns report E0100 until issue #211. A parameter after the rest binding
+(`[a & b c]`), previously ignored silently, now reports E0110 as on the JVM.
+Strings are not native character sequences yet (issue #216).
+
+The CLI regression and four expansion unit tests failed first. The shared fixture
+matches Clojure/JVM 1.12.5 with and without `CLJN_GC_STRESS=1`. Full conformance
+passes **416 active, 42 expected failures, 92 pending** (550 total) with no
+unexpected result; reader metrics are unchanged. Pedestal entries still stop at
+missing source namespaces before reaching destructuring.
+
+## Previous reader slice — issue #13
 
 On **2026-11-28**, `feature/13-regex-literals` starts from `f7bcf0e` in the same
 worktree. [Opaque regex forms](../specs/REGEX_READER_SPEC.md) retain raw escapes and

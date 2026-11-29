@@ -120,3 +120,70 @@ fn extend_protocol_keeps_quoted_and_malformed_declarations_for_diagnostics() {
         assert_eq!(expanded(source), source, "source: {source}");
     }
 }
+
+#[test]
+fn let_vector_patterns_bind_a_gensym_then_positional_nth_reads() {
+    assert_eq!(
+        expanded("(let [[a b] v] (+ a b))"),
+        "(let* [__cljn_vec_1 v a (nth __cljn_vec_1 0 nil) b (nth __cljn_vec_1 1 nil)] (+ a b))"
+    );
+    assert_eq!(expanded("(let [a 1 b a] b)"), "(let [a 1 b a] b)");
+}
+
+#[test]
+fn let_rest_as_and_nested_patterns_follow_source_order() {
+    assert_eq!(
+        expanded("(let [[h & t :as all] xs] t)"),
+        "(let* [__cljn_vec_1 xs h (nth __cljn_vec_1 0 nil) __cljn_seq_2 (rest __cljn_vec_1) \
+         t (if (empty? __cljn_seq_2) nil __cljn_seq_2) all __cljn_vec_1] t)"
+    );
+    assert_eq!(
+        expanded("(let [[& t] xs] t)"),
+        "(let* [__cljn_vec_1 xs t (if (empty? __cljn_vec_1) nil (cons (first __cljn_vec_1) (rest __cljn_vec_1)))] t)"
+    );
+    assert_eq!(
+        expanded("(let [[a [b]] v] b)"),
+        "(let* [__cljn_vec_1 v a (nth __cljn_vec_1 0 nil) __cljn_vec_2 (nth __cljn_vec_1 1 nil) \
+         b (nth __cljn_vec_2 0 nil)] b)"
+    );
+}
+
+#[test]
+fn fn_and_defn_parameters_move_patterns_into_an_inner_let() {
+    assert_eq!(
+        expanded("(fn [[a] b] a)"),
+        "(fn [__cljn_p_1 b] (let* [__cljn_vec_2 __cljn_p_1 a (nth __cljn_vec_2 0 nil)] a))"
+    );
+    assert_eq!(
+        expanded("(defn f \"doc\" ([[a]] a) ([x & [y]] y))"),
+        "(defn f \"doc\" ([__cljn_p_1] (let* [__cljn_vec_3 __cljn_p_1 a (nth __cljn_vec_3 0 nil)] a)) \
+         ([x & __cljn_p_2] (let* [__cljn_vec_4 __cljn_p_2 y (nth __cljn_vec_4 0 nil)] y)))"
+    );
+    assert_eq!(expanded("(defn- g [x & xs] xs)"), "(defn- g [x & xs] xs)");
+}
+
+#[test]
+fn loop_patterns_keep_recur_arity_and_outer_initialization_order() {
+    assert_eq!(
+        expanded("(loop [[a] v b a] (recur [b] a))"),
+        "(let* [__cljn_loop_1 v __cljn_vec_2 __cljn_loop_1 a (nth __cljn_vec_2 0 nil) b a] \
+         (loop* [__cljn_loop_1 __cljn_loop_1 b b] (let* [__cljn_vec_3 __cljn_loop_1 \
+         a (nth __cljn_vec_3 0 nil) b b] (recur [b] a))))"
+    );
+    assert_eq!(expanded("(loop [a 1] (recur a))"), "(loop [a 1] (recur a))");
+}
+
+#[test]
+fn malformed_quoted_and_associative_patterns_are_not_rewritten() {
+    for source in [
+        "(let [[a &] v] a)",
+        "(let [[a :as] v] a)",
+        "(let [{:keys [a]} m] a)",
+        "(let* [[a] v] a)",
+        "(fn [[x 1]] x)",
+        "(defn f [a :as b] a)",
+        "(quote (let [[a] v] a))",
+    ] {
+        assert_eq!(expanded(source), source, "source: {source}");
+    }
+}

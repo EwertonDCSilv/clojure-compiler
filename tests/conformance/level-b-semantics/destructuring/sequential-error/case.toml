@@ -1,0 +1,11 @@
+id = "b.destructuring.sequential_error"
+level = "B"
+area = "semantics/destructuring"
+status = "active"
+class = "spec"
+target = "build-error"
+oracle = "not-applicable"
+timeout_ms = 10000
+gc_stress = false
+reason = "A binding after :as violates the destructure grammar; JVM rejects it through clojure.core.specs at macroexpansion."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/210"

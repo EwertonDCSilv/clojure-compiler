@@ -4,6 +4,7 @@
 //! module rather than split further across private-field boundaries.
 
 use crate::ast::*;
+use crate::destructure;
 use crate::primitives::*;
 use crate::top_level::*;
 use clojure_diagnostics::Diagnostic;
@@ -346,10 +347,7 @@ impl<'a> Analyzer<'a> {
                 })
             }
             "quote" => Err(unsupported("quote ainda não é compilável", span)),
-            "def" | "defn" | "defn-" => Err(unsupported(
-                "def/defn só é permitido no nível de topo",
-                span,
-            )),
+            "def" | "defn" | "defn-" => Err(destructure::definition_error(args, span)),
             name => self.resolve_call(None, name, args, span),
         }
     }
@@ -479,12 +477,7 @@ impl<'a> Analyzer<'a> {
         for pair in bindings.chunks_exact(2) {
             let name = match pair[0].node.strip_meta() {
                 Form::Symbol(n) if n.ns.is_none() => n.name.clone(),
-                _ => {
-                    return Err(unsupported(
-                        "let: binding deve ser símbolo simples (sem destructuring)",
-                        pair[0].span,
-                    ))
-                }
+                _ => return Err(destructure::binding_error("let*", &pair[0])),
             };
             let val = self.analyze(&pair[1], false)?;
             let slot = self.push_local(name);
@@ -523,12 +516,7 @@ impl<'a> Analyzer<'a> {
         for pair in bindings.chunks_exact(2) {
             let name = match pair[0].node.strip_meta() {
                 Form::Symbol(n) if n.ns.is_none() => n.name.clone(),
-                _ => {
-                    return Err(unsupported(
-                        "loop: binding deve ser símbolo simples",
-                        pair[0].span,
-                    ))
-                }
+                _ => return Err(destructure::binding_error("loop*", &pair[0])),
             };
             let val = self.analyze(&pair[1], false)?;
             let slot = self.push_local(name);
@@ -854,12 +842,8 @@ impl<'a> Analyzer<'a> {
         ) {
             idx = 1; // Optional name; self-reference is not currently modeled.
         }
-        let decls = parse_methods(&args[idx..]).ok_or_else(|| {
-            unsupported(
-                "fn: forma inválida (esperava [params] corpo ou aridades)",
-                span,
-            )
-        })?;
+        let decls = parse_methods(&args[idx..])
+            .ok_or_else(|| destructure::fn_form_error(&args[idx..], span))?;
         let (methods, lc, captures) = self.analyze_methods(&decls, true, span)?;
         let name = format!("__lambda_{}", self.lam);
         self.lam += 1;

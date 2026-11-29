@@ -82,7 +82,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | Funções de 1ª classe / closures | ✅ | | | |
 | Múltiplas aridades | ✅ | | | dispatch por aridade em runtime + direto quando estático |
 | Variádicas (`& rest`) | ✅ | | | |
-| Destructuring (seq e map) | ✅ | | | `:keys :as :or` e vetorial `[a b & r]` |
+| Destructuring (seq e map) | ✅ | | | `:keys :as :or` e vetorial `[a b & r]`; sequential patterns in `let`/`loop`/`fn`/`defn` delivered in #210; associative patterns planned in #211 |
 | `apply` | ✅ | | | |
 | `partial`, `comp`, `complement` | ✅ | | | em `clojure.core` (Clojure) |
 | Higher-order (`map`/`filter`/…) | ✅ | | | ver STANDARD_LIBRARY_SCOPE |
