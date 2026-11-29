@@ -57,7 +57,8 @@ the pinned Clojure/JVM 1.12.5 reader rather than importing another language's gr
 The analyzer first expands the implemented core macro set:
 
 ```text
-when  when-not  if-not  cond  and  or  ->  ->>
+when  when-not  if-not  cond  and  or  ->  ->>  doto
+when-let  if-let  when-some  if-some  cond->  cond->>  some->  some->>  condp  declare
 ```
 
 Expansion produces special forms before semantic analysis. A `clojure.core/`-qualified

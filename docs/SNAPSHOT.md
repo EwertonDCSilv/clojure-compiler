@@ -3,7 +3,16 @@
 [Documentation index](README.md) · [Overview](overview.md) ·
 [Benchmark catalog](../benchmarks/README.md)
 
-## Current language slice — issue #225
+## Current language slice — issue #226
+
+On **2026-11-29**, `feature/226-conditional-threading-macros` is stacked on #225
+(`6ec1095`). `when-let`, `if-let`, `when-some`, `if-some`, `cond->`, `cond->>`,
+`some->`, `some->>`, `condp` and `declare` expand natively; `comp` is variadic and
+`reduce` has its two-argument arity. Four pinned Pedestal sources now build. Full
+conformance passes **483 active, 39 expected failures, 92 pending** (614 total); the
+paired Cormen comparison is neutral (aggregate wall 1.0050).
+
+## Previous language slice — issue #225
 
 On **2026-11-29**, `feature/225-core-sequence-functions` is stacked on #224
 (`94fcc63`). `seq`, `vec`, `sort`/`sort-by`, `list*`, `flatten`, `interpose`,

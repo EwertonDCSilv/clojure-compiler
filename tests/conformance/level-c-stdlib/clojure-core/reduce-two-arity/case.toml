@@ -1,0 +1,12 @@
+id = "c.clojure_core.reduce_two_arity"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "The macro or function is provided by the current native clojure.core subset; the case has normal, boundary, and alternate-input scenarios."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/226"
+namespace = "clojure.core"

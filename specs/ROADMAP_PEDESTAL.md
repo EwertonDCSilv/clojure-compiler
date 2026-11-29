@@ -20,14 +20,14 @@ Tracking: [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
 | 1 | Compile unchanged `io.pedestal.service.protocols`; execute its nil extension offline, normally and under GC stress | [#196](https://github.com/EwertonDCSilv/clojure-compiler/issues/196), 8 SP | Merged in [PR #197](https://github.com/EwertonDCSilv/clojure-compiler/pull/197) |
 | 2 | Pin the selected upstream dependency graph, hashes and first-blocker report; accept a superseding ADR before changing P2/P3 compatibility contracts | [#198](https://github.com/EwertonDCSilv/clojure-compiler/issues/198), 8 SP | Corpus/audit implemented; ADR-0019 proposed for review |
 | 3 | Read required syntax with source spans and JVM differential evidence | #74 → #70 → #10/#11; #13 | #74/#70/#10/#11 merged; #13 in [draft PR #209](https://github.com/EwertonDCSilv/clojure-compiler/pull/209); all six selected entries read |
-| 4 | Compile user macros, destructuring and the core functions exercised by the corpus | [#210](https://github.com/EwertonDCSilv/clojure-compiler/issues/210) → [#211](https://github.com/EwertonDCSilv/clojure-compiler/issues/211); [#212](https://github.com/EwertonDCSilv/clojure-compiler/issues/212) → [#213](https://github.com/EwertonDCSilv/clojure-compiler/issues/213); [#214](https://github.com/EwertonDCSilv/clojure-compiler/issues/214); [#215](https://github.com/EwertonDCSilv/clojure-compiler/issues/215) | #210 in [draft PR #217](https://github.com/EwertonDCSilv/clojure-compiler/pull/217); #211 committed (`e115c66`); #218 committed (`345f4b6`); #212 committed (`f4df3cc`); #211/#218/#212/#213 in draft PRs #219–#222; #214/#215 committed (`0f8b368`, `5b452c6`); #224 committed (`94fcc63`); #225 sequence functions implemented/tested; #226–#232 registered |
+| 4 | Compile user macros, destructuring and the core functions exercised by the corpus | [#210](https://github.com/EwertonDCSilv/clojure-compiler/issues/210) → [#211](https://github.com/EwertonDCSilv/clojure-compiler/issues/211); [#212](https://github.com/EwertonDCSilv/clojure-compiler/issues/212) → [#213](https://github.com/EwertonDCSilv/clojure-compiler/issues/213); [#214](https://github.com/EwertonDCSilv/clojure-compiler/issues/214); [#215](https://github.com/EwertonDCSilv/clojure-compiler/issues/215) | #210 in [draft PR #217](https://github.com/EwertonDCSilv/clojure-compiler/pull/217); #211 committed (`e115c66`); #218 committed (`345f4b6`); #212 committed (`f4df3cc`); #211/#218/#212/#213 in draft PRs #219–#222; #214/#215 committed (`0f8b368`, `5b452c6`); #224/#225 committed (`94fcc63`, `6ec1095`); #226 conditional/threading macros implemented/tested; #227–#232 registered |
 | 5 | Execute original interceptor namespaces with explicit native dependency contracts and differential chain tests | #42/#44/#45/#64; register implementation slices | Planned |
 | 6 | Compile original routing/connector namespaces; connect their protocol to native HTTP using Ring maps and native streams | Register adapter and integration tasks | Planned |
 | 7 | Pass real HTTP 200/404/405/500, timeout/disconnect, restart, shutdown and resource-leak contracts | #66 is delivered; register remaining hardening tasks | Planned |
 | 8 | Add bounded concurrent HTTP without losing GC, cancellation or backpressure guarantees | #58–#65; refine tasks above 8 SP | Planned |
 
-Current slice: #225 on `feature/225-core-sequence-functions`, stacked on #224
-(`94fcc63`), 2026-11-29; 603 cases: 472 active pass, 39 expected failures, 92 pending. The starting point above intentionally records the state before the
+Current slice: #226 on `feature/226-conditional-threading-macros`, stacked on #225
+(`6ec1095`), 2026-11-29; 614 cases: 483 active pass, 39 expected failures, 92 pending. The starting point above intentionally records the state before the
 first slice.
 
 ## Corpus and audit delivery (#198)
@@ -302,6 +302,21 @@ pinned native-source namespaces call (34 of them are absent natively):
 - Full conformance: 472 active pass, 39 expected failures, 92 pending (603 total),
   with 25 new level-C cases. Cormen (7 pairs, scale 25): aggregate wall 1.0006 (CI
   0.9856–1.0006); every chapter interval includes 1.
+
+## Conditional and threading macros (#226)
+
+- `when-let`, `if-let`, `when-some`, `if-some`, `cond->`, `cond->>`, `some->`,
+  `some->>`, `condp` (with `:>>`) and `declare` expand in the analyzer's core-macro
+  stage (`conditional.rs`), binding tested values once; binding forms destructure.
+- `comp` is variadic and `reduce` gains the two-argument arity. The old
+  `comp.invalid_arity` case asserted that `(comp)` fails, which contradicts the JVM,
+  and is retired.
+- Corpus audit: `io.pedestal.http.route.definition` now builds, so four pinned
+  sources build (`service.protocols`, `json.protocols`, `route.types`,
+  `route.definition`); the other 36 stop at platform or external namespaces.
+- Full conformance: 483 active pass, 39 expected failures, 92 pending (614 total),
+  with 12 new level-C cases. Cormen (7 pairs, scale 25): aggregate wall 1.0050 (CI
+  0.9890–1.0211); every chapter interval includes 1.
 
 ## Tasks to register before their implementation
 

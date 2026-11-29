@@ -43,7 +43,7 @@
     "ring.util.response": "external",
     "ring.util.time": "external"
   },
-  "compiler_sha256": "f67dadea6eb8435e8d3369bc8bee6cb80c93b02bacd8008555916a116c394b36",
+  "compiler_sha256": "53662a96c728be8c3339d08db4d3eb1933a2512ed81083ff3c43c97e826dd2fb",
   "observations": [
     {
       "namespace": "io.pedestal.service.protocols",
@@ -331,11 +331,11 @@
           "status": "pass"
         },
         {
-          "code": "E0103",
-          "diagnostic": "error[E0103]: aridade errada ao chamar comp: recebeu 3\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition.clj:34:14\n34 |     (sort-by (comp - count :query-constraints) grouping)))\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n",
-          "exit_code": 1,
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
           "phase": "build",
-          "status": "gap"
+          "status": "pass"
         }
       ]
     },
@@ -887,5 +887,5 @@
     }
   ],
   "scope": "unchanged pinned sources built with the corpus as source root; no JAR loading or execution",
-  "source_commit": "94fcc632cba73584074f8041c2a236fb36d0cc8c"
+  "source_commit": "6ec109555a2122e08260c4c557893fb20c3e993f"
 }

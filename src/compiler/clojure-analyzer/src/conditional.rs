@@ -1,0 +1,196 @@
+//! Binding-conditional, conditional-threading and `condp` macros (issue #226).
+//!
+//! Core-macro expansion calls [`expand`] for `when-let`, `if-let`, `when-some`,
+//! `if-some`, `cond->`, `cond->>`, `some->`, `some->>`, `condp` and `declare`.
+//! Each expansion follows the Clojure 1.12.5 macro: the tested or threaded value
+//! is bound once to a generated local, and binding forms go through an inner
+//! `let`, so destructuring works. `declare` expands to `nil`, because the native
+//! analyzer already resolves top-level names declared later in the namespace.
+//!
+//! A malformed call returns `None` and stays unexpanded; the analyzer then reports
+//! it as an unresolved call. `condp` without a matching clause or default throws
+//! `(ex-info "No matching clause: <value>" {})`, mirroring the JVM message.
+
+use crate::destructure::Gensym;
+use clojure_span::{Span, Spanned};
+use clojure_syntax::{Form, SForm};
+
+/// Expands one supported macro call, or returns `None`.
+pub(crate) fn expand(
+    name: &str,
+    args: &[SForm],
+    span: Span,
+    gensym: &mut Gensym<'_>,
+) -> Option<SForm> {
+    let mut b = Builder { span, gensym };
+    match name {
+        "when-let" => b.binding_conditional(args, Test::Truthy, false),
+        "if-let" => b.binding_conditional(args, Test::Truthy, true),
+        "when-some" => b.binding_conditional(args, Test::NotNil, false),
+        "if-some" => b.binding_conditional(args, Test::NotNil, true),
+        "cond->" => b.cond_thread(args, "->"),
+        "cond->>" => b.cond_thread(args, "->>"),
+        "some->" => b.some_thread(args, "->"),
+        "some->>" => b.some_thread(args, "->>"),
+        "condp" => b.condp(args),
+        "declare" => Some(b.nil()),
+        _ => None,
+    }
+}
+
+/// How a binding conditional tests its value.
+#[derive(Clone, Copy)]
+enum Test {
+    Truthy,
+    NotNil,
+}
+
+/// Builds spanned forms and fresh locals for one expansion.
+struct Builder<'g, 'a> {
+    span: Span,
+    gensym: &'g mut Gensym<'a>,
+}
+
+impl Builder<'_, '_> {
+    /// `(when-let [b v] body...)` / `(if-let [b v] then else?)` and the `-some` forms.
+    fn binding_conditional(&mut self, args: &[SForm], test: Test, has_else: bool) -> Option<SForm> {
+        let Form::Vector(binding) = args.first()?.node.strip_meta() else {
+            return None;
+        };
+        let [pattern, value] = binding.as_slice() else {
+            return None;
+        };
+        let body = &args[1..];
+        if has_else && !(1..=2).contains(&body.len()) {
+            return None;
+        }
+        let temp = self.local("temp");
+        let bound = self.vector(vec![pattern.clone(), temp.clone()]);
+        let then = match has_else {
+            true => self.list(vec![self.sym("let"), bound, body[0].clone()]),
+            false => self.list([vec![self.sym("let"), bound], body.to_vec()].concat()),
+        };
+        let otherwise = if has_else { body.get(1).cloned() } else { None };
+        let check = match test {
+            Test::Truthy => temp.clone(),
+            Test::NotNil => self.list(vec![self.sym("nil?"), temp.clone()]),
+        };
+        let branches = match test {
+            Test::Truthy => vec![then, otherwise.unwrap_or_else(|| self.nil())],
+            Test::NotNil => vec![otherwise.unwrap_or_else(|| self.nil()), then],
+        };
+        let conditional = self.list([vec![self.sym("if"), check], branches].concat());
+        Some(self.let_one(temp, value.clone(), conditional))
+    }
+
+    /// `(cond-> x test form ...)`: thread `x` through each form whose test holds.
+    fn cond_thread(&mut self, args: &[SForm], arrow: &str) -> Option<SForm> {
+        let (start, clauses) = args.split_first()?;
+        if clauses.len() % 2 != 0 {
+            return None;
+        }
+        let value = self.local("cond");
+        let mut bindings = vec![value.clone(), start.clone()];
+        for clause in clauses.chunks_exact(2) {
+            let threaded = self.list(vec![self.sym(arrow), value.clone(), clause[1].clone()]);
+            let step = self.list(vec![
+                self.sym("if"),
+                clause[0].clone(),
+                threaded,
+                value.clone(),
+            ]);
+            bindings.extend([value.clone(), step]);
+        }
+        Some(self.list(vec![self.sym("let"), self.vector(bindings), value]))
+    }
+
+    /// `(some-> x form ...)`: thread `x` until a step yields nil.
+    fn some_thread(&mut self, args: &[SForm], arrow: &str) -> Option<SForm> {
+        let (start, forms) = args.split_first()?;
+        let value = self.local("some");
+        let mut bindings = vec![value.clone(), start.clone()];
+        for form in forms {
+            let threaded = self.list(vec![self.sym(arrow), value.clone(), form.clone()]);
+            let is_nil = self.list(vec![self.sym("nil?"), value.clone()]);
+            let step = self.list(vec![self.sym("if"), is_nil, self.nil(), threaded]);
+            bindings.extend([value.clone(), step]);
+        }
+        Some(self.list(vec![self.sym("let"), self.vector(bindings), value]))
+    }
+
+    /// `(condp pred expr test result ... default?)`, including `test :>> f` clauses.
+    fn condp(&mut self, args: &[SForm]) -> Option<SForm> {
+        let [pred, expr, clauses @ ..] = args else {
+            return None;
+        };
+        let pred_local = self.local("pred");
+        let expr_local = self.local("expr");
+        let body = self.condp_clauses(clauses, &pred_local, &expr_local)?;
+        let bindings = self.vector(vec![pred_local, pred.clone(), expr_local, expr.clone()]);
+        Some(self.list(vec![self.sym("let"), bindings, body]))
+    }
+
+    /// Lowers the clause list of `condp` into nested conditionals.
+    fn condp_clauses(&mut self, clauses: &[SForm], pred: &SForm, expr: &SForm) -> Option<SForm> {
+        match clauses {
+            [] => Some(self.no_matching_clause(expr)),
+            [default] => Some(default.clone()),
+            [test, marker, function, rest @ ..] if is_arrow_marker(marker) => {
+                let result = self.local("result");
+                let applied = self.list(vec![function.clone(), result.clone()]);
+                let otherwise = self.condp_clauses(rest, pred, expr)?;
+                let check = self.list(vec![pred.clone(), test.clone(), expr.clone()]);
+                let branch = self.list(vec![self.sym("if"), result.clone(), applied, otherwise]);
+                Some(self.let_one(result, check, branch))
+            }
+            [test, result, rest @ ..] => {
+                let otherwise = self.condp_clauses(rest, pred, expr)?;
+                let check = self.list(vec![pred.clone(), test.clone(), expr.clone()]);
+                Some(self.list(vec![self.sym("if"), check, result.clone(), otherwise]))
+            }
+        }
+    }
+
+    /// `(throw (ex-info (str "No matching clause: " expr) {}))`.
+    fn no_matching_clause(&mut self, expr: &SForm) -> SForm {
+        let message = Spanned::new(Form::Str("No matching clause: ".into()), self.span);
+        let text = self.list(vec![self.sym("str"), message, expr.clone()]);
+        let data = Spanned::new(Form::Map(Vec::new()), self.span);
+        let info = self.list(vec![self.sym("ex-info"), text, data]);
+        self.list(vec![self.sym("throw"), info])
+    }
+
+    fn let_one(&self, local: SForm, value: SForm, body: SForm) -> SForm {
+        self.list(vec![self.sym("let"), self.vector(vec![local, value]), body])
+    }
+
+    fn local(&mut self, prefix: &str) -> SForm {
+        let name = (self.gensym)(prefix);
+        self.sym(&name)
+    }
+
+    fn sym(&self, name: &str) -> SForm {
+        Spanned::new(Form::sym(name), self.span)
+    }
+
+    fn nil(&self) -> SForm {
+        Spanned::new(Form::Nil, self.span)
+    }
+
+    fn list(&self, items: Vec<SForm>) -> SForm {
+        Spanned::new(Form::List(items), self.span)
+    }
+
+    fn vector(&self, items: Vec<SForm>) -> SForm {
+        Spanned::new(Form::Vector(items), self.span)
+    }
+}
+
+/// Whether `form` is the `:>>` marker of a `condp` clause.
+fn is_arrow_marker(form: &SForm) -> bool {
+    matches!(form.node.strip_meta(), Form::Keyword(k) if k.ns.is_none() && k.name == ">>")
+}
+
+#[cfg(test)]
+#[path = "../tests/unit/conditional/mod.rs"]
+mod tests;

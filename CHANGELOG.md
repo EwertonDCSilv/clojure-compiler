@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 603 cases in
-  the A–E matrix and 472 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 614 cases in
+  the A–E matrix and 483 active implemented behaviors (previously 528 and 385).
   Layout, feature copy, translations and the version note are unchanged.
 
 - Add mandatory Rust, Clojure, and C code-quality rules for every AI agent under
@@ -66,6 +66,14 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Expand `when-let`, `if-let`, `when-some`, `if-some`, `cond->`, `cond->>`, `some->`,
+  `some->>`, `condp` (including `:>>` and the "No matching clause" exception) and
+  `declare` (issue #226), binding tested values once and destructuring through an
+  inner `let`. `comp` becomes variadic and `reduce` gains its two-argument arity, as
+  on the JVM. The `c.clojure_core.comp.invalid_arity` case is retired: `(comp)` is
+  valid on the JVM and returns `identity`, so no invalid `comp` arity exists. The
+  pinned `io.pedestal.http.route.definition` now builds natively.
 
 - Compile the sequence functions the pinned Pedestal sources call (issue #225): `seq`,
   `vec`, `sequential?`, a stable `sort`/`sort-by` (with JVM boolean-comparator

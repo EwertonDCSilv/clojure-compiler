@@ -38,12 +38,14 @@
 (defn reduce
   "Eagerly folds `coll` from left to right, starting with `acc`.
 
-  This compiled subset provides only the three-argument arity and does not
-  implement `reduced` short-circuiting."
-  [f acc coll]
-  (if (empty? coll)
-    acc
-    (recur f (f acc (first coll)) (rest coll))))
+  Without `acc`, the first item starts the fold, and an empty `coll` returns
+  `(f)`, as on the JVM. `reduced` short-circuiting is not implemented."
+  ([f coll]
+   (if (empty? coll) (f) (reduce f (first coll) (rest coll))))
+  ([f acc coll]
+   (if (empty? coll)
+     acc
+     (recur f (f acc (first coll)) (rest coll)))))
 
 (defn map
   "Returns an eagerly realized list containing `(f item)` for each item in `coll`.
@@ -143,12 +145,21 @@
       (if r r (some pred (rest coll))))))
 
 (defn comp
-  "Returns a unary function that applies `g` and then `f`.
+  "Returns the composition of `fs`, applied right to left.
 
-  This subset supports exactly two functions and one argument, unlike the
-  variadic JVM implementation."
-  [f g]
-  (fn [x] (f (g x))))
+  With no function it returns `identity` and with one it returns that function.
+  The rightmost function receives every argument of a call, as on the JVM; zero
+  to three arguments avoid `apply`."
+  ([] identity)
+  ([f] f)
+  ([f g]
+   (fn
+     ([] (f (g)))
+     ([x] (f (g x)))
+     ([x y] (f (g x y)))
+     ([x y z] (f (g x y z)))
+     ([x y z & args] (f (apply g x y z args)))))
+  ([f g & fs] (reduce comp (comp f g) fs)))
 
 (defn identity
   "Returns `x` unchanged."
