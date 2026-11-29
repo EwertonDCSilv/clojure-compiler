@@ -1,0 +1,11 @@
+id = "b.destructuring.rest_parameter_error"
+level = "B"
+area = "semantics/destructuring"
+status = "active"
+class = "spec"
+target = "build-error"
+oracle = "not-applicable"
+timeout_ms = 10000
+gc_stress = false
+reason = "A parameter after the rest binding was previously ignored; JVM rejects it through clojure.core.specs at macroexpansion."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/210"

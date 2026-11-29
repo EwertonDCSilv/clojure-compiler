@@ -26,8 +26,10 @@ Tracking: [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
 | 7 | Pass real HTTP 200/404/405/500, timeout/disconnect, restart, shutdown and resource-leak contracts | #66 is delivered; register remaining hardening tasks | Planned |
 | 8 | Add bounded concurrent HTTP without losing GC, cancellation or backpressure guarantees | #58–#65; refine tasks above 8 SP | Planned |
 
-Current slice: #210 on `feature/210-sequential-destructuring`, stacked on #13 (`bcb5134`), 2026-11-28; 549 cases: 415 active pass, 42 expected failures, 92 pending. The starting
-point above intentionally records the state before the first slice.
+Current slice: #210 on `feature/210-sequential-destructuring`, stacked on #13
+(`bcb5134`), 2026-11-28; 550 cases: 416 active pass, 42 expected failures,
+92 pending. The starting point above intentionally records the state before the
+first slice.
 
 ## Corpus and audit delivery (#198)
 
@@ -134,10 +136,15 @@ symbols to protocol names in `io.pedestal.interceptor`.
 - A CLI regression and four expansion unit tests failed first (the CLI with E0100
   "def/defn só é permitido no nível de topo"); all pass, and the shared fixture
   matches Clojure/JVM 1.12.5 with and without `CLJN_GC_STRESS=1`.
-- Malformed patterns report E0110 at the offending element (13 CLI cases); map
+- Malformed patterns report E0110 at the offending element (16 CLI cases); map
   patterns report E0100 and remain tracked by an xfail case for #211.
-- Native `nth` does not index strings, and the bootstrap interpreter does not
-  destructure; both are explicit limits of this slice.
+- Full conformance: 416 active pass, 42 expected failures, 92 pending (550 total),
+  no unexpected result. All 98 benchmark objects are byte-identical to the control.
+- A parameter after the rest binding (`[a & b c]`) was silently ignored; it now
+  reports E0110, as the JVM rejects it.
+- Native strings are not character sequences (`nth`/`first` fail, `count` returns
+  bytes), tracked by [#216](https://github.com/EwertonDCSilv/clojure-compiler/issues/216).
+  The bootstrap interpreter does not destructure. Both are explicit limits.
 
 ## Tasks to register before their implementation
 

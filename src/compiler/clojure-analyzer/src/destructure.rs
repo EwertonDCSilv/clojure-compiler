@@ -16,7 +16,8 @@
 //! E0100. Malformed patterns are left unexpanded; the analyzer then calls
 //! [`binding_error`], [`fn_form_error`], or [`definition_error`], which rerun the
 //! same grammar and report E0110 at the offending element. Native `nth` does not
-//! index strings, so positional string patterns fail at runtime, unlike the JVM.
+//! index strings, so positional string patterns fail at runtime, unlike the JVM
+//! (issue #216).
 
 mod pattern;
 
@@ -202,10 +203,10 @@ fn rewrite_method(
     let Form::Vector(items) = params.node.strip_meta() else {
         return Ok(None);
     };
+    check_parameter_grammar(items)?;
     if items.iter().all(is_symbol) {
         return Ok(None);
     }
-    check_parameter_grammar(items)?;
     let (mut simple, mut bindings) = (Vec::with_capacity(items.len()), Vec::new());
     for item in items {
         if is_symbol(item) {

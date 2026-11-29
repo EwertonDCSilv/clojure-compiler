@@ -102,6 +102,15 @@ fn definition_and_fn_errors_prefer_parameter_diagnostics() {
         ("E0100", "def/defn só é permitido no nível de topo")
     );
 
+    for (simple, at) in [
+        ("(fn [a & b c] a)", "c"),
+        ("(fn [a & &] a)", "&"),
+        ("(fn [a &] a)", "&"),
+    ] {
+        let error = fn_form_error(&items(simple)[1..], form(simple).span);
+        assert_eq!(located(simple, error), ("E0110", at.to_owned()), "{simple}");
+    }
+
     let invalid_fn = "(fn [[a] & b c] a)";
     let error = fn_form_error(&items(invalid_fn)[1..], form(invalid_fn).span);
     assert_eq!(located(invalid_fn, error), ("E0110", "c".to_owned()));

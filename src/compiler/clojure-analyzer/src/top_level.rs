@@ -629,6 +629,9 @@ pub(crate) fn parse_methods(forms: &[SForm]) -> Option<Vec<MethodDecl>> {
 }
 
 /// Splits a parameter vector into fixed names and an optional rest name.
+///
+/// Returns `None` unless the vector is `[name* (& name)?]` with simple names, so
+/// a form after the rest name is rejected instead of silently ignored.
 pub(crate) fn parse_params(f: &SForm) -> Option<(Vec<String>, Option<String>)> {
     let Form::Vector(ps) = f.node.strip_meta() else {
         return None;
@@ -639,12 +642,14 @@ pub(crate) fn parse_params(f: &SForm) -> Option<(Vec<String>, Option<String>)> {
         match p.node.strip_meta() {
             Form::Symbol(pn) if pn.ns.is_none() && pn.name == "&" => {
                 let r = it.next()?;
-                match r.node.strip_meta() {
-                    Form::Symbol(rn) if rn.ns.is_none() => {
-                        return Some((out, Some(rn.name.clone())))
+                return match r.node.strip_meta() {
+                    Form::Symbol(rn)
+                        if rn.ns.is_none() && rn.name != "&" && it.next().is_none() =>
+                    {
+                        Some((out, Some(rn.name.clone())))
                     }
-                    _ => return None,
-                }
+                    _ => None,
+                };
             }
             Form::Symbol(pn) if pn.ns.is_none() => out.push(pn.name.clone()),
             _ => return None, // destructuring fora do slice
@@ -652,3 +657,7 @@ pub(crate) fn parse_params(f: &SForm) -> Option<(Vec<String>, Option<String>)> {
     }
     Some((out, None))
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/top_level/mod.rs"]
+mod tests;

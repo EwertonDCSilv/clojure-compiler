@@ -10,6 +10,10 @@ tags.
 
 ### Changed
 
+- Update the project page conformance counters to the verified matrix: 550 cases in
+  the A–E matrix and 416 active implemented behaviors (previously 528 and 385).
+  Layout, feature copy, translations and the version note are unchanged.
+
 - Add mandatory Rust, Clojure, and C code-quality rules for every AI agent under
   `.claude/rules/`, routed from `AGENTS.md`. They limit function size, nesting, and
   parameters, require modular and unit-testable structure, and require docstrings
@@ -33,6 +37,10 @@ tags.
   new paths. Compiler specifications remain in `specs/`.
 
 ### Fixed
+
+- Reject a parameter after the rest binding in `fn`/`defn` vectors (`[a & b c]`) and
+  `&` used as the rest name with E0110 at the offending element. The compiler
+  previously ignored the extra parameter silently; Clojure/JVM rejects both.
 
 - Restore the project HTML and translations to their pre-2026-11-28 format while
   preserving the published performance data and SVGs. Limit future page updates
