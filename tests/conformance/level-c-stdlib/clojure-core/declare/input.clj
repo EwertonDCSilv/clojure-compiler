@@ -1,0 +1,5 @@
+(ns c.declare)
+(declare later)
+(defn later [x] (* x 10))
+(defn -main [] (println (later 2)))
+(-main)

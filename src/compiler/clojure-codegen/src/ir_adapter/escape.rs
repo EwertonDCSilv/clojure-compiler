@@ -92,6 +92,7 @@ fn collect_escaped_functions(ast: &Ast, escaped: &mut HashSet<String>) {
         | Ast::Float(_)
         | Ast::Str(_)
         | Ast::Keyword(_)
+        | Ast::Symbol(_)
         | Ast::GlobalRef(_)
         | Ast::Local(_)
         | Ast::Capture(_) => {}

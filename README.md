@@ -53,7 +53,9 @@ compatibility boundaries, implementation plans, and architectural decisions live
   structural Rust APIs remain separate.
 - [Syntax quote](specs/SYNTAX_QUOTE_SPEC.md) expands templates, unquote/splicing,
   metadata and scoped gensyms with symbolic namespace/Var/class resolution (#11).
-  General template execution still depends on native quote/core/macro support.
+  Templates run at build time inside user macros (#212/#213); quoted constant data
+  and symbols compile natively (#214). Runtime template evaluation still needs
+  native `seq` and a variadic `concat`.
 - [Regex literals](specs/REGEX_READER_SPEC.md) retain typed opaque patterns and raw
   escapes (#13). Bootstrap data preserves their identity; native matching and closed-
   pattern validation remain planned.
@@ -209,8 +211,8 @@ install `clj-kondo` and expose it on `PATH` or through `CLJ_KONDO_BIN`. Delibera
 invalid conformance fixtures are excluded, while both bootstrap cores, examples,
 algorithm benchmarks, and the JVM oracle are checked with warnings treated as errors.
 
-The executable compatibility matrix currently contains 559 cases across levels A–E:
-427 active, 40 expected failures, and 92 pending. Counts are verified by
+The executable compatibility matrix currently contains 620 cases across levels A–E:
+495 active, 39 expected failures, and 86 pending. Counts are verified by
 `make compatibility`. Levels D
 and E now
 include executable pure-library and standalone-application slices in addition to

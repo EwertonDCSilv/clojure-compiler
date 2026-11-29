@@ -153,6 +153,9 @@ impl Expander {
         // Malformed patterns stay unexpanded; the analyzer reports them through
         // the same grammar in `destructure`, so the error is not lost here.
         let mut gensym = |prefix: &str| self.gensym(prefix);
+        if let Some(expanded) = crate::conditional::expand(name, args, span, &mut gensym) {
+            return Some(expanded);
+        }
         let destructured = match name {
             "let" => destructure::expand_let(args, span, &mut gensym),
             "loop" => destructure::expand_loop(args, span, &mut gensym),

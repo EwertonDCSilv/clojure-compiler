@@ -38,12 +38,14 @@
 (defn reduce
   "Eagerly folds `coll` from left to right, starting with `acc`.
 
-  This compiled subset provides only the three-argument arity and does not
-  implement `reduced` short-circuiting."
-  [f acc coll]
-  (if (empty? coll)
-    acc
-    (recur f (f acc (first coll)) (rest coll))))
+  Without `acc`, the first item starts the fold, and an empty `coll` returns
+  `(f)`, as on the JVM. `reduced` short-circuiting is not implemented."
+  ([f coll]
+   (if (empty? coll) (f) (reduce f (first coll) (rest coll))))
+  ([f acc coll]
+   (if (empty? coll)
+     acc
+     (recur f (f acc (first coll)) (rest coll)))))
 
 (defn map
   "Returns an eagerly realized list containing `(f item)` for each item in `coll`.
@@ -143,12 +145,21 @@
       (if r r (some pred (rest coll))))))
 
 (defn comp
-  "Returns a unary function that applies `g` and then `f`.
+  "Returns the composition of `fs`, applied right to left.
 
-  This subset supports exactly two functions and one argument, unlike the
-  variadic JVM implementation."
-  [f g]
-  (fn [x] (f (g x))))
+  With no function it returns `identity` and with one it returns that function.
+  The rightmost function receives every argument of a call, as on the JVM; zero
+  to three arguments avoid `apply`."
+  ([] identity)
+  ([f] f)
+  ([f g]
+   (fn
+     ([] (f (g)))
+     ([x] (f (g x)))
+     ([x y] (f (g x y)))
+     ([x y z] (f (g x y z)))
+     ([x y z & args] (f (apply g x y z args)))))
+  ([f g & fs] (reduce comp (comp f g) fs)))
 
 (defn identity
   "Returns `x` unchanged."
@@ -219,3 +230,236 @@
    (if (reader-eof? reader) (throw {:kind :invalid-input}) (read-from reader)))
   ([options reader]
    (if (reader-eof? reader) (:eof options) (read-from reader))))
+
+;; -- Map functions (issue #224) ---------------------------------------------
+
+(defn get-in
+  "Returns the value at the key path `ks` in nested associative `m`.
+
+  Returns `not-found` (or nil) when a key is absent; an empty path returns `m`.
+  Lookups use `get`, so they also index vectors by position."
+  ([m ks] (get-in m ks nil))
+  ([m ks not-found]
+   (loop [m m ks ks]
+     (if (empty? ks)
+       m
+       (if (contains? m (first ks))
+         (recur (get m (first ks)) (rest ks))
+         not-found)))))
+
+(defn assoc-in
+  "Associates `v` at the key path `ks` in nested associative `m`.
+
+  Missing levels are created as maps; vectors are updated by index. The path
+  must contain at least one key."
+  [m [k & ks] v]
+  (if ks
+    (assoc m k (assoc-in (get m k) ks v))
+    (assoc m k v)))
+
+(defn update
+  "Returns `m` with the value at `k` replaced by `(apply f old args)`.
+
+  `old` is nil when `k` is absent. Supports any number of extra arguments."
+  [m k f & args]
+  (assoc m k (apply f (get m k) args)))
+
+(defn update-in
+  "Applies `f` with `args` to the value at the key path `ks` in nested `m`.
+
+  Missing levels are created as maps, as `assoc-in` does."
+  [m ks f & args]
+  (assoc-in m ks (apply f (get-in m ks) args)))
+
+(defn merge
+  "Returns a map with the entries of each map in `maps`, later keys winning.
+
+  Nil maps are skipped; with no non-nil map the result is nil, as on the JVM.
+  Eager; copies entries with `assoc`."
+  [& maps]
+  (reduce (fn [acc m]
+            (if (nil? m)
+              acc
+              (reduce (fn [a k] (assoc a k (get m k))) (if (nil? acc) {} acc) (keys m))))
+          nil
+          maps))
+
+(defn select-keys
+  "Returns a map with the entries of `m` whose keys are in `ks`.
+
+  Keys present with nil values are kept; absent keys are omitted."
+  [m ks]
+  (reduce (fn [acc k] (if (contains? m k) (assoc acc k (get m k)) acc)) {} ks))
+
+(defn zipmap
+  "Returns a map pairing each key of `ks` with the value at the same position of `vs`.
+
+  Stops at the shorter collection; a repeated key keeps its last value."
+  [ks vs]
+  (loop [acc {} ks ks vs vs]
+    (if (if (empty? ks) true (empty? vs))
+      acc
+      (recur (assoc acc (first ks) (first vs)) (rest ks) (rest vs)))))
+
+(defn reduce-kv
+  "Folds `(f acc k v)` over the entries of map `m`, or the index/value pairs of a vector.
+
+  Nil folds to `init`. Map entries follow the map's iteration order; `reduced`
+  short-circuiting is not supported."
+  [f init m]
+  (if (vector? m)
+    (loop [acc init i 0]
+      (if (< i (count m)) (recur (f acc i (nth m i)) (inc i)) acc))
+    (reduce (fn [acc k] (f acc k (get m k))) init (keys m))))
+
+(defn group-by
+  "Returns a map from each value of `(f x)` to the vector of items `x` that produced it.
+
+  Items keep their order inside each group. Eager."
+  [f coll]
+  (reduce (fn [acc x]
+            (let [k (f x)]
+              (assoc acc k (conj (get acc k []) x))))
+          {}
+          coll))
+
+;; -- Sequence functions (issue #225) ------------------------------------------
+
+(defn sequential?
+  "Returns true for vectors and native seqs (lists and cons cells)."
+  [x] (if (vector? x) true (seq? x)))
+
+(defn seq
+  "Returns a seq of `coll`, or nil when it is empty or nil.
+
+  Supports lists, vectors and sets. Native maps and strings are not sequences
+  yet, unlike the JVM; the result is eager."
+  [coll]
+  (if (empty? coll)
+    nil
+    (if (seq? coll) coll (cons (first coll) (rest coll)))))
+
+(defn vec
+  "Returns a vector with the items of `coll`, or an empty vector for nil."
+  [coll] (into [] coll))
+
+(defn- compare-with
+  "Applies comparator `c` as the JVM `AFunction.compare` does.
+
+  A boolean result means `a` precedes `b` when true; when false, `(c b a)`
+  decides between 1 and 0. Numeric results are returned unchanged."
+  [c a b]
+  (let [r (c a b)]
+    (if (= r true)
+      -1
+      (if (= r false) (if (c b a) 1 0) r))))
+
+(defn- merge-sorted
+  "Merges sorted vectors `xs` and `ys` under `c`, keeping `xs` first on ties."
+  [c xs ys]
+  (loop [xs xs ys ys acc []]
+    (cond
+      (empty? xs) (into acc ys)
+      (empty? ys) (into acc xs)
+      (> (compare-with c (first xs) (first ys)) 0) (recur xs (rest ys) (conj acc (first ys)))
+      :else (recur (rest xs) ys (conj acc (first xs))))))
+
+(defn- merge-sort
+  "Stable merge sort of vector `v` under comparator `c`. O(n log n)."
+  [c v]
+  (if (< (count v) 2)
+    v
+    (let [mid (quot (count v) 2)]
+      (merge-sorted c (merge-sort c (vec (take mid v))) (merge-sort c (vec (drop mid v)))))))
+
+(defn sort
+  "Returns the items of `coll` sorted by `compare` or comparator `c`.
+
+  The sort is stable and eager; the result is a list, `()` when empty."
+  ([coll] (sort compare coll))
+  ([c coll]
+   (let [v (merge-sort c (vec coll))]
+     (if (empty? v) (list) (seq v)))))
+
+(defn sort-by
+  "Returns the items of `coll` sorted by `(keyfn item)`, with `compare` or `c`.
+
+  Stable and eager, as `sort`."
+  ([keyfn coll] (sort-by keyfn compare coll))
+  ([keyfn c coll] (sort (fn [a b] (compare-with c (keyfn a) (keyfn b))) coll)))
+
+(defn list*
+  "Returns a seq of the leading items followed by the items of the last argument.
+
+  The last argument is a collection or nil; `(list* nil)` is nil."
+  ([args] (seq args))
+  ([a args] (cons a (seq args)))
+  ([a b args] (cons a (cons b (seq args))))
+  ([a b c & more] (cons a (cons b (apply list* c more)))))
+
+(defn- flatten-into
+  "Conjoins the leaves of sequential `x` onto vector `acc`, depth first."
+  [acc x]
+  (if (sequential? x) (reduce flatten-into acc x) (conj acc x)))
+
+(defn flatten
+  "Returns the non-sequential leaves of nested vectors and lists, in order.
+
+  Nil and non-sequential arguments give `()`. Eager."
+  [x]
+  (let [leaves (if (sequential? x) (reduce flatten-into [] x) [])]
+    (if (empty? leaves) (list) (seq leaves))))
+
+(defn interpose
+  "Returns the items of `coll` separated by `sep`. Eager; `()` when empty."
+  [sep coll]
+  (if (empty? coll)
+    (list)
+    (loop [xs (rest coll) acc [(first coll)]]
+      (if (empty? xs)
+        (seq acc)
+        (recur (rest xs) (conj (conj acc sep) (first xs)))))))
+
+(defn- partition-with
+  "Collects chunks of `n` items every `step` items of `coll`.
+
+  When `opts` contains `:pad`, a final short chunk is completed from it (possibly
+  still short, and kept even for a nil pad); otherwise incomplete chunks are
+  dropped."
+  [n step opts coll]
+  (let [v (vec coll)]
+    (loop [i 0 acc []]
+      (let [part (take n (drop i v))]
+        (cond
+          (= (count part) n) (recur (+ i step) (conj acc part))
+          (if (contains? opts :pad) (not (empty? part)) false)
+          (seq (conj acc (take n (concat part (get opts :pad)))))
+          :else (if (empty? acc) (list) (seq acc)))))))
+
+(defn partition
+  "Returns lists of `n` items taken every `step` items (default `n`) of `coll`.
+
+  With `pad`, a final incomplete chunk is completed from it, as on the JVM. Eager."
+  ([n coll] (partition-with n n {} coll))
+  ([n step coll] (partition-with n step {} coll))
+  ([n step pad coll] (partition-with n step {:pad pad} coll)))
+
+(defn juxt
+  "Returns a function that applies each of `fs` to its arguments, collecting a vector."
+  [& fs]
+  (fn [& args] (reduce (fn [acc f] (conj acc (apply f args))) [] fs)))
+
+(defn fnil
+  "Returns `f` with nil leading arguments replaced by the given defaults.
+
+  Supports one to three defaults; further arguments pass through."
+  ([f x] (fn [a & more] (apply f (if (nil? a) x a) more)))
+  ([f x y] (fn [a b & more] (apply f (if (nil? a) x a) (if (nil? b) y b) more)))
+  ([f x y z]
+   (fn [a b c & more]
+     (apply f (if (nil? a) x a) (if (nil? b) y b) (if (nil? c) z c) more))))
+
+(defn partial
+  "Returns `f` with `args` supplied before the arguments of each later call."
+  ([f] f)
+  ([f & args] (fn [& more] (apply f (concat args more)))))

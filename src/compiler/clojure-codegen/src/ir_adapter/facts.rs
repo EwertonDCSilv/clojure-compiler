@@ -399,6 +399,7 @@ fn collect_incoming_facts(
         | Ast::Float(_)
         | Ast::Str(_)
         | Ast::Keyword(_)
+        | Ast::Symbol(_)
         | Ast::GlobalRef(_)
         | Ast::Local(_)
         | Ast::Capture(_)

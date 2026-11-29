@@ -1,0 +1,11 @@
+id = "b.symbols.native_symbols"
+level = "B"
+area = "semantics/symbols"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Quoted constant data, symbol equality, hashing, ordering and printing, and symbol?/symbol/name/namespace match the JVM."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/214"

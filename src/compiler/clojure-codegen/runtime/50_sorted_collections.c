@@ -12,13 +12,48 @@ static int cmp_bytes(const char *a, size_t la, const char *b, size_t lb) {
     if (c != 0) return c < 0 ? -1 : 1;
     return la == lb ? 0 : (la < lb ? -1 : 1);
 }
+/* Ordering class: fixnum 0, string 1, keyword 2, symbol 3, vector 4, other 5. */
+static int compare_class(Value v) {
+    if (IS_FIX(v)) {
+        return 0;
+    }
+    switch (obj_type(v)) {
+        case T_STR: return 1;
+        case T_KW: return 2;
+        case T_SYM: return 3;
+        case T_VEC: return 4;
+        default: return 5;
+    }
+}
+static int compare_raw(Value a, Value b); /* fwd: vectors compare element-wise */
+/*
+ * Order two persistent vectors as the JVM `APersistentVector.compareTo` does.
+ *
+ * The shorter vector precedes; equal lengths compare element by element. Does
+ * not allocate. O(n) element comparisons, recursive for nested vectors.
+ */
+static int compare_vectors(PVec *a, PVec *b) {
+    if (a->count != b->count) {
+        return a->count < b->count ? -1 : 1;
+    }
+    for (int64_t i = 0; i < a->count; i++) {
+        int c = compare_raw(pv_nth(a, i), pv_nth(b, i));
+        if (c != 0) {
+            return c;
+        }
+    }
+    return 0;
+}
 static int compare_raw(Value a, Value b) {
     if (IS_FIX(a) && IS_FIX(b)) { int64_t x = FIX(a), y = FIX(b); return x < y ? -1 : (x > y ? 1 : 0); }
-    /* Ordering class: fixnum, string, keyword, then remaining Values. */
-    int ca = IS_FIX(a) ? 0 : (obj_type(a) == T_STR ? 1 : (obj_type(a) == T_KW ? 2 : 3));
-    int cb = IS_FIX(b) ? 0 : (obj_type(b) == T_STR ? 1 : (obj_type(b) == T_KW ? 2 : 3));
+    /* Ordering class: fixnum, string, keyword, symbol, then remaining Values. */
+    int ca = compare_class(a);
+    int cb = compare_class(b);
     if (ca != cb) return ca < cb ? -1 : 1;
-    if (ca == 1 || ca == 2) { Str *x = (Str *)a, *y = (Str *)b; return cmp_bytes(x->data, x->len, y->data, y->len); }
+    if (ca >= 1 && ca <= 3) { Str *x = (Str *)a, *y = (Str *)b; return cmp_bytes(x->data, x->len, y->data, y->len); }
+    if (ca == 4) {
+        return compare_vectors((PVec *)a, (PVec *)b);
+    }
     /* Equal composites compare as zero; identity breaks remaining ties. */
     if (cljn_equal_raw(a, b)) return 0;
     return a < b ? -1 : 1;

@@ -58,8 +58,11 @@ Native maps and sets expand in source order. JVM hash traversal can reorder entr
 constructor arguments and side effects in splices. The source-order conformance case
 is explicitly `expected-diff`; it is not strict structural or evaluation-order parity.
 
-Reader expansion does not implement general native `quote`, user macro execution,
-`seq` or variadic `concat`. Since issue #218 the compiled pipeline resolves
+Reader expansion does not itself execute templates. Inside user macros (#212/#213)
+templates run in the build-time interpreter, and since issue #214 the compiled
+pipeline lowers `quote` of constant data and symbols. A template evaluated at
+runtime still needs native `seq` and a variadic `concat`, which the native core does
+not provide yet. Since issue #218 the compiled pipeline resolves
 `clojure.core/`-qualified primitives, built-in forms, core macros and definition
 forms like their unqualified spelling; core functions absent from the native subset
 still fail. General collection and symbol templates can therefore read successfully

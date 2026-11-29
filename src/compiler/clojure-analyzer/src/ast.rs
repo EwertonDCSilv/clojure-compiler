@@ -21,6 +21,8 @@ pub enum Ast {
     Str(String),
     /// Keyword encoded without the leading colon.
     Keyword(String),
+    /// Symbol encoded as its `ns/name` or `name` text (issue #214).
+    Symbol(String),
     /// Vector literal whose elements evaluate left to right.
     VecLit(Vec<Ast>),
     /// Set literal whose elements evaluate left to right.
@@ -391,6 +393,18 @@ pub enum Prim {
     IntP,
     /// Test whether a value is a keyword.
     KeywordP,
+    /// Test whether a value is a symbol.
+    SymbolP,
+    /// Test whether a value is a native seq (cons cell or empty list).
+    SeqP,
+    /// Internal string operation of the native `clojure.string` (issue #230).
+    StringOp(StringOp),
+    /// `(symbol x)` or `(symbol ns name)`: build a symbol.
+    Symbol,
+    /// `(name x)`: the name string of a keyword, symbol or string.
+    Name,
+    /// `(namespace x)`: the namespace string of a keyword or symbol, or nil.
+    Namespace,
     /// Test whether a value is a vector.
     VectorP,
     /// Test whether a value is a map.
@@ -503,4 +517,37 @@ pub struct Program {
     pub main_local_count: u32,
     /// Number of top-level `def` globals; each owns a permanent GC root slot.
     pub global_count: u32,
+}
+
+/// Internal string operations behind the native `clojure.string` (issue #230).
+///
+/// Each is reachable only through its `__cljn-str-*` primitive name and maps to
+/// one entry of `runtime/95_strings.c`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StringOp {
+    /// `__cljn-str-index-of`: byte offset of a substring from an index, or nil.
+    IndexOf,
+    /// `__cljn-str-starts-with?`.
+    StartsWith,
+    /// `__cljn-str-ends-with?`.
+    EndsWith,
+    /// `__cljn-str-replace`: replace every occurrence of a string.
+    Replace,
+    /// `__cljn-str-upper`: ASCII upper case.
+    Upper,
+    /// `__cljn-str-lower`: ASCII lower case.
+    Lower,
+    /// `__cljn-str-trim`: trim ASCII whitespace by side mode (1, 2 or 3).
+    Trim,
+}
+
+impl StringOp {
+    /// The fixed number of arguments the operation takes.
+    pub fn arity(self) -> usize {
+        match self {
+            StringOp::Upper | StringOp::Lower => 1,
+            StringOp::StartsWith | StringOp::EndsWith | StringOp::Trim => 2,
+            StringOp::IndexOf | StringOp::Replace => 3,
+        }
+    }
 }

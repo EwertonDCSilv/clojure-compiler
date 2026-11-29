@@ -1,0 +1,13 @@
+(ns c.core-maps)
+(defn -main []
+  (println (keys nil) (vals nil) (dissoc nil :a) (keys {}) (vals {}))
+  (println (get-in {:a {:b 1}} [:a :b]) (get-in {:a 1} [:x :y]) (get-in {:a 1} [:x] :none) (get-in nil [:a]) (get-in {:a 1} []))
+  (println (assoc-in {} [:a :b] 1) (assoc-in {:a {:c 2}} [:a :b] 1) (assoc-in nil [:x] 1) (assoc-in [1 [2 3]] [1 0] 9))
+  (println (update {:a 1} :a inc) (update {} :n (fn [x] (if x x :was-nil))) (update {:a 1} :a (fn [x & ys] (reduce + x ys)) 1 2 3 4))
+  (println (update-in {:a {:b 1}} [:a :b] inc) (update-in {} [:a :b] (fn [x] [x])) (update-in {:a {:b 1}} [:a :b] + 10))
+  (println (merge {:a 1} {:b 2} {:a 3}) (merge) (merge nil) (merge nil {:a 1}) (merge {:a 1} nil))
+  (println (select-keys {:a 1 :b 2 :c nil} [:a :c :z]) (select-keys nil [:a]) (select-keys {:a 1} []))
+  (println (zipmap [:a :b :c] [1 2]) (zipmap [] [1]) (zipmap [:a :a] [1 2]))
+  (println (reduce-kv (fn [acc k v] (conj acc [k v])) [] {:a 1 :b 2}) (reduce-kv (fn [acc i x] (+ acc i x)) 0 [10 20]) (reduce-kv (fn [a k v] (inc a)) 0 nil))
+  (println (group-by odd? [1 2 3 4 5]) (group-by count ["a" "bb" "c"]) (group-by identity [])))
+(-main)

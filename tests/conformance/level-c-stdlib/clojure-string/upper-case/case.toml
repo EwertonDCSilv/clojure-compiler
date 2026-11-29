@@ -1,12 +1,12 @@
 id = "c.clojure_string.upper-case"
 level = "C"
 area = "stdlib/clojure-string"
-status = "pending"
-class = "unsupported"
+status = "active"
+class = "spec"
 target = "build-run"
 oracle = "equal"
 timeout_ms = 10000
 gc_stress = false
-reason = "The namespace is documented but is not loadable through the compiled path yet."
-tracking = "specs/STANDARD_LIBRARY_SCOPE.md#namespaces-avaliados"
+reason = "The compiler-owned clojure.string namespace provides this regex-free function."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/230"
 namespace = "clojure.string"

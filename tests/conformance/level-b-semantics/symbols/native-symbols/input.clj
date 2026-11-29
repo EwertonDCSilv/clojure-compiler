@@ -1,0 +1,12 @@
+(ns b.native-symbols)
+(def protocol-names {'handle `Handler 'enter `OnEnter})
+(defn -main []
+  (println (quote sym) 'ns/qual '(a :b "c" 1 2.5 \d nil true) '[x {y z} #{w}])
+  (prn 'sym '(1 sym :s) ''x '() '[])
+  (println (symbol? 'a) (symbol? :a) (symbol? "a") (= 'a 'a) (= 'a 'b) (= 'a :a) (= 'a "a"))
+  (println (name 'ns/n) (namespace 'ns/n) (namespace 'n) (name :k/v) (namespace :k/v) (namespace :k) (name "s"))
+  (println (symbol "x") (symbol "ns" "y") (symbol nil "z") (symbol :kw/z) (symbol 'already) (= (symbol "a") 'a))
+  (println (get {'k 1} 'k) (get {'k 1} 'other :none) (contains? #{'a 'b} 'b) (count #{'a 'b}) (compare 'a 'b) (compare 'b 'a))
+  (println (first '(x y)) (rest '(x y)) (count '[a b c]) (str 'abc) (str 'a/b "-" :k))
+  (println (get protocol-names 'enter) (count protocol-names)))
+(-main)

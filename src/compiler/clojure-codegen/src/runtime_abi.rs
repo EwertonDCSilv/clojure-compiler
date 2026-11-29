@@ -61,131 +61,147 @@ pub(crate) struct Runtime {
     pub(crate) collect_rest: FuncId, // (argc,argv,nfixed)->list
     pub(crate) spread_args: FuncId,  // (fixed_argc,coll)->argc_total
     // Collections and runtime facilities.
-    pub(crate) kw: FuncId,                      // (ptr,len)->kw
-    pub(crate) vec_empty: FuncId,               // ()->vec
-    pub(crate) vec_conj: FuncId,                // (vec,x)->vec
-    pub(crate) set_alloc: FuncId,               // (n)->set
-    pub(crate) set_add: FuncId,                 // (set,x)->void
-    pub(crate) map_alloc: FuncId,               // (n)->map
-    pub(crate) map_set: FuncId,                 // (map,i,k,v)->void
-    pub(crate) p_get: FuncId,                   // (coll,key)->v
-    pub(crate) p_get_or: FuncId,                // (coll,key,nf)->v (get aridade 3)
-    pub(crate) p_nth: FuncId,                   // (coll,i)->v   (nth aridade 2)
-    pub(crate) p_nth_or: FuncId,                // (coll,i,nf)->v (nth aridade 3)
-    pub(crate) p_assoc: FuncId,                 // (coll,k,v)->coll
-    pub(crate) p_dissoc: FuncId,                // (map,k)->map
-    pub(crate) p_contains: FuncId,              // (coll,key)->bool
-    pub(crate) p_keys: FuncId,                  // (map)->list
-    pub(crate) p_vals: FuncId,                  // (map)->list
-    pub(crate) p_conj: FuncId,                  // (coll,x)->coll
-    pub(crate) sorted_map_empty: FuncId,        // ()->sorted-map
-    pub(crate) sorted_set_empty: FuncId,        // ()->sorted-set
-    pub(crate) sorted_assoc: FuncId,            // (smap,k,v)->smap
-    pub(crate) compare: FuncId,                 // (a,b)->fixnum(-1/0/1)
-    pub(crate) try_: FuncId,                    // (body_fn,catch_fn|nil,finally_fn|nil)->v
-    pub(crate) throw_: FuncId,                  // (v)->! (longjmp)
-    pub(crate) multi_register: FuncId,          // (mid,dispatch_fn)->void
-    pub(crate) multi_call: FuncId,              // (mid,argc,argv)->v
-    pub(crate) slurp: FuncId,                   // (path)->string
-    pub(crate) spit: FuncId,                    // (path,content)->nil
-    pub(crate) file_exists: FuncId,             // (path)->bool
-    pub(crate) getenv: FuncId,                  // (name)->string|nil
-    pub(crate) with_out_str: FuncId,            // (thunk)->string
-    pub(crate) var_get: FuncId,                 // (id) -> dynamic Var value.
-    pub(crate) with_binding: FuncId,            // (id, value, thunk) -> body result.
-    pub(crate) read_line: FuncId,               // () -> string|nil from *in*.
-    pub(crate) string_reader: FuncId,           // (string) -> reader.
-    pub(crate) string_writer: FuncId,           // () -> writer.
-    pub(crate) writer_to_string: FuncId,        // (writer) -> string.
-    pub(crate) stream_closed: FuncId,           // (x) -> nil|bool.
-    pub(crate) reader_p: FuncId,                // (x) -> bool.
-    pub(crate) writer_p: FuncId,                // (x) -> bool.
-    pub(crate) read_char_from: FuncId,          // (reader) -> char|nil.
-    pub(crate) read_line_from: FuncId,          // (reader) -> string|nil.
-    pub(crate) unread_char_to: FuncId,          // (reader,char) -> nil.
-    pub(crate) write_to: FuncId,                // (writer,string) -> nil.
-    pub(crate) flush_writer: FuncId,            // (writer) -> nil.
-    pub(crate) closeable_p: FuncId,             // (x) -> bool.
-    pub(crate) char_of: FuncId,                 // (int|char)->char
-    pub(crate) int_of: FuncId,                  // (char|int)->int
-    pub(crate) charp: FuncId,                   // (x)->bool
-    pub(crate) read_char: FuncId,               // ()->char|nil
-    pub(crate) path_join: FuncId,               // (a,b)->string
-    pub(crate) file_name: FuncId,               // (p)->string
-    pub(crate) parent: FuncId,                  // (p)->string|nil
-    pub(crate) bytes: FuncId,                   // (string)->bytes
-    pub(crate) bytes_to_string: FuncId,         // (bytes)->string
-    pub(crate) bget: FuncId,                    // (bytes,i)->fixnum
-    pub(crate) bytes_of_vec: FuncId,            // (vec)->bytes
-    pub(crate) bytes_to_vec: FuncId,            // (bytes)->vec
-    pub(crate) valid_utf8: FuncId,              // (bytes)->bool
-    pub(crate) byte_input_stream: FuncId,       // (bytes)->reader
-    pub(crate) byte_output_stream: FuncId,      // ()->writer
-    pub(crate) read_bytes: FuncId,              // (reader,n)->bytes
-    pub(crate) write_bytes: FuncId,             // (writer,bytes)->nil
-    pub(crate) output_bytes: FuncId,            // (writer)->bytes
-    pub(crate) read_block: FuncId,              // (reader,n)->string|bytes
-    pub(crate) byte_input_p: FuncId,            // (x)->bool
-    pub(crate) byte_output_p: FuncId,           // (x)->bool
-    pub(crate) seek_file: FuncId,               // (reader,n)->nil
-    pub(crate) truncate_file: FuncId,           // (writer,n)->nil
-    pub(crate) position_file: FuncId,           // (reader)->fixnum
-    pub(crate) file_reader_p: FuncId,           // (x)->bool
-    pub(crate) file_writer_p: FuncId,           // (x)->bool
-    pub(crate) create_symlink: FuncId,          // (target,link)->nil
-    pub(crate) read_link: FuncId,               // (path)->string
-    pub(crate) native_symlink_p: FuncId,        // (x)->bool
-    pub(crate) path_absolute: FuncId,           // (path)->bool
-    pub(crate) path_normalize: FuncId,          // (path)->string
-    pub(crate) real_path: FuncId,               // (path)->string
-    pub(crate) process_cwd: FuncId,             // ()->string
-    pub(crate) process_environment: FuncId,     // ()->map
-    pub(crate) slurp_bytes: FuncId,             // (path)->bytes
-    pub(crate) spit_bytes: FuncId,              // (path,bytes)->nil
-    pub(crate) read_string: FuncId,             // (string) -> parsed EDN value
-    pub(crate) read_from: FuncId,               // (reader) -> parsed form
-    pub(crate) reader_eof: FuncId,              // (reader) -> bool
-    pub(crate) set_args: FuncId,                // (raw argc, raw argv) -> void
-    pub(crate) writer_open: FuncId,             // (path) -> file writer.
-    pub(crate) reader_open: FuncId,             // (path) -> file reader.
-    pub(crate) close: FuncId,                   // (closeable) -> nil.
-    pub(crate) flush: FuncId,                   // () -> nil; flushes *out*.
-    pub(crate) mkdir: FuncId,                   // (path)->nil
-    pub(crate) mkdirs: FuncId,                  // (path) -> nil, recursively.
-    pub(crate) list_dir: FuncId,                // (path) -> vector of names.
-    pub(crate) delete_file: FuncId,             // (path)->nil
-    pub(crate) rename: FuncId,                  // (from,to)->nil
-    pub(crate) directoryp: FuncId,              // (path)->bool
-    pub(crate) filep: FuncId,                   // (path)->bool
-    pub(crate) file_size: FuncId,               // (path)->fixnum
-    pub(crate) file_modified: FuncId,           // (path)->fixnum
-    pub(crate) global_get: FuncId,              // (idx)->valor do def global (ADR-0013)
-    pub(crate) global_set: FuncId,              // (idx,v)->v (inicializa def global)
-    pub(crate) div: FuncId,                     // (a,b)->fixnum|float
-    pub(crate) floatp: FuncId,                  // (x)->bool
-    pub(crate) double_of: FuncId,               // (x)->float
-    pub(crate) stringp: FuncId,                 // (x)->bool
-    pub(crate) intp: FuncId,                    // (x)->bool
-    pub(crate) keywordp: FuncId,                // (x)->bool
-    pub(crate) vectorp: FuncId,                 // (x)->bool
-    pub(crate) mapp: FuncId,                    // (x)->bool
-    pub(crate) bytesp: FuncId,                  // (x)->bool
-    pub(crate) str_split: FuncId,               // (string,char)->vetor de strings
-    pub(crate) parse_http_request: FuncId,      // (string)->mapa de requisição (ADR-0013 Gate 4)
+    pub(crate) kw: FuncId, // (ptr,len)->kw
+    // ABI: symbol entries match runtime/20_values_and_functions.c and 80_core_operations.c.
+    pub(crate) sym: FuncId,     // (ptr,len)->symbol (cljn_sym)
+    pub(crate) symbolp: FuncId, // (x)->bool (cljn_symbolp)
+    pub(crate) seqp: FuncId,    // (x)->bool (cljn_seqp)
+    // ABI: string entries match runtime/95_strings.c (issue #230).
+    pub(crate) str_index_of: FuncId,       // (s,sub,from)->fixnum|nil
+    pub(crate) str_starts_with: FuncId,    // (s,prefix)->bool
+    pub(crate) str_ends_with: FuncId,      // (s,suffix)->bool
+    pub(crate) str_replace: FuncId,        // (s,match,repl)->string
+    pub(crate) str_upper: FuncId,          // (s)->string
+    pub(crate) str_lower: FuncId,          // (s)->string
+    pub(crate) str_trim: FuncId,           // (s,mode)->string
+    pub(crate) symbol: FuncId,             // (x)->symbol (cljn_symbol)
+    pub(crate) symbol2: FuncId,            // (ns,name)->symbol (cljn_symbol2)
+    pub(crate) name: FuncId,               // (x)->string (cljn_name)
+    pub(crate) namespace: FuncId,          // (x)->string|nil (cljn_namespace)
+    pub(crate) vec_empty: FuncId,          // ()->vec
+    pub(crate) vec_conj: FuncId,           // (vec,x)->vec
+    pub(crate) set_alloc: FuncId,          // (n)->set
+    pub(crate) set_add: FuncId,            // (set,x)->void
+    pub(crate) map_alloc: FuncId,          // (n)->map
+    pub(crate) map_set: FuncId,            // (map,i,k,v)->void
+    pub(crate) p_get: FuncId,              // (coll,key)->v
+    pub(crate) p_get_or: FuncId,           // (coll,key,nf)->v (get aridade 3)
+    pub(crate) p_nth: FuncId,              // (coll,i)->v   (nth aridade 2)
+    pub(crate) p_nth_or: FuncId,           // (coll,i,nf)->v (nth aridade 3)
+    pub(crate) p_assoc: FuncId,            // (coll,k,v)->coll
+    pub(crate) p_dissoc: FuncId,           // (map,k)->map
+    pub(crate) p_contains: FuncId,         // (coll,key)->bool
+    pub(crate) p_keys: FuncId,             // (map)->list
+    pub(crate) p_vals: FuncId,             // (map)->list
+    pub(crate) p_conj: FuncId,             // (coll,x)->coll
+    pub(crate) sorted_map_empty: FuncId,   // ()->sorted-map
+    pub(crate) sorted_set_empty: FuncId,   // ()->sorted-set
+    pub(crate) sorted_assoc: FuncId,       // (smap,k,v)->smap
+    pub(crate) compare: FuncId,            // (a,b)->fixnum(-1/0/1)
+    pub(crate) try_: FuncId,               // (body_fn,catch_fn|nil,finally_fn|nil)->v
+    pub(crate) throw_: FuncId,             // (v)->! (longjmp)
+    pub(crate) multi_register: FuncId,     // (mid,dispatch_fn)->void
+    pub(crate) multi_call: FuncId,         // (mid,argc,argv)->v
+    pub(crate) slurp: FuncId,              // (path)->string
+    pub(crate) spit: FuncId,               // (path,content)->nil
+    pub(crate) file_exists: FuncId,        // (path)->bool
+    pub(crate) getenv: FuncId,             // (name)->string|nil
+    pub(crate) with_out_str: FuncId,       // (thunk)->string
+    pub(crate) var_get: FuncId,            // (id) -> dynamic Var value.
+    pub(crate) with_binding: FuncId,       // (id, value, thunk) -> body result.
+    pub(crate) read_line: FuncId,          // () -> string|nil from *in*.
+    pub(crate) string_reader: FuncId,      // (string) -> reader.
+    pub(crate) string_writer: FuncId,      // () -> writer.
+    pub(crate) writer_to_string: FuncId,   // (writer) -> string.
+    pub(crate) stream_closed: FuncId,      // (x) -> nil|bool.
+    pub(crate) reader_p: FuncId,           // (x) -> bool.
+    pub(crate) writer_p: FuncId,           // (x) -> bool.
+    pub(crate) read_char_from: FuncId,     // (reader) -> char|nil.
+    pub(crate) read_line_from: FuncId,     // (reader) -> string|nil.
+    pub(crate) unread_char_to: FuncId,     // (reader,char) -> nil.
+    pub(crate) write_to: FuncId,           // (writer,string) -> nil.
+    pub(crate) flush_writer: FuncId,       // (writer) -> nil.
+    pub(crate) closeable_p: FuncId,        // (x) -> bool.
+    pub(crate) char_of: FuncId,            // (int|char)->char
+    pub(crate) int_of: FuncId,             // (char|int)->int
+    pub(crate) charp: FuncId,              // (x)->bool
+    pub(crate) read_char: FuncId,          // ()->char|nil
+    pub(crate) path_join: FuncId,          // (a,b)->string
+    pub(crate) file_name: FuncId,          // (p)->string
+    pub(crate) parent: FuncId,             // (p)->string|nil
+    pub(crate) bytes: FuncId,              // (string)->bytes
+    pub(crate) bytes_to_string: FuncId,    // (bytes)->string
+    pub(crate) bget: FuncId,               // (bytes,i)->fixnum
+    pub(crate) bytes_of_vec: FuncId,       // (vec)->bytes
+    pub(crate) bytes_to_vec: FuncId,       // (bytes)->vec
+    pub(crate) valid_utf8: FuncId,         // (bytes)->bool
+    pub(crate) byte_input_stream: FuncId,  // (bytes)->reader
+    pub(crate) byte_output_stream: FuncId, // ()->writer
+    pub(crate) read_bytes: FuncId,         // (reader,n)->bytes
+    pub(crate) write_bytes: FuncId,        // (writer,bytes)->nil
+    pub(crate) output_bytes: FuncId,       // (writer)->bytes
+    pub(crate) read_block: FuncId,         // (reader,n)->string|bytes
+    pub(crate) byte_input_p: FuncId,       // (x)->bool
+    pub(crate) byte_output_p: FuncId,      // (x)->bool
+    pub(crate) seek_file: FuncId,          // (reader,n)->nil
+    pub(crate) truncate_file: FuncId,      // (writer,n)->nil
+    pub(crate) position_file: FuncId,      // (reader)->fixnum
+    pub(crate) file_reader_p: FuncId,      // (x)->bool
+    pub(crate) file_writer_p: FuncId,      // (x)->bool
+    pub(crate) create_symlink: FuncId,     // (target,link)->nil
+    pub(crate) read_link: FuncId,          // (path)->string
+    pub(crate) native_symlink_p: FuncId,   // (x)->bool
+    pub(crate) path_absolute: FuncId,      // (path)->bool
+    pub(crate) path_normalize: FuncId,     // (path)->string
+    pub(crate) real_path: FuncId,          // (path)->string
+    pub(crate) process_cwd: FuncId,        // ()->string
+    pub(crate) process_environment: FuncId, // ()->map
+    pub(crate) slurp_bytes: FuncId,        // (path)->bytes
+    pub(crate) spit_bytes: FuncId,         // (path,bytes)->nil
+    pub(crate) read_string: FuncId,        // (string) -> parsed EDN value
+    pub(crate) read_from: FuncId,          // (reader) -> parsed form
+    pub(crate) reader_eof: FuncId,         // (reader) -> bool
+    pub(crate) set_args: FuncId,           // (raw argc, raw argv) -> void
+    pub(crate) writer_open: FuncId,        // (path) -> file writer.
+    pub(crate) reader_open: FuncId,        // (path) -> file reader.
+    pub(crate) close: FuncId,              // (closeable) -> nil.
+    pub(crate) flush: FuncId,              // () -> nil; flushes *out*.
+    pub(crate) mkdir: FuncId,              // (path)->nil
+    pub(crate) mkdirs: FuncId,             // (path) -> nil, recursively.
+    pub(crate) list_dir: FuncId,           // (path) -> vector of names.
+    pub(crate) delete_file: FuncId,        // (path)->nil
+    pub(crate) rename: FuncId,             // (from,to)->nil
+    pub(crate) directoryp: FuncId,         // (path)->bool
+    pub(crate) filep: FuncId,              // (path)->bool
+    pub(crate) file_size: FuncId,          // (path)->fixnum
+    pub(crate) file_modified: FuncId,      // (path)->fixnum
+    pub(crate) global_get: FuncId,         // (idx)->valor do def global (ADR-0013)
+    pub(crate) global_set: FuncId,         // (idx,v)->v (inicializa def global)
+    pub(crate) div: FuncId,                // (a,b)->fixnum|float
+    pub(crate) floatp: FuncId,             // (x)->bool
+    pub(crate) double_of: FuncId,          // (x)->float
+    pub(crate) stringp: FuncId,            // (x)->bool
+    pub(crate) intp: FuncId,               // (x)->bool
+    pub(crate) keywordp: FuncId,           // (x)->bool
+    pub(crate) vectorp: FuncId,            // (x)->bool
+    pub(crate) mapp: FuncId,               // (x)->bool
+    pub(crate) bytesp: FuncId,             // (x)->bool
+    pub(crate) str_split: FuncId,          // (string,char)->vetor de strings
+    pub(crate) parse_http_request: FuncId, // (string)->mapa de requisição (ADR-0013 Gate 4)
     pub(crate) serialize_http_response: FuncId, // (mapa)->string de resposta HTTP
-    pub(crate) http_server_open: FuncId,        // (port)->servidor
-    pub(crate) http_server_port: FuncId,        // (server)->fixnum
-    pub(crate) http_server_accept: FuncId,      // (server)->requisição
-    pub(crate) http_server_respond: FuncId,     // (server,resp)->nil
-    pub(crate) http_server_close: FuncId,       // (server)->nil
-    pub(crate) http_server_stop: FuncId,        // (server)->nil (para o loop)
-    pub(crate) float_from_bits: FuncId,         // (raw_i64)->float (literais)
-    pub(crate) transient: FuncId,               // (coll)->transient
-    pub(crate) persistent_bang: FuncId,         // (t)->coll
-    pub(crate) conj_bang: FuncId,               // (t,x)->t
-    pub(crate) assoc_bang: FuncId,              // (t,k,v)->t
-    pub(crate) dissoc_bang: FuncId,             // (t,k)->t
-    pub(crate) make_record: FuncId,             // (type_name,map)->record
+    pub(crate) http_server_open: FuncId,   // (port)->servidor
+    pub(crate) http_server_port: FuncId,   // (server)->fixnum
+    pub(crate) http_server_accept: FuncId, // (server)->requisição
+    pub(crate) http_server_respond: FuncId, // (server,resp)->nil
+    pub(crate) http_server_close: FuncId,  // (server)->nil
+    pub(crate) http_server_stop: FuncId,   // (server)->nil (para o loop)
+    pub(crate) float_from_bits: FuncId,    // (raw_i64)->float (literais)
+    pub(crate) transient: FuncId,          // (coll)->transient
+    pub(crate) persistent_bang: FuncId,    // (t)->coll
+    pub(crate) conj_bang: FuncId,          // (t,x)->t
+    pub(crate) assoc_bang: FuncId,         // (t,k,v)->t
+    pub(crate) dissoc_bang: FuncId,        // (t,k)->t
+    pub(crate) make_record: FuncId,        // (type_name,map)->record
     // Protocol and capability dispatch.
     pub(crate) type_key: FuncId,        // (v)->key
     pub(crate) register_method: FuncId, // (mid,key,impl)->void
@@ -197,6 +213,14 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
     let bin = |m: &mut ObjectModule, name: &str| {
         let mut s = m.make_signature();
         s.params.push(AbiParam::new(types::I64));
+        s.params.push(AbiParam::new(types::I64));
+        s.returns.push(AbiParam::new(types::I64));
+        m.declare_function(name, Linkage::Import, &s).unwrap()
+    };
+    // A `(ptr, len) -> Value` constructor over static UTF-8 bytes.
+    let bytes_constructor = |m: &mut ObjectModule, name: &str| {
+        let mut s = m.make_signature();
+        s.params.push(AbiParam::new(ptr));
         s.params.push(AbiParam::new(types::I64));
         s.returns.push(AbiParam::new(types::I64));
         m.declare_function(name, Linkage::Import, &s).unwrap()
@@ -315,13 +339,21 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         check_arity: bin_void(m, "cljn_check_arity"),
         collect_rest: ternary(m, "cljn_collect_rest"),
         spread_args: bin(m, "cljn_spread_args"),
-        kw: {
-            let mut s = m.make_signature();
-            s.params.push(AbiParam::new(ptr));
-            s.params.push(AbiParam::new(types::I64));
-            s.returns.push(AbiParam::new(types::I64));
-            m.declare_function("cljn_kw", Linkage::Import, &s).unwrap()
-        },
+        kw: bytes_constructor(m, "cljn_kw"),
+        sym: bytes_constructor(m, "cljn_sym"),
+        symbolp: una(m, "cljn_symbolp"),
+        seqp: una(m, "cljn_seqp"),
+        str_index_of: ternary(m, "cljn_str_index_of"),
+        str_starts_with: bin(m, "cljn_str_starts_with"),
+        str_ends_with: bin(m, "cljn_str_ends_with"),
+        str_replace: ternary(m, "cljn_str_replace"),
+        str_upper: una(m, "cljn_str_upper"),
+        str_lower: una(m, "cljn_str_lower"),
+        str_trim: bin(m, "cljn_str_trim"),
+        symbol: una(m, "cljn_symbol"),
+        symbol2: bin(m, "cljn_symbol2"),
+        name: una(m, "cljn_name"),
+        namespace: una(m, "cljn_namespace"),
         vec_empty: {
             let mut s = m.make_signature();
             s.returns.push(AbiParam::new(types::I64));

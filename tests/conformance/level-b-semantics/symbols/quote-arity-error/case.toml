@@ -1,0 +1,11 @@
+id = "b.symbols.quote_arity_error"
+level = "B"
+area = "semantics/symbols"
+status = "active"
+class = "spec"
+target = "build-error"
+oracle = "not-applicable"
+timeout_ms = 10000
+gc_stress = false
+reason = "quote takes exactly one operand; the JVM reports the same arity error while compiling."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/214"

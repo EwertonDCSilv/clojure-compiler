@@ -24,7 +24,7 @@ pub(crate) const FIX_MAX: i64 = (1 << 62) - 1;
 pub(crate) fn collect_strings(ast: &Ast, out: &mut Vec<String>) {
     match ast {
         Ast::Str(s) => out.push(s.clone()),
-        Ast::Keyword(s) => out.push(s.clone()),
+        Ast::Keyword(s) | Ast::Symbol(s) => out.push(s.clone()),
         Ast::VecLit(items) | Ast::SetLit(items) => {
             items.iter().for_each(|a| collect_strings(a, out))
         }

@@ -86,6 +86,7 @@ static void write_val(SB *b, Value v, int for_str) {
     switch (obj_type(v)) {
         case T_STR: { Str *s=(Str*)v; sb_write(b,s->data,s->len); return; }
         case T_KW: { Str *s=(Str*)v; sb_putc(b,':'); sb_write(b,s->data,s->len); return; }
+        case T_SYM: { Str *s = (Str *)v; sb_write(b, s->data, s->len); return; }
         case T_CONS: {
             sb_putc(b,'('); int first=1;
             while (v != EMPTY && obj_type(v)==T_CONS) {

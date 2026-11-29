@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 559 cases in
-  the A–E matrix and 427 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 620 cases in
+  the A–E matrix and 495 active implemented behaviors (previously 528 and 385).
   Layout, feature copy, translations and the version note are unchanged.
 
 - Add mandatory Rust, Clojure, and C code-quality rules for every AI agent under
@@ -38,6 +38,15 @@ tags.
 
 ### Fixed
 
+- `compare` ordered unequal vectors by memory address (issue #225); vectors now
+  compare as on the JVM, shorter first and then element by element, which also fixes
+  sorting and sorted collections with vector keys.
+
+- `keys`, `vals` and `dissoc` no longer read invalid memory on `nil` or non-map
+  receivers (issue #224): `(keys nil)`, `(vals nil)` and `(dissoc nil k)` crashed with
+  a segmentation fault and now return `nil`, other non-map receivers report a
+  runtime error, and `keys`/`vals` of an empty map return `nil` as on the JVM.
+
 - Fix the bootstrap interpreter's `concat`, which accepted exactly two arguments and
   returned the second collection followed by the first reversed
   (`(concat [1 2] [3 4])` gave `[3 4 2 1]`); it is now variadic and returns
@@ -57,6 +66,51 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Provide a compiler-owned native `clojure.string` (issue #230) with the regex-free
+  functions the pinned Pedestal sources need: `join`, `starts-with?`, `ends-with?`,
+  `includes?`, `index-of`, `blank?`, `replace` with string or char arguments,
+  `upper-case`, `lower-case`, `trim`, `triml` and `trimr`, backed by the new runtime
+  fragment `95_strings.c`. Indices are UTF-8 byte offsets (equal to the JVM's for
+  ASCII), case mapping and whitespace cover ASCII only, and `split` still needs a
+  regex engine. Six pending `clojure.string` inventory cases become active.
+
+- Expand `when-let`, `if-let`, `when-some`, `if-some`, `cond->`, `cond->>`, `some->`,
+  `some->>`, `condp` (including `:>>` and the "No matching clause" exception) and
+  `declare` (issue #226), binding tested values once and destructuring through an
+  inner `let`. `comp` becomes variadic and `reduce` gains its two-argument arity, as
+  on the JVM. The `c.clojure_core.comp.invalid_arity` case is retired: `(comp)` is
+  valid on the JVM and returns `identity`, so no invalid `comp` arity exists. The
+  pinned `io.pedestal.http.route.definition` now builds natively.
+
+- Compile the sequence functions the pinned Pedestal sources call (issue #225): `seq`,
+  `vec`, `sequential?`, a stable `sort`/`sort-by` (with JVM boolean-comparator
+  semantics), `list*`, `flatten`, `interpose`, `partition`, `juxt`, `fnil` and
+  `partial`, plus the runtime predicate `seq?` (`cljn_seqp`). `seq` covers nil,
+  lists, vectors and sets; maps and strings are not native sequences yet (#216).
+  The pinned `io.pedestal.http.route.types` now builds natively. `partition` with an
+  explicit pad, even nil, keeps the final short chunk as on the JVM.
+
+- Compile the map functions the pinned Pedestal sources call (issue #224): `get-in`,
+  `assoc-in`, `update`, `update-in`, `merge`, `select-keys`, `zipmap`, `reduce-kv`
+  (maps and vectors) and `group-by`, in the compiled core with JVM arities and nil
+  handling. The pinned `io.pedestal.http.route.definition` now gets past `group-by`;
+  the corpus baseline records its remaining `sort-by`, `partial` and `seq` gaps.
+
+- Pin the 34 Pedestal namespaces reachable from the native-source entries (issue
+  #215) byte-exact from the verified local cache (`make pedestal-upstream-pin-sources`),
+  and build every pinned source with the corpus as `--source-path` in
+  `make pedestal-upstream-audit`. The baseline records each namespace's first blocker
+  and classifies the other reachable namespaces as `native-stdlib`, `platform` or
+  `external`; third-party sources are not redistributed.
+
+- Compile native symbols and `quote` (issue #214): a runtime symbol type with
+  equality, hashing, ordering, printing and protocol dispatch (`extend-type Symbol`);
+  `symbol?`, `symbol` (1 and 2 arities), `name` and `namespace`; and `(quote form)`
+  for nil, booleans, numbers, strings, characters, keywords, symbols and nested
+  lists, vectors, maps and sets. `quote` requires exactly one operand (E0105), as on
+  the JVM; quoted regex literals report E0100. New runtime entries `cljn_sym`,
+  `cljn_symbolp`, `cljn_symbol`, `cljn_symbol2`, `cljn_name` and `cljn_namespace`.
 
 - Expand user macros across namespaces (issue #213): a namespace calls the public
   macros of the namespaces it requires through an alias, the full name, `:refer` or

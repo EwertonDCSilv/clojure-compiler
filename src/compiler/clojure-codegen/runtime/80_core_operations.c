@@ -114,7 +114,7 @@ static int64_t seq_len(Value coll, int t) {
 int cljn_equal_raw(Value a, Value b) {
     if (a == b) return 1;
     int ta = obj_type(a), tb = obj_type(b);
-    if ((ta == T_STR && tb == T_STR) || (ta == T_KW && tb == T_KW)) {
+    if ((ta == T_STR && tb == T_STR) || (ta == T_KW && tb == T_KW) || (ta == T_SYM && tb == T_SYM)) {
         Str *x = (Str *)a, *y = (Str *)b;
         return ta == tb && x->len == y->len && memcmp(x->data, y->data, x->len) == 0;
     }
@@ -202,6 +202,15 @@ Value cljn_stringp(Value x) { return b2v(obj_type(x) == T_STR); }
 Value cljn_intp(Value x) { return b2v(IS_FIX(x)); }
 /* Return tagged boolean indicating whether `x` is a keyword. */
 Value cljn_keywordp(Value x) { return b2v(obj_type(x) == T_KW); }
+/*
+ * `(seq? x)`: tagged true for cons cells and the empty list, the native seqs.
+ *
+ * Vectors, maps, sets, strings and nil are not seqs. Pure; does not allocate.
+ * ABI: counterpart `seqp` in clojure-codegen/src/runtime_abi.rs.
+ */
+Value cljn_seqp(Value x) { return b2v(x == EMPTY || obj_type(x) == T_CONS); }
+/* Return tagged boolean indicating whether `x` is a symbol. */
+Value cljn_symbolp(Value x) { return b2v(obj_type(x) == T_SYM); }
 /* Return tagged boolean indicating whether `x` is a persistent or transient vector. */
 Value cljn_vectorp(Value x) { int t = obj_type(x); return b2v(t == T_VEC || t == T_TVEC); }
 /* Return tagged boolean indicating whether `x` uses any native map representation. */
@@ -310,4 +319,92 @@ Value cljn_count(Value v) {
     long n = 0;
     while (v != EMPTY && v != NIL && obj_type(v) == T_CONS) { n++; v = ((Cons *)v)->tail; }
     return MK_FIX(n);
+}
+
+/* -- Symbol and keyword names --------------------------------------------- */
+
+/*
+ * Return the index of the `/` that separates a namespace in `s`, or `s->len`.
+ *
+ * The first `/` separates; a lone "/" has no namespace, and "ns//" names "/".
+ * Pure; does not allocate. O(len).
+ */
+static size_t named_slash(const Str *s) {
+    if (s->len <= 1) {
+        return s->len;
+    }
+    const char *slash = memchr(s->data, '/', s->len - 1);
+    return slash ? (size_t)(slash - s->data) : s->len;
+}
+/* Whether `x` is a keyword or symbol, whose Str text is `ns/name` or `name`. */
+static int is_named(Value x) {
+    int t = obj_type(x);
+    return t == T_KW || t == T_SYM;
+}
+/*
+ * `(name x)`: the name part of a keyword or symbol, or a string unchanged.
+ *
+ * Accepts strings, keywords and symbols; other Values are fatal. Allocates the
+ * result string for keywords and symbols; `x` must be rooted by the caller.
+ * ABI: counterpart `name` in clojure-codegen/src/runtime_abi.rs. O(len).
+ */
+Value cljn_name(Value x) {
+    if (obj_type(x) == T_STR) {
+        return x;
+    }
+    if (!is_named(x)) {
+        die("name: esperava string, keyword ou símbolo");
+    }
+    Str *s = (Str *)x;
+    size_t slash = named_slash(s);
+    size_t start = (slash < s->len) ? slash + 1 : 0;
+    return cljn_str_from(s->data + start, (long)(s->len - start));
+}
+/*
+ * `(namespace x)`: the namespace string of a keyword or symbol, or nil.
+ *
+ * Other Values are fatal. Allocates the result; `x` must be rooted by the caller.
+ * ABI: counterpart `namespace` in clojure-codegen/src/runtime_abi.rs. O(len).
+ */
+Value cljn_namespace(Value x) {
+    if (!is_named(x)) {
+        die("namespace: esperava keyword ou símbolo");
+    }
+    Str *s = (Str *)x;
+    size_t slash = named_slash(s);
+    return (slash < s->len) ? cljn_str_from(s->data, (long)slash) : NIL;
+}
+/*
+ * `(symbol x)`: a symbol with the text of a string or keyword; a symbol unchanged.
+ *
+ * Other Values are fatal. Allocates; `x` must be rooted by the caller.
+ * ABI: counterpart `symbol` in clojure-codegen/src/runtime_abi.rs. O(len).
+ */
+Value cljn_symbol(Value x) {
+    int t = obj_type(x);
+    if (t == T_SYM) {
+        return x;
+    }
+    if (t != T_STR && t != T_KW) {
+        die("symbol: esperava string, keyword ou símbolo");
+    }
+    Str *s = (Str *)x;
+    return cljn_sym(s->data, (long)s->len);
+}
+/*
+ * `(symbol ns name)`: a symbol from a namespace string (or nil) and a name string.
+ *
+ * Non-string arguments are fatal. Allocates; inputs must be rooted by the caller.
+ * ABI: counterpart `symbol2` in clojure-codegen/src/runtime_abi.rs. O(len).
+ */
+Value cljn_symbol2(Value ns, Value name) {
+    if ((ns != NIL && obj_type(ns) != T_STR) || obj_type(name) != T_STR) {
+        die("symbol: namespace e nome devem ser strings");
+    }
+    Str *n = (Str *)name;
+    if (ns == NIL) {
+        return sym_from_parts(NULL, 0, n->data, n->len);
+    }
+    Str *q = (Str *)ns;
+    return sym_from_parts(q->data, q->len, n->data, n->len);
 }

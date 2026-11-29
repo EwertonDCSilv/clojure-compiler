@@ -32,6 +32,8 @@ mod ir_adapter;
 mod options;
 mod runtime_abi;
 mod stats;
+mod strings;
+mod symbols;
 mod value;
 
 pub use options::{CodegenOptions, IrExperiment, IrOptimizationMode, OptimizationLevel};
@@ -80,6 +82,7 @@ embed_runtime_modules!(
     ("core-operations", "../runtime/80_core_operations.c"),
     ("writers", "../runtime/85_writers.c"),
     ("print", "../runtime/90_print.c"),
+    ("strings", "../runtime/95_strings.c"),
     ("exceptions", "../runtime/100_exceptions.c"),
     ("multimethods", "../runtime/110_multimethods.c"),
     ("test-introspection", "../runtime/120_test_introspection.c"),
@@ -484,6 +487,7 @@ impl<'a> FnGen<'a> {
             | Ast::GlobalRef(_) // valor arbitrário lido de um global
             | Ast::Str(_)
             | Ast::Keyword(_)
+            | Ast::Symbol(_)
             | Ast::VecLit(_)
             | Ast::SetLit(_)
             | Ast::MapLit(_)
@@ -719,6 +723,7 @@ impl<'a> FnGen<'a> {
             | Ast::Float(_)
             | Ast::Str(_)
             | Ast::Keyword(_)
+            | Ast::Symbol(_)
             | Ast::GlobalRef(_)
             | Ast::Local(_)
             | Ast::Capture(_)
@@ -1468,15 +1473,8 @@ impl<'a> FnGen<'a> {
                 arity,
                 captures,
             } => self.gen_make_fn(lambda, *arity, captures)?,
-            Ast::Keyword(name) => {
-                let (data_id, len) = self.str_data[name];
-                let gv = self.module.declare_data_in_func(data_id, self.builder.func);
-                let p = self.builder.ins().symbol_value(self.ptr, gv);
-                let len_v = self.builder.ins().iconst(types::I64, len as i64);
-                let v = self.call2(self.rt.kw, p, len_v);
-                self.gc_push_val(v);
-                Flow::Val(v)
-            }
+            Ast::Keyword(name) => Flow::Val(self.gen_named_constant(name, self.rt.kw)),
+            Ast::Symbol(name) => Flow::Val(self.gen_named_constant(name, self.rt.sym)),
             Ast::VecLit(items) => {
                 let v = self.gen_vec(items)?;
                 self.gc_push_val(v);
@@ -2945,6 +2943,11 @@ impl<'a> FnGen<'a> {
             Prim::StringP => self.una(self.rt.stringp, args),
             Prim::IntP => self.una(self.rt.intp, args),
             Prim::KeywordP => self.una(self.rt.keywordp, args),
+            Prim::SeqP => self.una(self.rt.seqp, args),
+            Prim::StringOp(op) => self.gen_string_prim(op, args),
+            Prim::SymbolP | Prim::Symbol | Prim::Name | Prim::Namespace => {
+                self.gen_symbol_prim(prim, args)
+            }
             Prim::VectorP => self.una(self.rt.vectorp, args),
             Prim::MapP => self.una(self.rt.mapp, args),
             Prim::BytesP => self.una(self.rt.bytesp, args),

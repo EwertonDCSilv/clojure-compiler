@@ -23,13 +23,17 @@ pub use expand::expand_all;
 
 mod analysis;
 mod ast;
+mod conditional;
 mod core_names;
 mod destructure;
 mod optimizations;
 mod primitives;
+mod quote;
 mod top_level;
 
-pub use ast::{Ast, Callee, Dispatch, FnMethod, Function, MethodOptimization, Prim, Program};
+pub use ast::{
+    Ast, Callee, Dispatch, FnMethod, Function, MethodOptimization, Prim, Program, StringOp,
+};
 pub use top_level::analyze;
 
 #[cfg(test)]

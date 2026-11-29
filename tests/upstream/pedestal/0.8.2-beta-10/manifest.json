@@ -511,6 +511,176 @@
       "namespace": "io.pedestal.http.http-kit",
       "path": "io/pedestal/http/http_kit.clj",
       "role": "jvm-provider-reference"
+    },
+    {
+      "namespace": "io.pedestal.connector.dev",
+      "path": "io/pedestal/connector/dev.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "namespace": "io.pedestal.environment",
+      "path": "io/pedestal/environment.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "namespace": "io.pedestal.http.body-params",
+      "path": "io/pedestal/http/body_params.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "namespace": "io.pedestal.http.cors",
+      "path": "io/pedestal/http/cors.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "namespace": "io.pedestal.http.params",
+      "path": "io/pedestal/http/params.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "namespace": "io.pedestal.http.response",
+      "path": "io/pedestal/http/response.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "namespace": "io.pedestal.http.ring-middlewares",
+      "path": "io/pedestal/http/ring_middlewares.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "namespace": "io.pedestal.http.route.definition",
+      "path": "io/pedestal/http/route/definition.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "namespace": "io.pedestal.http.route.definition.table",
+      "path": "io/pedestal/http/route/definition/table.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "namespace": "io.pedestal.http.route.definition.terse",
+      "path": "io/pedestal/http/route/definition/terse.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "namespace": "io.pedestal.http.route.definition.verbose",
+      "path": "io/pedestal/http/route/definition/verbose.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "namespace": "io.pedestal.http.route.internal",
+      "path": "io/pedestal/http/route/internal.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "namespace": "io.pedestal.http.route.linear-search",
+      "path": "io/pedestal/http/route/linear_search.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "namespace": "io.pedestal.http.route.map-tree",
+      "path": "io/pedestal/http/route/map_tree.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "namespace": "io.pedestal.http.route.path",
+      "path": "io/pedestal/http/route/path.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "namespace": "io.pedestal.http.route.prefix-tree",
+      "path": "io/pedestal/http/route/prefix_tree.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "namespace": "io.pedestal.http.route.sawtooth",
+      "path": "io/pedestal/http/route/sawtooth.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "namespace": "io.pedestal.http.route.sawtooth.impl",
+      "path": "io/pedestal/http/route/sawtooth/impl.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "namespace": "io.pedestal.http.route.types",
+      "path": "io/pedestal/http/route/types.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "namespace": "io.pedestal.http.secure-headers",
+      "path": "io/pedestal/http/secure_headers.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "namespace": "io.pedestal.http.tracing",
+      "path": "io/pedestal/http/tracing.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "namespace": "io.pedestal.interceptor.chain.debug",
+      "path": "io/pedestal/interceptor/chain/debug.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "namespace": "io.pedestal.interceptor.impl",
+      "path": "io/pedestal/interceptor/impl.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "namespace": "io.pedestal.internal",
+      "path": "io/pedestal/internal.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "namespace": "io.pedestal.json",
+      "path": "io/pedestal/json.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "namespace": "io.pedestal.json.protocols",
+      "path": "io/pedestal/json/protocols.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "namespace": "io.pedestal.log",
+      "path": "io/pedestal/log.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "namespace": "io.pedestal.metrics",
+      "path": "io/pedestal/metrics.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "namespace": "io.pedestal.metrics.spi",
+      "path": "io/pedestal/metrics/spi.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "namespace": "io.pedestal.service.impl",
+      "path": "io/pedestal/service/impl.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "namespace": "io.pedestal.service.interceptors",
+      "path": "io/pedestal/service/interceptors.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "namespace": "io.pedestal.telemetry.internal",
+      "path": "io/pedestal/telemetry/internal.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "namespace": "io.pedestal.tracing",
+      "path": "io/pedestal/tracing.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "namespace": "io.pedestal.tracing.spi",
+      "path": "io/pedestal/tracing/spi.clj",
+      "role": "pinned-dependency"
     }
   ],
   "namespaces": [

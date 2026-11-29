@@ -3,7 +3,61 @@
 [Documentation index](README.md) · [Overview](overview.md) ·
 [Benchmark catalog](../benchmarks/README.md)
 
-## Current language slice — issue #213
+## Current library slice — issue #230
+
+On **2026-11-29**, `feature/230-native-clojure-string` is stacked on #226
+(`25f67bf`). A compiler-owned `clojure.string` provides the regex-free subset the
+corpus calls, over the runtime fragment `95_strings.c`; no pinned Pedestal source
+stops at `clojure.string` any more, and `clojure.java.io` (#232) is the next main
+blocker. Full conformance passes **495 active, 39 expected failures, 86 pending**
+(620 total). Cormen shows no reproducible change (15-pair chapter repeat 1.0041).
+
+## Previous language slice — issue #226
+
+On **2026-11-29**, `feature/226-conditional-threading-macros` is stacked on #225
+(`6ec1095`). `when-let`, `if-let`, `when-some`, `if-some`, `cond->`, `cond->>`,
+`some->`, `some->>`, `condp` and `declare` expand natively; `comp` is variadic and
+`reduce` has its two-argument arity. Four pinned Pedestal sources now build. Full
+conformance passes **483 active, 39 expected failures, 92 pending** (614 total); the
+paired Cormen comparison is neutral (aggregate wall 1.0050).
+
+## Previous language slice — issue #225
+
+On **2026-11-29**, `feature/225-core-sequence-functions` is stacked on #224
+(`94fcc63`). `seq`, `vec`, `sort`/`sort-by`, `list*`, `flatten`, `interpose`,
+`partition`, `juxt`, `fnil` and `partial` compile, `seq?` is a primitive, and
+`compare` orders vectors as on the JVM. The pinned `io.pedestal.http.route.types`
+now builds. Full conformance passes **472 active, 39 expected failures, 92 pending**
+(603 total); the paired Cormen comparison is neutral (aggregate wall 1.0006).
+
+## Previous language slice — issue #224
+
+On **2026-11-29**, `feature/224-core-map-functions` is stacked on #215 (`5b452c6`).
+`get-in`, `assoc-in`, `update`, `update-in`, `merge`, `select-keys`, `zipmap`,
+`reduce-kv` and `group-by` compile; `keys`/`vals`/`dissoc` no longer crash on `nil`.
+Full conformance passes **447 active, 39 expected failures, 92 pending** (578 total).
+The paired Cormen comparison shows no established change (aggregate wall 1.0129, CI
+including 1; a chapter signal was not reproduced with 15 pairs).
+
+## Previous corpus slice — issue #215
+
+On **2026-11-29**, `feature/215-offline-corpus-dependencies` is stacked on #214
+(`0f8b368`). The 34 Pedestal namespaces reachable from the native entries are pinned
+byte-exact, and the audit builds all 40 pinned sources with the corpus as source root.
+Two build; 34 stop at missing platform or external namespaces (`clojure.string` 14,
+`clojure.java.io` 13, `clj-commons.format.table` 5) and two at missing `sort-by`/`vec`.
+Conformance is unchanged at **430 active, 39 expected failures, 92 pending** (561).
+
+## Previous language slice — issue #214
+
+On **2026-11-29**, `feature/214-native-symbols-quote` is stacked on #213 (`2f9f141`).
+Native symbols (equality, hashing, ordering, printing, dispatch) and `quote` of
+constant data compile; `symbol?`, `symbol`, `name` and `namespace` are primitives.
+Full conformance passes **430 active, 39 expected failures, 92 pending** (561 total).
+All 98 benchmark objects keep identical `.text`; the paired Cormen comparison shows
+no established change (aggregate wall 1.0059, CI including 1).
+
+## Previous language slice — issue #213
 
 On **2026-11-28**, `feature/213-cross-namespace-macros` is stacked on #212
 (`f4df3cc`). Required namespaces' public macros expand through aliases, full names,

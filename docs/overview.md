@@ -24,8 +24,9 @@ and require no JVM or Java bytecode at runtime.
   reading/building follows static declarations; [Rust APIs](../specs/READER_CONTEXT_SPEC.md)
   also provide fixed-context and structural modes.
 - [Syntax quote](../specs/SYNTAX_QUOTE_SPEC.md) expands collections, metadata,
-  unquote/splicing and scoped gensyms with source resolution. Reading does not imply
-  native quote/core/user-macro execution.
+  unquote/splicing and scoped gensyms with source resolution. User macros run these
+  templates at build time and `quote` compiles natively; runtime template evaluation
+  still needs native `seq` and a variadic `concat`.
 - [Regex literals](../specs/REGEX_READER_SPEC.md) preserve raw pattern text in typed
   source/bootstrap values. Native matching and closed-pattern validation remain planned.
 - Functions, closures, higher-order calls, fixed/multiple/variadic arities, `apply`,
@@ -61,7 +62,7 @@ plans require their own correctness and paired Cormen admission evidence.
 
 ## Verification
 
-The A–E inventory contains **559 cases: 427 active, 40 expected failures and 92
+The A–E inventory contains **620 cases: 495 active, 39 expected failures and 86
 pending**. Full verification passed with no unexpected result. Reader syntax has
 46 capabilities and 129 applicable scenarios: native evidence 48.84%, strict JVM
 parity 29.46%, traceability 100%. Counts describe different denominators.

@@ -45,7 +45,8 @@ typedef intptr_t Value;
 enum { T_STR = 1, T_CONS = 2, T_FN = 3, T_KW = 4, T_VEC = 5, T_MAP = 6, T_SET = 7, T_RECORD = 8,
        T_VNODE = 9, T_HMAP = 10, T_MNODE = 11, T_MCOLL = 12, T_HSET = 13,
        T_TNODE = 14, T_SMAP = 15, T_SSET = 16, T_TVEC = 17, T_TBOX = 18, T_EDIT = 19,
-       T_WRITER = 20, T_READER = 21, T_BYTES = 22, T_FLOAT = 23, T_HTTP_SERVER = 24 };
+       T_WRITER = 20, T_READER = 21, T_BYTES = 22, T_FLOAT = 23, T_HTTP_SERVER = 24,
+       T_SYM = 25 };
 
 typedef struct Obj {
     uint8_t type;
@@ -53,7 +54,7 @@ typedef struct Obj {
     uint16_t szc;         /* classe de tamanho (para reciclar no free-list) */
     struct Obj *next_all; /* lista global de objetos, para o sweep */
 } Obj;
-typedef struct { Obj h; size_t len; char *data; } Str; /* também usado p/ T_KW */
+typedef struct { Obj h; size_t len; char *data; } Str; /* também usado p/ T_KW e T_SYM */
 typedef struct { Obj h; Value head; Value tail; } Cons;
 /* First-class function: entry address, canonical arity, and captured Values. */
 typedef struct { Obj h; void *code; int64_t arity; int64_t nfree; Value freev[]; } Fn;

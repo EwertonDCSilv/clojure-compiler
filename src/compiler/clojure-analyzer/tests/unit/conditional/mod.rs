@@ -1,0 +1,81 @@
+//! Unit tests for conditional.rs.
+
+use super::*;
+
+fn expanded(source: &str) -> Option<String> {
+    let form = clojure_reader::read_all(0, source)
+        .expect("reader")
+        .remove(0);
+    let Form::List(items) = &form.node else {
+        panic!("call")
+    };
+    let Form::Symbol(name) = &items[0].node else {
+        panic!("head")
+    };
+    let mut counter = 0;
+    let mut gensym = |prefix: &str| {
+        counter += 1;
+        format!("{prefix}{counter}")
+    };
+    expand(&name.name, &items[1..], form.span, &mut gensym).map(|form| form.node.to_string())
+}
+
+#[test]
+fn binding_conditionals_bind_the_test_once_then_destructure() {
+    assert_eq!(
+        expanded("(when-let [[a] v] a b)").unwrap(),
+        "(let [temp1 v] (if temp1 (let [[a] temp1] a b) nil))"
+    );
+    assert_eq!(
+        expanded("(if-let [x v] t e)").unwrap(),
+        "(let [temp1 v] (if temp1 (let [x temp1] t) e))"
+    );
+    assert_eq!(
+        expanded("(if-some [x v] t)").unwrap(),
+        "(let [temp1 v] (if (nil? temp1) nil (let [x temp1] t)))"
+    );
+    assert_eq!(
+        expanded("(when-some [x v] t)").unwrap(),
+        "(let [temp1 v] (if (nil? temp1) nil (let [x temp1] t)))"
+    );
+}
+
+#[test]
+fn threading_conditionals_rebind_one_local_per_step() {
+    assert_eq!(
+        expanded("(cond-> x a f b (g 1))").unwrap(),
+        "(let [cond1 x cond1 (if a (-> cond1 f) cond1) cond1 (if b (-> cond1 (g 1)) cond1)] cond1)"
+    );
+    assert_eq!(
+        expanded("(some->> x f)").unwrap(),
+        "(let [some1 x some1 (if (nil? some1) nil (->> some1 f))] some1)"
+    );
+}
+
+#[test]
+fn condp_tests_each_clause_and_throws_without_a_default() {
+    assert_eq!(
+        expanded("(condp = v 1 :a :d)").unwrap(),
+        "(let [pred1 = expr2 v] (if (pred1 1 expr2) :a :d))"
+    );
+    assert_eq!(
+        expanded("(condp get k m :>> f)").unwrap(),
+        "(let [pred1 get expr2 k] (let [result3 (pred1 m expr2)] (if result3 (f result3) (throw (ex-info (str \"No matching clause: \" expr2) {})))))"
+    );
+}
+
+#[test]
+fn declare_is_nil_and_malformed_calls_stay_unexpanded() {
+    assert_eq!(expanded("(declare a b)").unwrap(), "nil");
+    for source in [
+        "(when-let [a] a)",
+        "(when-let a a)",
+        "(if-let [a b] 1 2 3)",
+        "(cond-> x a)",
+        "(condp =)",
+        "(some->)",
+        "(other x)",
+    ] {
+        assert_eq!(expanded(source), None, "{source}");
+    }
+}

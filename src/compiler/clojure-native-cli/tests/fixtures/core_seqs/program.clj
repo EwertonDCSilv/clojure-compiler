@@ -1,0 +1,13 @@
+(ns c.core-seqs)
+(defn -main []
+  (println (vec (list 1 2)) (vec nil) (vec #{}) (vec [3]))
+  (println (seq [1 2]) (seq []) (seq nil) (seq (list 3)) (seq? (list 1)) (seq? [1]) (seq? nil) (sequential? [1]) (sequential? (list)) (sequential? #{1}))
+  (println (sort [3 1 2]) (sort []) (sort > [1 3 2]) (sort (fn [a b] (- b a)) [1 3 2]) (sort [[2 :b] [1 :z] [1 :a]]))
+  (println (sort-by count ["ccc" "a" "bb"]) (sort-by first [[2 :x] [1 :y] [2 :a]]) (sort-by (fn [x] (- 0 x)) [1 3 2]) (sort-by identity > [1 3 2]))
+  (println (list* nil) (list* [1 2]) (list* 1 [2 3]) (list* 1 2 [3]) (list* 1 2 3 nil))
+  (println (flatten [1 [2 [3 (list 4)]] [] 5]) (flatten nil) (flatten 5) (flatten [[] [[]]]))
+  (println (interpose 0 [1 2 3]) (interpose :x []) (interpose :x [1]))
+  (println (partition 2 [1 2 3 4 5]) (partition 2 1 [1 2 3]) (partition 3 3 [:p] [1 2 3 4]) (partition 2 []))
+  (println ((juxt inc dec) 5) ((juxt first count) [9 8]) ((fnil inc 0) nil) ((fnil + 1 2) nil nil) ((fnil + 1 2) 10 nil))
+  (println ((partial + 1) 2) ((partial (fn [a b c] [a b c]) 1 2) 3) ((partial (fn [& xs] (count xs))) 1 2) (map (partial * 10) [1 2])))
+(-main)
