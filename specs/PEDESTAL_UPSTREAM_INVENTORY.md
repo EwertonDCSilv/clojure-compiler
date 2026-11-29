@@ -47,13 +47,23 @@ retains source hashes, exact diagnostic text/spans and the compiler hash.
 | `io.pedestal.interceptor` | build | gap | — | — | missing source namespace `clojure.string`; complete entry reads |
 | `io.pedestal.interceptor.chain` | build | gap | — | — | missing source namespace `clojure.core.async`; complete entry reads |
 | `io.pedestal.http.route` | build | gap | — | — | missing source namespace `clojure.string`; complete entry reads |
-| `io.pedestal.connector` | build | gap | — | — | missing source namespace `io.pedestal.http.route`; complete entry reads |
+| `io.pedestal.connector` | build | gap | — | — | missing source namespace `clojure.string` (through its pinned Pedestal dependencies); complete entry reads |
 | `io.pedestal.http.http-kit` | build | gap | — | — | missing source namespace `clojure.string`; complete entry reads |
 
-All six entries now pass reading. Five standalone builds reach missing source
-namespaces (`clojure.string`, `clojure.core.async` or `io.pedestal.http.route`). The
-audit does not supply source paths from the locked JAR graph; these loader failures
-are not evidence of failures inside those dependencies. Only the protocol entry builds.
+All six entries pass reading. Since #215 the 34 Pedestal namespaces they reach are
+pinned as `pinned-dependency` entries, and every pinned source builds with the
+corpus as `--source-path`. Two build (`io.pedestal.service.protocols`,
+`io.pedestal.json.protocols`). Of the 38 gaps, 34 stop at a missing platform or
+external namespace: `clojure.string` (14), `clojure.java.io` (13),
+`clj-commons.format.table` (5), `clojure.set`, `clojure.core.async`,
+`clojure.core.async.impl.protocols` and `clj-commons.ansi`. Two reach language/core
+gaps: `io.pedestal.http.route.definition` (`sort-by`, 34:5) and
+`io.pedestal.http.route.types` (`vec`, 35:26).
+
+The baseline `boundaries` classify the 42 reachable namespaces that are not pinned:
+1 `native-stdlib` (`clojure.edn`), 7 `platform` (`org.clojure/clojure` namespaces the
+compiler does not embed) and 34 `external` (Ring, core.async, clj-commons/pretty,
+transit); third-party sources are not redistributed.
 
 Issues #74/#70/#10/#11/#13 deliver token boundaries, explicit context, auto-keywords,
 syntax quote and opaque regex literals. Patterns are not compiled or matched. Original

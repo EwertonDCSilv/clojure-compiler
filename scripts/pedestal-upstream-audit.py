@@ -13,6 +13,10 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 CORPUS = ROOT / "tests/upstream/pedestal/0.8.2-beta-10"
+# Artifacts whose sources are pinned beside the entries (all EPL-1.0, as the corpus).
+PINNABLE_PREFIX = "io.pedestal/"
+# Namespaces the native compiler embeds (`builtin_source` in clojure-native-cli/src/project.rs).
+NATIVE_STDLIB = {"clojure.edn"}
 
 
 def digest(data):
@@ -125,11 +129,77 @@ def pin(basis, m2, lock_path):
     return lock
 
 
-def measure(compiler, phase, source, output):
+def reachable(lock):
+    """Namespaces required, transitively, by the native-source-candidate entries."""
+    nodes = {n["name"]: n for n in lock["namespaces"]}
+    pending = [e["namespace"] for e in lock["entries"] if e.get("role") == "native-source-candidate"]
+    seen = set()
+    while pending:
+        name = pending.pop()
+        if name not in seen:
+            seen.add(name)
+            pending.extend(nodes[name]["requires"])
+    return seen
+
+
+def pin_sources(lock_path, m2):
+    """Pin reachable Pedestal sources from verified archives as `pinned-dependency` entries.
+
+    Every source is extracted from its locked JAR and must match the manifest hash
+    before anything is written; existing pinned bytes are never replaced.
+    """
+    lock_path = Path(lock_path)
+    lock = verify(lock_path)
+    nodes = {n["name"]: n for n in lock["namespaces"]}
+    artifacts = {a["coordinate"]: a for a in lock["artifacts"]}
+    pinned = {e["namespace"] for e in lock["entries"]}
+    additions = []
+    for name in sorted(reachable(lock) - pinned):
+        node = nodes[name]
+        if not node.get("artifact", "").startswith(PINNABLE_PREFIX) or "resource" not in node:
+            continue
+        artifact = artifacts[node["artifact"]]
+        archive = safe_path(Path(m2), artifact["jar"])
+        if digest(archive.read_bytes()) != artifact["jar_sha256"]:
+            raise ValueError(f"artifact hash mismatch: {artifact['coordinate']} (jar)")
+        with zipfile.ZipFile(archive) as jar:
+            data = jar.read(node["resource"])
+        if digest(data) != node["source_sha256"]:
+            raise ValueError(f"archive source hash mismatch: {name}")
+        additions.append((name, node["resource"], data))
+    for name, resource, data in additions:
+        path = safe_path(lock_path.parent, resource)
+        if path.exists() and path.read_bytes() != data:
+            raise ValueError(f"refusing to replace pinned source: {name}")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+        lock["entries"].append({"namespace": name, "path": resource, "role": "pinned-dependency"})
+    lock_path.write_text(json.dumps(lock, indent=2, sort_keys=True) + "\n")
+    return verify(lock_path)
+
+
+def boundaries(lock):
+    """Classify reachable namespaces that are not pinned: native-stdlib, platform or external."""
+    nodes = {n["name"]: n for n in lock["namespaces"]}
+    pinned = {e["namespace"] for e in lock["entries"]}
+    result = {}
+    for name in sorted(reachable(lock) - pinned):
+        if name in NATIVE_STDLIB:
+            result[name] = "native-stdlib"
+        elif nodes[name].get("artifact") == "org.clojure/clojure":
+            result[name] = "platform"
+        else:
+            result[name] = "external"
+    return result
+
+
+def measure(compiler, phase, source, output, source_root=None):
     """Record diagnostics; tool crashes/timeouts cannot masquerade as language gaps."""
     command = [str(compiler), phase, str(source)]
     if phase == "build":
         command.extend(["-o", str(output)])
+        if source_root is not None:
+            command.extend(["--source-path", str(source_root)])
     try:
         result = subprocess.run(command, capture_output=True, text=True, timeout=30)
     except subprocess.TimeoutExpired as error:
@@ -153,18 +223,19 @@ def audit(lock_path, compiler):
             source = lock_path.parent / entry["path"]
             steps = [measure(compiler, "read", source, Path(temporary) / "app")]
             if steps[0]["status"] == "pass":
-                steps.append(measure(compiler, "build", source, Path(temporary) / "app"))
+                steps.append(measure(compiler, "build", source, Path(temporary) / "app", lock_path.parent))
             observations.append({"namespace": entry["namespace"], "role": entry["role"],
                                  "source_sha256": digest(source.read_bytes()), "steps": steps})
     return {"compiler_sha256": digest(compiler.read_bytes()),
             "source_commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
-            "scope": "unchanged standalone entry files; no JAR/source dependency loader or execution",
+            "scope": "unchanged pinned sources built with the corpus as source root; no JAR loading or execution",
+            "boundaries": boundaries(lock),
             "observations": observations}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["check", "pin", "audit"])
+    parser.add_argument("command", choices=["check", "pin", "pin-sources", "audit"])
     parser.add_argument("--lock", type=Path, default=CORPUS / "manifest.json")
     parser.add_argument("--m2", type=Path)
     parser.add_argument("--basis", type=Path)
@@ -176,6 +247,10 @@ def main():
         if not args.basis or not args.m2:
             parser.error("pin requires --basis and --m2 (an existing cache)")
         lock = pin(args.basis, args.m2, args.lock)
+    elif args.command == "pin-sources":
+        if not args.m2:
+            parser.error("pin-sources requires --m2 (an existing cache)")
+        lock = pin_sources(args.lock, args.m2)
     else:
         lock = verify(args.lock, args.m2)
     if args.command == "audit":
@@ -184,7 +259,7 @@ def main():
             baseline = json.loads((args.lock.parent / "native-baseline.json").read_text())
             def outcomes(value):
                 return [(o["namespace"], [(s["phase"], s["status"], s["code"], s["diagnostic"]) for s in o["steps"]]) for o in value["observations"]]
-            if outcomes(report) != outcomes(baseline):
+            if outcomes(report) != outcomes(baseline) or report["boundaries"] != baseline.get("boundaries"):
                 raise ValueError("native audit changed: review support/diagnostics before updating the baseline")
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")

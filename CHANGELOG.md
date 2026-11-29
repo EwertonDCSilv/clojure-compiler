@@ -58,6 +58,13 @@ tags.
 
 ### Added
 
+- Pin the 34 Pedestal namespaces reachable from the native-source entries (issue
+  #215) byte-exact from the verified local cache (`make pedestal-upstream-pin-sources`),
+  and build every pinned source with the corpus as `--source-path` in
+  `make pedestal-upstream-audit`. The baseline records each namespace's first blocker
+  and classifies the other reachable namespaces as `native-stdlib`, `platform` or
+  `external`; third-party sources are not redistributed.
+
 - Compile native symbols and `quote` (issue #214): a runtime symbol type with
   equality, hashing, ordering, printing and protocol dispatch (`extend-type Symbol`);
   `symbol?`, `symbol` (1 and 2 arities), `name` and `namespace`; and `(quote form)`

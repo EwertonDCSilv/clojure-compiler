@@ -1,6 +1,6 @@
 # Pinned Pedestal upstream corpus
 
-Tracking: #198 / epic #8; first protocol delivery: #196.
+Tracking: #198 / epic #8; first protocol delivery: #196; dependency sources: #215.
 [Inventory and blockers](../../../../specs/PEDESTAL_UPSTREAM_INVENTORY.md) ·
 [Proposed direction](../../../../specs/adr/0019-upstream-pedestal-source-and-native-provider.md)
 
@@ -8,10 +8,12 @@ Tracking: #198 / epic #8; first protocol delivery: #196.
 
 - `manifest.json`: 41 resolved reference artifacts, dependency edges, JAR/POM hashes,
   90 namespace declarations/source hashes, imports and four oracle-tool JAR hashes.
-- `io/pedestal/`: six original entry sources copied byte-for-byte from the pinned
-  Pedestal 0.8.2-beta-10 artifacts. Original notices remain intact;
-  `epl-v10.html` contains the upstream Eclipse Public License 1.0.
-- `native-baseline.json`: observed standalone reader/build outcomes and compiler hash.
+- `io/pedestal/`: six original entry sources plus the 34 Pedestal namespaces they
+  reach (#215), copied byte-for-byte from the pinned Pedestal 0.8.2-beta-10
+  artifacts and listed as `pinned-dependency` entries. Original notices remain
+  intact; `epl-v10.html` contains the upstream Eclipse Public License 1.0.
+- `native-baseline.json`: observed reader/build outcomes of all 40 pinned sources,
+  the classification of every other reachable namespace and the compiler hash.
 
 The resolved basis is the existing JVM reference for the HTTP/differential fixture:
 Clojure 1.12.5, Pedestal http-kit 0.8.2-beta-10 and slf4j-simple 2.0.17. HTTP-Kit is
@@ -32,23 +34,30 @@ make pedestal-upstream-check
 make test-pedestal-upstream-audit
 ```
 
-The native audit builds the compiler, bounds each subprocess to 30 seconds, and
-compares phase/status/code and normalized diagnostic text/spans with the baseline:
+The native audit builds the compiler, bounds each subprocess to 30 seconds, builds
+every pinned source with this directory as `--source-path`, and compares
+phase/status/code, normalized diagnostic text/spans and the boundary classification
+with the baseline:
 
 ```bash
 make pedestal-upstream-audit
 ```
 
-Only the protocol entry builds. All six original entries now pass reading; the
-other five standalone builds reach missing source namespaces. These are recorded
+Two pinned sources build: `io.pedestal.service.protocols` and
+`io.pedestal.json.protocols`. All 40 read. Of the 38 build gaps, 34 stop at a
+missing platform or external namespace (`clojure.string` 14, `clojure.java.io` 13,
+`clj-commons.format.table` 5, `clojure.set`, `clojure.core.async` and its
+`impl.protocols`, `clj-commons.ansi`); `io.pedestal.http.route.definition` and
+`io.pedestal.http.route.types` reach missing `sort-by` and `vec`. These are recorded
 gaps, not successful compilation. Crashes/timeouts fail the tool. Investigate changed
 outcomes before reviewing a baseline update. The audit does not load dependencies
 from JARs or execute the upstream server.
 
-Issues #10/#11/#13 resolve auto-keywords, syntax quote and opaque regex literals.
-The interceptor, route and HTTP-Kit builds reach missing `clojure.string`; chain
-reaches `clojure.core.async`; connector reaches `io.pedestal.http.route`. Pattern
-validation/matching remain planned. Original source bytes and hashes are unchanged.
+Reachable namespaces that are not pinned are classified in `boundaries`:
+`native-stdlib` when the compiler embeds them (`clojure.edn`), `platform` for other
+`org.clojure/clojure` namespaces (7) and `external` for third-party artifacts (34:
+Ring, core.async, clj-commons/pretty, transit). Third-party sources keep their own
+licenses and are not redistributed here.
 
 For a full local-cache integrity check, including all 90 original namespace sources:
 
@@ -68,6 +77,14 @@ relative cache paths and qualified library names.
 ```bash
 make pedestal-upstream-pin PEDESTAL_BASIS=/path/to/reference.basis
 # Override PEDESTAL_M2 when the basis uses another cache.
+```
+
+Pedestal dependency sources are pinned from the same verified cache; each archive and
+source hash is checked before any file is written, and existing bytes are never
+replaced:
+
+```bash
+make pedestal-upstream-pin-sources
 ```
 
 Repeating the same basis reproduces the manifest byte-for-byte. Existing pinned

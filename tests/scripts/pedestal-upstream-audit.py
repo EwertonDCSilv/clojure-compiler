@@ -128,9 +128,77 @@ class Integrity(unittest.TestCase):
         baseline = json.loads((AUDIT.CORPUS / "native-baseline.json").read_text())
         self.assertEqual({e["namespace"] for e in lock["entries"]},
                          {e["namespace"] for e in baseline["observations"]})
-        self.assertEqual(len(lock["entries"]), 6)
+        roles = [e["role"] for e in lock["entries"]]
+        self.assertEqual(roles.count("pinned-dependency"), 34)
+        self.assertEqual(len(lock["entries"]), 40)
         self.assertEqual(len(lock["artifacts"]), 41)
         self.assertEqual(len(lock["namespaces"]), 90)
+        self.assertEqual(baseline["boundaries"], AUDIT.boundaries(lock))
+        self.assertEqual(baseline["boundaries"]["clojure.edn"], "native-stdlib")
+        self.assertEqual(baseline["boundaries"]["clojure.string"], "platform")
+        self.assertEqual(baseline["boundaries"]["clojure.core.async"], "external")
+
+    def dependency_lock(self, dependency_source):
+        """A manifest whose entry requires one Pedestal and one external namespace."""
+        m2 = self.root / "m2"
+        m2.mkdir()
+        jar = m2 / "demo.jar"
+        with zipfile.ZipFile(jar, "w") as archive:
+            archive.writestr("demo/dep.clj", dependency_source)
+        pom = m2 / "demo.pom"
+        pom.write_text("<project/>")
+        real = b"(ns demo.dep)\n"
+        self.data["artifacts"] = [
+            {"coordinate": "io.pedestal/demo", "version": "1", "dependencies": [],
+             "jar": "demo.jar", "pom": "demo.pom", "jar_sha256": AUDIT.digest(jar.read_bytes()),
+             "pom_sha256": AUDIT.digest(pom.read_bytes())},
+            {"coordinate": "other/ext", "version": "1", "dependencies": [], "jar_sha256": "b" * 64},
+            {"coordinate": "org.clojure/clojure", "version": "1", "dependencies": [], "jar_sha256": "c" * 64},
+        ]
+        self.data["roots"] = ["io.pedestal/demo"]
+        self.data["namespaces"] = [
+            {"name": "demo", "artifact": "io.pedestal/demo", "requires": ["demo.dep", "ext.lib", "clojure.string", "clojure.edn"],
+             "source_sha256": self.digest()},
+            {"name": "demo.dep", "artifact": "io.pedestal/demo", "requires": [], "resource": "demo/dep.clj",
+             "source_sha256": AUDIT.digest(real)},
+            {"name": "ext.lib", "artifact": "other/ext", "requires": [], "source_sha256": "d" * 64},
+            {"name": "clojure.string", "artifact": "org.clojure/clojure", "requires": [], "source_sha256": "e" * 64},
+            {"name": "clojure.edn", "artifact": "org.clojure/clojure", "requires": [], "source_sha256": "f" * 64},
+        ]
+        self.data["entries"] = [{"namespace": "demo", "path": "demo.clj", "role": "native-source-candidate"}]
+        self.write()
+        return m2
+
+    def test_pin_sources_extracts_only_verified_pedestal_dependencies(self):
+        m2 = self.dependency_lock(b"(ns demo.dep)\n")
+        lock = AUDIT.pin_sources(self.lock, m2)
+        self.assertEqual((self.root / "demo/dep.clj").read_bytes(), b"(ns demo.dep)\n")
+        self.assertEqual([(e["namespace"], e["role"]) for e in lock["entries"]],
+                         [("demo", "native-source-candidate"), ("demo.dep", "pinned-dependency")])
+        self.assertFalse((self.root / "ext").exists())
+        self.assertEqual(AUDIT.pin_sources(self.lock, m2)["entries"], lock["entries"])
+
+    def test_pin_sources_rejects_archive_bytes_that_differ_from_the_manifest(self):
+        m2 = self.dependency_lock(b"(ns demo.dep) ; altered\n")
+        with self.assertRaisesRegex(ValueError, "archive source hash"):
+            AUDIT.pin_sources(self.lock, m2)
+        self.assertFalse((self.root / "demo/dep.clj").exists())
+
+    def test_boundaries_classify_unpinned_reachable_namespaces(self):
+        m2 = self.dependency_lock(b"(ns demo.dep)\n")
+        lock = AUDIT.pin_sources(self.lock, m2)
+        self.assertEqual(AUDIT.boundaries(lock), {
+            "clojure.edn": "native-stdlib", "clojure.string": "platform", "ext.lib": "external",
+        })
+
+    def test_build_uses_the_corpus_as_source_root(self):
+        calls = []
+        def fake_run(command, **_):
+            calls.append(command)
+            return subprocess.CompletedProcess(command, 0, "", "")
+        with patch.object(AUDIT.subprocess, "run", side_effect=fake_run):
+            AUDIT.measure(Path("compiler"), "build", self.source, self.root / "out", self.root)
+        self.assertEqual(calls[0][-2:], ["--source-path", str(self.root)])
 
     def hygiene(self, relative, text):
         path = self.root / relative

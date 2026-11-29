@@ -3,7 +3,16 @@
 [Documentation index](README.md) · [Overview](overview.md) ·
 [Benchmark catalog](../benchmarks/README.md)
 
-## Current language slice — issue #214
+## Current corpus slice — issue #215
+
+On **2026-11-29**, `feature/215-offline-corpus-dependencies` is stacked on #214
+(`0f8b368`). The 34 Pedestal namespaces reachable from the native entries are pinned
+byte-exact, and the audit builds all 40 pinned sources with the corpus as source root.
+Two build; 34 stop at missing platform or external namespaces (`clojure.string` 14,
+`clojure.java.io` 13, `clj-commons.format.table` 5) and two at missing `sort-by`/`vec`.
+Conformance is unchanged at **430 active, 39 expected failures, 92 pending** (561).
+
+## Previous language slice — issue #214
 
 On **2026-11-29**, `feature/214-native-symbols-quote` is stacked on #213 (`2f9f141`).
 Native symbols (equality, hashing, ordering, printing, dispatch) and `quote` of

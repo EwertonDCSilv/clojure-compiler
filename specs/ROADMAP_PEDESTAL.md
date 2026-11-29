@@ -20,14 +20,14 @@ Tracking: [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
 | 1 | Compile unchanged `io.pedestal.service.protocols`; execute its nil extension offline, normally and under GC stress | [#196](https://github.com/EwertonDCSilv/clojure-compiler/issues/196), 8 SP | Merged in [PR #197](https://github.com/EwertonDCSilv/clojure-compiler/pull/197) |
 | 2 | Pin the selected upstream dependency graph, hashes and first-blocker report; accept a superseding ADR before changing P2/P3 compatibility contracts | [#198](https://github.com/EwertonDCSilv/clojure-compiler/issues/198), 8 SP | Corpus/audit implemented; ADR-0019 proposed for review |
 | 3 | Read required syntax with source spans and JVM differential evidence | #74 → #70 → #10/#11; #13 | #74/#70/#10/#11 merged; #13 in [draft PR #209](https://github.com/EwertonDCSilv/clojure-compiler/pull/209); all six selected entries read |
-| 4 | Compile user macros, destructuring and the core functions exercised by the corpus | [#210](https://github.com/EwertonDCSilv/clojure-compiler/issues/210) → [#211](https://github.com/EwertonDCSilv/clojure-compiler/issues/211); [#212](https://github.com/EwertonDCSilv/clojure-compiler/issues/212) → [#213](https://github.com/EwertonDCSilv/clojure-compiler/issues/213); [#214](https://github.com/EwertonDCSilv/clojure-compiler/issues/214); [#215](https://github.com/EwertonDCSilv/clojure-compiler/issues/215) | #210 in [draft PR #217](https://github.com/EwertonDCSilv/clojure-compiler/pull/217); #211 committed (`e115c66`); #218 committed (`345f4b6`); #212 committed (`f4df3cc`); #211/#218/#212/#213 in draft PRs #219–#222; #214 native symbols and quote implemented/tested; #215 next |
+| 4 | Compile user macros, destructuring and the core functions exercised by the corpus | [#210](https://github.com/EwertonDCSilv/clojure-compiler/issues/210) → [#211](https://github.com/EwertonDCSilv/clojure-compiler/issues/211); [#212](https://github.com/EwertonDCSilv/clojure-compiler/issues/212) → [#213](https://github.com/EwertonDCSilv/clojure-compiler/issues/213); [#214](https://github.com/EwertonDCSilv/clojure-compiler/issues/214); [#215](https://github.com/EwertonDCSilv/clojure-compiler/issues/215) | #210 in [draft PR #217](https://github.com/EwertonDCSilv/clojure-compiler/pull/217); #211 committed (`e115c66`); #218 committed (`345f4b6`); #212 committed (`f4df3cc`); #211/#218/#212/#213 in draft PRs #219–#222; #214 committed (`0f8b368`); #215 offline dependency sources implemented/tested |
 | 5 | Execute original interceptor namespaces with explicit native dependency contracts and differential chain tests | #42/#44/#45/#64; register implementation slices | Planned |
 | 6 | Compile original routing/connector namespaces; connect their protocol to native HTTP using Ring maps and native streams | Register adapter and integration tasks | Planned |
 | 7 | Pass real HTTP 200/404/405/500, timeout/disconnect, restart, shutdown and resource-leak contracts | #66 is delivered; register remaining hardening tasks | Planned |
 | 8 | Add bounded concurrent HTTP without losing GC, cancellation or backpressure guarantees | #58–#65; refine tasks above 8 SP | Planned |
 
-Current slice: #214 on `feature/214-native-symbols-quote`, stacked on #213
-(`2f9f141`), 2026-11-29; 561 cases: 430 active pass, 39 expected failures, 92 pending. The starting point above intentionally records the state before the
+Current slice: #215 on `feature/215-offline-corpus-dependencies`, stacked on #214
+(`0f8b368`), 2026-11-29; 561 cases: 430 active pass, 39 expected failures, 92 pending. The starting point above intentionally records the state before the
 first slice.
 
 ## Corpus and audit delivery (#198)
@@ -230,6 +230,21 @@ symbols to protocol names in `io.pedestal.interceptor`.
   (1.0086, CI 0.9797–1.0392); an A/A run of the same binary varies by 1.0587.
 - Native `pr`/`prn` still print strings unquoted (ADR-0016); the keyword buffer is
   never released by the sweep, a pre-existing leak noted for a separate fix.
+
+## Offline corpus dependencies (#215)
+
+- 34 Pedestal namespaces reachable from the native entries are pinned byte-exact
+  from the verified local cache; the audit now builds all 40 pinned sources with the
+  corpus as `--source-path` and compares first blockers and boundaries.
+- Measured blockers: `clojure.string` (14), `clojure.java.io` (13),
+  `clj-commons.format.table` (5), `clojure.set`, `clojure.core.async` (and
+  `impl.protocols`), `clj-commons.ansi`; `sort-by` and `vec` in routing. Two
+  namespaces build: `service.protocols` and `json.protocols`.
+- Boundaries: 1 native-stdlib, 7 platform, 34 external. The next language work is
+  therefore a native `clojure.string`/`clojure.set`/`clojure.java.io` subset and the
+  missing core functions, then decisions on Ring, core.async and clj-commons.
+- Red: four new script tests failed (missing `pin_sources`/`boundaries`, no source
+  root, six entries); all 18 pass, `--check` passes on the new baseline.
 
 ## Tasks to register before their implementation
 
