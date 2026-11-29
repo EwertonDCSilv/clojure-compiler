@@ -6,7 +6,7 @@ paths:
 
 # TDD and executable compatibility
 
-Follow [TDD_WORKFLOW](../../specs/TDD_WORKFLOW.md),
+Follow [TDD_WORKFLOW](../skills/compiler-tdd/references/TDD_WORKFLOW.md),
 [TESTING_STRATEGY](../../specs/TESTING_STRATEGY.md), and the
 [conformance contract](../../specs/conformance/README.md).
 

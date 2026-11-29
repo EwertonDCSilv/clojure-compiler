@@ -30,7 +30,10 @@ byte spans into a [`SourceMap`](../src/compiler/clojure-span/src/lib.rs).
 - Syntax quote expands spanned constructor forms with unquote/splicing, scoped
   gensyms, metadata and symbolic namespace/Var/class resolution (#11). See the
   [expansion contract](SYNTAX_QUOTE_SPEC.md) for native execution limits.
-- **Planned:** regex literals and remaining cataloged reader gaps.
+- Regex literals retain typed opaque patterns, raw escapes and exact EOF spans (#13).
+  Bootstrap evaluation preserves pattern identity; native compilation rejects regex
+  execution. [Pattern validation and matching remain planned](REGEX_READER_SPEC.md).
+- **Planned:** remaining cataloged reader gaps.
 - Invalid delimiters, escapes, and tokens produce deterministic diagnostics.
 
 Reader recognition does not imply native execution support. A form may parse
@@ -169,6 +172,6 @@ runtime checks into catchable values are **Planned**; see
 6. Execute user macros deterministically through the bootstrap path.
 
 Documentation requirements for every stage are defined in
-[`DOCUMENTATION_STYLE.md`](DOCUMENTATION_STYLE.md), and the delivery baseline is
+[`DOCUMENTATION_STYLE.md`](../.claude/skills/compiler-documentation/references/DOCUMENTATION_STYLE.md), and the delivery baseline is
 recorded in
 [`COMPILER_DOCUMENTATION_PLAN.md`](COMPILER_DOCUMENTATION_PLAN.md).

@@ -28,4 +28,4 @@ Use their principles within the existing Clojure/Cranelift architecture.
   Split by responsibility; do not compress code or grow grandfathered files to
   evade the size gate.
 - Reuse existing facilities before adding dependencies or abstractions. Keep
-  unrelated restructuring separate under [Tidy First](../../specs/TIDY_FIRST.md).
+  unrelated restructuring separate under [Tidy First](../skills/tidy-first/references/TIDY_FIRST.md).

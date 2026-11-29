@@ -40,7 +40,7 @@ compatibility boundaries, implementation plans, and architectural decisions live
 | [Reader context API](specs/READER_CONTEXT_SPEC.md) | Immutable resolution snapshot, structural mode and planned syntax consumers |
 | [`specs/conformance/README.md`](specs/conformance/README.md) | Executable A–E compatibility contract |
 | [`specs/PEDESTAL_NATIVE_CONNECTOR_SPEC.md`](specs/PEDESTAL_NATIVE_CONNECTOR_SPEC.md) | Planned native HTTP connector and Pedestal-compatible subset |
-| [`ROADMAP_PEDESTAL.md`](ROADMAP_PEDESTAL.md) | Original Pedestal namespaces → native connector; delivered slice and planned work |
+| [`specs/ROADMAP_PEDESTAL.md`](specs/ROADMAP_PEDESTAL.md) | Original Pedestal namespaces → native connector; delivered slice and planned work |
 | [Pinned upstream corpus](tests/upstream/pedestal/0.8.2-beta-10/README.md) | Dependency lock, original sources and reproducible native blockers |
 | [`benchmarks/README.md`](benchmarks/README.md) | Catalog and methodology for 98 Native × JVM performance workloads |
 
@@ -54,6 +54,9 @@ compatibility boundaries, implementation plans, and architectural decisions live
 - [Syntax quote](specs/SYNTAX_QUOTE_SPEC.md) expands templates, unquote/splicing,
   metadata and scoped gensyms with symbolic namespace/Var/class resolution (#11).
   General template execution still depends on native quote/core/macro support.
+- [Regex literals](specs/REGEX_READER_SPEC.md) retain typed opaque patterns and raw
+  escapes (#13). Bootstrap data preserves their identity; native matching and closed-
+  pattern validation remain planned.
 - Bootstrap interpreter used by `eval`, scripts, and macro infrastructure.
 - Cranelift AOT code generation for standalone native executables.
 - Static multi-file source loading with namespace-qualified top-level globals.
@@ -92,7 +95,7 @@ compatibility boundaries, implementation plans, and architectural decisions live
 - The unchanged upstream Pedestal `io.pedestal.service.protocols` namespace compiles
   and executes its nil extension normally and under GC stress. The full upstream
   application and native connector integration remain planned in
-  [`ROADMAP_PEDESTAL.md`](ROADMAP_PEDESTAL.md).
+  [`specs/ROADMAP_PEDESTAL.md`](specs/ROADMAP_PEDESTAL.md).
 
 For detailed implementation status, see [`specs/README.md`](specs/README.md). The
 optimization roadmap and its decision record are in
@@ -206,8 +209,8 @@ install `clj-kondo` and expose it on `PATH` or through `CLJ_KONDO_BIN`. Delibera
 invalid conformance fixtures are excluded, while both bootstrap cores, examples,
 algorithm benchmarks, and the JVM oracle are checked with warnings treated as errors.
 
-The executable compatibility matrix currently contains 542 cases across levels A–E:
-407 active, 42 expected failures, and 93 pending. Counts are verified by
+The executable compatibility matrix currently contains 546 cases across levels A–E:
+413 active, 41 expected failures, and 92 pending. Counts are verified by
 `make compatibility`. Levels D
 and E now
 include executable pure-library and standalone-application slices in addition to
@@ -220,8 +223,8 @@ offline without a JVM, checks fixture integrity, and writes reports to
 
 Reader syntax progress uses a separate frozen Clojure 1.12.5 denominator, so missing
 syntax cannot disappear merely because no fixture exists. The initial catalog has 46
-capabilities and 129 applicable normal/boundary/error scenarios: 46.51% have active
-native evidence and 28.68% have strict equal-JVM evidence.
+capabilities and 129 applicable normal/boundary/error scenarios: 48.84% have active
+native evidence and 29.46% have strict equal-JVM evidence.
 
 ```bash
 make reader-syntax-coverage
@@ -285,20 +288,99 @@ reports **NOT PROMOTED**. This comparison does not replace the Native × JVM ref
 
 ## Project layout
 
+The repository is a Cargo workspace. Rust crates live in `src/compiler/`, compiled
+Clojure namespaces in `src/stdlib/`, and every other top-level directory supports
+verification, measurement, or documentation.
+
+```text
+clojure-compiler/
+├── src/
+│   ├── compiler/        Rust workspace crates: reader → analyzer → IR → codegen → CLI
+│   └── stdlib/          Native Clojure namespaces (cljn.*, clojure.edn)
+├── tests/
+│   ├── conformance/     Executable A–E compatibility matrix and JVM oracle
+│   ├── differential/    Native × JVM differential comparisons
+│   ├── upstream/        Pinned, unchanged upstream sources (Pedestal)
+│   └── scripts/         Tests and fixtures for the repository scripts
+├── benchmarks/          Cracking, Cormen, Exercism, and HTTP suites, plus result reports
+├── examples/            Small Clojure programs used in guides and smoke tests
+├── specs/               Specifications, plans, risk register, and ADRs
+├── docs/                User guides, audited snapshot, and project website
+├── scripts/             Quality, coverage, conformance, and benchmark automation
+├── config/              Coverage and Rust file-size baselines used by the gates
+├── .github/             CI workflow, Dependabot, and pull request template
+├── .githooks/           pre-commit and pre-push hooks
+├── Makefile             Single entry point for build, quality, tests, and benchmarks
+└── Cargo.toml           Workspace members and shared dependencies
+```
+
+### Compiler crates (`src/compiler/`)
+
+Listed in pipeline order. Component contracts are indexed by
+[`docs/architecture.md`](docs/architecture.md) and
+[`specs/COMPILER_PIPELINE.md`](specs/COMPILER_PIPELINE.md).
+
+| Crate | Responsibility |
+| --- | --- |
+| `clojure-span` | UTF-8 source storage, byte spans, and display locations |
+| `clojure-diagnostics` | Stable diagnostic codes and deterministic rendering |
+| `clojure-syntax` | Spanned reader forms and metadata representation |
+| `clojure-reader` | Tokenization, reader macros, syntax quote, and form parsing |
+| `clojure-value` | Bootstrap-interpreter values |
+| `clojure-interp` | Bootstrap interpreter used by `eval`, `run`, and macro infrastructure |
+| `clojure-analyzer` | Macro expansion, lexical resolution, closures, `recur`, records, protocols, and transient analysis |
+| `clojure-ir` | Optional verified scalar optimization IR (`--ir-opt safe`) |
+| `clojure-codegen` | Cranelift lowering, GC frames, and object emission; the embedded C runtime lives in `runtime/` |
+| `clojure-native-cli` | `read`, `eval`, `run`, and `build` commands; embeds the compiled `clojure.core` subset (`src/core_compiled.clj`) |
+| `clojure-test-support` | Conformance runner, fixture schema, oracle, checksums, and reports |
+
+### Native Clojure namespaces (`src/stdlib/`)
+
+| Path | Contents |
+| --- | --- |
+| `cljn/io.clj`, `cljn/process.clj` | Native I/O and process context |
+| `cljn/http/` | HTTP request and response model |
+| `cljn/pedestal/` | Pedestal-compatible routing, interceptor chain, service, and connector |
+| `clojure/edn.clj` | Supported `clojure.edn` subset |
+
+### Tests, benchmarks, and examples
+
 | Path | Purpose |
 | --- | --- |
-| [`Makefile`](Makefile) | Build, quality, tests, compatibility, benchmarks, and Linux installation |
-| `src/compiler/clojure-reader` | Reader and parser |
-| `src/compiler/clojure-interp` | Bootstrap interpreter |
-| `src/compiler/clojure-analyzer` | Analysis, macro expansion, closures, records, and protocols |
-| `src/compiler/clojure-ir` | Optional verified scalar optimization IR |
-| `src/compiler/clojure-codegen` | Cranelift code generation and embedded C runtime |
-| `src/compiler/clojure-native-cli` | `read`, `eval`, `run`, and `build` commands |
-| `src/compiler/clojure-test-support` | Conformance runner, schema, oracle, and reports |
-| [`tests/conformance`](tests/conformance) | Executable A–E compatibility fixtures |
+| [`tests/conformance`](specs/conformance/README.md) | Fixtures for levels A (syntax) through E (ecosystem), checksums, and the optional Clojure/JVM oracle |
+| `tests/differential/pedestal` | Native × JVM comparison of the Pedestal interceptor chain |
+| [`tests/upstream/pedestal`](tests/upstream/pedestal/0.8.2-beta-10/README.md) | Pinned upstream Pedestal corpus and reproducible native blockers |
+| `tests/scripts` | Tests and fixtures for the scripts in `scripts/` |
+| [`benchmarks`](benchmarks/README.md) | Performance catalog, methodology, chart renderers, and published results |
 | `examples` | Clojure examples and performance workloads |
-| `specs` | Language scope, runtime model, plans, risks, and ADRs |
-| [`docs`](docs/README.md) | Documentation index, audited snapshot, website, usage, overview, and architecture guides |
+
+Rust unit and integration tests stay next to their crate, under
+`src/compiler/<crate>/tests/`.
+
+### Documentation and specifications
+
+| Path | Purpose |
+| --- | --- |
+| [`docs/`](docs/README.md) | Overview, usage, architecture, audited snapshot, and website (`index.html`) |
+| [`specs/`](specs/README.md) | Language and library scope, runtime and memory model, plans, and risk register |
+| [`specs/adr/`](specs/adr) | Architecture decision records |
+| [`specs/conformance/`](specs/conformance/README.md) | Compatibility contract and reader-syntax coverage catalog |
+| [`CHANGELOG.md`](CHANGELOG.md) | Unreleased work and release history |
+| [`specs/ROADMAP_PEDESTAL.md`](specs/ROADMAP_PEDESTAL.md) | Pedestal native connector roadmap |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Contribution workflow |
+
+### Tooling and contributor automation
+
+| Path | Purpose |
+| --- | --- |
+| [`Makefile`](Makefile) | Build, quality, tests, compatibility, benchmarks, and Linux installation (`make help`) |
+| `scripts/` | Lint, coverage, documentation, file-hygiene, conformance, and benchmark-page scripts called by `make` |
+| `config/` | Coverage and Rust file-size baselines enforced by the quality gates |
+| `.github/`, `.githooks/` | CI workflow, Dependabot, pull request template, and local Git hooks |
+| [`AGENTS.md`](AGENTS.md), `.claude/`, `.agents/`, `.cursor/` | Instructions, rules, and skills for AI contributors |
+
+`target/`, `books/`, and `osaca-analysis/` are local, Git-ignored directories and are not
+part of the published tree.
 
 ## Known limitations
 

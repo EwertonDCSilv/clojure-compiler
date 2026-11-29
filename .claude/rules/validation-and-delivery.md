@@ -6,7 +6,7 @@ paths:
 # Validation and delivery
 
 Follow [AGENTS.md](../../AGENTS.md), [CONTRIBUTING](../../CONTRIBUTING.md), and
-[Tidy First](../../specs/TIDY_FIRST.md). The Makefile and versioned configurations
+[Tidy First](../skills/tidy-first/references/TIDY_FIRST.md). The Makefile and versioned configurations
 define the executable gates.
 
 - Classify work before editing. New compiler/runtime capability follows the issue,

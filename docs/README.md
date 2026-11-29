@@ -4,7 +4,7 @@ Este diretório reúne os guias correntes do `clojure-compiler` e a página publ
 GitHub Pages. O repositório se chama `clojure-compiler`; o executável produzido se chama
 `clojure-native`.
 
-> Snapshot documentado: [Reader #11](https://github.com/EwertonDCSilv/clojure-compiler/issues/11), based on `446ae3a`
+> Snapshot documentado: [Reader #13](https://github.com/EwertonDCSilv/clojure-compiler/issues/13), based on `f7bcf0e`
 > em 2026-11-28. Consulte [SNAPSHOT.md](SNAPSHOT.md) para distinguir o HEAD auditado do
 > commit do compilador medido.
 
@@ -22,6 +22,7 @@ GitHub Pages. O repositório se chama `clojure-compiler`; o executável produzid
 | [IR opcional de otimização](../specs/OPTIMIZATION_IR_SPEC.md) | implementação parcial, gates e política de não regressão Cormen |
 | [Valores, roots e ABI internos](../specs/adr/0015-internal-value-root-and-abi-specialization.md) | implementação experimental isolada de unboxing, compactação de roots e chamadas diretas especializadas |
 | [Reader context](../specs/READER_CONTEXT_SPEC.md) | immutable resolution API, auto-keywords and syntax-quote integration |
+| [Regex reader](../specs/REGEX_READER_SPEC.md) | opaque pattern data, lexical behavior and planned engine boundary |
 | [Conformidade](../specs/conformance/README.md) | contrato executável da matriz A–E |
 | [Benchmarks](../benchmarks/README.md) | 98 cargas de comparação de desempenho Native × JVM |
 

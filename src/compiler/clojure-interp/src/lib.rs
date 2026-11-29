@@ -214,13 +214,6 @@ impl Interp {
 
     fn eval(&mut self, form: &SForm, env: &Option<Rc<Scope>>) -> E {
         match &form.node {
-            Form::Nil => Ok(Value::Nil),
-            Form::Bool(b) => Ok(Value::Bool(*b)),
-            Form::Int(n) => Ok(Value::Int(*n)),
-            Form::Float(x) => Ok(Value::Float(*x)),
-            Form::Char(c) => Ok(Value::Char(*c)),
-            Form::Str(s) => Ok(Value::str(s.as_str())),
-            Form::Keyword(n) => Ok(Value::keyword(n.clone())),
             Form::Symbol(n) => self.resolve(n, env, form.span),
             Form::Vector(items) => {
                 let mut v = Vec::with_capacity(items.len());
@@ -250,6 +243,7 @@ impl Interp {
             }
             Form::Meta { form, .. } => self.eval(form, env),
             Form::List(items) => self.eval_list(items, env, form.span),
+            _ => Ok(form_to_value(form)),
         }
     }
 
@@ -855,6 +849,7 @@ pub fn form_to_value(f: &SForm) -> Value {
         Form::Float(x) => Value::Float(*x),
         Form::Char(c) => Value::Char(*c),
         Form::Str(s) => Value::str(s.as_str()),
+        Form::Regex(pattern) => Value::Regex(pattern.clone()),
         Form::Symbol(n) => Value::symbol(n.clone()),
         Form::Keyword(n) => Value::keyword(n.clone()),
         Form::List(items) => Value::List(List::from_vec(items.iter().map(form_to_value).collect())),

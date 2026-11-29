@@ -2,7 +2,7 @@
 
 [Documentation index](README.md) · [Overview](overview.md) ·
 [Usage](usage.md) · [Specifications](../specs/README.md) ·
-[Documentation style](../specs/DOCUMENTATION_STYLE.md)
+[Documentation style](../.claude/skills/compiler-documentation/references/DOCUMENTATION_STYLE.md)
 
 `clojure-compiler` is a Cargo workspace whose delivered executable is named
 `clojure-native`. This page is an index of component boundaries and executable
@@ -151,7 +151,7 @@ make all
 Normative behavior and planned work remain in the
 [specifications](../specs/README.md). Documentation policy, templates, and
 critical contract markers are defined in
-[`DOCUMENTATION_STYLE.md`](../specs/DOCUMENTATION_STYLE.md).
+[`DOCUMENTATION_STYLE.md`](../.claude/skills/compiler-documentation/references/DOCUMENTATION_STYLE.md).
 
 ## Protocol expansion and Pedestal
 
@@ -160,4 +160,4 @@ analysis, retaining target/method spans. Literal nil uses existing dispatch key 
 a record named `Nil` keeps its nominal key. No runtime ABI change is needed.
 The pinned original Pedestal protocol source exercises this path in normal and
 GC-stress execution; namespace-qualified protocol identity and the remaining upstream
-connector are planned in [the roadmap](../ROADMAP_PEDESTAL.md).
+connector are planned in [the roadmap](../specs/ROADMAP_PEDESTAL.md).

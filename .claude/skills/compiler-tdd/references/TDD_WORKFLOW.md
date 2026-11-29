@@ -52,7 +52,7 @@ After Green:
 
 - remove duplication and improve names or structure without widening scope;
 - update comments and docstrings according to
-  [`DOCUMENTATION_STYLE.md`](DOCUMENTATION_STYLE.md);
+  [`DOCUMENTATION_STYLE.md`](../../compiler-documentation/references/DOCUMENTATION_STYLE.md);
 - record non-obvious invariants with the required contract markers;
 - rerun focused and neighboring tests after each meaningful refactor;
 - keep public APIs private unless architecture, rather than test convenience, requires
@@ -84,8 +84,8 @@ explicitly updates their pinned version or expected bytes.
 
 ## Determinism and test placement
 
-Follow [`TESTING_STRATEGY.md`](TESTING_STRATEGY.md) and
-[ADR-0011](adr/0011-rust-crate-unit-testing-strategy.md):
+Follow [`TESTING_STRATEGY.md`](../../../../specs/TESTING_STRATEGY.md) and
+[ADR-0011](../../../../specs/adr/0011-rust-crate-unit-testing-strategy.md):
 
 - private pure logic stays in module unit tests;
 - cross-crate contracts use crate integration tests;

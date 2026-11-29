@@ -43,7 +43,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | Tagged literals `#inst` `#uuid` | | ✅ | | infra de data readers pós-MVP |
 | Tagged literals custom `#foo/bar` | | ✅ | | |
 | Anon fn `#(...)` `%` `%1` `%&` | ✅ | | | desugar p/ `fn` |
-| Regex `#"..."` | | ✅ | | precisa de engine regex (crate) |
+| Regex `#"..."` | | ✅ | | Lexical reader support delivered in #13; native matching and closed-pattern validation remain planned ([contract](REGEX_READER_SPEC.md)) |
 | Discard `#_` | ✅ | | | |
 | Namespaced map `#:ns{...}` | | ✅ | | |
 | Deref `@` | ✅ | | | desugar p/ `(deref x)` |

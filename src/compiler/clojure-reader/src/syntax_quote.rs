@@ -98,7 +98,7 @@ impl Reader<'_> {
                 let metadata = self.syntax_quote(&meta)?;
                 Ok(call(span, "with-meta", vec![expanded, metadata]))
             }
-            Form::Nil | Form::Bool(_) => Ok(quoted(form.clone())),
+            Form::Nil | Form::Bool(_) | Form::Regex(_) => Ok(quoted(form.clone())),
             _ => Ok(form.clone()),
         }
     }

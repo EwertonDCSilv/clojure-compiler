@@ -92,7 +92,7 @@ slice must demonstrate that with tests, rather than assume it from this inventor
 
 Review must accept this superseding direction before code changes the P2/P3
 compatibility contract. Corpus checks and native blocker evidence are deliverables of
-#198; full upstream HTTP remains planned in [the roadmap](../../ROADMAP_PEDESTAL.md).
+#198; full upstream HTTP remains planned in [the roadmap](../ROADMAP_PEDESTAL.md).
 
 Design references consulted: Cooper and Torczon, *Engineering a Compiler*, second
 edition, §2.4.3 (finite monotone worklist exploration) and §6.3 (scoped name identity).

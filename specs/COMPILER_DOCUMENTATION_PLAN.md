@@ -47,7 +47,7 @@ counts below do not describe the current workspace.
   documentation and source comments are standardized in English.
 
 Detailed templates and review criteria live in
-[`DOCUMENTATION_STYLE.md`](DOCUMENTATION_STYLE.md).
+[`DOCUMENTATION_STYLE.md`](../.claude/skills/compiler-documentation/references/DOCUMENTATION_STYLE.md).
 
 ## Delivery stages
 

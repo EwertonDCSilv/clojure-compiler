@@ -9,7 +9,7 @@ Este diretório registra a arquitetura, o escopo e as decisões do compilador na
 nome do produto e do binário é `clojure-native`; o repositório se chama
 `clojure-compiler`.
 
-> Snapshot documentado: [Reader #11](https://github.com/EwertonDCSilv/clojure-compiler/issues/11), based on `446ae3a`
+> Snapshot documentado: [Reader #13](https://github.com/EwertonDCSilv/clojure-compiler/issues/13), based on `f7bcf0e`
 > em 2026-11-28. A política e o benchmark de referência estão em
 > [`docs/SNAPSHOT.md`](../docs/SNAPSHOT.md).
 
@@ -61,7 +61,7 @@ arquivo.
 Native HTTP is implemented through `cljn.pedestal.*`. Issue #196 additionally
 compiles the unchanged upstream `io.pedestal.service.protocols` source and executes
 its nil extension normally and under GC stress. Full original Pedestal and native
-connector integration remain **Planned** in [the roadmap](../ROADMAP_PEDESTAL.md).
+connector integration remain **Planned** in [the roadmap](ROADMAP_PEDESTAL.md).
 
 The [2026-11-28 native comparison](../benchmarks/cormen/results/issue-196/README.md)
 records 30 Cormen cases, seven alternating pairs and 420 matching samples for
@@ -111,9 +111,9 @@ Ordem sugerida:
     `assoc` persistente e `nth` genérico.
 13. [NATIVE_INTEROP.md](NATIVE_INTEROP.md) — FFI em ABI C.
 14. [TESTING_STRATEGY.md](TESTING_STRATEGY.md) — testes, cobertura e oracle manual.
-15. [TDD_WORKFLOW.md](TDD_WORKFLOW.md) — evolução Red–Green–Refactor e contratos de
+15. [TDD_WORKFLOW.md](../.claude/skills/compiler-tdd/references/TDD_WORKFLOW.md) — evolução Red–Green–Refactor e contratos de
     regressão.
-16. [TIDY_FIRST.md](TIDY_FIRST.md) — separação de mudanças estruturais e
+16. [TIDY_FIRST.md](../.claude/skills/tidy-first/references/TIDY_FIRST.md) — separação de mudanças estruturais e
     comportamentais para agentes de IA.
 17. [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) — fases incrementais.
 18. [RISK_REGISTER.md](RISK_REGISTER.md) — riscos e mitigações.
@@ -123,7 +123,9 @@ Ordem sugerida:
 Documentos operacionais:
 
 - [../docs/README.md](../docs/README.md) — índice dos guias correntes.
-- [../ROADMAP_PEDESTAL.md](../ROADMAP_PEDESTAL.md) — original Pedestal to native HTTP.
+- [ROADMAP_PEDESTAL.md](ROADMAP_PEDESTAL.md) — original Pedestal to native HTTP.
+- [start_spec.md](start_spec.md) — enunciado original do projeto, citado como
+  `start_spec §N` nas especificações e ADRs.
 - [../docs/usage.md](../docs/usage.md) — CLI, Makefile, instalação e gates.
 - [conformance/README.md](conformance/README.md) — suíte executável A–E.
 - [conformance/READER_SYNTAX_COVERAGE.md](conformance/READER_SYNTAX_COVERAGE.md) —

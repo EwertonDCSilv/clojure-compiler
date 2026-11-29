@@ -10,8 +10,8 @@
 use clojure_test_support::update_checksums;
 use std::fs;
 use std::path::{Path, PathBuf};
-#[path = "generate_suite/syntax_quote.rs"]
-mod syntax_quote;
+#[path = "generate_suite/reader_macros.rs"]
+mod reader_macros;
 
 #[derive(Clone, Copy)]
 enum Expected {
@@ -1494,7 +1494,6 @@ fn level_a_b_c_core_cases() -> Vec<Fixture> {
             "(fn* [%1 %2] (+ %1 %2))\n",
             "Implemented with deterministic argument names; JVM-generated names are intentionally not compared.",
         ),
-        reader_xfail("reader-macros", "regex", "#\"a+\"\n", "#\"a+\"\n", "specs/LANGUAGE_SCOPE.md#reader"),
         reader_xfail("reader-macros", "reader-conditional", "#?(:cljn 1 :clj 2)\n", "1\n", "specs/LANGUAGE_SCOPE.md#reader"),
         reader_expected_diff("metadata", "keyword", "^:private value\n", "^:private value\n"),
         reader_expected_diff("metadata", "symbol", "^String value\n", "^String value\n"),
@@ -2671,7 +2670,7 @@ fn level_e_cases() -> Vec<Fixture> {
 }
 
 fn fixtures() -> Vec<Fixture> {
-    let mut cases = syntax_quote::append_to(level_a_b_c_core_cases());
+    let mut cases = reader_macros::append_to(level_a_b_c_core_cases());
     cases.extend(level_b_stdout_baseline_cases());
     cases.extend(level_b_io_prerequisites_cases());
 

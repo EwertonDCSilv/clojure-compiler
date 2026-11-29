@@ -40,7 +40,7 @@ arquiteturais ficam em [`specs/`](specs/README.md).
 | [Reader context API](specs/READER_CONTEXT_SPEC.md) | Immutable resolution snapshot, structural mode and planned syntax consumers |
 | [`specs/conformance/README.md`](specs/conformance/README.md) | Contrato executável de compatibilidade A–E |
 | [`specs/PEDESTAL_NATIVE_CONNECTOR_SPEC.md`](specs/PEDESTAL_NATIVE_CONNECTOR_SPEC.md) | Connector HTTP nativo planejado e subconjunto compatível com Pedestal |
-| [`ROADMAP_PEDESTAL.md`](ROADMAP_PEDESTAL.md) | Original Pedestal namespaces → native connector; delivered slice and planned work |
+| [`specs/ROADMAP_PEDESTAL.md`](specs/ROADMAP_PEDESTAL.md) | Original Pedestal namespaces → native connector; delivered slice and planned work |
 | [Pinned upstream corpus](tests/upstream/pedestal/0.8.2-beta-10/README.md) | Dependency lock, original sources and reproducible native blockers |
 | [`benchmarks/README.md`](benchmarks/README.md) | Catálogo e metodologia de 98 cargas de desempenho Native × JVM |
 
@@ -51,6 +51,9 @@ arquiteturais ficam em [`specs/`](specs/README.md).
 - [Syntax quote](specs/SYNTAX_QUOTE_SPEC.md) expands templates, unquote/splicing,
   metadata and scoped gensyms with explicit source resolution (#11). General native
   template execution still requires quote/core/macro support.
+- [Regex literals](specs/REGEX_READER_SPEC.md) retain typed opaque patterns and raw
+  escapes (#13). Bootstrap data preserves their identity; native matching and closed-
+  pattern validation remain planned.
 - Interpretador de bootstrap usado por `eval`, scripts e infraestrutura de macros.
 - Geração AOT com Cranelift para executáveis nativos autônomos.
 - Carregamento estático de fontes multi-arquivo com globais de topo qualificados por
@@ -89,7 +92,7 @@ arquiteturais ficam em [`specs/`](specs/README.md).
 - O namespace original `io.pedestal.service.protocols` do Pedestal compila e executa
   sua extensão para nil normalmente e sob GC stress. A aplicação upstream completa
   e sua integração com o connector nativo seguem no
-  [roadmap](ROADMAP_PEDESTAL.md).
+  [roadmap](specs/ROADMAP_PEDESTAL.md).
 
 O estado detalhado está em [`specs/README.md`](specs/README.md). O roteiro de otimização
 e sua decisão arquitetural estão em [`specs/optime.md`](specs/optime.md) e na
@@ -204,8 +207,8 @@ outras plataformas, instale `clj-kondo` e exponha o executável no `PATH` ou em
 dois cores de bootstrap, exemplos, benchmarks de algoritmos e o oracle JVM são
 verificados com warnings tratados como erro.
 
-A matriz executável de compatibilidade contém 542 casos nos níveis A–E:
-407 ativos, 42 falhas esperadas e 93 pendentes. As contagens são verificadas por
+A matriz executável de compatibilidade contém 546 casos nos níveis A–E:
+413 ativos, 41 falhas esperadas e 92 pendentes. As contagens são verificadas por
 `make compatibility`. Os níveis D e E
 agora incluem recortes executáveis de bibliotecas puras e aplicações autônomas, além de
 lacunas esperadas concretas e inventário de projetos, incluindo uma API HTTP Hello
@@ -217,8 +220,8 @@ offline e sem JVM, confere a integridade das fixtures e grava relatórios em
 
 O progresso da sintaxe do Reader usa um denominador separado e congelado do Clojure
 1.12.5, impedindo que uma sintaxe sem fixture desapareça do cálculo. O catálogo inicial
-possui 46 capacidades e 129 cenários aplicáveis de caso normal, limite e erro: 46,51%
-têm evidência nativa ativa e 28,68% têm igualdade estrita comprovada com a JVM.
+possui 46 capacidades e 129 cenários aplicáveis de caso normal, limite e erro: 48,84%
+têm evidência nativa ativa e 29,46% têm igualdade estrita comprovada com a JVM.
 
 ```bash
 make reader-syntax-coverage
@@ -281,20 +284,99 @@ ou regressão por caso/capítulo estatisticamente confirmados. Gate de promoçã
 
 ## Estrutura do projeto
 
-| Caminho | Responsabilidade |
+O repositório é um workspace Cargo. Os crates Rust ficam em `src/compiler/`, os
+namespaces Clojure compilados em `src/stdlib/`, e os demais diretórios de primeiro nível
+servem à verificação, à medição de desempenho ou à documentação.
+
+```text
+clojure-compiler/
+├── src/
+│   ├── compiler/        Crates Rust do workspace: reader → analyzer → IR → codegen → CLI
+│   └── stdlib/          Namespaces Clojure nativos (cljn.*, clojure.edn)
+├── tests/
+│   ├── conformance/     Matriz executável de compatibilidade A–E e oracle JVM
+│   ├── differential/    Comparações diferenciais Nativo × JVM
+│   ├── upstream/        Fontes upstream fixadas e sem alterações (Pedestal)
+│   └── scripts/         Testes e fixtures dos scripts do repositório
+├── benchmarks/          Suítes Cracking, Cormen, Exercism e HTTP, com relatórios de resultados
+├── examples/            Programas Clojure curtos usados nos guias e em smoke tests
+├── specs/               Especificações, planos, registro de riscos e ADRs
+├── docs/                Guias de uso, snapshot auditado e site do projeto
+├── scripts/             Automação de qualidade, cobertura, conformidade e benchmarks
+├── config/              Baselines de cobertura e de tamanho de arquivos Rust usadas nos gates
+├── .github/             Workflow de CI, Dependabot e template de pull request
+├── .githooks/           Hooks de pre-commit e pre-push
+├── Makefile             Ponto de entrada único para build, qualidade, testes e benchmarks
+└── Cargo.toml           Membros do workspace e dependências compartilhadas
+```
+
+### Crates do compilador (`src/compiler/`)
+
+Listados na ordem do pipeline. Os contratos de cada componente estão indexados em
+[`docs/architecture.md`](docs/architecture.md) e
+[`specs/COMPILER_PIPELINE.md`](specs/COMPILER_PIPELINE.md).
+
+| Crate | Responsabilidade |
 | --- | --- |
-| [`Makefile`](Makefile) | Build, qualidade, testes, compatibilidade, benchmarks e instalação Linux |
-| `src/compiler/clojure-reader` | Reader e parser |
-| `src/compiler/clojure-interp` | Interpretador de bootstrap |
-| `src/compiler/clojure-analyzer` | Análise, expansão de macros, closures, records e protocolos |
-| `src/compiler/clojure-ir` | IR escalar opcional com verificação |
-| `src/compiler/clojure-codegen` | Codegen Cranelift e runtime C embutido |
-| `src/compiler/clojure-native-cli` | Comandos `read`, `eval`, `run` e `build` |
-| `src/compiler/clojure-test-support` | Runner, schema, oracle e relatórios de conformidade |
-| [`tests/conformance`](tests/conformance) | Fixtures executáveis de compatibilidade A–E |
+| `clojure-span` | Armazenamento de fonte UTF-8, spans em bytes e posições de exibição |
+| `clojure-diagnostics` | Códigos de diagnóstico estáveis e renderização determinística |
+| `clojure-syntax` | Formas do reader com spans e representação de metadados |
+| `clojure-reader` | Tokenização, reader macros, syntax quote e parsing de formas |
+| `clojure-value` | Valores do interpretador de bootstrap |
+| `clojure-interp` | Interpretador de bootstrap usado por `eval`, `run` e pela infraestrutura de macros |
+| `clojure-analyzer` | Expansão de macros, resolução léxica, closures, `recur`, records, protocolos e análise de transients |
+| `clojure-ir` | IR escalar opcional com verificação (`--ir-opt safe`) |
+| `clojure-codegen` | Lowering Cranelift, frames de GC e emissão de objeto; o runtime C embutido fica em `runtime/` |
+| `clojure-native-cli` | Comandos `read`, `eval`, `run` e `build`; embute o subconjunto compilado de `clojure.core` (`src/core_compiled.clj`) |
+| `clojure-test-support` | Runner de conformidade, schema de fixtures, oracle, checksums e relatórios |
+
+### Namespaces Clojure nativos (`src/stdlib/`)
+
+| Caminho | Conteúdo |
+| --- | --- |
+| `cljn/io.clj`, `cljn/process.clj` | I/O nativo e contexto de processo |
+| `cljn/http/` | Modelo de requisição e resposta HTTP |
+| `cljn/pedestal/` | Roteamento, cadeia de interceptors, serviço e conector compatíveis com Pedestal |
+| `clojure/edn.clj` | Subconjunto suportado de `clojure.edn` |
+
+### Testes, benchmarks e exemplos
+
+| Caminho | Finalidade |
+| --- | --- |
+| [`tests/conformance`](specs/conformance/README.md) | Fixtures dos níveis A (sintaxe) a E (ecossistema), checksums e oracle Clojure/JVM opcional |
+| `tests/differential/pedestal` | Comparação Nativo × JVM da cadeia de interceptors do Pedestal |
+| [`tests/upstream/pedestal`](tests/upstream/pedestal/0.8.2-beta-10/README.md) | Corpus upstream fixado do Pedestal e bloqueios nativos reproduzíveis |
+| `tests/scripts` | Testes e fixtures dos scripts de `scripts/` |
+| [`benchmarks`](benchmarks/README.md) | Catálogo de desempenho, metodologia, geradores de gráficos e resultados publicados |
 | `examples` | Exemplos Clojure e cargas de desempenho |
-| `specs` | Escopo, modelo de runtime, planos, riscos e ADRs |
-| [`docs`](docs/README.md) | Índice, snapshot auditado, site, guias de uso, visão geral e arquitetura |
+
+Os testes unitários e de integração em Rust ficam junto de cada crate, em
+`src/compiler/<crate>/tests/`.
+
+### Documentação e especificações
+
+| Caminho | Finalidade |
+| --- | --- |
+| [`docs/`](docs/README.md) | Visão geral, uso, arquitetura, snapshot auditado e site (`index.html`) |
+| [`specs/`](specs/README.md) | Escopo da linguagem e da biblioteca, modelo de runtime e memória, planos e registro de riscos |
+| [`specs/adr/`](specs/adr) | Registros de decisões arquiteturais (ADRs) |
+| [`specs/conformance/`](specs/conformance/README.md) | Contrato de compatibilidade e catálogo de cobertura da sintaxe do reader |
+| [`CHANGELOG.md`](CHANGELOG.md) | Trabalho não publicado e histórico de releases |
+| [`specs/ROADMAP_PEDESTAL.md`](specs/ROADMAP_PEDESTAL.md) | Roadmap do conector nativo Pedestal |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Fluxo de contribuição |
+
+### Ferramentas e automação para contribuidores
+
+| Caminho | Finalidade |
+| --- | --- |
+| [`Makefile`](Makefile) | Build, qualidade, testes, compatibilidade, benchmarks e instalação Linux (`make help`) |
+| `scripts/` | Scripts de lint, cobertura, documentação, higiene de arquivos, conformidade e página de benchmarks chamados pelo `make` |
+| `config/` | Baselines de cobertura e de tamanho de arquivos Rust aplicadas pelos gates de qualidade |
+| `.github/`, `.githooks/` | Workflow de CI, Dependabot, template de pull request e hooks Git locais |
+| [`AGENTS.md`](AGENTS.md), `.claude/`, `.agents/`, `.cursor/` | Instruções, regras e skills para contribuidores de IA |
+
+`target/`, `books/` e `osaca-analysis/` são diretórios locais, ignorados pelo Git, e não
+fazem parte da árvore publicada.
 
 ## Limitações conhecidas
 

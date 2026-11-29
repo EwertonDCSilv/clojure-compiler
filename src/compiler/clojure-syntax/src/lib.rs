@@ -8,6 +8,7 @@
 
 use clojure_span::Spanned;
 use std::fmt;
+use std::sync::Arc;
 
 /// A source-level form paired with its UTF-8 byte range.
 pub type SForm = Spanned<Form>;
@@ -83,6 +84,11 @@ pub enum Form {
     Char(char),
     /// An owned UTF-8 string literal after escape decoding.
     Str(String),
+    /// Opaque regex token interior, retaining backslashes and escaped quotes.
+    ///
+    /// The reader owns lexical framing; no engine validates or compiles the
+    /// pattern. Clones share literal identity without making forms non-Send.
+    Regex(Arc<str>),
     /// A symbol that may be namespace-qualified.
     Symbol(Name),
     /// A keyword that may be namespace-qualified.
@@ -124,6 +130,7 @@ impl Form {
             Form::Float(_) => "float",
             Form::Char(_) => "char",
             Form::Str(_) => "string",
+            Form::Regex(_) => "regex",
             Form::Symbol(_) => "symbol",
             Form::Keyword(_) => "keyword",
             Form::List(_) => "list",
@@ -163,6 +170,7 @@ impl fmt::Display for Form {
             }
             Form::Char(c) => write!(f, "\\{}", char_name(*c)),
             Form::Str(s) => write!(f, "\"{}\"", escape_str(s)),
+            Form::Regex(pattern) => write!(f, "#\"{pattern}\""),
             Form::Symbol(n) => write!(f, "{n}"),
             Form::Keyword(n) => write!(f, ":{n}"),
             Form::List(items) => write_seq(f, "(", items, ")"),

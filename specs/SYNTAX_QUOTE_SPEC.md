@@ -1,7 +1,7 @@
 # Syntax-quote reader expansion
 
 Tracking: [#11](https://github.com/EwertonDCSilv/clojure-compiler/issues/11),
-part of [Pedestal source compatibility](../ROADMAP_PEDESTAL.md).
+part of [Pedestal source compatibility](ROADMAP_PEDESTAL.md).
 Implementation: [syntax_quote.rs](../src/compiler/clojure-reader/src/syntax_quote.rs).
 
 ## Delivered contract
@@ -10,7 +10,7 @@ The reader expands backtick templates into spanned constructor forms. Nonempty
 lists use `clojure.core/seq` and `concat`; vectors, maps and sets additionally use
 `apply` with their respective constructor. Empty lists use `clojure.core/list`.
 Keywords, numbers, strings and characters are self-evaluating; nil, booleans and
-resolved symbols use `quote`. Generated operators are qualified in `clojure.core`.
+resolved symbols and opaque regex literals use `quote`. Generated operators are qualified in `clojure.core`.
 
 Unquote contributes its operand; collection splicing contributes a sequence to
 `concat`. A root splice reports E0026. Standalone `~x` and `~@xs` read as qualified

@@ -198,8 +198,10 @@ pub(crate) fn install(it: &mut Interp) {
     install_fn(it, "str", |a| {
         let mut s = String::new();
         for v in a {
-            if !matches!(v, Value::Nil) {
-                s.push_str(&print_str(v));
+            match v {
+                Value::Nil => {}
+                Value::Regex(pattern) => s.push_str(pattern),
+                _ => s.push_str(&print_str(v)),
             }
         }
         Ok(Value::str(s))

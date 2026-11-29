@@ -1,11 +1,11 @@
 id = "a.reader_macros.regex"
 level = "A"
 area = "syntax/reader-macros"
-status = "xfail"
-class = "unsupported"
+status = "active"
+class = "spec"
 target = "reader"
-oracle = "not-applicable"
+oracle = "equal"
 timeout_ms = 10000
 gc_stress = false
-reason = "The syntax is known but the current reader rejects it."
-tracking = "specs/LANGUAGE_SCOPE.md#reader"
+reason = "Opaque regex literals retain lexical pattern text."
+tracking = "specs/REGEX_READER_SPEC.md"

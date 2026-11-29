@@ -135,7 +135,7 @@ Legenda de dependência: "→ Fase N" = depende da fase N.
   protocol implementations, `deftype`, `reify`, hierarchies, caching and devirtualization.
 - Final acceptance requires oracle parity within the declared subset. The first
   unchanged upstream protocol namespace is delivered in #196; the remaining Pedestal
-  flow is tracked in [ROADMAP_PEDESTAL.md](../ROADMAP_PEDESTAL.md).
+  flow is tracked in [ROADMAP_PEDESTAL.md](ROADMAP_PEDESTAL.md).
 
 ---
 

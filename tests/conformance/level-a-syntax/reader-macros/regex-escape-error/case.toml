@@ -1,0 +1,11 @@
+id = "a.reader_macros.regex_escape_error"
+level = "A"
+area = "syntax/reader-macros"
+status = "active"
+class = "spec"
+target = "build-error"
+oracle = "not-applicable"
+timeout_ms = 10000
+gc_stress = false
+reason = "A trailing backslash cannot consume past end of source."
+tracking = "specs/REGEX_READER_SPEC.md"

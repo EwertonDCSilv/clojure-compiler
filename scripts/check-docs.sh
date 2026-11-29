@@ -22,8 +22,11 @@ for required_rule in \
   CLAUDE.md \
   .cursor/rules/compiler-documentation-and-tdd.mdc \
   .github/copilot-instructions.md \
-  specs/DOCUMENTATION_STYLE.md \
-  specs/TDD_WORKFLOW.md; do
+  .claude/rules/rust-code.md \
+  .claude/rules/clojure-code.md \
+  .claude/rules/c-code.md \
+  .claude/skills/compiler-documentation/references/DOCUMENTATION_STYLE.md \
+  .claude/skills/compiler-tdd/references/TDD_WORKFLOW.md; do
   if [[ ! -s "${required_rule}" ]]; then
     echo "missing AI contributor rule: ${required_rule}" >&2
     exit 1
@@ -40,7 +43,9 @@ for adapter in \
   fi
 done
 
-for policy in specs/DOCUMENTATION_STYLE.md specs/TDD_WORKFLOW.md; do
+for policy in \
+  .claude/skills/compiler-documentation/references/DOCUMENTATION_STYLE.md \
+  .claude/skills/compiler-tdd/references/TDD_WORKFLOW.md; do
   if ! grep -Fq "${policy}" AGENTS.md; then
     echo "AGENTS.md does not reference mandatory policy: ${policy}" >&2
     exit 1
