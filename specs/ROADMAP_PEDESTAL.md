@@ -19,14 +19,14 @@ Tracking: [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
 | --- | --- | --- | --- |
 | 1 | Compile unchanged `io.pedestal.service.protocols`; execute its nil extension offline, normally and under GC stress | [#196](https://github.com/EwertonDCSilv/clojure-compiler/issues/196), 8 SP | Merged in [PR #197](https://github.com/EwertonDCSilv/clojure-compiler/pull/197) |
 | 2 | Pin the selected upstream dependency graph, hashes and first-blocker report; accept a superseding ADR before changing P2/P3 compatibility contracts | [#198](https://github.com/EwertonDCSilv/clojure-compiler/issues/198), 8 SP | Corpus/audit implemented; ADR-0019 proposed for review |
-| 3 | Read required syntax with source spans and JVM differential evidence | #74 → #70 → #10/#11; #13 | #74/#70/#10/#11/#13 implemented/tested; all six selected entries read |
-| 4 | Compile user macros, destructuring and the core functions exercised by the corpus | Register one task per capability | Next: refine/register quote/core and local user-macro slices |
+| 3 | Read required syntax with source spans and JVM differential evidence | #74 → #70 → #10/#11; #13 | #74/#70/#10/#11 merged; #13 in [draft PR #209](https://github.com/EwertonDCSilv/clojure-compiler/pull/209); all six selected entries read |
+| 4 | Compile user macros, destructuring and the core functions exercised by the corpus | [#210](https://github.com/EwertonDCSilv/clojure-compiler/issues/210) → [#211](https://github.com/EwertonDCSilv/clojure-compiler/issues/211); [#212](https://github.com/EwertonDCSilv/clojure-compiler/issues/212) → [#213](https://github.com/EwertonDCSilv/clojure-compiler/issues/213); [#214](https://github.com/EwertonDCSilv/clojure-compiler/issues/214); [#215](https://github.com/EwertonDCSilv/clojure-compiler/issues/215) | #210 sequential destructuring implemented/tested; others registered |
 | 5 | Execute original interceptor namespaces with explicit native dependency contracts and differential chain tests | #42/#44/#45/#64; register implementation slices | Planned |
 | 6 | Compile original routing/connector namespaces; connect their protocol to native HTTP using Ring maps and native streams | Register adapter and integration tasks | Planned |
 | 7 | Pass real HTTP 200/404/405/500, timeout/disconnect, restart, shutdown and resource-leak contracts | #66 is delivered; register remaining hardening tasks | Planned |
 | 8 | Add bounded concurrent HTTP without losing GC, cancellation or backpressure guarantees | #58–#65; refine tasks above 8 SP | Planned |
 
-Current slice: #13 on `f7bcf0e`, 2026-11-28; 413 active cases pass. The starting
+Current slice: #210 on `feature/210-sequential-destructuring`, stacked on #13 (`bcb5134`), 2026-11-28; 549 cases: 415 active pass, 42 expected failures, 92 pending. The starting
 point above intentionally records the state before the first slice.
 
 ## Corpus and audit delivery (#198)
@@ -109,12 +109,39 @@ work remains separately tracked under step 3.
   required core functions and local user-macro expansion, coordinated with offline
   source-dependency loading. Reading the entry files does not close the language epic.
 
+## Step 4 tasks
+
+Registered 2026-11-28 as sub-issues of #8 with Roadmap estimates:
+
+| Issue | Capability | SP | Depends on |
+| --- | --- | --- | --- |
+| [#210](https://github.com/EwertonDCSilv/clojure-compiler/issues/210) | Sequential destructuring in `let`/`loop`/`fn`/`defn` | 5 | — |
+| [#211](https://github.com/EwertonDCSilv/clojure-compiler/issues/211) | Associative destructuring (`:keys`/`:strs`/`:as`/`:or`) | 5 | #210 |
+| [#212](https://github.com/EwertonDCSilv/clojure-compiler/issues/212) | Local `defmacro` expansion through the build-time interpreter | 8 | — |
+| [#213](https://github.com/EwertonDCSilv/clojure-compiler/issues/213) | User macros across namespaces | 5 | #212 |
+| [#214](https://github.com/EwertonDCSilv/clojure-compiler/issues/214) | Native symbols and quoted constant data | 8 | — |
+| [#215](https://github.com/EwertonDCSilv/clojure-compiler/issues/215) | Offline source-dependency loading for the pinned corpus | 5 | — |
+
+The five native-source entries destructure maps pervasively (for example
+`{:keys [request] :as context}`), define five `defmacro` forms, and map quoted
+symbols to protocol names in `io.pedestal.interceptor`.
+
+## Sequential destructuring (#210)
+
+- Vector patterns (positional, nested, `& rest`, `:as`) expand before analysis in
+  `let`, `loop`, `fn`, `defn` and `defn-` through primitives only, so user locals
+  cannot capture the generated calls. Destructured `loop` keeps its `recur` arity.
+- A CLI regression and four expansion unit tests failed first (the CLI with E0100
+  "def/defn só é permitido no nível de topo"); all pass, and the shared fixture
+  matches Clojure/JVM 1.12.5 with and without `CLJN_GC_STRESS=1`.
+- Malformed patterns report E0110 at the offending element (13 CLI cases); map
+  patterns report E0100 and remain tracked by an xfail case for #211.
+- Native `nth` does not index strings, and the bootstrap interpreter does not
+  destructure; both are explicit limits of this slice.
+
 ## Tasks to register before their implementation
 
-- Deterministic offline source-dependency loading (corpus/audit tracked in #198).
 - Protocol identity across namespaces and any required inline record methods.
-- User macros: local expansion, then expansion across namespaces.
-- Sequential destructuring, then map destructuring.
 - Required core/string/regex/queue operations, split by function family.
 - Native contracts for platform operations used by the pinned dependency graph.
 - Executable `core.async` subset; #64 currently plans compatibility rather than

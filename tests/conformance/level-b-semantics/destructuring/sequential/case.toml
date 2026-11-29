@@ -1,0 +1,11 @@
+id = "b.destructuring.sequential"
+level = "B"
+area = "semantics/destructuring"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Vector patterns in let, loop, fn, defn and defn- follow the Clojure 1.12.5 destructure grammar."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/210"

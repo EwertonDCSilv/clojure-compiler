@@ -45,6 +45,13 @@ tags.
 
 ### Added
 
+- Compile sequential destructuring in `let`, `loop`, `fn`, `defn` and `defn-`
+  (issue #210): positional, nested, `&` rest and `:as` vector patterns follow the
+  Clojure 1.12.5 `destructure` grammar and match the JVM under normal and GC-stress
+  execution. Malformed patterns report E0110 at the offending element; associative
+  patterns are rejected with E0100 until issue #211. Programs without patterns
+  expand unchanged.
+
 - Read regex literals as typed opaque patterns (issue #13), preserving raw escapes,
   Unicode, deterministic read-back and full-token EOF diagnostics. Preserve regex
   identity in bootstrap data and reject native execution explicitly. Defer closed-

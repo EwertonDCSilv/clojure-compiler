@@ -1,0 +1,11 @@
+id = "b.destructuring.associative"
+level = "B"
+area = "semantics/destructuring"
+status = "xfail"
+class = "unsupported"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "Associative destructuring is rejected with E0100 until issue 211 implements it."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/211"

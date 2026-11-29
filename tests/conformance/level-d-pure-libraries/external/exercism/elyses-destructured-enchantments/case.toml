@@ -7,5 +7,5 @@ target = "build-run"
 oracle = "equal"
 timeout_ms = 10000
 gc_stress = false
-reason = "Sequential destructuring in function parameters is unavailable."
+reason = "Sequential parameter destructuring compiles since issue 210; clojure.core list*, vec and flatten are unavailable."
 tracking = "specs/COMPATIBILITY_SPEC.md"
