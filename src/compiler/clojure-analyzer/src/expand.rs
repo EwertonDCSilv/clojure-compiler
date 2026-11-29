@@ -12,6 +12,7 @@
 //! dependency on it; destructuring is implemented only for the compiled pipeline.
 //! Generated symbols use a deterministic per-call counter.
 
+use crate::core_names::{builtin_name, names_form};
 use crate::destructure;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, SForm};
@@ -39,7 +40,7 @@ fn expand_protocol(form: &SForm) -> Option<Vec<SForm>> {
     let Form::List(items) = &form.node else {
         return None;
     };
-    if !matches!(items.first()?.node.strip_meta(), Form::Symbol(n) if n.ns.is_none() && n.name == "extend-protocol")
+    if !matches!(items.first()?.node.strip_meta(), Form::Symbol(n) if names_form(n, "extend-protocol"))
     {
         return None;
     }
@@ -94,12 +95,13 @@ impl Expander {
         match &f.node {
             Form::List(items) if !items.is_empty() => {
                 if let Form::Symbol(n) = items[0].node.strip_meta() {
-                    if n.ns.is_none() {
-                        if n.name == "quote" {
+                    // `clojure.core/when` (syntax-quote output) expands like `when`.
+                    if let Some(name) = builtin_name(n) {
+                        if name == "quote" {
                             return f; // Quoted data is an expansion boundary.
                         }
                         let args = items[1..].to_vec();
-                        if let Some(expanded) = self.try_expand(&n.name, &args, f.span) {
+                        if let Some(expanded) = self.try_expand(name, &args, f.span) {
                             return self.expand(expanded); // Reach a fixed point.
                         }
                     }

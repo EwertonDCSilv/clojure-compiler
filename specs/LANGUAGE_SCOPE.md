@@ -99,7 +99,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | `require` / alias `:as` | ✅ | | | |
 | `refer` / `:refer [..]` / `:refer :all` | ✅ | | | `:all` suportado mas desencorajado |
 | `use` | | ✅ | | tratado como `require :refer :all` |
-| Resolução de símbolos | ✅ | | | ver COMPILER_PIPELINE |
+| Resolução de símbolos | ✅ | | | ver COMPILER_PIPELINE; `clojure.core/x` resolves like `x` for primitives, forms and core macros (#218) |
 | Vars privadas (`^:private`/`defn-`) | ✅ | | | |
 | Carregamento de módulos multi-arquivo | ✅ | | | grafo de dependências (Fase 9) |
 | Compilação separada / incremental | | ✅ | | cache por unidade |

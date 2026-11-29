@@ -4,6 +4,7 @@
 //! module rather than split further across private-field boundaries.
 
 use crate::ast::*;
+use crate::core_names::is_core;
 use crate::destructure;
 use crate::primitives::*;
 use crate::top_level::*;
@@ -170,9 +171,9 @@ impl<'a> Analyzer<'a> {
         name: &str,
         span: Span,
     ) -> Result<Ast, Diagnostic> {
-        // Unqualified names may be locals or dynamic Vars; qualified names never are.
-        if ns.is_none() {
-            if let Some(ast) = self.resolve(name) {
+        // Unqualified names may be locals; they and `clojure.core/` names may be dynamic Vars.
+        if ns.is_none() || is_core(ns.as_deref()) {
+            if let Some(ast) = ns.is_none().then(|| self.resolve(name)).flatten() {
                 return Ok(ast);
             }
             if let Some(id) = dyn_var_id(name) {
@@ -190,7 +191,7 @@ impl<'a> Analyzer<'a> {
             }
             return Ok(Ast::FnRef(sym));
         }
-        if ns.is_some() {
+        if ns.is_some() && !(is_core(ns.as_deref()) && prim_of(name).is_some()) {
             return Err(unsupported(
                 format!("referência qualificada não resolvida: {name}"),
                 span,
@@ -271,7 +272,7 @@ impl<'a> Analyzer<'a> {
         };
         // A qualified operator (`alias/fn`) is never a special form; resolve it
         // per-namespace (ADR-0013).
-        if op.ns.is_some() {
+        if op.ns.is_some() && !is_core(op.ns.as_deref()) {
             return self.resolve_call(op.ns.as_deref(), &op.name, args, span);
         }
         match op.name.as_str() {
@@ -348,7 +349,7 @@ impl<'a> Analyzer<'a> {
             }
             "quote" => Err(unsupported("quote ainda não é compilável", span)),
             "def" | "defn" | "defn-" => Err(destructure::definition_error(args, span)),
-            name => self.resolve_call(None, name, args, span),
+            name => self.resolve_call(op.ns.as_deref(), name, args, span),
         }
     }
 
@@ -401,7 +402,7 @@ impl<'a> Analyzer<'a> {
         args: &[SForm],
         span: Span,
     ) -> Result<Ast, Diagnostic> {
-        if ns.is_none() {
+        if ns.is_none() || is_core(ns) {
             if let Some(prim) = prim_of(name) {
                 check_prim_arity(prim, args.len(), span)?;
                 let a = self.analyze_seq(args)?;
@@ -410,7 +411,7 @@ impl<'a> Analyzer<'a> {
                     args: a,
                 });
             }
-            if let Some(ast) = self.resolve(name) {
+            if let Some(ast) = ns.is_none().then(|| self.resolve(name)).flatten() {
                 // A local or capture in operator position requires indirect call.
                 let a = self.analyze_seq(args)?;
                 return Ok(Ast::CallValue {

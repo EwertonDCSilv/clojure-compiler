@@ -59,8 +59,11 @@ constructor arguments and side effects in splices. The source-order conformance 
 is explicitly `expected-diff`; it is not strict structural or evaluation-order parity.
 
 Reader expansion does not implement general native `quote`, user macro execution,
-`seq`, variadic `concat` or missing qualified core functions. General collection and
-symbol templates can therefore read successfully and still fail native compilation.
+`seq` or variadic `concat`. Since issue #218 the compiled pipeline resolves
+`clojure.core/`-qualified primitives, built-in forms, core macros and definition
+forms like their unqualified spelling; core functions absent from the native subset
+still fail. General collection and symbol templates can therefore read successfully
+and still fail native compilation.
 Numeric/keyword templates and direct numeric unquote have native execution and
 GC-stress coverage. A core identity entry is not a claim that its function executes.
 

@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 554 cases in
-  the A–E matrix and 420 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 555 cases in
+  the A–E matrix and 421 active implemented behaviors (previously 528 and 385).
   Layout, feature copy, translations and the version note are unchanged.
 
 - Add mandatory Rust, Clojure, and C code-quality rules for every AI agent under
@@ -52,6 +52,12 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Resolve `clojure.core/`-qualified names in the compiled pipeline (issue #218):
+  primitives in call and value position, dynamic Vars, built-in forms, core macros,
+  destructuring forms and top-level definition forms compile like their unqualified
+  spelling, as syntax quote emits them. Qualified names ignore same-named locals and
+  user definitions; other namespaces and unknown core names keep their errors.
 
 - Compile associative destructuring (issue #211): `:keys`, `:strs`, namespaced
   `:x/keys`, explicit `binding key` entries, `:as` and `:or` in `let`, `loop`, `fn`,

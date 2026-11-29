@@ -60,7 +60,10 @@ The analyzer first expands the implemented core macro set:
 when  when-not  if-not  cond  and  or  ->  ->>
 ```
 
-Expansion produces special forms before semantic analysis. `and` and `or`
+Expansion produces special forms before semantic analysis. A `clojure.core/`-qualified
+head (`clojure.core/when`, `clojure.core/let`, as syntax quote emits) expands and
+analyzes like its unqualified spelling; qualified names never resolve to locals or
+to same-named user definitions (issue #218). `and` and `or`
 preserve short-circuiting and single evaluation. Vector and map binding patterns in
 `let`, `loop`, `fn`, `defn` and `defn-` are rewritten into simple bindings with
 `nth`, `rest`, `empty?` and `get` (issues #210/#211); malformed patterns stay
