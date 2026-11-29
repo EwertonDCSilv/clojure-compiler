@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 557 cases in
-  the A–E matrix and 425 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 559 cases in
+  the A–E matrix and 427 active implemented behaviors (previously 528 and 385).
   Layout, feature copy, translations and the version note are unchanged.
 
 - Add mandatory Rust, Clojure, and C code-quality rules for every AI agent under
@@ -57,6 +57,13 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Expand user macros across namespaces (issue #213): a namespace calls the public
+  macros of the namespaces it requires through an alias, the full name, `:refer` or
+  `:refer :all`/`:use`, and each macro runs in the interpreter of its defining
+  namespace with that namespace's helpers. Calls before a `defmacro` report E0134 and
+  calls to another namespace's private macro report E0135. The JVM conformance
+  oracle now adds the case directory to the classpath, so multi-file cases compare.
 
 - Expand same-namespace user macros at build time (issue #212, ADR-0004): `defmacro`
   with docstrings, attribute maps, multiple arities, `&form` and `&env` (`nil`) is

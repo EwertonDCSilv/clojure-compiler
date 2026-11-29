@@ -106,10 +106,16 @@ pub fn run_oracle(options: &OracleOptions) -> Result<VerifyReport, String> {
         let temporary = TempDir::new().map_err(|error| error.to_string())?;
         let work_directory = temporary.path().join("work");
         prepare_work_directory(&case, &work_directory)?;
+        // The case directory is a source root, as for the native build, so
+        // multi-file cases can require namespaces stored beside `input.clj`.
+        let classpath = std::env::join_paths(
+            std::env::split_paths(&options.classpath).chain([case.directory.clone()]),
+        )
+        .map_err(|error| error.to_string())?;
         let mut command = Command::new(&options.java);
         command
             .arg("-cp")
-            .arg(&options.classpath)
+            .arg(&classpath)
             .arg("clojure.main")
             .arg(&options.helper)
             .arg(oracle_mode)

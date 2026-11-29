@@ -76,9 +76,10 @@ fn defmacro_parsing_accepts_docstrings_attribute_maps_and_arities() {
         "(clojure.core/defmacro m [x] x)",
     ] {
         let forms = read(source);
-        let (name, methods) = parse_defmacro(&forms[0]).expect(source);
-        assert_eq!(name, "m");
-        assert!(!methods.is_empty(), "{source}");
+        let definition = parse_defmacro(&forms[0]).expect(source);
+        assert_eq!(definition.name, "m");
+        assert!(!definition.methods.is_empty(), "{source}");
+        assert!(!definition.private, "{source}");
     }
     for source in [
         "(defmacro)",
@@ -88,11 +89,8 @@ fn defmacro_parsing_accepts_docstrings_attribute_maps_and_arities() {
         "(defmacro m ([x] x) 1)",
     ] {
         let forms = read(source);
-        assert_eq!(
-            parse_defmacro(&forms[0]).unwrap_err().code,
-            "E0133",
-            "{source}"
-        );
+        let code = parse_defmacro(&forms[0]).err().map(|error| error.code);
+        assert_eq!(code, Some("E0133"), "{source}");
     }
 }
 

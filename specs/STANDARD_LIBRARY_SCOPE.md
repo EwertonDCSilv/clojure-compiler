@@ -26,7 +26,7 @@ entra hoje em `clojure-native build` do alvo de compatibilidade.
 | Coleções | `get` (arities 2 and 3 with not-found, issue #211), `nth`, `assoc`, `dissoc`, `contains?`, `keys`, `vals`, `conj`, `transient`, `persistent!`, `conj!`, `assoc!`, `dissoc!` |
 | Strings/IO | `str`, `print`, `println` |
 | Funções | closures, aridades múltiplas/variádicas e `apply` |
-| Macros conhecidas | `when`, `when-not`, `if-not`, `cond`, `and`, `or`, `->`, `->>`; same-namespace user `defmacro` (#212) |
+| Macros conhecidas | `when`, `when-not`, `if-not`, `cond`, `and`, `or`, `->`, `->>`; user `defmacro` in the same namespace (#212) and across required namespaces (#213) |
 | Tipos/dispatch | `defrecord`, `defprotocol`, `extend-type`, `extend-protocol`, `defmulti`, `defmethod` |
 
 Isso não implica todas as aridades e coerções de Clojure/JVM. O contrato exato é dado

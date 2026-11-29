@@ -77,7 +77,12 @@ gets its own bootstrap interpreter, which evaluates the macros as functions of
 Calls are expanded to a fixed point (at most 256 nested expansions, E0131),
 `quote` is not traversed, and results are converted back to forms with the call's
 span (functions are rejected with E0132). `defmacro` forms are removed from the
-compiled program. **Planned:** cross-namespace expansion (#213) and a non-nil `&env`.
+compiled program. Since issue #213 a namespace can call the public macros of the
+namespaces it requires, through an alias, the full name (as syntax quote emits),
+`:refer` or `:refer :all`/`:use`; each macro runs in the interpreter of its defining
+namespace. Calls before a `defmacro` report E0134 and calls to another namespace's
+private macro report E0135. **Planned:** a non-nil `&env` and helper functions of
+another namespace inside a macro body.
 
 ## 3. Analyzer
 

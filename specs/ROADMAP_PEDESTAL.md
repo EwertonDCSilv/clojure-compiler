@@ -20,14 +20,14 @@ Tracking: [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
 | 1 | Compile unchanged `io.pedestal.service.protocols`; execute its nil extension offline, normally and under GC stress | [#196](https://github.com/EwertonDCSilv/clojure-compiler/issues/196), 8 SP | Merged in [PR #197](https://github.com/EwertonDCSilv/clojure-compiler/pull/197) |
 | 2 | Pin the selected upstream dependency graph, hashes and first-blocker report; accept a superseding ADR before changing P2/P3 compatibility contracts | [#198](https://github.com/EwertonDCSilv/clojure-compiler/issues/198), 8 SP | Corpus/audit implemented; ADR-0019 proposed for review |
 | 3 | Read required syntax with source spans and JVM differential evidence | #74 → #70 → #10/#11; #13 | #74/#70/#10/#11 merged; #13 in [draft PR #209](https://github.com/EwertonDCSilv/clojure-compiler/pull/209); all six selected entries read |
-| 4 | Compile user macros, destructuring and the core functions exercised by the corpus | [#210](https://github.com/EwertonDCSilv/clojure-compiler/issues/210) → [#211](https://github.com/EwertonDCSilv/clojure-compiler/issues/211); [#212](https://github.com/EwertonDCSilv/clojure-compiler/issues/212) → [#213](https://github.com/EwertonDCSilv/clojure-compiler/issues/213); [#214](https://github.com/EwertonDCSilv/clojure-compiler/issues/214); [#215](https://github.com/EwertonDCSilv/clojure-compiler/issues/215) | #210 in [draft PR #217](https://github.com/EwertonDCSilv/clojure-compiler/pull/217); #211 committed (`e115c66`); #218 committed (`345f4b6`); #212 local user macros implemented/tested; others registered |
+| 4 | Compile user macros, destructuring and the core functions exercised by the corpus | [#210](https://github.com/EwertonDCSilv/clojure-compiler/issues/210) → [#211](https://github.com/EwertonDCSilv/clojure-compiler/issues/211); [#212](https://github.com/EwertonDCSilv/clojure-compiler/issues/212) → [#213](https://github.com/EwertonDCSilv/clojure-compiler/issues/213); [#214](https://github.com/EwertonDCSilv/clojure-compiler/issues/214); [#215](https://github.com/EwertonDCSilv/clojure-compiler/issues/215) | #210 in [draft PR #217](https://github.com/EwertonDCSilv/clojure-compiler/pull/217); #211 committed (`e115c66`); #218 committed (`345f4b6`); #212 committed (`f4df3cc`); #213 cross-namespace macros implemented/tested; others registered |
 | 5 | Execute original interceptor namespaces with explicit native dependency contracts and differential chain tests | #42/#44/#45/#64; register implementation slices | Planned |
 | 6 | Compile original routing/connector namespaces; connect their protocol to native HTTP using Ring maps and native streams | Register adapter and integration tasks | Planned |
 | 7 | Pass real HTTP 200/404/405/500, timeout/disconnect, restart, shutdown and resource-leak contracts | #66 is delivered; register remaining hardening tasks | Planned |
 | 8 | Add bounded concurrent HTTP without losing GC, cancellation or backpressure guarantees | #58–#65; refine tasks above 8 SP | Planned |
 
-Current slice: #212 on `feature/212-local-user-macros`, stacked on #218
-(`345f4b6`), 2026-11-28; 557 cases: 425 active pass, 40 expected failures, 92 pending. The starting point above intentionally records the state before the
+Current slice: #213 on `feature/213-cross-namespace-macros`, stacked on #212
+(`f4df3cc`), 2026-11-28; 559 cases: 427 active pass, 40 expected failures, 92 pending. The starting point above intentionally records the state before the
 first slice.
 
 ## Corpus and audit delivery (#198)
@@ -194,7 +194,24 @@ symbols to protocol names in `io.pedestal.interceptor`.
 - Full conformance: 425 active pass, 40 expected failures, 92 pending (557 total);
   `b.macros.user_defmacro` and `d.macros.user_macro_api` are promoted. All 98
   benchmark objects and the embedded runtime are byte-identical to `345f4b6`.
-- **Planned:** cross-namespace macros (#213), non-nil `&env`, `macroexpand`.
+- **Planned:** non-nil `&env`, `macroexpand`.
+
+## Cross-namespace macros (#213)
+
+- Macro tables persist across the build; dependencies are expanded first, so a
+  namespace calls the public macros of what it requires through an alias, the full
+  name (syntax-quote output), `:refer` or `:refer :all`/`:use`. Each macro runs in
+  its defining namespace's interpreter, so that namespace's helpers stay available.
+- Calls before a `defmacro` report E0134; another namespace's private macro
+  reports E0135 (the JVM: "is not public"). Namespace cycles stay rejected by the
+  dependency loader.
+- The refactor and the feature were written together; the Red evidence is the
+  parent `f4df3cc` binary, which rejects the new programs with E0101. The program
+  matches Clojure/JVM 1.12.5 with and without GC stress, and the conformance oracle
+  now puts the case directory on the classpath to compare multi-file cases.
+- Full conformance: 427 active pass, 40 expected failures, 92 pending (559 total).
+  All 98 benchmark objects and the embedded runtime are byte-identical to `f4df3cc`.
+- Macro bodies still cannot call helper functions of another namespace.
 
 ## Tasks to register before their implementation
 

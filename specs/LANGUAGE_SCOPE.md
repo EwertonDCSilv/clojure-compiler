@@ -115,7 +115,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | Expansão de macros | ✅ | | | |
 | `macroexpand` / `-1` / `macroexpand-all` | ✅ | | `-all` em `clojure.walk` | |
 | Syntax-quote / gensym (`x#`) | ✅ | | | |
-| Macros do usuário entre namespaces | ✅ | | | macro deve estar compilada antes do uso; planned in #213 |
+| Macros do usuário entre namespaces | ✅ | | | macro deve estar compilada antes do uso; delivered in #213 through aliases, full names, `:refer` and `:refer :all`/`:use` |
 | `&form` / `&env` | parcial | ✅ | | `&form` sim; `&env` mínimo (locais visíveis) no MVP |
 | Macros que fazem I/O em build-time | | | ✅ | sandbox restringe (ver Segurança / ADR-0004) |
 

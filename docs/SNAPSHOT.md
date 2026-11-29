@@ -3,7 +3,17 @@
 [Documentation index](README.md) · [Overview](overview.md) ·
 [Benchmark catalog](../benchmarks/README.md)
 
-## Current language slice — issue #212
+## Current language slice — issue #213
+
+On **2026-11-28**, `feature/213-cross-namespace-macros` is stacked on #212
+(`f4df3cc`). Required namespaces' public macros expand through aliases, full names,
+`:refer` and `:refer :all`/`:use`, each in its defining namespace's interpreter;
+early calls report E0134 and private cross-namespace macros E0135. Full conformance
+passes **427 active, 40 expected failures, 92 pending** (559 total), including a
+multi-file case compared with the JVM oracle; all 98 benchmark objects and the
+runtime are byte-identical.
+
+## Previous language slice — issue #212
 
 On **2026-11-28**, `feature/212-local-user-macros` is stacked on #218 (`345f4b6`).
 Same-namespace `defmacro` forms expand at build time through a per-namespace
