@@ -83,6 +83,6 @@ as history. The selected original-source/native-provider direction is proposed i
 that sequencing only upon review/acceptance. P1 ownership and GC/provider contracts
 remain unchanged. The corpus itself does not accept or implement P2/P3 compatibility.
 
-Next deliveries follow [ROADMAP_PEDESTAL.md](../ROADMAP_PEDESTAL.md), beginning with
+Next deliveries follow [ROADMAP_PEDESTAL.md](ROADMAP_PEDESTAL.md), beginning with
 the measured reader gaps. Full upstream HTTP remains planned, and the HTTP-Kit
 application fixture remains pending.

@@ -7,8 +7,8 @@ the next change easier to understand or safer to implement without changing obse
 compiler, runtime, CLI, fixture, or documentation behavior.
 
 This policy applies to AI agents and human contributors. It supplements, rather than
-replaces, the feature workflow in [`AGENTS.md`](../AGENTS.md) and the
-Red–Green–Refactor cycle in [`TDD_WORKFLOW.md`](TDD_WORKFLOW.md).
+replaces, the feature workflow in [`AGENTS.md`](../../../../AGENTS.md) and the
+Red–Green–Refactor cycle in [`TDD_WORKFLOW.md`](../../compiler-tdd/references/TDD_WORKFLOW.md).
 
 ## Classify the change before editing
 

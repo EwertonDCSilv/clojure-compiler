@@ -172,6 +172,6 @@ runtime checks into catchable values are **Planned**; see
 6. Execute user macros deterministically through the bootstrap path.
 
 Documentation requirements for every stage are defined in
-[`DOCUMENTATION_STYLE.md`](DOCUMENTATION_STYLE.md), and the delivery baseline is
+[`DOCUMENTATION_STYLE.md`](../.claude/skills/compiler-documentation/references/DOCUMENTATION_STYLE.md), and the delivery baseline is
 recorded in
 [`COMPILER_DOCUMENTATION_PLAN.md`](COMPILER_DOCUMENTATION_PLAN.md).

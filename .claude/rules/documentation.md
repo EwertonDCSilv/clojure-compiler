@@ -9,7 +9,7 @@ paths:
 
 # Documentation and contracts
 
-Follow [DOCUMENTATION_STYLE](../../specs/DOCUMENTATION_STYLE.md) rather than
+Follow [DOCUMENTATION_STYLE](../skills/compiler-documentation/references/DOCUMENTATION_STYLE.md) rather than
 introducing another documentation convention.
 
 When using a book to justify a design or explanation, follow the

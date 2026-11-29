@@ -1,7 +1,7 @@
 # Syntax-quote reader expansion
 
 Tracking: [#11](https://github.com/EwertonDCSilv/clojure-compiler/issues/11),
-part of [Pedestal source compatibility](../ROADMAP_PEDESTAL.md).
+part of [Pedestal source compatibility](ROADMAP_PEDESTAL.md).
 Implementation: [syntax_quote.rs](../src/compiler/clojure-reader/src/syntax_quote.rs).
 
 ## Delivered contract

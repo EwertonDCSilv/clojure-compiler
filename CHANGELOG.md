@@ -8,6 +8,30 @@ tags.
 
 ## [Unreleased]
 
+### Changed
+
+- Add mandatory Rust, Clojure, and C code-quality rules for every AI agent under
+  `.claude/rules/`, routed from `AGENTS.md`. They limit function size, nesting, and
+  parameters, require modular and unit-testable structure, and require docstrings
+  or contract comments on public and non-trivial items. `make docs-check` now
+  requires the three rule files.
+
+- Move the OSACA loop analyzers to `scripts/analyze-osaca.sh` and
+  `scripts/analyze-osaca-v2.sh`. Their default OSACA binary and output directory
+  now resolve from the repository root, so they work from any working directory.
+
+- Move `ROADMAP_PEDESTAL.md` and the founding `start_spec.md` from the repository
+  root to `specs/`, update every link to them, and index `start_spec.md` in
+  `specs/README.md`.
+
+- Move the agent workflow policies out of `specs/` into the skills that apply them:
+  `TDD_WORKFLOW.md` to `.claude/skills/compiler-tdd/references/`,
+  `DOCUMENTATION_STYLE.md` to `.claude/skills/compiler-documentation/references/`,
+  and `TIDY_FIRST.md` to a new `tidy-first` skill. Rewrite the `compiler-tdd` and
+  `compiler-documentation` skills as step-by-step workflows, list `tidy-first` in
+  `AGENTS.md`, and point every link and the `make docs-check` policy checks at the
+  new paths. Compiler specifications remain in `specs/`.
+
 ### Fixed
 
 - Restore the project HTML and translations to their pre-2026-11-28 format while

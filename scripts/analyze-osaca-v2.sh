@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 # ==============================================================================
-# analyze-osaca.sh
+# scripts/analyze-osaca-v2.sh
 #
 # Extrai assembly AT&T de um binário ELF, isola uma função ou intervalo de
 # endereços, marca um kernel de loop e executa o OSACA.
@@ -17,12 +17,12 @@ set -Eeuo pipefail
 #
 # Exemplo:
 #
-#   ./analyze-osaca.sh \
+#   scripts/analyze-osaca-v2.sh \
 #     --bin ./sieve-of-eratosthenes \
 #     --func 'cormen_number_sieve-of-eratosthenes__mark-multiples' \
 #     --arch ICX
 #
-#   ./analyze-osaca.sh \
+#   scripts/analyze-osaca-v2.sh \
 #     --bin ./sieve-of-eratosthenes \
 #     --func 'cormen_number_sieve-of-eratosthenes__mark-multiples' \
 #     --arch ICX \
@@ -31,7 +31,7 @@ set -Eeuo pipefail
 #
 # Também é possível extrair por endereço:
 #
-#   ./analyze-osaca.sh \
+#   scripts/analyze-osaca-v2.sh \
 #     --bin ./sieve-of-eratosthenes \
 #     --start-address 0x74e8 \
 #     --stop-address 0x7840 \
@@ -41,6 +41,10 @@ set -Eeuo pipefail
 # ==============================================================================
 
 PROGRAM_NAME="$(basename "$0")"
+# Defaults resolve from the repository root, so the script behaves the same
+# whether it is run from the root or from scripts/.
+REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+SCRIPT_VERSION="2.0.0"
 
 BIN=""
 FUNC=""
@@ -49,8 +53,8 @@ START_LINE=""
 END_LINE=""
 START_ADDRESS=""
 STOP_ADDRESS=""
-OSACA="${OSACA:-.venv/bin/osaca}"
-OUT="${OUT:-osaca-analysis}"
+OSACA="${OSACA:-$REPO_ROOT/.venv/bin/osaca}"
+OUT="${OUT:-$REPO_ROOT/osaca-analysis}"
 EXTRACT_CALLEES=1
 RUN_IGNORE_UNKNOWN=1
 GENERATE_FULL_DISASM=1
@@ -99,11 +103,11 @@ Configuração:
 
   --osaca CAMINHO
       Caminho do executável OSACA.
-      Padrão: .venv/bin/osaca
+      Padrão: <raiz do repositório>/.venv/bin/osaca
 
   --out DIRETORIO
       Diretório de saída.
-      Padrão: osaca-analysis
+      Padrão: <raiz do repositório>/osaca-analysis
 
 Opções:
 
@@ -349,7 +353,9 @@ if [[ ! -x "$OSACA" ]]; then
   fi
 fi
 
-mkdir -p "$OUT"
+mkdir -p "$OUT" "$OUT/callees"
+
+echo "$PROGRAM_NAME v$SCRIPT_VERSION"
 
 info "Identificando o binário"
 file "$BIN"

@@ -38,11 +38,11 @@ assistant or prove that every client version loads them. No global configuration
 model selection, credentials, or permission overrides are installed.
 
 All behavior-changing work follows the Red–Green–Refactor cycle in
-[`specs/TDD_WORKFLOW.md`](specs/TDD_WORKFLOW.md). Documentation follows
-[`specs/DOCUMENTATION_STYLE.md`](specs/DOCUMENTATION_STYLE.md) and is updated with the
+[`.claude/skills/compiler-tdd/references/TDD_WORKFLOW.md`](.claude/skills/compiler-tdd/references/TDD_WORKFLOW.md). Documentation follows
+[`.claude/skills/compiler-documentation/references/DOCUMENTATION_STYLE.md`](.claude/skills/compiler-documentation/references/DOCUMENTATION_STYLE.md) and is updated with the
 contract it describes.
 
-Preparatory refactors follow [`specs/TIDY_FIRST.md`](specs/TIDY_FIRST.md). A tidy is a
+Preparatory refactors follow [`.claude/skills/tidy-first/references/TIDY_FIRST.md`](.claude/skills/tidy-first/references/TIDY_FIRST.md). A tidy is a
 small behavior-preserving structural change in its own
 `tidy/<issue-number>-<semantic-description>` branch and pull request. Run the same
 focused characterization or structural check before and after it. If an observable

@@ -110,7 +110,7 @@ all 17 reader tests and its doctest now pass.
 The six original Pedestal entry sources retain their exact bytes. The chain now
 reaches auto-resolved `::error` (E0017, 54:18), after the former `message'` blocker.
 Only `service.protocols` builds; the complete upstream HTTP flow remains planned.
-See [the roadmap](../ROADMAP_PEDESTAL.md) and
+See [the roadmap](../specs/ROADMAP_PEDESTAL.md) and
 [the reviewed native observation](../tests/upstream/pedestal/0.8.2-beta-10/native-baseline.json).
 
 The measurements below retain their original compiler provenance. No new runtime
@@ -134,7 +134,7 @@ now merged. This historical source marker precedes its documentation commit.
 - Unchanged Pedestal 0.8.2-beta-10 `io.pedestal.service.protocols` compiles and its
   nil extension executes normally and under GC stress. Full upstream namespace
   compilation, protocol identity across namespaces and connector integration remain
-  **Planned** in [ROADMAP_PEDESTAL.md](../ROADMAP_PEDESTAL.md).
+  **Planned** in [ROADMAP_PEDESTAL.md](../specs/ROADMAP_PEDESTAL.md).
 - Shared Codex, Claude, Cursor and Copilot rules, five skills and local book references
   are integrated. See [AGENTS.md](../AGENTS.md) and [CONTRIBUTING.md](../CONTRIBUTING.md).
 - Rust modules and tests have undergone incremental modularization. The optional

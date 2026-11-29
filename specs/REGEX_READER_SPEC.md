@@ -1,7 +1,7 @@
 # Opaque regex reader literals
 
 Tracking: [#13](https://github.com/EwertonDCSilv/clojure-compiler/issues/13),
-[Pedestal roadmap](../ROADMAP_PEDESTAL.md).
+[Pedestal roadmap](ROADMAP_PEDESTAL.md).
 Implementation: [regex.rs](../src/compiler/clojure-reader/src/regex.rs).
 
 ## Delivered contract

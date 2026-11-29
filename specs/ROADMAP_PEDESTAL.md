@@ -35,9 +35,9 @@ point above intentionally records the state before the first slice.
 entries are pinned. The bounded native audit builds the protocol source and records
 five standalone dependency gaps. Issues #74/#10/#11/#13 allow all six entry
 sources to read. Only the protocol source builds; regex patterns remain opaque data.
-[Inventory](specs/PEDESTAL_UPSTREAM_INVENTORY.md) and
-[corpus reproduction](tests/upstream/pedestal/0.8.2-beta-10/README.md) carry the evidence.
-[ADR-0019](specs/adr/0019-upstream-pedestal-source-and-native-provider.md) remains
+[Inventory](PEDESTAL_UPSTREAM_INVENTORY.md) and
+[corpus reproduction](../tests/upstream/pedestal/0.8.2-beta-10/README.md) carry the evidence.
+[ADR-0019](adr/0019-upstream-pedestal-source-and-native-provider.md) remains
 **Proposed**: accept its direction before changing P2/P3 contracts. Next language
 work remains separately tracked under step 3.
 
@@ -58,7 +58,7 @@ work remains separately tracked under step 3.
   precedence and concurrent snapshot isolation; the manual JVM resolver oracle passes.
 - Parser consumers remain **Planned** under #10/#11/#20/#24. The A–E inventory,
   frozen reader metrics and upstream first blockers are unchanged by the API alone.
-- [Contract and commands](specs/READER_CONTEXT_SPEC.md). The next consumer is #10 auto-keywords,
+- [Contract and commands](READER_CONTEXT_SPEC.md). The next consumer is #10 auto-keywords,
   followed by #11 syntax quote; each task must pass its guard before implementation.
 
 ## Auto-resolved keywords (#10)
@@ -90,7 +90,7 @@ work remains separately tracked under step 3.
   `clojure.core.async` and `io.pedestal.http.route`, respectively. Regex still blocks
   the other three entries. No additional full namespace builds are claimed.
 - General native quote/core function support and user macro execution remain planned
-  under step 4. [Contract and commands](specs/SYNTAX_QUOTE_SPEC.md).
+  under step 4. [Contract and commands](SYNTAX_QUOTE_SPEC.md).
 - Followed by #13 regex literals (delivered below).
 
 ## Regex literals (#13)
@@ -104,7 +104,7 @@ work remains separately tracked under step 3.
 - Full conformance: 413 active pass, 41 expected failures, 92 pending (546 total).
   Reader evidence: 63/129 native (48.84%), 38/129 strict JVM (29.46%).
 - All six original entries read. Five standalone builds reach missing source
-  namespaces; only the protocol source builds. [Contract](specs/REGEX_READER_SPEC.md).
+  namespaces; only the protocol source builds. [Contract](REGEX_READER_SPEC.md).
 - Next: step 4. Refine/register independently estimated tasks for native quoted data,
   required core functions and local user-macro expansion, coordinated with offline
   source-dependency loading. Reading the entry files does not close the language epic.
@@ -150,14 +150,14 @@ work remains separately tracked under step 3.
 - Native Cormen comparison: 30 cases, seven alternating pairs, scale 25; 420 valid
   samples with matching checksums. Paired wall/CPU ratios 0.9794/0.9793 have intervals
   including equality; no global gain is established and the gate is **NOT PROMOTED**.
-  See the [versioned report](benchmarks/cormen/results/issue-196/README.md).
-- Shared agent guidance and local book references are integrated; see [AGENTS.md](AGENTS.md).
+  See the [versioned report](../benchmarks/cormen/results/issue-196/README.md).
+- Shared agent guidance and local book references are integrated; see [AGENTS.md](../AGENTS.md).
 
 - Fresh Native × JVM publication: `make benchmark-page-refresh`, compiler `73f6dd4`, 2026-11-28,
   ten complete rounds, 980 matching comparisons, updated CSVs/Pages data and 18 SVGs.
-  [Provenance](benchmarks/results/native-jvm-metadata.json) records the measured inputs.
+  [Provenance](../benchmarks/results/native-jvm-metadata.json) records the measured inputs.
 
-References: [connector spec](specs/PEDESTAL_NATIVE_CONNECTOR_SPEC.md),
-[upstream inventory](specs/PEDESTAL_UPSTREAM_INVENTORY.md),
-[ADR-0013](specs/adr/0013-compiled-clojure-pedestal-native-connector.md),
-[TDD](specs/TDD_WORKFLOW.md).
+References: [connector spec](PEDESTAL_NATIVE_CONNECTOR_SPEC.md),
+[upstream inventory](PEDESTAL_UPSTREAM_INVENTORY.md),
+[ADR-0013](adr/0013-compiled-clojure-pedestal-native-connector.md),
+[TDD](../.claude/skills/compiler-tdd/references/TDD_WORKFLOW.md).

@@ -45,7 +45,7 @@ and require no JVM or Java bytecode at runtime.
   synchronous interceptors, parser/serializer, lifecycle and GC-stress tests.
 - Unchanged upstream Pedestal `io.pedestal.service.protocols` compiles and executes
   its nil extension normally and under GC stress. The full original application and
-  native connector integration are **Planned** in [the roadmap](../ROADMAP_PEDESTAL.md).
+  native connector integration are **Planned** in [the roadmap](../specs/ROADMAP_PEDESTAL.md).
 
 ## Runtime and optimization boundaries
 

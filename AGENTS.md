@@ -20,8 +20,17 @@ Before editing or reviewing, read the rules relevant to the affected paths and t
 | Optimizations, generated code, or benchmark results | [Performance](.claude/rules/performance.md) |
 | Cargo dependencies, tool versions, Actions, or pinned external sources | [Dependency updates](.claude/rules/dependency-updates.md) |
 | Validation, commits, issues, or pull requests | [Validation and delivery](.claude/rules/validation-and-delivery.md) |
+| Writing or reviewing any Rust source (`*.rs`) | [Rust code quality](.claude/rules/rust-code.md) |
+| Writing or reviewing maintained Clojure source (`*.clj`) | [Clojure code quality](.claude/rules/clojure-code.md) |
+| Writing or reviewing the C runtime, C harnesses, or fuzzers | [C runtime code quality](.claude/rules/c-code.md) |
 
-Reusable skills live in `.claude/skills/`. `.agents/skills/` contains relative
+The three language code-quality rules are mandatory for every new or modified
+function in their language, in addition to the task rules above. They set limits
+on function size, nesting, and parameters; require modular, testable structure;
+and require docstrings or contract comments on public and non-trivial items.
+
+Reusable skills live in `.claude/skills/`; long-form workflow policies they apply
+live in each skill's `references/` directory. `.agents/skills/` contains relative
 symlinks to the same skill directories for Codex discovery. Cursor and Copilot can
 also discover these repository skill locations. Read the applicable `SKILL.md`
 before following its workflow; skill discovery does not replace mandatory rules.
@@ -33,6 +42,7 @@ before following its workflow; skill discovery does not replace mandatory rules.
 | [compiler-documentation](.claude/skills/compiler-documentation/SKILL.md) | Writing or reviewing technical contracts and docstrings |
 | [compiler-performance](.claude/skills/compiler-performance/SKILL.md) | Evaluating optimizations or generated-code performance |
 | [dependency-updates](.claude/skills/dependency-updates/SKILL.md) | Updating dependencies, toolchain pins, or external corpus versions |
+| [tidy-first](.claude/skills/tidy-first/SKILL.md) | Classifying a change and delivering a behavior-preserving refactor first |
 
 ## General working rules
 
@@ -80,9 +90,11 @@ material needed for the task, rather than loading complete books into context.
 
 Before editing code, tests, fixtures, or technical documentation, read:
 
-- `specs/DOCUMENTATION_STYLE.md` for documentation language, structure, contracts,
-  and the `INVARIANT:`, `SAFETY:`, `ABI:`, and `GC:` markers;
-- `specs/TDD_WORKFLOW.md` for the required Red–Green–Refactor development cycle;
+- `.claude/skills/compiler-documentation/references/DOCUMENTATION_STYLE.md` for
+  documentation language, structure, contracts, and the `INVARIANT:`, `SAFETY:`,
+  `ABI:`, and `GC:` markers;
+- `.claude/skills/compiler-tdd/references/TDD_WORKFLOW.md` for the required
+  Red–Green–Refactor development cycle;
 - `specs/TESTING_STRATEGY.md` and the relevant subsystem spec or ADR;
 - `CONTRIBUTING.md` for local hooks, linters, and validation commands.
 
@@ -145,9 +157,10 @@ is a feature and must follow the workflow above.
 
 ## Tidy First
 
-Before editing, classify the change as structural (`tidy`) or behavioral. Follow
-[`specs/TIDY_FIRST.md`](specs/TIDY_FIRST.md) whenever a small preparatory refactor
-would reduce the risk or review cost of a following task.
+Before editing, classify the change as structural (`tidy`) or behavioral. Follow the
+[tidy-first skill](.claude/skills/tidy-first/SKILL.md) and its
+[policy](.claude/skills/tidy-first/references/TIDY_FIRST.md) whenever a small
+preparatory refactor would reduce the risk or review cost of a following task.
 
 AI agents must:
 
@@ -175,7 +188,7 @@ bypass the feature guard, TDD, issue scope, changelog, or validation requirement
   adding a second self-referential entry.
 - Write technical documentation, docstrings, and source comments in concise English.
   Keep compiler diagnostics, CLI messages, and user-visible snapshots in Portuguese.
-- Follow `specs/DOCUMENTATION_STYLE.md` whenever adding or changing a crate, module,
+- Follow `.claude/skills/compiler-documentation/references/DOCUMENTATION_STYLE.md` whenever adding or changing a crate, module,
   public API, internal invariant, native ABI function, or compiled-core function.
 - Document current behavior only. Mark future behavior as **Planned** and link its spec
   or ADR.
@@ -193,7 +206,7 @@ bypass the feature guard, TDD, issue scope, changelog, or validation requirement
 
 ## Test-driven development
 
-Behavior-changing work must follow `specs/TDD_WORKFLOW.md`:
+Behavior-changing work must follow `.claude/skills/compiler-tdd/references/TDD_WORKFLOW.md`:
 
 1. **Red:** add the smallest test that expresses the missing behavior or reproduces
    the bug. Run it and confirm it fails for the intended reason.
@@ -230,9 +243,14 @@ characterization test, or lint gate before and after the change.
 
 - Flag behavior changes that lack evidence of a failing-first regression or feature
   test, unless the TDD exception is explicitly justified.
-- Flag documentation that violates `specs/DOCUMENTATION_STYLE.md`, describes planned
+- Flag documentation that violates `.claude/skills/compiler-documentation/references/DOCUMENTATION_STYLE.md`, describes planned
   behavior as implemented, or omits a changed public/ABI/GC contract.
 - Flag a commit that changes the repository without updating the `Unreleased`
   changelog, except for changelog-only or release-bookkeeping commits.
 - Flag weakened tests, unexplained snapshot/checksum changes, hidden conformance
   regressions, unrooted live `Value` objects, and Rust/C ABI mismatches.
+- Flag new or modified functions that exceed the size, nesting, or parameter limits
+  of the applicable language code-quality rule without a recorded justification,
+  grandfathered functions that grow in net lines, logic that cannot be unit-tested
+  without widening visibility or the ABI, and public or non-trivial items without
+  the required docstring or contract comment.

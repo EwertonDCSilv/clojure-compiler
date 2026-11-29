@@ -145,5 +145,5 @@ Top-level `extend-protocol` expands into existing `extend-type` declarations. Ni
 uses the existing dispatch ABI, preserving nominal record identity. The unchanged
 Pedestal protocol source is executable in normal/GC-stress conformance; the full
 namespace graph and native adapter remain planned in
-[ROADMAP_PEDESTAL.md](../ROADMAP_PEDESTAL.md). Shared contributor rules and technical
+[ROADMAP_PEDESTAL.md](ROADMAP_PEDESTAL.md). Shared contributor rules and technical
 book references are indexed by [AGENTS.md](../AGENTS.md).

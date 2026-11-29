@@ -250,7 +250,7 @@ scripts/conformance.sh verify --area extend-protocol
 
 Native `cljn.pedestal.*` serves HTTP. Compiling the remaining original Pedestal
 namespaces and connecting them to the native provider follows
-[ROADMAP_PEDESTAL.md](../ROADMAP_PEDESTAL.md). Agent workflows and local book
+[ROADMAP_PEDESTAL.md](../specs/ROADMAP_PEDESTAL.md). Agent workflows and local book
 references are shared through [AGENTS.md](../AGENTS.md).
 
 For the measured master-versus-branch experiment, use the
