@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 561 cases in
-  the A–E matrix and 430 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 578 cases in
+  the A–E matrix and 447 active implemented behaviors (previously 528 and 385).
   Layout, feature copy, translations and the version note are unchanged.
 
 - Add mandatory Rust, Clojure, and C code-quality rules for every AI agent under
@@ -38,6 +38,11 @@ tags.
 
 ### Fixed
 
+- `keys`, `vals` and `dissoc` no longer read invalid memory on `nil` or non-map
+  receivers (issue #224): `(keys nil)`, `(vals nil)` and `(dissoc nil k)` crashed with
+  a segmentation fault and now return `nil`, other non-map receivers report a
+  runtime error, and `keys`/`vals` of an empty map return `nil` as on the JVM.
+
 - Fix the bootstrap interpreter's `concat`, which accepted exactly two arguments and
   returned the second collection followed by the first reversed
   (`(concat [1 2] [3 4])` gave `[3 4 2 1]`); it is now variadic and returns
@@ -57,6 +62,12 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Compile the map functions the pinned Pedestal sources call (issue #224): `get-in`,
+  `assoc-in`, `update`, `update-in`, `merge`, `select-keys`, `zipmap`, `reduce-kv`
+  (maps and vectors) and `group-by`, in the compiled core with JVM arities and nil
+  handling. The pinned `io.pedestal.http.route.definition` now gets past `group-by`;
+  the corpus baseline records its remaining `sort-by`, `partial` and `seq` gaps.
 
 - Pin the 34 Pedestal namespaces reachable from the native-source entries (issue
   #215) byte-exact from the verified local cache (`make pedestal-upstream-pin-sources`),

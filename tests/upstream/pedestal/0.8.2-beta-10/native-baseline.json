@@ -43,7 +43,7 @@
     "ring.util.response": "external",
     "ring.util.time": "external"
   },
-  "compiler_sha256": "690211138534ccb20d9b92650e0052db04f53a0f2cf16b266a4f1ed31571781f",
+  "compiler_sha256": "3c4b2e94f6dc2083394921f605dcbff08b0cb87780f84377cf321ac25665f312",
   "observations": [
     {
       "namespace": "io.pedestal.service.protocols",
@@ -332,7 +332,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: sort-by\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition.clj:34:5\n34 |     (sort-by (comp - count :query-constraints) grouping)))\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: group-by\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition.clj:44:19\n44 |         groupings (group-by #(map % [:app-name :scheme :host :port :path-parts])\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: group-by\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition.clj:50:26\n50 |   (let [non-unique-names (->> routing-table\n                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: sort-by\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition.clj:34:5\n34 |     (sort-by (comp - count :query-constraints) grouping)))\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: partial\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition.clj:46:13\n46 |     (mapcat (partial sort-by-constraints groupings) unique-route-paths)))\n                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: seq\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition.clj:55:11\n55 |     (when (seq non-unique-names)\n               ^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -887,5 +887,5 @@
     }
   ],
   "scope": "unchanged pinned sources built with the corpus as source root; no JAR loading or execution",
-  "source_commit": "0f8b3686934baf922dfbdd4ed89e9ad8637f86f7"
+  "source_commit": "71c5713161ea9228e4a59b48d9f95c54994fa7f8"
 }

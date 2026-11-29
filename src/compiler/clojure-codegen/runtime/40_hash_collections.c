@@ -352,6 +352,17 @@ Value cljn_map_assoc(Value map, Value k, Value v) {
     gc_disabled--;
     return result;
 }
+/* Abort with `message` unless `map` uses a native map representation. */
+static void require_map(Value map, const char *message) {
+    int t = obj_type(map);
+    if (t != T_MAP && t != T_HMAP && t != T_SMAP) {
+        die(message);
+    }
+}
+/* The empty list becomes nil, as `keys`/`vals` return on the JVM. */
+static Value empty_as_nil(Value seq) {
+    return seq == EMPTY ? NIL : seq;
+}
 /*
  * Return a persistent map without key `k`.
  *
@@ -359,6 +370,10 @@ Value cljn_map_assoc(Value map, Value k, Value v) {
  * original map. GC: rebuild keeps its accumulator rooted.
  */
 Value cljn_map_dissoc(Value map, Value k) {
+    if (map == NIL) {
+        return NIL;
+    }
+    require_map(map, "dissoc: esperava mapa");
     if (obj_type(map) == T_SMAP) return cljn_sorted_dissoc(map, k);
     if (obj_type(map) == T_HMAP) {
         HMap *m = (HMap *)map;
@@ -411,10 +426,18 @@ void hmap_dissoc_walk(Value node, Value skip) {
         }
     }
 }
-/* Materialize map or record keys as a list. O(n), allocates n cons cells. */
+/*
+ * Materialize map or record keys as a list, or nil for nil and empty maps.
+ *
+ * Non-map receivers are fatal. O(n), allocates n cons cells; `map` must be rooted.
+ */
 Value cljn_map_keys(Value map) {
+    if (map == NIL) {
+        return NIL;
+    }
     if (obj_type(map) == T_RECORD) map = ((Record *)map)->map;
-    if (obj_type(map) == T_SMAP) return sorted_seq(map, 0);
+    require_map(map, "keys: esperava mapa");
+    if (obj_type(map) == T_SMAP) return empty_as_nil(sorted_seq(map, 0));
     Value acc = EMPTY;
     cljn_gc_push(acc);
     if (obj_type(map) == T_HMAP) {
@@ -425,7 +448,7 @@ Value cljn_map_keys(Value map) {
     }
     Value r = gc_stack[gc_sp - 1];
     cljn_gc_popn(1);
-    return r;
+    return empty_as_nil(r);
 }
 /* Test whether every HAMT entry is present and equal in `other`. */
 static int hmap_node_subset(Value node, Value other) {
@@ -446,10 +469,18 @@ static int hmap_node_subset(Value node, Value other) {
     }
     return 1;
 }
-/* Materialize map or record values as a list. O(n), allocates n cons cells. */
+/*
+ * Materialize map or record values as a list, or nil for nil and empty maps.
+ *
+ * Non-map receivers are fatal. O(n), allocates n cons cells; `map` must be rooted.
+ */
 Value cljn_map_vals(Value map) {
+    if (map == NIL) {
+        return NIL;
+    }
     if (obj_type(map) == T_RECORD) map = ((Record *)map)->map;
-    if (obj_type(map) == T_SMAP) return sorted_seq(map, 1);
+    require_map(map, "vals: esperava mapa");
+    if (obj_type(map) == T_SMAP) return empty_as_nil(sorted_seq(map, 1));
     Value acc = EMPTY;
     cljn_gc_push(acc);
     if (obj_type(map) == T_HMAP) {
@@ -460,5 +491,5 @@ Value cljn_map_vals(Value map) {
     }
     Value r = gc_stack[gc_sp - 1];
     cljn_gc_popn(1);
-    return r;
+    return empty_as_nil(r);
 }

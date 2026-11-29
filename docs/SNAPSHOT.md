@@ -3,7 +3,16 @@
 [Documentation index](README.md) · [Overview](overview.md) ·
 [Benchmark catalog](../benchmarks/README.md)
 
-## Current corpus slice — issue #215
+## Current language slice — issue #224
+
+On **2026-11-29**, `feature/224-core-map-functions` is stacked on #215 (`5b452c6`).
+`get-in`, `assoc-in`, `update`, `update-in`, `merge`, `select-keys`, `zipmap`,
+`reduce-kv` and `group-by` compile; `keys`/`vals`/`dissoc` no longer crash on `nil`.
+Full conformance passes **447 active, 39 expected failures, 92 pending** (578 total).
+The paired Cormen comparison shows no established change (aggregate wall 1.0129, CI
+including 1; a chapter signal was not reproduced with 15 pairs).
+
+## Previous corpus slice — issue #215
 
 On **2026-11-29**, `feature/215-offline-corpus-dependencies` is stacked on #214
 (`0f8b368`). The 34 Pedestal namespaces reachable from the native entries are pinned

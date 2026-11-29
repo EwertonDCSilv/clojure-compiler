@@ -219,3 +219,95 @@
    (if (reader-eof? reader) (throw {:kind :invalid-input}) (read-from reader)))
   ([options reader]
    (if (reader-eof? reader) (:eof options) (read-from reader))))
+
+;; -- Map functions (issue #224) ---------------------------------------------
+
+(defn get-in
+  "Returns the value at the key path `ks` in nested associative `m`.
+
+  Returns `not-found` (or nil) when a key is absent; an empty path returns `m`.
+  Lookups use `get`, so they also index vectors by position."
+  ([m ks] (get-in m ks nil))
+  ([m ks not-found]
+   (loop [m m ks ks]
+     (if (empty? ks)
+       m
+       (if (contains? m (first ks))
+         (recur (get m (first ks)) (rest ks))
+         not-found)))))
+
+(defn assoc-in
+  "Associates `v` at the key path `ks` in nested associative `m`.
+
+  Missing levels are created as maps; vectors are updated by index. The path
+  must contain at least one key."
+  [m [k & ks] v]
+  (if ks
+    (assoc m k (assoc-in (get m k) ks v))
+    (assoc m k v)))
+
+(defn update
+  "Returns `m` with the value at `k` replaced by `(apply f old args)`.
+
+  `old` is nil when `k` is absent. Supports any number of extra arguments."
+  [m k f & args]
+  (assoc m k (apply f (get m k) args)))
+
+(defn update-in
+  "Applies `f` with `args` to the value at the key path `ks` in nested `m`.
+
+  Missing levels are created as maps, as `assoc-in` does."
+  [m ks f & args]
+  (assoc-in m ks (apply f (get-in m ks) args)))
+
+(defn merge
+  "Returns a map with the entries of each map in `maps`, later keys winning.
+
+  Nil maps are skipped; with no non-nil map the result is nil, as on the JVM.
+  Eager; copies entries with `assoc`."
+  [& maps]
+  (reduce (fn [acc m]
+            (if (nil? m)
+              acc
+              (reduce (fn [a k] (assoc a k (get m k))) (if (nil? acc) {} acc) (keys m))))
+          nil
+          maps))
+
+(defn select-keys
+  "Returns a map with the entries of `m` whose keys are in `ks`.
+
+  Keys present with nil values are kept; absent keys are omitted."
+  [m ks]
+  (reduce (fn [acc k] (if (contains? m k) (assoc acc k (get m k)) acc)) {} ks))
+
+(defn zipmap
+  "Returns a map pairing each key of `ks` with the value at the same position of `vs`.
+
+  Stops at the shorter collection; a repeated key keeps its last value."
+  [ks vs]
+  (loop [acc {} ks ks vs vs]
+    (if (if (empty? ks) true (empty? vs))
+      acc
+      (recur (assoc acc (first ks) (first vs)) (rest ks) (rest vs)))))
+
+(defn reduce-kv
+  "Folds `(f acc k v)` over the entries of map `m`, or the index/value pairs of a vector.
+
+  Nil folds to `init`. Map entries follow the map's iteration order; `reduced`
+  short-circuiting is not supported."
+  [f init m]
+  (if (vector? m)
+    (loop [acc init i 0]
+      (if (< i (count m)) (recur (f acc i (nth m i)) (inc i)) acc))
+    (reduce (fn [acc k] (f acc k (get m k))) init (keys m))))
+
+(defn group-by
+  "Returns a map from each value of `(f x)` to the vector of items `x` that produced it.
+
+  Items keep their order inside each group. Eager."
+  [f coll]
+  (reduce (fn [acc x]
+            (let [k (f x)]
+              (assoc acc k (conj (get acc k []) x))))
+          {}
+          coll))
