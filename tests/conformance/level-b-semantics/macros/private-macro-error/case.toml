@@ -1,0 +1,11 @@
+id = "b.macros.private_macro_error"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-error"
+oracle = "not-applicable"
+timeout_ms = 10000
+gc_stress = false
+reason = "A private macro cannot be used from another namespace; the JVM reports that the Var is not public."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/213"

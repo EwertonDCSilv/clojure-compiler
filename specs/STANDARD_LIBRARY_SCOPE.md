@@ -19,14 +19,14 @@ entra hoje em `clojure-native build` do alvo de compatibilidade.
 
 | Grupo | Itens atuais |
 | --- | --- |
-| Controle | `if`, `do`, `let`, `loop`, `recur`, `fn`, `defn`, `throw`, `try`/`catch`/`finally` |
+| Controle | `if`, `do`, `let`, `loop`, `recur`, `fn`, `defn`, `throw`, `try`/`catch`/`finally`; sequential and associative destructuring in `let`/`loop`/`fn`/`defn` (issues #210/#211) |
 | Aritmética | `+`, `-`, `*`, `quot`, `mod`, `inc`, `dec` |
 | Comparação/predicados | `=`, `<`, `<=`, `>`, `>=`, `not`, `nil?`, `empty?` |
 | Sequências | `cons`, `first`, `rest`, `count`, `list` |
-| Coleções | `get`, `nth`, `assoc`, `dissoc`, `contains?`, `keys`, `vals`, `conj`, `transient`, `persistent!`, `conj!`, `assoc!`, `dissoc!` |
+| Coleções | `get` (arities 2 and 3 with not-found, issue #211), `nth`, `assoc`, `dissoc`, `contains?`, `keys`, `vals`, `conj`, `transient`, `persistent!`, `conj!`, `assoc!`, `dissoc!` |
 | Strings/IO | `str`, `print`, `println` |
 | Funções | closures, aridades múltiplas/variádicas e `apply` |
-| Macros conhecidas | `when`, `when-not`, `if-not`, `cond`, `and`, `or`, `->`, `->>` |
+| Macros conhecidas | `when`, `when-not`, `if-not`, `cond`, `and`, `or`, `->`, `->>`; user `defmacro` in the same namespace (#212) and across required namespaces (#213) |
 | Tipos/dispatch | `defrecord`, `defprotocol`, `extend-type`, `extend-protocol`, `defmulti`, `defmethod` |
 
 Isso não implica todas as aridades e coerções de Clojure/JVM. O contrato exato é dado

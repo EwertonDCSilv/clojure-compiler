@@ -249,6 +249,22 @@ pub(crate) fn install(it: &mut Interp) {
     install_fn(it, "vec", |a| {
         Ok(Value::Vector(Rc::new(seq_or_err(one(a)?)?)))
     });
+    // `seq`/`concat` build the list values that syntax-quote output evaluates to.
+    install_fn(it, "seq", |a| {
+        let items = seq_or_err(one(a)?)?;
+        Ok(if items.is_empty() {
+            Value::Nil
+        } else {
+            Value::List(List::from_vec(items))
+        })
+    });
+    install_fn(it, "concat", |a| {
+        let mut items = Vec::new();
+        for part in a {
+            items.extend(seq_or_err(part)?);
+        }
+        Ok(Value::List(List::from_vec(items)))
+    });
     install_fn(it, "hash-set", |a| {
         let mut v: Vec<Value> = Vec::new();
         for x in a {

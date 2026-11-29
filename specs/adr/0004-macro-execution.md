@@ -1,6 +1,6 @@
 # ADR-0004 — Execução de macros
 
-- **Status:** Aceito e implementado (subconjunto expandido em `expand.rs`: when/when-not/if-not/cond/and/or/->/->>/doto, mais destructuring sequencial de `let`/`loop`/`fn`/`defn` em `destructure.rs`)
+- **Status:** Aceito e implementado (subconjunto expandido em `expand.rs`: when/when-not/if-not/cond/and/or/->/->>/doto, mais destructuring sequencial e associativo de `let`/`loop`/`fn`/`defn` em `destructure.rs`; `defmacro` do usuário expandido em build-time pelo interpretador em `clojure-native-cli/src/macroexpand.rs`, no mesmo namespace (#212) e entre namespaces requeridos (#213))
 - **Contexto:** macros de Clojure executam **código arbitrário em tempo de compilação**
   (não são substituição sintática — start_spec §30). Precisamos de um mecanismo para rodar
   `defmacro`, syntax-quote, `macroexpand`, e o código de topo necessário ao bootstrap,

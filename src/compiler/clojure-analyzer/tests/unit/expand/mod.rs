@@ -178,7 +178,8 @@ fn malformed_quoted_and_associative_patterns_are_not_rewritten() {
     for source in [
         "(let [[a &] v] a)",
         "(let [[a :as] v] a)",
-        "(let [{:keys [a]} m] a)",
+        "(let [{:keys a} m] a)",
+        "(let [[a & {:keys [b]}] v] a)",
         "(let* [[a] v] a)",
         "(fn [[x 1]] x)",
         "(defn f [a :as b] a)",
@@ -186,4 +187,16 @@ fn malformed_quoted_and_associative_patterns_are_not_rewritten() {
     ] {
         assert_eq!(expanded(source), source, "source: {source}");
     }
+}
+
+#[test]
+fn map_patterns_expand_in_let_and_fn_parameters() {
+    assert_eq!(
+        expanded("(let [{:keys [a] :or {a 0} :as m} v] [a m])"),
+        "(let* [__cljn_map_1 v m __cljn_map_1 a (get __cljn_map_1 :a 0)] [a m])"
+    );
+    assert_eq!(
+        expanded("(defn f [{:keys [r]}] r)"),
+        "(defn f [__cljn_p_1] (let* [__cljn_map_2 __cljn_p_1 r (get __cljn_map_2 :r)] r))"
+    );
 }

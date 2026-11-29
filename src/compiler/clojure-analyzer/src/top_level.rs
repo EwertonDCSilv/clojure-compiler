@@ -4,6 +4,7 @@
 
 use crate::analysis::*;
 use crate::ast::*;
+use crate::core_names::names_form;
 use crate::optimizations::*;
 use crate::primitives::*;
 use clojure_diagnostics::{Diagnostic, Diagnostics};
@@ -307,7 +308,7 @@ pub(crate) fn match_defn(f: &SForm) -> Option<(String, Vec<MethodDecl>)> {
     let Form::Symbol(n) = head.node.strip_meta() else {
         return None;
     };
-    if n.ns.is_some() || (n.name != "defn" && n.name != "defn-") {
+    if !(names_form(n, "defn") || names_form(n, "defn-")) {
         return None;
     }
     let name = match items.get(1).map(|f| f.node.strip_meta()) {
@@ -340,7 +341,7 @@ pub(crate) fn form_ns(f: &SForm) -> Option<String> {
     let Some(Form::Symbol(h)) = items.first().map(|x| x.node.strip_meta()) else {
         return None;
     };
-    if h.ns.is_some() || h.name != "ns" {
+    if !names_form(h, "ns") {
         return None;
     }
     match items.get(1).map(|x| x.node.strip_meta()) {
@@ -419,7 +420,7 @@ pub(crate) fn match_def(f: &SForm) -> Option<(String, SForm)> {
     let Form::Symbol(n) = head.node.strip_meta() else {
         return None;
     };
-    if n.ns.is_some() || n.name != "def" {
+    if !names_form(n, "def") {
         return None;
     }
     let name = match items.get(1).map(|f| f.node.strip_meta()) {
@@ -446,7 +447,7 @@ pub(crate) fn match_defrecord(f: &SForm) -> Option<(String, Vec<String>)> {
     let Form::Symbol(n) = head.node.strip_meta() else {
         return None;
     };
-    if n.ns.is_some() || n.name != "defrecord" {
+    if !names_form(n, "defrecord") {
         return None;
     }
     let name = match items.get(1).map(|f| f.node.strip_meta()) {
@@ -468,7 +469,7 @@ pub(crate) fn match_defprotocol(f: &SForm) -> Option<(String, Vec<(String, usize
     let Form::Symbol(n) = items.first()?.node.strip_meta() else {
         return None;
     };
-    if n.ns.is_some() || n.name != "defprotocol" {
+    if !names_form(n, "defprotocol") {
         return None;
     }
     let name = match items.get(1).map(|f| f.node.strip_meta()) {
@@ -504,7 +505,7 @@ pub(crate) fn match_extend_type(
     let Form::Symbol(n) = items.first()?.node.strip_meta() else {
         return None;
     };
-    if n.ns.is_some() || n.name != "extend-type" {
+    if !names_form(n, "extend-type") {
         return None;
     }
     let typename = match items.get(1).map(|f| f.node.strip_meta()) {
@@ -536,7 +537,7 @@ pub(crate) fn match_defmulti(f: &SForm) -> Option<(String, SForm)> {
     let Form::Symbol(n) = items.first()?.node.strip_meta() else {
         return None;
     };
-    if n.ns.is_some() || n.name != "defmulti" {
+    if !names_form(n, "defmulti") {
         return None;
     }
     let name = match items.get(1).map(|f| f.node.strip_meta()) {
@@ -554,7 +555,7 @@ pub(crate) fn match_defmethod(f: &SForm) -> Option<(String, SForm, Vec<String>, 
     let Form::Symbol(n) = items.first()?.node.strip_meta() else {
         return None;
     };
-    if n.ns.is_some() || n.name != "defmethod" {
+    if !names_form(n, "defmethod") {
         return None;
     }
     let name = match items.get(1).map(|f| f.node.strip_meta()) {

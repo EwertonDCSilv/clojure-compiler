@@ -1,0 +1,11 @@
+id = "b.namespaces.qualified_core"
+level = "B"
+area = "semantics/namespaces"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "clojure.core-qualified primitives, values, forms, core macros and definitions compile like their unqualified spelling, ignoring same-named locals and user definitions."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/218"

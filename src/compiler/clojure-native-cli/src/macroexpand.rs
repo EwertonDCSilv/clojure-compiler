@@ -1,0 +1,361 @@
+//! Build-time expansion of user macros (ADR-0004, issues #212 and #213).
+//!
+//! This stage runs after dependency loading and before semantic analysis.
+//! Top-level forms are grouped by source file and, within a file, by its `ns`
+//! declarations; a file starts in `user`, matching the reader's default
+//! context. Dependencies arrive before their dependents, so a namespace's
+//! macros are registered before any namespace that requires it is expanded.
+//!
+//! A namespace that defines `defmacro` gets its own bootstrap interpreter (see
+//! `namespace`): each macro becomes an interpreted function of `&form`, `&env`
+//! (always `nil`) and its parameters, and the namespace's `def`/`defn`/`defn-`
+//! forms are evaluated in source order so macro bodies can call earlier helpers.
+//! `defmacro` forms are removed from the compiled program. A namespace that
+//! neither defines macros nor requires a namespace that does passes through
+//! untouched, so programs without user macros reach the analyzer unchanged.
+//!
+//! Forms are expanded to a fixed point. A list head names a macro when it is:
+//! an unqualified macro of the current namespace; a name referred through
+//! `:refer` or `:use`; or a name qualified by an alias or by the full name of a
+//! namespace that defines it (syntax quote emits the latter). Each macro runs in
+//! the interpreter of the namespace that defined it, so its helpers stay
+//! available. Results are converted back to syntax with the call's span, and
+//! `quote` forms are never traversed. Expansion does not track lexical locals,
+//! so a local that shadows a macro name in operator position is still expanded.
+//!
+//! The interpreter has no file, network, environment or process primitives, so
+//! expansion cannot perform I/O. Helpers the interpreter cannot evaluate are
+//! skipped; a macro that needs them fails with E0130 naming them. A macro body
+//! cannot call helper functions of another namespace at expansion time.
+
+mod definition;
+mod namespace;
+mod requires;
+
+use clojure_diagnostics::Diagnostic;
+use clojure_interp::{form_to_value, value_to_form};
+use clojure_span::Spanned;
+use clojure_syntax::{Form, Name, SForm};
+use clojure_value::Value;
+use definition::{
+    declared_namespace, definition_name, head_is, head_is_quote, macro_arity, parse_defmacro,
+    symbol,
+};
+use namespace::NamespaceMacros;
+use requires::Refs;
+use std::collections::{HashMap, HashSet};
+
+/// Maximum chain of nested expansions of one call before E0131.
+const MAX_EXPANSION_DEPTH: usize = 256;
+
+/// Macro tables of every namespace expanded so far, by namespace name.
+type Registry = HashMap<String, NamespaceMacros>;
+
+/// Expands user macros in `forms`, preserving the order of every other form.
+///
+/// # Errors
+///
+/// Returns E0133 for a malformed `defmacro`; E0130 when a macro definition or
+/// call fails in the interpreter; E0131 when expansion does not terminate within
+/// [`MAX_EXPANSION_DEPTH`]; E0132 when a macro returns a function; E0134 when a
+/// macro is called before its `defmacro`; and E0135 when another namespace calls
+/// a private macro.
+pub(crate) fn expand_user_macros(forms: Vec<SForm>) -> Result<Vec<SForm>, Diagnostic> {
+    let mut registry = Registry::new();
+    let mut output = Vec::with_capacity(forms.len());
+    let mut group = Vec::new();
+    let mut namespace = String::from("user");
+    let mut source = forms.first().map(|form| form.span.source);
+    for form in forms {
+        let new_file = Some(form.span.source) != source;
+        let declared = declared_namespace(&form);
+        if new_file || declared.is_some() {
+            let finished = std::mem::take(&mut group);
+            output.extend(expand_namespace(&namespace, finished, &mut registry)?);
+            namespace = declared.unwrap_or_else(|| String::from("user"));
+            source = Some(form.span.source);
+        }
+        group.push(form);
+    }
+    output.extend(expand_namespace(&namespace, group, &mut registry)?);
+    Ok(output)
+}
+
+/// Expands the top-level forms of one namespace in source order.
+fn expand_namespace(
+    namespace: &str,
+    forms: Vec<SForm>,
+    registry: &mut Registry,
+) -> Result<Vec<SForm>, Diagnostic> {
+    let refs = Refs::from_forms(&forms);
+    let defines = forms.iter().any(|form| head_is(form, &["defmacro"]));
+    if !defines && !refs.required().any(|target| registry.contains_key(target)) {
+        return Ok(forms);
+    }
+    let pending = forms
+        .iter()
+        .filter(|form| head_is(form, &["defmacro"]))
+        .filter_map(|form| parse_defmacro(form).ok().map(|definition| definition.name))
+        .collect();
+    let own = match defines {
+        true => Some(NamespaceMacros::new().map_err(unavailable)?),
+        false => None,
+    };
+    let mut group = GroupExpander {
+        namespace: namespace.to_owned(),
+        refs,
+        own,
+        registry,
+        pending,
+    };
+    let output = group.run(forms)?;
+    if let Some(own) = group.own {
+        group.registry.insert(namespace.to_owned(), own);
+    }
+    Ok(output)
+}
+
+/// Which namespace's interpreter runs a resolved macro.
+enum Owner {
+    Own,
+    Foreign(String),
+}
+
+/// A macro resolved from a call head: its owner and simple name.
+type Resolved = Option<(Owner, String)>;
+
+/// Expansion state of one namespace group.
+struct GroupExpander<'r> {
+    namespace: String,
+    refs: Refs,
+    /// This namespace's macros; `None` when it defines none.
+    own: Option<NamespaceMacros>,
+    registry: &'r mut Registry,
+    /// Macros defined later in this group, so earlier calls are rejected.
+    pending: HashSet<String>,
+}
+
+impl GroupExpander<'_> {
+    /// Defines macros and expands every other form, in source order.
+    fn run(&mut self, forms: Vec<SForm>) -> Result<Vec<SForm>, Diagnostic> {
+        let mut output = Vec::with_capacity(forms.len());
+        for form in forms {
+            if head_is(&form, &["defmacro"]) {
+                self.define(&form)?;
+                continue;
+            }
+            let form = self.expand(form, 0)?;
+            if head_is(&form, &["def", "defn", "defn-"]) {
+                if let Some(own) = self.own.as_mut() {
+                    own.remember(&form, definition_name(&form));
+                }
+            }
+            output.push(form);
+        }
+        Ok(output)
+    }
+
+    /// Evaluates one `defmacro` in this namespace's interpreter.
+    fn define(&mut self, form: &SForm) -> Result<(), Diagnostic> {
+        let definition = parse_defmacro(form)?;
+        let mut arities = vec![symbol("fn", form)];
+        for (params, body) in definition.methods {
+            let mut expanded = Vec::with_capacity(body.len());
+            for item in body {
+                expanded.push(self.expand(item.clone(), 0)?);
+            }
+            arities.push(macro_arity(params, expanded, form));
+        }
+        let function = Spanned::new(Form::List(arities), form.span);
+        // INVARIANT: `own` exists whenever the group contains a `defmacro`.
+        let Some(own) = self.own.as_mut() else {
+            return Err(unavailable("namespace sem tabela de macros".into()));
+        };
+        own.install(&definition.name, definition.private, &function)
+            .map_err(|message| expansion_failure(form, &definition.name, &message, own))?;
+        self.pending.remove(&definition.name);
+        Ok(())
+    }
+
+    /// Replaces macro calls in `form` until no resolvable call remains.
+    fn expand(&mut self, form: SForm, depth: usize) -> Result<SForm, Diagnostic> {
+        let span = form.span;
+        let node = match form.node {
+            Form::List(items) => {
+                if let Some((owner, name)) = self.resolve(&items, span)? {
+                    let call = Spanned::new(Form::List(items), span);
+                    let expanded = self.call(&owner, &name, &call, depth)?;
+                    return self.expand(expanded, depth + 1);
+                }
+                if head_is_quote(&items) {
+                    Form::List(items)
+                } else {
+                    Form::List(self.expand_all(items, depth)?)
+                }
+            }
+            Form::Vector(items) => Form::Vector(self.expand_all(items, depth)?),
+            Form::Set(items) => Form::Set(self.expand_all(items, depth)?),
+            Form::Map(pairs) => Form::Map(self.expand_pairs(pairs, depth)?),
+            Form::Meta { meta, form } => Form::Meta {
+                meta,
+                form: Box::new(self.expand(*form, depth)?),
+            },
+            other => other,
+        };
+        Ok(Spanned::new(node, span))
+    }
+
+    fn expand_all(&mut self, items: Vec<SForm>, depth: usize) -> Result<Vec<SForm>, Diagnostic> {
+        items
+            .into_iter()
+            .map(|item| self.expand(item, depth))
+            .collect()
+    }
+
+    fn expand_pairs(
+        &mut self,
+        pairs: Vec<(SForm, SForm)>,
+        depth: usize,
+    ) -> Result<Vec<(SForm, SForm)>, Diagnostic> {
+        pairs
+            .into_iter()
+            .map(|(key, value)| Ok((self.expand(key, depth)?, self.expand(value, depth)?)))
+            .collect()
+    }
+
+    /// Resolves the macro named by a call's head, if any.
+    ///
+    /// An unqualified head tries this namespace, then referred namespaces; a
+    /// qualified head tries the namespace its qualifier or alias names.
+    ///
+    /// # Errors
+    ///
+    /// Returns E0134 for a call to a macro of this namespace defined later and
+    /// E0135 for a call to another namespace's private macro.
+    fn resolve(&self, items: &[SForm], span: clojure_span::Span) -> Result<Resolved, Diagnostic> {
+        let Some(Form::Symbol(head)) = items.first().map(|head| head.node.strip_meta()) else {
+            return Ok(None);
+        };
+        let target = head
+            .ns
+            .as_deref()
+            .map(|qualifier| self.refs.alias(qualifier).unwrap_or(qualifier));
+        if target.is_none_or(|target| target == self.namespace) {
+            if let Some(found) = self.resolve_own(head, span)? {
+                return Ok(Some(found));
+            }
+        }
+        let candidates: Vec<&str> = match target {
+            Some(target) => vec![target],
+            None => self.refs.refer_targets(&head.name).collect(),
+        };
+        for candidate in candidates.into_iter().filter(|c| *c != self.namespace) {
+            if let Some(found) = self.resolve_foreign(candidate, &head.name, span)? {
+                return Ok(Some(found));
+            }
+        }
+        Ok(None)
+    }
+
+    /// Resolves a macro of this namespace, rejecting calls before its definition.
+    fn resolve_own(&self, head: &Name, span: clojure_span::Span) -> Result<Resolved, Diagnostic> {
+        if self.own.as_ref().is_some_and(|own| own.has(&head.name)) {
+            return Ok(Some((Owner::Own, head.name.clone())));
+        }
+        if !self.pending.contains(&head.name) {
+            return Ok(None);
+        }
+        Err(Diagnostic::error(
+            "E0134",
+            format!("macro {} usada antes de sua definição", head.name),
+        )
+        .with_span(span))
+    }
+
+    /// Resolves a public macro of another, already expanded namespace.
+    fn resolve_foreign(
+        &self,
+        target: &str,
+        name: &str,
+        span: clojure_span::Span,
+    ) -> Result<Resolved, Diagnostic> {
+        let Some(macros) = self.registry.get(target).filter(|macros| macros.has(name)) else {
+            return Ok(None);
+        };
+        if !macros.is_private(name) {
+            return Ok(Some((Owner::Foreign(target.to_owned()), name.to_owned())));
+        }
+        Err(Diagnostic::error(
+            "E0135",
+            format!(
+                "macro {target}/{name} é privada e não pode ser usada em {}",
+                self.namespace
+            ),
+        )
+        .with_span(span))
+    }
+
+    /// Invokes a resolved macro with `&form`, `&env` and its unevaluated arguments.
+    fn call(
+        &mut self,
+        owner: &Owner,
+        name: &str,
+        call: &SForm,
+        depth: usize,
+    ) -> Result<SForm, Diagnostic> {
+        if depth >= MAX_EXPANSION_DEPTH {
+            return Err(Diagnostic::error(
+                "E0131",
+                format!("expansão da macro {name} excedeu {MAX_EXPANSION_DEPTH} níveis"),
+            )
+            .with_span(call.span));
+        }
+        let mut args = vec![form_to_value(call), Value::Nil];
+        if let Form::List(items) = &call.node {
+            args.extend(items[1..].iter().map(form_to_value));
+        }
+        let macros = match owner {
+            Owner::Own => self.own.as_mut(),
+            Owner::Foreign(target) => self.registry.get_mut(target),
+        }
+        .ok_or_else(|| unavailable(format!("macro {name} sem namespace")))?;
+        let value = macros
+            .invoke(name, args)
+            .map_err(|message| expansion_failure(call, name, &message, macros))?;
+        value_to_form(&value, call.span).map_err(|message| {
+            Diagnostic::error(
+                "E0132",
+                format!("macro {name} não produziu uma forma: {message}"),
+            )
+            .with_span(call.span)
+        })
+    }
+}
+
+/// Builds an E0130 diagnostic, naming helpers the owning interpreter skipped.
+fn expansion_failure(
+    at: &SForm,
+    name: &str,
+    message: &str,
+    macros: &NamespaceMacros,
+) -> Diagnostic {
+    let diagnostic =
+        Diagnostic::error("E0130", format!("erro ao expandir macro {name}: {message}"))
+            .with_span(at.span);
+    match macros.skipped_note() {
+        Some(note) => diagnostic.with_note(note),
+        None => diagnostic,
+    }
+}
+
+/// Reports that the macro interpreter could not be prepared.
+fn unavailable(message: String) -> Diagnostic {
+    Diagnostic::error(
+        "E0130",
+        format!("interpretador de macros indisponível: {message}"),
+    )
+}
+
+#[cfg(test)]
+#[path = "../tests/unit/macroexpand/mod.rs"]
+mod tests;

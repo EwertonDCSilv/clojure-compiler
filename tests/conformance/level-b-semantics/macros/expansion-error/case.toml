@@ -1,0 +1,11 @@
+id = "b.macros.expansion_error"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-error"
+oracle = "not-applicable"
+timeout_ms = 10000
+gc_stress = false
+reason = "A macro that fails while expanding is reported at its call site; the JVM reports the same failure at macroexpansion."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/212"

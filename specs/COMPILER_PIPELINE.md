@@ -60,14 +60,29 @@ The analyzer first expands the implemented core macro set:
 when  when-not  if-not  cond  and  or  ->  ->>
 ```
 
-Expansion produces special forms before semantic analysis. `and` and `or`
-preserve short-circuiting and single evaluation. Vector binding patterns in `let`,
-`loop`, `fn`, `defn` and `defn-` are rewritten into simple bindings with `nth`,
-`rest` and `empty?` (issue #210); malformed patterns stay unexpanded and the
-analyzer reports E0110 through the same grammar. Associative patterns are
-**Planned** in issue #211. **Planned:** user `defmacro`,
-`&form`/`&env`, cross-namespace expansion, and arbitrary bootstrap macro
-execution are tracked by [ADR-0004](adr/0004-macro-execution.md).
+Expansion produces special forms before semantic analysis. A `clojure.core/`-qualified
+head (`clojure.core/when`, `clojure.core/let`, as syntax quote emits) expands and
+analyzes like its unqualified spelling; qualified names never resolve to locals or
+to same-named user definitions (issue #218). `and` and `or`
+preserve short-circuiting and single evaluation. Vector and map binding patterns in
+`let`, `loop`, `fn`, `defn` and `defn-` are rewritten into simple bindings with
+`nth`, `rest`, `empty?` and `get` (issues #210/#211); malformed patterns stay
+unexpanded and the analyzer reports E0110 through the same grammar. `:syms` and
+keyword arguments (`& {...}`) are rejected with E0100.
+
+Before that analysis, the CLI expands same-namespace user macros at build time
+(issue #212, ADR-0004): each source file and `ns` group that defines `defmacro`
+gets its own bootstrap interpreter, which evaluates the macros as functions of
+`&form`, `&env` (`nil`) and their parameters, plus earlier `def`/`defn` helpers.
+Calls are expanded to a fixed point (at most 256 nested expansions, E0131),
+`quote` is not traversed, and results are converted back to forms with the call's
+span (functions are rejected with E0132). `defmacro` forms are removed from the
+compiled program. Since issue #213 a namespace can call the public macros of the
+namespaces it requires, through an alias, the full name (as syntax quote emits),
+`:refer` or `:refer :all`/`:use`; each macro runs in the interpreter of its defining
+namespace. Calls before a `defmacro` report E0134 and calls to another namespace's
+private macro report E0135. **Planned:** a non-nil `&env` and helper functions of
+another namespace inside a macro body.
 
 ## 3. Analyzer
 

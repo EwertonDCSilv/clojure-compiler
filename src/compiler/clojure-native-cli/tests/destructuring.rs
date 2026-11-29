@@ -9,6 +9,8 @@ use std::process::{Command, Output};
 
 const SEQUENTIAL: &str = include_str!("fixtures/destructuring/sequential.clj");
 const SEQUENTIAL_EXPECTED: &str = include_str!("fixtures/destructuring/sequential.expected.txt");
+const ASSOCIATIVE: &str = include_str!("fixtures/destructuring/associative.clj");
+const ASSOCIATIVE_EXPECTED: &str = include_str!("fixtures/destructuring/associative.expected.txt");
 
 /// Creates an isolated scratch directory for one test.
 fn scratch(name: &str) -> PathBuf {
@@ -61,6 +63,34 @@ fn sequential_patterns_match_jvm_output_with_and_without_gc_stress() {
 }
 
 #[test]
+fn associative_patterns_and_get_defaults_match_jvm_output_with_and_without_gc_stress() {
+    let dir = scratch("associative");
+    let built = build(&dir, ASSOCIATIVE);
+    assert!(
+        built.status.success(),
+        "{}",
+        String::from_utf8_lossy(&built.stderr)
+    );
+    for stress in ["0", "1"] {
+        let run = Command::new(dir.join("app"))
+            .env("CLJN_GC_STRESS", stress)
+            .output()
+            .unwrap();
+        assert!(
+            run.status.success(),
+            "stress={stress}: {}",
+            String::from_utf8_lossy(&run.stderr)
+        );
+        assert_eq!(
+            String::from_utf8(run.stdout).unwrap(),
+            ASSOCIATIVE_EXPECTED,
+            "stress={stress}"
+        );
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn malformed_and_unsupported_patterns_report_specific_diagnostics() {
     let cases = [
         ("(let [[a &] [1]] a)", "E0110", "1:10"),
@@ -77,8 +107,16 @@ fn malformed_and_unsupported_patterns_report_specific_diagnostics() {
         ("(defn f [a & b c] a)", "E0110", "1:16"),
         ("(fn [a & &] a)", "E0110", "1:10"),
         ("(loop [[a & & b] [1]] a)", "E0110", "1:13"),
-        ("(let [{:keys [a]} {:a 1}] a)", "E0100", "1:7"),
         ("(let [[a & {:keys [b]}] [1]] a)", "E0100", "1:12"),
+        ("(defn f [& {:keys [a]}] a)", "E0100", "1:12"),
+        ("(let [{:syms [a]} {}] a)", "E0100", "1:8"),
+        ("(let [{:keys a} {}] a)", "E0110", "1:14"),
+        ("(let [{:keys [1]} {}] 1)", "E0110", "1:15"),
+        ("(let [{:as 1} {}] 1)", "E0110", "1:12"),
+        ("(let [{:or [a 1] :keys [a]} {}] a)", "E0110", "1:12"),
+        ("(let [{1 :a} {}] 1)", "E0110", "1:8"),
+        ("(let [{:foo [a]} {}] a)", "E0110", "1:8"),
+        ("(let [{:keys [a] :as m :as n} {}] a)", "E0110", "1:24"),
     ];
     for (index, (source, code, position)) in cases.into_iter().enumerate() {
         let dir = scratch(&format!("error-{index}"));

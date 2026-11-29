@@ -2835,14 +2835,11 @@ impl<'a> FnGen<'a> {
             Prim::Rest => self.una(self.rt.rest, args),
             Prim::Count => self.una(self.rt.count, args),
             // Collection operations.
+            // Arity 3 supplies not-found; the analyzer admits only arities 2 and 3.
+            Prim::Get if args.len() == 3 => self.tern(self.rt.p_get_or, args),
             Prim::Get => self.bin(self.rt.p_get, args),
-            Prim::Nth => {
-                if args.len() == 2 {
-                    self.gen_nth_fast(args) // Inline vector fast path (ADR-0006/0008).
-                } else {
-                    self.tern(self.rt.p_nth_or, args) // Arity 3 supplies not-found.
-                }
-            }
+            Prim::Nth if args.len() == 3 => self.tern(self.rt.p_nth_or, args),
+            Prim::Nth => self.gen_nth_fast(args), // Inline vector fast path (ADR-0006/0008).
             Prim::Assoc => self.gen_assoc(args),
             Prim::Dissoc => self.bin(self.rt.p_dissoc, args),
             Prim::Contains => self.bin(self.rt.p_contains, args),

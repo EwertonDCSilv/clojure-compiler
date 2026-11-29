@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 550 cases in
-  the A–E matrix and 416 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 559 cases in
+  the A–E matrix and 427 active implemented behaviors (previously 528 and 385).
   Layout, feature copy, translations and the version note are unchanged.
 
 - Add mandatory Rust, Clojure, and C code-quality rules for every AI agent under
@@ -38,6 +38,11 @@ tags.
 
 ### Fixed
 
+- Fix the bootstrap interpreter's `concat`, which accepted exactly two arguments and
+  returned the second collection followed by the first reversed
+  (`(concat [1 2] [3 4])` gave `[3 4 2 1]`); it is now variadic and returns
+  `(1 2 3 4)` as in Clojure.
+
 - Reject a parameter after the rest binding in `fn`/`defn` vectors (`[a & b c]`) and
   `&` used as the rest name with E0110 at the offending element. The compiler
   previously ignored the extra parameter silently; Clojure/JVM rejects both.
@@ -52,6 +57,36 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Expand user macros across namespaces (issue #213): a namespace calls the public
+  macros of the namespaces it requires through an alias, the full name, `:refer` or
+  `:refer :all`/`:use`, and each macro runs in the interpreter of its defining
+  namespace with that namespace's helpers. Calls before a `defmacro` report E0134 and
+  calls to another namespace's private macro report E0135. The JVM conformance
+  oracle now adds the case directory to the classpath, so multi-file cases compare.
+
+- Expand same-namespace user macros at build time (issue #212, ADR-0004): `defmacro`
+  with docstrings, attribute maps, multiple arities, `&form` and `&env` (`nil`) is
+  evaluated by a per-namespace bootstrap interpreter, which also evaluates earlier
+  `def`/`defn` helpers. Calls expand to a fixed point with the call's span; `quote`
+  is not traversed. Failures report E0130, unbounded expansion E0131, function
+  results E0132 and malformed definitions E0133. Programs without `defmacro` are
+  unchanged. The interpreter gains `seq`, a variadic `concat`, `clojure.core/`
+  special forms and `value_to_form`.
+
+- Resolve `clojure.core/`-qualified names in the compiled pipeline (issue #218):
+  primitives in call and value position, dynamic Vars, built-in forms, core macros,
+  destructuring forms and top-level definition forms compile like their unqualified
+  spelling, as syntax quote emits them. Qualified names ignore same-named locals and
+  user definitions; other namespaces and unknown core names keep their errors.
+
+- Compile associative destructuring (issue #211): `:keys`, `:strs`, namespaced
+  `:x/keys`, explicit `binding key` entries, `:as` and `:or` in `let`, `loop`, `fn`,
+  `defn` and `defn-`, nested with vector patterns. `:or` defaults are passed to
+  `get` and therefore evaluated even when the key is present, as on the JVM.
+  Malformed map patterns report E0110; `:syms` and keyword arguments (`& {...}`)
+  report E0100. Add `(get coll key not-found)` through the new runtime entry
+  `cljn_get_or`.
 
 - Compile sequential destructuring in `let`, `loop`, `fn`, `defn` and `defn-`
   (issue #210): positional, nested, `&` rest and `:as` vector patterns follow the

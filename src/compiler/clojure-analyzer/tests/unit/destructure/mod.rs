@@ -35,6 +35,10 @@ fn validate_accepts_the_vector_grammar_with_nesting_and_metadata() {
         "[& rest]",
         "[:as whole]",
         "[_ _]",
+        "{}",
+        "{:keys [a x/b :c] :x/keys [d] :strs [e] :or {a 1 zz 2} :as m}",
+        "{a :a [b c] :pt {:keys [d]} :n}",
+        "[{:keys [a]} & [{b :b}]]",
     ] {
         assert!(validate(&form(pattern)).is_ok(), "pattern: {pattern}");
     }
@@ -56,7 +60,18 @@ fn validate_reports_the_offending_element() {
         ("&", "E0110", "&"),
         ("[[x 1]]", "E0110", "1"),
         ("\"s\"", "E0110", "\"s\""),
-        ("{:keys [a]}", "E0100", "{:keys [a]}"),
+        ("{:keys a}", "E0110", "a"),
+        ("{:keys [1]}", "E0110", "1"),
+        ("{:strs [a/b]}", "E0110", "a/b"),
+        ("{:as 1}", "E0110", "1"),
+        ("{:as m :as n}", "E0110", ":as"),
+        ("{:or [a 1]}", "E0110", "[a 1]"),
+        ("{:or {1 2}}", "E0110", "1"),
+        ("{:or {a 1} :or {b 2}}", "E0110", ":or"),
+        ("{1 :a}", "E0110", "1"),
+        ("{:foo [a]}", "E0110", ":foo"),
+        ("{[x 1] :k}", "E0110", "1"),
+        ("{:syms [a]}", "E0100", ":syms"),
         ("[a & {:keys [b]}]", "E0100", "{:keys [b]}"),
     ] {
         let error = validate(&form(pattern)).expect_err(pattern);
@@ -157,7 +172,7 @@ fn expansions_propagate_the_first_pattern_error() {
         expand_let(&let_args, span, &mut gensym).unwrap_err().code,
         "E0110"
     );
-    let loop_args = items("([{:a b} v] 1)");
+    let loop_args = items("([{:syms [b]} v] 1)");
     assert_eq!(
         expand_loop(&loop_args, span, &mut gensym).unwrap_err().code,
         "E0100"
@@ -209,4 +224,38 @@ fn generated_bindings_keep_the_spans_of_their_source_elements() {
     assert_eq!(text(&pairs[2]), "a");
     assert_eq!(text(&pairs[3]), "a");
     assert_eq!(text(&pairs[5]), "b");
+}
+
+#[test]
+fn map_patterns_read_with_get_and_attach_or_defaults_to_symbol_targets() {
+    let mut counter = 0;
+    let mut gensym = |prefix: &str| {
+        counter += 1;
+        format!("{prefix}{counter}")
+    };
+    let args = items(
+        "([{:keys [a x/b :c] :x/keys [d] :strs [e] {f :g} :h :or {a 1 e \"none\" f 3} :as m} v] a)",
+    );
+    let expanded = expand_let(&args, form("x").span, &mut gensym)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        expanded.node.to_string(),
+        "(let* [map1 v m map1 a (get map1 :a 1) b (get map1 :x/b) c (get map1 :c) \
+         d (get map1 :x/d) e (get map1 \"e\" \"none\") __map2 __ __ __] a)"
+            .replace(" __map2 __ __ __", " map2 (get map1 :h) f (get map2 :g)"),
+        "an outer :or does not reach a nested map pattern, as on the JVM"
+    );
+}
+
+#[test]
+fn keyword_arguments_after_rest_are_rejected_in_patterns_and_parameters() {
+    let pattern = "[a & {:keys [b]}]";
+    assert_eq!(
+        located(pattern, validate(&form(pattern)).unwrap_err()),
+        ("E0100", "{:keys [b]}".to_owned())
+    );
+    let source = "(fn [a & {:keys [b]}] b)";
+    let error = fn_form_error(&items(source)[1..], form(source).span);
+    assert_eq!(located(source, error), ("E0100", "{:keys [b]}".to_owned()));
 }

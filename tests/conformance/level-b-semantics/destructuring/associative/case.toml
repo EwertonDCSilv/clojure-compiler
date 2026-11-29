@@ -1,11 +1,11 @@
 id = "b.destructuring.associative"
 level = "B"
 area = "semantics/destructuring"
-status = "xfail"
-class = "unsupported"
+status = "active"
+class = "spec"
 target = "build-run"
 oracle = "equal"
 timeout_ms = 15000
-gc_stress = false
-reason = "Associative destructuring is rejected with E0100 until issue 211 implements it."
+gc_stress = true
+reason = "Map patterns with :keys, :as, explicit entries and :or defaults in defn parameters and let match the JVM."
 tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/211"

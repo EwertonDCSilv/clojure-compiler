@@ -1,0 +1,11 @@
+id = "b.macros.cross_namespace"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Macros required through an alias, full name, :refer or :refer :all expand in their defining namespace, with its build-time helpers."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/213"

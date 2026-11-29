@@ -11,7 +11,7 @@
 //! primitive table), `top_level` (top-level form recognition: `def`/`defn`/
 //! `defrecord`/`defprotocol`/`extend-type`/`defmulti`/`defmethod`), `analysis`
 //! (scopes, captures, and the expression analyzer -- the cohesive core, not
-//! split further), `destructure` (sequential binding patterns rewritten during
+//! split further), `destructure` (vector and map binding patterns rewritten during
 //! expansion), `optimizations` (the transient-accumulator rewrite), and
 //! `primitives` (the primitive name table and arity checks). Submodules share
 //! crate-internal helpers freely; only the historical public surface below is
@@ -23,6 +23,7 @@ pub use expand::expand_all;
 
 mod analysis;
 mod ast;
+mod core_names;
 mod destructure;
 mod optimizations;
 mod primitives;

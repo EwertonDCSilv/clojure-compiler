@@ -3,7 +3,52 @@
 [Documentation index](README.md) · [Overview](overview.md) ·
 [Benchmark catalog](../benchmarks/README.md)
 
-## Current language slice — issue #210
+## Current language slice — issue #213
+
+On **2026-11-28**, `feature/213-cross-namespace-macros` is stacked on #212
+(`f4df3cc`). Required namespaces' public macros expand through aliases, full names,
+`:refer` and `:refer :all`/`:use`, each in its defining namespace's interpreter;
+early calls report E0134 and private cross-namespace macros E0135. Full conformance
+passes **427 active, 40 expected failures, 92 pending** (559 total), including a
+multi-file case compared with the JVM oracle; all 98 benchmark objects and the
+runtime are byte-identical.
+
+## Previous language slice — issue #212
+
+On **2026-11-28**, `feature/212-local-user-macros` is stacked on #218 (`345f4b6`).
+Same-namespace `defmacro` forms expand at build time through a per-namespace
+bootstrap interpreter (ADR-0004), with docstrings, attribute maps, multiple arities,
+`&form`, build-time helpers and a 256-level expansion limit. The interpreter's
+`concat` bug is fixed. Full conformance passes **425 active, 40 expected failures,
+92 pending** (557 total); all 98 benchmark objects and the runtime are
+byte-identical. Cross-namespace macros remain planned in #213.
+
+## Previous language slice — issue #218
+
+On **2026-11-28**, `feature/218-qualified-core-names` is stacked on #211
+(`e115c66`). The compiled pipeline resolves `clojure.core/`-qualified primitives,
+values, dynamic Vars, built-in forms, core macros and definition forms like their
+unqualified spelling, as syntax quote emits them; this unblocks user macros (#212).
+The CLI program failed first and now matches Clojure/JVM 1.12.5 with and without GC
+stress. Full conformance passes **421 active, 42 expected failures, 92 pending**
+(555 total); all 98 benchmark objects and the embedded runtime are byte-identical.
+
+## Previous language slice — issue #211
+
+On **2026-11-28**, `feature/211-associative-destructuring` is stacked on #210
+(`b8be7f5`, [draft PR #217](https://github.com/EwertonDCSilv/clojure-compiler/pull/217)).
+Map patterns (`:keys`, `:strs`, `:x/keys`, explicit entries, `:as`, `:or`) expand
+through `get` in every #210 binding position, and `(get coll key not-found)` is
+compiled through the new runtime entry `cljn_get_or`. `:syms` and keyword
+arguments report E0100; malformed map patterns report E0110.
+
+The CLI, expansion, ABI-harness and `get`-arity tests failed first. The shared
+fixture matches Clojure/JVM 1.12.5 with and without `CLJN_GC_STRESS=1`. Full
+conformance passes **420 active, 42 expected failures, 92 pending** (554 total)
+with no unexpected result. All 98 benchmark objects keep identical `.text` and
+relocations; only the unused `cljn_get_or` import is added.
+
+## Previous language slice — issue #210
 
 On **2026-11-28**, `feature/210-sequential-destructuring` is stacked on #13
 (`bcb5134`, [draft PR #209](https://github.com/EwertonDCSilv/clojure-compiler/pull/209)).

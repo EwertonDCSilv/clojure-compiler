@@ -1,0 +1,7 @@
+a1 local 1 2
+:when
+(11 2) :user-drop (2 3)
+5
+[0 1 2]
+:v 2
+:captured

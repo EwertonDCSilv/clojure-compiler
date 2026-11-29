@@ -82,7 +82,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | Funções de 1ª classe / closures | ✅ | | | |
 | Múltiplas aridades | ✅ | | | dispatch por aridade em runtime + direto quando estático |
 | Variádicas (`& rest`) | ✅ | | | |
-| Destructuring (seq e map) | ✅ | | | `:keys :as :or` e vetorial `[a b & r]`; sequential patterns in `let`/`loop`/`fn`/`defn` delivered in #210; associative patterns planned in #211 |
+| Destructuring (seq e map) | ✅ | | | `:keys :as :or` e vetorial `[a b & r]`; sequential patterns delivered in #210 and associative patterns (`:keys`/`:strs`/`:as`/`:or`) in #211 for `let`/`loop`/`fn`/`defn`; `:syms`, keyword arguments `& {...}` and seq-to-map coercion remain planned |
 | `apply` | ✅ | | | |
 | `partial`, `comp`, `complement` | ✅ | | | em `clojure.core` (Clojure) |
 | Higher-order (`map`/`filter`/…) | ✅ | | | ver STANDARD_LIBRARY_SCOPE |
@@ -99,7 +99,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | `require` / alias `:as` | ✅ | | | |
 | `refer` / `:refer [..]` / `:refer :all` | ✅ | | | `:all` suportado mas desencorajado |
 | `use` | | ✅ | | tratado como `require :refer :all` |
-| Resolução de símbolos | ✅ | | | ver COMPILER_PIPELINE |
+| Resolução de símbolos | ✅ | | | ver COMPILER_PIPELINE; `clojure.core/x` resolves like `x` for primitives, forms and core macros (#218) |
 | Vars privadas (`^:private`/`defn-`) | ✅ | | | |
 | Carregamento de módulos multi-arquivo | ✅ | | | grafo de dependências (Fase 9) |
 | Compilação separada / incremental | | ✅ | | cache por unidade |
@@ -111,11 +111,11 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 
 | Recurso | MVP | Depois | Fora | Observações |
 | --- | :-: | :-: | :-: | --- |
-| `defmacro` | ✅ | | | executadas em build-time pelo interpretador (ADR-0004) |
+| `defmacro` | ✅ | | | executadas em build-time pelo interpretador (ADR-0004); same-namespace macros delivered in #212 |
 | Expansão de macros | ✅ | | | |
 | `macroexpand` / `-1` / `macroexpand-all` | ✅ | | `-all` em `clojure.walk` | |
 | Syntax-quote / gensym (`x#`) | ✅ | | | |
-| Macros do usuário entre namespaces | ✅ | | | macro deve estar compilada antes do uso |
+| Macros do usuário entre namespaces | ✅ | | | macro deve estar compilada antes do uso; delivered in #213 through aliases, full names, `:refer` and `:refer :all`/`:use` |
 | `&form` / `&env` | parcial | ✅ | | `&form` sim; `&env` mínimo (locais visíveis) no MVP |
 | Macros que fazem I/O em build-time | | | ✅ | sandbox restringe (ver Segurança / ADR-0004) |
 
