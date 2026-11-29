@@ -36,7 +36,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | Mapas `{ }` | ✅ | | | |
 | Sets `#{ }` | ✅ | | | |
 | Metadata `^{...}` `^:kw` `^Sym` | ✅ | | | Sem *type hints Java* (ver Compat) |
-| Quote `'` | ✅ | | | |
+| Quote `'` | ✅ | | | native constant data and symbols since #214 |
 | Syntax-quote `` ` `` | ✅ | | | com resolução de símbolo p/ ns |
 | Unquote `~` / splicing `~@` | ✅ | | | |
 | Reader conditionals `#?` `#?@` | | ✅ | | precisa de `:features`; MVP usa feature única `:cljn` |

@@ -1,0 +1,8 @@
+sym ns/qual (a :b c 1 2.5 d nil true) [x {y z} #{w}]
+sym (1 sym :s) (quote x) () []
+true false false true false false false
+n ns nil v k nil s
+x ns/y z kw/z already true
+1 :none true 2 -1 1
+x (y) 3 abc a/b-:k
+b.native-symbols/OnEnter 2

@@ -21,6 +21,8 @@ pub enum Ast {
     Str(String),
     /// Keyword encoded without the leading colon.
     Keyword(String),
+    /// Symbol encoded as its `ns/name` or `name` text (issue #214).
+    Symbol(String),
     /// Vector literal whose elements evaluate left to right.
     VecLit(Vec<Ast>),
     /// Set literal whose elements evaluate left to right.
@@ -391,6 +393,14 @@ pub enum Prim {
     IntP,
     /// Test whether a value is a keyword.
     KeywordP,
+    /// Test whether a value is a symbol.
+    SymbolP,
+    /// `(symbol x)` or `(symbol ns name)`: build a symbol.
+    Symbol,
+    /// `(name x)`: the name string of a keyword, symbol or string.
+    Name,
+    /// `(namespace x)`: the namespace string of a keyword or symbol, or nil.
+    Namespace,
     /// Test whether a value is a vector.
     VectorP,
     /// Test whether a value is a map.

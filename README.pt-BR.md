@@ -49,8 +49,9 @@ arquiteturais ficam em [`specs/`](specs/README.md).
 - Reader com spans de código-fonte, macros de leitura, suporte a Unicode e diagnósticos
   determinísticos.
 - [Syntax quote](specs/SYNTAX_QUOTE_SPEC.md) expands templates, unquote/splicing,
-  metadata and scoped gensyms with explicit source resolution (#11). General native
-  template execution still requires quote/core/macro support.
+  metadata and scoped gensyms with explicit source resolution (#11). Templates run at
+  build time inside user macros (#212/#213) and `quote` compiles natively (#214);
+  runtime template evaluation still needs native `seq` and a variadic `concat`.
 - [Regex literals](specs/REGEX_READER_SPEC.md) retain typed opaque patterns and raw
   escapes (#13). Bootstrap data preserves their identity; native matching and closed-
   pattern validation remain planned.
@@ -207,8 +208,8 @@ outras plataformas, instale `clj-kondo` e exponha o executável no `PATH` ou em
 dois cores de bootstrap, exemplos, benchmarks de algoritmos e o oracle JVM são
 verificados com warnings tratados como erro.
 
-A matriz executável de compatibilidade contém 559 casos nos níveis A–E:
-427 ativos, 40 falhas esperadas e 92 pendentes. As contagens são verificadas por
+A matriz executável de compatibilidade contém 561 casos nos níveis A–E:
+430 ativos, 39 falhas esperadas e 92 pendentes. As contagens são verificadas por
 `make compatibility`. Os níveis D e E
 agora incluem recortes executáveis de bibliotecas puras e aplicações autônomas, além de
 lacunas esperadas concretas e inventário de projetos, incluindo uma API HTTP Hello

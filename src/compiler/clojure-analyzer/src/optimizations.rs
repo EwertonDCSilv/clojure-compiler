@@ -50,6 +50,7 @@ pub(crate) fn linear_ok(e: &Ast, s: u32, pos: usize, tail: bool, lin: &LinMap) -
         | Ast::Nil
         | Ast::Str(_)
         | Ast::Keyword(_)
+        | Ast::Symbol(_)
         | Ast::Capture(_)
         | Ast::GlobalRef(_) // reads a global; independent of slot s
         | Ast::FnRef(_) => true,

@@ -27,6 +27,7 @@ mod core_names;
 mod destructure;
 mod optimizations;
 mod primitives;
+mod quote;
 mod top_level;
 
 pub use ast::{Ast, Callee, Dispatch, FnMethod, Function, MethodOptimization, Prim, Program};

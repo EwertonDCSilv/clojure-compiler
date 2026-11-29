@@ -123,6 +123,34 @@ static int tn_map_subset(Value node, Value other); /* fwd (igualdade de sorted-m
 Value cljn_vec_conj(Value vec, Value x); /* fwd */
 Value cljn_vec_empty(void); /* fwd */
 
+/*
+ * Allocate a symbol whose text is `ns` + "/" + `name`, or `name` when `ns_len` is 0.
+ *
+ * Inputs are raw byte ranges, not Values, so they need no rooting; the caller
+ * keeps their owners alive. May allocate; allocation failure is fatal.
+ * ABI: counterpart of cljn_sym for qualified construction. O(ns_len + name_len).
+ */
+static Value sym_from_parts(const char *ns, size_t ns_len, const char *name, size_t name_len) {
+    size_t len = ns_len + (ns_len > 0 ? 1 : 0) + name_len;
+    Str *s = (Str *)obj_alloc(sizeof(Str), T_SYM);
+    s->len = len;
+    s->data = (len > 0) ? xalloc(len) : NULL;
+    if (ns_len > 0) {
+        memcpy(s->data, ns, ns_len);
+        s->data[ns_len] = '/';
+    }
+    if (name_len > 0) {
+        memcpy(s->data + len - name_len, name, name_len);
+    }
+    return (Value)s;
+}
+/*
+ * Allocate a symbol from `len` raw UTF-8 bytes of its `ns/name` text. O(len).
+ *
+ * ABI: counterpart `sym` in clojure-codegen/src/runtime_abi.rs (ptr, len).
+ * GC: `p` points to static object data, so no Value input needs rooting.
+ */
+Value cljn_sym(const char *p, long len) { return sym_from_parts(NULL, 0, p, (size_t)len); }
 /* Allocate and copy `len` raw UTF-8 bytes into a keyword object. O(len). */
 Value cljn_kw(const char *p, long len) {
     Str *s = (Str *)obj_alloc(sizeof(Str), T_KW);

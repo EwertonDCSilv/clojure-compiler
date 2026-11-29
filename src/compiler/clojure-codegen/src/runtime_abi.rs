@@ -61,7 +61,14 @@ pub(crate) struct Runtime {
     pub(crate) collect_rest: FuncId, // (argc,argv,nfixed)->list
     pub(crate) spread_args: FuncId,  // (fixed_argc,coll)->argc_total
     // Collections and runtime facilities.
-    pub(crate) kw: FuncId,                      // (ptr,len)->kw
+    pub(crate) kw: FuncId, // (ptr,len)->kw
+    // ABI: symbol entries match runtime/20_values_and_functions.c and 80_core_operations.c.
+    pub(crate) sym: FuncId,                     // (ptr,len)->symbol (cljn_sym)
+    pub(crate) symbolp: FuncId,                 // (x)->bool (cljn_symbolp)
+    pub(crate) symbol: FuncId,                  // (x)->symbol (cljn_symbol)
+    pub(crate) symbol2: FuncId,                 // (ns,name)->symbol (cljn_symbol2)
+    pub(crate) name: FuncId,                    // (x)->string (cljn_name)
+    pub(crate) namespace: FuncId,               // (x)->string|nil (cljn_namespace)
     pub(crate) vec_empty: FuncId,               // ()->vec
     pub(crate) vec_conj: FuncId,                // (vec,x)->vec
     pub(crate) set_alloc: FuncId,               // (n)->set
@@ -201,6 +208,14 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         s.returns.push(AbiParam::new(types::I64));
         m.declare_function(name, Linkage::Import, &s).unwrap()
     };
+    // A `(ptr, len) -> Value` constructor over static UTF-8 bytes.
+    let bytes_constructor = |m: &mut ObjectModule, name: &str| {
+        let mut s = m.make_signature();
+        s.params.push(AbiParam::new(ptr));
+        s.params.push(AbiParam::new(types::I64));
+        s.returns.push(AbiParam::new(types::I64));
+        m.declare_function(name, Linkage::Import, &s).unwrap()
+    };
     let una = |m: &mut ObjectModule, name: &str| {
         let mut s = m.make_signature();
         s.params.push(AbiParam::new(types::I64));
@@ -315,13 +330,13 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         check_arity: bin_void(m, "cljn_check_arity"),
         collect_rest: ternary(m, "cljn_collect_rest"),
         spread_args: bin(m, "cljn_spread_args"),
-        kw: {
-            let mut s = m.make_signature();
-            s.params.push(AbiParam::new(ptr));
-            s.params.push(AbiParam::new(types::I64));
-            s.returns.push(AbiParam::new(types::I64));
-            m.declare_function("cljn_kw", Linkage::Import, &s).unwrap()
-        },
+        kw: bytes_constructor(m, "cljn_kw"),
+        sym: bytes_constructor(m, "cljn_sym"),
+        symbolp: una(m, "cljn_symbolp"),
+        symbol: una(m, "cljn_symbol"),
+        symbol2: bin(m, "cljn_symbol2"),
+        name: una(m, "cljn_name"),
+        namespace: una(m, "cljn_namespace"),
         vec_empty: {
             let mut s = m.make_signature();
             s.returns.push(AbiParam::new(types::I64));

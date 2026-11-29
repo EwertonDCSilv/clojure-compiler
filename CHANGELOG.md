@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 559 cases in
-  the A–E matrix and 427 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 561 cases in
+  the A–E matrix and 430 active implemented behaviors (previously 528 and 385).
   Layout, feature copy, translations and the version note are unchanged.
 
 - Add mandatory Rust, Clojure, and C code-quality rules for every AI agent under
@@ -57,6 +57,14 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Compile native symbols and `quote` (issue #214): a runtime symbol type with
+  equality, hashing, ordering, printing and protocol dispatch (`extend-type Symbol`);
+  `symbol?`, `symbol` (1 and 2 arities), `name` and `namespace`; and `(quote form)`
+  for nil, booleans, numbers, strings, characters, keywords, symbols and nested
+  lists, vectors, maps and sets. `quote` requires exactly one operand (E0105), as on
+  the JVM; quoted regex literals report E0100. New runtime entries `cljn_sym`,
+  `cljn_symbolp`, `cljn_symbol`, `cljn_symbol2`, `cljn_name` and `cljn_namespace`.
 
 - Expand user macros across namespaces (issue #213): a namespace calls the public
   macros of the namespaces it requires through an alias, the full name, `:refer` or

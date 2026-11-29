@@ -602,6 +602,7 @@ pub(crate) fn key_for(typename: &str, records: &std::collections::HashSet<String
         "Set" | "PersistentHashSet" => 1007,
         "Nil" | "nil" => 1010,
         "Boolean" | "Bool" => 1011,
+        "Symbol" => 1012, // ABI: T_SYM key in runtime/60_records_and_dispatch.c
         _ => return None,
     };
     Some(Ast::Int(code))

@@ -112,6 +112,7 @@ pub(crate) fn prim_imm_result(p: Prim) -> bool {
             | Prim::StringP
             | Prim::IntP
             | Prim::KeywordP
+            | Prim::SymbolP
             | Prim::VectorP
             | Prim::MapP
             | Prim::BytesP

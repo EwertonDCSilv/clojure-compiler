@@ -109,6 +109,7 @@ uint32_t cljn_hash(Value v) {
     switch (obj_type(v)) {
         case T_STR: { Str *s = (Str *)v; return hash_bytes(s->data, s->len); }
         case T_KW:  { Str *s = (Str *)v; return hash_bytes(s->data, s->len) ^ 0x9e3779b9u; }
+        case T_SYM: { Str *s = (Str *)v; return hash_bytes(s->data, s->len) ^ 0x7f4a7c15u; }
         default: return 7;
     }
 }

@@ -347,7 +347,7 @@ impl<'a> Analyzer<'a> {
                     coll: Box::new(coll),
                 })
             }
-            "quote" => Err(unsupported("quote ainda não é compilável", span)),
+            "quote" => crate::quote::quote_operands(args, span),
             "def" | "defn" | "defn-" => Err(destructure::definition_error(args, span)),
             name => self.resolve_call(op.ns.as_deref(), name, args, span),
         }

@@ -3,7 +3,16 @@
 [Documentation index](README.md) · [Overview](overview.md) ·
 [Benchmark catalog](../benchmarks/README.md)
 
-## Current language slice — issue #213
+## Current language slice — issue #214
+
+On **2026-11-29**, `feature/214-native-symbols-quote` is stacked on #213 (`2f9f141`).
+Native symbols (equality, hashing, ordering, printing, dispatch) and `quote` of
+constant data compile; `symbol?`, `symbol`, `name` and `namespace` are primitives.
+Full conformance passes **430 active, 39 expected failures, 92 pending** (561 total).
+All 98 benchmark objects keep identical `.text`; the paired Cormen comparison shows
+no established change (aggregate wall 1.0059, CI including 1).
+
+## Previous language slice — issue #213
 
 On **2026-11-28**, `feature/213-cross-namespace-macros` is stacked on #212
 (`f4df3cc`). Required namespaces' public macros expand through aliases, full names,

@@ -19,6 +19,12 @@ Value cljn_str_from(const char *bytes, long length);
 Value cljn_str_concat(Value left, Value right);
 Value cljn_to_str(Value value);
 Value cljn_kw(const char *bytes, long length);
+Value cljn_sym(const char *bytes, long length);
+Value cljn_symbolp(Value value);
+Value cljn_symbol(Value value);
+Value cljn_symbol2(Value namespace_name, Value name);
+Value cljn_name(Value value);
+Value cljn_namespace(Value value);
 Value cljn_empty(void);
 Value cljn_cons(Value head, Value tail);
 Value cljn_first(Value value);
@@ -110,7 +116,7 @@ static int test_arithmetic_and_predicates(void) {
 }
 
 static int test_heap_values_and_collections(void) {
-    Value base = cljn_gc_enter(16);
+    Value base = cljn_gc_enter(24);
 
     Value hello = cljn_str_from("hello", 5);
     cljn_gc_set(base, hello);
@@ -207,6 +213,44 @@ static int test_heap_values_and_collections(void) {
     CHECK(FIX(cljn_get_or(sorted, MK_FIX(40), MK_FIX(-6))) == -6);
     CHECK(FIX(cljn_get_or(vector, MK_FIX(69), MK_FIX(-7))) == 69);
     CHECK(FIX(cljn_get_or(vector, MK_FIX(70), MK_FIX(-7))) == -7);
+
+    /* GC: every Value passed to an allocating symbol entry stays rooted. */
+    Value qualified = cljn_sym("ns/n", 4);
+    cljn_gc_set(base + 16, qualified);
+    Value simple = cljn_sym("n", 1);
+    cljn_gc_set(base + 17, simple);
+    Value text = cljn_str_from("ns/n", 4);
+    cljn_gc_set(base + 18, text);
+    Value ns_text = cljn_str_from("ns", 2);
+    cljn_gc_set(base + 19, ns_text);
+    Value name_text = cljn_str_from("n", 1);
+    cljn_gc_set(base + 20, name_text);
+    Value keyword = cljn_kw("ns/n", 4);
+    cljn_gc_set(base + 21, keyword);
+    CHECK(cljn_symbolp(qualified) == TRUEV);
+    CHECK(cljn_symbolp(keyword) == FALSEV);
+    CHECK(cljn_eq(qualified, cljn_sym("ns/n", 4)) == TRUEV);
+    CHECK(cljn_eq(qualified, keyword) == FALSEV);
+    CHECK(cljn_eq(cljn_name(qualified), name_text) == TRUEV);
+    CHECK(cljn_eq(cljn_namespace(qualified), ns_text) == TRUEV);
+    CHECK(cljn_namespace(simple) == NIL);
+    CHECK(cljn_eq(cljn_symbol(text), qualified) == TRUEV);
+    CHECK(cljn_eq(cljn_symbol(keyword), qualified) == TRUEV);
+    CHECK(cljn_symbol(qualified) == qualified);
+    CHECK(cljn_eq(cljn_symbol2(ns_text, name_text), qualified) == TRUEV);
+    CHECK(cljn_eq(cljn_symbol2(NIL, name_text), simple) == TRUEV);
+    Value slash_name = cljn_sym("ns//", 4);
+    cljn_gc_set(base + 22, slash_name);
+    Value slash = cljn_name(slash_name);
+    CHECK(FIX(cljn_count(slash)) == 1);
+    CHECK(cljn_namespace(cljn_sym("/", 1)) == NIL);
+    Value symbol_map = cljn_map_alloc(0);
+    cljn_gc_set(base + 23, symbol_map);
+    symbol_map = cljn_map_assoc(symbol_map, qualified, MK_FIX(7));
+    cljn_gc_set(base + 23, symbol_map);
+    CHECK(cljn_get(symbol_map, simple) == NIL);
+    CHECK(FIX(cljn_get(symbol_map, cljn_sym("ns/n", 4))) == 7);
+    CHECK(cljn_get(symbol_map, keyword) == NIL);
 
     Value record_type = cljn_kw("example/Point", 13);
     cljn_gc_set(base + 14, record_type);

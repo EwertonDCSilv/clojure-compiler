@@ -626,6 +626,12 @@ c30ccdbc404ee287b86bd345f9b61c360e73ec26e10442aaca024415083358d8  level-b-semant
 65f4c1e0016768135b16f69c2df3767b1dc95c6a11a232b06e910addd2be366e  level-b-semantics/records-protocols/record/case.toml
 e52303139f9d6e7e59f8682be3a5b99c42857d09afce36230e4a6208b9e4140a  level-b-semantics/records-protocols/record/expected.stdout
 30de3787198cd63d0e74293bf125b70e629ac34d05bc44a1c166528ce7c76fde  level-b-semantics/records-protocols/record/input.clj
+9742353a7a07d9e70c4bd55552faeb0fc9088660582bd167458a6d4e629f3cb1  level-b-semantics/symbols/native-symbols/case.toml
+41f7ecfacbe10d979c9a8a4ec69d7258f7bae8b307033f2dc08af1c0ba1d75f1  level-b-semantics/symbols/native-symbols/expected.stdout
+c4a0dee509d89ec85ebcc33bb01f56c5a21152e8e33c49eaf0a7c71013a25300  level-b-semantics/symbols/native-symbols/input.clj
+51d0ebeb0c50d2f34e604af9400a829ec0293eb7e6bcf10d9590eb790dffc0fe  level-b-semantics/symbols/quote-arity-error/case.toml
+201d6c5ae63ee80997f9868e9f5f19a4d4d62d8bf67ebea8892502259b1d699f  level-b-semantics/symbols/quote-arity-error/expected.stderr
+a72f0e3b1d007cde97b98a537331394c4f958ccbf0af5eac88e6f1599a9d9532  level-b-semantics/symbols/quote-arity-error/input.clj
 5da88ee363a3044e2e7adef59985e34227d174a06d936eec4dd4b7d9942cc8f2  level-c-stdlib/cljn-io/binary/read_bytes/boundary/case.toml
 5fec154aef7e8bf7d1e4dd739a96dc97e74c007eacc80c0339440e1ca2f84132  level-c-stdlib/cljn-io/binary/read_bytes/boundary/expected.stdout
 c3f335d37b5eae5996243a92f2cd74859b0e18766aaf3a03486580c0bf612b67  level-c-stdlib/cljn-io/binary/read_bytes/boundary/input.clj
@@ -1694,7 +1700,7 @@ a494e5af720a9aea57b496cb4b35fcb27707c09691a5bcccd0f3a2d37fd646c7  level-d-pure-l
 3ee25b5664114ff8aa40266be2bf485b065cd37f37dff9646e5333f549792fb0  level-d-pure-libraries/external/exercism/squeaky-clean/case.toml
 966992bf29341feee4bd20737ad3d57dd01fa8f8a4f137c4c84c45d6d4db9970  level-d-pure-libraries/external/exercism/squeaky-clean/expected.stdout
 ce8b3ec993730cf7c1afea0f0604bdd9b0caa3425a193a7b3bdba9d5e6dfc454  level-d-pure-libraries/external/exercism/squeaky-clean/input.clj
-c5564b73bba976d43a37ae3570574ada4da6d484cf09e0d7a403d96df99e718e  level-d-pure-libraries/external/exercism/tracks-on-tracks-on-tracks/case.toml
+b77e0bd39b8554a61d3ecea43a9a42d98768e0166d71d9395ac6ec986526e72c  level-d-pure-libraries/external/exercism/tracks-on-tracks-on-tracks/case.toml
 d4627ac9d1604bc4c6418b52e9c237d706cd4fb74471fb038eb93fe1ba1e9e8e  level-d-pure-libraries/external/exercism/tracks-on-tracks-on-tracks/expected.stdout
 e84fcd04f4176d395ee569856cf8eea1fd1347264d7eb16c289364eaa4a43575  level-d-pure-libraries/external/exercism/tracks-on-tracks-on-tracks/input.clj
 d0ec544d5440ef18886cdbb8414b331237114e8b38ada485fc8c74ca62ecc2ce  level-d-pure-libraries/functional-library/case.toml
