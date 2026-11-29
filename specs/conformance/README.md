@@ -11,7 +11,7 @@ compiler's current behavior by compatibility levels A–E from
 [`COMPATIBILITY_SPEC.md`](../COMPATIBILITY_SPEC.md). Classification follows the code
 that is executable today, rather than aspirational scope documents.
 
-Current inventory: **555 cases** — 421 active, 42 expected failures, and 92 pending.
+Current inventory: **557 cases** — 425 active, 40 expected failures, and 92 pending.
 Issue #13 promotes regex recognition and EOF contracts, with typed opaque patterns
 and four focused boundary/engine cases. The dedicated JVM oracle records deferred
 pattern validation explicitly. Issue #11 delivers syntax quote and resolver consumers;

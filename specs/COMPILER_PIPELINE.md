@@ -68,9 +68,16 @@ preserve short-circuiting and single evaluation. Vector and map binding patterns
 `let`, `loop`, `fn`, `defn` and `defn-` are rewritten into simple bindings with
 `nth`, `rest`, `empty?` and `get` (issues #210/#211); malformed patterns stay
 unexpanded and the analyzer reports E0110 through the same grammar. `:syms` and
-keyword arguments (`& {...}`) are rejected with E0100. **Planned:** user `defmacro`,
-`&form`/`&env`, cross-namespace expansion, and arbitrary bootstrap macro
-execution are tracked by [ADR-0004](adr/0004-macro-execution.md).
+keyword arguments (`& {...}`) are rejected with E0100.
+
+Before that analysis, the CLI expands same-namespace user macros at build time
+(issue #212, ADR-0004): each source file and `ns` group that defines `defmacro`
+gets its own bootstrap interpreter, which evaluates the macros as functions of
+`&form`, `&env` (`nil`) and their parameters, plus earlier `def`/`defn` helpers.
+Calls are expanded to a fixed point (at most 256 nested expansions, E0131),
+`quote` is not traversed, and results are converted back to forms with the call's
+span (functions are rejected with E0132). `defmacro` forms are removed from the
+compiled program. **Planned:** cross-namespace expansion (#213) and a non-nil `&env`.
 
 ## 3. Analyzer
 

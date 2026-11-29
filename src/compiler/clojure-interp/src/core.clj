@@ -57,9 +57,6 @@
 
 (defn second [coll] (first (rest coll)))
 
-(defn concat [a b]
-  (reduce conj (vec b) (reverse a)))
-
 (defn every? [pred coll]
   (cond
     (empty? coll) true

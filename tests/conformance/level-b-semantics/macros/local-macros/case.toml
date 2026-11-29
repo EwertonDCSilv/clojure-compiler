@@ -1,0 +1,11 @@
+id = "b.macros.local_macros"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Docstrings, attribute maps, multi-arity and recursive macros, &form, build-time helpers and macro-generated definitions match the JVM."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/212"

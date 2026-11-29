@@ -3,7 +3,17 @@
 [Documentation index](README.md) · [Overview](overview.md) ·
 [Benchmark catalog](../benchmarks/README.md)
 
-## Current language slice — issue #218
+## Current language slice — issue #212
+
+On **2026-11-28**, `feature/212-local-user-macros` is stacked on #218 (`345f4b6`).
+Same-namespace `defmacro` forms expand at build time through a per-namespace
+bootstrap interpreter (ADR-0004), with docstrings, attribute maps, multiple arities,
+`&form`, build-time helpers and a 256-level expansion limit. The interpreter's
+`concat` bug is fixed. Full conformance passes **425 active, 40 expected failures,
+92 pending** (557 total); all 98 benchmark objects and the runtime are
+byte-identical. Cross-namespace macros remain planned in #213.
+
+## Previous language slice — issue #218
 
 On **2026-11-28**, `feature/218-qualified-core-names` is stacked on #211
 (`e115c66`). The compiled pipeline resolves `clojure.core/`-qualified primitives,

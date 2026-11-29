@@ -111,11 +111,11 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 
 | Recurso | MVP | Depois | Fora | Observações |
 | --- | :-: | :-: | :-: | --- |
-| `defmacro` | ✅ | | | executadas em build-time pelo interpretador (ADR-0004) |
+| `defmacro` | ✅ | | | executadas em build-time pelo interpretador (ADR-0004); same-namespace macros delivered in #212 |
 | Expansão de macros | ✅ | | | |
 | `macroexpand` / `-1` / `macroexpand-all` | ✅ | | `-all` em `clojure.walk` | |
 | Syntax-quote / gensym (`x#`) | ✅ | | | |
-| Macros do usuário entre namespaces | ✅ | | | macro deve estar compilada antes do uso |
+| Macros do usuário entre namespaces | ✅ | | | macro deve estar compilada antes do uso; planned in #213 |
 | `&form` / `&env` | parcial | ✅ | | `&form` sim; `&env` mínimo (locais visíveis) no MVP |
 | Macros que fazem I/O em build-time | | | ✅ | sandbox restringe (ver Segurança / ADR-0004) |
 

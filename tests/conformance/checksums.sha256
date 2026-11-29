@@ -575,7 +575,13 @@ defe2f35d7cec4bc53d88ff27205b34c770d8c1a61ed11c5b21fa786388ce8e8  level-b-semant
 637b55cabef77fca0b559571fc3e912cff79ffeb6b66221a096a6bc9c2be7832  level-b-semantics/macros/current-core-macros/case.toml
 084c799cd551dd1d8d5c5f9a5d593b2e931f5e36122ee5c793c1d08a19839cc0  level-b-semantics/macros/current-core-macros/expected.stdout
 3244c6829bbfd46ea627793ea0ccae108ec8224f8e4ffeb09e2e5b5b89868b54  level-b-semantics/macros/current-core-macros/input.clj
-34bf1b5419c0348cdceaab2f4a8c45a705b5bcf5e62526155c81d86ad48ab161  level-b-semantics/macros/user-defmacro/case.toml
+60980e98732623ef12d81290c8d97d832471ed5e9249f26f06aaa3cca57c3164  level-b-semantics/macros/expansion-error/case.toml
+3114c0ae9c50a7184a65505d8f7cdf3166517c4718b29a47f719c321573da38d  level-b-semantics/macros/expansion-error/expected.stderr
+b3564cb1fd8c27e4ea350aa494fd0c839000686498560d8cc50691bd746fd94c  level-b-semantics/macros/expansion-error/input.clj
+1829030c62765d07f29fd2203026bebfe1919fc96bd0985e58f66ed5d71f7981  level-b-semantics/macros/local-macros/case.toml
+6aa45427c2ae9cd56d5944ad50e2a19fa3d3cab94578df6babdf5dd4dabf5a3a  level-b-semantics/macros/local-macros/expected.stdout
+5d41d6632a297fc889d9d63e4e16daa514ed5ef4afb31a71950a4bdf5891b40e  level-b-semantics/macros/local-macros/input.clj
+2d9304133907c9bb463d4e5bfbbf99c8a2647ca8ad5a1d1b1b21346c712f0312  level-b-semantics/macros/user-defmacro/case.toml
 084c799cd551dd1d8d5c5f9a5d593b2e931f5e36122ee5c793c1d08a19839cc0  level-b-semantics/macros/user-defmacro/expected.stdout
 5fca55f5118ee1202d8d0fc6f6a25649795b1ce9c5e84ceff348278ab3ec7757  level-b-semantics/macros/user-defmacro/input.clj
 8c6fda0ee3c820fe046c104cf5657973f24986d24aac45d697988793bc951394  level-b-semantics/multimethods/hierarchy-dispatch/case.toml
@@ -1695,7 +1701,7 @@ d1bad48c859e90ab8c8a4d7ad050600f54bc655241672bf625baa5368dfa04a2  level-d-pure-l
 7bc58c82353c8abd6033df53d94f534f601335872ac206623d0d494b708f45a9  level-d-pure-libraries/functional/variadic-api/input.clj
 161cd6e73f9244f93aea79164cb9ea66cf8bc3c18598ea1d3e68803002b8c4f4  level-d-pure-libraries/macro-library/case.toml
 d02895461017c277012ec2a42408c050522d236b5ebdd631b2d866370a3755d6  level-d-pure-libraries/macro-library/input.clj
-d2a3568c4eddded480f4cc22bd4370a959aab0512472bf9068e1e0c623223ee5  level-d-pure-libraries/macros/user-macro-api/case.toml
+89fbb90d735129f3630e81b5f388ea1d7df449b23aab25673bea37e951c9f77c  level-d-pure-libraries/macros/user-macro-api/case.toml
 084c799cd551dd1d8d5c5f9a5d593b2e931f5e36122ee5c793c1d08a19839cc0  level-d-pure-libraries/macros/user-macro-api/expected.stdout
 55ad3447446fabe0ffbc4145774e545645b430b073ea093d1217cb6f714d3026  level-d-pure-libraries/macros/user-macro-api/input.clj
 1aa774c7376f0abd0912a47eab4a6dc08e089bce923ef7010d370cb2f13c5f28  level-d-pure-libraries/metadata/metadata-api/case.toml

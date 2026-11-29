@@ -10,6 +10,7 @@ use clojure_interp::Interp;
 use clojure_span::SourceMap;
 use std::process::ExitCode;
 
+mod macroexpand;
 mod project;
 
 use project::{implicit_builtin_requires, load_deps, parse_requires};
@@ -311,6 +312,14 @@ fn cmd_build(args: &[String]) -> ExitCode {
         return ExitCode::FAILURE;
     }
     forms.extend(entry_forms);
+    // Stage 1c: expand same-namespace user macros at build time (ADR-0004).
+    let forms = match macroexpand::expand_user_macros(forms) {
+        Ok(forms) => forms,
+        Err(d) => {
+            eprintln!("{}", d.render(&sm));
+            return ExitCode::FAILURE;
+        }
+    };
     // Stage 2: resolve and validate the combined program.
     let program = match clojure_analyzer::analyze(&forms) {
         Ok(p) => p,

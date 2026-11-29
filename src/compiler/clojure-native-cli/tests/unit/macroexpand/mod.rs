@@ -1,0 +1,121 @@
+//! Unit tests for macroexpand.rs.
+
+use super::*;
+
+fn read(source: &str) -> Vec<SForm> {
+    let resolver = clojure_reader::Resolver::new("user").with_clojure_core();
+    clojure_reader::read_source(0, source, &resolver).expect("reader")
+}
+
+fn expanded(source: &str) -> String {
+    expand_user_macros(read(source))
+        .expect("expansion")
+        .iter()
+        .map(|form| form.node.to_string())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[test]
+fn namespaces_without_macros_pass_through_unchanged() {
+    let source = "(ns a) (defn f [x] (when x 1)) (f 2)";
+    assert_eq!(expanded(source), "(ns a)\n(defn f [x] (when x 1))\n(f 2)");
+}
+
+#[test]
+fn defmacro_is_removed_and_calls_expand_with_the_call_span() {
+    let source = "(defmacro twice [x] `(+ ~x ~x)) (println (twice 2))";
+    let forms = expand_user_macros(read(source)).unwrap();
+    assert_eq!(forms.len(), 1);
+    assert_eq!(forms[0].node.to_string(), "(println (clojure.core/+ 2 2))");
+    let Form::List(items) = &forms[0].node else {
+        panic!("list")
+    };
+    let call = &source[source.find("(twice 2)").unwrap()..][..9];
+    let span = items[1].span;
+    assert_eq!(&source[span.start as usize..span.end as usize], call);
+}
+
+#[test]
+fn quoted_forms_and_other_namespaces_are_not_expanded() {
+    let source = "(ns m) (defmacro one [] 1) [(quote (one)) (one) (other/one) (m/one)]";
+    assert_eq!(expanded(source), "(ns m)\n[(quote (one)) 1 (other/one) 1]");
+}
+
+#[test]
+fn macros_are_local_to_the_namespace_that_defines_them() {
+    let source = "(ns a) (defmacro one [] 1) (one) (ns b) (one)";
+    assert_eq!(expanded(source), "(ns a)\n1\n(ns b)\n(one)");
+}
+
+#[test]
+fn form_env_helpers_and_nested_expansion_are_available() {
+    let source = "(defn- tag [n] (* n 2)) (defmacro size [& _] (count &form)) \
+                  (defmacro env [] (nil? &env)) (defmacro doubled [n] (tag n)) \
+                  (defmacro wrap [x] `(size ~x ~x)) [(size a b) (env) (doubled 4) (wrap 1)]";
+    assert_eq!(expanded(source), "(defn- tag [n] (* n 2))\n[3 true 8 3]");
+}
+
+#[test]
+fn failures_name_skipped_helpers() {
+    let source = "(defn broken [] (no-such-fn)) (def bad (no-such-fn)) (defmacro m [] (bad)) (m)";
+    let error = expand_user_macros(read(source)).unwrap_err();
+    assert_eq!(error.code, "E0130");
+    assert!(
+        error.notes.iter().any(|note| note.contains("bad")),
+        "{:?}",
+        error.notes
+    );
+}
+
+#[test]
+fn defmacro_parsing_accepts_docstrings_attribute_maps_and_arities() {
+    for source in [
+        "(defmacro m \"doc\" {:added 1} [x] x)",
+        "(defmacro m \"doc\" ([] 0) ([x] x))",
+        "(clojure.core/defmacro m [x] x)",
+    ] {
+        let forms = read(source);
+        let (name, methods) = parse_defmacro(&forms[0]).expect(source);
+        assert_eq!(name, "m");
+        assert!(!methods.is_empty(), "{source}");
+    }
+    for source in [
+        "(defmacro)",
+        "(defmacro m)",
+        "(defmacro m \"doc\")",
+        "(defmacro a/b [] 1)",
+        "(defmacro m ([x] x) 1)",
+    ] {
+        let forms = read(source);
+        assert_eq!(
+            parse_defmacro(&forms[0]).unwrap_err().code,
+            "E0133",
+            "{source}"
+        );
+    }
+}
+
+#[test]
+fn each_source_file_starts_in_user_even_after_another_namespace() {
+    let resolver = clojure_reader::Resolver::new("user").with_clojure_core();
+    let mut forms =
+        clojure_reader::read_source(0, "(ns lib) (defn concat [a b] a)", &resolver).unwrap();
+    forms.extend(
+        clojure_reader::read_source(
+            1,
+            "(defmacro forever [] `(forever)) (defmacro one [] `(+ 1)) (one)",
+            &resolver,
+        )
+        .unwrap(),
+    );
+    let output: Vec<String> = expand_user_macros(forms)
+        .unwrap()
+        .iter()
+        .map(|f| f.node.to_string())
+        .collect();
+    assert_eq!(
+        output,
+        ["(ns lib)", "(defn concat [a b] a)", "(clojure.core/+ 1)"]
+    );
+}

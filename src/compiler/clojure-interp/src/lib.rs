@@ -14,6 +14,8 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 mod primitives;
+mod to_form;
+pub use to_form::value_to_form;
 
 /// Minimal bootstrap `clojure.core` written in the interpreted subset.
 pub const CORE_CLJ: &str = include_str!("core.clj");
@@ -273,7 +275,7 @@ impl Interp {
         // Symbols in operator position select special forms and bootstrap
         // macros before ordinary value evaluation.
         if let Form::Symbol(name) = head.node.strip_meta() {
-            if name.ns.is_none() {
+            if name.ns.is_none() || name.ns.as_deref() == Some("clojure.core") {
                 match name.name.as_str() {
                     "quote" => return self.sf_quote(args, span),
                     "if" => return self.sf_if(args, env, span),
