@@ -69,6 +69,7 @@ pub(crate) struct Runtime {
     pub(crate) map_alloc: FuncId,               // (n)->map
     pub(crate) map_set: FuncId,                 // (map,i,k,v)->void
     pub(crate) p_get: FuncId,                   // (coll,key)->v
+    pub(crate) p_get_or: FuncId,                // (coll,key,nf)->v (get aridade 3)
     pub(crate) p_nth: FuncId,                   // (coll,i)->v   (nth aridade 2)
     pub(crate) p_nth_or: FuncId,                // (coll,i,nf)->v (nth aridade 3)
     pub(crate) p_assoc: FuncId,                 // (coll,k,v)->coll
@@ -333,6 +334,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         map_alloc: una(m, "cljn_map_alloc"),
         map_set: quaternary_void(m, "cljn_map_set"),
         p_get: bin(m, "cljn_get"),
+        p_get_or: ternary(m, "cljn_get_or"),
         p_nth: bin(m, "cljn_nth"),
         p_nth_or: ternary(m, "cljn_nth_or"),
         p_assoc: ternary(m, "cljn_assoc"),

@@ -112,6 +112,21 @@ Value cljn_contains(Value coll, Value key) {
         default: return FALSEV;
     }
 }
+/*
+ * Associative lookup returning `nf` when `key` is absent: `(get coll key nf)`.
+ *
+ * Accepts every receiver of cljn_get/cljn_contains; nil and unsupported values
+ * return `nf`. A present key whose value is nil or false returns that value.
+ * Does not allocate, so inputs need no extra rooting; never throws.
+ * ABI: counterpart `p_get_or` in clojure-codegen/src/runtime_abi.rs (ternary).
+ * Complexity: two lookups of the receiver's cljn_get cost.
+ */
+Value cljn_get_or(Value coll, Value key, Value nf) {
+    if (!cljn_truthy(cljn_contains(coll, key))) {
+        return nf;
+    }
+    return cljn_get(coll, key);
+}
 Value cljn_conj_bang(Value t, Value x);          /* fwd (70_transients.c) */
 Value cljn_assoc_bang(Value t, Value k, Value v); /* fwd */
 /*

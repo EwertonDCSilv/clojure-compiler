@@ -35,6 +35,7 @@ Value cljn_map_alloc(Value count);
 Value cljn_map_assoc(Value map, Value key, Value value);
 Value cljn_map_dissoc(Value map, Value key);
 Value cljn_get(Value collection, Value key);
+Value cljn_get_or(Value collection, Value key, Value not_found);
 Value cljn_contains(Value collection, Value key);
 
 Value cljn_set_alloc(Value capacity);
@@ -165,6 +166,13 @@ static int test_heap_values_and_collections(void) {
     }
     CHECK(FIX(cljn_count(map)) == 20);
     CHECK(FIX(cljn_get(map, MK_FIX(12))) == 120);
+    CHECK(FIX(cljn_get_or(map, MK_FIX(12), MK_FIX(-1))) == 120);
+    CHECK(FIX(cljn_get_or(map, MK_FIX(20), MK_FIX(-1))) == -1);
+    CHECK(FIX(cljn_get_or(NIL, MK_FIX(0), MK_FIX(-2))) == -2);
+    CHECK(FIX(cljn_get_or(MK_FIX(5), MK_FIX(0), MK_FIX(-3))) == -3);
+    Value with_nil = cljn_map_assoc(map, MK_FIX(99), NIL);
+    cljn_gc_set(base + 11, with_nil);
+    CHECK(cljn_get_or(with_nil, MK_FIX(99), MK_FIX(-4)) == NIL);
     CHECK(cljn_contains(map, MK_FIX(19)) == TRUEV);
     CHECK(cljn_contains(map, MK_FIX(20)) == FALSEV);
     Value removed = cljn_map_dissoc(map, MK_FIX(12));
@@ -184,6 +192,8 @@ static int test_heap_values_and_collections(void) {
     CHECK(FIX(cljn_count(set)) == 20);
     CHECK(cljn_contains(set, MK_FIX(10)) == TRUEV);
     CHECK(cljn_contains(set, MK_FIX(30)) == FALSEV);
+    CHECK(FIX(cljn_get_or(set, MK_FIX(10), MK_FIX(-5))) == 10);
+    CHECK(FIX(cljn_get_or(set, MK_FIX(30), MK_FIX(-5))) == -5);
 
     Value sorted = cljn_sorted_map_empty();
     cljn_gc_set(base + 13, sorted);
@@ -193,6 +203,10 @@ static int test_heap_values_and_collections(void) {
     }
     CHECK(FIX(cljn_count(sorted)) == 10);
     CHECK(FIX(cljn_sorted_get(sorted, MK_FIX(4))) == 104);
+    CHECK(FIX(cljn_get_or(sorted, MK_FIX(4), MK_FIX(-6))) == 104);
+    CHECK(FIX(cljn_get_or(sorted, MK_FIX(40), MK_FIX(-6))) == -6);
+    CHECK(FIX(cljn_get_or(vector, MK_FIX(69), MK_FIX(-7))) == 69);
+    CHECK(FIX(cljn_get_or(vector, MK_FIX(70), MK_FIX(-7))) == -7);
 
     Value record_type = cljn_kw("example/Point", 13);
     cljn_gc_set(base + 14, record_type);

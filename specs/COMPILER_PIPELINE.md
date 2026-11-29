@@ -61,11 +61,11 @@ when  when-not  if-not  cond  and  or  ->  ->>
 ```
 
 Expansion produces special forms before semantic analysis. `and` and `or`
-preserve short-circuiting and single evaluation. Vector binding patterns in `let`,
-`loop`, `fn`, `defn` and `defn-` are rewritten into simple bindings with `nth`,
-`rest` and `empty?` (issue #210); malformed patterns stay unexpanded and the
-analyzer reports E0110 through the same grammar. Associative patterns are
-**Planned** in issue #211. **Planned:** user `defmacro`,
+preserve short-circuiting and single evaluation. Vector and map binding patterns in
+`let`, `loop`, `fn`, `defn` and `defn-` are rewritten into simple bindings with
+`nth`, `rest`, `empty?` and `get` (issues #210/#211); malformed patterns stay
+unexpanded and the analyzer reports E0110 through the same grammar. `:syms` and
+keyword arguments (`& {...}`) are rejected with E0100. **Planned:** user `defmacro`,
 `&form`/`&env`, cross-namespace expansion, and arbitrary bootstrap macro
 execution are tracked by [ADR-0004](adr/0004-macro-execution.md).
 

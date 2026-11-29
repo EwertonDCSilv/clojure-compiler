@@ -1,10 +1,12 @@
 //! Binding-pattern grammar and the emitter of simple `let*` pairs.
 //!
-//! This is the single definition of the vector-pattern grammar used by both
+//! This is the single definition of the binding-pattern grammar used by both
 //! expansion and analyzer diagnostics: [`validate`] runs the same [`Emitter`]
-//! with a discarding name source. It also holds the small form builders shared
-//! with the parent module's `let`/`loop`/`fn` rewrites.
+//! with a discarding name source. Vector patterns are parsed here; map patterns
+//! are planned by `associative` and emitted here. It also holds the small form
+//! builders shared with the parent module's `let`/`loop`/`fn` rewrites.
 
+use super::associative;
 use crate::primitives::unsupported;
 use clojure_diagnostics::Diagnostic;
 use clojure_span::{Span, Spanned};
@@ -68,10 +70,7 @@ impl<'g, 'a> Emitter<'g, 'a> {
                 format!("binding local deve ser símbolo simples: {name}"),
             )),
             Form::Vector(items) => self.bind_vector(pattern.span, items, value),
-            Form::Map(_) => Err(unsupported(
-                "destructuring associativo ainda não é compilável",
-                pattern.span,
-            )),
+            Form::Map(entries) => self.bind_map(pattern.span, entries, value),
             other => Err(malformed(
                 pattern,
                 format!("forma de binding inválida: {other}"),
@@ -92,11 +91,37 @@ impl<'g, 'a> Emitter<'g, 'a> {
                     index += 1;
                 }
                 Element::Rest(item) => {
+                    reject_keyword_arguments(item)?;
                     let remaining = self.remaining(&whole, index, item.span);
                     self.bind(item, remaining)?;
                 }
                 Element::As(name) => self.pairs.extend([name.clone(), whole.clone()]),
             }
+        }
+        Ok(())
+    }
+
+    /// Binds a map pattern's value once, then `:as` and each planned read.
+    ///
+    /// Every read is `(get whole key)`, or `(get whole key default)` when the
+    /// target has an `:or` default.
+    fn bind_map(
+        &mut self,
+        span: Span,
+        entries: &[(SForm, SForm)],
+        value: SForm,
+    ) -> Result<(), Diagnostic> {
+        let plan = associative::parse(entries)?;
+        let whole = symbol(&(self.gensym)("map"), span);
+        self.pairs.extend([whole.clone(), value]);
+        if let Some(name) = plan.whole {
+            self.pairs.extend([name.clone(), whole.clone()]);
+        }
+        for entry in plan.entries {
+            let mut read = vec![symbol("get", entry.key.span), whole.clone(), entry.key];
+            read.extend(entry.default);
+            let read = list(read, entry.target.span);
+            self.bind(&entry.target, read)?;
         }
         Ok(())
     }
@@ -208,7 +233,7 @@ pub(super) fn is_symbol(form: &SForm) -> bool {
 }
 
 /// A simple, unqualified symbol other than `&`, usable as a local name.
-fn is_local_name(form: &SForm) -> bool {
+pub(super) fn is_local_name(form: &SForm) -> bool {
     matches!(form.node.strip_meta(), Form::Symbol(n) if n.ns.is_none() && n.name != "&")
 }
 
@@ -218,6 +243,21 @@ pub(super) fn is_amp(form: &SForm) -> bool {
 
 pub(super) fn is_keyword(form: &SForm, name: &str) -> bool {
     matches!(form.node.strip_meta(), Form::Keyword(n) if n.ns.is_none() && n.name == name)
+}
+
+/// Rejects a map pattern after `&`, which Clojure binds as keyword arguments.
+///
+/// Keyword arguments coerce the rest sequence into a map; the native subset
+/// has no such coercion, so binding `get` over the sequence would silently
+/// read `nil`.
+pub(super) fn reject_keyword_arguments(rest: &SForm) -> Result<(), Diagnostic> {
+    if !matches!(rest.node.strip_meta(), Form::Map(_)) {
+        return Ok(());
+    }
+    Err(unsupported(
+        "destructuring de argumentos nomeados (& {...}) ainda não é compilável",
+        rest.span,
+    ))
 }
 
 pub(super) fn malformed(at: &SForm, detail: impl Display) -> Diagnostic {

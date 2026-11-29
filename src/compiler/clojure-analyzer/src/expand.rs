@@ -4,7 +4,7 @@
 //! expands the supported `clojure.core` macros (`when`, `when-not`, `if-not`,
 //! `cond`, `and`, `or`, `->`, `->>`, and `doto`) into forms handled directly by
 //! semantic analysis. Top-level `extend-protocol` becomes ordered `extend-type`
-//! declarations. `let`, `loop`, `fn`, `defn`, and `defn-` with vector binding
+//! declarations. `let`, `loop`, `fn`, `defn`, and `defn-` with vector or map binding
 //! patterns are rewritten by [`crate::destructure`]; without patterns they remain
 //! intact. Other special forms are kept, and quoted data is never traversed.
 //!

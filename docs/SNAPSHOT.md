@@ -3,7 +3,22 @@
 [Documentation index](README.md) · [Overview](overview.md) ·
 [Benchmark catalog](../benchmarks/README.md)
 
-## Current language slice — issue #210
+## Current language slice — issue #211
+
+On **2026-11-28**, `feature/211-associative-destructuring` is stacked on #210
+(`b8be7f5`, [draft PR #217](https://github.com/EwertonDCSilv/clojure-compiler/pull/217)).
+Map patterns (`:keys`, `:strs`, `:x/keys`, explicit entries, `:as`, `:or`) expand
+through `get` in every #210 binding position, and `(get coll key not-found)` is
+compiled through the new runtime entry `cljn_get_or`. `:syms` and keyword
+arguments report E0100; malformed map patterns report E0110.
+
+The CLI, expansion, ABI-harness and `get`-arity tests failed first. The shared
+fixture matches Clojure/JVM 1.12.5 with and without `CLJN_GC_STRESS=1`. Full
+conformance passes **420 active, 42 expected failures, 92 pending** (554 total)
+with no unexpected result. All 98 benchmark objects keep identical `.text` and
+relocations; only the unused `cljn_get_or` import is added.
+
+## Previous language slice — issue #210
 
 On **2026-11-28**, `feature/210-sequential-destructuring` is stacked on #13
 (`bcb5134`, [draft PR #209](https://github.com/EwertonDCSilv/clojure-compiler/pull/209)).

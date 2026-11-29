@@ -20,15 +20,14 @@ Tracking: [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
 | 1 | Compile unchanged `io.pedestal.service.protocols`; execute its nil extension offline, normally and under GC stress | [#196](https://github.com/EwertonDCSilv/clojure-compiler/issues/196), 8 SP | Merged in [PR #197](https://github.com/EwertonDCSilv/clojure-compiler/pull/197) |
 | 2 | Pin the selected upstream dependency graph, hashes and first-blocker report; accept a superseding ADR before changing P2/P3 compatibility contracts | [#198](https://github.com/EwertonDCSilv/clojure-compiler/issues/198), 8 SP | Corpus/audit implemented; ADR-0019 proposed for review |
 | 3 | Read required syntax with source spans and JVM differential evidence | #74 → #70 → #10/#11; #13 | #74/#70/#10/#11 merged; #13 in [draft PR #209](https://github.com/EwertonDCSilv/clojure-compiler/pull/209); all six selected entries read |
-| 4 | Compile user macros, destructuring and the core functions exercised by the corpus | [#210](https://github.com/EwertonDCSilv/clojure-compiler/issues/210) → [#211](https://github.com/EwertonDCSilv/clojure-compiler/issues/211); [#212](https://github.com/EwertonDCSilv/clojure-compiler/issues/212) → [#213](https://github.com/EwertonDCSilv/clojure-compiler/issues/213); [#214](https://github.com/EwertonDCSilv/clojure-compiler/issues/214); [#215](https://github.com/EwertonDCSilv/clojure-compiler/issues/215) | #210 sequential destructuring implemented/tested; others registered |
+| 4 | Compile user macros, destructuring and the core functions exercised by the corpus | [#210](https://github.com/EwertonDCSilv/clojure-compiler/issues/210) → [#211](https://github.com/EwertonDCSilv/clojure-compiler/issues/211); [#212](https://github.com/EwertonDCSilv/clojure-compiler/issues/212) → [#213](https://github.com/EwertonDCSilv/clojure-compiler/issues/213); [#214](https://github.com/EwertonDCSilv/clojure-compiler/issues/214); [#215](https://github.com/EwertonDCSilv/clojure-compiler/issues/215) | #210 in [draft PR #217](https://github.com/EwertonDCSilv/clojure-compiler/pull/217); #211 associative destructuring implemented/tested; others registered |
 | 5 | Execute original interceptor namespaces with explicit native dependency contracts and differential chain tests | #42/#44/#45/#64; register implementation slices | Planned |
 | 6 | Compile original routing/connector namespaces; connect their protocol to native HTTP using Ring maps and native streams | Register adapter and integration tasks | Planned |
 | 7 | Pass real HTTP 200/404/405/500, timeout/disconnect, restart, shutdown and resource-leak contracts | #66 is delivered; register remaining hardening tasks | Planned |
 | 8 | Add bounded concurrent HTTP without losing GC, cancellation or backpressure guarantees | #58–#65; refine tasks above 8 SP | Planned |
 
-Current slice: #210 on `feature/210-sequential-destructuring`, stacked on #13
-(`bcb5134`), 2026-11-28; 550 cases: 416 active pass, 42 expected failures,
-92 pending. The starting point above intentionally records the state before the
+Current slice: #211 on `feature/211-associative-destructuring`, stacked on #210
+(`b8be7f5`), 2026-11-28; 554 cases: 420 active pass, 42 expected failures, 92 pending. The starting point above intentionally records the state before the
 first slice.
 
 ## Corpus and audit delivery (#198)
@@ -145,6 +144,25 @@ symbols to protocol names in `io.pedestal.interceptor`.
 - Native strings are not character sequences (`nth`/`first` fail, `count` returns
   bytes), tracked by [#216](https://github.com/EwertonDCSilv/clojure-compiler/issues/216).
   The bootstrap interpreter does not destructure. Both are explicit limits.
+
+## Associative destructuring (#211)
+
+- Map patterns (`:keys`, `:strs`, `:x/keys`, explicit `binding key` entries, `:as`,
+  `:or`) expand through `get`, nested with vector patterns in every #210 position.
+  The Pedestal shape `{:keys [request] :as context}` compiles and runs.
+- `:or` defaults are the third `get` argument, so they are evaluated even when the
+  key is present, as on the JVM; present `nil`/`false` values win. An outer `:or`
+  does not reach a nested map pattern, also as on the JVM.
+- New runtime entry `cljn_get_or` gives `(get coll key not-found)`, covered by the
+  C ABI harness and sanitizers.
+- The CLI test, the four expansion tests, the ABI harness (undefined `cljn_get_or`)
+  and the E0105 `get` arity failed first; all pass, and the fixture matches
+  Clojure/JVM 1.12.5 with and without `CLJN_GC_STRESS=1`.
+- `:syms` (needs #214) and keyword arguments `& {...}` report E0100; the JVM
+  seq-to-map coercion is not reproduced. Malformed map patterns report E0110.
+- Full conformance: 420 active pass, 42 expected failures, 92 pending (554 total),
+  no unexpected result. All 98 benchmark objects keep identical `.text` and
+  relocations; the only delta is the unused `cljn_get_or` import.
 
 ## Tasks to register before their implementation
 

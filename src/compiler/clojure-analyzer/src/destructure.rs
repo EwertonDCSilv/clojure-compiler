@@ -1,24 +1,31 @@
-//! Sequential destructuring for the compiled pipeline.
+//! Sequential and associative destructuring for the compiled pipeline.
 //!
-//! Core-macro expansion calls this module to rewrite vector binding patterns in
-//! `let`, `loop`, `fn`, `defn`, and `defn-` into simple-symbol bindings before
-//! semantic analysis. Patterns follow the Clojure 1.12.5 `destructure` grammar
-//! `[binding* (& binding)? (:as name)?]`, nested to any depth.
+//! Core-macro expansion calls this module to rewrite vector and map binding
+//! patterns in `let`, `loop`, `fn`, `defn`, and `defn-` into simple-symbol
+//! bindings before semantic analysis. Patterns follow the Clojure 1.12.5
+//! `destructure` grammar, nested to any depth: `[binding* (& binding)? (:as
+//! name)?]` for vectors and `:keys`/`:strs`/`:as`/`:or` plus explicit
+//! `binding key` entries for maps (see `associative`).
 //!
 //! Each vector pattern binds its value once to a generated local. Positional
 //! elements read `(nth v i nil)`; the `&` element binds the remaining sequence,
 //! or `nil` when nothing remains; `:as` binds the whole value. The generated
 //! calls use only primitives, which the analyzer resolves before lexical locals,
 //! so user bindings cannot capture them. Bindings keep source order, so a later
-//! name shadows an earlier one as in Clojure.
+//! name shadows an earlier one as in Clojure. Each map pattern also binds its
+//! value once; `:as` comes first, then every read is `(get m key)` or, with an
+//! `:or` default, `(get m key default)`.
 //!
-//! Associative patterns are **Planned** (issue #211) and are rejected with
-//! E0100. Malformed patterns are left unexpanded; the analyzer then calls
-//! [`binding_error`], [`fn_form_error`], or [`definition_error`], which rerun the
-//! same grammar and report E0110 at the offending element. Native `nth` does not
+//! Map patterns after `&` (keyword arguments) and `:syms` are rejected with
+//! E0100; the JVM coercion of a seq bound to a map pattern is not reproduced, so
+//! such a value reads `nil`. Malformed patterns are left unexpanded; the
+//! analyzer then calls [`binding_error`], [`fn_form_error`], or
+//! [`definition_error`], which rerun the same grammar and report E0110 at the
+//! offending element. Native `nth` does not
 //! index strings, so positional string patterns fail at runtime, unlike the JVM
 //! (issue #216).
 
+mod associative;
 mod pattern;
 
 use crate::primitives::unsupported;
@@ -26,8 +33,8 @@ use clojure_diagnostics::Diagnostic;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, SForm};
 use pattern::{
-    is_amp, is_keyword, is_symbol, is_vector, list, malformed, rest_operand, symbol, with_body,
-    Emitter,
+    is_amp, is_keyword, is_symbol, is_vector, list, malformed, reject_keyword_arguments,
+    rest_operand, symbol, with_body, Emitter,
 };
 
 pub(crate) use pattern::{validate, Gensym};
@@ -234,7 +241,8 @@ fn check_parameter_grammar(items: &[SForm]) -> Result<(), Diagnostic> {
     let Some(position) = items.iter().position(is_amp) else {
         return Ok(());
     };
-    rest_operand(&items[position], items.get(position + 1))?;
+    let rest = rest_operand(&items[position], items.get(position + 1))?;
+    reject_keyword_arguments(rest)?;
     match items.get(position + 2) {
         Some(extra) => Err(malformed(extra, "apenas um binding pode seguir `&`")),
         None => Ok(()),

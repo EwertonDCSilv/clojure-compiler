@@ -289,14 +289,14 @@ pub(crate) fn check_prim_arity(prim: Prim, n: usize, span: Span) -> Result<(), D
         Prim::Quot
         | Prim::Mod
         | Prim::Cons
-        | Prim::Get
         | Prim::Dissoc
         | Prim::Contains
         | Prim::ConjBang
         | Prim::DissocBang
         | Prim::Spit
         | Prim::Conj => n == 2,
-        Prim::Nth => n == 2 || n == 3, // ADR-0008: aridade 2 e 3 (not-found)
+        // ADR-0008: arities 2 and 3 (not-found) for both indexed and keyed lookup.
+        Prim::Nth | Prim::Get => n == 2 || n == 3,
         Prim::AssocBang => n == 3,
         Prim::Assoc => n >= 3 && n % 2 == 1, // coll + um ou mais pares
         Prim::Inc

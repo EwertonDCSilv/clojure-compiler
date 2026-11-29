@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 550 cases in
-  the A–E matrix and 416 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 554 cases in
+  the A–E matrix and 420 active implemented behaviors (previously 528 and 385).
   Layout, feature copy, translations and the version note are unchanged.
 
 - Add mandatory Rust, Clojure, and C code-quality rules for every AI agent under
@@ -52,6 +52,14 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Compile associative destructuring (issue #211): `:keys`, `:strs`, namespaced
+  `:x/keys`, explicit `binding key` entries, `:as` and `:or` in `let`, `loop`, `fn`,
+  `defn` and `defn-`, nested with vector patterns. `:or` defaults are passed to
+  `get` and therefore evaluated even when the key is present, as on the JVM.
+  Malformed map patterns report E0110; `:syms` and keyword arguments (`& {...}`)
+  report E0100. Add `(get coll key not-found)` through the new runtime entry
+  `cljn_get_or`.
 
 - Compile sequential destructuring in `let`, `loop`, `fn`, `defn` and `defn-`
   (issue #210): positional, nested, `&` rest and `:as` vector patterns follow the
