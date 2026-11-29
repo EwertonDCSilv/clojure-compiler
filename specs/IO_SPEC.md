@@ -143,6 +143,36 @@ O reader EDN rejeita forms exclusivas de código, símbolos inválidos e `#=`. E
 form por chamada, preservando o restante do stream. Erros incluem localização em
 linha, coluna e offset de byte nos dados da exceção.
 
+## Native `clojure.java.io` bridge (#232)
+
+`clojure-native build` embeds `src/stdlib/clojure/java/io.clj` and its native
+dependencies offline, via `:require` or qualified references. It adds no C ABI.
+
+- `as-file` takes one argument and performs no I/O: nil stays nil, strings keep
+  their spelling, and `[:cljn-path string]` unwraps to a string. Other shapes throw
+  `ex-info` with `:kind :invalid-input`. The result is not a Java File.
+- `writer` eagerly opens a string/native path as a UTF-8, truncating file writer,
+  or returns an existing native writer/output handle unchanged. It rejects nil,
+  bad types and embedded NUL before opening. The caller or `with-open` closes the
+  handle, including on exception unwind; wrapping never closes or duplicates it.
+- Every trailing `writer` option, including `:append` and `:encoding`, throws
+  `:unsupported` **before opening or truncating**. No option is silently ignored.
+- Both `resource` arities validate a string name, then throw `:unsupported` without
+  lookup or I/O. Bad names throw `:invalid-input`; the optional loader is ignored
+  only because lookup itself is rejected. Native resource roots are **Planned**;
+  classloaders, URLs, URIs and JVM classpath lookup are not emulated.
+
+Native validation errors include `:operation`; underlying opening failures retain
+`cljn.io`'s error contract. `as-file` does not normalize or decode paths. Existing
+memory/file output handles have their existing capabilities; this bridge introduces
+no Java BufferedWriter wrapper or automatic flush/close at construction.
+
+The [Clojure/JVM 1.12.5 source](https://github.com/clojure/clojure/blob/clojure-1.12.5/src/clj/clojure/java/io.clj)
+is the reference for the portable path spelling, UTF-8 output and `with-open`
+lifecycle; Java object representation, options and classloader lookup deliberately
+differ. Six active level-C cases and native CLI tests cover these boundaries,
+including GC stress, missing parents, NUL paths, truncation and unwind.
+
 ## API nativa `cljn.io`
 
 `cljn.io` substitui as partes portáveis de `clojure.java.io` sem expor classes Java.

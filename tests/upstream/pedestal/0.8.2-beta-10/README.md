@@ -43,21 +43,23 @@ with the baseline:
 make pedestal-upstream-audit
 ```
 
-Two pinned sources build: `io.pedestal.service.protocols` and
-`io.pedestal.json.protocols`. All 40 read. Of the 38 build gaps, 34 stop at a
-missing platform or external namespace (`clojure.string` 14, `clojure.java.io` 13,
-`clj-commons.format.table` 5, `clojure.set`, `clojure.core.async` and its
-`impl.protocols`, `clj-commons.ansi`); `io.pedestal.http.route.definition` and
-`io.pedestal.http.route.types` reach missing `sort-by` and `vec`. These are recorded
-gaps, not successful compilation. Crashes/timeouts fail the tool. Investigate changed
-outcomes before reviewing a baseline update. The audit does not load dependencies
-from JARs or execute the upstream server.
+Four pinned sources build: `io.pedestal.service.protocols`,
+`io.pedestal.json.protocols`, `io.pedestal.http.route.types` and
+`io.pedestal.http.route.definition`. All 40 read. After #232, none stops at a missing
+`clojure.java.io`: its 23 previous blockers now reach `clj-commons.ansi`. The 36 build
+gaps are missing `clj-commons.ansi` (25), `clj-commons.format.table` (5),
+`clojure.walk` (2), `clojure.set` (1), `clojure.core.async` (1), its
+`impl.protocols` (1), and unresolved `re-matches` (1). These are first observed gaps,
+not successful compilation or server execution. Crashes/timeouts fail the tool.
+Investigate changed outcomes before reviewing a baseline update. The audit does not
+load dependencies from JARs or execute the upstream server.
 
-Reachable namespaces that are not pinned are classified in `boundaries`:
-`native-stdlib` when the compiler embeds them (`clojure.edn`), `platform` for other
-`org.clojure/clojure` namespaces (7) and `external` for third-party artifacts (34:
-Ring, core.async, clj-commons/pretty, transit). Third-party sources keep their own
-licenses and are not redistributed here.
+Reachable namespaces not pinned are classified in `boundaries`: `native-stdlib`
+when embedded (`clojure.edn`, `clojure.string`, `clojure.java.io`: 3), `platform` for
+other `org.clojure/clojure` namespaces (5), and `external` for third-party artifacts
+(34: Ring, core.async, clj-commons/pretty, transit). Native `resource` deliberately
+rejects lookup; module availability does not imply JVM classloader compatibility.
+Third-party sources retain their own licenses and are not redistributed here.
 
 For a full local-cache integrity check, including all 90 original namespace sources:
 

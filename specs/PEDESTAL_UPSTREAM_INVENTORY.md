@@ -2,7 +2,7 @@
 
 Tracking: [#198](https://github.com/EwertonDCSilv/clojure-compiler/issues/198),
 [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
-Native audit: issue #10 on `086767e`, 2026-11-28; the baseline records the compiler hash.
+Native audit: issue #232 on master base `76b24c8`, 2026-11-29; the baseline records the compiler hash.
 
 ## Locked scope
 
@@ -44,32 +44,19 @@ retains source hashes, exact diagnostic text/spans and the compiler hash.
 | Original namespace | Phase | Result | Code | Line:column | First observed construct |
 | --- | --- | --- | --- | --- | --- |
 | `io.pedestal.service.protocols` | build | pass | — | — | standalone source builds |
-| `io.pedestal.interceptor` | build | gap | — | — | missing source namespace `clojure.string`; complete entry reads |
+| `io.pedestal.interceptor` | build | gap | — | — | missing source namespace `clj-commons.ansi`; complete entry reads |
 | `io.pedestal.interceptor.chain` | build | gap | — | — | missing source namespace `clojure.core.async`; complete entry reads |
-| `io.pedestal.http.route` | build | gap | — | — | missing source namespace `clojure.string`; complete entry reads |
-| `io.pedestal.connector` | build | gap | — | — | missing source namespace `clojure.string` (through its pinned Pedestal dependencies); complete entry reads |
-| `io.pedestal.http.http-kit` | build | gap | — | — | missing source namespace `clojure.string`; complete entry reads |
+| `io.pedestal.http.route` | build | gap | — | — | missing source namespace `clj-commons.ansi`; complete entry reads |
+| `io.pedestal.connector` | build | gap | — | — | missing source namespace `clj-commons.ansi` (through its pinned Pedestal dependencies); complete entry reads |
+| `io.pedestal.http.http-kit` | build | gap | — | — | missing source namespace `clj-commons.ansi`; complete entry reads |
 
-All six entries pass reading. Since #215 the 34 Pedestal namespaces they reach are
-pinned as `pinned-dependency` entries, and every pinned source builds with the
-corpus as `--source-path`. Two build (`io.pedestal.service.protocols`,
-`io.pedestal.json.protocols`). Of the 38 gaps, 34 stop at a missing platform or
-external namespace: `clojure.string` (14), `clojure.java.io` (13),
-`clj-commons.format.table` (5), `clojure.set`, `clojure.core.async`,
-`clojure.core.async.impl.protocols` and `clj-commons.ansi`. Two reach language/core
-gaps: `io.pedestal.http.route.definition` (`sort-by`, 34:5) and
-`io.pedestal.http.route.types` (`vec`, 35:26).
-
-The baseline `boundaries` classify the 42 reachable namespaces that are not pinned:
-1 `native-stdlib` (`clojure.edn`), 7 `platform` (`org.clojure/clojure` namespaces the
-compiler does not embed) and 34 `external` (Ring, core.async, clj-commons/pretty,
-transit); third-party sources are not redistributed.
-
-Issues #74/#70/#10/#11/#13 deliver token boundaries, explicit context, auto-keywords,
-syntax quote and opaque regex literals. Patterns are not compiled or matched. Original
-source hashes are unchanged. Protocol execution remains protected by normal/GC-stress
-issue-196 cases. Further language/core/macro and dependency slices remain planned
-under the focused roadmap; no complete original HTTP application is claimed.
+All six entries pass reading. All 40 pinned sources are audited with the corpus
+as `--source-path`; four build. After #232, the 23 previous `clojure.java.io`
+blockers reach `clj-commons.ansi` instead. Across all entries, the first gaps are
+`clj-commons.ansi` (25), `clj-commons.format.table` (5), `clojure.walk` (2),
+`clojure.set` (1), `clojure.core.async` (1), its `impl.protocols` (1), and
+`re-matches` (1). The namespace bridge does not implement resource/classloader
+lookup; later source and JVM boundaries remain visible.
 
 ## Dependency boundaries after the reader
 
@@ -93,6 +80,6 @@ as history. The selected original-source/native-provider direction is proposed i
 that sequencing only upon review/acceptance. P1 ownership and GC/provider contracts
 remain unchanged. The corpus itself does not accept or implement P2/P3 compatibility.
 
-Next deliveries follow [ROADMAP_PEDESTAL.md](ROADMAP_PEDESTAL.md), beginning with
-the measured reader gaps. Full upstream HTTP remains planned, and the HTTP-Kit
+Next deliveries follow [ROADMAP_PEDESTAL.md](ROADMAP_PEDESTAL.md), following
+the measured namespace and language gaps. Full upstream HTTP remains planned, and the HTTP-Kit
 application fixture remains pending.

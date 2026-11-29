@@ -211,8 +211,8 @@ install `clj-kondo` and expose it on `PATH` or through `CLJ_KONDO_BIN`. Delibera
 invalid conformance fixtures are excluded, while both bootstrap cores, examples,
 algorithm benchmarks, and the JVM oracle are checked with warnings treated as errors.
 
-The executable compatibility matrix currently contains 620 cases across levels A–E:
-495 active, 39 expected failures, and 86 pending. Counts are verified by
+The executable compatibility matrix currently contains 626 cases across levels A–E:
+501 active, 39 expected failures, and 86 pending. Counts are verified by
 `make compatibility`. Levels D
 and E now
 include executable pure-library and standalone-application slices in addition to
@@ -298,7 +298,7 @@ verification, measurement, or documentation.
 clojure-compiler/
 ├── src/
 │   ├── compiler/        Rust workspace crates: reader → analyzer → IR → codegen → CLI
-│   └── stdlib/          Native Clojure namespaces (cljn.*, clojure.edn)
+│   └── stdlib/          Native Clojure namespaces (cljn.*, clojure.edn/string/java.io)
 ├── tests/
 │   ├── conformance/     Executable A–E compatibility matrix and JVM oracle
 │   ├── differential/    Native × JVM differential comparisons
@@ -344,6 +344,7 @@ Listed in pipeline order. Component contracts are indexed by
 | `cljn/http/` | HTTP request and response model |
 | `cljn/pedestal/` | Pedestal-compatible routing, interceptor chain, service, and connector |
 | `clojure/edn.clj` | Supported `clojure.edn` subset |
+| `clojure/java/io.clj` | Native path-string `as-file` and UTF-8 `writer`; options and `resource` explicitly unsupported (#232) |
 
 ### Tests, benchmarks, and examples
 

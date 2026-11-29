@@ -1,0 +1,18 @@
+(ns c.io-paths (:require [clojure.java.io :as io] [cljn.io :as native]))
+(defn kind-of [f] (try (f) :accepted (catch Exception e (:kind (ex-data e)))))
+(println (io/as-file (native/path "native.txt")))
+(println (kind-of (fn [] (io/as-file [:cljn-path 42]))))
+(println (kind-of (fn [] (io/as-file [:wrong "path"]))))
+(println (kind-of (fn [] (io/resource 42))))
+(with-open [w (io/writer (native/path "native.txt"))] (binding [*out* w] (print "native")))
+(println (slurp "native.txt"))
+(let [w (native/string-writer)]
+  (println (= w (io/writer w)))
+  (binding [*out* (io/writer w)] (print "memory"))
+  (println (native/writer-string w))
+  (native/close! w))
+(let [s (native/byte-output-stream)]
+  (println (= s (io/writer s)))
+  (native/write-bytes! (io/writer s) (native/bytes [65 0 66]))
+  (println (native/bytes->vector (native/output-bytes s)))
+  (native/close! s))

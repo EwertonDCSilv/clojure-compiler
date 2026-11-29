@@ -10,6 +10,8 @@
 use clojure_test_support::update_checksums;
 use std::fs;
 use std::path::{Path, PathBuf};
+#[path = "generate_suite/clojure_java_io.rs"]
+mod clojure_java_io;
 #[path = "generate_suite/clojure_string.rs"]
 mod clojure_string;
 #[path = "generate_suite/reader_macros.rs"]
@@ -2635,7 +2637,9 @@ fn level_e_cases() -> Vec<Fixture> {
 }
 
 fn fixtures() -> Vec<Fixture> {
-    let mut cases = clojure_string::append_to(reader_macros::append_to(level_a_b_c_core_cases()));
+    let mut cases = clojure_java_io::append_to(clojure_string::append_to(
+        reader_macros::append_to(level_a_b_c_core_cases()),
+    ));
     cases.extend(level_b_stdout_baseline_cases());
     cases.extend(level_b_io_prerequisites_cases());
 

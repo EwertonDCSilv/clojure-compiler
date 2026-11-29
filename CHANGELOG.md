@@ -67,6 +67,13 @@ tags.
 
 ### Added
 
+- Embed native `clojure.java.io` (issue #232) over `cljn.io`: path-string
+  `as-file`, UTF-8/truncating `writer`, and reuse of existing output handles with
+  caller/`with-open` ownership. Reject NUL paths and reject every writer option
+  before opening files. Both `resource` arities explicitly throw `:unsupported`;
+  Java objects, classloaders and resource roots are not implemented. Six active
+  conformance cases record portable behavior and intentional JVM differences.
+
 - Provide a compiler-owned native `clojure.string` (issue #230) with the regex-free
   functions the pinned Pedestal sources need: `join`, `starts-with?`, `ends-with?`,
   `includes?`, `index-of`, `blank?`, `replace` with string or char arguments,

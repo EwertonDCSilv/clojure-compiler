@@ -19,16 +19,19 @@ Tracking: [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
 | --- | --- | --- | --- |
 | 1 | Compile unchanged `io.pedestal.service.protocols`; execute its nil extension offline, normally and under GC stress | [#196](https://github.com/EwertonDCSilv/clojure-compiler/issues/196), 8 SP | Merged in [PR #197](https://github.com/EwertonDCSilv/clojure-compiler/pull/197) |
 | 2 | Pin the selected upstream dependency graph, hashes and first-blocker report; accept a superseding ADR before changing P2/P3 compatibility contracts | [#198](https://github.com/EwertonDCSilv/clojure-compiler/issues/198), 8 SP | Corpus/audit implemented; ADR-0019 proposed for review |
-| 3 | Read required syntax with source spans and JVM differential evidence | #74 → #70 → #10/#11; #13 | #74/#70/#10/#11 merged; #13 in [draft PR #209](https://github.com/EwertonDCSilv/clojure-compiler/pull/209); all six selected entries read |
-| 4 | Compile user macros, destructuring and the core functions exercised by the corpus | [#210](https://github.com/EwertonDCSilv/clojure-compiler/issues/210) → [#211](https://github.com/EwertonDCSilv/clojure-compiler/issues/211); [#212](https://github.com/EwertonDCSilv/clojure-compiler/issues/212) → [#213](https://github.com/EwertonDCSilv/clojure-compiler/issues/213); [#214](https://github.com/EwertonDCSilv/clojure-compiler/issues/214); [#215](https://github.com/EwertonDCSilv/clojure-compiler/issues/215) | #210 in [draft PR #217](https://github.com/EwertonDCSilv/clojure-compiler/pull/217); #211 committed (`e115c66`); #218 committed (`345f4b6`); #212 committed (`f4df3cc`); #211/#218/#212/#213 in draft PRs #219–#222; #214/#215 committed (`0f8b368`, `5b452c6`); #224/#225 committed (`94fcc63`, `6ec1095`); #226 committed (`25f67bf`); #230 native `clojure.string` implemented/tested; #227–#229, #231, #232 registered |
+| 3 | Read required syntax with source spans and JVM differential evidence | #74 → #70 → #10/#11; #13 | #74/#70/#10/#11/#13 delivered on master; all six selected entries read |
+| 4 | Compile user macros, destructuring and the core functions exercised by the corpus | [#210](https://github.com/EwertonDCSilv/clojure-compiler/issues/210) → [#211](https://github.com/EwertonDCSilv/clojure-compiler/issues/211); [#212](https://github.com/EwertonDCSilv/clojure-compiler/issues/212) → [#213](https://github.com/EwertonDCSilv/clojure-compiler/issues/213); [#214](https://github.com/EwertonDCSilv/clojure-compiler/issues/214); [#215](https://github.com/EwertonDCSilv/clojure-compiler/issues/215) | #210/#211/#218/#212/#213/#214/#215/#224/#225/#226/#230 are on master; #232 implemented/tested on this branch; #227–#229 and #231 registered |
 | 5 | Execute original interceptor namespaces with explicit native dependency contracts and differential chain tests | #42/#44/#45/#64; register implementation slices | Planned |
 | 6 | Compile original routing/connector namespaces; connect their protocol to native HTTP using Ring maps and native streams | Register adapter and integration tasks | Planned |
 | 7 | Pass real HTTP 200/404/405/500, timeout/disconnect, restart, shutdown and resource-leak contracts | #66 is delivered; register remaining hardening tasks | Planned |
 | 8 | Add bounded concurrent HTTP without losing GC, cancellation or backpressure guarantees | #58–#65; refine tasks above 8 SP | Planned |
 
-Current slice: #230 on `feature/230-native-clojure-string`, stacked on #226
-(`25f67bf`), 2026-11-29; 620 cases: 495 active pass, 39 expected failures, 86 pending. The starting point above intentionally records the state before the
-first slice.
+Current slice: #232 on `feature/232-native-clojure-java-io`, from master
+`76b24c8`, 2026-11-29. Six new executable contracts bring the matrix to 626 cases:
+501 active, 39 expected failures, 86 pending. All 40 pinned sources read; four
+build. `clojure.java.io` is no longer a missing dependency; `clj-commons.ansi` is
+now the first blocker for 25 sources. The starting point above records the state
+before the first slice.
 
 ## Corpus and audit delivery (#198)
 
@@ -337,6 +340,33 @@ pinned native-source namespaces call (34 of them are absent natively):
   chapter-02 signal of 1.0586; 15 chapter-02 pairs gave 1.0041 (CI 0.9524–1.0255),
   matching an A/A run (1.0041), so no reproducible regression is established. The new
   code is reachable only through `clojure.string`.
+
+## Native clojure.java.io (#232)
+
+- Embed the native namespace over `cljn.io`; load explicit requires and implicit
+  qualified references offline. No runtime ABI or pinned source changes.
+- `as-file` returns path strings (nil preserved, native tagged paths unwrapped);
+  `writer` opens UTF-8/truncating files or preserves existing output-handle identity.
+  Caller/`with-open` owns close, including exception unwind.
+- Reject NUL paths before opening; reject all writer options before opening or
+  truncating. Both `resource` arities throw `:unsupported`: declared resource
+  roots and JVM classloader/URL/File objects are not implemented.
+- Six level-C cases cover portable normal/boundary/error behavior and intentional
+  JVM differences, including GC stress and exact filesystem snapshots.
+- All 98 unmodified benchmark programs keep identical emitted `.text`, relocation
+  records and amalgamated runtime C bytes against the saved master control. This
+  establishes generated-code identity for programs that do not use the namespace;
+  no timing improvement is claimed.
+- Review of every changed diagnostic confirms that 23 former missing-I/O blockers
+  now reach `clj-commons.ansi`. Four of 40 sources still build; no upstream server
+  execution is claimed. Current gaps: ansi 25, format.table 5, walk 2, set 1,
+  core.async 1, its impl.protocols 1, re-matches 1.
+- Next: register a bounded task for the external `clj-commons.ansi` boundary before
+  implementing it; keep #227–#229 and #231 independently tracked. Source availability
+  does not authorize silent JVM substitution or import removal.
+- Namespace design reference consulted: Cooper and Torczon, *Engineering a
+  Compiler*, 2nd ed., §6.3, Name Spaces; reuse the existing loader and keep native
+  provider identity explicit. This is not a claim of JVM interop support.
 
 ## Tasks to register before their implementation
 

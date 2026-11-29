@@ -136,6 +136,7 @@ class Integrity(unittest.TestCase):
         self.assertEqual(baseline["boundaries"], AUDIT.boundaries(lock))
         self.assertEqual(baseline["boundaries"]["clojure.edn"], "native-stdlib")
         self.assertEqual(baseline["boundaries"]["clojure.string"], "native-stdlib")
+        self.assertEqual(baseline["boundaries"]["clojure.java.io"], "native-stdlib")
         self.assertEqual(baseline["boundaries"]["clojure.set"], "platform")
         self.assertEqual(baseline["boundaries"]["clojure.core.async"], "external")
 
@@ -191,6 +192,15 @@ class Integrity(unittest.TestCase):
         self.assertEqual(AUDIT.boundaries(lock), {
             "clojure.edn": "native-stdlib", "clojure.set": "platform", "ext.lib": "external",
         })
+
+    def test_native_java_io_is_not_a_platform_boundary(self):
+        self.dependency_lock(b"(ns demo.dep)\n")
+        self.data["namespaces"][0]["requires"].append("clojure.java.io")
+        self.data["namespaces"].append({
+            "name": "clojure.java.io", "artifact": "org.clojure/clojure",
+            "requires": [], "source_sha256": "f" * 64,
+        })
+        self.assertEqual(AUDIT.boundaries(self.data)["clojure.java.io"], "native-stdlib")
 
     def test_build_uses_the_corpus_as_source_root(self):
         calls = []
