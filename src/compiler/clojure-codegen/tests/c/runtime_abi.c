@@ -28,6 +28,8 @@ Value cljn_namespace(Value value);
 Value cljn_empty(void);
 Value cljn_cons(Value head, Value tail);
 Value cljn_first(Value value);
+Value cljn_seqp(Value value);
+Value cljn_compare(Value left, Value right);
 Value cljn_rest(Value value);
 Value cljn_count(Value value);
 
@@ -118,7 +120,7 @@ static int test_arithmetic_and_predicates(void) {
 }
 
 static int test_heap_values_and_collections(void) {
-    Value base = cljn_gc_enter(24);
+    Value base = cljn_gc_enter(26);
 
     Value hello = cljn_str_from("hello", 5);
     cljn_gc_set(base, hello);
@@ -163,6 +165,19 @@ static int test_heap_values_and_collections(void) {
         cljn_gc_set(base + 9, list);
     }
     CHECK(FIX(cljn_count(list)) == 6);
+    CHECK(cljn_seqp(list) == TRUEV);
+    CHECK(cljn_seqp(cljn_empty()) == TRUEV);
+    CHECK(cljn_seqp(NIL) == FALSEV);
+    CHECK(cljn_seqp(vector) == FALSEV);
+    CHECK(cljn_seqp(MK_FIX(1)) == FALSEV);
+    Value short_vector = cljn_vec_conj(cljn_vec_empty(), MK_FIX(9));
+    cljn_gc_set(base + 24, short_vector);
+    CHECK(FIX(cljn_compare(short_vector, vector)) == -1);
+    CHECK(FIX(cljn_compare(vector, short_vector)) == 1);
+    CHECK(FIX(cljn_compare(vector, vector)) == 0);
+    Value changed = cljn_assoc(vector, MK_FIX(69), MK_FIX(1000));
+    cljn_gc_set(base + 25, changed);
+    CHECK(FIX(cljn_compare(vector, changed)) == -1);
     CHECK(FIX(cljn_first(list)) == 0);
     CHECK(FIX(cljn_first(cljn_rest(list))) == 1);
 

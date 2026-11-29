@@ -211,8 +211,8 @@ install `clj-kondo` and expose it on `PATH` or through `CLJ_KONDO_BIN`. Delibera
 invalid conformance fixtures are excluded, while both bootstrap cores, examples,
 algorithm benchmarks, and the JVM oracle are checked with warnings treated as errors.
 
-The executable compatibility matrix currently contains 578 cases across levels A–E:
-447 active, 39 expected failures, and 92 pending. Counts are verified by
+The executable compatibility matrix currently contains 603 cases across levels A–E:
+472 active, 39 expected failures, and 92 pending. Counts are verified by
 `make compatibility`. Levels D
 and E now
 include executable pure-library and standalone-application slices in addition to

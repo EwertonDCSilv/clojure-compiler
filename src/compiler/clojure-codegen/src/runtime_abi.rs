@@ -65,6 +65,7 @@ pub(crate) struct Runtime {
     // ABI: symbol entries match runtime/20_values_and_functions.c and 80_core_operations.c.
     pub(crate) sym: FuncId,                     // (ptr,len)->symbol (cljn_sym)
     pub(crate) symbolp: FuncId,                 // (x)->bool (cljn_symbolp)
+    pub(crate) seqp: FuncId,                    // (x)->bool (cljn_seqp)
     pub(crate) symbol: FuncId,                  // (x)->symbol (cljn_symbol)
     pub(crate) symbol2: FuncId,                 // (ns,name)->symbol (cljn_symbol2)
     pub(crate) name: FuncId,                    // (x)->string (cljn_name)
@@ -333,6 +334,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         kw: bytes_constructor(m, "cljn_kw"),
         sym: bytes_constructor(m, "cljn_sym"),
         symbolp: una(m, "cljn_symbolp"),
+        seqp: una(m, "cljn_seqp"),
         symbol: una(m, "cljn_symbol"),
         symbol2: bin(m, "cljn_symbol2"),
         name: una(m, "cljn_name"),

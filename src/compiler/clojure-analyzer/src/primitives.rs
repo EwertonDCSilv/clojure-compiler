@@ -131,6 +131,7 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "integer?" => Prim::IntP,
         "keyword?" => Prim::KeywordP,
         "symbol?" => Prim::SymbolP,
+        "seq?" => Prim::SeqP,
         "symbol" => Prim::Symbol,
         "name" => Prim::Name,
         "namespace" => Prim::Namespace,
@@ -208,6 +209,7 @@ pub(crate) fn prim_value_arity(prim: Prim) -> Option<usize> {
         | Prim::IntP
         | Prim::KeywordP
         | Prim::SymbolP
+        | Prim::SeqP
         | Prim::Symbol
         | Prim::Name
         | Prim::Namespace
@@ -344,7 +346,7 @@ pub(crate) fn check_prim_arity(prim: Prim, n: usize, span: Span) -> Result<(), D
         Prim::StringP | Prim::IntP | Prim::KeywordP | Prim::VectorP | Prim::MapP | Prim::BytesP => {
             n == 1
         }
-        Prim::SymbolP | Prim::Name | Prim::Namespace => n == 1,
+        Prim::SymbolP | Prim::SeqP | Prim::Name | Prim::Namespace => n == 1,
         Prim::Symbol => n == 1 || n == 2,
         Prim::PathJoin => n == 2,
         Prim::FileName | Prim::Parent => n == 1,

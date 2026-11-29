@@ -99,9 +99,9 @@ tests/conformance/
 └── level-e-ecosystem/
 ```
 
-The current inventory contains 578 cases:
+The current inventory contains 603 cases:
 
-- 447 `active`: executable, blocking contracts;
+- 472 `active`: executable, blocking contracts;
 - 39 `xfail`: must fail for their declared reason; an unexpected pass also blocks;
 - 92 `pending`: schema/checksum inventory, not implementation evidence.
 

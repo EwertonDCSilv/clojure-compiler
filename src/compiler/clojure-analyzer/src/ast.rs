@@ -395,6 +395,8 @@ pub enum Prim {
     KeywordP,
     /// Test whether a value is a symbol.
     SymbolP,
+    /// Test whether a value is a native seq (cons cell or empty list).
+    SeqP,
     /// `(symbol x)` or `(symbol ns name)`: build a symbol.
     Symbol,
     /// `(name x)`: the name string of a keyword, symbol or string.

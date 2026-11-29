@@ -3,7 +3,16 @@
 [Documentation index](README.md) · [Overview](overview.md) ·
 [Benchmark catalog](../benchmarks/README.md)
 
-## Current language slice — issue #224
+## Current language slice — issue #225
+
+On **2026-11-29**, `feature/225-core-sequence-functions` is stacked on #224
+(`94fcc63`). `seq`, `vec`, `sort`/`sort-by`, `list*`, `flatten`, `interpose`,
+`partition`, `juxt`, `fnil` and `partial` compile, `seq?` is a primitive, and
+`compare` orders vectors as on the JVM. The pinned `io.pedestal.http.route.types`
+now builds. Full conformance passes **472 active, 39 expected failures, 92 pending**
+(603 total); the paired Cormen comparison is neutral (aggregate wall 1.0006).
+
+## Previous language slice — issue #224
 
 On **2026-11-29**, `feature/224-core-map-functions` is stacked on #215 (`5b452c6`).
 `get-in`, `assoc-in`, `update`, `update-in`, `merge`, `select-keys`, `zipmap`,

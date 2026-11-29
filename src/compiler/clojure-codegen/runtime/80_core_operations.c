@@ -202,6 +202,13 @@ Value cljn_stringp(Value x) { return b2v(obj_type(x) == T_STR); }
 Value cljn_intp(Value x) { return b2v(IS_FIX(x)); }
 /* Return tagged boolean indicating whether `x` is a keyword. */
 Value cljn_keywordp(Value x) { return b2v(obj_type(x) == T_KW); }
+/*
+ * `(seq? x)`: tagged true for cons cells and the empty list, the native seqs.
+ *
+ * Vectors, maps, sets, strings and nil are not seqs. Pure; does not allocate.
+ * ABI: counterpart `seqp` in clojure-codegen/src/runtime_abi.rs.
+ */
+Value cljn_seqp(Value x) { return b2v(x == EMPTY || obj_type(x) == T_CONS); }
 /* Return tagged boolean indicating whether `x` is a symbol. */
 Value cljn_symbolp(Value x) { return b2v(obj_type(x) == T_SYM); }
 /* Return tagged boolean indicating whether `x` is a persistent or transient vector. */

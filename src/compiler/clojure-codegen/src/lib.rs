@@ -2941,6 +2941,7 @@ impl<'a> FnGen<'a> {
             Prim::StringP => self.una(self.rt.stringp, args),
             Prim::IntP => self.una(self.rt.intp, args),
             Prim::KeywordP => self.una(self.rt.keywordp, args),
+            Prim::SeqP => self.una(self.rt.seqp, args),
             Prim::SymbolP | Prim::Symbol | Prim::Name | Prim::Namespace => {
                 self.gen_symbol_prim(prim, args)
             }

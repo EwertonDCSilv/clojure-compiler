@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 578 cases in
-  the A–E matrix and 447 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 603 cases in
+  the A–E matrix and 472 active implemented behaviors (previously 528 and 385).
   Layout, feature copy, translations and the version note are unchanged.
 
 - Add mandatory Rust, Clojure, and C code-quality rules for every AI agent under
@@ -38,6 +38,10 @@ tags.
 
 ### Fixed
 
+- `compare` ordered unequal vectors by memory address (issue #225); vectors now
+  compare as on the JVM, shorter first and then element by element, which also fixes
+  sorting and sorted collections with vector keys.
+
 - `keys`, `vals` and `dissoc` no longer read invalid memory on `nil` or non-map
   receivers (issue #224): `(keys nil)`, `(vals nil)` and `(dissoc nil k)` crashed with
   a segmentation fault and now return `nil`, other non-map receivers report a
@@ -62,6 +66,14 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Compile the sequence functions the pinned Pedestal sources call (issue #225): `seq`,
+  `vec`, `sequential?`, a stable `sort`/`sort-by` (with JVM boolean-comparator
+  semantics), `list*`, `flatten`, `interpose`, `partition`, `juxt`, `fnil` and
+  `partial`, plus the runtime predicate `seq?` (`cljn_seqp`). `seq` covers nil,
+  lists, vectors and sets; maps and strings are not native sequences yet (#216).
+  The pinned `io.pedestal.http.route.types` now builds natively. `partition` with an
+  explicit pad, even nil, keeps the final short chunk as on the JVM.
 
 - Compile the map functions the pinned Pedestal sources call (issue #224): `get-in`,
   `assoc-in`, `update`, `update-in`, `merge`, `select-keys`, `zipmap`, `reduce-kv`
