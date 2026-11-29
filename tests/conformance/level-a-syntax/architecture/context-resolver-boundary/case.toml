@@ -1,11 +1,11 @@
 id = "a.architecture.context_resolver_boundary"
 level = "A"
 area = "syntax/architecture"
-status = "pending"
-class = "unsupported"
+status = "active"
+class = "spec"
 target = "reader"
-oracle = "not-applicable"
+oracle = "equal"
 timeout_ms = 10000
 gc_stress = false
-reason = "Pending: reader support for capability reader.context-resolver (boundary scenario) is not yet implemented; fixture provides executable traceability."
-tracking = "specs/conformance/clojure-1.12.5-reader.toml"
+reason = "Syntax quote consumes the explicit source namespace snapshot."
+tracking = "specs/READER_CONTEXT_SPEC.md"

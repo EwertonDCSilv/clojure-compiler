@@ -1,0 +1,7 @@
+(clojure.core/apply clojure.core/vector (clojure.core/seq (clojure.core/concat)))
+(clojure.core/apply clojure.core/hash-map (clojure.core/seq (clojure.core/concat)))
+(clojure.core/apply clojure.core/hash-set (clojure.core/seq (clojure.core/concat)))
+(clojure.core/apply clojure.core/hash-map (clojure.core/seq (clojure.core/concat (clojure.core/list :k) (clojure.core/list v))))
+(clojure.core/apply clojure.core/hash-set (clojure.core/seq (clojure.core/concat (clojure.core/list (quote user/x)))))
+(clojure.core/with-meta (quote user/x) (clojure.core/apply clojure.core/hash-map (clojure.core/seq (clojure.core/concat (clojure.core/list :flag) (clojure.core/list (quote true))))))
+(clojure.core/seq (clojure.core/concat (clojure.core/list (quote clojure.core/seq)) (clojure.core/list (clojure.core/seq (clojure.core/concat (clojure.core/list (quote clojure.core/concat)) (clojure.core/list (clojure.core/seq (clojure.core/concat (clojure.core/list (quote clojure.core/list)) (clojure.core/list (quote user/x))))) (clojure.core/list (clojure.core/seq (clojure.core/concat (clojure.core/list (quote clojure.core/list)) (clojure.core/list y)))))))))

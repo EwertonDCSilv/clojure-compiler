@@ -1,1 +1,1 @@
-(a b)
+(clojure.core/seq (clojure.core/concat (clojure.core/list (quote user/a)) (clojure.core/list b)))

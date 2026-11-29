@@ -3,17 +3,27 @@
 //! [`read_all`] tokenizes one source buffer and returns [`SForm`] values whose
 //! [`Span`] offsets refer to that exact buffer. The reader recognizes numeric,
 //! string, character, symbol, keyword, collection, metadata, quote, dereference,
-//! var-quote, discard, and anonymous-function syntax. It performs no macro
-//! expansion or name resolution.
+//! var-quote, discard, anonymous functions and syntax quote. Syntax quote expands
+//! constructor forms; user macros are not evaluated. Auto-keywords and quoted
+//! names use an explicit namespace/alias context.
+//! Symbolic tokens retain embedded quote, `#`, and `%`; numeric tokens stop at
+//! every reader macro. A leading quote or `#` still invokes its reader macro.
+//! [`read_all`] is structural; [`read_all_with_context`] fixes one immutable
+//! snapshot, while [`read_source`] follows static top-level namespace declarations.
 //!
 //! Unsupported reader features fail with stable diagnostics rather than being
-//! accepted approximately. These currently include syntax quote, unquote,
-//! reader conditionals, regex literals, ratios, arbitrary-precision numeric
-//! literals, and auto-resolved keywords.
+//! accepted approximately. These include reader conditionals, regex literals,
+//! ratios and arbitrary-precision numeric literals.
 
 use clojure_diagnostics::{Diagnostic, Diagnostics};
 use clojure_span::{SourceId, Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
+
+mod context;
+mod source_context;
+mod syntax_quote;
+
+pub use context::{ReaderContext, Resolver};
 
 /// Reads every top-level form from `text`.
 ///
@@ -25,6 +35,7 @@ use clojure_syntax::{Form, Name, SForm};
 ///
 /// Returns the first lexical or structural error as a [`Diagnostics`]
 /// collection. Successfully read forms before that error are not returned.
+/// Auto-keywords require explicit context and return E0023 in this structural API.
 ///
 /// # Examples
 ///
@@ -38,7 +49,63 @@ use clojure_syntax::{Form, Name, SForm};
 /// assert_eq!(forms[0].span.source, 7);
 /// ```
 pub fn read_all(src: SourceId, text: &str) -> Result<Vec<SForm>, Diagnostics> {
+    read_forms(src, text, ReaderContext::Structural, false)
+}
+
+/// Reads forms with a fixed explicit context, without applying `ns` declarations.
+///
+/// Ordinary symbols remain structural. Auto-keywords and syntax quote use the
+/// supplied namespace, aliases and symbolic bindings. The caller's snapshot is
+/// copied once for this read and never modified.
+///
+/// # Errors
+///
+/// Returns the first reader error, including E0023 for required missing context,
+/// E0024 for an unknown alias or E0025 for a malformed auto-keyword.
+pub fn read_all_with_context(
+    src: SourceId,
+    text: &str,
+    context: ReaderContext<'_>,
+) -> Result<Vec<SForm>, Diagnostics> {
+    read_forms(src, text, context, false)
+}
+
+/// Reads a source file using static namespace/alias declarations in source order.
+///
+/// Starts from `initial`, then snapshots top-level `(ns ...)` declarations and
+/// their literal aliases, named refers and imports, plus top-level Var names.
+/// Core exclusions/renames are applied to the optional identity profile. Revisiting
+/// a namespace reuses bindings declared earlier in this source. No source is
+/// evaluated and no dependency is loaded. Ordinary symbols remain structural.
+///
+/// # Errors
+///
+/// Returns the first structural or resolution error with byte spans, including
+/// E0026 for a root splice and E0027 for invalid syntax-quote metadata.
+pub fn read_source(
+    src: SourceId,
+    text: &str,
+    initial: &Resolver,
+) -> Result<Vec<SForm>, Diagnostics> {
+    read_forms(src, text, ReaderContext::Resolved(initial), true)
+}
+
+fn read_forms(
+    src: SourceId,
+    text: &str,
+    context: ReaderContext<'_>,
+    source_mode: bool,
+) -> Result<Vec<SForm>, Diagnostics> {
     let mut r = Reader::new(src, text);
+    if let ReaderContext::Resolved(resolver) = context {
+        r.resolver = Some(resolver.clone());
+    }
+    let mut namespaces = std::collections::BTreeMap::new();
+    if source_mode {
+        if let Some(resolver) = &r.resolver {
+            namespaces.insert(resolver.current_namespace().to_string(), resolver.clone());
+        }
+    }
     let mut forms = Vec::new();
     let mut diags = Diagnostics::new();
     loop {
@@ -50,7 +117,18 @@ pub fn read_all(src: SourceId, text: &str) -> Result<Vec<SForm>, Diagnostics> {
             break;
         }
         match r.read_form() {
-            Ok(f) => forms.push(f),
+            Ok(f) => {
+                if source_mode {
+                    if let Some(resolver) = source_context::after_form(
+                        &f,
+                        r.resolver.as_ref().expect("source resolver"),
+                        &mut namespaces,
+                    ) {
+                        r.resolver = Some(resolver);
+                    }
+                }
+                forms.push(f);
+            }
             Err(d) => {
                 diags.push(d);
                 break; // Recovery is intentionally limited to the first error.
@@ -73,6 +151,15 @@ struct Reader<'a> {
     pos: usize,
     #[allow(dead_code)]
     text: &'a str,
+    resolver: Option<Resolver>,
+    gensyms: Option<std::collections::BTreeMap<String, Name>>,
+    next_gensym: usize,
+}
+
+#[derive(Clone, Copy)]
+enum TokenKind {
+    Symbolic,
+    Number,
 }
 
 impl<'a> Reader<'a> {
@@ -84,6 +171,9 @@ impl<'a> Reader<'a> {
             len: text.len() as u32,
             pos: 0,
             text,
+            resolver: None,
+            gensyms: None,
+            next_gensym: 0,
         }
     }
 
@@ -193,29 +283,8 @@ impl<'a> Reader<'a> {
             '\'' => self.read_wrapper(start, "quote"),
             '@' => self.read_wrapper(start, "deref"),
             '^' => self.read_meta(start),
-            '`' => {
-                self.bump();
-                Err(self
-                    .err(
-                        "E0010",
-                        "syntax-quote (`) ainda não é suportado",
-                        self.span_from(start),
-                    )
-                    .with_help("fora do escopo do MVP inicial; ver specs/LANGUAGE_SCOPE.md"))
-            }
-            '~' => {
-                self.bump();
-                if self.peek() == Some('@') {
-                    self.bump();
-                }
-                Err(self
-                    .err(
-                        "E0011",
-                        "unquote (~/~@) fora de syntax-quote",
-                        self.span_from(start),
-                    )
-                    .with_help("só é válido dentro de `; não suportado no MVP inicial"))
-            }
+            '`' => self.read_syntax_quote(start),
+            '~' => self.read_unquote(start),
             '#' => self.read_dispatch(start),
             _ => self.read_atom(start),
         }
@@ -233,8 +302,29 @@ impl<'a> Reader<'a> {
     fn read_meta(&mut self, start: u32) -> Result<SForm, Diagnostic> {
         self.bump(); // ^
         let meta = self.read_form()?;
+        // INVARIANT: malformed metadata fails even when unquote skips expansion.
+        if self.gensyms.is_some()
+            && !matches!(
+                meta.node,
+                Form::Symbol(_) | Form::Str(_) | Form::Keyword(_) | Form::Vector(_) | Form::Map(_)
+            )
+        {
+            return Err(self.err("E0027", "metadata inválida em syntax-quote", meta.span));
+        }
         let form = self.read_form()?;
         let span = self.span_from(start);
+        if self.gensyms.is_some()
+            && !matches!(
+                form.node.strip_meta(),
+                Form::Symbol(_) | Form::List(_) | Form::Vector(_) | Form::Map(_) | Form::Set(_)
+            )
+        {
+            return Err(self.err(
+                "E0027",
+                "metadata de syntax-quote requer símbolo ou coleção",
+                span,
+            ));
+        }
         Ok(Spanned::new(
             Form::Meta {
                 meta: Box::new(meta),
@@ -499,38 +589,59 @@ impl<'a> Reader<'a> {
 
     fn read_keyword(&mut self, start: u32) -> Result<SForm, Diagnostic> {
         self.bump(); // ':'
-        if self.peek() == Some(':') {
+        let auto = self.peek() == Some(':');
+        if auto {
             self.bump();
-            return Err(self
-                .err(
-                    "E0017",
-                    "keyword auto-resolvida (::) não suportada no MVP inicial",
-                    self.span_from(start),
-                )
-                .with_help("use uma keyword qualificada explícita `:ns/nome`"));
         }
-        let tok = self.read_token_str();
+        let tok = self.read_token_str(TokenKind::Symbolic);
         if tok.is_empty() {
             return Err(self.err("E0018", "keyword vazia", self.span_from(start)));
         }
-        let name = parse_name(&tok);
+        let name = if auto {
+            let span = self.span_from(start);
+            if !valid_auto_keyword(&tok) {
+                return Err(self.err(
+                    "E0025",
+                    format!("keyword auto-resolvida inválida `::{tok}`"),
+                    span,
+                ));
+            }
+            let (alias, name) = tok
+                .split_once('/')
+                .map_or((None, tok.as_str()), |(a, n)| (Some(a), n));
+            let context = self
+                .resolver
+                .as_ref()
+                .map_or(ReaderContext::Structural, ReaderContext::Resolved);
+            Name::qualified(context.resolve_namespace(alias, span)?, name)
+        } else {
+            parse_name(&tok)
+        };
         Ok(Spanned::new(Form::Keyword(name), self.span_from(start)))
     }
 
     /// Reads a numeric literal, scalar literal, or symbol.
     fn read_atom(&mut self, start: u32) -> Result<SForm, Diagnostic> {
-        let tok = self.read_token_str();
+        let kind = if self.peek().is_some_and(|c| {
+            c.is_ascii_digit()
+                || (matches!(c, '+' | '-') && self.peek2().is_some_and(|c| c.is_ascii_digit()))
+        }) {
+            TokenKind::Number
+        } else {
+            TokenKind::Symbolic
+        };
+        let tok = self.read_token_str(kind);
         let span = self.span_from(start);
         if tok.is_empty() {
             let c = self.peek().unwrap_or('?');
             self.bump();
             return Err(self.err("E0019", format!("caractere inesperado `{c}`"), span));
         }
-        let form = self.classify_token(&tok, span)?;
+        let form = self.classify_token(&tok, span, kind)?;
         Ok(Spanned::new(form, span))
     }
 
-    fn classify_token(&self, tok: &str, span: Span) -> Result<Form, Diagnostic> {
+    fn classify_token(&self, tok: &str, span: Span, kind: TokenKind) -> Result<Form, Diagnostic> {
         match tok {
             "nil" => return Ok(Form::Nil),
             "true" => return Ok(Form::Bool(true)),
@@ -539,13 +650,7 @@ impl<'a> Reader<'a> {
             _ => {}
         }
 
-        let bytes = tok.as_bytes();
-        let first = bytes[0];
-        let numeric_start = first.is_ascii_digit()
-            || ((first == b'-' || first == b'+')
-                && bytes.get(1).is_some_and(|b| b.is_ascii_digit()));
-
-        if numeric_start {
+        if matches!(kind, TokenKind::Number) {
             return self.parse_number(tok, span);
         }
         Ok(Form::Symbol(parse_name(tok)))
@@ -579,10 +684,10 @@ impl<'a> Reader<'a> {
         Err(self.err("E0022", format!("número inválido: `{tok}`"), span))
     }
 
-    fn read_token_str(&mut self) -> String {
+    fn read_token_str(&mut self, kind: TokenKind) -> String {
         let mut s = String::new();
         while let Some(c) = self.peek() {
-            if is_terminator(c) {
+            if is_terminator(c, kind) {
                 break;
             }
             s.push(c);
@@ -592,25 +697,34 @@ impl<'a> Reader<'a> {
     }
 }
 
-fn is_terminator(c: char) -> bool {
-    c.is_whitespace()
-        || matches!(
-            c,
-            ',' | '('
-                | ')'
-                | '['
-                | ']'
-                | '{'
-                | '}'
-                | '"'
-                | ';'
-                | '@'
-                | '^'
-                | '`'
-                | '\''
-                | '~'
-                | '\\'
-        )
+/// Checks the auto-keyword branch of LispReader's token grammar before resolution.
+fn valid_auto_keyword(token: &str) -> bool {
+    if token.starts_with(':') || token.ends_with(':') || token.contains("::") {
+        return false;
+    }
+    if let Some(mut slash) = token.rfind('/') {
+        if token.ends_with("//") {
+            slash -= 1; // The final name may be the division symbol `/`.
+        }
+        let prefix = &token[..slash];
+        let last_name = &token[slash + 1..];
+        return !prefix.is_empty()
+            && !prefix.ends_with(':')
+            && last_name
+                .chars()
+                .next()
+                .is_some_and(|c| !c.is_ascii_digit());
+    }
+    true
+}
+
+/// Numeric tokens stop at every macro; symbolic tokens retain quote, # and %.
+fn is_terminator(c: char, kind: TokenKind) -> bool {
+    match c {
+        '\'' | '#' | '%' => matches!(kind, TokenKind::Number),
+        ',' | '(' | ')' | '[' | ']' | '{' | '}' | '"' | ';' | '@' | '^' | '`' | '~' | '\\' => true,
+        _ => c.is_whitespace(),
+    }
 }
 
 /// Splits `namespace/name`; a slash at either edge remains part of the name.

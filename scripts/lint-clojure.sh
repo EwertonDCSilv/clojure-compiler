@@ -35,10 +35,14 @@ lint_scope src/compiler/clojure-native-cli/src/core_compiled.clj
 # Conformance case inputs include deliberate syntax errors and expected failures.
 # Only the maintained JVM oracle belongs in the lint gate.
 lint_scope \
+  scripts/reader-resolution-export.clj \
   examples \
   benchmarks/cracking \
   benchmarks/cormen \
-  tests/conformance/oracle/runner.clj
+  tests/conformance/oracle/runner.clj \
+  src/compiler/clojure-reader/tests/fixtures/context/oracle.clj \
+  src/compiler/clojure-reader/tests/fixtures/auto_keywords/oracle.clj \
+  src/compiler/clojure-reader/tests/fixtures/syntax_quote/oracle.clj
 
 # The pinned Exercism reference solution for two-fer intentionally names its
 # parameter `name`. Preserve the external source and scope that one upstream

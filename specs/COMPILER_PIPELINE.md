@@ -18,13 +18,36 @@ byte spans into a [`SourceMap`](../src/compiler/clojure-span/src/lib.rs).
 
 - Whitespace, commas, comments, and a leading shebang are trivia.
 - Literals cover nil, booleans, integers, floats, strings, symbols, and keywords.
+- Symbolic tokens retain embedded `'`, `#`, and `%`; numeric tokens stop at all
+  reader macros. Leading quote/dispatch behavior and exact UTF-8 spans are preserved
+  ([issue #74](https://github.com/EwertonDCSilv/clojure-compiler/issues/74)).
 - Lists, vectors, maps, and sets may nest.
-- Reader macros cover quote, syntax quote, unquote, dereference, var quote,
+- Reader macros cover quote, dereference, var quote,
   anonymous functions, metadata, and discard.
+- Auto-keywords resolve through immutable namespace/alias snapshots. The fixed-context
+  API never applies `ns`; explicit source mode follows static declarations without
+  evaluating code or loading alias-only dependencies (#10).
+- Syntax quote expands spanned constructor forms with unquote/splicing, scoped
+  gensyms, metadata and symbolic namespace/Var/class resolution (#11). See the
+  [expansion contract](SYNTAX_QUOTE_SPEC.md) for native execution limits.
+- **Planned:** regex literals and remaining cataloged reader gaps.
 - Invalid delimiters, escapes, and tokens produce deterministic diagnostics.
 
 Reader recognition does not imply native execution support. A form may parse
 successfully and still be rejected by analysis or lowering.
+
+The [explicit reader context contract](READER_CONTEXT_SPEC.md) provides immutable
+namespace, alias, Var and symbolic class resolution through the library API (#70).
+`read_all` remains structural; `read_all_with_context` resolves auto-keywords from a
+fixed snapshot; syntax quote consumes its symbolic bindings. Meanwhile, `read_source` follows static top-level declarations. CLI
+`read`/`build` and loaded dependency files use source mode with an explicit `user`
+default. The bootstrap interpreter and runtime form reader retain their separate
+contracts. Further parser consumers are **Planned** under #20/#24.
+No JVM classes are loaded by this contract.
+
+The token-state distinction follows the character-by-character scanner model in
+*Engineering a Compiler*, second edition, §2.2 (Recognizing Words), checked against
+the pinned Clojure/JVM 1.12.5 reader rather than importing another language's grammar.
 
 ## 2. Known expansion
 

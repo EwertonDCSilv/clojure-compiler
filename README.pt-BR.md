@@ -13,7 +13,7 @@ chama `clojure-native`.
 > documentado de Clojure e ainda não está pronto para produção.
 
 > Snapshot auditado da implementação:
-> [`HEAD 73f6dd4`](https://github.com/EwertonDCSilv/clojure-compiler/commit/73f6dd4c485f204a7d9ad18324b5f07787e4d89a)
+> [Reader #10](https://github.com/EwertonDCSilv/clojure-compiler/issues/10), based on `086767e`
 > (2026-11-28).
 > Consulte a [política do snapshot e as medições atuais](docs/SNAPSHOT.md).
 
@@ -37,15 +37,20 @@ arquiteturais ficam em [`specs/`](specs/README.md).
 | [`docs/architecture.md`](docs/architecture.md) | Crates, pipeline AOT, runtime e GC |
 | [`docs/SNAPSHOT.md`](docs/SNAPSHOT.md) | HEAD auditado, commit medido e resultados atuais |
 | [`CHANGELOG.md`](CHANGELOG.md) | Trabalho ainda não lançado e histórico das releases |
+| [Reader context API](specs/READER_CONTEXT_SPEC.md) | Immutable resolution snapshot, structural mode and planned syntax consumers |
 | [`specs/conformance/README.md`](specs/conformance/README.md) | Contrato executável de compatibilidade A–E |
 | [`specs/PEDESTAL_NATIVE_CONNECTOR_SPEC.md`](specs/PEDESTAL_NATIVE_CONNECTOR_SPEC.md) | Connector HTTP nativo planejado e subconjunto compatível com Pedestal |
 | [`ROADMAP_PEDESTAL.md`](ROADMAP_PEDESTAL.md) | Original Pedestal namespaces → native connector; delivered slice and planned work |
+| [Pinned upstream corpus](tests/upstream/pedestal/0.8.2-beta-10/README.md) | Dependency lock, original sources and reproducible native blockers |
 | [`benchmarks/README.md`](benchmarks/README.md) | Catálogo e metodologia de 98 cargas de desempenho Native × JVM |
 
 ## Recursos atuais
 
 - Reader com spans de código-fonte, macros de leitura, suporte a Unicode e diagnósticos
   determinísticos.
+- [Syntax quote](specs/SYNTAX_QUOTE_SPEC.md) expands templates, unquote/splicing,
+  metadata and scoped gensyms with explicit source resolution (#11). General native
+  template execution still requires quote/core/macro support.
 - Interpretador de bootstrap usado por `eval`, scripts e infraestrutura de macros.
 - Geração AOT com Cranelift para executáveis nativos autônomos.
 - Carregamento estático de fontes multi-arquivo com globais de topo qualificados por
@@ -102,6 +107,7 @@ os casos de conformidade marcados como `active`.
 - Rust e Cargo compatíveis com Cargo.lock (Cranelift exige Rust 1.94;
   este snapshot foi validado com Rust 1.97.1).
 - GNU Make.
+- Python 3.9+ (somente biblioteca padrão) para o corpus offline em `make test`.
 - Um compilador C disponível como `cc` ou configurado pela variável de ambiente `CC`.
 - GNU `time` em `/usr/bin/time` para os benchmarks.
 - `cargo-llvm-cov` e o componente Rust `llvm-tools-preview` para `make coverage`,
@@ -198,8 +204,8 @@ outras plataformas, instale `clj-kondo` e exponha o executável no `PATH` ou em
 dois cores de bootstrap, exemplos, benchmarks de algoritmos e o oracle JVM são
 verificados com warnings tratados como erro.
 
-A matriz executável de compatibilidade contém 532 casos nos níveis A–E:
-389 ativos, 44 falhas esperadas e 99 pendentes. As contagens são verificadas por
+A matriz executável de compatibilidade contém 542 casos nos níveis A–E:
+407 ativos, 42 falhas esperadas e 93 pendentes. As contagens são verificadas por
 `make compatibility`. Os níveis D e E
 agora incluem recortes executáveis de bibliotecas puras e aplicações autônomas, além de
 lacunas esperadas concretas e inventário de projetos, incluindo uma API HTTP Hello
@@ -211,8 +217,8 @@ offline e sem JVM, confere a integridade das fixtures e grava relatórios em
 
 O progresso da sintaxe do Reader usa um denominador separado e congelado do Clojure
 1.12.5, impedindo que uma sintaxe sem fixture desapareça do cálculo. O catálogo inicial
-possui 46 capacidades e 129 cenários aplicáveis de caso normal, limite e erro: 38,76%
-têm evidência nativa ativa e 24,03% têm igualdade estrita comprovada com a JVM.
+possui 46 capacidades e 129 cenários aplicáveis de caso normal, limite e erro: 46,51%
+têm evidência nativa ativa e 28,68% têm igualdade estrita comprovada com a JVM.
 
 ```bash
 make reader-syntax-coverage

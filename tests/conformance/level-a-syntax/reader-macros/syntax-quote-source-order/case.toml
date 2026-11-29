@@ -1,0 +1,11 @@
+id = "a.reader_macros.syntax_quote_source_order"
+level = "A"
+area = "syntax/reader-macros"
+status = "active"
+class = "expected-diff"
+target = "reader"
+oracle = "expected-diff"
+timeout_ms = 10000
+gc_stress = false
+reason = "Native sets and maps expand in source order; JVM hash traversal can change constructor argument and splice evaluation order."
+tracking = "specs/READER_CONTEXT_SPEC.md"

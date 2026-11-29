@@ -10,6 +10,8 @@
 use clojure_test_support::update_checksums;
 use std::fs;
 use std::path::{Path, PathBuf};
+#[path = "generate_suite/syntax_quote.rs"]
+mod syntax_quote;
 
 #[derive(Clone, Copy)]
 enum Expected {
@@ -1467,7 +1469,7 @@ fn level_a_b_c_core_cases() -> Vec<Fixture> {
         reader("literals", "booleans-nil", "true false nil\n", "true\nfalse\nnil\n"),
         reader_xfail("literals", "ratio", "22/7\n", "22/7\n", "specs/LANGUAGE_SCOPE.md#números--política-explícita-decisão"),
         reader_xfail("literals", "bigint", "42N\n", "42N\n", "specs/LANGUAGE_SCOPE.md#números--política-explícita-decisão"),
-        reader_xfail("literals", "auto-keyword", "::local\n", "::local\n", "specs/LANGUAGE_SCOPE.md#reader"),
+        reader("literals", "auto-keyword", "::local\n", ":user/local\n"),
         // Level A — collections.
         reader("collections", "lists", "() (1 2 three)\n", "()\n(1 2 three)\n"),
         reader("collections", "vectors", "[] [1 :two \"three\"]\n", "[]\n[1 :two \"three\"]\n"),
@@ -1492,7 +1494,6 @@ fn level_a_b_c_core_cases() -> Vec<Fixture> {
             "(fn* [%1 %2] (+ %1 %2))\n",
             "Implemented with deterministic argument names; JVM-generated names are intentionally not compared.",
         ),
-        reader_xfail("reader-macros", "syntax-quote", "`(a ~b)\n", "(a b)\n", "specs/LANGUAGE_SCOPE.md#reader"),
         reader_xfail("reader-macros", "regex", "#\"a+\"\n", "#\"a+\"\n", "specs/LANGUAGE_SCOPE.md#reader"),
         reader_xfail("reader-macros", "reader-conditional", "#?(:cljn 1 :clj 2)\n", "1\n", "specs/LANGUAGE_SCOPE.md#reader"),
         reader_expected_diff("metadata", "keyword", "^:private value\n", "^:private value\n"),
@@ -1517,7 +1518,6 @@ fn level_a_b_c_core_cases() -> Vec<Fixture> {
         diagnostic("unterminated-string", "\"open\n", "E0007"),
         diagnostic("bad-unicode-escape", "\"\\u12x4\"\n", "E0008"),
         diagnostic("bad-string-escape", "\"\\q\"\n", "E0009"),
-        diagnostic("unquote-outside-syntax-quote", "~@x\n", "E0011"),
         diagnostic("unknown-dispatch", "#z\n", "E0014"),
         diagnostic("empty-character", "\\", "E0015"),
         diagnostic("unknown-character", "\\unknown\n", "E0016"),
@@ -2671,7 +2671,7 @@ fn level_e_cases() -> Vec<Fixture> {
 }
 
 fn fixtures() -> Vec<Fixture> {
-    let mut cases = level_a_b_c_core_cases();
+    let mut cases = syntax_quote::append_to(level_a_b_c_core_cases());
     cases.extend(level_b_stdout_baseline_cases());
     cases.extend(level_b_io_prerequisites_cases());
 

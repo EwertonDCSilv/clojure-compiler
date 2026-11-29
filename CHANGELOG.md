@@ -8,7 +8,43 @@ tags.
 
 ## [Unreleased]
 
+### Fixed
+
+- Restore the project HTML and translations to their pre-2026-11-28 format while
+  preserving the published performance data and SVGs. Limit future page updates
+  to performance information; compiler task progress stays in Markdown guides.
+
+- Preserve apostrophes inside symbols and keywords, and separate numeric token
+  boundaries from symbolic tokens for every reader macro (issue #74). Add UTF-8,
+  EOF, macro-matrix and native/JVM conformance evidence. The unchanged Pedestal
+  interceptor chain now reaches its next reader gap, auto-resolved keywords.
+
 ### Added
+
+- Expand syntax quote, unquote, splicing and template-local gensyms in the reader
+  (issue #11), with UTF-8 spans, explicit metadata and namespace/Var/class resolution.
+  Add an opt-in pinned core identity profile and static source bindings, 48 JVM
+  expansion checks and 12 invalid-template contracts. Original Pedestal chain
+  and connector sources now read successfully; standalone builds reach missing
+  dependencies. General native quote/core execution remains separately tracked.
+
+- Resolve source auto-keywords through explicit namespace/alias snapshots (issue
+  #10), including static `:as`/`:as-alias` declarations and isolated dependency
+  files. Add fixed-context/source reader APIs, full-token diagnostics and JVM
+  differential evidence. The unchanged Pedestal chain reaches syntax quote at
+  351:3; HTTP-Kit reaches regex at 191:84. Syntax quote is delivered separately in #11.
+
+- Add an immutable reader resolution contract with explicit structural/resolved
+  modes, namespace/alias lookup, Var and symbolic class identities, and spanned
+  missing-context/unknown-alias diagnostics (issue #70). Add three public-API
+  fixtures and a manual Clojure 1.12.5 resolver oracle. Parser integration remains
+  planned under #10/#11/#20/#24; no syntax fixture is promoted by this contract.
+
+- Pin the Pedestal upstream reference dependency graph (41 artifacts, 90 namespace
+  declarations and six unchanged entry sources), with JAR/POM/source hashes, offline
+  integrity checks and bounded native blocker auditing. Add a Proposed P2/P3 native
+  provider ADR and update the focused roadmap; no language/runtime capability or
+  conformance status changes are implied (issue #198).
 
 - Publish the issue-196 paired Cormen report and all 420 samples, including confidence
   intervals, checksum evidence and the unpromoted optimization-gate result. Synchronize

@@ -7,5 +7,5 @@ target = "build-error"
 oracle = "not-applicable"
 timeout_ms = 10000
 gc_stress = false
-reason = "The reader must reject malformed input with a stable category."
+reason = "Standalone unquote is read structurally and rejected by the analyzer as an unresolved call."
 tracking = "src/compiler/clojure-reader/src/lib.rs"

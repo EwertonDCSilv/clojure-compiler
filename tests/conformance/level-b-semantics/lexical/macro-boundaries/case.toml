@@ -1,0 +1,11 @@
+id = "b.lexical.macro_boundaries"
+level = "B"
+area = "semantics/lexical"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "Bindings containing nonterminating macros compile and numeric adjacency preserves argument boundaries."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/74"

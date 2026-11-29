@@ -9,7 +9,7 @@ Este diretório registra a arquitetura, o escopo e as decisões do compilador na
 nome do produto e do binário é `clojure-native`; o repositório se chama
 `clojure-compiler`.
 
-> Snapshot documentado: [`HEAD 73f6dd4`](https://github.com/EwertonDCSilv/clojure-compiler/commit/73f6dd4c485f204a7d9ad18324b5f07787e4d89a)
+> Snapshot documentado: [Reader #11](https://github.com/EwertonDCSilv/clojure-compiler/issues/11), based on `446ae3a`
 > em 2026-11-28. A política e o benchmark de referência estão em
 > [`docs/SNAPSHOT.md`](../docs/SNAPSHOT.md).
 
@@ -53,7 +53,7 @@ Em 2026-11-28, o workspace já possui um corte vertical funcional:
   redirecionamento cobertos pela matriz executável.
 
 O workspace possui uma suíte Rust bloqueante. A matriz em
-[`tests/conformance/`](../tests/conformance) contains 532 cases: 389 active, 44 expected failures and 99 pending. Os níveis D e E
+[`tests/conformance/`](../tests/conformance) contains 536 cases: 399 active, 43 expected failures and 94 pending. Os níveis D e E
 agora combinam recortes executáveis com lacunas `xfail` e projetos `pending`. O gate de
 cobertura exige 82% globais para linhas, funções e regiões, além de 30% de linhas por
 arquivo.
@@ -187,6 +187,10 @@ para reproduzir uma medição histórica.
 ADRs aceitas não são reescritas para representar o estado posterior. Uma mudança
 fundamental deve criar uma nova ADR que substitua explicitamente a anterior.
 
+- [0019](adr/0019-upstream-pedestal-source-and-native-provider.md) — **Proposed**:
+  original Pedestal source over an explicit native provider, with pinned dependency
+  inventory and measured reader/build blockers; P1 contracts remain unchanged.
+
 ## Resumo das decisões
 
 | Área | Implementação atual | Alvo |
@@ -213,3 +217,7 @@ fundamental deve criar uma nova ADR que substitua explicitamente a anterior.
 
 Estas specs são vivas. A classificação executável da compatibilidade é sempre baseada
 no código e nas fixtures atuais, não em itens aspiracionais.
+
+The [explicit reader context API](READER_CONTEXT_SPEC.md) (#70) supplies immutable
+namespace/alias/Var/class snapshots. Auto-keywords consume it in #10 through
+fixed-context/source APIs; further syntax integration is planned under #11/#20/#24.

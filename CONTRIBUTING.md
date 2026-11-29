@@ -110,6 +110,10 @@ Exact conformance inputs and outputs, binary fixtures, and pinned Exercism sourc
 excluded from whitespace normalization because their bytes may be part of a test or
 upstream contract. Merge-conflict markers are still rejected.
 
+This includes the original Pedestal `.clj` files under
+`tests/upstream/pedestal/*/io/pedestal/`; their manifest hashes remain blocking.
+Corpus documentation and manifests still receive normal whitespace checks.
+
 Language tools inspect the working tree. When a staged file also has unstaged changes,
 the hook prints that file so the contributor can verify the tested content.
 
@@ -117,6 +121,11 @@ The pre-push hook runs `make quality` and the C runtime suite with AddressSaniti
 UndefinedBehaviorSanitizer. CI repeats the authoritative gates.
 
 ## Run checks manually
+
+The offline Pedestal corpus integrity/auditor tests run as part of `make test` and
+require Python 3.9+ with its standard library only. Regenerating the resolved
+reference inventory is a separate manual JVM operation; see
+[the corpus guide](tests/upstream/pedestal/0.8.2-beta-10/README.md).
 
 ```bash
 # All pre-commit checks, independent of the staged paths

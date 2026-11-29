@@ -3,12 +3,102 @@
 [Documentation index](README.md) · [Overview](overview.md) ·
 [Benchmark catalog](../benchmarks/README.md)
 
-The implementation audited on **2026-11-28** is
-[`73f6dd4`](https://github.com/EwertonDCSilv/clojure-compiler/commit/73f6dd4c485f204a7d9ad18324b5f07787e4d89a),
-on `feature/196-extend-protocol-native-nil`, in [draft PR #197](https://github.com/EwertonDCSilv/clojure-compiler/pull/197).
-This source marker precedes the documentation commit and does not claim a merge or release.
+## Current reader slice — issue #11
 
-## Executable state
+On **2026-11-28**, `feature/11-syntax-quote` starts from `446ae3a` in the same
+worktree. [Syntax quote](../specs/SYNTAX_QUOTE_SPEC.md) expands collection templates,
+unquote/splicing, explicit metadata and scoped gensyms. CLI source reading uses a
+pinned identity profile; empty/fixed resolver APIs retain their explicit contracts.
+
+The focused tests failed first. Native fixtures and the manual Clojure 1.12.5
+oracle verify 48 expansions and 12 invalid inputs. Full conformance passes
+**407 active, 42 expected failures, 93 pending** (542 total), with no unexpected
+result. The active Level-A JVM oracle passes 32 cases with four declared
+differences. Reader metrics are 60/129 native (46.51%) and 37/129 strict JVM (28.68%).
+Map/set source traversal and deterministic gensym spelling remain explicit differences.
+
+The unchanged chain and connector now read completely; standalone builds reach
+missing `clojure.core.async` and `io.pedestal.http.route`. The protocol remains the
+only entry that builds. General native quote/core/user-macro support is still planned.
+Next: #13 regex. HTML, translations, SVGs and published performance data are unchanged.
+
+Coverage: syntax-quote expansion covers 241/252 lines (95.63%) and 26/26 functions;
+the context profile covers 94/94 lines and 17/17 functions. Global lines/functions/
+regions are 83.45%/82.41%/84.06%, above their 82% minimums. `make coverage` still fails
+the existing per-file minimum (`clojure-test-support/src/main.rs`: 0%) and historical
+ratchet gaps. No threshold or baseline is lowered.
+
+## Previous reader slice — issue #10
+
+On **2026-11-28**, `feature/10-auto-resolved-keywords` starts from `086767e`
+(`feature/70-reader-context`) in the same worktree. Auto-keywords resolve through
+explicit fixed-context or static-source APIs. CLI `read`/`build` and dependency files
+use per-file snapshots; no namespace declaration is evaluated or alias-only library
+loaded. Structural reading still requires explicit context for these forms.
+
+Five CLI tests failed with E0017 before implementation and now pass. The pinned JVM
+oracle verifies 12 valid and 13 invalid tokens. Full conformance passes **399 active,
+43 expected failures, 94 pending** (536 cases); Level A passes 49 active and five
+expected failures. Its JVM oracle passes 28 cases with two declared differences.
+Reader metrics are 57/129 native (44.19%), 35/129 strict parity (27.13%).
+
+Original source hashes remain unchanged. The Pedestal chain now reaches syntax quote
+at 351:3 (E0010), HTTP-Kit regex at 191:84 (E0012). Only the protocol entry builds.
+The next task is #11 syntax quote/unquote/splicing/gensym. The public HTML and its
+translations retain their restored format; no performance publication is changed.
+
+The new source-context module covers 57/58 lines (98.28%) and 7/7 functions.
+`make coverage` still fails the global function minimum: 81.75% versus 82%
+(lines 83.08%, regions 83.65%). Thresholds and the versioned baseline remain intact.
+
+## Previous reader slice — issue #70
+
+On **2026-11-28**, `feature/70-reader-context` starts from `862bb6e`
+(`feature/74-reader-macro-boundaries`) in the same worktree. The public Rust API
+provides immutable namespace/alias/Var/class snapshots and explicit structural or
+resolved mode. Five integration tests cover three fixtures, strict diagnostics/spans,
+resolution precedence and concurrent snapshot isolation. The manual Clojure 1.12.5
+resolver oracle verifies those fixtures and namespace/alias behavior.
+
+The [context contract](../specs/READER_CONTEXT_SPEC.md) is delivered independently of
+its **Planned** parser consumers (#10/#11/#20/#24). The CLI remains structural; A–E
+counts and reader-support percentages are unchanged. The upstream chain still stops
+at `::error` (E0017, 54:18). Original Pedestal sources retain their exact bytes.
+
+The new context module covers **65/65 lines, 12/12 functions and 100/100 regions**.
+`make coverage` still fails: global function coverage is 81.38%, below 82%, and the
+separate versioned ratchet reports existing crate/module gaps. No threshold or
+baseline was lowered. These results do not establish that every CI gate is green.
+
+## Previous reader slice — issue #74
+
+On **2026-11-28**, `feature/74-reader-macro-boundaries` starts from `342197e`
+(`feature/198-pedestal-upstream-corpus`) in the same worktree. Symbolic tokens
+retain embedded quote, `#` and `%`; numeric tokens stop at every reader macro.
+The macro matrix covers 64 state/character combinations and exact UTF-8/EOF spans.
+
+Full conformance passes: **534 cases, 393 active passed, 44 expected failures,
+97 pending**, without unexpected results. The three eligible lexical fixtures
+match Clojure/JVM 1.12.5. Four new unit regressions failed before implementation;
+all 17 reader tests and its doctest now pass.
+
+The six original Pedestal entry sources retain their exact bytes. The chain now
+reaches auto-resolved `::error` (E0017, 54:18), after the former `message'` blocker.
+Only `service.protocols` builds; the complete upstream HTTP flow remains planned.
+See [the roadmap](../ROADMAP_PEDESTAL.md) and
+[the reviewed native observation](../tests/upstream/pedestal/0.8.2-beta-10/native-baseline.json).
+
+The measurements below retain their original compiler provenance. No new runtime
+performance result is attributed to this reader change.
+
+## Previous implementation snapshot — issue #196
+
+The implementation audited on **2026-11-28** was
+[`73f6dd4`](https://github.com/EwertonDCSilv/clojure-compiler/commit/73f6dd4c485f204a7d9ad18324b5f07787e4d89a),
+on `feature/196-extend-protocol-native-nil`, in [PR #197](https://github.com/EwertonDCSilv/clojure-compiler/pull/197),
+now merged. This historical source marker precedes its documentation commit.
+
+### Executable state at that snapshot
 
 - 532 conformance cases: **389 active passed, 44 expected failures, 99 pending**;
   no failures or unexpected passes in the full verification.

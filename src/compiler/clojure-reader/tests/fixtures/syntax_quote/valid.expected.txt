@@ -1,0 +1,48 @@
+(quote demo/x)
+(quote aliased.lib/f)
+(quote literal/f)
+(quote clojure.core/map)
+(quote java.lang.String)
+(quote java.lang.String.)
+(quote java.lang.String/valueOf)
+(quote .length)
+(quote if)
+(quote clojure.core/import*)
+(quote nil)
+(quote true)
+(quote false)
+42
+2.5
+"hi"
+\a
+:k
+(clojure.core/list)
+(clojure.core/apply clojure.core/vector (clojure.core/seq (clojure.core/concat)))
+(clojure.core/apply clojure.core/hash-map (clojure.core/seq (clojure.core/concat)))
+(clojure.core/apply clojure.core/hash-set (clojure.core/seq (clojure.core/concat)))
+(clojure.core/seq (clojure.core/concat (clojure.core/list (quote demo/x)) (clojure.core/list y) zs))
+(clojure.core/apply clojure.core/vector (clojure.core/seq (clojure.core/concat (clojure.core/list (quote demo/x)) (clojure.core/list y) zs)))
+(clojure.core/apply clojure.core/hash-map (clojure.core/seq (clojure.core/concat (clojure.core/list :key) (clojure.core/list value))))
+(clojure.core/apply clojure.core/hash-set (clojure.core/seq (clojure.core/concat (clojure.core/list (quote demo/x)))))
+(clojure.core/seq (clojure.core/concat (clojure.core/list (quote quote)) (clojure.core/list x)))
+nil
+x
+(clojure.core/apply clojure.core/vector (clojure.core/seq (clojure.core/concat xs)))
+(clojure.core/apply clojure.core/hash-map (clojure.core/seq (clojure.core/concat entries (clojure.core/list value))))
+x
+(clojure.core/unquote x)
+(clojure.core/unquote-splicing xs)
+(clojure.core/apply clojure.core/vector (clojure.core/seq (clojure.core/concat (clojure.core/list (quote x__g0__auto__)) (clojure.core/list (quote x__g0__auto__)) (clojure.core/list (quote y__g1__auto__)))))
+(clojure.core/apply clojure.core/vector (clojure.core/seq (clojure.core/concat (clojure.core/list (quote x__g2__auto__)) (clojure.core/list (quote x__g2__auto__)))))
+(clojure.core/apply clojure.core/vector (clojure.core/seq (clojure.core/concat (clojure.core/list (quote x__g3__auto__)) (clojure.core/list (clojure.core/seq (clojure.core/concat (clojure.core/list (quote clojure.core/apply)) (clojure.core/list (quote clojure.core/vector)) (clojure.core/list (clojure.core/seq (clojure.core/concat (clojure.core/list (quote clojure.core/seq)) (clojure.core/list (clojure.core/seq (clojure.core/concat (clojure.core/list (quote clojure.core/concat)) (clojure.core/list (clojure.core/seq (clojure.core/concat (clojure.core/list (quote clojure.core/list)) (clojure.core/list (clojure.core/seq (clojure.core/concat (clojure.core/list (quote quote)) (clojure.core/list (quote demo/x__g4__auto__)))))))) (clojure.core/list (clojure.core/seq (clojure.core/concat (clojure.core/list (quote clojure.core/list)) (clojure.core/list (clojure.core/seq (clojure.core/concat (clojure.core/list (quote quote)) (clojure.core/list (quote demo/x__g4__auto__))))))))))))))))) (clojure.core/list (quote x__g3__auto__)))))
+(clojure.core/seq (clojure.core/concat (clojure.core/list (quote quote)) (clojure.core/list (quote demo/x))))
+(clojure.core/seq (clojure.core/concat (clojure.core/list (quote clojure.core/seq)) (clojure.core/list (clojure.core/seq (clojure.core/concat (clojure.core/list (quote clojure.core/concat)) (clojure.core/list (clojure.core/seq (clojure.core/concat (clojure.core/list (quote clojure.core/list)) (clojure.core/list (quote demo/x))))) (clojure.core/list (clojure.core/seq (clojure.core/concat (clojure.core/list (quote clojure.core/list)) (clojure.core/list y)))))))))
+(clojure.core/with-meta (quote demo/x) (clojure.core/apply clojure.core/hash-map (clojure.core/seq (clojure.core/concat (clojure.core/list :flag) (clojure.core/list (quote true))))))
+(clojure.core/with-meta (quote demo/x) (clojure.core/apply clojure.core/hash-map (clojure.core/seq (clojure.core/concat (clojure.core/list :tag) (clojure.core/list (quote java.lang.String))))))
+(clojure.core/with-meta (clojure.core/apply clojure.core/vector (clojure.core/seq (clojure.core/concat (clojure.core/list (quote demo/x))))) (clojure.core/apply clojure.core/hash-map (clojure.core/seq (clojure.core/concat (clojure.core/list :tag) (clojure.core/list "String")))))
+(clojure.core/with-meta (quote demo/f) (clojure.core/apply clojure.core/hash-map (clojure.core/seq (clojure.core/concat (clojure.core/list :param-tags) (clojure.core/list (clojure.core/apply clojure.core/vector (clojure.core/seq (clojure.core/concat (clojure.core/list (quote java.lang.String)) (clojure.core/list (quote demo/long))))))))))
+(clojure.core/seq (clojure.core/concat (clojure.core/list (quote demo/x))))
+(clojure.core/with-meta (quote demo/x) (clojure.core/apply clojure.core/hash-map (clojure.core/seq (clojure.core/concat (clojure.core/list :line) (clojure.core/list 9) (clojure.core/list :column) (clojure.core/list 2) (clojure.core/list :flag) (clojure.core/list (quote true))))))
+(clojure.core/with-meta (quote demo/x) (clojure.core/apply clojure.core/hash-map (clojure.core/seq (clojure.core/concat (clojure.core/list :outer) (clojure.core/list (quote true)) (clojure.core/list :inner) (clojure.core/list (quote true))))))
+(clojure.core/with-meta (quote demo/x) (clojure.core/apply clojure.core/hash-map (clojure.core/seq (clojure.core/concat (clojure.core/list :flag) (clojure.core/list flag)))))
+x

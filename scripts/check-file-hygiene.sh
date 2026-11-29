@@ -20,6 +20,7 @@ is_exact_fixture_or_external() {
     .lsp/* | \
       benchmarks/exercism/01-practice/* | \
       benchmarks/exercism/02-concept/* | \
+      tests/upstream/pedestal/*/io/pedestal/*.clj | \
       tests/conformance/*/input.* | \
       tests/conformance/*/expected.* | \
       tests/conformance/*/stdin.* | \

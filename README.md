@@ -13,7 +13,7 @@ runtime. The repository is named `clojure-compiler`; its command-line binary is
 > Clojure and is not production-ready.
 
 > Audited implementation snapshot:
-> [`HEAD 73f6dd4`](https://github.com/EwertonDCSilv/clojure-compiler/commit/73f6dd4c485f204a7d9ad18324b5f07787e4d89a)
+> [Reader #10](https://github.com/EwertonDCSilv/clojure-compiler/issues/10), based on `086767e`
 > (2026-11-28).
 > See the [snapshot policy and current measurements](docs/SNAPSHOT.md).
 
@@ -37,15 +37,23 @@ compatibility boundaries, implementation plans, and architectural decisions live
 | [`docs/architecture.md`](docs/architecture.md) | Crates, AOT pipeline, runtime, and GC |
 | [`docs/SNAPSHOT.md`](docs/SNAPSHOT.md) | Audited HEAD, measured compiler commit, and current results |
 | [`CHANGELOG.md`](CHANGELOG.md) | Unreleased work and published release history |
+| [Reader context API](specs/READER_CONTEXT_SPEC.md) | Immutable resolution snapshot, structural mode and planned syntax consumers |
 | [`specs/conformance/README.md`](specs/conformance/README.md) | Executable A–E compatibility contract |
 | [`specs/PEDESTAL_NATIVE_CONNECTOR_SPEC.md`](specs/PEDESTAL_NATIVE_CONNECTOR_SPEC.md) | Planned native HTTP connector and Pedestal-compatible subset |
 | [`ROADMAP_PEDESTAL.md`](ROADMAP_PEDESTAL.md) | Original Pedestal namespaces → native connector; delivered slice and planned work |
+| [Pinned upstream corpus](tests/upstream/pedestal/0.8.2-beta-10/README.md) | Dependency lock, original sources and reproducible native blockers |
 | [`benchmarks/README.md`](benchmarks/README.md) | Catalog and methodology for 98 Native × JVM performance workloads |
 
 ## Current capabilities
 
 - Reader with source spans, reader macros, Unicode handling, and deterministic
   diagnostics.
+- Source auto-keywords (`::k`, `::alias/k`) resolve through explicit namespace/alias
+  snapshots. Static source mode follows `ns` declarations; fixed-context and
+  structural Rust APIs remain separate.
+- [Syntax quote](specs/SYNTAX_QUOTE_SPEC.md) expands templates, unquote/splicing,
+  metadata and scoped gensyms with symbolic namespace/Var/class resolution (#11).
+  General template execution still depends on native quote/core/macro support.
 - Bootstrap interpreter used by `eval`, scripts, and macro infrastructure.
 - Cranelift AOT code generation for standalone native executables.
 - Static multi-file source loading with namespace-qualified top-level globals.
@@ -102,6 +110,7 @@ only the conformance cases marked `active` are implemented today.
 - Rust and Cargo compatible with Cargo.lock (Cranelift requires Rust 1.94;
   this snapshot was validated with Rust 1.97.1).
 - GNU Make.
+- Python 3.9+ (standard library only) for the offline corpus checks in `make test`.
 - A C compiler available as `cc`, or through the `CC` environment variable.
 - GNU `time` at `/usr/bin/time` for benchmarks.
 - `cargo-llvm-cov` and the `llvm-tools-preview` Rust component for `make coverage`,
@@ -197,8 +206,8 @@ install `clj-kondo` and expose it on `PATH` or through `CLJ_KONDO_BIN`. Delibera
 invalid conformance fixtures are excluded, while both bootstrap cores, examples,
 algorithm benchmarks, and the JVM oracle are checked with warnings treated as errors.
 
-The executable compatibility matrix currently contains 532 cases across levels A–E:
-389 active, 44 expected failures, and 99 pending. Counts are verified by
+The executable compatibility matrix currently contains 542 cases across levels A–E:
+407 active, 42 expected failures, and 93 pending. Counts are verified by
 `make compatibility`. Levels D
 and E now
 include executable pure-library and standalone-application slices in addition to
@@ -211,8 +220,8 @@ offline without a JVM, checks fixture integrity, and writes reports to
 
 Reader syntax progress uses a separate frozen Clojure 1.12.5 denominator, so missing
 syntax cannot disappear merely because no fixture exists. The initial catalog has 46
-capabilities and 129 applicable normal/boundary/error scenarios: 38.76% have active
-native evidence and 24.03% have strict equal-JVM evidence.
+capabilities and 129 applicable normal/boundary/error scenarios: 46.51% have active
+native evidence and 28.68% have strict equal-JVM evidence.
 
 ```bash
 make reader-syntax-coverage

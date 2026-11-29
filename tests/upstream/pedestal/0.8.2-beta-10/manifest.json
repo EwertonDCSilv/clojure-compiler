@@ -1,0 +1,2069 @@
+{
+  "artifacts": [
+    {
+      "coordinate": "com.cnuernber/charred",
+      "dependencies": [],
+      "jar": "com/cnuernber/charred/1.038/charred-1.038.jar",
+      "jar_sha256": "e7c6924e4ddda99f7f7dc53a30041b3ab4cc9197dc6e02624bc1f4ec6a9b9ef1",
+      "pom": "com/cnuernber/charred/1.038/charred-1.038.pom",
+      "pom_sha256": "8235ae268e28855afa4338eeb08a609647ab790bd3cbba0456a19daa0fee4a83",
+      "role": "dependency-inventory",
+      "version": "1.038"
+    },
+    {
+      "coordinate": "com.cognitect/transit-clj",
+      "dependencies": [
+        "com.cognitect/transit-java"
+      ],
+      "jar": "com/cognitect/transit-clj/1.1.357/transit-clj-1.1.357.jar",
+      "jar_sha256": "a9fc682e189acf3f3f1a1d739d25291d233345d31c2326f89cf3a752f8dcc55a",
+      "pom": "com/cognitect/transit-clj/1.1.357/transit-clj-1.1.357.pom",
+      "pom_sha256": "1cb0209dff77846e5b45c523b7308b435cfc7db1e0c457f6df8fac30c50289ec",
+      "role": "dependency-inventory",
+      "version": "1.1.357"
+    },
+    {
+      "coordinate": "com.cognitect/transit-java",
+      "dependencies": [
+        "com.fasterxml.jackson.core/jackson-core",
+        "javax.xml.bind/jaxb-api",
+        "org.msgpack/msgpack-core"
+      ],
+      "jar": "com/cognitect/transit-java/1.1.403/transit-java-1.1.403.jar",
+      "jar_sha256": "07744f8931188516837c36ff8bec87a14de0f3c6d67a80b2c82ff620ebed218f",
+      "pom": "com/cognitect/transit-java/1.1.403/transit-java-1.1.403.pom",
+      "pom_sha256": "6016ecea6b11b2360c6d294ef55013d2268c3c39ae01c99128549411751afdff",
+      "role": "dependency-inventory",
+      "version": "1.1.403"
+    },
+    {
+      "coordinate": "com.fasterxml.jackson.core/jackson-core",
+      "dependencies": [],
+      "jar": "com/fasterxml/jackson/core/jackson-core/2.21.1/jackson-core-2.21.1.jar",
+      "jar_sha256": "1edd5f2e49dca5f8e4519957c24b7b3050bd1c7ee883920da33cff031ff1f7c0",
+      "pom": "com/fasterxml/jackson/core/jackson-core/2.21.1/jackson-core-2.21.1.pom",
+      "pom_sha256": "0f3fb5eb9e8970449ac0cb98e2f8e7b513d2d4ec5b1a4f02e22778e4f7bab8d7",
+      "role": "dependency-inventory",
+      "version": "2.21.1"
+    },
+    {
+      "coordinate": "commons-codec/commons-codec",
+      "dependencies": [],
+      "jar": "commons-codec/commons-codec/1.22.0/commons-codec-1.22.0.jar",
+      "jar_sha256": "d164fe79f262c32d9b18a0b5b2d317d1c27653d5e98fd2b998c24bf901c72ce4",
+      "pom": "commons-codec/commons-codec/1.22.0/commons-codec-1.22.0.pom",
+      "pom_sha256": "d9a565d978faa69d2b1195fb1ec27e60f29e7feb09afb85adac78f280068f8fe",
+      "role": "dependency-inventory",
+      "version": "1.22.0"
+    },
+    {
+      "coordinate": "commons-io/commons-io",
+      "dependencies": [],
+      "jar": "commons-io/commons-io/2.21.0/commons-io-2.21.0.jar",
+      "jar_sha256": "7d643a2afea8b058b762aa6fb90e5b256f6c729739f8b3784c3370ddc609e88d",
+      "pom": "commons-io/commons-io/2.21.0/commons-io-2.21.0.pom",
+      "pom_sha256": "ae47795e721803ec8ff1deed74be28a811a02713bd5a3ab0ac67c2b58cb635ab",
+      "role": "dependency-inventory",
+      "version": "2.21.0"
+    },
+    {
+      "coordinate": "crypto-equality/crypto-equality",
+      "dependencies": [],
+      "jar": "crypto-equality/crypto-equality/1.0.1/crypto-equality-1.0.1.jar",
+      "jar_sha256": "ee15cc0b76dcf73f8fc86d02e9effed7160a8a6b40b2f0e9de72e3dd25ed4bdf",
+      "pom": "crypto-equality/crypto-equality/1.0.1/crypto-equality-1.0.1.pom",
+      "pom_sha256": "632e5702d5d356193d18a50de0a261a19c14aad608734e464e85a3600e74f44b",
+      "role": "dependency-inventory",
+      "version": "1.0.1"
+    },
+    {
+      "coordinate": "crypto-random/crypto-random",
+      "dependencies": [],
+      "jar": "crypto-random/crypto-random/1.2.1/crypto-random-1.2.1.jar",
+      "jar_sha256": "5c128846d7b66d53c5e9726773b872f7e02844ff651a996a5e3452a1523ae52c",
+      "pom": "crypto-random/crypto-random/1.2.1/crypto-random-1.2.1.pom",
+      "pom_sha256": "d8e80b034285325e905f54649a1598b687b9a4a99a3a4f4b94eed3597cb21048",
+      "role": "dependency-inventory",
+      "version": "1.2.1"
+    },
+    {
+      "coordinate": "http-kit/http-kit",
+      "dependencies": [],
+      "jar": "http-kit/http-kit/2.8.1/http-kit-2.8.1.jar",
+      "jar_sha256": "05e632f9b08da3cebefd51c334ccab650b3b8bc43068443661472606b804d2f2",
+      "pom": "http-kit/http-kit/2.8.1/http-kit-2.8.1.pom",
+      "pom_sha256": "f549738c4daf851496c475ec8ce7fcdbf3c7f4bdccd5fe770743fb3f75da61dc",
+      "role": "jvm-provider-reference",
+      "version": "2.8.1"
+    },
+    {
+      "coordinate": "io.opentelemetry/opentelemetry-api",
+      "dependencies": [
+        "io.opentelemetry/opentelemetry-context"
+      ],
+      "jar": "io/opentelemetry/opentelemetry-api/1.63.0/opentelemetry-api-1.63.0.jar",
+      "jar_sha256": "07377d6f3fb2ccfb8b8b713290bf48759f9218d4e72467f3ccee55895926ee4b",
+      "pom": "io/opentelemetry/opentelemetry-api/1.63.0/opentelemetry-api-1.63.0.pom",
+      "pom_sha256": "87f14685f16a58f583ce9d9b7470da70bfaa9a497936ccb6947655c043946e6a",
+      "role": "dependency-inventory",
+      "version": "1.63.0"
+    },
+    {
+      "coordinate": "io.opentelemetry/opentelemetry-common",
+      "dependencies": [],
+      "jar": "io/opentelemetry/opentelemetry-common/1.63.0/opentelemetry-common-1.63.0.jar",
+      "jar_sha256": "6e0ab4fa86b2581848328cc25c00188d6b0826f039055aec85352ebcf64b05df",
+      "pom": "io/opentelemetry/opentelemetry-common/1.63.0/opentelemetry-common-1.63.0.pom",
+      "pom_sha256": "1e577af3d8625e926781ad50711fc4f4a2ce044a5bdfd0329c92c84ca0e965bd",
+      "role": "dependency-inventory",
+      "version": "1.63.0"
+    },
+    {
+      "coordinate": "io.opentelemetry/opentelemetry-context",
+      "dependencies": [
+        "io.opentelemetry/opentelemetry-common"
+      ],
+      "jar": "io/opentelemetry/opentelemetry-context/1.63.0/opentelemetry-context-1.63.0.jar",
+      "jar_sha256": "f96d13d1db4bf090eeb36d0c4e211e048a1ef48a59d833569b33aae4b4760a77",
+      "pom": "io/opentelemetry/opentelemetry-context/1.63.0/opentelemetry-context-1.63.0.pom",
+      "pom_sha256": "498c571a78c27ba4bd784d75f1397f331addbee1ed4770fd0c611c8f87176ae4",
+      "role": "dependency-inventory",
+      "version": "1.63.0"
+    },
+    {
+      "coordinate": "io.pedestal/pedestal.common",
+      "dependencies": [
+        "org.clj-commons/pretty"
+      ],
+      "jar": "io/pedestal/pedestal.common/0.8.2-beta-10/pedestal.common-0.8.2-beta-10.jar",
+      "jar_sha256": "0268fcfe26ac887e6eab48e7b317ff01020fafdb830f2041f64c431c781fbbb8",
+      "pom": "io/pedestal/pedestal.common/0.8.2-beta-10/pedestal.common-0.8.2-beta-10.pom",
+      "pom_sha256": "f81e84c6ec18094b5017674d168f2b689fd9de779bf99f7706366933ba7a6869",
+      "role": "dependency-inventory",
+      "version": "0.8.2-beta-10"
+    },
+    {
+      "coordinate": "io.pedestal/pedestal.http-kit",
+      "dependencies": [
+        "http-kit/http-kit",
+        "io.pedestal/pedestal.log",
+        "io.pedestal/pedestal.service"
+      ],
+      "jar": "io/pedestal/pedestal.http-kit/0.8.2-beta-10/pedestal.http-kit-0.8.2-beta-10.jar",
+      "jar_sha256": "f784a46ac1b3bbda58e187d6d2d8ec11d466a84b2751c0927846dc6e1b7a266d",
+      "pom": "io/pedestal/pedestal.http-kit/0.8.2-beta-10/pedestal.http-kit-0.8.2-beta-10.pom",
+      "pom_sha256": "14ffbe201c1e7574762afe831daaad35f0ce4de634e4dd3056f72d7904af0256",
+      "role": "jvm-provider-reference",
+      "version": "0.8.2-beta-10"
+    },
+    {
+      "coordinate": "io.pedestal/pedestal.interceptor",
+      "dependencies": [
+        "io.pedestal/pedestal.common",
+        "io.pedestal/pedestal.log",
+        "org.clj-commons/pretty",
+        "org.clojure/core.async"
+      ],
+      "jar": "io/pedestal/pedestal.interceptor/0.8.2-beta-10/pedestal.interceptor-0.8.2-beta-10.jar",
+      "jar_sha256": "8139ae4f1302e5e7664ce7b52c44025c8dd1be7c98b6fc02f9e8cd58497e491f",
+      "pom": "io/pedestal/pedestal.interceptor/0.8.2-beta-10/pedestal.interceptor-0.8.2-beta-10.pom",
+      "pom_sha256": "e9934241c2cedfca07a34568deed421409c7d7a2a7c813e82ba9b25b66f01e34",
+      "role": "dependency-inventory",
+      "version": "0.8.2-beta-10"
+    },
+    {
+      "coordinate": "io.pedestal/pedestal.log",
+      "dependencies": [
+        "io.pedestal/pedestal.common",
+        "org.slf4j/slf4j-api"
+      ],
+      "jar": "io/pedestal/pedestal.log/0.8.2-beta-10/pedestal.log-0.8.2-beta-10.jar",
+      "jar_sha256": "6468e1f194ce5c8c5e9c6d491c3241af2ff7495e046353596a1a15b45a02073c",
+      "pom": "io/pedestal/pedestal.log/0.8.2-beta-10/pedestal.log-0.8.2-beta-10.pom",
+      "pom_sha256": "8842b5ecdf4b5d90faaf761db71be9613bc788e8d53921aa7301fd277ac05fe7",
+      "role": "dependency-inventory",
+      "version": "0.8.2-beta-10"
+    },
+    {
+      "coordinate": "io.pedestal/pedestal.route",
+      "dependencies": [
+        "io.pedestal/pedestal.interceptor",
+        "io.pedestal/pedestal.log",
+        "org.clj-commons/pretty",
+        "org.clojure/core.async"
+      ],
+      "jar": "io/pedestal/pedestal.route/0.8.2-beta-10/pedestal.route-0.8.2-beta-10.jar",
+      "jar_sha256": "3fab31bfcfb352fbb9c349530878d8560f312610b2dacaf66c39a2662865a6ca",
+      "pom": "io/pedestal/pedestal.route/0.8.2-beta-10/pedestal.route-0.8.2-beta-10.pom",
+      "pom_sha256": "88f811e9ede6bd347e95b8b2dc3c1e480552879924e95274e75a79ccf6596e70",
+      "role": "dependency-inventory",
+      "version": "0.8.2-beta-10"
+    },
+    {
+      "coordinate": "io.pedestal/pedestal.service",
+      "dependencies": [
+        "com.cnuernber/charred",
+        "com.cognitect/transit-clj",
+        "commons-codec/commons-codec",
+        "crypto-equality/crypto-equality",
+        "crypto-random/crypto-random",
+        "io.pedestal/pedestal.interceptor",
+        "io.pedestal/pedestal.log",
+        "io.pedestal/pedestal.route",
+        "io.pedestal/pedestal.telemetry",
+        "org.clojure/core.async",
+        "org.clojure/tools.reader",
+        "ring/ring-core"
+      ],
+      "jar": "io/pedestal/pedestal.service/0.8.2-beta-10/pedestal.service-0.8.2-beta-10.jar",
+      "jar_sha256": "ca888d3c6ab89bb2867432aa1b3081fad62c5c6d68b7ae50b516afed3e2d7e7c",
+      "pom": "io/pedestal/pedestal.service/0.8.2-beta-10/pedestal.service-0.8.2-beta-10.pom",
+      "pom_sha256": "d12a1f11e166d1a4d8ffb9aef72a1877d4466acc0ebd3c5492b9996cfc99a014",
+      "role": "dependency-inventory",
+      "version": "0.8.2-beta-10"
+    },
+    {
+      "coordinate": "io.pedestal/pedestal.telemetry",
+      "dependencies": [
+        "io.opentelemetry/opentelemetry-api",
+        "io.pedestal/pedestal.common"
+      ],
+      "jar": "io/pedestal/pedestal.telemetry/0.8.2-beta-10/pedestal.telemetry-0.8.2-beta-10.jar",
+      "jar_sha256": "8c53defb7df1f6cf98eca494ff2a18b318cca29596e3fefbaa32b3fbe34e7fdf",
+      "pom": "io/pedestal/pedestal.telemetry/0.8.2-beta-10/pedestal.telemetry-0.8.2-beta-10.pom",
+      "pom_sha256": "99ec306705eeb420263347c444824c3b5cb6875bc5da9e75605af2b35576a30b",
+      "role": "dependency-inventory",
+      "version": "0.8.2-beta-10"
+    },
+    {
+      "coordinate": "javax.activation/javax.activation-api",
+      "dependencies": [],
+      "jar": "javax/activation/javax.activation-api/1.2.0/javax.activation-api-1.2.0.jar",
+      "jar_sha256": "43fdef0b5b6ceb31b0424b208b930c74ab58fac2ceeb7b3f6fd3aeb8b5ca4393",
+      "pom": "javax/activation/javax.activation-api/1.2.0/javax.activation-api-1.2.0.pom",
+      "pom_sha256": "da2926f3c8be898643cc10acdec6de0b0351a57fb2735770fa0177b06ade71b9",
+      "role": "dependency-inventory",
+      "version": "1.2.0"
+    },
+    {
+      "coordinate": "javax.xml.bind/jaxb-api",
+      "dependencies": [
+        "javax.activation/javax.activation-api"
+      ],
+      "jar": "javax/xml/bind/jaxb-api/2.4.0-b180830.0359/jaxb-api-2.4.0-b180830.0359.jar",
+      "jar_sha256": "56b9e9702753763007435162ea788055efcfefc86ab920f032c0411dc547b836",
+      "pom": "javax/xml/bind/jaxb-api/2.4.0-b180830.0359/jaxb-api-2.4.0-b180830.0359.pom",
+      "pom_sha256": "b1c93fc301d7f5fe4cde13d1953299251da37efffc91f523835504c3ff873707",
+      "role": "dependency-inventory",
+      "version": "2.4.0-b180830.0359"
+    },
+    {
+      "coordinate": "org.apache.commons/commons-fileupload2-core",
+      "dependencies": [
+        "commons-io/commons-io"
+      ],
+      "jar": "org/apache/commons/commons-fileupload2-core/2.0.0-M5/commons-fileupload2-core-2.0.0-M5.jar",
+      "jar_sha256": "f129b10b022a8072b1672069a49b34699877645bb2bdfe0a5cef819f788771ff",
+      "pom": "org/apache/commons/commons-fileupload2-core/2.0.0-M5/commons-fileupload2-core-2.0.0-M5.pom",
+      "pom_sha256": "00423c3abab91b732a99ba2ec4a7434461494b6d4cfd9e6df6400348247f0113",
+      "role": "dependency-inventory",
+      "version": "2.0.0-M5"
+    },
+    {
+      "coordinate": "org.clj-commons/pretty",
+      "dependencies": [],
+      "jar": "org/clj-commons/pretty/3.8.0/pretty-3.8.0.jar",
+      "jar_sha256": "72b50cbe554a24ef782abe36fc6408790571d78f06c053b98daea2371db68dc3",
+      "pom": "org/clj-commons/pretty/3.8.0/pretty-3.8.0.pom",
+      "pom_sha256": "70a06292507c41aeceb9844a67bd2b35c303c2d2654e7ed6675fbc6dffb6656e",
+      "role": "dependency-inventory",
+      "version": "3.8.0"
+    },
+    {
+      "coordinate": "org.clojure/clojure",
+      "dependencies": [
+        "org.clojure/core.specs.alpha",
+        "org.clojure/spec.alpha"
+      ],
+      "jar": "org/clojure/clojure/1.12.5/clojure-1.12.5.jar",
+      "jar_sha256": "dfdee131460216a84fef22e537bb0d0579965f8f70338d748323dff26f8e5a8b",
+      "pom": "org/clojure/clojure/1.12.5/clojure-1.12.5.pom",
+      "pom_sha256": "278c51d977c1968493d8d4cb0c5c60e2cb2550d60485c3813cf161e56af68858",
+      "role": "dependency-inventory",
+      "version": "1.12.5"
+    },
+    {
+      "coordinate": "org.clojure/core.async",
+      "dependencies": [
+        "org.clojure/tools.analyzer.jvm"
+      ],
+      "jar": "org/clojure/core.async/1.9.865/core.async-1.9.865.jar",
+      "jar_sha256": "550de4244265f9e79a9a8682630c681a10102b2bf519fd64661e3e9f192b8284",
+      "pom": "org/clojure/core.async/1.9.865/core.async-1.9.865.pom",
+      "pom_sha256": "9747234c9297a56aefe6d07361530066a30854ea0682730de79f2d31b1237357",
+      "role": "dependency-inventory",
+      "version": "1.9.865"
+    },
+    {
+      "coordinate": "org.clojure/core.cache",
+      "dependencies": [
+        "org.clojure/data.priority-map"
+      ],
+      "jar": "org/clojure/core.cache/1.1.234/core.cache-1.1.234.jar",
+      "jar_sha256": "ba9071044edb7b009288b2c5f800a7dcd918b0f1725c5ba800469238df972f63",
+      "pom": "org/clojure/core.cache/1.1.234/core.cache-1.1.234.pom",
+      "pom_sha256": "449fdbda7cc88ec5de227076a140452e80dbb0795225b49b0c9e940c4b912119",
+      "role": "dependency-inventory",
+      "version": "1.1.234"
+    },
+    {
+      "coordinate": "org.clojure/core.memoize",
+      "dependencies": [
+        "org.clojure/core.cache"
+      ],
+      "jar": "org/clojure/core.memoize/1.1.266/core.memoize-1.1.266.jar",
+      "jar_sha256": "5792a21d6d90a1f5e68d4a10f65607aa21f6c484eb9d1a421cefc1f8ac26f18e",
+      "pom": "org/clojure/core.memoize/1.1.266/core.memoize-1.1.266.pom",
+      "pom_sha256": "66f7a4dd16c2960b8e475f343d1e724d9941c736ba61016d1fe1b3c5d89acfee",
+      "role": "dependency-inventory",
+      "version": "1.1.266"
+    },
+    {
+      "coordinate": "org.clojure/core.specs.alpha",
+      "dependencies": [],
+      "jar": "org/clojure/core.specs.alpha/0.4.74/core.specs.alpha-0.4.74.jar",
+      "jar_sha256": "eb73ac08cf49ba840c88ba67beef11336ca554333d9408808d78946e0feb9ddb",
+      "pom": "org/clojure/core.specs.alpha/0.4.74/core.specs.alpha-0.4.74.pom",
+      "pom_sha256": "33410eb8aa73d52d957b3dc6e0a65f3998ac0623cbd813d90c33e6e689c42429",
+      "role": "dependency-inventory",
+      "version": "0.4.74"
+    },
+    {
+      "coordinate": "org.clojure/data.priority-map",
+      "dependencies": [],
+      "jar": "org/clojure/data.priority-map/1.2.0/data.priority-map-1.2.0.jar",
+      "jar_sha256": "a4523626a1ccc4fce0d1efe6df16897fc3e34b58738f0462e4536af17dea02f0",
+      "pom": "org/clojure/data.priority-map/1.2.0/data.priority-map-1.2.0.pom",
+      "pom_sha256": "e40154ef1860d51b0b0bb92cbb35492b126c9227bc2d158f0768da4b2093b13a",
+      "role": "dependency-inventory",
+      "version": "1.2.0"
+    },
+    {
+      "coordinate": "org.clojure/spec.alpha",
+      "dependencies": [],
+      "jar": "org/clojure/spec.alpha/0.5.238/spec.alpha-0.5.238.jar",
+      "jar_sha256": "94cd99b6ea639641f37af4860a643b6ed399ee5a8be5d717cff0b663c8d75077",
+      "pom": "org/clojure/spec.alpha/0.5.238/spec.alpha-0.5.238.pom",
+      "pom_sha256": "3cba7e0dcc085c4ce92dddffea226124ffac178be79bd0379b5b2e30a969cbea",
+      "role": "dependency-inventory",
+      "version": "0.5.238"
+    },
+    {
+      "coordinate": "org.clojure/tools.analyzer",
+      "dependencies": [],
+      "jar": "org/clojure/tools.analyzer/1.2.0/tools.analyzer-1.2.0.jar",
+      "jar_sha256": "7801a5a7ef4fd77f560c30a638594447c3aa71ee78b7f088553b7919bd0033bb",
+      "pom": "org/clojure/tools.analyzer/1.2.0/tools.analyzer-1.2.0.pom",
+      "pom_sha256": "882321aa528be90fbd8a43a57a6efa6b1920fa2ea0edc7fefa41f3cd37f72105",
+      "role": "dependency-inventory",
+      "version": "1.2.0"
+    },
+    {
+      "coordinate": "org.clojure/tools.analyzer.jvm",
+      "dependencies": [
+        "org.clojure/core.memoize",
+        "org.clojure/tools.analyzer",
+        "org.ow2.asm/asm"
+      ],
+      "jar": "org/clojure/tools.analyzer.jvm/1.3.3/tools.analyzer.jvm-1.3.3.jar",
+      "jar_sha256": "71e270944ed3953643f8b6f6620351c7586b7430108885e2fbf0811454632431",
+      "pom": "org/clojure/tools.analyzer.jvm/1.3.3/tools.analyzer.jvm-1.3.3.pom",
+      "pom_sha256": "353da7750fea339d79f410f520f07210004b5c0b177e8a310f3d878d6e6920a3",
+      "role": "dependency-inventory",
+      "version": "1.3.3"
+    },
+    {
+      "coordinate": "org.clojure/tools.reader",
+      "dependencies": [],
+      "jar": "org/clojure/tools.reader/1.6.0/tools.reader-1.6.0.jar",
+      "jar_sha256": "036dc155f3b62548df3da934791aa9d8ec36572a9c664ce2cc7f6551856436be",
+      "pom": "org/clojure/tools.reader/1.6.0/tools.reader-1.6.0.pom",
+      "pom_sha256": "986465cbf9790213c68a0ba03af36cfb76c6963283fc6537d57002de99477877",
+      "role": "dependency-inventory",
+      "version": "1.6.0"
+    },
+    {
+      "coordinate": "org.msgpack/msgpack-core",
+      "dependencies": [],
+      "jar": "org/msgpack/msgpack-core/0.9.11/msgpack-core-0.9.11.jar",
+      "jar_sha256": "031b780833e8766fecb2af629bc04f2eb5d2c2b1e17475b9b6b8a81f932aea31",
+      "pom": "org/msgpack/msgpack-core/0.9.11/msgpack-core-0.9.11.pom",
+      "pom_sha256": "526f1f95da77f76f8f789293d46ad96f9e0dd788495e99e73bc3e177ff7a0c50",
+      "role": "dependency-inventory",
+      "version": "0.9.11"
+    },
+    {
+      "coordinate": "org.ow2.asm/asm",
+      "dependencies": [],
+      "jar": "org/ow2/asm/asm/9.2/asm-9.2.jar",
+      "jar_sha256": "b9d4fe4d71938df38839f0eca42aaaa64cf8b313d678da036f0cb3ca199b47f5",
+      "pom": "org/ow2/asm/asm/9.2/asm-9.2.pom",
+      "pom_sha256": "dfb12a1b224bf01be1fd604020466f894241bcb645dcce395edd8cd6f8a50df4",
+      "role": "dependency-inventory",
+      "version": "9.2"
+    },
+    {
+      "coordinate": "org.ring-clojure/ring-core-protocols",
+      "dependencies": [],
+      "jar": "org/ring-clojure/ring-core-protocols/1.15.4/ring-core-protocols-1.15.4.jar",
+      "jar_sha256": "4b97639d7f536131843575415837855bd67e9813767ce797e57228a2c2894e14",
+      "pom": "org/ring-clojure/ring-core-protocols/1.15.4/ring-core-protocols-1.15.4.pom",
+      "pom_sha256": "b97d67ff7deb40f76dc8e228ed3d53b7f52d867fe83f7f53e95e1701db6cd32c",
+      "role": "dependency-inventory",
+      "version": "1.15.4"
+    },
+    {
+      "coordinate": "org.ring-clojure/ring-websocket-protocols",
+      "dependencies": [],
+      "jar": "org/ring-clojure/ring-websocket-protocols/1.15.4/ring-websocket-protocols-1.15.4.jar",
+      "jar_sha256": "6e68c09e31c0a1093f65daae09d68d3cb483ade34fc46f1c80dcc03fcca379eb",
+      "pom": "org/ring-clojure/ring-websocket-protocols/1.15.4/ring-websocket-protocols-1.15.4.pom",
+      "pom_sha256": "15622563f65782a4d7bd630797b270cbc5f4f8624ffa15f0cd507c48bc1fab77",
+      "role": "dependency-inventory",
+      "version": "1.15.4"
+    },
+    {
+      "coordinate": "org.slf4j/slf4j-api",
+      "dependencies": [],
+      "jar": "org/slf4j/slf4j-api/2.0.18/slf4j-api-2.0.18.jar",
+      "jar_sha256": "44508fd1576500688c790b190acdd16fec4f8c79a3e0b900afd70503cf055f55",
+      "pom": "org/slf4j/slf4j-api/2.0.18/slf4j-api-2.0.18.pom",
+      "pom_sha256": "6c2c7f2c02774cc2b7b619fbd2df7873cdad29718926e44754b87f70d1eb43cb",
+      "role": "dependency-inventory",
+      "version": "2.0.18"
+    },
+    {
+      "coordinate": "org.slf4j/slf4j-simple",
+      "dependencies": [],
+      "jar": "org/slf4j/slf4j-simple/2.0.17/slf4j-simple-2.0.17.jar",
+      "jar_sha256": "ddfea59ac074c6d3e24ac2c38622d2d963895e17f70b38ed4bdae4d780be6964",
+      "pom": "org/slf4j/slf4j-simple/2.0.17/slf4j-simple-2.0.17.pom",
+      "pom_sha256": "fb30e8e2f6aea2d29842798677ed4541b9b2255715c158350ca2c5f5c7b864b0",
+      "role": "dependency-inventory",
+      "version": "2.0.17"
+    },
+    {
+      "coordinate": "ring/ring-codec",
+      "dependencies": [],
+      "jar": "ring/ring-codec/1.3.0/ring-codec-1.3.0.jar",
+      "jar_sha256": "a3176d58f2b9e2e4e2c6c75c06d1df2b162247ee09ba98d525547e9e59c880ef",
+      "pom": "ring/ring-codec/1.3.0/ring-codec-1.3.0.pom",
+      "pom_sha256": "ecd4ea6b36f2cc78e7de31a85084b9ae615d58b8a16fd1a3e06b954fd1d5c714",
+      "role": "dependency-inventory",
+      "version": "1.3.0"
+    },
+    {
+      "coordinate": "ring/ring-core",
+      "dependencies": [
+        "commons-io/commons-io",
+        "crypto-equality/crypto-equality",
+        "crypto-random/crypto-random",
+        "org.apache.commons/commons-fileupload2-core",
+        "org.ring-clojure/ring-core-protocols",
+        "org.ring-clojure/ring-websocket-protocols",
+        "ring/ring-codec"
+      ],
+      "jar": "ring/ring-core/1.15.4/ring-core-1.15.4.jar",
+      "jar_sha256": "8d6c30109af85a94d89d9bc4dfb42f76e23f8b602b0c4a8eaa6b4587e4232385",
+      "pom": "ring/ring-core/1.15.4/ring-core-1.15.4.pom",
+      "pom_sha256": "ba543d9dc1f532d0cbfcca3f15dd3762175efa50c74f08e32c931200089e167b",
+      "role": "dependency-inventory",
+      "version": "1.15.4"
+    }
+  ],
+  "entries": [
+    {
+      "namespace": "io.pedestal.service.protocols",
+      "path": "io/pedestal/service/protocols.clj",
+      "role": "native-source-candidate"
+    },
+    {
+      "namespace": "io.pedestal.interceptor",
+      "path": "io/pedestal/interceptor.clj",
+      "role": "native-source-candidate"
+    },
+    {
+      "namespace": "io.pedestal.interceptor.chain",
+      "path": "io/pedestal/interceptor/chain.clj",
+      "role": "native-source-candidate"
+    },
+    {
+      "namespace": "io.pedestal.http.route",
+      "path": "io/pedestal/http/route.clj",
+      "role": "native-source-candidate"
+    },
+    {
+      "namespace": "io.pedestal.connector",
+      "path": "io/pedestal/connector.clj",
+      "role": "native-source-candidate"
+    },
+    {
+      "namespace": "io.pedestal.http.http-kit",
+      "path": "io/pedestal/http/http_kit.clj",
+      "role": "jvm-provider-reference"
+    }
+  ],
+  "namespaces": [
+    {
+      "artifact": "org.clj-commons/pretty",
+      "imports": [],
+      "name": "clj-commons.ansi",
+      "require_specs": [
+        "(:require [clojure.string :as str] [clj-commons.pretty-impl :refer [csi padding]])"
+      ],
+      "requires": [
+        "clj-commons.pretty-impl",
+        "clojure.string"
+      ],
+      "resource": "clj_commons/ansi.clj",
+      "source_sha256": "cd8681f65cca6e7fc54667c13f7cc259762109e3f143f29964d4e0def78232e4"
+    },
+    {
+      "artifact": "org.clj-commons/pretty",
+      "imports": [
+        "clojure.lang.Compiler",
+        "clojure.lang.ExceptionInfo",
+        "clojure.lang.Named",
+        "java.lang.StackTraceElement",
+        "java.lang.StringBuilder",
+        "java.util.regex.Pattern"
+      ],
+      "name": "clj-commons.format.exceptions",
+      "require_specs": [
+        "(:require [clojure.edn :as edn] [clojure.pprint :as pp] [clojure.set :as set] [clojure.string :as str] [clj-commons.ansi :refer [compose perr]] [clj-commons.pretty-impl :refer [padding repetitions]])"
+      ],
+      "requires": [
+        "clj-commons.ansi",
+        "clj-commons.pretty-impl",
+        "clojure.edn",
+        "clojure.pprint",
+        "clojure.set",
+        "clojure.string"
+      ],
+      "resource": "clj_commons/format/exceptions.clj",
+      "source_sha256": "cf886dc1acafefd42c7ecbb0712a3767cfb5f55dab3461437bc93bd175433626"
+    },
+    {
+      "artifact": "org.clj-commons/pretty",
+      "imports": [],
+      "name": "clj-commons.format.table",
+      "require_specs": [
+        "(:require [clj-commons.ansi :as ansi :refer [pout]] [clojure.string :as string])"
+      ],
+      "requires": [
+        "clj-commons.ansi",
+        "clojure.string"
+      ],
+      "resource": "clj_commons/format/table.clj",
+      "source_sha256": "c8550a5b0cd5ecfbfd8c228f3b51ae94e92264bb1791ce42af0e183b8b51d2eb"
+    },
+    {
+      "artifact": "org.clj-commons/pretty",
+      "imports": [],
+      "name": "clj-commons.pretty-impl",
+      "require_specs": [],
+      "requires": [],
+      "resource": "clj_commons/pretty_impl.clj",
+      "source_sha256": "72ab2a39a01191fc39ab3382e316ff6b56cdb621f7def08c5631a056ec6cf7f1"
+    },
+    {
+      "artifact": "org.clojure/core.async",
+      "imports": [
+        "java.util.ArrayList",
+        "java.util.Arrays",
+        "java.util.concurrent.ThreadLocalRandom",
+        "java.util.concurrent.atomic.AtomicLong",
+        "java.util.concurrent.locks.Lock"
+      ],
+      "name": "clojure.core.async",
+      "require_specs": [
+        "(:require [clojure.core.async.impl.protocols :as impl] [clojure.core.async.impl.channels :as channels] [clojure.core.async.impl.buffers :as buffers] [clojure.core.async.impl.timers :as timers] [clojure.core.async.impl.dispatch :as dispatch] [clojure.core.async.impl.ioc-macros :as ioc] [clojure.core.async.impl.mutex :as mutex])"
+      ],
+      "requires": [
+        "clojure.core.async.impl.buffers",
+        "clojure.core.async.impl.channels",
+        "clojure.core.async.impl.dispatch",
+        "clojure.core.async.impl.ioc-macros",
+        "clojure.core.async.impl.mutex",
+        "clojure.core.async.impl.protocols",
+        "clojure.core.async.impl.timers"
+      ],
+      "resource": "clojure/core/async.clj",
+      "source_sha256": "87333dc6279174f1e82b482e762fa9a8c17bb87777afc025a8be429e56bc2110"
+    },
+    {
+      "artifact": "org.clojure/core.async",
+      "imports": [
+        "clojure.lang.Counted",
+        "java.util.LinkedList"
+      ],
+      "name": "clojure.core.async.impl.buffers",
+      "require_specs": [
+        "(:require [clojure.core.async.impl.protocols :as impl])"
+      ],
+      "requires": [
+        "clojure.core.async.impl.protocols"
+      ],
+      "resource": "clojure/core/async/impl/buffers.clj",
+      "source_sha256": "801a02d83620fadfbd0be64ff81eb94e28e151d03a06b4171225f24dc39c375e"
+    },
+    {
+      "artifact": "org.clojure/core.async",
+      "imports": [
+        "clojure.lang.IDeref",
+        "java.util.LinkedList",
+        "java.util.Queue",
+        "java.util.concurrent.locks.Lock"
+      ],
+      "name": "clojure.core.async.impl.channels",
+      "require_specs": [
+        "(:require [clojure.datafy :as datafy] [clojure.core.async.impl.protocols :as impl] [clojure.core.async.impl.dispatch :as dispatch] [clojure.core.async.impl.mutex :as mutex])"
+      ],
+      "requires": [
+        "clojure.core.async.impl.dispatch",
+        "clojure.core.async.impl.mutex",
+        "clojure.core.async.impl.protocols",
+        "clojure.datafy"
+      ],
+      "resource": "clojure/core/async/impl/channels.clj",
+      "source_sha256": "dd7214651fc00a4318c383008e2d7ba851a10cffbdd2a8461d1a2de3aebc1b17"
+    },
+    {
+      "artifact": "org.clojure/core.async",
+      "imports": [
+        "java.util.concurrent.Executor",
+        "java.util.concurrent.Executors",
+        "java.util.concurrent.ThreadFactory"
+      ],
+      "name": "clojure.core.async.impl.dispatch",
+      "require_specs": [],
+      "requires": [],
+      "resource": "clojure/core/async/impl/dispatch.clj",
+      "source_sha256": "1a527c6ce6619121799d07ccde3458a419531a26e2e46c5bb0c2b75883cbd350"
+    },
+    {
+      "artifact": "org.clojure/core.async",
+      "imports": [
+        "java.util.concurrent.atomic.AtomicReferenceArray",
+        "java.util.concurrent.locks.Lock"
+      ],
+      "name": "clojure.core.async.impl.ioc-macros",
+      "require_specs": [
+        "(:require [clojure.core.async.impl.protocols :as impl])"
+      ],
+      "requires": [
+        "clojure.core.async.impl.protocols"
+      ],
+      "resource": "clojure/core/async/impl/ioc_macros.clj",
+      "source_sha256": "3023709ebfe07e44ff3e6271fd47bd67522c1274b5d43c8d407d0bbef8787c37"
+    },
+    {
+      "artifact": "org.clojure/core.async",
+      "imports": [
+        "java.util.concurrent.locks.Lock",
+        "java.util.concurrent.locks.ReentrantLock"
+      ],
+      "name": "clojure.core.async.impl.mutex",
+      "require_specs": [],
+      "requires": [],
+      "resource": "clojure/core/async/impl/mutex.clj",
+      "source_sha256": "620c3ba7260256c4787adc6aa699adcb91662e53ec0b486b39912b9fd3a5d691"
+    },
+    {
+      "artifact": "org.clojure/core.async",
+      "imports": [],
+      "name": "clojure.core.async.impl.protocols",
+      "require_specs": [],
+      "requires": [],
+      "resource": "clojure/core/async/impl/protocols.clj",
+      "source_sha256": "75705369272384da0e7e5cdc5afb7f22301aa25f57bfd2475b5e14a13e3badba"
+    },
+    {
+      "artifact": "org.clojure/core.async",
+      "imports": [
+        "java.util.concurrent.ConcurrentSkipListMap",
+        "java.util.concurrent.DelayQueue",
+        "java.util.concurrent.Delayed",
+        "java.util.concurrent.TimeUnit"
+      ],
+      "name": "clojure.core.async.impl.timers",
+      "require_specs": [
+        "(:require [clojure.core.async.impl.protocols :as impl] [clojure.core.async.impl.channels :as channels])"
+      ],
+      "requires": [
+        "clojure.core.async.impl.channels",
+        "clojure.core.async.impl.protocols"
+      ],
+      "resource": "clojure/core/async/impl/timers.clj",
+      "source_sha256": "aa640d47ada2249d3c8b2eec589e4322d2638c248eef4f4ceb78177372e82f4f"
+    },
+    {
+      "artifact": "org.clojure/clojure",
+      "imports": [],
+      "name": "clojure.core.protocols",
+      "require_specs": [],
+      "requires": [],
+      "resource": "clojure/core/protocols.clj",
+      "source_sha256": "fccd0998afdfc25c496f8a233b8bbedca31d050bd95b536a13a20c8f8cbcc03c"
+    },
+    {
+      "artifact": "org.clojure/clojure",
+      "imports": [],
+      "name": "clojure.datafy",
+      "require_specs": [
+        "(:require [clojure.core.protocols :as p])"
+      ],
+      "requires": [
+        "clojure.core.protocols"
+      ],
+      "resource": "clojure/datafy.clj",
+      "source_sha256": "74cf8e2e14ec4b410776c9e0dd153c0c6143c695ead118b5abc5f708e9e9443b"
+    },
+    {
+      "artifact": "org.clojure/clojure",
+      "imports": [],
+      "name": "clojure.edn",
+      "require_specs": [],
+      "requires": [],
+      "resource": "clojure/edn.clj",
+      "source_sha256": "046f4e0fb2067f135e696d845aedfd83eeac469e4763f0d1a5bb78567bf7f5f3"
+    },
+    {
+      "artifact": "org.clojure/clojure",
+      "imports": [
+        "clojure.lang.RT",
+        "java.io.BufferedInputStream",
+        "java.io.BufferedOutputStream",
+        "java.io.BufferedReader",
+        "java.io.BufferedWriter",
+        "java.io.ByteArrayInputStream",
+        "java.io.ByteArrayOutputStream",
+        "java.io.CharArrayReader",
+        "java.io.Closeable",
+        "java.io.File",
+        "java.io.FileInputStream",
+        "java.io.FileOutputStream",
+        "java.io.InputStream",
+        "java.io.InputStreamReader",
+        "java.io.OutputStream",
+        "java.io.OutputStreamWriter",
+        "java.io.PushbackReader",
+        "java.io.Reader",
+        "java.io.StringReader",
+        "java.io.Writer",
+        "java.net.MalformedURLException",
+        "java.net.Socket",
+        "java.net.URI",
+        "java.net.URL",
+        "java.net.URLDecoder",
+        "java.net.URLEncoder"
+      ],
+      "name": "clojure.java.io",
+      "require_specs": [
+        "(:require clojure.string)"
+      ],
+      "requires": [
+        "clojure.string"
+      ],
+      "resource": "clojure/java/io.clj",
+      "source_sha256": "6b4afd8ba3848132c370c26301206c57a84d74c98b1895eea3b527ceafacb6cc"
+    },
+    {
+      "artifact": "org.clojure/clojure",
+      "imports": [],
+      "name": "clojure.pprint",
+      "require_specs": [
+        "(:use [clojure.walk :only [walk]])"
+      ],
+      "requires": [
+        "clojure.walk"
+      ],
+      "resource": "clojure/pprint.clj",
+      "source_sha256": "19d25ca1d57163cae1a6bb19ab4de5ada2e2277bc7647dfe693623ec4ee4d17a"
+    },
+    {
+      "artifact": "org.clojure/clojure",
+      "imports": [],
+      "name": "clojure.set",
+      "require_specs": [],
+      "requires": [],
+      "resource": "clojure/set.clj",
+      "source_sha256": "ac2e6d7f3fa0140a35e5d8c7f8ccf9870035e97889c8c89a3d445851178eb08f"
+    },
+    {
+      "artifact": "org.clojure/clojure",
+      "imports": [
+        "clojure.lang.LazilyPersistentVector",
+        "java.util.regex.Matcher",
+        "java.util.regex.Pattern"
+      ],
+      "name": "clojure.string",
+      "require_specs": [],
+      "requires": [],
+      "resource": "clojure/string.clj",
+      "source_sha256": "72c8e4d3cb2ce58e3aec1bc2441b9ab1ec6e1543e8a46ab01436984f83389875"
+    },
+    {
+      "artifact": "org.clojure/clojure",
+      "imports": [],
+      "name": "clojure.walk",
+      "require_specs": [],
+      "requires": [],
+      "resource": "clojure/walk.clj",
+      "source_sha256": "98ab54d049a0dc8f78aeffb42b37c26cda9292e037096888867fe7290d00dc89"
+    },
+    {
+      "artifact": "com.cognitect/transit-clj",
+      "imports": [
+        "com.cognitect.transit.ArrayReadHandler",
+        "com.cognitect.transit.ArrayReader",
+        "com.cognitect.transit.MapReadHandler",
+        "com.cognitect.transit.MapReader",
+        "com.cognitect.transit.ReadHandler",
+        "com.cognitect.transit.SPI.ReaderSPI",
+        "com.cognitect.transit.TransitFactory",
+        "com.cognitect.transit.TransitFactory$Format",
+        "com.cognitect.transit.WriteHandler",
+        "java.io.InputStream",
+        "java.io.OutputStream",
+        "java.util.function.Function"
+      ],
+      "name": "cognitect.transit",
+      "require_specs": [
+        "(:require [clojure.string :as str])"
+      ],
+      "requires": [
+        "clojure.string"
+      ],
+      "resource": "cognitect/transit.clj",
+      "source_sha256": "b0383e2a50762dcf6829f4e143447bb908bc6a3514ba5bf9989e87d1f77a695b"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.service",
+      "imports": [],
+      "name": "io.pedestal.connector",
+      "require_specs": [
+        "(:require [io.pedestal.http.route :as route] [io.pedestal.http.tracing :as tracing] [io.pedestal.interceptor :as interceptor] [io.pedestal.environment :refer [dev-mode?]] [io.pedestal.connector.dev :as dev] [io.pedestal.http.ring-middlewares :as ring-middlewares] [io.pedestal.service.protocols :as p] io.pedestal.http.cors io.pedestal.http.body-params io.pedestal.http.secure-headers [io.pedestal.service.interceptors :as interceptors])"
+      ],
+      "requires": [
+        "io.pedestal.connector.dev",
+        "io.pedestal.environment",
+        "io.pedestal.http.body-params",
+        "io.pedestal.http.cors",
+        "io.pedestal.http.ring-middlewares",
+        "io.pedestal.http.route",
+        "io.pedestal.http.secure-headers",
+        "io.pedestal.http.tracing",
+        "io.pedestal.interceptor",
+        "io.pedestal.service.interceptors",
+        "io.pedestal.service.protocols"
+      ],
+      "resource": "io/pedestal/connector.clj",
+      "source_sha256": "886ca70021303450e454a0425b87a7e6efffdc240809334b735385826495e367"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.service",
+      "imports": [],
+      "name": "io.pedestal.connector.dev",
+      "require_specs": [
+        "(:require [io.pedestal.http.response :as response] [io.pedestal.interceptor.chain :as chain] [io.pedestal.interceptor.chain.debug :as chain.debug] [clojure.pprint :refer [pprint]] [io.pedestal.log :as log] [io.pedestal.interceptor :refer [interceptor]] [io.pedestal.http.cors :as cors] [io.pedestal.service.impl :as impl])"
+      ],
+      "requires": [
+        "clojure.pprint",
+        "io.pedestal.http.cors",
+        "io.pedestal.http.response",
+        "io.pedestal.interceptor",
+        "io.pedestal.interceptor.chain",
+        "io.pedestal.interceptor.chain.debug",
+        "io.pedestal.log",
+        "io.pedestal.service.impl"
+      ],
+      "resource": "io/pedestal/connector/dev.clj",
+      "source_sha256": "5ae918b8c84307872084413a3aa596821784eb1f7d8c4ee60d6269825efa340f"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.service",
+      "imports": [
+        "clojure.core.async.impl.protocols.Channel",
+        "clojure.lang.Fn",
+        "clojure.lang.IPersistentCollection",
+        "java.io.ByteArrayInputStream",
+        "java.io.File",
+        "java.io.InputStream",
+        "java.nio.ByteBuffer",
+        "java.nio.channels.ReadableByteChannel"
+      ],
+      "name": "io.pedestal.connector.test",
+      "require_specs": [
+        "(:require [clj-commons.ansi :as ansi] [clojure.java.io :as io] [io.pedestal.http.route :as route] [io.pedestal.interceptor.chain :as chain] [io.pedestal.service.impl :as impl] [clojure.core.async :refer [<!! put! chan]] [io.pedestal.interceptor :refer [interceptor]] [io.pedestal.service.data :as data] [io.pedestal.service.protocols :as p])"
+      ],
+      "requires": [
+        "clj-commons.ansi",
+        "clojure.core.async",
+        "clojure.java.io",
+        "io.pedestal.http.route",
+        "io.pedestal.interceptor",
+        "io.pedestal.interceptor.chain",
+        "io.pedestal.service.data",
+        "io.pedestal.service.impl",
+        "io.pedestal.service.protocols"
+      ],
+      "resource": "io/pedestal/connector/test.clj",
+      "source_sha256": "33d2cbbdf53dfcf914bb1c171c6632b9f5d30cbf3f254371cbc5d0c4c38c6e5e"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.common",
+      "imports": [],
+      "name": "io.pedestal.environment",
+      "require_specs": [
+        "(:require [io.pedestal.internal :as i])"
+      ],
+      "requires": [
+        "io.pedestal.internal"
+      ],
+      "resource": "io/pedestal/environment.clj",
+      "source_sha256": "c5300ae8ffe398139736fe4f5576ab93c30089e6ba7e2b03b8b373f7f9943d9c"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.service",
+      "imports": [
+        "java.io.EOFException",
+        "java.io.InputStream",
+        "java.io.InputStreamReader",
+        "java.io.PushbackInputStream",
+        "java.io.PushbackReader",
+        "java.util.regex.Pattern"
+      ],
+      "name": "io.pedestal.http.body-params",
+      "require_specs": [
+        "(:require [clojure.edn :as edn] [io.pedestal.json :as json] [io.pedestal.http.params :as pedestal-params] [io.pedestal.interceptor :refer [interceptor]] [cognitect.transit :as transit] [io.pedestal.internal :refer [deprecated]] [ring.middleware.params :as params])"
+      ],
+      "requires": [
+        "clojure.edn",
+        "cognitect.transit",
+        "io.pedestal.http.params",
+        "io.pedestal.interceptor",
+        "io.pedestal.internal",
+        "io.pedestal.json",
+        "ring.middleware.params"
+      ],
+      "resource": "io/pedestal/http/body_params.clj",
+      "source_sha256": "13f3df807e207f83f2f3cf8c59e4df70b62165ac97281e42640c939297c38553"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.service",
+      "imports": [],
+      "name": "io.pedestal.http.cors",
+      "require_specs": [
+        "(:require [io.pedestal.interceptor :refer [interceptor]] [io.pedestal.log :as log] [clojure.string :as str] [io.pedestal.metrics :as metrics])"
+      ],
+      "requires": [
+        "clojure.string",
+        "io.pedestal.interceptor",
+        "io.pedestal.log",
+        "io.pedestal.metrics"
+      ],
+      "resource": "io/pedestal/http/cors.clj",
+      "source_sha256": "c981b0eba3047748571accec9aa4cd9a725d9691483aa545c181cbdf643af8a8"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.http-kit",
+      "imports": [
+        "org.httpkit.server.AsyncChannel"
+      ],
+      "name": "io.pedestal.http.http-kit",
+      "require_specs": [
+        "(:require [clojure.string :as string] [io.pedestal.http.response :as response] [io.pedestal.log :as log] [io.pedestal.service.data :as data :refer [convert]] [io.pedestal.service.protocols :as p] [io.pedestal.service.websocket :as ws] [org.httpkit.server :as hk] [clojure.core.async :refer [chan close!]] [io.pedestal.http.http-kit.impl :as impl] [io.pedestal.connector.test :as test] [io.pedestal.interceptor :refer [interceptor]] [io.pedestal.http.http-kit.response :refer [convert-response-body]] [io.pedestal.interceptor.chain :as chain])"
+      ],
+      "requires": [
+        "clojure.core.async",
+        "clojure.string",
+        "io.pedestal.connector.test",
+        "io.pedestal.http.http-kit.impl",
+        "io.pedestal.http.http-kit.response",
+        "io.pedestal.http.response",
+        "io.pedestal.interceptor",
+        "io.pedestal.interceptor.chain",
+        "io.pedestal.log",
+        "io.pedestal.service.data",
+        "io.pedestal.service.protocols",
+        "io.pedestal.service.websocket",
+        "org.httpkit.server"
+      ],
+      "resource": "io/pedestal/http/http_kit.clj",
+      "source_sha256": "2cff64722c5b05b7b757cb9f7709f5085f6321705f46566bbd07a54070375528"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.http-kit",
+      "imports": [],
+      "name": "io.pedestal.http.http-kit.impl",
+      "require_specs": [
+        "(:require [org.httpkit.server :as hk])"
+      ],
+      "requires": [
+        "org.httpkit.server"
+      ],
+      "resource": "io/pedestal/http/http_kit/impl.clj",
+      "source_sha256": "c4b98615fd67e411d6d6fddb5c96fdb6d4e23f0a37d116beebe714076836124d"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.http-kit",
+      "imports": [
+        "clojure.core.async.impl.protocols.ReadPort",
+        "clojure.lang.Fn",
+        "clojure.lang.IPersistentCollection",
+        "java.io.File",
+        "java.io.InputStream",
+        "java.nio.ByteBuffer",
+        "java.nio.channels.ReadableByteChannel",
+        "org.httpkit.server.AsyncChannel"
+      ],
+      "name": "io.pedestal.http.http-kit.response",
+      "require_specs": [
+        "(:require [io.pedestal.service.impl :as impl] [clojure.core.async :refer [<! go close!]] [org.httpkit.server :as hk])"
+      ],
+      "requires": [
+        "clojure.core.async",
+        "io.pedestal.service.impl",
+        "org.httpkit.server"
+      ],
+      "resource": "io/pedestal/http/http_kit/response.clj",
+      "source_sha256": "a861daa6e1f25c45c44e5f4347f78adc0b26697f7a4609207f55c991635b698d"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.service",
+      "imports": [],
+      "name": "io.pedestal.http.params",
+      "require_specs": [
+        "(:require [io.pedestal.interceptor :as interceptor])"
+      ],
+      "requires": [
+        "io.pedestal.interceptor"
+      ],
+      "resource": "io/pedestal/http/params.clj",
+      "source_sha256": "0eb0456120334fb84c841cea42a98255e4337bb7b80cffa79e92f5618abafa16"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.service",
+      "imports": [
+        "java.io.OutputStreamWriter"
+      ],
+      "name": "io.pedestal.http.response",
+      "require_specs": [
+        "(:require [io.pedestal.json :as json] [clojure.java.io :as io] [cognitect.transit :as transit] [io.pedestal.interceptor.chain :as interceptor.chain] [ring.util.response :as ring-response])"
+      ],
+      "requires": [
+        "clojure.java.io",
+        "cognitect.transit",
+        "io.pedestal.interceptor.chain",
+        "io.pedestal.json",
+        "ring.util.response"
+      ],
+      "resource": "io/pedestal/http/response.clj",
+      "source_sha256": "d1adb82832cbab653811a8ddb1043910312a60708a5ab770f1420ca8c0d32638"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.service",
+      "imports": [
+        "java.io.File",
+        "java.nio.channels.FileChannel",
+        "java.nio.file.OpenOption",
+        "java.nio.file.StandardOpenOption"
+      ],
+      "name": "io.pedestal.http.ring-middlewares",
+      "require_specs": [
+        "(:require [clojure.java.io :as io] [io.pedestal.http.params :as pedestal-params] [io.pedestal.interceptor :refer [interceptor]] [ring.middleware.cookies :as cookies] [ring.middleware.file :as file] [ring.middleware.file-info :as file-info] [ring.middleware.flash :as flash] [ring.middleware.multipart-params :as multipart-params] [ring.middleware.nested-params :as nested-params] [ring.middleware.not-modified :as not-modified] [ring.middleware.params :as params] [ring.middleware.resource :as resource] [ring.middleware.session :as session] [ring.util.mime-type :as mime] [ring.util.codec :as codec] [ring.util.response :as ring-resp] [io.pedestal.service.protocols :as sp] [io.pedestal.http.tracing :as tracing])"
+      ],
+      "requires": [
+        "clojure.java.io",
+        "io.pedestal.http.params",
+        "io.pedestal.http.tracing",
+        "io.pedestal.interceptor",
+        "io.pedestal.service.protocols",
+        "ring.middleware.cookies",
+        "ring.middleware.file",
+        "ring.middleware.file-info",
+        "ring.middleware.flash",
+        "ring.middleware.multipart-params",
+        "ring.middleware.nested-params",
+        "ring.middleware.not-modified",
+        "ring.middleware.params",
+        "ring.middleware.resource",
+        "ring.middleware.session",
+        "ring.util.codec",
+        "ring.util.mime-type",
+        "ring.util.response"
+      ],
+      "resource": "io/pedestal/http/ring_middlewares.clj",
+      "source_sha256": "4b8eedf2d920eb377f35434ced313b190aae35e5975299d39cc5058c415432fa"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.route",
+      "imports": [
+        "clojure.lang.APersistentMap",
+        "clojure.lang.APersistentSet",
+        "clojure.lang.APersistentVector",
+        "io.pedestal.http.route.types.RoutingFragment",
+        "java.net.URLDecoder",
+        "java.net.URLEncoder"
+      ],
+      "name": "io.pedestal.http.route",
+      "require_specs": [
+        "(:require [clojure.string :as str] [io.pedestal.http.route.types :as types] [io.pedestal.interceptor :as interceptor] [io.pedestal.interceptor.chain :as interceptor.chain] [io.pedestal.log :as log] [io.pedestal.http.route.definition :as definition] [io.pedestal.http.route.definition.terse :as terse] [io.pedestal.http.route.definition.table :as table] [io.pedestal.http.route.linear-search :as linear-search] [io.pedestal.http.route.map-tree :as map-tree] [io.pedestal.http.route.prefix-tree :as prefix-tree] [io.pedestal.http.route.sawtooth :as sawtooth] [io.pedestal.environment :refer [dev-mode?]] [io.pedestal.http.route.internal :as internal])"
+      ],
+      "requires": [
+        "clojure.string",
+        "io.pedestal.environment",
+        "io.pedestal.http.route.definition",
+        "io.pedestal.http.route.definition.table",
+        "io.pedestal.http.route.definition.terse",
+        "io.pedestal.http.route.internal",
+        "io.pedestal.http.route.linear-search",
+        "io.pedestal.http.route.map-tree",
+        "io.pedestal.http.route.prefix-tree",
+        "io.pedestal.http.route.sawtooth",
+        "io.pedestal.http.route.types",
+        "io.pedestal.interceptor",
+        "io.pedestal.interceptor.chain",
+        "io.pedestal.log"
+      ],
+      "resource": "io/pedestal/http/route.clj",
+      "source_sha256": "f54a358838765f30301cf910bf25644f3d31bd7a69999ad3cf5c95cfe5639344"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.route",
+      "imports": [],
+      "name": "io.pedestal.http.route.definition",
+      "require_specs": [],
+      "requires": [],
+      "resource": "io/pedestal/http/route/definition.clj",
+      "source_sha256": "3c7bd81bad7d0ad0c88542f9e1e2d3121d7f2cd4ce3e5021a52e3c251bf8d22e"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.route",
+      "imports": [],
+      "name": "io.pedestal.http.route.definition.table",
+      "require_specs": [
+        "(:require [io.pedestal.interceptor :as interceptor] [io.pedestal.http.route.types :as types] [io.pedestal.http.route.internal :as internal] [io.pedestal.http.route.path :as path])"
+      ],
+      "requires": [
+        "io.pedestal.http.route.internal",
+        "io.pedestal.http.route.path",
+        "io.pedestal.http.route.types",
+        "io.pedestal.interceptor"
+      ],
+      "resource": "io/pedestal/http/route/definition/table.clj",
+      "source_sha256": "50af16401b17a4769f3f52febfcb96944d2f50a2d05ed3280725caa8ec225978"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.route",
+      "imports": [
+        "clojure.lang.APersistentVector",
+        "clojure.lang.IPersistentList",
+        "clojure.lang.Symbol",
+        "io.pedestal.interceptor.Interceptor"
+      ],
+      "name": "io.pedestal.http.route.definition.terse",
+      "require_specs": [
+        "(:require [io.pedestal.http.route.definition :as route.definition] [io.pedestal.http.route.definition.verbose :as verbose] [io.pedestal.interceptor :as interceptor] [io.pedestal.internal :refer [deprecated]] [io.pedestal.log :as log])"
+      ],
+      "requires": [
+        "io.pedestal.http.route.definition",
+        "io.pedestal.http.route.definition.verbose",
+        "io.pedestal.interceptor",
+        "io.pedestal.internal",
+        "io.pedestal.log"
+      ],
+      "resource": "io/pedestal/http/route/definition/terse.clj",
+      "source_sha256": "1cba9269d41cb4af6e785fa1d0105c459df16669b2dceb921871d867c6f85257"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.route",
+      "imports": [
+        "clojure.lang.IPersistentMap"
+      ],
+      "name": "io.pedestal.http.route.definition.verbose",
+      "require_specs": [
+        "(:require [io.pedestal.http.route.internal :as internal] [io.pedestal.http.route.path :as path] [io.pedestal.http.route.types :as types] [io.pedestal.interceptor :refer [interceptor?] :as i] [clojure.string :as string])"
+      ],
+      "requires": [
+        "clojure.string",
+        "io.pedestal.http.route.internal",
+        "io.pedestal.http.route.path",
+        "io.pedestal.http.route.types",
+        "io.pedestal.interceptor"
+      ],
+      "resource": "io/pedestal/http/route/definition/verbose.clj",
+      "source_sha256": "1468c4d3e24d28f2bb2b8528384d5ae422adc8c5421039fcbc096c5a102e2e1a"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.route",
+      "imports": [
+        "io.pedestal.http.route.types.RoutingTable"
+      ],
+      "name": "io.pedestal.http.route.internal",
+      "require_specs": [
+        "(:require [clj-commons.format.table :as t] [io.pedestal.http.route.path :as path] [io.pedestal.http.route.types :as types])"
+      ],
+      "requires": [
+        "clj-commons.format.table",
+        "io.pedestal.http.route.path",
+        "io.pedestal.http.route.types"
+      ],
+      "resource": "io/pedestal/http/route/internal.clj",
+      "source_sha256": "637a6eacf6148642e70461363d0ca605832cd0a51c4d555014f568d57a225527"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.route",
+      "imports": [],
+      "name": "io.pedestal.http.route.linear-search",
+      "require_specs": [
+        "(:require [io.pedestal.http.route.definition :as definition] [io.pedestal.http.route.internal :as internal])"
+      ],
+      "requires": [
+        "io.pedestal.http.route.definition",
+        "io.pedestal.http.route.internal"
+      ],
+      "resource": "io/pedestal/http/route/linear_search.clj",
+      "source_sha256": "ede006829de176469e331de714878e529bfe89b96df4d6c7616709ea3db142b7"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.route",
+      "imports": [],
+      "name": "io.pedestal.http.route.map-tree",
+      "require_specs": [
+        "(:require [io.pedestal.http.route.definition :as definition] [io.pedestal.http.route.prefix-tree :as prefix-tree] [io.pedestal.http.route.internal :as internal])"
+      ],
+      "requires": [
+        "io.pedestal.http.route.definition",
+        "io.pedestal.http.route.internal",
+        "io.pedestal.http.route.prefix-tree"
+      ],
+      "resource": "io/pedestal/http/route/map_tree.clj",
+      "source_sha256": "c165d1f5fdce87724abb22a8244e2f62157d4073ef0a5ee4f624327aa532efc2"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.route",
+      "imports": [
+        "java.util.regex.Pattern"
+      ],
+      "name": "io.pedestal.http.route.path",
+      "require_specs": [
+        "(:require [clojure.string :as str])"
+      ],
+      "requires": [
+        "clojure.string"
+      ],
+      "resource": "io/pedestal/http/route/path.clj",
+      "source_sha256": "a468baa055cdfd8c1e25ec86e14252901622858aa83a8d2b6c6a2e4b15658e15"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.route",
+      "imports": [],
+      "name": "io.pedestal.http.route.prefix-tree",
+      "require_specs": [
+        "(:require [clojure.string :as str] [clojure.walk :as walk] [io.pedestal.http.route.definition :as definition] [io.pedestal.internal :as internal] [io.pedestal.http.route.internal :as route.internal])"
+      ],
+      "requires": [
+        "clojure.string",
+        "clojure.walk",
+        "io.pedestal.http.route.definition",
+        "io.pedestal.http.route.internal",
+        "io.pedestal.internal"
+      ],
+      "resource": "io/pedestal/http/route/prefix_tree.clj",
+      "source_sha256": "e6fffe0779e625126227aa5a35f491815e9e2aaae55f20656d5e7390a81d26d1"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.route",
+      "imports": [],
+      "name": "io.pedestal.http.route.sawtooth",
+      "require_specs": [
+        "(:require [io.pedestal.http.route.internal :as internal] [io.pedestal.http.route.sawtooth.impl :as impl])"
+      ],
+      "requires": [
+        "io.pedestal.http.route.internal",
+        "io.pedestal.http.route.sawtooth.impl"
+      ],
+      "resource": "io/pedestal/http/route/sawtooth.clj",
+      "source_sha256": "e827fdbf031dec1d0ecd8046742c18c05047a643d33bcd4197ad8b29317fc31b"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.route",
+      "imports": [],
+      "name": "io.pedestal.http.route.sawtooth.impl",
+      "require_specs": [
+        "(:require [clojure.string :as string] [clj-commons.ansi :refer [perr]])"
+      ],
+      "requires": [
+        "clj-commons.ansi",
+        "clojure.string"
+      ],
+      "resource": "io/pedestal/http/route/sawtooth/impl.clj",
+      "source_sha256": "3131514f6dda8639a0b604e9c2d8c839c4f66296d2778f1c9242863ced111384"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.route",
+      "imports": [],
+      "name": "io.pedestal.http.route.types",
+      "require_specs": [],
+      "requires": [],
+      "resource": "io/pedestal/http/route/types.clj",
+      "source_sha256": "a5d63f3325a980b42675e7ebee471830997c592d24d73557cc6c447013b32eaf"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.service",
+      "imports": [],
+      "name": "io.pedestal.http.secure-headers",
+      "require_specs": [
+        "(:require [clojure.string :as string] [io.pedestal.interceptor :refer [interceptor]])"
+      ],
+      "requires": [
+        "clojure.string",
+        "io.pedestal.interceptor"
+      ],
+      "resource": "io/pedestal/http/secure_headers.clj",
+      "source_sha256": "ec2c32bd3376a387bdd96f56b64efbe4762ea7bd18ddf151c5841e7edfd0ace9"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.service",
+      "imports": [],
+      "name": "io.pedestal.http.tracing",
+      "require_specs": [
+        "(:require [clojure.string :as string] [io.pedestal.tracing :as tracing] [io.pedestal.interceptor :refer [interceptor]] [io.pedestal.interceptor.chain :as chain])"
+      ],
+      "requires": [
+        "clojure.string",
+        "io.pedestal.interceptor",
+        "io.pedestal.interceptor.chain",
+        "io.pedestal.tracing"
+      ],
+      "resource": "io/pedestal/http/tracing.clj",
+      "source_sha256": "1741106eb07da3faad66415f18361edf01a2be9e1d6cf8eac5479ee2c91ea004"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.interceptor",
+      "imports": [
+        "clojure.lang.Cons",
+        "clojure.lang.Fn",
+        "clojure.lang.IPersistentList",
+        "clojure.lang.IPersistentMap",
+        "clojure.lang.Symbol",
+        "clojure.lang.Var",
+        "java.io.Writer"
+      ],
+      "name": "io.pedestal.interceptor",
+      "require_specs": [
+        "(:require [clojure.string :as string] [io.pedestal.internal :as i] [io.pedestal.interceptor.impl :as impl] [clj-commons.format.exceptions :as exceptions])"
+      ],
+      "requires": [
+        "clj-commons.format.exceptions",
+        "clojure.string",
+        "io.pedestal.interceptor.impl",
+        "io.pedestal.internal"
+      ],
+      "resource": "io/pedestal/interceptor.clj",
+      "source_sha256": "b532d9e88fb793f06b359528d1d5de05c6cb239a74f47bf6fd6e762d5089a1b2"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.interceptor",
+      "imports": [
+        "clojure.lang.PersistentQueue",
+        "java.util.concurrent.atomic.AtomicLong"
+      ],
+      "name": "io.pedestal.interceptor.chain",
+      "require_specs": [
+        "(:require [clojure.core.async :as async] [io.pedestal.internal :as i] [io.pedestal.interceptor.impl :as impl] [io.pedestal.log :as log] [io.pedestal.interceptor :as interceptor])"
+      ],
+      "requires": [
+        "clojure.core.async",
+        "io.pedestal.interceptor",
+        "io.pedestal.interceptor.impl",
+        "io.pedestal.internal",
+        "io.pedestal.log"
+      ],
+      "resource": "io/pedestal/interceptor/chain.clj",
+      "source_sha256": "cf0b7682f4b45e8428fcbab4effaa22051dba90db45c47c24f99a51f43051b7e"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.interceptor",
+      "imports": [],
+      "name": "io.pedestal.interceptor.chain.debug",
+      "require_specs": [
+        "(:require [clojure.set :as set] [io.pedestal.log :as log])"
+      ],
+      "requires": [
+        "clojure.set",
+        "io.pedestal.log"
+      ],
+      "resource": "io/pedestal/interceptor/chain/debug.clj",
+      "source_sha256": "7d4e51c416699e00f8df825796cddfb60d5132985b8dd4dfd15eaaec6bf1932e"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.interceptor",
+      "imports": [
+        "clojure.core.async.impl.protocols.ReadPort"
+      ],
+      "name": "io.pedestal.interceptor.impl",
+      "require_specs": [
+        "(:require clojure.core.async.impl.protocols [clojure.core.async :refer [go <!]])"
+      ],
+      "requires": [
+        "clojure.core.async",
+        "clojure.core.async.impl.protocols"
+      ],
+      "resource": "io/pedestal/interceptor/impl.clj",
+      "source_sha256": "5684460d09f4d656a750cb704ef4e3de2cb84646bf2e93e9cf104a6cdb9f131d"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.common",
+      "imports": [],
+      "name": "io.pedestal.internal",
+      "require_specs": [
+        "(:require [clojure.edn :as edn] [clojure.java.io :as io] [clojure.string :as string] [clj-commons.ansi :refer [perr]] [clj-commons.format.exceptions :as e])"
+      ],
+      "requires": [
+        "clj-commons.ansi",
+        "clj-commons.format.exceptions",
+        "clojure.edn",
+        "clojure.java.io",
+        "clojure.string"
+      ],
+      "resource": "io/pedestal/internal.clj",
+      "source_sha256": "0a59f4d8d33c2ff8e9a322d93ee9a676722d39cb4166c951eef80c135e543643"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.service",
+      "imports": [
+        "java.io.OutputStream",
+        "java.io.Reader"
+      ],
+      "name": "io.pedestal.json",
+      "require_specs": [
+        "(:require [io.pedestal.internal :as i] [io.pedestal.json.protocols :as p])"
+      ],
+      "requires": [
+        "io.pedestal.internal",
+        "io.pedestal.json.protocols"
+      ],
+      "resource": "io/pedestal/json.clj",
+      "source_sha256": "b16b88cb7a5ec53e63763278c5ce3ff712471dd4caaf663d578ff222e7891fb2"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.service",
+      "imports": [
+        "java.io.OutputStream",
+        "java.io.Reader"
+      ],
+      "name": "io.pedestal.json.protocols",
+      "require_specs": [],
+      "requires": [],
+      "resource": "io/pedestal/json/protocols.clj",
+      "source_sha256": "12c1e0b508ddb78858f4411bd3c8de3138b10838e61861852f2bbc475d167f4d"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.log",
+      "imports": [
+        "java.util.Map",
+        "org.slf4j.Logger",
+        "org.slf4j.LoggerFactory",
+        "org.slf4j.MDC",
+        "org.slf4j.spi.MDCAdapter"
+      ],
+      "name": "io.pedestal.log",
+      "require_specs": [
+        "(:require [io.pedestal.internal :as i])"
+      ],
+      "requires": [
+        "io.pedestal.internal"
+      ],
+      "resource": "io/pedestal/log.clj",
+      "source_sha256": "7294a4784fee2166aeca8707458199b4ebde630b11d651ce389026aaf1f7cce9"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.telemetry",
+      "imports": [],
+      "name": "io.pedestal.metrics",
+      "require_specs": [
+        "(:require [io.pedestal.metrics.spi :as spi] [io.pedestal.telemetry.internal :as internal])"
+      ],
+      "requires": [
+        "io.pedestal.metrics.spi",
+        "io.pedestal.telemetry.internal"
+      ],
+      "resource": "io/pedestal/metrics.clj",
+      "source_sha256": "8becf0e0e3b7b718643a90662c86f38823c0747944a9c6e3ef9a731167d99f36"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.telemetry",
+      "imports": [],
+      "name": "io.pedestal.metrics.spi",
+      "require_specs": [
+        "(:require [io.pedestal.internal :as i])"
+      ],
+      "requires": [
+        "io.pedestal.internal"
+      ],
+      "resource": "io/pedestal/metrics/spi.clj",
+      "source_sha256": "64322be1126e57e6e382ea161e39908a8481bf2179f675faffa8f802ff7664bf"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.service",
+      "imports": [
+        "java.io.ByteArrayInputStream",
+        "java.io.ByteArrayOutputStream",
+        "java.io.InputStream",
+        "java.nio.ByteBuffer"
+      ],
+      "name": "io.pedestal.service.data",
+      "require_specs": [
+        "(:require [clojure.java.io :as io] [io.pedestal.service.impl :as impl])"
+      ],
+      "requires": [
+        "clojure.java.io",
+        "io.pedestal.service.impl"
+      ],
+      "resource": "io/pedestal/service/data.clj",
+      "source_sha256": "07c31536d4537ef8221355296a37713c9e9171b8521b0390699f6bf1a11cc3f4"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.service",
+      "imports": [
+        "java.io.ByteArrayInputStream",
+        "java.io.ByteArrayOutputStream",
+        "java.io.InputStream",
+        "java.nio.ByteBuffer",
+        "java.nio.channels.Channels",
+        "java.nio.channels.ReadableByteChannel"
+      ],
+      "name": "io.pedestal.service.impl",
+      "require_specs": [
+        "(:require [clj-commons.ansi :as ansi] [clj-commons.format.exceptions :as exceptions] [clojure.string :as string])"
+      ],
+      "requires": [
+        "clj-commons.ansi",
+        "clj-commons.format.exceptions",
+        "clojure.string"
+      ],
+      "resource": "io/pedestal/service/impl.clj",
+      "source_sha256": "133e575f907a11e1adc3ba00f2e0befb07c6da8c43c3c1323ba37d94d51c082b"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.service",
+      "imports": [],
+      "name": "io.pedestal.service.interceptors",
+      "require_specs": [
+        "(:require [clojure.string :as string] [io.pedestal.log :as log] [io.pedestal.http.response :as response] [io.pedestal.metrics :as metrics] [io.pedestal.interceptor :refer [interceptor]] [ring.util.response :as ring-response])"
+      ],
+      "requires": [
+        "clojure.string",
+        "io.pedestal.http.response",
+        "io.pedestal.interceptor",
+        "io.pedestal.log",
+        "io.pedestal.metrics",
+        "ring.util.response"
+      ],
+      "resource": "io/pedestal/service/interceptors.clj",
+      "source_sha256": "d91a4c20d7f08e14ce37107e6590d016aa4f3ee11e2acc4db9cc0a3cbd1bee2a"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.service",
+      "imports": [],
+      "name": "io.pedestal.service.protocols",
+      "require_specs": [],
+      "requires": [],
+      "resource": "io/pedestal/service/protocols.clj",
+      "source_sha256": "4cfb5705d099107cda0e8c1508da474d4d935d3e7587bf8a712d82bd243eea20"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.service",
+      "imports": [],
+      "name": "io.pedestal.service.websocket",
+      "require_specs": [
+        "(:require [clojure.core.async :refer [go-loop thread chan <! put!]] [io.pedestal.interceptor :refer [interceptor]] [io.pedestal.log :as log])"
+      ],
+      "requires": [
+        "clojure.core.async",
+        "io.pedestal.interceptor",
+        "io.pedestal.log"
+      ],
+      "resource": "io/pedestal/service/websocket.clj",
+      "source_sha256": "9097b3b3e6105f944c768d08a64664b972ea6c9a6262a5cdd8ad8606e516ef7a"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.telemetry",
+      "imports": [
+        "clojure.lang.Keyword",
+        "clojure.lang.Symbol",
+        "io.opentelemetry.api.common.AttributeKey",
+        "io.opentelemetry.api.common.Attributes",
+        "io.opentelemetry.api.common.AttributesBuilder"
+      ],
+      "name": "io.pedestal.telemetry.internal",
+      "require_specs": [
+        "(:require [io.pedestal.internal :as i])"
+      ],
+      "requires": [
+        "io.pedestal.internal"
+      ],
+      "resource": "io/pedestal/telemetry/internal.clj",
+      "source_sha256": "13618f6e171b5acee2774f9350749ccce4b22becef549a75ae34b61484321d87"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.telemetry",
+      "imports": [
+        "io.opentelemetry.api.common.AttributeKey",
+        "io.opentelemetry.api.trace.Span",
+        "io.opentelemetry.api.trace.SpanBuilder",
+        "io.opentelemetry.api.trace.SpanKind",
+        "io.opentelemetry.api.trace.StatusCode",
+        "io.opentelemetry.context.Context"
+      ],
+      "name": "io.pedestal.tracing",
+      "require_specs": [
+        "(:require [io.pedestal.telemetry.internal :as i] [io.pedestal.tracing.spi :as spi])"
+      ],
+      "requires": [
+        "io.pedestal.telemetry.internal",
+        "io.pedestal.tracing.spi"
+      ],
+      "resource": "io/pedestal/tracing.clj",
+      "source_sha256": "ae9a4d9d195656ded828c90f50a17dad0691d8a53c231827bbf4ec375b87fbcb"
+    },
+    {
+      "artifact": "io.pedestal/pedestal.telemetry",
+      "imports": [
+        "io.opentelemetry.api.OpenTelemetry",
+        "io.opentelemetry.api.trace.SpanBuilder",
+        "io.opentelemetry.api.trace.Tracer"
+      ],
+      "name": "io.pedestal.tracing.spi",
+      "require_specs": [
+        "(:require [io.pedestal.telemetry.internal :as i])"
+      ],
+      "requires": [
+        "io.pedestal.telemetry.internal"
+      ],
+      "resource": "io/pedestal/tracing/spi.clj",
+      "source_sha256": "34203ac981c66f4341240648bdcc3ab591e50e553724e970c78d32c4a2b17d25"
+    },
+    {
+      "artifact": "http-kit/http-kit",
+      "imports": [],
+      "name": "org.httpkit.encode",
+      "require_specs": [],
+      "requires": [],
+      "resource": "org/httpkit/encode.clj",
+      "source_sha256": "f3f2e22033d07c5487db0cbd6f88a2ada1aee556dc2dc61160a77ee21c200dbb"
+    },
+    {
+      "artifact": "http-kit/http-kit",
+      "imports": [
+        "java.net.InetSocketAddress",
+        "java.nio.ByteBuffer",
+        "java.nio.channels.ServerSocketChannel",
+        "java.security.MessageDigest",
+        "java.util.concurrent.ArrayBlockingQueue",
+        "java.util.concurrent.ThreadPoolExecutor",
+        "java.util.concurrent.TimeUnit",
+        "org.httpkit.logger.ContextLogger",
+        "org.httpkit.logger.EventLogger",
+        "org.httpkit.logger.EventNames",
+        "org.httpkit.server.AsyncChannel",
+        "org.httpkit.server.Frame$PingFrame",
+        "org.httpkit.server.Frame$PongFrame",
+        "org.httpkit.server.HttpServer",
+        "org.httpkit.server.HttpServer$AddressFinder",
+        "org.httpkit.server.HttpServer$ServerChannelFactory",
+        "org.httpkit.server.ProxyProtocolOption",
+        "org.httpkit.server.RingHandler"
+      ],
+      "name": "org.httpkit.server",
+      "require_specs": [
+        "(:require [clojure.string :as str] [org.httpkit.encode :refer [base64-encode]] [org.httpkit.utils :as utils])"
+      ],
+      "requires": [
+        "clojure.string",
+        "org.httpkit.encode",
+        "org.httpkit.utils"
+      ],
+      "resource": "org/httpkit/server.clj",
+      "source_sha256": "fb2c6ab40df9fce6cc6206fe3f2a31f64a5e538acb4df471cbb60f4a77ac3c9f"
+    },
+    {
+      "artifact": "http-kit/http-kit",
+      "imports": [
+        "java.util.concurrent.ArrayBlockingQueue",
+        "java.util.concurrent.BlockingQueue",
+        "java.util.concurrent.LinkedBlockingQueue",
+        "java.util.concurrent.ThreadPoolExecutor",
+        "java.util.concurrent.TimeUnit"
+      ],
+      "name": "org.httpkit.utils",
+      "require_specs": [],
+      "requires": [],
+      "resource": "org/httpkit/utils.clj",
+      "source_sha256": "22ef065f939479d1c640992bb65cbcb4789d9c2acdaaaf2fd4fe07643de94c78"
+    },
+    {
+      "artifact": "ring/ring-core",
+      "imports": [
+        "java.time.Duration",
+        "java.time.ZoneId",
+        "java.time.ZonedDateTime",
+        "java.time.format.DateTimeFormatter",
+        "java.time.temporal.ChronoUnit",
+        "java.util.Locale"
+      ],
+      "name": "ring.middleware.cookies",
+      "require_specs": [
+        "(:require [ring.util.codec :as codec] [clojure.string :as str] [ring.util.parsing :refer [re-token]])"
+      ],
+      "requires": [
+        "clojure.string",
+        "ring.util.codec",
+        "ring.util.parsing"
+      ],
+      "resource": "ring/middleware/cookies.clj",
+      "source_sha256": "d1ca92302200935991139329d40cbebc6268aee66e653820f02292b3b526e160"
+    },
+    {
+      "artifact": "ring/ring-core",
+      "imports": [],
+      "name": "ring.middleware.file",
+      "require_specs": [
+        "(:require [ring.util.codec :as codec] [ring.util.response :as response] [ring.util.request :as request] [ring.middleware.head :as head] [clojure.java.io :as io])"
+      ],
+      "requires": [
+        "clojure.java.io",
+        "ring.middleware.head",
+        "ring.util.codec",
+        "ring.util.request",
+        "ring.util.response"
+      ],
+      "resource": "ring/middleware/file.clj",
+      "source_sha256": "df06f342f8bcbaa6dc831cc69712a560cf51976481874512cbfd7d0a1a8f5f58"
+    },
+    {
+      "artifact": "ring/ring-core",
+      "imports": [
+        "java.io.File",
+        "java.text.SimpleDateFormat",
+        "java.util.Locale",
+        "java.util.TimeZone"
+      ],
+      "name": "ring.middleware.file-info",
+      "require_specs": [
+        "(:require [ring.util.response :as res] [ring.util.mime-type :refer [ext-mime-type]] [ring.util.io :refer [last-modified-date]])"
+      ],
+      "requires": [
+        "ring.util.io",
+        "ring.util.mime-type",
+        "ring.util.response"
+      ],
+      "resource": "ring/middleware/file_info.clj",
+      "source_sha256": "25240d23be3af36b03c047675827dd6f513f3b76c4403e2d6617f345c499d00f"
+    },
+    {
+      "artifact": "ring/ring-core",
+      "imports": [],
+      "name": "ring.middleware.flash",
+      "require_specs": [],
+      "requires": [],
+      "resource": "ring/middleware/flash.clj",
+      "source_sha256": "956d3f949bd5077bca1d54f4c73ff26aefa306b31c319376e26412f55f209594"
+    },
+    {
+      "artifact": "ring/ring-core",
+      "imports": [],
+      "name": "ring.middleware.head",
+      "require_specs": [],
+      "requires": [],
+      "resource": "ring/middleware/head.clj",
+      "source_sha256": "ce3be7d82612157b40311d0566ff37ae632bb76e5e27bdc105950b8726c0ea72"
+    },
+    {
+      "artifact": "ring/ring-core",
+      "imports": [
+        "org.apache.commons.fileupload2.core.AbstractFileUpload",
+        "org.apache.commons.fileupload2.core.FileItemInput",
+        "org.apache.commons.fileupload2.core.FileUploadException",
+        "org.apache.commons.fileupload2.core.ProgressListener",
+        "org.apache.commons.fileupload2.core.RequestContext",
+        "org.apache.commons.io.IOUtils"
+      ],
+      "name": "ring.middleware.multipart-params",
+      "require_specs": [
+        "(:require [ring.middleware.multipart-params.temp-file :as tf] [ring.util.codec :refer [assoc-conj]] [ring.util.request :as req] [ring.util.parsing :as parsing])"
+      ],
+      "requires": [
+        "ring.middleware.multipart-params.temp-file",
+        "ring.util.codec",
+        "ring.util.parsing",
+        "ring.util.request"
+      ],
+      "resource": "ring/middleware/multipart_params.clj",
+      "source_sha256": "2602272b4d0d47a56b2c564c3fe93f6d85af939a10f21441179971ba19ee60bd"
+    },
+    {
+      "artifact": "ring/ring-core",
+      "imports": [
+        "java.io.File"
+      ],
+      "name": "ring.middleware.multipart-params.temp-file",
+      "require_specs": [
+        "(:require [clojure.java.io :as io])"
+      ],
+      "requires": [
+        "clojure.java.io"
+      ],
+      "resource": "ring/middleware/multipart_params/temp_file.clj",
+      "source_sha256": "4196696916982df72d00308f9c392021407e303f26555df79c6e57c200e75be0"
+    },
+    {
+      "artifact": "ring/ring-core",
+      "imports": [],
+      "name": "ring.middleware.nested-params",
+      "require_specs": [
+        "(:require [ring.util.codec :refer [assoc-conj]])"
+      ],
+      "requires": [
+        "ring.util.codec"
+      ],
+      "resource": "ring/middleware/nested_params.clj",
+      "source_sha256": "5dcee2ea7a9e82a9da71c28bda772dd1aae5578ea169d563930dda2133900640"
+    },
+    {
+      "artifact": "ring/ring-core",
+      "imports": [],
+      "name": "ring.middleware.not-modified",
+      "require_specs": [
+        "(:require [ring.util.time :refer [parse-date]] [ring.util.response :refer [get-header find-header header]] [ring.util.io :refer [close!]])"
+      ],
+      "requires": [
+        "ring.util.io",
+        "ring.util.response",
+        "ring.util.time"
+      ],
+      "resource": "ring/middleware/not_modified.clj",
+      "source_sha256": "2e5a3a552eef4cf7560ecb73ee1104230b3513083d7eb32432305aaea07000bf"
+    },
+    {
+      "artifact": "ring/ring-core",
+      "imports": [],
+      "name": "ring.middleware.params",
+      "require_specs": [
+        "(:require [ring.util.codec :as codec] [ring.util.request :as req])"
+      ],
+      "requires": [
+        "ring.util.codec",
+        "ring.util.request"
+      ],
+      "resource": "ring/middleware/params.clj",
+      "source_sha256": "f883ccd75c6b0ad4e670308f50e37cb9a3cab3f0c407a0b66e6f1a907d9c40b1"
+    },
+    {
+      "artifact": "ring/ring-core",
+      "imports": [],
+      "name": "ring.middleware.resource",
+      "require_specs": [
+        "(:require [ring.util.codec :as codec] [ring.util.response :as response] [ring.util.request :as request] [ring.middleware.head :as head] [clojure.string :as str])"
+      ],
+      "requires": [
+        "clojure.string",
+        "ring.middleware.head",
+        "ring.util.codec",
+        "ring.util.request",
+        "ring.util.response"
+      ],
+      "resource": "ring/middleware/resource.clj",
+      "source_sha256": "64ef1d6d1e2b8e1b83dcb472200c2e1a5028f5bba70290c7b7442e8378a2dda7"
+    },
+    {
+      "artifact": "ring/ring-core",
+      "imports": [],
+      "name": "ring.middleware.session",
+      "require_specs": [
+        "(:require [ring.middleware.cookies :as cookies] [ring.middleware.session.store :as store] [ring.middleware.session.memory :as mem])"
+      ],
+      "requires": [
+        "ring.middleware.cookies",
+        "ring.middleware.session.memory",
+        "ring.middleware.session.store"
+      ],
+      "resource": "ring/middleware/session.clj",
+      "source_sha256": "8466bc060a34c55a2334d655efc57596fe2d868078548adcf3ac49e5737cc831"
+    },
+    {
+      "artifact": "ring/ring-core",
+      "imports": [
+        "java.util.UUID"
+      ],
+      "name": "ring.middleware.session.memory",
+      "require_specs": [
+        "(:require [ring.middleware.session.store :refer [SessionStore]])"
+      ],
+      "requires": [
+        "ring.middleware.session.store"
+      ],
+      "resource": "ring/middleware/session/memory.clj",
+      "source_sha256": "b5cb84e48014b515fbce0589822b780849abeebe5594775c21d2ce13929bc35a"
+    },
+    {
+      "artifact": "ring/ring-core",
+      "imports": [],
+      "name": "ring.middleware.session.store",
+      "require_specs": [],
+      "requires": [],
+      "resource": "ring/middleware/session/store.clj",
+      "source_sha256": "12f718e5873c970788eadf67c5074394a029225c0460ded811764f891a423cd4"
+    },
+    {
+      "artifact": "ring/ring-codec",
+      "imports": [
+        "clojure.lang.MapEntry",
+        "java.net.URLDecoder",
+        "java.net.URLEncoder",
+        "java.nio.charset.Charset",
+        "java.util.Base64",
+        "java.util.Map",
+        "java.util.StringTokenizer"
+      ],
+      "name": "ring.util.codec",
+      "require_specs": [
+        "(:require [clojure.string :as str])"
+      ],
+      "requires": [
+        "clojure.string"
+      ],
+      "resource": "ring/util/codec.clj",
+      "source_sha256": "c04472b279e7b80c9cae33acbc58d167808136f5d591caee22af4e356d2aa4b0"
+    },
+    {
+      "artifact": "ring/ring-core",
+      "imports": [
+        "java.io.ByteArrayInputStream",
+        "java.io.File",
+        "java.io.IOException",
+        "java.io.PipedInputStream",
+        "java.io.PipedOutputStream"
+      ],
+      "name": "ring.util.io",
+      "require_specs": [],
+      "requires": [],
+      "resource": "ring/util/io.clj",
+      "source_sha256": "053028007da343e22c906175a7b441c2ec9f759f548a41a041d9b8b85ab10685"
+    },
+    {
+      "artifact": "ring/ring-core",
+      "imports": [],
+      "name": "ring.util.mime-type",
+      "require_specs": [
+        "(:require [clojure.string :as str])"
+      ],
+      "requires": [
+        "clojure.string"
+      ],
+      "resource": "ring/util/mime_type.clj",
+      "source_sha256": "f5f9c980d888ae27bf49c52b7bd967377f1343af29caf1e851b1f7ccb8af1332"
+    },
+    {
+      "artifact": "ring/ring-core",
+      "imports": [],
+      "name": "ring.util.parsing",
+      "require_specs": [],
+      "requires": [],
+      "resource": "ring/util/parsing.clj",
+      "source_sha256": "e9a9b06546fefad4de5b17ef7d8ac21ff64bb79022136b0e9ee93cacf1d8126c"
+    },
+    {
+      "artifact": "ring/ring-core",
+      "imports": [],
+      "name": "ring.util.request",
+      "require_specs": [
+        "(:require [ring.util.parsing :as parsing])"
+      ],
+      "requires": [
+        "ring.util.parsing"
+      ],
+      "resource": "ring/util/request.clj",
+      "source_sha256": "97656d265b5c45c776ec302a4b94bdfc948ca999db2926a1e55e00c8342d27e7"
+    },
+    {
+      "artifact": "ring/ring-core",
+      "imports": [
+        "java.io.File",
+        "java.net.URL",
+        "java.net.URLDecoder",
+        "java.net.URLEncoder",
+        "java.util.Date"
+      ],
+      "name": "ring.util.response",
+      "require_specs": [
+        "(:require [clojure.java.io :as io] [clojure.string :as str] [ring.util.io :refer [last-modified-date]] [ring.util.parsing :as parsing] [ring.util.time :refer [format-date]])"
+      ],
+      "requires": [
+        "clojure.java.io",
+        "clojure.string",
+        "ring.util.io",
+        "ring.util.parsing",
+        "ring.util.time"
+      ],
+      "resource": "ring/util/response.clj",
+      "source_sha256": "e3bccc33e76d5030e62399ad5110ecb1c8add8ca3a86bc25491a45d0636e78ec"
+    },
+    {
+      "artifact": "ring/ring-core",
+      "imports": [
+        "java.text.ParseException",
+        "java.text.SimpleDateFormat",
+        "java.util.Locale",
+        "java.util.TimeZone"
+      ],
+      "name": "ring.util.time",
+      "require_specs": [
+        "(:require [clojure.string :as str])"
+      ],
+      "requires": [
+        "clojure.string"
+      ],
+      "resource": "ring/util/time.clj",
+      "source_sha256": "324d56faa0264bee764aa02023ce040c678711abb2290f3c394285e5f195f325"
+    }
+  ],
+  "oracle_jars": [
+    {
+      "path": "org/clojure/clojure/1.12.5/clojure-1.12.5.jar",
+      "sha256": "dfdee131460216a84fef22e537bb0d0579965f8f70338d748323dff26f8e5a8b"
+    },
+    {
+      "path": "org/clojure/spec.alpha/0.5.238/spec.alpha-0.5.238.jar",
+      "sha256": "94cd99b6ea639641f37af4860a643b6ed399ee5a8be5d717cff0b663c8d75077"
+    },
+    {
+      "path": "org/clojure/core.specs.alpha/0.4.74/core.specs.alpha-0.4.74.jar",
+      "sha256": "eb73ac08cf49ba840c88ba67beef11336ca554333d9408808d78946e0feb9ddb"
+    },
+    {
+      "path": "org/clojure/data.json/2.5.1/data.json-2.5.1.jar",
+      "sha256": "6da57351e334173c85dea1696c7d4847a4f3e11dbaeb397da65e7a26849e94b3"
+    }
+  ],
+  "roots": [
+    "io.pedestal/pedestal.http-kit",
+    "org.clojure/clojure",
+    "org.slf4j/slf4j-simple"
+  ],
+  "schema": 1,
+  "scope": "resolved JVM reference graph; selected original sources for the native-connector target"
+}

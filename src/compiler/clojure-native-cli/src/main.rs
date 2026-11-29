@@ -77,7 +77,11 @@ fn cmd_read(args: &[String]) -> ExitCode {
     };
     let mut sm = SourceMap::new();
     let id = sm.add(path.clone(), text.clone());
-    match clojure_reader::read_all(id, &text) {
+    match clojure_reader::read_source(
+        id,
+        &text,
+        &clojure_reader::Resolver::new("user").with_clojure_core(),
+    ) {
         Ok(forms) => {
             for f in &forms {
                 println!("{}", f.node);
@@ -278,7 +282,11 @@ fn cmd_build(args: &[String]) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let entry_forms = match clojure_reader::read_all(id, &text) {
+    let entry_forms = match clojure_reader::read_source(
+        id,
+        &text,
+        &clojure_reader::Resolver::new("user").with_clojure_core(),
+    ) {
         Ok(f) => f,
         Err(d) => {
             eprintln!("{}", d.render(&sm));

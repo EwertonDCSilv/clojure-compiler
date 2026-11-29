@@ -11,8 +11,12 @@ compiler's current behavior by compatibility levels A–E from
 [`COMPATIBILITY_SPEC.md`](../COMPATIBILITY_SPEC.md). Classification follows the code
 that is executable today, rather than aspirational scope documents.
 
-Current inventory: **532 cases** — 389 active, 44 expected failures, and 99 pending.
-Issue #196 adds native protocol-extension contracts and normal/GC-stress execution
+Current inventory: **536 cases** — 399 active, 43 expected failures, and 94 pending.
+Issue #10 adds two auto-keyword cases and promotes four existing cases, including
+context/alias evidence. Its eligible cases match the pinned JVM oracle. Reader-mode
+oracle execution binds an explicit `user` namespace with source evaluation disabled.
+Issue #74 adds two lexical cases and promotes two pending scenarios; its three
+eligible reader/build-run cases match the JVM. Issue #196 adds native protocol-extension contracts and normal/GC-stress execution
 of the unchanged upstream Pedestal `service.protocols` source.
 The I/O inventory remains intentionally incremental. Output, flushing, dynamic
 redirection, `slurp`/`spit`, `read-string`, string-backed streams, and the first

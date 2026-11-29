@@ -31,3 +31,8 @@ title and chapter/section. Distinguish the source principle from local implement
   Keep contract documentation with its implementation; avoid unrelated cleanup.
 - Update the relevant `CHANGELOG.md` Unreleased category and run `make docs-check`.
   Never edit generated `target/doc` output.
+- Limit project-page changes to performance information. Preserve the existing
+  layout, feature copy, release/snapshot badges and conformance counters in
+  `docs/index.html` and `docs/i18n.js`; do not synchronize compiler tasks into them.
+  Publish benchmark data and charts through the documented Make targets. Keep
+  implementation progress in Markdown documentation and the roadmap.

@@ -90,10 +90,14 @@ is not a substitute for rerunning the report.
 ## Current measured state — 2026-11-28
 
 The denominator remains 46 capabilities and 129 applicable scenarios. Traceability
-is now 129/129 (100%); native support remains 50/129 (38.76%). Strict equal-oracle
-evidence is 31/129 (24.03%), with 98 scenarios remaining for strict parity. Capability
-classification remains 12 complete, 13 partial and 21 missing. The introduction
-baseline above is retained as history, not a claim about current coverage.
+is 129/129 (100%); native support is 60/129 (46.51%). Strict equal-oracle evidence is
+37/129 (28.68%), with 92 scenarios remaining for strict parity. Classification is
+16 complete, 11 partial and 19 missing. The introduction baseline remains historical.
+
+Issue #10 completes auto-keyword normal/boundary/error scenarios and activates the
+context namespace/unknown-alias cases. The context capability remains partial until
+its #11 syntax quote boundary works. Error targets remain outside the JVM runner;
+the active alias case executes normally and under native GC stress.
 
 ## Commands and reports
 

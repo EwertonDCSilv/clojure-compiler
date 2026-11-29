@@ -58,6 +58,86 @@ fn reader_macros_desugar() {
 }
 
 #[test]
+fn macro_boundaries_preserve_symbol_and_keyword_tokens() {
+    for token in [
+        "foo'bar", "message'", "foo#bar", "foo%bar", "%foo", "+foo'", "-foo#",
+    ] {
+        assert_eq!(read1(token).node, Form::sym(token), "{token}");
+        assert_eq!(read1(&format!(":{token}")).node, Form::kw(token), "{token}");
+    }
+    assert_eq!(
+        dump("'message' #'message'"),
+        "(quote message')\n(var message')"
+    );
+}
+
+#[test]
+fn macro_boundaries_numbers_stop_at_nonterminating_symbol_macros() {
+    for (source, expected) in [
+        ("1'foo", "1\n(quote foo)"),
+        ("1#_2", "1"),
+        ("1%foo", "1\n%foo"),
+        ("+1%foo", "1\n%foo"),
+        ("-1#_2", "-1"),
+        ("1%", "1\n%"),
+        ("[1'foo 2#_3 4%foo]", "[1 (quote foo) 2 4 %foo]"),
+    ] {
+        assert_eq!(dump(source), expected, "{source}");
+    }
+}
+
+#[test]
+fn macro_boundaries_matrix_consumes_each_token_once() {
+    // Every LispReader macro terminates numbers; quote, # and % stay in symbols.
+    for macro_char in [
+        '"', ';', '\'', '@', '^', '`', '~', '(', ')', '[', ']', '{', '}', '\\', '%', '#',
+    ] {
+        for prefix in ["name", "1", "+1", "-1"] {
+            let source = format!("{prefix}{macro_char}tail");
+            let mut reader = Reader::new(7, &source);
+            let form = reader.read_form().unwrap();
+            let symbolic = prefix == "name";
+            let embedded = symbolic && matches!(macro_char, '\'' | '#' | '%');
+            let end = if embedded { source.len() } else { prefix.len() } as u32;
+            let expected = if symbolic {
+                Form::sym(if embedded { &source } else { prefix })
+            } else {
+                Form::Int(if prefix == "-1" { -1 } else { 1 })
+            };
+            assert_eq!(form.node, expected, "{source}");
+            assert_eq!(form.span, Span::new(7, 0, end), "{source}");
+            assert_eq!(reader.offset(), end, "{source}");
+            assert_eq!(
+                reader.peek(),
+                if embedded { None } else { Some(macro_char) }
+            );
+        }
+    }
+    assert_eq!(read1("foo:bar").node, Form::sym("foo:bar"));
+    for source in ["1foo", "1:foo", "+1foo", "-1foo"] {
+        let error = read_all(7, source).unwrap_err().items.remove(0);
+        assert_eq!(error.code, "E0022", "{source}");
+        assert_eq!(error.span, Some(Span::new(7, 0, source.len() as u32)));
+    }
+}
+
+#[test]
+fn macro_boundaries_preserve_utf8_spans_and_eof_errors() {
+    let source = "ação' 1%fim";
+    let forms = read_all(9, source).unwrap();
+    assert_eq!(forms.len(), 3);
+    assert_eq!(forms[0].node, Form::sym("ação'"));
+    assert_eq!(forms[0].span, Span::new(9, 0, 7));
+    assert_eq!(forms[1].span, Span::new(9, 8, 9));
+    assert_eq!(forms[2].span, Span::new(9, 9, 13));
+    for (source, code, start) in [("1'", "E0002", 2), ("1#", "E0014", 1)] {
+        let error = read_all(9, source).unwrap_err().items.remove(0);
+        assert_eq!(error.code, code, "{source}");
+        assert_eq!(error.span, Some(Span::new(9, start, 2)));
+    }
+}
+
+#[test]
 fn discard_and_comments() {
     assert_eq!(dump("1 #_2 3"), "1\n3");
     assert_eq!(dump("; comment\n42"), "42");
@@ -82,7 +162,7 @@ fn errors_have_spans() {
 fn unsupported_are_diagnosed() {
     assert_eq!(read_all(0, "1/2").unwrap_err().items[0].code, "E0020");
     assert_eq!(read_all(0, "42N").unwrap_err().items[0].code, "E0021");
-    assert_eq!(read_all(0, "`x").unwrap_err().items[0].code, "E0010");
+    assert_eq!(dump("`x"), "(quote x)");
 }
 
 #[test]
@@ -111,13 +191,13 @@ fn structural_errors_have_stable_codes() {
         ("\"open", "E0007"),
         (r#""\u12x4""#, "E0008"),
         (r#""\q""#, "E0009"),
-        ("~@x", "E0011"),
+        ("`~@x", "E0026"),
         (r#"#"x""#, "E0012"),
         ("#?x", "E0013"),
         ("#z", "E0014"),
         ("\\", "E0015"),
         (r"\unknown", "E0016"),
-        ("::auto", "E0017"),
+        ("::auto", "E0023"),
         (":", "E0018"),
     ];
     for (source, code) in cases {

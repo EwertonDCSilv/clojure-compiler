@@ -177,8 +177,8 @@ issue = 10
 dependencies = [70]
 decision = "Resolution requires an explicit immutable reader context."
 normal = ["a.literals.auto_keyword"]
-boundary = ["a.literals.auto_keyword"]
-error = ["a.literals.auto_resolved_keyword_error"]
+boundary = ["a.literals.auto_keyword_alias"]
+error = ["a.literals.auto_resolved_keyword_error", "a.literals.auto_keyword_malformed"]
 
 [[capability]]
 id = "collection.list"
@@ -299,9 +299,9 @@ behavior = "Expands syntax-quote, unquote, splicing, resolution, and gensym rule
 issue = 11
 dependencies = [70, 74, 85, 86]
 decision = "Unquote outside syntax-quote is read structurally; later phases may reject it."
-normal = ["a.reader_macros.syntax_quote"]
-boundary = ["a.reader_macros.syntax_quote"]
-error = ["a.diagnostics.unquote_outside_syntax_quote"]
+normal = ["a.reader_macros.syntax_quote", "a.reader_macros.unquote_structural"]
+boundary = ["a.reader_macros.syntax_quote_boundary", "a.reader_macros.syntax_quote_gensym", "a.reader_macros.syntax_quote_source_order"]
+error = ["a.diagnostics.unquote_outside_syntax_quote", "a.diagnostics.syntax_quote_splice", "a.diagnostics.syntax_quote_metadata"]
 
 [[capability]]
 id = "reader-macro.metadata"
@@ -523,7 +523,7 @@ behavior = "Uses grammar-specific terminating rules for symbols, keywords, and n
 issue = 74
 dependencies = [26]
 decision = "A single generic delimiter predicate is insufficient."
-normal = ["a.literals.symbols"]
+normal = ["a.lexical.macro_boundaries"]
 boundary = ["a.lexical.macro_boundaries_boundary"]
 error = ["a.lexical.macro_boundaries_error"]
 
@@ -609,7 +609,7 @@ source = "clojure.lang.LispReader.Resolver"
 behavior = "Supplies deterministic immutable resolution context to context-sensitive reader forms."
 issue = 70
 dependencies = []
-decision = "No singleton or JVM classloader state is permitted."
+decision = "No singleton/classloader: namespace/alias and syntax-quote consumers are active under #10/#11."
 normal = ["a.architecture.context_resolver_normal"]
 boundary = ["a.architecture.context_resolver_boundary"]
 error = ["a.architecture.context_resolver_error"]

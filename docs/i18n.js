@@ -13,13 +13,6 @@
 
   const messages = {
     pt: {
-      "features.pedestalRoadmap": "Roadmap do Pedestal original",
-      "benchmarks.reference": "Referência Native × JVM: 73f6dd4 · 2026-11-28 · escala 25 · medianas de dez rodadas.",
-      "benchmarks.nativeAbTitle": "Cormen nativo: master × branch integrada",
-      "benchmarks.nativeAbMethod": "2026-11-28 · 30 casos · 7 pares alternados · escala 25 · 420 amostras com checksums iguais.",
-      "benchmarks.nativeAbResult": "Medianas dos totais: parede 23,46 → 22,85 s; CPU 23,34 → 22,70 s. RSS mediano por caso: 13.860 → 13.866 KiB. Razões pareadas de parede/CPU: 0,9794/0,9793.",
-      "benchmarks.nativeAbConclusion": "Os intervalos de 95% incluem empate: não há ganho global comprovado nem regressão por caso/capítulo confirmada. Gate de promoção de otimizações: não promovido.",
-      "benchmarks.nativeAbReport": "Relatório A/B e amostras",
       "meta.title": "clojure-native — Clojure compilado. Sem JVM.",
       "meta.description":
         "clojure-native compila um subconjunto documentado de Clojure em executáveis nativos autônomos — sem JVM em tempo de execução.",
@@ -101,13 +94,15 @@
         "Ordem superior, aridades fixas, múltiplas e variádicas, recursão, <code>apply</code> e <code>loop/recur</code>.",
       "features.abstractionsTag": "Abstrações",
       "features.protocolsTitle": "Protocols & records",
-      "features.protocolsBody": "<code>defrecord</code>, <code>defprotocol</code>, <code>extend-type</code> e <code>extend-protocol</code> no topo, com métodos de aridade única e alvos nil.",
+      "features.protocolsBody":
+        "<code>defrecord</code>, <code>defprotocol</code>, <code>extend-type</code> e dispatch sobre tipos embutidos.",
       "features.coreTitle": "Core compilado",
       "features.coreBody":
-        "30 funções, incluindo <code>map</code>, <code>filter</code>, <code>reduce</code>, <code>range</code>, <code>into</code> e <code>comp</code>.",
+        "26 funções, incluindo <code>map</code>, <code>filter</code>, <code>reduce</code>, <code>range</code>, <code>into</code> e <code>comp</code>.",
       "features.integrationTag": "Integração nativa",
-      "features.integrationTitle": "Módulos e HTTP nativo",
-      "features.integrationBody": "Servidor HTTP cljn.pedestal.*, roteamento e interceptors síncronos. O namespace original service.protocols já compila; o fluxo upstream completo segue planejado.",
+      "features.integrationTitle": "Módulos e HTTP em memória",
+      "features.integrationBody":
+        "Fontes locais multi-arquivo, namespaces isolados, roteamento e interceptors síncronos com parsing e serialização HTTP.",
       "benchmarks.kicker": "Desempenho verificável",
       "benchmarks.title": "Nativo e JVM, caso a caso.",
       "benchmarks.lead":
@@ -150,7 +145,7 @@
       "honesty.label": "Experimental por design",
       "honesty.bodyHtml":
         "<strong>Este projeto ainda não é um substituto para Clojure/JVM.</strong> Interop Java, bignums, sequências lazy, namespaces dinâmicos e resolução geral de dependências continuam fora do caminho nativo. Fontes locais multi-arquivo já podem ser carregadas estaticamente.",
-      "honesty.status": "Experimental · 73f6dd4",
+      "honesty.status": "v0.0.2 · em evolução",
       "start.kicker": "Comece em minutos",
       "start.title": "Do clone ao binário nativo.",
       "start.lead":
@@ -172,7 +167,7 @@
       "stats.behaviors": "comportamentos implementados",
       "stats.benchmarks": "benchmarks de algoritmos",
       "stats.jvm": "no runtime do binário",
-      "stats.note": "Snapshot 73f6dd4 · 2026-11-28 · 389 ativos, 44 falhas esperadas e 99 pendentes",
+      "stats.note": "números documentados no repositório · versão 0.0.2",
       "cta.title": "Explore. Compile. Contribua.",
       "cta.body":
         "O código, as especificações, os benchmarks e as decisões arquiteturais estão abertos. Veja o estado atual e ajude a construir o próximo passo.",
@@ -185,13 +180,6 @@
     },
 
     es: {
-      "features.pedestalRoadmap": "Hoja de ruta de Pedestal original",
-      "benchmarks.reference": "Referencia Native × JVM: 73f6dd4 · 2026-11-28 · escala 25 · medianas de diez rondas.",
-      "benchmarks.nativeAbTitle": "Cormen nativo: master × rama integrada",
-      "benchmarks.nativeAbMethod": "2026-11-28 · 30 casos · 7 pares alternados · escala 25 · 420 muestras con checksums iguales.",
-      "benchmarks.nativeAbResult": "Medianas de los totales: tiempo 23,46 → 22,85 s; CPU 23,34 → 22,70 s. RSS mediano por caso: 13.860 → 13.866 KiB. Razones pareadas de tiempo/CPU: 0,9794/0,9793.",
-      "benchmarks.nativeAbConclusion": "Los intervalos del 95% incluyen igualdad: no hay mejora global demostrada ni regresión confirmada por caso/capítulo. Criterio de promoción de optimizaciones: no promovido.",
-      "benchmarks.nativeAbReport": "Informe A/B y muestras",
       "meta.title": "clojure-native — Clojure compilado. Sin JVM.",
       "meta.description":
         "clojure-native compila un subconjunto documentado de Clojure en ejecutables nativos autónomos, sin JVM en tiempo de ejecución.",
@@ -273,13 +261,15 @@
         "Orden superior, aridades fijas, múltiples y variádicas, recursión, <code>apply</code> y <code>loop/recur</code>.",
       "features.abstractionsTag": "Abstracciones",
       "features.protocolsTitle": "Protocols y records",
-      "features.protocolsBody": "<code>defrecord</code>, <code>defprotocol</code>, <code>extend-type</code> y <code>extend-protocol</code> en el nivel superior, con métodos de aridad única y destinos nil.",
+      "features.protocolsBody":
+        "<code>defrecord</code>, <code>defprotocol</code>, <code>extend-type</code> y dispatch sobre tipos integrados.",
       "features.coreTitle": "Core compilado",
       "features.coreBody":
-        "30 funciones, entre ellas <code>map</code>, <code>filter</code>, <code>reduce</code>, <code>range</code>, <code>into</code> y <code>comp</code>.",
+        "26 funciones, entre ellas <code>map</code>, <code>filter</code>, <code>reduce</code>, <code>range</code>, <code>into</code> y <code>comp</code>.",
       "features.integrationTag": "Integración nativa",
-      "features.integrationTitle": "Módulos y HTTP nativo",
-      "features.integrationBody": "Servidor HTTP cljn.pedestal.*, rutas e interceptores síncronos. El namespace original service.protocols ya compila; el flujo upstream completo sigue planificado.",
+      "features.integrationTitle": "Módulos y HTTP en memoria",
+      "features.integrationBody":
+        "Fuentes locales multiarchivo, namespaces aislados, enrutamiento e interceptors síncronos con análisis y serialización HTTP.",
       "benchmarks.kicker": "Rendimiento verificable",
       "benchmarks.title": "Nativo y JVM, caso por caso.",
       "benchmarks.lead":
@@ -322,7 +312,7 @@
       "honesty.label": "Experimental por diseño",
       "honesty.bodyHtml":
         "<strong>Este proyecto aún no sustituye a Clojure/JVM.</strong> La interoperabilidad Java, bignums, secuencias lazy, namespaces dinámicos y la resolución general de dependencias siguen fuera de la ruta nativa. Las fuentes locales multiarchivo ya pueden cargarse de forma estática.",
-      "honesty.status": "Experimental · 73f6dd4",
+      "honesty.status": "v0.0.2 · en evolución",
       "start.kicker": "Empieza en minutos",
       "start.title": "Del clon al binario nativo.",
       "start.lead":
@@ -344,7 +334,7 @@
       "stats.behaviors": "comportamientos implementados",
       "stats.benchmarks": "benchmarks de algoritmos",
       "stats.jvm": "en el runtime del binario",
-      "stats.note": "Snapshot 73f6dd4 · 2026-11-28 · 389 activos, 44 fallos esperados y 99 pendientes",
+      "stats.note": "cifras documentadas en el repositorio · versión 0.0.2",
       "cta.title": "Explora. Compila. Contribuye.",
       "cta.body":
         "El código, las especificaciones, los benchmarks y las decisiones de arquitectura son abiertos. Consulta el estado actual y ayuda a construir el siguiente paso.",
@@ -357,13 +347,6 @@
     },
 
     en: {
-      "features.pedestalRoadmap": "Original Pedestal roadmap",
-      "benchmarks.reference": "Native × JVM reference: 73f6dd4 · 2026-11-28 · scale 25 · ten-round medians.",
-      "benchmarks.nativeAbTitle": "Native Cormen: master × integrated branch",
-      "benchmarks.nativeAbMethod": "2026-11-28 · 30 cases · 7 alternating pairs · scale 25 · 420 samples with matching checksums.",
-      "benchmarks.nativeAbResult": "Median totals: wall 23.46 → 22.85 s; CPU 23.34 → 22.70 s. Median per-case RSS: 13,860 → 13,866 KiB. Paired wall/CPU ratios: 0.9794/0.9793.",
-      "benchmarks.nativeAbConclusion": "The 95% intervals include equality: no global gain or confirmed case/chapter regression. Optimization promotion gate: not promoted.",
-      "benchmarks.nativeAbReport": "A/B report and samples",
       "meta.title": "clojure-native — Clojure compiled. No JVM.",
       "meta.description":
         "clojure-native compiles a documented Clojure subset into standalone native executables, with no JVM at runtime.",
@@ -445,13 +428,15 @@
         "Higher order, fixed, multiple, and variadic arities, recursion, <code>apply</code>, and <code>loop/recur</code>.",
       "features.abstractionsTag": "Abstractions",
       "features.protocolsTitle": "Protocols & records",
-      "features.protocolsBody": "<code>defrecord</code>, <code>defprotocol</code>, <code>extend-type</code> and top-level <code>extend-protocol</code>, with single-arity methods and nil targets.",
+      "features.protocolsBody":
+        "<code>defrecord</code>, <code>defprotocol</code>, <code>extend-type</code>, and dispatch over built-in types.",
       "features.coreTitle": "Compiled core",
       "features.coreBody":
-        "30 functions including <code>map</code>, <code>filter</code>, <code>reduce</code>, <code>range</code>, <code>into</code>, and <code>comp</code>.",
+        "26 functions including <code>map</code>, <code>filter</code>, <code>reduce</code>, <code>range</code>, <code>into</code>, and <code>comp</code>.",
       "features.integrationTag": "Native integration",
-      "features.integrationTitle": "Modules and native HTTP",
-      "features.integrationBody": "Native cljn.pedestal.* HTTP server, routing and synchronous interceptors. The original service.protocols namespace compiles; the complete upstream flow remains planned.",
+      "features.integrationTitle": "Modules and in-memory HTTP",
+      "features.integrationBody":
+        "Static local multi-file sources, isolated namespaces, routing, and synchronous interceptors with HTTP parsing and serialization.",
       "benchmarks.kicker": "Verifiable performance",
       "benchmarks.title": "Native and JVM, case by case.",
       "benchmarks.lead":
@@ -494,7 +479,7 @@
       "honesty.label": "Experimental by design",
       "honesty.bodyHtml":
         "<strong>This project is not yet a replacement for Clojure/JVM.</strong> Java interop, bignums, lazy sequences, dynamic namespaces, and general dependency resolution remain outside the native path. Local multi-file sources can now be loaded statically.",
-      "honesty.status": "Experimental · 73f6dd4",
+      "honesty.status": "v0.0.2 · evolving",
       "start.kicker": "Start in minutes",
       "start.title": "From clone to native binary.",
       "start.lead":
@@ -516,7 +501,7 @@
       "stats.behaviors": "implemented behaviors",
       "stats.benchmarks": "algorithm benchmarks",
       "stats.jvm": "in the binary runtime",
-      "stats.note": "Snapshot 73f6dd4 · 2026-11-28 · 389 active, 44 expected failures and 99 pending",
+      "stats.note": "numbers documented in the repository · version 0.0.2",
       "cta.title": "Explore. Compile. Contribute.",
       "cta.body":
         "The code, specifications, benchmarks, and architecture decisions are open. See the current status and help build the next step.",
@@ -529,13 +514,6 @@
     },
 
     fr: {
-      "features.pedestalRoadmap": "Feuille de route du Pedestal original",
-      "benchmarks.reference": "Référence Native × JVM : 73f6dd4 · 2026-11-28 · échelle 25 · médianes de dix séries.",
-      "benchmarks.nativeAbTitle": "Cormen natif : master × branche intégrée",
-      "benchmarks.nativeAbMethod": "2026-11-28 · 30 cas · 7 paires alternées · échelle 25 · 420 échantillons avec checksums identiques.",
-      "benchmarks.nativeAbResult": "Médianes des totaux : temps 23,46 → 22,85 s ; CPU 23,34 → 22,70 s. RSS médian par cas : 13 860 → 13 866 KiB. Rapports appariés temps/CPU : 0,9794/0,9793.",
-      "benchmarks.nativeAbConclusion": "Les intervalles à 95 % incluent l’égalité : aucun gain global démontré ni régression confirmée par cas/chapitre. Critère de promotion des optimisations : non promu.",
-      "benchmarks.nativeAbReport": "Rapport A/B et échantillons",
       "meta.title": "clojure-native — Clojure compilé. Sans JVM.",
       "meta.description":
         "clojure-native compile un sous-ensemble documenté de Clojure en exécutables natifs autonomes, sans JVM à l'exécution.",
@@ -617,13 +595,15 @@
         "Ordre supérieur, arités fixes, multiples et variadiques, récursion, <code>apply</code> et <code>loop/recur</code>.",
       "features.abstractionsTag": "Abstractions",
       "features.protocolsTitle": "Protocols et records",
-      "features.protocolsBody": "<code>defrecord</code>, <code>defprotocol</code>, <code>extend-type</code> et <code>extend-protocol</code> au niveau supérieur, avec méthodes à arité unique et cibles nil.",
+      "features.protocolsBody":
+        "<code>defrecord</code>, <code>defprotocol</code>, <code>extend-type</code> et dispatch sur les types intégrés.",
       "features.coreTitle": "Core compilé",
       "features.coreBody":
-        "30 fonctions, dont <code>map</code>, <code>filter</code>, <code>reduce</code>, <code>range</code>, <code>into</code> et <code>comp</code>.",
+        "26 fonctions, dont <code>map</code>, <code>filter</code>, <code>reduce</code>, <code>range</code>, <code>into</code> et <code>comp</code>.",
       "features.integrationTag": "Intégration native",
-      "features.integrationTitle": "Modules et HTTP natif",
-      "features.integrationBody": "Serveur HTTP cljn.pedestal.*, routage et intercepteurs synchrones. Le namespace original service.protocols compile ; le parcours upstream complet reste prévu.",
+      "features.integrationTitle": "Modules et HTTP en mémoire",
+      "features.integrationBody":
+        "Sources locales multi-fichiers statiques, namespaces isolés, routage et interceptors synchrones avec analyse et sérialisation HTTP.",
       "benchmarks.kicker": "Performance vérifiable",
       "benchmarks.title": "Natif et JVM, cas par cas.",
       "benchmarks.lead":
@@ -666,7 +646,7 @@
       "honesty.label": "Expérimental par conception",
       "honesty.bodyHtml":
         "<strong>Ce projet ne remplace pas encore Clojure/JVM.</strong> L'interop Java, les bignums, les séquences lazy, les namespaces dynamiques et la résolution générale des dépendances restent hors de la voie native. Les sources locales multi-fichiers peuvent désormais être chargées statiquement.",
-      "honesty.status": "Expérimental · 73f6dd4",
+      "honesty.status": "v0.0.2 · en évolution",
       "start.kicker": "Démarrez en quelques minutes",
       "start.title": "Du clone au binaire natif.",
       "start.lead":
@@ -688,7 +668,7 @@
       "stats.behaviors": "comportements implémentés",
       "stats.benchmarks": "benchmarks d'algorithmes",
       "stats.jvm": "dans le runtime du binaire",
-      "stats.note": "Snapshot 73f6dd4 · 2026-11-28 · 389 actifs, 44 échecs attendus et 99 en attente",
+      "stats.note": "chiffres documentés dans le dépôt · version 0.0.2",
       "cta.title": "Explorez. Compilez. Contribuez.",
       "cta.body":
         "Le code, les spécifications, les benchmarks et les décisions d'architecture sont ouverts. Consultez l'état actuel et contribuez à la prochaine étape.",
@@ -701,13 +681,6 @@
     },
 
     ru: {
-      "features.pedestalRoadmap": "План поддержки исходного Pedestal",
-      "benchmarks.reference": "Эталон Native × JVM: 73f6dd4 · 2026-11-28 · масштаб 25 · медианы десяти запусков.",
-      "benchmarks.nativeAbTitle": "Нативный Cormen: master × объединённая ветка",
-      "benchmarks.nativeAbMethod": "2026-11-28 · 30 тестов · 7 чередующихся пар · масштаб 25 · 420 измерений с одинаковыми контрольными суммами.",
-      "benchmarks.nativeAbResult": "Медианы суммарного времени: 23,46 → 22,85 с; CPU 23,34 → 22,70 с. Медианный RSS по тестам: 13 860 → 13 866 KiB. Парные отношения времени/CPU: 0,9794/0,9793.",
-      "benchmarks.nativeAbConclusion": "95%-ные интервалы включают равенство: глобальное ускорение и регрессии отдельных тестов/глав не подтверждены. Критерий допуска оптимизации: не пройден.",
-      "benchmarks.nativeAbReport": "Отчёт A/B и измерения",
       "meta.title": "clojure-native — Clojure с нативной компиляцией. Без JVM.",
       "meta.description":
         "clojure-native компилирует документированное подмножество Clojure в автономные нативные исполняемые файлы без JVM во время выполнения.",
@@ -789,13 +762,15 @@
         "Функции высшего порядка, фиксированные, множественные и вариативные арности, рекурсия, <code>apply</code> и <code>loop/recur</code>.",
       "features.abstractionsTag": "Абстракции",
       "features.protocolsTitle": "Protocols и records",
-      "features.protocolsBody": "<code>defrecord</code>, <code>defprotocol</code>, <code>extend-type</code> и <code>extend-protocol</code> верхнего уровня: методы одной арности и цели nil.",
+      "features.protocolsBody":
+        "<code>defrecord</code>, <code>defprotocol</code>, <code>extend-type</code> и dispatch для встроенных типов.",
       "features.coreTitle": "Скомпилированный core",
       "features.coreBody":
-        "30 функций, включая <code>map</code>, <code>filter</code>, <code>reduce</code>, <code>range</code>, <code>into</code> и <code>comp</code>.",
+        "26 функций, включая <code>map</code>, <code>filter</code>, <code>reduce</code>, <code>range</code>, <code>into</code> и <code>comp</code>.",
       "features.integrationTag": "Нативная интеграция",
-      "features.integrationTitle": "Модули и нативный HTTP",
-      "features.integrationBody": "HTTP-сервер cljn.pedestal.*, маршрутизация и синхронные перехватчики. Исходный namespace service.protocols компилируется; полный upstream-сценарий запланирован.",
+      "features.integrationTitle": "Модули и HTTP в памяти",
+      "features.integrationBody":
+        "Статическая загрузка локальных многофайловых исходников, изолированные пространства имён, маршрутизация и синхронные interceptors с разбором и сериализацией HTTP.",
       "benchmarks.kicker": "Проверяемая производительность",
       "benchmarks.title": "Нативный код и JVM — тест за тестом.",
       "benchmarks.lead":
@@ -838,7 +813,7 @@
       "honesty.label": "Экспериментальный по замыслу",
       "honesty.bodyHtml":
         "<strong>Проект пока не заменяет Clojure/JVM.</strong> Java interop, bignums, ленивые последовательности, динамические namespaces и общая система разрешения зависимостей остаются за пределами нативного пути. Локальные многофайловые исходники уже можно загружать статически.",
-      "honesty.status": "Эксперимент · 73f6dd4",
+      "honesty.status": "v0.0.2 · развивается",
       "start.kicker": "Начните за несколько минут",
       "start.title": "От клонирования до нативного бинарного файла.",
       "start.lead":
@@ -860,7 +835,7 @@
       "stats.behaviors": "реализованных поведений",
       "stats.benchmarks": "алгоритмических бенчмарков",
       "stats.jvm": "в runtime бинарного файла",
-      "stats.note": "Snapshot 73f6dd4 · 2026-11-28 · 389 активных, 44 ожидаемых сбоя и 99 ожидающих",
+      "stats.note": "цифры задокументированы в репозитории · версия 0.0.2",
       "cta.title": "Изучайте. Компилируйте. Участвуйте.",
       "cta.body":
         "Код, спецификации, бенчмарки и архитектурные решения открыты. Ознакомьтесь с текущим состоянием и помогите сделать следующий шаг.",
@@ -873,13 +848,6 @@
     },
 
     ch: {
-      "features.pedestalRoadmap": "原始 Pedestal 路线图",
-      "benchmarks.reference": "Native × JVM 参考：73f6dd4 · 2026-11-28 · 规模 25 · 十轮中位数。",
-      "benchmarks.nativeAbTitle": "原生 Cormen：master × 合并分支",
-      "benchmarks.nativeAbMethod": "2026-11-28 · 30 个案例 · 7 组交替配对 · 规模 25 · 420 个样本的校验和一致。",
-      "benchmarks.nativeAbResult": "总量中位数：耗时 23.46 → 22.85 秒；CPU 23.34 → 22.70 秒。各案例 RSS 中位数的中位数：13,860 → 13,866 KiB。耗时/CPU 配对比率：0.9794/0.9793。",
-      "benchmarks.nativeAbConclusion": "95% 区间包含持平：未证实整体性能提升，也未确认案例或章节回退。优化晋升门槛：未通过。",
-      "benchmarks.nativeAbReport": "A/B 报告与原始样本",
       "meta.title": "clojure-native — 原生编译 Clojure，无需 JVM。",
       "meta.description":
         "clojure-native 将有明确文档的 Clojure 子集编译为独立的原生可执行文件，运行时无需 JVM。",
@@ -957,13 +925,15 @@
         "支持高阶函数、固定/多重/可变参数、递归、<code>apply</code> 和 <code>loop/recur</code>。",
       "features.abstractionsTag": "抽象",
       "features.protocolsTitle": "Protocols 与 records",
-      "features.protocolsBody": "支持 <code>defrecord</code>、<code>defprotocol</code>、<code>extend-type</code> 和顶层 <code>extend-protocol</code>，限单一参数数量的方法，并支持 nil 目标。",
+      "features.protocolsBody":
+        "支持 <code>defrecord</code>、<code>defprotocol</code>、<code>extend-type</code> 以及内置类型 dispatch。",
       "features.coreTitle": "已编译的 core",
       "features.coreBody":
-        "包含 30 个函数，例如 <code>map</code>、<code>filter</code>、<code>reduce</code>、<code>range</code>、<code>into</code> 和 <code>comp</code>。",
+        "包含 26 个函数，例如 <code>map</code>、<code>filter</code>、<code>reduce</code>、<code>range</code>、<code>into</code> 和 <code>comp</code>。",
       "features.integrationTag": "原生集成",
-      "features.integrationTitle": "模块与原生 HTTP",
-      "features.integrationBody": "支持 cljn.pedestal.* HTTP 服务器、路由和同步拦截器。原始 service.protocols 命名空间已可编译；完整上游流程仍在计划中。",
+      "features.integrationTitle": "模块与内存 HTTP",
+      "features.integrationBody":
+        "静态加载本地多文件源码，隔离命名空间，并提供路由、同步 interceptors、HTTP 解析与序列化。",
       "benchmarks.kicker": "可验证的性能",
       "benchmarks.title": "原生与 JVM，逐项对比。",
       "benchmarks.lead":
@@ -1003,7 +973,7 @@
       "honesty.label": "有意保持实验性",
       "honesty.bodyHtml":
         "<strong>本项目目前还不能替代 Clojure/JVM。</strong> Java interop、bignums、惰性序列、动态 namespaces 和通用依赖解析仍不在原生路径范围内。本地多文件源码现在可以静态加载。",
-      "honesty.status": "实验中 · 73f6dd4",
+      "honesty.status": "v0.0.2 · 持续演进",
       "start.kicker": "几分钟即可开始",
       "start.title": "从克隆到原生二进制文件。",
       "start.lead": "以 release 模式构建 CLI，将任何兼容示例转换为适用于宿主平台的独立可执行文件。",
@@ -1023,7 +993,7 @@
       "stats.behaviors": "已实现行为",
       "stats.benchmarks": "算法基准测试",
       "stats.jvm": "二进制 runtime 中",
-      "stats.note": "Snapshot 73f6dd4 · 2026-11-28 · 389 个有效案例、44 个预期失败、99 个待实现",
+      "stats.note": "数据记录于仓库 · 版本 0.0.2",
       "cta.title": "探索。编译。贡献。",
       "cta.body": "代码、规范、基准测试和架构决策全部开放。查看当前状态，一起构建下一步。",
       "cta.button": "在 GitHub 上打开",

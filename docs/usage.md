@@ -3,7 +3,7 @@
 [Índice da documentação](README.md) · [Visão geral](overview.md) ·
 [Arquitetura](architecture.md) · [README em português](../README.pt-BR.md)
 
-> Comandos revisados no [`HEAD 73f6dd4`](https://github.com/EwertonDCSilv/clojure-compiler/commit/73f6dd4c485f204a7d9ad18324b5f07787e4d89a).
+> Comandos revisados no [Reader #11](https://github.com/EwertonDCSilv/clojure-compiler/issues/11), based on `446ae3a`.
 > Veja o [snapshot documentado](SNAPSHOT.md).
 
 O repositório se chama `clojure-compiler`; os comandos abaixo usam o binário
@@ -16,6 +16,7 @@ Todos os comandos devem ser executados na raiz do repositório.
 - Rust/Cargo compatible with Cargo.lock (Cranelift requires 1.94; validated here
   with Rust 1.97.1);
 - GNU Make;
+- Python 3.9+ (standard library only) for offline corpus checks in `make test`;
 - compilador C disponível como `cc` ou definido em `CC`;
 - GNU `time` em `/usr/bin/time` para benchmarks;
 - `cargo-llvm-cov` e `llvm-tools-preview` para cobertura;
@@ -58,6 +59,17 @@ make install PREFIX=/usr DESTDIR=/tmp/pacote
 # Diretório final explícito
 make install BINDIR=/opt/clojure-native/bin
 ```
+
+## Source keyword resolution
+
+`read` and `build` resolve `::name` from an explicit `user` default and subsequent
+static top-level `ns` declarations. `::alias/name` uses declared `:as`/`:as-alias`
+bindings; an alias-only declaration does not load a library. Each dependency file
+starts with its own context. Declarations are inspected without evaluation.
+
+The Rust library exposes separate structural, fixed-context and source-file APIs;
+see [the context contract](../specs/READER_CONTEXT_SPEC.md). This does not extend
+the bootstrap interpreter or native runtime `read-string` namespace contract.
 
 ## Rotinas do Makefile
 
@@ -252,3 +264,16 @@ The latest full Native × JVM publication ran `make benchmark-page-refresh` on
 comparisons, all three CSVs, the Pages dataset and 18 regenerated SVGs. Source,
 compiler, input and raw-file hashes live in
 [publication provenance](../benchmarks/results/native-jvm-metadata.json).
+
+## Pinned upstream dependency/blocker checks
+
+```bash
+make pedestal-upstream-check       # offline manifest/source integrity
+make test-pedestal-upstream-audit  # isolated tests, no JVM/cache/network
+make pedestal-upstream-audit       # bounded native read/build versus baseline
+```
+
+Corpus regeneration is an explicit local JVM operation over an already resolved
+basis. [Corpus instructions](../tests/upstream/pedestal/0.8.2-beta-10/README.md)
+describe its exact scope, cache hashes and limitations. It is not a dependency
+resolver or a native application compatibility claim.
