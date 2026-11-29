@@ -1,0 +1,12 @@
+id = "c.clojure_string.ends-with_q"
+level = "C"
+area = "stdlib/clojure-string"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "The compiler-owned clojure.string namespace provides this regex-free function."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/230"
+namespace = "clojure.string"

@@ -16,6 +16,7 @@
 #include "80_core_operations.c"
 #include "85_writers.c"
 #include "90_print.c"
+#include "95_strings.c"
 #include "100_exceptions.c"
 #include "110_multimethods.c"
 #include "120_test_introspection.c"

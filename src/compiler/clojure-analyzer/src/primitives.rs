@@ -132,6 +132,14 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "keyword?" => Prim::KeywordP,
         "symbol?" => Prim::SymbolP,
         "seq?" => Prim::SeqP,
+        // Internal entries of the native clojure.string namespace (issue #230).
+        "__cljn-str-index-of" => Prim::StringOp(StringOp::IndexOf),
+        "__cljn-str-starts-with?" => Prim::StringOp(StringOp::StartsWith),
+        "__cljn-str-ends-with?" => Prim::StringOp(StringOp::EndsWith),
+        "__cljn-str-replace" => Prim::StringOp(StringOp::Replace),
+        "__cljn-str-upper" => Prim::StringOp(StringOp::Upper),
+        "__cljn-str-lower" => Prim::StringOp(StringOp::Lower),
+        "__cljn-str-trim" => Prim::StringOp(StringOp::Trim),
         "symbol" => Prim::Symbol,
         "name" => Prim::Name,
         "namespace" => Prim::Namespace,
@@ -271,6 +279,7 @@ pub(crate) fn prim_value_arity(prim: Prim) -> Option<usize> {
         | Prim::HttpServerRespond
         | Prim::Conj => 2,
         Prim::Assoc | Prim::AssocBang => 3,
+        Prim::StringOp(op) => op.arity(),
         Prim::Str
         | Prim::List
         | Prim::Vector
@@ -348,6 +357,7 @@ pub(crate) fn check_prim_arity(prim: Prim, n: usize, span: Span) -> Result<(), D
         }
         Prim::SymbolP | Prim::SeqP | Prim::Name | Prim::Namespace => n == 1,
         Prim::Symbol => n == 1 || n == 2,
+        Prim::StringOp(op) => n == op.arity(),
         Prim::PathJoin => n == 2,
         Prim::FileName | Prim::Parent => n == 1,
         Prim::Bytes | Prim::BytesToString | Prim::SlurpBytes | Prim::ReadString => n == 1,

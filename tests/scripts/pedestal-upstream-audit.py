@@ -135,7 +135,8 @@ class Integrity(unittest.TestCase):
         self.assertEqual(len(lock["namespaces"]), 90)
         self.assertEqual(baseline["boundaries"], AUDIT.boundaries(lock))
         self.assertEqual(baseline["boundaries"]["clojure.edn"], "native-stdlib")
-        self.assertEqual(baseline["boundaries"]["clojure.string"], "platform")
+        self.assertEqual(baseline["boundaries"]["clojure.string"], "native-stdlib")
+        self.assertEqual(baseline["boundaries"]["clojure.set"], "platform")
         self.assertEqual(baseline["boundaries"]["clojure.core.async"], "external")
 
     def dependency_lock(self, dependency_source):
@@ -157,12 +158,12 @@ class Integrity(unittest.TestCase):
         ]
         self.data["roots"] = ["io.pedestal/demo"]
         self.data["namespaces"] = [
-            {"name": "demo", "artifact": "io.pedestal/demo", "requires": ["demo.dep", "ext.lib", "clojure.string", "clojure.edn"],
+            {"name": "demo", "artifact": "io.pedestal/demo", "requires": ["demo.dep", "ext.lib", "clojure.set", "clojure.edn"],
              "source_sha256": self.digest()},
             {"name": "demo.dep", "artifact": "io.pedestal/demo", "requires": [], "resource": "demo/dep.clj",
              "source_sha256": AUDIT.digest(real)},
             {"name": "ext.lib", "artifact": "other/ext", "requires": [], "source_sha256": "d" * 64},
-            {"name": "clojure.string", "artifact": "org.clojure/clojure", "requires": [], "source_sha256": "e" * 64},
+            {"name": "clojure.set", "artifact": "org.clojure/clojure", "requires": [], "source_sha256": "e" * 64},
             {"name": "clojure.edn", "artifact": "org.clojure/clojure", "requires": [], "source_sha256": "f" * 64},
         ]
         self.data["entries"] = [{"namespace": "demo", "path": "demo.clj", "role": "native-source-candidate"}]
@@ -188,7 +189,7 @@ class Integrity(unittest.TestCase):
         m2 = self.dependency_lock(b"(ns demo.dep)\n")
         lock = AUDIT.pin_sources(self.lock, m2)
         self.assertEqual(AUDIT.boundaries(lock), {
-            "clojure.edn": "native-stdlib", "clojure.string": "platform", "ext.lib": "external",
+            "clojure.edn": "native-stdlib", "clojure.set": "platform", "ext.lib": "external",
         })
 
     def test_build_uses_the_corpus_as_source_root(self):

@@ -16,7 +16,7 @@ CORPUS = ROOT / "tests/upstream/pedestal/0.8.2-beta-10"
 # Artifacts whose sources are pinned beside the entries (all EPL-1.0, as the corpus).
 PINNABLE_PREFIX = "io.pedestal/"
 # Namespaces the native compiler embeds (`builtin_source` in clojure-native-cli/src/project.rs).
-NATIVE_STDLIB = {"clojure.edn"}
+NATIVE_STDLIB = {"clojure.edn", "clojure.string"}
 
 
 def digest(data):

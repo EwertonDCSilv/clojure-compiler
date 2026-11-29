@@ -10,6 +10,8 @@
 use clojure_test_support::update_checksums;
 use std::fs;
 use std::path::{Path, PathBuf};
+#[path = "generate_suite/clojure_string.rs"]
+mod clojure_string;
 #[path = "generate_suite/reader_macros.rs"]
 mod reader_macros;
 
@@ -2072,7 +2074,6 @@ fn level_b_io_followups_cases() -> Vec<Fixture> {
         ("mapv", "mapv"),
         ("every-q", "every?"),
         ("some", "some"),
-        ("comp", "comp"),
         ("identity", "identity"),
         ("second", "second"),
         ("last", "last"),
@@ -2088,44 +2089,8 @@ fn level_b_io_followups_cases() -> Vec<Fixture> {
         (
             "clojure-string",
             "clojure.string",
-            "join",
-            "(clojure.string/join \",\" [\"a\" \"b\"])\n",
-        ),
-        (
-            "clojure-string",
-            "clojure.string",
             "split",
             "(clojure.string/split \"a,b\" \",\")\n",
-        ),
-        (
-            "clojure-string",
-            "clojure.string",
-            "trim",
-            "(clojure.string/trim \" a \")\n",
-        ),
-        (
-            "clojure-string",
-            "clojure.string",
-            "upper-case",
-            "(clojure.string/upper-case \"abc\")\n",
-        ),
-        (
-            "clojure-string",
-            "clojure.string",
-            "lower-case",
-            "(clojure.string/lower-case \"ABC\")\n",
-        ),
-        (
-            "clojure-string",
-            "clojure.string",
-            "replace",
-            "(clojure.string/replace \"aba\" \"a\" \"x\")\n",
-        ),
-        (
-            "clojure-string",
-            "clojure.string",
-            "starts-with?",
-            "(clojure.string/starts-with? \"abc\" \"a\")\n",
         ),
         (
             "clojure-set",
@@ -2670,7 +2635,7 @@ fn level_e_cases() -> Vec<Fixture> {
 }
 
 fn fixtures() -> Vec<Fixture> {
-    let mut cases = reader_macros::append_to(level_a_b_c_core_cases());
+    let mut cases = clojure_string::append_to(reader_macros::append_to(level_a_b_c_core_cases()));
     cases.extend(level_b_stdout_baseline_cases());
     cases.extend(level_b_io_prerequisites_cases());
 

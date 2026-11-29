@@ -32,6 +32,7 @@ mod ir_adapter;
 mod options;
 mod runtime_abi;
 mod stats;
+mod strings;
 mod symbols;
 mod value;
 
@@ -81,6 +82,7 @@ embed_runtime_modules!(
     ("core-operations", "../runtime/80_core_operations.c"),
     ("writers", "../runtime/85_writers.c"),
     ("print", "../runtime/90_print.c"),
+    ("strings", "../runtime/95_strings.c"),
     ("exceptions", "../runtime/100_exceptions.c"),
     ("multimethods", "../runtime/110_multimethods.c"),
     ("test-introspection", "../runtime/120_test_introspection.c"),
@@ -2942,6 +2944,7 @@ impl<'a> FnGen<'a> {
             Prim::IntP => self.una(self.rt.intp, args),
             Prim::KeywordP => self.una(self.rt.keywordp, args),
             Prim::SeqP => self.una(self.rt.seqp, args),
+            Prim::StringOp(op) => self.gen_string_prim(op, args),
             Prim::SymbolP | Prim::Symbol | Prim::Name | Prim::Namespace => {
                 self.gen_symbol_prim(prim, args)
             }

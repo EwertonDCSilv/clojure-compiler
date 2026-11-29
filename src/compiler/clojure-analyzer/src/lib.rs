@@ -31,7 +31,9 @@ mod primitives;
 mod quote;
 mod top_level;
 
-pub use ast::{Ast, Callee, Dispatch, FnMethod, Function, MethodOptimization, Prim, Program};
+pub use ast::{
+    Ast, Callee, Dispatch, FnMethod, Function, MethodOptimization, Prim, Program, StringOp,
+};
 pub use top_level::analyze;
 
 #[cfg(test)]

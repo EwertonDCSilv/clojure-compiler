@@ -3,7 +3,16 @@
 [Documentation index](README.md) · [Overview](overview.md) ·
 [Benchmark catalog](../benchmarks/README.md)
 
-## Current language slice — issue #226
+## Current library slice — issue #230
+
+On **2026-11-29**, `feature/230-native-clojure-string` is stacked on #226
+(`25f67bf`). A compiler-owned `clojure.string` provides the regex-free subset the
+corpus calls, over the runtime fragment `95_strings.c`; no pinned Pedestal source
+stops at `clojure.string` any more, and `clojure.java.io` (#232) is the next main
+blocker. Full conformance passes **495 active, 39 expected failures, 86 pending**
+(620 total). Cormen shows no reproducible change (15-pair chapter repeat 1.0041).
+
+## Previous language slice — issue #226
 
 On **2026-11-29**, `feature/226-conditional-threading-macros` is stacked on #225
 (`6ec1095`). `when-let`, `if-let`, `when-some`, `if-some`, `cond->`, `cond->>`,

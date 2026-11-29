@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 614 cases in
-  the A–E matrix and 483 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 620 cases in
+  the A–E matrix and 495 active implemented behaviors (previously 528 and 385).
   Layout, feature copy, translations and the version note are unchanged.
 
 - Add mandatory Rust, Clojure, and C code-quality rules for every AI agent under
@@ -66,6 +66,14 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Provide a compiler-owned native `clojure.string` (issue #230) with the regex-free
+  functions the pinned Pedestal sources need: `join`, `starts-with?`, `ends-with?`,
+  `includes?`, `index-of`, `blank?`, `replace` with string or char arguments,
+  `upper-case`, `lower-case`, `trim`, `triml` and `trimr`, backed by the new runtime
+  fragment `95_strings.c`. Indices are UTF-8 byte offsets (equal to the JVM's for
+  ASCII), case mapping and whitespace cover ASCII only, and `split` still needs a
+  regex engine. Six pending `clojure.string` inventory cases become active.
 
 - Expand `when-let`, `if-let`, `when-some`, `if-some`, `cond->`, `cond->>`, `some->`,
   `some->>`, `condp` (including `:>>` and the "No matching clause" exception) and

@@ -53,7 +53,7 @@ Em 2026-11-28, o workspace já possui um corte vertical funcional:
   redirecionamento cobertos pela matriz executável.
 
 O workspace possui uma suíte Rust bloqueante. A matriz em
-[`tests/conformance/`](../tests/conformance) contains 614 cases: 483 active, 39 expected failures and 92 pending. Os níveis D e E
+[`tests/conformance/`](../tests/conformance) contains 620 cases: 495 active, 39 expected failures and 86 pending. Os níveis D e E
 agora combinam recortes executáveis com lacunas `xfail` e projetos `pending`. O gate de
 cobertura exige 82% globais para linhas, funções e regiões, além de 30% de linhas por
 arquivo.
