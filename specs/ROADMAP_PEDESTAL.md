@@ -20,14 +20,30 @@ Tracking: [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
 | 1 | Compile unchanged `io.pedestal.service.protocols`; execute its nil extension offline, normally and under GC stress | [#196](https://github.com/EwertonDCSilv/clojure-compiler/issues/196), 8 SP | Merged in [PR #197](https://github.com/EwertonDCSilv/clojure-compiler/pull/197) |
 | 2 | Pin the selected upstream dependency graph, hashes and first-blocker report; accept a superseding ADR before changing P2/P3 compatibility contracts | [#198](https://github.com/EwertonDCSilv/clojure-compiler/issues/198), 8 SP | Corpus/audit implemented; ADR-0019 proposed for review |
 | 3 | Read required syntax with source spans and JVM differential evidence | #74 → #70 → #10/#11; #13 | #74/#70/#10/#11/#13 delivered on master; all six selected entries read |
-| 4 | Compile user macros, destructuring and the core functions exercised by the corpus | [#210](https://github.com/EwertonDCSilv/clojure-compiler/issues/210) → [#211](https://github.com/EwertonDCSilv/clojure-compiler/issues/211); [#212](https://github.com/EwertonDCSilv/clojure-compiler/issues/212) → [#213](https://github.com/EwertonDCSilv/clojure-compiler/issues/213); [#214](https://github.com/EwertonDCSilv/clojure-compiler/issues/214); [#215](https://github.com/EwertonDCSilv/clojure-compiler/issues/215) | #210/#211/#218/#212/#213/#214/#215/#224/#225/#226/#230 are on master; #232 in draft PR #241; #242 clj-commons/pretty sources pinned and measured; #231 native `clojure.set` implemented/tested; #243 native `clojure.pprint` subset implemented/tested; #245 macro-parameter destructuring and #246 interpreter `with-meta`/`array-map` and #247 build-wide `gensym` implemented/tested; #227–#229, #244, #256 and #257 registered |
+| 4 | Compile user macros, destructuring and the core functions exercised by the corpus | [#210](https://github.com/EwertonDCSilv/clojure-compiler/issues/210) → [#211](https://github.com/EwertonDCSilv/clojure-compiler/issues/211); [#212](https://github.com/EwertonDCSilv/clojure-compiler/issues/212) → [#213](https://github.com/EwertonDCSilv/clojure-compiler/issues/213); [#214](https://github.com/EwertonDCSilv/clojure-compiler/issues/214); [#215](https://github.com/EwertonDCSilv/clojure-compiler/issues/215) | #210/#211/#218/#212/#213/#214/#215/#224/#225/#226/#230 are on master; #232 in draft PR #241; #242 clj-commons/pretty sources pinned and measured; #231 native `clojure.set` implemented/tested; #243 native `clojure.pprint` subset implemented/tested; #245 macro-parameter destructuring and #246 interpreter `with-meta`/`array-map`, #247 build-wide `gensym` and #257 compiled `not=` implemented/tested; #227–#229, #244, #256 and #258 registered |
 | 5 | Execute original interceptor namespaces with explicit native dependency contracts and differential chain tests | #42/#44/#45/#64; register implementation slices | Planned |
 | 6 | Compile original routing/connector namespaces; connect their protocol to native HTTP using Ring maps and native streams | Register adapter and integration tasks | Planned |
 | 7 | Pass real HTTP 200/404/405/500, timeout/disconnect, restart, shutdown and resource-leak contracts | #66 is delivered; register remaining hardening tasks | Planned |
 | 8 | Add bounded concurrent HTTP without losing GC, cancellation or backpressure guarantees | #58–#65; refine tasks above 8 SP | Planned |
 
-Current slice: #247 on `feature/247-interpreter-gensym`, stacked on #246
-(`49e21db`), 2026-12-04; 637 cases: 516 active, 39 expected failures, 82 pending.
+Current slice: #257 on `feature/257-core-not-equal`, stacked on #247
+(`7d39b25`), 2026-12-04; 638 cases: 517 active, 39 expected failures, 82 pending.
+
+Next slices, in order:
+
+1. [#257](https://github.com/EwertonDCSilv/clojure-compiler/issues/257) — `not=` in
+   the compiled core (current slice).
+2. [#256](https://github.com/EwertonDCSilv/clojure-compiler/issues/256) — `dissoc`,
+   `*ns*` and `ns-name` in the build-time interpreter, for `io.pedestal.log` macros.
+3. Epic [#248](https://github.com/EwertonDCSilv/clojure-compiler/issues/248) — basic
+   JDK classes implemented natively, starting with its host-class ADR and then
+   `String`/`StringBuilder`, the first gap of 18 audited sources.
+4. Remaining registered language tasks as the audit reaches them: #244 (`:refer`),
+   #258 (multi-collection `map`), #227–#229, #216, #233.
+
+Executing third-party Java code (slf4j, OpenTelemetry, HTTP-Kit) is not on this
+path: Pedestal reaches it through protocols with native providers (ADR-0019); the
+opt-in bridge is proposed separately in ADR-0020 (#249, epic #206).
 
 ## Corpus and audit delivery (#198)
 
@@ -269,6 +285,7 @@ pinned native-source namespaces call (34 of them are absent natively):
 | [#247](https://github.com/EwertonDCSilv/clojure-compiler/issues/247) | `gensym` unique across the build-time interpreters of one build | 2 |
 | [#256](https://github.com/EwertonDCSilv/clojure-compiler/issues/256) | `dissoc`, `*ns*` and `ns-name` in the build-time macro interpreter | 2 |
 | [#257](https://github.com/EwertonDCSilv/clojure-compiler/issues/257) | `not=` in the compiled core | 1 |
+| [#258](https://github.com/EwertonDCSilv/clojure-compiler/issues/258) | `map`/`mapv` over several collections in the compiled core | 3 |
 | [#232](https://github.com/EwertonDCSilv/clojure-compiler/issues/232) | `clojure.java.io` on `cljn.io` | 5 |
 | [#223](https://github.com/EwertonDCSilv/clojure-compiler/issues/223) | Bug: keyword text never released | 2 |
 | [#233](https://github.com/EwertonDCSilv/clojure-compiler/issues/233) | Bug: variadic primitives as values have arity 2 | 3 |
@@ -481,6 +498,19 @@ pinned native-source namespaces call (34 of them are absent natively):
 - Full conformance: 516 active pass, 39 expected failures, 82 pending (637 total).
   All 98 benchmark objects and the embedded runtime are byte-identical to the
   `49e21db` control.
+
+## Compiled not= (#257)
+
+- `not=` is a compiled-core function with the JVM arities; a three-argument call
+  compares adjacent pairs and stops at the first unequal one.
+- Red: the new level-C case failed with `função não resolvida: not=`.
+- Found while testing: `map` over several collections is rejected with E0103
+  (#258).
+- Full conformance: 517 active pass, 39 expected failures, 82 pending (638 total).
+  A new compiled-core function enters every program, so all 98 benchmark objects
+  differ from the `7d39b25` control. Cormen A/B (7 pairs, scale 25): aggregate wall
+  1.0133 (95% CI 0.9815–1.0599). Chapter 04 (1.0301, CI 1.0078–1.0818) did not
+  reproduce with 15 pairs (0.9865, CI 0.9771–1.0136) against an A/A of 1.0076: noise.
 
 ## Tasks to register before their implementation
 

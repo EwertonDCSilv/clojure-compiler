@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 637 cases in
-  the A–E matrix and 516 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 638 cases in
+  the A–E matrix and 517 active implemented behaviors (previously 528 and 385).
   Layout, feature copy, translations and the version note are unchanged.
 
 - Add mandatory Rust, Clojure, and C code-quality rules for every AI agent under
@@ -66,6 +66,10 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Provide `not=` in the compiled core (issue #257) with the JVM arities: one
+  argument is false, two negate `=`, and more compare adjacent pairs until the
+  first unequal one. The pinned Pedestal corpus uses it 16 times.
 
 - Provide `gensym` to build-time user macros (issue #247), returning `G__N` or
   `prefixN` symbols as on the JVM. Every namespace interpreter of one build draws

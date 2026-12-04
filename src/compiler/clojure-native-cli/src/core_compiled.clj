@@ -144,6 +144,20 @@
     (let [r (pred (first coll))]
       (if r r (some pred (rest coll))))))
 
+(defn not=
+  "Returns true when the arguments are not all equal: the negation of `=`.
+
+  Accepts one or more arguments of any type; `(not= x)` is false, as on the JVM.
+  Comparison is eager and stops at the first unequal adjacent pair."
+  ([_] false)
+  ([x y] (not (= x y)))
+  ([x y & more]
+   (loop [a x b y others more]
+     (cond
+       (not (= a b)) true
+       (empty? others) false
+       :else (recur b (first others) (rest others))))))
+
 (defn comp
   "Returns the composition of `fs`, applied right to left.
 

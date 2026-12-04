@@ -39,7 +39,7 @@
     "ring.util.response": "external",
     "ring.util.time": "external"
   },
-  "compiler_sha256": "26e9502507d8a006be61c959d5db2544b41d80d0cc1e1d1d70b4853d03cce69f",
+  "compiler_sha256": "d1c1becdd8b0e2850b3410a6c71a52f21ac0e113468de20288bf0e4455da872f",
   "observations": [
     {
       "namespace": "io.pedestal.service.protocols",
@@ -967,5 +967,5 @@
     }
   ],
   "scope": "unchanged pinned sources built with the corpus as source root; no JAR loading or execution",
-  "source_commit": "49e21dbcdbaa3a5cedf5bae74235fbd95c8812e1"
+  "source_commit": "7d39b25184af6bf28fd98ae375b6960d55bf7da5"
 }

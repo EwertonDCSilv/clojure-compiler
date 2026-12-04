@@ -1597,6 +1597,9 @@ f000ed1d1ff066203a70215ad62c22c2706c3f730369193e553c9c97b8463b89  level-c-stdlib
 0bfaa8119f91eb6186860d93e6c0287fefd0dfdaa1b9a89bf5b3743742a84230  level-c-stdlib/clojure-core/neg-q/case.toml
 0a8019968309e6c1409d5115b06368202c6f9af7b98e57d963ff611f6d4cbacc  level-c-stdlib/clojure-core/neg-q/expected.stdout
 9bb71d35797bafa24aff8ee13271636fbe27531fcd9ff4e28aa45237aae03096  level-c-stdlib/clojure-core/neg-q/input.clj
+3520af048e03e197b29b723953586bebb2118caf5ba62e9d2b0453e213427744  level-c-stdlib/clojure-core/not-eq/case.toml
+379fa7320e18374232323e61f98221e573f1e55c0e673a961d76b9cba6e5e9e3  level-c-stdlib/clojure-core/not-eq/expected.stdout
+ffddb6a848bfc3fd9fff8b94804dfae13c63dcd6ec3117320af41dea43304662  level-c-stdlib/clojure-core/not-eq/input.clj
 99ba39aed7a100cffabbebe2883eda3ac8982b069a298b4c1b93c00406681bbe  level-c-stdlib/clojure-core/odd-q-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/odd-q-invalid-arity/expected.stderr
 7f31f4fc9cca43b8c27a92ffa46b8babe246a0a4ecc4b86f80dcd0b83b7e0548  level-c-stdlib/clojure-core/odd-q-invalid-arity/input.clj
