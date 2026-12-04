@@ -294,6 +294,15 @@ pub(crate) fn install(it: &mut Interp) {
         Ok(a[0].clone())
     });
     install_fn(it, "meta", |a| one(a).map(|_| Value::Nil));
+    // `*ns*` is a symbol in this interpreter, so `ns-name` returns it unchanged.
+    install_fn(it, "ns-name", |a| match one(a)? {
+        Value::Symbol(n) => Ok(Value::Symbol(n.clone())),
+        other => Err(format!(
+            "ns-name: esperava namespace, recebeu {}",
+            other.type_name()
+        )),
+    });
+    install_fn(it, "dissoc", dissoc);
     let counter = it.gensym.clone();
     install_fn(it, "gensym", move |a| crate::gensym::gensym(&counter, a));
 
@@ -628,6 +637,27 @@ pub(crate) fn get(coll: &Value, key: &Value) -> Value {
             }
         }
         _ => Value::Nil,
+    }
+}
+
+/// `(dissoc m & ks)`: `m` without the keys `ks`; nil stays nil.
+fn dissoc(a: &[Value]) -> Result<Value, String> {
+    let Some((map, keys)) = a.split_first() else {
+        return Err("dissoc requer ao menos o mapa".into());
+    };
+    match map {
+        Value::Nil => Ok(Value::Nil),
+        Value::Map(pairs) => Ok(Value::Map(Rc::new(
+            pairs
+                .iter()
+                .filter(|(k, _)| !keys.contains(k))
+                .cloned()
+                .collect(),
+        ))),
+        other => Err(format!(
+            "dissoc: esperava mapa, recebeu {}",
+            other.type_name()
+        )),
     }
 }
 

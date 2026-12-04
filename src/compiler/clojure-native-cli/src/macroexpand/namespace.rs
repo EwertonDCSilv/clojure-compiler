@@ -63,17 +63,24 @@ impl NamespaceMacros {
         self.private.contains(name)
     }
 
-    /// Calls the macro `name` with `&form`, `&env` and argument values.
+    /// Calls the macro `name` with `&form`, `&env` and argument values while
+    /// `*ns*` names `caller`, the namespace being compiled, as on the JVM.
     ///
     /// # Errors
     ///
     /// Returns the interpreter's message for a missing macro or a failing call.
-    pub(super) fn invoke(&mut self, name: &str, args: Vec<Value>) -> Result<Value, String> {
+    pub(super) fn invoke(
+        &mut self,
+        name: &str,
+        caller: &str,
+        args: Vec<Value>,
+    ) -> Result<Value, String> {
         let function = self
             .macros
             .get(name)
             .cloned()
             .ok_or_else(|| format!("macro {name} não definida"))?;
+        self.interp.set_namespace(caller);
         self.interp
             .invoke_pub(&function, args)
             .map_err(|error| error.msg)

@@ -111,7 +111,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 
 | Recurso | MVP | Depois | Fora | Observações |
 | --- | :-: | :-: | :-: | --- |
-| `defmacro` | ✅ | | | executadas em build-time pelo interpretador (ADR-0004); same-namespace macros delivered in #212; vector, map and keyword-argument (`& {:keys [...]}`) destructuring of macro parameters and of `let` in macro bodies delivered in #245; `with-meta`/`array-map` for syntax-quote type hints in #246 (interpreter values carry no metadata: `meta` returns nil); `gensym` with one counter shared by the build's namespace interpreters in #247 |
+| `defmacro` | ✅ | | | executadas em build-time pelo interpretador (ADR-0004); same-namespace macros delivered in #212; vector, map and keyword-argument (`& {:keys [...]}`) destructuring of macro parameters and of `let` in macro bodies delivered in #245; `with-meta`/`array-map` for syntax-quote type hints in #246 (interpreter values carry no metadata: `meta` returns nil); `gensym` with one counter shared by the build's namespace interpreters in #247; `*ns*` (the namespace being compiled, as a symbol), `ns-name` and `dissoc` in #256 |
 | Expansão de macros | ✅ | | | |
 | `macroexpand` / `-1` / `macroexpand-all` | ✅ | | `-all` em `clojure.walk` | |
 | Syntax-quote / gensym (`x#`) | ✅ | | | |

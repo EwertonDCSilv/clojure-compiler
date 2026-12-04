@@ -1,0 +1,11 @@
+id = "b.macros.ns_during_expansion"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "While a build-time macro expands, *ns* names the namespace being compiled (not the macro's), ns-name and str read it, and dissoc works on expansion-time maps."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/256"

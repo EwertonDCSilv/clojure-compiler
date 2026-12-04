@@ -15,6 +15,7 @@ use std::rc::Rc;
 
 mod destructure;
 mod gensym;
+mod namespace;
 mod primitives;
 mod to_form;
 pub use gensym::GensymCounter;
@@ -97,7 +98,7 @@ impl Interp {
     }
 
     /// Creates an interpreter whose generated names come from `counter`.
-    fn with_gensym(counter: GensymCounter) -> Interp {
+    pub(crate) fn with_gensym(counter: GensymCounter) -> Interp {
         let mut it = Interp {
             globals: HashMap::new(),
             macros: [
@@ -111,6 +112,7 @@ impl Interp {
             gensym: counter,
         };
         primitives::install(&mut it);
+        it.set_namespace("user");
         it
     }
 
@@ -132,21 +134,6 @@ impl Interp {
     /// the embedded core.
     pub fn with_core() -> Result<Interp, String> {
         Interp::with_core_and_gensym(GensymCounter::default())
-    }
-
-    /// Creates an interpreter with the bootstrap core whose `gensym` and internal
-    /// expansions draw numbers from `counter`.
-    ///
-    /// Interpreters of one build share a counter so that generated names never
-    /// repeat across them.
-    ///
-    /// # Errors
-    ///
-    /// Returns the user-facing message from a failure in the embedded core.
-    pub fn with_core_and_gensym(counter: GensymCounter) -> Result<Interp, String> {
-        let mut it = Interp::with_gensym(counter);
-        it.eval_source("core.clj", CORE_CLJ).map_err(|e| e.msg)?;
-        Ok(it)
     }
 
     /// Defines or replaces one global value.
@@ -504,7 +491,8 @@ impl Interp {
 
     fn sf_ns(&mut self, args: &[SForm]) -> E {
         if let Some(Form::Symbol(n)) = args.first().map(|f| f.node.strip_meta()) {
-            self.current_ns = n.name.clone();
+            let ns = n.name.clone();
+            self.set_namespace(&ns);
         }
         Ok(Value::Nil)
     }

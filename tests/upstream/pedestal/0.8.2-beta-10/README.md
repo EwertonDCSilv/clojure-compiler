@@ -54,12 +54,11 @@ Four pinned sources build: `io.pedestal.service.protocols`,
 pinned (#242), no build stops at a missing `clj-commons.*` namespace, and with the
 native `clojure.pprint` (#243) none stops there either; macro parameters destructure
 since #245, and syntax-quote type hints expand since #246. The 40 build gaps are
-Java interop `(StringBuilder.)` (18, in the four
+Java interop `(StringBuilder.)` (19, in the four
 `clj-commons.*` sources and the Pedestal sources that reach them), the external
 `clojure.core.async.impl.protocols` (13), the external `cognitect.transit` (4),
-`clojure.walk` (2), `clojure.core.async` (1), unresolved `re-matches` (1), and
-`dissoc` that the build-time interpreter lacks in the `io.pedestal.log/debug`
-expansion (1). These are first observed gaps,
+`clojure.walk` (2), `clojure.core.async` (1) and unresolved `re-matches` (1). No
+source stops in the build-time macro interpreter since #256. These are first observed gaps,
 not successful compilation or server execution. Crashes/timeouts fail the tool.
 Investigate changed outcomes before reviewing a baseline update. The audit does not
 load dependencies from JARs or execute the upstream server.

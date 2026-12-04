@@ -597,6 +597,10 @@ d97271282481d2d65e5185e7fe349e7d2deb749c173a2cfc8797d713faef7be4  level-b-semant
 1829030c62765d07f29fd2203026bebfe1919fc96bd0985e58f66ed5d71f7981  level-b-semantics/macros/local-macros/case.toml
 6aa45427c2ae9cd56d5944ad50e2a19fa3d3cab94578df6babdf5dd4dabf5a3a  level-b-semantics/macros/local-macros/expected.stdout
 5d41d6632a297fc889d9d63e4e16daa514ed5ef4afb31a71950a4bdf5891b40e  level-b-semantics/macros/local-macros/input.clj
+6bcad38fca48019eedadf7a9ab229bd22291e022bef63a371a07345b0f88fd5d  level-b-semantics/macros/ns-during-expansion/case.toml
+27df47a6d7c2180a5e97b4883e28b2dd30016eabf4745d707229ba81859a805c  level-b-semantics/macros/ns-during-expansion/expected.stdout
+fa47559aefa1b2c921661a9817a1d152fcc6943f9f8cacae97f963854b953bbf  level-b-semantics/macros/ns-during-expansion/input.clj
+10d96c076869d34ad2e9f1057a0b375587b61a8be72af5de2c589a00340ca194  level-b-semantics/macros/ns-during-expansion/lib/tagger.clj
 78766e558e9e46d3816c9eb5bb6b9f1387d8fa56068bf946a57c4be9cc4ea700  level-b-semantics/macros/private-macro-error/case.toml
 b4c919f49c8f5ad8a66809d8616fc939282abba7a4a6887006912b29e9051589  level-b-semantics/macros/private-macro-error/expected.stderr
 fc16f29fb1de113d9d86d3f2d3834fbdd5be8b428e45ff2afed0b21bca04347e  level-b-semantics/macros/private-macro-error/input.clj

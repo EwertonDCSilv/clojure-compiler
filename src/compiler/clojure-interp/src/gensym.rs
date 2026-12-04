@@ -7,6 +7,7 @@
 //! and let one macro's local capture another's. Numbering restarts with each
 //! counter, so a build's expansion is deterministic.
 
+use crate::{Interp, CORE_CLJ};
 use clojure_syntax::Name;
 use clojure_value::{print_str, Value};
 use std::cell::Cell;
@@ -26,6 +27,25 @@ impl GensymCounter {
         let next = self.0.get() + 1;
         self.0.set(next);
         next
+    }
+}
+
+impl Interp {
+    /// Creates an interpreter with the bootstrap core whose `gensym` and internal
+    /// expansions draw numbers from `counter`.
+    ///
+    /// Interpreters of one build share a counter so that generated names never
+    /// repeat across them.
+    ///
+    /// # Errors
+    ///
+    /// Returns the user-facing message from a failure in the embedded core.
+    pub fn with_core_and_gensym(counter: GensymCounter) -> Result<Interp, String> {
+        let mut it = Interp::with_gensym(counter);
+        it.eval_source("core.clj", CORE_CLJ).map_err(|e| e.msg)?;
+        // The core declares `clojure.core`; user code starts in `user`.
+        it.set_namespace("user");
+        Ok(it)
     }
 }
 

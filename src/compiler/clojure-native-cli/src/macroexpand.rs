@@ -329,7 +329,7 @@ impl GroupExpander<'_> {
         }
         .ok_or_else(|| unavailable(format!("macro {name} sem namespace")))?;
         let value = macros
-            .invoke(name, args)
+            .invoke(name, &self.namespace, args)
             .map_err(|message| expansion_failure(call, name, &message, macros))?;
         value_to_form(&value, call.span).map_err(|message| {
             Diagnostic::error(

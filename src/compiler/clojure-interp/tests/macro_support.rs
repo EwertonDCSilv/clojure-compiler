@@ -121,3 +121,23 @@ fn interpreters_sharing_a_gensym_counter_never_repeat_a_name() {
     let d = pr_str(&fourth.eval_source("t.clj", "(gensym \"v\")").unwrap());
     assert_eq!(c, d);
 }
+
+#[test]
+fn dissoc_removes_keys_from_maps_and_keeps_nil() {
+    assert_eq!(eval("(dissoc {:a 1 :b 2} :a)"), "{:b 2}");
+    assert_eq!(eval("(dissoc {:a 1 :b 2 :c 3} :a :c)"), "{:b 2}");
+    assert_eq!(eval("(dissoc nil :a)"), "nil");
+    assert_eq!(eval("(dissoc {:a 1})"), "{:a 1}");
+}
+
+#[test]
+fn star_ns_names_the_current_or_assigned_namespace() {
+    assert_eq!(eval("(name (ns-name *ns*))"), "\"user\"");
+    assert_eq!(eval("(ns my.app) (str *ns*)"), "\"my.app\"");
+    let mut interpreter = Interp::with_core().expect("core");
+    interpreter.set_namespace("caller.ns");
+    let value = interpreter
+        .eval_source("t.clj", "(name (ns-name *ns*))")
+        .unwrap();
+    assert_eq!(pr_str(&value), "\"caller.ns\"");
+}

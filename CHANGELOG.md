@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 638 cases in
-  the A–E matrix and 517 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 639 cases in
+  the A–E matrix and 518 active implemented behaviors (previously 528 and 385).
   Layout, feature copy, translations and the version note are unchanged.
 
 - Add mandatory Rust, Clojure, and C code-quality rules for every AI agent under
@@ -66,6 +66,13 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Provide `*ns*`, `ns-name` and `dissoc` to build-time user macros (issue #256).
+  While a macro expands, `*ns*` names the namespace being compiled, as on the JVM,
+  so `io.pedestal.log` macros name their logger after the caller; it is the
+  namespace's symbol rather than a namespace object. User code in the interpreter
+  now starts in `user` instead of `clojure.core`. With this, no pinned Pedestal
+  source stops in the build-time macro interpreter.
 
 - Provide `not=` in the compiled core (issue #257) with the JVM arities: one
   argument is false, two negate `=`, and more compare adjacent pairs until the

@@ -2,7 +2,7 @@
 
 Tracking: [#198](https://github.com/EwertonDCSilv/clojure-compiler/issues/198),
 [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
-Native audit: issue #257 on base `7d39b25`, 2026-12-04; the baseline records the compiler hash.
+Native audit: issue #256 on base `57310c2`, 2026-12-04; the baseline records the compiler hash.
 
 ## Locked scope
 
@@ -54,11 +54,12 @@ All six entries pass reading. All 44 pinned sources, including the four
 `org.clj-commons/pretty` 3.8.0 namespaces pinned with their Apache-2.0 license
 (#242), are audited with the corpus as `--source-path`; four build. With the native
 `clojure.pprint` subset (#243), destructured macro parameters (#245) and
-`with-meta`/`array-map` in the macro interpreter (#246), the first
-gaps are Java interop `(StringBuilder.)` (18), the external
+`with-meta`/`array-map`, `gensym`, `*ns*` and `dissoc` in the macro interpreter
+(#246, #247, #256), the first
+gaps are Java interop `(StringBuilder.)` (19), the external
 `clojure.core.async.impl.protocols` (13), the external `cognitect.transit` (4),
-`clojure.walk` (2), `clojure.core.async` (1), `re-matches` (1), and `dissoc` in
-the expansion of `io.pedestal.log/debug` (1, #256; `gensym` delivered in #247). The namespace bridge does not implement resource/classloader
+`clojure.walk` (2), `clojure.core.async` (1), and `re-matches` (1). Since #247 and
+#256 no source stops in the build-time macro interpreter. The namespace bridge does not implement resource/classloader
 lookup; later source and JVM boundaries remain visible.
 
 ## Dependency boundaries after the reader
