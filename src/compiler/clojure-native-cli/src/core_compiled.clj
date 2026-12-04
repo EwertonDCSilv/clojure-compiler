@@ -124,6 +124,39 @@
   [f coll]
   (persistent! (reduce (fn [acc x] (conj! acc (f x))) (transient []) coll)))
 
+(defn subvec
+  "Returns the items of vector `v` from `start` (inclusive) to `end` (exclusive,
+  default `(count v)`) as a new vector.
+
+  Eager: the range is copied, where the JVM shares structure with `v`. Throws an
+  `ex-info` with `:kind :index-out-of-bounds` unless 0 <= start <= end <= count,
+  where the JVM throws IndexOutOfBoundsException."
+  ([v start] (subvec v start (count v)))
+  ([v start end]
+   (when (or (< start 0) (< end start) (< (count v) end))
+     (throw (ex-info "subvec: índices fora dos limites"
+                     {:kind :index-out-of-bounds :start start :end end})))
+   (loop [i start acc (transient [])]
+     (if (< i end)
+       (recur (inc i) (conj! acc (nth v i)))
+       (persistent! acc)))))
+
+(defn- indexed-pairs
+  "Returns a vector of `[index item]` pairs for the items of `coll`, from 0."
+  [coll]
+  (loop [i 0 items coll acc (transient [])]
+    (if (empty? items)
+      (persistent! acc)
+      (recur (inc i) (rest items) (conj! acc [i (first items)])))))
+
+(defn map-indexed
+  "Returns a seq of `(f index item)` for the items of `coll`, with indices from 0.
+
+  Eager, like the native `map` (the JVM's is lazy); nil or an empty collection
+  yields an empty seq. Only the two-argument arity is provided (no transducer)."
+  [f coll]
+  (map (fn [pair] (f (nth pair 0) (nth pair 1))) (indexed-pairs coll)))
+
 (defn every?
   "Returns true when `pred` is truthy for every item in `coll`.
 
@@ -143,6 +176,11 @@
     nil
     (let [r (pred (first coll))]
       (if r r (some pred (rest coll))))))
+
+(defn some?
+  "Returns true when `x` is not nil; `false` is a value, so `(some? false)` is true."
+  [x]
+  (not (nil? x)))
 
 (defn not=
   "Returns true when the arguments are not all equal: the negation of `=`.

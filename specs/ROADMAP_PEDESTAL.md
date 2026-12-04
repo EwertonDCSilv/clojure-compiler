@@ -20,14 +20,15 @@ Tracking: [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
 | 1 | Compile unchanged `io.pedestal.service.protocols`; execute its nil extension offline, normally and under GC stress | [#196](https://github.com/EwertonDCSilv/clojure-compiler/issues/196), 8 SP | Merged in [PR #197](https://github.com/EwertonDCSilv/clojure-compiler/pull/197) |
 | 2 | Pin the selected upstream dependency graph, hashes and first-blocker report; accept a superseding ADR before changing P2/P3 compatibility contracts | [#198](https://github.com/EwertonDCSilv/clojure-compiler/issues/198), 8 SP | Corpus/audit implemented; ADR-0019 proposed for review |
 | 3 | Read required syntax with source spans and JVM differential evidence | #74 → #70 → #10/#11; #13 | #74/#70/#10/#11/#13 delivered on master; all six selected entries read |
-| 4 | Compile user macros, destructuring and the core functions exercised by the corpus | [#210](https://github.com/EwertonDCSilv/clojure-compiler/issues/210) → [#211](https://github.com/EwertonDCSilv/clojure-compiler/issues/211); [#212](https://github.com/EwertonDCSilv/clojure-compiler/issues/212) → [#213](https://github.com/EwertonDCSilv/clojure-compiler/issues/213); [#214](https://github.com/EwertonDCSilv/clojure-compiler/issues/214); [#215](https://github.com/EwertonDCSilv/clojure-compiler/issues/215) | #210/#211/#218/#212/#213/#214/#215/#224/#225/#226/#230 are on master; #232 in draft PR #241; #242 clj-commons/pretty sources pinned and measured; #231 native `clojure.set` implemented/tested; #243 native `clojure.pprint` subset implemented/tested; #245 macro-parameter destructuring and #246 interpreter `with-meta`/`array-map`, #247 build-wide `gensym`, #257 compiled `not=` and #256 interpreter `*ns*`/`dissoc` implemented/tested; #227–#229, #244 and #258 registered |
+| 4 | Compile user macros, destructuring and the core functions exercised by the corpus | [#210](https://github.com/EwertonDCSilv/clojure-compiler/issues/210) → [#211](https://github.com/EwertonDCSilv/clojure-compiler/issues/211); [#212](https://github.com/EwertonDCSilv/clojure-compiler/issues/212) → [#213](https://github.com/EwertonDCSilv/clojure-compiler/issues/213); [#214](https://github.com/EwertonDCSilv/clojure-compiler/issues/214); [#215](https://github.com/EwertonDCSilv/clojure-compiler/issues/215) | #210/#211/#218/#212/#213/#214/#215/#224/#225/#226/#230 are on master; #232 in draft PR #241; #242 clj-commons/pretty sources pinned and measured; #231 native `clojure.set` implemented/tested; #243 native `clojure.pprint` subset implemented/tested; #245 macro-parameter destructuring and #246 interpreter `with-meta`/`array-map`, #247 build-wide `gensym`, #257 compiled `not=`, #256 interpreter `*ns*`/`dissoc` and #261 `some?`/`subvec`/`map-indexed` implemented/tested; #227–#229, #244, #258, #262, #263, #265 and #266 registered |
 | 5 | Execute original interceptor namespaces with explicit native dependency contracts and differential chain tests | #42/#44/#45/#64; register implementation slices | Planned |
 | 6 | Compile original routing/connector namespaces; connect their protocol to native HTTP using Ring maps and native streams | Register adapter and integration tasks | Planned |
 | 7 | Pass real HTTP 200/404/405/500, timeout/disconnect, restart, shutdown and resource-leak contracts | #66 is delivered; register remaining hardening tasks | Planned |
 | 8 | Add bounded concurrent HTTP without losing GC, cancellation or backpressure guarantees | #58–#65; refine tasks above 8 SP | Planned |
 
-Current slice: #256 on `feature/256-interpreter-ns-dissoc`, stacked on #257
-(`57310c2`), 2026-12-04; 639 cases: 518 active, 39 expected failures, 82 pending.
+Current slice: #261 on `feature/261-core-some-subvec-map-indexed`, stacked on #256
+(`0e2a49e`, PR #260), 2026-12-04; 642 cases: 521 active, 39 expected failures, 82
+pending.
 
 Next slices, in order:
 
@@ -35,7 +36,16 @@ Next slices, in order:
    the compiled core (delivered).
 2. [#256](https://github.com/EwertonDCSilv/clojure-compiler/issues/256) — `dissoc`,
    `*ns*` and `ns-name` in the build-time interpreter, for `io.pedestal.log` macros
-   (current slice).
+   (delivered).
+2a. Language gaps found behind the first gaps, simplest first:
+   [#261](https://github.com/EwertonDCSilv/clojure-compiler/issues/261) `some?`/`subvec`/`map-indexed`
+   (current slice), [#262](https://github.com/EwertonDCSilv/clojure-compiler/issues/262)
+   `clojure.walk`, [#244](https://github.com/EwertonDCSilv/clojure-compiler/issues/244)
+   `:refer` (36 diagnostics), [#263](https://github.com/EwertonDCSilv/clojure-compiler/issues/263)
+   full language-gap inventory and the step-4 exit criterion, then
+   [#265](https://github.com/EwertonDCSilv/clojure-compiler/issues/265) `reduced`,
+   [#266](https://github.com/EwertonDCSilv/clojure-compiler/issues/266) `find-ns`,
+   #229 `keyword` and #233 (`vector` as a value).
 3. Epic [#248](https://github.com/EwertonDCSilv/clojure-compiler/issues/248) — basic
    JDK classes implemented natively, starting with its host-class ADR and then
    `String`/`StringBuilder`, the first gap of 19 audited sources; `subvec` and
@@ -288,6 +298,11 @@ pinned native-source namespaces call (34 of them are absent natively):
 | [#256](https://github.com/EwertonDCSilv/clojure-compiler/issues/256) | `dissoc`, `*ns*` and `ns-name` in the build-time macro interpreter | 2 |
 | [#257](https://github.com/EwertonDCSilv/clojure-compiler/issues/257) | `not=` in the compiled core | 1 |
 | [#258](https://github.com/EwertonDCSilv/clojure-compiler/issues/258) | `map`/`mapv` over several collections in the compiled core | 3 |
+| [#261](https://github.com/EwertonDCSilv/clojure-compiler/issues/261) | `some?`, `subvec`, `map-indexed` in the compiled core | 2 |
+| [#262](https://github.com/EwertonDCSilv/clojure-compiler/issues/262) | Native `clojure.walk` | 3 |
+| [#263](https://github.com/EwertonDCSilv/clojure-compiler/issues/263) | Full language-gap inventory of the corpus; step-4 exit criterion | 5 |
+| [#265](https://github.com/EwertonDCSilv/clojure-compiler/issues/265) | `reduced` and early termination of `reduce` | 3 |
+| [#266](https://github.com/EwertonDCSilv/clojure-compiler/issues/266) | `find-ns` for program namespaces | 2 |
 | [#232](https://github.com/EwertonDCSilv/clojure-compiler/issues/232) | `clojure.java.io` on `cljn.io` | 5 |
 | [#223](https://github.com/EwertonDCSilv/clojure-compiler/issues/223) | Bug: keyword text never released | 2 |
 | [#233](https://github.com/EwertonDCSilv/clojure-compiler/issues/233) | Bug: variadic primitives as values have arity 2 | 3 |
@@ -531,6 +546,19 @@ pinned native-source namespaces call (34 of them are absent natively):
 - Full conformance: 518 active pass, 39 expected failures, 82 pending (639 total).
   All 98 benchmark objects and the embedded runtime are byte-identical to the
   `57310c2` control.
+
+## Compiled some?, subvec and map-indexed (#261)
+
+- `some?`, `subvec` (copying, `ex-info` `:index-out-of-bounds` on invalid bounds)
+  and eager `map-indexed` join the compiled core.
+- Red: three new level-C cases failed with `função não resolvida`; the
+  `map-indexed` case uses an explicit `fn` because `vector` as a value is #233,
+  which `clj-commons.format.exceptions` also needs (`(map-indexed vector frames)`).
+- Counting every diagnostic of the corpus (not only the first): `subvec`, `some?`
+  and `map-indexed` disappear; `reduced` (19, #265), `find-ns` (18, #266) and
+  `keyword` (18, #229) become visible behind them. First gaps are unchanged.
+- A new compiled-core function enters every program, so benchmark objects change;
+  the Cormen A/B is skipped by maintainer decision.
 
 ## Tasks to register before their implementation
 

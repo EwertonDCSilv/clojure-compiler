@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 639 cases in
-  the A–E matrix and 518 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 642 cases in
+  the A–E matrix and 521 active implemented behaviors (previously 528 and 385).
   Layout, feature copy, translations and the version note are unchanged.
 
 - Add mandatory Rust, Clojure, and C code-quality rules for every AI agent under
@@ -66,6 +66,11 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Provide `some?`, `subvec` and `map-indexed` in the compiled core (issue #261).
+  `subvec` copies its range into a new vector (the JVM shares structure) and throws
+  an `ex-info` with `:kind :index-out-of-bounds` for invalid bounds; `map-indexed`
+  is eager like the native `map`. Each was missing in 18–19 pinned Pedestal sources.
 
 - Provide `*ns*`, `ns-name` and `dissoc` to build-time user macros (issue #256).
   While a macro expands, `*ns*` names the namespace being compiled, as on the JVM,
