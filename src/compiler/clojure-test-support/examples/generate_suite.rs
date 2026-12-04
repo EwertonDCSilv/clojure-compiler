@@ -18,6 +18,8 @@ mod clojure_pprint;
 mod clojure_set;
 #[path = "generate_suite/clojure_string.rs"]
 mod clojure_string;
+#[path = "generate_suite/clojure_walk.rs"]
+mod clojure_walk;
 #[path = "generate_suite/reader_macros.rs"]
 mod reader_macros;
 
@@ -2101,24 +2103,6 @@ fn level_b_io_followups_cases() -> Vec<Fixture> {
         (
             "clojure-walk",
             "clojure.walk",
-            "walk",
-            "(clojure.walk/walk identity identity [1 2])\n",
-        ),
-        (
-            "clojure-walk",
-            "clojure.walk",
-            "postwalk",
-            "(clojure.walk/postwalk identity {:a 1})\n",
-        ),
-        (
-            "clojure-walk",
-            "clojure.walk",
-            "prewalk",
-            "(clojure.walk/prewalk identity {:a 1})\n",
-        ),
-        (
-            "clojure-walk",
-            "clojure.walk",
             "macroexpand-all",
             "(clojure.walk/macroexpand-all '(when true 1))\n",
         ),
@@ -2617,8 +2601,10 @@ fn level_e_cases() -> Vec<Fixture> {
 }
 
 fn fixtures() -> Vec<Fixture> {
-    let mut cases = clojure_pprint::append_to(clojure_set::append_to(clojure_java_io::append_to(
-        clojure_string::append_to(reader_macros::append_to(level_a_b_c_core_cases())),
+    let mut cases = clojure_walk::append_to(clojure_pprint::append_to(clojure_set::append_to(
+        clojure_java_io::append_to(clojure_string::append_to(reader_macros::append_to(
+            level_a_b_c_core_cases(),
+        ))),
     )));
     cases.extend(level_b_stdout_baseline_cases());
     cases.extend(level_b_io_prerequisites_cases());

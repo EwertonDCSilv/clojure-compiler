@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 642 cases in
-  the A–E matrix and 521 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 643 cases in
+  the A–E matrix and 525 active implemented behaviors (previously 528 and 385).
   Layout, feature copy, translations and the version note are unchanged.
 
 - Add mandatory Rust, Clojure, and C code-quality rules for every AI agent under
@@ -66,6 +66,14 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Provide a compiler-owned native `clojure.walk` (issue #262) with `walk`,
+  `postwalk`, `prewalk`, `postwalk-replace`, `prewalk-replace` and `stringify-keys`
+  over maps, vectors, lists and seqs. Sets and records are leaves and walked maps
+  are rebuilt as hash maps (native code has no `set?`/`record?` yet);
+  `keywordize-keys` waits for `keyword` (#229). Three pending inventory cases become
+  active and one is added; the two audited sources that stopped at `clojure.walk`
+  reach later gaps.
 
 - Provide `some?`, `subvec` and `map-indexed` in the compiled core (issue #261).
   `subvec` copies its range into a new vector (the JVM shares structure) and throws

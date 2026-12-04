@@ -27,6 +27,7 @@ NATIVE_STDLIB = {
     "clojure.java.io",
     "clojure.set",
     "clojure.pprint",
+    "clojure.walk",
 }
 
 

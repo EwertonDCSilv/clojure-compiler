@@ -62,7 +62,7 @@ boundaries and errors; they do not imply complete JVM API parity.
 | `clojure.java.io` | native `as-file` path strings and UTF-8/truncating `writer` over `cljn.io`; existing writers retain identity; options and both `resource` arities explicitly throw `:unsupported` (#232); no Java objects/classpath | active (6) |
 | `clojure.set` | compiler-owned subset (#231): `union`, `intersection`, `difference`, `subset?`, `superset?`, `map-invert`; results of `intersection`/`difference` are unsorted | active (6) |
 | `clojure.pprint` | compiler-owned subset (#243): `pprint` (optional writer), `simple-dispatch`, `write` with `:stream`/`:dispatch`; single-line `pr` output, top-level dispatch only, `:length`/`:level` ignored | active (6) |
-| `clojure.walk` | ainda não carregável | pending |
+| `clojure.walk` | compiler-owned subset (#262): `walk`, `postwalk`, `prewalk`, `postwalk-replace`, `prewalk-replace`, `stringify-keys` over maps, vectors, lists and seqs; sets and records are leaves; `keywordize-keys` waits for `keyword` (#229) | active (4) / pending (`macroexpand-all`) |
 | `clojure.edn` | bundled native `read` / `read-string` subset | active and remaining gaps |
 | `cljn.io` / `cljn.process` | bundled native I/O and process-context slices | active and remaining gaps |
 | `cljn.http.*` / `cljn.pedestal.*` | bundled native HTTP, routing and synchronous service | active and planned expansion |

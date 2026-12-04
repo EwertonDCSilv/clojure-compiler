@@ -143,7 +143,7 @@ class Integrity(unittest.TestCase):
         self.assertEqual(baseline["boundaries"]["clojure.java.io"], "native-stdlib")
         self.assertEqual(baseline["boundaries"]["clojure.set"], "native-stdlib")
         self.assertEqual(baseline["boundaries"]["clojure.pprint"], "native-stdlib")
-        self.assertEqual(baseline["boundaries"]["clojure.walk"], "platform")
+        self.assertEqual(baseline["boundaries"]["clojure.walk"], "native-stdlib")
         self.assertEqual(baseline["boundaries"]["clojure.core.async"], "external")
         self.assertNotIn("clj-commons.ansi", baseline["boundaries"])
 
@@ -166,12 +166,12 @@ class Integrity(unittest.TestCase):
         ]
         self.data["roots"] = ["io.pedestal/demo"]
         self.data["namespaces"] = [
-            {"name": "demo", "artifact": "io.pedestal/demo", "requires": ["demo.dep", "ext.lib", "clojure.walk", "clojure.edn"],
+            {"name": "demo", "artifact": "io.pedestal/demo", "requires": ["demo.dep", "ext.lib", "clojure.datafy", "clojure.edn"],
              "source_sha256": self.digest()},
             {"name": "demo.dep", "artifact": "io.pedestal/demo", "requires": [], "resource": "demo/dep.clj",
              "source_sha256": AUDIT.digest(real)},
             {"name": "ext.lib", "artifact": "other/ext", "requires": [], "source_sha256": "d" * 64},
-            {"name": "clojure.walk", "artifact": "org.clojure/clojure", "requires": [], "source_sha256": "e" * 64},
+            {"name": "clojure.datafy", "artifact": "org.clojure/clojure", "requires": [], "source_sha256": "e" * 64},
             {"name": "clojure.edn", "artifact": "org.clojure/clojure", "requires": [], "source_sha256": "f" * 64},
         ]
         self.data["entries"] = [{"namespace": "demo", "path": "demo.clj", "role": "native-source-candidate"}]
@@ -197,7 +197,7 @@ class Integrity(unittest.TestCase):
         m2 = self.dependency_lock(b"(ns demo.dep)\n")
         lock = AUDIT.pin_sources(self.lock, m2)
         self.assertEqual(AUDIT.boundaries(lock), {
-            "clojure.edn": "native-stdlib", "clojure.walk": "platform", "ext.lib": "external",
+            "clojure.edn": "native-stdlib", "clojure.datafy": "platform", "ext.lib": "external",
         })
 
     def test_native_java_io_is_not_a_platform_boundary(self):

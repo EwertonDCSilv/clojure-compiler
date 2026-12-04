@@ -15,7 +15,7 @@
     "clojure.pprint": "native-stdlib",
     "clojure.set": "native-stdlib",
     "clojure.string": "native-stdlib",
-    "clojure.walk": "platform",
+    "clojure.walk": "native-stdlib",
     "cognitect.transit": "external",
     "ring.middleware.cookies": "external",
     "ring.middleware.file": "external",
@@ -39,7 +39,7 @@
     "ring.util.response": "external",
     "ring.util.time": "external"
   },
-  "compiler_sha256": "f4ec3d18a812e09e783dbb85e22d01f4fe77ad3fb4d1223f7fb1f88c63b2b759",
+  "compiler_sha256": "d85919d7be3c014dabd61ca6341870a324f4cd87bdb5efa7c204bf2cc5733054",
   "observations": [
     {
       "namespace": "io.pedestal.service.protocols",
@@ -453,8 +453,8 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.walk\n",
+          "code": "E0130",
+          "diagnostic": "error[E0130]: erro ao expandir macro deprecated: s\u00edmbolo n\u00e3o resolvido: *suppress?*\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/prefix_tree.clj:449:3\n449 |   (internal/deprecated `add-satisfies-constraints? :in \"0.8.0\")\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  note: defini\u00e7\u00f5es n\u00e3o avaliadas em build-time: test-config, prod-config, *deprecations, ^:dynamic *suppress?*\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -495,8 +495,8 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.walk\n",
+          "code": "E0130",
+          "diagnostic": "error[E0130]: erro ao expandir macro deprecated: s\u00edmbolo n\u00e3o resolvido: *suppress?*\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/prefix_tree.clj:449:3\n449 |   (internal/deprecated `add-satisfies-constraints? :in \"0.8.0\")\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  note: defini\u00e7\u00f5es n\u00e3o avaliadas em build-time: test-config, prod-config, *deprecations, ^:dynamic *suppress?*\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -967,5 +967,5 @@
     }
   ],
   "scope": "unchanged pinned sources built with the corpus as source root; no JAR loading or execution",
-  "source_commit": "0e2a49ec08aca2cd7a00cf7454bbf82fa4664589"
+  "source_commit": "910ac420215f05bfb50bd4e665e4c3737a75155f"
 }
