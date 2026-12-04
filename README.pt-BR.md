@@ -208,8 +208,8 @@ outras plataformas, instale `clj-kondo` e exponha o executável no `PATH` ou em
 dois cores de bootstrap, exemplos, benchmarks de algoritmos e o oracle JVM são
 verificados com warnings tratados como erro.
 
-A matriz executável de compatibilidade contém 620 casos nos níveis A–E:
-495 ativos, 39 falhas esperadas e 86 pendentes. As contagens são verificadas por
+A matriz executável de compatibilidade contém 639 casos nos níveis A–E:
+518 ativos, 39 falhas esperadas e 82 pendentes. As contagens são verificadas por
 `make compatibility`. Os níveis D e E
 agora incluem recortes executáveis de bibliotecas puras e aplicações autônomas, além de
 lacunas esperadas concretas e inventário de projetos, incluindo uma API HTTP Hello
@@ -293,7 +293,7 @@ servem à verificação, à medição de desempenho ou à documentação.
 clojure-compiler/
 ├── src/
 │   ├── compiler/        Crates Rust do workspace: reader → analyzer → IR → codegen → CLI
-│   └── stdlib/          Namespaces Clojure nativos (cljn.*, clojure.edn)
+│   └── stdlib/          Namespaces Clojure nativos (cljn.*, clojure.edn/string/java.io)
 ├── tests/
 │   ├── conformance/     Matriz executável de compatibilidade A–E e oracle JVM
 │   ├── differential/    Comparações diferenciais Nativo × JVM
@@ -339,6 +339,7 @@ Listados na ordem do pipeline. Os contratos de cada componente estão indexados 
 | `cljn/http/` | Modelo de requisição e resposta HTTP |
 | `cljn/pedestal/` | Roteamento, cadeia de interceptors, serviço e conector compatíveis com Pedestal |
 | `clojure/edn.clj` | Subconjunto suportado de `clojure.edn` |
+| `clojure/java/io.clj` | Native path-string `as-file` and UTF-8 `writer`; options and `resource` explicitly unsupported (#232) |
 
 ### Testes, benchmarks e exemplos
 

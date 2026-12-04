@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 620 cases in
-  the A–E matrix and 495 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 639 cases in
+  the A–E matrix and 518 active implemented behaviors (previously 528 and 385).
   Layout, feature copy, translations and the version note are unchanged.
 
 - Add mandatory Rust, Clojure, and C code-quality rules for every AI agent under
@@ -66,6 +66,67 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Provide `*ns*`, `ns-name` and `dissoc` to build-time user macros (issue #256).
+  While a macro expands, `*ns*` names the namespace being compiled, as on the JVM,
+  so `io.pedestal.log` macros name their logger after the caller; it is the
+  namespace's symbol rather than a namespace object. User code in the interpreter
+  now starts in `user` instead of `clojure.core`. With this, no pinned Pedestal
+  source stops in the build-time macro interpreter.
+
+- Provide `not=` in the compiled core (issue #257) with the JVM arities: one
+  argument is false, two negate `=`, and more compare adjacent pairs until the
+  first unequal one. The pinned Pedestal corpus uses it 16 times.
+
+- Provide `gensym` to build-time user macros (issue #247), returning `G__N` or
+  `prefixN` symbols as on the JVM. Every namespace interpreter of one build draws
+  numbers from one shared counter, so a macro that passes its generated local to a
+  macro of another namespace no longer has that local captured: before sharing, the
+  CLI fixture computed 4 instead of the JVM's 20. Numbering restarts per build, so
+  expansion stays deterministic.
+
+- Provide `with-meta`, `meta` and `array-map` to build-time user macros (issue
+  #246). A type hint inside syntax-quote (`^String text#`) reads as a `with-meta`
+  call, which now expands; interpreter values carry no metadata, so `with-meta`
+  returns its value and `meta` returns nil, unlike the JVM. Pedestal's
+  `with-split-path` and the `array-map` step of `io.pedestal.log/debug` now expand.
+
+- Destructure parameters of build-time user macros (issue #245): the bootstrap
+  interpreter now binds vector patterns (`[a [b c] & more :as all]`), map patterns
+  (`:keys`, `:strs`, `:syms`, `:as`, `:or`, explicit keys) and keyword arguments
+  (`[label & {:keys [in noun]}]`) in `fn` parameters and `let`, nested to any depth.
+  Pedestal's `deprecated` and `with-split-path` macros now expand past their
+  parameters; the 12 audited sources they blocked reach later gaps. Malformed
+  patterns report a `destructuring:` error at the offending element.
+
+- Provide a compiler-owned native `clojure.pprint` subset (issue #243): `pprint` (with
+  an optional writer), `simple-dispatch` and `write`, whose `:stream nil` returns the
+  printed text and whose `:dispatch` selects the printing function. Output is the
+  single-line `pr` form without the JVM's pretty layout, a dispatch function applies
+  to the top-level object only, and `:length`/`:level` are ignored. The 28 audited
+  Pedestal sources that stopped at `clojure.pprint` now reach later gaps; six active
+  cases are added.
+
+- Provide a compiler-owned native `clojure.set` (issue #231) with `union`,
+  `intersection`, `difference`, `subset?`, `superset?` and `map-invert`, with the
+  JVM's arities and nil handling. Without a native `disj`, `intersection` and
+  `difference` rebuild their result, so a sorted input yields an unsorted set. Four
+  pending `clojure.set` inventory cases become active and two are added.
+
+- Pin the four `org.clj-commons/pretty` 3.8.0 namespaces Pedestal reaches (issue
+  #242) byte-exact with the Apache License 2.0 text and a provenance note, and audit
+  them with the corpus. `pin-sources` now pins listed third-party artifacts only when
+  their license file is present, and `verify` rejects licensed entries without it.
+  No build stops at a missing `clj-commons.*` namespace any more; the new first gaps
+  are `clojure.pprint` (27), Java `StringBuilder` interop (5) and a macro with
+  destructured parameters (2).
+
+- Embed native `clojure.java.io` (issue #232) over `cljn.io`: path-string
+  `as-file`, UTF-8/truncating `writer`, and reuse of existing output handles with
+  caller/`with-open` ownership. Reject NUL paths and reject every writer option
+  before opening files. Both `resource` arities explicitly throw `:unsupported`;
+  Java objects, classloaders and resource roots are not implemented. Six active
+  conformance cases record portable behavior and intentional JVM differences.
 
 - Propose ADR-0020 (issue #249, epic #206): third-party Java code would run through an
   opt-in host bridge, with an embedded JVM via the JNI Invocation API as the first

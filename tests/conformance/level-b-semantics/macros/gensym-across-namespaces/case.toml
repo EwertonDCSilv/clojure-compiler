@@ -1,0 +1,11 @@
+id = "b.macros.gensym_across_namespaces"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "gensym in build-time macros of different namespaces yields distinct names, so a nested expansion cannot capture another macro's local."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/247"

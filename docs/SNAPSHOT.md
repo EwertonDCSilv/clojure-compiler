@@ -3,7 +3,20 @@
 [Documentation index](README.md) · [Overview](overview.md) ·
 [Benchmark catalog](../benchmarks/README.md)
 
-## Current library slice — issue #230
+## Current library slice — issue #232
+
+On **2026-11-29**, `feature/232-native-clojure-java-io` starts from master
+`76b24c8`. The compiler embeds native `clojure.java.io/as-file` and `writer` over
+`cljn.io`; resource lookup and writer options reject explicitly. Six active
+contracts cover filesystem effects, handle ownership, GC stress and JVM differences.
+All 40 pinned sources read and four build. The 23 former missing-I/O blockers now
+reach `clj-commons.ansi`, which blocks 25 sources in total. The current matrix is
+**501 active, 39 expected failures, 86 pending** (626 total). All 98 benchmark
+programs keep identical emitted `.text`, relocation records and runtime C bytes
+against the saved control; no timing change is claimed. See
+[the I/O contract](../specs/IO_SPEC.md#native-clojurejavaio-bridge-232).
+
+## Previous library slice — issue #230
 
 On **2026-11-29**, `feature/230-native-clojure-string` is stacked on #226
 (`25f67bf`). A compiler-owned `clojure.string` provides the regex-free subset the

@@ -1,9 +1,5 @@
 {
   "boundaries": {
-    "clj-commons.ansi": "external",
-    "clj-commons.format.exceptions": "external",
-    "clj-commons.format.table": "external",
-    "clj-commons.pretty-impl": "external",
     "clojure.core.async": "external",
     "clojure.core.async.impl.buffers": "external",
     "clojure.core.async.impl.channels": "external",
@@ -15,9 +11,9 @@
     "clojure.core.protocols": "platform",
     "clojure.datafy": "platform",
     "clojure.edn": "native-stdlib",
-    "clojure.java.io": "platform",
-    "clojure.pprint": "platform",
-    "clojure.set": "platform",
+    "clojure.java.io": "native-stdlib",
+    "clojure.pprint": "native-stdlib",
+    "clojure.set": "native-stdlib",
     "clojure.string": "native-stdlib",
     "clojure.walk": "platform",
     "cognitect.transit": "external",
@@ -43,7 +39,7 @@
     "ring.util.response": "external",
     "ring.util.time": "external"
   },
-  "compiler_sha256": "ecef2a2e0dcae4cec45bb4668367f88d84f39e6b610f25466b7733ac963be1e8",
+  "compiler_sha256": "c24f66309b873cd9cb46f71c121497146c1c7f9484859282bf23fe8ed2d43581",
   "observations": [
     {
       "namespace": "io.pedestal.service.protocols",
@@ -80,7 +76,7 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.java.io\n",
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -122,7 +118,7 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.java.io\n",
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -143,7 +139,7 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.java.io\n",
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -164,7 +160,7 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.java.io\n",
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: cognitect.transit\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -185,7 +181,7 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.java.io\n",
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: cognitect.transit\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -205,8 +201,8 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.java.io\n",
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: subvec\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:18:52\n18 |   (let [[subs & more-subs] (partition window-width (subvec v i))]\n                                                        ^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: some?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:3\n13 |   (some? (find-ns sym)))\n       ^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:57:8\n57 |   (str csi sgr))\n            ^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: map-indexed\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:80:12\n80 |           [(map-indexed\n                ^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:108:3\n108 |   (when-color-enabled",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -227,7 +223,7 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.java.io\n",
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -248,7 +244,7 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.java.io\n",
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -269,7 +265,7 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.java.io\n",
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -290,7 +286,7 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.java.io\n",
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: cognitect.transit\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -311,7 +307,7 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.java.io\n",
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -353,7 +349,7 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.java.io\n",
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -374,7 +370,7 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clj-commons.format.table\n",
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -395,7 +391,7 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clj-commons.format.table\n",
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -415,8 +411,8 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clj-commons.format.table\n",
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: subvec\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:18:52\n18 |   (let [[subs & more-subs] (partition window-width (subvec v i))]\n                                                        ^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: some?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:3\n13 |   (some? (find-ns sym)))\n       ^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:57:8\n57 |   (str csi sgr))\n            ^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: map-indexed\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:80:12\n80 |           [(map-indexed\n                ^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:108:3\n108 |   (when-color-enabled",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -436,8 +432,8 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clj-commons.format.table\n",
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: subvec\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:18:52\n18 |   (let [[subs & more-subs] (partition window-width (subvec v i))]\n                                                        ^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: some?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:3\n13 |   (some? (find-ns sym)))\n       ^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:57:8\n57 |   (str csi sgr))\n            ^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: map-indexed\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:80:12\n80 |           [(map-indexed\n                ^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:108:3\n108 |   (when-color-enabled",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -520,8 +516,8 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clj-commons.format.table\n",
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: subvec\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:18:52\n18 |   (let [[subs & more-subs] (partition window-width (subvec v i))]\n                                                        ^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: some?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:3\n13 |   (some? (find-ns sym)))\n       ^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:57:8\n57 |   (str csi sgr))\n            ^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: map-indexed\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:80:12\n80 |           [(map-indexed\n                ^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:108:3\n108 |   (when-color-enabled",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -541,8 +537,8 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clj-commons.ansi\n",
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: subvec\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:18:52\n18 |   (let [[subs & more-subs] (partition window-width (subvec v i))]\n                                                        ^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: some?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:3\n13 |   (some? (find-ns sym)))\n       ^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:57:8\n57 |   (str csi sgr))\n            ^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: map-indexed\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:80:12\n80 |           [(map-indexed\n                ^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:108:3\n108 |   (when-color-enabled",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -584,7 +580,7 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.java.io\n",
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -605,7 +601,7 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.java.io\n",
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -625,8 +621,8 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.set\n",
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: subvec\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:18:52\n18 |   (let [[subs & more-subs] (partition window-width (subvec v i))]\n                                                        ^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: some?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:3\n13 |   (some? (find-ns sym)))\n       ^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:57:8\n57 |   (str csi sgr))\n            ^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: map-indexed\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:80:12\n80 |           [(map-indexed\n                ^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:108:3\n108 |   (when-color-enabled",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -667,8 +663,8 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.java.io\n",
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: subvec\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:18:52\n18 |   (let [[subs & more-subs] (partition window-width (subvec v i))]\n                                                        ^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: some?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:3\n13 |   (some? (find-ns sym)))\n       ^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:57:8\n57 |   (str csi sgr))\n            ^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: map-indexed\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:80:12\n80 |           [(map-indexed\n                ^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:108:3\n108 |   (when-color-enabled",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -688,8 +684,8 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.java.io\n",
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: subvec\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:18:52\n18 |   (let [[subs & more-subs] (partition window-width (subvec v i))]\n                                                        ^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: some?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:3\n13 |   (some? (find-ns sym)))\n       ^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:57:8\n57 |   (str csi sgr))\n            ^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: map-indexed\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:80:12\n80 |           [(map-indexed\n                ^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:108:3\n108 |   (when-color-enabled",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -730,8 +726,8 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.java.io\n",
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: subvec\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:18:52\n18 |   (let [[subs & more-subs] (partition window-width (subvec v i))]\n                                                        ^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: some?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:3\n13 |   (some? (find-ns sym)))\n       ^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:57:8\n57 |   (str csi sgr))\n            ^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: map-indexed\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:80:12\n80 |           [(map-indexed\n                ^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:108:3\n108 |   (when-color-enabled",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -751,8 +747,8 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.java.io\n",
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: subvec\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:18:52\n18 |   (let [[subs & more-subs] (partition window-width (subvec v i))]\n                                                        ^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: some?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:3\n13 |   (some? (find-ns sym)))\n       ^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:57:8\n57 |   (str csi sgr))\n            ^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: map-indexed\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:80:12\n80 |           [(map-indexed\n                ^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:108:3\n108 |   (when-color-enabled",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -772,8 +768,8 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.java.io\n",
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: subvec\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:18:52\n18 |   (let [[subs & more-subs] (partition window-width (subvec v i))]\n                                                        ^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: some?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:3\n13 |   (some? (find-ns sym)))\n       ^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:57:8\n57 |   (str csi sgr))\n            ^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: map-indexed\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:80:12\n80 |           [(map-indexed\n                ^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:108:3\n108 |   (when-color-enabled",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -793,8 +789,8 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clj-commons.ansi\n",
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: subvec\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:18:52\n18 |   (let [[subs & more-subs] (partition window-width (subvec v i))]\n                                                        ^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: some?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:3\n13 |   (some? (find-ns sym)))\n       ^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:57:8\n57 |   (str csi sgr))\n            ^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: map-indexed\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:80:12\n80 |           [(map-indexed\n                ^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:108:3\n108 |   (when-color-enabled",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -815,7 +811,7 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.java.io\n",
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: cognitect.transit\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -835,8 +831,8 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.java.io\n",
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: subvec\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:18:52\n18 |   (let [[subs & more-subs] (partition window-width (subvec v i))]\n                                                        ^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: some?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:3\n13 |   (some? (find-ns sym)))\n       ^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:57:8\n57 |   (str csi sgr))\n            ^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: map-indexed\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:80:12\n80 |           [(map-indexed\n                ^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:108:3\n108 |   (when-color-enabled",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -856,8 +852,8 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.java.io\n",
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: subvec\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:18:52\n18 |   (let [[subs & more-subs] (partition window-width (subvec v i))]\n                                                        ^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: some?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:3\n13 |   (some? (find-ns sym)))\n       ^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:57:8\n57 |   (str csi sgr))\n            ^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: map-indexed\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:80:12\n80 |           [(map-indexed\n                ^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:108:3\n108 |   (when-color-enabled",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -877,8 +873,92 @@
           "status": "pass"
         },
         {
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: subvec\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:18:52\n18 |   (let [[subs & more-subs] (partition window-width (subvec v i))]\n                                                        ^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: some?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:3\n13 |   (some? (find-ns sym)))\n       ^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:57:8\n57 |   (str csi sgr))\n            ^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: map-indexed\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:80:12\n80 |           [(map-indexed\n                ^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:108:3\n108 |   (when-color-enabled",
+          "exit_code": 1,
+          "phase": "build",
+          "status": "gap"
+        }
+      ]
+    },
+    {
+      "namespace": "clj-commons.ansi",
+      "role": "pinned-dependency",
+      "source_sha256": "cd8681f65cca6e7fc54667c13f7cc259762109e3f143f29964d4e0def78232e4",
+      "steps": [
+        {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.java.io\n",
+          "diagnostic": "",
+          "exit_code": 0,
+          "phase": "read",
+          "status": "pass"
+        },
+        {
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: subvec\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:18:52\n18 |   (let [[subs & more-subs] (partition window-width (subvec v i))]\n                                                        ^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: some?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:3\n13 |   (some? (find-ns sym)))\n       ^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:57:8\n57 |   (str csi sgr))\n            ^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: map-indexed\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:80:12\n80 |           [(map-indexed\n                ^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:108:3\n108 |   (when-color-enabled",
+          "exit_code": 1,
+          "phase": "build",
+          "status": "gap"
+        }
+      ]
+    },
+    {
+      "namespace": "clj-commons.format.exceptions",
+      "role": "pinned-dependency",
+      "source_sha256": "cf886dc1acafefd42c7ecbb0712a3767cfb5f55dab3461437bc93bd175433626",
+      "steps": [
+        {
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "phase": "read",
+          "status": "pass"
+        },
+        {
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: subvec\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:18:52\n18 |   (let [[subs & more-subs] (partition window-width (subvec v i))]\n                                                        ^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: some?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:3\n13 |   (some? (find-ns sym)))\n       ^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:57:8\n57 |   (str csi sgr))\n            ^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: map-indexed\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:80:12\n80 |           [(map-indexed\n                ^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:108:3\n108 |   (when-color-enabled",
+          "exit_code": 1,
+          "phase": "build",
+          "status": "gap"
+        }
+      ]
+    },
+    {
+      "namespace": "clj-commons.format.table",
+      "role": "pinned-dependency",
+      "source_sha256": "c8550a5b0cd5ecfbfd8c228f3b51ae94e92264bb1791ce42af0e183b8b51d2eb",
+      "steps": [
+        {
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "phase": "read",
+          "status": "pass"
+        },
+        {
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: subvec\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:18:52\n18 |   (let [[subs & more-subs] (partition window-width (subvec v i))]\n                                                        ^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: some?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:3\n13 |   (some? (find-ns sym)))\n       ^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:57:8\n57 |   (str csi sgr))\n            ^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: map-indexed\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:80:12\n80 |           [(map-indexed\n                ^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:108:3\n108 |   (when-color-enabled",
+          "exit_code": 1,
+          "phase": "build",
+          "status": "gap"
+        }
+      ]
+    },
+    {
+      "namespace": "clj-commons.pretty-impl",
+      "role": "pinned-dependency",
+      "source_sha256": "72ab2a39a01191fc39ab3382e316ff6b56cdb621f7def08c5631a056ec6cf7f1",
+      "steps": [
+        {
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "phase": "read",
+          "status": "pass"
+        },
+        {
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: subvec\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:18:52\n18 |   (let [[subs & more-subs] (partition window-width (subvec v i))]\n                                                        ^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -887,5 +967,5 @@
     }
   ],
   "scope": "unchanged pinned sources built with the corpus as source root; no JAR loading or execution",
-  "source_commit": "25f67bf1a45da0329dbae5e5ac7c030d9a443ab5"
+  "source_commit": "57310c2dbf93dd56a78939977e1b0ff4e9ea0407"
 }

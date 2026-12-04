@@ -12,7 +12,12 @@ Tracking: #198 / epic #8; first protocol delivery: #196; dependency sources: #21
   reach (#215), copied byte-for-byte from the pinned Pedestal 0.8.2-beta-10
   artifacts and listed as `pinned-dependency` entries. Original notices remain
   intact; `epl-v10.html` contains the upstream Eclipse Public License 1.0.
-- `native-baseline.json`: observed reader/build outcomes of all 40 pinned sources,
+- `clj_commons/`: the four `org.clj-commons/pretty` 3.8.0 namespaces Pedestal reaches
+  (#242), copied byte-for-byte and listed as `pinned-dependency` entries with a
+  `license` field. `licenses/org.clj-commons-pretty/` holds the Apache License 2.0
+  text and the provenance note (archive and POM hashes); the archive ships no
+  license or notice file.
+- `native-baseline.json`: observed reader/build outcomes of all 44 pinned sources,
   the classification of every other reachable namespace and the compiler hash.
 
 The resolved basis is the existing JVM reference for the HTTP/differential fixture:
@@ -43,21 +48,27 @@ with the baseline:
 make pedestal-upstream-audit
 ```
 
-Two pinned sources build: `io.pedestal.service.protocols` and
-`io.pedestal.json.protocols`. All 40 read. Of the 38 build gaps, 34 stop at a
-missing platform or external namespace (`clojure.string` 14, `clojure.java.io` 13,
-`clj-commons.format.table` 5, `clojure.set`, `clojure.core.async` and its
-`impl.protocols`, `clj-commons.ansi`); `io.pedestal.http.route.definition` and
-`io.pedestal.http.route.types` reach missing `sort-by` and `vec`. These are recorded
-gaps, not successful compilation. Crashes/timeouts fail the tool. Investigate changed
-outcomes before reviewing a baseline update. The audit does not load dependencies
-from JARs or execute the upstream server.
+Four pinned sources build: `io.pedestal.service.protocols`,
+`io.pedestal.json.protocols`, `io.pedestal.http.route.types` and
+`io.pedestal.http.route.definition`. All 44 read. With the clj-commons sources
+pinned (#242), no build stops at a missing `clj-commons.*` namespace, and with the
+native `clojure.pprint` (#243) none stops there either; macro parameters destructure
+since #245, and syntax-quote type hints expand since #246. The 40 build gaps are
+Java interop `(StringBuilder.)` (19, in the four
+`clj-commons.*` sources and the Pedestal sources that reach them), the external
+`clojure.core.async.impl.protocols` (13), the external `cognitect.transit` (4),
+`clojure.walk` (2), `clojure.core.async` (1) and unresolved `re-matches` (1). No
+source stops in the build-time macro interpreter since #256. These are first observed gaps,
+not successful compilation or server execution. Crashes/timeouts fail the tool.
+Investigate changed outcomes before reviewing a baseline update. The audit does not
+load dependencies from JARs or execute the upstream server.
 
-Reachable namespaces that are not pinned are classified in `boundaries`:
-`native-stdlib` when the compiler embeds them (`clojure.edn`), `platform` for other
-`org.clojure/clojure` namespaces (7) and `external` for third-party artifacts (34:
-Ring, core.async, clj-commons/pretty, transit). Third-party sources keep their own
-licenses and are not redistributed here.
+Reachable namespaces not pinned are classified in `boundaries`: `native-stdlib`
+when embedded (`clojure.edn`, `clojure.string`, `clojure.java.io`, `clojure.set`,
+`clojure.pprint`: 5), `platform` for other `org.clojure/clojure` namespaces (3), and `external` for third-party artifacts
+(30: Ring, core.async, transit). Native `resource` deliberately
+rejects lookup; module availability does not imply JVM classloader compatibility.
+Third-party sources retain their own licenses and are not redistributed here.
 
 For a full local-cache integrity check, including all 90 original namespace sources:
 

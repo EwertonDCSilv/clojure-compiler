@@ -1,0 +1,11 @@
+id = "b.macros.hinted_expansions"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Build-time user macros expand syntax-quote type hints through with-meta and build maps with array-map, as on the JVM."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/246"

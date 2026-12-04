@@ -1,0 +1,12 @@
+id = "c.clojure_pprint.pprint_writer"
+level = "C"
+area = "stdlib/clojure-pprint"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "The compiler-owned clojure.pprint namespace provides this behavior."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/243"
+namespace = "clojure.pprint"

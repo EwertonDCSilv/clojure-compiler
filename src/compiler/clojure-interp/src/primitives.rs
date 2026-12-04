@@ -278,12 +278,33 @@ pub(crate) fn install(it: &mut Interp) {
         if a.len() % 2 != 0 {
             return Err("hash-map requer número par de argumentos".into());
         }
-        let mut pairs: Vec<(Value, Value)> = Vec::new();
-        for c in a.chunks_exact(2) {
-            assoc_into(&mut pairs, c[0].clone(), c[1].clone());
-        }
-        Ok(Value::Map(Rc::new(pairs)))
+        Ok(hash_map_of(a))
     });
+    // Interpreter maps keep insertion order, so `array-map` shares `hash-map`.
+    install_fn(it, "array-map", |a| {
+        if a.len() % 2 != 0 {
+            return Err("array-map requer número par de argumentos".into());
+        }
+        Ok(hash_map_of(a))
+    });
+    // Interpreter values carry no metadata (#246): `with-meta` returns its value
+    // unchanged, as syntax-quote type hints need, and `meta` is always nil.
+    install_fn(it, "with-meta", |a| {
+        two(a)?;
+        Ok(a[0].clone())
+    });
+    install_fn(it, "meta", |a| one(a).map(|_| Value::Nil));
+    // `*ns*` is a symbol in this interpreter, so `ns-name` returns it unchanged.
+    install_fn(it, "ns-name", |a| match one(a)? {
+        Value::Symbol(n) => Ok(Value::Symbol(n.clone())),
+        other => Err(format!(
+            "ns-name: esperava namespace, recebeu {}",
+            other.type_name()
+        )),
+    });
+    install_fn(it, "dissoc", dissoc);
+    let counter = it.gensym.clone();
+    install_fn(it, "gensym", move |a| crate::gensym::gensym(&counter, a));
 
     // -- Collection access ------------------------------------------------
     install_fn(it, "first", |a| Ok(first(one(a)?)));
@@ -619,7 +640,40 @@ pub(crate) fn get(coll: &Value, key: &Value) -> Value {
     }
 }
 
-fn contains(coll: &Value, key: &Value) -> bool {
+/// `(dissoc m & ks)`: `m` without the keys `ks`; nil stays nil.
+fn dissoc(a: &[Value]) -> Result<Value, String> {
+    let Some((map, keys)) = a.split_first() else {
+        return Err("dissoc requer ao menos o mapa".into());
+    };
+    match map {
+        Value::Nil => Ok(Value::Nil),
+        Value::Map(pairs) => Ok(Value::Map(Rc::new(
+            pairs
+                .iter()
+                .filter(|(k, _)| !keys.contains(k))
+                .cloned()
+                .collect(),
+        ))),
+        other => Err(format!(
+            "dissoc: esperava mapa, recebeu {}",
+            other.type_name()
+        )),
+    }
+}
+
+/// Builds a map from alternating keys and values; a later key wins.
+///
+/// A trailing key without a value is ignored; callers check the length.
+pub(crate) fn hash_map_of(items: &[Value]) -> Value {
+    let mut pairs: Vec<(Value, Value)> = Vec::new();
+    for c in items.chunks_exact(2) {
+        assoc_into(&mut pairs, c[0].clone(), c[1].clone());
+    }
+    Value::Map(Rc::new(pairs))
+}
+
+/// Whether `key` is present in a map or set, or is a valid vector index.
+pub(crate) fn contains(coll: &Value, key: &Value) -> bool {
     match coll {
         Value::Map(m) => m.iter().any(|(k, _)| k == key),
         Value::Set(s) => s.contains(key),

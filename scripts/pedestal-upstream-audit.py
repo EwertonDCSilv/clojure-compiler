@@ -13,10 +13,21 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 CORPUS = ROOT / "tests/upstream/pedestal/0.8.2-beta-10"
-# Artifacts whose sources are pinned beside the entries (all EPL-1.0, as the corpus).
-PINNABLE_PREFIX = "io.pedestal/"
+# Artifacts whose reachable sources are pinned beside the entries, mapped to the
+# license file each requires in the corpus. Pedestal artifacts are covered by the
+# corpus EPL-1.0 notice (`epl-v10.html`); a key ending in "/" matches a group.
+PINNABLE_ARTIFACTS = {
+    "io.pedestal/": None,
+    "org.clj-commons/pretty": "licenses/org.clj-commons-pretty/LICENSE",
+}
 # Namespaces the native compiler embeds (`builtin_source` in clojure-native-cli/src/project.rs).
-NATIVE_STDLIB = {"clojure.edn", "clojure.string"}
+NATIVE_STDLIB = {
+    "clojure.edn",
+    "clojure.string",
+    "clojure.java.io",
+    "clojure.set",
+    "clojure.pprint",
+}
 
 
 def digest(data):
@@ -71,6 +82,8 @@ def verify(lock_path, m2=None):
                 if digest(jar.read(node["resource"])) != node["source_sha256"]:
                     raise ValueError(f"archive source hash mismatch: {node['name']}")
     for entry in lock["entries"]:
+        if "license" in entry and not safe_path(lock_path.parent, entry["license"]).is_file():
+            raise ValueError(f"missing license file: {entry['license']}")
         path = safe_path(lock_path.parent, entry["path"])
         node = nodes.get(entry["namespace"])
         if not node or not path.is_file() or digest(path.read_bytes()) != node.get("source_sha256"):
@@ -142,6 +155,14 @@ def reachable(lock):
     return seen
 
 
+def pin_policy(coordinate):
+    """Return (pinnable, license path or None) for an artifact coordinate."""
+    for key, license_path in PINNABLE_ARTIFACTS.items():
+        if coordinate == key or (key.endswith("/") and coordinate.startswith(key)):
+            return True, license_path
+    return False, None
+
+
 def pin_sources(lock_path, m2):
     """Pin reachable Pedestal sources from verified archives as `pinned-dependency` entries.
 
@@ -156,9 +177,12 @@ def pin_sources(lock_path, m2):
     additions = []
     for name in sorted(reachable(lock) - pinned):
         node = nodes[name]
-        if not node.get("artifact", "").startswith(PINNABLE_PREFIX) or "resource" not in node:
+        pinnable, license_path = pin_policy(node.get("artifact", ""))
+        if not pinnable or "resource" not in node:
             continue
         artifact = artifacts[node["artifact"]]
+        if license_path and not safe_path(lock_path.parent, license_path).is_file():
+            raise ValueError(f"missing license for {artifact['coordinate']}: {license_path}")
         archive = safe_path(Path(m2), artifact["jar"])
         if digest(archive.read_bytes()) != artifact["jar_sha256"]:
             raise ValueError(f"artifact hash mismatch: {artifact['coordinate']} (jar)")
@@ -166,14 +190,17 @@ def pin_sources(lock_path, m2):
             data = jar.read(node["resource"])
         if digest(data) != node["source_sha256"]:
             raise ValueError(f"archive source hash mismatch: {name}")
-        additions.append((name, node["resource"], data))
-    for name, resource, data in additions:
+        additions.append((name, node["resource"], data, license_path))
+    for name, resource, data, license_path in additions:
         path = safe_path(lock_path.parent, resource)
         if path.exists() and path.read_bytes() != data:
             raise ValueError(f"refusing to replace pinned source: {name}")
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
-        lock["entries"].append({"namespace": name, "path": resource, "role": "pinned-dependency"})
+        entry = {"namespace": name, "path": resource, "role": "pinned-dependency"}
+        if license_path:
+            entry["license"] = license_path
+        lock["entries"].append(entry)
     lock_path.write_text(json.dumps(lock, indent=2, sort_keys=True) + "\n")
     return verify(lock_path)
 

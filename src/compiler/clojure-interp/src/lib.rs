@@ -13,8 +13,12 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
+mod destructure;
+mod gensym;
+mod namespace;
 mod primitives;
 mod to_form;
+pub use gensym::GensymCounter;
 pub use to_form::value_to_form;
 
 /// Minimal bootstrap `clojure.core` written in the interpreted subset.
@@ -75,7 +79,7 @@ pub struct Interp {
     /// Prefer [`Self::take_output`] or [`Self::peek_output`] unless a primitive
     /// needs direct shared access.
     pub output: Rc<RefCell<String>>,
-    gensym: u64,
+    gensym: GensymCounter,
 }
 
 impl Default for Interp {
@@ -90,6 +94,11 @@ impl Interp {
     /// The self-hosted [`CORE_CLJ`] library is not loaded; use
     /// [`Self::with_core`] for a ready-to-evaluate instance.
     pub fn new() -> Interp {
+        Interp::with_gensym(GensymCounter::default())
+    }
+
+    /// Creates an interpreter whose generated names come from `counter`.
+    pub(crate) fn with_gensym(counter: GensymCounter) -> Interp {
         let mut it = Interp {
             globals: HashMap::new(),
             macros: [
@@ -100,9 +109,10 @@ impl Interp {
             .collect(),
             current_ns: "user".to_string(),
             output: Rc::new(RefCell::new(String::new())),
-            gensym: 0,
+            gensym: counter,
         };
         primitives::install(&mut it);
+        it.set_namespace("user");
         it
     }
 
@@ -123,9 +133,7 @@ impl Interp {
     /// Returns the user-facing message from a reader or evaluation failure in
     /// the embedded core.
     pub fn with_core() -> Result<Interp, String> {
-        let mut it = Interp::new();
-        it.eval_source("core.clj", CORE_CLJ).map_err(|e| e.msg)?;
-        Ok(it)
+        Interp::with_core_and_gensym(GensymCounter::default())
     }
 
     /// Defines or replaces one global value.
@@ -139,8 +147,7 @@ impl Interp {
     }
 
     fn next_gensym(&mut self, prefix: &str) -> String {
-        self.gensym += 1;
-        format!("{prefix}__{}__auto", self.gensym)
+        format!("{prefix}__{}__auto", self.gensym.next())
     }
 
     /// Reads and evaluates every top-level form in source order.
@@ -348,18 +355,8 @@ impl Interp {
         }
         let mut scope_env = env.clone();
         for pair in bindings.chunks_exact(2) {
-            let name = match pair[0].node.strip_meta() {
-                Form::Symbol(n) if n.ns.is_none() => n.name.clone(),
-                _ => {
-                    return Err(EvalError::at(
-                        "let: nome de binding deve ser símbolo simples",
-                        pair[0].span,
-                    )
-                    .into())
-                }
-            };
             let val = self.eval(&pair[1], &scope_env)?;
-            scope_env = Some(Scope::child(scope_env, vec![(name, val)]));
+            scope_env = self.bind_pattern(&pair[0], val, scope_env)?;
         }
         let mut last = Value::Nil;
         for b in &args[1..] {
@@ -494,7 +491,8 @@ impl Interp {
 
     fn sf_ns(&mut self, args: &[SForm]) -> E {
         if let Some(Form::Symbol(n)) = args.first().map(|f| f.node.strip_meta()) {
-            self.current_ns = n.name.clone();
+            let ns = n.name.clone();
+            self.set_namespace(&ns);
         }
         Ok(Value::Nil)
     }
@@ -779,6 +777,8 @@ fn parse_method(items: &[SForm], span: Span) -> Result<FnMethod, EvalError> {
     };
     let mut params = Vec::new();
     let mut rest = None;
+    // Pattern parameters become generated names destructured around the body.
+    let mut patterns = destructure::ParameterPatterns::default();
     let mut it = params_vec.iter();
     while let Some(p) = it.next() {
         match p.node.strip_meta() {
@@ -786,24 +786,15 @@ fn parse_method(items: &[SForm], span: Span) -> Result<FnMethod, EvalError> {
                 let r = it
                     .next()
                     .ok_or_else(|| EvalError::at("fn: `&` sem símbolo de rest", p.span))?;
-                match r.node.strip_meta() {
-                    Form::Symbol(rn) if rn.ns.is_none() => rest = Some(rn.name.clone()),
-                    _ => return Err(EvalError::at("fn: rest deve ser símbolo simples", r.span)),
-                }
+                rest = Some(patterns.name(r));
             }
-            Form::Symbol(n) if n.ns.is_none() => params.push(n.name.clone()),
-            _ => {
-                return Err(EvalError::at(
-                    "fn: destructuring ainda não suportado no interpretador de bootstrap",
-                    p.span,
-                ))
-            }
+            _ => params.push(patterns.name(p)),
         }
     }
     Ok(FnMethod {
         params,
         rest,
-        body: items[1..].to_vec(),
+        body: patterns.wrap(&items[1..], span),
     })
 }
 

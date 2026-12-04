@@ -1,0 +1,5 @@
+(ns c.io-options (:require [clojure.java.io :as io]))
+(spit "preserved.txt" "sentinel")
+(println (try (with-open [w (io/writer "preserved.txt" :append true)] :accepted)
+              (catch Exception e (:kind (ex-data e)))))
+(println (slurp "preserved.txt"))

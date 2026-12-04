@@ -10,6 +10,12 @@
 use clojure_test_support::update_checksums;
 use std::fs;
 use std::path::{Path, PathBuf};
+#[path = "generate_suite/clojure_java_io.rs"]
+mod clojure_java_io;
+#[path = "generate_suite/clojure_pprint.rs"]
+mod clojure_pprint;
+#[path = "generate_suite/clojure_set.rs"]
+mod clojure_set;
 #[path = "generate_suite/clojure_string.rs"]
 mod clojure_string;
 #[path = "generate_suite/reader_macros.rs"]
@@ -2093,30 +2099,6 @@ fn level_b_io_followups_cases() -> Vec<Fixture> {
             "(clojure.string/split \"a,b\" \",\")\n",
         ),
         (
-            "clojure-set",
-            "clojure.set",
-            "union",
-            "(clojure.set/union #{1} #{2})\n",
-        ),
-        (
-            "clojure-set",
-            "clojure.set",
-            "intersection",
-            "(clojure.set/intersection #{1 2} #{2 3})\n",
-        ),
-        (
-            "clojure-set",
-            "clojure.set",
-            "difference",
-            "(clojure.set/difference #{1 2} #{2})\n",
-        ),
-        (
-            "clojure-set",
-            "clojure.set",
-            "subset?",
-            "(clojure.set/subset? #{1} #{1 2})\n",
-        ),
-        (
             "clojure-walk",
             "clojure.walk",
             "walk",
@@ -2635,7 +2617,9 @@ fn level_e_cases() -> Vec<Fixture> {
 }
 
 fn fixtures() -> Vec<Fixture> {
-    let mut cases = clojure_string::append_to(reader_macros::append_to(level_a_b_c_core_cases()));
+    let mut cases = clojure_pprint::append_to(clojure_set::append_to(clojure_java_io::append_to(
+        clojure_string::append_to(reader_macros::append_to(level_a_b_c_core_cases())),
+    )));
     cases.extend(level_b_stdout_baseline_cases());
     cases.extend(level_b_io_prerequisites_cases());
 

@@ -1,0 +1,12 @@
+id = "c.clojure_java_io.portable"
+level = "C"
+area = "stdlib/clojure-java-io"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "Native paths and writer lifecycle are compared with Clojure/JVM 1.12.5."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/232"
+namespace = "clojure.java.io"

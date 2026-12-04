@@ -1,12 +1,12 @@
 id = "c.clojure_set.intersection"
 level = "C"
 area = "stdlib/clojure-set"
-status = "pending"
-class = "unsupported"
+status = "active"
+class = "spec"
 target = "build-run"
 oracle = "equal"
 timeout_ms = 10000
 gc_stress = false
-reason = "The namespace is documented but is not loadable through the compiled path yet."
-tracking = "specs/STANDARD_LIBRARY_SCOPE.md#namespaces-avaliados"
+reason = "The compiler-owned clojure.set namespace provides this function."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/231"
 namespace = "clojure.set"
