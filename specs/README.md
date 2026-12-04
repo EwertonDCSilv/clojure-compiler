@@ -192,6 +192,9 @@ fundamental deve criar uma nova ADR que substitua explicitamente a anterior.
 - [0019](adr/0019-upstream-pedestal-source-and-native-provider.md) — **Proposed**:
   original Pedestal source over an explicit native provider, with pinned dependency
   inventory and measured reader/build blockers; P1 contracts remain unchanged.
+- [0020](adr/0020-java-code-execution-bridge.md) — **Proposed**: execute selected
+  third-party Java code through an opt-in host bridge (JNI first, GraalVM shared
+  library as a candidate); default builds stay JVM-free.
 
 ## Resumo das decisões
 
