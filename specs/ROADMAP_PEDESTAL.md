@@ -20,14 +20,14 @@ Tracking: [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
 | 1 | Compile unchanged `io.pedestal.service.protocols`; execute its nil extension offline, normally and under GC stress | [#196](https://github.com/EwertonDCSilv/clojure-compiler/issues/196), 8 SP | Merged in [PR #197](https://github.com/EwertonDCSilv/clojure-compiler/pull/197) |
 | 2 | Pin the selected upstream dependency graph, hashes and first-blocker report; accept a superseding ADR before changing P2/P3 compatibility contracts | [#198](https://github.com/EwertonDCSilv/clojure-compiler/issues/198), 8 SP | Corpus/audit implemented; ADR-0019 proposed for review |
 | 3 | Read required syntax with source spans and JVM differential evidence | #74 → #70 → #10/#11; #13 | #74/#70/#10/#11/#13 delivered on master; all six selected entries read |
-| 4 | Compile user macros, destructuring and the core functions exercised by the corpus | [#210](https://github.com/EwertonDCSilv/clojure-compiler/issues/210) → [#211](https://github.com/EwertonDCSilv/clojure-compiler/issues/211); [#212](https://github.com/EwertonDCSilv/clojure-compiler/issues/212) → [#213](https://github.com/EwertonDCSilv/clojure-compiler/issues/213); [#214](https://github.com/EwertonDCSilv/clojure-compiler/issues/214); [#215](https://github.com/EwertonDCSilv/clojure-compiler/issues/215) | #210/#211/#218/#212/#213/#214/#215/#224/#225/#226/#230 are on master; #232 in draft PR #241; #242 clj-commons/pretty sources pinned and measured; #231 native `clojure.set` implemented/tested; #243 native `clojure.pprint` subset implemented/tested; #245 macro-parameter destructuring implemented/tested; #227–#229, #244 and #246 registered |
+| 4 | Compile user macros, destructuring and the core functions exercised by the corpus | [#210](https://github.com/EwertonDCSilv/clojure-compiler/issues/210) → [#211](https://github.com/EwertonDCSilv/clojure-compiler/issues/211); [#212](https://github.com/EwertonDCSilv/clojure-compiler/issues/212) → [#213](https://github.com/EwertonDCSilv/clojure-compiler/issues/213); [#214](https://github.com/EwertonDCSilv/clojure-compiler/issues/214); [#215](https://github.com/EwertonDCSilv/clojure-compiler/issues/215) | #210/#211/#218/#212/#213/#214/#215/#224/#225/#226/#230 are on master; #232 in draft PR #241; #242 clj-commons/pretty sources pinned and measured; #231 native `clojure.set` implemented/tested; #243 native `clojure.pprint` subset implemented/tested; #245 macro-parameter destructuring and #246 interpreter `with-meta`/`array-map` implemented/tested; #227–#229, #244 and #247 registered |
 | 5 | Execute original interceptor namespaces with explicit native dependency contracts and differential chain tests | #42/#44/#45/#64; register implementation slices | Planned |
 | 6 | Compile original routing/connector namespaces; connect their protocol to native HTTP using Ring maps and native streams | Register adapter and integration tasks | Planned |
 | 7 | Pass real HTTP 200/404/405/500, timeout/disconnect, restart, shutdown and resource-leak contracts | #66 is delivered; register remaining hardening tasks | Planned |
 | 8 | Add bounded concurrent HTTP without losing GC, cancellation or backpressure guarantees | #58–#65; refine tasks above 8 SP | Planned |
 
-Current slice: #245 on `feature/245-interpreter-parameter-destructuring`, stacked on
-#243 (`a57f95e`), 2026-12-04; 635 cases: 514 active, 39 expected failures, 82 pending.
+Current slice: #246 on `feature/246-interpreter-meta-array-map`, stacked on #245
+(`67d53e7`), 2026-12-04; 636 cases: 515 active, 39 expected failures, 82 pending.
 
 ## Corpus and audit delivery (#198)
 
@@ -266,6 +266,7 @@ pinned native-source namespaces call (34 of them are absent natively):
 | [#244](https://github.com/EwertonDCSilv/clojure-compiler/issues/244) | `:refer` of functions and vars in compiled code | 3 |
 | [#245](https://github.com/EwertonDCSilv/clojure-compiler/issues/245) | Parameter destructuring in the build-time macro interpreter | 5 |
 | [#246](https://github.com/EwertonDCSilv/clojure-compiler/issues/246) | `with-meta`, `meta` and `array-map` in the build-time macro interpreter | 2 |
+| [#247](https://github.com/EwertonDCSilv/clojure-compiler/issues/247) | `gensym` unique across the build-time interpreters of one build | 2 |
 | [#232](https://github.com/EwertonDCSilv/clojure-compiler/issues/232) | `clojure.java.io` on `cljn.io` | 5 |
 | [#223](https://github.com/EwertonDCSilv/clojure-compiler/issues/223) | Bug: keyword text never released | 2 |
 | [#233](https://github.com/EwertonDCSilv/clojure-compiler/issues/233) | Bug: variadic primitives as values have arity 2 | 3 |
@@ -444,6 +445,22 @@ pinned native-source namespaces call (34 of them are absent natively):
   `a57f95e` control.
 - Next: #246 is small; `StringBuilder` interop is now the largest gap and needs the
   Java interop policy decision (#206).
+
+## Interpreter with-meta and array-map (#246)
+
+- A type hint inside syntax-quote (`^String text#`) reads as a `clojure.core/with-meta`
+  call; the bootstrap interpreter now provides `with-meta` (returning its value,
+  since interpreter values carry no metadata), `meta` (always nil) and `array-map`.
+- Red: interpreter tests and a CLI E2E macro fixture failed with
+  `símbolo não resolvido: clojure.core/with-meta` / `array-map`; one level-B
+  conformance case is added.
+- Corpus audit: `with-split-path` now expands, and both `sawtooth` sources reach
+  `(StringBuilder.)` through their requires (18 interop gaps).
+  `io.pedestal.interceptor.chain.debug` reaches `gensym` in `io.pedestal.log/debug`
+  (#247; generated names must be unique across the per-namespace interpreters).
+- Full conformance: 515 active pass, 39 expected failures, 82 pending (636 total).
+  All 98 benchmark objects and the embedded runtime are byte-identical to the
+  `67d53e7` control.
 
 ## Tasks to register before their implementation
 

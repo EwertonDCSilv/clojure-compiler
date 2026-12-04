@@ -280,6 +280,20 @@ pub(crate) fn install(it: &mut Interp) {
         }
         Ok(hash_map_of(a))
     });
+    // Interpreter maps keep insertion order, so `array-map` shares `hash-map`.
+    install_fn(it, "array-map", |a| {
+        if a.len() % 2 != 0 {
+            return Err("array-map requer número par de argumentos".into());
+        }
+        Ok(hash_map_of(a))
+    });
+    // Interpreter values carry no metadata (#246): `with-meta` returns its value
+    // unchanged, as syntax-quote type hints need, and `meta` is always nil.
+    install_fn(it, "with-meta", |a| {
+        two(a)?;
+        Ok(a[0].clone())
+    });
+    install_fn(it, "meta", |a| one(a).map(|_| Value::Nil));
 
     // -- Collection access ------------------------------------------------
     install_fn(it, "first", |a| Ok(first(one(a)?)));

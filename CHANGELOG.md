@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 635 cases in
-  the A–E matrix and 514 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 636 cases in
+  the A–E matrix and 515 active implemented behaviors (previously 528 and 385).
   Layout, feature copy, translations and the version note are unchanged.
 
 - Add mandatory Rust, Clojure, and C code-quality rules for every AI agent under
@@ -66,6 +66,12 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Provide `with-meta`, `meta` and `array-map` to build-time user macros (issue
+  #246). A type hint inside syntax-quote (`^String text#`) reads as a `with-meta`
+  call, which now expands; interpreter values carry no metadata, so `with-meta`
+  returns its value and `meta` returns nil, unlike the JVM. Pedestal's
+  `with-split-path` and the `array-map` step of `io.pedestal.log/debug` now expand.
 
 - Destructure parameters of build-time user macros (issue #245): the bootstrap
   interpreter now binds vector patterns (`[a [b c] & more :as all]`), map patterns

@@ -39,7 +39,7 @@
     "ring.util.response": "external",
     "ring.util.time": "external"
   },
-  "compiler_sha256": "e74c45925c0cf6f0dba51574bffb8b904d08aec5c060fba91e6ee6a8f5344b5a",
+  "compiler_sha256": "da0563a6067fde4a06d698768f547081c1230481ce8edddfafe0976576f5db48",
   "observations": [
     {
       "namespace": "io.pedestal.service.protocols",
@@ -516,8 +516,8 @@
           "status": "pass"
         },
         {
-          "code": "E0130",
-          "diagnostic": "error[E0130]: erro ao expandir macro with-split-path: s\u00edmbolo n\u00e3o resolvido: clojure.core/with-meta\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/sawtooth/impl.clj:146:7\n146 |       (with-split-path remaining-path [term more-path]\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: subvec\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:18:52\n18 |   (let [[subs & more-subs] (partition window-width (subvec v i))]\n                                                        ^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: some?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:3\n13 |   (some? (find-ns sym)))\n       ^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:57:8\n57 |   (str csi sgr))\n            ^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: map-indexed\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:80:12\n80 |           [(map-indexed\n                ^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:108:3\n108 |   (when-color-enabled",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -537,8 +537,8 @@
           "status": "pass"
         },
         {
-          "code": "E0130",
-          "diagnostic": "error[E0130]: erro ao expandir macro with-split-path: s\u00edmbolo n\u00e3o resolvido: clojure.core/with-meta\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/sawtooth/impl.clj:146:7\n146 |       (with-split-path remaining-path [term more-path]\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: subvec\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:18:52\n18 |   (let [[subs & more-subs] (partition window-width (subvec v i))]\n                                                        ^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: some?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:3\n13 |   (some? (find-ns sym)))\n       ^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:57:8\n57 |   (str csi sgr))\n            ^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: map-indexed\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:80:12\n80 |           [(map-indexed\n                ^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:108:3\n108 |   (when-color-enabled",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -622,7 +622,7 @@
         },
         {
           "code": "E0130",
-          "diagnostic": "error[E0130]: erro ao expandir macro debug: s\u00edmbolo n\u00e3o resolvido: array-map\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor/chain/debug.clj:128:14\n128 |              (log/debug\n                   ^^^^^^^^^^^^^^^^^^^^^^^\n  note: defini\u00e7\u00f5es n\u00e3o avaliadas em build-time: ^:private *default-formatter\n",
+          "diagnostic": "error[E0130]: erro ao expandir macro debug: s\u00edmbolo n\u00e3o resolvido: gensym\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor/chain/debug.clj:128:14\n128 |              (log/debug\n                   ^^^^^^^^^^^^^^^^^^^^^^^\n  note: defini\u00e7\u00f5es n\u00e3o avaliadas em build-time: ^:private *default-formatter\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -967,5 +967,5 @@
     }
   ],
   "scope": "unchanged pinned sources built with the corpus as source root; no JAR loading or execution",
-  "source_commit": "a57f95e0a22a6c131d7a4b1b5c6ba725db975646"
+  "source_commit": "67d53e7f3cd2247c4014e0edbb0227aec5422ea8"
 }

@@ -66,3 +66,27 @@ fn value_to_form_rejects_functions() {
     let nested = interpreter.eval_source("t.clj", "[1 (fn [] 1)]").unwrap();
     assert!(value_to_form(&nested, Span::new(0, 0, 0)).is_err());
 }
+
+#[test]
+fn type_hints_in_syntax_quote_evaluate_through_with_meta() {
+    // `^String p#` inside syntax-quote reads as a `clojure.core/with-meta` call (#246).
+    assert_eq!(
+        eval("(let [f (fn [] `(let [^String p# \"a\"] p#))] (count (f)))"),
+        "3"
+    );
+    assert_eq!(eval("(with-meta [1 2] {:tag (quote String)})"), "[1 2]");
+    // Interpreter values carry no metadata, unlike the JVM's `{:a 1}`.
+    assert_eq!(eval("(meta (with-meta [1] {:a 1}))"), "nil");
+}
+
+#[test]
+fn array_map_builds_maps_from_alternating_keys_and_values() {
+    assert_eq!(eval("(array-map :a 1 :b 2)"), "{:a 1, :b 2}");
+    assert_eq!(eval("(array-map)"), "{}");
+    assert_eq!(eval("(get (array-map :a 1 :a 2) :a)"), "2");
+    let mut interpreter = Interp::with_core().expect("core");
+    let error = interpreter
+        .eval_source("t.clj", "(array-map :a)")
+        .unwrap_err();
+    assert!(error.msg.contains("array-map"), "{}", error.msg);
+}
