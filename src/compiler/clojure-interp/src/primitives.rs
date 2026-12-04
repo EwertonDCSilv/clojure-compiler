@@ -278,11 +278,7 @@ pub(crate) fn install(it: &mut Interp) {
         if a.len() % 2 != 0 {
             return Err("hash-map requer número par de argumentos".into());
         }
-        let mut pairs: Vec<(Value, Value)> = Vec::new();
-        for c in a.chunks_exact(2) {
-            assoc_into(&mut pairs, c[0].clone(), c[1].clone());
-        }
-        Ok(Value::Map(Rc::new(pairs)))
+        Ok(hash_map_of(a))
     });
 
     // -- Collection access ------------------------------------------------
@@ -619,7 +615,19 @@ pub(crate) fn get(coll: &Value, key: &Value) -> Value {
     }
 }
 
-fn contains(coll: &Value, key: &Value) -> bool {
+/// Builds a map from alternating keys and values; a later key wins.
+///
+/// A trailing key without a value is ignored; callers check the length.
+pub(crate) fn hash_map_of(items: &[Value]) -> Value {
+    let mut pairs: Vec<(Value, Value)> = Vec::new();
+    for c in items.chunks_exact(2) {
+        assoc_into(&mut pairs, c[0].clone(), c[1].clone());
+    }
+    Value::Map(Rc::new(pairs))
+}
+
+/// Whether `key` is present in a map or set, or is a valid vector index.
+pub(crate) fn contains(coll: &Value, key: &Value) -> bool {
     match coll {
         Value::Map(m) => m.iter().any(|(k, _)| k == key),
         Value::Set(s) => s.contains(key),

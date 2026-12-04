@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 634 cases in
-  the A–E matrix and 513 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 635 cases in
+  the A–E matrix and 514 active implemented behaviors (previously 528 and 385).
   Layout, feature copy, translations and the version note are unchanged.
 
 - Add mandatory Rust, Clojure, and C code-quality rules for every AI agent under
@@ -66,6 +66,14 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Destructure parameters of build-time user macros (issue #245): the bootstrap
+  interpreter now binds vector patterns (`[a [b c] & more :as all]`), map patterns
+  (`:keys`, `:strs`, `:syms`, `:as`, `:or`, explicit keys) and keyword arguments
+  (`[label & {:keys [in noun]}]`) in `fn` parameters and `let`, nested to any depth.
+  Pedestal's `deprecated` and `with-split-path` macros now expand past their
+  parameters; the 12 audited sources they blocked reach later gaps. Malformed
+  patterns report a `destructuring:` error at the offending element.
 
 - Provide a compiler-owned native `clojure.pprint` subset (issue #243): `pprint` (with
   an optional writer), `simple-dispatch` and `write`, whose `:stream nil` returns the

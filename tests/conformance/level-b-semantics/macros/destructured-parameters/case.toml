@@ -1,0 +1,11 @@
+id = "b.macros.destructured_parameters"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Build-time user macros destructure vector, map and keyword-argument parameters, with :or defaults, as on the JVM."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/245"

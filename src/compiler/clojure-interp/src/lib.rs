@@ -13,6 +13,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
+mod destructure;
 mod primitives;
 mod to_form;
 pub use to_form::value_to_form;
@@ -348,18 +349,8 @@ impl Interp {
         }
         let mut scope_env = env.clone();
         for pair in bindings.chunks_exact(2) {
-            let name = match pair[0].node.strip_meta() {
-                Form::Symbol(n) if n.ns.is_none() => n.name.clone(),
-                _ => {
-                    return Err(EvalError::at(
-                        "let: nome de binding deve ser símbolo simples",
-                        pair[0].span,
-                    )
-                    .into())
-                }
-            };
             let val = self.eval(&pair[1], &scope_env)?;
-            scope_env = Some(Scope::child(scope_env, vec![(name, val)]));
+            scope_env = self.bind_pattern(&pair[0], val, scope_env)?;
         }
         let mut last = Value::Nil;
         for b in &args[1..] {
@@ -779,6 +770,8 @@ fn parse_method(items: &[SForm], span: Span) -> Result<FnMethod, EvalError> {
     };
     let mut params = Vec::new();
     let mut rest = None;
+    // Pattern parameters become generated names destructured around the body.
+    let mut patterns = destructure::ParameterPatterns::default();
     let mut it = params_vec.iter();
     while let Some(p) = it.next() {
         match p.node.strip_meta() {
@@ -786,24 +779,15 @@ fn parse_method(items: &[SForm], span: Span) -> Result<FnMethod, EvalError> {
                 let r = it
                     .next()
                     .ok_or_else(|| EvalError::at("fn: `&` sem símbolo de rest", p.span))?;
-                match r.node.strip_meta() {
-                    Form::Symbol(rn) if rn.ns.is_none() => rest = Some(rn.name.clone()),
-                    _ => return Err(EvalError::at("fn: rest deve ser símbolo simples", r.span)),
-                }
+                rest = Some(patterns.name(r));
             }
-            Form::Symbol(n) if n.ns.is_none() => params.push(n.name.clone()),
-            _ => {
-                return Err(EvalError::at(
-                    "fn: destructuring ainda não suportado no interpretador de bootstrap",
-                    p.span,
-                ))
-            }
+            _ => params.push(patterns.name(p)),
         }
     }
     Ok(FnMethod {
         params,
         rest,
-        body: items[1..].to_vec(),
+        body: patterns.wrap(&items[1..], span),
     })
 }
 

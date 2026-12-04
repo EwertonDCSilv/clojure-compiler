@@ -2,7 +2,7 @@
 
 Tracking: [#198](https://github.com/EwertonDCSilv/clojure-compiler/issues/198),
 [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
-Native audit: issue #243 on base `b9fd05f`, 2026-12-04; the baseline records the compiler hash.
+Native audit: issue #245 on base `a57f95e`, 2026-12-04; the baseline records the compiler hash.
 
 ## Locked scope
 
@@ -53,12 +53,12 @@ retains source hashes, exact diagnostic text/spans and the compiler hash.
 All six entries pass reading. All 44 pinned sources, including the four
 `org.clj-commons/pretty` 3.8.0 namespaces pinned with their Apache-2.0 license
 (#242), are audited with the corpus as `--source-path`; four build. With the native
-`clojure.pprint` subset (#243), the first gaps are the external
-`clojure.core.async.impl.protocols` (13), the `deprecated` macro whose
-`& {:keys [...]}` parameter the build-time interpreter cannot destructure (10,
-#245), Java interop `(StringBuilder.)` (7), the external `cognitect.transit` (4),
-`clojure.walk` (2), the `with-split-path` macro with destructured parameters (2,
-#245), `clojure.core.async` (1), and `re-matches` (1). The namespace bridge does not implement resource/classloader
+`clojure.pprint` subset (#243) and destructured macro parameters (#245), the first
+gaps are Java interop `(StringBuilder.)` (16), the external
+`clojure.core.async.impl.protocols` (13), the external `cognitect.transit` (4),
+`clojure.walk` (2), `clojure.core/with-meta` in the `with-split-path` expansion (2,
+#246), `clojure.core.async` (1), `re-matches` (1), and `array-map` in the `debug`
+macro (1, #246). The namespace bridge does not implement resource/classloader
 lookup; later source and JVM boundaries remain visible.
 
 ## Dependency boundaries after the reader
