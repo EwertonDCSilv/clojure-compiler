@@ -67,6 +67,12 @@ tags.
 
 ### Added
 
+- Propose ADR-0020 (issue #249, epic #206): third-party Java code would run through an
+  opt-in host bridge, with an embedded JVM via the JNI Invocation API as the first
+  backend and a GraalVM Native Image shared library as a candidate. Default builds
+  stay JVM-free, and basic JDK classes remain native (epic #248). Acceptance
+  requires review and a measured slf4j spike.
+
 - Provide a compiler-owned native `clojure.string` (issue #230) with the regex-free
   functions the pinned Pedestal sources need: `join`, `starts-with?`, `ends-with?`,
   `includes?`, `index-of`, `blank?`, `replace` with string or char arguments,
