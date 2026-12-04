@@ -4,7 +4,7 @@
 //! are interpreted closures that must run in that interpreter, so they keep
 //! seeing the namespace's own helpers when another namespace calls them.
 
-use clojure_interp::Interp;
+use clojure_interp::{GensymCounter, Interp};
 use clojure_syntax::SForm;
 use clojure_value::Value;
 use std::collections::{HashMap, HashSet};
@@ -19,14 +19,15 @@ pub(super) struct NamespaceMacros {
 }
 
 impl NamespaceMacros {
-    /// Creates the interpreter with its bootstrap core.
+    /// Creates the interpreter with its bootstrap core, drawing generated names
+    /// from the build's shared `gensym` counter.
     ///
     /// # Errors
     ///
     /// Returns the core's evaluation failure message.
-    pub(super) fn new() -> Result<Self, String> {
+    pub(super) fn new(gensym: &GensymCounter) -> Result<Self, String> {
         Ok(Self {
-            interp: Interp::with_core()?,
+            interp: Interp::with_core_and_gensym(gensym.clone())?,
             macros: HashMap::new(),
             private: HashSet::new(),
             skipped: Vec::new(),

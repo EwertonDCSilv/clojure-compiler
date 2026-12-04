@@ -2,7 +2,7 @@
 
 Tracking: [#198](https://github.com/EwertonDCSilv/clojure-compiler/issues/198),
 [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
-Native audit: issue #246 on base `67d53e7`, 2026-12-04; the baseline records the compiler hash.
+Native audit: issue #247 on base `49e21db`, 2026-12-04; the baseline records the compiler hash.
 
 ## Locked scope
 
@@ -57,8 +57,8 @@ All six entries pass reading. All 44 pinned sources, including the four
 `with-meta`/`array-map` in the macro interpreter (#246), the first
 gaps are Java interop `(StringBuilder.)` (18), the external
 `clojure.core.async.impl.protocols` (13), the external `cognitect.transit` (4),
-`clojure.walk` (2), `clojure.core.async` (1), `re-matches` (1), and `gensym` in
-the expansion of `io.pedestal.log/debug` (1, #247). The namespace bridge does not implement resource/classloader
+`clojure.walk` (2), `clojure.core.async` (1), `re-matches` (1), and `dissoc` in
+the expansion of `io.pedestal.log/debug` (1, #256; `gensym` delivered in #247). The namespace bridge does not implement resource/classloader
 lookup; later source and JVM boundaries remain visible.
 
 ## Dependency boundaries after the reader

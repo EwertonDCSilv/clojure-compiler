@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 636 cases in
-  the A–E matrix and 515 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 637 cases in
+  the A–E matrix and 516 active implemented behaviors (previously 528 and 385).
   Layout, feature copy, translations and the version note are unchanged.
 
 - Add mandatory Rust, Clojure, and C code-quality rules for every AI agent under
@@ -66,6 +66,13 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Provide `gensym` to build-time user macros (issue #247), returning `G__N` or
+  `prefixN` symbols as on the JVM. Every namespace interpreter of one build draws
+  numbers from one shared counter, so a macro that passes its generated local to a
+  macro of another namespace no longer has that local captured: before sharing, the
+  CLI fixture computed 4 instead of the JVM's 20. Numbering restarts per build, so
+  expansion stays deterministic.
 
 - Provide `with-meta`, `meta` and `array-map` to build-time user macros (issue
   #246). A type hint inside syntax-quote (`^String text#`) reads as a `with-meta`

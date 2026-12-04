@@ -294,6 +294,8 @@ pub(crate) fn install(it: &mut Interp) {
         Ok(a[0].clone())
     });
     install_fn(it, "meta", |a| one(a).map(|_| Value::Nil));
+    let counter = it.gensym.clone();
+    install_fn(it, "gensym", move |a| crate::gensym::gensym(&counter, a));
 
     // -- Collection access ------------------------------------------------
     install_fn(it, "first", |a| Ok(first(one(a)?)));

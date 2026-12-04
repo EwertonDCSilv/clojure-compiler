@@ -20,14 +20,14 @@ Tracking: [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
 | 1 | Compile unchanged `io.pedestal.service.protocols`; execute its nil extension offline, normally and under GC stress | [#196](https://github.com/EwertonDCSilv/clojure-compiler/issues/196), 8 SP | Merged in [PR #197](https://github.com/EwertonDCSilv/clojure-compiler/pull/197) |
 | 2 | Pin the selected upstream dependency graph, hashes and first-blocker report; accept a superseding ADR before changing P2/P3 compatibility contracts | [#198](https://github.com/EwertonDCSilv/clojure-compiler/issues/198), 8 SP | Corpus/audit implemented; ADR-0019 proposed for review |
 | 3 | Read required syntax with source spans and JVM differential evidence | #74 → #70 → #10/#11; #13 | #74/#70/#10/#11/#13 delivered on master; all six selected entries read |
-| 4 | Compile user macros, destructuring and the core functions exercised by the corpus | [#210](https://github.com/EwertonDCSilv/clojure-compiler/issues/210) → [#211](https://github.com/EwertonDCSilv/clojure-compiler/issues/211); [#212](https://github.com/EwertonDCSilv/clojure-compiler/issues/212) → [#213](https://github.com/EwertonDCSilv/clojure-compiler/issues/213); [#214](https://github.com/EwertonDCSilv/clojure-compiler/issues/214); [#215](https://github.com/EwertonDCSilv/clojure-compiler/issues/215) | #210/#211/#218/#212/#213/#214/#215/#224/#225/#226/#230 are on master; #232 in draft PR #241; #242 clj-commons/pretty sources pinned and measured; #231 native `clojure.set` implemented/tested; #243 native `clojure.pprint` subset implemented/tested; #245 macro-parameter destructuring and #246 interpreter `with-meta`/`array-map` implemented/tested; #227–#229, #244 and #247 registered |
+| 4 | Compile user macros, destructuring and the core functions exercised by the corpus | [#210](https://github.com/EwertonDCSilv/clojure-compiler/issues/210) → [#211](https://github.com/EwertonDCSilv/clojure-compiler/issues/211); [#212](https://github.com/EwertonDCSilv/clojure-compiler/issues/212) → [#213](https://github.com/EwertonDCSilv/clojure-compiler/issues/213); [#214](https://github.com/EwertonDCSilv/clojure-compiler/issues/214); [#215](https://github.com/EwertonDCSilv/clojure-compiler/issues/215) | #210/#211/#218/#212/#213/#214/#215/#224/#225/#226/#230 are on master; #232 in draft PR #241; #242 clj-commons/pretty sources pinned and measured; #231 native `clojure.set` implemented/tested; #243 native `clojure.pprint` subset implemented/tested; #245 macro-parameter destructuring and #246 interpreter `with-meta`/`array-map` and #247 build-wide `gensym` implemented/tested; #227–#229, #244, #256 and #257 registered |
 | 5 | Execute original interceptor namespaces with explicit native dependency contracts and differential chain tests | #42/#44/#45/#64; register implementation slices | Planned |
 | 6 | Compile original routing/connector namespaces; connect their protocol to native HTTP using Ring maps and native streams | Register adapter and integration tasks | Planned |
 | 7 | Pass real HTTP 200/404/405/500, timeout/disconnect, restart, shutdown and resource-leak contracts | #66 is delivered; register remaining hardening tasks | Planned |
 | 8 | Add bounded concurrent HTTP without losing GC, cancellation or backpressure guarantees | #58–#65; refine tasks above 8 SP | Planned |
 
-Current slice: #246 on `feature/246-interpreter-meta-array-map`, stacked on #245
-(`67d53e7`), 2026-12-04; 636 cases: 515 active, 39 expected failures, 82 pending.
+Current slice: #247 on `feature/247-interpreter-gensym`, stacked on #246
+(`49e21db`), 2026-12-04; 637 cases: 516 active, 39 expected failures, 82 pending.
 
 ## Corpus and audit delivery (#198)
 
@@ -267,6 +267,8 @@ pinned native-source namespaces call (34 of them are absent natively):
 | [#245](https://github.com/EwertonDCSilv/clojure-compiler/issues/245) | Parameter destructuring in the build-time macro interpreter | 5 |
 | [#246](https://github.com/EwertonDCSilv/clojure-compiler/issues/246) | `with-meta`, `meta` and `array-map` in the build-time macro interpreter | 2 |
 | [#247](https://github.com/EwertonDCSilv/clojure-compiler/issues/247) | `gensym` unique across the build-time interpreters of one build | 2 |
+| [#256](https://github.com/EwertonDCSilv/clojure-compiler/issues/256) | `dissoc`, `*ns*` and `ns-name` in the build-time macro interpreter | 2 |
+| [#257](https://github.com/EwertonDCSilv/clojure-compiler/issues/257) | `not=` in the compiled core | 1 |
 | [#232](https://github.com/EwertonDCSilv/clojure-compiler/issues/232) | `clojure.java.io` on `cljn.io` | 5 |
 | [#223](https://github.com/EwertonDCSilv/clojure-compiler/issues/223) | Bug: keyword text never released | 2 |
 | [#233](https://github.com/EwertonDCSilv/clojure-compiler/issues/233) | Bug: variadic primitives as values have arity 2 | 3 |
@@ -461,6 +463,24 @@ pinned native-source namespaces call (34 of them are absent natively):
 - Full conformance: 515 active pass, 39 expected failures, 82 pending (636 total).
   All 98 benchmark objects and the embedded runtime are byte-identical to the
   `67d53e7` control.
+
+## Build-wide gensym (#247)
+
+- The bootstrap interpreter provides `(gensym)` and `(gensym prefix)` (`G__N`,
+  `prefixN`). A `GensymCounter` is shared by every namespace interpreter of one
+  build (and by the internal `and`/`or` expansion names), so generated names never
+  repeat across interpreters; numbering restarts per build, keeping expansion
+  deterministic.
+- Red: the CLI fixture failed with `símbolo não resolvido: gensym`; with
+  per-interpreter counters it then printed 4 instead of the JVM's 20, because
+  `lib.scale/scale` captured the local `lib.outer/bind-scaled` passed to it. One
+  multi-file level-B conformance case is added.
+- Found while testing: compiled code lacks `not=` (#257, 16 uses in the corpus).
+- Corpus audit: `io.pedestal.log/debug` expands past `gensym` and stops at `dissoc`;
+  a probe shows `*ns*`/`ns-name` are also missing (#256).
+- Full conformance: 516 active pass, 39 expected failures, 82 pending (637 total).
+  All 98 benchmark objects and the embedded runtime are byte-identical to the
+  `49e21db` control.
 
 ## Tasks to register before their implementation
 

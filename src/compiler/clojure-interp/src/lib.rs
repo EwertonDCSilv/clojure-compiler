@@ -14,8 +14,10 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 mod destructure;
+mod gensym;
 mod primitives;
 mod to_form;
+pub use gensym::GensymCounter;
 pub use to_form::value_to_form;
 
 /// Minimal bootstrap `clojure.core` written in the interpreted subset.
@@ -76,7 +78,7 @@ pub struct Interp {
     /// Prefer [`Self::take_output`] or [`Self::peek_output`] unless a primitive
     /// needs direct shared access.
     pub output: Rc<RefCell<String>>,
-    gensym: u64,
+    gensym: GensymCounter,
 }
 
 impl Default for Interp {
@@ -91,6 +93,11 @@ impl Interp {
     /// The self-hosted [`CORE_CLJ`] library is not loaded; use
     /// [`Self::with_core`] for a ready-to-evaluate instance.
     pub fn new() -> Interp {
+        Interp::with_gensym(GensymCounter::default())
+    }
+
+    /// Creates an interpreter whose generated names come from `counter`.
+    fn with_gensym(counter: GensymCounter) -> Interp {
         let mut it = Interp {
             globals: HashMap::new(),
             macros: [
@@ -101,7 +108,7 @@ impl Interp {
             .collect(),
             current_ns: "user".to_string(),
             output: Rc::new(RefCell::new(String::new())),
-            gensym: 0,
+            gensym: counter,
         };
         primitives::install(&mut it);
         it
@@ -124,7 +131,20 @@ impl Interp {
     /// Returns the user-facing message from a reader or evaluation failure in
     /// the embedded core.
     pub fn with_core() -> Result<Interp, String> {
-        let mut it = Interp::new();
+        Interp::with_core_and_gensym(GensymCounter::default())
+    }
+
+    /// Creates an interpreter with the bootstrap core whose `gensym` and internal
+    /// expansions draw numbers from `counter`.
+    ///
+    /// Interpreters of one build share a counter so that generated names never
+    /// repeat across them.
+    ///
+    /// # Errors
+    ///
+    /// Returns the user-facing message from a failure in the embedded core.
+    pub fn with_core_and_gensym(counter: GensymCounter) -> Result<Interp, String> {
+        let mut it = Interp::with_gensym(counter);
         it.eval_source("core.clj", CORE_CLJ).map_err(|e| e.msg)?;
         Ok(it)
     }
@@ -140,8 +160,7 @@ impl Interp {
     }
 
     fn next_gensym(&mut self, prefix: &str) -> String {
-        self.gensym += 1;
-        format!("{prefix}__{}__auto", self.gensym)
+        format!("{prefix}__{}__auto", self.gensym.next())
     }
 
     /// Reads and evaluates every top-level form in source order.

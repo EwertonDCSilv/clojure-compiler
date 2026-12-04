@@ -33,7 +33,7 @@ mod namespace;
 mod requires;
 
 use clojure_diagnostics::Diagnostic;
-use clojure_interp::{form_to_value, value_to_form};
+use clojure_interp::{form_to_value, value_to_form, GensymCounter};
 use clojure_span::Spanned;
 use clojure_syntax::{Form, Name, SForm};
 use clojure_value::Value;
@@ -62,6 +62,9 @@ type Registry = HashMap<String, NamespaceMacros>;
 /// a private macro.
 pub(crate) fn expand_user_macros(forms: Vec<SForm>) -> Result<Vec<SForm>, Diagnostic> {
     let mut registry = Registry::new();
+    // One counter per build: expansions from different namespaces nest, so
+    // generated names must not repeat across their interpreters (#247).
+    let gensym = GensymCounter::default();
     let mut output = Vec::with_capacity(forms.len());
     let mut group = Vec::new();
     let mut namespace = String::from("user");
@@ -71,13 +74,18 @@ pub(crate) fn expand_user_macros(forms: Vec<SForm>) -> Result<Vec<SForm>, Diagno
         let declared = declared_namespace(&form);
         if new_file || declared.is_some() {
             let finished = std::mem::take(&mut group);
-            output.extend(expand_namespace(&namespace, finished, &mut registry)?);
+            output.extend(expand_namespace(
+                &namespace,
+                finished,
+                &mut registry,
+                &gensym,
+            )?);
             namespace = declared.unwrap_or_else(|| String::from("user"));
             source = Some(form.span.source);
         }
         group.push(form);
     }
-    output.extend(expand_namespace(&namespace, group, &mut registry)?);
+    output.extend(expand_namespace(&namespace, group, &mut registry, &gensym)?);
     Ok(output)
 }
 
@@ -86,6 +94,7 @@ fn expand_namespace(
     namespace: &str,
     forms: Vec<SForm>,
     registry: &mut Registry,
+    gensym: &GensymCounter,
 ) -> Result<Vec<SForm>, Diagnostic> {
     let refs = Refs::from_forms(&forms);
     let defines = forms.iter().any(|form| head_is(form, &["defmacro"]));
@@ -98,7 +107,7 @@ fn expand_namespace(
         .filter_map(|form| parse_defmacro(form).ok().map(|definition| definition.name))
         .collect();
     let own = match defines {
-        true => Some(NamespaceMacros::new().map_err(unavailable)?),
+        true => Some(NamespaceMacros::new(gensym).map_err(unavailable)?),
         false => None,
     };
     let mut group = GroupExpander {

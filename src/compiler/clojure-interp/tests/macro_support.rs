@@ -1,6 +1,6 @@
 //! Bootstrap support required to evaluate syntax-quote output in user macros.
 
-use clojure_interp::{value_to_form, Interp};
+use clojure_interp::{value_to_form, GensymCounter, Interp};
 use clojure_span::Span;
 use clojure_syntax::Form;
 use clojure_value::pr_str;
@@ -89,4 +89,35 @@ fn array_map_builds_maps_from_alternating_keys_and_values() {
         .eval_source("t.clj", "(array-map :a)")
         .unwrap_err();
     assert!(error.msg.contains("array-map"), "{}", error.msg);
+}
+
+#[test]
+fn gensym_returns_fresh_symbols_with_the_jvm_name_shapes() {
+    assert_eq!(eval("(symbol? (gensym))"), "true");
+    assert_eq!(eval("(= (gensym \"v\") (gensym \"v\"))"), "false");
+    let plain = eval("(str (gensym))");
+    assert!(plain.starts_with("\"G__"), "{plain}");
+    let prefixed = eval("(str (gensym \"logger-\"))");
+    assert!(prefixed.starts_with("\"logger-"), "{prefixed}");
+    let mut interpreter = Interp::with_core().expect("core");
+    let error = interpreter
+        .eval_source("t.clj", "(gensym \"a\" \"b\")")
+        .unwrap_err();
+    assert!(error.msg.contains("gensym"), "{}", error.msg);
+}
+
+#[test]
+fn interpreters_sharing_a_gensym_counter_never_repeat_a_name() {
+    let counter = GensymCounter::default();
+    let mut first = Interp::with_core_and_gensym(counter.clone()).expect("core");
+    let mut second = Interp::with_core_and_gensym(counter).expect("core");
+    let a = pr_str(&first.eval_source("t.clj", "(gensym \"v\")").unwrap());
+    let b = pr_str(&second.eval_source("t.clj", "(gensym \"v\")").unwrap());
+    assert_ne!(a, b);
+    // Separate counters restart, which is why a build shares one.
+    let mut third = Interp::with_core().expect("core");
+    let mut fourth = Interp::with_core().expect("core");
+    let c = pr_str(&third.eval_source("t.clj", "(gensym \"v\")").unwrap());
+    let d = pr_str(&fourth.eval_source("t.clj", "(gensym \"v\")").unwrap());
+    assert_eq!(c, d);
 }

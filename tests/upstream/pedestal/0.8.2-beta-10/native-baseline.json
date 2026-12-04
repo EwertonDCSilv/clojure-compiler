@@ -39,7 +39,7 @@
     "ring.util.response": "external",
     "ring.util.time": "external"
   },
-  "compiler_sha256": "da0563a6067fde4a06d698768f547081c1230481ce8edddfafe0976576f5db48",
+  "compiler_sha256": "26e9502507d8a006be61c959d5db2544b41d80d0cc1e1d1d70b4853d03cce69f",
   "observations": [
     {
       "namespace": "io.pedestal.service.protocols",
@@ -622,7 +622,7 @@
         },
         {
           "code": "E0130",
-          "diagnostic": "error[E0130]: erro ao expandir macro debug: s\u00edmbolo n\u00e3o resolvido: gensym\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor/chain/debug.clj:128:14\n128 |              (log/debug\n                   ^^^^^^^^^^^^^^^^^^^^^^^\n  note: defini\u00e7\u00f5es n\u00e3o avaliadas em build-time: ^:private *default-formatter\n",
+          "diagnostic": "error[E0130]: erro ao expandir macro debug: s\u00edmbolo n\u00e3o resolvido: dissoc\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor/chain/debug.clj:128:14\n128 |              (log/debug\n                   ^^^^^^^^^^^^^^^^^^^^^^^\n  note: defini\u00e7\u00f5es n\u00e3o avaliadas em build-time: ^:private *default-formatter\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -967,5 +967,5 @@
     }
   ],
   "scope": "unchanged pinned sources built with the corpus as source root; no JAR loading or execution",
-  "source_commit": "67d53e7f3cd2247c4014e0edbb0227aec5422ea8"
+  "source_commit": "49e21dbcdbaa3a5cedf5bae74235fbd95c8812e1"
 }

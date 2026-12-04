@@ -1,0 +1,59 @@
+//! Generated-name numbering for `gensym` and internal macro expansions (#247).
+//!
+//! The CLI expands each namespace's macros in its own [`crate::Interp`], and
+//! expansions from different namespaces nest inside one compiled form. A
+//! [`GensymCounter`] shared by every interpreter of one build therefore keeps
+//! generated names distinct across interpreters; separate counters would restart
+//! and let one macro's local capture another's. Numbering restarts with each
+//! counter, so a build's expansion is deterministic.
+
+use clojure_syntax::Name;
+use clojure_value::{print_str, Value};
+use std::cell::Cell;
+use std::rc::Rc;
+
+/// Source of generated-name numbers; clones share the same sequence.
+///
+/// INVARIANT: [`GensymCounter::next`] never returns the same number twice for
+/// clones of one counter. The interpreter is single-threaded, so `Rc<Cell<_>>`
+/// suffices.
+#[derive(Clone, Debug, Default)]
+pub struct GensymCounter(Rc<Cell<u64>>);
+
+impl GensymCounter {
+    /// Returns the next number of the shared sequence, starting at 1.
+    pub fn next(&self) -> u64 {
+        let next = self.0.get() + 1;
+        self.0.set(next);
+        next
+    }
+}
+
+/// `(gensym)` and `(gensym prefix)`: a fresh unqualified symbol.
+///
+/// The name is `G__N` without a prefix, or the prefix's `str` form followed by
+/// `N`, as on the JVM.
+///
+/// # Errors
+///
+/// Returns a Portuguese message when called with more than one argument.
+pub(crate) fn gensym(counter: &GensymCounter, args: &[Value]) -> Result<Value, String> {
+    let prefix = match args {
+        [] => "G__".to_string(),
+        [prefix] => print_str(prefix),
+        _ => {
+            return Err(format!(
+                "gensym requer 0 ou 1 argumento, recebeu {}",
+                args.len()
+            ))
+        }
+    };
+    Ok(Value::symbol(Name::simple(format!(
+        "{prefix}{}",
+        counter.next()
+    ))))
+}
+
+#[cfg(test)]
+#[path = "../tests/unit/gensym/mod.rs"]
+mod tests;
