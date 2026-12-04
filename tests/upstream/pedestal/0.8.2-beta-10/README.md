@@ -12,7 +12,12 @@ Tracking: #198 / epic #8; first protocol delivery: #196; dependency sources: #21
   reach (#215), copied byte-for-byte from the pinned Pedestal 0.8.2-beta-10
   artifacts and listed as `pinned-dependency` entries. Original notices remain
   intact; `epl-v10.html` contains the upstream Eclipse Public License 1.0.
-- `native-baseline.json`: observed reader/build outcomes of all 40 pinned sources,
+- `clj_commons/`: the four `org.clj-commons/pretty` 3.8.0 namespaces Pedestal reaches
+  (#242), copied byte-for-byte and listed as `pinned-dependency` entries with a
+  `license` field. `licenses/org.clj-commons-pretty/` holds the Apache License 2.0
+  text and the provenance note (archive and POM hashes); the archive ships no
+  license or notice file.
+- `native-baseline.json`: observed reader/build outcomes of all 44 pinned sources,
   the classification of every other reachable namespace and the compiler hash.
 
 The resolved basis is the existing JVM reference for the HTTP/differential fixture:
@@ -45,11 +50,14 @@ make pedestal-upstream-audit
 
 Four pinned sources build: `io.pedestal.service.protocols`,
 `io.pedestal.json.protocols`, `io.pedestal.http.route.types` and
-`io.pedestal.http.route.definition`. All 40 read. After #232, none stops at a missing
-`clojure.java.io`: its 23 previous blockers now reach `clj-commons.ansi`. The 36 build
-gaps are missing `clj-commons.ansi` (25), `clj-commons.format.table` (5),
-`clojure.walk` (2), `clojure.set` (1), `clojure.core.async` (1), its
-`impl.protocols` (1), and unresolved `re-matches` (1). These are first observed gaps,
+`io.pedestal.http.route.definition`. All 44 read. With the clj-commons sources
+pinned (#242), no build stops at a missing `clj-commons.*` namespace. The 40 build
+gaps are missing `clojure.pprint` (27, reached through
+`clj-commons.format.exceptions`), Java interop `(StringBuilder.)` (5, in
+`clj-commons.ansi`, `clj-commons.format.table`, `clj-commons.pretty-impl` and their
+direct users), the `with-split-path` macro whose destructured parameters the
+build-time interpreter cannot bind (2), `clojure.walk` (2), `clojure.set` (1),
+`clojure.core.async` (1), its `impl.protocols` (1), and unresolved `re-matches` (1). These are first observed gaps,
 not successful compilation or server execution. Crashes/timeouts fail the tool.
 Investigate changed outcomes before reviewing a baseline update. The audit does not
 load dependencies from JARs or execute the upstream server.
@@ -57,7 +65,7 @@ load dependencies from JARs or execute the upstream server.
 Reachable namespaces not pinned are classified in `boundaries`: `native-stdlib`
 when embedded (`clojure.edn`, `clojure.string`, `clojure.java.io`: 3), `platform` for
 other `org.clojure/clojure` namespaces (5), and `external` for third-party artifacts
-(34: Ring, core.async, clj-commons/pretty, transit). Native `resource` deliberately
+(30: Ring, core.async, transit). Native `resource` deliberately
 rejects lookup; module availability does not imply JVM classloader compatibility.
 Third-party sources retain their own licenses and are not redistributed here.
 

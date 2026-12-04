@@ -681,6 +681,30 @@
       "namespace": "io.pedestal.tracing.spi",
       "path": "io/pedestal/tracing/spi.clj",
       "role": "pinned-dependency"
+    },
+    {
+      "license": "licenses/org.clj-commons-pretty/LICENSE",
+      "namespace": "clj-commons.ansi",
+      "path": "clj_commons/ansi.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "license": "licenses/org.clj-commons-pretty/LICENSE",
+      "namespace": "clj-commons.format.exceptions",
+      "path": "clj_commons/format/exceptions.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "license": "licenses/org.clj-commons-pretty/LICENSE",
+      "namespace": "clj-commons.format.table",
+      "path": "clj_commons/format/table.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "license": "licenses/org.clj-commons-pretty/LICENSE",
+      "namespace": "clj-commons.pretty-impl",
+      "path": "clj_commons/pretty_impl.clj",
+      "role": "pinned-dependency"
     }
   ],
   "namespaces": [

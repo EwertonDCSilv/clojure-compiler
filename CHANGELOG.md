@@ -67,6 +67,14 @@ tags.
 
 ### Added
 
+- Pin the four `org.clj-commons/pretty` 3.8.0 namespaces Pedestal reaches (issue
+  #242) byte-exact with the Apache License 2.0 text and a provenance note, and audit
+  them with the corpus. `pin-sources` now pins listed third-party artifacts only when
+  their license file is present, and `verify` rejects licensed entries without it.
+  No build stops at a missing `clj-commons.*` namespace any more; the new first gaps
+  are `clojure.pprint` (27), Java `StringBuilder` interop (5) and a macro with
+  destructured parameters (2).
+
 - Embed native `clojure.java.io` (issue #232) over `cljn.io`: path-string
   `as-file`, UTF-8/truncating `writer`, and reuse of existing output handles with
   caller/`with-open` ownership. Reject NUL paths and reject every writer option

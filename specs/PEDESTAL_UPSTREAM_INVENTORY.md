@@ -44,18 +44,19 @@ retains source hashes, exact diagnostic text/spans and the compiler hash.
 | Original namespace | Phase | Result | Code | Line:column | First observed construct |
 | --- | --- | --- | --- | --- | --- |
 | `io.pedestal.service.protocols` | build | pass | — | — | standalone source builds |
-| `io.pedestal.interceptor` | build | gap | — | — | missing source namespace `clj-commons.ansi`; complete entry reads |
+| `io.pedestal.interceptor` | build | gap | — | — | missing source namespace `clojure.pprint` (through pinned `clj-commons.format.exceptions`); complete entry reads |
 | `io.pedestal.interceptor.chain` | build | gap | — | — | missing source namespace `clojure.core.async`; complete entry reads |
-| `io.pedestal.http.route` | build | gap | — | — | missing source namespace `clj-commons.ansi`; complete entry reads |
-| `io.pedestal.connector` | build | gap | — | — | missing source namespace `clj-commons.ansi` (through its pinned Pedestal dependencies); complete entry reads |
-| `io.pedestal.http.http-kit` | build | gap | — | — | missing source namespace `clj-commons.ansi`; complete entry reads |
+| `io.pedestal.http.route` | build | gap | — | — | missing source namespace `clojure.pprint` (through pinned `clj-commons.format.exceptions`); complete entry reads |
+| `io.pedestal.connector` | build | gap | — | — | missing source namespace `clojure.pprint` (through its pinned dependencies); complete entry reads |
+| `io.pedestal.http.http-kit` | build | gap | — | — | missing source namespace `clojure.pprint` (through pinned `clj-commons.format.exceptions`); complete entry reads |
 
-All six entries pass reading. All 40 pinned sources are audited with the corpus
-as `--source-path`; four build. After #232, the 23 previous `clojure.java.io`
-blockers reach `clj-commons.ansi` instead. Across all entries, the first gaps are
-`clj-commons.ansi` (25), `clj-commons.format.table` (5), `clojure.walk` (2),
-`clojure.set` (1), `clojure.core.async` (1), its `impl.protocols` (1), and
-`re-matches` (1). The namespace bridge does not implement resource/classloader
+All six entries pass reading. All 44 pinned sources, including the four
+`org.clj-commons/pretty` 3.8.0 namespaces pinned with their Apache-2.0 license
+(#242), are audited with the corpus as `--source-path`; four build. The first gaps
+are `clojure.pprint` (27, through `clj-commons.format.exceptions`), Java interop
+`(StringBuilder.)` (5), the `with-split-path` macro with destructured parameters
+(2), `clojure.walk` (2), `clojure.set` (1), `clojure.core.async` (1), its
+`impl.protocols` (1), and `re-matches` (1). The namespace bridge does not implement resource/classloader
 lookup; later source and JVM boundaries remain visible.
 
 ## Dependency boundaries after the reader

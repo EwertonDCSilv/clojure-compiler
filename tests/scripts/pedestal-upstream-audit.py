@@ -129,8 +129,12 @@ class Integrity(unittest.TestCase):
         self.assertEqual({e["namespace"] for e in lock["entries"]},
                          {e["namespace"] for e in baseline["observations"]})
         roles = [e["role"] for e in lock["entries"]]
-        self.assertEqual(roles.count("pinned-dependency"), 34)
-        self.assertEqual(len(lock["entries"]), 40)
+        self.assertEqual(roles.count("pinned-dependency"), 38)
+        self.assertEqual(len(lock["entries"]), 44)
+        licensed = {e["namespace"]: e["license"] for e in lock["entries"] if "license" in e}
+        self.assertEqual(set(licensed), {"clj-commons.ansi", "clj-commons.pretty-impl",
+                                         "clj-commons.format.exceptions", "clj-commons.format.table"})
+        self.assertEqual(set(licensed.values()), {"licenses/org.clj-commons-pretty/LICENSE"})
         self.assertEqual(len(lock["artifacts"]), 41)
         self.assertEqual(len(lock["namespaces"]), 90)
         self.assertEqual(baseline["boundaries"], AUDIT.boundaries(lock))
@@ -139,6 +143,7 @@ class Integrity(unittest.TestCase):
         self.assertEqual(baseline["boundaries"]["clojure.java.io"], "native-stdlib")
         self.assertEqual(baseline["boundaries"]["clojure.set"], "platform")
         self.assertEqual(baseline["boundaries"]["clojure.core.async"], "external")
+        self.assertNotIn("clj-commons.ansi", baseline["boundaries"])
 
     def dependency_lock(self, dependency_source):
         """A manifest whose entry requires one Pedestal and one external namespace."""
@@ -231,6 +236,64 @@ class Integrity(unittest.TestCase):
         result = self.hygiene("tests/upstream/pedestal/test/README.md", "documentation  \n")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("trailing whitespace", result.stderr)
+
+
+class LicensedPins(unittest.TestCase):
+    """Third-party sources are pinned only together with their license text."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        (self.root / "demo.clj").write_text("(ns demo)\n")
+        m2 = self.root / "m2"
+        m2.mkdir()
+        self.m2 = m2
+        jar = m2 / "ext.jar"
+        with zipfile.ZipFile(jar, "w") as archive:
+            archive.writestr("ext/lib.clj", b"(ns ext.lib)\n")
+        self.lock = self.root / "manifest.json"
+        self.lock.write_text(json.dumps({
+            "schema": 1,
+            "roots": ["io.pedestal/demo"],
+            "artifacts": [
+                {"coordinate": "io.pedestal/demo", "version": "1", "dependencies": [], "jar_sha256": "a" * 64},
+                {"coordinate": "other/ext", "version": "1", "dependencies": [], "jar": "ext.jar",
+                 "jar_sha256": AUDIT.digest(jar.read_bytes())},
+            ],
+            "namespaces": [
+                {"name": "demo", "artifact": "io.pedestal/demo", "requires": ["ext.lib"],
+                 "source_sha256": AUDIT.digest((self.root / "demo.clj").read_bytes())},
+                {"name": "ext.lib", "artifact": "other/ext", "requires": [], "resource": "ext/lib.clj",
+                 "source_sha256": AUDIT.digest(b"(ns ext.lib)\n")},
+            ],
+            "entries": [{"namespace": "demo", "path": "demo.clj", "role": "native-source-candidate"}],
+        }))
+
+    def test_licensed_external_sources_are_pinned_with_their_license(self):
+        license_path = self.root / "licenses/ext/LICENSE"
+        license_path.parent.mkdir(parents=True)
+        license_path.write_text("license text\n")
+        with patch.dict(AUDIT.PINNABLE_ARTIFACTS, {"other/ext": "licenses/ext/LICENSE"}):
+            lock = AUDIT.pin_sources(self.lock, self.m2)
+        self.assertEqual(lock["entries"][-1], {"namespace": "ext.lib", "path": "ext/lib.clj",
+                                               "role": "pinned-dependency",
+                                               "license": "licenses/ext/LICENSE"})
+        self.assertEqual(AUDIT.boundaries(lock), {})
+        license_path.unlink()
+        with self.assertRaisesRegex(ValueError, "missing license"):
+            AUDIT.verify(self.lock)
+
+    def test_a_licensed_artifact_without_its_license_file_is_not_pinned(self):
+        with patch.dict(AUDIT.PINNABLE_ARTIFACTS, {"other/ext": "licenses/ext/LICENSE"}):
+            with self.assertRaisesRegex(ValueError, "missing license"):
+                AUDIT.pin_sources(self.lock, self.m2)
+        self.assertFalse((self.root / "ext/lib.clj").exists())
+
+    def test_unlisted_external_artifacts_stay_external(self):
+        lock = AUDIT.pin_sources(self.lock, self.m2)
+        self.assertEqual([e["namespace"] for e in lock["entries"]], ["demo"])
+        self.assertEqual(AUDIT.boundaries(lock), {"ext.lib": "external"})
 
 
 if __name__ == "__main__":
