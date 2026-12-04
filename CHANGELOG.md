@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 628 cases in
-  the A–E matrix and 507 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 634 cases in
+  the A–E matrix and 513 active implemented behaviors (previously 528 and 385).
   Layout, feature copy, translations and the version note are unchanged.
 
 - Add mandatory Rust, Clojure, and C code-quality rules for every AI agent under
@@ -66,6 +66,14 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Provide a compiler-owned native `clojure.pprint` subset (issue #243): `pprint` (with
+  an optional writer), `simple-dispatch` and `write`, whose `:stream nil` returns the
+  printed text and whose `:dispatch` selects the printing function. Output is the
+  single-line `pr` form without the JVM's pretty layout, a dispatch function applies
+  to the top-level object only, and `:length`/`:level` are ignored. The 28 audited
+  Pedestal sources that stopped at `clojure.pprint` now reach later gaps; six active
+  cases are added.
 
 - Provide a compiler-owned native `clojure.set` (issue #231) with `union`,
   `intersection`, `difference`, `subset?`, `superset?` and `map-invert`, with the

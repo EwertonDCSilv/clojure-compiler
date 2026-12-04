@@ -1,0 +1,18 @@
+[1 2 3]
+{:a 1, :b [2 3]}
+nil
+(1 (2 :x))
+#{:only}
+[1 2]
+:x
+nil
+42true
+{:k [1 2]}
+5
+custom :kw
+#<map>
+[:v]
+[4 5]true
+7true
+14
+true

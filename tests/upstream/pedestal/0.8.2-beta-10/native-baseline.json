@@ -12,7 +12,7 @@
     "clojure.datafy": "platform",
     "clojure.edn": "native-stdlib",
     "clojure.java.io": "native-stdlib",
-    "clojure.pprint": "platform",
+    "clojure.pprint": "native-stdlib",
     "clojure.set": "native-stdlib",
     "clojure.string": "native-stdlib",
     "clojure.walk": "platform",
@@ -39,7 +39,7 @@
     "ring.util.response": "external",
     "ring.util.time": "external"
   },
-  "compiler_sha256": "52a4dd857d45c5c731e9732ba0a076abd2138ce712e62635e3d0ecaf04c9e1d4",
+  "compiler_sha256": "b89448e14b03a2f481064ca787a754a99ae8917e7daa57cff9587ba4c1b063fa",
   "observations": [
     {
       "namespace": "io.pedestal.service.protocols",
@@ -76,7 +76,7 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.pprint\n",
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -118,7 +118,7 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.pprint\n",
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -139,7 +139,7 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.pprint\n",
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -160,7 +160,7 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.pprint\n",
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: cognitect.transit\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -181,7 +181,7 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.pprint\n",
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: cognitect.transit\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -201,8 +201,8 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.pprint\n",
+          "code": "E0130",
+          "diagnostic": "error[E0130]: erro ao expandir macro deprecated: fn: rest deve ser s\u00edmbolo simples\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/internal.clj:182:1\n182 | (defmacro deprecated\n      ^^^^^^^^^^^^^^^^^^^^\n  note: defini\u00e7\u00f5es n\u00e3o avaliadas em build-time: test-config, prod-config, read-config, *deprecations, ^:dynamic *suppress?*\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -223,7 +223,7 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.pprint\n",
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -244,7 +244,7 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.pprint\n",
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -265,7 +265,7 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.pprint\n",
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -286,7 +286,7 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.pprint\n",
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: cognitect.transit\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -307,7 +307,7 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.pprint\n",
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -349,7 +349,7 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.pprint\n",
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -370,7 +370,7 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.pprint\n",
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -391,7 +391,7 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.pprint\n",
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -580,7 +580,7 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.pprint\n",
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -601,7 +601,7 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.pprint\n",
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -621,8 +621,8 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.pprint\n",
+          "code": "E0130",
+          "diagnostic": "error[E0130]: erro ao expandir macro deprecated: fn: rest deve ser s\u00edmbolo simples\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/internal.clj:182:1\n182 | (defmacro deprecated\n      ^^^^^^^^^^^^^^^^^^^^\n  note: defini\u00e7\u00f5es n\u00e3o avaliadas em build-time: test-config, prod-config, read-config, *deprecations, ^:dynamic *suppress?*\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -663,8 +663,8 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.pprint\n",
+          "code": "E0130",
+          "diagnostic": "error[E0130]: erro ao expandir macro deprecated: fn: rest deve ser s\u00edmbolo simples\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/internal.clj:182:1\n182 | (defmacro deprecated\n      ^^^^^^^^^^^^^^^^^^^^\n  note: defini\u00e7\u00f5es n\u00e3o avaliadas em build-time: test-config, prod-config, read-config, *deprecations, ^:dynamic *suppress?*\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -684,8 +684,8 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.pprint\n",
+          "code": "E0130",
+          "diagnostic": "error[E0130]: erro ao expandir macro deprecated: fn: rest deve ser s\u00edmbolo simples\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/internal.clj:182:1\n182 | (defmacro deprecated\n      ^^^^^^^^^^^^^^^^^^^^\n  note: defini\u00e7\u00f5es n\u00e3o avaliadas em build-time: test-config, prod-config, read-config, *deprecations, ^:dynamic *suppress?*\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -726,8 +726,8 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.pprint\n",
+          "code": "E0130",
+          "diagnostic": "error[E0130]: erro ao expandir macro deprecated: fn: rest deve ser s\u00edmbolo simples\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/internal.clj:182:1\n182 | (defmacro deprecated\n      ^^^^^^^^^^^^^^^^^^^^\n  note: defini\u00e7\u00f5es n\u00e3o avaliadas em build-time: test-config, prod-config, read-config, *deprecations, ^:dynamic *suppress?*\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -747,8 +747,8 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.pprint\n",
+          "code": "E0130",
+          "diagnostic": "error[E0130]: erro ao expandir macro deprecated: fn: rest deve ser s\u00edmbolo simples\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/internal.clj:182:1\n182 | (defmacro deprecated\n      ^^^^^^^^^^^^^^^^^^^^\n  note: defini\u00e7\u00f5es n\u00e3o avaliadas em build-time: test-config, prod-config, read-config, *deprecations, ^:dynamic *suppress?*\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -768,8 +768,8 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.pprint\n",
+          "code": "E0130",
+          "diagnostic": "error[E0130]: erro ao expandir macro deprecated: fn: rest deve ser s\u00edmbolo simples\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/internal.clj:182:1\n182 | (defmacro deprecated\n      ^^^^^^^^^^^^^^^^^^^^\n  note: defini\u00e7\u00f5es n\u00e3o avaliadas em build-time: test-config, prod-config, read-config, *deprecations, ^:dynamic *suppress?*\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -789,8 +789,8 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.pprint\n",
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: subvec\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:18:52\n18 |   (let [[subs & more-subs] (partition window-width (subvec v i))]\n                                                        ^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: some?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:3\n13 |   (some? (find-ns sym)))\n       ^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:57:8\n57 |   (str csi sgr))\n            ^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: map-indexed\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:80:12\n80 |           [(map-indexed\n                ^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:108:3\n108 |   (when-color-enabled",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -811,7 +811,7 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.pprint\n",
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: cognitect.transit\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -831,8 +831,8 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.pprint\n",
+          "code": "E0130",
+          "diagnostic": "error[E0130]: erro ao expandir macro deprecated: fn: rest deve ser s\u00edmbolo simples\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/internal.clj:182:1\n182 | (defmacro deprecated\n      ^^^^^^^^^^^^^^^^^^^^\n  note: defini\u00e7\u00f5es n\u00e3o avaliadas em build-time: test-config, prod-config, read-config, *deprecations, ^:dynamic *suppress?*\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -852,8 +852,8 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.pprint\n",
+          "code": "E0130",
+          "diagnostic": "error[E0130]: erro ao expandir macro deprecated: fn: rest deve ser s\u00edmbolo simples\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/internal.clj:182:1\n182 | (defmacro deprecated\n      ^^^^^^^^^^^^^^^^^^^^\n  note: defini\u00e7\u00f5es n\u00e3o avaliadas em build-time: test-config, prod-config, read-config, *deprecations, ^:dynamic *suppress?*\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -873,8 +873,8 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.pprint\n",
+          "code": "E0130",
+          "diagnostic": "error[E0130]: erro ao expandir macro deprecated: fn: rest deve ser s\u00edmbolo simples\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/internal.clj:182:1\n182 | (defmacro deprecated\n      ^^^^^^^^^^^^^^^^^^^^\n  note: defini\u00e7\u00f5es n\u00e3o avaliadas em build-time: test-config, prod-config, read-config, *deprecations, ^:dynamic *suppress?*\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -915,8 +915,8 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.pprint\n",
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: subvec\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:18:52\n18 |   (let [[subs & more-subs] (partition window-width (subvec v i))]\n                                                        ^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: some?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:3\n13 |   (some? (find-ns sym)))\n       ^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:57:8\n57 |   (str csi sgr))\n            ^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: map-indexed\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:80:12\n80 |           [(map-indexed\n                ^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: csi\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:108:3\n108 |   (when-color-enabled",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -967,5 +967,5 @@
     }
   ],
   "scope": "unchanged pinned sources built with the corpus as source root; no JAR loading or execution",
-  "source_commit": "164b1e6a964f3a6943daba639e14b5f1406d7041"
+  "source_commit": "b9fd05f1a2cd47f63443f62fac104e79ec4667f0"
 }

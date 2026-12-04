@@ -142,6 +142,7 @@ class Integrity(unittest.TestCase):
         self.assertEqual(baseline["boundaries"]["clojure.string"], "native-stdlib")
         self.assertEqual(baseline["boundaries"]["clojure.java.io"], "native-stdlib")
         self.assertEqual(baseline["boundaries"]["clojure.set"], "native-stdlib")
+        self.assertEqual(baseline["boundaries"]["clojure.pprint"], "native-stdlib")
         self.assertEqual(baseline["boundaries"]["clojure.walk"], "platform")
         self.assertEqual(baseline["boundaries"]["clojure.core.async"], "external")
         self.assertNotIn("clj-commons.ansi", baseline["boundaries"])

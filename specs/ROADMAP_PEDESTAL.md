@@ -20,14 +20,14 @@ Tracking: [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
 | 1 | Compile unchanged `io.pedestal.service.protocols`; execute its nil extension offline, normally and under GC stress | [#196](https://github.com/EwertonDCSilv/clojure-compiler/issues/196), 8 SP | Merged in [PR #197](https://github.com/EwertonDCSilv/clojure-compiler/pull/197) |
 | 2 | Pin the selected upstream dependency graph, hashes and first-blocker report; accept a superseding ADR before changing P2/P3 compatibility contracts | [#198](https://github.com/EwertonDCSilv/clojure-compiler/issues/198), 8 SP | Corpus/audit implemented; ADR-0019 proposed for review |
 | 3 | Read required syntax with source spans and JVM differential evidence | #74 → #70 → #10/#11; #13 | #74/#70/#10/#11/#13 delivered on master; all six selected entries read |
-| 4 | Compile user macros, destructuring and the core functions exercised by the corpus | [#210](https://github.com/EwertonDCSilv/clojure-compiler/issues/210) → [#211](https://github.com/EwertonDCSilv/clojure-compiler/issues/211); [#212](https://github.com/EwertonDCSilv/clojure-compiler/issues/212) → [#213](https://github.com/EwertonDCSilv/clojure-compiler/issues/213); [#214](https://github.com/EwertonDCSilv/clojure-compiler/issues/214); [#215](https://github.com/EwertonDCSilv/clojure-compiler/issues/215) | #210/#211/#218/#212/#213/#214/#215/#224/#225/#226/#230 are on master; #232 in draft PR #241; #242 clj-commons/pretty sources pinned and measured; #231 native `clojure.set` implemented/tested; #227–#229 registered |
+| 4 | Compile user macros, destructuring and the core functions exercised by the corpus | [#210](https://github.com/EwertonDCSilv/clojure-compiler/issues/210) → [#211](https://github.com/EwertonDCSilv/clojure-compiler/issues/211); [#212](https://github.com/EwertonDCSilv/clojure-compiler/issues/212) → [#213](https://github.com/EwertonDCSilv/clojure-compiler/issues/213); [#214](https://github.com/EwertonDCSilv/clojure-compiler/issues/214); [#215](https://github.com/EwertonDCSilv/clojure-compiler/issues/215) | #210/#211/#218/#212/#213/#214/#215/#224/#225/#226/#230 are on master; #232 in draft PR #241; #242 clj-commons/pretty sources pinned and measured; #231 native `clojure.set` implemented/tested; #243 native `clojure.pprint` subset implemented/tested; #227–#229, #244 and #245 registered |
 | 5 | Execute original interceptor namespaces with explicit native dependency contracts and differential chain tests | #42/#44/#45/#64; register implementation slices | Planned |
 | 6 | Compile original routing/connector namespaces; connect their protocol to native HTTP using Ring maps and native streams | Register adapter and integration tasks | Planned |
 | 7 | Pass real HTTP 200/404/405/500, timeout/disconnect, restart, shutdown and resource-leak contracts | #66 is delivered; register remaining hardening tasks | Planned |
 | 8 | Add bounded concurrent HTTP without losing GC, cancellation or backpressure guarantees | #58–#65; refine tasks above 8 SP | Planned |
 
-Current slice: #231 on `feature/231-native-clojure-set`, stacked on #242
-(`164b1e6`), 2026-12-04; 628 cases: 507 active, 39 expected failures, 82 pending.
+Current slice: #243 on `feature/243-native-clojure-pprint`, stacked on #231
+(`b9fd05f`), 2026-12-04; 634 cases: 513 active, 39 expected failures, 82 pending.
 
 ## Corpus and audit delivery (#198)
 
@@ -261,6 +261,9 @@ pinned native-source namespaces call (34 of them are absent natively):
 | [#229](https://github.com/EwertonDCSilv/clojure-compiler/issues/229) | `subs`, `keyword`, `format` subset | 5 |
 | [#230](https://github.com/EwertonDCSilv/clojure-compiler/issues/230) | Native `clojure.string` without regex | 5 |
 | [#231](https://github.com/EwertonDCSilv/clojure-compiler/issues/231) | Native `clojure.set` | 2 |
+| [#243](https://github.com/EwertonDCSilv/clojure-compiler/issues/243) | Native `clojure.pprint` subset (`pprint`, `simple-dispatch`, `write`) | 3 |
+| [#244](https://github.com/EwertonDCSilv/clojure-compiler/issues/244) | `:refer` of functions and vars in compiled code | 3 |
+| [#245](https://github.com/EwertonDCSilv/clojure-compiler/issues/245) | Parameter destructuring in the build-time macro interpreter | 5 |
 | [#232](https://github.com/EwertonDCSilv/clojure-compiler/issues/232) | `clojure.java.io` on `cljn.io` | 5 |
 | [#223](https://github.com/EwertonDCSilv/clojure-compiler/issues/223) | Bug: keyword text never released | 2 |
 | [#233](https://github.com/EwertonDCSilv/clojure-compiler/issues/233) | Bug: variadic primitives as values have arity 2 | 3 |
@@ -394,6 +397,29 @@ pinned native-source namespaces call (34 of them are absent natively):
 - Full conformance: 507 active pass, 39 expected failures, 82 pending (628 total);
   four pending set cases are promoted and two added. All 98 benchmark objects and
   the embedded runtime are byte-identical to the `164b1e6` control.
+
+## Native clojure.pprint (#243)
+
+- A compiler-owned `clojure.pprint` provides `pprint` (optional writer),
+  `simple-dispatch` and `write`; `:stream nil` returns the printed text and
+  `:dispatch` selects the printing function, as `clj-commons.format.exceptions` uses
+  it. Output is the single-line `pr` form, a dispatch function applies to the
+  top-level object only, and `:length`/`:level` are ignored.
+- Found while testing: `:refer [...]` reaches only the build-time macro expander,
+  so compiled code cannot call a referred function (#244; 24 uses in the corpus).
+- Corpus audit: the 28 sources that stopped at `clojure.pprint` now reach later
+  gaps. First gaps: external `clojure.core.async.impl.protocols` 13, the
+  `deprecated` macro's `& {:keys [...]}` parameter that the build-time interpreter
+  cannot destructure 10 (#245), Java interop `(StringBuilder.)` 7, external
+  `cognitect.transit` 4, `clojure.walk` 2, `with-split-path` 2 (#245),
+  `clojure.core.async` 1, `re-matches` 1. Boundaries: 5 native-stdlib, 3 platform,
+  30 external.
+- Full conformance: 513 active pass, 39 expected failures, 82 pending (634 total);
+  six `clojure.pprint` cases are added. All 98 benchmark objects and the embedded
+  runtime are byte-identical to the `b9fd05f` control.
+- Next: #245 unblocks the 12 macro gaps without new runtime contracts; the
+  `StringBuilder` interop and core.async/transit remain architecture decisions
+  (#206, #64).
 
 ## Tasks to register before their implementation
 

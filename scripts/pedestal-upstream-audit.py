@@ -21,7 +21,13 @@ PINNABLE_ARTIFACTS = {
     "org.clj-commons/pretty": "licenses/org.clj-commons-pretty/LICENSE",
 }
 # Namespaces the native compiler embeds (`builtin_source` in clojure-native-cli/src/project.rs).
-NATIVE_STDLIB = {"clojure.edn", "clojure.string", "clojure.java.io", "clojure.set"}
+NATIVE_STDLIB = {
+    "clojure.edn",
+    "clojure.string",
+    "clojure.java.io",
+    "clojure.set",
+    "clojure.pprint",
+}
 
 
 def digest(data):
