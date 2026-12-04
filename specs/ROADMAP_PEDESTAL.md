@@ -20,16 +20,14 @@ Tracking: [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
 | 1 | Compile unchanged `io.pedestal.service.protocols`; execute its nil extension offline, normally and under GC stress | [#196](https://github.com/EwertonDCSilv/clojure-compiler/issues/196), 8 SP | Merged in [PR #197](https://github.com/EwertonDCSilv/clojure-compiler/pull/197) |
 | 2 | Pin the selected upstream dependency graph, hashes and first-blocker report; accept a superseding ADR before changing P2/P3 compatibility contracts | [#198](https://github.com/EwertonDCSilv/clojure-compiler/issues/198), 8 SP | Corpus/audit implemented; ADR-0019 proposed for review |
 | 3 | Read required syntax with source spans and JVM differential evidence | #74 → #70 → #10/#11; #13 | #74/#70/#10/#11/#13 delivered on master; all six selected entries read |
-| 4 | Compile user macros, destructuring and the core functions exercised by the corpus | [#210](https://github.com/EwertonDCSilv/clojure-compiler/issues/210) → [#211](https://github.com/EwertonDCSilv/clojure-compiler/issues/211); [#212](https://github.com/EwertonDCSilv/clojure-compiler/issues/212) → [#213](https://github.com/EwertonDCSilv/clojure-compiler/issues/213); [#214](https://github.com/EwertonDCSilv/clojure-compiler/issues/214); [#215](https://github.com/EwertonDCSilv/clojure-compiler/issues/215) | #210/#211/#218/#212/#213/#214/#215/#224/#225/#226/#230 are on master; #232 in draft PR #241; #242 clj-commons/pretty sources pinned and measured; #227–#229 and #231 registered |
+| 4 | Compile user macros, destructuring and the core functions exercised by the corpus | [#210](https://github.com/EwertonDCSilv/clojure-compiler/issues/210) → [#211](https://github.com/EwertonDCSilv/clojure-compiler/issues/211); [#212](https://github.com/EwertonDCSilv/clojure-compiler/issues/212) → [#213](https://github.com/EwertonDCSilv/clojure-compiler/issues/213); [#214](https://github.com/EwertonDCSilv/clojure-compiler/issues/214); [#215](https://github.com/EwertonDCSilv/clojure-compiler/issues/215) | #210/#211/#218/#212/#213/#214/#215/#224/#225/#226/#230 are on master; #232 in draft PR #241; #242 clj-commons/pretty sources pinned and measured; #231 native `clojure.set` implemented/tested; #227–#229 registered |
 | 5 | Execute original interceptor namespaces with explicit native dependency contracts and differential chain tests | #42/#44/#45/#64; register implementation slices | Planned |
 | 6 | Compile original routing/connector namespaces; connect their protocol to native HTTP using Ring maps and native streams | Register adapter and integration tasks | Planned |
 | 7 | Pass real HTTP 200/404/405/500, timeout/disconnect, restart, shutdown and resource-leak contracts | #66 is delivered; register remaining hardening tasks | Planned |
 | 8 | Add bounded concurrent HTTP without losing GC, cancellation or backpressure guarantees | #58–#65; refine tasks above 8 SP | Planned |
 
-Current slice: #242 on `feature/242-pin-clj-commons-pretty`, stacked on #232
-(`4c67cd8`, draft PR #241), 2026-12-04. 44 pinned sources read and four build; the
-conformance matrix is unchanged at 626 cases (501 active, 39 expected failures, 86
-pending).
+Current slice: #231 on `feature/231-native-clojure-set`, stacked on #242
+(`164b1e6`), 2026-12-04; 628 cases: 507 active, 39 expected failures, 82 pending.
 
 ## Corpus and audit delivery (#198)
 
@@ -381,6 +379,21 @@ pinned native-source namespaces call (34 of them are absent natively):
 - Next decisions: a `clojure.pprint` subset (platform), a policy for the Java
   `StringBuilder` interop that clj-commons and Pedestal use (#206), and destructuring
   in the bootstrap interpreter for macros.
+
+## Native clojure.set (#231)
+
+- A compiler-owned `clojure.set` provides `union`, `intersection`, `difference`,
+  `subset?`, `superset?` and `map-invert` (used by `clj-commons.format.exceptions`)
+  with JVM nil handling; without native `disj`, intersection/difference results are
+  rebuilt and unsorted.
+- A scratch probe showed the chain behind the 27 `clojure.pprint` gaps: after a
+  `clojure.pprint` subset and `clojure.set`, `clj-commons.format.exceptions` reaches
+  Java interop (`.length`, `.charAt`, `.append`, `.getStackTrace`, `.getCause`).
+- Corpus audit: `io.pedestal.interceptor.chain.debug` now gets past `clojure.set` and
+  reaches `clojure.pprint`; boundaries are 4 native-stdlib, 4 platform, 30 external.
+- Full conformance: 507 active pass, 39 expected failures, 82 pending (628 total);
+  four pending set cases are promoted and two added. All 98 benchmark objects and
+  the embedded runtime are byte-identical to the `164b1e6` control.
 
 ## Tasks to register before their implementation
 

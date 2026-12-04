@@ -60,7 +60,7 @@ boundaries and errors; they do not imply complete JVM API parity.
 | `clojure.core` | subconjunto acima, pré-carregado em `build` | ativo |
 | `clojure.string` | compiler-owned regex-free subset (#230): `join`, `starts-with?`, `ends-with?`, `includes?`, `index-of`, `blank?`, `replace` (strings/chars), `upper-case`, `lower-case`, `trim`, `triml`, `trimr`; ASCII case and whitespace, byte indices; `split` needs regex | active (12) / pending (`split`) |
 | `clojure.java.io` | native `as-file` path strings and UTF-8/truncating `writer` over `cljn.io`; existing writers retain identity; options and both `resource` arities explicitly throw `:unsupported` (#232); no Java objects/classpath | active (6) |
-| `clojure.set` | ainda não carregável | pending |
+| `clojure.set` | compiler-owned subset (#231): `union`, `intersection`, `difference`, `subset?`, `superset?`, `map-invert`; results of `intersection`/`difference` are unsorted | active (6) |
 | `clojure.walk` | ainda não carregável | pending |
 | `clojure.edn` | bundled native `read` / `read-string` subset | active and remaining gaps |
 | `cljn.io` / `cljn.process` | bundled native I/O and process-context slices | active and remaining gaps |

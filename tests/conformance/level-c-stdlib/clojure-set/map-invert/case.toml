@@ -1,0 +1,12 @@
+id = "c.clojure_set.map-invert"
+level = "C"
+area = "stdlib/clojure-set"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "The compiler-owned clojure.set namespace provides this function."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/231"
+namespace = "clojure.set"

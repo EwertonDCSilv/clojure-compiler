@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 620 cases in
-  the A–E matrix and 495 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 628 cases in
+  the A–E matrix and 507 active implemented behaviors (previously 528 and 385).
   Layout, feature copy, translations and the version note are unchanged.
 
 - Add mandatory Rust, Clojure, and C code-quality rules for every AI agent under
@@ -66,6 +66,12 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Provide a compiler-owned native `clojure.set` (issue #231) with `union`,
+  `intersection`, `difference`, `subset?`, `superset?` and `map-invert`, with the
+  JVM's arities and nil handling. Without a native `disj`, `intersection` and
+  `difference` rebuild their result, so a sorted input yields an unsorted set. Four
+  pending `clojure.set` inventory cases become active and two are added.
 
 - Pin the four `org.clj-commons/pretty` 3.8.0 namespaces Pedestal reaches (issue
   #242) byte-exact with the Apache License 2.0 text and a provenance note, and audit

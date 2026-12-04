@@ -100,11 +100,11 @@ tests/conformance/
 └── level-e-ecosystem/
 ```
 
-The current inventory contains 626 cases:
+The current inventory contains 628 cases:
 
-- 501 `active`: executable, blocking contracts;
+- 507 `active`: executable, blocking contracts;
 - 39 `xfail`: must fail for their declared reason; an unexpected pass also blocks;
-- 86 `pending`: schema/checksum inventory, not implementation evidence.
+- 82 `pending`: schema/checksum inventory, not implementation evidence.
 
 Níveis A–C classificam a sintaxe, a semântica e a biblioteca realmente executáveis.
 O nível D executa bibliotecas puras autocontidas, incluindo recuperação por exceção, e

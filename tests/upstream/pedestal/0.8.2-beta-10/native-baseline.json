@@ -13,7 +13,7 @@
     "clojure.edn": "native-stdlib",
     "clojure.java.io": "native-stdlib",
     "clojure.pprint": "platform",
-    "clojure.set": "platform",
+    "clojure.set": "native-stdlib",
     "clojure.string": "native-stdlib",
     "clojure.walk": "platform",
     "cognitect.transit": "external",
@@ -39,7 +39,7 @@
     "ring.util.response": "external",
     "ring.util.time": "external"
   },
-  "compiler_sha256": "bf0537a09224a0cc675490c32c6bdc34683feec1dedfd75bd1154c6105ed2038",
+  "compiler_sha256": "52a4dd857d45c5c731e9732ba0a076abd2138ce712e62635e3d0ecaf04c9e1d4",
   "observations": [
     {
       "namespace": "io.pedestal.service.protocols",
@@ -622,7 +622,7 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.set\n",
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.pprint\n",
           "exit_code": 1,
           "phase": "build",
           "status": "gap"
@@ -967,5 +967,5 @@
     }
   ],
   "scope": "unchanged pinned sources built with the corpus as source root; no JAR loading or execution",
-  "source_commit": "4c67cd800d468e23e5af9883d317453bf4e95860"
+  "source_commit": "164b1e6a964f3a6943daba639e14b5f1406d7041"
 }
