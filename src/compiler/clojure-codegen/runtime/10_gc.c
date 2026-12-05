@@ -205,7 +205,8 @@ static void gc_sweep(void) {
             pp = &o->next_all;
         } else {
             *pp = o->next_all;
-            if (o->type == T_STR || o->type == T_SYM) free(((Str *)o)->data);
+            /* Strings, symbols and keywords own their text buffer (#223). */
+            if (o->type == T_STR || o->type == T_SYM || o->type == T_KW) free(((Str *)o)->data);
             if (o->type == T_WRITER) {
                 Writer *w = (Writer *)o;
                 free(w->buf);
