@@ -75,6 +75,13 @@ tags.
 - The agent story-point guard reads the whole Roadmap instead of its first 200
   items, so newly added issues are no longer reported as untracked (issue #346).
 
+- The garbage collector frees the text of collected keywords (issue #223). Every
+  evaluation of a keyword literal allocates a keyword whose text buffer the sweep
+  never released, so memory grew with every evaluation: the native Protobuf HTTP
+  server of the #333 benchmark retained about 1.6 KiB per request and was killed by
+  its 1 GiB cgroup limit within a minute of load. A loop over 20.2 million keyword
+  evaluations now peaks at 7.8 MB instead of 636 MB.
+
 - `rest`, `seq` and `vals`-style walks of a sorted map could lose an entry under
   garbage-collection pressure: the fresh `[k v]` vector was not rooted while its
   list cell was allocated (found by the #316 GC-stress case).
@@ -133,6 +140,21 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Version the Protobuf server-driven UI example (issue #334):
+  `examples/protobuffer/server.clj` runs unchanged on the native compiler and on
+  Clojure/JVM through the `jvm/` stand-ins for `cljn.io` and
+  `cljn.pedestal.{connector,service}`, with a Flutter web/Linux desktop client
+  selecting the server via `--dart-define=API_URL=...`. The new
+  `examples/protobuffer/equivalence-gate.sh` fails unless both runtimes return the
+  same status, compared headers and byte-identical bodies on every route, and both
+  screen payloads decode with `protoc`. The JVM stand-ins now answer 404/405 with an
+  empty body, like the native router. `scripts/lint-clojure.sh` lints the stand-ins
+  in isolation so they do not shadow the compiler's `cljn.*` namespaces. The
+  Dart command-line client now reads the v2 `UiScreen` format from `/v2/screen`
+  and `/v2/screen/details` (the v1 `screen.proto` client is removed), the Flutter
+  app's default counter test is replaced by renderer tests, and the HTTP
+  benchmark protocol and optimization plans are versioned under `external_plan/`.
 
 - Java interop through the closed host-class registry of ADR-0021 (issue #323):
   `(.method x ...)`, `(. x method ...)`, `(. x (method ...))`, `(.. x ...)`,

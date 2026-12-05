@@ -273,7 +273,8 @@ static Value sym_from_parts(const char *ns, size_t ns_len, const char *name, siz
  * GC: `p` points to static object data, so no Value input needs rooting.
  */
 Value cljn_sym(const char *p, long len) { return sym_from_parts(NULL, 0, p, (size_t)len); }
-/* Allocate and copy `len` raw UTF-8 bytes into a keyword object. O(len). */
+/* Allocate and copy `len` raw UTF-8 bytes into a keyword object. O(len).
+ * Ownership: the keyword owns its text buffer; gc_sweep frees it with the object (#223). */
 Value cljn_kw(const char *p, long len) {
     Str *s = (Str *)obj_alloc(sizeof(Str), T_KW);
     s->len = (size_t)len;
