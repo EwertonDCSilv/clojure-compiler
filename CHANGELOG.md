@@ -12,6 +12,15 @@ tags.
 
 - Update the project page conformance counters to the verified matrix: 662 cases in
   the A–E matrix and 547 active implemented behaviors (previously 528 and 385).
+
+- Move the codegen dispatch of the HTTP, transient and `str-split` primitives,
+  each a single direct runtime call, from `clojure-codegen/src/lib.rs` to a new
+  `runtime_calls` module (tidy for #290). Generated code is unchanged: all 98
+  benchmark objects and the embedded runtime are byte-identical; `lib.rs` drops
+  from 3061 to 3049 lines, making room for the runtime type queries of #290.
+
+- Update the project page conformance counters to the verified matrix: 655 cases in
+  the A–E matrix and 539 active implemented behaviors (previously 528 and 385).
   Layout, feature copy, translations and the version note are unchanged.
 
 - Add mandatory Rust, Clojure, and C code-quality rules for every AI agent under
