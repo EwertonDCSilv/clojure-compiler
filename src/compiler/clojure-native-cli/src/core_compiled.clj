@@ -39,23 +39,54 @@
   "Eagerly folds `coll` from left to right, starting with `acc`.
 
   Without `acc`, the first item starts the fold, and an empty `coll` returns
-  `(f)`, as on the JVM. `reduced` short-circuiting is not implemented."
+  `(f)`, as on the JVM. A step returning `(reduced x)` stops the fold with `x`."
   ([f coll]
    (if (empty? coll) (f) (reduce f (first coll) (rest coll))))
   ([f acc coll]
    (if (empty? coll)
      acc
-     (recur f (f acc (first coll)) (rest coll)))))
+     (let [next-acc (f acc (first coll))]
+       (if (reduced? next-acc)
+         (unreduced next-acc)
+         (recur f next-acc (rest coll)))))))
+
+(defn reduced
+  "Wraps `x` so that `reduce` and `reduce-kv` stop and return `x`.
+
+  Natively a reduced value is the marker map `{:cljn-reduced x}` (the JVM uses a
+  `clojure.lang.Reduced` box), so such a literal map also counts as reduced."
+  [x]
+  {:cljn-reduced x})
+
+(defn reduced?
+  "Returns true when `x` was produced by `reduced`."
+  [x]
+  (and (map? x) (contains? x :cljn-reduced)))
+
+(defn unreduced
+  "Returns the value wrapped by `reduced`, or `x` itself when it is not reduced."
+  [x]
+  (if (reduced? x) (get x :cljn-reduced) x))
 
 (defn map
   "Returns an eagerly realized list containing `(f item)` for each item in `coll`.
 
-  Unlike clojure.core/map on the JVM, this implementation is not lazy, is not
-  chunked, and accepts one collection."
-  [f coll]
-  (if (empty? coll)
-    (list)
-    (cons (f (first coll)) (map f (rest coll)))))
+  Unlike clojure.core/map on the JVM, this implementation is not lazy or chunked.
+  With several collections `f` receives one item of each and the result stops at
+  the shortest collection."
+  ([f coll]
+   (if (empty? coll)
+     (list)
+     (cons (f (first coll)) (map f (rest coll)))))
+  ([f c1 c2]
+   (if (or (empty? c1) (empty? c2))
+     (list)
+     (cons (f (first c1) (first c2)) (map f (rest c1) (rest c2)))))
+  ([f c1 c2 & colls]
+   (let [all (cons c1 (cons c2 colls))]
+     (if (some empty? all)
+       (list)
+       (cons (apply f (map first all)) (apply map f (map rest all)))))))
 
 (defn filter
   "Returns an eagerly realized list of items for which `pred` is truthy.
@@ -120,9 +151,12 @@
   (persistent! (reduce (fn [acc x] (conj! acc x)) (transient to) from)))
 
 (defn mapv
-  "Eagerly applies `f` to every item in `coll` and returns a persistent vector."
-  [f coll]
-  (persistent! (reduce (fn [acc x] (conj! acc (f x))) (transient []) coll)))
+  "Eagerly applies `f` to every item in `coll`, or to one item of each of several
+  collections up to the shortest, and returns a persistent vector."
+  ([f coll]
+   (persistent! (reduce (fn [acc x] (conj! acc (f x))) (transient []) coll)))
+  ([f c1 c2 & colls]
+   (vec (apply map f c1 c2 colls))))
 
 (defn subvec
   "Returns the items of vector `v` from `start` (inclusive) to `end` (exclusive,
@@ -506,12 +540,15 @@
 (defn reduce-kv
   "Folds `(f acc k v)` over the entries of map `m`, or the index/value pairs of a vector.
 
-  Nil folds to `init`. Map entries follow the map's iteration order; `reduced`
-  short-circuiting is not supported."
+  Nil folds to `init`. Map entries follow the map's iteration order; a step
+  returning `(reduced x)` stops the fold with `x`."
   [f init m]
   (if (vector? m)
     (loop [acc init i 0]
-      (if (< i (count m)) (recur (f acc i (nth m i)) (inc i)) acc))
+      (if (< i (count m))
+        (let [next-acc (f acc i (nth m i))]
+          (if (reduced? next-acc) (unreduced next-acc) (recur next-acc (inc i))))
+        acc))
     (reduce (fn [acc k] (f acc k (get m k))) init (keys m))))
 
 (defn group-by

@@ -383,6 +383,32 @@ static int test_functions_protocols_and_multimethods(void) {
     return 0;
 }
 
+/* `cons` onto a vector turns the tail into its seq (issue #287). */
+static int test_cons_onto_collection_tail(void) {
+    Value base = cljn_gc_enter(4);
+    /* GC: the vector and every intermediate result stay rooted in slots. */
+    Value vector = cljn_vec_empty();
+    cljn_gc_set(base + 0, vector);
+    vector = cljn_vec_conj(vector, MK_FIX(3));
+    cljn_gc_set(base + 0, vector);
+    vector = cljn_vec_conj(vector, MK_FIX(4));
+    cljn_gc_set(base + 0, vector);
+    Value cell = cljn_cons(MK_FIX(2), vector);
+    cljn_gc_set(base + 1, cell);
+    cljn_gc_force();
+    CHECK(FIX(cljn_count(cell)) == 3);
+    Value rest = cljn_rest(cell);
+    cljn_gc_set(base + 2, rest);
+    CHECK(cljn_seqp(rest) == TRUEV);
+    CHECK(FIX(cljn_first(rest)) == 3);
+    CHECK(FIX(cljn_nth(cell, MK_FIX(2))) == 4);
+    Value empty_vector = cljn_vec_empty();
+    cljn_gc_set(base + 3, empty_vector);
+    CHECK(FIX(cljn_count(cljn_cons(MK_FIX(1), empty_vector))) == 1);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* Keywords from text and the substring/capitalize string entries (issue #229). */
 static int test_keywords_and_substrings(void) {
     Value base = cljn_gc_enter(12);
@@ -430,6 +456,7 @@ int main(void) {
     CHECK(test_transient_round_trip() == 0);
     CHECK(test_functions_protocols_and_multimethods() == 0);
     CHECK(test_keywords_and_substrings() == 0);
+    CHECK(test_cons_onto_collection_tail() == 0);
     puts("runtime C ABI integration: ok");
     return 0;
 }

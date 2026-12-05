@@ -1375,6 +1375,9 @@ d47d0f5f77837c3c315dcb3418a7e3b5e85d2aed939fc8d594230117ed29eeef  level-c-stdlib
 faf0a4c0c9d4f53d88d3d0bbe37e69f0fecdd6a690e67c25fb6bcbce3b8ae58f  level-c-stdlib/clojure-core/condp/case.toml
 0ddd873fc494919f31216b99b75bb89e7c05ad89991c5bb363e88a3987e7ac10  level-c-stdlib/clojure-core/condp/expected.stdout
 2a36cbe0fee23efd5922ff7bf12e7deac6e282d2ebc1d4d7b2245e9d970afeef  level-c-stdlib/clojure-core/condp/input.clj
+2aaf692404b7f2be6474e0213e11686c39ef4a905348084c1c48962adacf0654  level-c-stdlib/clojure-core/cons-collection-tail/case.toml
+6b9bf9b34baea5f565ce51287154f2a9469f4b1b359c6818b99a299850545a00  level-c-stdlib/clojure-core/cons-collection-tail/expected.stdout
+debca800d7f2d975148be5f5d1fc29013cec990bae35f32e3849d4169f512ace  level-c-stdlib/clojure-core/cons-collection-tail/input.clj
 c45e677d8a5fa6ee71851af895a91d65cebb133a61519f8da48a26bd420ab15d  level-c-stdlib/clojure-core/constantly-every-pred/case.toml
 43628344f61b89479cd4cc1877bf2ec6cf5bea674861a90f730e6aa98851aa1a  level-c-stdlib/clojure-core/constantly-every-pred/expected.stdout
 f29ee1566d4a973fc0c788f21d69d6ba66b0bd6a89feb27cccc4cfc4e83e899a  level-c-stdlib/clojure-core/constantly-every-pred/input.clj
@@ -1598,6 +1601,9 @@ e2128ae482dd8adcefca3bc096bf6f4136b7bdc0b4de221daebe2bc87c0946d0  level-c-stdlib
 b59b2910939b0d50c3656f180bd934b52f95efb4e4856f6dce03907861189e58  level-c-stdlib/clojure-core/map-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/map-invalid-arity/expected.stderr
 c166acb3aa9d1cbddc15b65de88554fc9df0996eb008c049096cef8446fb263a  level-c-stdlib/clojure-core/map-invalid-arity/input.clj
+297c6d1be94fffe1fc826b190d27fe8ee8501e16f6e7322f377b908178a5a4b1  level-c-stdlib/clojure-core/map-multiple-collections/case.toml
+067f456966f319d1d01dfefdbb7ca71ceaefd895b7bd4b7c7f3cdc5c7b9bd87d  level-c-stdlib/clojure-core/map-multiple-collections/expected.stdout
+170713be585018356200cb517553311dddcd2c2530a411edac4130776867e2d5  level-c-stdlib/clojure-core/map-multiple-collections/input.clj
 6af31984122539426aee10d4d92e46052ffc47ecee48be77ca00ae8c2d1d41ba  level-c-stdlib/clojure-core/map/case.toml
 772342f1d258d239e28b38fc749cfae23431f5a6ab4be980496c7ebd9ea42260  level-c-stdlib/clojure-core/map/expected.stdout
 c72dd511c686beec74b69e1d0e733642b7df06695344853bd58903cce5bc4fe9  level-c-stdlib/clojure-core/map/input.clj
@@ -1706,6 +1712,9 @@ cd482822ca3b2c38d1e5a1640bc5658ce731f799e6731fdc4cf51bec5c1d1bcf  level-c-stdlib
 7b4bf86a036fe1756b4deaf07f3280b21efb5611f51be93047d50aaa6ea2676f  level-c-stdlib/clojure-core/reduce/case.toml
 37d8ba4810b95fb3ee056f9c123d8ea15cc23fa1c966474b18318afc54fd6d70  level-c-stdlib/clojure-core/reduce/expected.stdout
 a40763e72664a414fb79834f943e3b3f82e0b7c2ce128902cc0fde1c054d4c9e  level-c-stdlib/clojure-core/reduce/input.clj
+2ce56e9b737a958c43a862f27d6447532570a4db8901949fde25168486803d27  level-c-stdlib/clojure-core/reduced/case.toml
+572da53bb7c06069e19b049df29fced36583512b9c1a90eea414887c05abfadb  level-c-stdlib/clojure-core/reduced/expected.stdout
+a4ec31d3a7f843724b9c20c78e625d4bb549ecd5b99cb2c04bf2804ab2895da6  level-c-stdlib/clojure-core/reduced/input.clj
 461982d9d05c3338e7911a7e320c8a84f948d2e91157b7eda5fd3c13488d3e61  level-c-stdlib/clojure-core/remove-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/remove-invalid-arity/expected.stderr
 219cee5c1ae733c3a639db0c001a50952f32c8adf4bcdf92c50669f907bc6c69  level-c-stdlib/clojure-core/remove-invalid-arity/input.clj

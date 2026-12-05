@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 656 cases in
-  the A–E matrix and 540 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 659 cases in
+  the A–E matrix and 543 active implemented behaviors (previously 528 and 385).
   Layout, feature copy, translations and the version note are unchanged.
 
 - Add mandatory Rust, Clojure, and C code-quality rules for every AI agent under
@@ -37,6 +37,11 @@ tags.
   new paths. Compiler specifications remain in `specs/`.
 
 ### Fixed
+
+- `cons` onto a vector, set or sorted collection kept the collection as a raw tail,
+  so traversal stopped there: `(cons 2 [3 4])` printed `(2)` and counted 1 (issue
+  #287). The runtime now turns such a tail into its seq, as on the JVM; maps stay
+  unseqable natively (#216). Covered by a new C ABI harness test.
 
 - Accept `defn`/`defn-` with an attribute map after the name or docstring, and a
   trailing attribute map after multi-arity bodies, as top-level definitions (issue
@@ -72,6 +77,11 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Provide `reduced`, `reduced?` and `unreduced` with early termination of `reduce`
+  and `reduce-kv` (issue #265), and `map`/`mapv` over several collections, stopping
+  at the shortest (issue #258), in the compiled core. A reduced value is natively the
+  marker map `{:cljn-reduced x}`. Delivered with #287 in one commit.
 
 - Provide the identifier predicates `qualified-symbol?`, `simple-symbol?`,
   `qualified-keyword?`, `ident?`, `simple-ident?` and `qualified-ident?`, plus
