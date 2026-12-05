@@ -2,7 +2,7 @@
 
 Tracking: [#198](https://github.com/EwertonDCSilv/clojure-compiler/issues/198),
 [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
-Native audit: issue #263 on base `47892ff`, 2026-12-04; the baseline records the compiler hash.
+Native audit: issue #273 on base `b89360b`, 2026-12-04; the baseline records the compiler hash.
 
 ## Locked scope
 
@@ -64,7 +64,7 @@ interpreter cannot read (2, #268; `clojure.walk` is native since #262),
 lookup; later source and JVM boundaries remain visible.
 
 Behind those first gaps, the baseline's gap inventory (#263) classifies every error
-of every source: 54 `language`, 39 `host`, 4 `regex`, 2 `async` and 1 `external`
+of every source: 47 `language` (after #273), 39 `host`, 4 `regex`, 2 `async` and 1 `external`
 subjects. `python3 scripts/pedestal-upstream-audit.py summary` prints it; the
 roadmap maps each language gap to its issue and defines the step-4 exit criterion.
 

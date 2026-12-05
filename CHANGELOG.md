@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 645 cases in
-  the A–E matrix and 527 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 646 cases in
+  the A–E matrix and 528 active implemented behaviors (previously 528 and 385).
   Layout, feature copy, translations and the version note are unchanged.
 
 - Add mandatory Rust, Clojure, and C code-quality rules for every AI agent under
@@ -37,6 +37,12 @@ tags.
   new paths. Compiler specifications remain in `specs/`.
 
 ### Fixed
+
+- Accept `defn`/`defn-` with an attribute map after the name or docstring, and a
+  trailing attribute map after multi-arity bodies, as top-level definitions (issue
+  #273). They were rejected with `def/defn só é permitido no nível de topo`, which
+  left the names unresolved; in the pinned Pedestal corpus this removes the 18-source
+  root cause and its cascades (54 → 47 language gaps).
 
 - `compare` ordered unequal vectors by memory address (issue #225); vectors now
   compare as on the JVM, shorter first and then element by element, which also fixes

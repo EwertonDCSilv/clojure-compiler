@@ -319,10 +319,23 @@ pub(crate) fn match_defn(f: &SForm) -> Option<(String, Vec<MethodDecl>)> {
         Some(Form::Symbol(nm)) if nm.ns.is_none() => nm.name.clone(),
         _ => return None,
     };
-    // Docstrings affect documentation, not the compiled method body.
+    // Docstrings and attribute maps affect documentation and metadata, not the
+    // compiled methods: skip `doc? attr-map?` and a trailing multi-arity attr-map.
     let mut rest = &items[2..];
     if rest.len() > 1 && matches!(rest[0].node.strip_meta(), Form::Str(_)) {
         rest = &rest[1..];
+    }
+    if rest.len() > 1 && matches!(rest[0].node.strip_meta(), Form::Map(_)) {
+        rest = &rest[1..];
+    }
+    // Only multi-arity forms (methods as lists) take a trailing attribute map; a
+    // single-arity body may legitimately end with a map literal.
+    let multi_arity = matches!(
+        rest.first().map(|f| f.node.strip_meta()),
+        Some(Form::List(_))
+    );
+    if multi_arity && matches!(rest.last().map(|f| f.node.strip_meta()), Some(Form::Map(_))) {
+        rest = &rest[..rest.len() - 1];
     }
     let methods = parse_methods(rest)?;
     Some((name, methods))

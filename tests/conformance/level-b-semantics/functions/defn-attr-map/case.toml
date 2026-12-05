@@ -1,0 +1,11 @@
+id = "b.functions.defn_attr_map"
+level = "B"
+area = "semantics/functions"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "defn and defn- accept an attribute map after the name or docstring and a trailing attribute map after multi-arity bodies, as on the JVM; metadata is not retained."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/273"
