@@ -10,6 +10,16 @@ tags.
 
 ### Changed
 
+- Refresh the documented current capabilities (issue #331): the README in English
+  and Portuguese, `docs/overview.md` and the project page in its six languages now
+  describe user macros, destructuring, `:refer`/`:use` namespaces, multimethods with
+  keyword dispatch, dynamic Vars, references, the ~105-function compiled core, the
+  compiler-owned `clojure.*` namespaces, `cljn.io`, UTF-16 strings and callable
+  collections, and list the current limits (Java interop, regex, lazy sequences,
+  bignums, concurrency, runtime `eval`/`require`, metadata, class-based `catch`).
+  Page counters: 677 cases in the A–E matrix and 565 active behaviors (previously
+  670 and 556). The page copy update was requested by the maintainer.
+
 - Accept ADR-0021 (native host-class registry) and reconcile its string unit: one
   UTF-16 code-unit index everywhere over WTF-8 strings, replacing the scalar-value
   unit of #216 when #322 lands. Register its delivery slices #322–#327 (with #321

@@ -49,24 +49,33 @@ arquiteturais ficam em [`specs/`](specs/README.md).
 - Reader com spans de código-fonte, macros de leitura, suporte a Unicode e diagnósticos
   determinísticos.
 - [Syntax quote](specs/SYNTAX_QUOTE_SPEC.md) expands templates, unquote/splicing,
-  metadata and scoped gensyms with explicit source resolution (#11). Templates run at
-  build time inside user macros (#212/#213) and `quote` compiles natively (#214);
-  runtime template evaluation still needs native `seq` and a variadic `concat`.
+  metadata and scoped gensyms with explicit source resolution (#11). Os templates rodam
+  em build-time dentro de macros do usuário (#212/#213); dados com `quote`, símbolos e
+  templates em runtime compilam nativamente (#214).
 - [Regex literals](specs/REGEX_READER_SPEC.md) retain typed opaque patterns and raw
   escapes (#13). Bootstrap data preserves their identity; native matching and closed-
   pattern validation remain planned.
 - Interpretador de bootstrap usado por `eval`, scripts e infraestrutura de macros.
 - Geração AOT com Cranelift para executáveis nativos autônomos.
 - Carregamento estático de fontes multi-arquivo com globais de topo qualificados por
-  namespace.
+  namespace; formas `ns` aceitam aliases em `:require`, `:refer`, `:refer :all` e `:use`.
+- Macros do usuário (`defmacro`) no mesmo namespace e em namespaces requeridos,
+  expandidas em build-time pelo interpretador de bootstrap, que também lê configuração
+  de build (`System/getenv`).
 - Funções, closures, funções de ordem superior, aridades fixas, variádicas e múltiplas,
   além de `apply`.
-- `if`, `do`, `let`, `loop/recur`, recursão direta e expansão das macros de core
-  atualmente suportadas.
+- `if`, `do`, `let`, `loop/recur`, recursão direta, `case`, `cond`, `condp`, `for`,
+  `doseq`, macros de threading e condicionais (`->`, `cond->`, `some->`, `when-let`,
+  `if-some`, ...), destructuring sequencial e associativo (inclusive `& {:keys ...}`)
+  e `fn` nomeada autorreferente.
 - Fixnums tagueados com fast paths nativos verificados para `+`, `-`, `*`, `quot`,
   `mod`, `inc`, `dec` e comparações inteiras.
 - Strings, listas, keywords, vetores persistentes e mapas/sets persistentes híbridos.
   Vetores usam trie bitmap de 32 vias; mapas/sets pequenos promovem para HAMT de 32 vias.
+- Strings indexadas em unidades UTF-16 sobre armazenamento WTF-8, como na JVM (`count`,
+  `nth`, `subs`, `clojure.string/index-of`, inclusive caracteres astrais); strings,
+  mapas e records são sequências; keywords, símbolos, mapas, sets e vetores podem ser
+  chamados como funções.
 - Mapas e sets ordenados apoiados em árvore rubro-negra persistente inclinada à esquerda.
 - Vetores transientes com construção mutável em lote, além de wrappers transientes de
   map/set com `transient`, `persistent!`, `conj!`, `assoc!` e `dissoc!`.
@@ -75,14 +84,23 @@ arquiteturais ficam em [`specs/`](specs/README.md).
   padrão suportado de parâmetro linear interprocedural.
 - Vetores literais constantes formados somente por imediatos são construídos uma vez
   por site compilado, mantidos em cache e registrados como roots permanentes do GC.
-- Records e protocolos com `defrecord`, `defprotocol`, `extend-type` e
-  `extend-protocol` no topo, incluindo alvos `nil`. Implementações de protocolos
+- Records e protocolos com `defrecord` (métodos inline, `->Nome`, `map->Nome`),
+  `defprotocol`, `extend-type`, `extend-protocol` no topo (incluindo alvos `nil`),
+  `satisfies?`, `record?` e `type`. Implementações de protocolos
   aceitam atualmente métodos de aridade única com parâmetros simples.
 - `throw` e `try`/`catch`/`finally` nativos, incluindo unwind aninhado e capturas
   léxicas seguras sob GC.
-- Dispatch de multimétodos por valor com `defmulti`, `defmethod` e fallback `:default`.
-- Subconjunto compilado de `clojure.core` com 30 funções, incluindo `map`, `filter`,
-  `reduce`, `range`, `into`, `mapv`, `take`, `drop` e `comp`.
+- Dispatch de multimétodos por valor com `defmulti`, `defmethod`, fallback `:default`
+  e funções de dispatch keyword.
+- `clojure.core` compilado com cerca de 105 funções sobre ~160 primitivas do runtime:
+  funções de sequência (`map`, `filter`, `reduce` com `reduced`, `partition-by`,
+  `group-by`, ...), de mapas e strings (`subs`, subconjunto de `format`), referências
+  (`atom`, `swap!`, `volatile!`, `delay`, `memoize`), Vars `^:dynamic` do usuário com
+  `binding` e reflexão de namespaces (`resolve`, `ns-resolve`, `find-ns`).
+- `clojure.string` (sem regex), `clojure.set`, `clojure.walk`, subconjunto de
+  `clojure.pprint`, `clojure.edn/read-string` e `clojure.java.io` sobre o `cljn.io`
+  nativo (arquivos, diretórios, streams de texto e bytes, acesso aleatório, symlinks)
+  e `cljn.process` (`getenv`, `cwd`).
 - GC mark-sweep preciso, não móvel e single-thread com shadow stack de roots gerado.
 - Loads/stores diretos na pilha de roots no código gerado, retirando chamadas auxiliares
   dos caminhos quentes.
@@ -94,6 +112,12 @@ arquiteturais ficam em [`specs/`](specs/README.md).
   sua extensão para nil normalmente e sob GC stress. A aplicação upstream completa
   e sua integração com o connector nativo seguem no
   [roadmap](specs/ROADMAP_PEDESTAL.md).
+
+Ainda não disponível nativamente: interop Java (o registro da
+[ADR-0021](specs/adr/0021-native-host-class-registry.md) está sendo entregue por
+fatias), regex, sequências lazy ou infinitas, bignums e ratios, threads, futures e
+`core.async`, `eval` e `require` em runtime, metadados e `catch` por classe. Das 44
+fontes fixadas do Pedestal upstream, 4 compilam hoje.
 
 O estado detalhado está em [`specs/README.md`](specs/README.md). O roteiro de otimização
 e sua decisão arquitetural estão em [`specs/optime.md`](specs/optime.md) e na
