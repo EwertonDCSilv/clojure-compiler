@@ -326,7 +326,7 @@ pinned native-source namespaces call (34 of them are absent natively):
 | [#316](https://github.com/EwertonDCSilv/clojure-compiler/issues/316) | Maps and records as seqs of `[k v]` entries (`seq`, `first`, `rest`) | 5 |
 | [#317](https://github.com/EwertonDCSilv/clojure-compiler/issues/317) | Keywords, maps, sets and records callable as function values | 5 |
 | [#232](https://github.com/EwertonDCSilv/clojure-compiler/issues/232) | `clojure.java.io` on `cljn.io` | 5 |
-| [#223](https://github.com/EwertonDCSilv/clojure-compiler/issues/223) | Bug: keyword text never released | 2 |
+| [#223](https://github.com/EwertonDCSilv/clojure-compiler/issues/223) | Bug: keyword text never released — fixed: `gc_sweep` frees `T_KW` text (found again by the HTTP benchmark, #333) | 2 |
 | [#233](https://github.com/EwertonDCSilv/clojure-compiler/issues/233) | Bug: variadic primitives as values have arity 2 | 3 |
 
 `atom`/`swap!`/`volatile!` remain #43/#44. A native regex engine (`split`,
