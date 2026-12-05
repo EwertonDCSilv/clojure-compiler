@@ -41,6 +41,8 @@ pub(crate) fn analyze_expanded(forms: &[SForm]) -> Result<Program, Diagnostics> 
     let mut globals: HashMap<String, u32> = HashMap::new();
     // Per-namespace alias -> target-namespace, for qualified reference resolution.
     let mut aliases: HashMap<String, HashMap<String, String>> = HashMap::new();
+    // Per-namespace `:refer`/`:use` names, for unqualified resolution (#244).
+    let mut refers: HashMap<String, crate::refers::NamespaceRefers> = HashMap::new();
     // Current namespace while walking forms; `def`/`defn` names are mangled by it.
     let mut cur_ns = String::from("user");
     let mut next_mid: i64 = 1;
@@ -50,6 +52,7 @@ pub(crate) fn analyze_expanded(forms: &[SForm]) -> Result<Program, Diagnostics> 
             for (alias, target) in form_aliases(f) {
                 entry.insert(alias, target);
             }
+            refers.insert(ns.clone(), crate::refers::form_refers(f));
             cur_ns = ns;
             continue;
         }
@@ -94,6 +97,7 @@ pub(crate) fn analyze_expanded(forms: &[SForm]) -> Result<Program, Diagnostics> 
         records: &records,
         globals: &globals,
         aliases: &aliases,
+        refers: &refers,
         cur_ns: String::from("user"),
         frames: Vec::new(),
         functions: Vec::new(),

@@ -1,0 +1,130 @@
+//! `:refer` and `:use` resolution for compiled code (issue #244).
+//!
+//! An `ns` form's `(:require [target :refer [a b]])`, `(:require [target :refer
+//! :all])`, `(:use target)` and `(:use [target :only [a b]])` make names of
+//! `target` resolvable unqualified in that namespace. [`form_refers`] collects them
+//! per namespace before analysis; [`Analyzer::referred`] resolves a name after the
+//! namespace's own definitions and project-global names and before `clojure.core`,
+//! as on the JVM. A referred name resolves only to a definition that `target`
+//! actually compiles; names referred from a namespace that only defines macros
+//! are expanded before analysis and never reach this lookup.
+//!
+//! `:rename` and `:exclude` are not interpreted; such names stay unresolved.
+
+use crate::analysis::Analyzer;
+use crate::top_level::mangle;
+use clojure_syntax::{Form, SForm};
+use std::collections::HashMap;
+
+/// The names one namespace refers from other namespaces.
+#[derive(Debug, Default, PartialEq)]
+pub(crate) struct NamespaceRefers {
+    /// Explicitly referred simple name -> its target namespace.
+    pub(crate) names: HashMap<String, String>,
+    /// Namespaces referred wholesale (`:refer :all`, `:use` without `:only`).
+    pub(crate) all: Vec<String>,
+}
+
+fn keyword_is(form: &SForm, name: &str) -> bool {
+    matches!(form.node.strip_meta(), Form::Keyword(k) if k.ns.is_none() && k.name == name)
+}
+
+fn symbol_text(form: &SForm) -> Option<String> {
+    match form.node.strip_meta() {
+        Form::Symbol(s) => Some(s.to_string()),
+        _ => None,
+    }
+}
+
+impl NamespaceRefers {
+    /// Records the names of one `[target & options]` spec; `names_key` is
+    /// `"refer"` for `:require` and `"only"` for `:use`, whose spec without that
+    /// option refers everything.
+    fn add_spec(&mut self, spec: &[SForm], names_key: &str) {
+        let Some(target) = spec.first().and_then(symbol_text) else {
+            return;
+        };
+        let option = spec[1..]
+            .chunks_exact(2)
+            .find(|pair| keyword_is(&pair[0], names_key))
+            .map(|pair| &pair[1]);
+        match option.map(|value| value.node.strip_meta()) {
+            Some(Form::Vector(names)) => {
+                for name in names.iter().filter_map(symbol_text) {
+                    self.names.insert(name, target.clone());
+                }
+            }
+            Some(Form::Keyword(k)) if k.name == "all" => self.all.push(target),
+            None if names_key == "only" => self.all.push(target),
+            _ => {}
+        }
+    }
+
+    /// Records every spec of one `(:require ...)` or `(:use ...)` clause.
+    fn add_clause(&mut self, clause: &[SForm]) {
+        let names_key = match clause.first() {
+            Some(head) if keyword_is(head, "require") => "refer",
+            Some(head) if keyword_is(head, "use") => "only",
+            _ => return,
+        };
+        for spec in &clause[1..] {
+            match spec.node.strip_meta() {
+                Form::Vector(items) => self.add_spec(items, names_key),
+                Form::Symbol(_) if names_key == "only" => {
+                    self.add_spec(std::slice::from_ref(spec), names_key)
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
+/// The names `(ns name clauses...)` refers, or an empty set for other forms.
+pub(crate) fn form_refers(f: &SForm) -> NamespaceRefers {
+    let mut refers = NamespaceRefers::default();
+    let Form::List(items) = f.node.strip_meta() else {
+        return refers;
+    };
+    for clause in items.iter().skip(2) {
+        if let Form::List(clause) = clause.node.strip_meta() {
+            refers.add_clause(clause);
+        }
+    }
+    refers
+}
+
+impl Analyzer<'_> {
+    /// The mangled symbol a referred `name` resolves to in the current namespace.
+    ///
+    /// An explicitly referred name wins over wholesale refers; it resolves only
+    /// when its target defines it. Returns `None` when nothing referred matches.
+    pub(crate) fn referred(&self, name: &str) -> Option<String> {
+        let refers = self.refers.get(&self.cur_ns)?;
+        let defined = |sym: &String| self.globals.contains_key(sym) || self.sigs.contains_key(sym);
+        if let Some(target) = refers.names.get(name) {
+            return Some(mangle(target, name)).filter(defined);
+        }
+        refers
+            .all
+            .iter()
+            .map(|target| mangle(target, name))
+            .find(defined)
+    }
+
+    /// The text of an unresolved-name diagnostic of `kind` for `name`, naming
+    /// the target namespace when `name` was explicitly referred from it.
+    pub(crate) fn unresolved_message(&self, kind: &str, name: &str) -> String {
+        let target = self
+            .refers
+            .get(&self.cur_ns)
+            .and_then(|refers| refers.names.get(name));
+        match target {
+            Some(target) => format!("{kind}: {name} (referido de {target}, que não o define)"),
+            None => format!("{kind}: {name}"),
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/unit/refers/mod.rs"]
+mod tests;

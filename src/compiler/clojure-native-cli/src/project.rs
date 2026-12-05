@@ -72,7 +72,8 @@ pub(crate) fn builtin_source(ns: &str) -> Option<&'static str> {
         .map(|(_, src)| *src)
 }
 
-/// Extracts required namespace names from the `ns` form's `:require` clauses.
+/// Extracts required namespace names from the `ns` form's `:require` and `:use`
+/// clauses (`:use` loads its targets too, issue #244).
 ///
 /// Only literal `(ns name (:require spec...))` is inspected. Each spec is a bare
 /// namespace symbol or a vector whose head is the namespace symbol (ADR-0013).
@@ -96,7 +97,7 @@ pub(crate) fn parse_requires(forms: &[clojure_syntax::SForm]) -> Vec<String> {
             };
             let is_require = matches!(
                 citems.first().map(|x| x.node.strip_meta()),
-                Some(Form::Keyword(k)) if k.ns.is_none() && k.name == "require"
+                Some(Form::Keyword(k)) if k.ns.is_none() && (k.name == "require" || k.name == "use")
             );
             if !is_require {
                 continue;

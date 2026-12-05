@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 643 cases in
-  the A–E matrix and 525 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 644 cases in
+  the A–E matrix and 526 active implemented behaviors (previously 528 and 385).
   Layout, feature copy, translations and the version note are unchanged.
 
 - Add mandatory Rust, Clojure, and C code-quality rules for every AI agent under
@@ -66,6 +66,13 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Resolve functions and vars referred with `:refer [...]`, `:refer :all` and `:use`
+  (with or without `:only`) in compiled code (issue #244), after the namespace's own
+  definitions and before `clojure.core`; `:use` now also loads its targets. A referred
+  name the target does not define reports E0101 naming that namespace. Previously
+  only build-time macros honored `:refer`; the 36 `csi` diagnostics of the pinned
+  corpus disappear.
 
 - Provide a compiler-owned native `clojure.walk` (issue #262) with `walk`,
   `postwalk`, `prewalk`, `postwalk-replace`, `prewalk-replace` and `stringify-keys`

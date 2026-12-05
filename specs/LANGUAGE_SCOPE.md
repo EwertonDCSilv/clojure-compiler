@@ -97,7 +97,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | --- | :-: | :-: | :-: | --- |
 | `ns` (forma básica) | ✅ | | | `:require`, `:refer`, `:as` |
 | `require` / alias `:as` | ✅ | | | |
-| `refer` / `:refer [..]` / `:refer :all` | ✅ | | | `:all` suportado mas desencorajado |
+| `refer` / `:refer [..]` / `:refer :all` | ✅ | | | `:all` suportado mas desencorajado; functions and vars resolve in compiled code since #244 (also `:use` with `:only`); `:rename`/`:exclude` are not interpreted |
 | `use` | | ✅ | | tratado como `require :refer :all` |
 | Resolução de símbolos | ✅ | | | ver COMPILER_PIPELINE; `clojure.core/x` resolves like `x` for primitives, forms and core macros (#218) |
 | Vars privadas (`^:private`/`defn-`) | ✅ | | | |
