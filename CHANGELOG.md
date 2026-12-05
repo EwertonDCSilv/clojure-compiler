@@ -72,6 +72,9 @@ tags.
 
 ### Fixed
 
+- The agent story-point guard reads the whole Roadmap instead of its first 200
+  items, so newly added issues are no longer reported as untracked (issue #346).
+
 - `rest`, `seq` and `vals`-style walks of a sorted map could lose an entry under
   garbage-collection pressure: the fresh `[k v]` vector was not rooted while its
   list cell was allocated (found by the #316 GC-stress case).

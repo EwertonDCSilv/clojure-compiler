@@ -86,6 +86,10 @@ if ! command -v gh >/dev/null 2>&1; then
   exit 1
 fi
 
+# gh returns at most --limit items; read the whole Roadmap, not its first page,
+# so recently added issues are found (#346).
+roadmap_item_limit=10000
+
 query=".items[] \
 | select(.content.number == ${issue_number}) \
 | [(.[\"story points\"] // \"UNESTIMATED\"), \
@@ -98,7 +102,7 @@ set +e
 roadmap_row="$(
   gh project item-list "${project_number}" \
     --owner "${project_owner}" \
-    --limit 200 \
+    --limit "${roadmap_item_limit}" \
     --format json \
     --jq "${query}" 2>&1
 )"
