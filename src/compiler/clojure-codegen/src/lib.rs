@@ -1255,7 +1255,7 @@ impl<'a> FnGen<'a> {
         self.sync_sp();
         self.builder.inst_results(c)[0]
     }
-    fn call0(&mut self, id: FuncId) -> CValue {
+    pub(crate) fn call0(&mut self, id: FuncId) -> CValue {
         self.stats.borrow_mut().runtime_abi_calls += 1;
         self.flush_sp();
         let r = self.module.declare_func_in_func(id, self.builder.func);

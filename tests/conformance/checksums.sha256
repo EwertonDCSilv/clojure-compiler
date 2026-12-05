@@ -1805,6 +1805,9 @@ ea9ae139740f7b1b56b6ff20e0fcab0ee1612a383bd8752fa677f4e377f1daba  level-c-stdlib
 b766e5e811d9143a5f2c6c5c82b0b9d4283b6df9b4db3744286c8e0f244d3336  level-c-stdlib/clojure-core/take/case.toml
 b2e452fef1cd22f4b2f83521e757f4c1c67e5311e276a2941c820b664038515c  level-c-stdlib/clojure-core/take/expected.stdout
 ffc389dcae624045ba53e63bdadc18746c9c62e962ca66787677df945d7db520  level-c-stdlib/clojure-core/take/input.clj
+df532a9cdd6b64ed6d786a7ca4eb4ff6a44da9340563685eb5b09eaad114b871  level-c-stdlib/clojure-core/type-queries-gensym/case.toml
+47aa79fd11c7e763645a9616be76a8de510a0535edbd6549d4ed7df6764a3d5f  level-c-stdlib/clojure-core/type-queries-gensym/expected.stdout
+6bcdaa902ae964d09aaf12a9b9848fa2c3de65a50c7ccc65319b0f8dc278bce2  level-c-stdlib/clojure-core/type-queries-gensym/input.clj
 19aeb4dd96168edc715ab35fce5cf24d5307607dcd478523a5ca4454681f3922  level-c-stdlib/clojure-core/update-in-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/update-in-invalid-arity/expected.stderr
 a10013c600af6d57cd5f9e6df3ca3a7214372e3f152c5fee3f9244b5d526daf2  level-c-stdlib/clojure-core/update-in-invalid-arity/input.clj

@@ -41,6 +41,8 @@ impl Frame {
 pub(crate) struct Analyzer<'a> {
     pub(crate) sigs: &'a HashMap<String, Vec<(usize, bool)>>,
     pub(crate) protos: &'a HashMap<String, (i64, usize)>,
+    /// Protocol name -> first method id, for `satisfies?` (issue #290).
+    pub(crate) protocols: &'a HashMap<String, i64>,
     pub(crate) records: &'a std::collections::HashSet<String>,
     /// Mangled top-level `def` name -> permanent-root index (ADR-0013 Gate 1).
     pub(crate) globals: &'a HashMap<String, u32>,
@@ -349,6 +351,7 @@ impl<'a> Analyzer<'a> {
                 })
             }
             "quote" => crate::quote::quote_operands(args, span),
+            "satisfies?" => self.analyze_satisfies(args, span),
             "def" | "defn" | "defn-" => Err(destructure::definition_error(args, span)),
             name => self.resolve_call(op.ns.as_deref(), name, args, span),
         }

@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 662 cases in
-  the A–E matrix and 547 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 663 cases in
+  the A–E matrix and 548 active implemented behaviors (previously 528 and 385).
 
 - Move the codegen dispatch of the HTTP, transient and `str-split` primitives,
   each a single direct runtime call, from `clojure-codegen/src/lib.rs` to a new
@@ -90,6 +90,15 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Provide `fn?`, `sorted?`, `satisfies?` and `gensym` in compiled code (issue #290).
+  `satisfies?` resolves the protocol to its first method id at build time and asks
+  the runtime whether the value's type implements it; `gensym` draws from a
+  program-wide runtime counter (numbers differ from the JVM's). New runtime entries
+  `cljn_fnp`, `cljn_sortedp`, `cljn_satisfies` and `cljn_gensym_next` are covered by
+  the C ABI harness; their codegen goes through the `runtime_calls` module, so
+  `lib.rs` does not grow. Found: inline `defrecord` protocol methods are not
+  registered (#303).
 
 - Accept `(range start end)` and `(range start end step)` in compiled code (issue
   #300), with negative steps; a zero step throws `:invalid-input` instead of looping

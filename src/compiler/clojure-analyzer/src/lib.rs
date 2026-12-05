@@ -29,12 +29,13 @@ mod core_names;
 mod destructure;
 mod optimizations;
 mod primitives;
+mod queries;
 mod quote;
 mod refers;
 mod top_level;
 
 pub use ast::{
-    Ast, Callee, Dispatch, FnMethod, Function, MethodOptimization, Prim, Program, StringOp,
+    Ast, Callee, Dispatch, FnMethod, Function, MethodOptimization, Prim, Program, QueryOp, StringOp,
 };
 pub use top_level::analyze;
 

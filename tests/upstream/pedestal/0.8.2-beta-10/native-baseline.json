@@ -39,7 +39,7 @@
     "ring.util.response": "external",
     "ring.util.time": "external"
   },
-  "compiler_sha256": "2b6bb2133bb81fdea8c2bda7142d02f39584de83afb4456597b0384454a391e5",
+  "compiler_sha256": "0456a7c0397104b955758ed5cc80cd5c90787119ce81212288637c038e33ffa3",
   "inventory": {
     "async": {
       "clojure.core.async": 1,
@@ -102,17 +102,14 @@
       "erro ao expandir macro deprecated: s\u00edmbolo n\u00e3o resolvido: *suppress?*": 2,
       "extend-protocol": 2,
       "find-ns": 18,
-      "fn?": 3,
-      "gensym": 2,
       "instance?": 15,
       "memoize": 18,
       "ns-name": 3,
+      "primitiva vari\u00e1dica `hash-map` como valor ainda n\u00e3o \u00e9 compil\u00e1vel; envolva em (fn [& xs] ...)": 2,
       "primitiva vari\u00e1dica `str` como valor ainda n\u00e3o \u00e9 compil\u00e1vel; envolva em (fn [& xs] ...)": 12,
       "primitiva vari\u00e1dica `vector` como valor ainda n\u00e3o \u00e9 compil\u00e1vel; envolva em (fn [& xs] ...)": 3,
       "requiring-resolve": 10,
       "resolve": 3,
-      "satisfies?": 3,
-      "sorted?": 12,
       "swap!": 10,
       "volatile!": 18,
       "vswap!": 18
@@ -495,12 +492,6 @@
               "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "sorted?"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
               "subject": "swap!"
             },
             {
@@ -872,12 +863,6 @@
               "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "fn?"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
               "subject": "instance?"
             },
             {
@@ -897,12 +882,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "resolve"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "satisfies?"
             },
             {
               "class": "language",
@@ -1016,12 +995,6 @@
               "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "fn?"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
               "subject": "instance?"
             },
             {
@@ -1041,12 +1014,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "resolve"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "satisfies?"
             },
             {
               "class": "language",
@@ -1262,12 +1229,6 @@
               "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "fn?"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
               "subject": "instance?"
             },
             {
@@ -1287,12 +1248,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "resolve"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "satisfies?"
             },
             {
               "class": "language",
@@ -1543,6 +1498,12 @@
               "class": "language",
               "code": "E0100",
               "count": 1,
+              "subject": "primitiva vari\u00e1dica `hash-map` como valor ainda n\u00e3o \u00e9 compil\u00e1vel; envolva em (fn [& xs] ...)"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
               "subject": "primitiva vari\u00e1dica `str` como valor ainda n\u00e3o \u00e9 compil\u00e1vel; envolva em (fn [& xs] ...)"
             },
             {
@@ -1680,12 +1641,6 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 1,
-              "subject": "gensym"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
               "count": 5,
               "subject": "instance?"
             },
@@ -1700,12 +1655,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "requiring-resolve"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "sorted?"
             },
             {
               "class": "language",
@@ -1939,12 +1888,6 @@
               "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "sorted?"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
               "subject": "swap!"
             },
             {
@@ -2149,12 +2092,6 @@
               "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "sorted?"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
               "subject": "swap!"
             },
             {
@@ -2233,6 +2170,12 @@
               "code": "E0100",
               "count": 1,
               "subject": "Compiler/CHAR_MAP"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "primitiva vari\u00e1dica `hash-map` como valor ainda n\u00e3o \u00e9 compil\u00e1vel; envolva em (fn [& xs] ...)"
             },
             {
               "class": "language",
@@ -2375,12 +2318,6 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 1,
-              "subject": "gensym"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
               "count": 5,
               "subject": "instance?"
             },
@@ -2395,12 +2332,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "requiring-resolve"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "sorted?"
             },
             {
               "class": "language",
@@ -2652,12 +2583,6 @@
               "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "sorted?"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
               "subject": "swap!"
             },
             {
@@ -2856,12 +2781,6 @@
               "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "sorted?"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
               "subject": "swap!"
             },
             {
@@ -3049,12 +2968,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "memoize"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "sorted?"
             },
             {
               "class": "language",
@@ -3325,12 +3238,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "requiring-resolve"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "sorted?"
             },
             {
               "class": "language",
@@ -3672,12 +3579,6 @@
               "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "sorted?"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
               "subject": "swap!"
             },
             {
@@ -3936,12 +3837,6 @@
               "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "sorted?"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
               "subject": "swap!"
             },
             {
@@ -4193,12 +4088,6 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 1,
-              "subject": "sorted?"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
               "count": 7,
               "subject": "volatile!"
             },
@@ -4348,5 +4237,5 @@
     }
   ],
   "scope": "unchanged pinned sources built with the corpus as source root; no JAR loading or execution",
-  "source_commit": "4e2ee18efe9ec9d8b0dae2d0fbc2a657f06b8281"
+  "source_commit": "1325d7bff015c364aa11d160e959a72ee7020ab2"
 }

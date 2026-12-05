@@ -399,6 +399,8 @@ pub enum Prim {
     SeqP,
     /// Internal string operation of the native `clojure.string` (issue #230).
     StringOp(StringOp),
+    /// Runtime type query or counter (issue #290).
+    Query(QueryOp),
     /// `(symbol x)` or `(symbol ns name)`: build a symbol.
     Symbol,
     /// `(keyword x)` or `(keyword ns name)`: build a keyword (issue #229).
@@ -545,6 +547,30 @@ pub enum StringOp {
     Sub,
     /// `__cljn-str-capitalize`: ASCII capitalization (issue #229).
     Capitalize,
+}
+
+/// Runtime type queries and the `gensym` counter (issue #290).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum QueryOp {
+    /// `(fn? x)`: whether `x` is a function object.
+    FnP,
+    /// `(sorted? x)`: whether `x` is a sorted map or set.
+    SortedP,
+    /// `(satisfies? P x)`, lowered with the protocol's first method id.
+    Satisfies,
+    /// `__cljn-gensym-next`: the next number of the program-wide gensym counter.
+    GensymNext,
+}
+
+impl QueryOp {
+    /// The fixed number of arguments the operation takes.
+    pub fn arity(self) -> usize {
+        match self {
+            QueryOp::GensymNext => 0,
+            QueryOp::FnP | QueryOp::SortedP => 1,
+            QueryOp::Satisfies => 2,
+        }
+    }
 }
 
 impl StringOp {

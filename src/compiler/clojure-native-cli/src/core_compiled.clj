@@ -297,9 +297,18 @@
   [x]
   (not (nil? x)))
 
-;; `__cljn-str-sub` is an internal primitive (runtime/95_strings.c). Primitives
-;; resolve before vars in call position; the declaration only informs linters.
-(declare __cljn-str-sub)
+;; `__cljn-str-sub` and `__cljn-gensym-next` are internal primitives (runtime
+;; fragments 95 and 60). Primitives resolve before vars in call position; the
+;; declaration only informs linters.
+(declare __cljn-str-sub __cljn-gensym-next)
+
+(defn gensym
+  "Returns a fresh symbol named `prefix` (default `G__`) followed by a number
+  unique within the running program.
+
+  The numbering differs from the JVM's; only uniqueness and the prefix match."
+  ([] (gensym "G__"))
+  ([prefix] (symbol (str prefix (__cljn-gensym-next)))))
 
 (defn subs
   "Returns the substring of string `s` from `start` (inclusive) to `end`

@@ -21,10 +21,10 @@ entra hoje em `clojure-native build` do alvo de compatibilidade.
 | --- | --- |
 | Controle | `if`, `do`, `let`, `loop`, `recur`, `fn`, `defn`, `throw`, `try`/`catch`/`finally`; sequential and associative destructuring in `let`/`loop`/`fn`/`defn` (issues #210/#211) |
 | Aritmética | `+`, `-`, `*`, `quot`, `mod`, `inc`, `dec` |
-| Comparação/predicados | `=`, `<`, `<=`, `>`, `>=`, `not`, `not=` (#257), `some?` (#261), `boolean`, `boolean?`, `simple-keyword?` (#278), `ident?`, `simple-ident?`, `qualified-ident?`, `simple-symbol?`, `qualified-symbol?`, `qualified-keyword?` (#295), `nil?`, `empty?`, `symbol?` |
+| Comparação/predicados | `=`, `<`, `<=`, `>`, `>=`, `not`, `not=` (#257), `some?` (#261), `boolean`, `boolean?`, `simple-keyword?` (#278), `ident?`, `simple-ident?`, `qualified-ident?`, `simple-symbol?`, `qualified-symbol?`, `qualified-keyword?` (#295), `fn?`, `sorted?`, `satisfies?` (#290), `nil?`, `empty?`, `symbol?` |
 | Sequências | `cons`, `first`, `rest`, `count`, `list`; `seq`, `seq?`, `sequential?`, `vec`, `sort`, `sort-by`, `list*`, `flatten`, `interpose`, `partition`, `juxt`, `fnil`, `partial` (#225); `subvec`, `map-indexed` (#261); `reduced`, `reduced?`, `unreduced` (#265); `map`/`mapv` over several collections (#258); `next`, `keep`, `drop-last`, `drop-while`, `distinct`, `constantly`, `every-pred` (#277) |
 | Coleções | `get` (arities 2 and 3 with not-found, issue #211), `get-in`, `assoc-in`, `update`, `update-in`, `merge`, `select-keys`, `zipmap`, `reduce-kv`, `group-by` (#224), `nth`, `assoc`, `dissoc`, `contains?`, `keys`, `vals`, `conj`, `transient`, `persistent!`, `conj!`, `assoc!`, `dissoc!` |
-| Strings/IO | `str`, `print`, `println`; `symbol`, `name`, `namespace` (#214); `subs`, `keyword` (#229); `pr-str` (#282) |
+| Strings/IO | `str`, `print`, `println`; `symbol`, `name`, `namespace` (#214); `subs`, `keyword` (#229); `pr-str` (#282); `gensym` (#290) |
 | Funções | closures, aridades múltiplas/variádicas e `apply` |
 | Macros conhecidas | `when`, `when-not`, `if-not`, `cond`, `and`, `or`, `->`, `->>`, `when-let`, `if-let`, `when-some`, `if-some`, `cond->`, `cond->>`, `some->`, `some->>`, `condp`, `declare` (#226), `assert` (#270), `comment` (#276), `case` (#228), `for`, `doseq` (#227); user `defmacro` in the same namespace (#212) and across required namespaces (#213) |
 | Tipos/dispatch | `defrecord`, `defprotocol`, `extend-type`, `extend-protocol`, `defmulti`, `defmethod` |

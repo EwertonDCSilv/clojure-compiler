@@ -34,6 +34,8 @@ pub(crate) fn analyze_expanded(forms: &[SForm]) -> Result<Program, Diagnostics> 
     // Protocol methods map to (runtime method ID, arity); record names form the
     // user-defined dispatch-key set.
     let mut protos: HashMap<String, (i64, usize)> = HashMap::new();
+    // Protocol name -> its first method id, for `satisfies?` (#290).
+    let mut protocols: HashMap<String, i64> = HashMap::new();
     let mut records: std::collections::HashSet<String> = std::collections::HashSet::new();
     // Multimethod names share the positive runtime method-ID namespace.
     let mut multis: HashMap<String, i64> = HashMap::new();
@@ -78,7 +80,10 @@ pub(crate) fn analyze_expanded(forms: &[SForm]) -> Result<Program, Diagnostics> 
         } else if let Some((name, fields)) = match_defrecord(f) {
             records.insert(name.clone());
             sigs.insert(format!("->{name}"), vec![(fields.len(), false)]);
-        } else if let Some((_pname, methods)) = match_defprotocol(f) {
+        } else if let Some((pname, methods)) = match_defprotocol(f) {
+            if !methods.is_empty() {
+                protocols.insert(pname, next_mid);
+            }
             for (mname, arity) in methods {
                 protos.insert(mname.clone(), (next_mid, arity));
                 sigs.insert(mname, vec![(arity, false)]);
@@ -94,6 +99,7 @@ pub(crate) fn analyze_expanded(forms: &[SForm]) -> Result<Program, Diagnostics> 
     let mut an = Analyzer {
         sigs: &sigs,
         protos: &protos,
+        protocols: &protocols,
         records: &records,
         globals: &globals,
         aliases: &aliases,
