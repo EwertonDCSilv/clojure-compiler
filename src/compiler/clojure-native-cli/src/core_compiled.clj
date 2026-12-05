@@ -229,12 +229,15 @@
     (recur (rest coll))))
 
 (defn concat
-  "Eagerly prepends all items of `a` to sequence `b`.
+  "Returns a seq of the items of every collection in order.
 
-  This two-collection implementation is not lazy and does not accept the
-  variadic JVM arities."
-  [a b]
-  (reduce (fn [acc x] (cons x acc)) b (reverse a)))
+  Eager (the JVM's is lazy); accepts any number of collections, nil or empty
+  ones contributing nothing. The last collection is copied into a list first,
+  because native `cons` onto a vector drops it (#287)."
+  ([] (list))
+  ([a] (concat a (list)))
+  ([a b] (reduce (fn [acc x] (cons x acc)) (reverse (reverse b)) (reverse a)))
+  ([a b & more] (reduce (fn [acc c] (concat acc c)) (concat a b) more)))
 
 (defn mapcat
   "Eagerly concatenates the collections returned by applying `f` to `coll`.

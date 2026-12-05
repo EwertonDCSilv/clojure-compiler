@@ -73,6 +73,14 @@ tags.
 
 ### Added
 
+- Accept `dissoc` with any number of keys and `concat` with any number of collections
+  in compiled code (issue #274). `(dissoc m k1 k2 ...)` expands to nested one-key
+  calls, so single-key code is unchanged; `concat` copies its last collection into a
+  list first, which also fixes `(concat '(1 2) [3 4])` returning `(1 2)`: native
+  `cons` onto a vector drops it (#287). The generated `concat-invalid-arity` case,
+  which asserted that `(concat)` is an arity error, is removed: on the JVM `(concat)`
+  returns `()`, now covered by the new variadic case.
+
 - Expand the `comment` macro to nil in compiled code without analyzing its body
   (issue #276); it was unresolved in 10 pinned Pedestal sources. Two Exercism
   exemplars (`international-calling-connoisseur`, `elyses-destructured-enchantments`)

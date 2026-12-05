@@ -1,0 +1,12 @@
+id = "c.clojure_core.dissoc_concat_variadic"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "dissoc removes any number of keys and concat joins any number of collections in compiled code, as on the JVM."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/274"
+namespace = "clojure.core"

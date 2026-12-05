@@ -249,6 +249,16 @@ impl Expander {
                 }
                 Some(expr)
             }
+            // The `dissoc` primitive removes one key (issue #274): `(dissoc m)` is
+            // `m`, and several keys nest, `(dissoc (dissoc m k1) k2)`.
+            "dissoc" if args.len() == 1 => Some(args[0].clone()),
+            "dissoc" if args.len() > 2 => {
+                let mut form = list(vec![sym("dissoc"), args[0].clone(), args[1].clone()]);
+                for key in &args[2..] {
+                    form = list(vec![sym("dissoc"), form, key.clone()]);
+                }
+                Some(form)
+            }
             "doto" => {
                 let obj = args.first()?.clone();
                 let g = self.gensym("doto");

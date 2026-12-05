@@ -1357,9 +1357,6 @@ e11d2239ccf51a5433904808d09d679bb0c4f66fb11c68c022d73cb29a7e5c91  level-c-stdlib
 fde58fdd3cb533184bfadcda8b9464f90dd4b88db90d08e67a59ae895c18ed62  level-c-stdlib/clojure-core/comp/case.toml
 7e2c0ef16212cd56629a568aab32b2ebc8da2eb4faf1ac944f72d89fb2d483f4  level-c-stdlib/clojure-core/comp/expected.stdout
 220d8d8c246b264cc91833538eab2164c4a669fa9c24aab6bd2c3e0c75a8e2d5  level-c-stdlib/clojure-core/comp/input.clj
-fc28ef60293e3cc5da56215346c9323dc099f60e95a168cbc2e6b3a60192e868  level-c-stdlib/clojure-core/concat-invalid-arity/case.toml
-8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/concat-invalid-arity/expected.stderr
-cb947ceee33910df334ab9035835a58480bff7b4580c9fb7bfa8f003f254c522  level-c-stdlib/clojure-core/concat-invalid-arity/input.clj
 be31d799306bd9fb6e9b0ac0d7d50070f17569fdbbdfba06ac5e319b8c5d1993  level-c-stdlib/clojure-core/concat/case.toml
 c06bb577f16f1dde7db3c4d41d3a9eeb75b8c34201e0c85d55e754c4d19589f3  level-c-stdlib/clojure-core/concat/expected.stdout
 4cb5a49bc03972afdfd7dae9ebfc4e0e4dee0311f64db513548293ffbf8ccbac  level-c-stdlib/clojure-core/concat/input.clj
@@ -1381,6 +1378,9 @@ da1baeb1c79d3b96321dea25380e8dd5e22cfac33cbd6b5df3c0122bac6b01c0  level-c-stdlib
 9ec356ef86dd232fea1c9a1116f2391a2f9170553879783f53d8b546369357d8  level-c-stdlib/clojure-core/declare/case.toml
 5378796307535df3ec8d8b15a2e2dc5641419c3d3060cfe32238c0fa973f7aa3  level-c-stdlib/clojure-core/declare/expected.stdout
 87175337cb8f4709b6ef17e4d367f755729dda0629a871a7e852e4ea40ab40d1  level-c-stdlib/clojure-core/declare/input.clj
+4c77b6b5f14d25ca1cc6d0e440caeee86a458aaeccfe86e5a4487bc08b27bf61  level-c-stdlib/clojure-core/dissoc-concat-variadic/case.toml
+5da1eab8d92bcfad39c636aff60178ee78d5f139a3aea9682df1fe47b4205bb8  level-c-stdlib/clojure-core/dissoc-concat-variadic/expected.stdout
+2cf3d2fb1fb006f0cc21e6507e4b322dd40cbe599d5e1fc3fa72126be5de7815  level-c-stdlib/clojure-core/dissoc-concat-variadic/input.clj
 2750afb4d7696c28000126f8c6d8de18082ded9d1d6545bc05d5a5781a2dc698  level-c-stdlib/clojure-core/drop-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/drop-invalid-arity/expected.stderr
 bc8c7c8f1a3f0baee462f5afebedb4279f2b8d07a6102ed8b588d4e05856d462  level-c-stdlib/clojure-core/drop-invalid-arity/input.clj

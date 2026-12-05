@@ -2085,7 +2085,6 @@ fn level_b_io_followups_cases() -> Vec<Fixture> {
         ("identity", "identity"),
         ("second", "second"),
         ("last", "last"),
-        ("concat", "concat"),
         ("mapcat", "mapcat"),
         ("count-if", "count-if"),
     ] {
