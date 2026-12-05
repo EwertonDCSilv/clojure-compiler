@@ -2596,8 +2596,9 @@
               <span class="card-tag" data-i18n="features.languageTag">Linguagem</span>
               <h3 data-i18n="features.functionsTitle">Funções &amp; closures</h3>
               <p data-i18n-html="features.functionsBody">
-                Ordem superior, aridades fixas, múltiplas e variádicas, recursão,
-                <code>apply</code> e <code>loop/recur</code>.
+                Ordem superior, aridades fixas, múltiplas e variádicas,
+                <code>apply</code>, <code>loop/recur</code>, destructuring e macros do
+                usuário (<code>defmacro</code>) expandidas em build-time.
               </p>
             </article>
 
@@ -2606,7 +2607,8 @@
               <h3 data-i18n="features.protocolsTitle">Protocols &amp; records</h3>
               <p data-i18n-html="features.protocolsBody">
                 <code>defrecord</code>, <code>defprotocol</code>,
-                <code>extend-type</code> e dispatch sobre tipos embutidos.
+                <code>extend-protocol</code>, multimétodos e
+                <code>try</code>/<code>catch</code>/<code>finally</code> nativos.
               </p>
             </article>
 
@@ -2614,9 +2616,9 @@
               <span class="card-tag">clojure.core</span>
               <h3 data-i18n="features.coreTitle">Core compilado</h3>
               <p data-i18n-html="features.coreBody">
-                26 funções, incluindo <code>map</code>, <code>filter</code>,
-                <code>reduce</code>, <code>range</code>, <code>into</code> e
-                <code>comp</code>.
+                Cerca de 105 funções, incluindo <code>map</code>, <code>reduce</code>,
+                <code>group-by</code>, <code>format</code> e <code>atom</code>, além de
+                <code>clojure.string</code>, <code>set</code> e <code>walk</code>.
               </p>
             </article>
 
@@ -2626,8 +2628,8 @@
               </span>
               <h3 data-i18n="features.integrationTitle">Módulos e HTTP em memória</h3>
               <p data-i18n="features.integrationBody">
-                Fontes locais multi-arquivo, namespaces isolados, roteamento e
-                interceptors síncronos com parsing e serialização HTTP.
+                Namespaces multi-arquivo com :require e :refer, I/O nativo de arquivos
+                e streams e servidor HTTP com roteamento e interceptors síncronos.
               </p>
             </article>
           </div>
@@ -2637,9 +2639,9 @@
               <span class="honesty-label" data-i18n="honesty.label">Experimental por design</span>
               <p data-i18n-html="honesty.bodyHtml">
                 <strong>Este projeto ainda não é um substituto para Clojure/JVM.</strong>
-                Interop Java, bignums, sequências lazy, namespaces dinâmicos e resolução
-                geral de dependências continuam fora do caminho nativo. Fontes locais
-                multi-arquivo já podem ser carregadas estaticamente.
+                Interop Java, regex, bignums, sequências lazy, concorrência e resolução
+                geral de dependências continuam fora do caminho nativo. Fontes
+                multi-arquivo e macros do usuário já são compiladas estaticamente.
               </p>
             </div>
             <span class="honesty-status" data-i18n="honesty.status">v0.0.2 · em evolução</span>
@@ -2941,11 +2943,11 @@
 
           <div class="stats-grid reveal">
             <div class="stat">
-              <span class="stat-value">670</span>
+              <span class="stat-value">677</span>
               <span class="stat-label" data-i18n="stats.cases">casos na matriz A–E</span>
             </div>
             <div class="stat">
-              <span class="stat-value">556<sup data-i18n="stats.active">ATIVOS</sup></span>
+              <span class="stat-value">565<sup data-i18n="stats.active">ATIVOS</sup></span>
               <span class="stat-label" data-i18n="stats.behaviors">comportamentos implementados</span>
             </div>
             <div class="stat">

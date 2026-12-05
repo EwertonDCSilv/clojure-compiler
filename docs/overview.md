@@ -24,20 +24,31 @@ and require no JVM or Java bytecode at runtime.
   reading/building follows static declarations; [Rust APIs](../specs/READER_CONTEXT_SPEC.md)
   also provide fixed-context and structural modes.
 - [Syntax quote](../specs/SYNTAX_QUOTE_SPEC.md) expands collections, metadata,
-  unquote/splicing and scoped gensyms with source resolution. User macros run these
-  templates at build time and `quote` compiles natively; runtime template evaluation
-  still needs native `seq` and a variadic `concat`.
+  unquote/splicing and scoped gensyms with source resolution. User macros
+  (`defmacro`, in the same or a required namespace) run these templates at build
+  time; `quote` and runtime templates compile natively.
 - [Regex literals](../specs/REGEX_READER_SPEC.md) preserve raw pattern text in typed
   source/bootstrap values. Native matching and closed-pattern validation remain planned.
 - Functions, closures, higher-order calls, fixed/multiple/variadic arities, `apply`,
-  `if`, `do`, `let`, `loop/recur`, and the supported core macro expansions.
+  `if`, `do`, `let`, `loop/recur`, `case`, `cond`, `for`, `doseq`, threading and
+  conditional macros, sequential and associative destructuring, and self-referring
+  named `fn`.
 - Tagged fixnums, boxed doubles and supported mixed arithmetic; persistent lists,
   vectors, hybrid HAMT maps/sets, sorted collections and initial transients.
-- `defrecord`, `defprotocol`, `extend-type`, and top-level `extend-protocol`, including
-  literal nil. Protocol implementations support single-arity, simple-parameter methods;
-  dynamic extension and qualified protocol identity remain planned.
-- Native `throw`/`try`/`catch`/`finally`, value-based multimethod dispatch and a
-  compiled 30-function `clojure.core` subset.
+- Strings index in UTF-16 units over WTF-8 storage, as on the JVM; strings, maps and
+  records are seqs; keywords, symbols, maps, sets and vectors are callable.
+- `defrecord` (inline methods, `map->Name`), `defprotocol`, `extend-type`, top-level
+  `extend-protocol` (including literal nil), `satisfies?`, `record?` and `type`.
+  Protocol implementations support single-arity, simple-parameter methods; dynamic
+  extension and qualified protocol identity remain planned.
+- Native `throw`/`try`/`catch`/`finally` (one catch-all clause), value-based
+  multimethod dispatch (including keyword dispatch functions), and a compiled
+  `clojure.core` of about 105 functions over ~160 primitives: sequences, maps,
+  strings, references (`atom`, `volatile!`, `delay`, `memoize`), user `^:dynamic`
+  Vars with `binding`, and namespace reflection.
+- Compiler-owned `clojure.string` (regex-free), `clojure.set`, `clojure.walk`, a
+  `clojure.pprint` subset, `clojure.edn/read-string` and `clojure.java.io` over
+  `cljn.io`; `ns` forms support `:require` aliases, `:refer` and `:use`.
 - Native I/O slices for text, bytes, streams, random-access files, symlinks,
   path algebra and recursive/attribute filesystem operations. The active manifests
   define exact options, error and ownership boundaries; complete JVM API parity is
@@ -62,7 +73,7 @@ plans require their own correctness and paired Cormen admission evidence.
 
 ## Verification
 
-The A–E inventory contains **670 cases: 556 active, 35 expected failures and 79
+The A–E inventory contains **677 cases: 565 active, 33 expected failures and 79
 pending**. Full verification passed with no unexpected result. Reader syntax has
 46 capabilities and 129 applicable scenarios: native evidence 48.84%, strict JVM
 parity 29.46%, traceability 100%. Counts describe different denominators.
@@ -91,8 +102,10 @@ compiler `73f6dd4` and `make benchmark-page-refresh` (ten rounds and 980 compari
 
 ## Planned compatibility
 
-Bignums, ratios, BigDecimal, user macros, lazy/infinite sequences, dynamic dependency
-loading, Java interop, full Pedestal, typed exception hierarchies and complete I/O
-parity remain outside the delivered subset. Static local namespaces already work.
+Bignums, ratios, BigDecimal, regex matching, lazy/infinite sequences, threads and
+`core.async`, runtime `eval`/`require`, metadata, dynamic dependency loading, Java
+interop (being delivered through [ADR-0021](../specs/adr/0021-native-host-class-registry.md)),
+full Pedestal (4 of 44 pinned sources compile), typed exception hierarchies and
+complete I/O parity remain outside the delivered subset. Static local namespaces already work.
 Shared agent rules and local compiler-book references are indexed in
 [AGENTS.md](../AGENTS.md).

@@ -91,18 +91,18 @@
       "features.languageTag": "Linguagem",
       "features.functionsTitle": "Funções & closures",
       "features.functionsBody":
-        "Ordem superior, aridades fixas, múltiplas e variádicas, recursão, <code>apply</code> e <code>loop/recur</code>.",
+        "Ordem superior, aridades fixas, múltiplas e variádicas, <code>apply</code>, <code>loop/recur</code>, destructuring e macros do usuário (<code>defmacro</code>) expandidas em build-time.",
       "features.abstractionsTag": "Abstrações",
       "features.protocolsTitle": "Protocols & records",
       "features.protocolsBody":
-        "<code>defrecord</code>, <code>defprotocol</code>, <code>extend-type</code> e dispatch sobre tipos embutidos.",
+        "<code>defrecord</code>, <code>defprotocol</code>, <code>extend-protocol</code>, multimétodos e <code>try</code>/<code>catch</code>/<code>finally</code> nativos.",
       "features.coreTitle": "Core compilado",
       "features.coreBody":
-        "26 funções, incluindo <code>map</code>, <code>filter</code>, <code>reduce</code>, <code>range</code>, <code>into</code> e <code>comp</code>.",
+        "Cerca de 105 funções, incluindo <code>map</code>, <code>reduce</code>, <code>group-by</code>, <code>format</code> e <code>atom</code>, além de <code>clojure.string</code>, <code>set</code> e <code>walk</code>.",
       "features.integrationTag": "Integração nativa",
       "features.integrationTitle": "Módulos e HTTP em memória",
       "features.integrationBody":
-        "Fontes locais multi-arquivo, namespaces isolados, roteamento e interceptors síncronos com parsing e serialização HTTP.",
+        "Namespaces multi-arquivo com :require e :refer, I/O nativo de arquivos e streams e servidor HTTP com roteamento e interceptors síncronos.",
       "benchmarks.kicker": "Desempenho verificável",
       "benchmarks.title": "Nativo e JVM, caso a caso.",
       "benchmarks.lead":
@@ -144,7 +144,7 @@
       "benchmarks.fullscreenClose": "Sair da tela cheia",
       "honesty.label": "Experimental por design",
       "honesty.bodyHtml":
-        "<strong>Este projeto ainda não é um substituto para Clojure/JVM.</strong> Interop Java, bignums, sequências lazy, namespaces dinâmicos e resolução geral de dependências continuam fora do caminho nativo. Fontes locais multi-arquivo já podem ser carregadas estaticamente.",
+        "<strong>Este projeto ainda não é um substituto para Clojure/JVM.</strong> Interop Java, regex, bignums, sequências lazy, concorrência e resolução geral de dependências continuam fora do caminho nativo. Fontes multi-arquivo e macros do usuário já são compiladas estaticamente.",
       "honesty.status": "v0.0.2 · em evolução",
       "start.kicker": "Comece em minutos",
       "start.title": "Do clone ao binário nativo.",
@@ -258,18 +258,18 @@
       "features.languageTag": "Lenguaje",
       "features.functionsTitle": "Funciones y closures",
       "features.functionsBody":
-        "Orden superior, aridades fijas, múltiples y variádicas, recursión, <code>apply</code> y <code>loop/recur</code>.",
+        "Orden superior, aridades fijas, múltiples y variádicas, <code>apply</code>, <code>loop/recur</code>, destructuring y macros de usuario (<code>defmacro</code>) expandidas en tiempo de compilación.",
       "features.abstractionsTag": "Abstracciones",
       "features.protocolsTitle": "Protocols y records",
       "features.protocolsBody":
-        "<code>defrecord</code>, <code>defprotocol</code>, <code>extend-type</code> y dispatch sobre tipos integrados.",
+        "<code>defrecord</code>, <code>defprotocol</code>, <code>extend-protocol</code>, multimétodos y <code>try</code>/<code>catch</code>/<code>finally</code> nativos.",
       "features.coreTitle": "Core compilado",
       "features.coreBody":
-        "26 funciones, entre ellas <code>map</code>, <code>filter</code>, <code>reduce</code>, <code>range</code>, <code>into</code> y <code>comp</code>.",
+        "Unas 105 funciones, entre ellas <code>map</code>, <code>reduce</code>, <code>group-by</code>, <code>format</code> y <code>atom</code>, además de <code>clojure.string</code>, <code>set</code> y <code>walk</code>.",
       "features.integrationTag": "Integración nativa",
       "features.integrationTitle": "Módulos y HTTP en memoria",
       "features.integrationBody":
-        "Fuentes locales multiarchivo, namespaces aislados, enrutamiento e interceptors síncronos con análisis y serialización HTTP.",
+        "Namespaces multiarchivo con :require y :refer, E/S nativa de archivos y streams y servidor HTTP con enrutamiento e interceptors síncronos.",
       "benchmarks.kicker": "Rendimiento verificable",
       "benchmarks.title": "Nativo y JVM, caso por caso.",
       "benchmarks.lead":
@@ -311,7 +311,7 @@
       "benchmarks.fullscreenClose": "Salir de pantalla completa",
       "honesty.label": "Experimental por diseño",
       "honesty.bodyHtml":
-        "<strong>Este proyecto aún no sustituye a Clojure/JVM.</strong> La interoperabilidad Java, bignums, secuencias lazy, namespaces dinámicos y la resolución general de dependencias siguen fuera de la ruta nativa. Las fuentes locales multiarchivo ya pueden cargarse de forma estática.",
+        "<strong>Este proyecto aún no sustituye a Clojure/JVM.</strong> La interoperabilidad Java, regex, bignums, secuencias lazy, concurrencia y la resolución general de dependencias siguen fuera de la ruta nativa. Las fuentes multiarchivo y las macros de usuario ya se compilan de forma estática.",
       "honesty.status": "v0.0.2 · en evolución",
       "start.kicker": "Empieza en minutos",
       "start.title": "Del clon al binario nativo.",
@@ -425,18 +425,18 @@
       "features.languageTag": "Language",
       "features.functionsTitle": "Functions & closures",
       "features.functionsBody":
-        "Higher order, fixed, multiple, and variadic arities, recursion, <code>apply</code>, and <code>loop/recur</code>.",
+        "Higher order, fixed, multiple, and variadic arities, <code>apply</code>, <code>loop/recur</code>, destructuring, and user macros (<code>defmacro</code>) expanded at build time.",
       "features.abstractionsTag": "Abstractions",
       "features.protocolsTitle": "Protocols & records",
       "features.protocolsBody":
-        "<code>defrecord</code>, <code>defprotocol</code>, <code>extend-type</code>, and dispatch over built-in types.",
+        "<code>defrecord</code>, <code>defprotocol</code>, <code>extend-protocol</code>, multimethods, and native <code>try</code>/<code>catch</code>/<code>finally</code>.",
       "features.coreTitle": "Compiled core",
       "features.coreBody":
-        "26 functions including <code>map</code>, <code>filter</code>, <code>reduce</code>, <code>range</code>, <code>into</code>, and <code>comp</code>.",
+        "About 105 functions including <code>map</code>, <code>reduce</code>, <code>group-by</code>, <code>format</code>, and <code>atom</code>, plus <code>clojure.string</code>, <code>set</code>, and <code>walk</code>.",
       "features.integrationTag": "Native integration",
       "features.integrationTitle": "Modules and in-memory HTTP",
       "features.integrationBody":
-        "Static local multi-file sources, isolated namespaces, routing, and synchronous interceptors with HTTP parsing and serialization.",
+        "Multi-file namespaces with :require and :refer, native file and stream I/O, and an HTTP server with routing and synchronous interceptors.",
       "benchmarks.kicker": "Verifiable performance",
       "benchmarks.title": "Native and JVM, case by case.",
       "benchmarks.lead":
@@ -478,7 +478,7 @@
       "benchmarks.fullscreenClose": "Exit fullscreen",
       "honesty.label": "Experimental by design",
       "honesty.bodyHtml":
-        "<strong>This project is not yet a replacement for Clojure/JVM.</strong> Java interop, bignums, lazy sequences, dynamic namespaces, and general dependency resolution remain outside the native path. Local multi-file sources can now be loaded statically.",
+        "<strong>This project is not yet a replacement for Clojure/JVM.</strong> Java interop, regex, bignums, lazy sequences, concurrency, and general dependency resolution remain outside the native path. Multi-file sources and user macros already compile statically.",
       "honesty.status": "v0.0.2 · evolving",
       "start.kicker": "Start in minutes",
       "start.title": "From clone to native binary.",
@@ -592,18 +592,18 @@
       "features.languageTag": "Langage",
       "features.functionsTitle": "Fonctions et closures",
       "features.functionsBody":
-        "Ordre supérieur, arités fixes, multiples et variadiques, récursion, <code>apply</code> et <code>loop/recur</code>.",
+        "Ordre supérieur, arités fixes, multiples et variadiques, <code>apply</code>, <code>loop/recur</code>, déstructuration et macros utilisateur (<code>defmacro</code>) développées à la compilation.",
       "features.abstractionsTag": "Abstractions",
       "features.protocolsTitle": "Protocols et records",
       "features.protocolsBody":
-        "<code>defrecord</code>, <code>defprotocol</code>, <code>extend-type</code> et dispatch sur les types intégrés.",
+        "<code>defrecord</code>, <code>defprotocol</code>, <code>extend-protocol</code>, multiméthodes et <code>try</code>/<code>catch</code>/<code>finally</code> natifs.",
       "features.coreTitle": "Core compilé",
       "features.coreBody":
-        "26 fonctions, dont <code>map</code>, <code>filter</code>, <code>reduce</code>, <code>range</code>, <code>into</code> et <code>comp</code>.",
+        "Environ 105 fonctions, dont <code>map</code>, <code>reduce</code>, <code>group-by</code>, <code>format</code> et <code>atom</code>, plus <code>clojure.string</code>, <code>set</code> et <code>walk</code>.",
       "features.integrationTag": "Intégration native",
       "features.integrationTitle": "Modules et HTTP en mémoire",
       "features.integrationBody":
-        "Sources locales multi-fichiers statiques, namespaces isolés, routage et interceptors synchrones avec analyse et sérialisation HTTP.",
+        "Namespaces multi-fichiers avec :require et :refer, E/S natives de fichiers et de flux et serveur HTTP avec routage et interceptors synchrones.",
       "benchmarks.kicker": "Performance vérifiable",
       "benchmarks.title": "Natif et JVM, cas par cas.",
       "benchmarks.lead":
@@ -645,7 +645,7 @@
       "benchmarks.fullscreenClose": "Quitter le plein écran",
       "honesty.label": "Expérimental par conception",
       "honesty.bodyHtml":
-        "<strong>Ce projet ne remplace pas encore Clojure/JVM.</strong> L'interop Java, les bignums, les séquences lazy, les namespaces dynamiques et la résolution générale des dépendances restent hors de la voie native. Les sources locales multi-fichiers peuvent désormais être chargées statiquement.",
+        "<strong>Ce projet ne remplace pas encore Clojure/JVM.</strong> L'interop Java, les regex, les bignums, les séquences lazy, la concurrence et la résolution générale des dépendances restent hors de la voie native. Les sources multi-fichiers et les macros utilisateur sont déjà compilées statiquement.",
       "honesty.status": "v0.0.2 · en évolution",
       "start.kicker": "Démarrez en quelques minutes",
       "start.title": "Du clone au binaire natif.",
@@ -759,18 +759,18 @@
       "features.languageTag": "Язык",
       "features.functionsTitle": "Функции и closures",
       "features.functionsBody":
-        "Функции высшего порядка, фиксированные, множественные и вариативные арности, рекурсия, <code>apply</code> и <code>loop/recur</code>.",
+        "Функции высшего порядка, фиксированные, множественные и вариативные арности, <code>apply</code>, <code>loop/recur</code>, деструктуризация и пользовательские макросы (<code>defmacro</code>), раскрываемые при сборке.",
       "features.abstractionsTag": "Абстракции",
       "features.protocolsTitle": "Protocols и records",
       "features.protocolsBody":
-        "<code>defrecord</code>, <code>defprotocol</code>, <code>extend-type</code> и dispatch для встроенных типов.",
+        "<code>defrecord</code>, <code>defprotocol</code>, <code>extend-protocol</code>, мультиметоды и нативные <code>try</code>/<code>catch</code>/<code>finally</code>.",
       "features.coreTitle": "Скомпилированный core",
       "features.coreBody":
-        "26 функций, включая <code>map</code>, <code>filter</code>, <code>reduce</code>, <code>range</code>, <code>into</code> и <code>comp</code>.",
+        "Около 105 функций, включая <code>map</code>, <code>reduce</code>, <code>group-by</code>, <code>format</code> и <code>atom</code>, а также <code>clojure.string</code>, <code>set</code> и <code>walk</code>.",
       "features.integrationTag": "Нативная интеграция",
       "features.integrationTitle": "Модули и HTTP в памяти",
       "features.integrationBody":
-        "Статическая загрузка локальных многофайловых исходников, изолированные пространства имён, маршрутизация и синхронные interceptors с разбором и сериализацией HTTP.",
+        "Многофайловые пространства имён с :require и :refer, нативный ввод-вывод файлов и потоков и HTTP-сервер с маршрутизацией и синхронными interceptors.",
       "benchmarks.kicker": "Проверяемая производительность",
       "benchmarks.title": "Нативный код и JVM — тест за тестом.",
       "benchmarks.lead":
@@ -812,7 +812,7 @@
       "benchmarks.fullscreenClose": "Выйти из полноэкранного режима",
       "honesty.label": "Экспериментальный по замыслу",
       "honesty.bodyHtml":
-        "<strong>Проект пока не заменяет Clojure/JVM.</strong> Java interop, bignums, ленивые последовательности, динамические namespaces и общая система разрешения зависимостей остаются за пределами нативного пути. Локальные многофайловые исходники уже можно загружать статически.",
+        "<strong>Проект пока не заменяет Clojure/JVM.</strong> Java interop, регулярные выражения, bignums, ленивые последовательности, многопоточность и общая система разрешения зависимостей остаются за пределами нативного пути. Многофайловые исходники и пользовательские макросы уже компилируются статически.",
       "honesty.status": "v0.0.2 · развивается",
       "start.kicker": "Начните за несколько минут",
       "start.title": "От клонирования до нативного бинарного файла.",
@@ -922,18 +922,18 @@
       "features.languageTag": "语言",
       "features.functionsTitle": "函数与 closures",
       "features.functionsBody":
-        "支持高阶函数、固定/多重/可变参数、递归、<code>apply</code> 和 <code>loop/recur</code>。",
+        "支持高阶函数、固定/多重/可变参数、<code>apply</code>、<code>loop/recur</code>、解构，以及在构建时展开的用户宏（<code>defmacro</code>）。",
       "features.abstractionsTag": "抽象",
       "features.protocolsTitle": "Protocols 与 records",
       "features.protocolsBody":
-        "支持 <code>defrecord</code>、<code>defprotocol</code>、<code>extend-type</code> 以及内置类型 dispatch。",
+        "支持 <code>defrecord</code>、<code>defprotocol</code>、<code>extend-protocol</code>、多方法以及原生 <code>try</code>/<code>catch</code>/<code>finally</code>。",
       "features.coreTitle": "已编译的 core",
       "features.coreBody":
-        "包含 26 个函数，例如 <code>map</code>、<code>filter</code>、<code>reduce</code>、<code>range</code>、<code>into</code> 和 <code>comp</code>。",
+        "约 105 个函数，例如 <code>map</code>、<code>reduce</code>、<code>group-by</code>、<code>format</code> 和 <code>atom</code>，另有 <code>clojure.string</code>、<code>set</code> 和 <code>walk</code>。",
       "features.integrationTag": "原生集成",
       "features.integrationTitle": "模块与内存 HTTP",
       "features.integrationBody":
-        "静态加载本地多文件源码，隔离命名空间，并提供路由、同步 interceptors、HTTP 解析与序列化。",
+        "支持带 :require 和 :refer 的多文件命名空间、原生文件与流 I/O，以及带路由和同步 interceptors 的 HTTP 服务器。",
       "benchmarks.kicker": "可验证的性能",
       "benchmarks.title": "原生与 JVM，逐项对比。",
       "benchmarks.lead":
@@ -972,7 +972,7 @@
       "benchmarks.fullscreenClose": "退出全屏",
       "honesty.label": "有意保持实验性",
       "honesty.bodyHtml":
-        "<strong>本项目目前还不能替代 Clojure/JVM。</strong> Java interop、bignums、惰性序列、动态 namespaces 和通用依赖解析仍不在原生路径范围内。本地多文件源码现在可以静态加载。",
+        "<strong>本项目目前还不能替代 Clojure/JVM。</strong> Java interop、正则表达式、bignums、惰性序列、并发和通用依赖解析仍不在原生路径范围内。多文件源码和用户宏已经可以静态编译。",
       "honesty.status": "v0.0.2 · 持续演进",
       "start.kicker": "几分钟即可开始",
       "start.title": "从克隆到原生二进制文件。",

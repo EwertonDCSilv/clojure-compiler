@@ -53,23 +53,32 @@ compatibility boundaries, implementation plans, and architectural decisions live
   structural Rust APIs remain separate.
 - [Syntax quote](specs/SYNTAX_QUOTE_SPEC.md) expands templates, unquote/splicing,
   metadata and scoped gensyms with symbolic namespace/Var/class resolution (#11).
-  Templates run at build time inside user macros (#212/#213); quoted constant data
-  and symbols compile natively (#214). Runtime template evaluation still needs
-  native `seq` and a variadic `concat`.
+  Templates run at build time inside user macros (#212/#213); quoted data, symbols
+  and runtime templates compile natively (#214).
 - [Regex literals](specs/REGEX_READER_SPEC.md) retain typed opaque patterns and raw
   escapes (#13). Bootstrap data preserves their identity; native matching and closed-
   pattern validation remain planned.
 - Bootstrap interpreter used by `eval`, scripts, and macro infrastructure.
 - Cranelift AOT code generation for standalone native executables.
-- Static multi-file source loading with namespace-qualified top-level globals.
+- Static multi-file source loading with namespace-qualified top-level globals;
+  `ns` forms support `:require` aliases, `:refer`, `:refer :all` and `:use`.
+- User macros (`defmacro`) in the same namespace and in required namespaces, expanded
+  at build time by the bootstrap interpreter, which also reads build configuration
+  (`System/getenv`).
 - Functions, closures, higher-order functions, fixed/variadic/multiple arities, and
   `apply`.
-- `if`, `do`, `let`, `loop/recur`, direct recursion, and expansion of the currently
-  supported core macros.
+- `if`, `do`, `let`, `loop/recur`, direct recursion, `case`, `cond`, `condp`, `for`,
+  `doseq`, threading and conditional macros (`->`, `cond->`, `some->`, `when-let`,
+  `if-some`, ...), sequential and associative destructuring (including
+  `& {:keys ...}`), and self-referring named `fn`.
 - Tagged fixnums with checked native fast paths for `+`, `-`, `*`, `quot`, `mod`,
   `inc`, `dec`, and integer comparisons.
 - Strings, lists, keywords, persistent vectors, and hybrid persistent maps and sets.
   Vectors use a 32-way bitmapped trie; small maps/sets promote to a 32-way HAMT.
+- Strings index in UTF-16 code units over WTF-8 storage, as on the JVM (`count`,
+  `nth`, `subs`, `clojure.string/index-of`, astral characters included); strings,
+  maps and records are seqs; keywords, symbols, maps, sets and vectors are callable
+  as function values.
 - Ordered maps and sets backed by a persistent left-leaning red-black tree.
 - Transient vectors with mutable bulk construction, plus transient map/set wrappers
   supporting `transient`, `persistent!`, `conj!`, `assoc!`, and `dissoc!`.
@@ -78,15 +87,23 @@ compatibility boundaries, implementation plans, and architectural decisions live
   interprocedural linear-parameter pattern.
 - Immediate-only constant vector literals are built once per compiled site, cached, and
   kept as permanent GC roots instead of being reconstructed on every evaluation.
-- Records and protocol dispatch through `defrecord`, `defprotocol`, `extend-type`,
-  and top-level `extend-protocol`, including literal `nil` targets. Protocol
+- Records and protocol dispatch through `defrecord` (inline methods, `->Name`,
+  `map->Name`), `defprotocol`, `extend-type`, top-level `extend-protocol` (including
+  literal `nil` targets), `satisfies?`, `record?` and `type`. Protocol
   implementations currently require single-arity methods with simple parameters.
 - Native `throw` and `try`/`catch`/`finally`, including nested unwind and GC-safe
   lexical captures.
 - Value-based multimethod dispatch through `defmulti` and `defmethod`, with `:default`
-  fallback.
-- A compiled 30-function `clojure.core` subset including `map`, `filter`, `reduce`,
-  `range`, `into`, `mapv`, `take`, `drop`, and `comp`.
+  fallback and keyword dispatch functions.
+- A compiled `clojure.core` of about 105 functions over ~160 runtime primitives:
+  sequence functions (`map`, `filter`, `reduce` with `reduced`, `partition-by`,
+  `group-by`, ...), map and string functions (`subs`, a `format` subset), references
+  (`atom`, `swap!`, `volatile!`, `delay`, `memoize`), user `^:dynamic` Vars with
+  `binding`, and namespace reflection (`resolve`, `ns-resolve`, `find-ns`).
+- Compiler-owned `clojure.string` (regex-free), `clojure.set`, `clojure.walk`, a
+  `clojure.pprint` subset, `clojure.edn/read-string`, and `clojure.java.io` over the
+  native `cljn.io` (files, directories, text and byte streams, random access,
+  symlinks) and `cljn.process` (`getenv`, `cwd`).
 - Precise, non-moving, single-threaded mark-sweep GC with generated shadow-stack roots.
 - Direct root-stack loads/stores in generated code, removing root helper calls from hot
   paths.
@@ -98,6 +115,12 @@ compatibility boundaries, implementation plans, and architectural decisions live
   and executes its nil extension normally and under GC stress. The full upstream
   application and native connector integration remain planned in
   [`specs/ROADMAP_PEDESTAL.md`](specs/ROADMAP_PEDESTAL.md).
+
+Not yet available natively: Java interop (the [ADR-0021](specs/adr/0021-native-host-class-registry.md)
+registry is being delivered slice by slice), regex matching, lazy or infinite
+sequences, bignums and ratios, threads, futures and `core.async`, runtime `eval` and
+`require`, metadata, and class-based `catch`. Of the 44 pinned upstream Pedestal
+sources, 4 compile today.
 
 For detailed implementation status, see [`specs/README.md`](specs/README.md). The
 optimization roadmap and its decision record are in
