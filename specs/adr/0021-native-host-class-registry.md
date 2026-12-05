@@ -1,8 +1,8 @@
 # ADR-0021 — Native host classes through a closed, compiler-owned registry
 
-- Status: **Proposed**; acceptance requires review. No language, compatibility,
-  runtime or ABI contract changes merely by publishing this document.
-- Date: 2026-12-04
+- Status: **Accepted** (2026-12-05, by the maintainer, with the string-unit
+  reconciliation of §5). Contracts change only as each delivery slice lands.
+- Date: 2026-12-04; accepted 2026-12-05
 - Tracking: [#259](https://github.com/EwertonDCSilv/clojure-compiler/issues/259),
   first slice of epic [#248](https://github.com/EwertonDCSilv/clojure-compiler/issues/248).
 - On acceptance, supersedes for the registered classes only: the Java interop rows
@@ -32,8 +32,9 @@ sources cannot be edited, and these classes have specified, self-contained
 semantics that do not need a JVM.
 
 Runtime facts that constrain the design: strings are immutable UTF-8 byte arrays
-(`T_STR`); characters are immediate Unicode scalar values, which cannot hold a lone
-UTF-16 surrogate; the collector is precise, non-moving and single-threaded and
+(`T_STR`); characters are immediates holding a code point (a 32-bit payload, so a
+surrogate code point is representable even though valid UTF-8 cannot encode it);
+the collector is precise, non-moving and single-threaded and
 avoids finalizers ([MEMORY_MODEL](../MEMORY_MODEL.md)); `extend-type` maps a few
 type names to dispatch codes (`key_for` in `clojure-analyzer/src/top_level.rs`).
 
@@ -65,14 +66,22 @@ type names to dispatch codes (`key_for` in `clojure-analyzer/src/top_level.rs`).
    A later slice may select the implementation statically when a hint or the IR
    proves the type; results must not differ.
 5. **Representations.**
-   - `String` is the existing string type. Its members use JVM UTF-16 code-unit
-     indices (`length`, `charAt`, `substring`, `indexOf`, ...), with an ASCII fast
-     path; non-ASCII text converts positions in O(n). `charAt` at the second unit of
-     a surrogate pair cannot return a lone surrogate and throws a catchable error;
-     this is the one documented difference. Clojure-level string indices (`count`,
-     `nth`, `subs`, `clojure.string/index-of`) count Unicode scalar values since
-     #216, which differs from these members only for astral characters; acceptance
-     must reconcile the two units.
+   - `String` is the existing string type, and **one index unit holds everywhere:
+     the UTF-16 code unit**, as on the JVM. `String` members (`length`, `charAt`,
+     `substring`, `indexOf`, ...) and the Clojure-level operations (`count`, `nth`,
+     `get`, `subs`, `clojure.string/index-of`, string seqs) agree, so
+     `(subs s 0 (.length s))` and `(count s)` behave as on the JVM for every text.
+     This reconciles #216, delivered with scalar-value indices, through #322.
+   - Strings are stored as generalized UTF-8 (WTF-8): valid UTF-8, plus the 3-byte
+     encoding of an unpaired surrogate. A character outside the BMP is one 4-byte
+     sequence counting two units; indexing either unit yields the corresponding
+     surrogate Char, its seq yields both halves, and `subs`/`substring` may split
+     the pair. String building (`str`, concatenation, `StringBuilder.append`) joins
+     an adjacent high/low surrogate pair into the 4-byte sequence, so
+     `(apply str (seq s))` round-trips and equality and hashing see one
+     representation (the WTF-8 concatenation rule). Writing an unpaired surrogate
+     to a UTF-8 stream emits `?`, as the JVM's encoder does. Positions convert in
+     O(n) with an ASCII fast path; there is no remaining documented difference.
    - `StringBuilder` is a new mutable runtime type whose contents live in a
      GC-managed byte array that is replaced when it grows (rooted across the
      allocation), so no finalizer or malloc ownership is needed. `toString` copies.
@@ -105,15 +114,17 @@ Each slice is an issue of at most 8 story points under #248, with Red differenti
 fixtures against Clojure/JVM 1.12.5, GC-stress runs and sanitizers for new runtime
 types:
 
+0. One UTF-16 index unit with WTF-8 strings (#322), before the `String` members.
 1. Registry, interop-form lowering, E0140/E0141 and the generic dispatch skeleton,
-   with `String` `length`/`charAt`/`substring`/`indexOf` as the first members.
-2. Mutable `StringBuilder` (`append`, `length`, `toString`, `capacity`).
+   with `String` `length`/`charAt`/`substring`/`indexOf` as the first members (#323).
+2. Mutable `StringBuilder` (`append`, `length`, `toString`, `capacity`) (#324).
 3. `Throwable` hierarchy, class-based `catch`, `getMessage`/`getCause`/
-   `getStackTrace`/`StackTraceElement`.
-4. Number and `System` statics; `AtomicLong`.
-5. Registry-driven `instance?`/`extend-type` names, including `clojure.lang.*`.
+   `getStackTrace`/`StackTraceElement` (#325).
+4. Number and `System` statics; `AtomicLong` (#326).
+5. Registry-driven `instance?`/`extend-type` names, including `clojure.lang.*` and
+   imported record names (#321).
 6. `java.io`/`java.nio` stream views over `cljn.io`; then URL encoding and, after
-   a native regex engine, `Pattern`.
+   a native regex engine, `Pattern` (#327).
 
 On acceptance, slice 1 also rewrites the superseded specification rows.
 
@@ -128,6 +139,10 @@ On acceptance, slice 1 also rewrites the superseded specification rows.
   `StringBuilder`; rejected.
 - **Code-point instead of UTF-16 indices:** simpler natively, but `.length` and
   `.substring` positions would silently disagree with the JVM on non-BMP text;
+  rejected. **Two units** (UTF-16 for `String` members, scalar values for `count`
+  and `subs`, as #216 first delivered): mixing them in one expression is wrong for
+  astral text; rejected in favor of one unit. **Lone surrogates as errors** instead
+  of WTF-8: `(seq "😀")` and `(subs s 0 1)` would throw where the JVM succeeds;
   rejected.
 
 ## Consequences

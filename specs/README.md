@@ -195,10 +195,11 @@ fundamental deve criar uma nova ADR que substitua explicitamente a anterior.
 - [0020](adr/0020-java-code-execution-bridge.md) — **Proposed**: execute selected
   third-party Java code through an opt-in host bridge (JNI first, GraalVM shared
   library as a candidate); default builds stay JVM-free.
-- [0021](adr/0021-native-host-class-registry.md) — **Proposed**: a closed,
-  compiler-owned registry of basic JDK classes (`String`, `StringBuilder`,
+- [0021](adr/0021-native-host-class-registry.md) — **Accepted** (2026-12-05): a
+  closed, compiler-owned registry of basic JDK classes (`String`, `StringBuilder`,
   exceptions, numbers, streams) with build-time member checks and runtime dispatch;
-  supersedes the "no Java interop" rows only for registered classes.
+  one UTF-16 index unit over WTF-8 strings; supersedes the "no Java interop" rows
+  only for registered classes, slice by slice (#322–#327, #321).
 
 ## Resumo das decisões
 

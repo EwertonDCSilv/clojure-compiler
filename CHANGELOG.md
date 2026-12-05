@@ -10,6 +10,11 @@ tags.
 
 ### Changed
 
+- Accept ADR-0021 (native host-class registry) and reconcile its string unit: one
+  UTF-16 code-unit index everywhere over WTF-8 strings, replacing the scalar-value
+  unit of #216 when #322 lands. Register its delivery slices #322–#327 (with #321
+  as slice 5) under epic #248 and start roadmap step 5 with them.
+
 - Move the lambda that wraps a fixed-arity primitive used as a value from
   `analyze_symbol_value` in `clojure-analyzer/src/analysis.rs` to
   `prim_values::prim_value_lambda` (tidy for #313). Generated code is unchanged:
