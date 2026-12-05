@@ -155,7 +155,8 @@ tags.
   `examples/protobuffer/equivalence-gate.sh` fails unless both runtimes return the
   same status, compared headers and byte-identical bodies on every route, and both
   screen payloads decode with `protoc`. The JVM stand-ins now answer 404/405 with an
-  empty body, like the native router. `scripts/lint-clojure.sh` lints the stand-ins
+  empty body, like the native router, and listen with the same 4096 backlog as the
+  native listener (#344). `scripts/lint-clojure.sh` lints the stand-ins
   in isolation so they do not shadow the compiler's `cljn.*` namespaces. The
   Dart command-line client now reads the v2 `UiScreen` format from `/v2/screen`
   and `/v2/screen/details` (the v1 `screen.proto` client is removed), the Flutter
