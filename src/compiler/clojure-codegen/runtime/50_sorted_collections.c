@@ -123,16 +123,22 @@ static Value tn_get(Value hv, Value key) {
     }
     return MNOTFOUND;
 }
-/* Traverse descending while prepending, yielding an ascending final list. */
-static void tn_walk_desc(Value hv, int mode /*0=key 1=val 2=entry*/) {
+/*
+ * Traverse descending while prepending onto the rooted accumulator at gc_sp - 1,
+ * yielding an ascending final list of keys (mode 0), values (1) or entries (2).
+ * GC: a fresh `[k v]` entry is rooted while its cell is allocated (#316).
+ */
+static void tn_walk_desc(Value hv, int mode) {
     if (hv == NIL) return;
     TNode *h = (TNode *)hv;
     tn_walk_desc(h->right, mode);
     Value item;
     if (mode == 0) item = h->key;
     else if (mode == 1) item = h->val;
-    else item = cljn_vec_pair(h->key, h->val); /* entrada [k v] */
-    Value acc = cljn_cons(item, gc_stack[gc_sp - 1]);
+    else item = cljn_vec_pair(h->key, h->val);
+    cljn_gc_push(item);
+    Value acc = cljn_cons(item, gc_stack[gc_sp - 2]);
+    cljn_gc_popn(1);
     gc_stack[gc_sp - 1] = acc;
     tn_walk_desc(h->left, mode);
 }

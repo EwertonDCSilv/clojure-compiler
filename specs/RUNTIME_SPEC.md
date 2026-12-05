@@ -154,6 +154,18 @@ constrói um resultado finito.
 O alvo futuro continua sendo um protocolo `ISeq`, lazy seq memoizada e suporte seguro a
 fontes infinitas, acompanhado de testes de retenção.
 
+Strings are sequences of characters (#216). The character unit is the Unicode
+scalar value, the unit of immediate Chars: `count`, `nth`, `get`, `contains?`,
+`first`, `rest`, `seq`, `subs` and `clojure.string/index-of` all count it. This
+equals the JVM's UTF-16 index for every character outside the astral planes; an
+astral character counts 1 natively and 2 on the JVM, and its surrogate halves are
+never produced. Strings stay UTF-8 byte arrays, so these operations convert indices
+by scanning in O(n); byte lengths remain available through `bytes`.
+
+Maps and records are sequences of `[k v]` entries (#316) in the order `keys` uses;
+entries are two-item vectors (there is no `MapEntry` type), so `key`/`val` read
+positions 0 and 1. `first`/`rest` materialize the entries eagerly in O(n).
+
 ## GC e roots
 
 O coletor atual é tracing mark-sweep preciso, não móvel e single-thread. Ele não

@@ -39,7 +39,7 @@
     "ring.util.response": "external",
     "ring.util.time": "external"
   },
-  "compiler_sha256": "03551af54215630c06fe324983a9016316a86617f3ff468e14008b8c61df42d8",
+  "compiler_sha256": "6388e1142c6e13c60e1b3e44200bfee22b96eb3af4db82a4480545f241b3dbe4",
   "inventory": {
     "async": {
       "clojure.core.async": 1,
@@ -3628,5 +3628,5 @@
     }
   ],
   "scope": "unchanged pinned sources built with the corpus as source root; no JAR loading or execution",
-  "source_commit": "a8ecf62d26cb960765ff4c56e6dd090d61781115"
+  "source_commit": "91bd1130abf4028c213628ecd06ca233870fc1be"
 }

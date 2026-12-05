@@ -559,9 +559,9 @@
   "Returns the substring of string `s` from `start` (inclusive) to `end`
   (exclusive, default the end of `s`).
 
-  Offsets are UTF-8 byte offsets, equal to the JVM's for ASCII text (#216).
-  Offsets out of range or inside a character are fatal, where the JVM throws
-  StringIndexOutOfBoundsException."
+  Offsets count characters (Unicode scalar values, #216), equal to the JVM's
+  UTF-16 indices except for astral characters. Offsets out of range are fatal,
+  where the JVM throws StringIndexOutOfBoundsException."
   ([s start] (__cljn-str-sub s start (count s)))
   ([s start end] (__cljn-str-sub s start end)))
 
@@ -846,12 +846,23 @@
 (defn seq
   "Returns a seq of `coll`, or nil when it is empty or nil.
 
-  Supports lists, vectors and sets. Native maps and strings are not sequences
-  yet, unlike the JVM; the result is eager."
+  Supports lists, vectors, sets, strings (their characters, #216) and maps and
+  records (their `[k v]` entries, #316); the result is eager."
   [coll]
   (if (empty? coll)
     nil
     (if (seq? coll) coll (cons (first coll) (rest coll)))))
+
+(defn key
+  "Returns the key of map entry `e`. Entries are `[k v]` vectors natively (there
+  is no MapEntry type), so any two-item vector is accepted."
+  [e]
+  (nth e 0))
+
+(defn val
+  "Returns the value of map entry `e`, a `[k v]` vector natively."
+  [e]
+  (nth e 1))
 
 (defn vec
   "Returns a vector with the items of `coll`, or an empty vector for nil."

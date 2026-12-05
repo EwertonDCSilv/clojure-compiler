@@ -40,11 +40,14 @@
        (let [b (get x :body)] (or (nil? b) (string? b) (bytes? b)))))
 
 (defn content-length
-  "Comprimento do corpo em bytes: 0 para nil; `count` para string (bytes UTF-8) ou
-  Bytes. Pura."
+  "Comprimento do corpo em bytes: 0 para nil; os bytes UTF-8 de uma string (cujo
+  `count` conta caracteres, #216) ou o `count` de Bytes. Pura."
   [response]
   (let [b (get response :body)]
-    (if (nil? b) 0 (count b))))
+    (cond
+      (nil? b) 0
+      (string? b) (count (bytes b))
+      :else (count b))))
 
 (defn validate
   "Devolve `x` se for uma resposta válida; senão lança um mapa de erro

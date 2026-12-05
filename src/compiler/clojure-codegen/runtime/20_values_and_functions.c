@@ -23,11 +23,13 @@ Value cljn_cons(Value h, Value t);
 /* Whether `t` is a seqable collection that `cons` must turn into a seq (#287). */
 static int cons_tail_needs_seq(Value t) {
     int type = obj_type(t);
-    return type == T_VEC || type == T_SET || type == T_HSET || type == T_SMAP || type == T_SSET;
+    return type == T_VEC || type == T_SET || type == T_HSET || type == T_SMAP || type == T_SSET
+        || type == T_STR || type == T_MAP || type == T_HMAP || type == T_RECORD;
 }
 
 /*
- * The seq of a vector, set or sorted collection `coll` as cons cells, or EMPTY.
+ * The seq of a vector, set, sorted collection, string (#216) or map or record
+ * (#316) `coll` as cons cells, or EMPTY.
  *
  * GC: `coll` must be rooted by the caller; the head is rooted while the rest is
  * materialized. Allocates O(n) cells (#287).
@@ -48,8 +50,8 @@ static Value cons_seq_of(Value coll) {
 /*
  * Allocate a cons cell from already-rooted head and tail Values. O(1) for list,
  * nil or empty tails; a vector, set or sorted-collection tail is first turned
- * into its seq, as on the JVM, so traversal never stops at it (#287). Maps are
- * not seqable natively (#216) and stay as they are.
+ * into its seq, as on the JVM, so traversal never stops at it (#287); so is a
+ * string (its characters, #216) and a map or record (its entries, #316).
  */
 Value cljn_cons(Value h, Value t) {
     if (cons_tail_needs_seq(t)) {
@@ -158,6 +160,11 @@ static Value node_get(Value node, uint32_t shift, uint32_t hash, Value key); /* 
 static Value node_assoc(Value node, uint32_t shift, uint32_t hash, Value key, Value val, int *added); /* fwd */
 uint32_t cljn_hash(Value v); /* fwd */
 static void hmap_cons_walk(Value node, int mode); /* fwd */
+static Value map_entry_seq(Value coll); /* fwd (map/record entries, #316) */
+static Value cljn_vec_pair(Value k, Value v); /* fwd (50_sorted_collections.c) */
+static int64_t str_chars_before(const Str *s, size_t end); /* fwd (95_strings.c, #216) */
+static Value str_char_at(const Str *s, int64_t index); /* fwd */
+static Value str_char_seq(Value s, int64_t skip); /* fwd */
 Value cljn_sorted_dissoc(Value m, Value k); /* fwd (sorted-map) */
 Value cljn_sorted_get(Value m, Value k); /* fwd */
 Value cljn_sorted_contains(Value m, Value k); /* fwd */

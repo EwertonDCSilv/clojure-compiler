@@ -41,9 +41,9 @@ every error of every source from the full, untruncated diagnostic. Its limit: a
 source stopped by a missing external namespace is not analyzed further, so its
 hidden gaps appear only once that namespace exists.
 
-Current slice: #313 on `feature/313-prefix-tree-core-records`, stacked on #268
-(`15dcfb1`, PR #314) and its tidy (PR #315), 2026-12-05; 673 cases: 559 active, 35
-expected failures, 79 pending.
+Current slice: #216 and #316 on `feature/216-seqable-strings-maps`, stacked on
+#313 (PR #318), 2026-12-05; 675 cases: 561 active, 35 expected failures, 79
+pending.
 
 Next slices, in order:
 
@@ -868,6 +868,25 @@ pinned native-source namespaces call (34 of them are absent natively):
   audit cannot see.
 - Corpus audit: 6 → 2 language subjects (`instance?`, `extend-protocol` on slf4j
   classes, both host-bound).
+
+## Strings and maps as sequences (#216, #316)
+
+- Decision: the string character unit is the Unicode scalar value, the unit of
+  immediate Chars (recorded in RUNTIME_SPEC). `count`, `nth`, `get`, `contains?`,
+  `first`, `rest`, `subs` and `index-of` convert indices by scanning the UTF-8
+  bytes; JVM parity holds except for astral characters (1 here, 2 on the JVM).
+  ADR-0021's proposed UTF-16 `String` members must reconcile with it on acceptance.
+- Maps and records seq as `[k v]` vectors in `keys` order; `key`/`val` added;
+  `cons` onto a string, map or record seqs it.
+- Red: `nth: receptor não indexado nem sequencial`, `first: não é uma sequência`
+  and `símbolo não resolvido: key`; two level-C cases (GC stress), C unit tests
+  for the index helpers and ABI tests for both views.
+- Contract change: the #229 ABI test indexed `subs` by bytes; it now uses
+  character indices with the same exact assertions. `content-length` counts the
+  UTF-8 bytes of a string body explicitly.
+- Fixed in passing: the sorted-map entry walk did not root a fresh entry across
+  its cell allocation; the new GC-stress case caught it.
+- Pedestal's prefix-tree `wild?` (`(first s)` over a path segment) now runs.
 
 ## Tasks to register before their implementation
 

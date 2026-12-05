@@ -57,6 +57,10 @@ tags.
 
 ### Fixed
 
+- `rest`, `seq` and `vals`-style walks of a sorted map could lose an entry under
+  garbage-collection pressure: the fresh `[k v]` vector was not rooted while its
+  list cell was allocated (found by the #316 GC-stress case).
+
 - `defrecord` inline protocol methods were silently ignored, so calling them
   failed at run time with `protocolo não implementado` (issue #303). They now
   become an `extend-type` with the record's fields bound by name in each method.
@@ -111,6 +115,15 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Strings are sequences of characters (issue #216): `count`, `nth`, `get`,
+  `contains?`, `first`, `rest`, `seq`, sequential destructuring and the sequence
+  functions built on them see characters, counted as Unicode scalar values.
+  `subs` and `clojure.string/index-of`/`last-index-of` use the same unit, so their
+  indices are no longer UTF-8 byte offsets; this matches the JVM except that an
+  astral character counts 1 instead of 2. `cljn.http.response/content-length`
+  keeps counting UTF-8 bytes. Maps and records are sequences of `[k v]` entries
+  (issue #316), with `key` and `val`; `cons` onto a string or map seqs it.
 
 - Provide `butlast`, `partition-by` (eager), `record?` and `type` in compiled code,
   `map->Name` factories for records the program references (extra keys are kept),

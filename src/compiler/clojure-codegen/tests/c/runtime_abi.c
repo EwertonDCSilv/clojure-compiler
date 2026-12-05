@@ -9,6 +9,8 @@ typedef intptr_t Value;
 #define EMPTY ((Value)18)
 #define MK_FIX(n) ((Value)(((uintptr_t)(intptr_t)(n) << 1) | 1u))
 #define FIX(v) ((intptr_t)(v) >> 1)
+/* ABI: immediate Char tag, as MK_CHAR in runtime/00_types.c. */
+#define MK_CHAR(cp) ((Value)(((uintptr_t)(uint32_t)(cp) << 3) | 4u))
 
 Value cljn_gc_enter(Value nslots);
 void cljn_gc_leave(Value base);
@@ -28,6 +30,7 @@ Value cljn_namespace(Value value);
 Value cljn_keyword(Value value);
 Value cljn_keyword2(Value namespace_name, Value name);
 Value cljn_str_sub(Value text, Value start, Value end);
+Value cljn_str_index_of(Value text, Value needle, Value from);
 Value cljn_str_capitalize(Value text);
 Value cljn_empty(void);
 Value cljn_cons(Value head, Value tail);
@@ -479,15 +482,82 @@ static int test_keywords_and_substrings(void) {
     CHECK(cljn_keyword(NIL) == NIL);
     CHECK(cljn_eq(cljn_keyword2(ns_text, name_text), qualified) == TRUEV);
     CHECK(cljn_eq(cljn_keyword2(NIL, name_text), simple) == TRUEV);
-    Value tail = cljn_str_sub(text, MK_FIX(3), MK_FIX(6));
+    /* Character indices (#216): "héllo" has 5 characters in 6 bytes. */
+    Value tail = cljn_str_sub(text, MK_FIX(2), MK_FIX(5));
     cljn_gc_set(base + 9, tail);
     CHECK(cljn_eq(tail, llo) == TRUEV);
-    CHECK(cljn_eq(cljn_str_sub(text, MK_FIX(0), MK_FIX(6)), text) == TRUEV);
-    CHECK(FIX(cljn_count(cljn_str_sub(text, MK_FIX(6), MK_FIX(6)))) == 0);
+    CHECK(cljn_eq(cljn_str_sub(text, MK_FIX(0), MK_FIX(5)), text) == TRUEV);
+    CHECK(FIX(cljn_count(cljn_str_sub(text, MK_FIX(5), MK_FIX(5)))) == 0);
     CHECK(cljn_eq(cljn_str_capitalize(mixed), hello) == TRUEV);
     CHECK(FIX(cljn_count(cljn_str_capitalize(empty))) == 0);
     cljn_gc_force();
     CHECK(cljn_eq(tail, llo) == TRUEV);
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* Strings are seqs of characters (#216); maps and records of [k v] entries (#316). */
+static int test_strings_as_character_seqs(void) {
+    Value base = cljn_gc_enter(5);
+    Value text = cljn_str_from("\xce\xbb\xc3\xa9x", 5); /* "λéx" */
+    cljn_gc_set(base, text);
+    CHECK(FIX(cljn_count(text)) == 3);
+    CHECK(cljn_nth(text, MK_FIX(1)) == MK_CHAR(0xE9));
+    CHECK(cljn_nth_or(text, MK_FIX(3), NIL) == NIL);
+    CHECK(cljn_get(text, MK_FIX(2)) == MK_CHAR('x'));
+    CHECK(cljn_get_or(text, MK_FIX(3), MK_FIX(-1)) == MK_FIX(-1));
+    CHECK(cljn_first(text) == MK_CHAR(0x3BB));
+    Value rest = cljn_rest(text);
+    cljn_gc_set(base + 1, rest);
+    cljn_gc_force();
+    CHECK(FIX(cljn_count(rest)) == 2);
+    CHECK(cljn_first(rest) == MK_CHAR(0xE9));
+    Value tail = cljn_str_sub(text, MK_FIX(1), MK_FIX(3));
+    cljn_gc_set(base + 2, tail);
+    CHECK(FIX(cljn_count(tail)) == 2);
+    CHECK(cljn_first(tail) == MK_CHAR(0xE9));
+    Value x = cljn_str_from("x", 1);
+    cljn_gc_set(base + 3, x);
+    CHECK(FIX(cljn_str_index_of(text, x, MK_FIX(0))) == 2);
+    CHECK(FIX(cljn_str_index_of(text, x, MK_FIX(-5))) == 2);
+    CHECK(cljn_str_index_of(text, x, MK_FIX(4)) == NIL);
+    Value empty = cljn_str_from("", 0);
+    cljn_gc_set(base + 4, empty);
+    CHECK(cljn_first(empty) == NIL);
+    CHECK(cljn_rest(empty) == EMPTY);
+    CHECK(FIX(cljn_count(empty)) == 0);
+    cljn_gc_leave(base);
+    return 0;
+}
+
+static int test_maps_and_records_as_entry_seqs(void) {
+    Value base = cljn_gc_enter(5);
+    Value map = cljn_map_alloc(0);
+    cljn_gc_set(base, map);
+    for (int64_t i = 0; i < 20; i++) {
+        map = cljn_map_assoc(map, MK_FIX(i), MK_FIX(i * 10));
+        cljn_gc_set(base, map);
+    }
+    Value entries = cljn_rest(map);
+    cljn_gc_set(base + 1, entries);
+    cljn_gc_force();
+    CHECK(FIX(cljn_count(entries)) == 19);
+    Value entry = cljn_first(entries);
+    CHECK(FIX(cljn_nth(entry, MK_FIX(1))) == 10 * FIX(cljn_nth(entry, MK_FIX(0))));
+    Value small = cljn_map_assoc(cljn_map_alloc(0), MK_FIX(7), MK_FIX(8));
+    cljn_gc_set(base + 2, small);
+    Value pair = cljn_first(small);
+    cljn_gc_set(base + 3, pair);
+    cljn_gc_force();
+    CHECK(FIX(cljn_nth(pair, MK_FIX(0))) == 7 && FIX(cljn_nth(pair, MK_FIX(1))) == 8);
+    CHECK(cljn_rest(small) == EMPTY);
+    Value empty = cljn_map_alloc(0);
+    cljn_gc_set(base + 3, empty);
+    CHECK(cljn_first(empty) == NIL);
+    CHECK(cljn_rest(empty) == EMPTY);
+    Value record = cljn_make_record(cljn_kw("P", 1), small);
+    cljn_gc_set(base + 4, record);
+    CHECK(FIX(cljn_nth(cljn_first(record), MK_FIX(1))) == 8);
     cljn_gc_leave(base);
     return 0;
 }
@@ -500,6 +570,8 @@ int main(void) {
     CHECK(test_keywords_and_substrings() == 0);
     CHECK(test_cons_onto_collection_tail() == 0);
     CHECK(test_mutable_references() == 0);
+    CHECK(test_strings_as_character_seqs() == 0);
+    CHECK(test_maps_and_records_as_entry_seqs() == 0);
     puts("runtime C ABI integration: ok");
     return 0;
 }
