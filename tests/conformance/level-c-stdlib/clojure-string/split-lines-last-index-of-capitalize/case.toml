@@ -1,0 +1,12 @@
+id = "c.clojure_string.split_lines_last_index_of_capitalize"
+level = "C"
+area = "stdlib/clojure-string"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "The compiler-owned clojure.string provides regex-free split-lines, last-index-of and ASCII capitalize with JVM results."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/279"
+namespace = "clojure.string"

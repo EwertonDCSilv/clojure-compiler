@@ -9,7 +9,8 @@
 ;; - indices are UTF-8 byte offsets, equal to the JVM's for ASCII text (#216);
 ;; - case mapping and whitespace cover ASCII only; other text is left unchanged;
 ;; - `split` and regex arguments of `replace` need the native regex engine and
-;;   are not provided; a regex literal is rejected at build time.
+;;   are not provided; a regex literal is rejected at build time;
+;; - `capitalize` maps ASCII letters only (#229).
 ;; Non-string arguments fail through the runtime's fatal diagnostic path.
 (ns clojure.string
   (:refer-clojure :exclude [replace]))
@@ -87,3 +88,51 @@
   "Returns true when `s` is nil, empty, or only ASCII whitespace."
   [s]
   (if (nil? s) true (= "" (__cljn-str-trim s 3))))
+
+(defn last-index-of
+  "Returns the index of the last `value` (a string or char) in `s` at or before
+  `from` (default the end of `s`), or nil.
+
+  Indices are UTF-8 byte offsets, equal to the JVM's for ASCII text. O(n*m)."
+  ([s value] (last-index-of s value (count s)))
+  ([s value from]
+   (let [needle (as-text value)]
+     (loop [i 0 found nil]
+       (let [at (__cljn-str-index-of s needle i)]
+         (if (and at (<= at from))
+           (recur (inc at) at)
+           found))))))
+
+(defn- strip-cr
+  "Returns `line` without one trailing carriage return."
+  [line]
+  (if (ends-with? line "\r") (subs line 0 (dec (count line))) line))
+
+(defn- drop-trailing-empty
+  "Returns vector `lines` without its trailing empty strings, as Java's split does."
+  [lines]
+  (loop [n (count lines)]
+    (if (and (pos? n) (= "" (nth lines (dec n))))
+      (recur (dec n))
+      (subvec lines 0 n))))
+
+(defn split-lines
+  "Returns a vector of the lines of `s`, split on `\\n` or `\\r\\n`.
+
+  Trailing empty lines are dropped and an empty `s` gives `[\"\"]`, as on the JVM.
+  Eager; needs no regex."
+  [s]
+  (if (= "" s)
+    [""]
+    (loop [start 0 lines []]
+      (let [at (__cljn-str-index-of s "\n" start)]
+        (if (nil? at)
+          (drop-trailing-empty (conj lines (subs s start)))
+          (recur (inc at) (conj lines (strip-cr (subs s start at)))))))))
+
+(defn capitalize
+  "Returns `s` with its first character in upper case and the rest in lower case.
+
+  Only ASCII letters change (#229)."
+  [s]
+  (__cljn-str-capitalize s))

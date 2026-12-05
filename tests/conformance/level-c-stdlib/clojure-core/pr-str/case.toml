@@ -1,0 +1,12 @@
+id = "c.clojure_core.pr_str"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "pr-str returns the pr form of its arguments separated by spaces; data without strings matches the JVM (strings print unquoted natively, ADR-0016)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/282"
+namespace = "clojure.core"

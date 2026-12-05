@@ -140,6 +140,9 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "__cljn-str-upper" => Prim::StringOp(StringOp::Upper),
         "__cljn-str-lower" => Prim::StringOp(StringOp::Lower),
         "__cljn-str-trim" => Prim::StringOp(StringOp::Trim),
+        "__cljn-str-sub" => Prim::StringOp(StringOp::Sub),
+        "__cljn-str-capitalize" => Prim::StringOp(StringOp::Capitalize),
+        "keyword" => Prim::Keyword,
         "symbol" => Prim::Symbol,
         "name" => Prim::Name,
         "namespace" => Prim::Namespace,
@@ -219,6 +222,7 @@ pub(crate) fn prim_value_arity(prim: Prim) -> Option<usize> {
         | Prim::SymbolP
         | Prim::SeqP
         | Prim::Symbol
+        | Prim::Keyword
         | Prim::Name
         | Prim::Namespace
         | Prim::VectorP
@@ -356,7 +360,7 @@ pub(crate) fn check_prim_arity(prim: Prim, n: usize, span: Span) -> Result<(), D
             n == 1
         }
         Prim::SymbolP | Prim::SeqP | Prim::Name | Prim::Namespace => n == 1,
-        Prim::Symbol => n == 1 || n == 2,
+        Prim::Symbol | Prim::Keyword => n == 1 || n == 2,
         Prim::StringOp(op) => n == op.arity(),
         Prim::PathJoin => n == 2,
         Prim::FileName | Prim::Parent => n == 1,

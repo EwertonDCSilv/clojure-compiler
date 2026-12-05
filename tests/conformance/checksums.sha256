@@ -1661,6 +1661,9 @@ ade868de6159fad06cba472e4f4aeec6f746c04ad41854b3b330b36c937d3de8  level-c-stdlib
 bbe184def07c720103264910a9f4a8adfc0e6f3b185cdd06369668f7ad89a66c  level-c-stdlib/clojure-core/pos-q/case.toml
 0a8019968309e6c1409d5115b06368202c6f9af7b98e57d963ff611f6d4cbacc  level-c-stdlib/clojure-core/pos-q/expected.stdout
 2be62481b345295fc359b347c50a800d8ea96f5dce2b5a6c43303fced6cce288  level-c-stdlib/clojure-core/pos-q/input.clj
+0692f81eb7794b5537ba9b8050c7372ef6aa2313cc7f21a94b1427de89800ffb  level-c-stdlib/clojure-core/pr-str/case.toml
+5a07911008e1a79bc659e2f582e07aa3afe486f3d082c83b6101859f2f143777  level-c-stdlib/clojure-core/pr-str/expected.stdout
+f2841a177a29ff64eb770a5f61efbd1a881d0a38ed5db489297382366ec07466  level-c-stdlib/clojure-core/pr-str/input.clj
 728882a90922849b9d2fd49bf155d3cd3619653dc599d73e3bc15969df1d2b27  level-c-stdlib/clojure-core/range-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/range-invalid-arity/expected.stderr
 b00dbe12380990b190faec239677588f62a75807dd4c4a68d936eb1bec9d13d7  level-c-stdlib/clojure-core/range-invalid-arity/input.clj
@@ -1769,6 +1772,9 @@ ac3d13e26a20753c3d48422510ee2e3e79601480fabe0ed75125015d099298b8  level-c-stdlib
 1b011a0f4cf0b09bd5e0644f217c67720db4f1839312d9cfaf143c0c1504e594  level-c-stdlib/clojure-core/sort/case.toml
 cd6b0518a5ac4a1e3a2407cb124193831f633609000f23ea7dc1ea093eac001a  level-c-stdlib/clojure-core/sort/expected.stdout
 d29e135ac63210eadfe3dd8d28e32a50c3b8eefd1ef0b8adf1a9ee3de3a9b102  level-c-stdlib/clojure-core/sort/input.clj
+3041abc13d2db1daee4acaa5f2b47917e1095d28fc6a35a407fe8eeedc77ec0e  level-c-stdlib/clojure-core/subs-keyword/case.toml
+164631444e1cd5a9cf9f1abab212d1f5ae5bf3c419523863b9e784211c3de7c7  level-c-stdlib/clojure-core/subs-keyword/expected.stdout
+7ff92b749f8fe0a16dfb0a0dd36b66e335b80ca9d81dc0223be03de8fef6e732  level-c-stdlib/clojure-core/subs-keyword/input.clj
 3f8cd12135521baba31bb04e3147adc26b81a10cd5565a9daa7c5c9d4df4ecfb  level-c-stdlib/clojure-core/subvec/case.toml
 fb823dedb82d11967d5769620db02c52401c6bbde20d0d1bc0902e4fb40f8086  level-c-stdlib/clojure-core/subvec/expected.stdout
 c50d7c740a471955970940533fa32ef16ba0a4f5d68836411289797161c497ba  level-c-stdlib/clojure-core/subvec/input.clj
@@ -1919,6 +1925,9 @@ e546a705f3480a02d622552f766e3566221f4fda7b6eb7765e55705f05a4a286  level-c-stdlib
 5e3b191a3c5d2b16b68dca8e935ea4f8541ecff3b4de0363a0ed2a35ede57cbb  level-c-stdlib/clojure-string/replace/case.toml
 fc4794b8eff19c968d66bfaff84c7aba471ab5074d08528dbb4a3679a06d1781  level-c-stdlib/clojure-string/replace/expected.stdout
 cf3a7f1d91cfb1de5e9c3be9c24655c6173e37df43b671dff3406c81181a8483  level-c-stdlib/clojure-string/replace/input.clj
+9909be205497f82ce3a1b276a4f6eae197a28e33a25f752eb42ccf346eb59cc9  level-c-stdlib/clojure-string/split-lines-last-index-of-capitalize/case.toml
+5e9a7fb4b67a866e24b3639e741cf03103f3386dfd990cb93695cb4bbf4686ff  level-c-stdlib/clojure-string/split-lines-last-index-of-capitalize/expected.stdout
+e633c781543cc23447714eb385b88fbd334f8c24513be129922bde2998b7ccd0  level-c-stdlib/clojure-string/split-lines-last-index-of-capitalize/input.clj
 325642b5321af1c5ec6f9b6a2b132c7e71d614d8ed4a81d39735d761ab7d1163  level-c-stdlib/clojure-string/split/case.toml
 7feb19c213e130fddf4541ebe0a75e6c9ef91f445d64f93954b0dc40737004d1  level-c-stdlib/clojure-string/split/input.clj
 851a314267187862941fcd46c33ca7cccdd9bfe3bab9492daa485707b6b1ac9c  level-c-stdlib/clojure-string/starts-with_q/case.toml

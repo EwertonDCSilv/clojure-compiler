@@ -1,5 +1,6 @@
 /*
- * String search, replacement, ASCII case mapping and trimming (issue #230).
+ * String search, replacement, ASCII case mapping, trimming (issue #230),
+ * substrings and capitalization (issue #229).
  *
  * These entries back the regex-free native `clojure.string` namespace. Strings
  * are UTF-8 byte arrays, so substring search compares bytes: UTF-8 is
@@ -213,4 +214,60 @@ Value cljn_str_trim(Value s, Value mode) {
         return s;
     }
     return cljn_str_from(text->data + start, (long)(end - start));
+}
+
+/* Whether byte offset `at` of `s` is 0, its end, or the start of a UTF-8 character. */
+static int str_is_boundary(const Str *s, size_t at) {
+    return at == 0 || at == s->len || ((unsigned char)s->data[at] & 0xC0) != 0x80;
+}
+
+/*
+ * `(subs s start end)`: the bytes of `s` from `start` (inclusive) to `end`
+ * (exclusive), both tagged fixnums.
+ *
+ * Offsets are UTF-8 byte offsets, equal to the JVM's UTF-16 indices for ASCII
+ * text (#216). They must satisfy 0 <= start <= end <= length and fall on
+ * character boundaries; otherwise the call is fatal, where the JVM throws
+ * StringIndexOutOfBoundsException. Allocates the result; `s` must be rooted by
+ * the caller. O(end - start). ABI: counterpart `str_sub`.
+ */
+Value cljn_str_sub(Value s, Value start, Value end) {
+    Str *text = str_require(s, "subs: esperava string");
+    if (!IS_FIX(start) || !IS_FIX(end)) {
+        die("subs: índices devem ser inteiros");
+    }
+    int64_t from = FIX(start);
+    int64_t to = FIX(end);
+    if (from < 0 || to < from || (uint64_t)to > text->len) {
+        die("subs: índices fora dos limites");
+    }
+    if (!str_is_boundary(text, (size_t)from) || !str_is_boundary(text, (size_t)to)) {
+        die("subs: índice no meio de um caractere UTF-8");
+    }
+    if (from == to) {
+        return cljn_str_from("", 0);
+    }
+    return cljn_str_from(text->data + from, (long)(to - from));
+}
+
+/*
+ * `(capitalize s)`: `s` with its first character in upper case and the rest in
+ * lower case. Only ASCII letters change. Allocates; non-strings are fatal.
+ * ABI: counterpart `str_capitalize`. O(n).
+ */
+Value cljn_str_capitalize(Value s) {
+    Str *text = str_require(s, "capitalize: esperava string");
+    char *buffer = xalloc(text->len > 0 ? text->len : 1);
+    for (size_t i = 0; i < text->len; i++) {
+        unsigned char c = (unsigned char)text->data[i];
+        if (i == 0 && c >= 'a' && c <= 'z') {
+            c = (unsigned char)(c - 'a' + 'A');
+        } else if (i > 0 && c >= 'A' && c <= 'Z') {
+            c = (unsigned char)(c - 'A' + 'a');
+        }
+        buffer[i] = (char)c;
+    }
+    Value result = cljn_str_from(buffer, (long)text->len);
+    free(buffer);
+    return result;
 }
