@@ -131,6 +131,9 @@ tags.
 
 ### Added
 
+- Add a Polish (`pl`) translation of the project page (`docs/index.html`): all
+  134 `docs/i18n.js` messages, a language-menu entry and an `hreflang` alternate.
+
 - String indices count UTF-16 code units everywhere, as on the JVM (issue #322,
   ADR-0021 §5): `count`, `nth`, `get`, `subs`, `clojure.string/index-of` and string
   seqs agree with Clojure/JVM 1.12.5 for characters outside the BMP too, which count
