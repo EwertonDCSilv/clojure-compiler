@@ -32,11 +32,21 @@ cd "${repo_root}"
 lint_scope src/compiler/clojure-interp/src/core.clj
 lint_scope src/compiler/clojure-native-cli/src/core_compiled.clj
 
+# The Protobuf example ships JVM stand-ins for the native cljn.* namespaces so
+# the same server.clj runs on both runtimes. Lint them in isolation; analysing
+# them with the other examples would shadow the compiler's own cljn.* API.
+jvm_adapters=examples/protobuffer/jvm
+mapfile -t example_sources < <(
+  find examples -path "${jvm_adapters}" -prune -o -type f \
+    \( -name '*.clj' -o -name '*.cljc' -o -name '*.edn' \) -print | LC_ALL=C sort
+)
+lint_scope "${jvm_adapters}"
+
 # Conformance case inputs include deliberate syntax errors and expected failures.
 # Only the maintained JVM oracle belongs in the lint gate.
 lint_scope \
   scripts/reader-resolution-export.clj \
-  examples \
+  "${example_sources[@]}" \
   benchmarks/cracking \
   benchmarks/cormen \
   tests/conformance/oracle/runner.clj \

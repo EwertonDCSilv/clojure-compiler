@@ -138,6 +138,21 @@ tags.
 
 ### Added
 
+- Version the Protobuf server-driven UI example (issue #334):
+  `examples/protobuffer/server.clj` runs unchanged on the native compiler and on
+  Clojure/JVM through the `jvm/` stand-ins for `cljn.io` and
+  `cljn.pedestal.{connector,service}`, with a Flutter web/Linux desktop client
+  selecting the server via `--dart-define=API_URL=...`. The new
+  `examples/protobuffer/equivalence-gate.sh` fails unless both runtimes return the
+  same status, compared headers and byte-identical bodies on every route, and both
+  screen payloads decode with `protoc`. The JVM stand-ins now answer 404/405 with an
+  empty body, like the native router. `scripts/lint-clojure.sh` lints the stand-ins
+  in isolation so they do not shadow the compiler's `cljn.*` namespaces. The
+  Dart command-line client now reads the v2 `UiScreen` format from `/v2/screen`
+  and `/v2/screen/details` (the v1 `screen.proto` client is removed), the Flutter
+  app's default counter test is replaced by renderer tests, and the HTTP
+  benchmark protocol and optimization plans are versioned under `external_plan/`.
+
 - Java interop through the closed host-class registry of ADR-0021 (issue #323):
   `(.method x ...)`, `(. x method ...)`, `(. x (method ...))`, `(.. x ...)`,
   `(Class. ...)`, `(new Class ...)` and `(Class/member ...)` lower to native
