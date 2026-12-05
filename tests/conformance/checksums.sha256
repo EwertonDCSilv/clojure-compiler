@@ -1682,6 +1682,9 @@ f2841a177a29ff64eb770a5f61efbd1a881d0a38ed5db489297382366ec07466  level-c-stdlib
 728882a90922849b9d2fd49bf155d3cd3619653dc599d73e3bc15969df1d2b27  level-c-stdlib/clojure-core/range-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/range-invalid-arity/expected.stderr
 b00dbe12380990b190faec239677588f62a75807dd4c4a68d936eb1bec9d13d7  level-c-stdlib/clojure-core/range-invalid-arity/input.clj
+d1d361a4b3cb418341b7d47ee714f70658c673e2440547a83dca39e7270a7b40  level-c-stdlib/clojure-core/range-start-end-step/case.toml
+a3ce2905ccd178506969d23651c61e9fd836aa2e1a6e47244ae0fc92e2673f73  level-c-stdlib/clojure-core/range-start-end-step/expected.stdout
+1f2edb66377490d20ac7879b9819b394594e50cbfcc343821c3e965ccf77fa6d  level-c-stdlib/clojure-core/range-start-end-step/input.clj
 63b4bfff8edb8531dbdae639b3ddf3d65c725374a63ae15c54fef8856bb629e5  level-c-stdlib/clojure-core/range/case.toml
 2553c062f93dd11c42af3ef1253bb5df7318532ef94eb176bc2286574a4b153b  level-c-stdlib/clojure-core/range/expected.stdout
 d2a2972a6b66cc92b3dd28752f9f8e4dbe88536287fa139c44544b4c075f1472  level-c-stdlib/clojure-core/range/input.clj

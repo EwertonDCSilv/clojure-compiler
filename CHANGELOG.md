@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 661 cases in
-  the A–E matrix and 546 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 662 cases in
+  the A–E matrix and 547 active implemented behaviors (previously 528 and 385).
   Layout, feature copy, translations and the version note are unchanged.
 
 - Add mandatory Rust, Clojure, and C code-quality rules for every AI agent under
@@ -81,6 +81,10 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Accept `(range start end)` and `(range start end step)` in compiled code (issue
+  #300), with negative steps; a zero step throws `:invalid-input` instead of looping
+  forever. It was rejected in 18 pinned Pedestal sources.
 
 - Expand `for` and `doseq` in compiled code (issue #227): several bindings,
   destructuring and the `:let`, `:when` and `:while` modifiers, as nested reductions;

@@ -142,15 +142,24 @@
     (recur (dec n) (rest coll))))
 
 (defn range
-  "Eagerly returns a list of fixnums from zero (inclusive) to `n` (exclusive).
+  "Eagerly returns a list of numbers from `start` (inclusive, default 0) to `end`
+  (exclusive) by `step` (default 1; negative steps count down).
 
-  Only the one-argument finite form is available; negative `n` yields an empty
-  list."
-  [n]
-  (loop [i 0 acc (list)]
-    (if (< i n)
-      (recur (inc i) (cons i acc))
-      (reverse acc))))
+  The infinite zero-argument form is not available, and a zero `step` (an
+  infinite sequence on the JVM) throws an `ex-info` with `:kind :invalid-input`."
+  ([n]
+   (loop [i 0 acc (list)]
+     (if (< i n)
+       (recur (inc i) (cons i acc))
+       (reverse acc))))
+  ([start end] (range start end 1))
+  ([start end step]
+   (when (zero? step)
+     (throw (ex-info "range: passo zero gera sequência infinita" {:kind :invalid-input})))
+   (loop [i start acc (list)]
+     (if (if (pos? step) (< i end) (> i end))
+       (recur (+ i step) (cons i acc))
+       (reverse acc)))))
 
 ;; INVARIANT: the analyzer proves this accumulator linear and non-escaping before
 ;; rewriting the loop to a structural transient (ADR-0009/ADR-0010).
