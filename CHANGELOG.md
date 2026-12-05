@@ -72,6 +72,13 @@ tags.
 
 ### Fixed
 
+- The garbage collector frees the text of collected keywords (issue #223). Every
+  evaluation of a keyword literal allocates a keyword whose text buffer the sweep
+  never released, so memory grew with every evaluation: the native Protobuf HTTP
+  server of the #333 benchmark retained about 1.6 KiB per request and was killed by
+  its 1 GiB cgroup limit within a minute of load. A loop over 20.2 million keyword
+  evaluations now peaks at 7.8 MB instead of 636 MB.
+
 - `rest`, `seq` and `vals`-style walks of a sorted map could lose an entry under
   garbage-collection pressure: the fresh `[k v]` vector was not rooted while its
   list cell was allocated (found by the #316 GC-stress case).
