@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 665 cases in
-  the A–E matrix and 550 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 666 cases in
+  the A–E matrix and 552 active implemented behaviors (previously 528 and 385).
 
 - Move the codegen dispatch of the HTTP, transient and `str-split` primitives,
   each a single direct runtime call, from `clojure-codegen/src/lib.rs` to a new
@@ -97,6 +97,13 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Provide mutable references in compiled code (issues #280, #43, #44): `atom`,
+  `deref`/`@`, `reset!`, `swap!`, `compare-and-set!` (with `=`), `volatile!`,
+  `vreset!`, `vswap!`, `volatile?`, `delay` (forced once), `delay?`, `force`,
+  `realized?` and `memoize`, plus `meta`/`with-meta` (no metadata natively). A new
+  runtime `Ref` type is marked by the collector and covered by the C ABI harness;
+  sanitizers pass. The Exercism exemplar `coordinate-transformation` now passes.
 
 - Provide `resolve`, `requiring-resolve`, `find-ns`, `ns-name` and a run-time
   `*ns*` (`user`) in compiled code (issues #266 and #281). Programs that use these

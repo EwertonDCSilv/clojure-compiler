@@ -46,7 +46,7 @@ enum { T_STR = 1, T_CONS = 2, T_FN = 3, T_KW = 4, T_VEC = 5, T_MAP = 6, T_SET = 
        T_VNODE = 9, T_HMAP = 10, T_MNODE = 11, T_MCOLL = 12, T_HSET = 13,
        T_TNODE = 14, T_SMAP = 15, T_SSET = 16, T_TVEC = 17, T_TBOX = 18, T_EDIT = 19,
        T_WRITER = 20, T_READER = 21, T_BYTES = 22, T_FLOAT = 23, T_HTTP_SERVER = 24,
-       T_SYM = 25 };
+       T_SYM = 25, T_REF = 26 };
 
 typedef struct Obj {
     uint8_t type;
@@ -93,6 +93,9 @@ typedef struct { Obj h; double d; } Float; /* T_FLOAT */
  * No Clojure closure or OS address escapes into a Value. */
 typedef struct { Obj h; int listen_fd; int conn_fd; } HttpServer; /* T_HTTP_SERVER */
 typedef struct { Obj h; Value inner; } TBox; /* T_TBOX (mapa/set transiente) */
+/* T_REF: atom (kind 0), volatile (1), pending delay holding its thunk (2) or
+ * realized delay holding its value (3) (issue #280). `value` is a GC edge. */
+typedef struct { Obj h; int64_t kind; Value value; } Ref;
 /* Persistent 32-way bitmapped vector trie. A tail of up to 32 values gives
  * amortized O(1) conj; tree access and updates are O(log32 n). VNode.edit is NIL
  * for persistent nodes or an ownership token for transient nodes. */

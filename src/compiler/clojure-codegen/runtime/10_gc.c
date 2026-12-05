@@ -166,6 +166,8 @@ static void gc_mark(Value v) {
             v = tv->tail; /* Iterate the tail. */
         } else if (o->type == T_TBOX) {
             v = ((TBox *)v)->inner;
+        } else if (o->type == T_REF) {
+            v = ((Ref *)v)->value; /* the referenced value or delay thunk (#280) */
         } else if (o->type == T_READER) {
             v = ((Reader *)v)->src;
         } else if (o->type == T_TNODE) {

@@ -454,3 +454,45 @@ Value cljn_keyword2(Value ns, Value name) {
     free(buffer);
     return result;
 }
+
+/*
+ * Mutable references: atoms, volatiles and delays (issue #280).
+ *
+ * One `Ref` type carries a kind tag and one value. The runtime is single-threaded,
+ * so atom updates need no synchronization; the compiled core builds `swap!`,
+ * `deref`, `force` and `memoize` on these four entries. No validators or watches.
+ */
+
+/* Return the Ref behind `ref`, or terminate with the Portuguese `message`. */
+static Ref *ref_require(Value ref, const char *message) {
+    if (obj_type(ref) != T_REF) {
+        die(message);
+    }
+    return (Ref *)ref;
+}
+
+/* A fresh reference of tagged-fixnum `kind` holding `value`. Allocates;
+ * GC: `value` must be rooted by the caller. ABI: counterpart `ref_new`. */
+Value cljn_ref_new(Value kind, Value value) {
+    Ref *r = (Ref *)obj_alloc(sizeof(Ref), T_REF);
+    r->kind = FIX(kind);
+    r->value = value;
+    return (Value)r;
+}
+
+/* The value (or pending thunk) of a reference. Does not allocate; non-references
+ * are fatal. ABI: counterpart `ref_get`. */
+Value cljn_ref_get(Value ref) { return ref_require(ref, "deref: esperava atom, volatile ou delay")->value; }
+
+/* Store `value` with tagged-fixnum `kind` in a reference and return `value`.
+ * Does not allocate; non-references are fatal. ABI: counterpart `ref_put`. */
+Value cljn_ref_put(Value ref, Value kind, Value value) {
+    Ref *r = ref_require(ref, "reset!: esperava atom, volatile ou delay");
+    r->kind = FIX(kind);
+    r->value = value;
+    return value;
+}
+
+/* The tagged-fixnum kind of a reference, or -1 for any other value. Pure.
+ * ABI: counterpart `ref_kind`. */
+Value cljn_ref_kind(Value x) { return MK_FIX(obj_type(x) == T_REF ? ((Ref *)x)->kind : -1); }

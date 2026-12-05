@@ -1,0 +1,11 @@
+id = "b.references.atoms_volatiles_delays"
+level = "B"
+area = "semantics/references"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "Atoms (swap!, reset!, compare-and-set!), volatiles (vswap!, vreset!), delays (single forcing, realized?, force) and memoize behave as on the JVM in the single-threaded runtime."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/280"

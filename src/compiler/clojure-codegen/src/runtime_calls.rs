@@ -1,5 +1,5 @@
-//! Direct runtime calls for HTTP, transient, string-split and runtime-query
-//! primitives.
+//! Direct runtime calls for HTTP, transient, string-split, runtime-query and
+//! mutable-reference primitives.
 //!
 //! These primitives lower to one call into the runtime with net-zero root-stack
 //! effect (`una`/`bin`/`tern`), so their dispatch lives here instead of the main
@@ -8,7 +8,7 @@
 
 use crate::diagnostics::single_d;
 use crate::{CValue, FnGen};
-use clojure_analyzer::{Ast, Prim, QueryOp};
+use clojure_analyzer::{Ast, Prim, QueryOp, RefOp};
 use clojure_diagnostics::Diagnostic;
 
 impl FnGen<'_> {
@@ -28,6 +28,10 @@ impl FnGen<'_> {
             Prim::Query(QueryOp::SortedP) => self.una(self.rt.sortedp, args),
             Prim::Query(QueryOp::Satisfies) => self.bin(self.rt.satisfies, args),
             Prim::Query(QueryOp::GensymNext) => Ok(self.call0(self.rt.gensym_next)),
+            Prim::Ref(RefOp::New) => self.bin(self.rt.ref_new, args),
+            Prim::Ref(RefOp::Get) => self.una(self.rt.ref_get, args),
+            Prim::Ref(RefOp::Put) => self.tern(self.rt.ref_put, args),
+            Prim::Ref(RefOp::Kind) => self.una(self.rt.ref_kind, args),
             Prim::StrSplit => self.bin(self.rt.str_split, args),
             Prim::ParseHttpRequest => self.una(self.rt.parse_http_request, args),
             Prim::SerializeHttpResponse => self.una(self.rt.serialize_http_response, args),
