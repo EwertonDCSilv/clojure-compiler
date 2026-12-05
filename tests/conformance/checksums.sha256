@@ -1336,6 +1336,9 @@ c333ba7d8c2d524eb2100ffd6df8e008c32a7d232455812d23e8cd63910d3c37  level-c-stdlib
 92a25447abfa7f11e0ab133bce27ef232780af11bbb34aa5b53b484fa4821d62  level-c-stdlib/cljn-process/getenv/normal/case.toml
 5fec154aef7e8bf7d1e4dd739a96dc97e74c007eacc80c0339440e1ca2f84132  level-c-stdlib/cljn-process/getenv/normal/expected.stdout
 78505a3e74ca491cf7ac5328988b1581d33ad6d10179e40594118ff35717199b  level-c-stdlib/cljn-process/getenv/normal/input.clj
+39c67bd84a82998b86e1d7f7a854c79b8101c89a6c55de52241a7c9c1da3d9e8  level-c-stdlib/clojure-core/assert/case.toml
+c872aba75558027c65e4f8a00526fb357dc19eda42205f3ea5b9f70b8ec88430  level-c-stdlib/clojure-core/assert/expected.stdout
+589fa7f4e97e0ad0e519736b4eb6a5ef02aaea2cf9320aa832b127881d663759  level-c-stdlib/clojure-core/assert/input.clj
 c494f1c38e109fa5d3ecc535842f418713709f6de1ee1282b35e2e0e07d30dc6  level-c-stdlib/clojure-core/assoc-in-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/assoc-in-invalid-arity/expected.stderr
 37432e7f26396fb304d02f24b6153d503f9e75281f8efdd4b195f1d45ee2e948  level-c-stdlib/clojure-core/assoc-in-invalid-arity/input.clj

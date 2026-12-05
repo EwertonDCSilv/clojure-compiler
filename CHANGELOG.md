@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 644 cases in
-  the A–E matrix and 526 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 645 cases in
+  the A–E matrix and 527 active implemented behaviors (previously 528 and 385).
   Layout, feature copy, translations and the version note are unchanged.
 
 - Add mandatory Rust, Clojure, and C code-quality rules for every AI agent under
@@ -66,6 +66,11 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Expand the `assert` macro in compiled code (issue #270): a truthy test returns nil;
+  otherwise it throws a catchable `ex-info` (`:kind :assertion-error`) whose message
+  matches the JVM's `Assert failed: <message>\n<form>`, with the form printed at
+  build time. Assertions are always enabled. The pinned corpus used it in 18 sources.
 
 - Resolve functions and vars referred with `:refer [...]`, `:refer :all` and `:use`
   (with or without `:only`) in compiled code (issue #244), after the namespace's own
