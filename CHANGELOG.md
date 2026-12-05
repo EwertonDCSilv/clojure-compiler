@@ -67,6 +67,13 @@ tags.
 
 ### Added
 
+- Inventory every gap of the pinned Pedestal corpus (issue #263): the audit parses
+  every error of each source's full diagnostic, records the construct as written at
+  its span, classifies it as `language`, `host`, `regex`, `async` or `external`,
+  stores per-source gaps and a per-class inventory in the baseline, and compares
+  gaps in `--check`; `summary` prints the inventory. The roadmap now defines the
+  step-4 exit criterion (no `language` gap) and maps the 54 language gaps to issues.
+
 - Expand the `assert` macro in compiled code (issue #270): a truthy test returns nil;
   otherwise it throws a catchable `ex-info` (`:kind :assertion-error`) whose message
   matches the JVM's `Assert failed: <message>\n<form>`, with the form printed at

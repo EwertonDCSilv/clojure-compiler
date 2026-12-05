@@ -240,6 +240,124 @@ class Integrity(unittest.TestCase):
         self.assertIn("trailing whitespace", result.stderr)
 
 
+DIAGNOSTIC = """error[E0101]: função não resolvida: floorDiv
+  --> ./tests/x/pretty_impl.clj:31:19
+31 |         max-width (Math/floorDiv ^long remaining 2)]
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  help: defina-a com defn, use uma primitiva, um local ou um fn
+
+error[E0101]: função não resolvida: reduced
+  --> ./tests/x/pretty_impl.clj:24:17
+24 |                 (reduced c)))
+                     ^^^^^^^^^^^
+
+error[E0101]: função não resolvida: StringBuilder.
+  --> ./tests/x/pretty_impl.clj:7:14
+7 |     (let [sb (StringBuilder. (int x))]
+                 ^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0101]: função não resolvida: .append
+  --> ./tests/x/ansi.clj:9:3
+9 |   (.append sb x)
+      ^^^^^^^^^^^^^^
+
+error[E0101]: símbolo não resolvido: Object
+  --> ./tests/x/ansi.clj:12:18
+12 |   (extend-type Object P (f [x] x))
+                    ^^^^^^
+
+error[E0100]: literal regex ainda não é compilável
+  --> ./tests/x/ansi.clj:14:12
+14 |   (re-find #"a" s)
+                ^^^^
+
+error[E0101]: função não resolvida: re-matches
+  --> ./tests/x/ansi.clj:15:3
+15 |   (re-matches p s)
+      ^^^^^^^^^^^^^^^^
+
+error[E0100]: def/defn só é permitido no nível de topo
+  --> ./tests/x/ansi.clj:16:3
+16 |   (defn inner [] 1)
+      ^^^^^^^^^^^^^^^^^
+"""
+
+
+class GapInventory(unittest.TestCase):
+    def test_every_error_is_extracted_with_the_subject_at_its_span(self):
+        gaps = AUDIT.diagnostic_gaps(DIAGNOSTIC, {})
+        subjects = [(gap["code"], gap["class"], gap["subject"]) for gap in gaps]
+        self.assertEqual(subjects, [
+            ("E0100", "language", "def/defn só é permitido no nível de topo"),
+            ("E0100", "regex", "literal regex ainda não é compilável"),
+            ("E0101", "host", ".append"),
+            ("E0101", "host", "Math/floorDiv"),
+            ("E0101", "host", "Object"),
+            ("E0101", "host", "StringBuilder."),
+            ("E0101", "language", "reduced"),
+            ("E0101", "regex", "re-matches"),
+        ])
+
+    def test_missing_namespaces_are_classified_by_their_boundary(self):
+        boundaries = {"clojure.core.async.impl.protocols": "external",
+                      "cognitect.transit": "external", "clojure.datafy": "platform"}
+        cases = {"clojure.core.async.impl.protocols": "async", "cognitect.transit": "external",
+                 "clojure.datafy": "language"}
+        for namespace, expected in cases.items():
+            gaps = AUDIT.diagnostic_gaps(f"namespace não encontrado no source-path: {namespace}\n", boundaries)
+            self.assertEqual(gaps, [{"code": None, "class": expected, "subject": namespace, "count": 1}])
+
+    def test_repeated_errors_are_counted_once_per_subject(self):
+        twice = DIAGNOSTIC.split("\n\n")[1] + "\n\n" + DIAGNOSTIC.split("\n\n")[1]
+        self.assertEqual(AUDIT.diagnostic_gaps(twice, {}),
+                         [{"code": "E0101", "class": "language", "subject": "reduced", "count": 2}])
+
+    def test_interop_types_and_regex_helpers_are_not_language_gaps(self):
+        text = """error[E0100]: tipo desconhecido em extend-type: Double
+  --> ./x.clj:3:3
+3 |   (extend-protocol P Double (f [x] x))
+      ^^^^^^^^^^^^^^^^
+
+error[E0101]: função não resolvida: ..
+  --> ./x.clj:4:3
+4 |   (.. x y z)
+      ^^^^^^^^^^
+
+error[E0101]: função não resolvida: split
+  --> ./x.clj:5:3
+5 |   (str/split s #"a")
+      ^^^^^^^^^^^^^^^^^^
+"""
+        gaps = [(gap["class"], gap["subject"]) for gap in AUDIT.diagnostic_gaps(text, {})]
+        self.assertEqual(gaps, [("host", "Double"), ("host", ".."), ("regex", "str/split")])
+
+    def test_summary_counts_sources_per_subject_and_lists_language_first(self):
+        observations = [
+            {"namespace": "a", "steps": [{"gaps": [
+                {"code": "E0101", "class": "language", "subject": "reduced", "count": 2},
+                {"code": "E0101", "class": "host", "subject": "StringBuilder.", "count": 1}]}]},
+            {"namespace": "b", "steps": [{"gaps": [
+                {"code": "E0101", "class": "language", "subject": "reduced", "count": 1}]}]},
+            {"namespace": "c", "steps": [{"gaps": []}]},
+        ]
+        inventory = AUDIT.gap_inventory(observations)
+        self.assertEqual(inventory["language"], {"reduced": 2})
+        self.assertEqual(inventory["host"], {"StringBuilder.": 1})
+        text = AUDIT.summary_markdown({"language": {"a": 1, "z": 3}, "host": {}})
+        self.assertLess(text.index("`z`"), text.index("`a`"))
+        text = AUDIT.summary_markdown(inventory)
+        self.assertLess(text.index("language"), text.index("host"))
+        self.assertIn("| `reduced` | 2 |", text)
+
+    def test_measure_records_gaps_from_the_untruncated_diagnostic(self):
+        long_tail = DIAGNOSTIC + ("x" * 4096)
+        completed = subprocess.CompletedProcess([], 1, "", long_tail)
+        with patch.object(AUDIT.subprocess, "run", return_value=completed):
+            step = AUDIT.measure(Path("cljn"), "build", Path("demo.clj"), Path("app"))
+        self.assertEqual(len(step["diagnostic"]), 2048)
+        self.assertEqual(len(step["gaps"]), 8)
+
+
 class LicensedPins(unittest.TestCase):
     """Third-party sources are pinned only together with their license text."""
 

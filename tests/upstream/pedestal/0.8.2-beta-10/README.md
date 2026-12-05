@@ -64,6 +64,15 @@ not successful compilation or server execution. Crashes/timeouts fail the tool.
 Investigate changed outcomes before reviewing a baseline update. The audit does not
 load dependencies from JARs or execute the upstream server.
 
+Each build step also records `gaps`: every error of the full diagnostic, with the
+construct as written at its span and a class (`language`, `host`, `regex`, `async`,
+`external`); `inventory` counts the sources per subject and class, and `--check`
+compares gaps too. Print the inventory with:
+
+```bash
+python3 scripts/pedestal-upstream-audit.py summary
+```
+
 Reachable namespaces not pinned are classified in `boundaries`: `native-stdlib`
 when embedded (`clojure.edn`, `clojure.string`, `clojure.java.io`, `clojure.set`,
 `clojure.pprint`, `clojure.walk`: 6), `platform` for other `org.clojure/clojure`

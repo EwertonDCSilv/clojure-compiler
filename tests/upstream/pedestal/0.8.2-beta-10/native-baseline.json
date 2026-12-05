@@ -40,6 +40,118 @@
     "ring.util.time": "external"
   },
   "compiler_sha256": "11b1088c25df667a214eeb33107c601824a2f69ab1f1dfaa96c780c90e3298ad",
+  "inventory": {
+    "async": {
+      "clojure.core.async": 1,
+      "clojure.core.async.impl.protocols": 13
+    },
+    "external": {
+      "cognitect.transit": 4
+    },
+    "host": {
+      "..": 2,
+      ".append": 18,
+      ".build": 4,
+      ".end": 1,
+      ".getCause": 12,
+      ".getStackTrace": 12,
+      ".indexOf": 2,
+      ".lastIndexOf": 12,
+      ".length": 16,
+      ".makeCurrent": 1,
+      ".recordException": 1,
+      ".regionMatches": 12,
+      ".setAttribute": 1,
+      ".setNoParent": 1,
+      ".setParent": 1,
+      ".setSpanKind": 1,
+      ".setStatus": 1,
+      ".spanBuilder": 2,
+      ".startSpan": 1,
+      ".updateName": 1,
+      ".with": 1,
+      "AttributeKey/booleanKey": 4,
+      "AttributeKey/longKey": 4,
+      "AttributeKey/stringKey": 4,
+      "ByteArrayOutputStream.": 1,
+      "Channels/newInputStream": 1,
+      "Compiler/CHAR_MAP": 12,
+      "Double": 4,
+      "Float": 4,
+      "MDC/getMDCAdapter": 2,
+      "Math/floorDiv": 19,
+      "Object": 12,
+      "SpanKind/INTERNAL": 1,
+      "StackTraceElement.": 12,
+      "StatusCode/OK": 1,
+      "StringBuilder.": 19,
+      "System/getProperty": 12,
+      "System/getenv": 18,
+      "Tracer": 2
+    },
+    "language": {
+      "aridade errada ao chamar concat: recebeu 3": 3,
+      "aridade inv\u00e1lida para primitiva (3 args)": 18,
+      "array-map": 2,
+      "atom": 13,
+      "binding: `*color-enabled*` n\u00e3o \u00e9 Var din\u00e2mica suportada (*out*/*err*/*flush-on-newline*)": 1,
+      "boolean": 12,
+      "boolean?": 10,
+      "capitalize": 4,
+      "case": 18,
+      "comment": 10,
+      "constantly": 2,
+      "def/defn s\u00f3 \u00e9 permitido no n\u00edvel de topo": 18,
+      "default-formatter": 2,
+      "delay": 12,
+      "deref": 15,
+      "destructuring de argumentos nomeados (& {...}) ainda n\u00e3o \u00e9 compil\u00e1vel": 10,
+      "distinct": 3,
+      "drop-last": 12,
+      "drop-while": 2,
+      "e/format-stack-frame": 10,
+      "erro ao expandir macro deprecated: s\u00edmbolo n\u00e3o resolvido: *suppress?*": 2,
+      "every-pred": 1,
+      "extend-protocol": 2,
+      "filter-stack-trace-maps": 12,
+      "find-ns": 18,
+      "fn?": 3,
+      "format-exception*": 12,
+      "format-stack-frame": 12,
+      "i/read-config": 9,
+      "instance?": 15,
+      "internal/add-satisfies-constraints?": 1,
+      "keep": 12,
+      "keyword": 18,
+      "memoize": 18,
+      "next": 18,
+      "ns-name": 3,
+      "perr": 2,
+      "pout": 4,
+      "pr-str": 2,
+      "primitiva vari\u00e1dica `str` como valor ainda n\u00e3o \u00e9 compil\u00e1vel; envolva em (fn [& xs] ...)": 12,
+      "read-config": 10,
+      "reduced": 19,
+      "requiring-resolve": 10,
+      "resolve": 3,
+      "satisfies?": 3,
+      "simple-keyword?": 18,
+      "sorted?": 12,
+      "str/last-index-of": 12,
+      "str/split-lines": 12,
+      "subs": 12,
+      "swap!": 10,
+      "tap>": 1,
+      "volatile!": 14,
+      "vswap!": 2
+    },
+    "regex": {
+      "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel": 12,
+      "re-matches": 5,
+      "re-pattern": 4,
+      "str/split": 12
+    }
+  },
   "observations": [
     {
       "namespace": "io.pedestal.service.protocols",
@@ -50,6 +162,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -57,6 +170,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "build",
           "status": "pass"
         }
@@ -71,6 +185,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -78,6 +193,14 @@
           "code": null,
           "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "async",
+              "code": null,
+              "count": 1,
+              "subject": "clojure.core.async.impl.protocols"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -92,6 +215,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -99,6 +223,14 @@
           "code": null,
           "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async\n",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "async",
+              "code": null,
+              "count": 1,
+              "subject": "clojure.core.async"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -113,6 +245,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -120,6 +253,14 @@
           "code": null,
           "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "async",
+              "code": null,
+              "count": 1,
+              "subject": "clojure.core.async.impl.protocols"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -134,6 +275,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -141,6 +283,14 @@
           "code": null,
           "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "async",
+              "code": null,
+              "count": 1,
+              "subject": "clojure.core.async.impl.protocols"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -155,6 +305,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -162,6 +313,14 @@
           "code": null,
           "diagnostic": "namespace n\u00e3o encontrado no source-path: cognitect.transit\n",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "external",
+              "code": null,
+              "count": 1,
+              "subject": "cognitect.transit"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -176,6 +335,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -183,6 +343,14 @@
           "code": null,
           "diagnostic": "namespace n\u00e3o encontrado no source-path: cognitect.transit\n",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "external",
+              "code": null,
+              "count": 1,
+              "subject": "cognitect.transit"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -197,6 +365,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -204,6 +373,296 @@
           "code": "E0101",
           "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: reduced\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:24:17\n24 |                 (reduced c)))\n                     ^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: find-ns\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:10\n13 |   (some? (find-ns sym)))\n              ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: keyword\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:82:17\n82 |                {(keyword color-name)                       [:foreground (str (+ 30 index))]\n                     ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: simple-keyword?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:119:11\n119 |   (assert (simple-keyword? font-def) \"expected a simple keyword to define the font characteristics\")\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: ",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "host",
+              "code": "E0100",
+              "count": 1,
+              "subject": "Compiler/CHAR_MAP"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 10,
+              "subject": "def/defn s\u00f3 \u00e9 permitido no n\u00edvel de topo"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "destructuring de argumentos nomeados (& {...}) ainda n\u00e3o \u00e9 compil\u00e1vel"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "e/format-stack-frame"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "primitiva vari\u00e1dica `str` como valor ainda n\u00e3o \u00e9 compil\u00e1vel; envolva em (fn [& xs] ...)"
+            },
+            {
+              "class": "regex",
+              "code": "E0100",
+              "count": 4,
+              "subject": "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".append"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".getCause"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".getStackTrace"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".lastIndexOf"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 3,
+              "subject": ".length"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".regionMatches"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "Math/floorDiv"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "Object"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "StackTraceElement."
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "StringBuilder."
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "System/getProperty"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "System/getenv"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "atom"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "boolean"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "boolean?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "case"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "comment"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "delay"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "deref"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "drop-last"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "filter-stack-trace-maps"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "find-ns"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "format-exception*"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "format-stack-frame"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "i/read-config"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 5,
+              "subject": "instance?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "keep"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "keyword"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "memoize"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "next"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "read-config"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "reduced"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "requiring-resolve"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "simple-keyword?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "sorted?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "str/last-index-of"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "str/split-lines"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "subs"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "swap!"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 3,
+              "subject": "volatile!"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 1,
+              "subject": "str/split"
+            },
+            {
+              "class": "language",
+              "code": "E0105",
+              "count": 1,
+              "subject": "aridade inv\u00e1lida para primitiva (3 args)"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -218,6 +677,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -225,6 +685,14 @@
           "code": null,
           "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "async",
+              "code": null,
+              "count": 1,
+              "subject": "clojure.core.async.impl.protocols"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -239,6 +707,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -246,6 +715,14 @@
           "code": null,
           "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "async",
+              "code": null,
+              "count": 1,
+              "subject": "clojure.core.async.impl.protocols"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -260,6 +737,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -267,6 +745,14 @@
           "code": null,
           "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "async",
+              "code": null,
+              "count": 1,
+              "subject": "clojure.core.async.impl.protocols"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -281,6 +767,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -288,6 +775,14 @@
           "code": null,
           "diagnostic": "namespace n\u00e3o encontrado no source-path: cognitect.transit\n",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "external",
+              "code": null,
+              "count": 1,
+              "subject": "cognitect.transit"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -302,6 +797,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -309,6 +805,14 @@
           "code": null,
           "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "async",
+              "code": null,
+              "count": 1,
+              "subject": "clojure.core.async.impl.protocols"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -323,6 +827,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -330,6 +835,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "build",
           "status": "pass"
         }
@@ -344,6 +850,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -351,6 +858,14 @@
           "code": null,
           "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "async",
+              "code": null,
+              "count": 1,
+              "subject": "clojure.core.async.impl.protocols"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -365,6 +880,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -372,6 +888,14 @@
           "code": null,
           "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "async",
+              "code": null,
+              "count": 1,
+              "subject": "clojure.core.async.impl.protocols"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -386,6 +910,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -393,6 +918,14 @@
           "code": null,
           "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "async",
+              "code": null,
+              "count": 1,
+              "subject": "clojure.core.async.impl.protocols"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -407,6 +940,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -414,6 +948,170 @@
           "code": "E0101",
           "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: reduced\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:24:17\n24 |                 (reduced c)))\n                     ^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: find-ns\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:10\n13 |   (some? (find-ns sym)))\n              ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: keyword\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:82:17\n82 |                {(keyword color-name)                       [:foreground (str (+ 30 index))]\n                     ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: simple-keyword?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:119:11\n119 |   (assert (simple-keyword? font-def) \"expected a simple keyword to define the font characteristics\")\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: ",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 5,
+              "subject": "def/defn s\u00f3 \u00e9 permitido no n\u00edvel de topo"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".append"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": ".length"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "Math/floorDiv"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 3,
+              "subject": "StringBuilder."
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "System/getenv"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "atom"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "capitalize"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "case"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "deref"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "distinct"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "find-ns"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "fn?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "instance?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "keyword"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "memoize"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "next"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "ns-name"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "pout"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "reduced"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "resolve"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "satisfies?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "simple-keyword?"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 3,
+              "subject": "re-matches"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 3,
+              "subject": "re-pattern"
+            },
+            {
+              "class": "language",
+              "code": "E0103",
+              "count": 1,
+              "subject": "aridade errada ao chamar concat: recebeu 3"
+            },
+            {
+              "class": "language",
+              "code": "E0105",
+              "count": 1,
+              "subject": "aridade inv\u00e1lida para primitiva (3 args)"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -428,6 +1126,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -435,6 +1134,176 @@
           "code": "E0101",
           "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: reduced\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:24:17\n24 |                 (reduced c)))\n                     ^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: find-ns\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:10\n13 |   (some? (find-ns sym)))\n              ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: keyword\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:82:17\n82 |                {(keyword color-name)                       [:foreground (str (+ 30 index))]\n                     ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: simple-keyword?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:119:11\n119 |   (assert (simple-keyword? font-def) \"expected a simple keyword to define the font characteristics\")\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: ",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 5,
+              "subject": "def/defn s\u00f3 \u00e9 permitido no n\u00edvel de topo"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".append"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": ".length"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "Math/floorDiv"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 3,
+              "subject": "StringBuilder."
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "System/getenv"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "atom"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "capitalize"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "case"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "deref"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "distinct"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "every-pred"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "find-ns"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "fn?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "instance?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "keyword"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "memoize"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "next"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "ns-name"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "pout"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "reduced"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "resolve"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "satisfies?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "simple-keyword?"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 5,
+              "subject": "re-matches"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 3,
+              "subject": "re-pattern"
+            },
+            {
+              "class": "language",
+              "code": "E0103",
+              "count": 1,
+              "subject": "aridade errada ao chamar concat: recebeu 3"
+            },
+            {
+              "class": "language",
+              "code": "E0105",
+              "count": 1,
+              "subject": "aridade inv\u00e1lida para primitiva (3 args)"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -449,6 +1318,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -456,6 +1326,14 @@
           "code": "E0130",
           "diagnostic": "error[E0130]: erro ao expandir macro deprecated: s\u00edmbolo n\u00e3o resolvido: *suppress?*\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/prefix_tree.clj:449:3\n449 |   (internal/deprecated `add-satisfies-constraints? :in \"0.8.0\")\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  note: defini\u00e7\u00f5es n\u00e3o avaliadas em build-time: test-config, prod-config, *deprecations, ^:dynamic *suppress?*\n",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "language",
+              "code": "E0130",
+              "count": 1,
+              "subject": "erro ao expandir macro deprecated: s\u00edmbolo n\u00e3o resolvido: *suppress?*"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -470,6 +1348,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -477,6 +1356,20 @@
           "code": "E0101",
           "diagnostic": "error[E0101]: s\u00edmbolo n\u00e3o resolvido: re-matches\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:22:10\n22 |   (condp re-matches string\n              ^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:40:15\n40 |    (if-let [m (re-matches #\"/(.*)\" pattern)]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:51:5\n51 |     (re-pattern\n         ^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 2,
+              "subject": "re-matches"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 1,
+              "subject": "re-pattern"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -491,6 +1384,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -498,6 +1392,14 @@
           "code": "E0130",
           "diagnostic": "error[E0130]: erro ao expandir macro deprecated: s\u00edmbolo n\u00e3o resolvido: *suppress?*\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/prefix_tree.clj:449:3\n449 |   (internal/deprecated `add-satisfies-constraints? :in \"0.8.0\")\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  note: defini\u00e7\u00f5es n\u00e3o avaliadas em build-time: test-config, prod-config, *deprecations, ^:dynamic *suppress?*\n",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "language",
+              "code": "E0130",
+              "count": 1,
+              "subject": "erro ao expandir macro deprecated: s\u00edmbolo n\u00e3o resolvido: *suppress?*"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -512,6 +1414,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -519,6 +1422,212 @@
           "code": "E0101",
           "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: reduced\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:24:17\n24 |                 (reduced c)))\n                     ^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: find-ns\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:10\n13 |   (some? (find-ns sym)))\n              ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: keyword\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:82:17\n82 |                {(keyword color-name)                       [:foreground (str (+ 30 index))]\n                     ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: simple-keyword?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:119:11\n119 |   (assert (simple-keyword? font-def) \"expected a simple keyword to define the font characteristics\")\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: ",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 5,
+              "subject": "def/defn s\u00f3 \u00e9 permitido no n\u00edvel de topo"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "internal/add-satisfies-constraints?"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".append"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 3,
+              "subject": ".indexOf"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": ".length"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "Math/floorDiv"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 3,
+              "subject": "StringBuilder."
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "System/getenv"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "atom"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "capitalize"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 3,
+              "subject": "case"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "deref"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "distinct"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "drop-while"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "find-ns"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "fn?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "instance?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "keyword"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "memoize"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "next"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "ns-name"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "perr"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "pout"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "reduced"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "resolve"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "satisfies?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "simple-keyword?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "subs"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "volatile!"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "vswap!"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 3,
+              "subject": "re-matches"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 3,
+              "subject": "re-pattern"
+            },
+            {
+              "class": "language",
+              "code": "E0103",
+              "count": 1,
+              "subject": "aridade errada ao chamar concat: recebeu 3"
+            },
+            {
+              "class": "language",
+              "code": "E0105",
+              "count": 2,
+              "subject": "aridade inv\u00e1lida para primitiva (3 args)"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -533,6 +1642,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -540,6 +1650,122 @@
           "code": "E0101",
           "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: reduced\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:24:17\n24 |                 (reduced c)))\n                     ^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: find-ns\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:10\n13 |   (some? (find-ns sym)))\n              ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: keyword\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:82:17\n82 |                {(keyword color-name)                       [:foreground (str (+ 30 index))]\n                     ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: simple-keyword?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:119:11\n119 |   (assert (simple-keyword? font-def) \"expected a simple keyword to define the font characteristics\")\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: ",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 3,
+              "subject": "def/defn s\u00f3 \u00e9 permitido no n\u00edvel de topo"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".append"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 3,
+              "subject": ".indexOf"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "Math/floorDiv"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "StringBuilder."
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "System/getenv"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 3,
+              "subject": "case"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "drop-while"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "find-ns"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "keyword"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "memoize"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "next"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "perr"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "reduced"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "simple-keyword?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "subs"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "volatile!"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "vswap!"
+            },
+            {
+              "class": "language",
+              "code": "E0105",
+              "count": 2,
+              "subject": "aridade inv\u00e1lida para primitiva (3 args)"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -554,6 +1780,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -561,6 +1788,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "build",
           "status": "pass"
         }
@@ -575,6 +1803,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -582,6 +1811,14 @@
           "code": null,
           "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "async",
+              "code": null,
+              "count": 1,
+              "subject": "clojure.core.async.impl.protocols"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -596,6 +1833,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -603,6 +1841,14 @@
           "code": null,
           "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "async",
+              "code": null,
+              "count": 1,
+              "subject": "clojure.core.async.impl.protocols"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -617,6 +1863,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -624,6 +1871,338 @@
           "code": "E0101",
           "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: reduced\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:24:17\n24 |                 (reduced c)))\n                     ^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: find-ns\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:10\n13 |   (some? (find-ns sym)))\n              ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: keyword\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:82:17\n82 |                {(keyword color-name)                       [:foreground (str (+ 30 index))]\n                     ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: simple-keyword?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:119:11\n119 |   (assert (simple-keyword? font-def) \"expected a simple keyword to define the font characteristics\")\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: ",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "host",
+              "code": "E0100",
+              "count": 1,
+              "subject": "Compiler/CHAR_MAP"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 11,
+              "subject": "def/defn s\u00f3 \u00e9 permitido no n\u00edvel de topo"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "destructuring de argumentos nomeados (& {...}) ainda n\u00e3o \u00e9 compil\u00e1vel"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "e/format-stack-frame"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "primitiva vari\u00e1dica `str` como valor ainda n\u00e3o \u00e9 compil\u00e1vel; envolva em (fn [& xs] ...)"
+            },
+            {
+              "class": "regex",
+              "code": "E0100",
+              "count": 4,
+              "subject": "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".."
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".append"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".getCause"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".getStackTrace"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".lastIndexOf"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 3,
+              "subject": ".length"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".regionMatches"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "MDC/getMDCAdapter"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "Math/floorDiv"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "Object"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "StackTraceElement."
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "StringBuilder."
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "System/getProperty"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "System/getenv"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "array-map"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "atom"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "boolean"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "boolean?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "case"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "comment"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "default-formatter"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 3,
+              "subject": "delay"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 3,
+              "subject": "deref"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "drop-last"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "extend-protocol"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "filter-stack-trace-maps"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "find-ns"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "format-exception*"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "format-stack-frame"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "i/read-config"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 5,
+              "subject": "instance?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "keep"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "keyword"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "memoize"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "next"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "pr-str"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "read-config"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "reduced"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "requiring-resolve"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "simple-keyword?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "sorted?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "str/last-index-of"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "str/split-lines"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "subs"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "swap!"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "tap>"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 3,
+              "subject": "volatile!"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 1,
+              "subject": "str/split"
+            },
+            {
+              "class": "language",
+              "code": "E0105",
+              "count": 1,
+              "subject": "aridade inv\u00e1lida para primitiva (3 args)"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -638,6 +2217,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -645,6 +2225,14 @@
           "code": null,
           "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "async",
+              "code": null,
+              "count": 1,
+              "subject": "clojure.core.async.impl.protocols"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -659,6 +2247,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -666,6 +2255,290 @@
           "code": "E0101",
           "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: reduced\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:24:17\n24 |                 (reduced c)))\n                     ^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: find-ns\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:10\n13 |   (some? (find-ns sym)))\n              ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: keyword\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:82:17\n82 |                {(keyword color-name)                       [:foreground (str (+ 30 index))]\n                     ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: simple-keyword?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:119:11\n119 |   (assert (simple-keyword? font-def) \"expected a simple keyword to define the font characteristics\")\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: ",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "host",
+              "code": "E0100",
+              "count": 1,
+              "subject": "Compiler/CHAR_MAP"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 10,
+              "subject": "def/defn s\u00f3 \u00e9 permitido no n\u00edvel de topo"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "destructuring de argumentos nomeados (& {...}) ainda n\u00e3o \u00e9 compil\u00e1vel"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "e/format-stack-frame"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "primitiva vari\u00e1dica `str` como valor ainda n\u00e3o \u00e9 compil\u00e1vel; envolva em (fn [& xs] ...)"
+            },
+            {
+              "class": "regex",
+              "code": "E0100",
+              "count": 4,
+              "subject": "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".append"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".getCause"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".getStackTrace"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".lastIndexOf"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 3,
+              "subject": ".length"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".regionMatches"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "Math/floorDiv"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "Object"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "StackTraceElement."
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "StringBuilder."
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "System/getProperty"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "System/getenv"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "atom"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "boolean"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "boolean?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "case"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "comment"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "delay"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "deref"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "drop-last"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "filter-stack-trace-maps"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "find-ns"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "format-exception*"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "format-stack-frame"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 5,
+              "subject": "instance?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "keep"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "keyword"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "memoize"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "next"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "read-config"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "reduced"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "requiring-resolve"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "simple-keyword?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "sorted?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "str/last-index-of"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "str/split-lines"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "subs"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "swap!"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 3,
+              "subject": "volatile!"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 1,
+              "subject": "str/split"
+            },
+            {
+              "class": "language",
+              "code": "E0105",
+              "count": 1,
+              "subject": "aridade inv\u00e1lida para primitiva (3 args)"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -680,6 +2553,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -687,6 +2561,296 @@
           "code": "E0101",
           "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: reduced\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:24:17\n24 |                 (reduced c)))\n                     ^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: find-ns\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:10\n13 |   (some? (find-ns sym)))\n              ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: keyword\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:82:17\n82 |                {(keyword color-name)                       [:foreground (str (+ 30 index))]\n                     ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: simple-keyword?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:119:11\n119 |   (assert (simple-keyword? font-def) \"expected a simple keyword to define the font characteristics\")\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: ",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "host",
+              "code": "E0100",
+              "count": 1,
+              "subject": "Compiler/CHAR_MAP"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 10,
+              "subject": "def/defn s\u00f3 \u00e9 permitido no n\u00edvel de topo"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "destructuring de argumentos nomeados (& {...}) ainda n\u00e3o \u00e9 compil\u00e1vel"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "e/format-stack-frame"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "primitiva vari\u00e1dica `str` como valor ainda n\u00e3o \u00e9 compil\u00e1vel; envolva em (fn [& xs] ...)"
+            },
+            {
+              "class": "regex",
+              "code": "E0100",
+              "count": 4,
+              "subject": "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".append"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".getCause"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".getStackTrace"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".lastIndexOf"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 3,
+              "subject": ".length"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".regionMatches"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "Math/floorDiv"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "Object"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "StackTraceElement."
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "StringBuilder."
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "System/getProperty"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "System/getenv"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "atom"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "boolean"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "boolean?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "case"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "comment"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "delay"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "deref"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "drop-last"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "filter-stack-trace-maps"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "find-ns"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "format-exception*"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "format-stack-frame"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "i/read-config"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 5,
+              "subject": "instance?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "keep"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "keyword"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "memoize"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "next"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "read-config"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "reduced"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "requiring-resolve"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "simple-keyword?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "sorted?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "str/last-index-of"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "str/split-lines"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "subs"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "swap!"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 3,
+              "subject": "volatile!"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 1,
+              "subject": "str/split"
+            },
+            {
+              "class": "language",
+              "code": "E0105",
+              "count": 1,
+              "subject": "aridade inv\u00e1lida para primitiva (3 args)"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -701,6 +2865,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -708,6 +2873,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "build",
           "status": "pass"
         }
@@ -722,6 +2888,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -729,6 +2896,332 @@
           "code": "E0101",
           "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: reduced\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:24:17\n24 |                 (reduced c)))\n                     ^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: find-ns\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:10\n13 |   (some? (find-ns sym)))\n              ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: keyword\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:82:17\n82 |                {(keyword color-name)                       [:foreground (str (+ 30 index))]\n                     ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: simple-keyword?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:119:11\n119 |   (assert (simple-keyword? font-def) \"expected a simple keyword to define the font characteristics\")\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: ",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "host",
+              "code": "E0100",
+              "count": 1,
+              "subject": "Compiler/CHAR_MAP"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 11,
+              "subject": "def/defn s\u00f3 \u00e9 permitido no n\u00edvel de topo"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "destructuring de argumentos nomeados (& {...}) ainda n\u00e3o \u00e9 compil\u00e1vel"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "e/format-stack-frame"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "primitiva vari\u00e1dica `str` como valor ainda n\u00e3o \u00e9 compil\u00e1vel; envolva em (fn [& xs] ...)"
+            },
+            {
+              "class": "regex",
+              "code": "E0100",
+              "count": 4,
+              "subject": "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".."
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".append"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".getCause"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".getStackTrace"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".lastIndexOf"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 3,
+              "subject": ".length"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".regionMatches"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "MDC/getMDCAdapter"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "Math/floorDiv"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "Object"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "StackTraceElement."
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "StringBuilder."
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "System/getProperty"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "System/getenv"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "array-map"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "atom"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "boolean"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "boolean?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "case"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "comment"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "default-formatter"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 3,
+              "subject": "delay"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 3,
+              "subject": "deref"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "drop-last"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "extend-protocol"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "filter-stack-trace-maps"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "find-ns"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "format-exception*"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "format-stack-frame"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "i/read-config"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 5,
+              "subject": "instance?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "keep"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "keyword"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "memoize"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "next"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "pr-str"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "read-config"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "reduced"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "requiring-resolve"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "simple-keyword?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "sorted?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "str/last-index-of"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "str/split-lines"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "subs"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "swap!"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 3,
+              "subject": "volatile!"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 1,
+              "subject": "str/split"
+            },
+            {
+              "class": "language",
+              "code": "E0105",
+              "count": 1,
+              "subject": "aridade inv\u00e1lida para primitiva (3 args)"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -743,6 +3236,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -750,6 +3244,338 @@
           "code": "E0101",
           "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: reduced\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:24:17\n24 |                 (reduced c)))\n                     ^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: find-ns\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:10\n13 |   (some? (find-ns sym)))\n              ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: keyword\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:82:17\n82 |                {(keyword color-name)                       [:foreground (str (+ 30 index))]\n                     ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: simple-keyword?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:119:11\n119 |   (assert (simple-keyword? font-def) \"expected a simple keyword to define the font characteristics\")\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: ",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "host",
+              "code": "E0100",
+              "count": 1,
+              "subject": "Compiler/CHAR_MAP"
+            },
+            {
+              "class": "host",
+              "code": "E0100",
+              "count": 1,
+              "subject": "Double"
+            },
+            {
+              "class": "host",
+              "code": "E0100",
+              "count": 1,
+              "subject": "Float"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 10,
+              "subject": "def/defn s\u00f3 \u00e9 permitido no n\u00edvel de topo"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "destructuring de argumentos nomeados (& {...}) ainda n\u00e3o \u00e9 compil\u00e1vel"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "e/format-stack-frame"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "primitiva vari\u00e1dica `str` como valor ainda n\u00e3o \u00e9 compil\u00e1vel; envolva em (fn [& xs] ...)"
+            },
+            {
+              "class": "regex",
+              "code": "E0100",
+              "count": 4,
+              "subject": "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".append"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".build"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".getCause"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".getStackTrace"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".lastIndexOf"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 3,
+              "subject": ".length"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".regionMatches"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "AttributeKey/booleanKey"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "AttributeKey/longKey"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 3,
+              "subject": "AttributeKey/stringKey"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "Math/floorDiv"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "Object"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "StackTraceElement."
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "StringBuilder."
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "System/getProperty"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "System/getenv"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "atom"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "boolean"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "boolean?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "case"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "comment"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "constantly"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "delay"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "deref"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "drop-last"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "filter-stack-trace-maps"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "find-ns"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "format-exception*"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "format-stack-frame"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "i/read-config"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 5,
+              "subject": "instance?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "keep"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "keyword"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "memoize"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "next"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "read-config"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "reduced"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "requiring-resolve"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "simple-keyword?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "sorted?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "str/last-index-of"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "str/split-lines"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 3,
+              "subject": "subs"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "swap!"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 3,
+              "subject": "volatile!"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 1,
+              "subject": "str/split"
+            },
+            {
+              "class": "language",
+              "code": "E0105",
+              "count": 1,
+              "subject": "aridade inv\u00e1lida para primitiva (3 args)"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -764,6 +3590,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -771,6 +3598,302 @@
           "code": "E0101",
           "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: reduced\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:24:17\n24 |                 (reduced c)))\n                     ^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: find-ns\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:10\n13 |   (some? (find-ns sym)))\n              ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: keyword\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:82:17\n82 |                {(keyword color-name)                       [:foreground (str (+ 30 index))]\n                     ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: simple-keyword?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:119:11\n119 |   (assert (simple-keyword? font-def) \"expected a simple keyword to define the font characteristics\")\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: ",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "host",
+              "code": "E0100",
+              "count": 1,
+              "subject": "Compiler/CHAR_MAP"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 10,
+              "subject": "def/defn s\u00f3 \u00e9 permitido no n\u00edvel de topo"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "destructuring de argumentos nomeados (& {...}) ainda n\u00e3o \u00e9 compil\u00e1vel"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "e/format-stack-frame"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "primitiva vari\u00e1dica `str` como valor ainda n\u00e3o \u00e9 compil\u00e1vel; envolva em (fn [& xs] ...)"
+            },
+            {
+              "class": "regex",
+              "code": "E0100",
+              "count": 4,
+              "subject": "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".append"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".getCause"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".getStackTrace"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".lastIndexOf"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 3,
+              "subject": ".length"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".regionMatches"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "Math/floorDiv"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "Object"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "StackTraceElement."
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "StringBuilder."
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "System/getProperty"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "System/getenv"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "atom"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "boolean"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "boolean?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "case"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "comment"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "constantly"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "delay"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "deref"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "drop-last"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "filter-stack-trace-maps"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "find-ns"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "format-exception*"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "format-stack-frame"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "i/read-config"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 5,
+              "subject": "instance?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "keep"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "keyword"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "memoize"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "next"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "read-config"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "reduced"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "requiring-resolve"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "simple-keyword?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "sorted?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "str/last-index-of"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "str/split-lines"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "subs"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "swap!"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 3,
+              "subject": "volatile!"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 1,
+              "subject": "str/split"
+            },
+            {
+              "class": "language",
+              "code": "E0105",
+              "count": 1,
+              "subject": "aridade inv\u00e1lida para primitiva (3 args)"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -785,6 +3908,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -792,6 +3916,260 @@
           "code": "E0101",
           "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: reduced\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:24:17\n24 |                 (reduced c)))\n                     ^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: find-ns\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:10\n13 |   (some? (find-ns sym)))\n              ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: keyword\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:82:17\n82 |                {(keyword color-name)                       [:foreground (str (+ 30 index))]\n                     ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: simple-keyword?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:119:11\n119 |   (assert (simple-keyword? font-def) \"expected a simple keyword to define the font characteristics\")\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: ",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "host",
+              "code": "E0100",
+              "count": 1,
+              "subject": "Compiler/CHAR_MAP"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "binding: `*color-enabled*` n\u00e3o \u00e9 Var din\u00e2mica suportada (*out*/*err*/*flush-on-newline*)"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 10,
+              "subject": "def/defn s\u00f3 \u00e9 permitido no n\u00edvel de topo"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "primitiva vari\u00e1dica `str` como valor ainda n\u00e3o \u00e9 compil\u00e1vel; envolva em (fn [& xs] ...)"
+            },
+            {
+              "class": "regex",
+              "code": "E0100",
+              "count": 4,
+              "subject": "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".append"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".getCause"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".getStackTrace"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".lastIndexOf"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 3,
+              "subject": ".length"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".regionMatches"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "ByteArrayOutputStream."
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "Channels/newInputStream"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "Math/floorDiv"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "Object"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "StackTraceElement."
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "StringBuilder."
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "System/getProperty"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "System/getenv"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "boolean"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "case"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "delay"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "deref"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "drop-last"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "filter-stack-trace-maps"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "find-ns"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "format-exception*"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "format-stack-frame"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 4,
+              "subject": "instance?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "keep"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "keyword"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "memoize"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "next"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "reduced"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "simple-keyword?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "sorted?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "str/last-index-of"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "str/split-lines"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 3,
+              "subject": "volatile!"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 1,
+              "subject": "re-matches"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 1,
+              "subject": "str/split"
+            },
+            {
+              "class": "language",
+              "code": "E0105",
+              "count": 1,
+              "subject": "aridade inv\u00e1lida para primitiva (3 args)"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -806,6 +4184,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -813,6 +4192,14 @@
           "code": null,
           "diagnostic": "namespace n\u00e3o encontrado no source-path: cognitect.transit\n",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "external",
+              "code": null,
+              "count": 1,
+              "subject": "cognitect.transit"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -827,6 +4214,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -834,6 +4222,332 @@
           "code": "E0101",
           "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: reduced\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:24:17\n24 |                 (reduced c)))\n                     ^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: find-ns\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:10\n13 |   (some? (find-ns sym)))\n              ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: keyword\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:82:17\n82 |                {(keyword color-name)                       [:foreground (str (+ 30 index))]\n                     ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: simple-keyword?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:119:11\n119 |   (assert (simple-keyword? font-def) \"expected a simple keyword to define the font characteristics\")\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: ",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "host",
+              "code": "E0100",
+              "count": 1,
+              "subject": "Compiler/CHAR_MAP"
+            },
+            {
+              "class": "host",
+              "code": "E0100",
+              "count": 1,
+              "subject": "Double"
+            },
+            {
+              "class": "host",
+              "code": "E0100",
+              "count": 1,
+              "subject": "Float"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 10,
+              "subject": "def/defn s\u00f3 \u00e9 permitido no n\u00edvel de topo"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "destructuring de argumentos nomeados (& {...}) ainda n\u00e3o \u00e9 compil\u00e1vel"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "e/format-stack-frame"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "primitiva vari\u00e1dica `str` como valor ainda n\u00e3o \u00e9 compil\u00e1vel; envolva em (fn [& xs] ...)"
+            },
+            {
+              "class": "regex",
+              "code": "E0100",
+              "count": 4,
+              "subject": "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".append"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".build"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".getCause"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".getStackTrace"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".lastIndexOf"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 3,
+              "subject": ".length"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".regionMatches"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "AttributeKey/booleanKey"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "AttributeKey/longKey"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 3,
+              "subject": "AttributeKey/stringKey"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "Math/floorDiv"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "Object"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "StackTraceElement."
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "StringBuilder."
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "System/getProperty"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "System/getenv"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "atom"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "boolean"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "boolean?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "case"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "comment"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "delay"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "deref"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "drop-last"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "filter-stack-trace-maps"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "find-ns"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "format-exception*"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "format-stack-frame"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "i/read-config"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 5,
+              "subject": "instance?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "keep"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "keyword"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "memoize"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "next"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "read-config"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "reduced"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "requiring-resolve"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "simple-keyword?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "sorted?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "str/last-index-of"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "str/split-lines"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 3,
+              "subject": "subs"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "swap!"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 3,
+              "subject": "volatile!"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 1,
+              "subject": "str/split"
+            },
+            {
+              "class": "language",
+              "code": "E0105",
+              "count": 1,
+              "subject": "aridade inv\u00e1lida para primitiva (3 args)"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -848,6 +4562,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -855,6 +4570,422 @@
           "code": "E0101",
           "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: reduced\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:24:17\n24 |                 (reduced c)))\n                     ^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: find-ns\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:10\n13 |   (some? (find-ns sym)))\n              ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: keyword\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:82:17\n82 |                {(keyword color-name)                       [:foreground (str (+ 30 index))]\n                     ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: simple-keyword?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:119:11\n119 |   (assert (simple-keyword? font-def) \"expected a simple keyword to define the font characteristics\")\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: ",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "host",
+              "code": "E0100",
+              "count": 1,
+              "subject": "Compiler/CHAR_MAP"
+            },
+            {
+              "class": "host",
+              "code": "E0100",
+              "count": 1,
+              "subject": "Double"
+            },
+            {
+              "class": "host",
+              "code": "E0100",
+              "count": 1,
+              "subject": "Float"
+            },
+            {
+              "class": "host",
+              "code": "E0100",
+              "count": 1,
+              "subject": "SpanKind/INTERNAL"
+            },
+            {
+              "class": "host",
+              "code": "E0100",
+              "count": 1,
+              "subject": "StatusCode/OK"
+            },
+            {
+              "class": "host",
+              "code": "E0100",
+              "count": 1,
+              "subject": "Tracer"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 10,
+              "subject": "def/defn s\u00f3 \u00e9 permitido no n\u00edvel de topo"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "destructuring de argumentos nomeados (& {...}) ainda n\u00e3o \u00e9 compil\u00e1vel"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "e/format-stack-frame"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "primitiva vari\u00e1dica `str` como valor ainda n\u00e3o \u00e9 compil\u00e1vel; envolva em (fn [& xs] ...)"
+            },
+            {
+              "class": "regex",
+              "code": "E0100",
+              "count": 4,
+              "subject": "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".append"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".build"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".end"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".getCause"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".getStackTrace"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".lastIndexOf"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 3,
+              "subject": ".length"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".makeCurrent"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".recordException"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".regionMatches"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".setAttribute"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".setNoParent"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".setParent"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".setSpanKind"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".setStatus"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".spanBuilder"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".startSpan"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".updateName"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".with"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "AttributeKey/booleanKey"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "AttributeKey/longKey"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 3,
+              "subject": "AttributeKey/stringKey"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "Math/floorDiv"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "Object"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "StackTraceElement."
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "StringBuilder."
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "System/getProperty"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "System/getenv"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "atom"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "boolean"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "boolean?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "case"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "comment"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "delay"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "deref"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "drop-last"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "filter-stack-trace-maps"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "find-ns"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "format-exception*"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "format-stack-frame"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "i/read-config"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 5,
+              "subject": "instance?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "keep"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "keyword"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "memoize"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "next"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "read-config"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "reduced"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "requiring-resolve"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "simple-keyword?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "sorted?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "str/last-index-of"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "str/split-lines"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 3,
+              "subject": "subs"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "swap!"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 3,
+              "subject": "volatile!"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 1,
+              "subject": "str/split"
+            },
+            {
+              "class": "language",
+              "code": "E0105",
+              "count": 1,
+              "subject": "aridade inv\u00e1lida para primitiva (3 args)"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -869,6 +5000,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -876,6 +5008,344 @@
           "code": "E0101",
           "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: reduced\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:24:17\n24 |                 (reduced c)))\n                     ^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: find-ns\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:10\n13 |   (some? (find-ns sym)))\n              ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: keyword\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:82:17\n82 |                {(keyword color-name)                       [:foreground (str (+ 30 index))]\n                     ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: simple-keyword?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:119:11\n119 |   (assert (simple-keyword? font-def) \"expected a simple keyword to define the font characteristics\")\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: ",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "host",
+              "code": "E0100",
+              "count": 1,
+              "subject": "Compiler/CHAR_MAP"
+            },
+            {
+              "class": "host",
+              "code": "E0100",
+              "count": 1,
+              "subject": "Double"
+            },
+            {
+              "class": "host",
+              "code": "E0100",
+              "count": 1,
+              "subject": "Float"
+            },
+            {
+              "class": "host",
+              "code": "E0100",
+              "count": 1,
+              "subject": "Tracer"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 10,
+              "subject": "def/defn s\u00f3 \u00e9 permitido no n\u00edvel de topo"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "destructuring de argumentos nomeados (& {...}) ainda n\u00e3o \u00e9 compil\u00e1vel"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "e/format-stack-frame"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "primitiva vari\u00e1dica `str` como valor ainda n\u00e3o \u00e9 compil\u00e1vel; envolva em (fn [& xs] ...)"
+            },
+            {
+              "class": "regex",
+              "code": "E0100",
+              "count": 4,
+              "subject": "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".append"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".build"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".getCause"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".getStackTrace"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".lastIndexOf"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 3,
+              "subject": ".length"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".regionMatches"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".spanBuilder"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "AttributeKey/booleanKey"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "AttributeKey/longKey"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 3,
+              "subject": "AttributeKey/stringKey"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "Math/floorDiv"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "Object"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "StackTraceElement."
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "StringBuilder."
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "System/getProperty"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "System/getenv"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "atom"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "boolean"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "boolean?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "case"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "comment"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "delay"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "deref"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "drop-last"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "filter-stack-trace-maps"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "find-ns"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "format-exception*"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "format-stack-frame"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "i/read-config"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 5,
+              "subject": "instance?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "keep"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "keyword"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "memoize"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "next"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "read-config"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "reduced"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "requiring-resolve"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "simple-keyword?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "sorted?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "str/last-index-of"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "str/split-lines"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 3,
+              "subject": "subs"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "swap!"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 3,
+              "subject": "volatile!"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 1,
+              "subject": "str/split"
+            },
+            {
+              "class": "language",
+              "code": "E0105",
+              "count": 1,
+              "subject": "aridade inv\u00e1lida para primitiva (3 args)"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -890,6 +5360,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -897,6 +5368,86 @@
           "code": "E0101",
           "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: reduced\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:24:17\n24 |                 (reduced c)))\n                     ^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: find-ns\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:10\n13 |   (some? (find-ns sym)))\n              ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: keyword\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:82:17\n82 |                {(keyword color-name)                       [:foreground (str (+ 30 index))]\n                     ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: simple-keyword?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:119:11\n119 |   (assert (simple-keyword? font-def) \"expected a simple keyword to define the font characteristics\")\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: ",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 3,
+              "subject": "def/defn s\u00f3 \u00e9 permitido no n\u00edvel de topo"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".append"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "Math/floorDiv"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "StringBuilder."
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "System/getenv"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "case"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "find-ns"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "keyword"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "memoize"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "next"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "reduced"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "simple-keyword?"
+            },
+            {
+              "class": "language",
+              "code": "E0105",
+              "count": 1,
+              "subject": "aridade inv\u00e1lida para primitiva (3 args)"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -911,6 +5462,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -918,6 +5470,236 @@
           "code": "E0101",
           "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: reduced\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:24:17\n24 |                 (reduced c)))\n                     ^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: find-ns\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:10\n13 |   (some? (find-ns sym)))\n              ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: keyword\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:82:17\n82 |                {(keyword color-name)                       [:foreground (str (+ 30 index))]\n                     ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: simple-keyword?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:119:11\n119 |   (assert (simple-keyword? font-def) \"expected a simple keyword to define the font characteristics\")\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: ",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "host",
+              "code": "E0100",
+              "count": 1,
+              "subject": "Compiler/CHAR_MAP"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 10,
+              "subject": "def/defn s\u00f3 \u00e9 permitido no n\u00edvel de topo"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "primitiva vari\u00e1dica `str` como valor ainda n\u00e3o \u00e9 compil\u00e1vel; envolva em (fn [& xs] ...)"
+            },
+            {
+              "class": "regex",
+              "code": "E0100",
+              "count": 4,
+              "subject": "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".append"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".getCause"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".getStackTrace"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".lastIndexOf"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 3,
+              "subject": ".length"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".regionMatches"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "Math/floorDiv"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "Object"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "StackTraceElement."
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "StringBuilder."
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "System/getProperty"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "System/getenv"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "boolean"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "case"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "delay"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "deref"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "drop-last"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "filter-stack-trace-maps"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "find-ns"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "format-exception*"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "format-stack-frame"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 4,
+              "subject": "instance?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "keep"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "keyword"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "memoize"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "next"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "reduced"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "simple-keyword?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "sorted?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "str/last-index-of"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "str/split-lines"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 3,
+              "subject": "volatile!"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 1,
+              "subject": "str/split"
+            },
+            {
+              "class": "language",
+              "code": "E0105",
+              "count": 1,
+              "subject": "aridade inv\u00e1lida para primitiva (3 args)"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -932,6 +5714,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -939,6 +5722,104 @@
           "code": "E0101",
           "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: reduced\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:24:17\n24 |                 (reduced c)))\n                     ^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: find-ns\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:10\n13 |   (some? (find-ns sym)))\n              ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: keyword\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:82:17\n82 |                {(keyword color-name)                       [:foreground (str (+ 30 index))]\n                     ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: simple-keyword?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:119:11\n119 |   (assert (simple-keyword? font-def) \"expected a simple keyword to define the font characteristics\")\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: ",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 3,
+              "subject": "def/defn s\u00f3 \u00e9 permitido no n\u00edvel de topo"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": ".append"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": ".length"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 2,
+              "subject": "Math/floorDiv"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 3,
+              "subject": "StringBuilder."
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "System/getenv"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "capitalize"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "case"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "find-ns"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "keyword"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "memoize"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "next"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "pout"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "reduced"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "simple-keyword?"
+            },
+            {
+              "class": "language",
+              "code": "E0105",
+              "count": 1,
+              "subject": "aridade inv\u00e1lida para primitiva (3 args)"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -953,6 +5834,7 @@
           "code": null,
           "diagnostic": "",
           "exit_code": 0,
+          "gaps": [],
           "phase": "read",
           "status": "pass"
         },
@@ -960,6 +5842,26 @@
           "code": "E0101",
           "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: reduced\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:24:17\n24 |                 (reduced c)))\n                     ^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
           "exit_code": 1,
+          "gaps": [
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "Math/floorDiv"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "StringBuilder."
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "reduced"
+            }
+          ],
           "phase": "build",
           "status": "gap"
         }
@@ -967,5 +5869,5 @@
     }
   ],
   "scope": "unchanged pinned sources built with the corpus as source root; no JAR loading or execution",
-  "source_commit": "0f7ea2dbf02eae2e3f45d881e78a79a6a3c6dcc9"
+  "source_commit": "47892fff1ce1707ff3a844a4589899fb3ef920cd"
 }
