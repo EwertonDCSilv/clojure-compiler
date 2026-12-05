@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 655 cases in
-  the A–E matrix and 539 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 656 cases in
+  the A–E matrix and 540 active implemented behaviors (previously 528 and 385).
   Layout, feature copy, translations and the version note are unchanged.
 
 - Add mandatory Rust, Clojure, and C code-quality rules for every AI agent under
@@ -72,6 +72,11 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Provide the identifier predicates `qualified-symbol?`, `simple-symbol?`,
+  `qualified-keyword?`, `ident?`, `simple-ident?` and `qualified-ident?`, plus
+  `array-map` and `tap>` (no tap set natively; it returns true), in the compiled core
+  (issue #295, a batch of small additions).
 
 - Provide `subs` and `keyword` (one and two arguments) in the compiled core (issue
   #229), `pr-str` (issue #282), and regex-free `split-lines`, `last-index-of` and

@@ -282,6 +282,53 @@
   [x]
   (and (keyword? x) (nil? (namespace x))))
 
+(defn ident?
+  "Returns true when `x` is a keyword or a symbol."
+  [x]
+  (or (keyword? x) (symbol? x)))
+
+(defn simple-ident?
+  "Returns true when `x` is a keyword or symbol without a namespace."
+  [x]
+  (and (ident? x) (nil? (namespace x))))
+
+(defn qualified-ident?
+  "Returns true when `x` is a keyword or symbol with a namespace."
+  [x]
+  (and (ident? x) (some? (namespace x))))
+
+(defn simple-symbol?
+  "Returns true when `x` is a symbol without a namespace."
+  [x]
+  (and (symbol? x) (nil? (namespace x))))
+
+(defn qualified-symbol?
+  "Returns true when `x` is a symbol with a namespace."
+  [x]
+  (and (symbol? x) (some? (namespace x))))
+
+(defn qualified-keyword?
+  "Returns true when `x` is a keyword with a namespace."
+  [x]
+  (and (keyword? x) (some? (namespace x))))
+
+(defn array-map
+  "Returns a map of the alternating keys and values `kvs`, later keys winning.
+
+  Native maps are hash maps; small maps print in insertion order like the JVM's
+  array maps, but larger ones need not."
+  [& kvs]
+  (loop [m {} pairs kvs]
+    (if (empty? pairs)
+      m
+      (recur (assoc m (first pairs) (second pairs)) (rest (rest pairs))))))
+
+(defn tap>
+  "Sends a value to the tap set and returns true. Natively there is no tap set, so
+  the value is dropped; the JVM returns false only when its queue is full."
+  [_x]
+  true)
+
 (defn not=
   "Returns true when the arguments are not all equal: the negation of `=`.
 

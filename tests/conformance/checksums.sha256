@@ -1444,6 +1444,9 @@ b24ba776b02470566cf2bf4c6a5b3c8443362fa925e546e52c7b833938e008ff  level-c-stdlib
 37164658bb2b3a006bd522e36884b9eba319844ea68c2c95bd2de5818fd86307  level-c-stdlib/clojure-core/group-by/case.toml
 cb27dd09080b07ff55d658cf1aa54a0f8014fe5a0b9050e5565a5d769ed887c4  level-c-stdlib/clojure-core/group-by/expected.stdout
 3b3ee9761485da77723babca39d8e0d39a82b37c3876185706494f6da8ae9e9c  level-c-stdlib/clojure-core/group-by/input.clj
+79aea13afa6605d36b41aebc1faf32ee2cafc1290cf0a5f1d91e4bc8182ef0b3  level-c-stdlib/clojure-core/ident-predicates-array-map-tap/case.toml
+dfad02b41f6042d9ca25b3339710f319b025f05099b952f59e440b7cbc65e193  level-c-stdlib/clojure-core/ident-predicates-array-map-tap/expected.stdout
+3bdc187bb346d07e834ae560d662d20fa814510ad03e887f12a275e2c02b8d7f  level-c-stdlib/clojure-core/ident-predicates-array-map-tap/input.clj
 9d7a3007a7d3bcd0ca912889f38b6179009598e02045201ada6ffe4893e72e68  level-c-stdlib/clojure-core/identity-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/identity-invalid-arity/expected.stderr
 a9af47e3ff328beeb0a981369c1c0a4a8fb761576d1afb57a11361c58b5624ad  level-c-stdlib/clojure-core/identity-invalid-arity/input.clj

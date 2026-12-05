@@ -39,7 +39,7 @@
     "ring.util.response": "external",
     "ring.util.time": "external"
   },
-  "compiler_sha256": "b4bdf24d112ba7941602131e9af363c8100674c3bcfa04f1b571c0fec40399d7",
+  "compiler_sha256": "d4625452af229c068753642cad17586e88643b08ad2058b20f589f08c736efca",
   "inventory": {
     "async": {
       "clojure.core.async": 1,
@@ -93,9 +93,9 @@
       "Tracer": 2
     },
     "language": {
-      "array-map": 2,
       "atom": 13,
       "binding: `*color-enabled*` n\u00e3o \u00e9 Var din\u00e2mica suportada (*out*/*err*/*flush-on-newline*)": 1,
+      "binding: `*print-length*` n\u00e3o \u00e9 Var din\u00e2mica suportada (*out*/*err*/*flush-on-newline*)": 1,
       "delay": 12,
       "deref": 15,
       "destructuring de argumentos nomeados (& {...}) ainda n\u00e3o \u00e9 compil\u00e1vel": 10,
@@ -105,13 +105,13 @@
       "find-ns": 18,
       "fn?": 3,
       "for": 18,
+      "gensym": 2,
       "i/read-config": 9,
       "instance?": 15,
       "memoize": 18,
       "ns-name": 3,
       "primitiva vari\u00e1dica `str` como valor ainda n\u00e3o \u00e9 compil\u00e1vel; envolva em (fn [& xs] ...)": 12,
       "primitiva vari\u00e1dica `vector` como valor ainda n\u00e3o \u00e9 compil\u00e1vel; envolva em (fn [& xs] ...)": 3,
-      "qualified-symbol?": 10,
       "read-config": 10,
       "reduced": 19,
       "requiring-resolve": 10,
@@ -119,7 +119,6 @@
       "satisfies?": 3,
       "sorted?": 12,
       "swap!": 10,
-      "tap>": 1,
       "volatile!": 18,
       "vswap!": 18
     },
@@ -422,7 +421,7 @@
             {
               "class": "host",
               "code": "E0101",
-              "count": 1,
+              "count": 2,
               "subject": "IllegalArgumentException."
             },
             {
@@ -508,12 +507,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "memoize"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "qualified-symbol?"
             },
             {
               "class": "language",
@@ -1639,6 +1632,12 @@
               "class": "language",
               "code": "E0100",
               "count": 1,
+              "subject": "binding: `*print-length*` n\u00e3o \u00e9 Var din\u00e2mica suportada (*out*/*err*/*flush-on-newline*)"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
               "subject": "destructuring de argumentos nomeados (& {...}) ainda n\u00e3o \u00e9 compil\u00e1vel"
             },
             {
@@ -1704,7 +1703,7 @@
             {
               "class": "host",
               "code": "E0101",
-              "count": 1,
+              "count": 2,
               "subject": "IllegalArgumentException."
             },
             {
@@ -1753,12 +1752,6 @@
               "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "array-map"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
               "subject": "atom"
             },
             {
@@ -1795,6 +1788,12 @@
               "class": "language",
               "code": "E0101",
               "count": 1,
+              "subject": "gensym"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
               "subject": "i/read-config"
             },
             {
@@ -1808,12 +1807,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "memoize"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "qualified-symbol?"
             },
             {
               "class": "language",
@@ -1844,12 +1837,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "swap!"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "tap>"
             },
             {
               "class": "language",
@@ -1998,7 +1985,7 @@
             {
               "class": "host",
               "code": "E0101",
-              "count": 1,
+              "count": 2,
               "subject": "IllegalArgumentException."
             },
             {
@@ -2078,12 +2065,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "memoize"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "qualified-symbol?"
             },
             {
               "class": "language",
@@ -2232,7 +2213,7 @@
             {
               "class": "host",
               "code": "E0101",
-              "count": 1,
+              "count": 2,
               "subject": "IllegalArgumentException."
             },
             {
@@ -2318,12 +2299,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "memoize"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "qualified-symbol?"
             },
             {
               "class": "language",
@@ -2501,7 +2476,7 @@
             {
               "class": "host",
               "code": "E0101",
-              "count": 1,
+              "count": 2,
               "subject": "IllegalArgumentException."
             },
             {
@@ -2550,12 +2525,6 @@
               "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "array-map"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
               "subject": "atom"
             },
             {
@@ -2592,6 +2561,12 @@
               "class": "language",
               "code": "E0101",
               "count": 1,
+              "subject": "gensym"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
               "subject": "i/read-config"
             },
             {
@@ -2605,12 +2580,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "memoize"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "qualified-symbol?"
             },
             {
               "class": "language",
@@ -2801,7 +2770,7 @@
             {
               "class": "host",
               "code": "E0101",
-              "count": 1,
+              "count": 2,
               "subject": "IllegalArgumentException."
             },
             {
@@ -2887,12 +2856,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "memoize"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "qualified-symbol?"
             },
             {
               "class": "language",
@@ -3041,7 +3004,7 @@
             {
               "class": "host",
               "code": "E0101",
-              "count": 1,
+              "count": 2,
               "subject": "IllegalArgumentException."
             },
             {
@@ -3127,12 +3090,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "memoize"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "qualified-symbol?"
             },
             {
               "class": "language",
@@ -3557,7 +3514,7 @@
             {
               "class": "host",
               "code": "E0101",
-              "count": 1,
+              "count": 2,
               "subject": "IllegalArgumentException."
             },
             {
@@ -3643,12 +3600,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "memoize"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "qualified-symbol?"
             },
             {
               "class": "language",
@@ -3929,7 +3880,7 @@
             {
               "class": "host",
               "code": "E0101",
-              "count": 1,
+              "count": 2,
               "subject": "IllegalArgumentException."
             },
             {
@@ -4015,12 +3966,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "memoize"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "qualified-symbol?"
             },
             {
               "class": "language",
@@ -4223,7 +4168,7 @@
             {
               "class": "host",
               "code": "E0101",
-              "count": 1,
+              "count": 2,
               "subject": "IllegalArgumentException."
             },
             {
@@ -4309,12 +4254,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "memoize"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "qualified-symbol?"
             },
             {
               "class": "language",
@@ -4792,5 +4731,5 @@
     }
   ],
   "scope": "unchanged pinned sources built with the corpus as source root; no JAR loading or execution",
-  "source_commit": "d3846eebdee8afb8d536aa7ded8358d1a4610d8e"
+  "source_commit": "8270c1c2392b6d0e6682b70cfbf4cbad1b433e06"
 }
