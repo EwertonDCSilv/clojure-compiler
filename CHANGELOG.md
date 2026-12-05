@@ -72,6 +72,12 @@ tags.
 
 ### Fixed
 
+- The native HTTP listener uses a `SOMAXCONN` backlog instead of 16 (issue #344).
+  The server accepts one connection at a time, so with more than 16 concurrent
+  clients the accept queue filled up and Linux dropped the final handshake ACK,
+  stalling those requests for a TCP retransmission (200 ms or more) or a 1 s SYN
+  retry. A runtime test now queues 64 handshakes without accepting.
+
 - The agent story-point guard reads the whole Roadmap instead of its first 200
   items, so newly added issues are no longer reported as untracked (issue #346).
 
