@@ -55,11 +55,10 @@ All six entries pass reading. All 44 pinned sources, including the four
 (#242), are audited with the corpus as `--source-path`; four build. With the native
 `clojure.pprint` subset (#243), destructured macro parameters (#245) and
 `with-meta`/`array-map`, `gensym`, `*ns*` and `dissoc` in the macro interpreter
-(#246, #247, #256), the first
-gaps are Java interop `(StringBuilder.)` (19), the external
+(#246, #247, #256) and build-time configuration reads (`System/getProperty`,
+`System/getenv`, `Boolean/valueOf`, `when-let`; #268), the first
+gaps are Java interop `(StringBuilder.)` (21), the external
 `clojure.core.async.impl.protocols` (13), the external `cognitect.transit` (4),
-`io.pedestal.internal/*suppress?*`, whose build-time configuration the macro
-interpreter cannot read (2, #268; `clojure.walk` is native since #262),
 `clojure.core.async` (1), and `re-matches` (1). The namespace bridge does not implement resource/classloader
 lookup; later source and JVM boundaries remain visible.
 

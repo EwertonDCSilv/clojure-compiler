@@ -41,8 +41,8 @@ every error of every source from the full, untruncated diagnostic. Its limit: a
 source stopped by a missing external namespace is not analyzed further, so its
 hidden gaps appear only once that namespace exists.
 
-Current slice: #293 on `feature/293-format-print-vars`, stacked on #283/#303
-(`df13687`, PR #311), 2026-12-05; 670 cases: 556 active, 35 expected failures, 79
+Current slice: #268 on `feature/268-buildtime-config`, stacked on #293
+(`e3a0558`, PR #312), 2026-12-05; 671 cases: 557 active, 35 expected failures, 79
 pending.
 
 Next slices, in order:
@@ -651,7 +651,8 @@ pinned native-source namespaces call (34 of them are absent natively):
   | `qualified-symbol?`, `array-map`, `tap>` | 10–1 | [#295](https://github.com/EwertonDCSilv/clojure-compiler/issues/295) — delivered (batch) |
   | `pr-str` | 2 | [#282](https://github.com/EwertonDCSilv/clojure-compiler/issues/282) — delivered (batch) |
   | `binding` of user `^:dynamic` vars | 1 | [#283](https://github.com/EwertonDCSilv/clojure-compiler/issues/283) — delivered (block 9, tidy PR #310) |
-  | `io.pedestal.internal/*suppress?*` build-time configuration | 2 | #268 |
+  | `io.pedestal.internal/*suppress?*` build-time configuration | 2 | [#268](https://github.com/EwertonDCSilv/clojure-compiler/issues/268) — delivered (block 11) |
+  | `butlast`, `partition-by`, `map->Node`, `type` (prefix-tree) | 2 | [#313](https://github.com/EwertonDCSilv/clojure-compiler/issues/313) |
 
 ## defn attribute maps (#273)
 
@@ -830,6 +831,23 @@ pinned native-source namespaces call (34 of them are absent natively):
   exist as bindable `^:dynamic` defs (the native printer ignores them).
 - The JVM oracle for the case runs under an English locale, because the JVM's
   `%,d` follows the default locale.
+
+## Build-time configuration in the macro interpreter (#268)
+
+- The interpreter's new `host` module provides `System/getProperty` (always `nil`:
+  there are no JVM system properties at build time), `System/getenv`,
+  `Boolean/valueOf`, `io/resource` (always `nil`), `boolean?`,
+  `qualified-symbol?` and `when-let`, so `io.pedestal.internal`'s `read-config`
+  and the macros that consult `*suppress?*` evaluate.
+- Red: interpreter tests failed with `função não resolvida: getProperty` and
+  `macro desconhecida: when-let`; a CLI E2E builds the same macro with the
+  environment variable unset and set, and a level-B case covers the unset build.
+- Limit: a `def` that reads the environment is also compiled natively, where
+  `System/getenv` is a host gap (#248).
+- Corpus audit: `*suppress?*` disappears; `prefix-tree` and `map-tree` reach their
+  own source, so `StringBuilder.` first gaps go from 19 to 21 and four language
+  subjects appear (`butlast`, `partition-by`, `map->Node`, `type`), registered
+  as #313.
 
 ## Tasks to register before their implementation
 

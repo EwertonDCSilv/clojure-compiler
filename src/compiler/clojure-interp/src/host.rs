@@ -1,0 +1,106 @@
+//! Build-time host functions and macros for user macros (issue #268).
+//!
+//! User macros and the definitions they read run in this interpreter while the
+//! build expands. Pedestal reads configuration there (`System/getProperty`,
+//! `System/getenv`, classpath resources). The interpreter resolves a qualified
+//! call by its name, so these natives are installed under their simple names:
+//!
+//! - `getProperty`: nil, since the build has no JVM system properties;
+//! - `getenv`: the build process's environment variable, or nil;
+//! - `resource`: nil, since no classpath resources are bundled;
+//! - `valueOf`: `Boolean/valueOf`, true only for `"true"` ignoring case.
+//!
+//! Configuration is therefore read at build time, once, from the build environment.
+//! The module also provides `boolean?`, `qualified-symbol?` and the `when-let` macro.
+
+use crate::Interp;
+use clojure_span::{Span, Spanned};
+use clojure_syntax::{Form, SForm};
+use clojure_value::{NativeFn, Value};
+
+fn install(
+    it: &mut Interp,
+    name: &'static str,
+    f: impl Fn(&[Value]) -> Result<Value, String> + 'static,
+) {
+    it.define(name, Value::Native(NativeFn::new(name, f)));
+}
+
+fn one<'a>(name: &str, args: &'a [Value]) -> Result<&'a Value, String> {
+    match args {
+        [value] => Ok(value),
+        _ => Err(format!(
+            "{name}: esperava 1 argumento, recebeu {}",
+            args.len()
+        )),
+    }
+}
+
+/// Installs the build-time host natives into `it`.
+pub(crate) fn install_natives(it: &mut Interp) {
+    install(it, "getProperty", |a| {
+        one("System/getProperty", a).map(|_| Value::Nil)
+    });
+    install(it, "resource", |a| {
+        one("io/resource", a).map(|_| Value::Nil)
+    });
+    install(it, "getenv", |a| match one("System/getenv", a)? {
+        Value::Str(name) => Ok(std::env::var(name.as_ref())
+            .map(Value::str)
+            .unwrap_or(Value::Nil)),
+        other => Err(format!(
+            "System/getenv: esperava string, recebeu {}",
+            other.type_name()
+        )),
+    });
+    install(it, "valueOf", |a| match one("Boolean/valueOf", a)? {
+        Value::Str(text) => Ok(Value::Bool(text.eq_ignore_ascii_case("true"))),
+        Value::Nil => Ok(Value::Bool(false)),
+        other => Err(format!(
+            "Boolean/valueOf: esperava string, recebeu {}",
+            other.type_name()
+        )),
+    });
+    install(it, "boolean?", |a| {
+        Ok(Value::Bool(matches!(one("boolean?", a)?, Value::Bool(_))))
+    });
+    install(it, "qualified-symbol?", |a| {
+        Ok(Value::Bool(
+            matches!(one("qualified-symbol?", a)?, Value::Symbol(n) if n.ns.is_some()),
+        ))
+    });
+}
+
+/// Expands the build-time macros this module owns, or returns `None`.
+///
+/// `(when-let [b v] body...)` becomes `(let* [t v] (if t (let [b t] body...) nil))`.
+pub(crate) fn expand_macro(name: &str, args: &[SForm], span: Span, temp: String) -> Option<SForm> {
+    if name != "when-let" {
+        return None;
+    }
+    let (binding, body) = args.split_first()?;
+    let Form::Vector(pair) = binding.node.strip_meta() else {
+        return None;
+    };
+    let [pattern, value] = pair.as_slice() else {
+        return None;
+    };
+    let node = |form: Form| Spanned::new(form, span);
+    let local = node(Form::sym(&temp));
+    let mut inner = vec![
+        node(Form::sym("let")),
+        node(Form::Vector(vec![pattern.clone(), local.clone()])),
+    ];
+    inner.extend(body.iter().cloned());
+    let test = node(Form::List(vec![
+        node(Form::sym("if")),
+        local.clone(),
+        node(Form::List(inner)),
+        node(Form::Nil),
+    ]));
+    Some(node(Form::List(vec![
+        node(Form::sym("let*")),
+        node(Form::Vector(vec![local, value.clone()])),
+        test,
+    ])))
+}

@@ -15,6 +15,7 @@ use std::rc::Rc;
 
 mod destructure;
 mod gensym;
+mod host;
 mod namespace;
 mod primitives;
 mod to_form;
@@ -103,7 +104,7 @@ impl Interp {
             globals: HashMap::new(),
             macros: [
                 "defn", "defn-", "let", "when", "when-not", "if-not", "cond", "and", "or", "->",
-                "->>",
+                "->>", "when-let",
             ]
             .into_iter()
             .collect(),
@@ -112,6 +113,7 @@ impl Interp {
             gensym: counter,
         };
         primitives::install(&mut it);
+        host::install_natives(&mut it);
         it.set_namespace("user");
         it
     }
@@ -728,10 +730,9 @@ impl Interp {
                 }
                 Ok(expr)
             }
-            _ => Err(Control::Err(EvalError::at(
-                format!("macro desconhecida: {name}"),
-                span,
-            ))),
+            _ => host::expand_macro(name, args, span, self.next_gensym("when-let")).ok_or_else(
+                || Control::Err(EvalError::at(format!("macro desconhecida: {name}"), span)),
+            ),
         }
     }
 }

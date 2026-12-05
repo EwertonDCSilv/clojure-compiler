@@ -141,3 +141,35 @@ fn star_ns_names_the_current_or_assigned_namespace() {
         .unwrap();
     assert_eq!(pr_str(&value), "\"caller.ns\"");
 }
+
+#[test]
+fn build_time_host_configuration_reads_the_environment_only() {
+    // Issue #268: macros read configuration while the build runs.
+    assert_eq!(eval("(System/getProperty \"any.property\")"), "nil");
+    assert_eq!(eval("(clojure.java.io/resource \"missing.edn\")"), "nil");
+    assert_eq!(
+        eval("(System/getenv \"CLJN_UNSET_VARIABLE_FOR_268\")"),
+        "nil"
+    );
+    assert_eq!(eval("(string? (System/getenv \"PATH\"))"), "true");
+    assert_eq!(
+        eval("[(Boolean/valueOf \"TRUE\") (Boolean/valueOf \"no\")]"),
+        "[true false]"
+    );
+    assert_eq!(
+        eval("[(boolean? false) (boolean? nil) (qualified-symbol? 'a/b) (qualified-symbol? 'b)]"),
+        "[true false true false]"
+    );
+    assert_eq!(eval("(when-let [x (get {:a 1} :a)] (inc x))"), "2");
+    assert_eq!(eval("(when-let [x nil] :never)"), "nil");
+}
+
+#[test]
+fn a_def_initialized_from_build_configuration_evaluates() {
+    // The shape of io.pedestal.internal/*suppress?* (#268).
+    let source = "(defn read-flag [p e] (or (System/getProperty p) (System/getenv e)))
+                  (def ^:dynamic *quiet?* (let [v (read-flag \"x.y\" \"CLJN_UNSET_VARIABLE_FOR_268\")]
+                                            (if v (Boolean/valueOf v) false)))
+                  *quiet?*";
+    assert_eq!(eval(source), "false");
+}
