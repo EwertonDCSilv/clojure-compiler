@@ -333,6 +333,46 @@ static int test_string_utf16_units(void) {
     return 0;
 }
 
+/* Count connections accepted from `fd` (non-blocking) until `want` or ~300 ms. */
+static int drain_accept_queue(int fd, int want) {
+    int accepted = 0;
+    for (int tries = 0; tries < 30 && accepted < want; tries++) {
+        int c;
+        while ((c = accept(fd, NULL, NULL)) >= 0) { close(c); accepted++; }
+        poll(NULL, 0, 10);
+    }
+    return accepted;
+}
+
+/* #344: handshakes that arrive while the single-threaded server is busy must wait
+ * in the accept queue. With `listen(fd, 16)` Linux dropped the final ACK of the
+ * 18th and later clients, which then stalled for a TCP retransmission. */
+static int test_listener_queues_more_than_sixteen_handshakes(void) {
+    enum { CLIENTS = 64 };
+    int64_t base = (int64_t)cljn_gc_enter(MK_FIX(1));
+    Value server = cljn_http_server_open(MK_FIX(0));
+    cljn_gc_set(base, server);
+    HttpServer *s = (HttpServer *)server;
+    struct sockaddr_in addr;
+    memset(&addr, 0, sizeof addr);
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons((uint16_t)FIX(cljn_http_server_port(server)));
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    int clients[CLIENTS];
+    for (int i = 0; i < CLIENTS; i++) {
+        clients[i] = socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK, 0);
+        CHECK(clients[i] >= 0);
+        connect(clients[i], (struct sockaddr *)&addr, sizeof addr);
+    }
+    fcntl(s->listen_fd, F_SETFL, fcntl(s->listen_fd, F_GETFL) | O_NONBLOCK);
+    int accepted = drain_accept_queue(s->listen_fd, CLIENTS);
+    for (int i = 0; i < CLIENTS; i++) close(clients[i]);
+    cljn_http_server_close(server);
+    cljn_gc_leave(base);
+    CHECK(accepted == CLIENTS);
+    return 0;
+}
+
 /* Collected keywords release their text buffer, like strings and symbols (#223).
  * Measured through glibc's allocator statistics; other libcs skip the check. */
 static int test_collected_keywords_release_their_text(void) {
@@ -360,6 +400,7 @@ int main(void) {
     CHECK(test_sorted_map_llrb_invariants() == 0);
     CHECK(test_exception_unwind_restores_runtime_state() == 0);
     CHECK(test_string_utf16_units() == 0);
+    CHECK(test_listener_queues_more_than_sixteen_handshakes() == 0);
     CHECK(test_collected_keywords_release_their_text() == 0);
     puts("runtime C unit tests: ok");
     return 0;

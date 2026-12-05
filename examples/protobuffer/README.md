@@ -10,8 +10,9 @@ The same `server.clj` runs on both runtimes:
   `cljn.pedestal.connector` and `cljn.pedestal.service` namespaces;
 - **JVM** — run by `clojure.main` with the stand-ins in [`jvm/`](jvm/), which
   implement the subset of those namespaces the example uses on top of the JDK
-  `com.sun.net.httpserver` server (single worker thread, listen backlog 16,
-  `Connection: close`, empty 404/405 bodies, like the native server).
+  `com.sun.net.httpserver` server (single worker thread, `SOMAXCONN` listen
+  backlog of 4096 as in the native listener since #344, `Connection: close`,
+  empty 404/405 bodies, like the native server).
 
 The JVM stand-ins exist only for this comparison; they are not a port of the
 compiler's `cljn.*` modules.

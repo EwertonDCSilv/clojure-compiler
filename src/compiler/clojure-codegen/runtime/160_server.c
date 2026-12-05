@@ -61,7 +61,11 @@ static void net_throw(const char *kind, const char *op, int status, int err) {
     cljn_throw(m);
 }
 
-/* (http-server-open port) -> handle. Binds 127.0.0.1:port (0 = ephemeral). */
+/* (http-server-open port) -> handle. Binds 127.0.0.1:port (0 = ephemeral) and
+ * listens with a SOMAXCONN backlog (the kernel caps it at net.core.somaxconn).
+ * The server accepts one connection at a time on the serving thread, so pending
+ * handshakes wait in this queue; a short queue made Linux drop the final ACK and
+ * stall clients for a TCP retransmission (#344). */
 Value cljn_http_server_open(Value port_v) {
     if (!IS_FIX(port_v)) die("http-server-open: porta deve ser inteiro");
     long port = FIX(port_v);
@@ -79,7 +83,7 @@ Value cljn_http_server_open(Value port_v) {
         int e = errno; close(fd);
         net_throw(e == EADDRINUSE ? "address-in-use" : "bind-failed", "bind", 500, e);
     }
-    if (listen(fd, 16) < 0) { int e = errno; close(fd); net_throw("listen-failed", "listen", 500, e); }
+    if (listen(fd, SOMAXCONN) < 0) { int e = errno; close(fd); net_throw("listen-failed", "listen", 500, e); }
     http_install_signals();
     HttpServer *s = (HttpServer *)obj_alloc(sizeof(HttpServer), T_HTTP_SERVER);
     s->listen_fd = fd;

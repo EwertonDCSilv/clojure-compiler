@@ -72,6 +72,15 @@ tags.
 
 ### Fixed
 
+- The native HTTP listener uses a `SOMAXCONN` backlog instead of 16 (issue #344).
+  The server accepts one connection at a time, so with more than 16 concurrent
+  clients the accept queue filled up and Linux dropped the final handshake ACK,
+  stalling those requests for a TCP retransmission (200 ms or more) or a 1 s SYN
+  retry. A runtime test now queues 64 handshakes without accepting.
+
+- The agent story-point guard reads the whole Roadmap instead of its first 200
+  items, so newly added issues are no longer reported as untracked (issue #346).
+
 - The garbage collector frees the text of collected keywords (issue #223). Every
   evaluation of a keyword literal allocates a keyword whose text buffer the sweep
   never released, so memory grew with every evaluation: the native Protobuf HTTP
@@ -146,7 +155,8 @@ tags.
   `examples/protobuffer/equivalence-gate.sh` fails unless both runtimes return the
   same status, compared headers and byte-identical bodies on every route, and both
   screen payloads decode with `protoc`. The JVM stand-ins now answer 404/405 with an
-  empty body, like the native router. `scripts/lint-clojure.sh` lints the stand-ins
+  empty body, like the native router, and listen with the same 4096 backlog as the
+  native listener (#344). `scripts/lint-clojure.sh` lints the stand-ins
   in isolation so they do not shadow the compiler's `cljn.*` namespaces. The
   Dart command-line client now reads the v2 `UiScreen` format from `/v2/screen`
   and `/v2/screen/details` (the v1 `screen.proto` client is removed), the Flutter

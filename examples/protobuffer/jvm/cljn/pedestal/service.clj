@@ -131,7 +131,8 @@
          (or (System/getenv "PORT")
              (str (:port options 18081))))
 
-        backlog 16
+        ;; SOMAXCONN on Linux, like the native listener (#344).
+        backlog 4096
 
         address
         (InetSocketAddress.

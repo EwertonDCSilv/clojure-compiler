@@ -6,4 +6,15 @@ if [[ "${FAKE_GH_EXIT:-0}" != "0" ]]; then
   exit "${FAKE_GH_EXIT}"
 fi
 
+# Like `gh project item-list`, return nothing for an item beyond --limit
+# (FAKE_GH_POSITION is the item's 1-based position in the project).
+limit=30
+while (($# > 0)); do
+  if [[ "$1" == "--limit" ]]; then limit="$2"; shift; fi
+  shift
+done
+if ((${FAKE_GH_POSITION:-1} > limit)); then
+  exit 0
+fi
+
 printf '%s\n' "${FAKE_GH_ROW:-}"
