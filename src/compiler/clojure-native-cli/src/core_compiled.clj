@@ -242,6 +242,21 @@
   [x]
   (not (nil? x)))
 
+(defn boolean
+  "Returns true when `x` is truthy and false for nil and false."
+  [x]
+  (if x true false))
+
+(defn boolean?
+  "Returns true when `x` is the boolean `true` or `false`."
+  [x]
+  (or (= x true) (= x false)))
+
+(defn simple-keyword?
+  "Returns true when `x` is a keyword without a namespace."
+  [x]
+  (and (keyword? x) (nil? (namespace x))))
+
 (defn not=
   "Returns true when the arguments are not all equal: the negation of `=`.
 

@@ -1,0 +1,12 @@
+id = "c.clojure_core.boolean_simple_keyword_q"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "boolean, boolean? and simple-keyword? are compiled from the embedded clojure.core subset with JVM results for nil, false and other values."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/278"
+namespace = "clojure.core"
