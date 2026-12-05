@@ -1348,6 +1348,9 @@ c494f1c38e109fa5d3ecc535842f418713709f6de1ee1282b35e2e0e07d30dc6  level-c-stdlib
 4f42d8c178d862f1632bbdded3fee84b13e46ba98fd102e7a7134e7b4f17914f  level-c-stdlib/clojure-core/assoc-in/case.toml
 54f2146060d0dc30c0d527a2301d25a5520bbec8806f122f5b2fdd5f5305c7cf  level-c-stdlib/clojure-core/assoc-in/expected.stdout
 3f635e900e23ff722899f4d96c46f69bea0d2ee59feaec4bcdbc54beec4c1a2f  level-c-stdlib/clojure-core/assoc-in/input.clj
+f5a03021904ee32255582688ed60a1b81bdcea996bb7f110441b9542d7a24945  level-c-stdlib/clojure-core/boolean-simple-keyword-q/case.toml
+20c0189a337760e8eda17c485198a55fba407e24038c7c073557f6dd6a10807c  level-c-stdlib/clojure-core/boolean-simple-keyword-q/expected.stdout
+a0f7322b821e354855c4352655f76a6f3357efe7af11af2ae930ea687d68f890  level-c-stdlib/clojure-core/boolean-simple-keyword-q/input.clj
 f14e71d3911e96e79e8789b8c860423f8ca1fa46b62bc2683e264d243cc733d7  level-c-stdlib/clojure-core/comment/case.toml
 a5dfdd2c8036d5aef7d0f1284b7aae318cf7a70ede9f05f9364c543e9cb83bd3  level-c-stdlib/clojure-core/comment/expected.stdout
 19132ca6f449d6ef41ea7d275f99d0bf043c67e518c38443a25b48d26ee7cd0e  level-c-stdlib/clojure-core/comment/input.clj

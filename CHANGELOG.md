@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 650 cases in
-  the A–E matrix and 534 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 651 cases in
+  the A–E matrix and 535 active implemented behaviors (previously 528 and 385).
   Layout, feature copy, translations and the version note are unchanged.
 
 - Add mandatory Rust, Clojure, and C code-quality rules for every AI agent under
@@ -72,6 +72,10 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Provide `boolean`, `boolean?` and `simple-keyword?` in the compiled core (issue
+  #278); they were missing in 10–18 pinned Pedestal sources. `fn?`, `sorted?` and
+  `satisfies?` need a runtime type query and move to #290.
 
 - Provide `next`, `keep`, `drop-last`, `drop-while`, `distinct`, `constantly` and
   `every-pred` in the compiled core (issue #277), eager like the native `map`, with
