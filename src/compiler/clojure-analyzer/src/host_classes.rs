@@ -48,11 +48,27 @@ const STRING: HostClass = HostClass {
         ("substring", 2),
         ("indexOf", 1),
         ("indexOf", 2),
+        ("toString", 0),
+    ],
+};
+
+/// `java.lang.StringBuilder`: a mutable native buffer with UTF-16 lengths and the
+/// JVM capacity rule (ADR-0021, #324). `(StringBuilder. x)` takes a capacity or an
+/// initial string.
+const STRING_BUILDER: HostClass = HostClass {
+    name: "java.lang.StringBuilder",
+    constructors: &[0, 1],
+    statics: &[],
+    methods: &[
+        ("append", 1),
+        ("length", 0),
+        ("toString", 0),
+        ("capacity", 0),
     ],
 };
 
 /// Every registered class.
-pub(crate) const REGISTRY: &[HostClass] = &[STRING];
+pub(crate) const REGISTRY: &[HostClass] = &[STRING, STRING_BUILDER];
 
 /// The registered class named `name`, by fully qualified name or, for implicitly
 /// imported packages, by short name.

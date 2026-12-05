@@ -41,6 +41,7 @@ Value cljn_type_key(Value v) {
         case T_FN: return MK_FIX(1003);
         case T_KW: return MK_FIX(1004);
         case T_SYM: return MK_FIX(1012);
+        case T_SBUILDER: return MK_FIX(1013); /* java.lang.StringBuilder (#324) */
         case T_VEC: return MK_FIX(1005);
         case T_MAP: case T_HMAP: case T_SMAP: return MK_FIX(1006);
         case T_SET: case T_HSET: case T_SSET: return MK_FIX(1007);

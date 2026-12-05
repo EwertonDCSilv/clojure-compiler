@@ -9,7 +9,7 @@ para não engessar a arquitetura.
 - **C ABI** é a fronteira universal (`extern "C"`). Rust ABI só **interno** ao projeto.
 - Interop Java only for the closed registry of basic JDK classes of
   [ADR-0021](adr/0021-native-host-class-registry.md) (`java.lang.String` members
-  since #323): `.method`, `.`, `..`, `new`, `Class.` and `Class/member` lower to
+  since #323, `java.lang.StringBuilder` since #324): `.method`, `.`, `..`, `new`, `Class.` and `Class/member` lower to
   native functions; any other class is E0140 and any other member E0141 at build
   time. The path for third-party external code remains C FFI (or the opt-in bridge
   of ADR-0020).

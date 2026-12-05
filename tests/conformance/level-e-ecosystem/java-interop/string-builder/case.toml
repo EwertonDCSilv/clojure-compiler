@@ -1,0 +1,11 @@
+id = "e.java_interop.string_builder"
+level = "E"
+area = "ecosystem/java-interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Registered java.lang.StringBuilder: constructors (), (int), (String); append of strings, chars and other values (nil as \"null\"), joining a split surrogate pair; length in UTF-16 units; toString, str and capacity with the JVM growth rule, in the clj-commons/pretty and io.pedestal.http.route shapes (ADR-0021 slice 2)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/324"

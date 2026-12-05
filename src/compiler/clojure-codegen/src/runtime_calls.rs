@@ -1,5 +1,5 @@
-//! Direct runtime calls for HTTP, transient, string-split, runtime-query and
-//! mutable-reference primitives.
+//! Direct runtime calls for HTTP, transient, string-split, runtime-query,
+//! mutable-reference and string-builder primitives.
 //!
 //! These primitives lower to one call into the runtime with net-zero root-stack
 //! effect (`una`/`bin`/`tern`), so their dispatch lives here instead of the main
@@ -8,7 +8,7 @@
 
 use crate::diagnostics::single_d;
 use crate::{CValue, FnGen};
-use clojure_analyzer::{Ast, Prim, QueryOp, RefOp};
+use clojure_analyzer::{Ast, BuilderOp, Prim, QueryOp, RefOp};
 use clojure_diagnostics::Diagnostic;
 
 impl FnGen<'_> {
@@ -34,6 +34,7 @@ impl FnGen<'_> {
             Prim::Ref(RefOp::Get) => self.una(self.rt.ref_get, args),
             Prim::Ref(RefOp::Put) => self.tern(self.rt.ref_put, args),
             Prim::Ref(RefOp::Kind) => self.una(self.rt.ref_kind, args),
+            Prim::Builder(op) => self.gen_builder_call(op, args),
             Prim::StrSplit => self.bin(self.rt.str_split, args),
             Prim::ParseHttpRequest => self.una(self.rt.parse_http_request, args),
             Prim::SerializeHttpResponse => self.una(self.rt.serialize_http_response, args),
@@ -51,6 +52,22 @@ impl FnGen<'_> {
             other => Err(single_d(format!(
                 "primitiva {other:?} sem chamada de runtime (bug do compilador)"
             ))),
+        }
+    }
+
+    /// Lowers one string-builder operation to its runtime entry (#324).
+    ///
+    /// # Errors
+    ///
+    /// Propagates operand lowering failures.
+    fn gen_builder_call(&mut self, op: BuilderOp, args: &[Ast]) -> Result<CValue, Diagnostic> {
+        match op {
+            BuilderOp::New => self.una(self.rt.sb_new, args),
+            BuilderOp::Append => self.bin(self.rt.sb_append, args),
+            BuilderOp::ToString => self.una(self.rt.sb_to_string, args),
+            BuilderOp::Length => self.una(self.rt.sb_length, args),
+            BuilderOp::Capacity => self.una(self.rt.sb_capacity, args),
+            BuilderOp::BuilderP => self.una(self.rt.sbp, args),
         }
     }
 }

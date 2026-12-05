@@ -147,6 +147,14 @@ tags.
 
 ### Added
 
+- Native `java.lang.StringBuilder` (ADR-0021 slice 2, #324): `(StringBuilder.)`,
+  `(StringBuilder. capacity-or-string)`, `.append`, `.length`, `.toString` and
+  `.capacity` compile to a mutable runtime buffer (`runtime/97_string_builder.c`)
+  with UTF-16 lengths, surrogate pairs joined across appends and the JVM capacity
+  rule; `String` gains `.toString`. `str` reads the content and `type` returns
+  `java.lang.StringBuilder`. The 21 Pedestal corpus sources that stopped at
+  `StringBuilder.` now reach `dotimes` (#349).
+
 - Version the Protobuf server-driven UI example (issue #334):
   `examples/protobuffer/server.clj` runs unchanged on the native compiler and on
   Clojure/JVM through the `jvm/` stand-ins for `cljn.io` and

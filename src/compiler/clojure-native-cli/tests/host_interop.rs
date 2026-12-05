@@ -32,9 +32,9 @@ fn build_error(name: &str, source: &str) -> String {
 
 #[test]
 fn an_unregistered_class_is_e0140_with_its_span() {
-    let stderr = build_error("class", "(defn f [] (StringBuilder.))\n(f)\n");
+    let stderr = build_error("class", "(defn f [] (StringBuffer.))\n(f)\n");
     assert!(
-        stderr.contains("error[E0140]: classe do host não suportada: StringBuilder"),
+        stderr.contains("error[E0140]: classe do host não suportada: StringBuffer"),
         "{stderr}"
     );
     assert!(stderr.contains("main.clj:1:12"), "{stderr}");
@@ -47,9 +47,9 @@ fn an_unregistered_class_is_e0140_with_its_span() {
 
 #[test]
 fn an_unregistered_member_is_e0141() {
-    let stderr = build_error("member", "(defn f [s] (.append s \"x\"))\n(f \"a\")\n");
+    let stderr = build_error("member", "(defn f [s] (.reverse s))\n(f \"a\")\n");
     assert!(
-        stderr.contains("error[E0141]: membro do host não suportado: .append com 1 argumento(s)"),
+        stderr.contains("error[E0141]: membro do host não suportado: .reverse com 0 argumento(s)"),
         "{stderr}"
     );
     let stderr = build_error("arity", "(println (.length \"a\" 1))\n");
@@ -75,5 +75,32 @@ fn an_unsupported_receiver_throws_a_catchable_host_error() {
     assert_eq!(
         String::from_utf8(run.stdout).unwrap(),
         "{:kind :unsupported-host-call, :member length, :type clojure.lang.PersistentVector}\n:index-out-of-bounds\n"
+    );
+}
+
+#[test]
+fn string_builder_errors_are_catchable_host_errors() {
+    let source = "(defn kind [f] (try (f) (catch Exception e (:kind (ex-data e)))))\n\
+                  (defn -main []\n  \
+                  (println (kind #(StringBuilder. -1)) (kind #(.capacity \"s\"))\n           \
+                  (kind #(.append \"s\" \"x\")) (kind #(.toString nil)))\n  \
+                  (println (try (.length (StringBuilder. :k)) (catch Exception e (:type (ex-data e))))\n           \
+                  (type (StringBuilder.)) (.length (StringBuilder. (StringBuilder. \"ab\")))))\n(-main)\n";
+    let (dir, output) = build("builder", source);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let run = Command::new(dir.join("app")).output().unwrap();
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(run.stdout).unwrap(),
+        ":negative-array-size :unsupported-host-call :unsupported-host-call :unsupported-host-call\n\
+         clojure.lang.Keyword java.lang.StringBuilder 2\n"
     );
 }

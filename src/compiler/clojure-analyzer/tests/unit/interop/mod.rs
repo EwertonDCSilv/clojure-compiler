@@ -67,10 +67,26 @@ fn registered_string_members_lower_to_core_functions() {
 }
 
 #[test]
-fn unregistered_classes_and_members_are_build_errors() {
+fn string_builder_constructors_and_methods_lower_to_core_calls() {
     assert_eq!(
         lowered("(StringBuilder.)"),
-        Err("E0140 classe do host não suportada: StringBuilder".into())
+        Ok("(clojure.core/__cljn-host-new-StringBuilder-0)".into())
+    );
+    assert_eq!(
+        lowered("(new java.lang.StringBuilder 8)"),
+        Ok("(clojure.core/__cljn-host-new-StringBuilder-1 8)".into())
+    );
+    assert_eq!(
+        lowered("(.append sb \"x\")"),
+        Ok("(clojure.core/__cljn-host-append-1 sb \"x\")".into())
+    );
+}
+
+#[test]
+fn unregistered_classes_and_members_are_build_errors() {
+    assert_eq!(
+        lowered("(StringBuffer.)"),
+        Err("E0140 classe do host não suportada: StringBuffer".into())
     );
     assert_eq!(
         lowered("(new Foo 1)"),
@@ -89,8 +105,12 @@ fn unregistered_classes_and_members_are_build_errors() {
         Err("E0141 membro do host não suportado: String. com 1 argumento(s)".into())
     );
     assert_eq!(
-        lowered("(.append sb \"x\")"),
-        Err("E0141 membro do host não suportado: .append com 1 argumento(s)".into())
+        lowered("(.reverse sb)"),
+        Err("E0141 membro do host não suportado: .reverse com 0 argumento(s)".into())
+    );
+    assert_eq!(
+        lowered("(StringBuilder. 1 2)"),
+        Err("E0141 membro do host não suportado: StringBuilder. com 2 argumento(s)".into())
     );
     assert_eq!(
         lowered("(.length)"),

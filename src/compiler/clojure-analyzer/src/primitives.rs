@@ -152,6 +152,13 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "__cljn-ref-get" => Prim::Ref(RefOp::Get),
         "__cljn-ref-put" => Prim::Ref(RefOp::Put),
         "__cljn-ref-kind" => Prim::Ref(RefOp::Kind),
+        // Native java.lang.StringBuilder behind host interop (#324).
+        "__cljn-sb-new" => Prim::Builder(BuilderOp::New),
+        "__cljn-sb-append" => Prim::Builder(BuilderOp::Append),
+        "__cljn-sb-to-string" => Prim::Builder(BuilderOp::ToString),
+        "__cljn-sb-length" => Prim::Builder(BuilderOp::Length),
+        "__cljn-sb-capacity" => Prim::Builder(BuilderOp::Capacity),
+        "__cljn-sb?" => Prim::Builder(BuilderOp::BuilderP),
         "symbol" => Prim::Symbol,
         "name" => Prim::Name,
         "namespace" => Prim::Namespace,
@@ -295,6 +302,7 @@ pub(crate) fn prim_value_arity(prim: Prim) -> Option<usize> {
         Prim::StringOp(op) => op.arity(),
         Prim::Query(op) => op.arity(),
         Prim::Ref(op) => op.arity(),
+        Prim::Builder(op) => op.arity(),
         Prim::Str
         | Prim::List
         | Prim::Vector
@@ -375,6 +383,7 @@ pub(crate) fn check_prim_arity(prim: Prim, n: usize, span: Span) -> Result<(), D
         Prim::StringOp(op) => n == op.arity(),
         Prim::Query(op) => n == op.arity(),
         Prim::Ref(op) => n == op.arity(),
+        Prim::Builder(op) => n == op.arity(),
         Prim::PathJoin => n == 2,
         Prim::FileName | Prim::Parent => n == 1,
         Prim::Bytes | Prim::BytesToString | Prim::SlurpBytes | Prim::ReadString => n == 1,

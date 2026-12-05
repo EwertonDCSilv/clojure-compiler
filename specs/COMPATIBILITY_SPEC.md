@@ -46,7 +46,7 @@ mais a **política** aplicada (ver seção seguinte).
 
 | Área | `[JVM]` | `clojure-native` MVP | Política |
 | --- | --- | --- | --- |
-| Classes Java (`java.util.Date`, etc.) | disponíveis | só o registro fechado da ADR-0021 (`java.lang.String`, #323) | outras: **erro de compilação** E0140 |
+| Classes Java (`java.util.Date`, etc.) | disponíveis | só o registro fechado da ADR-0021 (`java.lang.String`, #323; `java.lang.StringBuilder`, #324) | outras: **erro de compilação** E0140 |
 | Reflexão Java | disponível | inexistente | erro de compilação |
 | Type hints Java (`^long`, `^String`, `^Foo`) | afetam boxing/reflexão | ignorados/erro se referem classe Java | warning (hint numérico) / erro (classe) |
 | Java interop `.m` `Foo/bar` `(new ...)` | suportado | formas `.m`, `.`, `..`, `new`, `Class.`, `Class/m` para membros registrados (ADR-0021) | membro ou classe fora do registro: E0141/E0140; receptor sem o membro: `ex-info` `:unsupported-host-call` |
