@@ -300,7 +300,112 @@
 ;; `__cljn-str-sub` and `__cljn-gensym-next` are internal primitives (runtime
 ;; fragments 95 and 60). Primitives resolve before vars in call position; the
 ;; declaration only informs linters.
-(declare __cljn-str-sub __cljn-gensym-next)
+(declare __cljn-str-sub __cljn-gensym-next
+         __cljn-ref-new __cljn-ref-get __cljn-ref-put __cljn-ref-kind)
+
+;; Mutable references (issue #280): atoms (kind 0), volatiles (1) and delays,
+;; pending (2, holding their thunk) or realized (3), over one runtime Ref type.
+;; The runtime is single-threaded; there are no validators or watches.
+
+(defn atom
+  "Returns an atom holding `x`. No validators, metadata or watches natively."
+  [x]
+  (__cljn-ref-new 0 x))
+
+(defn volatile!
+  "Returns a volatile holding `x`."
+  [x]
+  (__cljn-ref-new 1 x))
+
+(defn volatile?
+  "Returns true when `x` is a volatile."
+  [x]
+  (= 1 (__cljn-ref-kind x)))
+
+(defn __cljn-delay
+  "Internal: returns a pending delay that will call `thunk` once; `delay` expands
+  to it."
+  [thunk]
+  (__cljn-ref-new 2 thunk))
+
+(defn delay?
+  "Returns true when `x` is a delay, realized or not."
+  [x]
+  (let [kind (__cljn-ref-kind x)]
+    (or (= kind 2) (= kind 3))))
+
+(defn realized?
+  "Returns true when delay `x` has been forced."
+  [x]
+  (= 3 (__cljn-ref-kind x)))
+
+(defn deref
+  "Returns the value of atom, volatile or delay `r`, forcing a pending delay once.
+
+  Other values are fatal; there is no blocking deref with a timeout."
+  [r]
+  (if (= 2 (__cljn-ref-kind r))
+    (__cljn-ref-put r 3 ((__cljn-ref-get r)))
+    (__cljn-ref-get r)))
+
+(defn force
+  "Returns the value of delay `x`, forcing it once, or `x` when it is not a delay."
+  [x]
+  (if (delay? x) (deref x) x))
+
+(defn reset!
+  "Sets atom `a` to `v` and returns `v`."
+  [a v]
+  (__cljn-ref-put a 0 v))
+
+(defn vreset!
+  "Sets volatile `v` to `x` and returns `x`."
+  [v x]
+  (__cljn-ref-put v 1 x))
+
+(defn swap!
+  "Sets atom `a` to `(apply f @a args)` and returns the new value. Single-threaded:
+  `f` runs exactly once."
+  ([a f] (reset! a (f (deref a))))
+  ([a f x] (reset! a (f (deref a) x)))
+  ([a f x y] (reset! a (f (deref a) x y)))
+  ([a f x y & more] (reset! a (apply f (deref a) x y more))))
+
+(defn vswap!
+  "Sets volatile `v` to `(apply f @v args)` and returns the new value."
+  [v f & args]
+  (vreset! v (apply f (deref v) args)))
+
+(defn compare-and-set!
+  "Sets atom `a` to `replacement` when its value equals `old` and returns whether
+  it did.
+
+  Compares with `=`, where the JVM compares identity."
+  [a old replacement]
+  (if (= (deref a) old)
+    (do (reset! a replacement) true)
+    false))
+
+(defn memoize
+  "Returns a function that caches the results of `f` by argument list, eagerly."
+  [f]
+  (let [cache (atom {})]
+    (fn [& args]
+      (if (contains? (deref cache) args)
+        (get (deref cache) args)
+        (let [result (apply f args)]
+          (swap! cache assoc args result)
+          result)))))
+
+(defn meta
+  "Returns nil: native values carry no metadata."
+  [_x]
+  nil)
+
+(defn with-meta
+  "Returns `x` unchanged: native values carry no metadata."
+  [x _m]
+  x)
 
 (def ^:dynamic *ns*
   "The current namespace at run time: the symbol `user`, as in a JVM program started

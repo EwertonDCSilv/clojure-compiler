@@ -72,6 +72,10 @@ Value cljn_fnp(Value value);
 Value cljn_sortedp(Value value);
 Value cljn_satisfies(Value method_id, Value value);
 Value cljn_gensym_next(void);
+Value cljn_ref_new(Value kind, Value value);
+Value cljn_ref_get(Value ref);
+Value cljn_ref_put(Value ref, Value kind, Value value);
+Value cljn_ref_kind(Value value);
 Value cljn_lookup_method(Value method_id, Value key);
 void cljn_multi_register(Value multimethod_id, Value dispatch_function);
 Value cljn_multi_call(Value multimethod_id, Value argc, Value argv);
@@ -395,6 +399,29 @@ static int test_functions_protocols_and_multimethods(void) {
     return 0;
 }
 
+/* Mutable references keep their value reachable across collections (#280). */
+static int test_mutable_references(void) {
+    Value base = cljn_gc_enter(3);
+    Value text = cljn_str_from("held", 4);
+    cljn_gc_set(base + 0, text);
+    Value ref = cljn_ref_new(MK_FIX(0), text);
+    cljn_gc_set(base + 1, ref);
+    cljn_gc_set(base + 0, NIL); /* only the reference keeps `text` alive now */
+    cljn_gc_force();
+    CHECK(FIX(cljn_count(cljn_ref_get(ref))) == 4);
+    CHECK(FIX(cljn_ref_kind(ref)) == 0);
+    CHECK(FIX(cljn_ref_kind(MK_FIX(1))) == -1);
+    Value replacement = cljn_str_from("new", 3);
+    cljn_gc_set(base + 2, replacement);
+    CHECK(cljn_ref_put(ref, MK_FIX(3), replacement) == replacement);
+    CHECK(FIX(cljn_ref_kind(ref)) == 3);
+    cljn_gc_set(base + 2, NIL);
+    cljn_gc_force();
+    CHECK(FIX(cljn_count(cljn_ref_get(ref))) == 3);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* `cons` onto a vector turns the tail into its seq (issue #287). */
 static int test_cons_onto_collection_tail(void) {
     Value base = cljn_gc_enter(4);
@@ -469,6 +496,7 @@ int main(void) {
     CHECK(test_functions_protocols_and_multimethods() == 0);
     CHECK(test_keywords_and_substrings() == 0);
     CHECK(test_cons_onto_collection_tail() == 0);
+    CHECK(test_mutable_references() == 0);
     puts("runtime C ABI integration: ok");
     return 0;
 }

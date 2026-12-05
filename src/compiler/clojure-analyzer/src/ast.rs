@@ -401,6 +401,8 @@ pub enum Prim {
     StringOp(StringOp),
     /// Runtime type query or counter (issue #290).
     Query(QueryOp),
+    /// Mutable reference operation behind atoms, volatiles and delays (#280).
+    Ref(RefOp),
     /// `(symbol x)` or `(symbol ns name)`: build a symbol.
     Symbol,
     /// `(keyword x)` or `(keyword ns name)`: build a keyword (issue #229).
@@ -560,6 +562,30 @@ pub enum QueryOp {
     Satisfies,
     /// `__cljn-gensym-next`: the next number of the program-wide gensym counter.
     GensymNext,
+}
+
+/// Operations on the runtime's mutable references (issue #280).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RefOp {
+    /// `__cljn-ref-new`: a fresh reference of a kind holding a value.
+    New,
+    /// `__cljn-ref-get`: the held value.
+    Get,
+    /// `__cljn-ref-put`: store a kind and a value.
+    Put,
+    /// `__cljn-ref-kind`: the kind, or -1 for a non-reference.
+    Kind,
+}
+
+impl RefOp {
+    /// The fixed number of arguments the operation takes.
+    pub fn arity(self) -> usize {
+        match self {
+            RefOp::Get | RefOp::Kind => 1,
+            RefOp::New => 2,
+            RefOp::Put => 3,
+        }
+    }
 }
 
 impl QueryOp {

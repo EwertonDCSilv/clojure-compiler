@@ -2,7 +2,8 @@
 //!
 //! Core-macro expansion calls [`expand`] for `when-let`, `if-let`, `when-some`,
 //! `if-some`, `cond->`, `cond->>`, `some->`, `some->>`, `condp`, `declare`,
-//! `comment`, `assert` and `case`.
+//! `comment`, `assert`, `case` and `delay` (a thunk wrapped by
+//! `clojure.core/__cljn-delay`, issue #280).
 //! Each expansion follows the Clojure 1.12.5 macro: the tested or threaded value
 //! is bound once to a generated local, and binding forms go through an inner
 //! `let`, so destructuring works. `declare` and `comment` expand to `nil` (the
@@ -50,6 +51,7 @@ pub(crate) fn expand(
         "declare" | "comment" => Some(b.nil()),
         "assert" => b.assert(args),
         "case" => b.case(args),
+        "delay" => Some(b.delay(args)),
         _ => None,
     }
 }
@@ -188,6 +190,20 @@ impl Builder<'_, '_> {
         let info = self.list(vec![self.sym("ex-info"), self.list(text), data]);
         let fail = self.list(vec![self.sym("throw"), info]);
         Some(self.list(vec![self.sym("if"), test.clone(), self.nil(), fail]))
+    }
+
+    /// `(delay body...)`: `(clojure.core/__cljn-delay (fn [] body...))` (issue #280).
+    fn delay(&mut self, body: &[SForm]) -> SForm {
+        let mut thunk = vec![
+            self.sym("fn"),
+            Spanned::new(Form::Vector(Vec::new()), self.span),
+        ];
+        thunk.extend(body.iter().cloned());
+        let make = Spanned::new(
+            Form::Symbol(Name::qualified("clojure.core", "__cljn-delay")),
+            self.span,
+        );
+        self.list(vec![make, self.list(thunk)])
     }
 
     /// `(case e test result ... default?)` as a linear chain over one local.

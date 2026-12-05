@@ -37,7 +37,8 @@ mod reflection;
 mod top_level;
 
 pub use ast::{
-    Ast, Callee, Dispatch, FnMethod, Function, MethodOptimization, Prim, Program, QueryOp, StringOp,
+    Ast, Callee, Dispatch, FnMethod, Function, MethodOptimization, Prim, Program, QueryOp, RefOp,
+    StringOp,
 };
 pub use top_level::analyze;
 

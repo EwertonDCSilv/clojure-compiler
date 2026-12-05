@@ -146,6 +146,10 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "fn?" => Prim::Query(QueryOp::FnP),
         "sorted?" => Prim::Query(QueryOp::SortedP),
         "__cljn-gensym-next" => Prim::Query(QueryOp::GensymNext),
+        "__cljn-ref-new" => Prim::Ref(RefOp::New),
+        "__cljn-ref-get" => Prim::Ref(RefOp::Get),
+        "__cljn-ref-put" => Prim::Ref(RefOp::Put),
+        "__cljn-ref-kind" => Prim::Ref(RefOp::Kind),
         "symbol" => Prim::Symbol,
         "name" => Prim::Name,
         "namespace" => Prim::Namespace,
@@ -288,6 +292,7 @@ pub(crate) fn prim_value_arity(prim: Prim) -> Option<usize> {
         Prim::Assoc | Prim::AssocBang => 3,
         Prim::StringOp(op) => op.arity(),
         Prim::Query(op) => op.arity(),
+        Prim::Ref(op) => op.arity(),
         Prim::Str
         | Prim::List
         | Prim::Vector
@@ -367,6 +372,7 @@ pub(crate) fn check_prim_arity(prim: Prim, n: usize, span: Span) -> Result<(), D
         Prim::Symbol | Prim::Keyword => n == 1 || n == 2,
         Prim::StringOp(op) => n == op.arity(),
         Prim::Query(op) => n == op.arity(),
+        Prim::Ref(op) => n == op.arity(),
         Prim::PathJoin => n == 2,
         Prim::FileName | Prim::Parent => n == 1,
         Prim::Bytes | Prim::BytesToString | Prim::SlurpBytes | Prim::ReadString => n == 1,
