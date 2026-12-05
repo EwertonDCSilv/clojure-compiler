@@ -1,0 +1,12 @@
+id = "c.clojure_core.butlast_partition_by"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "butlast and partition-by over vectors, lists, lazy seqs, maps, nil and empty input match the JVM, including the path-segment grouping of Pedestal's prefix-tree."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/313"
+namespace = "clojure.core"

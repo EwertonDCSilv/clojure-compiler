@@ -564,6 +564,9 @@ pub enum QueryOp {
     Satisfies,
     /// `__cljn-gensym-next`: the next number of the program-wide gensym counter.
     GensymNext,
+    /// `__cljn-type-key`: the runtime dispatch key of a value, the record name
+    /// keyword for records and a fixnum for built-in types (issue #313).
+    TypeKey,
 }
 
 /// Operations on the runtime's mutable references (issue #280).
@@ -595,7 +598,7 @@ impl QueryOp {
     pub fn arity(self) -> usize {
         match self {
             QueryOp::GensymNext => 0,
-            QueryOp::FnP | QueryOp::SortedP | QueryOp::SetP => 1,
+            QueryOp::FnP | QueryOp::SortedP | QueryOp::SetP | QueryOp::TypeKey => 1,
             QueryOp::Satisfies => 2,
         }
     }

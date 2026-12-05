@@ -240,6 +240,15 @@
   ([coll] (drop-last 1 coll))
   ([n coll] (take (- (count coll) n) coll)))
 
+(defn butlast
+  "Returns a seq of all items of `coll` but the last, or nil when `coll` has at most
+  one item. Eager, as on the JVM."
+  [coll]
+  (loop [acc [] s (seq coll)]
+    (if (next s)
+      (recur (conj acc (first s)) (next s))
+      (seq acc))))
+
 (defn drop-while
   "Returns a seq of the items of `coll` starting at the first for which `pred` is
   falsey. Eager (the JVM's is lazy); nil gives `()`."
@@ -300,7 +309,7 @@
 ;; `__cljn-str-sub` and `__cljn-gensym-next` are internal primitives (runtime
 ;; fragments 95 and 60). Primitives resolve before vars in call position; the
 ;; declaration only informs linters.
-(declare __cljn-str-sub __cljn-str-index-of __cljn-gensym-next
+(declare __cljn-str-sub __cljn-str-index-of __cljn-gensym-next __cljn-type-key
          __cljn-ref-new __cljn-ref-get __cljn-ref-put __cljn-ref-kind)
 
 ;; Mutable references (issue #280): atoms (kind 0), volatiles (1) and delays,
@@ -488,6 +497,45 @@
   "Returns `x` unchanged: native values carry no metadata."
   [x _m]
   x)
+
+(defn record?
+  "Returns true when `x` is a record instance created by `defrecord`."
+  [x]
+  (keyword? (__cljn-type-key x)))
+
+(defn- builtin-type
+  "Returns the JVM class name symbol for the built-in dispatch key `k`, or
+  `java.lang.Object` for a type without one."
+  [k]
+  (case k
+    1000 'java.lang.Long
+    1001 'java.lang.String
+    1002 'clojure.lang.ISeq
+    1003 'clojure.lang.IFn
+    1004 'clojure.lang.Keyword
+    1005 'clojure.lang.PersistentVector
+    1006 'clojure.lang.IPersistentMap
+    1007 'clojure.lang.IPersistentSet
+    1011 'java.lang.Boolean
+    1012 'clojure.lang.Symbol
+    'java.lang.Object))
+
+(defn type
+  "Returns the type of `x`: for a record, the value its record name evaluates to, so
+  `(= (type r) Name)` holds; nil for nil; otherwise a symbol naming the JVM class.
+
+  Native values carry no metadata, so `:type` metadata is never consulted, and
+  types are not classes: a record's type prints as `:Name` rather than
+  `ns.Name`, lists and seqs report `clojure.lang.ISeq`, functions
+  `clojure.lang.IFn`, maps `clojure.lang.IPersistentMap` and sets
+  `clojure.lang.IPersistentSet` instead of their concrete classes."
+  [x]
+  (let [k (__cljn-type-key x)]
+    (cond
+      (keyword? k) k
+      (nil? x) nil
+      (float? x) 'java.lang.Double
+      :else (builtin-type k))))
 
 (def ^:dynamic *ns*
   "The current namespace at run time: the symbol `user`, as in a JVM program started
@@ -909,6 +957,24 @@
   ([n coll] (partition-with n n {} coll))
   ([n step coll] (partition-with n step {} coll))
   ([n step pad coll] (partition-with n step {:pad pad} coll)))
+
+(defn- extend-runs
+  "Returns `[runs run k]` after adding `x`, whose key is `kx`, to the current run, or
+  after closing the run and starting a new one when the key changes."
+  [state x kx]
+  (let [run (nth state 1)]
+    (if (or (empty? run) (= kx (nth state 2)))
+      [(nth state 0) (conj run x) kx]
+      [(conj (nth state 0) (seq run)) [x] kx])))
+
+(defn partition-by
+  "Returns a seq of lists of consecutive items of `coll` for which `(f item)` returns
+  the same value; a change of value starts a new list. Calls `f` once per item.
+  Eager (the JVM's is lazy); empty or nil `coll` gives `()`."
+  [f coll]
+  (let [state (reduce (fn [st x] (extend-runs st x (f x))) [[] [] nil] coll)
+        run (nth state 1)]
+    (seq-of (if (empty? run) (nth state 0) (conj (nth state 0) (seq run))))))
 
 (defn juxt
   "Returns a function that applies each of `fs` to its arguments, collecting a vector."

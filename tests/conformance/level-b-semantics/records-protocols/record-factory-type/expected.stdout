@@ -1,0 +1,6 @@
+b nil nil
+true true false
+true false false 1 4
+true
+java.lang.Long java.lang.String clojure.lang.Keyword clojure.lang.Symbol java.lang.Boolean nil clojure.lang.PersistentVector java.lang.Double
+true true 1 b

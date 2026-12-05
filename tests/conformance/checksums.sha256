@@ -669,6 +669,9 @@ e20a0f92d21aaa36926d66ee7b270857d8d97718ca3f7a9b2541626b30fc0a35  level-b-semant
 1f590577b91a64f48fb5b6a292d47984989c65977bc4a83b7315b4fd5b112554  level-b-semantics/records-protocols/protocol-record/case.toml
 409f503e6c66e66048abac6fbc002a4c196158e9a0915629047ac76c00d65add  level-b-semantics/records-protocols/protocol-record/expected.stdout
 c30ccdbc404ee287b86bd345f9b61c360e73ec26e10442aaca024415083358d8  level-b-semantics/records-protocols/protocol-record/input.clj
+1ff6580a12395be819687607fee42c98db23d54812948496090b75e846903014  level-b-semantics/records-protocols/record-factory-type/case.toml
+0c8143316b092b347e55e683fc6e1ca7d63b82cecaf515067ac62923edf85406  level-b-semantics/records-protocols/record-factory-type/expected.stdout
+b8378ac8a805503fca3f71537aa7f7965848e4a5b4a64fef3e9a2f4d56988ec6  level-b-semantics/records-protocols/record-factory-type/input.clj
 65f4c1e0016768135b16f69c2df3767b1dc95c6a11a232b06e910addd2be366e  level-b-semantics/records-protocols/record/case.toml
 e52303139f9d6e7e59f8682be3a5b99c42857d09afce36230e4a6208b9e4140a  level-b-semantics/records-protocols/record/expected.stdout
 30de3787198cd63d0e74293bf125b70e629ac34d05bc44a1c166528ce7c76fde  level-b-semantics/records-protocols/record/input.clj
@@ -1379,6 +1382,9 @@ c494f1c38e109fa5d3ecc535842f418713709f6de1ee1282b35e2e0e07d30dc6  level-c-stdlib
 f5a03021904ee32255582688ed60a1b81bdcea996bb7f110441b9542d7a24945  level-c-stdlib/clojure-core/boolean-simple-keyword-q/case.toml
 20c0189a337760e8eda17c485198a55fba407e24038c7c073557f6dd6a10807c  level-c-stdlib/clojure-core/boolean-simple-keyword-q/expected.stdout
 a0f7322b821e354855c4352655f76a6f3357efe7af11af2ae930ea687d68f890  level-c-stdlib/clojure-core/boolean-simple-keyword-q/input.clj
+9085f7256348b7e5cb4b696a6d4841426423fe11437d855294ced1a2409fecc8  level-c-stdlib/clojure-core/butlast-partition-by/case.toml
+8568a8205a604efb04e0a2a83fdd0d5286d63bf89a33ed9b43f8c91665d0ee4d  level-c-stdlib/clojure-core/butlast-partition-by/expected.stdout
+dbe8ba3ccc270d362192b44548fcec7c01d29ed34978880ba889d2ae851a3ab4  level-c-stdlib/clojure-core/butlast-partition-by/input.clj
 f14e71d3911e96e79e8789b8c860423f8ca1fa46b62bc2683e264d243cc733d7  level-c-stdlib/clojure-core/comment/case.toml
 a5dfdd2c8036d5aef7d0f1284b7aae318cf7a70ede9f05f9364c543e9cb83bd3  level-c-stdlib/clojure-core/comment/expected.stdout
 19132ca6f449d6ef41ea7d275f99d0bf043c67e518c38443a25b48d26ee7cd0e  level-c-stdlib/clojure-core/comment/input.clj

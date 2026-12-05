@@ -1,0 +1,11 @@
+id = "b.records_protocols.record_factory_type"
+level = "B"
+area = "semantics/records-protocols"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "map->R keeps extra keys, type of a record equals its name used as a value, record? and clojure.walk/postwalk rebuilds records, as Pedestal's prefix-tree optimize-payloads does."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/313"

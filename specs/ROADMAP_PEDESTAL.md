@@ -41,9 +41,9 @@ every error of every source from the full, untruncated diagnostic. Its limit: a
 source stopped by a missing external namespace is not analyzed further, so its
 hidden gaps appear only once that namespace exists.
 
-Current slice: #268 on `feature/268-buildtime-config`, stacked on #293
-(`e3a0558`, PR #312), 2026-12-05; 671 cases: 557 active, 35 expected failures, 79
-pending.
+Current slice: #313 on `feature/313-prefix-tree-core-records`, stacked on #268
+(`15dcfb1`, PR #314) and its tidy (PR #315), 2026-12-05; 673 cases: 559 active, 35
+expected failures, 79 pending.
 
 Next slices, in order:
 
@@ -321,6 +321,9 @@ pinned native-source namespaces call (34 of them are absent natively):
 | [#266](https://github.com/EwertonDCSilv/clojure-compiler/issues/266) | `find-ns` for program namespaces | 2 |
 | [#268](https://github.com/EwertonDCSilv/clojure-compiler/issues/268) | Build-time configuration in the macro interpreter (`System/getProperty`, `System/getenv`, resources) | 3 |
 | [#270](https://github.com/EwertonDCSilv/clojure-compiler/issues/270) | `assert` macro in compiled code | 2 |
+| [#313](https://github.com/EwertonDCSilv/clojure-compiler/issues/313) | `butlast`, `partition-by`, `map->Record`, `type` and record names as values | 5 |
+| [#316](https://github.com/EwertonDCSilv/clojure-compiler/issues/316) | Maps and records as seqs of `[k v]` entries (`seq`, `first`, `rest`) | 5 |
+| [#317](https://github.com/EwertonDCSilv/clojure-compiler/issues/317) | Keywords, maps, sets and records callable as function values | 5 |
 | [#232](https://github.com/EwertonDCSilv/clojure-compiler/issues/232) | `clojure.java.io` on `cljn.io` | 5 |
 | [#223](https://github.com/EwertonDCSilv/clojure-compiler/issues/223) | Bug: keyword text never released | 2 |
 | [#233](https://github.com/EwertonDCSilv/clojure-compiler/issues/233) | Bug: variadic primitives as values have arity 2 | 3 |
@@ -652,7 +655,7 @@ pinned native-source namespaces call (34 of them are absent natively):
   | `pr-str` | 2 | [#282](https://github.com/EwertonDCSilv/clojure-compiler/issues/282) — delivered (batch) |
   | `binding` of user `^:dynamic` vars | 1 | [#283](https://github.com/EwertonDCSilv/clojure-compiler/issues/283) — delivered (block 9, tidy PR #310) |
   | `io.pedestal.internal/*suppress?*` build-time configuration | 2 | [#268](https://github.com/EwertonDCSilv/clojure-compiler/issues/268) — delivered (block 11) |
-  | `butlast`, `partition-by`, `map->Node`, `type` (prefix-tree) | 2 | [#313](https://github.com/EwertonDCSilv/clojure-compiler/issues/313) |
+  | `butlast`, `partition-by`, `map->Node`, `type` (prefix-tree) | 2 | [#313](https://github.com/EwertonDCSilv/clojure-compiler/issues/313) — delivered (block 12, tidy PR #315) |
 
 ## defn attribute maps (#273)
 
@@ -848,6 +851,23 @@ pinned native-source namespaces call (34 of them are absent natively):
   own source, so `StringBuilder.` first gaps go from 19 to 21 and four language
   subjects appear (`butlast`, `partition-by`, `map->Node`, `type`), registered
   as #313.
+
+## Prefix-tree core and records (#313)
+
+- Compiled core: `butlast`, `partition-by` (eager, `f` called once per item),
+  `record?` and `type` over the new internal `__cljn-type-key` query
+  (`cljn_type_key`, already in the ABI; no runtime change).
+- Analyzer: a record name in value position is its dispatch key, the keyword that
+  `type` returns for records; `records.rs` generates `map->Name` only for factories
+  the program mentions, so other programs compile unchanged.
+- `clojure.walk/walk` associates transformed entries onto a record, keeping its type.
+- Tidy first: the fixed-arity primitive value lambda moved to `prim_values` (PR
+  #315), so `analyze_symbol_value` does not grow.
+- Found and registered: maps are not seqable natively (#316); keywords, maps and
+  sets are not callable as values (#317). Both are runtime gaps the compile-only
+  audit cannot see.
+- Corpus audit: 6 → 2 language subjects (`instance?`, `extend-protocol` on slf4j
+  classes, both host-bound).
 
 ## Tasks to register before their implementation
 

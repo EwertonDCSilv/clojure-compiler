@@ -112,6 +112,15 @@ tags.
 
 ### Added
 
+- Provide `butlast`, `partition-by` (eager), `record?` and `type` in compiled code,
+  `map->Name` factories for records the program references (extra keys are kept),
+  and record names as values (issue #313): `(= (type r) Name)` holds, as in
+  Pedestal's prefix-tree. A record's type is its dispatch key and prints as
+  `:Name`; other types are JVM class-name symbols (`java.lang.Long`, ...), with
+  interfaces for lists, functions, maps and sets. `clojure.walk` now walks records
+  and keeps their type. Found and registered: maps are not seqable natively (#316)
+  and keywords, maps and sets are not callable as values (#317).
+
 - The build-time macro interpreter reads configuration (issue #268):
   `System/getenv`, `System/getProperty` (always `nil`, as no JVM properties exist at
   build time), `Boolean/valueOf`, `clojure.java.io/resource` (always `nil`),
