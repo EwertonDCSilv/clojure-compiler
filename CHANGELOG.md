@@ -268,6 +268,13 @@ tags.
   stay JVM-free, and basic JDK classes remain native (epic #248). Acceptance
   requires review and a measured slf4j spike.
 
+- Propose ADR-0021 (issue #259, epic #248): basic JDK classes used by unchanged
+  library source (`String`, `StringBuilder`, exceptions, number statics, streams)
+  would compile through a closed, compiler-owned registry, with build-time checks
+  (E0140/E0141), runtime dispatch for untyped receivers, UTF-16 string indices and a
+  GC-managed mutable `StringBuilder`. Other Java classes keep the compile-error
+  policy; no JVM is involved.
+
 - Provide a compiler-owned native `clojure.string` (issue #230) with the regex-free
   functions the pinned Pedestal sources need: `join`, `starts-with?`, `ends-with?`,
   `includes?`, `index-of`, `blank?`, `replace` with string or char arguments,
