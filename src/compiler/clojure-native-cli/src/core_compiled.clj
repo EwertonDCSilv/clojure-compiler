@@ -300,7 +300,7 @@
 ;; `__cljn-str-sub` and `__cljn-gensym-next` are internal primitives (runtime
 ;; fragments 95 and 60). Primitives resolve before vars in call position; the
 ;; declaration only informs linters.
-(declare __cljn-str-sub __cljn-gensym-next
+(declare __cljn-str-sub __cljn-str-index-of __cljn-gensym-next
          __cljn-ref-new __cljn-ref-get __cljn-ref-put __cljn-ref-kind)
 
 ;; Mutable references (issue #280): atoms (kind 0), volatiles (1) and delays,
@@ -396,6 +396,70 @@
         (let [result (apply f args)]
           (swap! cache assoc args result)
           result)))))
+
+(def ^:dynamic *print-length*
+  "Maximum number of collection items the printer shows; nil (unlimited). The
+  native printer does not consult it; it exists so code can bind it (#293)."
+  nil)
+
+(def ^:dynamic *print-level*
+  "Maximum nesting depth the printer shows; nil (unlimited). The native printer
+  does not consult it; it exists so code can bind it (#293)."
+  nil)
+
+(defn- group-digits
+  "Returns decimal text `digits` with commas between groups of three digits."
+  [digits]
+  (if (= "-" (subs digits 0 1))
+    (str "-" (group-digits (subs digits 1)))
+    (loop [s digits out ""]
+      (if (<= (count s) 3)
+        (str s out)
+        (recur (subs s 0 (- (count s) 3)) (str "," (subs s (- (count s) 3)) out))))))
+
+(defn- format-arg
+  "Returns the text of `arg` for format conversion `conversion` (`s`, `d`, `,d`)."
+  [conversion arg]
+  (case conversion
+    "s" (if (nil? arg) "null" (str arg))
+    "d" (if (integer? arg)
+          (str arg)
+          (throw (ex-info "format: %d requer um inteiro" {:kind :invalid-input})))
+    ",d" (if (integer? arg)
+           (group-digits (str arg))
+           (throw (ex-info "format: %,d requer um inteiro" {:kind :invalid-input})))
+    (throw (ex-info (str "format: diretiva não suportada %" conversion)
+                    {:kind :invalid-input}))))
+
+(defn- directive-at
+  "Returns `[conversion length]` of the format directive at index `i` (a `%`)."
+  [fmt i]
+  (when (<= (count fmt) (inc i))
+    (throw (ex-info "format: diretiva incompleta no fim" {:kind :invalid-input})))
+  (let [c (subs fmt (inc i) (+ i 2))]
+    (if (and (= c ",") (< (+ i 2) (count fmt)))
+      [(str c (subs fmt (+ i 2) (+ i 3))) 3]
+      [c 2])))
+
+(defn format
+  "Returns `fmt` with each directive replaced by the next argument: `%s` (nil as
+  `null`), `%d`, `%,d` (comma-grouped), `%%` and `%n`.
+
+  Eager. Other directives, widths and flags throw `ex-info` with
+  `:kind :invalid-input`; grouping always uses commas, where the JVM follows the
+  default locale."
+  [fmt & args]
+  (loop [i 0 out "" remaining args]
+    (let [at (__cljn-str-index-of fmt "%" i)]
+      (if (nil? at)
+        (str out (subs fmt i))
+        (let [[conversion width] (directive-at fmt at)
+              text (str out (subs fmt i at))]
+          (case conversion
+            "%" (recur (+ at width) (str text "%") remaining)
+            "n" (recur (+ at width) (str text "\n") remaining)
+            (recur (+ at width) (str text (format-arg conversion (first remaining)))
+                   (rest remaining))))))))
 
 (defn empty
   "Returns an empty collection of the same kind as `coll` (sorted collections stay
