@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 639 cases in
-  the A–E matrix and 518 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 647 cases in
+  the A–E matrix and 531 active implemented behaviors (previously 528 and 385).
   Layout, feature copy, translations and the version note are unchanged.
 
 - Add mandatory Rust, Clojure, and C code-quality rules for every AI agent under
@@ -37,6 +37,12 @@ tags.
   new paths. Compiler specifications remain in `specs/`.
 
 ### Fixed
+
+- Accept `defn`/`defn-` with an attribute map after the name or docstring, and a
+  trailing attribute map after multi-arity bodies, as top-level definitions (issue
+  #273). They were rejected with `def/defn só é permitido no nível de topo`, which
+  left the names unresolved; in the pinned Pedestal corpus this removes the 18-source
+  root cause and its cascades (54 → 47 language gaps).
 
 - `compare` ordered unequal vectors by memory address (issue #225); vectors now
   compare as on the JVM, shorter first and then element by element, which also fixes
@@ -66,6 +72,52 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Accept `dissoc` with any number of keys and `concat` with any number of collections
+  in compiled code (issue #274). `(dissoc m k1 k2 ...)` expands to nested one-key
+  calls, so single-key code is unchanged; `concat` copies its last collection into a
+  list first, which also fixes `(concat '(1 2) [3 4])` returning `(1 2)`: native
+  `cons` onto a vector drops it (#287). The generated `concat-invalid-arity` case,
+  which asserted that `(concat)` is an arity error, is removed: on the JVM `(concat)`
+  returns `()`, now covered by the new variadic case.
+
+- Expand the `comment` macro to nil in compiled code without analyzing its body
+  (issue #276); it was unresolved in 10 pinned Pedestal sources. Two Exercism
+  exemplars (`international-calling-connoisseur`, `elyses-destructured-enchantments`)
+  that only failed on their trailing `comment` form now pass and are promoted from
+  xfail to active.
+
+- Inventory every gap of the pinned Pedestal corpus (issue #263): the audit parses
+  every error of each source's full diagnostic, records the construct as written at
+  its span, classifies it as `language`, `host`, `regex`, `async` or `external`,
+  stores per-source gaps and a per-class inventory in the baseline, and compares
+  gaps in `--check`; `summary` prints the inventory. The roadmap now defines the
+  step-4 exit criterion (no `language` gap) and maps the 54 language gaps to issues.
+
+- Expand the `assert` macro in compiled code (issue #270): a truthy test returns nil;
+  otherwise it throws a catchable `ex-info` (`:kind :assertion-error`) whose message
+  matches the JVM's `Assert failed: <message>\n<form>`, with the form printed at
+  build time. Assertions are always enabled. The pinned corpus used it in 18 sources.
+
+- Resolve functions and vars referred with `:refer [...]`, `:refer :all` and `:use`
+  (with or without `:only`) in compiled code (issue #244), after the namespace's own
+  definitions and before `clojure.core`; `:use` now also loads its targets. A referred
+  name the target does not define reports E0101 naming that namespace. Previously
+  only build-time macros honored `:refer`; the 36 `csi` diagnostics of the pinned
+  corpus disappear.
+
+- Provide a compiler-owned native `clojure.walk` (issue #262) with `walk`,
+  `postwalk`, `prewalk`, `postwalk-replace`, `prewalk-replace` and `stringify-keys`
+  over maps, vectors, lists and seqs. Sets and records are leaves and walked maps
+  are rebuilt as hash maps (native code has no `set?`/`record?` yet);
+  `keywordize-keys` waits for `keyword` (#229). Three pending inventory cases become
+  active and one is added; the two audited sources that stopped at `clojure.walk`
+  reach later gaps.
+
+- Provide `some?`, `subvec` and `map-indexed` in the compiled core (issue #261).
+  `subvec` copies its range into a new vector (the JVM shares structure) and throws
+  an `ex-info` with `:kind :index-out-of-bounds` for invalid bounds; `map-indexed`
+  is eager like the native `map`. Each was missing in 18–19 pinned Pedestal sources.
 
 - Provide `*ns*`, `ns-name` and `dissoc` to build-time user macros (issue #256).
   While a macro expands, `*ns*` names the namespace being compiled, as on the JVM,

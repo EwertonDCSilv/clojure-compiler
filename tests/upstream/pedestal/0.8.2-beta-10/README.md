@@ -57,15 +57,26 @@ since #245, and syntax-quote type hints expand since #246. The 40 build gaps are
 Java interop `(StringBuilder.)` (19, in the four
 `clj-commons.*` sources and the Pedestal sources that reach them), the external
 `clojure.core.async.impl.protocols` (13), the external `cognitect.transit` (4),
-`clojure.walk` (2), `clojure.core.async` (1) and unresolved `re-matches` (1). No
-source stops in the build-time macro interpreter since #256. These are first observed gaps,
+`io.pedestal.internal/*suppress?*`, whose build-time configuration
+(`System/getProperty`, `System/getenv`, resources) the macro interpreter cannot read
+(2), `clojure.core.async` (1) and unresolved `re-matches` (1). These are first observed gaps,
 not successful compilation or server execution. Crashes/timeouts fail the tool.
 Investigate changed outcomes before reviewing a baseline update. The audit does not
 load dependencies from JARs or execute the upstream server.
 
+Each build step also records `gaps`: every error of the full diagnostic, with the
+construct as written at its span and a class (`language`, `host`, `regex`, `async`,
+`external`); `inventory` counts the sources per subject and class, and `--check`
+compares gaps too. Print the inventory with:
+
+```bash
+python3 scripts/pedestal-upstream-audit.py summary
+```
+
 Reachable namespaces not pinned are classified in `boundaries`: `native-stdlib`
 when embedded (`clojure.edn`, `clojure.string`, `clojure.java.io`, `clojure.set`,
-`clojure.pprint`: 5), `platform` for other `org.clojure/clojure` namespaces (3), and `external` for third-party artifacts
+`clojure.pprint`, `clojure.walk`: 6), `platform` for other `org.clojure/clojure`
+namespaces (2), and `external` for third-party artifacts
 (30: Ring, core.async, transit). Native `resource` deliberately
 rejects lookup; module availability does not imply JVM classloader compatibility.
 Third-party sources retain their own licenses and are not redistributed here.

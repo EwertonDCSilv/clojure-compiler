@@ -21,12 +21,12 @@ entra hoje em `clojure-native build` do alvo de compatibilidade.
 | --- | --- |
 | Controle | `if`, `do`, `let`, `loop`, `recur`, `fn`, `defn`, `throw`, `try`/`catch`/`finally`; sequential and associative destructuring in `let`/`loop`/`fn`/`defn` (issues #210/#211) |
 | Aritmética | `+`, `-`, `*`, `quot`, `mod`, `inc`, `dec` |
-| Comparação/predicados | `=`, `<`, `<=`, `>`, `>=`, `not`, `not=` (#257), `nil?`, `empty?`, `symbol?` |
-| Sequências | `cons`, `first`, `rest`, `count`, `list`; `seq`, `seq?`, `sequential?`, `vec`, `sort`, `sort-by`, `list*`, `flatten`, `interpose`, `partition`, `juxt`, `fnil`, `partial` (#225) |
+| Comparação/predicados | `=`, `<`, `<=`, `>`, `>=`, `not`, `not=` (#257), `some?` (#261), `nil?`, `empty?`, `symbol?` |
+| Sequências | `cons`, `first`, `rest`, `count`, `list`; `seq`, `seq?`, `sequential?`, `vec`, `sort`, `sort-by`, `list*`, `flatten`, `interpose`, `partition`, `juxt`, `fnil`, `partial` (#225); `subvec`, `map-indexed` (#261) |
 | Coleções | `get` (arities 2 and 3 with not-found, issue #211), `get-in`, `assoc-in`, `update`, `update-in`, `merge`, `select-keys`, `zipmap`, `reduce-kv`, `group-by` (#224), `nth`, `assoc`, `dissoc`, `contains?`, `keys`, `vals`, `conj`, `transient`, `persistent!`, `conj!`, `assoc!`, `dissoc!` |
 | Strings/IO | `str`, `print`, `println`; `symbol`, `name`, `namespace` (#214) |
 | Funções | closures, aridades múltiplas/variádicas e `apply` |
-| Macros conhecidas | `when`, `when-not`, `if-not`, `cond`, `and`, `or`, `->`, `->>`, `when-let`, `if-let`, `when-some`, `if-some`, `cond->`, `cond->>`, `some->`, `some->>`, `condp`, `declare` (#226); user `defmacro` in the same namespace (#212) and across required namespaces (#213) |
+| Macros conhecidas | `when`, `when-not`, `if-not`, `cond`, `and`, `or`, `->`, `->>`, `when-let`, `if-let`, `when-some`, `if-some`, `cond->`, `cond->>`, `some->`, `some->>`, `condp`, `declare` (#226), `assert` (#270), `comment` (#276); user `defmacro` in the same namespace (#212) and across required namespaces (#213) |
 | Tipos/dispatch | `defrecord`, `defprotocol`, `extend-type`, `extend-protocol`, `defmulti`, `defmethod` |
 
 Isso não implica todas as aridades e coerções de Clojure/JVM. O contrato exato é dado
@@ -62,7 +62,7 @@ boundaries and errors; they do not imply complete JVM API parity.
 | `clojure.java.io` | native `as-file` path strings and UTF-8/truncating `writer` over `cljn.io`; existing writers retain identity; options and both `resource` arities explicitly throw `:unsupported` (#232); no Java objects/classpath | active (6) |
 | `clojure.set` | compiler-owned subset (#231): `union`, `intersection`, `difference`, `subset?`, `superset?`, `map-invert`; results of `intersection`/`difference` are unsorted | active (6) |
 | `clojure.pprint` | compiler-owned subset (#243): `pprint` (optional writer), `simple-dispatch`, `write` with `:stream`/`:dispatch`; single-line `pr` output, top-level dispatch only, `:length`/`:level` ignored | active (6) |
-| `clojure.walk` | ainda não carregável | pending |
+| `clojure.walk` | compiler-owned subset (#262): `walk`, `postwalk`, `prewalk`, `postwalk-replace`, `prewalk-replace`, `stringify-keys` over maps, vectors, lists and seqs; sets and records are leaves; `keywordize-keys` waits for `keyword` (#229) | active (4) / pending (`macroexpand-all`) |
 | `clojure.edn` | bundled native `read` / `read-string` subset | active and remaining gaps |
 | `cljn.io` / `cljn.process` | bundled native I/O and process-context slices | active and remaining gaps |
 | `cljn.http.*` / `cljn.pedestal.*` | bundled native HTTP, routing and synchronous service | active and planned expansion |

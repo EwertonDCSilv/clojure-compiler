@@ -46,6 +46,8 @@ pub(crate) struct Analyzer<'a> {
     pub(crate) globals: &'a HashMap<String, u32>,
     /// Per-namespace alias -> target-namespace, for qualified references.
     pub(crate) aliases: &'a HashMap<String, HashMap<String, String>>,
+    /// Per-namespace names referred with `:refer`/`:use` (issue #244).
+    pub(crate) refers: &'a HashMap<String, crate::refers::NamespaceRefers>,
     /// Namespace of the current top-level form; drives `def`/`defn` mangling.
     pub(crate) cur_ns: String,
     pub(crate) frames: Vec<Frame>,
@@ -231,13 +233,12 @@ impl<'a> Analyzer<'a> {
                 span,
             ));
         }
-        Err(
-            Diagnostic::error("E0101", format!("símbolo não resolvido: {name}"))
-                .with_span(span)
-                .with_help(
-                    "locais, capturas, funções de topo (como valor) e primitivas (em chamada)",
-                ),
+        Err(Diagnostic::error(
+            "E0101",
+            self.unresolved_message("símbolo não resolvido", name),
         )
+        .with_span(span)
+        .with_help("locais, capturas, funções de topo (como valor) e primitivas (em chamada)"))
     }
 
     pub(crate) fn analyze_list(
@@ -385,6 +386,9 @@ impl<'a> Analyzer<'a> {
         if self.sigs.contains_key(name) {
             return Some(name.to_string());
         }
+        if let Some(sym) = self.referred(name) {
+            return Some(sym);
+        }
         let core = mangle("clojure.core", name);
         if self.globals.contains_key(&core) || self.sigs.contains_key(&core) {
             return Some(core);
@@ -444,11 +448,12 @@ impl<'a> Analyzer<'a> {
                 });
             }
         }
-        Err(
-            Diagnostic::error("E0101", format!("função não resolvida: {name}"))
-                .with_span(span)
-                .with_help("defina-a com defn, use uma primitiva, um local ou um fn"),
+        Err(Diagnostic::error(
+            "E0101",
+            self.unresolved_message("função não resolvida", name),
         )
+        .with_span(span)
+        .with_help("defina-a com defn, use uma primitiva, um local ou um fn"))
     }
 
     pub(crate) fn analyze_seq(&mut self, forms: &[SForm]) -> Result<Vec<Ast>, Diagnostic> {

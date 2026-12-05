@@ -1,0 +1,12 @@
+id = "c.clojure_walk.replace_stringify"
+level = "C"
+area = "stdlib/clojure-walk"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "The compiler-owned clojure.walk namespace walks maps, vectors, lists and seqs; sets and records are leaves natively."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/262"
+namespace = "clojure.walk"

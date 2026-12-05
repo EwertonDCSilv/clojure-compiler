@@ -1,0 +1,6 @@
+nil nil
+Assert failed: (= 1 2)
+Assert failed: must be set
+nil
+Assert failed: got -1
+(pos? -1)

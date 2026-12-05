@@ -1,0 +1,11 @@
+id = "b.namespaces.refer_functions"
+level = "B"
+area = "semantics/namespaces"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Functions and vars referred with :refer [...], :refer :all and :use :only resolve unqualified after the namespace's own definitions, as on the JVM."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/244"

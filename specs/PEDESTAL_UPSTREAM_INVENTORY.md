@@ -2,7 +2,7 @@
 
 Tracking: [#198](https://github.com/EwertonDCSilv/clojure-compiler/issues/198),
 [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
-Native audit: issue #256 on base `57310c2`, 2026-12-04; the baseline records the compiler hash.
+Native audit: issue #274 on base `2eee14d`, 2026-12-04; the baseline records the compiler hash.
 
 ## Locked scope
 
@@ -58,9 +58,15 @@ All six entries pass reading. All 44 pinned sources, including the four
 (#246, #247, #256), the first
 gaps are Java interop `(StringBuilder.)` (19), the external
 `clojure.core.async.impl.protocols` (13), the external `cognitect.transit` (4),
-`clojure.walk` (2), `clojure.core.async` (1), and `re-matches` (1). Since #247 and
-#256 no source stops in the build-time macro interpreter. The namespace bridge does not implement resource/classloader
+`io.pedestal.internal/*suppress?*`, whose build-time configuration the macro
+interpreter cannot read (2, #268; `clojure.walk` is native since #262),
+`clojure.core.async` (1), and `re-matches` (1). The namespace bridge does not implement resource/classloader
 lookup; later source and JVM boundaries remain visible.
+
+Behind those first gaps, the baseline's gap inventory (#263) classifies every error
+of every source: 47 `language` (after #273), 39 `host`, 4 `regex`, 2 `async` and 1 `external`
+subjects. `python3 scripts/pedestal-upstream-audit.py summary` prints it; the
+roadmap maps each language gap to its issue and defines the step-4 exit criterion.
 
 ## Dependency boundaries after the reader
 

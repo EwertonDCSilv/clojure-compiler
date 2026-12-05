@@ -79,3 +79,26 @@ fn declare_is_nil_and_malformed_calls_stay_unexpanded() {
         assert_eq!(expanded(source), None, "{source}");
     }
 }
+
+#[test]
+fn assert_returns_nil_or_throws_the_jvm_message() {
+    assert_eq!(
+        expanded("(assert (= a 1))").unwrap(),
+        "(if (= a 1) nil (throw (ex-info (str \"Assert failed: \" \"(= a 1)\") {:kind :assertion-error})))"
+    );
+    assert_eq!(
+        expanded("(assert ok \"msg\")").unwrap(),
+        "(if ok nil (throw (ex-info (str \"Assert failed: \" \"msg\" \"\\n\" \"ok\") {:kind :assertion-error})))"
+    );
+    assert_eq!(expanded("(assert)"), None);
+    assert_eq!(expanded("(assert a b c)"), None);
+}
+
+#[test]
+fn comment_discards_its_body() {
+    assert_eq!(
+        expanded("(comment (undefined 1) (def x 2))").unwrap(),
+        "nil"
+    );
+    assert_eq!(expanded("(comment)").unwrap(), "nil");
+}

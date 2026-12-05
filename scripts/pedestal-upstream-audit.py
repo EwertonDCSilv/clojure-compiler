@@ -27,6 +27,7 @@ NATIVE_STDLIB = {
     "clojure.java.io",
     "clojure.set",
     "clojure.pprint",
+    "clojure.walk",
 }
 
 
@@ -220,7 +221,105 @@ def boundaries(lock):
     return result
 
 
-def measure(compiler, phase, source, output, source_root=None):
+# Gap classes, in reporting order. `language` gaps belong to plan step 4; the others
+# are platform boundaries owned by later steps: basic JDK classes (#248), the native
+# regex engine (#264), core.async (step 8) and third-party namespaces (providers).
+GAP_CLASSES = ("language", "host", "regex", "async", "external")
+REGEX_FUNCTIONS = {"re-pattern", "re-matches", "re-find", "re-seq", "re-groups", "re-matcher"}
+UNRESOLVED_PREFIXES = ("função não resolvida: ", "símbolo não resolvido: ",
+                       "referência qualificada não resolvida: ")
+UNKNOWN_TYPE_PREFIX = "tipo desconhecido em extend-type: "
+ERROR_BLOCK = re.compile(
+    r"error\[(E\d{4})\]: ([^\n]*)\n(?:[ \t]*--> [^\n]*:(\d+):(\d+)\n\d+ \| ([^\n]*)\n)?")
+MISSING_NAMESPACE = re.compile(r"namespace não encontrado no source-path: (\S+)")
+
+
+def span_token(text, column):
+    """The symbol starting at 1-based `column` of a source line, skipping one `(`."""
+    match = re.match(r"\(?\s*([^\s()\[\]{}\"]+)", text[column - 1:]) if column else None
+    return match.group(1) if match else None
+
+
+def gap_subject(message, token):
+    """The construct a diagnostic is about: the unresolved name, qualified as written
+    at the span (for example `Math/floorDiv`), an unknown `extend-type` type, or the
+    message itself."""
+    if message.startswith(UNKNOWN_TYPE_PREFIX):
+        return message[len(UNKNOWN_TYPE_PREFIX):]
+    for prefix in UNRESOLVED_PREFIXES:
+        if message.startswith(prefix):
+            name = message[len(prefix):].split(" (", 1)[0]
+            if token and token != name and token.endswith("/" + name):
+                return token
+            return name
+    return message
+
+
+def is_host_subject(subject):
+    """Whether a symbol names Java interop: `.`, `..`, `.method`, `Class.`,
+    `Class/member` or `Class`."""
+    if " " in subject:
+        return False
+    if subject.startswith(".") or subject.endswith("."):
+        return True
+    head = subject.split("/", 1)[0]
+    last = head.rsplit(".", 1)[-1]
+    return bool(last) and last[0].isupper()
+
+
+def classify_gap(message, subject, boundaries):
+    """Classify one gap as language, host, regex, async or external."""
+    if message.startswith("namespace não encontrado"):
+        if subject.startswith("clojure.core.async"):
+            return "async"
+        return "external" if boundaries.get(subject) == "external" else "language"
+    # `clojure.string/split` (under any alias) takes a regex on the JVM.
+    if "regex" in message or subject in REGEX_FUNCTIONS or subject.endswith("/split"):
+        return "regex"
+    return "host" if is_host_subject(subject) else "language"
+
+
+def diagnostic_gaps(diagnostic, boundaries):
+    """Every error of a full compiler diagnostic as `{code, class, subject, count}`,
+    one entry per distinct construct, sorted by code, class and subject."""
+    counts = {}
+    for code, message, _line, column, text in ERROR_BLOCK.findall(diagnostic):
+        token = span_token(text, int(column)) if column else None
+        subject = gap_subject(message.strip(), token)
+        key = (code, classify_gap(message, subject, boundaries), subject)
+        counts[key] = counts.get(key, 0) + 1
+    for namespace in MISSING_NAMESPACE.findall(diagnostic):
+        message = "namespace não encontrado no source-path: " + namespace
+        key = (None, classify_gap(message, namespace, boundaries), namespace)
+        counts[key] = counts.get(key, 0) + 1
+    ordered = sorted(counts.items(), key=lambda item: (item[0][0] or "", item[0][1], item[0][2]))
+    return [{"code": code, "class": gap_class, "subject": subject, "count": count}
+            for (code, gap_class, subject), count in ordered]
+
+
+def gap_inventory(observations):
+    """Per gap class, the number of pinned sources whose last step reports each subject."""
+    inventory = {gap_class: {} for gap_class in GAP_CLASSES}
+    for observation in observations:
+        subjects = {(gap["class"], gap["subject"]) for gap in observation["steps"][-1].get("gaps", [])}
+        for gap_class, subject in subjects:
+            inventory[gap_class][subject] = inventory[gap_class].get(subject, 0) + 1
+    return {gap_class: dict(sorted(subjects.items(), key=lambda item: (-item[1], item[0])))
+            for gap_class, subjects in inventory.items()}
+
+
+def summary_markdown(inventory):
+    """A readable gap inventory: one table per class, language gaps first."""
+    lines = ["# Pedestal corpus gap inventory", ""]
+    for gap_class in GAP_CLASSES:
+        subjects = dict(sorted(inventory.get(gap_class, {}).items(), key=lambda item: (-item[1], item[0])))
+        lines += [f"## {gap_class} ({len(subjects)})", "", "| Subject | Sources |", "| --- | ---: |"]
+        lines += [f"| `{subject}` | {count} |" for subject, count in subjects.items()]
+        lines.append("")
+    return "\n".join(lines)
+
+
+def measure(compiler, phase, source, output, source_root=None, boundaries=None):
     """Record diagnostics; tool crashes/timeouts cannot masquerade as language gaps."""
     command = [str(compiler), phase, str(source)]
     if phase == "build":
@@ -239,30 +338,33 @@ def measure(compiler, phase, source, output, source_root=None):
     code = re.search(r"\bE\d{4}\b", diagnostic)
     return {"phase": phase, "status": "pass" if result.returncode == 0 else "gap",
             "exit_code": result.returncode, "code": code.group() if code else None,
-            "diagnostic": diagnostic[:2048]}
+            "diagnostic": diagnostic[:2048], "gaps": diagnostic_gaps(diagnostic, boundaries or {})}
 
 
 def audit(lock_path, compiler):
     lock = verify(lock_path)
+    edges = boundaries(lock)
     observations = []
     with tempfile.TemporaryDirectory(prefix="cljn-pedestal-audit-") as temporary:
         for entry in lock["entries"]:
             source = lock_path.parent / entry["path"]
-            steps = [measure(compiler, "read", source, Path(temporary) / "app")]
+            steps = [measure(compiler, "read", source, Path(temporary) / "app", boundaries=edges)]
             if steps[0]["status"] == "pass":
-                steps.append(measure(compiler, "build", source, Path(temporary) / "app", lock_path.parent))
+                steps.append(measure(compiler, "build", source, Path(temporary) / "app",
+                                     lock_path.parent, edges))
             observations.append({"namespace": entry["namespace"], "role": entry["role"],
                                  "source_sha256": digest(source.read_bytes()), "steps": steps})
     return {"compiler_sha256": digest(compiler.read_bytes()),
             "source_commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
             "scope": "unchanged pinned sources built with the corpus as source root; no JAR loading or execution",
-            "boundaries": boundaries(lock),
+            "boundaries": edges,
+            "inventory": gap_inventory(observations),
             "observations": observations}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["check", "pin", "pin-sources", "audit"])
+    parser.add_argument("command", choices=["check", "pin", "pin-sources", "audit", "summary"])
     parser.add_argument("--lock", type=Path, default=CORPUS / "manifest.json")
     parser.add_argument("--m2", type=Path)
     parser.add_argument("--basis", type=Path)
@@ -270,6 +372,10 @@ def main():
     parser.add_argument("--output", type=Path, default=ROOT / "target/pedestal-upstream/report.json")
     parser.add_argument("--check", action="store_true", help="compare observed phase/status/code with the pinned baseline")
     args = parser.parse_args()
+    if args.command == "summary":
+        baseline = json.loads((args.lock.parent / "native-baseline.json").read_text())
+        print(summary_markdown(baseline["inventory"]))
+        return
     if args.command == "pin":
         if not args.basis or not args.m2:
             parser.error("pin requires --basis and --m2 (an existing cache)")
@@ -285,7 +391,9 @@ def main():
         if args.check:
             baseline = json.loads((args.lock.parent / "native-baseline.json").read_text())
             def outcomes(value):
-                return [(o["namespace"], [(s["phase"], s["status"], s["code"], s["diagnostic"]) for s in o["steps"]]) for o in value["observations"]]
+                return [(o["namespace"], [(s["phase"], s["status"], s["code"], s["diagnostic"],
+                                           json.dumps(s.get("gaps"), sort_keys=True)) for s in o["steps"]])
+                        for o in value["observations"]]
             if outcomes(report) != outcomes(baseline) or report["boundaries"] != baseline.get("boundaries"):
                 raise ValueError("native audit changed: review support/diagnostics before updating the baseline")
         args.output.parent.mkdir(parents=True, exist_ok=True)

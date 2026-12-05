@@ -1,19 +1,27 @@
 //! Binding-conditional, conditional-threading and `condp` macros (issue #226).
 //!
 //! Core-macro expansion calls [`expand`] for `when-let`, `if-let`, `when-some`,
-//! `if-some`, `cond->`, `cond->>`, `some->`, `some->>`, `condp` and `declare`.
+//! `if-some`, `cond->`, `cond->>`, `some->`, `some->>`, `condp`, `declare`,
+//! `comment` and `assert`.
 //! Each expansion follows the Clojure 1.12.5 macro: the tested or threaded value
 //! is bound once to a generated local, and binding forms go through an inner
-//! `let`, so destructuring works. `declare` expands to `nil`, because the native
+//! `let`, so destructuring works. `declare` and `comment` expand to `nil` (the
+//! body of `comment` is never analyzed); `declare` can, because the native
 //! analyzer already resolves top-level names declared later in the namespace.
 //!
 //! A malformed call returns `None` and stays unexpanded; the analyzer then reports
 //! it as an unresolved call. `condp` without a matching clause or default throws
 //! `(ex-info "No matching clause: <value>" {})`, mirroring the JVM message.
+//!
+//! `assert` (issue #270) returns nil for a truthy test and otherwise throws
+//! `(ex-info "Assert failed: <message>\n<form>" {:kind :assertion-error})` with the
+//! JVM's message text; the printed form is computed at build time, since native
+//! code has no `pr-str`. Assertions are always enabled (no `*assert*`), and the
+//! thrown value is an `ex-info` rather than `java.lang.AssertionError`.
 
 use crate::destructure::Gensym;
 use clojure_span::{Span, Spanned};
-use clojure_syntax::{Form, SForm};
+use clojure_syntax::{Form, Name, SForm};
 
 /// Expands one supported macro call, or returns `None`.
 pub(crate) fn expand(
@@ -33,7 +41,9 @@ pub(crate) fn expand(
         "some->" => b.some_thread(args, "->"),
         "some->>" => b.some_thread(args, "->>"),
         "condp" => b.condp(args),
-        "declare" => Some(b.nil()),
+        // `comment` discards its body unanalyzed (issue #276).
+        "declare" | "comment" => Some(b.nil()),
+        "assert" => b.assert(args),
         _ => None,
     }
 }
@@ -149,6 +159,33 @@ impl Builder<'_, '_> {
                 Some(self.list(vec![self.sym("if"), check, result.clone(), otherwise]))
             }
         }
+    }
+
+    /// `(assert x)` / `(assert x message)`: `(if x nil (throw (ex-info text data)))`,
+    /// where `text` is `"Assert failed: " message "\n" <printed x>` as on the JVM.
+    fn assert(&mut self, args: &[SForm]) -> Option<SForm> {
+        let (test, message) = match args {
+            [test] => (test, None),
+            [test, message] => (test, Some(message)),
+            _ => return None,
+        };
+        let mut text = vec![self.sym("str"), self.string("Assert failed: ")];
+        if let Some(message) = message {
+            text.extend([message.clone(), self.string("\n")]);
+        }
+        text.push(self.string(&test.node.to_string()));
+        let kind = |name: &str| Spanned::new(Form::Keyword(Name::simple(name)), self.span);
+        let data = Spanned::new(
+            Form::Map(vec![(kind("kind"), kind("assertion-error"))]),
+            self.span,
+        );
+        let info = self.list(vec![self.sym("ex-info"), self.list(text), data]);
+        let fail = self.list(vec![self.sym("throw"), info]);
+        Some(self.list(vec![self.sym("if"), test.clone(), self.nil(), fail]))
+    }
+
+    fn string(&self, text: &str) -> SForm {
+        Spanned::new(Form::Str(text.into()), self.span)
     }
 
     /// `(throw (ex-info (str "No matching clause: " expr) {}))`.

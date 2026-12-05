@@ -41,6 +41,8 @@ pub(crate) fn analyze_expanded(forms: &[SForm]) -> Result<Program, Diagnostics> 
     let mut globals: HashMap<String, u32> = HashMap::new();
     // Per-namespace alias -> target-namespace, for qualified reference resolution.
     let mut aliases: HashMap<String, HashMap<String, String>> = HashMap::new();
+    // Per-namespace `:refer`/`:use` names, for unqualified resolution (#244).
+    let mut refers: HashMap<String, crate::refers::NamespaceRefers> = HashMap::new();
     // Current namespace while walking forms; `def`/`defn` names are mangled by it.
     let mut cur_ns = String::from("user");
     let mut next_mid: i64 = 1;
@@ -50,6 +52,7 @@ pub(crate) fn analyze_expanded(forms: &[SForm]) -> Result<Program, Diagnostics> 
             for (alias, target) in form_aliases(f) {
                 entry.insert(alias, target);
             }
+            refers.insert(ns.clone(), crate::refers::form_refers(f));
             cur_ns = ns;
             continue;
         }
@@ -94,6 +97,7 @@ pub(crate) fn analyze_expanded(forms: &[SForm]) -> Result<Program, Diagnostics> 
         records: &records,
         globals: &globals,
         aliases: &aliases,
+        refers: &refers,
         cur_ns: String::from("user"),
         frames: Vec::new(),
         functions: Vec::new(),
@@ -315,10 +319,23 @@ pub(crate) fn match_defn(f: &SForm) -> Option<(String, Vec<MethodDecl>)> {
         Some(Form::Symbol(nm)) if nm.ns.is_none() => nm.name.clone(),
         _ => return None,
     };
-    // Docstrings affect documentation, not the compiled method body.
+    // Docstrings and attribute maps affect documentation and metadata, not the
+    // compiled methods: skip `doc? attr-map?` and a trailing multi-arity attr-map.
     let mut rest = &items[2..];
     if rest.len() > 1 && matches!(rest[0].node.strip_meta(), Form::Str(_)) {
         rest = &rest[1..];
+    }
+    if rest.len() > 1 && matches!(rest[0].node.strip_meta(), Form::Map(_)) {
+        rest = &rest[1..];
+    }
+    // Only multi-arity forms (methods as lists) take a trailing attribute map; a
+    // single-arity body may legitimately end with a map literal.
+    let multi_arity = matches!(
+        rest.first().map(|f| f.node.strip_meta()),
+        Some(Form::List(_))
+    );
+    if multi_arity && matches!(rest.last().map(|f| f.node.strip_meta()), Some(Form::Map(_))) {
+        rest = &rest[..rest.len() - 1];
     }
     let methods = parse_methods(rest)?;
     Some((name, methods))

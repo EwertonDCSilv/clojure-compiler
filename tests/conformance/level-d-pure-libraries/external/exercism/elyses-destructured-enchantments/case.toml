@@ -1,11 +1,11 @@
 id = "d.external.exercism.elyses_destructured_enchantments"
 level = "D"
 area = "pure-libraries/exercism"
-status = "xfail"
+status = "active"
 class = "official"
 target = "build-run"
 oracle = "equal"
 timeout_ms = 10000
 gc_stress = false
-reason = "Sequential parameter destructuring compiles since issue 210; clojure.core list*, vec and flatten are unavailable."
+reason = "The official exemplar builds and matches its observable JVM behavior; its trailing comment form expands to nil since issue 276."
 tracking = "specs/COMPATIBILITY_SPEC.md"

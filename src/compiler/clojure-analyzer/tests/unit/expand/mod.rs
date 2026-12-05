@@ -200,3 +200,13 @@ fn map_patterns_expand_in_let_and_fn_parameters() {
         "(defn f [__cljn_p_1] (let* [__cljn_map_2 __cljn_p_1 r (get __cljn_map_2 :r)] r))"
     );
 }
+
+#[test]
+fn dissoc_with_several_keys_nests_one_key_calls() {
+    assert_eq!(
+        expanded("(dissoc m :a :b :c)"),
+        "(dissoc (dissoc (dissoc m :a) :b) :c)"
+    );
+    assert_eq!(expanded("(dissoc m :a)"), "(dissoc m :a)");
+    assert_eq!(expanded("(dissoc m)"), "m");
+}

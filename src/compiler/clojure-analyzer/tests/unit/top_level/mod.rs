@@ -38,3 +38,28 @@ fn parse_params_rejects_anything_but_one_name_after_the_rest_marker() {
         assert_eq!(params(source), None, "source: {source}");
     }
 }
+
+fn defn_arities(source: &str) -> Option<Vec<usize>> {
+    let form = clojure_reader::read_all(0, source)
+        .expect("reader")
+        .remove(0);
+    match_defn(&form).map(|(_, methods)| methods.iter().map(|m| m.0.len()).collect())
+}
+
+#[test]
+fn match_defn_skips_docstring_and_attribute_maps() {
+    assert_eq!(
+        defn_arities("(defn f \"doc\" {:added \"1\"} [x] x)"),
+        Some(vec![1])
+    );
+    assert_eq!(
+        defn_arities("(defn f {:added \"1\"} [x y] x)"),
+        Some(vec![2])
+    );
+    assert_eq!(
+        defn_arities("(defn f \"doc\" ([x] x) ([x y] y) {:added \"2\"})"),
+        Some(vec![1, 2])
+    );
+    // A single-arity body ending in a map literal keeps its body.
+    assert_eq!(defn_arities("(defn f [x] {:a x})"), Some(vec![1]));
+}
