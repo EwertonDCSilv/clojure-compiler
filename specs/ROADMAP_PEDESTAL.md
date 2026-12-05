@@ -41,10 +41,10 @@ every error of every source from the full, untruncated diagnostic. Its limit: a
 source stopped by a missing external namespace is not analyzed further, so its
 hidden gaps appear only once that namespace exists.
 
-Current slice: step 5 starts with the JDK classes of ADR-0021 (accepted
-2026-12-05); #317 and the epic #8 language slices are on master (676 cases: 564
-active, 33 expected failures, 79 pending). Remaining language gaps are fixed only
-when a step-5 slice needs them.
+Current slice: #322 (UTF-16 string units over WTF-8, ADR-0021 slice 0) on
+`feature/322-utf16-string-units`, stacked on the ADR acceptance (PR #328),
+2026-12-05; 677 cases: 565 active, 33 expected failures, 79 pending. Remaining
+language gaps are fixed only when a step-5 slice needs them.
 
 Next slices, in order:
 
@@ -905,6 +905,17 @@ pinned native-source namespaces call (34 of them are absent natively):
   wrapper, so `(defmulti describe :kind)` works: the xfail
   `b.multimethods.keyword_dispatch_function` is promoted (now with GC stress), and
   the unexpected pass `d.external.exercism.card_games` (`(some #{n} l)`) too.
+
+## UTF-16 string units (#322, ADR-0021 slice 0)
+
+- One index unit everywhere, the UTF-16 code unit, over WTF-8 strings: `95_strings.c`
+  locates units (`str_unit_offset` reports the low half of a 4-byte character),
+  reads surrogate halves, and `cljn_str_from`/`cljn_str_concat` join adjacent
+  halves (`str_join_surrogates`); stdout, stderr and file writers print an unpaired
+  half as `?`.
+- Red: `(count "a😀b")` was 3 (JVM 4); a level-C case (GC stress) matches the JVM
+  byte for byte, and C unit tests cover locating, seqs, joining and stray bytes.
+- Known difference: `spit` and `bytes` still write an unpaired half's WTF-8 bytes.
 
 ## Tasks to register before their implementation
 

@@ -121,6 +121,15 @@ tags.
 
 ### Added
 
+- String indices count UTF-16 code units everywhere, as on the JVM (issue #322,
+  ADR-0021 §5): `count`, `nth`, `get`, `subs`, `clojure.string/index-of` and string
+  seqs agree with Clojure/JVM 1.12.5 for characters outside the BMP too, which count
+  two units and read as surrogate halves. Strings are stored as WTF-8; building a
+  string joins adjacent surrogate halves, so `(apply str (seq s))` round-trips, and
+  printing an unpaired surrogate writes `?`. This replaces the scalar-value unit of
+  #216; `spit` and `bytes` still write an unpaired surrogate's WTF-8 bytes.
+
+
 - Keywords, symbols, maps (array, hash and sorted), sets and vectors are callable
   as function values (issue #317): `(map :k xs)`, `(filter #{1 2} xs)`,
   `(map m ks)`, `(let [f :k] (f m :nf))` and `apply` behave as on the JVM,

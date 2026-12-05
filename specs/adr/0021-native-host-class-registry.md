@@ -81,7 +81,7 @@ type names to dispatch codes (`key_for` in `clojure-analyzer/src/top_level.rs`).
      `(apply str (seq s))` round-trips and equality and hashing see one
      representation (the WTF-8 concatenation rule). Writing an unpaired surrogate
      to a UTF-8 stream emits `?`, as the JVM's encoder does. Positions convert in
-     O(n) with an ASCII fast path; there is no remaining documented difference.
+     O(n) with an ASCII fast path.
    - `StringBuilder` is a new mutable runtime type whose contents live in a
      GC-managed byte array that is replaced when it grows (rooted across the
      allocation), so no finalizer or malloc ownership is needed. `toString` copies.

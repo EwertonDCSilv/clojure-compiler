@@ -5,12 +5,15 @@
  * Counts and indices passed to helpers are raw machine integers unless stated.
  * GC: generated callers root heap-capable arguments before allocating helpers.
  */
+static size_t str_join_surrogates(char *data, size_t len); /* fwd (95_strings.c, #322) */
 /* Allocate and copy `len` raw UTF-8 bytes into a runtime string. O(len). */
 Value cljn_str_from(const char *p, long len) {
     Str *s = (Str *)obj_alloc(sizeof(Str), T_STR);
     s->len = (size_t)len;
     s->data = (len > 0) ? xalloc((size_t)len) : NULL;
     if (len > 0) memcpy(s->data, p, (size_t)len);
+    /* INVARIANT: no adjacent surrogate halves survive (WTF-8 join, #322). */
+    if (len > 0) s->len = str_join_surrogates(s->data, s->len);
     return (Value)s;
 }
 /* Return the immediate empty-list sentinel; does not allocate. */
@@ -229,9 +232,9 @@ uint32_t cljn_hash(Value v); /* fwd */
 static void hmap_cons_walk(Value node, int mode); /* fwd */
 static Value map_entry_seq(Value coll); /* fwd (map/record entries, #316) */
 static Value cljn_vec_pair(Value k, Value v); /* fwd (50_sorted_collections.c) */
-static int64_t str_chars_before(const Str *s, size_t end); /* fwd (95_strings.c, #216) */
-static Value str_char_at(const Str *s, int64_t index); /* fwd */
-static Value str_char_seq(Value s, int64_t skip); /* fwd */
+static int64_t str_units_before(const Str *s, size_t end); /* fwd (95_strings.c, #322) */
+static Value str_unit_at(const Str *s, int64_t index); /* fwd */
+static Value str_unit_seq(Value s, int64_t skip); /* fwd */
 Value cljn_sorted_dissoc(Value m, Value k); /* fwd (sorted-map) */
 Value cljn_sorted_get(Value m, Value k); /* fwd */
 Value cljn_sorted_contains(Value m, Value k); /* fwd */

@@ -98,7 +98,7 @@ Value cljn_get(Value coll, Value key) {
         case T_TVEC: { PVec *tv = (PVec *)coll; if (IS_FIX(key)) { int64_t i = FIX(key); if (i >= 0 && i < tv->count) return pv_nth(tv, i); } return NIL; }
         case T_TBOX: return cljn_get(((TBox *)coll)->inner, key);
         case T_STR: {
-            Value c = IS_FIX(key) ? str_char_at((Str *)coll, FIX(key)) : MNOTFOUND;
+            Value c = IS_FIX(key) ? str_unit_at((Str *)coll, FIX(key)) : MNOTFOUND;
             return c == MNOTFOUND ? NIL : c;
         }
         default: return NIL;
@@ -114,7 +114,7 @@ Value cljn_contains(Value coll, Value key) {
         case T_VEC: { PVec *v = (PVec *)coll; return b2v(IS_FIX(key) && FIX(key) >= 0 && FIX(key) < v->count); }
         case T_TBOX: return cljn_contains(((TBox *)coll)->inner, key);
         case T_TVEC: { PVec *tv = (PVec *)coll; return b2v(IS_FIX(key) && FIX(key) >= 0 && FIX(key) < tv->count); }
-        case T_STR: return b2v(IS_FIX(key) && str_char_at((Str *)coll, FIX(key)) != MNOTFOUND);
+        case T_STR: return b2v(IS_FIX(key) && str_unit_at((Str *)coll, FIX(key)) != MNOTFOUND);
         default: return FALSEV;
     }
 }
@@ -205,7 +205,7 @@ static Value nth_builtin(Value coll, int64_t i) {
     switch (obj_type(coll)) {
         case T_VEC: { PVec *v = (PVec *)coll; return (i >= 0 && i < v->count) ? pv_nth(v, i) : MNOTFOUND; }
         case T_TVEC: { PVec *tv = (PVec *)coll; return (i >= 0 && i < tv->count) ? pv_nth(tv, i) : MNOTFOUND; }
-        case T_STR: return str_char_at((Str *)coll, i);
+        case T_STR: return str_unit_at((Str *)coll, i);
         case T_CONS: {
             if (i < 0) return MNOTFOUND;
             Value c = coll;

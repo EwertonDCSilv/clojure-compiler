@@ -282,31 +282,50 @@ static int test_exception_unwind_restores_runtime_state(void) {
     return 0;
 }
 
-/* Character indexing over UTF-8 strings (issue #216): "aλé" is 1 + 2 + 2 bytes. */
-static int test_string_character_indices(void) {
-    Value base = cljn_gc_enter(2);
+/* UTF-16 unit indexing over WTF-8 strings (#216, #322): "aλé" is 1 + 2 + 2 bytes and
+ * "a😀b" is 1 + 4 + 1 bytes, the emoji counting two units (D83D DE00). */
+static int test_string_utf16_units(void) {
+    Value base = cljn_gc_enter(3);
     Value text = cljn_str_from("a\xce\xbb\xc3\xa9", 5);
     cljn_gc_set(base, text);
     const Str *s = (const Str *)text;
-    CHECK(str_chars_before(s, s->len) == 3);
-    CHECK(str_chars_before(s, 2) == 2);
-    CHECK(str_char_offset(s, 0) == 0);
-    CHECK(str_char_offset(s, 2) == 3);
-    CHECK(str_char_offset(s, 3) == s->len);
-    CHECK(str_char_offset(s, 4) == s->len + 1);
-    CHECK(str_char_at(s, 1) == MK_CHAR(0x3BB));
-    CHECK(str_char_at(s, 3) == MNOTFOUND);
-    CHECK(str_char_at(s, -1) == MNOTFOUND);
+    int low;
+    CHECK(str_units_before(s, s->len) == 3);
+    CHECK(str_units_before(s, 3) == 2);
+    CHECK(str_unit_offset(s, 2, &low) == 3 && !low);
+    CHECK(str_unit_offset(s, 3, &low) == s->len);
+    CHECK(str_unit_offset(s, 4, &low) == s->len + 1);
+    CHECK(str_unit_at(s, 1) == MK_CHAR(0x3BB));
+    CHECK(str_unit_at(s, 3) == MNOTFOUND);
+    CHECK(str_unit_at(s, -1) == MNOTFOUND);
     Value stray = cljn_str_from("\xa9z", 2);
     cljn_gc_set(base + 1, stray);
-    CHECK(str_chars_before((const Str *)stray, 2) == 1);
-    Value seq = str_char_seq(text, 1);
-    cljn_gc_set(base + 1, seq);
+    CHECK(str_units_before((const Str *)stray, 2) == 1);
+
+    Value astral = cljn_str_from("a\xf0\x9f\x98\x80" "b", 6);
+    cljn_gc_set(base + 1, astral);
+    const Str *e = (const Str *)astral;
+    CHECK(str_units_before(e, e->len) == 4);
+    CHECK(str_unit_offset(e, 2, &low) == 1 && low);
+    CHECK(str_unit_offset(e, 3, &low) == 5 && !low);
+    CHECK(str_unit_at(e, 1) == MK_CHAR(0xD83D));
+    CHECK(str_unit_at(e, 2) == MK_CHAR(0xDE00));
+    Value seq = str_unit_seq(astral, 2);
+    cljn_gc_set(base + 2, seq);
     cljn_gc_force();
-    CHECK(((Cons *)seq)->head == MK_CHAR(0x3BB));
-    CHECK(((Cons *)((Cons *)seq)->tail)->head == MK_CHAR(0xE9));
-    CHECK(((Cons *)((Cons *)seq)->tail)->tail == EMPTY);
-    CHECK(str_char_seq(text, 3) == EMPTY);
+    CHECK(((Cons *)seq)->head == MK_CHAR(0xDE00));
+    CHECK(((Cons *)((Cons *)seq)->tail)->head == MK_CHAR('b'));
+    CHECK(str_unit_seq(astral, 4) == EMPTY);
+
+    char joined[] = "x\xed\xa0\xbd\xed\xb8\x80y\xed\xa0\xbd";
+    CHECK(str_join_surrogates(joined, 11) == 9);
+    CHECK(memcmp(joined, "x\xf0\x9f\x98\x80y\xed\xa0\xbd", 9) == 0);
+    char reversed[] = "\xed\xb8\x80\xed\xa0\xbd";
+    CHECK(str_join_surrogates(reversed, 6) == 6);
+    Value pair = cljn_str_from("\xed\xa0\xbd\xed\xb8\x80", 6);
+    cljn_gc_set(base + 2, pair);
+    Value emoji = cljn_str_from("\xf0\x9f\x98\x80", 4);
+    CHECK(((Str *)pair)->len == 4 && cljn_equal_raw(pair, emoji));
     cljn_gc_leave(base);
     return 0;
 }
@@ -320,7 +339,7 @@ int main(void) {
     CHECK(test_hamt_promotion_update_and_demotion() == 0);
     CHECK(test_sorted_map_llrb_invariants() == 0);
     CHECK(test_exception_unwind_restores_runtime_state() == 0);
-    CHECK(test_string_character_indices() == 0);
+    CHECK(test_string_utf16_units() == 0);
     puts("runtime C unit tests: ok");
     return 0;
 }

@@ -167,6 +167,8 @@ Value cljn_str_concat(Value a, Value b) {
     x=(Str*)a; y=(Str*)b;
     memcpy(s->data,x->data,x->len);
     memcpy(s->data+x->len,y->data,y->len);
+    /* INVARIANT: a high half ending `a` joins a low half starting `b` (#322). */
+    s->len = str_join_surrogates(s->data, total);
     return (Value)s;
 }
 /* Split `s` on the single-byte ASCII separator char `sep` into a vector of

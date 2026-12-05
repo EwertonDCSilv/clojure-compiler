@@ -1830,6 +1830,9 @@ d29e135ac63210eadfe3dd8d28e32a50c3b8eefd1ef0b8adf1a9ee3de3a9b102  level-c-stdlib
 736fb2068438e28d0b952f84928819e19ace93b5679abdc4567964fc606a8248  level-c-stdlib/clojure-core/string-sequences/case.toml
 f6d88c63ce149c70f186d632ce1abb87e975352d5667b3d3808709387942c542  level-c-stdlib/clojure-core/string-sequences/expected.stdout
 45018c9acc53c436ea067b18bbab0fce1401a714aa6f1dcf8be7d48a95204b24  level-c-stdlib/clojure-core/string-sequences/input.clj
+559bf0b8c47523c1e6ed893ed20dd4b56446ede2cb383cb07145a97a157bbae8  level-c-stdlib/clojure-core/string-utf16-units/case.toml
+3f41d664b1bb2915168d2b0e7d2c7183430c1fbef4cb4d1a16cd38ed57992d41  level-c-stdlib/clojure-core/string-utf16-units/expected.stdout
+c35e4e7ef21500d0b4ae69ddb2ddaedc85e55856479d7978e949f368b0e45b6e  level-c-stdlib/clojure-core/string-utf16-units/input.clj
 3041abc13d2db1daee4acaa5f2b47917e1095d28fc6a35a407fe8eeedc77ec0e  level-c-stdlib/clojure-core/subs-keyword/case.toml
 164631444e1cd5a9cf9f1abab212d1f5ae5bf3c419523863b9e784211c3de7c7  level-c-stdlib/clojure-core/subs-keyword/expected.stdout
 7ff92b749f8fe0a16dfb0a0dd36b66e335b80ca9d81dc0223be03de8fef6e732  level-c-stdlib/clojure-core/subs-keyword/input.clj

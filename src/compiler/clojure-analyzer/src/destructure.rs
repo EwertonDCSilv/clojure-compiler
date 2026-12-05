@@ -21,8 +21,8 @@
 //! `:syms` is rejected with E0100. Malformed patterns are left unexpanded; the
 //! analyzer then calls [`binding_error`], [`fn_form_error`], or
 //! [`definition_error`], which rerun the same grammar and report E0110 at the
-//! offending element. Positional patterns over a string bind its characters,
-//! counted as Unicode scalar values (issue #216).
+//! offending element. Positional patterns over a string bind its UTF-16 units
+//! (issues #216, #322).
 
 mod associative;
 mod pattern;
