@@ -1,0 +1,44 @@
+syntax = "proto3";
+
+package native_ui.v2;
+
+enum NodeKind {
+  NODE_UNSPECIFIED = 0;
+  NODE_COLUMN = 1;
+  NODE_ROW = 2;
+  NODE_TEXT = 3;
+  NODE_CARD = 4;
+  NODE_BUTTON = 5;
+  NODE_SPACER = 6;
+  NODE_CENTER = 7;
+}
+
+enum UiAction {
+  ACTION_UNSPECIFIED = 0;
+  ACTION_RELOAD = 1;
+  ACTION_HOME = 2;
+  ACTION_DETAILS = 3;
+}
+
+message UiNode {
+  NodeKind kind = 1;
+  string text = 2;
+  uint32 color_argb = 3;
+  uint32 background_argb = 4;
+  uint32 font_size = 5;
+  uint32 padding = 6;
+  repeated UiNode children = 7;
+  UiAction action = 8;
+  uint32 spacing = 9;
+  uint32 radius = 10;
+}
+
+message UiScreen {
+  string id = 1;
+  uint32 version = 2;
+  string title = 3;
+  UiNode root = 4;
+  uint32 background_argb = 5;
+  uint32 app_bar_argb = 6;
+  uint32 max_width = 7;
+}

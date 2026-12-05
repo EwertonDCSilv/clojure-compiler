@@ -1,0 +1,6 @@
+# Local measurements and payload dumps; the equivalence gate writes its
+# artifacts under target/protobuf-poc instead.
+/results/
+/*.bin
+/ir-stats.json
+/benchmark-optimized.txt

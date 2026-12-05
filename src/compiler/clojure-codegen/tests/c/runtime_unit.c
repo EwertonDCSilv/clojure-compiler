@@ -1,5 +1,8 @@
 #include <stdint.h>
 #include <stdio.h>
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
 
 /*
  * Unidade de tradução única: permite testar invariantes internos estáticos sem
@@ -370,6 +373,23 @@ static int test_listener_queues_more_than_sixteen_handshakes(void) {
     return 0;
 }
 
+/* Collected keywords release their text buffer, like strings and symbols (#223).
+ * Measured through glibc's allocator statistics; other libcs skip the check. */
+static int test_collected_keywords_release_their_text(void) {
+#ifdef __GLIBC__
+    cljn_gc_force();
+    size_t before = mallinfo2().uordblks;
+    for (int i = 0; i < 20000; i++) {
+        (void)cljn_kw("keyword-text-that-must-be-released", 34);
+    }
+    cljn_gc_force();
+    size_t after = mallinfo2().uordblks;
+    /* 20000 leaked buffers would hold at least 680000 bytes. */
+    CHECK(after < before + 65536);
+#endif
+    return 0;
+}
+
 int main(void) {
     CHECK(test_tagged_values_and_truthiness() == 0);
     CHECK(test_shadow_stack_frames() == 0);
@@ -381,6 +401,7 @@ int main(void) {
     CHECK(test_exception_unwind_restores_runtime_state() == 0);
     CHECK(test_string_utf16_units() == 0);
     CHECK(test_listener_queues_more_than_sixteen_handshakes() == 0);
+    CHECK(test_collected_keywords_release_their_text() == 0);
     puts("runtime C unit tests: ok");
     return 0;
 }
