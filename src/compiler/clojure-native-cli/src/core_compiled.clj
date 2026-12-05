@@ -157,6 +157,66 @@
   [f coll]
   (map (fn [pair] (f (nth pair 0) (nth pair 1))) (indexed-pairs coll)))
 
+(defn next
+  "Returns the items of `coll` after the first as a seq, or nil when none remain.
+
+  Unlike `rest`, it never returns an empty seq. Eager like the native seqs."
+  [coll]
+  (seq (rest coll)))
+
+(defn- seq-of
+  "Returns the items of `coll` as a seq; an empty or nil `coll` gives `()`."
+  [coll]
+  (map identity coll))
+
+(defn keep
+  "Returns a seq of the non-nil results of `(f item)` for the items of `coll`.
+
+  Eager (the JVM's is lazy); `false` results are kept. No transducer arity."
+  [f coll]
+  (seq-of (reduce (fn [acc x]
+                    (let [v (f x)]
+                      (if (nil? v) acc (conj acc v))))
+                  []
+                  coll)))
+
+(defn drop-last
+  "Returns a seq of the items of `coll` without the last `n` (default 1). Eager."
+  ([coll] (drop-last 1 coll))
+  ([n coll] (take (- (count coll) n) coll)))
+
+(defn drop-while
+  "Returns a seq of the items of `coll` starting at the first for which `pred` is
+  falsey. Eager (the JVM's is lazy); nil gives `()`."
+  [pred coll]
+  (loop [s (seq coll)]
+    (if (and s (pred (first s)))
+      (recur (next s))
+      (seq-of s))))
+
+(defn distinct
+  "Returns a seq of the items of `coll` without duplicates, keeping first
+  occurrences in order. Eager (the JVM's is lazy); no transducer arity."
+  [coll]
+  (let [step (fn [[seen acc] x]
+               (if (contains? seen x)
+                 [seen acc]
+                 [(conj seen x) (conj acc x)]))]
+    (seq-of (nth (reduce step [#{} []] coll) 1))))
+
+(defn constantly
+  "Returns a function that accepts any arguments and always returns `x`."
+  [x]
+  (fn [& _] x))
+
+(defn every-pred
+  "Returns a predicate that is true when every one of the given predicates is
+  truthy for every argument, and true with no arguments. Short-circuits; the
+  result is a boolean."
+  [p & ps]
+  (let [preds (cons p ps)]
+    (fn [& xs] (every? (fn [x] (every? (fn [q] (q x)) preds)) xs))))
+
 (defn every?
   "Returns true when `pred` is truthy for every item in `coll`.
 
