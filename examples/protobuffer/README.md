@@ -73,8 +73,31 @@ flutter run -d chrome --dart-define=API_URL=http://127.0.0.1:18081   # native
 flutter run -d linux  --dart-define=API_URL=http://127.0.0.1:18082   # JVM
 ```
 
-The Dart code under `flutter_web/lib/proto/` is generated from `widgets.proto`
-with `protoc --dart_out`.
+`flutter test` covers the widget renderer with fixed trees, without a server.
+
+## Dart command-line client
+
+[`dart_client/`](dart_client/) fetches both screens, applies the same checks as
+the Flutter client (status 200, `application/x-protobuf`, at most 1 MiB, schema
+version 2, root widget) and prints each widget tree; it exits with status 1 on
+the first violation. The base URL comes from the argument, then `API_URL`, then
+`http://127.0.0.1:18081`:
+
+```bash
+cd examples/protobuffer/dart_client
+dart pub get
+dart run bin/screen_client.dart                         # native
+dart run bin/screen_client.dart http://127.0.0.1:18082  # JVM
+```
+
+The Dart code under `flutter_web/lib/proto/` and `dart_client/lib/proto/` is
+generated from `widgets.proto` with `protoc --dart_out`.
+
+## Plans
+
+The benchmark protocol and the optimization plan for this workload, with the
+first execution's results, are kept in Portuguese under
+[`external_plan/`](../../external_plan/).
 
 ## Benchmark
 
