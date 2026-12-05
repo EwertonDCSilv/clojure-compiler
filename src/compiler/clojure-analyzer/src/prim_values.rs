@@ -7,10 +7,11 @@
 //! wrapper did, and the other arities fold with `clojure.core/reduce` or loop over
 //! the arguments, as on the JVM. Comparisons loop instead of applying themselves,
 //! so no source refers to its own primitive as a value. The `print` family keeps
-//! its E0100 diagnostic: its spacing and nil printing differ from `str`.
+//! its E0100 diagnostic: its spacing and nil printing differ from `str`. A
+//! fixed-arity primitive used as a value becomes a lambda calling it directly.
 
 use crate::analysis::Analyzer;
-use crate::ast::{Ast, Prim};
+use crate::ast::{Ast, Callee, Dispatch, FnMethod, Function, MethodOptimization, Prim};
 use clojure_diagnostics::Diagnostic;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, SForm};
@@ -71,6 +72,36 @@ impl Analyzer<'_> {
             .expect("generated primitive value source reads")
             .remove(0);
         self.analyze(&respan(form, span), false)
+    }
+
+    /// Returns a closure over a new lambda of `arity` parameters that calls the
+    /// fixed-arity `prim` with them, registering the lambda as `__prim_<n>`.
+    pub(crate) fn prim_value_lambda(&mut self, prim: Prim, arity: usize) -> Ast {
+        let params: Vec<String> = (0..arity).map(|i| format!("__p{i}")).collect();
+        let call_args = (0..arity).map(|i| Ast::Local(i as u32)).collect();
+        let body = Ast::Call {
+            callee: Callee::Prim(prim),
+            args: call_args,
+        };
+        let lname = format!("__prim_{}", self.lam);
+        self.lam += 1;
+        self.functions.push(Function {
+            name: lname.clone(),
+            methods: vec![FnMethod {
+                params,
+                rest: None,
+                body,
+                optimization: MethodOptimization::default(),
+            }],
+            local_count: arity as u32,
+            is_lambda: true,
+            dispatch: Dispatch::None,
+        });
+        Ast::MakeFn {
+            lambda: lname,
+            arity,
+            captures: vec![],
+        }
     }
 }
 

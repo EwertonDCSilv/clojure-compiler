@@ -208,31 +208,7 @@ impl<'a> Analyzer<'a> {
             }
             // Other primitives used as values get a synthesized callable wrapper.
             if let Some(arity) = prim_value_arity(prim) {
-                let params: Vec<String> = (0..arity).map(|i| format!("__p{i}")).collect();
-                let call_args = (0..arity).map(|i| Ast::Local(i as u32)).collect();
-                let body = Ast::Call {
-                    callee: Callee::Prim(prim),
-                    args: call_args,
-                };
-                let lname = format!("__prim_{}", self.lam);
-                self.lam += 1;
-                self.functions.push(Function {
-                    name: lname.clone(),
-                    methods: vec![FnMethod {
-                        params,
-                        rest: None,
-                        body,
-                        optimization: MethodOptimization::default(),
-                    }],
-                    local_count: arity as u32,
-                    is_lambda: true,
-                    dispatch: Dispatch::None,
-                });
-                return Ok(Ast::MakeFn {
-                    lambda: lname,
-                    arity,
-                    captures: vec![],
-                });
+                return Ok(self.prim_value_lambda(prim, arity));
             }
             return Err(unsupported(
                 format!("primitiva variádica `{name}` como valor ainda não é compilável; envolva em (fn [& xs] ...)"),
