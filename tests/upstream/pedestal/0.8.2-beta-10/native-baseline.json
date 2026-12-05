@@ -39,7 +39,7 @@
     "ring.util.response": "external",
     "ring.util.time": "external"
   },
-  "compiler_sha256": "9db376274cfe5631ebaf9c9a96b527faa1c6bdeef765be2c68cf2400a8321c08",
+  "compiler_sha256": "d427e808ada4d5a943688dca746bd8642d1fdfeb123693e8204ba50f44abc787",
   "inventory": {
     "async": {
       "clojure.core.async": 1,
@@ -101,13 +101,10 @@
       "deref": 15,
       "erro ao expandir macro deprecated: s\u00edmbolo n\u00e3o resolvido: *suppress?*": 2,
       "extend-protocol": 2,
-      "find-ns": 18,
       "instance?": 15,
+      "list?": 3,
       "memoize": 18,
-      "meta": 2,
-      "ns-name": 3,
-      "requiring-resolve": 10,
-      "resolve": 3,
+      "meta": 5,
       "swap!": 10,
       "volatile!": 18,
       "vswap!": 18
@@ -339,7 +336,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: find-ns\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:10\n13 |   (some? (find-ns sym)))\n              ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: memoize\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:122:41\n122 | (def ^:private memoized-split-font-def* (memoize split-font-def*))\n                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: volatile!\n  --> ./t",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: memoize\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:122:41\n122 | (def ^:private memoized-split-font-def* (memoize split-font-def*))\n                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: volatile!\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:210:16\n210 |         *width (volatile! 0)\n                     ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: vswa",
           "exit_code": 1,
           "gaps": [
             {
@@ -453,14 +450,8 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 2,
+              "count": 3,
               "subject": "deref"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "find-ns"
             },
             {
               "class": "language",
@@ -473,12 +464,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "memoize"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "requiring-resolve"
             },
             {
               "class": "language",
@@ -794,7 +779,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: find-ns\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:10\n13 |   (some? (find-ns sym)))\n              ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: memoize\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:122:41\n122 | (def ^:private memoized-split-font-def* (memoize split-font-def*))\n                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: volatile!\n  --> ./t",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: memoize\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:122:41\n122 | (def ^:private memoized-split-font-def* (memoize split-font-def*))\n                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: volatile!\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:210:16\n210 |         *width (volatile! 0)\n                     ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: vswa",
           "exit_code": 1,
           "gaps": [
             {
@@ -843,13 +828,13 @@
               "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "find-ns"
+              "subject": "instance?"
             },
             {
               "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "instance?"
+              "subject": "list?"
             },
             {
               "class": "language",
@@ -861,13 +846,7 @@
               "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "ns-name"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "resolve"
+              "subject": "meta"
             },
             {
               "class": "language",
@@ -920,7 +899,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: find-ns\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:10\n13 |   (some? (find-ns sym)))\n              ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: memoize\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:122:41\n122 | (def ^:private memoized-split-font-def* (memoize split-font-def*))\n                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: volatile!\n  --> ./t",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: memoize\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:122:41\n122 | (def ^:private memoized-split-font-def* (memoize split-font-def*))\n                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: volatile!\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:210:16\n210 |         *width (volatile! 0)\n                     ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: vswa",
           "exit_code": 1,
           "gaps": [
             {
@@ -969,13 +948,13 @@
               "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "find-ns"
+              "subject": "instance?"
             },
             {
               "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "instance?"
+              "subject": "list?"
             },
             {
               "class": "language",
@@ -987,13 +966,7 @@
               "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "ns-name"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "resolve"
+              "subject": "meta"
             },
             {
               "class": "language",
@@ -1142,7 +1115,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: find-ns\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:10\n13 |   (some? (find-ns sym)))\n              ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: memoize\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:122:41\n122 | (def ^:private memoized-split-font-def* (memoize split-font-def*))\n                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: volatile!\n  --> ./t",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: memoize\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:122:41\n122 | (def ^:private memoized-split-font-def* (memoize split-font-def*))\n                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: volatile!\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:210:16\n210 |         *width (volatile! 0)\n                     ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: vswa",
           "exit_code": 1,
           "gaps": [
             {
@@ -1197,13 +1170,13 @@
               "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "find-ns"
+              "subject": "instance?"
             },
             {
               "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "instance?"
+              "subject": "list?"
             },
             {
               "class": "language",
@@ -1215,13 +1188,7 @@
               "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "ns-name"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "resolve"
+              "subject": "meta"
             },
             {
               "class": "language",
@@ -1280,7 +1247,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: find-ns\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:10\n13 |   (some? (find-ns sym)))\n              ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: memoize\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:122:41\n122 | (def ^:private memoized-split-font-def* (memoize split-font-def*))\n                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: volatile!\n  --> ./t",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: memoize\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:122:41\n122 | (def ^:private memoized-split-font-def* (memoize split-font-def*))\n                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: volatile!\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:210:16\n210 |         *width (volatile! 0)\n                     ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: vswa",
           "exit_code": 1,
           "gaps": [
             {
@@ -1312,12 +1279,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "System/getenv"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "find-ns"
             },
             {
               "class": "language",
@@ -1453,7 +1414,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: find-ns\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:10\n13 |   (some? (find-ns sym)))\n              ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: memoize\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:122:41\n122 | (def ^:private memoized-split-font-def* (memoize split-font-def*))\n                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: volatile!\n  --> ./t",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: memoize\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:122:41\n122 | (def ^:private memoized-split-font-def* (memoize split-font-def*))\n                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: volatile!\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:210:16\n210 |         *width (volatile! 0)\n                     ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: vswa",
           "exit_code": 1,
           "gaps": [
             {
@@ -1585,7 +1546,7 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 4,
+              "count": 5,
               "subject": "deref"
             },
             {
@@ -1593,12 +1554,6 @@
               "code": "E0101",
               "count": 2,
               "subject": "extend-protocol"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "find-ns"
             },
             {
               "class": "language",
@@ -1617,12 +1572,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "meta"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "requiring-resolve"
             },
             {
               "class": "language",
@@ -1705,7 +1654,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: find-ns\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:10\n13 |   (some? (find-ns sym)))\n              ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: memoize\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:122:41\n122 | (def ^:private memoized-split-font-def* (memoize split-font-def*))\n                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: volatile!\n  --> ./t",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: memoize\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:122:41\n122 | (def ^:private memoized-split-font-def* (memoize split-font-def*))\n                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: volatile!\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:210:16\n210 |         *width (volatile! 0)\n                     ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: vswa",
           "exit_code": 1,
           "gaps": [
             {
@@ -1819,14 +1768,8 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 2,
+              "count": 3,
               "subject": "deref"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "find-ns"
             },
             {
               "class": "language",
@@ -1839,12 +1782,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "memoize"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "requiring-resolve"
             },
             {
               "class": "language",
@@ -1897,7 +1834,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: find-ns\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:10\n13 |   (some? (find-ns sym)))\n              ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: memoize\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:122:41\n122 | (def ^:private memoized-split-font-def* (memoize split-font-def*))\n                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: volatile!\n  --> ./t",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: memoize\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:122:41\n122 | (def ^:private memoized-split-font-def* (memoize split-font-def*))\n                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: volatile!\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:210:16\n210 |         *width (volatile! 0)\n                     ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: vswa",
           "exit_code": 1,
           "gaps": [
             {
@@ -2017,14 +1954,8 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 2,
+              "count": 3,
               "subject": "deref"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "find-ns"
             },
             {
               "class": "language",
@@ -2037,12 +1968,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "memoize"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "requiring-resolve"
             },
             {
               "class": "language",
@@ -2118,7 +2043,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: find-ns\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:10\n13 |   (some? (find-ns sym)))\n              ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: memoize\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:122:41\n122 | (def ^:private memoized-split-font-def* (memoize split-font-def*))\n                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: volatile!\n  --> ./t",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: memoize\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:122:41\n122 | (def ^:private memoized-split-font-def* (memoize split-font-def*))\n                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: volatile!\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:210:16\n210 |         *width (volatile! 0)\n                     ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: vswa",
           "exit_code": 1,
           "gaps": [
             {
@@ -2244,7 +2169,7 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 4,
+              "count": 5,
               "subject": "deref"
             },
             {
@@ -2252,12 +2177,6 @@
               "code": "E0101",
               "count": 2,
               "subject": "extend-protocol"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "find-ns"
             },
             {
               "class": "language",
@@ -2276,12 +2195,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "meta"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "requiring-resolve"
             },
             {
               "class": "language",
@@ -2334,7 +2247,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: find-ns\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:10\n13 |   (some? (find-ns sym)))\n              ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: memoize\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:122:41\n122 | (def ^:private memoized-split-font-def* (memoize split-font-def*))\n                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: volatile!\n  --> ./t",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: memoize\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:122:41\n122 | (def ^:private memoized-split-font-def* (memoize split-font-def*))\n                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: volatile!\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:210:16\n210 |         *width (volatile! 0)\n                     ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: vswa",
           "exit_code": 1,
           "gaps": [
             {
@@ -2496,14 +2409,8 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 2,
+              "count": 3,
               "subject": "deref"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "find-ns"
             },
             {
               "class": "language",
@@ -2516,12 +2423,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "memoize"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "requiring-resolve"
             },
             {
               "class": "language",
@@ -2574,7 +2475,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: find-ns\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:10\n13 |   (some? (find-ns sym)))\n              ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: memoize\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:122:41\n122 | (def ^:private memoized-split-font-def* (memoize split-font-def*))\n                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: volatile!\n  --> ./t",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: memoize\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:122:41\n122 | (def ^:private memoized-split-font-def* (memoize split-font-def*))\n                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: volatile!\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:210:16\n210 |         *width (volatile! 0)\n                     ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: vswa",
           "exit_code": 1,
           "gaps": [
             {
@@ -2688,14 +2589,8 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 2,
+              "count": 3,
               "subject": "deref"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "find-ns"
             },
             {
               "class": "language",
@@ -2708,12 +2603,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "memoize"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "requiring-resolve"
             },
             {
               "class": "language",
@@ -2766,7 +2655,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: find-ns\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:10\n13 |   (some? (find-ns sym)))\n              ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: memoize\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:122:41\n122 | (def ^:private memoized-split-font-def* (memoize split-font-def*))\n                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: volatile!\n  --> ./t",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: memoize\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:122:41\n122 | (def ^:private memoized-split-font-def* (memoize split-font-def*))\n                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: volatile!\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:210:16\n210 |         *width (volatile! 0)\n                     ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: vswa",
           "exit_code": 1,
           "gaps": [
             {
@@ -2886,12 +2775,6 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 1,
-              "subject": "find-ns"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
               "count": 4,
               "subject": "instance?"
             },
@@ -2976,7 +2859,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: find-ns\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:10\n13 |   (some? (find-ns sym)))\n              ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: memoize\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:122:41\n122 | (def ^:private memoized-split-font-def* (memoize split-font-def*))\n                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: volatile!\n  --> ./t",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: memoize\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:122:41\n122 | (def ^:private memoized-split-font-def* (memoize split-font-def*))\n                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: volatile!\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:210:16\n210 |         *width (volatile! 0)\n                     ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: vswa",
           "exit_code": 1,
           "gaps": [
             {
@@ -3138,14 +3021,8 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 2,
+              "count": 3,
               "subject": "deref"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "find-ns"
             },
             {
               "class": "language",
@@ -3158,12 +3035,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "memoize"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "requiring-resolve"
             },
             {
               "class": "language",
@@ -3216,7 +3087,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: find-ns\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:10\n13 |   (some? (find-ns sym)))\n              ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: memoize\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:122:41\n122 | (def ^:private memoized-split-font-def* (memoize split-font-def*))\n                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: volatile!\n  --> ./t",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: memoize\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:122:41\n122 | (def ^:private memoized-split-font-def* (memoize split-font-def*))\n                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: volatile!\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:210:16\n210 |         *width (volatile! 0)\n                     ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: vswa",
           "exit_code": 1,
           "gaps": [
             {
@@ -3468,14 +3339,8 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 2,
+              "count": 3,
               "subject": "deref"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "find-ns"
             },
             {
               "class": "language",
@@ -3488,12 +3353,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "memoize"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "requiring-resolve"
             },
             {
               "class": "language",
@@ -3546,7 +3405,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: find-ns\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:10\n13 |   (some? (find-ns sym)))\n              ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: memoize\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:122:41\n122 | (def ^:private memoized-split-font-def* (memoize split-font-def*))\n                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: volatile!\n  --> ./t",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: memoize\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:122:41\n122 | (def ^:private memoized-split-font-def* (memoize split-font-def*))\n                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: volatile!\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:210:16\n210 |         *width (volatile! 0)\n                     ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: vswa",
           "exit_code": 1,
           "gaps": [
             {
@@ -3720,14 +3579,8 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 2,
+              "count": 3,
               "subject": "deref"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "find-ns"
             },
             {
               "class": "language",
@@ -3740,12 +3593,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "memoize"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "requiring-resolve"
             },
             {
               "class": "language",
@@ -3798,7 +3645,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: find-ns\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:10\n13 |   (some? (find-ns sym)))\n              ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: memoize\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:122:41\n122 | (def ^:private memoized-split-font-def* (memoize split-font-def*))\n                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: volatile!\n  --> ./t",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: memoize\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:122:41\n122 | (def ^:private memoized-split-font-def* (memoize split-font-def*))\n                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: volatile!\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:210:16\n210 |         *width (volatile! 0)\n                     ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: vswa",
           "exit_code": 1,
           "gaps": [
             {
@@ -3824,12 +3671,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "System/getenv"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "find-ns"
             },
             {
               "class": "language",
@@ -3876,7 +3717,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: find-ns\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:10\n13 |   (some? (find-ns sym)))\n              ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: memoize\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:122:41\n122 | (def ^:private memoized-split-font-def* (memoize split-font-def*))\n                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: volatile!\n  --> ./t",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: memoize\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:122:41\n122 | (def ^:private memoized-split-font-def* (memoize split-font-def*))\n                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: volatile!\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:210:16\n210 |         *width (volatile! 0)\n                     ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: vswa",
           "exit_code": 1,
           "gaps": [
             {
@@ -3978,12 +3819,6 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 1,
-              "subject": "find-ns"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
               "count": 4,
               "subject": "instance?"
             },
@@ -4038,7 +3873,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: find-ns\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:13:10\n13 |   (some? (find-ns sym)))\n              ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: memoize\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:122:41\n122 | (def ^:private memoized-split-font-def* (memoize split-font-def*))\n                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: volatile!\n  --> ./t",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: memoize\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:122:41\n122 | (def ^:private memoized-split-font-def* (memoize split-font-def*))\n                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: volatile!\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:210:16\n210 |         *width (volatile! 0)\n                     ^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: vswa",
           "exit_code": 1,
           "gaps": [
             {
@@ -4070,12 +3905,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "System/getenv"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "find-ns"
             },
             {
               "class": "language",
@@ -4145,5 +3974,5 @@
     }
   ],
   "scope": "unchanged pinned sources built with the corpus as source root; no JAR loading or execution",
-  "source_commit": "9801ee92cfca956e477dc1e70575b34bfcb2af7a"
+  "source_commit": "78147d61ec1fdf9248c08ffd70c33c492ac6e5a4"
 }

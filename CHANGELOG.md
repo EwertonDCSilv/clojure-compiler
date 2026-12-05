@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 664 cases in
-  the A–E matrix and 549 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 665 cases in
+  the A–E matrix and 550 active implemented behaviors (previously 528 and 385).
 
 - Move the codegen dispatch of the HTTP, transient and `str-split` primitives,
   each a single direct runtime call, from `clojure-codegen/src/lib.rs` to a new
@@ -97,6 +97,12 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Provide `resolve`, `requiring-resolve`, `find-ns`, `ns-name` and a run-time
+  `*ns*` (`user`) in compiled code (issues #266 and #281). Programs that use these
+  forms get a synthesized table of their namespaces and top-level vars; `resolve`
+  returns the value rather than a Var, core primitives such as `inc` resolve to nil,
+  and nothing is loaded at run time. Delivered together in one commit.
 
 - Provide `fn?`, `sorted?`, `satisfies?` and `gensym` in compiled code (issue #290).
   `satisfies?` resolves the protocol to its first method id at build time and asks

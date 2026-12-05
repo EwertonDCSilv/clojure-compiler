@@ -33,6 +33,7 @@ mod primitives;
 mod queries;
 mod quote;
 mod refers;
+mod reflection;
 mod top_level;
 
 pub use ast::{

@@ -356,6 +356,9 @@ impl<'a> Analyzer<'a> {
             }
             "quote" => crate::quote::quote_operands(args, span),
             "satisfies?" => self.analyze_satisfies(args, span),
+            "resolve" | "requiring-resolve" | "find-ns" => {
+                self.analyze_reflection(op.name.as_str(), args, span)
+            }
             "def" | "defn" | "defn-" => Err(destructure::definition_error(args, span)),
             name => self.resolve_call(op.ns.as_deref(), name, args, span),
         }

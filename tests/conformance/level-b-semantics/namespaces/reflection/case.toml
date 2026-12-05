@@ -1,0 +1,11 @@
+id = "b.namespaces.reflection"
+level = "B"
+area = "semantics/namespaces"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "resolve, requiring-resolve (public and private vars, unqualified core functions), find-ns and ns-name work over the namespaces and vars fixed at build time."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/266"

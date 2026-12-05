@@ -302,6 +302,16 @@
 ;; declaration only informs linters.
 (declare __cljn-str-sub __cljn-gensym-next)
 
+(def ^:dynamic *ns*
+  "The current namespace at run time: the symbol `user`, as in a JVM program started
+  through `-main`. Namespaces are their symbols natively."
+  'user)
+
+(defn ns-name
+  "Returns the name symbol of namespace `n`; natively a namespace is its symbol."
+  [n]
+  n)
+
 (defn gensym
   "Returns a fresh symbol named `prefix` (default `G__`) followed by a number
   unique within the running program.
