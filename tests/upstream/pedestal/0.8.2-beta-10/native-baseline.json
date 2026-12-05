@@ -39,7 +39,7 @@
     "ring.util.response": "external",
     "ring.util.time": "external"
   },
-  "compiler_sha256": "8661a831d2a93c9241de566364d23e5eeb10e5de885f605d50c64842f7d26e6f",
+  "compiler_sha256": "13e7cc679c4490b7dfe423d631a4302a1e5a1065b334851ee267afd7f9f317b4",
   "inventory": {
     "async": {
       "clojure.core.async": 1,
@@ -96,8 +96,7 @@
       "Tracer": 2
     },
     "language": {
-      "binding: `*color-enabled*` n\u00e3o \u00e9 Var din\u00e2mica suportada (*out*/*err*/*flush-on-newline*)": 1,
-      "binding: `*print-length*` n\u00e3o \u00e9 Var din\u00e2mica suportada (*out*/*err*/*flush-on-newline*)": 1,
+      "binding: `clojure.core/*print-length*` n\u00e3o \u00e9 Var de runtime nem def global": 1,
       "erro ao expandir macro deprecated: s\u00edmbolo n\u00e3o resolvido: *suppress?*": 2,
       "extend-protocol": 2,
       "format": 12,
@@ -1253,7 +1252,7 @@
               "class": "language",
               "code": "E0100",
               "count": 1,
-              "subject": "binding: `*print-length*` n\u00e3o \u00e9 Var din\u00e2mica suportada (*out*/*err*/*flush-on-newline*)"
+              "subject": "binding: `clojure.core/*print-length*` n\u00e3o \u00e9 Var de runtime nem def global"
             },
             {
               "class": "regex",
@@ -2309,12 +2308,6 @@
               "code": "E0100",
               "count": 1,
               "subject": "Compiler/CHAR_MAP"
-            },
-            {
-              "class": "language",
-              "code": "E0100",
-              "count": 1,
-              "subject": "binding: `*color-enabled*` n\u00e3o \u00e9 Var din\u00e2mica suportada (*out*/*err*/*flush-on-newline*)"
             },
             {
               "class": "regex",
@@ -3464,5 +3457,5 @@
     }
   ],
   "scope": "unchanged pinned sources built with the corpus as source root; no JAR loading or execution",
-  "source_commit": "2475cbf61c87589fe6c1033296a89910c7ab1201"
+  "source_commit": "bd7906fa7d167aed45a91cb9fd42fcbf6b00fdaa"
 }

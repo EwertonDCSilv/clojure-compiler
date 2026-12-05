@@ -62,7 +62,7 @@ plans require their own correctness and paired Cormen admission evidence.
 
 ## Verification
 
-The A–E inventory contains **667 cases: 553 active, 35 expected failures and 79
+The A–E inventory contains **669 cases: 555 active, 35 expected failures and 79
 pending**. Full verification passed with no unexpected result. Reader syntax has
 46 capabilities and 129 applicable scenarios: native evidence 48.84%, strict JVM
 parity 29.46%, traceability 100%. Counts describe different denominators.

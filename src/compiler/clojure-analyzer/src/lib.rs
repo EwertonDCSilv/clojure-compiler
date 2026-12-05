@@ -34,6 +34,7 @@ mod prim_values;
 mod primitives;
 mod queries;
 mod quote;
+mod records;
 mod refers;
 mod reflection;
 mod top_level;
