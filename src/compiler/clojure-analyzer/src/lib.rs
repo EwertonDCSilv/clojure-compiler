@@ -23,6 +23,7 @@ pub use expand::expand_all;
 
 mod analysis;
 mod ast;
+mod binding;
 mod comprehension;
 mod conditional;
 mod core_names;

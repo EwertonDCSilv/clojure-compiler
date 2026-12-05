@@ -10,6 +10,10 @@ tags.
 
 ### Changed
 
+- Move `binding` analysis from `clojure-analyzer/src/analysis.rs` to a new `binding`
+  module (tidy for #283). Generated code is unchanged: all 98 benchmark objects and
+  the embedded runtime are byte-identical; `analysis.rs` drops from 889 to 831 lines.
+
 - Update the project page conformance counters to the verified matrix: 667 cases in
   the A–E matrix and 553 active implemented behaviors (previously 528 and 385).
 
