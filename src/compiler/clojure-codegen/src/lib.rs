@@ -31,6 +31,7 @@ mod gc_frame;
 mod ir_adapter;
 mod options;
 mod runtime_abi;
+mod runtime_calls;
 mod stats;
 mod strings;
 mod symbols;
@@ -2951,27 +2952,14 @@ impl<'a> FnGen<'a> {
             Prim::VectorP => self.una(self.rt.vectorp, args),
             Prim::MapP => self.una(self.rt.mapp, args),
             Prim::BytesP => self.una(self.rt.bytesp, args),
-            Prim::StrSplit => self.bin(self.rt.str_split, args),
-            Prim::ParseHttpRequest => self.una(self.rt.parse_http_request, args),
-            Prim::SerializeHttpResponse => self.una(self.rt.serialize_http_response, args),
-            Prim::HttpServerOpen => self.una(self.rt.http_server_open, args),
-            Prim::HttpServerPort => self.una(self.rt.http_server_port, args),
-            Prim::HttpServerAccept => self.una(self.rt.http_server_accept, args),
-            Prim::HttpServerRespond => self.bin(self.rt.http_server_respond, args),
-            Prim::HttpServerClose => self.una(self.rt.http_server_close, args),
-            Prim::HttpServerStop => self.una(self.rt.http_server_stop, args),
-            Prim::Transient => self.una(self.rt.transient, args),
-            Prim::PersistentBang => self.una(self.rt.persistent_bang, args),
-            Prim::ConjBang => self.bin(self.rt.conj_bang, args),
-            Prim::AssocBang => self.tern(self.rt.assoc_bang, args),
-            Prim::DissocBang => self.bin(self.rt.dissoc_bang, args),
+            other => self.gen_runtime_call(other, args),
         }
     }
 
     /// Calls a ternary primitive with net-zero root-stack effect.
     ///
     /// Only heap-capable operands are rooted and subsequently removed.
-    fn tern(&mut self, id: FuncId, args: &[Ast]) -> Result<CValue, Diagnostic> {
+    pub(crate) fn tern(&mut self, id: FuncId, args: &[Ast]) -> Result<CValue, Diagnostic> {
         let (a, pa) = self.operand(&args[0])?;
         let (b, pb) = self.operand(&args[1])?;
         let (c, pc) = self.operand(&args[2])?;
@@ -2980,14 +2968,14 @@ impl<'a> FnGen<'a> {
         Ok(r)
     }
 
-    fn bin(&mut self, id: FuncId, args: &[Ast]) -> Result<CValue, Diagnostic> {
+    pub(crate) fn bin(&mut self, id: FuncId, args: &[Ast]) -> Result<CValue, Diagnostic> {
         let (a, pa) = self.operand(&args[0])?;
         let (b, pb) = self.operand(&args[1])?;
         let r = self.call2(id, a, b);
         self.gc_popn(pa as usize + pb as usize);
         Ok(r)
     }
-    fn una(&mut self, id: FuncId, args: &[Ast]) -> Result<CValue, Diagnostic> {
+    pub(crate) fn una(&mut self, id: FuncId, args: &[Ast]) -> Result<CValue, Diagnostic> {
         let (a, pa) = self.operand(&args[0])?;
         let r = self.call1(id, a);
         self.gc_popn(pa as usize);
