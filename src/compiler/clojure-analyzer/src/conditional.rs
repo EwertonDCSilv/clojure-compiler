@@ -1,10 +1,12 @@
 //! Binding-conditional, conditional-threading and `condp` macros (issue #226).
 //!
 //! Core-macro expansion calls [`expand`] for `when-let`, `if-let`, `when-some`,
-//! `if-some`, `cond->`, `cond->>`, `some->`, `some->>`, `condp` and `declare`.
+//! `if-some`, `cond->`, `cond->>`, `some->`, `some->>`, `condp`, `declare`,
+//! `comment` and `assert`.
 //! Each expansion follows the Clojure 1.12.5 macro: the tested or threaded value
 //! is bound once to a generated local, and binding forms go through an inner
-//! `let`, so destructuring works. `declare` expands to `nil`, because the native
+//! `let`, so destructuring works. `declare` and `comment` expand to `nil` (the
+//! body of `comment` is never analyzed); `declare` can, because the native
 //! analyzer already resolves top-level names declared later in the namespace.
 //!
 //! A malformed call returns `None` and stays unexpanded; the analyzer then reports
@@ -39,7 +41,8 @@ pub(crate) fn expand(
         "some->" => b.some_thread(args, "->"),
         "some->>" => b.some_thread(args, "->>"),
         "condp" => b.condp(args),
-        "declare" => Some(b.nil()),
+        // `comment` discards its body unanalyzed (issue #276).
+        "declare" | "comment" => Some(b.nil()),
         "assert" => b.assert(args),
         _ => None,
     }

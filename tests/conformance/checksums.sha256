@@ -1348,6 +1348,9 @@ c494f1c38e109fa5d3ecc535842f418713709f6de1ee1282b35e2e0e07d30dc6  level-c-stdlib
 4f42d8c178d862f1632bbdded3fee84b13e46ba98fd102e7a7134e7b4f17914f  level-c-stdlib/clojure-core/assoc-in/case.toml
 54f2146060d0dc30c0d527a2301d25a5520bbec8806f122f5b2fdd5f5305c7cf  level-c-stdlib/clojure-core/assoc-in/expected.stdout
 3f635e900e23ff722899f4d96c46f69bea0d2ee59feaec4bcdbc54beec4c1a2f  level-c-stdlib/clojure-core/assoc-in/input.clj
+f14e71d3911e96e79e8789b8c860423f8ca1fa46b62bc2683e264d243cc733d7  level-c-stdlib/clojure-core/comment/case.toml
+a5dfdd2c8036d5aef7d0f1284b7aae318cf7a70ede9f05f9364c543e9cb83bd3  level-c-stdlib/clojure-core/comment/expected.stdout
+19132ca6f449d6ef41ea7d275f99d0bf043c67e518c38443a25b48d26ee7cd0e  level-c-stdlib/clojure-core/comment/input.clj
 dbf71c7b2c535066e16fec0241e40fb244e7ae54b6befd0554dffdc91ec58998  level-c-stdlib/clojure-core/comp-variadic/case.toml
 e11d2239ccf51a5433904808d09d679bb0c4f66fb11c68c022d73cb29a7e5c91  level-c-stdlib/clojure-core/comp-variadic/expected.stdout
 3a05bc867125df549d1d0ea224ddf74821bea53b5b15b89c40395014b2bfce3f  level-c-stdlib/clojure-core/comp-variadic/input.clj
@@ -1966,13 +1969,13 @@ df39cabe72896d21ee140542c0dd7400dcb0f92a8c1dffc1d5bc1f8410ce3b37  level-d-pure-l
 03d5c4997fdf70c3ce818ab008939854c943f9b2360e4bb06eed85424274d282  level-d-pure-libraries/external/exercism/date-parser/case.toml
 d8202755067afb15ebd1a7972137dacba1140ce36bdeaaa394bb8c24102c93c6  level-d-pure-libraries/external/exercism/date-parser/expected.stdout
 a0400a6c782a07c8e932d388930272535af1ac995fc54ac6e7282fb618355373  level-d-pure-libraries/external/exercism/date-parser/input.clj
-3028f435871ce2c5e9e42dc10d0b1bf61dbe4a974b0af05c1046f88d35b4ea12  level-d-pure-libraries/external/exercism/elyses-destructured-enchantments/case.toml
+006c08c6ca4f8671e1ffa007e0d1fdc6f213db9fb593e8817abab40909bbb314  level-d-pure-libraries/external/exercism/elyses-destructured-enchantments/case.toml
 17c4c47af84b17bc52a835c1143f1174e96c1c21b05f724e47f03e98def85177  level-d-pure-libraries/external/exercism/elyses-destructured-enchantments/expected.stdout
 44b416c2f3b58b552360df2ca7e4c401dc63469a66234ebbd6974db9e0287be8  level-d-pure-libraries/external/exercism/elyses-destructured-enchantments/input.clj
 031efe2671947a719389a1767c8528d0e1e3ed7a3589d18e981ea944c37d7a2a  level-d-pure-libraries/external/exercism/interest-is-interesting/case.toml
 4b020d4b06121edc61849628d56cfe27fc906b8be007068b0a2ffd26d9a1f973  level-d-pure-libraries/external/exercism/interest-is-interesting/expected.stdout
 3f69590b1b5234dfd53fcfc2a63272537a85afd91023e0744cb1a3a97fc195c7  level-d-pure-libraries/external/exercism/interest-is-interesting/input.clj
-4a84e689ecec95b75584c0ca4cdde48914cab6311c5a8b98372cd22fd9a8fd5f  level-d-pure-libraries/external/exercism/international-calling-connoisseur/case.toml
+84dc9fee327b3167b609437a18abd0602a7deb7936c01ac38810c5b9ce7df737  level-d-pure-libraries/external/exercism/international-calling-connoisseur/case.toml
 495016410f0f11a4ec835f9f08df28011634077a9e7aca3f0f48993797acd772  level-d-pure-libraries/external/exercism/international-calling-connoisseur/expected.stdout
 23854a23708c4c4ade6390bc8229a472a03fbaff360b5f0a60e2c62a14c5c045  level-d-pure-libraries/external/exercism/international-calling-connoisseur/input.clj
 0d2236fd300ba207b5ebb49579eaa2c5c85d2ace43af4f3b63e7db38bf09544a  level-d-pure-libraries/external/exercism/log-levels/case.toml

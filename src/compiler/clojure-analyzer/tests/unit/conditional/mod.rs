@@ -93,3 +93,12 @@ fn assert_returns_nil_or_throws_the_jvm_message() {
     assert_eq!(expanded("(assert)"), None);
     assert_eq!(expanded("(assert a b c)"), None);
 }
+
+#[test]
+fn comment_discards_its_body() {
+    assert_eq!(
+        expanded("(comment (undefined 1) (def x 2))").unwrap(),
+        "nil"
+    );
+    assert_eq!(expanded("(comment)").unwrap(), "nil");
+}

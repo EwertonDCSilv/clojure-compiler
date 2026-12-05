@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 646 cases in
-  the A–E matrix and 528 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 647 cases in
+  the A–E matrix and 531 active implemented behaviors (previously 528 and 385).
   Layout, feature copy, translations and the version note are unchanged.
 
 - Add mandatory Rust, Clojure, and C code-quality rules for every AI agent under
@@ -72,6 +72,12 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Expand the `comment` macro to nil in compiled code without analyzing its body
+  (issue #276); it was unresolved in 10 pinned Pedestal sources. Two Exercism
+  exemplars (`international-calling-connoisseur`, `elyses-destructured-enchantments`)
+  that only failed on their trailing `comment` form now pass and are promoted from
+  xfail to active.
 
 - Inventory every gap of the pinned Pedestal corpus (issue #263): the audit parses
   every error of each source's full diagnostic, records the construct as written at

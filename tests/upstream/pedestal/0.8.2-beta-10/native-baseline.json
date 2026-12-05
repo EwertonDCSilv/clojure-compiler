@@ -39,7 +39,7 @@
     "ring.util.response": "external",
     "ring.util.time": "external"
   },
-  "compiler_sha256": "65e0223953cedc3927c723a0a7a224a448c089b19b32b0e2228defa6dde65003",
+  "compiler_sha256": "6dbdde04f037b08b8a7c162aff4c109f8fb14226a32f1f32aefc95e3190a27eb",
   "inventory": {
     "async": {
       "clojure.core.async": 1,
@@ -99,7 +99,6 @@
       "boolean?": 10,
       "capitalize": 4,
       "case": 18,
-      "comment": 10,
       "constantly": 2,
       "delay": 12,
       "deref": 15,
@@ -486,12 +485,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "case"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "comment"
             },
             {
               "class": "language",
@@ -1952,12 +1945,6 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 1,
-              "subject": "comment"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
               "count": 3,
               "subject": "delay"
             },
@@ -2289,12 +2276,6 @@
               "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "comment"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
               "subject": "delay"
             },
             {
@@ -2566,12 +2547,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "case"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "comment"
             },
             {
               "class": "language",
@@ -2895,12 +2870,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "case"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "comment"
             },
             {
               "class": "language",
@@ -3235,12 +3204,6 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 1,
-              "subject": "comment"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
               "count": 2,
               "subject": "constantly"
             },
@@ -3525,12 +3488,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "case"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "comment"
             },
             {
               "class": "language",
@@ -4142,12 +4099,6 @@
               "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "comment"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
               "subject": "delay"
             },
             {
@@ -4556,12 +4507,6 @@
               "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "comment"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
               "subject": "delay"
             },
             {
@@ -4887,12 +4832,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "case"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "comment"
             },
             {
               "class": "language",
@@ -5520,5 +5459,5 @@
     }
   ],
   "scope": "unchanged pinned sources built with the corpus as source root; no JAR loading or execution",
-  "source_commit": "b89360b641ef63f27043ee13b556e3a659f343db"
+  "source_commit": "eafe110ba86cacdbd4acb1ef8eeeb327a1b3dd18"
 }
