@@ -1,0 +1,219 @@
+//! Java interop forms lowered through the host-class registry (ADR-0021, #323).
+//!
+//! `resolve_call` tries this module only after primitives, locals and top-level
+//! definitions, so a user function named `new` or `.` keeps its meaning. The
+//! recognized operators are `(.method target args)`, `(. target method args)`,
+//! `(. target (method args))`, `(.. target steps)`, `(Class. args)`,
+//! `(new Class args)` and `(Class/member args)`. A registered member becomes a
+//! call of its compiled-core function (see `host_classes::member_function`); an
+//! unregistered class reports E0140 and an unregistered member E0141, in
+//! Portuguese with the call's span. Operators that are not interop (a lowercase
+//! qualifier such as an unknown namespace alias) are left to the caller's E0101.
+
+use crate::analysis::Analyzer;
+use crate::ast::Ast;
+use crate::host_classes::{find_class, has_instance_method, member_function, HostClass};
+use clojure_diagnostics::Diagnostic;
+use clojure_span::{Span, Spanned};
+use clojure_syntax::{Form, Name, SForm};
+
+/// The interop shape of a call operator.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Operator<'a> {
+    /// `(.method target args)`.
+    Instance(&'a str),
+    /// `(. target method args)` or `(. target (method args))`.
+    Dot,
+    /// `(.. target steps)`.
+    DotDot,
+    /// `(Class. args)`.
+    Constructor(&'a str),
+    /// `(new Class args)`.
+    New,
+    /// `(Class/member args)`.
+    Static(&'a str, &'a str),
+}
+
+/// Whether `name` looks like a Java class: its last dotted segment starts with an
+/// ASCII uppercase letter, unlike Clojure namespaces and aliases.
+fn looks_like_class(name: &str) -> bool {
+    let last = name.rsplit('.').next().unwrap_or(name);
+    last.chars().next().is_some_and(|c| c.is_ascii_uppercase())
+}
+
+/// Classifies operator `ns/name` as an interop form, or `None`.
+pub(crate) fn classify<'a>(ns: Option<&'a str>, name: &'a str) -> Option<Operator<'a>> {
+    if let Some(class) = ns {
+        return looks_like_class(class).then_some(Operator::Static(class, name));
+    }
+    match name {
+        "." => Some(Operator::Dot),
+        ".." => Some(Operator::DotDot),
+        "new" => Some(Operator::New),
+        _ if name.len() > 1 && name.starts_with('.') => Some(Operator::Instance(&name[1..])),
+        _ if name.len() > 1 && name.ends_with('.') && looks_like_class(&name[..name.len() - 1]) => {
+            Some(Operator::Constructor(&name[..name.len() - 1]))
+        }
+        _ => None,
+    }
+}
+
+/// E0140: `class` is not in the registry.
+fn unsupported_class(class: &str, span: Span) -> Diagnostic {
+    Diagnostic::error("E0140", format!("classe do host não suportada: {class}"))
+        .with_span(span)
+        .with_help("ver as classes registradas em specs/adr/0021-native-host-class-registry.md")
+}
+
+/// E0141: `member` with `arity` arguments is not in the registry.
+fn unsupported_member(member: &str, arity: usize, span: Span) -> Diagnostic {
+    Diagnostic::error(
+        "E0141",
+        format!("membro do host não suportado: {member} com {arity} argumento(s)"),
+    )
+    .with_span(span)
+    .with_help("ver os membros registrados em specs/adr/0021-native-host-class-registry.md")
+}
+
+/// `(clojure.core/<function> args...)` at `span`.
+fn core_call(function: String, args: Vec<SForm>, span: Span) -> SForm {
+    let head = Spanned::new(
+        Form::Symbol(Name::qualified("clojure.core", function)),
+        span,
+    );
+    Spanned::new(Form::List([vec![head], args].concat()), span)
+}
+
+/// The method name and arguments of a `.`/`..` step: `m` or `(m args)`.
+fn method_step(step: &SForm) -> Option<(&str, &[SForm])> {
+    match step.node.strip_meta() {
+        Form::Symbol(n) if n.ns.is_none() => Some((n.name.as_str(), &[])),
+        Form::List(items) => match items.split_first()?.0.node.strip_meta() {
+            Form::Symbol(n) if n.ns.is_none() => Some((n.name.as_str(), &items[1..])),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// The class named by symbol form `form`, for `new`.
+fn class_operand(form: Option<&SForm>) -> Option<&str> {
+    match form?.node.strip_meta() {
+        Form::Symbol(n) if n.ns.is_none() => Some(n.name.as_str()),
+        _ => None,
+    }
+}
+
+/// Lowers `(.method target args)` given as `target` and `args`.
+fn lower_instance(
+    method: &str,
+    target: &SForm,
+    args: &[SForm],
+    span: Span,
+) -> Result<SForm, Diagnostic> {
+    if !has_instance_method(method, args.len()) {
+        return Err(unsupported_member(&format!(".{method}"), args.len(), span));
+    }
+    let mut call_args = vec![target.clone()];
+    call_args.extend(args.iter().cloned());
+    Ok(core_call(
+        member_function(method, args.len()),
+        call_args,
+        span,
+    ))
+}
+
+/// Lowers `(. target step...)`, where the method may be wrapped in a list.
+fn lower_dot(args: &[SForm], span: Span) -> Result<SForm, Diagnostic> {
+    let malformed = || unsupported_member(".", args.len(), span);
+    let (target, rest) = args.split_first().ok_or_else(malformed)?;
+    let (step, extra) = rest.split_first().ok_or_else(malformed)?;
+    let (method, inner) = method_step(step).ok_or_else(malformed)?;
+    let method_args = if inner.is_empty() { extra } else { inner };
+    lower_instance(method, target, method_args, span)
+}
+
+/// Lowers `(.. target step...)` as nested `.` calls, left to right.
+fn lower_dot_dot(args: &[SForm], span: Span) -> Result<SForm, Diagnostic> {
+    let (target, steps) = args
+        .split_first()
+        .filter(|(_, steps)| !steps.is_empty())
+        .ok_or_else(|| unsupported_member("..", args.len(), span))?;
+    steps.iter().try_fold(target.clone(), |current, step| {
+        let (method, method_args) =
+            method_step(step).ok_or_else(|| unsupported_member("..", args.len(), span))?;
+        lower_instance(method, &current, method_args, span)
+    })
+}
+
+/// Lowers a constructor call of `class` with `args`.
+fn lower_constructor(class: &str, args: &[SForm], span: Span) -> Result<SForm, Diagnostic> {
+    let host = find_class(class).ok_or_else(|| unsupported_class(class, span))?;
+    if !host.constructors.contains(&args.len()) {
+        return Err(unsupported_member(&format!("{class}."), args.len(), span));
+    }
+    let function = format!("__cljn-host-new-{}-{}", host.short_name(), args.len());
+    Ok(core_call(function, args.to_vec(), span))
+}
+
+/// Lowers a static call `class/member` with `args`.
+fn lower_static(
+    class: &str,
+    member: &str,
+    args: &[SForm],
+    span: Span,
+) -> Result<SForm, Diagnostic> {
+    let host: &HostClass = find_class(class).ok_or_else(|| unsupported_class(class, span))?;
+    if !host.statics.contains(&(member, args.len())) {
+        return Err(unsupported_member(
+            &format!("{class}/{member}"),
+            args.len(),
+            span,
+        ));
+    }
+    let function = format!("__cljn-host-{}-{member}-{}", host.short_name(), args.len());
+    Ok(core_call(function, args.to_vec(), span))
+}
+
+/// Rewrites the interop call `operator args` into a compiled-core call.
+fn lower(operator: Operator<'_>, args: &[SForm], span: Span) -> Result<SForm, Diagnostic> {
+    match operator {
+        Operator::Instance(method) => match args.split_first() {
+            Some((target, rest)) => lower_instance(method, target, rest, span),
+            None => Err(unsupported_member(&format!(".{method}"), 0, span)),
+        },
+        Operator::Dot => lower_dot(args, span),
+        Operator::DotDot => lower_dot_dot(args, span),
+        Operator::Constructor(class) => lower_constructor(class, args, span),
+        Operator::New => {
+            let class =
+                class_operand(args.first()).ok_or_else(|| unsupported_class("new", span))?;
+            lower_constructor(class, &args[1..], span)
+        }
+        Operator::Static(class, member) => lower_static(class, member, args, span),
+    }
+}
+
+impl Analyzer<'_> {
+    /// Analyzes call `ns/name args` as an interop form, or returns `None` when
+    /// the operator is not one.
+    ///
+    /// # Errors
+    ///
+    /// E0140 for an unregistered class, E0141 for an unregistered member or a
+    /// malformed `.`/`..` form, and errors of the lowered call's arguments.
+    pub(crate) fn analyze_interop(
+        &mut self,
+        ns: Option<&str>,
+        name: &str,
+        args: &[SForm],
+        span: Span,
+    ) -> Option<Result<Ast, Diagnostic>> {
+        let operator = classify(ns, name)?;
+        Some(lower(operator, args, span).and_then(|call| self.analyze(&call, false)))
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/unit/interop/mod.rs"]
+mod tests;

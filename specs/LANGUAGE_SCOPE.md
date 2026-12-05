@@ -68,7 +68,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | `loop*`/`recur` | ✅ | | | recur em tail-position de fn/loop |
 | `throw` | ✅ | | | lança valor de exceção nativo |
 | `try`/`catch`/`finally` | ✅ | | | snapshot atual: um catch-all; tipos nativos são o alvo |
-| `new` / `.` / `..` interop | | | ✅ | sem equivalente nativo → erro claro (Compat) |
+| `new` / `.` / `..` interop | ✅ | | | só membros do registro da ADR-0021 (`String`, #323); demais: E0140/E0141 |
 | `monitor-enter`/`monitor-exit` | | | ✅ | sem modelo de lock de objeto no MVP |
 | `case*` | ✅ | | | `case` como forma otimizada (const dispatch) |
 | `deftype*`/`reify*` | | ✅ | | base p/ protocols/records |
@@ -211,7 +211,7 @@ MVP:
 
 ## Resumo do que **não** está no MVP (para evitar ambiguidade)
 
-Interop Java (todas as formas), `proxy`, `gen-class`, regex, ratios/bignum,
+Interop Java fora do registro da ADR-0021, `proxy`, `gen-class`, regex, ratios/bignum,
 reader conditionals multi-plataforma, tagged literals, multimethods,
 transients, chunked seqs, STM/agents/core.async, `future`/`promise`,
 `eval`/REPL/hot-reload, `monitor-*`/`locking`.

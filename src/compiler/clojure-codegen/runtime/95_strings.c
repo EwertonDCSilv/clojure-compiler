@@ -218,8 +218,9 @@ static int64_t str_find(const Str *hay, const Str *needle, size_t from) {
  * `(index-of s sub from)`: UTF-16 index of `sub` in `s` at or after unit `from`,
  * or nil.
  *
- * `from` is a fixnum; negative values count as 0 and values past the end give
- * nil. A `from` on the low half of a character outside the BMP starts after that
+ * `from` is a fixnum; negative values count as 0 and values past the end count
+ * as the end, as Java's String.indexOf does (so an empty `sub` is found there).
+ * A `from` on the low half of a character outside the BMP starts after that
  * character. Non-string inputs are fatal. Does not allocate. O(n*m).
  * ABI: counterpart `str_index_of`.
  */
@@ -230,7 +231,7 @@ Value cljn_str_index_of(Value s, Value sub, Value from) {
     int low;
     size_t offset = str_unit_offset(hay, start < 0 ? 0 : start, &low);
     if (offset > hay->len) {
-        return NIL;
+        offset = hay->len;
     }
     if (low) {
         offset += str_width_at(hay, offset);

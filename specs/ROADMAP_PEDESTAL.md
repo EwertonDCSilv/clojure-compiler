@@ -41,9 +41,9 @@ every error of every source from the full, untruncated diagnostic. Its limit: a
 source stopped by a missing external namespace is not analyzed further, so its
 hidden gaps appear only once that namespace exists.
 
-Current slice: #322 (UTF-16 string units over WTF-8, ADR-0021 slice 0) on
-`feature/322-utf16-string-units`, stacked on the ADR acceptance (PR #328),
-2026-12-05; 677 cases: 565 active, 33 expected failures, 79 pending. Remaining
+Current slice: #323 (host-class registry, interop lowering, `String` members,
+ADR-0021 slice 1) on `feature/323-host-registry-string`, stacked on #322 (PR #329),
+2026-12-05; 678 cases: 566 active, 33 expected failures, 79 pending. Remaining
 language gaps are fixed only when a step-5 slice needs them.
 
 Next slices, in order:
@@ -916,6 +916,23 @@ pinned native-source namespaces call (34 of them are absent natively):
 - Red: `(count "a😀b")` was 3 (JVM 4); a level-C case (GC stress) matches the JVM
   byte for byte, and C unit tests cover locating, seqs, joining and stray bytes.
 - Known difference: `spit` and `bytes` still write an unpaired half's WTF-8 bytes.
+
+## Host-class registry and String members (#323, ADR-0021 slice 1)
+
+- `clojure-analyzer/src/host_classes.rs` holds the closed registry (data only);
+  `interop.rs` classifies `.m`, `.`, `..`, `Class.`, `new` and `Class/m` and lowers
+  registered members to compiled-core functions `__cljn-host-<method>-<arity>`,
+  reached from `resolve_call` only after primitives, locals and definitions.
+  Unregistered classes and members are E0140/E0141; receivers without the member
+  throw `:unsupported-host-call`.
+- Registered: `java.lang.String` `length`, `charAt`, `substring` (1, 2) and
+  `indexOf` (1, 2) in UTF-16 units; `indexOf` with a char is rejected, as the JVM's
+  reflective call is.
+- Red: `função não resolvida: .length`; a level-E case (GC stress) matches the JVM,
+  CLI E2E tests cover E0140/E0141 spans and the catchable receiver error, and a
+  unit test checks every registry member has a core function.
+- Corpus audit: E0140/E0141 are host gaps named as written; `StringBuilder.`
+  remains the first gap of 21 sources (#324 next).
 
 ## Tasks to register before their implementation
 
