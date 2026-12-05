@@ -559,9 +559,9 @@
   "Returns the substring of string `s` from `start` (inclusive) to `end`
   (exclusive, default the end of `s`).
 
-  Offsets count characters (Unicode scalar values, #216), equal to the JVM's
-  UTF-16 indices except for astral characters. Offsets out of range are fatal,
-  where the JVM throws StringIndexOutOfBoundsException."
+  Offsets count UTF-16 units, as on the JVM (#322); a bound inside a character
+  outside the BMP keeps its surrogate half. Offsets out of range are fatal, where
+  the JVM throws StringIndexOutOfBoundsException."
   ([s start] (__cljn-str-sub s start (count s)))
   ([s start end] (__cljn-str-sub s start end)))
 
@@ -846,7 +846,7 @@
 (defn seq
   "Returns a seq of `coll`, or nil when it is empty or nil.
 
-  Supports lists, vectors, sets, strings (their characters, #216) and maps and
+  Supports lists, vectors, sets, strings (their UTF-16 units, #216/#322) and maps and
   records (their `[k v]` entries, #316); the result is eager."
   [coll]
   (if (empty? coll)

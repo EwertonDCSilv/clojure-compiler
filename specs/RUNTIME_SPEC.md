@@ -164,13 +164,18 @@ constrói um resultado finito.
 O alvo futuro continua sendo um protocolo `ISeq`, lazy seq memoizada e suporte seguro a
 fontes infinitas, acompanhado de testes de retenção.
 
-Strings are sequences of characters (#216). The character unit is the Unicode
-scalar value, the unit of immediate Chars: `count`, `nth`, `get`, `contains?`,
-`first`, `rest`, `seq`, `subs` and `clojure.string/index-of` all count it. This
-equals the JVM's UTF-16 index for every character outside the astral planes; an
-astral character counts 1 natively and 2 on the JVM, and its surrogate halves are
-never produced. Strings stay UTF-8 byte arrays, so these operations convert indices
-by scanning in O(n); byte lengths remain available through `bytes`.
+Strings are sequences of UTF-16 code units, as on the JVM (#216, #322; ADR-0021
+§5): `count`, `nth`, `get`, `contains?`, `first`, `rest`, `seq`, `subs` and
+`clojure.string/index-of` all count units. Strings are stored as generalized UTF-8
+(WTF-8): valid UTF-8 plus the 3-byte encoding of an unpaired surrogate. A
+character outside the BMP is one 4-byte sequence and two units; reading either
+unit yields its surrogate half as a Char, its seq yields both halves, and `subs`
+may split the pair. `cljn_str_from` and `cljn_str_concat` join an adjacent
+high/low surrogate pair into its 4-byte character, so `(apply str (seq s))`
+round-trips and equal texts have equal bytes. Writing to stdout, stderr or a file
+writer replaces an unpaired surrogate by `?`, as the JVM's encoder does; `spit`
+and `bytes` still emit its WTF-8 bytes (a known difference). Indices convert by
+scanning in O(n); byte lengths remain available through `bytes`.
 
 Maps and records are sequences of `[k v]` entries (#316) in the order `keys` uses;
 entries are two-item vectors (there is no `MapEntry` type), so `key`/`val` read

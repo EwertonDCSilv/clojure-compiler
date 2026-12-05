@@ -88,12 +88,37 @@ static Value dynvar_get(int id) {
     return dyn_vars[id];
 }
 
-/* Write bytes to a standard stream, file, or growable string buffer. */
+/*
+ * Write `n` WTF-8 bytes to `fp` as UTF-8, replacing each unpaired surrogate (3
+ * bytes ED A0..BF xx) by '?', as the JVM's UTF-8 encoder does (#322). Bytes without
+ * surrogates are written in one call. Does not allocate.
+ */
+static void writer_emit(FILE *fp, const char *p, size_t n) {
+    const char *end = p + n;
+    while (p < end) {
+        const char *mark = memchr(p, 0xED, (size_t)(end - p));
+        if (mark == NULL) {
+            fwrite(p, 1, (size_t)(end - p), fp);
+            return;
+        }
+        if (end - mark >= 3 && (unsigned char)mark[1] >= 0xA0) {
+            fwrite(p, 1, (size_t)(mark - p), fp);
+            fputc('?', fp);
+            p = mark + 3;
+        } else {
+            fwrite(p, 1, (size_t)(mark + 1 - p), fp);
+            p = mark + 1;
+        }
+    }
+}
+
+/* Write bytes to a standard stream or file (as UTF-8), or to a growable string
+ * buffer (kept as WTF-8). */
 static void writer_write(Value w, const char *p, size_t n) {
     Writer *wr = (Writer *)w;
-    if (wr->kind == WR_STDOUT) { fwrite(p, 1, n, stdout); return; }
-    if (wr->kind == WR_STDERR) { fwrite(p, 1, n, stderr); return; }
-    if (wr->kind == WR_FILE) { if (wr->fp) fwrite(p, 1, n, (FILE *)wr->fp); return; }
+    if (wr->kind == WR_STDOUT) { writer_emit(stdout, p, n); return; }
+    if (wr->kind == WR_STDERR) { writer_emit(stderr, p, n); return; }
+    if (wr->kind == WR_FILE) { if (wr->fp) writer_emit((FILE *)wr->fp, p, n); return; }
     if (wr->len + n > wr->cap) {
         size_t c = wr->cap ? wr->cap : 64;
         while (wr->len + n > c) c *= 2;

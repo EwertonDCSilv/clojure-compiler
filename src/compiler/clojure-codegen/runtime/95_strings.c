@@ -3,15 +3,18 @@
  * substrings and capitalization (issue #229).
  *
  * These entries back the regex-free native `clojure.string` namespace and the
- * character view of strings as sequences (issue #216). Strings are UTF-8 byte
- * arrays, so substring search compares bytes: UTF-8 is self-synchronizing and a
- * byte match is a code-point match.
+ * view of strings as sequences of UTF-16 units (issues #216, #322). Strings are
+ * generalized UTF-8 (WTF-8) byte arrays: valid UTF-8 plus the 3-byte encoding of
+ * an unpaired surrogate. Substring search compares bytes: the encoding is
+ * self-synchronizing and a byte match is a code-point match.
  *
  * INVARIANT: every index visible to Clojure code (`count`, `nth`, `get`, `subs`,
- * `index-of`, seq positions) counts characters, i.e. Unicode scalar values. This
- * equals the JVM's UTF-16 index for every character outside the astral planes;
- * an astral character counts 1 here and 2 on the JVM. Character indices are
- * converted to byte offsets by scanning, so they cost O(n). Case mapping changes
+ * `index-of`, seq positions) counts UTF-16 code units, as on the JVM (ADR-0021).
+ * A character outside the BMP is one 4-byte sequence and two units; reading
+ * either unit yields its surrogate half. INVARIANT: strings built by
+ * cljn_str_from and cljn_str_concat hold no adjacent high/low surrogate pair; it
+ * is joined into its 4-byte character, so equal texts have equal bytes. Unit
+ * indices are converted to byte offsets by scanning, so they cost O(n). Case mapping changes
  * ASCII letters only; trimming removes the ASCII characters that Java's
  * Character.isWhitespace accepts. Non-ASCII text is left unchanged.
  *
@@ -47,56 +50,99 @@ static int str_is_lead(unsigned char c) {
     return (c & 0xC0) != 0x80;
 }
 
-/* Number of characters that start in bytes [0, end) of `s`. Pure. O(end). */
-static int64_t str_chars_before(const Str *s, size_t end) {
-    int64_t chars = 0;
-    for (size_t i = 0; i < end; i++) {
-        chars += str_is_lead((unsigned char)s->data[i]);
+/* UTF-16 units of the character whose lead byte is `c`: 2 for a 4-byte sequence
+ * (outside the BMP), 0 for a continuation byte, otherwise 1. Pure. */
+static int str_lead_units(unsigned char c) {
+    if (!str_is_lead(c)) {
+        return 0;
     }
-    return chars;
+    return (c >= 0xF0 && c <= 0xF7) ? 2 : 1;
+}
+
+/* Number of UTF-16 units of the characters that start in bytes [0, end) of `s`.
+ * Pure. O(end). */
+static int64_t str_units_before(const Str *s, size_t end) {
+    int64_t units = 0;
+    for (size_t i = 0; i < end; i++) {
+        units += str_lead_units((unsigned char)s->data[i]);
+    }
+    return units;
+}
+
+/* Byte width of the character starting at offset `at` of `s`, clamped to its end. */
+static size_t str_width_at(const Str *s, size_t at) {
+    size_t width = (size_t)utf8_len((unsigned char)s->data[at]);
+    return at + width > s->len ? s->len - at : width;
 }
 
 /*
- * Byte offset where character `index` (>= 0) of `s` starts; `s->len` for the
- * index one past the last character and `s->len + 1` beyond it. Pure. O(len).
+ * Byte offset of the character holding UTF-16 unit `index` (>= 0) of `s`. `*low` is
+ * set when the unit is the low half of a 4-byte character, which then starts at
+ * the returned offset. Returns `s->len` for the index one past the last unit and
+ * `s->len + 1` beyond it. Pure. O(len).
  */
-static size_t str_char_offset(const Str *s, int64_t index) {
+static size_t str_unit_offset(const Str *s, int64_t index, int *low) {
     size_t at = 0;
-    for (int64_t seen = 0; seen < index; seen++) {
+    int64_t unit = 0;
+    *low = 0;
+    while (unit < index) {
         if (at >= s->len) {
             return s->len + 1;
         }
-        at++;
-        while (at < s->len && !str_is_lead((unsigned char)s->data[at])) {
-            at++;
+        int units = str_lead_units((unsigned char)s->data[at]);
+        if (unit + units > index) {
+            *low = 1;
+            return at;
         }
+        unit += units;
+        at += str_width_at(s, at);
     }
     return at;
 }
 
-/* Character `index` of `s` as an immediate Char, or MNOTFOUND out of range.
- * Pure; does not allocate. O(len). */
-static Value str_char_at(const Str *s, int64_t index) {
+/* Code point of the character at byte offset `at` (< len) of `s`. Pure. */
+static uint32_t str_code_at(const Str *s, size_t at) {
+    int width;
+    return utf8_decode(s->data + at, (int64_t)(s->len - at), &width);
+}
+
+/* The high (`low` == 0) or low surrogate half of astral code point `code`. Pure. */
+static uint32_t str_surrogate(uint32_t code, int low) {
+    uint32_t offset = code - 0x10000;
+    return low ? 0xDC00 + (offset & 0x3FF) : 0xD800 + (offset >> 10);
+}
+
+/* UTF-16 unit `index` of `s` as an immediate Char (a surrogate half for a
+ * character outside the BMP), or MNOTFOUND out of range. Pure. O(len). */
+static Value str_unit_at(const Str *s, int64_t index) {
     if (index < 0) {
         return MNOTFOUND;
     }
-    size_t at = str_char_offset(s, index);
+    int low;
+    size_t at = str_unit_offset(s, index, &low);
     if (at >= s->len) {
         return MNOTFOUND;
     }
-    int width;
-    return MK_CHAR(utf8_decode(s->data + at, (int64_t)(s->len - at), &width));
+    uint32_t code = str_code_at(s, at);
+    return MK_CHAR(code >= 0x10000 ? str_surrogate(code, low) : code);
+}
+
+/* Prepends Char `code` to the rooted list at gc_sp - 1. Allocates one cell. */
+static void str_cons_char(uint32_t code) {
+    gc_stack[gc_sp - 1] = cljn_cons(MK_CHAR(code), gc_stack[gc_sp - 1]);
 }
 
 /*
- * The characters of string `s` from character `skip` on, as a fresh list of
- * immediate Chars, or EMPTY. Built from the end, so no reversal is needed.
+ * The UTF-16 units of string `s` from unit `skip` on, as a fresh list of immediate
+ * Chars (both surrogate halves for a character outside the BMP), or EMPTY. Built
+ * from the end, so no reversal is needed.
  * GC: `s` must be rooted by the caller; the partial list is rooted while cells
- * are allocated. Allocates one cell per character. O(len).
+ * are allocated. Allocates one cell per unit. O(len).
  */
-static Value str_char_seq(Value s, int64_t skip) {
+static Value str_unit_seq(Value s, int64_t skip) {
     const Str *text = (const Str *)s;
-    size_t from = str_char_offset(text, skip);
+    int low;
+    size_t from = str_unit_offset(text, skip, &low);
     cljn_gc_push(EMPTY);
     size_t end = text->len;
     while (from < end) {
@@ -104,14 +150,52 @@ static Value str_char_seq(Value s, int64_t skip) {
         while (start > from && !str_is_lead((unsigned char)text->data[start])) {
             start--;
         }
-        int width;
-        uint32_t code = utf8_decode(text->data + start, (int64_t)(end - start), &width);
-        gc_stack[gc_sp - 1] = cljn_cons(MK_CHAR(code), gc_stack[gc_sp - 1]);
+        uint32_t code = str_code_at(text, start);
+        if (code < 0x10000) {
+            str_cons_char(code);
+        } else {
+            str_cons_char(str_surrogate(code, 1));
+            if (start > from || !low) {
+                str_cons_char(str_surrogate(code, 0));
+            }
+        }
         end = start;
     }
     Value seq = gc_stack[gc_sp - 1];
     cljn_gc_popn(1);
     return seq;
+}
+
+/* Whether the 3 bytes at `p` encode a surrogate in WTF-8: low (`low` != 0, DC00..
+ * DFFF) or high (D800..DBFF). Pure. */
+static int str_is_surrogate3(const char *p, int low) {
+    unsigned char second = (unsigned char)p[1];
+    return (unsigned char)p[0] == 0xED && (low ? second >= 0xB0 : (second >= 0xA0 && second <= 0xAF));
+}
+
+/*
+ * Joins each 3-byte high surrogate immediately followed by a 3-byte low surrogate
+ * in `data[0..len)` into the 4-byte sequence of their code point, in place (the
+ * WTF-8 concatenation rule), and returns the new length. Text without surrogates
+ * is unchanged. Pure. O(len).
+ */
+static size_t str_join_surrogates(char *data, size_t len) {
+    if (len < 6 || memchr(data, 0xED, len) == NULL) {
+        return len;
+    }
+    size_t read = 0, write = 0;
+    while (read < len) {
+        if (read + 6 <= len && str_is_surrogate3(data + read, 0) && str_is_surrogate3(data + read + 3, 1)) {
+            int width;
+            uint32_t high = utf8_decode(data + read, 3, &width);
+            uint32_t low = utf8_decode(data + read + 3, 3, &width);
+            write += (size_t)utf8_encode(0x10000 + ((high - 0xD800) << 10) + (low - 0xDC00), data + write);
+            read += 6;
+        } else {
+            data[write++] = data[read++];
+        }
+    }
+    return write;
 }
 
 /* Byte offset of `needle` in `hay` at or after `from`, or -1. Pure. O(n*m). */
@@ -131,23 +215,28 @@ static int64_t str_find(const Str *hay, const Str *needle, size_t from) {
 }
 
 /*
- * `(index-of s sub from)`: character index of `sub` in `s` at or after character
- * `from`, or nil.
+ * `(index-of s sub from)`: UTF-16 index of `sub` in `s` at or after unit `from`,
+ * or nil.
  *
  * `from` is a fixnum; negative values count as 0 and values past the end give
- * nil. Non-string inputs are fatal. Does not allocate. O(n*m).
+ * nil. A `from` on the low half of a character outside the BMP starts after that
+ * character. Non-string inputs are fatal. Does not allocate. O(n*m).
  * ABI: counterpart `str_index_of`.
  */
 Value cljn_str_index_of(Value s, Value sub, Value from) {
     Str *hay = str_require(s, "index-of: esperava string");
     Str *needle = str_require(sub, "index-of: esperava string ou char a buscar");
     int64_t start = IS_FIX(from) ? FIX(from) : 0;
-    size_t offset = str_char_offset(hay, start < 0 ? 0 : start);
+    int low;
+    size_t offset = str_unit_offset(hay, start < 0 ? 0 : start, &low);
     if (offset > hay->len) {
         return NIL;
     }
+    if (low) {
+        offset += str_width_at(hay, offset);
+    }
     int64_t at = str_find(hay, needle, offset);
-    return at < 0 ? NIL : MK_FIX(str_chars_before(hay, (size_t)at));
+    return at < 0 ? NIL : MK_FIX(str_units_before(hay, (size_t)at));
 }
 
 /* `(starts-with? s prefix)`: tagged boolean. Non-strings are fatal; no allocation. */
@@ -294,13 +383,20 @@ Value cljn_str_trim(Value s, Value mode) {
     return cljn_str_from(text->data + start, (long)(end - start));
 }
 
+/* Appends the WTF-8 encoding of the `low` or high half of the character at byte
+ * offset `at` of `s` to `out`; returns the end. Pure. */
+static char *str_put_half(char *out, const Str *s, size_t at, int low) {
+    return out + utf8_encode(str_surrogate(str_code_at(s, at), low), out);
+}
+
 /*
- * `(subs s start end)`: the characters of `s` from `start` (inclusive) to `end`
- * (exclusive), both tagged fixnum character indices.
+ * `(subs s start end)`: the UTF-16 units of `s` from `start` (inclusive) to `end`
+ * (exclusive), both tagged fixnums, as on the JVM.
  *
  * They must satisfy 0 <= start <= end <= (count s); otherwise the call is fatal,
- * where the JVM throws StringIndexOutOfBoundsException. Allocates the result;
- * `s` must be rooted by the caller. O(len). ABI: counterpart `str_sub`.
+ * where the JVM throws StringIndexOutOfBoundsException. A bound inside a
+ * character outside the BMP keeps its surrogate half (WTF-8). Allocates the
+ * result; `s` must be rooted by the caller. O(len). ABI: counterpart `str_sub`.
  */
 Value cljn_str_sub(Value s, Value start, Value end) {
     Str *text = str_require(s, "subs: esperava string");
@@ -312,15 +408,31 @@ Value cljn_str_sub(Value s, Value start, Value end) {
     if (from < 0 || to < from) {
         die("subs: índices fora dos limites");
     }
-    size_t first = str_char_offset(text, from);
-    size_t last = str_char_offset(text, to);
+    int first_low, last_low;
+    size_t first = str_unit_offset(text, from, &first_low);
+    size_t last = str_unit_offset(text, to, &last_low);
     if (last > text->len) {
         die("subs: índices fora dos limites");
     }
-    if (first == last) {
+    if (from == to) {
         return cljn_str_from("", 0);
     }
-    return cljn_str_from(text->data + first, (long)(last - first));
+    char *buffer = xalloc(last - first + 6);
+    char *out = buffer;
+    size_t body = first;
+    if (first_low) {
+        out = str_put_half(out, text, first, 1);
+        body += str_width_at(text, first);
+    }
+    if (last > body) {
+        out = str_copy(out, text->data + body, last - body);
+    }
+    if (last_low) {
+        out = str_put_half(out, text, last, 0);
+    }
+    Value result = cljn_str_from(buffer, (long)(out - buffer));
+    free(buffer);
+    return result;
 }
 
 /*

@@ -10,6 +10,11 @@ tags.
 
 ### Changed
 
+- Accept ADR-0021 (native host-class registry) and reconcile its string unit: one
+  UTF-16 code-unit index everywhere over WTF-8 strings, replacing the scalar-value
+  unit of #216 when #322 lands. Register its delivery slices #322–#327 (with #321
+  as slice 5) under epic #248 and start roadmap step 5 with them.
+
 - Move the lambda that wraps a fixed-arity primitive used as a value from
   `analyze_symbol_value` in `clojure-analyzer/src/analysis.rs` to
   `prim_values::prim_value_lambda` (tidy for #313). Generated code is unchanged:
@@ -115,6 +120,15 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- String indices count UTF-16 code units everywhere, as on the JVM (issue #322,
+  ADR-0021 §5): `count`, `nth`, `get`, `subs`, `clojure.string/index-of` and string
+  seqs agree with Clojure/JVM 1.12.5 for characters outside the BMP too, which count
+  two units and read as surrogate halves. Strings are stored as WTF-8; building a
+  string joins adjacent surrogate halves, so `(apply str (seq s))` round-trips, and
+  printing an unpaired surrogate writes `?`. This replaces the scalar-value unit of
+  #216; `spit` and `bytes` still write an unpaired surrogate's WTF-8 bytes.
+
 
 - Keywords, symbols, maps (array, hash and sorted), sets and vectors are callable
   as function values (issue #317): `(map :k xs)`, `(filter #{1 2} xs)`,

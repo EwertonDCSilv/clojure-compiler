@@ -21,7 +21,7 @@ Tracking: [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
 | 2 | Pin the selected upstream dependency graph, hashes and first-blocker report; accept a superseding ADR before changing P2/P3 compatibility contracts | [#198](https://github.com/EwertonDCSilv/clojure-compiler/issues/198), 8 SP | Corpus/audit implemented; ADR-0019 proposed for review |
 | 3 | Read required syntax with source spans and JVM differential evidence | #74 → #70 → #10/#11; #13 | #74/#70/#10/#11/#13 delivered on master; all six selected entries read |
 | 4 | Compile user macros, destructuring and the core functions exercised by the corpus | [#210](https://github.com/EwertonDCSilv/clojure-compiler/issues/210) → [#211](https://github.com/EwertonDCSilv/clojure-compiler/issues/211); [#212](https://github.com/EwertonDCSilv/clojure-compiler/issues/212) → [#213](https://github.com/EwertonDCSilv/clojure-compiler/issues/213); [#214](https://github.com/EwertonDCSilv/clojure-compiler/issues/214); [#215](https://github.com/EwertonDCSilv/clojure-compiler/issues/215) | #210/#211/#218/#212/#213/#214/#215/#224/#225/#226/#230 are on master; #232 in draft PR #241; #242 clj-commons/pretty sources pinned and measured; #231 native `clojure.set` implemented/tested; #243 native `clojure.pprint` subset implemented/tested; #245 macro-parameter destructuring and #246 interpreter `with-meta`/`array-map`, #247 build-wide `gensym`, #257 compiled `not=`, #256 interpreter `*ns*`/`dissoc` #261 `some?`/`subvec`/`map-indexed` #262 `clojure.walk` #244 compiled `:refer`/`:use`, #270 `assert`, #263 gap inventory, #273 `defn` attribute maps, #276 `comment`, #274 variadic `dissoc`/`concat`, #277 sequence functions, #278 `boolean`/`boolean?`/`simple-keyword?`, #228 `case` and the #229/#279/#282 batch (`subs`, `keyword`, `pr-str`, `split-lines`, `last-index-of`, `capitalize`) the #295 batch (identifier predicates, `array-map`, `tap>`) the #287/#265/#258 block (`cons` tails, `reduced`, multi-collection `map`) the #227/#275 block (`for`/`doseq`, keyword arguments) #300 `range` arities #290 runtime type queries (`fn?`, `sorted?`, `satisfies?`, compiled `gensym`) #233 variadic primitives as values the #266/#281 reflection block the #280/#43/#44 references block and the #308 block (self-referring named `fn`, `empty`, `set?`, `list?`, `ns-resolve`) the #283/#303 block (user dynamic Vars, inline record methods) and #293 `format` implemented/tested; the remaining language gaps are registered (see the step-4 inventory) |
-| 5 | Execute original interceptor namespaces with explicit native dependency contracts and differential chain tests; includes the basic JDK classes the sources call directly | #42/#44/#45/#64; [#248](https://github.com/EwertonDCSilv/clojure-compiler/issues/248) (ADR-0021, #259); register implementation slices | Planned |
+| 5 | Execute original interceptor namespaces with explicit native dependency contracts and differential chain tests; includes the basic JDK classes the sources call directly | #42/#44/#45/#64; [#248](https://github.com/EwertonDCSilv/clojure-compiler/issues/248): ADR-0021 accepted 2026-12-05; slices #322 (UTF-16/WTF-8 strings) → #323 (registry, interop lowering, `String`) → #324 (`StringBuilder`) → #325 (`Throwable`, class `catch`) → #326 (statics, `AtomicLong`) → #321 (`instance?`/`extend-type` names) → #327 (streams, `URLEncoder`) | In progress: JDK classes first |
 | 6 | Compile original routing/connector namespaces; connect their protocol to native HTTP using Ring maps and native streams; serve third-party Java APIs (slf4j, OpenTelemetry, transit) through native providers | Register adapter and integration tasks; ADR-0019, ADR-0020 | Planned |
 | 7 | Pass real HTTP 200/404/405/500, timeout/disconnect, restart, shutdown and resource-leak contracts | #66 is delivered; register remaining hardening tasks | Planned |
 | 8 | Add bounded concurrent HTTP without losing GC, cancellation or backpressure guarantees; includes `core.async` | #58–#65; refine tasks above 8 SP | Planned |
@@ -41,8 +41,10 @@ every error of every source from the full, untruncated diagnostic. Its limit: a
 source stopped by a missing external namespace is not analyzed further, so its
 hidden gaps appear only once that namespace exists.
 
-Current slice: #317 on `feature/317-callable-collections`, stacked on #216/#316
-(PR #319), 2026-12-05; 676 cases: 564 active, 33 expected failures, 79 pending.
+Current slice: #322 (UTF-16 string units over WTF-8, ADR-0021 slice 0) on
+`feature/322-utf16-string-units`, stacked on the ADR acceptance (PR #328),
+2026-12-05; 677 cases: 565 active, 33 expected failures, 79 pending. Remaining
+language gaps are fixed only when a step-5 slice needs them.
 
 Next slices, in order:
 
@@ -874,7 +876,8 @@ pinned native-source namespaces call (34 of them are absent natively):
   immediate Chars (recorded in RUNTIME_SPEC). `count`, `nth`, `get`, `contains?`,
   `first`, `rest`, `subs` and `index-of` convert indices by scanning the UTF-8
   bytes; JVM parity holds except for astral characters (1 here, 2 on the JVM).
-  ADR-0021's proposed UTF-16 `String` members must reconcile with it on acceptance.
+  ADR-0021, accepted 2026-12-05, replaces this unit by UTF-16 code units over WTF-8
+  strings (#322).
 - Maps and records seq as `[k v]` vectors in `keys` order; `key`/`val` added;
   `cons` onto a string, map or record seqs it.
 - Red: `nth: receptor não indexado nem sequencial`, `first: não é uma sequência`
@@ -902,6 +905,17 @@ pinned native-source namespaces call (34 of them are absent natively):
   wrapper, so `(defmulti describe :kind)` works: the xfail
   `b.multimethods.keyword_dispatch_function` is promoted (now with GC stress), and
   the unexpected pass `d.external.exercism.card_games` (`(some #{n} l)`) too.
+
+## UTF-16 string units (#322, ADR-0021 slice 0)
+
+- One index unit everywhere, the UTF-16 code unit, over WTF-8 strings: `95_strings.c`
+  locates units (`str_unit_offset` reports the low half of a 4-byte character),
+  reads surrogate halves, and `cljn_str_from`/`cljn_str_concat` join adjacent
+  halves (`str_join_surrogates`); stdout, stderr and file writers print an unpaired
+  half as `?`.
+- Red: `(count "a😀b")` was 3 (JVM 4); a level-C case (GC stress) matches the JVM
+  byte for byte, and C unit tests cover locating, seqs, joining and stray bytes.
+- Known difference: `spit` and `bytes` still write an unpaired half's WTF-8 bytes.
 
 ## Tasks to register before their implementation
 

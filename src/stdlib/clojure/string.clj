@@ -6,8 +6,7 @@
 ;; `__cljn-str-*` primitives of runtime/95_strings.c.
 ;;
 ;; Differences from Clojure/JVM 1.12.5, all explicit:
-;; - indices count characters (Unicode scalar values, #216), equal to the JVM's
-;;   UTF-16 indices except that an astral character counts 1 instead of 2;
+;; - none for indices: they count UTF-16 units, as on the JVM (#216, #322);
 ;; - case mapping and whitespace cover ASCII only; other text is left unchanged;
 ;; - `split` and regex arguments of `replace` need the native regex engine and
 ;;   are not provided; a regex literal is rejected at build time;
@@ -43,7 +42,7 @@
 (defn index-of
   "Returns the index of `value` (a string or char) in `s` at or after `from`, or nil.
 
-  Indices count characters (Unicode scalar values, #216)."
+  Indices count UTF-16 units, as on the JVM (#322)."
   ([s value] (index-of s value 0))
   ([s value from] (__cljn-str-index-of s (as-text value) from)))
 
@@ -94,7 +93,7 @@
   "Returns the index of the last `value` (a string or char) in `s` at or before
   `from` (default the end of `s`), or nil.
 
-  Indices count characters (Unicode scalar values, #216). O(n*m)."
+  Indices count UTF-16 units, as on the JVM (#322). O(n*m)."
   ([s value] (last-index-of s value (count s)))
   ([s value from]
    (let [needle (as-text value)]
