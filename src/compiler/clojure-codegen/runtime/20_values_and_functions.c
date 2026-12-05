@@ -105,10 +105,14 @@ void cljn_check_arity_min(Value argc, Value minv) {
         exit(1);
     }
 }
-/* Materialize argv[nfixed..argc) as a list for a rest parameter. O(argc). */
+/* Materialize argv[nfixed..argc) as a list for a rest parameter, or nil when
+ * there are no rest arguments, as on the JVM (#275). O(argc). */
 Value cljn_collect_rest(Value argc, Value argv, Value nfixed) {
     Value *a = (Value *)argv;
     int64_t n = (int64_t)argc, nf = (int64_t)nfixed;
+    if (n <= nf) {
+        return NIL; /* no rest arguments: the JVM binds nil, not () */
+    }
     Value acc = EMPTY;
     cljn_gc_push(acc);
     for (int64_t i = n - 1; i >= nf; i--) {

@@ -156,6 +156,9 @@ impl Expander {
         if let Some(expanded) = crate::conditional::expand(name, args, span, &mut gensym) {
             return Some(expanded);
         }
+        if let Some(expanded) = crate::comprehension::expand(name, args, span, &mut gensym) {
+            return Some(expanded);
+        }
         let destructured = match name {
             "let" => destructure::expand_let(args, span, &mut gensym),
             "loop" => destructure::expand_loop(args, span, &mut gensym),

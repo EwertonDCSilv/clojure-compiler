@@ -35,20 +35,32 @@
   semantics; it does not implement the JVM numeric tower."
   [x & more] (reduce (fn [a b] (if (< a b) a b)) x more))
 
+(defn- reduce-items
+  "Folds `f` over the items of sequential `coll` from `acc`, honoring `reduced`."
+  [f acc coll]
+  (if (empty? coll)
+    acc
+    (let [next-acc (f acc (first coll))]
+      (if (reduced? next-acc)
+        (unreduced next-acc)
+        (recur f next-acc (rest coll))))))
+
+(defn- map-entries
+  "Returns the `[k v]` entries of map `m` as a vector, in its iteration order."
+  [m]
+  (reduce-kv (fn [acc k v] (conj acc [k v])) [] m))
+
 (defn reduce
   "Eagerly folds `coll` from left to right, starting with `acc`.
 
   Without `acc`, the first item starts the fold, and an empty `coll` returns
-  `(f)`, as on the JVM. A step returning `(reduced x)` stops the fold with `x`."
+  `(f)`, as on the JVM. A step returning `(reduced x)` stops the fold with `x`.
+  A map folds over its `[k v]` entries, as on the JVM."
   ([f coll]
-   (if (empty? coll) (f) (reduce f (first coll) (rest coll))))
+   (let [items (if (map? coll) (map-entries coll) coll)]
+     (if (empty? items) (f) (reduce-items f (first items) (rest items)))))
   ([f acc coll]
-   (if (empty? coll)
-     acc
-     (let [next-acc (f acc (first coll))]
-       (if (reduced? next-acc)
-         (unreduced next-acc)
-         (recur f next-acc (rest coll)))))))
+   (reduce-items f acc (if (map? coll) (map-entries coll) coll))))
 
 (defn reduced
   "Wraps `x` so that `reduce` and `reduce-kv` stop and return `x`.

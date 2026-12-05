@@ -16,9 +16,9 @@
 //! value once; `:as` comes first, then every read is `(get m key)` or, with an
 //! `:or` default, `(get m key default)`.
 //!
-//! Map patterns after `&` (keyword arguments) and `:syms` are rejected with
-//! E0100; the JVM coercion of a seq bound to a map pattern is not reproduced, so
-//! such a value reads `nil`. Malformed patterns are left unexpanded; the
+//! A map pattern coerces its value as the JVM does (issue #275): a seq of keyword
+//! arguments, as after `&`, becomes a map, and a one-item seq yields that item.
+//! `:syms` is rejected with E0100. Malformed patterns are left unexpanded; the
 //! analyzer then calls [`binding_error`], [`fn_form_error`], or
 //! [`definition_error`], which rerun the same grammar and report E0110 at the
 //! offending element. Native `nth` does not
@@ -33,8 +33,8 @@ use clojure_diagnostics::Diagnostic;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, SForm};
 use pattern::{
-    is_amp, is_keyword, is_symbol, is_vector, list, malformed, reject_keyword_arguments,
-    rest_operand, symbol, with_body, Emitter,
+    is_amp, is_keyword, is_symbol, is_vector, list, malformed, rest_operand, symbol, with_body,
+    Emitter,
 };
 
 pub(crate) use pattern::{validate, Gensym};
@@ -241,8 +241,7 @@ fn check_parameter_grammar(items: &[SForm]) -> Result<(), Diagnostic> {
     let Some(position) = items.iter().position(is_amp) else {
         return Ok(());
     };
-    let rest = rest_operand(&items[position], items.get(position + 1))?;
-    reject_keyword_arguments(rest)?;
+    rest_operand(&items[position], items.get(position + 1))?;
     match items.get(position + 2) {
         Some(extra) => Err(malformed(extra, "apenas um binding pode seguir `&`")),
         None => Ok(()),

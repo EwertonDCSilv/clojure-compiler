@@ -7,7 +7,6 @@
 //! builders shared with the parent module's `let`/`loop`/`fn` rewrites.
 
 use super::associative;
-use crate::primitives::unsupported;
 use clojure_diagnostics::Diagnostic;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, SForm};
@@ -91,7 +90,6 @@ impl<'g, 'a> Emitter<'g, 'a> {
                     index += 1;
                 }
                 Element::Rest(item) => {
-                    reject_keyword_arguments(item)?;
                     let remaining = self.remaining(&whole, index, item.span);
                     self.bind(item, remaining)?;
                 }
@@ -101,7 +99,8 @@ impl<'g, 'a> Emitter<'g, 'a> {
         Ok(())
     }
 
-    /// Binds a map pattern's value once, then `:as` and each planned read.
+    /// Binds a map pattern's value once, coerced as on the JVM, then `:as` and
+    /// each planned read.
     ///
     /// Every read is `(get whole key)`, or `(get whole key default)` when the
     /// target has an `:or` default.
@@ -112,8 +111,10 @@ impl<'g, 'a> Emitter<'g, 'a> {
         value: SForm,
     ) -> Result<(), Diagnostic> {
         let plan = associative::parse(entries)?;
+        let raw = symbol(&(self.gensym)("seq"), span);
         let whole = symbol(&(self.gensym)("map"), span);
-        self.pairs.extend([whole.clone(), value]);
+        self.pairs
+            .extend([raw.clone(), value, whole.clone(), map_coercion(&raw, span)]);
         if let Some(name) = plan.whole {
             self.pairs.extend([name.clone(), whole.clone()]);
         }
@@ -245,19 +246,39 @@ pub(super) fn is_keyword(form: &SForm, name: &str) -> bool {
     matches!(form.node.strip_meta(), Form::Keyword(n) if n.ns.is_none() && n.name == name)
 }
 
-/// Rejects a map pattern after `&`, which Clojure binds as keyword arguments.
+/// The JVM coercion of a value bound to a map pattern (issue #275):
+/// `(if (seq? v) (if (next v) (apply array-map v) (if (seq v) (first v) {})) v)`.
 ///
-/// Keyword arguments coerce the rest sequence into a map; the native subset
-/// has no such coercion, so binding `get` over the sequence would silently
-/// read `nil`.
-pub(super) fn reject_keyword_arguments(rest: &SForm) -> Result<(), Diagnostic> {
-    if !matches!(rest.node.strip_meta(), Form::Map(_)) {
-        return Ok(());
-    }
-    Err(unsupported(
-        "destructuring de argumentos nomeados (& {...}) ainda não é compilável",
-        rest.span,
-    ))
+/// A seq of keyword arguments becomes a map (later keys win), a one-item seq
+/// yields that item (a trailing map of options), an empty seq `{}`; other values
+/// are used as they are.
+fn map_coercion(raw: &SForm, span: Span) -> SForm {
+    let call = |items: Vec<SForm>| list(items, span);
+    let core = |name: &str| {
+        Spanned::new(
+            Form::Symbol(clojure_syntax::Name::qualified("clojure.core", name)),
+            span,
+        )
+    };
+    let single = call(vec![
+        symbol("if", span),
+        call(vec![core("seq"), raw.clone()]),
+        call(vec![symbol("first", span), raw.clone()]),
+        Spanned::new(Form::Map(Vec::new()), span),
+    ]);
+    let pairs = call(vec![core("apply"), core("array-map"), raw.clone()]);
+    let seq_case = call(vec![
+        symbol("if", span),
+        call(vec![core("next"), raw.clone()]),
+        pairs,
+        single,
+    ]);
+    call(vec![
+        symbol("if", span),
+        call(vec![symbol("seq?", span), raw.clone()]),
+        seq_case,
+        raw.clone(),
+    ])
 }
 
 pub(super) fn malformed(at: &SForm, detail: impl Display) -> Diagnostic {

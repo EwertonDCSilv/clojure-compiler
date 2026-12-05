@@ -20,7 +20,7 @@ Tracking: [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
 | 1 | Compile unchanged `io.pedestal.service.protocols`; execute its nil extension offline, normally and under GC stress | [#196](https://github.com/EwertonDCSilv/clojure-compiler/issues/196), 8 SP | Merged in [PR #197](https://github.com/EwertonDCSilv/clojure-compiler/pull/197) |
 | 2 | Pin the selected upstream dependency graph, hashes and first-blocker report; accept a superseding ADR before changing P2/P3 compatibility contracts | [#198](https://github.com/EwertonDCSilv/clojure-compiler/issues/198), 8 SP | Corpus/audit implemented; ADR-0019 proposed for review |
 | 3 | Read required syntax with source spans and JVM differential evidence | #74 → #70 → #10/#11; #13 | #74/#70/#10/#11/#13 delivered on master; all six selected entries read |
-| 4 | Compile user macros, destructuring and the core functions exercised by the corpus | [#210](https://github.com/EwertonDCSilv/clojure-compiler/issues/210) → [#211](https://github.com/EwertonDCSilv/clojure-compiler/issues/211); [#212](https://github.com/EwertonDCSilv/clojure-compiler/issues/212) → [#213](https://github.com/EwertonDCSilv/clojure-compiler/issues/213); [#214](https://github.com/EwertonDCSilv/clojure-compiler/issues/214); [#215](https://github.com/EwertonDCSilv/clojure-compiler/issues/215) | #210/#211/#218/#212/#213/#214/#215/#224/#225/#226/#230 are on master; #232 in draft PR #241; #242 clj-commons/pretty sources pinned and measured; #231 native `clojure.set` implemented/tested; #243 native `clojure.pprint` subset implemented/tested; #245 macro-parameter destructuring and #246 interpreter `with-meta`/`array-map`, #247 build-wide `gensym`, #257 compiled `not=`, #256 interpreter `*ns*`/`dissoc` #261 `some?`/`subvec`/`map-indexed` #262 `clojure.walk` #244 compiled `:refer`/`:use`, #270 `assert`, #263 gap inventory, #273 `defn` attribute maps, #276 `comment`, #274 variadic `dissoc`/`concat`, #277 sequence functions, #278 `boolean`/`boolean?`/`simple-keyword?`, #228 `case` and the #229/#279/#282 batch (`subs`, `keyword`, `pr-str`, `split-lines`, `last-index-of`, `capitalize`) the #295 batch (identifier predicates, `array-map`, `tap>`) and the #287/#265/#258 block (`cons` tails, `reduced`, multi-collection `map`) implemented/tested; the remaining language gaps are registered (see the step-4 inventory) |
+| 4 | Compile user macros, destructuring and the core functions exercised by the corpus | [#210](https://github.com/EwertonDCSilv/clojure-compiler/issues/210) → [#211](https://github.com/EwertonDCSilv/clojure-compiler/issues/211); [#212](https://github.com/EwertonDCSilv/clojure-compiler/issues/212) → [#213](https://github.com/EwertonDCSilv/clojure-compiler/issues/213); [#214](https://github.com/EwertonDCSilv/clojure-compiler/issues/214); [#215](https://github.com/EwertonDCSilv/clojure-compiler/issues/215) | #210/#211/#218/#212/#213/#214/#215/#224/#225/#226/#230 are on master; #232 in draft PR #241; #242 clj-commons/pretty sources pinned and measured; #231 native `clojure.set` implemented/tested; #243 native `clojure.pprint` subset implemented/tested; #245 macro-parameter destructuring and #246 interpreter `with-meta`/`array-map`, #247 build-wide `gensym`, #257 compiled `not=`, #256 interpreter `*ns*`/`dissoc` #261 `some?`/`subvec`/`map-indexed` #262 `clojure.walk` #244 compiled `:refer`/`:use`, #270 `assert`, #263 gap inventory, #273 `defn` attribute maps, #276 `comment`, #274 variadic `dissoc`/`concat`, #277 sequence functions, #278 `boolean`/`boolean?`/`simple-keyword?`, #228 `case` and the #229/#279/#282 batch (`subs`, `keyword`, `pr-str`, `split-lines`, `last-index-of`, `capitalize`) the #295 batch (identifier predicates, `array-map`, `tap>`) the #287/#265/#258 block (`cons` tails, `reduced`, multi-collection `map`) and the #227/#275 block (`for`/`doseq`, keyword arguments) implemented/tested; the remaining language gaps are registered (see the step-4 inventory) |
 | 5 | Execute original interceptor namespaces with explicit native dependency contracts and differential chain tests; includes the basic JDK classes the sources call directly | #42/#44/#45/#64; [#248](https://github.com/EwertonDCSilv/clojure-compiler/issues/248) (ADR-0021, #259); register implementation slices | Planned |
 | 6 | Compile original routing/connector namespaces; connect their protocol to native HTTP using Ring maps and native streams; serve third-party Java APIs (slf4j, OpenTelemetry, transit) through native providers | Register adapter and integration tasks; ADR-0019, ADR-0020 | Planned |
 | 7 | Pass real HTTP 200/404/405/500, timeout/disconnect, restart, shutdown and resource-leak contracts | #66 is delivered; register remaining hardening tasks | Planned |
@@ -41,8 +41,8 @@ every error of every source from the full, untruncated diagnostic. Its limit: a
 source stopped by a missing external namespace is not analyzed further, so its
 hidden gaps appear only once that namespace exists.
 
-Current slice: #287/#265/#258 block on `feature/287-seq-semantics-batch`, stacked
-on #295 (`f6a738c`, PR #296), 2026-12-04; 659 cases: 543 active, 37 expected
+Current slice: #227/#275 block on `feature/227-for-doseq-kwargs-batch`, stacked on
+the #287 block (`b7815d1`, PR #298), 2026-12-05; 661 cases: 546 active, 36 expected
 failures, 79 pending.
 
 Next slices, in order:
@@ -646,7 +646,7 @@ pinned native-source namespaces call (34 of them are absent natively):
   | `str` as a value | 12 | #233 |
   | `clojure.string/split-lines`, `last-index-of`, `capitalize` | 12 / 12 / 4 | [#279](https://github.com/EwertonDCSilv/clojure-compiler/issues/279) — delivered (batch) |
   | `comment` | 10 | [#276](https://github.com/EwertonDCSilv/clojure-compiler/issues/276) — delivered |
-  | keyword-argument destructuring `& {...}` in compiled code | 10 | [#275](https://github.com/EwertonDCSilv/clojure-compiler/issues/275) |
+  | keyword-argument destructuring `& {...}` in compiled code | 10 | [#275](https://github.com/EwertonDCSilv/clojure-compiler/issues/275) — delivered (block 4) |
   | `requiring-resolve`, `resolve`, `ns-name` | 10–3 | [#281](https://github.com/EwertonDCSilv/clojure-compiler/issues/281) |
   | `qualified-symbol?`, `array-map`, `tap>` | 10–1 | [#295](https://github.com/EwertonDCSilv/clojure-compiler/issues/295) — delivered (batch) |
   | `pr-str` | 2 | [#282](https://github.com/EwertonDCSilv/clojure-compiler/issues/282) — delivered (batch) |
@@ -738,6 +738,22 @@ pinned native-source namespaces call (34 of them are absent natively):
   and `mapv` over several collections.
 - Red: with the previous compiler `(cons 2 [3 4])` printed `(2)`, `reduced` was
   unresolved and `map` rejected three arguments (E0103).
+
+## Block 4: for, doseq and keyword arguments (#227, #275)
+
+- New analyzer module `comprehension.rs`: `for`/`doseq` expand to nested
+  `clojure.core/reduce` calls whose step functions destructure each binding;
+  `:let`/`:when`/`:while` apply in order (`:while` stops its level with `reduced`);
+  `for` conjs onto a list and reverses it.
+- Map patterns coerce their value as the JVM does (keyword-argument seqs become
+  maps, a single trailing map passes through); the `& {...}` rejection is removed.
+  `reduce` folds maps over `[k v]` entries. Fixed: an empty rest parameter binds nil
+  instead of `()`.
+- Red: `for` unresolved and E0100 for `& {...}`; the former xfail
+  `destructuring/keyword-arguments` passed and is promoted. Unit tests that
+  asserted the old rejection and expansion shape now assert the new contract.
+- Inventory: 27 → 23 language subjects; `range` with two arguments (18), compiled
+  `gensym` (2) and `binding` of `*print-length*` become visible.
 
 ## Tasks to register before their implementation
 
