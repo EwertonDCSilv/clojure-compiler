@@ -180,8 +180,8 @@ tags.
   in isolation so they do not shadow the compiler's `cljn.*` namespaces. The
   Dart command-line client now reads the v2 `UiScreen` format from `/v2/screen`
   and `/v2/screen/details` (the v1 `screen.proto` client is removed), the Flutter
-  app's default counter test is replaced by renderer tests, and the HTTP
-  benchmark protocol and optimization plans are versioned under `external_plan/`.
+  app's default counter test is replaced by renderer tests. The local
+  `external_plan/` notes stay out of version control.
 
 - Java interop through the closed host-class registry of ADR-0021 (issue #323):
   `(.method x ...)`, `(. x method ...)`, `(. x (method ...))`, `(.. x ...)`,

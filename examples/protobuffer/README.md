@@ -94,12 +94,6 @@ dart run bin/screen_client.dart http://127.0.0.1:18082  # JVM
 The Dart code under `flutter_web/lib/proto/` and `dart_client/lib/proto/` is
 generated from `widgets.proto` with `protoc --dart_out`.
 
-## Plans
-
-The benchmark protocol and the optimization plan for this workload, with the
-first execution's results, are kept in Portuguese under
-[`external_plan/`](../../external_plan/).
-
 ## Benchmark
 
 The memory-controlled Native × JVM HTTP benchmark built on this example is
