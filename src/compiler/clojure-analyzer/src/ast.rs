@@ -558,6 +558,8 @@ pub enum QueryOp {
     FnP,
     /// `(sorted? x)`: whether `x` is a sorted map or set.
     SortedP,
+    /// `(set? x)`: whether `x` is a set, hashed or sorted (issue #308).
+    SetP,
     /// `(satisfies? P x)`, lowered with the protocol's first method id.
     Satisfies,
     /// `__cljn-gensym-next`: the next number of the program-wide gensym counter.
@@ -593,7 +595,7 @@ impl QueryOp {
     pub fn arity(self) -> usize {
         match self {
             QueryOp::GensymNext => 0,
-            QueryOp::FnP | QueryOp::SortedP => 1,
+            QueryOp::FnP | QueryOp::SortedP | QueryOp::SetP => 1,
             QueryOp::Satisfies => 2,
         }
     }

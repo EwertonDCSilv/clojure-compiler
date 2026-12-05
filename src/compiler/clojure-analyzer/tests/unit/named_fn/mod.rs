@@ -1,0 +1,37 @@
+//! Unit tests for named_fn.rs.
+
+use super::*;
+
+fn expanded(source: &str) -> Option<String> {
+    let form = clojure_reader::read_all(0, source)
+        .expect("reader")
+        .remove(0);
+    let Form::List(items) = &form.node else {
+        panic!("call")
+    };
+    let mut counter = 0;
+    let mut gensym = |prefix: &str| {
+        counter += 1;
+        format!("{prefix}{counter}")
+    };
+    expand("fn", &items[1..], form.span, &mut gensym).map(|f| f.node.to_string())
+}
+
+#[test]
+fn a_self_referring_named_fn_goes_through_a_cell() {
+    assert_eq!(
+        expanded("(fn f [n] (f n))").unwrap(),
+        "(let* [cell1 (clojure.core/atom nil) self2 (fn [n] (let* [f (clojure.core/deref cell1)] (f n)))] (clojure.core/reset! cell1 self2))"
+    );
+    assert_eq!(
+        expanded("(fn f ([] (f 1)) ([n] n))").unwrap(),
+        "(let* [cell1 (clojure.core/atom nil) self2 (fn ([] (let* [f (clojure.core/deref cell1)] (f 1))) ([n] (let* [f (clojure.core/deref cell1)] n)))] (clojure.core/reset! cell1 self2))"
+    );
+}
+
+#[test]
+fn unused_names_and_unnamed_fns_are_left_alone() {
+    assert_eq!(expanded("(fn f [n] n)"), None);
+    assert_eq!(expanded("(fn [n] n)"), None);
+    assert_eq!(expanded("(fn a/f [n] (a/f n))"), None);
+}

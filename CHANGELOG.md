@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 666 cases in
-  the A–E matrix and 552 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 667 cases in
+  the A–E matrix and 553 active implemented behaviors (previously 528 and 385).
 
 - Move the codegen dispatch of the HTTP, transient and `str-split` primitives,
   each a single direct runtime call, from `clojure-codegen/src/lib.rs` to a new
@@ -97,6 +97,11 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- A named `fn` can refer to itself in compiled code (issue #308), through a cell
+  filled right after the closure exists; also provide `set?`, `empty` (sorted
+  collections stay sorted), `list?` (native lists and seqs share one representation)
+  and `ns-resolve` over the #266 var table. Delivered together in one commit.
 
 - Provide mutable references in compiled code (issues #280, #43, #44): `atom`,
   `deref`/`@`, `reset!`, `swap!`, `compare-and-set!` (with `=`), `volatile!`,

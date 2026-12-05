@@ -26,6 +26,7 @@ impl FnGen<'_> {
         match prim {
             Prim::Query(QueryOp::FnP) => self.una(self.rt.fnp, args),
             Prim::Query(QueryOp::SortedP) => self.una(self.rt.sortedp, args),
+            Prim::Query(QueryOp::SetP) => self.una(self.rt.setp, args),
             Prim::Query(QueryOp::Satisfies) => self.bin(self.rt.satisfies, args),
             Prim::Query(QueryOp::GensymNext) => Ok(self.call0(self.rt.gensym_next)),
             Prim::Ref(RefOp::New) => self.bin(self.rt.ref_new, args),

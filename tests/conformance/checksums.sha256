@@ -502,6 +502,9 @@ b3b681ccbdbc0ac3150adf38abe821ef9041b156fda2e34744e2c1efa8f39e3b  level-b-semant
 83095d42d2c46fadcca7b50baf67e9d98626aa68099c4d9af71c83b9aa12c5cd  level-b-semantics/functions/multi-arity/case.toml
 f88b818c03fecf82bea5f26ed5413f44473b0867feb0cfe74ddddcdbd410b440  level-b-semantics/functions/multi-arity/expected.stdout
 52d5267baae3423ae41a95c65b001ce9315a1ca3bf90cd0dac0a229e3efb46a4  level-b-semantics/functions/multi-arity/input.clj
+84eb4fe7693ca4cfddc41dd0373384f31a0833c3aedcaf5460824c36890a80f1  level-b-semantics/functions/named-fn-empty-predicates/case.toml
+f6934d6ed662a7bbc080dde04d60cd2bab2e459684093d7eba8ddb4fd2a04791  level-b-semantics/functions/named-fn-empty-predicates/expected.stdout
+e25b52fedbffc86062e78ac32cccda0b6e5f26bc5ed7b5ea92b962efc29c9460  level-b-semantics/functions/named-fn-empty-predicates/input.clj
 5c67d439c32ca1c942d36522a4d9c844c02594868a6572ca60c9c6e4c924ea82  level-b-semantics/functions/tail-recur/case.toml
 02ae68c734bf63c0892857cf5e412ccd8d4ac31eded5f6361ee36dae37c41c88  level-b-semantics/functions/tail-recur/expected.stdout
 0204dc7a94a168d1044f4cbbbc687dfb6852bafc192f1d18b6325d7c50203d64  level-b-semantics/functions/tail-recur/input.clj

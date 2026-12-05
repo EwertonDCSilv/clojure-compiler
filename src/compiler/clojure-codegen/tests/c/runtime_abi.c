@@ -70,6 +70,7 @@ Value cljn_fn_code(Value function);
 void cljn_register_method(Value method_id, Value key, Value implementation);
 Value cljn_fnp(Value value);
 Value cljn_sortedp(Value value);
+Value cljn_setp(Value value);
 Value cljn_satisfies(Value method_id, Value value);
 Value cljn_gensym_next(void);
 Value cljn_ref_new(Value kind, Value value);
@@ -372,6 +373,8 @@ static int test_functions_protocols_and_multimethods(void) {
     CHECK(cljn_fnp(function) == TRUEV);
     CHECK(cljn_fnp(MK_FIX(1)) == FALSEV);
     CHECK(cljn_sortedp(NIL) == FALSEV);
+    CHECK(cljn_setp(NIL) == FALSEV);
+    CHECK(cljn_setp(MK_FIX(1)) == FALSEV);
     CHECK(cljn_satisfies(MK_FIX(700), MK_FIX(9)) == TRUEV);
     CHECK(cljn_satisfies(MK_FIX(700), NIL) == FALSEV);
     Value first_number = cljn_gensym_next();
