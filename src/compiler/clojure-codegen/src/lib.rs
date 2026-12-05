@@ -1867,7 +1867,7 @@ impl<'a> FnGen<'a> {
         for a in args {
             self.spill_arg(a)?;
         }
-        self.call_void(self.rt.check_fn, &[f_val]);
+        let f_val = self.call1(self.rt.as_fn, f_val);
         let argc_v = self.builder.ins().iconst(types::I64, args.len() as i64);
         let argv_ptr = self.call1(self.rt.argv, argc_v);
         let code = self.call1(self.rt.fn_code, f_val);
@@ -1901,7 +1901,7 @@ impl<'a> FnGen<'a> {
         let n_fixed = self.builder.ins().iconst(types::I64, fixed.len() as i64);
         // Spread collection elements on top and compute fixed plus extra argc.
         let total = self.call2(self.rt.spread_args, n_fixed, coll_val);
-        self.call_void(self.rt.check_fn, &[f_val]);
+        let f_val = self.call1(self.rt.as_fn, f_val);
         let argv_ptr = self.call1(self.rt.argv, total); // topo `total` = fixos + elementos
         let code = self.call1(self.rt.fn_code, f_val);
         let mut sig = self.module.make_signature();

@@ -235,14 +235,17 @@ Value cljn_emptyp(Value v) {
         case T_MAP: return b2v(((Map *)v)->n == 0);
         case T_HMAP: return b2v(((HMap *)v)->count == 0);
         case T_SMAP: case T_SSET: return b2v(((Sorted *)v)->count == 0);
+        case T_RECORD: return b2v(FIX(cljn_count(v)) == 0);
     }
     return FALSEV;
 }
 /*
  * Return the first item of a supported sequence or NIL when empty.
  *
- * Hash-set order follows its internal traversal. Invalid receivers are fatal.
- * May allocate while materializing a hash or sorted collection view.
+ * A string yields its first character (#216); a map or record its first `[k v]`
+ * entry in `keys` order (#316). Hash-set order follows its internal traversal.
+ * Invalid receivers are fatal. May allocate while materializing a hash, sorted,
+ * map or record view; `v` must be rooted by the caller.
  */
 Value cljn_first(Value v) {
     if (v == EMPTY || v == NIL) return NIL;
@@ -258,14 +261,24 @@ Value cljn_first(Value v) {
         }
         case T_VEC: { PVec *x = (PVec *)v; return x->count > 0 ? pv_nth(x, 0) : NIL; }
         case T_SMAP: case T_SSET: return cljn_sorted_first(v);
+        case T_STR: {
+            Value c = str_char_at((Str *)v, 0);
+            return c == MNOTFOUND ? NIL : c;
+        }
+        case T_MAP: case T_HMAP: case T_RECORD: {
+            Value entries = map_entry_seq(v);
+            return entries == EMPTY ? NIL : ((Cons *)entries)->head;
+        }
     }
     die("first: não é uma sequência"); return NIL;
 }
 /*
  * Return the remaining items as a sequence, or EMPTY when no items remain.
  *
- * Vectors and sets are eagerly materialized as lists and therefore allocate
- * O(n) cons cells. Invalid receivers terminate through the fatal path.
+ * Vectors, sets, strings (characters, #216), maps and records (`[k v]` entries,
+ * #316) are eagerly materialized as lists and therefore allocate O(n) cells;
+ * `v` must be rooted by the caller. Invalid receivers terminate through the
+ * fatal path.
  */
 Value cljn_rest(Value v) {
     if (v == EMPTY || v == NIL) return EMPTY;
@@ -294,17 +307,22 @@ Value cljn_rest(Value v) {
         cljn_gc_popn(1);
         return acc;
     }
+    if (obj_type(v) == T_STR) return str_char_seq(v, 1);
+    if (obj_type(v) == T_MAP || obj_type(v) == T_HMAP || obj_type(v) == T_RECORD) {
+        Value entries = map_entry_seq(v);
+        return entries == EMPTY ? EMPTY : ((Cons *)entries)->tail;
+    }
     die("rest: não é uma sequência"); return EMPTY;
 }
 /*
  * Return a tagged fixnum count.
  *
- * Flat and tree collections are O(1); cons lists are O(n). String count is the
- * stored UTF-8 byte length in the current native runtime.
+ * Flat and tree collections are O(1); cons lists are O(n). A string counts its
+ * characters (Unicode scalar values, #216) by scanning its UTF-8 bytes, O(n).
  */
 Value cljn_count(Value v) {
     switch (obj_type(v)) {
-        case T_STR: return MK_FIX((long)((Str *)v)->len);
+        case T_STR: return MK_FIX(str_chars_before((Str *)v, ((Str *)v)->len));
         case T_BYTES: return MK_FIX(((Bytes *)v)->len);
         case T_SET: return MK_FIX(((Vec *)v)->len);
         case T_HSET: return MK_FIX(((HMap *)v)->count);

@@ -195,6 +195,10 @@ impl<'a> Analyzer<'a> {
             }
             return Ok(Ast::FnRef(sym));
         }
+        // A record name as a value is its dispatch key, the value `type` returns (#313).
+        if ns.is_none() && self.records.contains(name) {
+            return Ok(Ast::Keyword(name.to_string()));
+        }
         if ns.is_some() && !(is_core(ns.as_deref()) && prim_of(name).is_some()) {
             return Err(unsupported(
                 format!("referência qualificada não resolvida: {name}"),

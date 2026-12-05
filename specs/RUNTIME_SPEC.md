@@ -112,6 +112,16 @@ Todas as funções nativas geradas usam uma convenção uniforme:
 - `apply` materializa os argumentos na shadow stack e usa a mesma convenção;
 - `loop/recur` é um backedge, não uma chamada.
 
+An indirect call or `apply` first passes the callee through `cljn_as_fn` (#317).
+A function object is used as is. A keyword, symbol, map (array, hash or sorted),
+set or vector gets a fresh wrapper function whose C entry looks up as Clojure's
+`IFn` does: keywords and symbols look themselves up in their argument and maps
+look up their argument, both with an optional not-found; sets take one argument
+and vectors index with `nth`. The wrapper is not rooted, so generated code calls it
+before any further allocation; its entry does not allocate. Records and other
+values stay non-callable, as on the JVM, and exit with `valor chamado não é uma
+função`.
+
 Chamadas em tail que não usam `recur` ainda consomem a pilha nativa. TCO geral,
 stack traces de linguagem e conversão portátil de stack overflow permanecem futuros.
 
@@ -153,6 +163,18 @@ constrói um resultado finito.
 
 O alvo futuro continua sendo um protocolo `ISeq`, lazy seq memoizada e suporte seguro a
 fontes infinitas, acompanhado de testes de retenção.
+
+Strings are sequences of characters (#216). The character unit is the Unicode
+scalar value, the unit of immediate Chars: `count`, `nth`, `get`, `contains?`,
+`first`, `rest`, `seq`, `subs` and `clojure.string/index-of` all count it. This
+equals the JVM's UTF-16 index for every character outside the astral planes; an
+astral character counts 1 natively and 2 on the JVM, and its surrogate halves are
+never produced. Strings stay UTF-8 byte arrays, so these operations convert indices
+by scanning in O(n); byte lengths remain available through `bytes`.
+
+Maps and records are sequences of `[k v]` entries (#316) in the order `keys` uses;
+entries are two-item vectors (there is no `MapEntry` type), so `key`/`val` read
+positions 0 and 1. `first`/`rest` materialize the entries eagerly in O(n).
 
 ## GC e roots
 

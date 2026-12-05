@@ -11,10 +11,20 @@ typedef struct MultiEntry { int64_t mid; Value fn; struct MultiEntry *next; } Mu
 static MultiEntry *multi_table = NULL;
 static Value cljn_default_kw = 0;
 
-/* Register a dispatch closure for raw multimethod ID `mid`. */
+/*
+ * Register the dispatch function `fn` for raw multimethod ID `mid`. A keyword,
+ * symbol or collection dispatch function, such as `(defmulti area :shape)`, is
+ * stored as its cljn_as_fn wrapper (#317); other non-functions are kept and
+ * rejected when called.
+ * GC: `fn` must be rooted by the caller; it is rooted while a wrapper is
+ * allocated, and the stored function becomes a permanent root.
+ */
 void cljn_multi_register(Value mid, Value fn) {
+    cljn_gc_push(fn);
+    Value callable = lookup_callable(fn) ? cljn_as_fn(fn) : fn;
+    cljn_gc_popn(1);
     MultiEntry *e = xalloc(sizeof(MultiEntry));
-    e->mid = (int64_t)mid; e->fn = fn; e->next = multi_table; multi_table = e;
+    e->mid = (int64_t)mid; e->fn = callable; e->next = multi_table; multi_table = e;
 }
 static Value multi_dispatch_fn(int64_t mid) {
     for (MultiEntry *e = multi_table; e; e = e->next) if (e->mid == mid) return e->fn;

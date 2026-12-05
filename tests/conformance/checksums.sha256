@@ -487,6 +487,9 @@ a08cef3b1dd4584172c8a5b582780b9154240b4da6546e524222e47703f3b81e  level-b-semant
 5b951d8f3b7ac446ea6abf9ea92e39555e247d6ec73c83b42c1bc6b405f1f0d7  level-b-semantics/functions/apply/case.toml
 62f638e8c034e4731772871535c7f22a725ee7d007b051ffa72f270f42b2fe79  level-b-semantics/functions/apply/expected.stdout
 591ace4700e9ba095f8c7b5ecfb9d284d278c0542470743a25b9690439f7c5e3  level-b-semantics/functions/apply/input.clj
+649941f46e6d91f1448ffb959ff985a0fa9ed27531982109a8c16ab2447bedb4  level-b-semantics/functions/callable-collections/case.toml
+ab862bdd01c85cb3797f205b1dc7be3ae038dfc83003a6ddcf3fd4e963a4a51d  level-b-semantics/functions/callable-collections/expected.stdout
+4680ad84c02dbf81c1b3ed63e03050fb88998aea802a360ee963895600fc738b  level-b-semantics/functions/callable-collections/input.clj
 867df4775ee7e90bcea3243b86a03665101c77d75f3aee8178d02fa0767ca886  level-b-semantics/functions/defn-attr-map/case.toml
 2381f698da9d739f0f2301c8bc13fee03eb4978c4546cf926e3bd48699cfd10a  level-b-semantics/functions/defn-attr-map/expected.stdout
 fd04f4b3e8f510ab71d15afca5cc00a8ce8ab92d857177cb3c996622bcb7c131  level-b-semantics/functions/defn-attr-map/input.clj
@@ -633,7 +636,7 @@ a73c40d15c28e8aad5a3afe777961ba0cd1f381c54ab78f703ccd1e9bc4d4204  level-b-semant
 c202c7cc9700aa52fbcf71ad73cfd7c5edcb56de4ad3090bccd78a76cbddade3  level-b-semantics/multimethods/keyword-and-default-dispatch/case.toml
 78c7555fd4c86172f962baaa4358d694061d78350f8b66687ac3c7cfdf7d532d  level-b-semantics/multimethods/keyword-and-default-dispatch/expected.stdout
 3332b6af5df8a1fe00dc3c4adc946ee32e1bf5a43d83071bf2bab925536ec849  level-b-semantics/multimethods/keyword-and-default-dispatch/input.clj
-0f6a20869b2b4d661d5372fca3994a8e49c8a9e49dabee7ba3e6c465ad9c11b1  level-b-semantics/multimethods/keyword-dispatch-function/case.toml
+adfc8d3b910b08db92f5123d100b3d7a64a00446e9033b892b04b3b9d5317bf2  level-b-semantics/multimethods/keyword-dispatch-function/case.toml
 e28cfe4b811f338289f3c78f5d809a4063da6de573a3d4b9f08c49f5013da2e3  level-b-semantics/multimethods/keyword-dispatch-function/expected.stdout
 c46fcc5cab54f49e59c701964dc47abdf608a583d6b4f1bde2309e8de2e0c628  level-b-semantics/multimethods/keyword-dispatch-function/input.clj
 6b34b3ff2409c37829dcb95c4ee2770d70ca44f5b1c58bf927751a8fbb7b8b64  level-b-semantics/multimethods/numeric-and-multi-argument-dispatch/case.toml
@@ -669,6 +672,9 @@ e20a0f92d21aaa36926d66ee7b270857d8d97718ca3f7a9b2541626b30fc0a35  level-b-semant
 1f590577b91a64f48fb5b6a292d47984989c65977bc4a83b7315b4fd5b112554  level-b-semantics/records-protocols/protocol-record/case.toml
 409f503e6c66e66048abac6fbc002a4c196158e9a0915629047ac76c00d65add  level-b-semantics/records-protocols/protocol-record/expected.stdout
 c30ccdbc404ee287b86bd345f9b61c360e73ec26e10442aaca024415083358d8  level-b-semantics/records-protocols/protocol-record/input.clj
+1ff6580a12395be819687607fee42c98db23d54812948496090b75e846903014  level-b-semantics/records-protocols/record-factory-type/case.toml
+0c8143316b092b347e55e683fc6e1ca7d63b82cecaf515067ac62923edf85406  level-b-semantics/records-protocols/record-factory-type/expected.stdout
+b8378ac8a805503fca3f71537aa7f7965848e4a5b4a64fef3e9a2f4d56988ec6  level-b-semantics/records-protocols/record-factory-type/input.clj
 65f4c1e0016768135b16f69c2df3767b1dc95c6a11a232b06e910addd2be366e  level-b-semantics/records-protocols/record/case.toml
 e52303139f9d6e7e59f8682be3a5b99c42857d09afce36230e4a6208b9e4140a  level-b-semantics/records-protocols/record/expected.stdout
 30de3787198cd63d0e74293bf125b70e629ac34d05bc44a1c166528ce7c76fde  level-b-semantics/records-protocols/record/input.clj
@@ -1379,6 +1385,9 @@ c494f1c38e109fa5d3ecc535842f418713709f6de1ee1282b35e2e0e07d30dc6  level-c-stdlib
 f5a03021904ee32255582688ed60a1b81bdcea996bb7f110441b9542d7a24945  level-c-stdlib/clojure-core/boolean-simple-keyword-q/case.toml
 20c0189a337760e8eda17c485198a55fba407e24038c7c073557f6dd6a10807c  level-c-stdlib/clojure-core/boolean-simple-keyword-q/expected.stdout
 a0f7322b821e354855c4352655f76a6f3357efe7af11af2ae930ea687d68f890  level-c-stdlib/clojure-core/boolean-simple-keyword-q/input.clj
+9085f7256348b7e5cb4b696a6d4841426423fe11437d855294ced1a2409fecc8  level-c-stdlib/clojure-core/butlast-partition-by/case.toml
+8568a8205a604efb04e0a2a83fdd0d5286d63bf89a33ed9b43f8c91665d0ee4d  level-c-stdlib/clojure-core/butlast-partition-by/expected.stdout
+dbe8ba3ccc270d362192b44548fcec7c01d29ed34978880ba889d2ae851a3ab4  level-c-stdlib/clojure-core/butlast-partition-by/input.clj
 f14e71d3911e96e79e8789b8c860423f8ca1fa46b62bc2683e264d243cc733d7  level-c-stdlib/clojure-core/comment/case.toml
 a5dfdd2c8036d5aef7d0f1284b7aae318cf7a70ede9f05f9364c543e9cb83bd3  level-c-stdlib/clojure-core/comment/expected.stdout
 19132ca6f449d6ef41ea7d275f99d0bf043c67e518c38443a25b48d26ee7cd0e  level-c-stdlib/clojure-core/comment/input.clj
@@ -1632,6 +1641,9 @@ c166acb3aa9d1cbddc15b65de88554fc9df0996eb008c049096cef8446fb263a  level-c-stdlib
 297c6d1be94fffe1fc826b190d27fe8ee8501e16f6e7322f377b908178a5a4b1  level-c-stdlib/clojure-core/map-multiple-collections/case.toml
 067f456966f319d1d01dfefdbb7ca71ceaefd895b7bd4b7c7f3cdc5c7b9bd87d  level-c-stdlib/clojure-core/map-multiple-collections/expected.stdout
 170713be585018356200cb517553311dddcd2c2530a411edac4130776867e2d5  level-c-stdlib/clojure-core/map-multiple-collections/input.clj
+8fc7d6580e454c8f6c5082582e3a68c9329acc3042fd10702591226b0fc794f1  level-c-stdlib/clojure-core/map-sequences/case.toml
+ab4675cdd31160fd2c182e9990a4a4854a86e387339e6fc55b38e3b0a3a15013  level-c-stdlib/clojure-core/map-sequences/expected.stdout
+de577b116b9f035a95c7b7645298283330b08e889241938f080a6e7d521ccb6e  level-c-stdlib/clojure-core/map-sequences/input.clj
 6af31984122539426aee10d4d92e46052ffc47ecee48be77ca00ae8c2d1d41ba  level-c-stdlib/clojure-core/map/case.toml
 772342f1d258d239e28b38fc749cfae23431f5a6ab4be980496c7ebd9ea42260  level-c-stdlib/clojure-core/map/expected.stdout
 c72dd511c686beec74b69e1d0e733642b7df06695344853bd58903cce5bc4fe9  level-c-stdlib/clojure-core/map/input.clj
@@ -1815,6 +1827,9 @@ ac3d13e26a20753c3d48422510ee2e3e79601480fabe0ed75125015d099298b8  level-c-stdlib
 1b011a0f4cf0b09bd5e0644f217c67720db4f1839312d9cfaf143c0c1504e594  level-c-stdlib/clojure-core/sort/case.toml
 cd6b0518a5ac4a1e3a2407cb124193831f633609000f23ea7dc1ea093eac001a  level-c-stdlib/clojure-core/sort/expected.stdout
 d29e135ac63210eadfe3dd8d28e32a50c3b8eefd1ef0b8adf1a9ee3de3a9b102  level-c-stdlib/clojure-core/sort/input.clj
+736fb2068438e28d0b952f84928819e19ace93b5679abdc4567964fc606a8248  level-c-stdlib/clojure-core/string-sequences/case.toml
+f6d88c63ce149c70f186d632ce1abb87e975352d5667b3d3808709387942c542  level-c-stdlib/clojure-core/string-sequences/expected.stdout
+45018c9acc53c436ea067b18bbab0fce1401a714aa6f1dcf8be7d48a95204b24  level-c-stdlib/clojure-core/string-sequences/input.clj
 3041abc13d2db1daee4acaa5f2b47917e1095d28fc6a35a407fe8eeedc77ec0e  level-c-stdlib/clojure-core/subs-keyword/case.toml
 164631444e1cd5a9cf9f1abab212d1f5ae5bf3c419523863b9e784211c3de7c7  level-c-stdlib/clojure-core/subs-keyword/expected.stdout
 7ff92b749f8fe0a16dfb0a0dd36b66e335b80ca9d81dc0223be03de8fef6e732  level-c-stdlib/clojure-core/subs-keyword/input.clj
@@ -2030,7 +2045,7 @@ a8c8704687490f20e1992b9d6a9578237617ebd0894ee14f5682acea27e3845a  level-d-pure-l
 f9d20cb79c5c2995da60e880d7b0848900b00124ee727bfbf1112be9f5553ba9  level-d-pure-libraries/external/exercism/bird-watcher/case.toml
 ba46564d3a1c2c2dcb40a0638a6c048dee2ed57ba79384ae0fbb5014ca2bac75  level-d-pure-libraries/external/exercism/bird-watcher/expected.stdout
 1b7559bba2e2eb4ceba7e4419d23a532198d3b6f7e2b1fef8be8d4e49196ec56  level-d-pure-libraries/external/exercism/bird-watcher/input.clj
-2f10af658ee5d21e4ea4648d4dce693a0c1004d73fbb48b813ba378f769b955d  level-d-pure-libraries/external/exercism/card-games/case.toml
+a85c5627f178a208555c735cf63d384b94200d84f598c51dffb52735c7a8917e  level-d-pure-libraries/external/exercism/card-games/case.toml
 038fdc7a3b656fb2ac3b16ba3182fdbe5d30d4c2bb49009891f1458025aa3002  level-d-pure-libraries/external/exercism/card-games/expected.stdout
 7ff8ed362475bd8560dddde30bcc26fafc506dddba90a0fac5847ebccb8afe1a  level-d-pure-libraries/external/exercism/card-games/input.clj
 597eae7a462ef3b15f2162eab8bc481f76e7de7f71a008f872f42a86245e642a  level-d-pure-libraries/external/exercism/cars-assemble/case.toml

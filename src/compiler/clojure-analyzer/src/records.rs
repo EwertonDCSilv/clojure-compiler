@@ -6,9 +6,16 @@
 //! fields are bound by name, as on the JVM, and then the method's own parameters,
 //! so parameters shadow fields. Parameters are renamed to fresh locals first, so a
 //! parameter pattern such as `_` still works.
+//!
+//! A `defrecord` whose map factory the program mentions also gets it (issue #313):
+//! `(map->Name m)` builds the record from the field values of `m`, absent fields
+//! being `nil`, then associates every entry of `m`, so extra keys are kept as on
+//! the JVM. Unreferenced factories are not generated, so programs that do not use
+//! them compile exactly as before.
 
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
+use std::collections::HashSet;
 
 /// `forms` with every `defrecord` carrying inline implementations split in two.
 pub(crate) fn split_inline_impls(forms: &[SForm]) -> Vec<SForm> {
@@ -20,6 +27,72 @@ pub(crate) fn split_inline_impls(forms: &[SForm]) -> Vec<SForm> {
         }
     }
     out
+}
+
+/// `forms` with a `map->Name` factory `defn` after every `(defrecord Name [fields])`
+/// whose factory some form mentions, qualified or not.
+///
+/// Must run after [`split_inline_impls`], which leaves only plain records.
+pub(crate) fn with_map_factories(forms: Vec<SForm>) -> Vec<SForm> {
+    let mut used = HashSet::new();
+    forms
+        .iter()
+        .for_each(|form| collect_factory_names(form, &mut used));
+    let mut out = Vec::with_capacity(forms.len());
+    for form in forms {
+        let factory = crate::top_level::match_defrecord(&form)
+            .filter(|(name, _)| used.contains(&format!("map->{name}")))
+            .map(|(name, fields)| map_factory(&name, &fields, form.span));
+        out.push(form);
+        out.extend(factory);
+    }
+    out
+}
+
+/// Adds to `used` the name of every `map->...` symbol in `form`, ignoring its namespace.
+fn collect_factory_names(form: &SForm, used: &mut HashSet<String>) {
+    match form.node.strip_meta() {
+        Form::Symbol(n) if n.name.starts_with("map->") => {
+            used.insert(n.name.clone());
+        }
+        Form::List(items) | Form::Vector(items) | Form::Set(items) => {
+            items
+                .iter()
+                .for_each(|item| collect_factory_names(item, used));
+        }
+        Form::Map(pairs) => pairs.iter().for_each(|(k, v)| {
+            collect_factory_names(k, used);
+            collect_factory_names(v, used);
+        }),
+        _ => {}
+    }
+}
+
+/// `(defn map->Name [m] (reduce-kv (fn [r k v] (assoc r k v)) (->Name (get m :f) ...) m))`.
+fn map_factory(name: &str, fields: &[String], span: Span) -> SForm {
+    let list = |items: Vec<SForm>| Spanned::new(Form::List(items), span);
+    let vector = |items: Vec<SForm>| Spanned::new(Form::Vector(items), span);
+    let core = |name: &str| Spanned::new(Form::Symbol(Name::qualified("clojure.core", name)), span);
+    let mut construct = vec![sym(&format!("->{name}"), span)];
+    construct.extend(fields.iter().map(|field| {
+        let key = Spanned::new(Form::Keyword(Name::simple(field.clone())), span);
+        list(vec![core("get"), sym("m", span), key])
+    }));
+    let [r, k, v] = ["r", "k", "v"].map(|local| sym(local, span));
+    let assoc = list(vec![core("assoc"), r.clone(), k.clone(), v.clone()]);
+    let step = list(vec![sym("fn", span), vector(vec![r, k, v]), assoc]);
+    let body = list(vec![
+        core("reduce-kv"),
+        step,
+        list(construct),
+        sym("m", span),
+    ]);
+    list(vec![
+        sym("defn", span),
+        sym(&format!("map->{name}"), span),
+        vector(vec![sym("m", span)]),
+        body,
+    ])
 }
 
 /// The plain record and its `extend-type`, or `None` for other forms.

@@ -2,12 +2,18 @@
  * String search, replacement, ASCII case mapping, trimming (issue #230),
  * substrings and capitalization (issue #229).
  *
- * These entries back the regex-free native `clojure.string` namespace. Strings
- * are UTF-8 byte arrays, so substring search compares bytes: UTF-8 is
- * self-synchronizing and a byte match is a code-point match. Indices are byte
- * offsets, which equal the JVM's UTF-16 indices for ASCII text (#216). Case
- * mapping changes ASCII letters only; trimming removes the ASCII characters that
- * Java's Character.isWhitespace accepts. Non-ASCII text is left unchanged.
+ * These entries back the regex-free native `clojure.string` namespace and the
+ * character view of strings as sequences (issue #216). Strings are UTF-8 byte
+ * arrays, so substring search compares bytes: UTF-8 is self-synchronizing and a
+ * byte match is a code-point match.
+ *
+ * INVARIANT: every index visible to Clojure code (`count`, `nth`, `get`, `subs`,
+ * `index-of`, seq positions) counts characters, i.e. Unicode scalar values. This
+ * equals the JVM's UTF-16 index for every character outside the astral planes;
+ * an astral character counts 1 here and 2 on the JVM. Character indices are
+ * converted to byte offsets by scanning, so they cost O(n). Case mapping changes
+ * ASCII letters only; trimming removes the ASCII characters that Java's
+ * Character.isWhitespace accepts. Non-ASCII text is left unchanged.
  *
  * Ownership: results are fresh runtime strings; temporary buffers are freed
  * before returning. GC: every Value input must be rooted by the caller; a result
@@ -36,6 +42,78 @@ static Str *str_require(Value v, const char *message) {
     return (Str *)v;
 }
 
+/* Whether byte `c` starts a UTF-8 character rather than continuing one. Pure. */
+static int str_is_lead(unsigned char c) {
+    return (c & 0xC0) != 0x80;
+}
+
+/* Number of characters that start in bytes [0, end) of `s`. Pure. O(end). */
+static int64_t str_chars_before(const Str *s, size_t end) {
+    int64_t chars = 0;
+    for (size_t i = 0; i < end; i++) {
+        chars += str_is_lead((unsigned char)s->data[i]);
+    }
+    return chars;
+}
+
+/*
+ * Byte offset where character `index` (>= 0) of `s` starts; `s->len` for the
+ * index one past the last character and `s->len + 1` beyond it. Pure. O(len).
+ */
+static size_t str_char_offset(const Str *s, int64_t index) {
+    size_t at = 0;
+    for (int64_t seen = 0; seen < index; seen++) {
+        if (at >= s->len) {
+            return s->len + 1;
+        }
+        at++;
+        while (at < s->len && !str_is_lead((unsigned char)s->data[at])) {
+            at++;
+        }
+    }
+    return at;
+}
+
+/* Character `index` of `s` as an immediate Char, or MNOTFOUND out of range.
+ * Pure; does not allocate. O(len). */
+static Value str_char_at(const Str *s, int64_t index) {
+    if (index < 0) {
+        return MNOTFOUND;
+    }
+    size_t at = str_char_offset(s, index);
+    if (at >= s->len) {
+        return MNOTFOUND;
+    }
+    int width;
+    return MK_CHAR(utf8_decode(s->data + at, (int64_t)(s->len - at), &width));
+}
+
+/*
+ * The characters of string `s` from character `skip` on, as a fresh list of
+ * immediate Chars, or EMPTY. Built from the end, so no reversal is needed.
+ * GC: `s` must be rooted by the caller; the partial list is rooted while cells
+ * are allocated. Allocates one cell per character. O(len).
+ */
+static Value str_char_seq(Value s, int64_t skip) {
+    const Str *text = (const Str *)s;
+    size_t from = str_char_offset(text, skip);
+    cljn_gc_push(EMPTY);
+    size_t end = text->len;
+    while (from < end) {
+        size_t start = end - 1;
+        while (start > from && !str_is_lead((unsigned char)text->data[start])) {
+            start--;
+        }
+        int width;
+        uint32_t code = utf8_decode(text->data + start, (int64_t)(end - start), &width);
+        gc_stack[gc_sp - 1] = cljn_cons(MK_CHAR(code), gc_stack[gc_sp - 1]);
+        end = start;
+    }
+    Value seq = gc_stack[gc_sp - 1];
+    cljn_gc_popn(1);
+    return seq;
+}
+
 /* Byte offset of `needle` in `hay` at or after `from`, or -1. Pure. O(n*m). */
 static int64_t str_find(const Str *hay, const Str *needle, size_t from) {
     if (needle->len == 0) {
@@ -53,23 +131,23 @@ static int64_t str_find(const Str *hay, const Str *needle, size_t from) {
 }
 
 /*
- * `(index-of s sub from)`: byte offset of `sub` in `s` at or after `from`, or nil.
+ * `(index-of s sub from)`: character index of `sub` in `s` at or after character
+ * `from`, or nil.
  *
- * `from` is a fixnum clamped to [0, len]. Non-string inputs are fatal. Does not
- * allocate. ABI: counterpart `str_index_of`.
+ * `from` is a fixnum; negative values count as 0 and values past the end give
+ * nil. Non-string inputs are fatal. Does not allocate. O(n*m).
+ * ABI: counterpart `str_index_of`.
  */
 Value cljn_str_index_of(Value s, Value sub, Value from) {
     Str *hay = str_require(s, "index-of: esperava string");
     Str *needle = str_require(sub, "index-of: esperava string ou char a buscar");
     int64_t start = IS_FIX(from) ? FIX(from) : 0;
-    if (start < 0) {
-        start = 0;
-    }
-    if ((size_t)start > hay->len) {
+    size_t offset = str_char_offset(hay, start < 0 ? 0 : start);
+    if (offset > hay->len) {
         return NIL;
     }
-    int64_t at = str_find(hay, needle, (size_t)start);
-    return at < 0 ? NIL : MK_FIX(at);
+    int64_t at = str_find(hay, needle, offset);
+    return at < 0 ? NIL : MK_FIX(str_chars_before(hay, (size_t)at));
 }
 
 /* `(starts-with? s prefix)`: tagged boolean. Non-strings are fatal; no allocation. */
@@ -216,20 +294,13 @@ Value cljn_str_trim(Value s, Value mode) {
     return cljn_str_from(text->data + start, (long)(end - start));
 }
 
-/* Whether byte offset `at` of `s` is 0, its end, or the start of a UTF-8 character. */
-static int str_is_boundary(const Str *s, size_t at) {
-    return at == 0 || at == s->len || ((unsigned char)s->data[at] & 0xC0) != 0x80;
-}
-
 /*
- * `(subs s start end)`: the bytes of `s` from `start` (inclusive) to `end`
- * (exclusive), both tagged fixnums.
+ * `(subs s start end)`: the characters of `s` from `start` (inclusive) to `end`
+ * (exclusive), both tagged fixnum character indices.
  *
- * Offsets are UTF-8 byte offsets, equal to the JVM's UTF-16 indices for ASCII
- * text (#216). They must satisfy 0 <= start <= end <= length and fall on
- * character boundaries; otherwise the call is fatal, where the JVM throws
- * StringIndexOutOfBoundsException. Allocates the result; `s` must be rooted by
- * the caller. O(end - start). ABI: counterpart `str_sub`.
+ * They must satisfy 0 <= start <= end <= (count s); otherwise the call is fatal,
+ * where the JVM throws StringIndexOutOfBoundsException. Allocates the result;
+ * `s` must be rooted by the caller. O(len). ABI: counterpart `str_sub`.
  */
 Value cljn_str_sub(Value s, Value start, Value end) {
     Str *text = str_require(s, "subs: esperava string");
@@ -238,16 +309,18 @@ Value cljn_str_sub(Value s, Value start, Value end) {
     }
     int64_t from = FIX(start);
     int64_t to = FIX(end);
-    if (from < 0 || to < from || (uint64_t)to > text->len) {
+    if (from < 0 || to < from) {
         die("subs: índices fora dos limites");
     }
-    if (!str_is_boundary(text, (size_t)from) || !str_is_boundary(text, (size_t)to)) {
-        die("subs: índice no meio de um caractere UTF-8");
+    size_t first = str_char_offset(text, from);
+    size_t last = str_char_offset(text, to);
+    if (last > text->len) {
+        die("subs: índices fora dos limites");
     }
-    if (from == to) {
+    if (first == last) {
         return cljn_str_from("", 0);
     }
-    return cljn_str_from(text->data + from, (long)(to - from));
+    return cljn_str_from(text->data + first, (long)(last - first));
 }
 
 /*

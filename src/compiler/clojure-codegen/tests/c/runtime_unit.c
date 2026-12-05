@@ -282,6 +282,35 @@ static int test_exception_unwind_restores_runtime_state(void) {
     return 0;
 }
 
+/* Character indexing over UTF-8 strings (issue #216): "aλé" is 1 + 2 + 2 bytes. */
+static int test_string_character_indices(void) {
+    Value base = cljn_gc_enter(2);
+    Value text = cljn_str_from("a\xce\xbb\xc3\xa9", 5);
+    cljn_gc_set(base, text);
+    const Str *s = (const Str *)text;
+    CHECK(str_chars_before(s, s->len) == 3);
+    CHECK(str_chars_before(s, 2) == 2);
+    CHECK(str_char_offset(s, 0) == 0);
+    CHECK(str_char_offset(s, 2) == 3);
+    CHECK(str_char_offset(s, 3) == s->len);
+    CHECK(str_char_offset(s, 4) == s->len + 1);
+    CHECK(str_char_at(s, 1) == MK_CHAR(0x3BB));
+    CHECK(str_char_at(s, 3) == MNOTFOUND);
+    CHECK(str_char_at(s, -1) == MNOTFOUND);
+    Value stray = cljn_str_from("\xa9z", 2);
+    cljn_gc_set(base + 1, stray);
+    CHECK(str_chars_before((const Str *)stray, 2) == 1);
+    Value seq = str_char_seq(text, 1);
+    cljn_gc_set(base + 1, seq);
+    cljn_gc_force();
+    CHECK(((Cons *)seq)->head == MK_CHAR(0x3BB));
+    CHECK(((Cons *)((Cons *)seq)->tail)->head == MK_CHAR(0xE9));
+    CHECK(((Cons *)((Cons *)seq)->tail)->tail == EMPTY);
+    CHECK(str_char_seq(text, 3) == EMPTY);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 int main(void) {
     CHECK(test_tagged_values_and_truthiness() == 0);
     CHECK(test_shadow_stack_frames() == 0);
@@ -291,6 +320,7 @@ int main(void) {
     CHECK(test_hamt_promotion_update_and_demotion() == 0);
     CHECK(test_sorted_map_llrb_invariants() == 0);
     CHECK(test_exception_unwind_restores_runtime_state() == 0);
+    CHECK(test_string_character_indices() == 0);
     puts("runtime C unit tests: ok");
     return 0;
 }

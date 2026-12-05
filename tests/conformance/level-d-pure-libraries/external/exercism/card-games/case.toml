@@ -1,11 +1,11 @@
 id = "d.external.exercism.card_games"
 level = "D"
 area = "pure-libraries/exercism"
-status = "xfail"
+status = "active"
 class = "official"
 target = "build-run"
 oracle = "equal"
 timeout_ms = 10000
 gc_stress = false
-reason = "The clojure.core boolean conversion function is unavailable."
-tracking = "specs/COMPATIBILITY_SPEC.md"
+reason = "The Exercism card-games solution runs: boolean (#278) and a set used as the predicate of some (#317)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/317"

@@ -197,13 +197,26 @@ static Value node_assoc(Value node, uint32_t shift, uint32_t hash, Value key, Va
     for (int i = 2 * idx; i < 2 * cnt; i++) nn->arr[i + 2] = nd->arr[i];
     return (Value)nn;
 }
-/* Cons every HAMT key or value into the rooted accumulator at gc_sp - 1. */
-static void hmap_cons_walk(Value node, int mode /*0=keys 1=vals*/) {
+/*
+ * Cons the key (mode 0), the value (1) or a fresh `[k v]` vector (2, #316) of one
+ * pair onto the rooted accumulator at gc_sp - 1.
+ * GC: `k` and `v` are reachable from a map rooted by the caller; a fresh entry is
+ * rooted while its cell is allocated.
+ */
+static void hmap_cons_item(Value k, Value v, int mode) {
+    Value item = mode == 2 ? cljn_vec_pair(k, v) : (mode == 0 ? k : v);
+    cljn_gc_push(item);
+    Value acc = cljn_cons(item, gc_stack[gc_sp - 2]);
+    cljn_gc_popn(1);
+    gc_stack[gc_sp - 1] = acc;
+}
+/* Cons every HAMT key, value or entry (see hmap_cons_item) into the rooted
+ * accumulator at gc_sp - 1. */
+static void hmap_cons_walk(Value node, int mode) {
     if (obj_type(node) == T_MCOLL) {
         MColl *c = (MColl *)node;
         for (int64_t i = 0; i < c->n; i++) {
-            Value acc = cljn_cons(c->pairs[2 * i + mode], gc_stack[gc_sp - 1]);
-            gc_stack[gc_sp - 1] = acc;
+            hmap_cons_item(c->pairs[2 * i], c->pairs[2 * i + 1], mode);
         }
         return;
     }
@@ -211,12 +224,35 @@ static void hmap_cons_walk(Value node, int mode /*0=keys 1=vals*/) {
     int cnt = __builtin_popcount(nd->bitmap);
     for (int idx = 0; idx < cnt; idx++) {
         Value k = nd->arr[2 * idx];
-        if (k == MNODEKEY) hmap_cons_walk(nd->arr[2 * idx + 1], mode);
-        else {
-            Value acc = cljn_cons(mode == 0 ? k : nd->arr[2 * idx + 1], gc_stack[gc_sp - 1]);
-            gc_stack[gc_sp - 1] = acc;
+        if (k == MNODEKEY) {
+            hmap_cons_walk(nd->arr[2 * idx + 1], mode);
+        } else {
+            hmap_cons_item(k, nd->arr[2 * idx + 1], mode);
         }
     }
+}
+/*
+ * The entries of map or record `coll` as a fresh list of `[k v]` vectors, in the
+ * order `keys` uses, or EMPTY (issue #316).
+ * GC: `coll` must be rooted by the caller. Allocates n vectors and n cells. O(n).
+ */
+static Value map_entry_seq(Value coll) {
+    Value map = obj_type(coll) == T_RECORD ? ((Record *)coll)->map : coll;
+    if (obj_type(map) == T_SMAP) {
+        return sorted_seq(map, 2);
+    }
+    cljn_gc_push(EMPTY);
+    if (obj_type(map) == T_HMAP) {
+        hmap_cons_walk(((HMap *)map)->root, 2);
+    } else {
+        Map *m = (Map *)map;
+        for (int64_t i = m->n - 1; i >= 0; i--) {
+            hmap_cons_item(m->kv[2 * i], m->kv[2 * i + 1], 2);
+        }
+    }
+    Value seq = gc_stack[gc_sp - 1];
+    cljn_gc_popn(1);
+    return seq;
 }
 
 /* Test whether every HAMT key belongs to `other`. */

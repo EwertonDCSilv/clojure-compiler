@@ -21,14 +21,14 @@ entra hoje em `clojure-native build` do alvo de compatibilidade.
 | --- | --- |
 | Controle | `if`, `do`, `let`, `loop`, `recur`, `fn`, `defn`, `throw`, `try`/`catch`/`finally`; sequential and associative destructuring in `let`/`loop`/`fn`/`defn` (issues #210/#211) |
 | Aritmética | `+`, `-`, `*`, `quot`, `mod`, `inc`, `dec` |
-| Comparação/predicados | `=`, `<`, `<=`, `>`, `>=`, `not`, `not=` (#257), `some?` (#261), `boolean`, `boolean?`, `simple-keyword?` (#278), `ident?`, `simple-ident?`, `qualified-ident?`, `simple-symbol?`, `qualified-symbol?`, `qualified-keyword?` (#295), `fn?`, `sorted?`, `satisfies?` (#290), `set?`, `list?` (#308), `nil?`, `empty?`, `symbol?` |
-| Sequências | `cons`, `first`, `rest`, `count`, `list`; `seq`, `seq?`, `sequential?`, `vec`, `sort`, `sort-by`, `list*`, `flatten`, `interpose`, `partition`, `juxt`, `fnil`, `partial` (#225); `subvec`, `map-indexed` (#261); `reduced`, `reduced?`, `unreduced` (#265); `map`/`mapv` over several collections (#258); `next`, `keep`, `drop-last`, `drop-while`, `distinct`, `constantly`, `every-pred` (#277) |
+| Comparação/predicados | `=`, `<`, `<=`, `>`, `>=`, `not`, `not=` (#257), `some?` (#261), `boolean`, `boolean?`, `simple-keyword?` (#278), `ident?`, `simple-ident?`, `qualified-ident?`, `simple-symbol?`, `qualified-symbol?`, `qualified-keyword?` (#295), `fn?`, `sorted?`, `satisfies?` (#290), `set?`, `list?` (#308), `record?` (#313), `nil?`, `empty?`, `symbol?` |
+| Sequências | `cons`, `first`, `rest`, `count`, `list`; `seq`, `seq?`, `sequential?`, `vec`, `sort`, `sort-by`, `list*`, `flatten`, `interpose`, `partition`, `juxt`, `fnil`, `partial` (#225); `subvec`, `map-indexed` (#261); `reduced`, `reduced?`, `unreduced` (#265); `map`/`mapv` over several collections (#258); `next`, `keep`, `drop-last`, `drop-while`, `distinct`, `constantly`, `every-pred` (#277); `butlast`, `partition-by` (#313) |
 | Coleções | `get` (arities 2 and 3 with not-found, issue #211), `get-in`, `assoc-in`, `update`, `update-in`, `merge`, `select-keys`, `zipmap`, `reduce-kv`, `group-by` (#224), `nth`, `assoc`, `dissoc`, `contains?`, `keys`, `vals`, `conj`, `transient`, `persistent!`, `conj!`, `assoc!`, `dissoc!` |
 | Strings/IO | `str`, `print`, `println`; `symbol`, `name`, `namespace` (#214); `subs`, `keyword` (#229); `pr-str` (#282); `format` subset, `*print-length*`, `*print-level*` (#293); `gensym` (#290); `resolve`, `requiring-resolve`, `find-ns`, `ns-name`, `*ns*` (#266/#281); `ns-resolve`, `empty` (#308) |
 | Funções | closures, aridades múltiplas/variádicas e `apply`; `memoize` (#280) |
 | Referências | `atom`, `deref`/`@`, `reset!`, `swap!`, `compare-and-set!`, `volatile!`, `vreset!`, `vswap!`, `delay`, `force`, `realized?` (#280/#43/#44); single-threaded, no validators or watches |
 | Macros conhecidas | `when`, `when-not`, `if-not`, `cond`, `and`, `or`, `->`, `->>`, `when-let`, `if-let`, `when-some`, `if-some`, `cond->`, `cond->>`, `some->`, `some->>`, `condp`, `declare` (#226), `assert` (#270), `comment` (#276), `case` (#228), `for`, `doseq` (#227); user `defmacro` in the same namespace (#212) and across required namespaces (#213) |
-| Tipos/dispatch | `defrecord`, `defprotocol`, `extend-type`, `extend-protocol`, `defmulti`, `defmethod` |
+| Tipos/dispatch | `defrecord` (with `->Name`, and `map->Name` when referenced, #313), `defprotocol`, `extend-type`, `extend-protocol`, `defmulti`, `defmethod`; `type` (#313: a record's type is the value its name evaluates to; other types are JVM class-name symbols, see its docstring) |
 
 Isso não implica todas as aridades e coerções de Clojure/JVM. O contrato exato é dado
 pelos casos `active` e `xfail` da suíte de conformidade.
@@ -63,7 +63,7 @@ boundaries and errors; they do not imply complete JVM API parity.
 | `clojure.java.io` | native `as-file` path strings and UTF-8/truncating `writer` over `cljn.io`; existing writers retain identity; options and both `resource` arities explicitly throw `:unsupported` (#232); no Java objects/classpath | active (6) |
 | `clojure.set` | compiler-owned subset (#231): `union`, `intersection`, `difference`, `subset?`, `superset?`, `map-invert`; results of `intersection`/`difference` are unsorted | active (6) |
 | `clojure.pprint` | compiler-owned subset (#243): `pprint` (optional writer), `simple-dispatch`, `write` with `:stream`/`:dispatch`; single-line `pr` output, top-level dispatch only, `:length`/`:level` ignored | active (6) |
-| `clojure.walk` | compiler-owned subset (#262): `walk`, `postwalk`, `prewalk`, `postwalk-replace`, `prewalk-replace`, `stringify-keys` over maps, vectors, lists and seqs; sets and records are leaves; `keywordize-keys` waits for `keyword` (#229) | active (4) / pending (`macroexpand-all`) |
+| `clojure.walk` | compiler-owned subset (#262): `walk`, `postwalk`, `prewalk`, `postwalk-replace`, `prewalk-replace`, `stringify-keys` over records (#313, keeping their type), maps, vectors, lists and seqs; sets are leaves; `keywordize-keys` waits for `keyword` (#229) | active (4) / pending (`macroexpand-all`) |
 | `clojure.edn` | bundled native `read` / `read-string` subset | active and remaining gaps |
 | `cljn.io` / `cljn.process` | bundled native I/O and process-context slices | active and remaining gaps |
 | `cljn.http.*` / `cljn.pedestal.*` | bundled native HTTP, routing and synchronous service | active and planned expansion |

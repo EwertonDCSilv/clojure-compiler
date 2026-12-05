@@ -114,3 +114,24 @@ fn extend_protocol_unknown_target_retains_the_source_diagnostic() {
     );
     assert_eq!(diagnostic.span.unwrap().start, 28);
 }
+
+#[test]
+fn a_record_name_as_a_value_is_its_dispatch_key_unless_shadowed() {
+    let program = prog("(defrecord Node [a]) (def k Node) (def s (let [Node 1] Node))");
+    let values: Vec<_> = program
+        .main_body
+        .iter()
+        .filter_map(|expr| match expr {
+            Ast::DefGlobal { value, .. } => Some(value.as_ref()),
+            _ => None,
+        })
+        .collect();
+    assert!(matches!(values[0], Ast::Keyword(name) if name == "Node"));
+    assert!(!matches!(values[1], Ast::Keyword(_)));
+}
+
+#[test]
+fn an_unknown_capitalized_name_is_still_unresolved() {
+    let diagnostics = err("(defrecord Node [a]) (def k Other)");
+    assert!(format!("{diagnostics:?}").contains("Other"));
+}

@@ -23,11 +23,13 @@ Value cljn_cons(Value h, Value t);
 /* Whether `t` is a seqable collection that `cons` must turn into a seq (#287). */
 static int cons_tail_needs_seq(Value t) {
     int type = obj_type(t);
-    return type == T_VEC || type == T_SET || type == T_HSET || type == T_SMAP || type == T_SSET;
+    return type == T_VEC || type == T_SET || type == T_HSET || type == T_SMAP || type == T_SSET
+        || type == T_STR || type == T_MAP || type == T_HMAP || type == T_RECORD;
 }
 
 /*
- * The seq of a vector, set or sorted collection `coll` as cons cells, or EMPTY.
+ * The seq of a vector, set, sorted collection, string (#216) or map or record
+ * (#316) `coll` as cons cells, or EMPTY.
  *
  * GC: `coll` must be rooted by the caller; the head is rooted while the rest is
  * materialized. Allocates O(n) cells (#287).
@@ -48,8 +50,8 @@ static Value cons_seq_of(Value coll) {
 /*
  * Allocate a cons cell from already-rooted head and tail Values. O(1) for list,
  * nil or empty tails; a vector, set or sorted-collection tail is first turned
- * into its seq, as on the JVM, so traversal never stops at it (#287). Maps are
- * not seqable natively (#216) and stay as they are.
+ * into its seq, as on the JVM, so traversal never stops at it (#287); so is a
+ * string (its characters, #216) and a map or record (its entries, #316).
  */
 Value cljn_cons(Value h, Value t) {
     if (cons_tail_needs_seq(t)) {
@@ -80,9 +82,76 @@ void cljn_fn_set_free(Value fn, Value i, Value v) { ((Fn *)fn)->freev[(size_t)i]
 Value cljn_fn_free(Value fn, Value i) { return ((Fn *)fn)->freev[(size_t)i]; }
 /* Return the raw native entry address carried by a function object. */
 Value cljn_fn_code(Value fn) { return (Value)((Fn *)fn)->code; }
-/* Validate that `fn` is callable as a function, or exit through the fatal path. */
-void cljn_check_fn(Value fn) {
-    if (obj_type(fn) != T_FN) die("valor chamado não é uma função");
+Value cljn_get(Value coll, Value key);              /* fwd (60_records_and_dispatch.c) */
+Value cljn_get_or(Value coll, Value key, Value nf); /* fwd */
+Value cljn_nth(Value coll, Value idx);              /* fwd */
+
+/* Exit through the fatal path unless a key or collection call passes 1 to `max`
+ * arguments, as the JVM's IFn implementations accept. */
+static void lookup_check_arity(int64_t argc, int64_t max) {
+    if (argc < 1 || argc > max) {
+        fprintf(stderr, "erro: aridade errada (esperava %s, recebeu %ld)\n",
+                max == 1 ? "1" : "1 ou 2", (long)argc);
+        exit(1);
+    }
+}
+
+/*
+ * Entry of a callable wrapper (#317), with the uniform (self, argc, argv)
+ * convention: calls the target in freev[0] as Clojure's IFn does. A keyword or
+ * symbol looks itself up in its argument and a map looks its argument up, both
+ * with an optional not-found; a set returns the member or nil; a vector indexes
+ * with `nth`, whose bounds error is fatal. Does not allocate; wrong arity is fatal.
+ */
+static Value lookup_invoke(Value self, int64_t argc, Value *argv) {
+    Value target = ((Fn *)self)->freev[0];
+    int type = obj_type(target);
+    if (type == T_KW || type == T_SYM) {
+        lookup_check_arity(argc, 2);
+        return argc == 1 ? cljn_get(argv[0], target) : cljn_get_or(argv[0], target, argv[1]);
+    }
+    if (type == T_SET || type == T_HSET || type == T_SSET) {
+        lookup_check_arity(argc, 1);
+        return cljn_get(target, argv[0]);
+    }
+    if (type == T_VEC) {
+        lookup_check_arity(argc, 1);
+        return cljn_nth(target, argv[0]);
+    }
+    lookup_check_arity(argc, 2);
+    return argc == 1 ? cljn_get(target, argv[0]) : cljn_get_or(target, argv[0], argv[1]);
+}
+
+/* Whether `f` is a keyword, symbol, map, set or vector, the non-function values
+ * the JVM can call (records are not callable there either). Pure. */
+static int lookup_callable(Value f) {
+    switch (obj_type(f)) {
+        case T_KW: case T_SYM: case T_MAP: case T_HMAP: case T_SMAP:
+        case T_SET: case T_HSET: case T_SSET: case T_VEC:
+            return 1;
+    }
+    return 0;
+}
+
+/*
+ * Return the function object that calls `f`: `f` itself when it is one, or a
+ * fresh wrapper whose entry is lookup_invoke for a keyword, symbol, map, set or
+ * vector (#317). Other values exit through the fatal path.
+ * GC: `f` must be rooted by the caller. The wrapper is not rooted: generated code
+ * calls it before any further allocation, and lookup_invoke does not allocate.
+ * ABI: counterpart `as_fn` in clojure-codegen/src/runtime_abi.rs; replaces the
+ * former void check `cljn_check_fn`. O(1); allocates only for non-functions.
+ */
+Value cljn_as_fn(Value f) {
+    if (obj_type(f) == T_FN) {
+        return f;
+    }
+    if (!lookup_callable(f)) {
+        die("valor chamado não é uma função");
+    }
+    Value wrapper = cljn_make_fn((Value)(intptr_t)&lookup_invoke, 1, 1);
+    ((Fn *)wrapper)->freev[0] = f;
+    return wrapper;
 }
 
 /* Return a raw pointer to `argc` arguments at the shadow-stack top. */
@@ -158,6 +227,11 @@ static Value node_get(Value node, uint32_t shift, uint32_t hash, Value key); /* 
 static Value node_assoc(Value node, uint32_t shift, uint32_t hash, Value key, Value val, int *added); /* fwd */
 uint32_t cljn_hash(Value v); /* fwd */
 static void hmap_cons_walk(Value node, int mode); /* fwd */
+static Value map_entry_seq(Value coll); /* fwd (map/record entries, #316) */
+static Value cljn_vec_pair(Value k, Value v); /* fwd (50_sorted_collections.c) */
+static int64_t str_chars_before(const Str *s, size_t end); /* fwd (95_strings.c, #216) */
+static Value str_char_at(const Str *s, int64_t index); /* fwd */
+static Value str_char_seq(Value s, int64_t skip); /* fwd */
 Value cljn_sorted_dissoc(Value m, Value k); /* fwd (sorted-map) */
 Value cljn_sorted_get(Value m, Value k); /* fwd */
 Value cljn_sorted_contains(Value m, Value k); /* fwd */

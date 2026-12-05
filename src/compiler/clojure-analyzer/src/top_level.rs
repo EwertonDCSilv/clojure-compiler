@@ -28,9 +28,10 @@ pub fn analyze(forms: &[SForm]) -> Result<Program, Diagnostics> {
 
 pub(crate) fn analyze_expanded(forms: &[SForm]) -> Result<Program, Diagnostics> {
     let mut diags = Diagnostics::new();
-    // Inline record methods become extend-type forms (#303); programs using
+    // Inline record methods become extend-type forms (#303) and records get their
+    // map factories (#313); programs using
     // resolve/find-ns get a synthesized var table (#266, #281).
-    let split = crate::records::split_inline_impls(forms);
+    let split = crate::records::with_map_factories(crate::records::split_inline_impls(forms));
     let extra = crate::reflection::table_forms(&split);
     let with_table: Vec<SForm> = split.into_iter().chain(extra).collect();
     let forms = &with_table[..];

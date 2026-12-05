@@ -41,9 +41,8 @@ every error of every source from the full, untruncated diagnostic. Its limit: a
 source stopped by a missing external namespace is not analyzed further, so its
 hidden gaps appear only once that namespace exists.
 
-Current slice: #268 on `feature/268-buildtime-config`, stacked on #293
-(`e3a0558`, PR #312), 2026-12-05; 671 cases: 557 active, 35 expected failures, 79
-pending.
+Current slice: #317 on `feature/317-callable-collections`, stacked on #216/#316
+(PR #319), 2026-12-05; 676 cases: 564 active, 33 expected failures, 79 pending.
 
 Next slices, in order:
 
@@ -321,6 +320,9 @@ pinned native-source namespaces call (34 of them are absent natively):
 | [#266](https://github.com/EwertonDCSilv/clojure-compiler/issues/266) | `find-ns` for program namespaces | 2 |
 | [#268](https://github.com/EwertonDCSilv/clojure-compiler/issues/268) | Build-time configuration in the macro interpreter (`System/getProperty`, `System/getenv`, resources) | 3 |
 | [#270](https://github.com/EwertonDCSilv/clojure-compiler/issues/270) | `assert` macro in compiled code | 2 |
+| [#313](https://github.com/EwertonDCSilv/clojure-compiler/issues/313) | `butlast`, `partition-by`, `map->Record`, `type` and record names as values | 5 |
+| [#316](https://github.com/EwertonDCSilv/clojure-compiler/issues/316) | Maps and records as seqs of `[k v]` entries (`seq`, `first`, `rest`) | 5 |
+| [#317](https://github.com/EwertonDCSilv/clojure-compiler/issues/317) | Keywords, maps, sets and records callable as function values | 5 |
 | [#232](https://github.com/EwertonDCSilv/clojure-compiler/issues/232) | `clojure.java.io` on `cljn.io` | 5 |
 | [#223](https://github.com/EwertonDCSilv/clojure-compiler/issues/223) | Bug: keyword text never released | 2 |
 | [#233](https://github.com/EwertonDCSilv/clojure-compiler/issues/233) | Bug: variadic primitives as values have arity 2 | 3 |
@@ -652,7 +654,7 @@ pinned native-source namespaces call (34 of them are absent natively):
   | `pr-str` | 2 | [#282](https://github.com/EwertonDCSilv/clojure-compiler/issues/282) — delivered (batch) |
   | `binding` of user `^:dynamic` vars | 1 | [#283](https://github.com/EwertonDCSilv/clojure-compiler/issues/283) — delivered (block 9, tidy PR #310) |
   | `io.pedestal.internal/*suppress?*` build-time configuration | 2 | [#268](https://github.com/EwertonDCSilv/clojure-compiler/issues/268) — delivered (block 11) |
-  | `butlast`, `partition-by`, `map->Node`, `type` (prefix-tree) | 2 | [#313](https://github.com/EwertonDCSilv/clojure-compiler/issues/313) |
+  | `butlast`, `partition-by`, `map->Node`, `type` (prefix-tree) | 2 | [#313](https://github.com/EwertonDCSilv/clojure-compiler/issues/313) — delivered (block 12, tidy PR #315) |
 
 ## defn attribute maps (#273)
 
@@ -848,6 +850,58 @@ pinned native-source namespaces call (34 of them are absent natively):
   own source, so `StringBuilder.` first gaps go from 19 to 21 and four language
   subjects appear (`butlast`, `partition-by`, `map->Node`, `type`), registered
   as #313.
+
+## Prefix-tree core and records (#313)
+
+- Compiled core: `butlast`, `partition-by` (eager, `f` called once per item),
+  `record?` and `type` over the new internal `__cljn-type-key` query
+  (`cljn_type_key`, already in the ABI; no runtime change).
+- Analyzer: a record name in value position is its dispatch key, the keyword that
+  `type` returns for records; `records.rs` generates `map->Name` only for factories
+  the program mentions, so other programs compile unchanged.
+- `clojure.walk/walk` associates transformed entries onto a record, keeping its type.
+- Tidy first: the fixed-arity primitive value lambda moved to `prim_values` (PR
+  #315), so `analyze_symbol_value` does not grow.
+- Found and registered: maps are not seqable natively (#316); keywords, maps and
+  sets are not callable as values (#317). Both are runtime gaps the compile-only
+  audit cannot see.
+- Corpus audit: 6 → 2 language subjects (`instance?`, `extend-protocol` on slf4j
+  classes, both host-bound).
+
+## Strings and maps as sequences (#216, #316)
+
+- Decision: the string character unit is the Unicode scalar value, the unit of
+  immediate Chars (recorded in RUNTIME_SPEC). `count`, `nth`, `get`, `contains?`,
+  `first`, `rest`, `subs` and `index-of` convert indices by scanning the UTF-8
+  bytes; JVM parity holds except for astral characters (1 here, 2 on the JVM).
+  ADR-0021's proposed UTF-16 `String` members must reconcile with it on acceptance.
+- Maps and records seq as `[k v]` vectors in `keys` order; `key`/`val` added;
+  `cons` onto a string, map or record seqs it.
+- Red: `nth: receptor não indexado nem sequencial`, `first: não é uma sequência`
+  and `símbolo não resolvido: key`; two level-C cases (GC stress), C unit tests
+  for the index helpers and ABI tests for both views.
+- Contract change: the #229 ABI test indexed `subs` by bytes; it now uses
+  character indices with the same exact assertions. `content-length` counts the
+  UTF-8 bytes of a string body explicitly.
+- Fixed in passing: the sorted-map entry walk did not root a fresh entry across
+  its cell allocation; the new GC-stress case caught it.
+- Pedestal's prefix-tree `wild?` (`(first s)` over a path segment) now runs.
+
+## Callable keywords and collections (#317)
+
+- `gen_call_value` and `gen_apply` replace the void `cljn_check_fn` with
+  `cljn_as_fn`, which returns a function object unchanged and wraps a keyword,
+  symbol, map, set or vector in a `Fn` whose C entry performs the lookup. The
+  `T_FN` path keeps one runtime call per indirect call; generated code changes at
+  every indirect call site (Cormen A/B skipped by maintainer decision).
+- Scope correction recorded on the issue: JVM records are not `IFn`, and sets
+  accept one argument only; both are matched natively.
+- Red: `valor chamado não é uma função` for `(map :k ...)`; a level-B case (GC
+  stress) and a C ABI test cover every callable kind and not-found arguments.
+- `cljn_multi_register` stores a keyword or collection dispatch function as its
+  wrapper, so `(defmulti describe :kind)` works: the xfail
+  `b.multimethods.keyword_dispatch_function` is promoted (now with GC stress), and
+  the unexpected pass `d.external.exercism.card_games` (`(some #{n} l)`) too.
 
 ## Tasks to register before their implementation
 

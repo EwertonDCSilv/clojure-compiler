@@ -57,6 +57,10 @@ tags.
 
 ### Fixed
 
+- `rest`, `seq` and `vals`-style walks of a sorted map could lose an entry under
+  garbage-collection pressure: the fresh `[k v]` vector was not rooted while its
+  list cell was allocated (found by the #316 GC-stress case).
+
 - `defrecord` inline protocol methods were silently ignored, so calling them
   failed at run time with `protocolo não implementado` (issue #303). They now
   become an `extend-type` with the record's fields bound by name in each method.
@@ -111,6 +115,32 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Keywords, symbols, maps (array, hash and sorted), sets and vectors are callable
+  as function values (issue #317): `(map :k xs)`, `(filter #{1 2} xs)`,
+  `(map m ks)`, `(let [f :k] (f m :nf))` and `apply` behave as on the JVM,
+  including not-found arguments for keywords, symbols and maps. Indirect calls use
+  the new `cljn_as_fn` runtime entry, which replaces `cljn_check_fn`; records stay
+  non-callable, as on the JVM. A keyword dispatch function, `(defmulti f :kind)`,
+  now works, and the Exercism card-games case is promoted to active.
+
+- Strings are sequences of characters (issue #216): `count`, `nth`, `get`,
+  `contains?`, `first`, `rest`, `seq`, sequential destructuring and the sequence
+  functions built on them see characters, counted as Unicode scalar values.
+  `subs` and `clojure.string/index-of`/`last-index-of` use the same unit, so their
+  indices are no longer UTF-8 byte offsets; this matches the JVM except that an
+  astral character counts 1 instead of 2. `cljn.http.response/content-length`
+  keeps counting UTF-8 bytes. Maps and records are sequences of `[k v]` entries
+  (issue #316), with `key` and `val`; `cons` onto a string or map seqs it.
+
+- Provide `butlast`, `partition-by` (eager), `record?` and `type` in compiled code,
+  `map->Name` factories for records the program references (extra keys are kept),
+  and record names as values (issue #313): `(= (type r) Name)` holds, as in
+  Pedestal's prefix-tree. A record's type is its dispatch key and prints as
+  `:Name`; other types are JVM class-name symbols (`java.lang.Long`, ...), with
+  interfaces for lists, functions, maps and sets. `clojure.walk` now walks records
+  and keeps their type. Found and registered: maps are not seqable natively (#316)
+  and keywords, maps and sets are not callable as values (#317).
 
 - The build-time macro interpreter reads configuration (issue #268):
   `System/getenv`, `System/getProperty` (always `nil`, as no JVM properties exist at

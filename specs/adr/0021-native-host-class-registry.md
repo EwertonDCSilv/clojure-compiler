@@ -69,7 +69,10 @@ type names to dispatch codes (`key_for` in `clojure-analyzer/src/top_level.rs`).
      indices (`length`, `charAt`, `substring`, `indexOf`, ...), with an ASCII fast
      path; non-ASCII text converts positions in O(n). `charAt` at the second unit of
      a surrogate pair cannot return a lone surrogate and throws a catchable error;
-     this is the one documented difference. This aligns `clojure.string` and #216.
+     this is the one documented difference. Clojure-level string indices (`count`,
+     `nth`, `subs`, `clojure.string/index-of`) count Unicode scalar values since
+     #216, which differs from these members only for astral characters; acceptance
+     must reconcile the two units.
    - `StringBuilder` is a new mutable runtime type whose contents live in a
      GC-managed byte array that is replaced when it grows (rooted across the
      allocation), so no finalizer or malloc ownership is needed. `toString` copies.

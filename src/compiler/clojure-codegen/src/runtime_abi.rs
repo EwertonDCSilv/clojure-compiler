@@ -54,7 +54,7 @@ pub(crate) struct Runtime {
     pub(crate) set_free: FuncId, // (fn,i,v)->void
     pub(crate) fn_free: FuncId,  // (fn,i)->v
     pub(crate) fn_code: FuncId,  // (fn)->code
-    pub(crate) check_fn: FuncId, // (fn)->void  (é função?)
+    pub(crate) as_fn: FuncId,    // (v)->fn: v itself or a key/collection wrapper (#317)
     // ABI: uniform entry convention is (self, argc, argv).
     pub(crate) argv: FuncId,         // (argc)->ptr (topo do shadow-stack)
     pub(crate) check_arity: FuncId,  // (argc,expected)->void
@@ -349,7 +349,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         set_free: ternary_void(m, "cljn_fn_set_free"),
         fn_free: bin(m, "cljn_fn_free"),
         fn_code: una(m, "cljn_fn_code"),
-        check_fn: voidfn(m, "cljn_check_fn", true),
+        as_fn: una(m, "cljn_as_fn"),
         argv: una(m, "cljn_argv"),
         check_arity: bin_void(m, "cljn_check_arity"),
         collect_rest: ternary(m, "cljn_collect_rest"),

@@ -6,32 +6,35 @@
 ;; (`io.pedestal.http.route.prefix-tree` calls `postwalk`).
 ;;
 ;; Differences from Clojure/JVM 1.12.5, all explicit:
-;; - maps, vectors, lists and seqs are walked; sets and records are leaves, since
-;;   native code has no `set?`/`record?` predicates yet;
-;; - a walked map is rebuilt as a new hash map (the JVM keeps sorted maps and
-;;   records); map entries reach `inner` as `[k v]` vectors, as JVM map entries do;
+;; - records, maps, vectors, lists and seqs are walked; sets are leaves;
+;; - a walked record keeps its type, as on the JVM; a walked map is rebuilt as a new
+;;   hash map (the JVM keeps sorted maps); map and record entries reach `inner` as
+;;   `[k v]` vectors, as JVM map entries do;
 ;; - walking is eager; `keywordize-keys` waits for a native `keyword` (#229).
 ;; Errors raised by `inner`/`outer` propagate unchanged.
 (ns clojure.walk)
 
-(defn- walk-map
-  "Returns a new map of the `[k v]` entries of `form` transformed by `inner`."
-  [inner form]
+(defn- walk-entries
+  "Returns `init` with the `[k v]` entries of `form`, transformed by `inner`,
+  associated in turn."
+  [inner init form]
   (reduce-kv (fn [acc k v]
                (let [entry (inner [k v])]
                  (assoc acc (nth entry 0) (nth entry 1))))
-             {}
+             init
              form))
 
 (defn walk
   "Applies `inner` to each element of `form`, rebuilds a form of the same kind and
   returns `(outer rebuilt)`; any other value is returned as `(outer form)`.
 
-  Eager. Maps (entries as `[k v]` vectors), vectors, lists and seqs are walked;
-  sets and records are treated as leaves natively."
+  Eager. Records (associating the transformed entries onto the record, as on the
+  JVM), maps (entries as `[k v]` vectors), vectors, lists and seqs are walked; sets
+  are treated as leaves natively."
   [inner outer form]
   (cond
-    (map? form) (outer (walk-map inner form))
+    (record? form) (outer (walk-entries inner form form))
+    (map? form) (outer (walk-entries inner {} form))
     (vector? form) (outer (reduce (fn [acc x] (conj acc (inner x))) [] form))
     (seq? form) (outer (map inner form))
     :else (outer form)))

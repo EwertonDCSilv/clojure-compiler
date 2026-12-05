@@ -39,7 +39,7 @@
     "ring.util.response": "external",
     "ring.util.time": "external"
   },
-  "compiler_sha256": "cd35fd10462654aeaac9e25000b6af973a9141203ea716ba28ea54358f7fbe6f",
+  "compiler_sha256": "3584a97f3f2b745cd0013baa62f0e91250a677fc5f7767f32325741ea90c97eb",
   "inventory": {
     "async": {
       "clojure.core.async": 1,
@@ -96,12 +96,8 @@
       "Tracer": 2
     },
     "language": {
-      "butlast": 2,
       "extend-protocol": 2,
-      "instance?": 17,
-      "map->Node": 2,
-      "partition-by": 2,
-      "type": 2
+      "instance?": 17
     },
     "regex": {
       "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel": 14,
@@ -1007,32 +1003,8 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 1,
-              "subject": "butlast"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
               "count": 6,
               "subject": "instance?"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "map->Node"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "partition-by"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "type"
             },
             {
               "class": "regex",
@@ -1049,7 +1021,7 @@
             {
               "class": "regex",
               "code": "E0101",
-              "count": 2,
+              "count": 3,
               "subject": "str/split"
             }
           ],
@@ -1223,32 +1195,8 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 1,
-              "subject": "butlast"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
               "count": 6,
               "subject": "instance?"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "map->Node"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "partition-by"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "type"
             },
             {
               "class": "regex",
@@ -1265,7 +1213,7 @@
             {
               "class": "regex",
               "code": "E0101",
-              "count": 2,
+              "count": 3,
               "subject": "str/split"
             }
           ],
@@ -3680,5 +3628,5 @@
     }
   ],
   "scope": "unchanged pinned sources built with the corpus as source root; no JAR loading or execution",
-  "source_commit": "e3a0558cc9a826333c74e4904a36f8343b9f2975"
+  "source_commit": "3f53b968e0b5f2b9f01a80e3fc0dfb3843da4865"
 }
