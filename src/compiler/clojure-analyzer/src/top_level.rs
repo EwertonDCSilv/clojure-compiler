@@ -28,15 +28,12 @@ pub fn analyze(forms: &[SForm]) -> Result<Program, Diagnostics> {
 
 pub(crate) fn analyze_expanded(forms: &[SForm]) -> Result<Program, Diagnostics> {
     let mut diags = Diagnostics::new();
-    // Programs using resolve/find-ns get a synthesized var table (#266, #281).
-    let extra = crate::reflection::table_forms(forms);
-    let with_table: Vec<SForm>;
-    let forms = if extra.is_empty() {
-        forms
-    } else {
-        with_table = forms.iter().cloned().chain(extra).collect();
-        &with_table[..]
-    };
+    // Inline record methods become extend-type forms (#303); programs using
+    // resolve/find-ns get a synthesized var table (#266, #281).
+    let split = crate::records::split_inline_impls(forms);
+    let extra = crate::reflection::table_forms(&split);
+    let with_table: Vec<SForm> = split.into_iter().chain(extra).collect();
+    let forms = &with_table[..];
 
     // Pass 1 collects top-level signatures so forward calls have arity data.
     let mut sigs: HashMap<String, Vec<(usize, bool)>> = HashMap::new();

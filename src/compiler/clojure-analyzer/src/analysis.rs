@@ -356,6 +356,7 @@ impl<'a> Analyzer<'a> {
             }
             "quote" => crate::quote::quote_operands(args, span),
             "satisfies?" => self.analyze_satisfies(args, span),
+            "__cljn-set-global!" => self.analyze_set_global(args, span),
             "resolve" | "requiring-resolve" | "find-ns" | "ns-resolve" => {
                 self.analyze_reflection(op.name.as_str(), args, span)
             }

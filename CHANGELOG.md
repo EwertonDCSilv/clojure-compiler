@@ -14,8 +14,8 @@ tags.
   module (tidy for #283). Generated code is unchanged: all 98 benchmark objects and
   the embedded runtime are byte-identical; `analysis.rs` drops from 889 to 831 lines.
 
-- Update the project page conformance counters to the verified matrix: 667 cases in
-  the A–E matrix and 553 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 669 cases in
+  the A–E matrix and 555 active implemented behaviors (previously 528 and 385).
 
 - Move the codegen dispatch of the HTTP, transient and `str-split` primitives,
   each a single direct runtime call, from `clojure-codegen/src/lib.rs` to a new
@@ -50,6 +50,10 @@ tags.
   new paths. Compiler specifications remain in `specs/`.
 
 ### Fixed
+
+- `defrecord` inline protocol methods were silently ignored, so calling them
+  failed at run time with `protocolo não implementado` (issue #303). They now
+  become an `extend-type` with the record's fields bound by name in each method.
 
 - Variadic primitives used as values had a fixed arity of 2 or were rejected:
   `(apply + 1 [2 3])` failed and `str`, `vector`, `list`, `hash-map` and `hash-set`
@@ -101,6 +105,10 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- `binding` rebinds user-defined global `def`s in compiled code (issue #283): values
+  are evaluated first, as on the JVM, each global is stored and restored in a
+  `finally`, and runtime Vars such as `*out*` can be mixed in. Delivered with #303.
 
 - A named `fn` can refer to itself in compiled code (issue #308), through a cell
   filled right after the closure exists; also provide `set?`, `empty` (sorted
