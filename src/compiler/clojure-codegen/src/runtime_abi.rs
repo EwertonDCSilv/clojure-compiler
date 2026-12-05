@@ -81,6 +81,7 @@ pub(crate) struct Runtime {
     // ABI: runtime queries match runtime/60_records_and_dispatch.c (issue #290).
     pub(crate) fnp: FuncId,         // (x)->bool (cljn_fnp)
     pub(crate) sortedp: FuncId,     // (x)->bool (cljn_sortedp)
+    pub(crate) setp: FuncId,        // (x)->bool (cljn_setp, issue #308)
     pub(crate) satisfies: FuncId,   // (method_id,x)->bool (cljn_satisfies)
     pub(crate) gensym_next: FuncId, // ()->fixnum (cljn_gensym_next)
     // ABI: mutable references match runtime/80_core_operations.c (issue #280).
@@ -370,6 +371,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         keyword2: bin(m, "cljn_keyword2"),
         fnp: una(m, "cljn_fnp"),
         sortedp: una(m, "cljn_sortedp"),
+        setp: una(m, "cljn_setp"),
         satisfies: bin(m, "cljn_satisfies"),
         ref_new: bin(m, "cljn_ref_new"),
         ref_get: una(m, "cljn_ref_get"),

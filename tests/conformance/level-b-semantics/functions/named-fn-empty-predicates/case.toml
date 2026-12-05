@@ -1,0 +1,11 @@
+id = "b.functions.named_fn_empty_predicates"
+level = "B"
+area = "semantics/functions"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "A named fn refers to itself (recursion and as a reduce function); empty, set?, list? and ns-resolve match the JVM."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/308"

@@ -397,6 +397,24 @@
           (swap! cache assoc args result)
           result)))))
 
+(defn empty
+  "Returns an empty collection of the same kind as `coll` (sorted collections stay
+  sorted), or nil for nil and non-collections."
+  [coll]
+  (cond
+    (nil? coll) nil
+    (map? coll) (if (sorted? coll) (sorted-map) {})
+    (set? coll) (if (sorted? coll) (sorted-set) #{})
+    (vector? coll) []
+    (seq? coll) (list)
+    :else nil))
+
+(defn list?
+  "Returns true when `x` is a list. Native lists and seqs share one representation,
+  so a realized seq also counts, unlike the JVM's lazy seqs."
+  [x]
+  (seq? x))
+
 (defn meta
   "Returns nil: native values carry no metadata."
   [_x]

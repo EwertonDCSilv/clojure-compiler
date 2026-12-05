@@ -27,6 +27,7 @@ mod comprehension;
 mod conditional;
 mod core_names;
 mod destructure;
+mod named_fn;
 mod optimizations;
 mod prim_values;
 mod primitives;

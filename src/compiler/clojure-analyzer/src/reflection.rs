@@ -28,7 +28,7 @@ use clojure_syntax::{Form, SForm};
 use std::collections::BTreeSet;
 
 /// The reflection forms, which trigger the synthesized table.
-const REFLECTION_FORMS: [&str; 3] = ["resolve", "requiring-resolve", "find-ns"];
+const REFLECTION_FORMS: [&str; 4] = ["resolve", "requiring-resolve", "find-ns", "ns-resolve"];
 
 /// Whether `form` contains a symbol naming a reflection form.
 fn uses_reflection(form: &SForm) -> bool {
@@ -106,6 +106,9 @@ impl Analyzer<'_> {
         args: &[SForm],
         span: Span,
     ) -> Result<Ast, Diagnostic> {
+        if name == "ns-resolve" {
+            return self.analyze_ns_resolve(args, span);
+        }
         let [arg] = args else {
             return Err(unsupported(format!("{name} requer um argumento"), span));
         };
@@ -119,6 +122,49 @@ impl Analyzer<'_> {
             .remove(0);
         self.analyze(&substitute(form, arg), false)
     }
+}
+
+impl Analyzer<'_> {
+    /// Lowers `(ns-resolve ns sym)`: `sym` qualified by `ns` when unqualified, then
+    /// `clojure.core`, as names referred into a namespace would resolve.
+    ///
+    /// # Errors
+    ///
+    /// Returns E0100 for a wrong argument count; analysis errors propagate.
+    fn analyze_ns_resolve(&mut self, args: &[SForm], span: Span) -> Result<Ast, Diagnostic> {
+        let [ns, sym] = args else {
+            return Err(unsupported("ns-resolve requer namespace e símbolo", span));
+        };
+        let template = "(let [n __cljn_arg s __cljn_sym t (clojure.core/__cljn-var-table) v (clojure.core/get t (if (clojure.core/namespace s) s (clojure.core/symbol (clojure.core/name n) (clojure.core/name s))))] (if (clojure.core/nil? v) (clojure.core/get t (clojure.core/symbol \"clojure.core\" (clojure.core/name s))) v))";
+        // INVARIANT: the template above is a fixed, valid form.
+        let form = clojure_reader::read_all(span.source, template)
+            .expect("ns-resolve template reads")
+            .remove(0);
+        let with_sym = substitute_named(form, "__cljn_sym", sym);
+        self.analyze(&substitute(with_sym, ns), false)
+    }
+}
+
+/// Replaces the placeholder symbol `placeholder` in `template` by `arg`.
+fn substitute_named(template: SForm, placeholder: &str, arg: &SForm) -> SForm {
+    let span = template.span;
+    let node = match template.node {
+        Form::Symbol(n) if n.ns.is_none() && n.name == placeholder => return arg.clone(),
+        Form::List(items) => Form::List(
+            items
+                .into_iter()
+                .map(|f| substitute_named(f, placeholder, arg))
+                .collect(),
+        ),
+        Form::Vector(items) => Form::Vector(
+            items
+                .into_iter()
+                .map(|f| substitute_named(f, placeholder, arg))
+                .collect(),
+        ),
+        other => other,
+    };
+    Spanned::new(node, span)
 }
 
 #[cfg(test)]

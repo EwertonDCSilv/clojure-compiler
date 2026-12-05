@@ -242,6 +242,13 @@ Value cljn_fnp(Value x) { return b2v(obj_type(x) == T_FN); }
  * ABI: counterpart `sortedp` in clojure-codegen/src/runtime_abi.rs (issue #290). */
 Value cljn_sortedp(Value x) { return b2v(obj_type(x) == T_SMAP || obj_type(x) == T_SSET); }
 
+/* `(set? x)`: tagged true for hashed and sorted sets. Pure; does not allocate.
+ * ABI: counterpart `setp` in clojure-codegen/src/runtime_abi.rs (issue #308). */
+Value cljn_setp(Value x) {
+    int type = obj_type(x);
+    return b2v(type == T_SET || type == T_HSET || type == T_SSET);
+}
+
 /*
  * `(satisfies? P x)`: tagged true when the runtime type of `x` (nil, a builtin
  * type or a record) has an implementation of method `method_id`, the first method
