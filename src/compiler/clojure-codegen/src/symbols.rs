@@ -26,7 +26,8 @@ impl FnGen<'_> {
         value
     }
 
-    /// Lowers `symbol?`, `symbol`, `name` and `namespace` to their runtime entries.
+    /// Lowers `symbol?`, `symbol`, `keyword`, `name` and `namespace` to their runtime
+    /// entries.
     ///
     /// # Errors
     ///
@@ -41,6 +42,8 @@ impl FnGen<'_> {
             Prim::SymbolP => self.una(self.rt.symbolp, args),
             Prim::Symbol if args.len() == 2 => self.bin(self.rt.symbol2, args),
             Prim::Symbol => self.una(self.rt.symbol, args),
+            Prim::Keyword if args.len() == 2 => self.bin(self.rt.keyword2, args),
+            Prim::Keyword => self.una(self.rt.keyword, args),
             Prim::Name => self.una(self.rt.name, args),
             Prim::Namespace => self.una(self.rt.namespace, args),
             other => Err(single_d(format!(

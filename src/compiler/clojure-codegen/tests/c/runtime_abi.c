@@ -25,6 +25,10 @@ Value cljn_symbol(Value value);
 Value cljn_symbol2(Value namespace_name, Value name);
 Value cljn_name(Value value);
 Value cljn_namespace(Value value);
+Value cljn_keyword(Value value);
+Value cljn_keyword2(Value namespace_name, Value name);
+Value cljn_str_sub(Value text, Value start, Value end);
+Value cljn_str_capitalize(Value text);
 Value cljn_empty(void);
 Value cljn_cons(Value head, Value tail);
 Value cljn_first(Value value);
@@ -379,11 +383,53 @@ static int test_functions_protocols_and_multimethods(void) {
     return 0;
 }
 
+/* Keywords from text and the substring/capitalize string entries (issue #229). */
+static int test_keywords_and_substrings(void) {
+    Value base = cljn_gc_enter(12);
+    /* GC: inputs and expected values are rooted before any call; each CHECK
+     * performs at most one allocation and compares it with rooted values. */
+    Value text = cljn_str_from("h\xc3\xa9llo", 6);
+    cljn_gc_set(base + 0, text);
+    Value ns_text = cljn_str_from("ns", 2);
+    cljn_gc_set(base + 1, ns_text);
+    Value name_text = cljn_str_from("a", 1);
+    cljn_gc_set(base + 2, name_text);
+    Value qualified = cljn_kw("ns/a", 4);
+    cljn_gc_set(base + 3, qualified);
+    Value simple = cljn_kw("a", 1);
+    cljn_gc_set(base + 4, simple);
+    Value llo = cljn_str_from("llo", 3);
+    cljn_gc_set(base + 5, llo);
+    Value mixed = cljn_str_from("hELLO", 5);
+    cljn_gc_set(base + 6, mixed);
+    Value hello = cljn_str_from("Hello", 5);
+    cljn_gc_set(base + 7, hello);
+    Value empty = cljn_str_from("", 0);
+    cljn_gc_set(base + 8, empty);
+    CHECK(cljn_eq(cljn_keyword(name_text), simple) == TRUEV);
+    CHECK(cljn_keyword(qualified) == qualified);
+    CHECK(cljn_keyword(NIL) == NIL);
+    CHECK(cljn_eq(cljn_keyword2(ns_text, name_text), qualified) == TRUEV);
+    CHECK(cljn_eq(cljn_keyword2(NIL, name_text), simple) == TRUEV);
+    Value tail = cljn_str_sub(text, MK_FIX(3), MK_FIX(6));
+    cljn_gc_set(base + 9, tail);
+    CHECK(cljn_eq(tail, llo) == TRUEV);
+    CHECK(cljn_eq(cljn_str_sub(text, MK_FIX(0), MK_FIX(6)), text) == TRUEV);
+    CHECK(FIX(cljn_count(cljn_str_sub(text, MK_FIX(6), MK_FIX(6)))) == 0);
+    CHECK(cljn_eq(cljn_str_capitalize(mixed), hello) == TRUEV);
+    CHECK(FIX(cljn_count(cljn_str_capitalize(empty))) == 0);
+    cljn_gc_force();
+    CHECK(cljn_eq(tail, llo) == TRUEV);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 int main(void) {
     CHECK(test_arithmetic_and_predicates() == 0);
     CHECK(test_heap_values_and_collections() == 0);
     CHECK(test_transient_round_trip() == 0);
     CHECK(test_functions_protocols_and_multimethods() == 0);
+    CHECK(test_keywords_and_substrings() == 0);
     puts("runtime C ABI integration: ok");
     return 0;
 }

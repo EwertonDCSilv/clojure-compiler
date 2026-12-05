@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 651 cases in
-  the A–E matrix and 535 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 655 cases in
+  the A–E matrix and 539 active implemented behaviors (previously 528 and 385).
   Layout, feature copy, translations and the version note are unchanged.
 
 - Add mandatory Rust, Clojure, and C code-quality rules for every AI agent under
@@ -72,6 +72,20 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Provide `subs` and `keyword` (one and two arguments) in the compiled core (issue
+  #229), `pr-str` (issue #282), and regex-free `split-lines`, `last-index-of` and
+  ASCII `capitalize` in the native `clojure.string` (issue #279), delivered together.
+  `subs` uses UTF-8 byte offsets (equal to the JVM's for ASCII) and rejects offsets
+  inside a character; `pr-str` prints strings unquoted like the native `pr`
+  (ADR-0016). New runtime entries `cljn_keyword`, `cljn_keyword2`, `cljn_str_sub`
+  and `cljn_str_capitalize` are covered by the C ABI harness. The `format` subset
+  moves to #293.
+
+- Expand `case` in compiled code (issue #228): the expression is evaluated once and
+  compared with `=` against unevaluated constants (a list matches any of its
+  elements), with a default or a `No matching clause: <value>` error as on the JVM.
+  It was unresolved in 18 pinned Pedestal sources.
 
 - Provide `boolean`, `boolean?` and `simple-keyword?` in the compiled core (issue
   #278); they were missing in 10–18 pinned Pedestal sources. `fn?`, `sorted?` and

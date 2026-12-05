@@ -1,0 +1,4 @@
+:one :two-or-three :string :keyword :symbol :nil :vector :default
+2 No matching clause: :zz
+evaluated once
+:hit

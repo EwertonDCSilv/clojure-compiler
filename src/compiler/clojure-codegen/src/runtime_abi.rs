@@ -74,6 +74,10 @@ pub(crate) struct Runtime {
     pub(crate) str_upper: FuncId,          // (s)->string
     pub(crate) str_lower: FuncId,          // (s)->string
     pub(crate) str_trim: FuncId,           // (s,mode)->string
+    pub(crate) str_sub: FuncId,            // (s,start,end)->string (issue #229)
+    pub(crate) str_capitalize: FuncId,     // (s)->string (issue #229)
+    pub(crate) keyword: FuncId,            // (x)->keyword|nil (cljn_keyword)
+    pub(crate) keyword2: FuncId,           // (ns,name)->keyword (cljn_keyword2)
     pub(crate) symbol: FuncId,             // (x)->symbol (cljn_symbol)
     pub(crate) symbol2: FuncId,            // (ns,name)->symbol (cljn_symbol2)
     pub(crate) name: FuncId,               // (x)->string (cljn_name)
@@ -350,6 +354,10 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         str_upper: una(m, "cljn_str_upper"),
         str_lower: una(m, "cljn_str_lower"),
         str_trim: bin(m, "cljn_str_trim"),
+        str_sub: ternary(m, "cljn_str_sub"),
+        str_capitalize: una(m, "cljn_str_capitalize"),
+        keyword: una(m, "cljn_keyword"),
+        keyword2: bin(m, "cljn_keyword2"),
         symbol: una(m, "cljn_symbol"),
         symbol2: bin(m, "cljn_symbol2"),
         name: una(m, "cljn_name"),

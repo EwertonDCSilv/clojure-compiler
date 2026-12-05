@@ -242,6 +242,31 @@
   [x]
   (not (nil? x)))
 
+;; `__cljn-str-sub` is an internal primitive (runtime/95_strings.c). Primitives
+;; resolve before vars in call position; the declaration only informs linters.
+(declare __cljn-str-sub)
+
+(defn subs
+  "Returns the substring of string `s` from `start` (inclusive) to `end`
+  (exclusive, default the end of `s`).
+
+  Offsets are UTF-8 byte offsets, equal to the JVM's for ASCII text (#216).
+  Offsets out of range or inside a character are fatal, where the JVM throws
+  StringIndexOutOfBoundsException."
+  ([s start] (__cljn-str-sub s start (count s)))
+  ([s start end] (__cljn-str-sub s start end)))
+
+(defn pr-str
+  "Returns the `pr` form of the arguments as one string, separated by spaces.
+
+  Strings inside print unquoted, like the native `pr` (ADR-0016)."
+  ([] "")
+  ([x] (with-out-str (pr x)))
+  ([x & more]
+   (with-out-str
+     (pr x)
+     (reduce (fn [_ y] (print " ") (pr y)) nil more))))
+
 (defn boolean
   "Returns true when `x` is truthy and false for nil and false."
   [x]

@@ -401,6 +401,8 @@ pub enum Prim {
     StringOp(StringOp),
     /// `(symbol x)` or `(symbol ns name)`: build a symbol.
     Symbol,
+    /// `(keyword x)` or `(keyword ns name)`: build a keyword (issue #229).
+    Keyword,
     /// `(name x)`: the name string of a keyword, symbol or string.
     Name,
     /// `(namespace x)`: the namespace string of a keyword or symbol, or nil.
@@ -539,15 +541,19 @@ pub enum StringOp {
     Lower,
     /// `__cljn-str-trim`: trim ASCII whitespace by side mode (1, 2 or 3).
     Trim,
+    /// `__cljn-str-sub`: substring between two byte offsets (issue #229).
+    Sub,
+    /// `__cljn-str-capitalize`: ASCII capitalization (issue #229).
+    Capitalize,
 }
 
 impl StringOp {
     /// The fixed number of arguments the operation takes.
     pub fn arity(self) -> usize {
         match self {
-            StringOp::Upper | StringOp::Lower => 1,
+            StringOp::Upper | StringOp::Lower | StringOp::Capitalize => 1,
             StringOp::StartsWith | StringOp::EndsWith | StringOp::Trim => 2,
-            StringOp::IndexOf | StringOp::Replace => 3,
+            StringOp::IndexOf | StringOp::Replace | StringOp::Sub => 3,
         }
     }
 }

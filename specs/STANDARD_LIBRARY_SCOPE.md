@@ -24,9 +24,9 @@ entra hoje em `clojure-native build` do alvo de compatibilidade.
 | Comparação/predicados | `=`, `<`, `<=`, `>`, `>=`, `not`, `not=` (#257), `some?` (#261), `boolean`, `boolean?`, `simple-keyword?` (#278), `nil?`, `empty?`, `symbol?` |
 | Sequências | `cons`, `first`, `rest`, `count`, `list`; `seq`, `seq?`, `sequential?`, `vec`, `sort`, `sort-by`, `list*`, `flatten`, `interpose`, `partition`, `juxt`, `fnil`, `partial` (#225); `subvec`, `map-indexed` (#261); `next`, `keep`, `drop-last`, `drop-while`, `distinct`, `constantly`, `every-pred` (#277) |
 | Coleções | `get` (arities 2 and 3 with not-found, issue #211), `get-in`, `assoc-in`, `update`, `update-in`, `merge`, `select-keys`, `zipmap`, `reduce-kv`, `group-by` (#224), `nth`, `assoc`, `dissoc`, `contains?`, `keys`, `vals`, `conj`, `transient`, `persistent!`, `conj!`, `assoc!`, `dissoc!` |
-| Strings/IO | `str`, `print`, `println`; `symbol`, `name`, `namespace` (#214) |
+| Strings/IO | `str`, `print`, `println`; `symbol`, `name`, `namespace` (#214); `subs`, `keyword` (#229); `pr-str` (#282) |
 | Funções | closures, aridades múltiplas/variádicas e `apply` |
-| Macros conhecidas | `when`, `when-not`, `if-not`, `cond`, `and`, `or`, `->`, `->>`, `when-let`, `if-let`, `when-some`, `if-some`, `cond->`, `cond->>`, `some->`, `some->>`, `condp`, `declare` (#226), `assert` (#270), `comment` (#276); user `defmacro` in the same namespace (#212) and across required namespaces (#213) |
+| Macros conhecidas | `when`, `when-not`, `if-not`, `cond`, `and`, `or`, `->`, `->>`, `when-let`, `if-let`, `when-some`, `if-some`, `cond->`, `cond->>`, `some->`, `some->>`, `condp`, `declare` (#226), `assert` (#270), `comment` (#276), `case` (#228); user `defmacro` in the same namespace (#212) and across required namespaces (#213) |
 | Tipos/dispatch | `defrecord`, `defprotocol`, `extend-type`, `extend-protocol`, `defmulti`, `defmethod` |
 
 Isso não implica todas as aridades e coerções de Clojure/JVM. O contrato exato é dado
@@ -58,7 +58,7 @@ boundaries and errors; they do not imply complete JVM API parity.
 | Namespace | Estado no caminho compilado | Conformidade |
 | --- | --- | --- |
 | `clojure.core` | subconjunto acima, pré-carregado em `build` | ativo |
-| `clojure.string` | compiler-owned regex-free subset (#230): `join`, `starts-with?`, `ends-with?`, `includes?`, `index-of`, `blank?`, `replace` (strings/chars), `upper-case`, `lower-case`, `trim`, `triml`, `trimr`; ASCII case and whitespace, byte indices; `split` needs regex | active (12) / pending (`split`) |
+| `clojure.string` | compiler-owned regex-free subset (#230): `join`, `starts-with?`, `ends-with?`, `includes?`, `index-of`, `blank?`, `replace` (strings/chars), `upper-case`, `lower-case`, `trim`, `triml`, `trimr`; `split-lines`, `last-index-of`, `capitalize` (#279); ASCII case and whitespace, byte indices; `split` needs regex | active (13) / pending (`split`) |
 | `clojure.java.io` | native `as-file` path strings and UTF-8/truncating `writer` over `cljn.io`; existing writers retain identity; options and both `resource` arities explicitly throw `:unsupported` (#232); no Java objects/classpath | active (6) |
 | `clojure.set` | compiler-owned subset (#231): `union`, `intersection`, `difference`, `subset?`, `superset?`, `map-invert`; results of `intersection`/`difference` are unsorted | active (6) |
 | `clojure.pprint` | compiler-owned subset (#243): `pprint` (optional writer), `simple-dispatch`, `write` with `:stream`/`:dispatch`; single-line `pr` output, top-level dispatch only, `:length`/`:level` ignored | active (6) |

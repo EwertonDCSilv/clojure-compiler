@@ -408,3 +408,49 @@ Value cljn_symbol2(Value ns, Value name) {
     Str *q = (Str *)ns;
     return sym_from_parts(q->data, q->len, n->data, n->len);
 }
+/*
+ * `(keyword x)`: a keyword with the text of a string or symbol; a keyword is
+ * returned unchanged and nil gives nil, as on the JVM (issue #229).
+ *
+ * Other Values are fatal. Allocates; `x` must be rooted by the caller.
+ * ABI: counterpart `keyword` in clojure-codegen/src/runtime_abi.rs. O(len).
+ */
+Value cljn_keyword(Value x) {
+    if (x == NIL || obj_type(x) == T_KW) {
+        return x;
+    }
+    if (obj_type(x) != T_STR && obj_type(x) != T_SYM) {
+        die("keyword: esperava string, símbolo ou keyword");
+    }
+    Str *s = (Str *)x;
+    return cljn_kw(s->data, (long)s->len);
+}
+/*
+ * `(keyword ns name)`: the keyword `:ns/name`, or `:name` when `ns` is nil.
+ *
+ * Non-string arguments are fatal. Builds the text in malloc'd memory and
+ * allocates the keyword once; inputs must be rooted by the caller.
+ * ABI: counterpart `keyword2` in clojure-codegen/src/runtime_abi.rs. O(len).
+ */
+Value cljn_keyword2(Value ns, Value name) {
+    if ((ns != NIL && obj_type(ns) != T_STR) || obj_type(name) != T_STR) {
+        die("keyword: namespace e nome devem ser strings");
+    }
+    Str *n = (Str *)name;
+    if (ns == NIL) {
+        return cljn_kw(n->data, (long)n->len);
+    }
+    Str *q = (Str *)ns;
+    size_t len = q->len + 1 + n->len;
+    char *buffer = xalloc(len);
+    if (q->len > 0) {
+        memcpy(buffer, q->data, q->len);
+    }
+    buffer[q->len] = '/';
+    if (n->len > 0) {
+        memcpy(buffer + q->len + 1, n->data, n->len);
+    }
+    Value result = cljn_kw(buffer, (long)len);
+    free(buffer);
+    return result;
+}
