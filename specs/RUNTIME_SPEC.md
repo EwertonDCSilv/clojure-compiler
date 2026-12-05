@@ -112,6 +112,16 @@ Todas as funções nativas geradas usam uma convenção uniforme:
 - `apply` materializa os argumentos na shadow stack e usa a mesma convenção;
 - `loop/recur` é um backedge, não uma chamada.
 
+An indirect call or `apply` first passes the callee through `cljn_as_fn` (#317).
+A function object is used as is. A keyword, symbol, map (array, hash or sorted),
+set or vector gets a fresh wrapper function whose C entry looks up as Clojure's
+`IFn` does: keywords and symbols look themselves up in their argument and maps
+look up their argument, both with an optional not-found; sets take one argument
+and vectors index with `nth`. The wrapper is not rooted, so generated code calls it
+before any further allocation; its entry does not allocate. Records and other
+values stay non-callable, as on the JVM, and exit with `valor chamado não é uma
+função`.
+
 Chamadas em tail que não usam `recur` ainda consomem a pilha nativa. TCO geral,
 stack traces de linguagem e conversão portátil de stack overflow permanecem futuros.
 

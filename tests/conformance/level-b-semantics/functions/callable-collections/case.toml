@@ -1,0 +1,11 @@
+id = "b.functions.callable_collections"
+level = "B"
+area = "semantics/functions"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Keywords, symbols, maps (array, hash and sorted), sets and vectors are callable as function values, with not-found arguments, through higher-order functions and apply, as on the JVM."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/317"

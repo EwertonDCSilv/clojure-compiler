@@ -31,6 +31,9 @@ Value cljn_keyword(Value value);
 Value cljn_keyword2(Value namespace_name, Value name);
 Value cljn_str_sub(Value text, Value start, Value end);
 Value cljn_str_index_of(Value text, Value needle, Value from);
+Value cljn_as_fn(Value value);
+/* ABI: uniform function entry convention (self, argc, argv). */
+typedef Value (*Entry)(Value self, int64_t argc, Value *argv);
 Value cljn_str_capitalize(Value text);
 Value cljn_empty(void);
 Value cljn_cons(Value head, Value tail);
@@ -544,7 +547,9 @@ static int test_maps_and_records_as_entry_seqs(void) {
     CHECK(FIX(cljn_count(entries)) == 19);
     Value entry = cljn_first(entries);
     CHECK(FIX(cljn_nth(entry, MK_FIX(1))) == 10 * FIX(cljn_nth(entry, MK_FIX(0))));
-    Value small = cljn_map_assoc(cljn_map_alloc(0), MK_FIX(7), MK_FIX(8));
+    Value small = cljn_map_alloc(0);
+    cljn_gc_set(base + 2, small);
+    small = cljn_map_assoc(small, MK_FIX(7), MK_FIX(8));
     cljn_gc_set(base + 2, small);
     Value pair = cljn_first(small);
     cljn_gc_set(base + 3, pair);
@@ -562,6 +567,57 @@ static int test_maps_and_records_as_entry_seqs(void) {
     return 0;
 }
 
+/* Calls the function object `callable` with `argc` arguments from `argv`. */
+static Value call_entry(Value callable, int64_t argc, Value *argv) {
+    Entry entry = (Entry)cljn_fn_code(callable);
+    return entry(callable, argc, argv);
+}
+
+/* Keywords, symbols, maps, sets and vectors are callable through cljn_as_fn (#317). */
+static int test_callable_keys_and_collections(void) {
+    Value base = cljn_gc_enter(6);
+    Value key = cljn_kw("k", 1);
+    cljn_gc_set(base, key);
+    Value map = cljn_map_alloc(0);
+    cljn_gc_set(base + 1, map);
+    map = cljn_map_assoc(map, key, MK_FIX(5));
+    cljn_gc_set(base + 1, map);
+    Value by_key = cljn_as_fn(key);
+    cljn_gc_set(base + 2, by_key);
+    CHECK(cljn_as_fn(by_key) == by_key);
+    Value args[2] = {map, MK_FIX(-1)};
+    CHECK(FIX(call_entry(by_key, 1, args)) == 5);
+    args[0] = NIL;
+    CHECK(call_entry(by_key, 1, args) == NIL);
+    CHECK(FIX(call_entry(by_key, 2, args)) == -1);
+    Value by_map = cljn_as_fn(map);
+    cljn_gc_set(base + 3, by_map);
+    args[0] = key;
+    CHECK(FIX(call_entry(by_map, 1, args)) == 5);
+    args[0] = MK_FIX(9);
+    CHECK(FIX(call_entry(by_map, 2, args)) == -1);
+    Value set = cljn_set_alloc(0);
+    cljn_gc_set(base + 4, set);
+    set = cljn_set_conj(set, MK_FIX(3));
+    cljn_gc_set(base + 4, set);
+    Value by_set = cljn_as_fn(set);
+    cljn_gc_set(base + 5, by_set);
+    cljn_gc_force();
+    args[0] = MK_FIX(3);
+    CHECK(FIX(call_entry(by_set, 1, args)) == 3);
+    args[0] = MK_FIX(4);
+    CHECK(call_entry(by_set, 1, args) == NIL);
+    Value vector = cljn_vec_empty();
+    cljn_gc_set(base + 4, vector);
+    vector = cljn_vec_conj(vector, MK_FIX(10));
+    cljn_gc_set(base + 4, vector);
+    Value by_index = cljn_as_fn(vector);
+    args[0] = MK_FIX(0);
+    CHECK(FIX(call_entry(by_index, 1, args)) == 10);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 int main(void) {
     CHECK(test_arithmetic_and_predicates() == 0);
     CHECK(test_heap_values_and_collections() == 0);
@@ -572,6 +628,7 @@ int main(void) {
     CHECK(test_mutable_references() == 0);
     CHECK(test_strings_as_character_seqs() == 0);
     CHECK(test_maps_and_records_as_entry_seqs() == 0);
+    CHECK(test_callable_keys_and_collections() == 0);
     puts("runtime C ABI integration: ok");
     return 0;
 }

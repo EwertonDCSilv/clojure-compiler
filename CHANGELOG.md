@@ -116,6 +116,14 @@ tags.
 
 ### Added
 
+- Keywords, symbols, maps (array, hash and sorted), sets and vectors are callable
+  as function values (issue #317): `(map :k xs)`, `(filter #{1 2} xs)`,
+  `(map m ks)`, `(let [f :k] (f m :nf))` and `apply` behave as on the JVM,
+  including not-found arguments for keywords, symbols and maps. Indirect calls use
+  the new `cljn_as_fn` runtime entry, which replaces `cljn_check_fn`; records stay
+  non-callable, as on the JVM. A keyword dispatch function, `(defmulti f :kind)`,
+  now works, and the Exercism card-games case is promoted to active.
+
 - Strings are sequences of characters (issue #216): `count`, `nth`, `get`,
   `contains?`, `first`, `rest`, `seq`, sequential destructuring and the sequence
   functions built on them see characters, counted as Unicode scalar values.

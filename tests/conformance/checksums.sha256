@@ -487,6 +487,9 @@ a08cef3b1dd4584172c8a5b582780b9154240b4da6546e524222e47703f3b81e  level-b-semant
 5b951d8f3b7ac446ea6abf9ea92e39555e247d6ec73c83b42c1bc6b405f1f0d7  level-b-semantics/functions/apply/case.toml
 62f638e8c034e4731772871535c7f22a725ee7d007b051ffa72f270f42b2fe79  level-b-semantics/functions/apply/expected.stdout
 591ace4700e9ba095f8c7b5ecfb9d284d278c0542470743a25b9690439f7c5e3  level-b-semantics/functions/apply/input.clj
+649941f46e6d91f1448ffb959ff985a0fa9ed27531982109a8c16ab2447bedb4  level-b-semantics/functions/callable-collections/case.toml
+ab862bdd01c85cb3797f205b1dc7be3ae038dfc83003a6ddcf3fd4e963a4a51d  level-b-semantics/functions/callable-collections/expected.stdout
+4680ad84c02dbf81c1b3ed63e03050fb88998aea802a360ee963895600fc738b  level-b-semantics/functions/callable-collections/input.clj
 867df4775ee7e90bcea3243b86a03665101c77d75f3aee8178d02fa0767ca886  level-b-semantics/functions/defn-attr-map/case.toml
 2381f698da9d739f0f2301c8bc13fee03eb4978c4546cf926e3bd48699cfd10a  level-b-semantics/functions/defn-attr-map/expected.stdout
 fd04f4b3e8f510ab71d15afca5cc00a8ce8ab92d857177cb3c996622bcb7c131  level-b-semantics/functions/defn-attr-map/input.clj
@@ -633,7 +636,7 @@ a73c40d15c28e8aad5a3afe777961ba0cd1f381c54ab78f703ccd1e9bc4d4204  level-b-semant
 c202c7cc9700aa52fbcf71ad73cfd7c5edcb56de4ad3090bccd78a76cbddade3  level-b-semantics/multimethods/keyword-and-default-dispatch/case.toml
 78c7555fd4c86172f962baaa4358d694061d78350f8b66687ac3c7cfdf7d532d  level-b-semantics/multimethods/keyword-and-default-dispatch/expected.stdout
 3332b6af5df8a1fe00dc3c4adc946ee32e1bf5a43d83071bf2bab925536ec849  level-b-semantics/multimethods/keyword-and-default-dispatch/input.clj
-0f6a20869b2b4d661d5372fca3994a8e49c8a9e49dabee7ba3e6c465ad9c11b1  level-b-semantics/multimethods/keyword-dispatch-function/case.toml
+adfc8d3b910b08db92f5123d100b3d7a64a00446e9033b892b04b3b9d5317bf2  level-b-semantics/multimethods/keyword-dispatch-function/case.toml
 e28cfe4b811f338289f3c78f5d809a4063da6de573a3d4b9f08c49f5013da2e3  level-b-semantics/multimethods/keyword-dispatch-function/expected.stdout
 c46fcc5cab54f49e59c701964dc47abdf608a583d6b4f1bde2309e8de2e0c628  level-b-semantics/multimethods/keyword-dispatch-function/input.clj
 6b34b3ff2409c37829dcb95c4ee2770d70ca44f5b1c58bf927751a8fbb7b8b64  level-b-semantics/multimethods/numeric-and-multi-argument-dispatch/case.toml
@@ -2042,7 +2045,7 @@ a8c8704687490f20e1992b9d6a9578237617ebd0894ee14f5682acea27e3845a  level-d-pure-l
 f9d20cb79c5c2995da60e880d7b0848900b00124ee727bfbf1112be9f5553ba9  level-d-pure-libraries/external/exercism/bird-watcher/case.toml
 ba46564d3a1c2c2dcb40a0638a6c048dee2ed57ba79384ae0fbb5014ca2bac75  level-d-pure-libraries/external/exercism/bird-watcher/expected.stdout
 1b7559bba2e2eb4ceba7e4419d23a532198d3b6f7e2b1fef8be8d4e49196ec56  level-d-pure-libraries/external/exercism/bird-watcher/input.clj
-2f10af658ee5d21e4ea4648d4dce693a0c1004d73fbb48b813ba378f769b955d  level-d-pure-libraries/external/exercism/card-games/case.toml
+a85c5627f178a208555c735cf63d384b94200d84f598c51dffb52735c7a8917e  level-d-pure-libraries/external/exercism/card-games/case.toml
 038fdc7a3b656fb2ac3b16ba3182fdbe5d30d4c2bb49009891f1458025aa3002  level-d-pure-libraries/external/exercism/card-games/expected.stdout
 7ff8ed362475bd8560dddde30bcc26fafc506dddba90a0fac5847ebccb8afe1a  level-d-pure-libraries/external/exercism/card-games/input.clj
 597eae7a462ef3b15f2162eab8bc481f76e7de7f71a008f872f42a86245e642a  level-d-pure-libraries/external/exercism/cars-assemble/case.toml

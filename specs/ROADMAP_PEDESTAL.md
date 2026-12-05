@@ -41,9 +41,8 @@ every error of every source from the full, untruncated diagnostic. Its limit: a
 source stopped by a missing external namespace is not analyzed further, so its
 hidden gaps appear only once that namespace exists.
 
-Current slice: #216 and #316 on `feature/216-seqable-strings-maps`, stacked on
-#313 (PR #318), 2026-12-05; 675 cases: 561 active, 35 expected failures, 79
-pending.
+Current slice: #317 on `feature/317-callable-collections`, stacked on #216/#316
+(PR #319), 2026-12-05; 676 cases: 564 active, 33 expected failures, 79 pending.
 
 Next slices, in order:
 
@@ -887,6 +886,22 @@ pinned native-source namespaces call (34 of them are absent natively):
 - Fixed in passing: the sorted-map entry walk did not root a fresh entry across
   its cell allocation; the new GC-stress case caught it.
 - Pedestal's prefix-tree `wild?` (`(first s)` over a path segment) now runs.
+
+## Callable keywords and collections (#317)
+
+- `gen_call_value` and `gen_apply` replace the void `cljn_check_fn` with
+  `cljn_as_fn`, which returns a function object unchanged and wraps a keyword,
+  symbol, map, set or vector in a `Fn` whose C entry performs the lookup. The
+  `T_FN` path keeps one runtime call per indirect call; generated code changes at
+  every indirect call site (Cormen A/B skipped by maintainer decision).
+- Scope correction recorded on the issue: JVM records are not `IFn`, and sets
+  accept one argument only; both are matched natively.
+- Red: `valor chamado não é uma função` for `(map :k ...)`; a level-B case (GC
+  stress) and a C ABI test cover every callable kind and not-found arguments.
+- `cljn_multi_register` stores a keyword or collection dispatch function as its
+  wrapper, so `(defmulti describe :kind)` works: the xfail
+  `b.multimethods.keyword_dispatch_function` is promoted (now with GC stress), and
+  the unexpected pass `d.external.exercism.card_games` (`(some #{n} l)`) too.
 
 ## Tasks to register before their implementation
 
