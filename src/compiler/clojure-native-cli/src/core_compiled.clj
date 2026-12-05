@@ -35,27 +35,70 @@
   semantics; it does not implement the JVM numeric tower."
   [x & more] (reduce (fn [a b] (if (< a b) a b)) x more))
 
+(defn- reduce-items
+  "Folds `f` over the items of sequential `coll` from `acc`, honoring `reduced`."
+  [f acc coll]
+  (if (empty? coll)
+    acc
+    (let [next-acc (f acc (first coll))]
+      (if (reduced? next-acc)
+        (unreduced next-acc)
+        (recur f next-acc (rest coll))))))
+
+(defn- map-entries
+  "Returns the `[k v]` entries of map `m` as a vector, in its iteration order."
+  [m]
+  (reduce-kv (fn [acc k v] (conj acc [k v])) [] m))
+
 (defn reduce
   "Eagerly folds `coll` from left to right, starting with `acc`.
 
   Without `acc`, the first item starts the fold, and an empty `coll` returns
-  `(f)`, as on the JVM. `reduced` short-circuiting is not implemented."
+  `(f)`, as on the JVM. A step returning `(reduced x)` stops the fold with `x`.
+  A map folds over its `[k v]` entries, as on the JVM."
   ([f coll]
-   (if (empty? coll) (f) (reduce f (first coll) (rest coll))))
+   (let [items (if (map? coll) (map-entries coll) coll)]
+     (if (empty? items) (f) (reduce-items f (first items) (rest items)))))
   ([f acc coll]
-   (if (empty? coll)
-     acc
-     (recur f (f acc (first coll)) (rest coll)))))
+   (reduce-items f acc (if (map? coll) (map-entries coll) coll))))
+
+(defn reduced
+  "Wraps `x` so that `reduce` and `reduce-kv` stop and return `x`.
+
+  Natively a reduced value is the marker map `{:cljn-reduced x}` (the JVM uses a
+  `clojure.lang.Reduced` box), so such a literal map also counts as reduced."
+  [x]
+  {:cljn-reduced x})
+
+(defn reduced?
+  "Returns true when `x` was produced by `reduced`."
+  [x]
+  (and (map? x) (contains? x :cljn-reduced)))
+
+(defn unreduced
+  "Returns the value wrapped by `reduced`, or `x` itself when it is not reduced."
+  [x]
+  (if (reduced? x) (get x :cljn-reduced) x))
 
 (defn map
   "Returns an eagerly realized list containing `(f item)` for each item in `coll`.
 
-  Unlike clojure.core/map on the JVM, this implementation is not lazy, is not
-  chunked, and accepts one collection."
-  [f coll]
-  (if (empty? coll)
-    (list)
-    (cons (f (first coll)) (map f (rest coll)))))
+  Unlike clojure.core/map on the JVM, this implementation is not lazy or chunked.
+  With several collections `f` receives one item of each and the result stops at
+  the shortest collection."
+  ([f coll]
+   (if (empty? coll)
+     (list)
+     (cons (f (first coll)) (map f (rest coll)))))
+  ([f c1 c2]
+   (if (or (empty? c1) (empty? c2))
+     (list)
+     (cons (f (first c1) (first c2)) (map f (rest c1) (rest c2)))))
+  ([f c1 c2 & colls]
+   (let [all (cons c1 (cons c2 colls))]
+     (if (some empty? all)
+       (list)
+       (cons (apply f (map first all)) (apply map f (map rest all)))))))
 
 (defn filter
   "Returns an eagerly realized list of items for which `pred` is truthy.
@@ -99,15 +142,24 @@
     (recur (dec n) (rest coll))))
 
 (defn range
-  "Eagerly returns a list of fixnums from zero (inclusive) to `n` (exclusive).
+  "Eagerly returns a list of numbers from `start` (inclusive, default 0) to `end`
+  (exclusive) by `step` (default 1; negative steps count down).
 
-  Only the one-argument finite form is available; negative `n` yields an empty
-  list."
-  [n]
-  (loop [i 0 acc (list)]
-    (if (< i n)
-      (recur (inc i) (cons i acc))
-      (reverse acc))))
+  The infinite zero-argument form is not available, and a zero `step` (an
+  infinite sequence on the JVM) throws an `ex-info` with `:kind :invalid-input`."
+  ([n]
+   (loop [i 0 acc (list)]
+     (if (< i n)
+       (recur (inc i) (cons i acc))
+       (reverse acc))))
+  ([start end] (range start end 1))
+  ([start end step]
+   (when (zero? step)
+     (throw (ex-info "range: passo zero gera sequência infinita" {:kind :invalid-input})))
+   (loop [i start acc (list)]
+     (if (if (pos? step) (< i end) (> i end))
+       (recur (+ i step) (cons i acc))
+       (reverse acc)))))
 
 ;; INVARIANT: the analyzer proves this accumulator linear and non-escaping before
 ;; rewriting the loop to a structural transient (ADR-0009/ADR-0010).
@@ -120,9 +172,12 @@
   (persistent! (reduce (fn [acc x] (conj! acc x)) (transient to) from)))
 
 (defn mapv
-  "Eagerly applies `f` to every item in `coll` and returns a persistent vector."
-  [f coll]
-  (persistent! (reduce (fn [acc x] (conj! acc (f x))) (transient []) coll)))
+  "Eagerly applies `f` to every item in `coll`, or to one item of each of several
+  collections up to the shortest, and returns a persistent vector."
+  ([f coll]
+   (persistent! (reduce (fn [acc x] (conj! acc (f x))) (transient []) coll)))
+  ([f c1 c2 & colls]
+   (vec (apply map f c1 c2 colls))))
 
 (defn subvec
   "Returns the items of vector `v` from `start` (inclusive) to `end` (exclusive,
@@ -242,9 +297,28 @@
   [x]
   (not (nil? x)))
 
-;; `__cljn-str-sub` is an internal primitive (runtime/95_strings.c). Primitives
-;; resolve before vars in call position; the declaration only informs linters.
-(declare __cljn-str-sub)
+;; `__cljn-str-sub` and `__cljn-gensym-next` are internal primitives (runtime
+;; fragments 95 and 60). Primitives resolve before vars in call position; the
+;; declaration only informs linters.
+(declare __cljn-str-sub __cljn-gensym-next)
+
+(def ^:dynamic *ns*
+  "The current namespace at run time: the symbol `user`, as in a JVM program started
+  through `-main`. Namespaces are their symbols natively."
+  'user)
+
+(defn ns-name
+  "Returns the name symbol of namespace `n`; natively a namespace is its symbol."
+  [n]
+  n)
+
+(defn gensym
+  "Returns a fresh symbol named `prefix` (default `G__`) followed by a number
+  unique within the running program.
+
+  The numbering differs from the JVM's; only uniqueness and the prefix match."
+  ([] (gensym "G__"))
+  ([prefix] (symbol (str prefix (__cljn-gensym-next)))))
 
 (defn subs
   "Returns the substring of string `s` from `start` (inclusive) to `end`
@@ -281,6 +355,53 @@
   "Returns true when `x` is a keyword without a namespace."
   [x]
   (and (keyword? x) (nil? (namespace x))))
+
+(defn ident?
+  "Returns true when `x` is a keyword or a symbol."
+  [x]
+  (or (keyword? x) (symbol? x)))
+
+(defn simple-ident?
+  "Returns true when `x` is a keyword or symbol without a namespace."
+  [x]
+  (and (ident? x) (nil? (namespace x))))
+
+(defn qualified-ident?
+  "Returns true when `x` is a keyword or symbol with a namespace."
+  [x]
+  (and (ident? x) (some? (namespace x))))
+
+(defn simple-symbol?
+  "Returns true when `x` is a symbol without a namespace."
+  [x]
+  (and (symbol? x) (nil? (namespace x))))
+
+(defn qualified-symbol?
+  "Returns true when `x` is a symbol with a namespace."
+  [x]
+  (and (symbol? x) (some? (namespace x))))
+
+(defn qualified-keyword?
+  "Returns true when `x` is a keyword with a namespace."
+  [x]
+  (and (keyword? x) (some? (namespace x))))
+
+(defn array-map
+  "Returns a map of the alternating keys and values `kvs`, later keys winning.
+
+  Native maps are hash maps; small maps print in insertion order like the JVM's
+  array maps, but larger ones need not."
+  [& kvs]
+  (loop [m {} pairs kvs]
+    (if (empty? pairs)
+      m
+      (recur (assoc m (first pairs) (second pairs)) (rest (rest pairs))))))
+
+(defn tap>
+  "Sends a value to the tap set and returns true. Natively there is no tap set, so
+  the value is dropped; the JVM returns false only when its queue is full."
+  [_x]
+  true)
 
 (defn not=
   "Returns true when the arguments are not all equal: the negation of `=`.
@@ -459,12 +580,15 @@
 (defn reduce-kv
   "Folds `(f acc k v)` over the entries of map `m`, or the index/value pairs of a vector.
 
-  Nil folds to `init`. Map entries follow the map's iteration order; `reduced`
-  short-circuiting is not supported."
+  Nil folds to `init`. Map entries follow the map's iteration order; a step
+  returning `(reduced x)` stops the fold with `x`."
   [f init m]
   (if (vector? m)
     (loop [acc init i 0]
-      (if (< i (count m)) (recur (f acc i (nth m i)) (inc i)) acc))
+      (if (< i (count m))
+        (let [next-acc (f acc i (nth m i))]
+          (if (reduced? next-acc) (unreduced next-acc) (recur next-acc (inc i))))
+        acc))
     (reduce (fn [acc k] (f acc k (get m k))) init (keys m))))
 
 (defn group-by

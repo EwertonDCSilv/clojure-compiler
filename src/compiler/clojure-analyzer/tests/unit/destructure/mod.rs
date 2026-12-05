@@ -72,7 +72,6 @@ fn validate_reports_the_offending_element() {
         ("{:foo [a]}", "E0110", ":foo"),
         ("{[x 1] :k}", "E0110", "1"),
         ("{:syms [a]}", "E0100", ":syms"),
-        ("[a & {:keys [b]}]", "E0100", "{:keys [b]}"),
     ] {
         let error = validate(&form(pattern)).expect_err(pattern);
         assert_eq!(
@@ -239,23 +238,41 @@ fn map_patterns_read_with_get_and_attach_or_defaults_to_symbol_targets() {
     let expanded = expand_let(&args, form("x").span, &mut gensym)
         .unwrap()
         .unwrap();
+    let coerce = |raw: &str| {
+        format!(
+            "(if (seq? {raw}) (if (clojure.core/next {raw}) (clojure.core/apply \
+             clojure.core/array-map {raw}) (if (clojure.core/seq {raw}) (first {raw}) {{}})) {raw})"
+        )
+    };
     assert_eq!(
         expanded.node.to_string(),
-        "(let* [map1 v m map1 a (get map1 :a 1) b (get map1 :x/b) c (get map1 :c) \
-         d (get map1 :x/d) e (get map1 \"e\" \"none\") __map2 __ __ __] a)"
-            .replace(" __map2 __ __ __", " map2 (get map1 :h) f (get map2 :g)"),
-        "an outer :or does not reach a nested map pattern, as on the JVM"
+        format!(
+            "(let* [seq1 v map2 {} m map2 a (get map2 :a 1) b (get map2 :x/b) c (get map2 :c) \
+             d (get map2 :x/d) e (get map2 \"e\" \"none\") seq3 (get map2 :h) map4 {} \
+             f (get map4 :g)] a)",
+            coerce("seq1"),
+            coerce("seq3")
+        ),
+        "each map value is coerced once; an outer :or does not reach a nested map pattern"
     );
 }
 
 #[test]
-fn keyword_arguments_after_rest_are_rejected_in_patterns_and_parameters() {
+fn keyword_arguments_after_rest_are_accepted_and_coerced() {
     let pattern = "[a & {:keys [b]}]";
-    assert_eq!(
-        located(pattern, validate(&form(pattern)).unwrap_err()),
-        ("E0100", "{:keys [b]}".to_owned())
-    );
+    assert!(validate(&form(pattern)).is_ok());
+    let mut counter = 0;
+    let mut gensym = |prefix: &str| {
+        counter += 1;
+        format!("{prefix}{counter}")
+    };
     let source = "(fn [a & {:keys [b]}] b)";
-    let error = fn_form_error(&items(source)[1..], form(source).span);
-    assert_eq!(located(source, error), ("E0100", "{:keys [b]}".to_owned()));
+    let expanded = expand_fn("fn", &items(source)[1..], form(source).span, &mut gensym)
+        .unwrap()
+        .unwrap()
+        .node
+        .to_string();
+    // The rest parameter is destructured by an inner `let`, whose map pattern
+    // coerces the keyword-argument seq (see the map-pattern test above).
+    assert_eq!(expanded, "(fn [a & p1] (let [{:keys [b]} p1] b))");
 }

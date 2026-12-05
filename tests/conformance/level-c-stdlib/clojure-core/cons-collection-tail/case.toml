@@ -1,0 +1,12 @@
+id = "c.clojure_core.cons_collection_tail"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "cons onto a vector, set, sorted set or nil yields a full seq, so count, rest, nth, equality and concat see every item, as on the JVM."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/287"
+namespace = "clojure.core"

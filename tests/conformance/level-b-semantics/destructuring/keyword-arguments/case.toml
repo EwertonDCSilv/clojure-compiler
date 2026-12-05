@@ -1,11 +1,11 @@
 id = "b.destructuring.keyword_arguments"
 level = "B"
 area = "semantics/destructuring"
-status = "xfail"
-class = "unsupported"
+status = "active"
+class = "spec"
 target = "build-run"
 oracle = "equal"
 timeout_ms = 15000
 gc_stress = false
-reason = "Keyword-argument rest maps (& {...}) need seq-to-map coercion and are rejected with E0100."
-tracking = "specs/LANGUAGE_SCOPE.md"
+reason = "Keyword-argument rest maps (& {...}) coerce the rest seq into a map, with :or defaults, as on the JVM."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/275"

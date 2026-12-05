@@ -68,6 +68,10 @@ void cljn_fn_set_free(Value function, Value index, Value value);
 Value cljn_fn_free(Value function, Value index);
 Value cljn_fn_code(Value function);
 void cljn_register_method(Value method_id, Value key, Value implementation);
+Value cljn_fnp(Value value);
+Value cljn_sortedp(Value value);
+Value cljn_satisfies(Value method_id, Value value);
+Value cljn_gensym_next(void);
 Value cljn_lookup_method(Value method_id, Value key);
 void cljn_multi_register(Value multimethod_id, Value dispatch_function);
 Value cljn_multi_call(Value multimethod_id, Value argc, Value argv);
@@ -360,6 +364,14 @@ static int test_functions_protocols_and_multimethods(void) {
     Value implementation = cljn_lookup_method(700, fixnum_type);
     CHECK(implementation == function);
     CHECK(cljn_lookup_method(700, cljn_type_key(NIL)) == NIL);
+    /* Runtime type queries (issue #290); method ids reach satisfies as fixnums. */
+    CHECK(cljn_fnp(function) == TRUEV);
+    CHECK(cljn_fnp(MK_FIX(1)) == FALSEV);
+    CHECK(cljn_sortedp(NIL) == FALSEV);
+    CHECK(cljn_satisfies(MK_FIX(700), MK_FIX(9)) == TRUEV);
+    CHECK(cljn_satisfies(MK_FIX(700), NIL) == FALSEV);
+    Value first_number = cljn_gensym_next();
+    CHECK(FIX(cljn_gensym_next()) == FIX(first_number) + 1);
     CHECK(((FnCode)(intptr_t)cljn_fn_code(implementation))(
               implementation, 1, args) == MK_FIX(42));
 
@@ -379,6 +391,32 @@ static int test_functions_protocols_and_multimethods(void) {
     CHECK(cljn_lookup_method(700, fixnum_type) == function);
     CHECK(cljn_multi_call(800, 1, (Value)(intptr_t)dispatch_args) ==
           MK_FIX(507));
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* `cons` onto a vector turns the tail into its seq (issue #287). */
+static int test_cons_onto_collection_tail(void) {
+    Value base = cljn_gc_enter(4);
+    /* GC: the vector and every intermediate result stay rooted in slots. */
+    Value vector = cljn_vec_empty();
+    cljn_gc_set(base + 0, vector);
+    vector = cljn_vec_conj(vector, MK_FIX(3));
+    cljn_gc_set(base + 0, vector);
+    vector = cljn_vec_conj(vector, MK_FIX(4));
+    cljn_gc_set(base + 0, vector);
+    Value cell = cljn_cons(MK_FIX(2), vector);
+    cljn_gc_set(base + 1, cell);
+    cljn_gc_force();
+    CHECK(FIX(cljn_count(cell)) == 3);
+    Value rest = cljn_rest(cell);
+    cljn_gc_set(base + 2, rest);
+    CHECK(cljn_seqp(rest) == TRUEV);
+    CHECK(FIX(cljn_first(rest)) == 3);
+    CHECK(FIX(cljn_nth(cell, MK_FIX(2))) == 4);
+    Value empty_vector = cljn_vec_empty();
+    cljn_gc_set(base + 3, empty_vector);
+    CHECK(FIX(cljn_count(cljn_cons(MK_FIX(1), empty_vector))) == 1);
     cljn_gc_leave(base);
     return 0;
 }
@@ -430,6 +468,7 @@ int main(void) {
     CHECK(test_transient_round_trip() == 0);
     CHECK(test_functions_protocols_and_multimethods() == 0);
     CHECK(test_keywords_and_substrings() == 0);
+    CHECK(test_cons_onto_collection_tail() == 0);
     puts("runtime C ABI integration: ok");
     return 0;
 }

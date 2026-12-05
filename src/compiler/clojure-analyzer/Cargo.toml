@@ -8,8 +8,7 @@ license.workspace = true
 clojure-span.workspace = true
 clojure-syntax.workspace = true
 clojure-diagnostics.workspace = true
-
-[dev-dependencies]
+# Reads the fixed sources of variadic primitives used as values (issue #233).
 clojure-reader.workspace = true
 
 [lints.rust]

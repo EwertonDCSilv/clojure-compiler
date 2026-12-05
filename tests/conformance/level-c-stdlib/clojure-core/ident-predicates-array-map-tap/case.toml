@@ -1,0 +1,12 @@
+id = "c.clojure_core.ident_predicates_array_map_tap"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "Identifier predicates, array-map and tap> are compiled from the embedded clojure.core subset with JVM results; tap> has no tap set natively and returns true."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/295"
+namespace = "clojure.core"

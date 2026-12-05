@@ -1,0 +1,50 @@
+//! Direct runtime calls for HTTP, transient, string-split and runtime-query
+//! primitives.
+//!
+//! These primitives lower to one call into the runtime with net-zero root-stack
+//! effect (`una`/`bin`/`tern`), so their dispatch lives here instead of the main
+//! primitive `match` in `lib.rs` (tidy for #290). Arities were validated by the
+//! analyzer. ABI: see the matching fields of [`crate::runtime_abi::Runtime`].
+
+use crate::diagnostics::single_d;
+use crate::{CValue, FnGen};
+use clojure_analyzer::{Ast, Prim, QueryOp};
+use clojure_diagnostics::Diagnostic;
+
+impl FnGen<'_> {
+    /// Lowers a primitive that is a single direct runtime call.
+    ///
+    /// # Errors
+    ///
+    /// Propagates operand lowering failures; a primitive not handled here is an
+    /// internal compiler error (E0120).
+    pub(crate) fn gen_runtime_call(
+        &mut self,
+        prim: Prim,
+        args: &[Ast],
+    ) -> Result<CValue, Diagnostic> {
+        match prim {
+            Prim::Query(QueryOp::FnP) => self.una(self.rt.fnp, args),
+            Prim::Query(QueryOp::SortedP) => self.una(self.rt.sortedp, args),
+            Prim::Query(QueryOp::Satisfies) => self.bin(self.rt.satisfies, args),
+            Prim::Query(QueryOp::GensymNext) => Ok(self.call0(self.rt.gensym_next)),
+            Prim::StrSplit => self.bin(self.rt.str_split, args),
+            Prim::ParseHttpRequest => self.una(self.rt.parse_http_request, args),
+            Prim::SerializeHttpResponse => self.una(self.rt.serialize_http_response, args),
+            Prim::HttpServerOpen => self.una(self.rt.http_server_open, args),
+            Prim::HttpServerPort => self.una(self.rt.http_server_port, args),
+            Prim::HttpServerAccept => self.una(self.rt.http_server_accept, args),
+            Prim::HttpServerRespond => self.bin(self.rt.http_server_respond, args),
+            Prim::HttpServerClose => self.una(self.rt.http_server_close, args),
+            Prim::HttpServerStop => self.una(self.rt.http_server_stop, args),
+            Prim::Transient => self.una(self.rt.transient, args),
+            Prim::PersistentBang => self.una(self.rt.persistent_bang, args),
+            Prim::ConjBang => self.bin(self.rt.conj_bang, args),
+            Prim::AssocBang => self.tern(self.rt.assoc_bang, args),
+            Prim::DissocBang => self.bin(self.rt.dissoc_bang, args),
+            other => Err(single_d(format!(
+                "primitiva {other:?} sem chamada de runtime (bug do compilador)"
+            ))),
+        }
+    }
+}

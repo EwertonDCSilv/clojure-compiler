@@ -107,8 +107,6 @@ fn malformed_and_unsupported_patterns_report_specific_diagnostics() {
         ("(defn f [a & b c] a)", "E0110", "1:16"),
         ("(fn [a & &] a)", "E0110", "1:10"),
         ("(loop [[a & & b] [1]] a)", "E0110", "1:13"),
-        ("(let [[a & {:keys [b]}] [1]] a)", "E0100", "1:12"),
-        ("(defn f [& {:keys [a]}] a)", "E0100", "1:12"),
         ("(let [{:syms [a]} {}] a)", "E0100", "1:8"),
         ("(let [{:keys a} {}] a)", "E0110", "1:14"),
         ("(let [{:keys [1]} {}] 1)", "E0110", "1:15"),

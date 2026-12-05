@@ -179,7 +179,6 @@ fn malformed_quoted_and_associative_patterns_are_not_rewritten() {
         "(let [[a &] v] a)",
         "(let [[a :as] v] a)",
         "(let [{:keys a} m] a)",
-        "(let [[a & {:keys [b]}] v] a)",
         "(let* [[a] v] a)",
         "(fn [[x 1]] x)",
         "(defn f [a :as b] a)",
@@ -191,13 +190,32 @@ fn malformed_quoted_and_associative_patterns_are_not_rewritten() {
 
 #[test]
 fn map_patterns_expand_in_let_and_fn_parameters() {
+    let coerce = |raw: &str| {
+        format!(
+            "(if (seq? {raw}) (if (clojure.core/next {raw}) (clojure.core/apply \
+             clojure.core/array-map {raw}) (if (clojure.core/seq {raw}) (first {raw}) {{}})) {raw})"
+        )
+    };
     assert_eq!(
         expanded("(let [{:keys [a] :or {a 0} :as m} v] [a m])"),
-        "(let* [__cljn_map_1 v m __cljn_map_1 a (get __cljn_map_1 :a 0)] [a m])"
+        format!(
+            "(let* [__cljn_seq_1 v __cljn_map_2 {} m __cljn_map_2 a (get __cljn_map_2 :a 0)] [a m])",
+            coerce("__cljn_seq_1")
+        )
     );
     assert_eq!(
         expanded("(defn f [{:keys [r]}] r)"),
-        "(defn f [__cljn_p_1] (let* [__cljn_map_2 __cljn_p_1 r (get __cljn_map_2 :r)] r))"
+        format!(
+            "(defn f [__cljn_p_1] (let* [__cljn_seq_2 __cljn_p_1 __cljn_map_3 {} r (get __cljn_map_3 :r)] r))",
+            coerce("__cljn_seq_2")
+        )
+    );
+    assert_eq!(
+        expanded("(fn [a & {:keys [b]}] b)")
+            .matches("clojure.core/array-map")
+            .count(),
+        1,
+        "keyword arguments after & are coerced"
     );
 }
 

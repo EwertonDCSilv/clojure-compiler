@@ -1,0 +1,12 @@
+id = "c.clojure_core.type_queries_gensym"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "fn?, sorted?, satisfies? (extend-type and extend-protocol, including nil and builtin types) and gensym prefixes and uniqueness match the JVM."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/290"
+namespace = "clojure.core"

@@ -41,6 +41,8 @@ impl Frame {
 pub(crate) struct Analyzer<'a> {
     pub(crate) sigs: &'a HashMap<String, Vec<(usize, bool)>>,
     pub(crate) protos: &'a HashMap<String, (i64, usize)>,
+    /// Protocol name -> first method id, for `satisfies?` (issue #290).
+    pub(crate) protocols: &'a HashMap<String, i64>,
     pub(crate) records: &'a std::collections::HashSet<String>,
     /// Mangled top-level `def` name -> permanent-root index (ADR-0013 Gate 1).
     pub(crate) globals: &'a HashMap<String, u32>,
@@ -200,7 +202,11 @@ impl<'a> Analyzer<'a> {
             ));
         }
         if let Some(prim) = prim_of(name) {
-            // A primitive used as a value gets a synthesized callable wrapper.
+            // A variadic primitive stands for a multi-arity function (#233).
+            if let Some(source) = crate::prim_values::variadic_value_source(prim) {
+                return self.analyze_prim_value(source, span);
+            }
+            // Other primitives used as values get a synthesized callable wrapper.
             if let Some(arity) = prim_value_arity(prim) {
                 let params: Vec<String> = (0..arity).map(|i| format!("__p{i}")).collect();
                 let call_args = (0..arity).map(|i| Ast::Local(i as u32)).collect();
@@ -349,6 +355,10 @@ impl<'a> Analyzer<'a> {
                 })
             }
             "quote" => crate::quote::quote_operands(args, span),
+            "satisfies?" => self.analyze_satisfies(args, span),
+            "resolve" | "requiring-resolve" | "find-ns" => {
+                self.analyze_reflection(op.name.as_str(), args, span)
+            }
             "def" | "defn" | "defn-" => Err(destructure::definition_error(args, span)),
             name => self.resolve_call(op.ns.as_deref(), name, args, span),
         }

@@ -10,6 +10,15 @@ tags.
 
 ### Changed
 
+- Update the project page conformance counters to the verified matrix: 665 cases in
+  the A–E matrix and 550 active implemented behaviors (previously 528 and 385).
+
+- Move the codegen dispatch of the HTTP, transient and `str-split` primitives,
+  each a single direct runtime call, from `clojure-codegen/src/lib.rs` to a new
+  `runtime_calls` module (tidy for #290). Generated code is unchanged: all 98
+  benchmark objects and the embedded runtime are byte-identical; `lib.rs` drops
+  from 3061 to 3049 lines, making room for the runtime type queries of #290.
+
 - Update the project page conformance counters to the verified matrix: 655 cases in
   the A–E matrix and 539 active implemented behaviors (previously 528 and 385).
   Layout, feature copy, translations and the version note are unchanged.
@@ -37,6 +46,22 @@ tags.
   new paths. Compiler specifications remain in `specs/`.
 
 ### Fixed
+
+- Variadic primitives used as values had a fixed arity of 2 or were rejected:
+  `(apply + 1 [2 3])` failed and `str`, `vector`, `list`, `hash-map` and `hash-set`
+  could not be passed as functions (issue #233). As values they now stand for
+  multi-arity functions whose two-argument method calls the primitive directly;
+  comparisons accept any arity too. The `print` family keeps its diagnostic. The
+  analyzer now depends on `clojure-reader` to read these fixed sources.
+
+- A function with a rest parameter called without rest arguments bound `()`
+  instead of nil (`((fn [& r] r))` printed `()`); the runtime now binds nil, as on
+  the JVM (issue #275).
+
+- `cons` onto a vector, set or sorted collection kept the collection as a raw tail,
+  so traversal stopped there: `(cons 2 [3 4])` printed `(2)` and counted 1 (issue
+  #287). The runtime now turns such a tail into its seq, as on the JVM; maps stay
+  unseqable natively (#216). Covered by a new C ABI harness test.
 
 - Accept `defn`/`defn-` with an attribute map after the name or docstring, and a
   trailing attribute map after multi-arity bodies, as top-level definitions (issue
@@ -72,6 +97,41 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Provide `resolve`, `requiring-resolve`, `find-ns`, `ns-name` and a run-time
+  `*ns*` (`user`) in compiled code (issues #266 and #281). Programs that use these
+  forms get a synthesized table of their namespaces and top-level vars; `resolve`
+  returns the value rather than a Var, core primitives such as `inc` resolve to nil,
+  and nothing is loaded at run time. Delivered together in one commit.
+
+- Provide `fn?`, `sorted?`, `satisfies?` and `gensym` in compiled code (issue #290).
+  `satisfies?` resolves the protocol to its first method id at build time and asks
+  the runtime whether the value's type implements it; `gensym` draws from a
+  program-wide runtime counter (numbers differ from the JVM's). New runtime entries
+  `cljn_fnp`, `cljn_sortedp`, `cljn_satisfies` and `cljn_gensym_next` are covered by
+  the C ABI harness; their codegen goes through the `runtime_calls` module, so
+  `lib.rs` does not grow. Found: inline `defrecord` protocol methods are not
+  registered (#303).
+
+- Accept `(range start end)` and `(range start end step)` in compiled code (issue
+  #300), with negative steps; a zero step throws `:invalid-input` instead of looping
+  forever. It was rejected in 18 pinned Pedestal sources.
+
+- Expand `for` and `doseq` in compiled code (issue #227): several bindings,
+  destructuring and the `:let`, `:when` and `:while` modifiers, as nested reductions;
+  `for` is eager. Map patterns now coerce their value as on the JVM (issue #275), so
+  keyword arguments `[x & {:keys [a]}]` compile, and `reduce` folds a map over its
+  `[k v]` entries. Delivered together in one commit.
+
+- Provide `reduced`, `reduced?` and `unreduced` with early termination of `reduce`
+  and `reduce-kv` (issue #265), and `map`/`mapv` over several collections, stopping
+  at the shortest (issue #258), in the compiled core. A reduced value is natively the
+  marker map `{:cljn-reduced x}`. Delivered with #287 in one commit.
+
+- Provide the identifier predicates `qualified-symbol?`, `simple-symbol?`,
+  `qualified-keyword?`, `ident?`, `simple-ident?` and `qualified-ident?`, plus
+  `array-map` and `tap>` (no tap set natively; it returns true), in the compiled core
+  (issue #295, a batch of small additions).
 
 - Provide `subs` and `keyword` (one and two arguments) in the compiled core (issue
   #229), `pr-str` (issue #282), and regex-free `split-lines`, `last-index-of` and

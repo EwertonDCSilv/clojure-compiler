@@ -15,9 +15,50 @@ Value cljn_str_from(const char *p, long len) {
 }
 /* Return the immediate empty-list sentinel; does not allocate. */
 Value cljn_empty(void) { return EMPTY; }
-/* Allocate a cons cell from already-rooted head and tail Values. O(1). */
+Value cljn_first(Value v);
+Value cljn_rest(Value v);
+Value cljn_count(Value v);
+Value cljn_cons(Value h, Value t);
+
+/* Whether `t` is a seqable collection that `cons` must turn into a seq (#287). */
+static int cons_tail_needs_seq(Value t) {
+    int type = obj_type(t);
+    return type == T_VEC || type == T_SET || type == T_HSET || type == T_SMAP || type == T_SSET;
+}
+
+/*
+ * The seq of a vector, set or sorted collection `coll` as cons cells, or EMPTY.
+ *
+ * GC: `coll` must be rooted by the caller; the head is rooted while the rest is
+ * materialized. Allocates O(n) cells (#287).
+ */
+static Value cons_seq_of(Value coll) {
+    if (FIX(cljn_count(coll)) == 0) {
+        return EMPTY;
+    }
+    Value head = cljn_first(coll);
+    cljn_gc_push(head);
+    Value tail = cljn_rest(coll);
+    cljn_gc_push(tail);
+    Value seq = cljn_cons(head, tail);
+    cljn_gc_popn(2);
+    return seq;
+}
+
+/*
+ * Allocate a cons cell from already-rooted head and tail Values. O(1) for list,
+ * nil or empty tails; a vector, set or sorted-collection tail is first turned
+ * into its seq, as on the JVM, so traversal never stops at it (#287). Maps are
+ * not seqable natively (#216) and stay as they are.
+ */
 Value cljn_cons(Value h, Value t) {
+    if (cons_tail_needs_seq(t)) {
+        t = cons_seq_of(t);
+    }
+    /* GC: `h` is rooted by the caller; a converted tail is fresh and rooted here. */
+    cljn_gc_push(t);
     Cons *c = (Cons *)obj_alloc(sizeof(Cons), T_CONS);
+    cljn_gc_popn(1);
     c->head = h;
     c->tail = t;
     return (Value)c;
@@ -64,10 +105,14 @@ void cljn_check_arity_min(Value argc, Value minv) {
         exit(1);
     }
 }
-/* Materialize argv[nfixed..argc) as a list for a rest parameter. O(argc). */
+/* Materialize argv[nfixed..argc) as a list for a rest parameter, or nil when
+ * there are no rest arguments, as on the JVM (#275). O(argc). */
 Value cljn_collect_rest(Value argc, Value argv, Value nfixed) {
     Value *a = (Value *)argv;
     int64_t n = (int64_t)argc, nf = (int64_t)nfixed;
+    if (n <= nf) {
+        return NIL; /* no rest arguments: the JVM binds nil, not () */
+    }
     Value acc = EMPTY;
     cljn_gc_push(acc);
     for (int64_t i = n - 1; i >= nf; i--) {

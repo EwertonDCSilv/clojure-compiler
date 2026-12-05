@@ -1,0 +1,126 @@
+//! Namespace reflection in compiled code: `resolve`, `requiring-resolve` and
+//! `find-ns` (issues #266 and #281).
+//!
+//! Namespaces and vars are fixed at build time. When a program uses one of these
+//! forms, [`table_forms`] appends two synthesized `clojure.core` functions: a var
+//! table mapping every top-level `def`/`defn` symbol `ns/name` to its current value,
+//! and the set of the program's namespace symbols (plus `user` and
+//! `clojure.core`). The forms then lower to lookups in them:
+//!
+//! - `(resolve s)` / `(requiring-resolve s)`: the value of `s` (an unqualified
+//!   symbol resolves in `clojure.core`, as from the JVM's `user` namespace), or nil.
+//!   The value itself is returned, not a Var object, so `((resolve 'f))` works but
+//!   printing differs; nothing is loaded at run time. Core primitives such as
+//!   `inc` are not vars natively and resolve to nil.
+//! - `(find-ns s)`: `s` when it names a program namespace, else nil; namespaces are
+//!   their symbols, as `*ns*` and `ns-name` treat them.
+//!
+//! They are special forms, so they cannot be passed as values. Programs that do not
+//! use them get no table.
+
+use crate::analysis::Analyzer;
+use crate::ast::Ast;
+use crate::primitives::unsupported;
+use crate::top_level::{form_ns, match_def, match_defn};
+use clojure_diagnostics::Diagnostic;
+use clojure_span::{Span, Spanned};
+use clojure_syntax::{Form, SForm};
+use std::collections::BTreeSet;
+
+/// The reflection forms, which trigger the synthesized table.
+const REFLECTION_FORMS: [&str; 3] = ["resolve", "requiring-resolve", "find-ns"];
+
+/// Whether `form` contains a symbol naming a reflection form.
+fn uses_reflection(form: &SForm) -> bool {
+    match form.node.strip_meta() {
+        Form::Symbol(n) => {
+            (n.ns.is_none() || n.ns.as_deref() == Some("clojure.core"))
+                && REFLECTION_FORMS.contains(&n.name.as_str())
+        }
+        Form::List(items) | Form::Vector(items) | Form::Set(items) => {
+            items.iter().any(uses_reflection)
+        }
+        Form::Map(pairs) => pairs
+            .iter()
+            .any(|(k, v)| uses_reflection(k) || uses_reflection(v)),
+        _ => false,
+    }
+}
+
+/// The Clojure source of the synthesized table functions for `forms`.
+fn table_source(forms: &[SForm]) -> String {
+    let mut namespace = String::from("user");
+    let mut namespaces: BTreeSet<String> = ["user", "clojure.core"].map(String::from).into();
+    let mut vars: BTreeSet<String> = BTreeSet::new();
+    for form in forms {
+        if let Some(ns) = form_ns(form) {
+            namespaces.insert(ns.clone());
+            namespace = ns;
+        } else if let Some((name, _)) = match_defn(form) {
+            vars.insert(format!("{namespace}/{name}"));
+        } else if let Some((name, _)) = match_def(form) {
+            vars.insert(format!("{namespace}/{name}"));
+        }
+    }
+    let entries: Vec<String> = vars.iter().map(|v| format!("(quote {v}) {v}")).collect();
+    let names: Vec<String> = namespaces.iter().map(|n| format!("(quote {n})")).collect();
+    format!(
+        "(ns clojure.core)\n(defn __cljn-var-table [] {{{}}})\n(defn __cljn-namespaces [] #{{{}}})\n",
+        entries.join(" "),
+        names.join(" ")
+    )
+}
+
+/// The synthesized top-level forms for `forms`, or none when no form uses reflection.
+pub(crate) fn table_forms(forms: &[SForm]) -> Vec<SForm> {
+    if !forms.iter().any(uses_reflection) {
+        return Vec::new();
+    }
+    // INVARIANT: the source is built from symbols the reader produced.
+    clojure_reader::read_all(0, &table_source(forms)).expect("synthesized reflection table reads")
+}
+
+/// Replaces the placeholder symbol `__cljn_arg` in `template` by `arg`.
+fn substitute(template: SForm, arg: &SForm) -> SForm {
+    let span = template.span;
+    let node = match template.node {
+        Form::Symbol(n) if n.ns.is_none() && n.name == "__cljn_arg" => return arg.clone(),
+        Form::List(items) => Form::List(items.into_iter().map(|f| substitute(f, arg)).collect()),
+        Form::Vector(items) => {
+            Form::Vector(items.into_iter().map(|f| substitute(f, arg)).collect())
+        }
+        other => other,
+    };
+    Spanned::new(node, span)
+}
+
+impl Analyzer<'_> {
+    /// Lowers `(resolve s)`, `(requiring-resolve s)` or `(find-ns s)`.
+    ///
+    /// # Errors
+    ///
+    /// Returns E0100 for a wrong argument count; analysis errors propagate.
+    pub(crate) fn analyze_reflection(
+        &mut self,
+        name: &str,
+        args: &[SForm],
+        span: Span,
+    ) -> Result<Ast, Diagnostic> {
+        let [arg] = args else {
+            return Err(unsupported(format!("{name} requer um argumento"), span));
+        };
+        let template = match name {
+            "find-ns" => "(let [s __cljn_arg] (if (clojure.core/contains? (clojure.core/__cljn-namespaces) s) s nil))",
+            _ => "(clojure.core/get (clojure.core/__cljn-var-table) (let [s __cljn_arg] (if (clojure.core/namespace s) s (clojure.core/symbol \"clojure.core\" (clojure.core/name s)))))",
+        };
+        // INVARIANT: the templates above are fixed, valid forms.
+        let form = clojure_reader::read_all(span.source, template)
+            .expect("reflection template reads")
+            .remove(0);
+        self.analyze(&substitute(form, arg), false)
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/unit/reflection/mod.rs"]
+mod tests;

@@ -233,3 +233,33 @@ Value cljn_nth_or(Value coll, Value idx, Value nf) {
     die("nth: receptor não indexado nem sequencial");
     return nf;
 }
+
+/* `(fn? x)`: tagged true for function objects. Pure; does not allocate.
+ * ABI: counterpart `fnp` in clojure-codegen/src/runtime_abi.rs (issue #290). */
+Value cljn_fnp(Value x) { return b2v(obj_type(x) == T_FN); }
+
+/* `(sorted? x)`: tagged true for sorted maps and sets. Pure; does not allocate.
+ * ABI: counterpart `sortedp` in clojure-codegen/src/runtime_abi.rs (issue #290). */
+Value cljn_sortedp(Value x) { return b2v(obj_type(x) == T_SMAP || obj_type(x) == T_SSET); }
+
+/*
+ * `(satisfies? P x)`: tagged true when the runtime type of `x` (nil, a builtin
+ * type or a record) has an implementation of method `method_id`, the first method
+ * of protocol P, as registered by extend-type/extend-protocol/defrecord.
+ *
+ * `method_id` is a tagged fixnum emitted by the analyzer. Does not allocate.
+ * ABI: counterpart `satisfies` in clojure-codegen/src/runtime_abi.rs (issue #290).
+ */
+Value cljn_satisfies(Value method_id, Value x) {
+    return b2v(cljn_lookup_method(FIX(method_id), cljn_type_key(x)) != NIL);
+}
+
+/*
+ * INVARIANT: `gensym_counter` is the only state of `gensym`; it starts at 0 and
+ * only increases, so every number it returns is unique within one process.
+ */
+static int64_t gensym_counter = 0;
+
+/* The next number for `gensym`, as a tagged fixnum. Single-threaded runtime.
+ * ABI: counterpart `gensym_next` in clojure-codegen/src/runtime_abi.rs (#290). */
+Value cljn_gensym_next(void) { return MK_FIX(++gensym_counter); }

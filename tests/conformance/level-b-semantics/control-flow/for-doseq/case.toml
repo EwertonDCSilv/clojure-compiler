@@ -1,0 +1,11 @@
+id = "b.control_flow.for_doseq"
+level = "B"
+area = "semantics/control-flow"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "for and doseq support several bindings, destructuring, map entries and the :let, :when and :while modifiers with JVM results; for is eager natively."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/227"

@@ -1,0 +1,37 @@
+//! Unit tests for reflection.rs.
+
+use super::*;
+
+fn forms(source: &str) -> Vec<SForm> {
+    clojure_reader::read_all(0, source).expect("reader")
+}
+
+#[test]
+fn programs_without_reflection_get_no_table() {
+    assert!(table_forms(&forms("(ns a) (defn f [] 1) (f)")).is_empty());
+}
+
+#[test]
+fn the_table_lists_every_namespace_and_top_level_definition() {
+    let source = table_source(&forms(
+        "(ns a.b) (defn f [] 1) (def x 2) (ns c) (defn- g [] (resolve 'a.b/f))",
+    ));
+    assert!(source.contains("(quote a.b/f) a.b/f"), "{source}");
+    assert!(source.contains("(quote a.b/x) a.b/x"), "{source}");
+    assert!(source.contains("(quote c/g) c/g"), "{source}");
+    assert!(
+        source.contains("#{(quote a.b) (quote c) (quote clojure.core) (quote user)}"),
+        "{source}"
+    );
+    assert_eq!(table_forms(&forms("(ns c) (resolve 'x)")).len(), 3);
+}
+
+#[test]
+fn substitute_replaces_only_the_placeholder() {
+    let template = forms("(let [s __cljn_arg] (g __cljn_arg other))").remove(0);
+    let arg = forms("(quote s)").remove(0);
+    assert_eq!(
+        substitute(template, &arg).node.to_string(),
+        "(let [s (quote s)] (g (quote s) other))"
+    );
+}
