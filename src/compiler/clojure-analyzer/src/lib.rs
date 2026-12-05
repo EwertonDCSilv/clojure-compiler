@@ -28,6 +28,7 @@ mod conditional;
 mod core_names;
 mod destructure;
 mod optimizations;
+mod prim_values;
 mod primitives;
 mod queries;
 mod quote;

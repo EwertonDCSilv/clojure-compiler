@@ -1,0 +1,4 @@
+6 0 24 7 -5 6
+a1:b  (13 24) [1 2 3] ([1 :a] [2 :b])
+(1 2) () 2 #{1 2}
+true false true false true true false

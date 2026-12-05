@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 663 cases in
-  the A–E matrix and 548 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 664 cases in
+  the A–E matrix and 549 active implemented behaviors (previously 528 and 385).
 
 - Move the codegen dispatch of the HTTP, transient and `str-split` primitives,
   each a single direct runtime call, from `clojure-codegen/src/lib.rs` to a new
@@ -46,6 +46,13 @@ tags.
   new paths. Compiler specifications remain in `specs/`.
 
 ### Fixed
+
+- Variadic primitives used as values had a fixed arity of 2 or were rejected:
+  `(apply + 1 [2 3])` failed and `str`, `vector`, `list`, `hash-map` and `hash-set`
+  could not be passed as functions (issue #233). As values they now stand for
+  multi-arity functions whose two-argument method calls the primitive directly;
+  comparisons accept any arity too. The `print` family keeps its diagnostic. The
+  analyzer now depends on `clojure-reader` to read these fixed sources.
 
 - A function with a rest parameter called without rest arguments bound `()`
   instead of nil (`((fn [& r] r))` printed `()`); the runtime now binds nil, as on

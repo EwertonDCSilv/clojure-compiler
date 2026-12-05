@@ -2,7 +2,7 @@
 
 Tracking: [#198](https://github.com/EwertonDCSilv/clojure-compiler/issues/198),
 [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
-Native audit: issue #290 on base `671d0fb`, 2026-12-04; the baseline records the compiler hash.
+Native audit: issue #233 on base `9801ee9`, 2026-12-04; the baseline records the compiler hash.
 
 ## Locked scope
 

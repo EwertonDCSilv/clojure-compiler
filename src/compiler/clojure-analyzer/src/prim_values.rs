@@ -1,0 +1,79 @@
+//! Variadic primitives used as first-class values (issue #233).
+//!
+//! A primitive in call position lowers to an inline operation with the call's own
+//! arity. As a value (`(apply + 1 [2 3])`, `(map str xs ys)`), a variadic primitive
+//! stands for a fixed multi-arity function whose source is listed here: the
+//! two-argument method calls the primitive directly, as the previous fixed-arity
+//! wrapper did, and the other arities fold with `clojure.core/reduce` or loop over
+//! the arguments, as on the JVM. Comparisons loop instead of applying themselves,
+//! so no source refers to its own primitive as a value. The `print` family keeps
+//! its E0100 diagnostic: its spacing and nil printing differ from `str`.
+
+use crate::analysis::Analyzer;
+use crate::ast::{Ast, Prim};
+use clojure_diagnostics::Diagnostic;
+use clojure_span::{Span, Spanned};
+use clojure_syntax::{Form, SForm};
+
+/// The Clojure source of the function that stands for `prim` as a value, or
+/// `None` when the primitive keeps its fixed-arity wrapper or has no value form.
+pub(crate) fn variadic_value_source(prim: Prim) -> Option<&'static str> {
+    Some(match prim {
+        Prim::Add => "(fn ([] 0) ([a] (+ a)) ([a b] (+ a b)) ([a b & more] (clojure.core/reduce (fn [x y] (+ x y)) (+ a b) more)))",
+        Prim::Mul => "(fn ([] 1) ([a] (* a)) ([a b] (* a b)) ([a b & more] (clojure.core/reduce (fn [x y] (* x y)) (* a b) more)))",
+        Prim::Sub => "(fn ([a] (- a)) ([a b] (- a b)) ([a b & more] (clojure.core/reduce (fn [x y] (- x y)) (- a b) more)))",
+        Prim::Str => "(fn ([] \"\") ([a] (str a)) ([a b] (str a b)) ([a b & more] (clojure.core/reduce (fn [x y] (str x y)) (str a b) more)))",
+        Prim::Vector => "(fn [& xs] (clojure.core/vec xs))",
+        Prim::List => "(fn [& xs] (if xs xs (list)))",
+        Prim::HashMap => "(fn [& kvs] (clojure.core/apply clojure.core/array-map kvs))",
+        Prim::HashSet => "(fn [& xs] (clojure.core/into #{} xs))",
+        Prim::Eq => "(fn ([a] true) ([a b] (= a b)) ([a b & more] (if (= a b) (clojure.core/every? (fn [x] (= a x)) more) false)))",
+        Prim::Lt => "(fn ([a] true) ([a b] (< a b)) ([a b & more] (loop [x a y b r more] (if (< x y) (if r (recur y (first r) (clojure.core/next r)) true) false))))",
+        Prim::Le => "(fn ([a] true) ([a b] (<= a b)) ([a b & more] (loop [x a y b r more] (if (<= x y) (if r (recur y (first r) (clojure.core/next r)) true) false))))",
+        Prim::Gt => "(fn ([a] true) ([a b] (> a b)) ([a b & more] (loop [x a y b r more] (if (> x y) (if r (recur y (first r) (clojure.core/next r)) true) false))))",
+        Prim::Ge => "(fn ([a] true) ([a b] (>= a b)) ([a b & more] (loop [x a y b r more] (if (>= x y) (if r (recur y (first r) (clojure.core/next r)) true) false))))",
+        _ => return None,
+    })
+}
+
+/// Returns `form` with every node's span replaced by `span`, so diagnostics of
+/// generated code point at the primitive's use site.
+fn respan(form: SForm, span: Span) -> SForm {
+    let node = match form.node {
+        Form::List(items) => Form::List(items.into_iter().map(|f| respan(f, span)).collect()),
+        Form::Vector(items) => Form::Vector(items.into_iter().map(|f| respan(f, span)).collect()),
+        Form::Set(items) => Form::Set(items.into_iter().map(|f| respan(f, span)).collect()),
+        Form::Map(pairs) => Form::Map(
+            pairs
+                .into_iter()
+                .map(|(k, v)| (respan(k, span), respan(v, span)))
+                .collect(),
+        ),
+        other => other,
+    };
+    Spanned::new(node, span)
+}
+
+impl Analyzer<'_> {
+    /// Analyzes the value form of a variadic primitive used at `span`.
+    ///
+    /// # Errors
+    ///
+    /// Propagates analysis errors of the generated function, which the fixed
+    /// sources above do not produce.
+    pub(crate) fn analyze_prim_value(
+        &mut self,
+        source: &str,
+        span: Span,
+    ) -> Result<Ast, Diagnostic> {
+        // INVARIANT: every source in `variadic_value_source` is one valid form.
+        let form = clojure_reader::read_all(span.source, source)
+            .expect("generated primitive value source reads")
+            .remove(0);
+        self.analyze(&respan(form, span), false)
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/unit/prim_values/mod.rs"]
+mod tests;
