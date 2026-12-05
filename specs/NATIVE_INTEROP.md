@@ -7,8 +7,12 @@ para não engessar a arquitetura.
 ## Princípios
 
 - **C ABI** é a fronteira universal (`extern "C"`). Rust ABI só **interno** ao projeto.
-- **Sem** interop Java: `.method`, `new`, `Class/field` continuam erros de compilação
-  (Compat). O caminho para "chamar código externo" é FFI C.
+- Interop Java only for the closed registry of basic JDK classes of
+  [ADR-0021](adr/0021-native-host-class-registry.md) (`java.lang.String` members
+  since #323): `.method`, `.`, `..`, `new`, `Class.` and `Class/member` lower to
+  native functions; any other class is E0140 and any other member E0141 at build
+  time. The path for third-party external code remains C FFI (or the opt-in bridge
+  of ADR-0020).
 - **Memory safety primeiro**: FFI é `unsafe` por baixo; a superfície Clojure é segura por
   construção, com política de `unsafe` (ver Segurança).
 - Integração com GC: valores Clojure passados a C são **rooteados/pinados** durante a

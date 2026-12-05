@@ -537,6 +537,82 @@
       (float? x) 'java.lang.Double
       :else (builtin-type k))))
 
+;; -- Host classes (ADR-0021, #323) ----------------------------------------
+;; Each registered instance method has one function `__cljn-host-<method>-<arity>`
+;; (the receiver not counted), which the analyzer calls for `(.method target ...)`
+;; and which dispatches on the receiver's runtime type. Only `java.lang.String` is
+;; registered so far. Errors are `ex-info` values where the JVM throws exceptions
+;; of specific classes; class-based `catch` arrives with #325.
+
+(defn- host-unsupported
+  "Throws the error of host member `member` called on `x`, whose type lacks it:
+  `ex-info` with `{:kind :unsupported-host-call :member member :type t}`, where the
+  JVM throws IllegalArgumentException."
+  [member x]
+  (let [t (str (type x))]
+    (throw (ex-info (str "No matching method " member " found for class " t)
+                    {:kind :unsupported-host-call :member member :type t}))))
+
+(defn- host-out-of-bounds
+  "Throws the error of String index `detail` out of range for `length` units:
+  `ex-info` with `{:kind :index-out-of-bounds}`, where the JVM throws
+  StringIndexOutOfBoundsException."
+  [detail length]
+  (throw (ex-info (str detail ", length " length)
+                  {:kind :index-out-of-bounds :length length})))
+
+(defn __cljn-host-length-0
+  "`(.length s)`: the length of string `s` in UTF-16 units. Other receivers throw
+  `:unsupported-host-call`."
+  [s]
+  (if (string? s) (count s) (host-unsupported "length" s)))
+
+(defn __cljn-host-charAt-1
+  "`(.charAt s i)`: UTF-16 unit `i` of string `s` as a char, a surrogate half for a
+  character outside the BMP. An index out of range throws `:index-out-of-bounds`;
+  other receivers throw `:unsupported-host-call`."
+  [s i]
+  (cond
+    (not (string? s)) (host-unsupported "charAt" s)
+    (and (>= i 0) (< i (count s))) (nth s i)
+    :else (host-out-of-bounds (str "Index " i " out of bounds") (count s))))
+
+(defn- host-substring
+  "Returns UTF-16 units `begin` to `end` of string `s` for `.substring`, or throws
+  `:index-out-of-bounds` for a range the JVM rejects."
+  [s begin end]
+  (if (and (<= 0 begin) (<= begin end) (<= end (count s)))
+    (subs s begin end)
+    (host-out-of-bounds (str "begin " begin ", end " end) (count s))))
+
+(defn __cljn-host-substring-1
+  "`(.substring s begin)`: UTF-16 units `begin` to the end of string `s`. A bad
+  index throws `:index-out-of-bounds`; other receivers `:unsupported-host-call`."
+  [s begin]
+  (if (string? s) (host-substring s begin (count s)) (host-unsupported "substring" s)))
+
+(defn __cljn-host-substring-2
+  "`(.substring s begin end)`: UTF-16 units `begin` (inclusive) to `end` (exclusive)
+  of string `s`; a bound may split a character outside the BMP. A bad range throws
+  `:index-out-of-bounds`; other receivers `:unsupported-host-call`."
+  [s begin end]
+  (if (string? s) (host-substring s begin end) (host-unsupported "substring" s)))
+
+(defn __cljn-host-indexOf-2
+  "`(.indexOf s sub from)`: the UTF-16 index of string `sub` in string `s` at or
+  after `from` (clamped to `[0, length]`), or -1. A non-string `sub` throws
+  `:unsupported-host-call`, as the JVM's reflective call does for a char."
+  [s sub from]
+  (if (and (string? s) (string? sub))
+    (let [at (__cljn-str-index-of s sub from)] (if (nil? at) -1 at))
+    (host-unsupported "indexOf" s)))
+
+(defn __cljn-host-indexOf-1
+  "`(.indexOf s sub)`: the UTF-16 index of string `sub` in string `s`, or -1; see
+  `__cljn-host-indexOf-2`."
+  [s sub]
+  (__cljn-host-indexOf-2 s sub 0))
+
 (def ^:dynamic *ns*
   "The current namespace at run time: the symbol `user`, as in a JVM program started
   through `-main`. Namespaces are their symbols natively."

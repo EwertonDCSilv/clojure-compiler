@@ -439,6 +439,9 @@ impl<'a> Analyzer<'a> {
                 });
             }
         }
+        if let Some(lowered) = self.analyze_interop(ns, name, args, span) {
+            return lowered;
+        }
         Err(Diagnostic::error(
             "E0101",
             self.unresolved_message("função não resolvida", name),

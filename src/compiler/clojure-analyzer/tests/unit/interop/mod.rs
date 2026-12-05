@@ -1,0 +1,107 @@
+//! Unit tests for interop.rs.
+
+use super::*;
+
+fn read(source: &str) -> Vec<SForm> {
+    clojure_reader::read_all(0, source).expect("reader")
+}
+
+fn lowered(source: &str) -> Result<String, String> {
+    let forms = read(source);
+    let Form::List(items) = forms[0].node.strip_meta() else {
+        panic!("not a call");
+    };
+    let Form::Symbol(op) = items[0].node.strip_meta() else {
+        panic!("no operator");
+    };
+    let operator = classify(op.ns.as_deref(), &op.name).expect("interop");
+    lower(operator, &items[1..], forms[0].span)
+        .map(|form| form.node.to_string())
+        .map_err(|d| format!("{} {}", d.code, d.message))
+}
+
+#[test]
+fn operators_are_classified_by_shape() {
+    assert_eq!(
+        classify(None, ".length"),
+        Some(Operator::Instance("length"))
+    );
+    assert_eq!(classify(None, "."), Some(Operator::Dot));
+    assert_eq!(classify(None, ".."), Some(Operator::DotDot));
+    assert_eq!(classify(None, "new"), Some(Operator::New));
+    assert_eq!(
+        classify(None, "StringBuilder."),
+        Some(Operator::Constructor("StringBuilder"))
+    );
+    assert_eq!(
+        classify(Some("Math"), "floorDiv"),
+        Some(Operator::Static("Math", "floorDiv"))
+    );
+    assert_eq!(
+        classify(Some("java.util.UUID"), "randomUUID"),
+        Some(Operator::Static("java.util.UUID", "randomUUID"))
+    );
+    assert_eq!(classify(Some("str"), "join"), None);
+    assert_eq!(classify(None, "foo."), None);
+    assert_eq!(classify(None, "length"), None);
+}
+
+#[test]
+fn registered_string_members_lower_to_core_functions() {
+    assert_eq!(
+        lowered("(.length s)"),
+        Ok("(clojure.core/__cljn-host-length-0 s)".into())
+    );
+    assert_eq!(
+        lowered("(. s (substring 1 2))"),
+        Ok("(clojure.core/__cljn-host-substring-2 s 1 2)".into())
+    );
+    assert_eq!(
+        lowered("(. s charAt 0)"),
+        Ok("(clojure.core/__cljn-host-charAt-1 s 0)".into())
+    );
+    assert_eq!(
+        lowered("(.. s (substring 1) length)"),
+        Ok("(clojure.core/__cljn-host-length-0 (clojure.core/__cljn-host-substring-1 s 1))".into())
+    );
+}
+
+#[test]
+fn unregistered_classes_and_members_are_build_errors() {
+    assert_eq!(
+        lowered("(StringBuilder.)"),
+        Err("E0140 classe do host não suportada: StringBuilder".into())
+    );
+    assert_eq!(
+        lowered("(new Foo 1)"),
+        Err("E0140 classe do host não suportada: Foo".into())
+    );
+    assert_eq!(
+        lowered("(Math/floorDiv 7 2)"),
+        Err("E0140 classe do host não suportada: Math".into())
+    );
+    assert_eq!(
+        lowered("(String/valueOf 1)"),
+        Err("E0141 membro do host não suportado: String/valueOf com 1 argumento(s)".into())
+    );
+    assert_eq!(
+        lowered("(String. \"a\")"),
+        Err("E0141 membro do host não suportado: String. com 1 argumento(s)".into())
+    );
+    assert_eq!(
+        lowered("(.append sb \"x\")"),
+        Err("E0141 membro do host não suportado: .append com 1 argumento(s)".into())
+    );
+    assert_eq!(
+        lowered("(.length)"),
+        Err("E0141 membro do host não suportado: .length com 0 argumento(s)".into())
+    );
+    assert_eq!(
+        lowered("(. s)"),
+        Err("E0141 membro do host não suportado: . com 1 argumento(s)".into())
+    );
+    assert_eq!(
+        lowered("(.. s)"),
+        Err("E0141 membro do host não suportado: .. com 1 argumento(s)".into())
+    );
+}

@@ -121,6 +121,17 @@ tags.
 
 ### Added
 
+- Java interop through the closed host-class registry of ADR-0021 (issue #323):
+  `(.method x ...)`, `(. x method ...)`, `(. x (method ...))`, `(.. x ...)`,
+  `(Class. ...)`, `(new Class ...)` and `(Class/member ...)` lower to native
+  functions for registered members, starting with `java.lang.String` `length`,
+  `charAt`, `substring` and `indexOf` in UTF-16 units. An unregistered class is the
+  build error E0140 and an unregistered member E0141; a receiver without the member
+  throws `ex-info` `{:kind :unsupported-host-call}`. `clojure.string/index-of` now
+  clamps `from` to the length, as Java does (`last-index-of` stops when a match no
+  longer advances, so an empty needle still terminates). The corpus audit classifies E0140/E0141
+  as host gaps.
+
 - String indices count UTF-16 code units everywhere, as on the JVM (issue #322,
   ADR-0021 §5): `count`, `nth`, `get`, `subs`, `clojure.string/index-of` and string
   seqs agree with Clojure/JVM 1.12.5 for characters outside the BMP too, which count

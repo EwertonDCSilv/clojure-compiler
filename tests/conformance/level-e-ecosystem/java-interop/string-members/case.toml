@@ -1,0 +1,11 @@
+id = "e.java_interop.string_members"
+level = "E"
+area = "ecosystem/java-interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Registered java.lang.String members (length, charAt, substring, indexOf) through (.m x), (. x m), (. x (m args)) and (..), in UTF-16 units over BMP and astral text, as on the JVM (ADR-0021 slice 1)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/323"

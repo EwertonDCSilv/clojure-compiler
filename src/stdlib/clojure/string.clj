@@ -98,8 +98,10 @@
   ([s value from]
    (let [needle (as-text value)]
      (loop [i 0 found nil]
+       ;; `index-of` clamps a start past the end to the end, so stop once the
+       ;; match no longer advances (an empty needle matches at every index).
        (let [at (__cljn-str-index-of s needle i)]
-         (if (and at (<= at from))
+         (if (and at (>= at i) (<= at from))
            (recur (inc at) at)
            found))))))
 
