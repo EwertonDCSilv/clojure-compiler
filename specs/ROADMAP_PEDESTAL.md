@@ -20,7 +20,7 @@ Tracking: [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
 | 1 | Compile unchanged `io.pedestal.service.protocols`; execute its nil extension offline, normally and under GC stress | [#196](https://github.com/EwertonDCSilv/clojure-compiler/issues/196), 8 SP | Merged in [PR #197](https://github.com/EwertonDCSilv/clojure-compiler/pull/197) |
 | 2 | Pin the selected upstream dependency graph, hashes and first-blocker report; accept a superseding ADR before changing P2/P3 compatibility contracts | [#198](https://github.com/EwertonDCSilv/clojure-compiler/issues/198), 8 SP | Corpus/audit implemented; ADR-0019 proposed for review |
 | 3 | Read required syntax with source spans and JVM differential evidence | #74 → #70 → #10/#11; #13 | #74/#70/#10/#11/#13 delivered on master; all six selected entries read |
-| 4 | Compile user macros, destructuring and the core functions exercised by the corpus | [#210](https://github.com/EwertonDCSilv/clojure-compiler/issues/210) → [#211](https://github.com/EwertonDCSilv/clojure-compiler/issues/211); [#212](https://github.com/EwertonDCSilv/clojure-compiler/issues/212) → [#213](https://github.com/EwertonDCSilv/clojure-compiler/issues/213); [#214](https://github.com/EwertonDCSilv/clojure-compiler/issues/214); [#215](https://github.com/EwertonDCSilv/clojure-compiler/issues/215) | #210/#211/#218/#212/#213/#214/#215/#224/#225/#226/#230 are on master; #232 in draft PR #241; #242 clj-commons/pretty sources pinned and measured; #231 native `clojure.set` implemented/tested; #243 native `clojure.pprint` subset implemented/tested; #245 macro-parameter destructuring and #246 interpreter `with-meta`/`array-map`, #247 build-wide `gensym`, #257 compiled `not=`, #256 interpreter `*ns*`/`dissoc` #261 `some?`/`subvec`/`map-indexed` #262 `clojure.walk` #244 compiled `:refer`/`:use`, #270 `assert`, #263 gap inventory, #273 `defn` attribute maps, #276 `comment`, #274 variadic `dissoc`/`concat`, #277 sequence functions, #278 `boolean`/`boolean?`/`simple-keyword?`, #228 `case` and the #229/#279/#282 batch (`subs`, `keyword`, `pr-str`, `split-lines`, `last-index-of`, `capitalize`) the #295 batch (identifier predicates, `array-map`, `tap>`) the #287/#265/#258 block (`cons` tails, `reduced`, multi-collection `map`) the #227/#275 block (`for`/`doseq`, keyword arguments) #300 `range` arities #290 runtime type queries (`fn?`, `sorted?`, `satisfies?`, compiled `gensym`) #233 variadic primitives as values the #266/#281 reflection block the #280/#43/#44 references block and the #308 block (self-referring named `fn`, `empty`, `set?`, `list?`, `ns-resolve`) and the #283/#303 block (user dynamic Vars, inline record methods) implemented/tested; the remaining language gaps are registered (see the step-4 inventory) |
+| 4 | Compile user macros, destructuring and the core functions exercised by the corpus | [#210](https://github.com/EwertonDCSilv/clojure-compiler/issues/210) → [#211](https://github.com/EwertonDCSilv/clojure-compiler/issues/211); [#212](https://github.com/EwertonDCSilv/clojure-compiler/issues/212) → [#213](https://github.com/EwertonDCSilv/clojure-compiler/issues/213); [#214](https://github.com/EwertonDCSilv/clojure-compiler/issues/214); [#215](https://github.com/EwertonDCSilv/clojure-compiler/issues/215) | #210/#211/#218/#212/#213/#214/#215/#224/#225/#226/#230 are on master; #232 in draft PR #241; #242 clj-commons/pretty sources pinned and measured; #231 native `clojure.set` implemented/tested; #243 native `clojure.pprint` subset implemented/tested; #245 macro-parameter destructuring and #246 interpreter `with-meta`/`array-map`, #247 build-wide `gensym`, #257 compiled `not=`, #256 interpreter `*ns*`/`dissoc` #261 `some?`/`subvec`/`map-indexed` #262 `clojure.walk` #244 compiled `:refer`/`:use`, #270 `assert`, #263 gap inventory, #273 `defn` attribute maps, #276 `comment`, #274 variadic `dissoc`/`concat`, #277 sequence functions, #278 `boolean`/`boolean?`/`simple-keyword?`, #228 `case` and the #229/#279/#282 batch (`subs`, `keyword`, `pr-str`, `split-lines`, `last-index-of`, `capitalize`) the #295 batch (identifier predicates, `array-map`, `tap>`) the #287/#265/#258 block (`cons` tails, `reduced`, multi-collection `map`) the #227/#275 block (`for`/`doseq`, keyword arguments) #300 `range` arities #290 runtime type queries (`fn?`, `sorted?`, `satisfies?`, compiled `gensym`) #233 variadic primitives as values the #266/#281 reflection block the #280/#43/#44 references block and the #308 block (self-referring named `fn`, `empty`, `set?`, `list?`, `ns-resolve`) the #283/#303 block (user dynamic Vars, inline record methods) and #293 `format` implemented/tested; the remaining language gaps are registered (see the step-4 inventory) |
 | 5 | Execute original interceptor namespaces with explicit native dependency contracts and differential chain tests; includes the basic JDK classes the sources call directly | #42/#44/#45/#64; [#248](https://github.com/EwertonDCSilv/clojure-compiler/issues/248) (ADR-0021, #259); register implementation slices | Planned |
 | 6 | Compile original routing/connector namespaces; connect their protocol to native HTTP using Ring maps and native streams; serve third-party Java APIs (slf4j, OpenTelemetry, transit) through native providers | Register adapter and integration tasks; ADR-0019, ADR-0020 | Planned |
 | 7 | Pass real HTTP 200/404/405/500, timeout/disconnect, restart, shutdown and resource-leak contracts | #66 is delivered; register remaining hardening tasks | Planned |
@@ -41,9 +41,9 @@ every error of every source from the full, untruncated diagnostic. Its limit: a
 source stopped by a missing external namespace is not analyzed further, so its
 hidden gaps appear only once that namespace exists.
 
-Current slice: #283/#303 block on `feature/283-dynamic-vars-inline-records`, stacked
-on the binding tidy (`bd7906f`, PR #310), 2026-12-05; 669 cases: 555 active, 35
-expected failures, 79 pending.
+Current slice: #293 on `feature/293-format-print-vars`, stacked on #283/#303
+(`df13687`, PR #311), 2026-12-05; 670 cases: 556 active, 35 expected failures, 79
+pending.
 
 Next slices, in order:
 
@@ -822,6 +822,14 @@ pinned native-source namespaces call (34 of them are absent natively):
   keep their thunk path and can be mixed in.
 - New analyzer module `records.rs`: `defrecord` inline implementations become an
   `extend-type` with fields bound by name (parameters shadow fields).
+
+## format and printer Vars (#293)
+
+- `format` (compiled core) handles `%s`, `%d`, `%,d`, `%%` and `%n`, rejecting other
+  directives; `%,d` always groups with commas. `*print-length*`/`*print-level*`
+  exist as bindable `^:dynamic` defs (the native printer ignores them).
+- The JVM oracle for the case runs under an English locale, because the JVM's
+  `%,d` follows the default locale.
 
 ## Tasks to register before their implementation
 

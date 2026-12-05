@@ -14,8 +14,8 @@ tags.
   module (tidy for #283). Generated code is unchanged: all 98 benchmark objects and
   the embedded runtime are byte-identical; `analysis.rs` drops from 889 to 831 lines.
 
-- Update the project page conformance counters to the verified matrix: 669 cases in
-  the A–E matrix and 555 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 670 cases in
+  the A–E matrix and 556 active implemented behaviors (previously 528 and 385).
 
 - Move the codegen dispatch of the HTTP, transient and `str-split` primitives,
   each a single direct runtime call, from `clojure-codegen/src/lib.rs` to a new
@@ -105,6 +105,12 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Provide `format` in compiled code (issue #293) with the directives the pinned
+  corpus uses: `%s` (nil as `null`), `%d`, `%,d` (always comma-grouped; the JVM
+  follows the default locale), `%%` and `%n`; other directives throw
+  `:invalid-input`. Also define `*print-length*` and `*print-level*` so code can
+  bind them; the native printer does not consult them.
 
 - `binding` rebinds user-defined global `def`s in compiled code (issue #283): values
   are evaluated first, as on the JVM, each global is stored and restored in a
