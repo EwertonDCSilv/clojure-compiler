@@ -1,0 +1,141 @@
+# ADR-0021 — Native host classes through a closed, compiler-owned registry
+
+- Status: **Proposed**; acceptance requires review. No language, compatibility,
+  runtime or ABI contract changes merely by publishing this document.
+- Date: 2026-12-04
+- Tracking: [#259](https://github.com/EwertonDCSilv/clojure-compiler/issues/259),
+  first slice of epic [#248](https://github.com/EwertonDCSilv/clojure-compiler/issues/248).
+- On acceptance, supersedes for the registered classes only: the Java interop rows
+  of [COMPATIBILITY_SPEC](../COMPATIBILITY_SPEC.md) (classes, interop forms, Java
+  exceptions in `catch`), the `new`/`.`/`..` row of
+  [LANGUAGE_SCOPE](../LANGUAGE_SCOPE.md), and the "Sem interop Java" principle of
+  [NATIVE_INTEROP](../NATIVE_INTEROP.md). Every other Java class keeps the current
+  compile-error policy.
+- Related: ADR-0020 (opt-in bridge for third-party Java code, proposed in #249),
+  which this ADR never routes to.
+
+## Context and evidence
+
+The specifications exclude Java interop: `new`, `.`, `..`, `Class/member` and Java
+classes are compile errors with a suggestion of a native API. In practice the
+compiler does not yet reach that diagnostic; a constructor call reports
+`função não resolvida: StringBuilder.` (E0101), and the analyzer has no interop
+forms at all. `catch` accepts one clause and ignores its class.
+
+Unchanged Clojure library source nevertheless calls a few basic JDK classes
+directly. In the pinned Pedestal corpus, `(StringBuilder.)` is the first build gap of
+19 of the 40 failing sources, and about 60 distinct members follow (`.length`×9,
+`.append`×8, `.toString`×4, `.charAt`×3, `.substring`, `.indexOf`, `.getMessage`,
+`.getCause`, `.getStackTrace`, `Math/floorDiv`, `Long/parseLong`, `System/getenv`,
+`AtomicLong`, `java.io` streams, `URLEncoder`; inventory in #248). The pinned
+sources cannot be edited, and these classes have specified, self-contained
+semantics that do not need a JVM.
+
+Runtime facts that constrain the design: strings are immutable UTF-8 byte arrays
+(`T_STR`); characters are immediate Unicode scalar values, which cannot hold a lone
+UTF-16 surrogate; the collector is precise, non-moving and single-threaded and
+avoids finalizers ([MEMORY_MODEL](../MEMORY_MODEL.md)); `extend-type` maps a few
+type names to dispatch codes (`key_for` in `clojure-analyzer/src/top_level.rs`).
+
+## Proposed decision
+
+1. **A closed registry.** A compiler-owned table lists each supported host class
+   by fully qualified name (`java.lang.StringBuilder`), its short names
+   (`java.lang.*` is implicitly imported; others need `:import`), its constructors
+   and static members by name and arity, its instance methods by name and arity,
+   its supertypes, and the runtime type it maps to. The registry is data in one
+   analyzer module; it grows only through issues of epic #248, each with
+   differential tests. There is no reflection and no class loading.
+2. **Recognized forms.** The analyzer lowers `(Class. args)`, `(new Class args)`,
+   `(Class/method args)`, `Class/FIELD`, `(.method target args)`,
+   `(. target method args)` and `(.. target steps)` to calls of internal host
+   functions (`__cljn-host-*` runtime primitives or compiled stdlib functions).
+   Type hints (`^String`, `^long`) stay optional and never change results.
+3. **Build-time checks.** A class or static member outside the registry, or an
+   instance method name that no registered class defines with that arity, is a
+   build error with span, in Portuguese, under new codes (E0140 unsupported host
+   class, E0141 unsupported host member). A class only named in `:import` is not an
+   error until used.
+4. **Runtime dispatch for untyped receivers.** Upstream code rarely hints its
+   receivers, so `(.length x)` lowers to one generic host function per
+   `(method, arity)`, which dispatches on the receiver's runtime type among the
+   registered classes that define it. An unsupported receiver throws a catchable
+   `ex-info` `{:kind :unsupported-host-call :member "length" :type "<runtime type>"}`
+   where the JVM would throw `IllegalArgumentException`; the message names both.
+   A later slice may select the implementation statically when a hint or the IR
+   proves the type; results must not differ.
+5. **Representations.**
+   - `String` is the existing string type. Its members use JVM UTF-16 code-unit
+     indices (`length`, `charAt`, `substring`, `indexOf`, ...), with an ASCII fast
+     path; non-ASCII text converts positions in O(n). `charAt` at the second unit of
+     a surrogate pair cannot return a lone surrogate and throws a catchable error;
+     this is the one documented difference. This aligns `clojure.string` and #216.
+   - `StringBuilder` is a new mutable runtime type whose contents live in a
+     GC-managed byte array that is replaced when it grows (rooted across the
+     allocation), so no finalizer or malloc ownership is needed. `toString` copies.
+   - The `Throwable` hierarchy (`Throwable` → `Exception` → `RuntimeException` →
+     `IllegalArgumentException`/`IllegalStateException`, plus `ExceptionInfo`) is a
+     registry hierarchy over the runtime's exception values, with class name,
+     message, cause and data. `getStackTrace` returns an empty array-like vector;
+     `StackTraceElement` values can be constructed and read but native frames are
+     not reported. `catch` clauses match by this hierarchy, which closes the
+     single-catch-all limit.
+   - `Integer`/`Long`/`Boolean`/`Math`/`System` statics map to runtime functions
+     over 64-bit fixnums and doubles; `int` and `long` are the same native integer.
+   - `AtomicLong` is a mutable box with the single-threaded runtime's semantics.
+   - `java.io`/`java.nio` streams are views over existing `cljn.io` handles
+     (`T_WRITER`, `T_READER`, byte buffers); they add no new file ownership rules.
+6. **Type names.** `instance?`, `extend-type`, `extend-protocol` and `catch` resolve
+   registered class names and the `clojure.lang.*` names in the inventory
+   (`Keyword`, `Symbol`, `IPersistentMap`, `ExceptionInfo`, `PersistentQueue`, ...)
+   to runtime types through the same registry, replacing the ad hoc table in
+   `key_for`.
+7. **What stays out.** Third-party Java classes (slf4j, OpenTelemetry, HTTP-Kit)
+   never enter the registry; they are served by native providers behind Pedestal
+   protocols (ADR-0019) or by the opt-in bridge of ADR-0020. `proxy`, `gen-class`,
+   `reify` of Java interfaces, reflection, arrays of arbitrary types and threads
+   remain outside this ADR.
+
+## Delivery after acceptance
+
+Each slice is an issue of at most 8 story points under #248, with Red differential
+fixtures against Clojure/JVM 1.12.5, GC-stress runs and sanitizers for new runtime
+types:
+
+1. Registry, interop-form lowering, E0140/E0141 and the generic dispatch skeleton,
+   with `String` `length`/`charAt`/`substring`/`indexOf` as the first members.
+2. Mutable `StringBuilder` (`append`, `length`, `toString`, `capacity`).
+3. `Throwable` hierarchy, class-based `catch`, `getMessage`/`getCause`/
+   `getStackTrace`/`StackTraceElement`.
+4. Number and `System` statics; `AtomicLong`.
+5. Registry-driven `instance?`/`extend-type` names, including `clojure.lang.*`.
+6. `java.io`/`java.nio` stream views over `cljn.io`; then URL encoding and, after
+   a native regex engine, `Pattern`.
+
+On acceptance, slice 1 also rewrites the superseded specification rows.
+
+## Alternatives
+
+- **Keep interop out and patch sources:** invalid evidence for the pinned corpus
+  (ADR-0019 requires byte-exact sources); rejected.
+- **Runtime-only dispatch without a build-time registry check:** unsupported calls
+  would surface only when executed; rejected for robustness.
+- **Require type hints:** upstream sources lack them; rejected.
+- **Route basic classes through the ADR-0020 bridge:** would require a JVM for
+  `StringBuilder`; rejected.
+- **Code-point instead of UTF-16 indices:** simpler natively, but `.length` and
+  `.substring` positions would silently disagree with the JVM on non-BMP text;
+  rejected.
+
+## Consequences
+
+- Pinned sources that use only registered members compile unchanged; anything else
+  still fails at build time with a precise diagnostic.
+- The analyzer gains an interop lowering step and the runtime gains a mutable
+  string-builder type and host dispatch functions; generic dispatch adds a type
+  switch per untyped call, which a later typed slice can remove.
+- The documentation contract changes from "no Java interop" to "a closed, listed
+  subset of basic JDK classes", which compatibility tables must enumerate.
+
+No book section was consulted for this decision; the registry is a compile-time
+name table, and dispatch on runtime type follows the existing protocol mechanism.

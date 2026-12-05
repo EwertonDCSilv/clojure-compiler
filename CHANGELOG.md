@@ -10,6 +10,12 @@ tags.
 
 ### Changed
 
+- Move the lambda that wraps a fixed-arity primitive used as a value from
+  `analyze_symbol_value` in `clojure-analyzer/src/analysis.rs` to
+  `prim_values::prim_value_lambda` (tidy for #313). Generated code is unchanged:
+  all 98 benchmark objects and the embedded runtime are byte-identical;
+  `analysis.rs` drops from 832 to 808 lines.
+
 - Move `binding` analysis from `clojure-analyzer/src/analysis.rs` to a new `binding`
   module (tidy for #283). Generated code is unchanged: all 98 benchmark objects and
   the embedded runtime are byte-identical; `analysis.rs` drops from 889 to 831 lines.
@@ -304,6 +310,13 @@ tags.
   backend and a GraalVM Native Image shared library as a candidate. Default builds
   stay JVM-free, and basic JDK classes remain native (epic #248). Acceptance
   requires review and a measured slf4j spike.
+
+- Propose ADR-0021 (issue #259, epic #248): basic JDK classes used by unchanged
+  library source (`String`, `StringBuilder`, exceptions, number statics, streams)
+  would compile through a closed, compiler-owned registry, with build-time checks
+  (E0140/E0141), runtime dispatch for untyped receivers, UTF-16 string indices and a
+  GC-managed mutable `StringBuilder`. Other Java classes keep the compile-error
+  policy; no JVM is involved.
 
 - Provide a compiler-owned native `clojure.string` (issue #230) with the regex-free
   functions the pinned Pedestal sources need: `join`, `starts-with?`, `ends-with?`,
