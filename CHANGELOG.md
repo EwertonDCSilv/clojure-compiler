@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 647 cases in
-  the A–E matrix and 531 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 650 cases in
+  the A–E matrix and 534 active implemented behaviors (previously 528 and 385).
   Layout, feature copy, translations and the version note are unchanged.
 
 - Add mandatory Rust, Clojure, and C code-quality rules for every AI agent under
@@ -72,6 +72,10 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Provide `next`, `keep`, `drop-last`, `drop-while`, `distinct`, `constantly` and
+  `every-pred` in the compiled core (issue #277), eager like the native `map`, with
+  JVM nil handling. They were missing in up to 18 pinned Pedestal sources.
 
 - Accept `dissoc` with any number of keys and `concat` with any number of collections
   in compiled code (issue #274). `(dissoc m k1 k2 ...)` expands to nested one-key

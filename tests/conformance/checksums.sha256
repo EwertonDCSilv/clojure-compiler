@@ -1369,6 +1369,9 @@ d47d0f5f77837c3c315dcb3418a7e3b5e85d2aed939fc8d594230117ed29eeef  level-c-stdlib
 faf0a4c0c9d4f53d88d3d0bbe37e69f0fecdd6a690e67c25fb6bcbce3b8ae58f  level-c-stdlib/clojure-core/condp/case.toml
 0ddd873fc494919f31216b99b75bb89e7c05ad89991c5bb363e88a3987e7ac10  level-c-stdlib/clojure-core/condp/expected.stdout
 2a36cbe0fee23efd5922ff7bf12e7deac6e282d2ebc1d4d7b2245e9d970afeef  level-c-stdlib/clojure-core/condp/input.clj
+c45e677d8a5fa6ee71851af895a91d65cebb133a61519f8da48a26bd420ab15d  level-c-stdlib/clojure-core/constantly-every-pred/case.toml
+43628344f61b89479cd4cc1877bf2ec6cf5bea674861a90f730e6aa98851aa1a  level-c-stdlib/clojure-core/constantly-every-pred/expected.stdout
+f29ee1566d4a973fc0c788f21d69d6ba66b0bd6a89feb27cccc4cfc4e83e899a  level-c-stdlib/clojure-core/constantly-every-pred/input.clj
 8f14fb12c4588c4d15a213c4d73aadc0b4bf08d368cb8c18cc8e122f4d52215a  level-c-stdlib/clojure-core/count-if-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/count-if-invalid-arity/expected.stderr
 3f81249b6eeb8aea66cc529a328f3af3be91444a5abe890f76395fc3c81111ed  level-c-stdlib/clojure-core/count-if-invalid-arity/input.clj
@@ -1565,6 +1568,9 @@ e49c81e2d2f84e259d40e2fb8192f3bcd198b355184845d76d8f58807d0d78ee  level-c-stdlib
 9da81c15c118d8a7c8d1291c7cd67d8655998b6615209190703cdd374b311a4f  level-c-stdlib/clojure-core/juxt/case.toml
 a0e7c7e2020962806a29133c333cf066e0aa64b0c76b2ea0feb6be54180df107  level-c-stdlib/clojure-core/juxt/expected.stdout
 51ccf6a8a1f7ce118d23150f99451241023f8d6a66adf459eccd6969f7e81472  level-c-stdlib/clojure-core/juxt/input.clj
+2adc79c7f72a304fb91e8062f6836c1e95391809ee0edcde6a0810610f90b728  level-c-stdlib/clojure-core/keep-distinct/case.toml
+5b8782dc5ce94f1579cbf8e1e1a6808089e3dccd80b08433640cf4c594952444  level-c-stdlib/clojure-core/keep-distinct/expected.stdout
+68f5c9a4e6e3c0884fb4087e4f2570b8edfd4e014c5ce56fb0139281a43a4488  level-c-stdlib/clojure-core/keep-distinct/input.clj
 edfa55ebd6668d05402275153d5539b86578ee46254185054a095f54ae35a9a8  level-c-stdlib/clojure-core/last-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/last-invalid-arity/expected.stderr
 8ea4826c40f9db7097a39ccdd90fda584b8f5dc363cc8f9f431ac6e941b7acc6  level-c-stdlib/clojure-core/last-invalid-arity/input.clj
@@ -1619,6 +1625,9 @@ f000ed1d1ff066203a70215ad62c22c2706c3f730369193e553c9c97b8463b89  level-c-stdlib
 0bfaa8119f91eb6186860d93e6c0287fefd0dfdaa1b9a89bf5b3743742a84230  level-c-stdlib/clojure-core/neg-q/case.toml
 0a8019968309e6c1409d5115b06368202c6f9af7b98e57d963ff611f6d4cbacc  level-c-stdlib/clojure-core/neg-q/expected.stdout
 9bb71d35797bafa24aff8ee13271636fbe27531fcd9ff4e28aa45237aae03096  level-c-stdlib/clojure-core/neg-q/input.clj
+9b12f1d710acce56dfed788e5cfe7165a9e5ded5541b411db6ad5c9d7ff0eebd  level-c-stdlib/clojure-core/next-drop-last-drop-while/case.toml
+5a1e330aad54e0b2402d4b1f155d8b7c270c0e18d2ba5ca68600943816e2c7d8  level-c-stdlib/clojure-core/next-drop-last-drop-while/expected.stdout
+661876c806ffaeb8617edb28bf829be575871fc94b9baa064cceb26e7d6eb01f  level-c-stdlib/clojure-core/next-drop-last-drop-while/input.clj
 3520af048e03e197b29b723953586bebb2118caf5ba62e9d2b0453e213427744  level-c-stdlib/clojure-core/not-eq/case.toml
 379fa7320e18374232323e61f98221e573f1e55c0e673a961d76b9cba6e5e9e3  level-c-stdlib/clojure-core/not-eq/expected.stdout
 ffddb6a848bfc3fd9fff8b94804dfae13c63dcd6ec3117320af41dea43304662  level-c-stdlib/clojure-core/not-eq/input.clj
