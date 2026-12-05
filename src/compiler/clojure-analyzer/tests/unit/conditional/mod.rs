@@ -102,3 +102,16 @@ fn comment_discards_its_body() {
     );
     assert_eq!(expanded("(comment)").unwrap(), "nil");
 }
+
+#[test]
+fn case_binds_once_and_compares_quoted_constants() {
+    assert_eq!(
+        expanded("(case e 1 :a (x y) :b :d)").unwrap(),
+        "(let [case1 e] (if (= case1 (quote 1)) :a (if (or (= case1 (quote x)) (= case1 (quote y))) :b :d)))"
+    );
+    assert_eq!(
+        expanded("(case e :k 1)").unwrap(),
+        "(let [case1 e] (if (= case1 (quote :k)) 1 (throw (ex-info (str \"No matching clause: \" case1) {}))))"
+    );
+    assert_eq!(expanded("(case)"), None);
+}

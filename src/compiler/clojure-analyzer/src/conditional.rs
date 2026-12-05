@@ -2,7 +2,7 @@
 //!
 //! Core-macro expansion calls [`expand`] for `when-let`, `if-let`, `when-some`,
 //! `if-some`, `cond->`, `cond->>`, `some->`, `some->>`, `condp`, `declare`,
-//! `comment` and `assert`.
+//! `comment`, `assert` and `case`.
 //! Each expansion follows the Clojure 1.12.5 macro: the tested or threaded value
 //! is bound once to a generated local, and binding forms go through an inner
 //! `let`, so destructuring works. `declare` and `comment` expand to `nil` (the
@@ -12,6 +12,11 @@
 //! A malformed call returns `None` and stays unexpanded; the analyzer then reports
 //! it as an unresolved call. `condp` without a matching clause or default throws
 //! `(ex-info "No matching clause: <value>" {})`, mirroring the JVM message.
+//!
+//! `case` (issue #228) binds its expression once and compares it with `=` against
+//! each unevaluated (quoted) constant, a list test matching any of its elements;
+//! without a default it throws `No matching clause: <value>`. The JVM's constant-time
+//! hash dispatch is a linear `if` chain here, with the same results.
 //!
 //! `assert` (issue #270) returns nil for a truthy test and otherwise throws
 //! `(ex-info "Assert failed: <message>\n<form>" {:kind :assertion-error})` with the
@@ -44,6 +49,7 @@ pub(crate) fn expand(
         // `comment` discards its body unanalyzed (issue #276).
         "declare" | "comment" => Some(b.nil()),
         "assert" => b.assert(args),
+        "case" => b.case(args),
         _ => None,
     }
 }
@@ -182,6 +188,37 @@ impl Builder<'_, '_> {
         let info = self.list(vec![self.sym("ex-info"), self.list(text), data]);
         let fail = self.list(vec![self.sym("throw"), info]);
         Some(self.list(vec![self.sym("if"), test.clone(), self.nil(), fail]))
+    }
+
+    /// `(case e test result ... default?)` as a linear chain over one local.
+    fn case(&mut self, args: &[SForm]) -> Option<SForm> {
+        let (expr, clauses) = args.split_first()?;
+        let local = self.local("case");
+        let mut result = match clauses.chunks_exact(2).remainder() {
+            [default] => default.clone(),
+            _ => self.no_matching_clause(&local),
+        };
+        for pair in clauses.chunks_exact(2).rev() {
+            let test = self.case_test(&local, &pair[0]);
+            result = self.list(vec![self.sym("if"), test, pair[1].clone(), result]);
+        }
+        Some(self.let_one(local, expr.clone(), result))
+    }
+
+    /// `(= local 'constant)`, or an `or` of them for a list of alternatives.
+    fn case_test(&self, local: &SForm, constant: &SForm) -> SForm {
+        let equals = |item: &SForm| {
+            let quoted = self.list(vec![self.sym("quote"), item.clone()]);
+            self.list(vec![self.sym("="), local.clone(), quoted])
+        };
+        match constant.node.strip_meta() {
+            Form::List(items) => {
+                let mut alternatives = vec![self.sym("or")];
+                alternatives.extend(items.iter().map(equals));
+                self.list(alternatives)
+            }
+            _ => equals(constant),
+        }
     }
 
     fn string(&self, text: &str) -> SForm {

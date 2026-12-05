@@ -39,7 +39,7 @@
     "ring.util.response": "external",
     "ring.util.time": "external"
   },
-  "compiler_sha256": "efe4ed5b2341de3298f1fa0cd82b87def80966faa0e5abd5bed3404db315cfd8",
+  "compiler_sha256": "9e108cbd703d300e0d3a3bbaa5b668f53e141264c70dbd122c7ebfdde1a3e769",
   "inventory": {
     "async": {
       "clojure.core.async": 1,
@@ -95,7 +95,6 @@
       "atom": 13,
       "binding: `*color-enabled*` n\u00e3o \u00e9 Var din\u00e2mica suportada (*out*/*err*/*flush-on-newline*)": 1,
       "capitalize": 4,
-      "case": 18,
       "delay": 12,
       "deref": 15,
       "destructuring de argumentos nomeados (& {...}) ainda n\u00e3o \u00e9 compil\u00e1vel": 10,
@@ -464,12 +463,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "atom"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "case"
             },
             {
               "class": "language",
@@ -924,12 +917,6 @@
               "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "case"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
               "subject": "deref"
             },
             {
@@ -1087,12 +1074,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "capitalize"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "case"
             },
             {
               "class": "language",
@@ -1361,12 +1342,6 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 3,
-              "subject": "case"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
               "count": 1,
               "subject": "deref"
             },
@@ -1421,7 +1396,7 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 1,
+              "count": 2,
               "subject": "reduced"
             },
             {
@@ -1529,12 +1504,6 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 3,
-              "subject": "case"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
               "count": 1,
               "subject": "doseq"
             },
@@ -1559,7 +1528,7 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 1,
+              "count": 2,
               "subject": "reduced"
             },
             {
@@ -1818,12 +1787,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "atom"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "case"
             },
             {
               "class": "language",
@@ -2123,12 +2086,6 @@
               "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "case"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
               "subject": "delay"
             },
             {
@@ -2364,12 +2321,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "atom"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "case"
             },
             {
               "class": "language",
@@ -2657,12 +2608,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "atom"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "case"
             },
             {
               "class": "language",
@@ -2962,12 +2907,6 @@
               "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "case"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
               "subject": "delay"
             },
             {
@@ -3214,12 +3153,6 @@
               "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "case"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
               "subject": "delay"
             },
             {
@@ -3461,12 +3394,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "System/getenv"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "case"
             },
             {
               "class": "language",
@@ -3749,12 +3676,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "atom"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "case"
             },
             {
               "class": "language",
@@ -4132,12 +4053,6 @@
               "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "case"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
               "subject": "delay"
             },
             {
@@ -4432,12 +4347,6 @@
               "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "case"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
               "subject": "delay"
             },
             {
@@ -4600,12 +4509,6 @@
               "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "case"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
               "subject": "find-ns"
             },
             {
@@ -4756,12 +4659,6 @@
               "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "case"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
               "subject": "delay"
             },
             {
@@ -4906,12 +4803,6 @@
               "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "case"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
               "subject": "find-ns"
             },
             {
@@ -5000,5 +4891,5 @@
     }
   ],
   "scope": "unchanged pinned sources built with the corpus as source root; no JAR loading or execution",
-  "source_commit": "4864560b2bcd7f77a916a9c6e18b72f5fb5899cc"
+  "source_commit": "45e8ac2c78356394b4c314d52de8bb91659473d5"
 }

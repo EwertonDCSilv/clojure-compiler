@@ -394,6 +394,9 @@ a15a0a4eb132822a3d0990e17a9f32dd04f51b751a270d0fc4df1aa0b7bd9f1f  level-b-semant
 c0b540dde1f6eb07ac431511b3fe16d2433c874a618613787a21c44ccb4aa9c7  level-b-semantics/control-flow/and-or/case.toml
 e652a23d071a1d74bd4e118690d9ceaf34ece5815c33c36e80ecaacc4184e3aa  level-b-semantics/control-flow/and-or/expected.stdout
 a2ec9931f200acf4fed6fb2498eeb7ee201a6fed53c212bf5b60ad210ae068ba  level-b-semantics/control-flow/and-or/input.clj
+e85a9c10a62e0ab04ae39bb312bb5b6d9ef1e78163dafb3a162d8d33a9d9d35e  level-b-semantics/control-flow/case/case.toml
+9a072417ac0a6e42abd717333b911002493d2799a5d6a43b144a839e86453ccb  level-b-semantics/control-flow/case/expected.stdout
+4ef2f094b639456ba9d7c8d3f061b694efd5b314c64e6696e2e3bd9c5ec5ec1a  level-b-semantics/control-flow/case/input.clj
 cfd38a101c741860573228ab7a3bcb7011805ff86da81e7c530fc690676b8f58  level-b-semantics/control-flow/cond/case.toml
 2e511f5766d2a6f23f359d6e220090f7573f9385d7415fe872d5188d024809af  level-b-semantics/control-flow/cond/expected.stdout
 5a71b1b3d3c2ad4b6a41a34da565b17bdaa49b232a1cf75cbe9c11d593e410c4  level-b-semantics/control-flow/cond/input.clj

@@ -10,8 +10,8 @@ tags.
 
 ### Changed
 
-- Update the project page conformance counters to the verified matrix: 651 cases in
-  the A–E matrix and 535 active implemented behaviors (previously 528 and 385).
+- Update the project page conformance counters to the verified matrix: 652 cases in
+  the A–E matrix and 536 active implemented behaviors (previously 528 and 385).
   Layout, feature copy, translations and the version note are unchanged.
 
 - Add mandatory Rust, Clojure, and C code-quality rules for every AI agent under
@@ -72,6 +72,11 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Expand `case` in compiled code (issue #228): the expression is evaluated once and
+  compared with `=` against unevaluated constants (a list matches any of its
+  elements), with a default or a `No matching clause: <value>` error as on the JVM.
+  It was unresolved in 18 pinned Pedestal sources.
 
 - Provide `boolean`, `boolean?` and `simple-keyword?` in the compiled core (issue
   #278); they were missing in 10–18 pinned Pedestal sources. `fn?`, `sorted?` and
