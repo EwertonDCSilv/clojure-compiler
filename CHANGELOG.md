@@ -106,6 +106,13 @@ tags.
 
 ### Added
 
+- The build-time macro interpreter reads configuration (issue #268):
+  `System/getenv`, `System/getProperty` (always `nil`, as no JVM properties exist at
+  build time), `Boolean/valueOf`, `clojure.java.io/resource` (always `nil`),
+  `boolean?`, `qualified-symbol?` and `when-let`. Pedestal's `*suppress?*`
+  configuration now evaluates; `prefix-tree`/`map-tree` reach their own source,
+  whose four new language gaps are registered as #313.
+
 - Provide `format` in compiled code (issue #293) with the directives the pinned
   corpus uses: `%s` (nil as `null`), `%d`, `%,d` (always comma-grouped; the JVM
   follows the default locale), `%%` and `%n`; other directives throw
