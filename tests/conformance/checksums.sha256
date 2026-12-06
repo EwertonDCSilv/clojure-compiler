@@ -2148,6 +2148,9 @@ c3713eb9b39cf12b9da571a0b40d169d6fb7f000766b15ff6441962ff5f9bb86  level-d-pure-l
 5b4052c08fc85e971b7dd5b19c66e648227748f563ab1e4eb83628242b81ea7d  level-d-pure-libraries/namespaces/cross-namespace-api/case.toml
 084c799cd551dd1d8d5c5f9a5d593b2e931f5e36122ee5c793c1d08a19839cc0  level-d-pure-libraries/namespaces/cross-namespace-api/expected.stdout
 ba068ca287a8f0a875e102aa826799ff95072f36776f741e9d61535ff696a117  level-d-pure-libraries/namespaces/cross-namespace-api/input.clj
+85c86107e8ba0a5b1cd31bbd487a620b6945fa28149c4a6ff83210d65454fe4e  level-d-pure-libraries/pedestal/interceptor-chain/case.toml
+425b83ebac5fc225bfbbaf87656058f84761b5335cf8ceaecda728c2656505aa  level-d-pure-libraries/pedestal/interceptor-chain/expected.stdout
+e3dfb224d1f3b9db926e18483821466441ca43fef12b35a770faf6786b7022a2  level-d-pure-libraries/pedestal/interceptor-chain/input.clj
 a302c09b9294ba798785c35781cea8601e68d46b8e0dd45ed0f8f62d8b1716f8  level-d-pure-libraries/pedestal/service-protocols-gc/case.toml
 aaf215657c1641b3e65abc4a8aa222131edbb86b8e67d208ba6c8aa9041735c3  level-d-pure-libraries/pedestal/service-protocols-gc/expected.stdout
 764a9be2fe5e2abea84ef803dce97240db2535adc483265e0f6dbc7dd9040244  level-d-pure-libraries/pedestal/service-protocols-gc/input.clj

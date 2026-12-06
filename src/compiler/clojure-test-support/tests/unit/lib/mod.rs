@@ -206,6 +206,7 @@ fn filters_by_level_area_status_and_namespace() {
             run: RunConfig::default(),
         },
         directory: PathBuf::new(),
+        source_roots: Vec::new(),
     };
     assert!(Filters {
         level: Some(Level::C),
@@ -745,4 +746,77 @@ fn report(status: CaseStatus, result: ResultKind) -> CaseReport {
         message: String::new(),
         error_category: None,
     }
+}
+
+#[test]
+fn source_roots_resolve_below_the_suite_parent_and_reject_unsafe_paths() {
+    let temp = TempDir::new().expect("temp");
+    let root = temp.path().join("tests/conformance");
+    let library = temp.path().join("tests/upstream/library");
+    fs::create_dir_all(&library).expect("source root");
+    let directory = root.join("level-a-syntax/literals/roots");
+    let with_roots = |roots: &str| {
+        write(
+            &directory.join("case.toml"),
+            &(manifest_with_id("a.test.roots", "pending", "build-run")
+                + &format!("[run]\nsource_roots = [{roots}]\n")),
+        );
+        write(&directory.join("input.clj"), "1\n");
+        discover_cases(&root)
+    };
+    let cases = with_roots("\"upstream/library\"").expect("valid source root");
+    assert_eq!(cases[0].source_roots, [library]);
+    assert!(with_roots("\"../outside\"")
+        .expect_err("unsafe source root")
+        .contains("relative path components"));
+    assert!(with_roots("\"upstream/missing\"")
+        .expect_err("missing source root")
+        .contains("run.source_roots"));
+}
+
+#[cfg(unix)]
+#[test]
+fn build_run_passes_each_source_root_to_the_compiler() {
+    let temp = TempDir::new().expect("temp");
+    let root = temp.path().join("tests/conformance");
+    let library = temp.path().join("tests/upstream/library");
+    fs::create_dir_all(&library).expect("source root");
+    let directory = root.join("level-a-syntax/literals/roots");
+    write(
+        &directory.join("case.toml"),
+        &(manifest_with_id("a.test.roots", "active", "build-run")
+            + "[run]\nsource_roots = [\"upstream/library\"]\n"),
+    );
+    write(&directory.join("input.clj"), "ignored\n");
+    write(
+        &directory.join("expected.stdout"),
+        &format!("{}\n", library.display()),
+    );
+    update_checksums(&root).expect("checksums");
+    let compiler = temp.path().join("fake-compiler");
+    executable(
+        &compiler,
+        r#"#!/bin/sh
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -o) output="$2"; shift 2 ;;
+    --source-path) roots="$2"; shift 2 ;;
+    *) shift ;;
+  esac
+done
+printf '#!/bin/sh\necho "%s"\n' "$roots" > "$output"
+chmod +x "$output"
+"#,
+    );
+    let report = verify(&VerifyOptions {
+        root,
+        compiler,
+        report_directory: temp.path().join("reports"),
+        jobs: 1,
+        filters: Filters::default(),
+        ir_optimization: None,
+        ir_experiment: None,
+    })
+    .expect("verify source-root fixture");
+    assert!(report.success, "{:?}", report.cases);
 }

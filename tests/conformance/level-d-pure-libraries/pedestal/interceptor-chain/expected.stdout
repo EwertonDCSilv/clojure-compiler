@@ -1,0 +1,8 @@
+{:trace [[:enter :e.pedestal.interceptor-chain/a] [:enter :e.pedestal.interceptor-chain/b] [:enter :e.pedestal.interceptor-chain/c] [:leave :e.pedestal.interceptor-chain/c] [:leave :e.pedestal.interceptor-chain/b] [:leave :e.pedestal.interceptor-chain/a]]}
+{:trace [[:enter :e.pedestal.interceptor-chain/a] [:enter :e.pedestal.interceptor-chain/b] [:handled :e.pedestal.interceptor-chain/h :e.pedestal.interceptor-chain/t :enter clojure.lang.ExceptionInfo in Interceptor :e.pedestal.interceptor-chain/t - boom t] [:leave :e.pedestal.interceptor-chain/a]]}
+[clojure.lang.ExceptionInfo in Interceptor :e.pedestal.interceptor-chain/t - boom t {:stage :enter, :interceptor :e.pedestal.interceptor-chain/t, :exception-type :clojure.lang.ExceptionInfo}]
+{:trace [[:enter :e.pedestal.interceptor-chain/a] [:enter :e.pedestal.interceptor-chain/b] [:leave :e.pedestal.interceptor-chain/b] [:leave :e.pedestal.interceptor-chain/a]]}
+{:trace [[:enter :e.pedestal.interceptor-chain/a] [:enter :e.pedestal.interceptor-chain/late] [:leave :e.pedestal.interceptor-chain/late] [:leave :e.pedestal.interceptor-chain/a]]}
+(true false)
+#Interceptor{:name :e.pedestal.interceptor-chain/a} #Interceptor{}
+{:trace [[:enter :e.pedestal.interceptor-chain/a] :async [:enter :e.pedestal.interceptor-chain/b] [:leave :e.pedestal.interceptor-chain/b] [:leave :e.pedestal.interceptor-chain/a]]}

@@ -107,9 +107,12 @@ pub fn run_oracle(options: &OracleOptions) -> Result<VerifyReport, String> {
         let work_directory = temporary.path().join("work");
         prepare_work_directory(&case, &work_directory)?;
         // The case directory is a source root, as for the native build, so
-        // multi-file cases can require namespaces stored beside `input.clj`.
+        // multi-file cases can require namespaces stored beside `input.clj`;
+        // `run.source_roots` follow it, as `--source-path` does natively.
         let classpath = std::env::join_paths(
-            std::env::split_paths(&options.classpath).chain([case.directory.clone()]),
+            std::env::split_paths(&options.classpath)
+                .chain([case.directory.clone()])
+                .chain(case.source_roots.iter().cloned()),
         )
         .map_err(|error| error.to_string())?;
         let mut command = Command::new(&options.java);

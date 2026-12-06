@@ -202,6 +202,13 @@ tags.
 
 ### Added
 
+- Differential run of the original Pedestal interceptor chain (#408):
+  conformance cases may declare `run.source_roots` (relative to `tests/`),
+  passed to the native build as `--source-path` and appended to the oracle
+  classpath. The new `level-d-pure-libraries/pedestal/interceptor-chain` case
+  runs the unmodified `io.pedestal.interceptor.chain` and is xfail only on
+  `clojure.java.io/resource` (#409).
+
 - `print-method` (#391): a compiled-core multimethod on `class` that `pr`,
   `prn`, `print`, `println`, `pr-str` and `str` call for every record and host
   object they print, also inside collections, so a user `defmethod` such as
