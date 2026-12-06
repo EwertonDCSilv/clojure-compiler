@@ -154,6 +154,20 @@ tags.
 
 ### Added
 
+- Native slf4j provider (#367): `org.slf4j.LoggerFactory/getLogger`,
+  `org.slf4j.Logger` (level checks and `trace`…`error` with a message and an
+  optional Throwable), `org.slf4j.MDC/getMDCAdapter` and
+  `org.slf4j.spi.MDCAdapter` compile after `:import` and behave like the pinned
+  reference provider slf4j-simple 2.0.17: `[main] LEVEL name - message` lines on
+  stderr, default level info, one cached Logger per name and a no-op MDC. The
+  `CLJN_LOG_LEVEL` environment variable (trace, debug, info, warn, error, off)
+  sets the threshold; a Throwable prints its text without frames, and slf4j
+  format arguments are unsupported. `Logger` and `MDCAdapter` are
+  `extend-protocol` targets. Registering these third-party names is a proposed
+  amendment to ADR-0021 §7, pending maintainer acceptance. Fixture
+  `level-e-ecosystem/java-interop/slf4j-logger-mdc` (JVM-equal stdout and
+  stderr); CLI E2E `slf4j_provider`.
+
 - Var objects and `eval` (#366): `(var x)`/`#'x` of a top-level definition gives
   one interned `clojure.lang.Var` per qualified name, which `deref`/`@` read
   (including a dynamic `binding`), `var?` recognizes and `str`/`pr` print as

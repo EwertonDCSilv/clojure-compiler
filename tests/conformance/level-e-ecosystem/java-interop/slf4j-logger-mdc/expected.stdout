@@ -1,0 +1,6 @@
+(false false true true true)
+nil nil
+nil nil :none nil nil
+:gone nil
+nil true
+true e.java-interop.slf4j-logger-mdc true

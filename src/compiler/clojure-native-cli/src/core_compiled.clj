@@ -1084,12 +1084,13 @@
 
 (defn __cljn-host-getName-0
   "`(.getName x)`: the fully qualified name of class `x` (a class name symbol, a
-  keyword for a record class) or the name of Thread `x`, `main`. Other receivers
-  throw `:unsupported-host-call`."
+  keyword for a record class), the name of Thread `x`, `main`, or the name of
+  slf4j Logger `x` (#367). Other receivers throw `:unsupported-host-call`."
   [x]
   (cond
     (ident? x) (name x)
     (thread? x) (__cljn-host-object-slot x 1)
+    (= 'org.slf4j.Logger (__cljn-host-object-class x)) (__cljn-host-object-slot x 0)
     :else (host-unsupported "getName" x)))
 
 (defn- atomic-long?
@@ -1254,6 +1255,208 @@
   [form]
   (throw (ex-info "eval não é suportado em código nativo: não há compilador em tempo de execução"
                   {:kind :unsupported :form form})))
+
+;; Native slf4j provider (#367). It mirrors slf4j-simple 2.0.17, the reference
+;; provider pinned in the Pedestal dependency graph: a Logger writes
+;; `[main] LEVEL name - message` lines to stderr when its level reaches the
+;; threshold, and the MDC adapter is slf4j-simple's no-op adapter. A Logger is a
+;; host object whose slot 0 holds its name. The threshold comes from the
+;; CLJN_LOG_LEVEL environment variable (trace, debug, info, warn, error or off;
+;; default info), as there are no system properties or simplelogger.properties.
+
+(def ^:private slf4j-level-names ["TRACE" "DEBUG" "INFO" "WARN" "ERROR"])
+
+(defn- slf4j-rank
+  "The rank of level name `text` (trace 0 to error 4, off 5), ignoring case;
+  info (2) for nil or an unknown name, as slf4j-simple falls back to INFO."
+  [text]
+  (case (when (string? text) (__cljn-str-lower text))
+    "trace" 0
+    "debug" 1
+    "info" 2
+    "warn" 3
+    "error" 4
+    "off" 5
+    2))
+
+;; INVARIANT: read once, at the first level check, like slf4j-simple's
+;; configuration at initialization.
+(def ^:private slf4j-threshold (delay (slf4j-rank (getenv "CLJN_LOG_LEVEL"))))
+
+;; INVARIANT: one Logger per name, so getLogger of an equal name is identical, as
+;; slf4j's logger cache; it grows with the distinct names requested.
+(def ^:private slf4j-loggers (atom {}))
+
+(defn- slf4j-logger-name
+  "The logger name of `x`: a string, or the name of a class value."
+  [x]
+  (cond
+    (string? x) x
+    (ident? x) (name x)
+    :else (host-unsupported "getLogger" x)))
+
+(defn __cljn-host-LoggerFactory-getLogger-1
+  "`(LoggerFactory/getLogger name)`: the Logger named by string `name`, or by the
+  name of a class value; the same object for an equal name. Other arguments
+  throw `:unsupported-host-call`."
+  [x]
+  (let [logger-name (slf4j-logger-name x)]
+    (or (get (deref slf4j-loggers) logger-name)
+        (let [logger (__cljn-host-object 'org.slf4j.Logger [logger-name])]
+          (swap! slf4j-loggers assoc logger-name logger)
+          logger))))
+
+(defn- slf4j-enabled?
+  "Whether Logger `l` writes level rank `rank`; other receivers throw for host
+  member `member`."
+  [l rank member]
+  (if (= 'org.slf4j.Logger (__cljn-host-object-class l))
+    (>= rank (deref slf4j-threshold))
+    (host-unsupported member l)))
+
+(defn- slf4j-write!
+  "Writes the line of `message` at level rank `rank` for Logger `l` to stderr,
+  then the toString of Throwable `t` when non-nil; slf4j-simple prints the full
+  stack trace there, and native throwables have no frames."
+  [l rank message t]
+  (binding [*out* *err*]
+    (println (str "[main] " (nth slf4j-level-names rank) " " (__cljn-host-object-slot l 0)
+                  " - " (if (nil? message) "null" message)))
+    (when t (println (str t)))))
+
+(defn- slf4j-log!
+  "Logs `args`, `[message]` or `[message throwable]`, at level rank `rank` when
+  Logger `l` enables it, for host member `member`; returns nil. A second
+  argument that is not a Throwable (an slf4j format argument) throws
+  `:unsupported-host-call`."
+  [l rank member args]
+  (let [[message t] args]
+    (when (and (some? t) (not (throwable? t)))
+      (host-unsupported member t))
+    (when (slf4j-enabled? l rank member)
+      (slf4j-write! l rank message t))
+    nil))
+
+(defn __cljn-host-isTraceEnabled-0
+  "`(.isTraceEnabled logger)`: whether the threshold is trace."
+  [l]
+  (slf4j-enabled? l 0 "isTraceEnabled"))
+
+(defn __cljn-host-isDebugEnabled-0
+  "`(.isDebugEnabled logger)`: whether the threshold is debug or lower."
+  [l]
+  (slf4j-enabled? l 1 "isDebugEnabled"))
+
+(defn __cljn-host-isInfoEnabled-0
+  "`(.isInfoEnabled logger)`: whether the threshold is info or lower."
+  [l]
+  (slf4j-enabled? l 2 "isInfoEnabled"))
+
+(defn __cljn-host-isWarnEnabled-0
+  "`(.isWarnEnabled logger)`: whether the threshold is warn or lower."
+  [l]
+  (slf4j-enabled? l 3 "isWarnEnabled"))
+
+(defn __cljn-host-isErrorEnabled-0
+  "`(.isErrorEnabled logger)`: whether the threshold is error or lower."
+  [l]
+  (slf4j-enabled? l 4 "isErrorEnabled"))
+
+(defn __cljn-host-trace-1
+  "`(.trace logger message)`: logs `message` at TRACE; returns nil."
+  [l message]
+  (slf4j-log! l 0 "trace" [message]))
+
+(defn __cljn-host-trace-2
+  "`(.trace logger message throwable)`: logs at TRACE with `throwable`."
+  [l message t]
+  (slf4j-log! l 0 "trace" [message t]))
+
+(defn __cljn-host-debug-1
+  "`(.debug logger message)`: logs `message` at DEBUG; returns nil."
+  [l message]
+  (slf4j-log! l 1 "debug" [message]))
+
+(defn __cljn-host-debug-2
+  "`(.debug logger message throwable)`: logs at DEBUG with `throwable`."
+  [l message t]
+  (slf4j-log! l 1 "debug" [message t]))
+
+(defn __cljn-host-info-1
+  "`(.info logger message)`: logs `message` at INFO; returns nil."
+  [l message]
+  (slf4j-log! l 2 "info" [message]))
+
+(defn __cljn-host-info-2
+  "`(.info logger message throwable)`: logs at INFO with `throwable`."
+  [l message t]
+  (slf4j-log! l 2 "info" [message t]))
+
+(defn __cljn-host-warn-1
+  "`(.warn logger message)`: logs `message` at WARN; returns nil."
+  [l message]
+  (slf4j-log! l 3 "warn" [message]))
+
+(defn __cljn-host-warn-2
+  "`(.warn logger message throwable)`: logs at WARN with `throwable`."
+  [l message t]
+  (slf4j-log! l 3 "warn" [message t]))
+
+(defn __cljn-host-error-1
+  "`(.error logger message)`: logs `message` at ERROR; returns nil."
+  [l message]
+  (slf4j-log! l 4 "error" [message]))
+
+(defn __cljn-host-error-2
+  "`(.error logger message throwable)`: logs at ERROR with `throwable`."
+  [l message t]
+  (slf4j-log! l 4 "error" [message t]))
+
+;; INVARIANT: the one MDC adapter, a no-op like slf4j-simple's NOPMDCAdapter;
+;; io.pedestal.log only writes to it.
+(def ^:private slf4j-mdc (__cljn-host-object 'org.slf4j.spi.MDCAdapter []))
+
+(defn __cljn-host-MDC-getMDCAdapter-0
+  "`(MDC/getMDCAdapter)`: the no-op MDC adapter, always the same object."
+  []
+  slf4j-mdc)
+
+(defn- mdc-noop
+  "Returns nil for MDC adapter `a`; other receivers throw for host member
+  `member`."
+  [a member]
+  (when-not (= 'org.slf4j.spi.MDCAdapter (__cljn-host-object-class a))
+    (host-unsupported member a)))
+
+(defn __cljn-host-get-1
+  "`(.get mdc key)`: nil, as the no-op adapter stores nothing."
+  [a _key]
+  (mdc-noop a "get"))
+
+(defn __cljn-host-put-2
+  "`(.put mdc key value)`: does nothing; returns nil."
+  [a _key _value]
+  (mdc-noop a "put"))
+
+(defn __cljn-host-remove-1
+  "`(.remove mdc key)`: does nothing; returns nil."
+  [a _key]
+  (mdc-noop a "remove"))
+
+(defn __cljn-host-clear-0
+  "`(.clear mdc)`: does nothing; returns nil."
+  [a]
+  (mdc-noop a "clear"))
+
+(defn __cljn-host-setContextMap-1
+  "`(.setContextMap mdc m)`: does nothing; returns nil."
+  [a _m]
+  (mdc-noop a "setContextMap"))
+
+(defn __cljn-host-getCopyOfContextMap-0
+  "`(.getCopyOfContextMap mdc)`: nil, as the no-op adapter returns null."
+  [a]
+  (mdc-noop a "getCopyOfContextMap"))
 
 (defn filterv
   "Eagerly returns a vector of the items of `coll` for which `(pred item)` is

@@ -1,0 +1,3 @@
+[main] INFO e.java-interop.slf4j-logger-mdc - {:event :started, :port 8080}
+[main] WARN e.java-interop.slf4j-logger-mdc - careful
+[main] ERROR e.java-interop.slf4j-logger-mdc - failed
