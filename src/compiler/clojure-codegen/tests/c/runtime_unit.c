@@ -562,6 +562,24 @@ static int test_print_modes_quote_strings_and_name_chars(void) {
     return 0;
 }
 
+/* Infinite repeat (#415): first is the value, rest is the sequence itself and it
+ * is a seq; other host objects are not repeats. */
+static int test_infinite_repeat_is_its_own_rest(void) {
+    Value base = cljn_gc_enter(4);
+    const char *fields[] = {"x"};
+    Value r = host_object_from(base, "clojure.lang.Repeat", fields, 1);
+    cljn_gc_set(base + 3, r);
+    cljn_gc_force();
+    CHECK(host_repeat_p(r) && !host_repeat_p(MK_FIX(1)));
+    CHECK(cljn_first(r) == ((HostObject *)r)->slots[0]);
+    CHECK(cljn_rest(r) == r && cljn_rest(cljn_rest(r)) == r);
+    CHECK(cljn_seqp(r) == TRUEV && cljn_emptyp(r) == FALSEV);
+    Value other = host_object_from(base, "clojure.lang.Repeatx", fields, 1);
+    CHECK(!host_repeat_p(other) && cljn_seqp(other) == FALSEV);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* Embedded resources (#409): only a java.net.URL host object is a resource, and
  * `slurp` returns its content slot, the same string, without I/O. */
 static int test_embedded_resource_slurps_its_content(void) {
@@ -690,6 +708,7 @@ int main(void) {
     CHECK(test_throwing_catch_runs_finally() == 0);
     CHECK(test_host_objects_keep_slots_and_print() == 0);
     CHECK(test_embedded_resource_slurps_its_content() == 0);
+    CHECK(test_infinite_repeat_is_its_own_rest() == 0);
     CHECK(test_print_modes_quote_strings_and_name_chars() == 0);
     CHECK(test_atomic_long_slot_writes() == 0);
     CHECK(test_identity_of_values() == 0);

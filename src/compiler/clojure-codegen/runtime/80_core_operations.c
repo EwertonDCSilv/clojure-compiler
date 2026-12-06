@@ -225,7 +225,7 @@ Value cljn_keywordp(Value x) { return b2v(obj_type(x) == T_KW); }
  * Vectors, maps, sets, strings and nil are not seqs. Pure; does not allocate.
  * ABI: counterpart `seqp` in clojure-codegen/src/runtime_abi.rs.
  */
-Value cljn_seqp(Value x) { return b2v(x == EMPTY || obj_type(x) == T_CONS); }
+Value cljn_seqp(Value x) { return b2v(x == EMPTY || obj_type(x) == T_CONS || host_repeat_p(x)); }
 /* Return tagged boolean indicating whether `x` is a symbol. */
 Value cljn_symbolp(Value x) { return b2v(obj_type(x) == T_SYM); }
 /* Return tagged boolean indicating whether `x` is a persistent or transient vector. */
@@ -265,10 +265,14 @@ Value cljn_emptyp(Value v) {
  * A string yields its first UTF-16 unit (#216, #322); a map or record its first `[k v]`
  * entry in `keys` order (#316). Hash-set order follows its internal traversal.
  * Invalid receivers are fatal. May allocate while materializing a hash, sorted,
- * map or record view; `v` must be rooted by the caller.
+ * map or record view; `v` must be rooted by the caller. An infinite repeat
+ * (#415) yields its value.
  */
 Value cljn_first(Value v) {
     if (v == EMPTY || v == NIL) return NIL;
+    if (host_repeat_p(v)) {
+        return ((HostObject *)v)->slots[0];
+    }
     if (host_queue_p(v)) {
         v = host_queue_items(v); /* a PersistentQueue reads its items (#363) */
     }
@@ -300,11 +304,14 @@ Value cljn_first(Value v) {
  *
  * Vectors, sets, strings (UTF-16 units, #216/#322), maps and records (`[k v]` entries,
  * #316) are eagerly materialized as lists and therefore allocate O(n) cells;
- * `v` must be rooted by the caller. Invalid receivers terminate through the
- * fatal path.
+ * `v` must be rooted by the caller. An infinite repeat (#415) is its own rest.
+ * Invalid receivers terminate through the fatal path.
  */
 Value cljn_rest(Value v) {
     if (v == EMPTY || v == NIL) return EMPTY;
+    if (host_repeat_p(v)) {
+        return v;
+    }
     if (host_queue_p(v)) {
         v = host_queue_items(v); /* a PersistentQueue reads its items (#363) */
     }
@@ -344,9 +351,14 @@ Value cljn_rest(Value v) {
  * Return a tagged fixnum count.
  *
  * Flat and tree collections are O(1); cons lists are O(n). A string counts its
- * UTF-16 units, as on the JVM (#216, #322), by scanning its bytes, O(n).
+ * UTF-16 units, as on the JVM (#216, #322), by scanning its bytes, O(n). An
+ * infinite repeat (#415) throws the catchable :infinite-sequence error, where
+ * the JVM never returns.
  */
 Value cljn_count(Value v) {
+    if (host_repeat_p(v)) {
+        host_repeat_infinite("count");
+    }
     if (host_queue_p(v)) {
         v = host_queue_items(v); /* a PersistentQueue reads its items (#363) */
     }

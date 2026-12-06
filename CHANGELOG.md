@@ -228,6 +228,14 @@ tags.
 
 ### Added
 
+- The one-argument `(repeat x)` returns an infinite native seq (#415), a
+  `clojure.lang.Repeat` host object that `first`, `rest`, `next`, `seq`, `take`,
+  `interleave`, `map` and `zipmap` consume item by item, as
+  `io.pedestal.http.route.path` joins path parts. `count`, `str` and printing
+  throw the catchable `{:kind :infinite-sequence}` where the JVM never returns.
+  With #394, 8 of the 10 Pedestal routing namespaces build; the audit baseline
+  now records 28 of 44 sources building.
+
 - Compiled `clojure.core`: `merge-with`, `number?`, `true?`, `false?`,
   `some-fn`, and eager `take-while`, `split-with` and `interleave` (#394), as
   `io.pedestal.http.route` and its definition namespaces call them. `some-fn`

@@ -131,17 +131,23 @@
     (list)
     (cons (first coll) (take (dec n) (rest coll)))))
 
+(declare __cljn-host-object)
+
 (defn repeat
-  "Eagerly returns a list of `n` copies of `x`; non-positive `n` returns an empty
-  list. Only the counted 2-arity exists natively: the infinite `(repeat x)` needs
-  lazy sequences."
-  [n x]
-  ;; loop/recur builds the list from its end without consuming the native stack.
-  (loop [i n
-         acc (list)]
-    (if (pos? i)
-      (recur (dec i) (cons x acc))
-      acc)))
+  "`(repeat x)` returns the infinite seq of `x` (#415), a `clojure.lang.Repeat`
+  that `first`, `rest`, `next`, `seq`, `take`, `interleave`, `map` and `zipmap`
+  consume item by item; `count`, `str` and printing throw `{:kind
+  :infinite-sequence}` where the JVM never returns. `(repeat n x)` eagerly
+  returns a list of `n` copies of `x`; non-positive `n` returns an empty list.
+  There are no general lazy seqs natively."
+  ([x] (__cljn-host-object 'clojure.lang.Repeat [x]))
+  ([n x]
+   ;; loop/recur builds the list from its end without consuming the native stack.
+   (loop [i n
+          acc (list)]
+     (if (pos? i)
+       (recur (dec i) (cons x acc))
+       acc))))
 
 (defn drop
   "Traverses at most `n` items and returns the remaining collection.
@@ -403,7 +409,7 @@
 (declare __cljn-str-sub __cljn-str-index-of __cljn-gensym-next __cljn-type-key
          __cljn-ref-new __cljn-ref-get __cljn-ref-put __cljn-ref-kind
          __cljn-sb-new __cljn-sb-append __cljn-sb-length __cljn-sb-capacity __cljn-sb?
-         __cljn-host-object __cljn-host-object-class __cljn-host-object-slot
+         __cljn-host-object-class __cljn-host-object-slot
          __cljn-host-object-set! __cljn-str-lower getenv process-environment process-cwd
          bytes->vec bytes->string bytes-of-vec)
 

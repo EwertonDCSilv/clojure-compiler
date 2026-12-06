@@ -39,7 +39,7 @@
     "ring.util.response": "external",
     "ring.util.time": "external"
   },
-  "compiler_sha256": "a07dce07fc67dae7c02ee8202488c0c4b6edecb2a7edc00b1c07e27790519ccb",
+  "compiler_sha256": "344edd3e936b759693470fe40157c8df90dbb680b448990da4d33381d4ba65cc",
   "inventory": {
     "async": {},
     "external": {
@@ -58,6 +58,7 @@
       ".setStatus": 2,
       ".spanBuilder": 3,
       ".startSpan": 2,
+      ".startsWith": 1,
       ".updateName": 2,
       ".with": 2,
       "APersistentMap": 1,
@@ -74,19 +75,10 @@
       "SpanKind/INTERNAL": 2,
       "StatusCode/OK": 2,
       "Tracer": 3,
-      "URLDecoder/decode": 1,
-      "URLEncoder/encode": 1,
       "clojure.lang.APersistentMap": 2,
       "clojure.lang.PersistentVector": 2
     },
-    "language": {
-      "interleave": 10,
-      "merge-with": 1,
-      "number?": 2,
-      "some-fn": 2,
-      "split-with": 2,
-      "true?": 1
-    },
+    "language": {},
     "regex": {}
   },
   "observations": [
@@ -174,7 +166,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: interleave\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:53:14\n53 |              (interleave (repeat \"/\")\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: clojure.lang.APersistentMap\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:49:30\n49 | (defmethod expand-constraint clojure.lang.APersistentMap [query-constraint-spec]\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: clojure.lang.PersistentVector\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:52:30\n52 | (defmethod expand-constraint clojure.lang.PersistentVector [spec]\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: some-fn\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:62:31\n62 | (def ^:private valid-handler? (some-fn seq? symbol? interceptor/interceptor?))\n                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: tipo desconhecido em extend-type: APersistentVector\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:66:1\n66 | (extend-protocol ExpandableVerbAction\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: number?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:154:13\n154 |   (first-of number? route-domain))\n                  ^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor)",
+          "diagnostic": "error[E0101]: s\u00edmbolo n\u00e3o resolvido: clojure.lang.APersistentMap\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:49:30\n49 | (defmethod expand-constraint clojure.lang.APersistentMap [query-constraint-spec]\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: clojure.lang.PersistentVector\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:52:30\n52 | (defmethod expand-constraint clojure.lang.PersistentVector [spec]\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0100]: tipo desconhecido em extend-type: APersistentVector\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:66:1\n66 | (extend-protocol ExpandableVerbAction\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .startsWith com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route.clj:293:17\n293 |       (when-not (.startsWith path \"/\") \"/\")\n                      ^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0100]: tipo desconhecido em extend-type: RoutingFragment\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route.clj:400:1\n400 | (extend-protocol ExpandableRoutes\n      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0100]: tipo desconhecido em extend-type: APersistentVector\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route.clj:400:1\n400 | (extend-protocol ExpandableRoutes\n      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ve",
           "exit_code": 1,
           "gaps": [
             {
@@ -214,52 +206,10 @@
               "subject": "clojure.lang.PersistentVector"
             },
             {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "interleave"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "merge-with"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "number?"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 2,
-              "subject": "some-fn"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "split-with"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "true?"
-            },
-            {
               "class": "host",
-              "code": "E0140",
+              "code": "E0141",
               "count": 1,
-              "subject": "URLDecoder/decode"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "URLEncoder/encode"
+              "subject": ".startsWith"
             }
           ],
           "phase": "build",
@@ -590,19 +540,12 @@
           "status": "pass"
         },
         {
-          "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: interleave\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:53:14\n53 |              (interleave (repeat \"/\")\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
-          "exit_code": 1,
-          "gaps": [
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "interleave"
-            }
-          ],
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
           "phase": "build",
-          "status": "gap"
+          "status": "pass"
         }
       ]
     },
@@ -621,7 +564,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: interleave\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:53:14\n53 |              (interleave (repeat \"/\")\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: clojure.lang.APersistentMap\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:49:30\n49 | (defmethod expand-constraint clojure.lang.APersistentMap [query-constraint-spec]\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: clojure.lang.PersistentVector\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:52:30\n52 | (defmethod expand-constraint clojure.lang.PersistentVector [spec]\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: some-fn\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:62:31\n62 | (def ^:private valid-handler? (some-fn seq? symbol? interceptor/interceptor?))\n                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: tipo desconhecido em extend-type: APersistentVector\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:66:1\n66 | (extend-protocol ExpandableVerbAction\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: number?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:154:13\n154 |   (first-of number? route-domain))\n                  ^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor)",
+          "diagnostic": "error[E0101]: s\u00edmbolo n\u00e3o resolvido: clojure.lang.APersistentMap\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:49:30\n49 | (defmethod expand-constraint clojure.lang.APersistentMap [query-constraint-spec]\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: clojure.lang.PersistentVector\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:52:30\n52 | (defmethod expand-constraint clojure.lang.PersistentVector [spec]\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0100]: tipo desconhecido em extend-type: APersistentVector\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:66:1\n66 | (extend-protocol ExpandableVerbAction\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n",
           "exit_code": 1,
           "gaps": [
             {
@@ -641,30 +584,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "clojure.lang.PersistentVector"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "interleave"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "number?"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 2,
-              "subject": "some-fn"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "split-with"
             }
           ],
           "phase": "build",
@@ -686,19 +605,12 @@
           "status": "pass"
         },
         {
-          "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: interleave\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:53:14\n53 |              (interleave (repeat \"/\")\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
-          "exit_code": 1,
-          "gaps": [
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "interleave"
-            }
-          ],
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
           "phase": "build",
-          "status": "gap"
+          "status": "pass"
         }
       ]
     },
@@ -716,19 +628,12 @@
           "status": "pass"
         },
         {
-          "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: interleave\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:53:14\n53 |              (interleave (repeat \"/\")\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
-          "exit_code": 1,
-          "gaps": [
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "interleave"
-            }
-          ],
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
           "phase": "build",
-          "status": "gap"
+          "status": "pass"
         }
       ]
     },
@@ -746,19 +651,12 @@
           "status": "pass"
         },
         {
-          "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: interleave\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:53:14\n53 |              (interleave (repeat \"/\")\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
-          "exit_code": 1,
-          "gaps": [
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "interleave"
-            }
-          ],
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
           "phase": "build",
-          "status": "gap"
+          "status": "pass"
         }
       ]
     },
@@ -776,19 +674,12 @@
           "status": "pass"
         },
         {
-          "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: interleave\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:53:14\n53 |              (interleave (repeat \"/\")\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
-          "exit_code": 1,
-          "gaps": [
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "interleave"
-            }
-          ],
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
           "phase": "build",
-          "status": "gap"
+          "status": "pass"
         }
       ]
     },
@@ -806,19 +697,12 @@
           "status": "pass"
         },
         {
-          "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: interleave\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:53:14\n53 |              (interleave (repeat \"/\")\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
-          "exit_code": 1,
-          "gaps": [
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "interleave"
-            }
-          ],
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
           "phase": "build",
-          "status": "gap"
+          "status": "pass"
         }
       ]
     },
@@ -836,19 +720,12 @@
           "status": "pass"
         },
         {
-          "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: interleave\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:53:14\n53 |              (interleave (repeat \"/\")\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
-          "exit_code": 1,
-          "gaps": [
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "interleave"
-            }
-          ],
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
           "phase": "build",
-          "status": "gap"
+          "status": "pass"
         }
       ]
     },
@@ -866,19 +743,12 @@
           "status": "pass"
         },
         {
-          "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: interleave\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:53:14\n53 |              (interleave (repeat \"/\")\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
-          "exit_code": 1,
-          "gaps": [
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "interleave"
-            }
-          ],
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
           "phase": "build",
-          "status": "gap"
+          "status": "pass"
         }
       ]
     },
@@ -1764,5 +1634,5 @@
     }
   ],
   "scope": "unchanged pinned sources built with the corpus as source root; no JAR loading or execution",
-  "source_commit": "f99bfb62cbe3749647a2a0cd03fac8ee04448f46"
+  "source_commit": "3bf4dcb23108fdd8bb3c76d2d3544a817cc35298"
 }

@@ -1,0 +1,12 @@
+id = "c.clojure_core.repeat_infinite"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "The infinite one-argument repeat (#415) consumed by functions that stop at a finite collection: interleave as io.pedestal.http.route.path joins path parts, take, map and mapv over several collections, zipmap, first, next and the seq predicates."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/415"
+namespace = "clojure.core"

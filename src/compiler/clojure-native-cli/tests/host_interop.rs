@@ -235,3 +235,18 @@ fn url_codecs_support_only_utf_8() {
          decode\n"
     );
 }
+
+#[test]
+fn an_infinite_repeat_rejects_count_and_printing() {
+    let source = "(let [r (repeat 1)]\n  \
+                  (println (try (count r) (catch Exception e (ex-data e))))\n  \
+                  (println (try (str r) (catch Exception e (:operation (ex-data e)))))\n  \
+                  (println (try (pr-str [r]) (catch Exception e (:operation (ex-data e)))))\n  \
+                  (println (take 2 r) (type r)))\n";
+    let (ok, stdout, stderr) = run("repeat-infinite", source);
+    assert!(ok, "{stderr}");
+    assert_eq!(
+        stdout,
+        "{:kind :infinite-sequence, :operation :count}\n:print\n:print\n(1 1) clojure.lang.Repeat\n"
+    );
+}

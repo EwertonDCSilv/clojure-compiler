@@ -243,6 +243,11 @@ static void write_host_object(SB *b, const HostObject *x, int mode) {
         sb_str(b, mode == PRINT_STR ? "" : "\"");
         return;
     }
+    if (print_class_is(x->cls, "clojure.lang.Repeat")) {
+        /* An infinite repeat (#415) never finishes printing on the JVM. The
+         * throw leaks the temporary buffer `b`, as a throwing print-method does. */
+        host_repeat_infinite("print");
+    }
     if (print_class_is(x->cls, "java.lang.StackTraceElement")) {
         write_stack_frame(b, x, mode);
         return;

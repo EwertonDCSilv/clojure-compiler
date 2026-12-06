@@ -98,7 +98,8 @@ fora do runtime nativo.
 - `/` com ratios, `rem`, bignums e BigDecimal;
 - Typed exception hierarchies, multiple catches and general fatal-fault conversion;
 - `defmacro` de usuário, syntax-quote executável e `macroexpand`;
-- `lazy-seq`, sequências infinitas e chunked seqs;
+- `lazy-seq`, sequências infinitas e chunked seqs; a exceção é `(repeat x)`, uma
+  sequência infinita nativa consumida item a item (#415);
 - atoms, delays e futures;
 - `deftype`, `reify` e hierarquias de multimétodos;
 - `disj!`, `pop!`, edit tokens e invalidação completa de transients;
