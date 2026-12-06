@@ -41,8 +41,9 @@ every error of every source from the full, untruncated diagnostic. Its limit: a
 source stopped by a missing external namespace is not analyzed further, so its
 hidden gaps appear only once that namespace exists.
 
-Current slice: #381 and #379 batched on `feature/381-conj-arities`, stacked on
-#367, 2026-12-06; 692 cases: 583 active, 30 expected failures, 79 pending. Remaining
+Current slice: #380 (`with-bindings`) on `feature/380-with-bindings`, stacked
+on #381/#379, 2026-12-06; 693 cases: 584 active, 30 expected failures, 79
+pending. Remaining
 language gaps are fixed only when a step-5 slice needs them.
 
 Next slices, in order:
@@ -1120,6 +1121,17 @@ pinned native-source namespaces call (34 of them are absent natively):
 - Both are JVM-equal cases under GC stress. Corpus outcomes are unchanged; they
   remove failures that `io.pedestal.interceptor.chain` users and the existing
   fixtures had to work around.
+
+## with-bindings (#380)
+
+- `with-bindings` expands to the compiled-core `with-bindings*`, which checks
+  every key, sets each Var through the setter that a global `def`'s Var now
+  carries, runs the body and restores the values in a `finally`, as
+  `chain/execute` needs for its `:bindings` map. A `defn` Var throws the JVM's
+  IllegalStateException; any `def` can be bound natively, as with `binding`.
+- JVM-equal case under GC stress plus a CLI E2E for the native rules. Corpus
+  outcomes are unchanged; `io.pedestal.interceptor.chain` still stops at
+  `clojure.core.async` (#368/#369).
 
 ## Tasks to register before their implementation
 

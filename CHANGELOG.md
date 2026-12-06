@@ -17,7 +17,7 @@ tags.
 - Update the pinned Pedestal native audit baseline and roadmap after #367: the
   slf4j names and `.currentThread` left the host inventory (29 → 24 subjects).
 
-- Record the #381/#379 slice in the Pedestal roadmap.
+- Record the #381/#379 and #380 slices in the Pedestal roadmap.
 
 - Analyzer unit tests expect the #367 registry entries: `catch Exception` also
   selects ReflectiveOperationException and ClassNotFoundException, and Thread
