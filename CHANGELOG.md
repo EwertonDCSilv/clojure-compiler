@@ -10,7 +10,7 @@ tags.
 
 ### Changed
 
-- Propose ADR-0023 (#368, pending maintainer acceptance): a single-threaded
+- Accept ADR-0023 (#368, maintainer, 2026-12-06): a single-threaded
   `core.async` subset for step 5 of the Pedestal roadmap: compiler-owned
   `clojure.core.async` namespaces, channels as host objects with a `ReadPort`
   marker, a FIFO dispatch queue run at `<!!`/`>!!` and program exit (deadlock
@@ -18,12 +18,13 @@ tags.
   JVM-checked semantics for `take!`, `put!`, `close!` and pending-put limits.
 
 - Update the step-5 Status and Tracking cells of the Pedestal roadmap delivery
-  sequence: delivered slices on `master`, the stacked deliveries awaiting
-  promotion (PR #387), the ADRs pending acceptance and the remaining exit
-  blockers (#369, #371, #372, differential chain tests).
+  sequence: delivered slices on `master`, the accepted ADRs, the pending ADR-0021
+  §7 amendment and the remaining exit blockers (#369, #371, #372, differential
+  chain tests).
 
-- Propose ADR-0022 (#370, pending maintainer acceptance): native regular
-  expressions as a closed Java `Pattern` subset compiled to a priority NFA
+- Accept ADR-0022 (#370, maintainer, 2026-12-06; REGEX_READER_SPEC now points to
+  it): native regular expressions as a closed Java `Pattern` subset compiled to a
+  priority NFA
   (linear-time, leftmost-first captures), Pattern host objects, build-time
   E0150/E0151 for literals, the API of slices #371/#372 and the classification
   of the 28 regex literals of the pinned Pedestal corpus (all in the dialect).

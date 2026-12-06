@@ -1,13 +1,13 @@
 # ADR-0022 — Native regular expressions: a Java Pattern subset over a priority NFA
 
-- Status: **Proposed**; acceptance requires maintainer review. No compatibility
-  contract changes merely by publishing this document.
-- Date: 2026-12-06
+- Status: **Accepted** (2026-12-06, by the maintainer). Contracts change only as
+  each delivery slice (#371/#372) lands.
+- Date: 2026-12-06; accepted 2026-12-06
 - Tracking: [#370](https://github.com/EwertonDCSilv/clojure-compiler/issues/370),
   slice 1 of epic [#264](https://github.com/EwertonDCSilv/clojure-compiler/issues/264);
   delivery slices [#371](https://github.com/EwertonDCSilv/clojure-compiler/issues/371)
   and [#372](https://github.com/EwertonDCSilv/clojure-compiler/issues/372).
-- On acceptance, supersedes the **Planned** engine paragraph of
+- Supersedes, as its slices land, the **Planned** engine paragraph of
   [REGEX_READER_SPEC](../REGEX_READER_SPEC.md) and the `split needs regex` limit
   of [STANDARD_LIBRARY_SCOPE](../STANDARD_LIBRARY_SCOPE.md).
 - Related: ADR-0019 (upstream Pedestal source), ADR-0021 (host-class registry and
@@ -57,7 +57,7 @@ while the subset construction can produce exponentially many DFA states. The
 book treats recognizers without capture groups; the priority and capture
 bookkeeping below adapts that simulation to Java's submatch semantics.
 
-## Proposed decision
+## Decision
 
 1. **Dialect.** A closed subset of `java.util.regex.Pattern` syntax:
    - literals and escapes `\\ \. \$ \^ \* \+ \? \( \) \[ \] \{ \} \| \/ \-`,
