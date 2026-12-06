@@ -46,7 +46,7 @@ enum { T_STR = 1, T_CONS = 2, T_FN = 3, T_KW = 4, T_VEC = 5, T_MAP = 6, T_SET = 
        T_VNODE = 9, T_HMAP = 10, T_MNODE = 11, T_MCOLL = 12, T_HSET = 13,
        T_TNODE = 14, T_SMAP = 15, T_SSET = 16, T_TVEC = 17, T_TBOX = 18, T_EDIT = 19,
        T_WRITER = 20, T_READER = 21, T_BYTES = 22, T_FLOAT = 23, T_HTTP_SERVER = 24,
-       T_SYM = 25, T_REF = 26, T_SBUILDER = 27 };
+       T_SYM = 25, T_REF = 26, T_SBUILDER = 27, T_HOST = 28 };
 
 typedef struct Obj {
     uint8_t type;
@@ -92,6 +92,11 @@ typedef struct { Obj h; double d; } Float; /* T_FLOAT */
  * bytes, `units` UTF-16 units of content and the JVM logical `capacity`. GC leaf;
  * sweep frees `buf`. */
 typedef struct { Obj h; char *buf; size_t len; size_t cap; int64_t units; int64_t capacity; } StrBuilder; /* T_SBUILDER */
+/* Instance of a registered host class without its own runtime type (#325): the
+ * class name symbol and HOST_SLOTS Values whose meaning the compiled core assigns
+ * per class. GC: `cls` and every slot are edges. */
+#define HOST_SLOTS 4
+typedef struct { Obj h; Value cls; Value slots[HOST_SLOTS]; } HostObject; /* T_HOST */
 /* HTTP server handle (ADR-0013 Gate 4): owns the listener and one connection
  * descriptor. GC leaf; the sweep closes any still-open descriptor (leak safety).
  * No Clojure closure or OS address escapes into a Value. */

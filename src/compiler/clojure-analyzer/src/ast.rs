@@ -405,6 +405,8 @@ pub enum Prim {
     Ref(RefOp),
     /// Mutable string builder behind `java.lang.StringBuilder` (#324).
     Builder(BuilderOp),
+    /// Instances of registered host classes such as the Throwable family (#325).
+    HostObject(HostObjectOp),
     /// `(symbol x)` or `(symbol ns name)`: build a symbol.
     Symbol,
     /// `(keyword x)` or `(keyword ns name)`: build a keyword (issue #229).
@@ -611,6 +613,32 @@ impl BuilderOp {
         match self {
             BuilderOp::Append => 2,
             _ => 1,
+        }
+    }
+}
+
+/// Operations on instances of registered host classes without their own runtime
+/// type: the Throwable family and `java.lang.StackTraceElement` (#325).
+///
+/// Each is reachable only through its `__cljn-host-object*` primitive name, called
+/// by the compiled core, and maps to one entry of `runtime/98_host_objects.c`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HostObjectOp {
+    /// `__cljn-host-object`: a new instance of a class symbol with a vector of at
+    /// most four slot values.
+    New,
+    /// `__cljn-host-object-class`: the class symbol of an instance, or nil.
+    Class,
+    /// `__cljn-host-object-slot`: one slot of an instance, by index.
+    Slot,
+}
+
+impl HostObjectOp {
+    /// The fixed number of arguments the operation takes.
+    pub fn arity(self) -> usize {
+        match self {
+            HostObjectOp::Class => 1,
+            HostObjectOp::New | HostObjectOp::Slot => 2,
         }
     }
 }

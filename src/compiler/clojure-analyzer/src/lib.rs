@@ -25,6 +25,7 @@ pub use expand::expand_all;
 mod analysis;
 mod ast;
 mod binding;
+mod catch_clauses;
 mod comprehension;
 mod conditional;
 mod core_names;
@@ -43,8 +44,8 @@ mod reflection;
 mod top_level;
 
 pub use ast::{
-    Ast, BuilderOp, Callee, Dispatch, FnMethod, Function, MethodOptimization, Prim, Program,
-    QueryOp, RefOp, StringOp,
+    Ast, BuilderOp, Callee, Dispatch, FnMethod, Function, HostObjectOp, MethodOptimization, Prim,
+    Program, QueryOp, RefOp, StringOp,
 };
 pub use top_level::analyze;
 

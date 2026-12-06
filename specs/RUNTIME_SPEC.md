@@ -41,8 +41,7 @@ O runtime atual possui tags para:
 - tipos internos usados pelo runtime.
 
 Símbolos são necessários durante leitura/análise, mas não são objetos de primeira classe
-do runtime compilado atual. Metadata em valores compilados, atoms, delays e objetos de
-exceção com tipo/`ex-data` também permanecem futuros. Vars dinâmicas e `binding` já
+do runtime compilado atual. Metadata em valores compilados também permanece futura. Vars dinâmicas e `binding` já
 restauram os valores anteriores inclusive durante unwind. Valores lançados
 explicitamente são mantidos como roots enquanto atravessam handlers nativos.
 
@@ -204,15 +203,27 @@ somente ao redor de operações que podem alocar.
 
 `throw` e `try`/`catch`/`finally` já são capturáveis no caminho nativo. O unwind
 restaura shadow stack e estado do GC, suporta nesting e executa `finally` nos caminhos
-normal e capturado. O snapshot aceita uma única cláusula catch-all: o símbolo de classe
-é sintaticamente aceito, mas ainda não participa do dispatch.
+normal e capturado, and also when a `catch` clause throws (#325).
+
+Class-based `catch` follows the registered host-class hierarchy (ADR-0021 slice 3,
+#325): `Throwable` → `Exception` → `RuntimeException` →
+`IllegalArgumentException`/`IllegalStateException`/`ArithmeticException`/
+`clojure.lang.ExceptionInfo`. Several clauses are tried in order; when none matches,
+the value is rethrown after `finally`. Throwables are `T_HOST` objects
+(`runtime/98_host_objects.c`) holding their class symbol, message, cause and, for
+`ExceptionInfo`, data; `type` returns the class, `str` the JVM `toString`, and print a
+one-line `#error {:cause … :via […] :trace []}`. `getStackTrace` is empty because native
+frames are not reported. Values thrown directly (data maps, keywords) have no class:
+`catch Exception` and `catch Throwable` select them, narrower classes do not. A class
+name outside the registry (for example `cljn.io/IOException`) still catches every value.
 
 Erros de tipo, aridade, overflow, divisão por zero e índices inválidos continuam
-diagnósticos fatais e não são convertidos em valores capturáveis. Typed exception hierarchies and source stack traces remain planned.
-Compiled `ex-info` accepts a message and data value and returns a tagged map;
-`ex-message` extracts its message. `ex-data` extracts its data, returns other thrown
-maps as-is, and returns nil for non-map values. Native I/O errors use directly thrown
-maps rather than JVM `ExceptionInfo` objects.
+diagnósticos fatais e não são convertidos em valores capturáveis. Source stack traces
+remain planned. `ex-info` returns an `ExceptionInfo` (a nil data map throws
+`IllegalArgumentException`); `ex-message` and `ex-cause` read any throwable; `ex-data`
+returns an `ExceptionInfo`'s data, a directly thrown map as-is, and nil otherwise.
+Native I/O and host-member errors are directly thrown maps or `ExceptionInfo` values
+rather than exceptions of the JVM's specific classes.
 
 ## I/O e recursos externos
 
@@ -234,7 +245,7 @@ O modelo arquitetural preserva espaço para:
 - números de precisão arbitrária;
 - metadata;
 - lazy seqs;
-- exceções tipadas, `ex-data` e stack traces de fonte;
+- stack traces de fonte;
 - atoms, volatiles e delays;
 - namespaces e carregamento AOT multi-arquivo;
 - threads e um coletor apropriado a concorrência.

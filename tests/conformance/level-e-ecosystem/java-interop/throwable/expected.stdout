@@ -1,0 +1,22 @@
+outer inner
+true true
+java.lang.RuntimeException: outer | java.lang.Exception | java.lang.IllegalStateException: inner
+java.lang.IllegalStateException: inner
+java.lang.RuntimeException clojure.lang.ExceptionInfo
+[:iae bad]
+[:info boom {:k 1}]
+[:runtime state]
+[:exception plain]
+[:runtime div]
+[:escaped top]
+inner finally
+[:outer up]
+finally after rethrow
+[b a]
+wrapped {:stage :enter} true true
+root nil nil
+{:stage :enter}
+java.lang.IllegalArgumentException in Interceptor :demo - no route
+{:stage :enter, :exception-type :java.lang.IllegalArgumentException}
+io.pedestal.Foo invoke foo.clj 12
+io.pedestal.Foo.invoke(foo.clj:12)

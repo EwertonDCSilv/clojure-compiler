@@ -146,14 +146,28 @@ fn lower_dot_dot(args: &[SForm], span: Span) -> Result<SForm, Diagnostic> {
     })
 }
 
-/// Lowers a constructor call of `class` with `args`.
+/// `(quote <name>)` at `span`: the class name symbol of a family constructor.
+fn quoted_class(name: &str, span: Span) -> SForm {
+    let symbol = |n: &str| Spanned::new(Form::Symbol(Name::simple(n)), span);
+    Spanned::new(Form::List(vec![symbol("quote"), symbol(name)]), span)
+}
+
+/// Lowers a constructor call of `class` with `args`: to the class's own
+/// `__cljn-host-new-<Class>-<n>`, or for a constructor family to
+/// `__cljn-host-new-<family>-<n>` with the quoted class name first.
 fn lower_constructor(class: &str, args: &[SForm], span: Span) -> Result<SForm, Diagnostic> {
     let host = find_class(class).ok_or_else(|| unsupported_class(class, span))?;
     if !host.constructors.contains(&args.len()) {
         return Err(unsupported_member(&format!("{class}."), args.len(), span));
     }
-    let function = format!("__cljn-host-new-{}-{}", host.short_name(), args.len());
-    Ok(core_call(function, args.to_vec(), span))
+    let Some(family) = host.constructor_family else {
+        let function = format!("__cljn-host-new-{}-{}", host.short_name(), args.len());
+        return Ok(core_call(function, args.to_vec(), span));
+    };
+    let function = format!("__cljn-host-new-{family}-{}", args.len());
+    let mut call_args = vec![quoted_class(host.name, span)];
+    call_args.extend(args.iter().cloned());
+    Ok(core_call(function, call_args, span))
 }
 
 /// Lowers a static call `class/member` with `args`.

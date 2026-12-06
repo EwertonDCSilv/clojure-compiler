@@ -104,3 +104,62 @@ fn string_builder_errors_are_catchable_host_errors() {
          clojure.lang.Keyword java.lang.StringBuilder 2\n"
     );
 }
+
+/// Builds and runs `source`, returning its stdout and stderr; the build must
+/// succeed.
+fn run(name: &str, source: &str) -> (bool, String, String) {
+    let (dir, output) = build(name, source);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let run = Command::new(dir.join("app")).output().unwrap();
+    (
+        run.status.success(),
+        String::from_utf8(run.stdout).unwrap(),
+        String::from_utf8(run.stderr).unwrap(),
+    )
+}
+
+#[test]
+fn throwables_print_without_native_frames() {
+    let source = "(defn -main []\n  \
+                  (let [e (RuntimeException. \"outer\" (ex-info \"inner\" {:k 1}))]\n    \
+                  (println (.getStackTrace e) (count (.getStackTrace (Exception.))))\n    \
+                  (println e)\n    \
+                  (println (StackTraceElement. \"a.B\" \"m\" \"b.clj\" -1)\n             \
+                  (str (StackTraceElement. \"a.B\" \"m\" \"b.clj\" -1))\n             \
+                  (str (StackTraceElement. \"a.B\" \"m\" nil 3)))))\n(-main)\n";
+    let (ok, stdout, stderr) = run("throwable-print", source);
+    assert!(ok, "{stderr}");
+    assert_eq!(
+        stdout,
+        "[] 0\n\
+         #error {:cause inner, :data {:k 1}, :via [{:type java.lang.RuntimeException, :message outer} \
+         {:type clojure.lang.ExceptionInfo, :message inner, :data {:k 1}}], :trace []}\n\
+         [a.B m b.clj -1] a.B.m(b.clj) a.B.m(Unknown Source)\n"
+    );
+}
+
+#[test]
+fn native_exception_rules_hold_for_plain_values_and_unregistered_names() {
+    let source = "(defn -main []\n  \
+                  (println (try (throw {:kind :io}) (catch RuntimeException _ :runtime)\n                \
+                  (catch Exception e (ex-data e))))\n  \
+                  (println (try (throw :boom) (catch IllegalStateException _ :state) (catch E e e)))\n  \
+                  (println (try (ex-info \"m\" nil) (catch IllegalArgumentException e (.getMessage e))))\n  \
+                  (println (try (.getMessage \"s\") (catch Exception e (:member (ex-data e)))))\n  \
+                  (println (ex-message {:a 1}) (ex-cause :k) (ex-data (Exception. \"x\")))\n  \
+                  (throw (IllegalStateException. \"fatal\")))\n(-main)\n";
+    let (ok, stdout, stderr) = run("throwable-rules", source);
+    assert!(!ok, "an uncaught throwable must fail the process");
+    assert_eq!(
+        stdout,
+        "{:kind :io}\n:boom\nAdditional data must be non-nil.\ngetMessage\nnil nil nil\n"
+    );
+    assert!(
+        stderr.contains("exceção não capturada: #error {:cause fatal, :via [{:type java.lang.IllegalStateException"),
+        "{stderr}"
+    );
+}

@@ -87,6 +87,129 @@ static void write_string_builder(SB *b, const StrBuilder *x, int for_str) {
         sb_str(b, "\"]");
     }
 }
+/* Host object slots (#325), as assigned by the compiled core. */
+enum { THROWABLE_MESSAGE = 0, THROWABLE_CAUSE = 1, THROWABLE_DATA = 2 };
+enum { FRAME_CLASS = 0, FRAME_METHOD = 1, FRAME_FILE = 2, FRAME_LINE = 3 };
+/* Bound on the cause chain walked by print, against cycles. */
+enum { THROWABLE_CHAIN_MAX = 64 };
+
+/* Whether class name symbol `cls` is exactly `name`. Pure. */
+static int print_class_is(Value cls, const char *name) {
+    const Str *s = (const Str *)cls;
+    return s->len == strlen(name) && memcmp(s->data, name, s->len) == 0;
+}
+
+/* Render a java.lang.StackTraceElement (#325): `str` gives the JVM toString
+ * `class.method(file:line)` (`(file)` without a line, `(Unknown Source)` without a
+ * file); print gives Clojure's `[class method file line]`. Appends to `b` only. */
+static void write_stack_frame(SB *b, const HostObject *x, int for_str) {
+    Value file = x->slots[FRAME_FILE], line = x->slots[FRAME_LINE];
+    if (!for_str) {
+        sb_putc(b, '[');
+        write_val(b, x->slots[FRAME_CLASS], 0);
+        sb_putc(b, ' ');
+        write_val(b, x->slots[FRAME_METHOD], 0);
+        sb_putc(b, ' ');
+        write_val(b, file, 0);
+        sb_putc(b, ' ');
+        write_val(b, line, 0);
+        sb_putc(b, ']');
+        return;
+    }
+    write_val(b, x->slots[FRAME_CLASS], 1);
+    sb_putc(b, '.');
+    write_val(b, x->slots[FRAME_METHOD], 1);
+    if (file == NIL) {
+        sb_str(b, "(Unknown Source)");
+        return;
+    }
+    sb_putc(b, '(');
+    write_val(b, file, 1);
+    if (IS_FIX(line) && FIX(line) >= 0) {
+        sb_putc(b, ':');
+        write_val(b, line, 1);
+    }
+    sb_putc(b, ')');
+}
+
+/* The JVM toString of a throwable: its class, then ": message" when the message
+ * is non-nil; an ExceptionInfo adds " " and its data map. Appends to `b` only. */
+static void write_throwable_text(SB *b, const HostObject *x) {
+    write_val(b, x->cls, 1);
+    if (x->slots[THROWABLE_MESSAGE] != NIL) {
+        sb_str(b, ": ");
+        write_val(b, x->slots[THROWABLE_MESSAGE], 1);
+    }
+    if (print_class_is(x->cls, "clojure.lang.ExceptionInfo")) {
+        sb_putc(b, ' ');
+        write_val(b, x->slots[THROWABLE_DATA], 0);
+    }
+}
+
+/* One `{:type class :message m}` entry of a printed throwable's `:via`, with
+ * `:data` when present. Appends to `b` only. */
+static void write_throwable_via(SB *b, const HostObject *x) {
+    sb_str(b, "{:type ");
+    write_val(b, x->cls, 0);
+    sb_str(b, ", :message ");
+    write_val(b, x->slots[THROWABLE_MESSAGE], 0);
+    if (x->slots[THROWABLE_DATA] != NIL) {
+        sb_str(b, ", :data ");
+        write_val(b, x->slots[THROWABLE_DATA], 0);
+    }
+    sb_putc(b, '}');
+}
+
+/* The innermost cause of throwable `x`, following at most THROWABLE_CHAIN_MAX
+ * links (a guard against cycles). Pure. */
+static const HostObject *throwable_root(const HostObject *x) {
+    for (int i = 0; i < THROWABLE_CHAIN_MAX; i++) {
+        Value cause = x->slots[THROWABLE_CAUSE];
+        if (obj_type(cause) != T_HOST) {
+            break;
+        }
+        x = (const HostObject *)cause;
+    }
+    return x;
+}
+
+/* Print a throwable as one line `#error {:cause m :data d :via [...] :trace []}`:
+ * the root cause's message and data, then the cause chain outermost first (at
+ * most THROWABLE_CHAIN_MAX entries). `:trace` is empty because native frames are
+ * not reported; the JVM prints the same keys over several lines with frames.
+ * Appends to `b` only. */
+static void write_throwable(SB *b, const HostObject *x) {
+    const HostObject *root = throwable_root(x);
+    sb_str(b, "#error {:cause ");
+    write_val(b, root->slots[THROWABLE_MESSAGE], 0);
+    if (root->slots[THROWABLE_DATA] != NIL) {
+        sb_str(b, ", :data ");
+        write_val(b, root->slots[THROWABLE_DATA], 0);
+    }
+    sb_str(b, ", :via [");
+    for (int i = 0; i < THROWABLE_CHAIN_MAX; i++) {
+        write_throwable_via(b, x);
+        if (x == root) {
+            break;
+        }
+        sb_putc(b, ' ');
+        x = (const HostObject *)x->slots[THROWABLE_CAUSE];
+    }
+    sb_str(b, "], :trace []}");
+}
+
+/* Render host object `x` (#325) for str (`for_str`) or print. */
+static void write_host_object(SB *b, const HostObject *x, int for_str) {
+    if (print_class_is(x->cls, "java.lang.StackTraceElement")) {
+        write_stack_frame(b, x, for_str);
+        return;
+    }
+    if (for_str) {
+        write_throwable_text(b, x);
+        return;
+    }
+    write_throwable(b, x);
+}
 static void write_val(SB *b, Value v, int for_str) {
     if (IS_FIX(v)) { char t[32]; int n=snprintf(t,sizeof t,"%ld",(long)FIX(v)); sb_write(b,t,(size_t)n); return; }
     /* Characters emit their UTF-8 bytes; this runtime has no separate pr form. */
@@ -145,6 +268,7 @@ static void write_val(SB *b, Value v, int for_str) {
         }
         case T_FN: sb_str(b, "#<fn>"); return;
         case T_SBUILDER: write_string_builder(b, (StrBuilder *)v, for_str); return;
+        case T_HOST: write_host_object(b, (HostObject *)v, for_str); return;
         case T_RECORD: {
             Record *r = (Record *)v;
             sb_putc(b, '#');

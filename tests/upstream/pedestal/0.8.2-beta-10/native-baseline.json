@@ -39,7 +39,7 @@
     "ring.util.response": "external",
     "ring.util.time": "external"
   },
-  "compiler_sha256": "9978d9f9eda39b2097c6906b39e7f3e1eb6a2874d367c14ad5b2d97652228147",
+  "compiler_sha256": "9f32eee8991193e07fa30197740a949a53ae52d78176b84687ffc9eafc274a73",
   "inventory": {
     "async": {
       "clojure.core.async": 1,
@@ -52,10 +52,7 @@
       ".build": 4,
       ".currentThread": 2,
       ".end": 1,
-      ".getCause": 14,
-      ".getClassName": 14,
-      ".getName": 4,
-      ".getStackTrace": 14,
+      ".getName": 14,
       ".lastIndexOf": 14,
       ".makeCurrent": 1,
       ".recordException": 1,
@@ -78,17 +75,15 @@
       "Compiler/CHAR_MAP": 14,
       "Double": 4,
       "Float": 4,
-      "IllegalArgumentException.": 12,
       "LoggerFactory/getLogger": 2,
       "MDC/getMDCAdapter": 2,
       "Math/floorDiv": 21,
       "Object": 14,
-      "RuntimeException.": 5,
       "SpanKind/INTERNAL": 1,
-      "StackTraceElement.": 14,
       "StatusCode/OK": 1,
       "System/getProperty": 14,
       "System/getenv": 20,
+      "Thread/currentThread": 12,
       "Tracer": 2
     },
     "language": {
@@ -386,19 +381,7 @@
               "class": "host",
               "code": "E0140",
               "count": 2,
-              "subject": "IllegalArgumentException."
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
               "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "StackTraceElement."
             },
             {
               "class": "host",
@@ -414,21 +397,15 @@
             },
             {
               "class": "host",
-              "code": "E0141",
+              "code": "E0140",
               "count": 1,
-              "subject": ".getCause"
+              "subject": "Thread/currentThread"
             },
             {
               "class": "host",
               "code": "E0141",
               "count": 1,
-              "subject": ".getClassName"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 2,
-              "subject": ".getStackTrace"
+              "subject": ".getName"
             },
             {
               "class": "host",
@@ -943,19 +920,7 @@
               "class": "host",
               "code": "E0140",
               "count": 2,
-              "subject": "IllegalArgumentException."
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
               "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "StackTraceElement."
             },
             {
               "class": "host",
@@ -971,21 +936,15 @@
             },
             {
               "class": "host",
-              "code": "E0141",
+              "code": "E0140",
               "count": 1,
-              "subject": ".getCause"
+              "subject": "Thread/currentThread"
             },
             {
               "class": "host",
               "code": "E0141",
               "count": 1,
-              "subject": ".getClassName"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 2,
-              "subject": ".getStackTrace"
+              "subject": ".getName"
             },
             {
               "class": "host",
@@ -1129,19 +1088,7 @@
               "class": "host",
               "code": "E0140",
               "count": 2,
-              "subject": "IllegalArgumentException."
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
               "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "StackTraceElement."
             },
             {
               "class": "host",
@@ -1157,21 +1104,15 @@
             },
             {
               "class": "host",
-              "code": "E0141",
+              "code": "E0140",
               "count": 1,
-              "subject": ".getCause"
+              "subject": "Thread/currentThread"
             },
             {
               "class": "host",
               "code": "E0141",
               "count": 1,
-              "subject": ".getClassName"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 2,
-              "subject": ".getStackTrace"
+              "subject": ".getName"
             },
             {
               "class": "host",
@@ -1487,12 +1428,6 @@
             {
               "class": "host",
               "code": "E0140",
-              "count": 2,
-              "subject": "IllegalArgumentException."
-            },
-            {
-              "class": "host",
-              "code": "E0140",
               "count": 1,
               "subject": "LoggerFactory/getLogger"
             },
@@ -1511,12 +1446,6 @@
             {
               "class": "host",
               "code": "E0140",
-              "count": 1,
-              "subject": "StackTraceElement."
-            },
-            {
-              "class": "host",
-              "code": "E0140",
               "count": 2,
               "subject": "System/getProperty"
             },
@@ -1528,6 +1457,12 @@
             },
             {
               "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "Thread/currentThread"
+            },
+            {
+              "class": "host",
               "code": "E0141",
               "count": 1,
               "subject": ".currentThread"
@@ -1536,19 +1471,7 @@
               "class": "host",
               "code": "E0141",
               "count": 1,
-              "subject": ".getCause"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".getClassName"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 2,
-              "subject": ".getStackTrace"
+              "subject": ".getName"
             },
             {
               "class": "host",
@@ -1674,19 +1597,7 @@
               "class": "host",
               "code": "E0140",
               "count": 2,
-              "subject": "IllegalArgumentException."
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
               "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "StackTraceElement."
             },
             {
               "class": "host",
@@ -1702,21 +1613,15 @@
             },
             {
               "class": "host",
-              "code": "E0141",
+              "code": "E0140",
               "count": 1,
-              "subject": ".getCause"
+              "subject": "Thread/currentThread"
             },
             {
               "class": "host",
               "code": "E0141",
               "count": 1,
-              "subject": ".getClassName"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 2,
-              "subject": ".getStackTrace"
+              "subject": ".getName"
             },
             {
               "class": "host",
@@ -1812,25 +1717,7 @@
               "class": "host",
               "code": "E0140",
               "count": 2,
-              "subject": "IllegalArgumentException."
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
               "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "RuntimeException."
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "StackTraceElement."
             },
             {
               "class": "host",
@@ -1846,21 +1733,15 @@
             },
             {
               "class": "host",
-              "code": "E0141",
+              "code": "E0140",
               "count": 1,
-              "subject": ".getCause"
+              "subject": "Thread/currentThread"
             },
             {
               "class": "host",
               "code": "E0141",
               "count": 1,
-              "subject": ".getClassName"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 2,
-              "subject": ".getStackTrace"
+              "subject": ".getName"
             },
             {
               "class": "host",
@@ -1984,12 +1865,6 @@
             {
               "class": "host",
               "code": "E0140",
-              "count": 2,
-              "subject": "IllegalArgumentException."
-            },
-            {
-              "class": "host",
-              "code": "E0140",
               "count": 1,
               "subject": "LoggerFactory/getLogger"
             },
@@ -2008,12 +1883,6 @@
             {
               "class": "host",
               "code": "E0140",
-              "count": 1,
-              "subject": "StackTraceElement."
-            },
-            {
-              "class": "host",
-              "code": "E0140",
               "count": 2,
               "subject": "System/getProperty"
             },
@@ -2025,6 +1894,12 @@
             },
             {
               "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "Thread/currentThread"
+            },
+            {
+              "class": "host",
               "code": "E0141",
               "count": 1,
               "subject": ".currentThread"
@@ -2033,19 +1908,7 @@
               "class": "host",
               "code": "E0141",
               "count": 1,
-              "subject": ".getCause"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".getClassName"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 2,
-              "subject": ".getStackTrace"
+              "subject": ".getName"
             },
             {
               "class": "host",
@@ -2171,25 +2034,7 @@
               "class": "host",
               "code": "E0140",
               "count": 2,
-              "subject": "IllegalArgumentException."
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
               "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "RuntimeException."
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "StackTraceElement."
             },
             {
               "class": "host",
@@ -2205,6 +2050,12 @@
             },
             {
               "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "Thread/currentThread"
+            },
+            {
+              "class": "host",
               "code": "E0141",
               "count": 1,
               "subject": ".build"
@@ -2212,26 +2063,8 @@
             {
               "class": "host",
               "code": "E0141",
-              "count": 1,
-              "subject": ".getCause"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".getClassName"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".getName"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
               "count": 2,
-              "subject": ".getStackTrace"
+              "subject": ".getName"
             },
             {
               "class": "host",
@@ -2327,19 +2160,7 @@
               "class": "host",
               "code": "E0140",
               "count": 2,
-              "subject": "IllegalArgumentException."
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
               "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "StackTraceElement."
             },
             {
               "class": "host",
@@ -2355,21 +2176,15 @@
             },
             {
               "class": "host",
-              "code": "E0141",
+              "code": "E0140",
               "count": 1,
-              "subject": ".getCause"
+              "subject": "Thread/currentThread"
             },
             {
               "class": "host",
               "code": "E0141",
               "count": 1,
-              "subject": ".getClassName"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 2,
-              "subject": ".getStackTrace"
+              "subject": ".getName"
             },
             {
               "class": "host",
@@ -2477,12 +2292,6 @@
               "class": "host",
               "code": "E0140",
               "count": 1,
-              "subject": "StackTraceElement."
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
               "subject": "System/getProperty"
             },
             {
@@ -2495,19 +2304,7 @@
               "class": "host",
               "code": "E0141",
               "count": 1,
-              "subject": ".getCause"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".getClassName"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".getStackTrace"
+              "subject": ".getName"
             },
             {
               "class": "host",
@@ -2663,25 +2460,7 @@
               "class": "host",
               "code": "E0140",
               "count": 2,
-              "subject": "IllegalArgumentException."
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
               "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "RuntimeException."
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "StackTraceElement."
             },
             {
               "class": "host",
@@ -2697,6 +2476,12 @@
             },
             {
               "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "Thread/currentThread"
+            },
+            {
+              "class": "host",
               "code": "E0141",
               "count": 1,
               "subject": ".build"
@@ -2704,26 +2489,8 @@
             {
               "class": "host",
               "code": "E0141",
-              "count": 1,
-              "subject": ".getCause"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".getClassName"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".getName"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
               "count": 2,
-              "subject": ".getStackTrace"
+              "subject": ".getName"
             },
             {
               "class": "host",
@@ -2867,25 +2634,7 @@
               "class": "host",
               "code": "E0140",
               "count": 2,
-              "subject": "IllegalArgumentException."
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
               "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "RuntimeException."
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "StackTraceElement."
             },
             {
               "class": "host",
@@ -2898,6 +2647,12 @@
               "code": "E0140",
               "count": 1,
               "subject": "System/getenv"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "Thread/currentThread"
             },
             {
               "class": "host",
@@ -2914,26 +2669,8 @@
             {
               "class": "host",
               "code": "E0141",
-              "count": 1,
-              "subject": ".getCause"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".getClassName"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".getName"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
               "count": 2,
-              "subject": ".getStackTrace"
+              "subject": ".getName"
             },
             {
               "class": "host",
@@ -3131,25 +2868,7 @@
               "class": "host",
               "code": "E0140",
               "count": 2,
-              "subject": "IllegalArgumentException."
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
               "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "RuntimeException."
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "StackTraceElement."
             },
             {
               "class": "host",
@@ -3165,6 +2884,12 @@
             },
             {
               "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "Thread/currentThread"
+            },
+            {
+              "class": "host",
               "code": "E0141",
               "count": 1,
               "subject": ".build"
@@ -3172,26 +2897,8 @@
             {
               "class": "host",
               "code": "E0141",
-              "count": 1,
-              "subject": ".getCause"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".getClassName"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".getName"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
               "count": 2,
-              "subject": ".getStackTrace"
+              "subject": ".getName"
             },
             {
               "class": "host",
@@ -3341,12 +3048,6 @@
               "class": "host",
               "code": "E0140",
               "count": 1,
-              "subject": "StackTraceElement."
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
               "subject": "System/getProperty"
             },
             {
@@ -3359,19 +3060,7 @@
               "class": "host",
               "code": "E0141",
               "count": 1,
-              "subject": ".getCause"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".getClassName"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".getStackTrace"
+              "subject": ".getName"
             },
             {
               "class": "host",
@@ -3483,5 +3172,5 @@
     }
   ],
   "scope": "unchanged pinned sources built with the corpus as source root; no JAR loading or execution",
-  "source_commit": "8ee39c02f86834a46a400c51245b69f5ab5c62f1"
+  "source_commit": "27a5e48ea9e5dd39d58e84a54b9c9364a64ceabb"
 }

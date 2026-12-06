@@ -125,3 +125,23 @@ fn unregistered_classes_and_members_are_build_errors() {
         Err("E0141 membro do host não suportado: .. com 1 argumento(s)".into())
     );
 }
+
+#[test]
+fn throwable_constructors_pass_the_quoted_class_to_their_family() {
+    assert_eq!(
+        lowered("(IllegalArgumentException. \"bad\")"),
+        Ok("(clojure.core/__cljn-host-new-throwable-1 (quote java.lang.IllegalArgumentException) \"bad\")".into())
+    );
+    assert_eq!(
+        lowered("(new Exception)"),
+        Ok("(clojure.core/__cljn-host-new-throwable-0 (quote java.lang.Exception))".into())
+    );
+    assert_eq!(
+        lowered("(clojure.lang.ExceptionInfo. m d c)"),
+        Ok("(clojure.core/__cljn-host-new-ExceptionInfo-3 m d c)".into())
+    );
+    assert_eq!(
+        lowered("(ArithmeticException. m c)"),
+        Err("E0141 membro do host não suportado: ArithmeticException. com 2 argumento(s)".into())
+    );
+}

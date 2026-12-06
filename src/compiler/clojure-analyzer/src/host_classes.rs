@@ -20,6 +20,12 @@ pub(crate) struct HostClass {
     pub(crate) statics: &'static [(&'static str, usize)],
     /// Supported instance methods as `(name, argument count without the receiver)`.
     pub(crate) methods: &'static [(&'static str, usize)],
+    /// The registered superclass by fully qualified name, or `None` for a root.
+    pub(crate) superclass: Option<&'static str>,
+    /// Constructor family shared by several classes: `Some(family)` lowers
+    /// `(Class. args)` to `__cljn-host-new-<family>-<n>` with the class name
+    /// symbol as first argument; `None` gives each class its own functions.
+    pub(crate) constructor_family: Option<&'static str>,
 }
 
 impl HostClass {
@@ -50,6 +56,8 @@ const STRING: HostClass = HostClass {
         ("indexOf", 2),
         ("toString", 0),
     ],
+    superclass: None,
+    constructor_family: None,
 };
 
 /// `java.lang.StringBuilder`: a mutable native buffer with UTF-16 lengths and the
@@ -65,10 +73,90 @@ const STRING_BUILDER: HostClass = HostClass {
         ("toString", 0),
         ("capacity", 0),
     ],
+    superclass: None,
+    constructor_family: None,
+};
+
+/// A class of the Throwable family (#325): constructors `()`, `(message)` or
+/// `(cause)`, and `(message cause)`; the members are inherited from `Throwable`.
+const fn throwable_class(name: &'static str, superclass: &'static str) -> HostClass {
+    HostClass {
+        name,
+        constructors: &[0, 1, 2],
+        statics: &[],
+        methods: &[],
+        superclass: Some(superclass),
+        constructor_family: Some("throwable"),
+    }
+}
+
+/// `java.lang.Throwable`, the root of the exception hierarchy over native host
+/// objects holding a message, a cause and, for `ExceptionInfo`, data (#325).
+/// `getStackTrace` is empty: native frames are not reported.
+const THROWABLE: HostClass = HostClass {
+    name: "java.lang.Throwable",
+    constructors: &[0, 1, 2],
+    statics: &[],
+    methods: &[("getMessage", 0), ("getCause", 0), ("getStackTrace", 0)],
+    superclass: None,
+    constructor_family: Some("throwable"),
+};
+
+/// `java.lang.ArithmeticException`: only `()` and `(message)`, as on the JVM.
+const ARITHMETIC_EXCEPTION: HostClass = HostClass {
+    constructors: &[0, 1],
+    ..throwable_class(
+        "java.lang.ArithmeticException",
+        "java.lang.RuntimeException",
+    )
+};
+
+/// `clojure.lang.ExceptionInfo`, the class of `ex-info`: `(message data)` and
+/// `(message data cause)`, and `getData`.
+const EXCEPTION_INFO: HostClass = HostClass {
+    name: "clojure.lang.ExceptionInfo",
+    constructors: &[2, 3],
+    statics: &[],
+    methods: &[("getData", 0)],
+    superclass: Some("java.lang.RuntimeException"),
+    constructor_family: None,
+};
+
+/// `java.lang.StackTraceElement`: `(class method file line)` and its readers
+/// (#325); values are constructed by library code, never by native frames.
+const STACK_TRACE_ELEMENT: HostClass = HostClass {
+    name: "java.lang.StackTraceElement",
+    constructors: &[4],
+    statics: &[],
+    methods: &[
+        ("getClassName", 0),
+        ("getMethodName", 0),
+        ("getFileName", 0),
+        ("getLineNumber", 0),
+    ],
+    superclass: None,
+    constructor_family: None,
 };
 
 /// Every registered class.
-pub(crate) const REGISTRY: &[HostClass] = &[STRING, STRING_BUILDER];
+pub(crate) const REGISTRY: &[HostClass] = &[
+    STRING,
+    STRING_BUILDER,
+    THROWABLE,
+    throwable_class("java.lang.Exception", "java.lang.Throwable"),
+    throwable_class("java.lang.RuntimeException", "java.lang.Exception"),
+    throwable_class(
+        "java.lang.IllegalArgumentException",
+        "java.lang.RuntimeException",
+    ),
+    throwable_class(
+        "java.lang.IllegalStateException",
+        "java.lang.RuntimeException",
+    ),
+    ARITHMETIC_EXCEPTION,
+    EXCEPTION_INFO,
+    STACK_TRACE_ELEMENT,
+];
 
 /// The registered class named `name`, by fully qualified name or, for implicitly
 /// imported packages, by short name.
@@ -84,6 +172,29 @@ pub(crate) fn has_instance_method(method: &str, arity: usize) -> bool {
     REGISTRY
         .iter()
         .any(|class| class.methods.contains(&(method, arity)))
+}
+
+/// Whether registered class `class` is `ancestor` or inherits from it, both by
+/// fully qualified name.
+fn inherits_from(class: &HostClass, ancestor: &str) -> bool {
+    let mut current = Some(class);
+    while let Some(c) = current {
+        if c.name == ancestor {
+            return true;
+        }
+        current = c.superclass.and_then(find_class);
+    }
+    false
+}
+
+/// The fully qualified names of the registered classes that are `class` or
+/// inherit from it, in registry order: the classes a `catch` of `class` matches.
+pub(crate) fn subclasses_of(class: &HostClass) -> Vec<&'static str> {
+    REGISTRY
+        .iter()
+        .filter(|c| inherits_from(c, class.name))
+        .map(|c| c.name)
+        .collect()
 }
 
 /// The compiled-core function implementing a registered member: instance methods

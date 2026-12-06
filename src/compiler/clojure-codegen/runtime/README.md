@@ -26,6 +26,7 @@ The order is dependency-sensitive:
 | `90_print.c` | value rendering and string conversion |
 | `95_strings.c` | string search, replacement, ASCII case and trimming for `clojure.string` |
 | `97_string_builder.c` | mutable `java.lang.StringBuilder` buffers with UTF-16 lengths |
+| `98_host_objects.c` | instances of registered host classes: the Throwable family and `StackTraceElement` |
 | `100_exceptions.c` | native throw, catch and finally |
 | `110_multimethods.c` | multimethod registration and invocation |
 | `120_test_introspection.c` | GC observations used only by tests |

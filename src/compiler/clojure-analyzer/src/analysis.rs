@@ -4,6 +4,7 @@
 //! module rather than split further across private-field boundaries.
 
 use crate::ast::*;
+use crate::catch_clauses::{catch_handler, split_try};
 use crate::core_names::is_core;
 use crate::destructure;
 use crate::primitives::*;
@@ -648,69 +649,19 @@ impl<'a> Analyzer<'a> {
         })
     }
 
-    /// Lowers `try`, optional `catch`, and optional `finally` into thunks.
+    /// Lowers `try`, its `catch` clauses, and optional `finally` into thunks.
     ///
     /// Body, handler, and cleanup become capture-aware lambdas passed to
-    /// [`Prim::Try`]. Catch is catch-all in the current subset; the source class
-    /// form is accepted but has no runtime hierarchy semantics.
+    /// [`Prim::Try`]. The clauses become one handler that selects by host class
+    /// and rethrows when none matches (see [`catch_handler`]).
     pub(crate) fn analyze_try(&mut self, args: &[SForm], span: Span) -> Result<Ast, Diagnostic> {
-        let mut body: Vec<SForm> = Vec::new();
-        let mut catch: Option<(String, Vec<SForm>)> = None;
-        let mut finally: Option<Vec<SForm>> = None;
-        for f in args {
-            if let Form::List(items) = f.node.strip_meta() {
-                if let Some(Form::Symbol(s)) = items.first().map(|h| h.node.strip_meta()) {
-                    match s.name.as_str() {
-                        "catch" => {
-                            if catch.is_some() {
-                                return Err(unsupported(
-                                    "try: múltiplos catch não suportados",
-                                    span,
-                                ));
-                            }
-                            if items.len() < 3 {
-                                return Err(unsupported(
-                                    "catch requer classe, binding e corpo",
-                                    f.span,
-                                ));
-                            }
-                            let bind = match items[2].node.strip_meta() {
-                                Form::Symbol(b) => b.name.clone(),
-                                _ => {
-                                    return Err(unsupported(
-                                        "catch: binding deve ser um símbolo",
-                                        items[2].span,
-                                    ))
-                                }
-                            };
-                            catch = Some((bind, items[3..].to_vec()));
-                            continue;
-                        }
-                        "finally" => {
-                            if finally.is_some() {
-                                return Err(unsupported("try: múltiplos finally", span));
-                            }
-                            finally = Some(items[1..].to_vec());
-                            continue;
-                        }
-                        _ => {}
-                    }
-                }
-            }
-            if catch.is_some() || finally.is_some() {
-                return Err(unsupported(
-                    "try: expressão de corpo após catch/finally",
-                    f.span,
-                ));
-            }
-            body.push(f.clone());
-        }
-        let body_fn = self.make_lambda(vec![], body, span)?;
-        let catch_fn = match catch {
+        let parts = split_try(args, span)?;
+        let body_fn = self.make_lambda(vec![], parts.body, span)?;
+        let catch_fn = match catch_handler(&parts.catches, span) {
             Some((bind, forms)) => self.make_lambda(vec![bind], forms, span)?,
             None => Ast::Nil,
         };
-        let finally_fn = match finally {
+        let finally_fn = match parts.finally {
             Some(forms) => self.make_lambda(vec![], forms, span)?,
             None => Ast::Nil,
         };

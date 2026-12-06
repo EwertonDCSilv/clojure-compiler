@@ -478,7 +478,7 @@ b28b28de84f346940bb68777b6411affbbcb24fe36e26f7744313ff7de44428d  level-b-semant
 729e52863198b795bfb1439f015735b147e70b1246379b1a5a539d121f298530  level-b-semantics/exceptions/try-catch-value/case.toml
 33310a48c4c1f1b6f45fc14b595557bec8370913aaa0554dab5862308de3ea0b  level-b-semantics/exceptions/try-catch-value/expected.stdout
 c45cc555403b27641f75d71d2b2513483ce0b86a87e2f1471c077b227a1fb600  level-b-semantics/exceptions/try-catch-value/input.clj
-26cdcf0103c5dd970c9d4d1b7f8193e84b6986cb2a5c00e28dd7cdf73858eed8  level-b-semantics/exceptions/typed-multiple-catches/case.toml
+0a67bfd69b3587cd8e8164241a9e39a52427dac6586a63ca79ec27a3b7b26472  level-b-semantics/exceptions/typed-multiple-catches/case.toml
 6aa58a4b90a43c0ace2bac89417a69dcc1bbc6d63a31da882e99a7d0be68efac  level-b-semantics/exceptions/typed-multiple-catches/expected.stdout
 872e139a74972161a947f03a96f32d4ca17abd7f24104052102b53ce5eba36e4  level-b-semantics/exceptions/typed-multiple-catches/input.clj
 3029a0027ae748a2caf52734551526b6b637bba3138e02123879c8d19a34b6b5  level-b-semantics/functions/anonymous/case.toml
@@ -2039,7 +2039,7 @@ ee0d2c64e9b3039dfa72f9f94c604c73134cc09041b568db05a5ece06b284b58  level-c-stdlib
 3694a4a986b00719b3e1af43d02ddb2104d6d316f3b1f2d63a887553b6ffe07a  level-d-pure-libraries/errors/exception-api/case.toml
 3de6e31f3e038cfb9289196477fc2a31694d4ace9da197baffe8f5ab41c4a9b7  level-d-pure-libraries/errors/exception-api/expected.stdout
 e45337cc8402a5a7dd64eef4a63f8f5affefe7ee493223c7a93015a49768cc51  level-d-pure-libraries/errors/exception-api/input.clj
-924038af512ec4c7110795dbf6b10dd3993a89922f786a519b900eec2c6f7607  level-d-pure-libraries/errors/typed-exception-api/case.toml
+f0895eb7baba524b70a97761a01ae0610efaca4d1c4d62519905472ad593141b  level-d-pure-libraries/errors/typed-exception-api/case.toml
 6aa58a4b90a43c0ace2bac89417a69dcc1bbc6d63a31da882e99a7d0be68efac  level-d-pure-libraries/errors/typed-exception-api/expected.stdout
 2629d0fd210f11d68ebd06d563460dc498cb5bfd4f9f625bb47e9151c89258c8  level-d-pure-libraries/errors/typed-exception-api/input.clj
 e8cfc7167617b39f7b0fbdef04ac99ba38c5236c15c32e8b5158aca19ae2ced6  level-d-pure-libraries/external/exercism/annalyns-infiltration/case.toml
@@ -2182,6 +2182,9 @@ bcc0eaef3d2cabbfd62376213ad3a03a633d46f44598b0e840e6839e2521b75f  level-e-ecosys
 213320ccd482f0f24face765af88da0b3d5a194c95eaa5586d762be38988374f  level-e-ecosystem/java-interop/string-members/case.toml
 dc2094aa0f405d54ba4a6a9074895247768dbab90388ff82803ffd3cc1a33456  level-e-ecosystem/java-interop/string-members/expected.stdout
 456983bd5384eb3f7f17c9e02bdc73f119d7e532bf35679f6713942346c2f707  level-e-ecosystem/java-interop/string-members/input.clj
+74d1c3526a93788ac41de2f21fc641c6793d1c715bc474d09fc9fe32696a1145  level-e-ecosystem/java-interop/throwable/case.toml
+a415342ef697ea357d95dcea1297404dd4b375c22b7808a6beeb760f8a9cd93b  level-e-ecosystem/java-interop/throwable/expected.stdout
+63ae141f5c98ef3c27845aa867bacbaa5c734e762d71de09af9280dadd444e63  level-e-ecosystem/java-interop/throwable/input.clj
 f76802671c269a960b4f567a8254e9fee0e0e09862e2188ed2c51807e807143e  level-e-ecosystem/web-frameworks/pedestal/hello-world-api/case.toml
 3762f978132e13d8e49211fc23430f2ec1abc252234a90f130ec0fe9c01b495e  level-e-ecosystem/web-frameworks/pedestal/hello-world-api/deps.edn
 34114c042838ddc07644786cafa1a3415e41c0aae16373e5a949dde54be301cc  level-e-ecosystem/web-frameworks/pedestal/hello-world-api/expected-response.edn
