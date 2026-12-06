@@ -41,9 +41,9 @@ every error of every source from the full, untruncated diagnostic. Its limit: a
 source stopped by a missing external namespace is not analyzed further, so its
 hidden gaps appear only once that namespace exists.
 
-Current slice: #321 (`instance?` and `clojure.lang` type names, ADR-0021 slice 5)
-on `feature/321-instance-and-clojure-types`, stacked on #326, 2026-12-06; 682
-cases: 572 active, 31 expected failures, 79 pending. Remaining
+Current slice: #349 (`dotimes`, `while`, `long`, `identical?`, `repeat`) on
+`feature/349-dotimes-while-long`, stacked on #321, 2026-12-06; 683 cases: 573
+active, 31 expected failures, 79 pending. Remaining
 language gaps are fixed only when a step-5 slice needs them.
 
 Next slices, in order:
@@ -1027,6 +1027,25 @@ pinned native-source namespaces call (34 of them are absent natively):
   (14, language) and `Pattern` (14, host, waits for #264) became visible. The two
   `extend-protocol` gaps are multi-arity protocol methods in `io.pedestal.log`.
   `filterv` is missing too (`route.definition.table`).
+
+## dotimes, while, long, identical? and repeat (#349)
+
+- `clojure-analyzer/src/loops.rs` expands `dotimes` (limit evaluated once through
+  `long`) and `while` to `loop*`/`recur`; both return nil. `long` is the `int`
+  primitive; `identical?` is `QueryOp::Identical` over the new runtime entry
+  `cljn_identical` (equal immediates and keywords are identical, strings and
+  symbols by reference); `(repeat n x)` is an eager core list.
+- Red: five `função não resolvida` errors on a level-C case in the
+  `pretty-impl`, `ansi`, `format.exceptions` and `interceptor.chain` shapes (GC
+  stress, JVM-equal); unit tests for the expansions; a C unit test for identity.
+- Corpus audit: language subjects 5 → 2 (`dotimes` 21, `long` 20 and `while` 6
+  gone); `clj-commons.pretty-impl` builds. Remaining language gaps: `bean` (#365)
+  and multi-arity protocol methods (#364).
+- Step-5 exit blockers registered from the dependency graph of
+  `io.pedestal.interceptor.chain`: #363 (`filterv`, `peek`/`pop`,
+  `PersistentQueue`), #364, #365, #366 (`eval`, `var`, `Var`), #367 (slf4j
+  provider), #368/#369 (`core.async` single-threaded subset, ADR first) and the
+  regex slices #370–#372 of epic #264, besides #357, #358 and #360.
 
 ## Tasks to register before their implementation
 

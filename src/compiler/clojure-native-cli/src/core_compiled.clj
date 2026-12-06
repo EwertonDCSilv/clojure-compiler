@@ -131,6 +131,18 @@
     (list)
     (cons (first coll) (take (dec n) (rest coll)))))
 
+(defn repeat
+  "Eagerly returns a list of `n` copies of `x`; non-positive `n` returns an empty
+  list. Only the counted 2-arity exists natively: the infinite `(repeat x)` needs
+  lazy sequences."
+  [n x]
+  ;; loop/recur builds the list from its end without consuming the native stack.
+  (loop [i n
+         acc (list)]
+    (if (pos? i)
+      (recur (dec i) (cons x acc))
+      acc)))
+
 (defn drop
   "Traverses at most `n` items and returns the remaining collection.
 
