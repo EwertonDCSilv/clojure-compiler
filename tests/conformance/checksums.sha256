@@ -1812,6 +1812,9 @@ a574ca1364d925751c0d3b48f03b143206539cc3b3d865651c9a8a2d348c695b  level-c-stdlib
 fbc5d8f238f43ccf731554ce23dfe9427b225bdfba405fc2dba8d16577411a96  level-c-stdlib/clojure-core/reverse/case.toml
 012cc5fbf4a8e2efc6a1920fe2749895da632f169ade173fef46242f8454c0c6  level-c-stdlib/clojure-core/reverse/expected.stdout
 071f195e2d56b2b0645f54686127ddf058f54a4619888a33fd8b2490361ed3e2  level-c-stdlib/clojure-core/reverse/input.clj
+9d17c42fe17ba31a33a1d4e78bff6bc760a4d88789b678b19d07d0039ea0b0d1  level-c-stdlib/clojure-core/route-seq-functions/case.toml
+c561c711f32417fb64b9fc78df4d68a65d485713ee672e4e25593240671ed93f  level-c-stdlib/clojure-core/route-seq-functions/expected.stdout
+962dbf8bc7d75e18633206c7aceffd08f557eef93a8734b375ab9f74d7f2a6b1  level-c-stdlib/clojure-core/route-seq-functions/input.clj
 fd304328aa9128db82ac75184485306490c04454f9a166c21901903abbb528b7  level-c-stdlib/clojure-core/second-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/second-invalid-arity/expected.stderr
 31e308736bde9165815e20a49f82c63957e69e57c97ad52316657a522df8ece0  level-c-stdlib/clojure-core/second-invalid-arity/input.clj

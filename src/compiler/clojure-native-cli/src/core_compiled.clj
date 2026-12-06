@@ -270,6 +270,35 @@
       (recur (next s))
       (seq-of s))))
 
+(defn take-while
+  "Returns a seq of the leading items of `coll` for which `pred` is truthy.
+  Eager (the JVM's is lazy); nil or no match gives `()`. No transducer arity."
+  [pred coll]
+  (loop [s (seq coll)
+         acc []]
+    (if (and s (pred (first s)))
+      (recur (next s) (conj acc (first s)))
+      (seq-of acc))))
+
+(defn split-with
+  "Returns `[(take-while pred coll) (drop-while pred coll)]`. Eager (the JVM's
+  halves are lazy); each half is a seq, `()` when empty."
+  [pred coll]
+  [(take-while pred coll) (drop-while pred coll)])
+
+(defn interleave
+  "Returns a seq of the first item of each collection, then the second, and so
+  on, stopping at the shortest; `()` with no collections. Eager (the JVM's is
+  lazy)."
+  ([] (seq-of nil))
+  ([c1] (seq-of (seq c1)))
+  ([c1 c2 & colls]
+   (loop [ss (map seq (cons c1 (cons c2 colls)))
+          acc []]
+     (if (every? some? ss)
+       (recur (map next ss) (into acc (map first ss)))
+       (seq-of acc)))))
+
 (defn distinct
   "Returns a seq of the items of `coll` without duplicates, keeping first
   occurrences in order. Eager (the JVM's is lazy); no transducer arity."
@@ -285,6 +314,40 @@
   [x]
   (fn [& _] x))
 
+(defn- or-calls
+  "`(or (f a) (f b) ...)` over `items`: the first truthy value, else the last
+  value (nil without items). Short-circuits."
+  [f items]
+  (loop [s (seq items)
+         v nil]
+    (if s
+      (let [r (f (first s))]
+        (if r r (recur (next s) r)))
+      v)))
+
+(defn some-fn
+  "Returns a function that returns the first truthy value of a predicate of
+  `p`/`ps` applied to its arguments. Short-circuits. As on the JVM, the first
+  three arguments are tried predicate by predicate; with at most three
+  predicates the last falsey value is returned when nothing matches (nil with no
+  arguments or more than three), and further arguments are tried argument by
+  argument; with more predicates the result is then nil and further arguments
+  are tried predicate by predicate."
+  [p & ps]
+  (let [preds (cons p ps)
+        any-pred (fn [x] (some (fn [q] (q x)) preds))
+        any-arg (fn [args] (fn [q] (some q args)))]
+    (fn [& args]
+      (let [head (take 3 args)
+            tail (drop 3 args)
+            found (if (< (count preds) 4)
+                    (or-calls (fn [q] (or-calls q head)) preds)
+                    (some (any-arg head) preds))]
+        (cond
+          (or found (empty? tail)) found
+          (< (count preds) 4) (some any-pred tail)
+          :else (some (any-arg tail) preds))))))
+
 (defn every-pred
   "Returns a predicate that is true when every one of the given predicates is
   truthy for every argument, and true with no arguments. Short-circuits; the
@@ -292,6 +355,22 @@
   [p & ps]
   (let [preds (cons p ps)]
     (fn [& xs] (every? (fn [x] (every? (fn [q] (q x)) preds)) xs))))
+
+(defn number?
+  "Returns true when `x` is a number: natively an integer or a double, as there
+  are no ratios, bignums or boxed numeric classes."
+  [x]
+  (or (integer? x) (float? x)))
+
+(defn true?
+  "Returns true when `x` is the value true."
+  [x]
+  (identical? x true))
+
+(defn false?
+  "Returns true when `x` is the value false."
+  [x]
+  (identical? x false))
 
 (defn every?
   "Returns true when `pred` is truthy for every item in `coll`.
@@ -2098,6 +2177,19 @@
   Missing levels are created as maps, as `assoc-in` does."
   [m ks f & args]
   (assoc-in m ks (apply f (get-in m ks) args)))
+
+(defn merge-with
+  "Returns the maps merged left to right, combining the values of a key present
+  in several maps with `(f earlier later)`; nil when every map is nil or there
+  are none. Eager; a nil map is skipped."
+  [f & maps]
+  (when (some some? maps)
+    (reduce (fn [acc m]
+              (reduce (fn [merged [k v]]
+                        (assoc merged k (if (contains? merged k) (f (get merged k) v) v)))
+                      (or acc {})
+                      m))
+            maps)))
 
 (defn merge
   "Returns a map with the entries of each map in `maps`, later keys winning.

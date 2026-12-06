@@ -228,6 +228,13 @@ tags.
 
 ### Added
 
+- Compiled `clojure.core`: `merge-with`, `number?`, `true?`, `false?`,
+  `some-fn`, and eager `take-while`, `split-with` and `interleave` (#394), as
+  `io.pedestal.http.route` and its definition namespaces call them. `some-fn`
+  keeps the JVM's argument order and its falsey result for up to three
+  predicates and arguments. The 11 routing namespaces now stop at the next gap,
+  the one-argument infinite `repeat`.
+
 - `java.net.URLEncoder/encode` and `java.net.URLDecoder/decode` with UTF-8
   (#327), as `io.pedestal.http.route` encodes and decodes query parts: JDK
   unreserved characters, `+` for space, `%XX` of UTF-8 bytes, U+FFFD for
