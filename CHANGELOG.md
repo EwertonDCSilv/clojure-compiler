@@ -161,6 +161,11 @@ tags.
 
 ### Added
 
+- `conj` with no arguments (`[]`), one collection (returned unchanged) or several
+  items (#381), called directly and as a value through `apply`, `reduce` or a
+  local, as on the JVM; the two-argument call keeps its primitive. Fixture
+  `level-c-stdlib/clojure-core/conj-arities`.
+
 - Native slf4j provider (#367): `org.slf4j.LoggerFactory/getLogger`,
   `org.slf4j.Logger` (level checks and `trace`…`error` with a message and an
   optional Throwable), `org.slf4j.MDC/getMDCAdapter` and

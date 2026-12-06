@@ -1415,6 +1415,9 @@ d47d0f5f77837c3c315dcb3418a7e3b5e85d2aed939fc8d594230117ed29eeef  level-c-stdlib
 faf0a4c0c9d4f53d88d3d0bbe37e69f0fecdd6a690e67c25fb6bcbce3b8ae58f  level-c-stdlib/clojure-core/condp/case.toml
 0ddd873fc494919f31216b99b75bb89e7c05ad89991c5bb363e88a3987e7ac10  level-c-stdlib/clojure-core/condp/expected.stdout
 2a36cbe0fee23efd5922ff7bf12e7deac6e282d2ebc1d4d7b2245e9d970afeef  level-c-stdlib/clojure-core/condp/input.clj
+e0649fcc13ee7cf199776539c66b0cf72a6e3449c66467668fa965945357ba1d  level-c-stdlib/clojure-core/conj-arities/case.toml
+3f6ea48b013fc9b7f71ec12ef0099b5faa68c4bf615b2848229a5a3121a8d56e  level-c-stdlib/clojure-core/conj-arities/expected.stdout
+f418c6997b1bca1abfbea578ea9d64fa90ad9cc7a1c1874abf3d9a28a6924d1e  level-c-stdlib/clojure-core/conj-arities/input.clj
 2aaf692404b7f2be6474e0213e11686c39ef4a905348084c1c48962adacf0654  level-c-stdlib/clojure-core/cons-collection-tail/case.toml
 6b9bf9b34baea5f565ce51287154f2a9469f4b1b359c6818b99a299850545a00  level-c-stdlib/clojure-core/cons-collection-tail/expected.stdout
 debca800d7f2d975148be5f5d1fc29013cec990bae35f32e3849d4169f512ace  level-c-stdlib/clojure-core/cons-collection-tail/input.clj

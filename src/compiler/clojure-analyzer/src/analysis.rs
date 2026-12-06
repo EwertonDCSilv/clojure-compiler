@@ -418,6 +418,10 @@ impl<'a> Analyzer<'a> {
     ) -> Result<Ast, Diagnostic> {
         if ns.is_none() || is_core(ns) {
             if let Some(prim) = prim_of(name) {
+                if prim == Prim::Conj && args.len() != 2 {
+                    let form = crate::prim_values::conj_call_form(args, span);
+                    return self.analyze(&form, false);
+                }
                 check_prim_arity(prim, args.len(), span)?;
                 let a = self.analyze_seq(args)?;
                 return Ok(Ast::Call {

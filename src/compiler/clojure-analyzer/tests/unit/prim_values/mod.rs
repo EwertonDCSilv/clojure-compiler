@@ -13,6 +13,7 @@ fn every_variadic_source_reads_as_one_fn_form() {
         Prim::List,
         Prim::HashMap,
         Prim::HashSet,
+        Prim::Conj,
         Prim::Dissoc,
         Prim::Eq,
         Prim::Lt,
@@ -41,4 +42,19 @@ fn respan_moves_every_node_to_the_use_site() {
         panic!("list")
     };
     assert!(items.iter().all(|item| item.span == span));
+}
+
+#[test]
+fn conj_outside_arity_two_rewrites_to_binary_calls() {
+    let span = Span::point(0, 0);
+    let args = |source: &str| clojure_reader::read_all(0, source).expect("reader");
+    let text = |source: &str| conj_call_form(&args(source), span).node.to_string();
+    assert_eq!(text(""), "[]");
+    assert_eq!(text("coll"), "coll");
+    assert_eq!(text("c a"), "(clojure.core/conj c a)");
+    assert_eq!(
+        text("c a b"),
+        "(clojure.core/conj (clojure.core/conj c a) b)"
+    );
+    assert!(variadic_value_source(Prim::Conj).is_some_and(|s| s.contains("([] [])")));
 }
