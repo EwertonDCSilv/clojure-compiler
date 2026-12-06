@@ -582,7 +582,7 @@ static int test_infinite_repeat_is_its_own_rest(void) {
 
 /* Class hierarchy (#417): isa? over class names follows the generated parent
  * table transitively, every name descends from java.lang.Object, and the class
- * code separates array, hash and sorted maps. */
+ * code separates array, hash and sorted maps and names the byte streams. */
 static int test_class_hierarchy_isa_and_codes(void) {
     const char *array_map = "clojure.lang.PersistentArrayMap";
     CHECK(class_isa_text(array_map, strlen(array_map), "clojure.lang.APersistentMap", 27));
@@ -609,6 +609,15 @@ static int test_class_hierarchy_isa_and_codes(void) {
     cljn_gc_set(base + 2, ancestor);
     CHECK(cljn_class_isa(child, ancestor) == TRUEV && cljn_class_isa(ancestor, child) == FALSEV);
     CHECK(cljn_class_isa(MK_FIX(1), ancestor) == FALSEV);
+    /* java.io views (#413): byte streams report their classes. */
+    const char *pushback = "java.io.PushbackInputStream";
+    CHECK(class_isa_text(pushback, strlen(pushback), "java.io.InputStream", 19));
+    CHECK(class_isa_text(pushback, strlen(pushback), "java.lang.AutoCloseable", 23));
+    Value in = cljn_byte_input_stream(bytes_alloc(0));
+    cljn_gc_set(base + 1, in);
+    CHECK(cljn_class_code(in) == MK_FIX(CLASS_CODE_BYTES_INPUT));
+    CHECK(cljn_class_code(cljn_byte_output_stream()) == MK_FIX(CLASS_CODE_BYTES_OUTPUT));
+    CHECK(cljn_class_code(cljn_string_writer()) == cljn_type_key(cljn_string_writer()));
     cljn_gc_leave(base);
     return 0;
 }

@@ -232,6 +232,17 @@ tags.
 
 ### Added
 
+- `java.io` stream views over the native byte streams (#413):
+  - `ByteArrayOutputStream` (`.write`, `.toByteArray`) and `ByteArrayInputStream` (`.read`);
+  - `PushbackInputStream` (`.unread`);
+  - `InputStreamReader` (UTF-8, eager) and `PushbackReader`;
+  - `OutputStreamWriter`, which can be bound to `*out*`;
+  - `.flush`/`.close`;
+  - `java.io.IOException`/`EOFException` as Throwable classes.
+
+  `type` names `ByteArrayInputStream`/`ByteArrayOutputStream`, and `instance?`
+  follows `InputStream`/`OutputStream`, as `io.pedestal.service.impl` and
+  `io.pedestal.http.body-params` use them.
 - Multimethods with class dispatch values select the most specific superclass or
   interface of the dispatch value, as `isa?` does on the JVM (#417), so
   `io.pedestal.http.route.definition.terse` dispatches `(type constraint)` to

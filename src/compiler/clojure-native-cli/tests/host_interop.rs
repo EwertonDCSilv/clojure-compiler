@@ -297,3 +297,33 @@ fn unrelated_class_methods_make_dispatch_ambiguous() {
         ":counted {:kind :ambiguous-dispatch, :dispatch-value clojure.lang.PersistentArrayMap}\n"
     );
 }
+
+#[test]
+fn java_io_views_reject_other_charsets_and_a_second_unread() {
+    let source = "(ns app (:import (java.io ByteArrayInputStream ByteArrayOutputStream IOException\n\
+                  InputStreamReader OutputStreamWriter PushbackInputStream)))\n\
+                  (defn kind [f] (try (f) (catch IOException e (ex-message e))\n  \
+                  (catch Exception e (:kind (ex-data e)))))\n\
+                  (def in (PushbackInputStream. (ByteArrayInputStream. (.toByteArray (ByteArrayOutputStream.)))))\n\
+                  (println (kind #(InputStreamReader. in \"ISO-8859-1\"))\n  \
+                  (kind #(OutputStreamWriter. (ByteArrayOutputStream.) \"UTF-16\"))\n  \
+                  (kind #(do (.unread in 1) (.unread in 2)))\n  \
+                  (.read in) (.read in) (.close in) (kind #(.toByteArray in)))\n";
+    let (dir, output) = build("io_views", source);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let run = Command::new(dir.join("app")).output().unwrap();
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(run.stdout).unwrap(),
+        ":unsupported-host-call :unsupported-host-call Push back buffer is full 1 -1 nil \
+         :unsupported-host-call\n"
+    );
+}

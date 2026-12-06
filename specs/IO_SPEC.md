@@ -188,6 +188,42 @@ lifecycle; Java object representation, options and classloader lookup deliberate
 differ. Six active level-C cases and native CLI tests cover these boundaries,
 including GC stress, missing parents, NUL paths, truncation and unwind.
 
+## `java.io` stream views (#413)
+
+The host-class registry (ADR-0021) exposes `java.io` classes over the native byte
+streams of `cljn.io`, for code written against Java streams such as
+`io.pedestal.service.impl` and `io.pedestal.http.body-params`. The views add no
+stream state or ABI entry. `type` and `class` name the byte streams'
+classes, and `instance?` follows their JVM superclasses (`runtime/105_class_hierarchy.c`).
+
+- `ByteArrayOutputStream.` (0 or 1 arguments) is a native byte output stream.
+  The size is only validated, and a negative one throws IllegalArgumentException.
+  `.write` takes a byte array, an integer (written as `(mod b 256)`), a string or
+  a character (UTF-8), and `.toByteArray` returns the bytes written so far.
+- `ByteArrayInputStream.` over a byte array is a native byte input stream.
+  `.read` returns the next byte (0..255) or -1.
+- `PushbackInputStream.` wraps an input stream with a one-byte pushback buffer:
+  `.unread` pushes a byte back, and a second unread before a read throws
+  `java.io.IOException` `Push back buffer is full`.
+- `InputStreamReader.` (UTF-8 by default or as its charset) reads the rest of the
+  stream **eagerly** and returns a native string reader. Malformed UTF-8 becomes
+  U+FFFD.
+- `PushbackReader.` returns the native reader itself, which already pushes back
+  one character.
+- `OutputStreamWriter.` returns the byte output stream itself. Text written through
+  it, including `binding [*out* writer]`, is appended as UTF-8, and `.flush` has
+  nothing to flush. An integer `.write` through this view writes a byte, not a
+  character.
+- `.close` closes the native handle, or the stream under a `PushbackInputStream`.
+  `with-open` closes native handles directly. On a PushbackInputStream it leaves
+  the underlying stream open, while the JVM closes it.
+- `java.io.IOException` and `java.io.EOFException` are registered Throwable
+  classes, distinct from the native I/O error maps that `cljn.io/IOException`
+  catches.
+- Every charset other than UTF-8 throws `:unsupported-host-call`, and so does
+  every other receiver or argument. File streams and `java.nio` (#422) are not
+  views.
+
 ## API nativa `cljn.io`
 
 `cljn.io` substitui as partes portáveis de `clojure.java.io` sem expor classes Java.

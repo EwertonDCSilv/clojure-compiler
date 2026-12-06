@@ -39,7 +39,7 @@
     "ring.util.response": "external",
     "ring.util.time": "external"
   },
-  "compiler_sha256": "a6070d799a74ced13bfd37f94a15a1460b112f246d6c5cc88598343e1da9acf4",
+  "compiler_sha256": "ab125fbdfeba764875a1301b369e33b221d728509e2d4a963ccf51dceb3b98bd",
   "inventory": {
     "async": {},
     "external": {
@@ -63,7 +63,7 @@
       "AttributeKey/booleanKey": 6,
       "AttributeKey/longKey": 6,
       "AttributeKey/stringKey": 6,
-      "ByteArrayOutputStream.": 1,
+      "Channels/newChannel": 1,
       "Channels/newInputStream": 1,
       "Double": 6,
       "Float": 6,
@@ -1138,14 +1138,14 @@
         },
         {
           "code": "E0140",
-          "diagnostic": "error[E0140]: classe do host n\u00e3o suportada: ByteArrayOutputStream\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/service/impl.clj:24:23\n24 |   (with-open [bos     (ByteArrayOutputStream. (.capacity bb))\n                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Channels\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/service/impl.clj:31:3\n31 |   (Channels/newInputStream channel))\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: ByteArrayOutputStream\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/service/impl.clj:35:19\n35 |   (with-open [bos (ByteArrayOutputStream. 1000)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n",
+          "diagnostic": "error[E0140]: classe do host n\u00e3o suportada: Channels\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/service/impl.clj:25:23\n25 |               channel (Channels/newChannel bos)]\n                           ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Channels\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/service/impl.clj:31:3\n31 |   (Channels/newInputStream channel))\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n",
           "exit_code": 1,
           "gaps": [
             {
               "class": "host",
               "code": "E0140",
-              "count": 2,
-              "subject": "ByteArrayOutputStream."
+              "count": 1,
+              "subject": "Channels/newChannel"
             },
             {
               "class": "host",
@@ -1565,5 +1565,5 @@
     }
   ],
   "scope": "unchanged pinned sources built with the corpus as source root; no JAR loading or execution",
-  "source_commit": "7df789ce680f4cb19a4bf667c1cc2ff733f42314"
+  "source_commit": "93c73e7d214f8c3143dc920ee29cfdfbc27c121c"
 }

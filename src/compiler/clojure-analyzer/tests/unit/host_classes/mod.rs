@@ -41,7 +41,7 @@ fn instance_methods_are_matched_by_name_and_arity() {
 
 #[test]
 fn every_registered_member_has_a_compiled_core_function() {
-    for class in REGISTRY {
+    for class in registry() {
         for (method, arity) in class.methods {
             let definition = format!("(defn {}\n", member_function(method, *arity));
             assert!(CORE.contains(&definition), "missing {definition}");
@@ -218,13 +218,34 @@ fn pattern_registers_the_adr_0022_members_and_its_exception() {
 }
 
 #[test]
-fn writer_registers_only_write_and_needs_an_import() {
+fn writer_registers_write_flush_close_and_needs_an_import() {
     let writer = find_class("java.io.Writer").expect("registered");
-    assert_eq!(writer.methods, &[("write", 1)]);
+    assert_eq!(writer.methods, &[("write", 1), ("flush", 0), ("close", 0)]);
     assert!(writer.constructors.is_empty() && writer.statics.is_empty());
     assert!(
         find_class("Writer").is_none(),
         "java.io is not imported by default"
     );
     assert!(has_instance_method("write", 1));
+}
+
+#[test]
+fn java_io_views_extend_their_stream_roots() {
+    let pushback = find_class("java.io.PushbackInputStream").expect("registered");
+    assert_eq!(pushback.superclass, Some("java.io.InputStream"));
+    assert_eq!(
+        subclasses_of(find_class("java.io.InputStream").expect("registered")),
+        [
+            "java.io.InputStream",
+            "java.io.ByteArrayInputStream",
+            "java.io.PushbackInputStream"
+        ]
+    );
+    let eof = find_class("java.io.EOFException").expect("registered");
+    assert_eq!(eof.superclass, Some("java.io.IOException"));
+    assert!(
+        find_class("InputStream").is_none(),
+        "java.io needs an import"
+    );
+    assert!(has_instance_method("toByteArray", 0) && has_instance_method("unread", 1));
 }

@@ -185,6 +185,11 @@ types:
    and a run-time `instance?` compare class names through it, as `isa?` does.
 6. `java.io`/`java.nio` stream views over `cljn.io`; then URL encoding and, after
    a native regex engine, `Pattern` (#327).
+   *Implementation note (#413):* the `java.io` byte-stream views are registered in
+   `clojure-analyzer/src/host_classes/java_io.rs` and specified in IO_SPEC. They
+   are the native handles themselves, apart from the PushbackInputStream host
+   object. `InputStreamReader` decodes eagerly, and only UTF-8 is supported.
+   `java.nio` `ByteBuffer`/`Channels` follow in #422.
 
 On acceptance, slice 1 also rewrites the superseded specification rows.
 

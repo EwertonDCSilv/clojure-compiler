@@ -615,7 +615,7 @@
 (defn- builtin-type
   "Returns the JVM class name symbol for the built-in class code `k` of
   `__cljn-class-code`, or `java.lang.Object` for a type without one. Codes 1014
-  to 1016 match CLASS_CODE_* in runtime/105_class_hierarchy.c (#417)."
+  to 1018 match CLASS_CODE_* in runtime/105_class_hierarchy.c (#417, #413)."
   [k]
   (case k
     1000 'java.lang.Long
@@ -632,6 +632,8 @@
     1014 'clojure.lang.PersistentHashMap
     1015 'clojure.lang.PersistentTreeMap
     1016 'clojure.lang.PersistentTreeSet
+    1017 'java.io.ByteArrayInputStream
+    1018 'java.io.ByteArrayOutputStream
     'java.lang.Object))
 
 (defn type
@@ -912,14 +914,16 @@
 
 (defn- throwable-class?
   "Whether class name symbol `c` names a registered Throwable class. Keep in sync
-  with the Throwable family of clojure-analyzer/src/host_classes.rs."
+  with the Throwable family of clojure-analyzer/src/host_classes.rs and
+  host_classes/java_io.rs."
   [c]
   (contains? '#{java.lang.Throwable java.lang.Exception java.lang.RuntimeException
                 java.lang.IllegalArgumentException java.lang.IllegalStateException
                 java.lang.ArithmeticException clojure.lang.ExceptionInfo
                 java.lang.NumberFormatException java.lang.ReflectiveOperationException
                 java.lang.ClassNotFoundException java.util.regex.PatternSyntaxException
-                java.lang.IndexOutOfBoundsException}
+                java.lang.IndexOutOfBoundsException java.io.IOException
+                java.io.EOFException}
              c))
 
 (defn- throwable?
@@ -1987,18 +1991,179 @@
     (get r k)
     (host-unsupported (name k) r)))
 
+;; Native stream primitives behind the java.io views (#413).
+(declare bget byte-input? byte-input-stream byte-output? byte-output-stream close
+         closeable? flush-writer output-bytes read-bytes reader? string-reader
+         write-bytes!)
+
+(defn- output-stream-write!
+  "Writes `x` to native byte output stream `out` (#413): byte array `x` as is, an
+  integer as the byte `(mod x 256)` as java.io.OutputStream.write(int) does, and
+  a string or character as its UTF-8 bytes, for the OutputStreamWriter view.
+  Returns nil; other arguments throw `:unsupported-host-call`."
+  [out x]
+  (cond
+    (bytes? x) (write-bytes! out x)
+    (integer? x) (write-bytes! out (bytes-of-vec [(mod x 256)]))
+    (string? x) (write-to out x)
+    (char? x) (write-to out (str x))
+    :else (host-unsupported "write" x)))
+
 (defn __cljn-host-write-1
   "`(.write writer x)` on a java.io.Writer: writes string `x`, or the character
-  `x` given as a character or an integer code; returns nil. Another receiver or
-  argument throws `ex-info` with `{:kind :unsupported-host-call}`, where the JVM
-  throws IllegalArgumentException."
+  `x` given as a character or an integer code; returns nil. On a
+  ByteArrayOutputStream, or an OutputStreamWriter over one, see
+  `output-stream-write!` (#413): an integer is a byte there, even through the
+  writer view. Another receiver or argument throws `ex-info` with `{:kind
+  :unsupported-host-call}`, where the JVM throws IllegalArgumentException."
   [w x]
   (cond
+    (byte-output? w) (output-stream-write! w x)
     (not (writer? w)) (host-unsupported "write" w)
     (string? x) (write-to w x)
     (char? x) (write-to w (str x))
     (integer? x) (write-to w (str (char x)))
     :else (host-unsupported "write" x)))
+
+;; java.io stream views (#413) over the native byte streams; the registry is
+;; clojure-analyzer/src/host_classes/java_io.rs. A PushbackInputStream is a host
+;; object with slots [underlying-stream pushed-back-bytes].
+
+(defn- pushback-input?
+  "Whether `x` is a java.io.PushbackInputStream host object."
+  [x]
+  (= 'java.io.PushbackInputStream (__cljn-host-object-class x)))
+
+(defn- input-stream?
+  "Whether `x` is a java.io.InputStream view: a native byte input stream or a
+  PushbackInputStream."
+  [x]
+  (or (byte-input? x) (pushback-input? x)))
+
+(defn- read-byte!
+  "The next byte (0..255) of input stream `in`, or -1 at its end; pushed-back
+  bytes come first."
+  [in]
+  (if (pushback-input? in)
+    (let [pushed (__cljn-host-object-slot in 1)]
+      (if (seq pushed)
+        (do (__cljn-host-object-set! in 1 (rest pushed)) (first pushed))
+        (read-byte! (__cljn-host-object-slot in 0))))
+    (let [b (read-bytes in 1)]
+      (if (zero? (count b)) -1 (bget b 0)))))
+
+(defn- remaining-bytes!
+  "A vector of the bytes (0..255) left in input stream `in`, consuming them."
+  [in]
+  (if (pushback-input? in)
+    (let [pushed (__cljn-host-object-slot in 1)]
+      (__cljn-host-object-set! in 1 nil)
+      (into (vec pushed) (remaining-bytes! (__cljn-host-object-slot in 0))))
+    (bytes->vec (read-bytes in 2147483647))))
+
+(defn __cljn-host-new-ByteArrayInputStream-1
+  "`(ByteArrayInputStream. b)`: a native byte input stream over byte array `b`.
+  Another argument throws `:unsupported-host-call`."
+  [b]
+  (if (bytes? b) (byte-input-stream b) (host-unsupported "ByteArrayInputStream." b)))
+
+(defn __cljn-host-new-ByteArrayOutputStream-0
+  "`(ByteArrayOutputStream.)`: a new native byte output stream."
+  []
+  (byte-output-stream))
+
+(defn __cljn-host-new-ByteArrayOutputStream-1
+  "`(ByteArrayOutputStream. size)`: a new native byte output stream; `size` is
+  only validated. A negative size throws IllegalArgumentException, as on the
+  JVM, and a non-integer `:unsupported-host-call`."
+  [size]
+  (cond
+    (not (int? size)) (host-unsupported "ByteArrayOutputStream." size)
+    (neg? size) (throw (host-throwable 'java.lang.IllegalArgumentException
+                                       (str "Negative initial size: " size) nil nil))
+    :else (byte-output-stream)))
+
+(defn __cljn-host-toByteArray-0
+  "`(.toByteArray out)`: the bytes written so far to byte output stream `out`."
+  [out]
+  (if (byte-output? out) (output-bytes out) (host-unsupported "toByteArray" out)))
+
+(defn __cljn-host-new-PushbackInputStream-1
+  "`(PushbackInputStream. in)`: a stream reading input stream `in` that can push
+  one byte back."
+  [in]
+  (if (input-stream? in)
+    (__cljn-host-object 'java.io.PushbackInputStream [in nil])
+    (host-unsupported "PushbackInputStream." in)))
+
+(defn __cljn-host-read-0
+  "`(.read in)`: the next byte (0..255) of input stream `in`, or -1 at its end.
+  Other receivers throw `:unsupported-host-call`."
+  [in]
+  (if (input-stream? in) (read-byte! in) (host-unsupported "read" in)))
+
+(defn __cljn-host-unread-1
+  "`(.unread in b)`: pushes byte `(mod b 256)` back into PushbackInputStream `in`.
+  Its buffer holds one byte, as by default on the JVM: a second unread before a
+  read throws java.io.IOException `Push back buffer is full`."
+  [in b]
+  (cond
+    (not (and (pushback-input? in) (int? b))) (host-unsupported "unread" in)
+    (seq (__cljn-host-object-slot in 1))
+    (throw (host-throwable 'java.io.IOException "Push back buffer is full" nil nil))
+    :else (__cljn-host-object-set! in 1 (list (mod b 256)))))
+
+(defn __cljn-host-close-0
+  "`(.close x)`: closes a native stream or writer, or the stream under a
+  PushbackInputStream; returns nil. Other receivers throw
+  `:unsupported-host-call`."
+  [x]
+  (cond
+    (pushback-input? x) (__cljn-host-close-0 (__cljn-host-object-slot x 0))
+    (closeable? x) (close x)
+    :else (host-unsupported "close" x)))
+
+(defn __cljn-host-flush-0
+  "`(.flush w)`: flushes writer or output stream `w`; returns nil."
+  [w]
+  (if (writer? w) (flush-writer w) (host-unsupported "flush" w)))
+
+(defn __cljn-host-new-InputStreamReader-2
+  "`(InputStreamReader. in charset)`: a reader over the rest of input stream `in`
+  decoded as UTF-8, malformed input replaced by U+FFFD as on the JVM. The bytes
+  are read eagerly into a native string reader. Charsets other than UTF-8
+  throw `:unsupported-host-call`."
+  [in charset]
+  (url-utf-8! "InputStreamReader." charset)
+  (if (input-stream? in)
+    (string-reader (utf8-decode-replacing (remaining-bytes! in)))
+    (host-unsupported "InputStreamReader." in)))
+
+(defn __cljn-host-new-InputStreamReader-1
+  "`(InputStreamReader. in)`: see `__cljn-host-new-InputStreamReader-2`; the
+  default charset is UTF-8, as on JDK 18 and later."
+  [in]
+  (__cljn-host-new-InputStreamReader-2 in "UTF-8"))
+
+(defn __cljn-host-new-PushbackReader-1
+  "`(PushbackReader. r)`: native reader `r` itself, which already supports
+  pushing one character back."
+  [r]
+  (if (reader? r) r (host-unsupported "PushbackReader." r)))
+
+(defn __cljn-host-new-OutputStreamWriter-2
+  "`(OutputStreamWriter. out charset)`: byte output stream `out` itself, whose
+  text writes (`*out*` bindings, `.write`) append UTF-8, so the writer has no
+  buffer of its own. Charsets other than UTF-8 throw `:unsupported-host-call`."
+  [out charset]
+  (url-utf-8! "OutputStreamWriter." charset)
+  (if (byte-output? out) out (host-unsupported "OutputStreamWriter." out)))
+
+(defn __cljn-host-new-OutputStreamWriter-1
+  "`(OutputStreamWriter. out)`: see `__cljn-host-new-OutputStreamWriter-2`, in
+  UTF-8."
+  [out]
+  (__cljn-host-new-OutputStreamWriter-2 out "UTF-8"))
 
 (defn boolean
   "Returns true when `x` is truthy and false for nil and false."

@@ -1,0 +1,8 @@
+[111 108 195 161 32 123 58 97 32 49 125]
+2 [65 44]
+nil nil
+true {:id 7, :tags #{"ü"}}
+:none
+(true true false) (true true false)
+[true "fim"]
+"Negative initial size: -1"
