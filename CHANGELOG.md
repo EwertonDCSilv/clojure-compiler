@@ -164,7 +164,8 @@ tags.
   and it prints as an `#object`. `peek`/`pop` follow vectors at the back and lists
   at the front, throwing IllegalStateException for an empty vector or list. `pop`
   copies in linear time and queues have no `=`. Fixture
-  `level-c-stdlib/clojure-core/queue-peek-pop-filterv`.
+  `level-c-stdlib/clojure-core/queue-peek-pop-filterv`; the Exercism
+  `bird-watcher` case, which needed `peek`, is promoted from xfail to active.
 
 - Protocol methods with several arities (#364): `defprotocol` signatures such as
   `(-info [t body] [t body throwable])`, and implementations per arity in

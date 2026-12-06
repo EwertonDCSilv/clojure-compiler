@@ -2057,7 +2057,7 @@ f0895eb7baba524b70a97761a01ae0610efaca4d1c4d62519905472ad593141b  level-d-pure-l
 e8cfc7167617b39f7b0fbdef04ac99ba38c5236c15c32e8b5158aca19ae2ced6  level-d-pure-libraries/external/exercism/annalyns-infiltration/case.toml
 a8c8704687490f20e1992b9d6a9578237617ebd0894ee14f5682acea27e3845a  level-d-pure-libraries/external/exercism/annalyns-infiltration/expected.stdout
 1feab8f9e560a56a8b8b66e742ea2865734e553601a5bd0d87674da38f302790  level-d-pure-libraries/external/exercism/annalyns-infiltration/input.clj
-f9d20cb79c5c2995da60e880d7b0848900b00124ee727bfbf1112be9f5553ba9  level-d-pure-libraries/external/exercism/bird-watcher/case.toml
+68d894f10b507d6a2cd21f743941e70c6eb44768022e473c89423230c4005ade  level-d-pure-libraries/external/exercism/bird-watcher/case.toml
 ba46564d3a1c2c2dcb40a0638a6c048dee2ed57ba79384ae0fbb5014ca2bac75  level-d-pure-libraries/external/exercism/bird-watcher/expected.stdout
 1b7559bba2e2eb4ceba7e4419d23a532198d3b6f7e2b1fef8be8d4e49196ec56  level-d-pure-libraries/external/exercism/bird-watcher/input.clj
 a85c5627f178a208555c735cf63d384b94200d84f598c51dffb52735c7a8917e  level-d-pure-libraries/external/exercism/card-games/case.toml
