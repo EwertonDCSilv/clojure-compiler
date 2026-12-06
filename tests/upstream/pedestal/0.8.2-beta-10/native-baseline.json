@@ -39,7 +39,7 @@
     "ring.util.response": "external",
     "ring.util.time": "external"
   },
-  "compiler_sha256": "be6a152502a58b7f2853dc159607f214c11039cb6c87e667dfe53bde4b59e0a4",
+  "compiler_sha256": "d6471eedcbd111ba20f425e0ecb086092a58cafaf3ff8a0ee7a5db4fd02adc6c",
   "inventory": {
     "async": {
       "clojure.core.async": 1,
@@ -50,7 +50,6 @@
     },
     "host": {
       ".build": 4,
-      ".currentThread": 2,
       ".end": 1,
       ".makeCurrent": 1,
       ".recordException": 1,
@@ -70,10 +69,6 @@
       "Channels/newInputStream": 1,
       "Double": 4,
       "Float": 4,
-      "Logger": 2,
-      "LoggerFactory/getLogger": 2,
-      "MDC/getMDCAdapter": 2,
-      "MDCAdapter": 2,
       "Pattern": 14,
       "SpanKind/INTERNAL": 1,
       "StatusCode/OK": 1,
@@ -1017,18 +1012,6 @@
           "exit_code": 1,
           "gaps": [
             {
-              "class": "host",
-              "code": "E0100",
-              "count": 6,
-              "subject": "Logger"
-            },
-            {
-              "class": "host",
-              "code": "E0100",
-              "count": 5,
-              "subject": "MDCAdapter"
-            },
-            {
               "class": "regex",
               "code": "E0100",
               "count": 4,
@@ -1050,25 +1033,7 @@
               "class": "host",
               "code": "E0140",
               "count": 1,
-              "subject": "LoggerFactory/getLogger"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "MDC/getMDCAdapter"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
               "subject": "Pattern"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".currentThread"
             }
           ],
           "phase": "build",
@@ -1244,18 +1209,6 @@
           "exit_code": 1,
           "gaps": [
             {
-              "class": "host",
-              "code": "E0100",
-              "count": 6,
-              "subject": "Logger"
-            },
-            {
-              "class": "host",
-              "code": "E0100",
-              "count": 5,
-              "subject": "MDCAdapter"
-            },
-            {
               "class": "regex",
               "code": "E0100",
               "count": 4,
@@ -1277,25 +1230,7 @@
               "class": "host",
               "code": "E0140",
               "count": 1,
-              "subject": "LoggerFactory/getLogger"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "MDC/getMDCAdapter"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
               "subject": "Pattern"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".currentThread"
             }
           ],
           "phase": "build",
@@ -2012,5 +1947,5 @@
     }
   ],
   "scope": "unchanged pinned sources built with the corpus as source root; no JAR loading or execution",
-  "source_commit": "0f626e9d6b336dc1d7ca4f2e1228854b1fb66b11"
+  "source_commit": "217b0f0744659f2a35a7ba849e8efebd8438e5ea"
 }

@@ -14,6 +14,9 @@ tags.
   #363–#366: the language gap inventory is empty and the interceptor namespaces
   now stop only at `clojure.core.async` and regex; register #379–#381.
 
+- Update the pinned Pedestal native audit baseline and roadmap after #367: the
+  slf4j names and `.currentThread` left the host inventory (29 → 24 subjects).
+
 - Refresh the documented current capabilities (issue #331): the README in English
   and Portuguese, `docs/overview.md` and the project page in its six languages now
   describe user macros, destructuring, `:refer`/`:use` namespaces, multimethods with
