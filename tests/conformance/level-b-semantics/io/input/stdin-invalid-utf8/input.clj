@@ -3,5 +3,5 @@
   (println
     (try
       (do (read-line) :unexpected)
-      (catch E error (get error :kind)))))
+      (catch Throwable error (get error :kind)))))
 (-main)

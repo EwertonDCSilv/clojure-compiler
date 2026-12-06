@@ -416,10 +416,10 @@ part of the published tree.
 - User-defined macros, lazy/infinite sequences, dynamic namespace loading, and general
   dependency resolution are not available on the native path. Static local multi-file
   source loading is supported.
-- Compiled `ex-info`, `ex-data` and `ex-message` use native tagged maps rather
-  than JVM exception objects. Exception catches are currently catch-all: typed catch hierarchies, multiple catch
-  clauses, and conversion of general fatal runtime faults into catchable values
-  remain incomplete.
+- `catch` selects by the registered Throwable hierarchy (ADR-0021); a class
+  outside the registry is the build error E0140, and `cljn.io/IOException`
+  catches the native I/O error maps (#357). Conversion of general fatal runtime
+  faults into catchable values remains incomplete.
 - Multimethod dispatch requires an explicit function and supports equality plus
   `:default`; hierarchy dispatch through `derive`/`isa?` is not implemented.
 - The native runtime includes standard and memory streams, text and binary files,

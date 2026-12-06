@@ -241,7 +241,10 @@ reduzir corridas entre validação e uso; a API não promete atomicidade para á
 
 ## Erros
 
-Falhas de I/O lançam `cljn.io/IOException`. `ex-data` contém:
+Falhas de I/O lançam `cljn.io/IOException`. Natively, that name is an explicit
+`catch` mapping rather than a class (#357): the runtime and `cljn.io` throw the
+error map directly, so `(catch cljn.io/IOException e ...)` selects exactly the
+values thrown without a host class. `ex-data` contém:
 
 ```clojure
 {:kind      :not-found

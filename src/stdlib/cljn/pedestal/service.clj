@@ -31,7 +31,7 @@
         (if (nil? request)
           :stopped
           (do (http-server-respond srv (dispatch running request)) :served)))
-      (catch E e
+      (catch Throwable e
         (http-server-respond srv {:status 400 :headers {} :body nil})
         :served))))
 

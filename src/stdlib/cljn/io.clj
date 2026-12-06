@@ -17,7 +17,7 @@
 (defn- guard
   "Runs thunk `f`, translating any native failure into `:invalid-input`."
   [f]
-  (try (f) (catch IOException _error (fail))))
+  (try (f) (catch Throwable _error (fail))))
 
 (defn- a-byte?
   "True when `x` is an integer in the inclusive 0..255 byte range."

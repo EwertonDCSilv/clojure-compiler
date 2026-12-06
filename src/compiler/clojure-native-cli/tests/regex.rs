@@ -134,15 +134,12 @@ fn a_runtime_pattern_outside_the_dialect_throws_pattern_syntax_exception() {
 }
 
 #[test]
-fn replacement_errors_without_a_jvm_class_are_explicit() {
+fn replacement_errors_have_the_jvm_class_or_an_explicit_kind() {
     let stdout = run(
         "replacement-errors",
         "(ns app.main (:require [clojure.string :as str]))\n\
-         (println (try (str/replace \"a\" #\"a\" \"$2\") (catch Exception e (ex-data e))))\n\
+         (println (try (str/replace \"a\" #\"a\" \"$2\") (catch IndexOutOfBoundsException e (.getMessage e))))\n\
          (println (try (str/replace \"a\" #\"a\" (fn [_] 1)) (catch Exception e (:kind (ex-data e)))))\n",
     );
-    assert_eq!(
-        stdout,
-        "{:kind :index-out-of-bounds}\n:unsupported-host-call\n"
-    );
+    assert_eq!(stdout, "No group 2\n:unsupported-host-call\n");
 }

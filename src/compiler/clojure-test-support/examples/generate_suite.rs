@@ -761,13 +761,20 @@ fn io_api_case(api: IoApi, scenario: &'static str, expression: &'static str) -> 
         _ => expression,
     };
     let observes_result = observed_expression != expression;
+    // A user ex-info is not a native I/O error map, so `cljn.io/IOException`
+    // would not select it (#357).
+    let catch_class = if expression.contains("(ex-info ") {
+        "Exception"
+    } else {
+        "cljn.io/IOException"
+    };
     let body = if scenario == "error" {
         leak(format!(
             "(ns io.{namespace_slug}.{function_slug}.{scenario})\n\
              (defn -main []\n\
                (try\n\
                  (do {expression} (println :unexpected))\n\
-                 (catch cljn.io/IOException error\n\
+                 (catch {catch_class} error\n\
                    (println (:kind (ex-data error))))))\n\
              (-main)\n"
         ))
@@ -2010,7 +2017,7 @@ fn level_b_io_followups_cases() -> Vec<Fixture> {
                 "Strict UTF-8 input must raise a categorized native I/O exception.",
                 "specs/IO_SPEC.md#encoding-and-line-rules",
                 None,
-                "(ns b.io.invalid-utf8)\n(defn -main []\n  (println\n    (try\n      (do (read-line) :unexpected)\n      (catch E error (get error :kind)))))\n(-main)\n",
+                "(ns b.io.invalid-utf8)\n(defn -main []\n  (println\n    (try\n      (do (read-line) :unexpected)\n      (catch Throwable error (get error :kind)))))\n(-main)\n",
                 Expected::Stdout(":invalid-input\n"),
             ),
             INVALID_UTF8_FILE,

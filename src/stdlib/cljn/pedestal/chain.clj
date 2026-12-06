@@ -22,7 +22,7 @@
           f (get ic :enter)]
       (if (nil? f)
         (recur ctx interceptors (inc i) n (cons ic stack))
-        (let [r (try {:ctx (f ctx)} (catch E e {:err e}))]
+        (let [r (try {:ctx (f ctx)} (catch Throwable e {:err e}))]
           (if (get r :err)
             ;; O interceptor que lançou NÃO entra na pilha; seu próprio :error não
             ;; trata o próprio :enter (semântica do Pedestal).
@@ -43,13 +43,13 @@
         (let [h (get ic :leave)
               nctx (if (nil? h)
                      ctx
-                     (try (h ctx) (catch E e (assoc ctx :cljn.chain/error e))))]
+                     (try (h ctx) (catch Throwable e (assoc ctx :cljn.chain/error e))))]
           (recur nctx (rest stack)))
         (let [g (get ic :error)]
           (if (nil? g)
             (recur ctx (rest stack))
             (recur (try (g (dissoc ctx :cljn.chain/error) err)
-                        (catch E e (assoc ctx :cljn.chain/error e)))
+                        (catch Throwable e (assoc ctx :cljn.chain/error e)))
                    (rest stack))))))))
 
 (defn execute

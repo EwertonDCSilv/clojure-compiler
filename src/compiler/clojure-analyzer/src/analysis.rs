@@ -684,7 +684,7 @@ impl<'a> Analyzer<'a> {
     /// and rethrows when none matches (see [`catch_handler`]).
     pub(crate) fn analyze_try(&mut self, args: &[SForm], span: Span) -> Result<Ast, Diagnostic> {
         let parts = split_try(args, span)?;
-        let handler = catch_handler(&parts.catches, span, &|class| self.host_class(class));
+        let handler = catch_handler(&parts.catches, span, &|class| self.host_class(class))?;
         let body_fn = self.make_lambda(vec![], parts.body, span)?;
         let catch_fn = match handler {
             Some((bind, forms)) => self.make_lambda(vec![bind], forms, span)?,

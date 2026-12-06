@@ -102,11 +102,13 @@ type names to dispatch codes (`key_for` in `clojure-analyzer/src/top_level.rs`).
      that the compiled core assigns per class, so `ex-info` now returns a real
      `clojure.lang.ExceptionInfo` instead of a tagged map. The Throwable classes
      share one constructor family (`__cljn-host-new-throwable-<n>` receives the
-     class symbol). `catch` of `Throwable`, and of a name outside the registry
-     (the native subset's `cljn.io/IOException` and other placeholders), keeps
-     catching every value; values thrown directly have no class and are also
-     selected by `Exception`. Making unregistered `catch` names E0140 is a
-     separate task (#357).
+     class symbol). `catch` of `Throwable` catches every value; values thrown
+     directly have no class and are also selected by `Exception`.
+     *Implementation note (#357):* a `catch` name outside the registry is E0140
+     at the class symbol. `cljn.io/IOException` is an explicit mapping, not a
+     class: it selects exactly the values thrown directly, which are the native
+     I/O error maps of IO_SPEC. The former `E`/`T` placeholders became
+     `Throwable`.
    - `Integer`/`Long`/`Boolean`/`Math`/`System` statics map to runtime functions
      over 64-bit fixnums and doubles; `int` and `long` are the same native integer.
    - `AtomicLong` is a mutable box with the single-threaded runtime's semantics.
