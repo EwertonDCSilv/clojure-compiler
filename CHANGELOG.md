@@ -150,6 +150,17 @@ tags.
 
 ### Added
 
+- `instance?` and `clojure.lang` type names (ADR-0021 slice 5, #321): `(instance?
+  Class x)` with a literal class tests records (by short, imported or fully
+  qualified name), `java.lang` `String`/`Long`/`Double`/`Boolean`/`Character`/
+  `Object`, `clojure.lang` `IPersistentMap` (maps and records), `IPersistentVector`,
+  `IPersistentSet`, `ISeq`, `Keyword`, `Symbol`, `Named` and `Fn`, and registered
+  host classes with their subclasses; a class held in a local is compared with
+  `(type x)` at run time, and an unknown class is E0140. `extend-type` and
+  `extend-protocol` accept fully qualified `clojure.lang`/`java.lang` names and
+  `IPersistentMap`, `IPersistentVector`, `IPersistentSet`, `IPersistentList` and
+  `ISeq`.
+
 - Host statics and `AtomicLong` (ADR-0021 slice 4, #326): `Math/floorDiv`
   (ArithmeticException on zero), `Integer/parseInt` and `Long/parseLong` (with the
   new `NumberFormatException`; `parseLong` accepts the 63-bit fixnum range),

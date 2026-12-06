@@ -2173,6 +2173,9 @@ b7fb39fcffbecf0488db83592a960bac0597e3810284afb098673f47325349b8  level-e-ecosys
 77a222bfa858b46796126f37d401b7dd76f670c17d3362044c66ba045b1f784d  level-e-ecosystem/jar-classpath/input.clj
 770a60ca77514cc56a3578eeb66b60ef3c369d917069658bd850c2fce9d1541d  level-e-ecosystem/java-interop/case.toml
 ea9d9bdefce23ae973aeafec985288936fcb6df806509b6ad007f4c5c634cb27  level-e-ecosystem/java-interop/input.clj
+6cae03d09256bec953af5e9c864a45d221328aa87ed9f72b09e18fbdbf1dee9d  level-e-ecosystem/java-interop/instance-types/case.toml
+4647d3d7d99d712d1f5d3a9bcd9b5695533205d5d2baa10d5a5df53043e50233  level-e-ecosystem/java-interop/instance-types/expected.stdout
+716c610783b611b66bc8dd494d745ef8c7cd55ab0a89947ba171c9e8c7df1e4e  level-e-ecosystem/java-interop/instance-types/input.clj
 f1f7480e0d424c247d6bb725665bc9f022b247ca2d40a64d9aa90ea9fc8742a9  level-e-ecosystem/java-interop/static-method/case.toml
 10159baf262b43a92d95db59dae1f72c645127301661e0a3ce4e38b295a97c58  level-e-ecosystem/java-interop/static-method/expected.stdout
 ec80fe20b8015119a9834008f277ddea3e9b6aeb13fb2ff8eaad58debe56956e  level-e-ecosystem/java-interop/static-method/input.clj

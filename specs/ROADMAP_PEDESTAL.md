@@ -41,9 +41,9 @@ every error of every source from the full, untruncated diagnostic. Its limit: a
 source stopped by a missing external namespace is not analyzed further, so its
 hidden gaps appear only once that namespace exists.
 
-Current slice: #326 (host statics and `AtomicLong`, ADR-0021 slice 4) on
-`feature/326-host-statics-atomic-long`, stacked on #325, 2026-12-06; 681 cases: 571
-active, 31 expected failures, 79 pending. Remaining
+Current slice: #321 (`instance?` and `clojure.lang` type names, ADR-0021 slice 5)
+on `feature/321-instance-and-clojure-types`, stacked on #326, 2026-12-06; 682
+cases: 572 active, 31 expected failures, 79 pending. Remaining
 language gaps are fixed only when a step-5 slice needs them.
 
 Next slices, in order:
@@ -1004,6 +1004,29 @@ pinned native-source namespaces call (34 of them are absent natively):
   `System/getProperty`, `Boolean/valueOf` gone); `long` grows from 14 to 20 sources
   (#349). Registered: #360 (`String.lastIndexOf`/`regionMatches`,
   `Compiler/CHAR_MAP`).
+
+## instance? and clojure.lang type names (#321, ADR-0021 slice 5)
+
+- `clojure-analyzer/src/type_names.rs` lowers `(instance? Class x)` with a literal
+  class: records by short, imported or fully qualified name compare `(type x)`;
+  `java.lang` `String`/`Long`/`Double`/`Boolean`/`Character`/`Object` and the
+  `clojure.lang` interfaces of native values call a core predicate
+  (`IPersistentMap` covers records through `__cljn-instance-map?`); registered
+  host classes test `(type x)` against the class and its subclasses. A class held
+  in a local reaches the core `instance?`, which compares `(type x)` exactly. An
+  unknown literal class is E0140, so the audit counts it as a host gap.
+- `extend-type`/`extend-protocol` accept fully qualified `clojure.lang`/`java.lang`
+  names and `IPersistentMap`, `IPersistentVector`, `IPersistentSet`,
+  `IPersistentList` and `ISeq`; records are found by their last name segment.
+  Records keep their own key, so an `IPersistentMap` extension does not reach them.
+- Red: `tipo desconhecido em extend-type: IPersistentMap` and `função não
+  resolvida: instance?` on a level-E case in the `route.internal`,
+  `route.definition.verbose`, `internal`, `interceptor` and `format.exceptions`
+  shapes (GC stress, JVM-equal), plus analyzer unit tests.
+- Corpus audit: `instance?` (17) leaves the language inventory; behind it `bean`
+  (14, language) and `Pattern` (14, host, waits for #264) became visible. The two
+  `extend-protocol` gaps are multi-arity protocol methods in `io.pedestal.log`.
+  `filterv` is missing too (`route.definition.table`).
 
 ## Tasks to register before their implementation
 

@@ -613,29 +613,16 @@ pub(crate) fn core_capability_mid(mname: &str) -> Option<i64> {
     }
 }
 
-/// Builds the runtime dispatch key for a declared type name.
+/// Builds the runtime dispatch key for a declared type name: a record (short or
+/// fully qualified name) or a built-in type (`type_names::dispatch_code`).
 ///
 /// ABI: record types use keywords and built-in types use fixnums matching
 /// `cljn_type_key` in `runtime/60_records_and_dispatch.c`.
 pub(crate) fn key_for(typename: &str, records: &std::collections::HashSet<String>) -> Option<Ast> {
-    if records.contains(typename) {
-        return Some(Ast::Keyword(typename.to_string()));
+    if let Some(record) = crate::type_names::record_name(typename, records) {
+        return Some(Ast::Keyword(record.to_string()));
     }
-    let code = match typename {
-        "Int" | "Long" | "Integer" | "Number" => 1000,
-        "String" => 1001,
-        "List" | "PersistentList" | "Cons" | "Seq" => 1002,
-        "Fn" | "IFn" | "Function" => 1003,
-        "Keyword" => 1004,
-        "Vector" | "PersistentVector" => 1005,
-        "Map" | "PersistentArrayMap" | "PersistentHashMap" => 1006,
-        "Set" | "PersistentHashSet" => 1007,
-        "Nil" | "nil" => 1010,
-        "Boolean" | "Bool" => 1011,
-        "Symbol" => 1012, // ABI: T_SYM key in runtime/60_records_and_dispatch.c
-        _ => return None,
-    };
-    Some(Ast::Int(code))
+    crate::type_names::dispatch_code(typename).map(Ast::Int)
 }
 
 /// Parses either `[params] body...` or multi-arity method lists.

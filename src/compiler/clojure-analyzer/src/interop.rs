@@ -40,7 +40,7 @@ pub(crate) enum Operator<'a> {
 
 /// Whether `name` looks like a Java class: its last dotted segment starts with an
 /// ASCII uppercase letter, unlike Clojure namespaces and aliases.
-fn looks_like_class(name: &str) -> bool {
+pub(crate) fn looks_like_class(name: &str) -> bool {
     let last = name.rsplit('.').next().unwrap_or(name);
     last.chars().next().is_some_and(|c| c.is_ascii_uppercase())
 }
@@ -63,7 +63,7 @@ pub(crate) fn classify<'a>(ns: Option<&'a str>, name: &'a str) -> Option<Operato
 }
 
 /// E0140: `class` is not in the registry.
-fn unsupported_class(class: &str, span: Span) -> Diagnostic {
+pub(crate) fn unsupported_class(class: &str, span: Span) -> Diagnostic {
     Diagnostic::error("E0140", format!("classe do host não suportada: {class}"))
         .with_span(span)
         .with_help("ver as classes registradas em specs/adr/0021-native-host-class-registry.md")
