@@ -651,10 +651,15 @@ pub enum RegexOp {
     /// Portuguese error message string when it is invalid or outside the dialect.
     Compile,
     /// `__cljn-regex-find`: the leftmost-first match of a program in a string from
-    /// a byte offset, as nil or `[end group0 group1 ...]`.
+    /// a byte offset, as nil or `[start end group0 group1 ...]` (byte offsets).
     Find,
     /// `__cljn-regex-matches`: a match of the whole string, in the same shape.
     Matches,
+    /// `__cljn-regex-slice`: the substring between two byte cursors (#372).
+    Slice,
+    /// `__cljn-regex-next`: the byte cursor after the code point at a cursor, or
+    /// nil at the end (#372).
+    Next,
 }
 
 impl RegexOp {
@@ -662,8 +667,8 @@ impl RegexOp {
     pub fn arity(self) -> usize {
         match self {
             RegexOp::Compile => 1,
-            RegexOp::Matches => 2,
-            RegexOp::Find => 3,
+            RegexOp::Matches | RegexOp::Next => 2,
+            RegexOp::Find | RegexOp::Slice => 3,
         }
     }
 }

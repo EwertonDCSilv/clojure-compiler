@@ -1,0 +1,9 @@
+a#b#c# abc -
+Smith, John a$b
+a\c [ba] -a-b-c-
+a11b22 v=k
+$1\$b <x><😀><y> XX
+a#b2c3 abc 1ab2
+a<1>b2 -aaa
+a12 abbc
+:missing-group-index :missing-escape :illegal-group-reference :no-group

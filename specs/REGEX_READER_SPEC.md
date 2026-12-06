@@ -54,11 +54,20 @@ strings nor callable functions.
   `java.util.regex.Pattern` whose slots hold the source string and the compiled
   program (a byte buffer). `str` returns the source; `pr` and `print` write
   `#"source"`; equality is identity; `instance?` works.
-- **Matching.** `re-matches` and `re-find` (pattern and string) return nil, the
-  match, or the vector of the match and each group (nil when unset), with Java's
-  leftmost-first, code-point, line-terminator and zero-length-iteration results.
-  `re-pattern`, `re-seq`, the `clojure.string` regex functions and `Pattern`
-  members are **Planned** in #372.
+- **Matching.** `re-matches`, `re-find` and `re-seq` (pattern and string) return
+  nil, the match, or the vector of the match and each group (nil when unset),
+  with Java's leftmost-first, code-point, line-terminator and
+  zero-length-iteration results; `re-seq` is eager and advances one code point
+  past an empty match.
+- **API (#372).** `re-pattern` and `Pattern/compile` compile at run time and
+  throw `java.util.regex.PatternSyntaxException` (an IllegalArgumentException)
+  whose Portuguese message names the problem, the UTF-16 index and the pattern;
+  constructs the JVM accepts but the dialect excludes throw too. `Pattern/quote`
+  and `.pattern` follow the JVM. `clojure.string/split`, `replace` and
+  `replace-first` take a Pattern with Java's split and replacement rules; a
+  reference to a missing group throws `ex-info` `{:kind :index-out-of-bounds}`
+  where the JVM throws IndexOutOfBoundsException, and a replacement function
+  returning a non-string throws `:unsupported-host-call`.
 - Quoted regex literals (`'#"x"`) remain E0100 in native code.
 
 The JVM reader calls `Pattern.compile` while reading. This native structural reader

@@ -2,18 +2,25 @@
 ;;
 ;; Embedded like `clojure.edn`: `(:require [clojure.string ...])` and qualified
 ;; `clojure.string/...` references resolve offline to this file. It provides the
-;; regex-free subset used by the pinned Pedestal sources, built on the internal
-;; `__cljn-str-*` primitives of runtime/95_strings.c.
+;; subset used by the pinned Pedestal sources, built on the internal
+;; `__cljn-str-*` primitives of runtime/95_strings.c and, for regex arguments,
+;; on the compiled core's Pattern engine (ADR-0022, #372).
 ;;
 ;; Differences from Clojure/JVM 1.12.5, all explicit:
 ;; - none for indices: they count UTF-16 units, as on the JVM (#216, #322);
 ;; - case mapping and whitespace cover ASCII only; other text is left unchanged;
-;; - `split` and regex arguments of `replace` need the native regex engine and
-;;   are not provided; a regex literal is rejected at build time;
+;; - regex arguments follow the ADR-0022 dialect of java.util.regex; patterns
+;;   outside it are rejected at build time (literals) or throw
+;;   PatternSyntaxException (`re-pattern`);
 ;; - `capitalize` maps ASCII letters only (#229).
 ;; Non-string arguments fail through the runtime's fatal diagnostic path.
 (ns clojure.string
   (:refer-clojure :exclude [replace]))
+
+(defn- pattern?
+  "Returns true when `x` is a java.util.regex.Pattern."
+  [x]
+  (instance? java.util.regex.Pattern x))
 
 (defn- as-text
   "Returns `x` as a string when it is a char or string, for match arguments."
@@ -54,10 +61,37 @@
 (defn replace
   "Returns `s` with every non-overlapping `match` replaced by `replacement`.
 
-  `match` and `replacement` are both strings or both chars. Regex matches are
-  not supported natively."
+  `match` and `replacement` are both strings or both chars, or `match` is a
+  Pattern and `replacement` a string, where `$n` names group n and a backslash
+  quotes the next character as in Java, or a function of the match's groups
+  (shaped as `re-find` returns them) whose string result is taken literally.
+  Eager."
   [s match replacement]
-  (__cljn-str-replace s (as-text match) (as-text replacement)))
+  (if (pattern? match)
+    (__cljn-regex-replace s match replacement false)
+    (__cljn-str-replace s (as-text match) (as-text replacement))))
+
+(defn replace-first
+  "Returns `s` with the first `match` replaced by `replacement`, with the
+  argument forms of `replace`: strings or chars literally, or a Pattern with a
+  Java replacement string or a function of the match's groups."
+  [s match replacement]
+  (if (pattern? match)
+    (__cljn-regex-replace s match replacement true)
+    (let [text (as-text match)
+          at (index-of s text)]
+      (if at
+        (str (subs s 0 at) (as-text replacement) (subs s (+ at (count text))))
+        s))))
+
+(defn split
+  "Splits string `s` around the matches of Pattern `re` into a vector, as
+  java.util.regex.Pattern.split: with `limit` positive at most `limit` parts
+  (the last holds the rest), negative all parts, and 0 (the default) all parts
+  without trailing empty strings. A zero-width match at the start makes no
+  leading empty part; without any match the result is `[s]`."
+  ([s re] (split s re 0))
+  ([s re limit] (__cljn-regex-split s re limit)))
 
 (defn upper-case
   "Returns `s` with ASCII letters in upper case; other characters are unchanged."

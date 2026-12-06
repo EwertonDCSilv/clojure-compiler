@@ -1,0 +1,8 @@
+[12-34 12 34] xx true
+(1 22 333) ([a1 a 1] [b2 b 2]) nil (  )
+( aaa  ) (x 😀 y) true
+a.b q+ [a-z] true
+\Qa.b\E \Qx\E\\E\Qy\E 1+1=2
+a.b \Ez
+:syntax :illegal-argument
+(id post)

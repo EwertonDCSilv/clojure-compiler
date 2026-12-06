@@ -1,0 +1,12 @@
+id = "c.clojure_string.replace_regex"
+level = "C"
+area = "stdlib/clojure-string"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "clojure.string/replace and replace-first with a Pattern (ADR-0022): Java's $n and backslash replacement rules and their errors, function replacements taken literally, empty matches and code points."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/372"
+namespace = "clojure.string"

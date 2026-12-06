@@ -1,12 +1,12 @@
 id = "c.clojure_string.split"
 level = "C"
 area = "stdlib/clojure-string"
-status = "pending"
-class = "unsupported"
+status = "active"
+class = "official"
 target = "build-run"
 oracle = "equal"
 timeout_ms = 10000
-gc_stress = false
-reason = "The namespace is documented but is not loadable through the compiled path yet."
-tracking = "specs/STANDARD_LIBRARY_SCOPE.md#namespaces-avaliados"
+gc_stress = true
+reason = "clojure.string/split with a Pattern and an optional limit (ADR-0022): Java's String.split rules for trailing empty strings, a zero-width match at the start, limits and code points."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/372"
 namespace = "clojure.string"

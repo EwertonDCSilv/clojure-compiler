@@ -101,6 +101,8 @@ pub(crate) struct Runtime {
     pub(crate) regex_compile: FuncId, // (source)->bytes|message (cljn_regex_compile)
     pub(crate) regex_find: FuncId,    // (program,string,start)->nil|vector (cljn_regex_find)
     pub(crate) regex_matches: FuncId, // (program,string)->nil|vector (cljn_regex_matches)
+    pub(crate) regex_slice: FuncId,   // (string,from,to|nil)->string (cljn_regex_slice, #372)
+    pub(crate) regex_next: FuncId,    // (string,cursor)->cursor|nil (cljn_regex_next, #372)
     // ABI: mutable references match runtime/80_core_operations.c (issue #280).
     pub(crate) ref_new: FuncId,    // (kind,value)->ref (cljn_ref_new)
     pub(crate) ref_get: FuncId,    // (ref)->value (cljn_ref_get)
@@ -408,6 +410,8 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         regex_compile: una(m, "cljn_regex_compile"),
         regex_find: ternary(m, "cljn_regex_find"),
         regex_matches: bin(m, "cljn_regex_matches"),
+        regex_slice: ternary(m, "cljn_regex_slice"),
+        regex_next: bin(m, "cljn_regex_next"),
         gensym_next: {
             let mut s = m.make_signature();
             s.returns.push(AbiParam::new(types::I64));

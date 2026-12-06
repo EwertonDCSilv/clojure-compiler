@@ -154,9 +154,9 @@ static void render(Value result, char *buf, size_t size) {
     }
     size_t used = (size_t)snprintf(buf, size, "[");
     int64_t count = cljn_vec_count_raw(result);
-    for (int64_t i = 1; i < count && used < size; i++) {
+    for (int64_t i = 2; i < count && used < size; i++) {
         Value g = cljn_nth(result, MK_FIX(i));
-        const char *sep = i > 1 ? "|" : "";
+        const char *sep = i > 2 ? "|" : "";
         int n = g == NIL ? snprintf(buf + used, size - used, "%s~", sep)
                          : snprintf(buf + used, size - used, "%s%.*s", sep,
                                     (int)((Str *)g)->len, ((Str *)g)->data);
@@ -193,8 +193,30 @@ static int test_find_starts_at_the_given_offset_and_reports_the_end(void) {
     cljn_gc_push(program);
     Value result = cljn_regex_find(program, str_value("a12b345"), MK_FIX(3));
     CHECK(result != NIL);
-    CHECK(cljn_nth(result, MK_FIX(0)) == MK_FIX(7));
+    CHECK(cljn_nth(result, MK_FIX(0)) == MK_FIX(4));
+    CHECK(cljn_nth(result, MK_FIX(1)) == MK_FIX(7));
     CHECK(cljn_regex_find(program, str_value("a12"), MK_FIX(4)) == NIL);
+    cljn_gc_popn(1);
+    return 0;
+}
+
+static int str_equals(Value v, const char *expected) {
+    size_t n = strlen(expected);
+    /* An empty string may have NULL data, which memcmp must not receive. */
+    return obj_type(v) == T_STR && (size_t)((Str *)v)->len == n &&
+           (n == 0 || memcmp(((Str *)v)->data, expected, n) == 0);
+}
+
+static int test_cursors_slice_and_step_by_code_point(void) {
+    Value s = str_value("a\xc3\xa9\xf0\x9f\x98\x80z"); /* a, é, U+1F600, z */
+    cljn_gc_push(s);
+    CHECK(cljn_regex_next(s, MK_FIX(0)) == MK_FIX(1));
+    CHECK(cljn_regex_next(s, MK_FIX(1)) == MK_FIX(3));
+    CHECK(cljn_regex_next(s, MK_FIX(3)) == MK_FIX(7));
+    CHECK(cljn_regex_next(s, MK_FIX(8)) == NIL);
+    CHECK(str_equals(cljn_regex_slice(s, MK_FIX(1), MK_FIX(7)), "\xc3\xa9\xf0\x9f\x98\x80"));
+    CHECK(str_equals(cljn_regex_slice(s, MK_FIX(7), NIL), "z"));
+    CHECK(str_equals(cljn_regex_slice(s, MK_FIX(8), NIL), ""));
     cljn_gc_popn(1);
     return 0;
 }
@@ -245,6 +267,7 @@ int main(void) {
     CHECK(test_dialect_table_matches_the_analyzer() == 0);
     CHECK(test_matches_agree_with_the_jvm() == 0);
     CHECK(test_find_starts_at_the_given_offset_and_reports_the_end() == 0);
+    CHECK(test_cursors_slice_and_step_by_code_point() == 0);
     CHECK(test_prefixes_compile_or_fail_cleanly() == 0);
     CHECK(test_limits_are_errors() == 0);
     printf("runtime C regex tests: ok\n");

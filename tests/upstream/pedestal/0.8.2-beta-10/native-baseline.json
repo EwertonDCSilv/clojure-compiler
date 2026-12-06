@@ -39,7 +39,7 @@
     "ring.util.response": "external",
     "ring.util.time": "external"
   },
-  "compiler_sha256": "e0085111d0b11ea40d83eae42f8d06a500b4a987757de7d8d08e759cbd60e390",
+  "compiler_sha256": "05409502e7bbc4dc9c03c81fbe991e7b20a6c55aa492a3cf75e936536674a289",
   "inventory": {
     "async": {},
     "external": {
@@ -83,17 +83,14 @@
     "language": {
       "%": 10,
       "defmethod para multimethod desconhecido: print-method": 10,
+      "interleave": 10,
       "merge-with": 1,
       "number?": 2,
       "some-fn": 2,
       "split-with": 2,
       "true?": 1
     },
-    "regex": {
-      "re-pattern": 10,
-      "str/split": 31,
-      "string/split": 13
-    }
+    "regex": {}
   },
   "observations": [
     {
@@ -133,8 +130,8 @@
           "status": "pass"
         },
         {
-          "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: defmethod para multimethod desconhecido: print-method\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:39:1\n39 | (defmethod print-method Interceptor\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:49:47\n49 |           [namespace-name & raw-function-ids] (string/split class-name #\"\\$\")\n                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: %\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:150:31\n150 |    :post [(valid-interceptor? %)\n                                    ^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0141]: membro do host n\u00e3o suportado: .enter com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:190:31\n190 |                               (.enter ^io.pedestal.interceptor.OnEnter component context)))\n                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n",
+          "code": "E0100",
+          "diagnostic": "error[E0100]: defmethod para multimethod desconhecido: print-method\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:39:1\n39 | (defmethod print-method Interceptor\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: %\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:150:31\n150 |    :post [(valid-interceptor? %)\n                                    ^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0141]: membro do host n\u00e3o suportado: .enter com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:190:31\n190 |                               (.enter ^io.pedestal.interceptor.OnEnter component context)))\n                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n",
           "exit_code": 1,
           "gaps": [
             {
@@ -148,18 +145,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "%"
-            },
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 2,
-              "subject": "str/split"
-            },
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 1,
-              "subject": "string/split"
             },
             {
               "class": "host",
@@ -187,8 +172,8 @@
           "status": "pass"
         },
         {
-          "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: defmethod para multimethod desconhecido: print-method\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:39:1\n39 | (defmethod print-method Interceptor\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:49:47\n49 |           [namespace-name & raw-function-ids] (string/split class-name #\"\\$\")\n                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: %\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:150:31\n150 |    :post [(valid-interceptor? %)\n                                    ^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0141]: membro do host n\u00e3o suportado: .enter com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:190:31\n190 |                               (.enter ^io.pedestal.interceptor.OnEnter component context)))\n                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n",
+          "code": "E0100",
+          "diagnostic": "error[E0100]: defmethod para multimethod desconhecido: print-method\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:39:1\n39 | (defmethod print-method Interceptor\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: %\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:150:31\n150 |    :post [(valid-interceptor? %)\n                                    ^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0141]: membro do host n\u00e3o suportado: .enter com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:190:31\n190 |                               (.enter ^io.pedestal.interceptor.OnEnter component context)))\n                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n",
           "exit_code": 1,
           "gaps": [
             {
@@ -202,18 +187,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "%"
-            },
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 2,
-              "subject": "str/split"
-            },
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 1,
-              "subject": "string/split"
             },
             {
               "class": "host",
@@ -241,8 +214,8 @@
           "status": "pass"
         },
         {
-          "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: defmethod para multimethod desconhecido: print-method\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:39:1\n39 | (defmethod print-method Interceptor\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:49:47\n49 |           [namespace-name & raw-function-ids] (string/split class-name #\"\\$\")\n                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: %\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:150:31\n150 |    :post [(valid-interceptor? %)\n                                    ^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0141]: membro do host n\u00e3o suportado: .enter com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:190:31\n190 |                               (.enter ^io.pedestal.interceptor.OnEnter component context)))\n                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101",
+          "code": "E0100",
+          "diagnostic": "error[E0100]: defmethod para multimethod desconhecido: print-method\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:39:1\n39 | (defmethod print-method Interceptor\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: %\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:150:31\n150 |    :post [(valid-interceptor? %)\n                                    ^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0141]: membro do host n\u00e3o suportado: .enter com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:190:31\n190 |                               (.enter ^io.pedestal.interceptor.OnEnter component context)))\n                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: interleave\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:53:14\n53 |              (interleave (repeat \"/\")\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: clojure.lang.APersistentMap\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:49:30\n49 | (defmethod expand-constraint clojure.lang.APersistentMap [query-constraint-spec]\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: clojure.lang.PersistentVector\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:52:30\n52 | (defmethod expand-constraint clojure.lang.PersistentVector [spec]\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: locais, capturas, f",
           "exit_code": 1,
           "gaps": [
             {
@@ -297,6 +270,12 @@
               "class": "language",
               "code": "E0101",
               "count": 1,
+              "subject": "interleave"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
               "subject": "merge-with"
             },
             {
@@ -322,24 +301,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "true?"
-            },
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 3,
-              "subject": "re-pattern"
-            },
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 5,
-              "subject": "str/split"
-            },
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 2,
-              "subject": "string/split"
             },
             {
               "class": "host",
@@ -469,19 +430,12 @@
           "status": "pass"
         },
         {
-          "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
-          "exit_code": 1,
-          "gaps": [
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 2,
-              "subject": "str/split"
-            }
-          ],
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
           "phase": "build",
-          "status": "gap"
+          "status": "pass"
         }
       ]
     },
@@ -529,8 +483,8 @@
           "status": "pass"
         },
         {
-          "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: defmethod para multimethod desconhecido: print-method\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:39:1\n39 | (defmethod print-method Interceptor\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:49:47\n49 |           [namespace-name & raw-function-ids] (string/split class-name #\"\\$\")\n                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: %\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:150:31\n150 |    :post [(valid-interceptor? %)\n                                    ^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0141]: membro do host n\u00e3o suportado: .enter com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:190:31\n190 |                               (.enter ^io.pedestal.interceptor.OnEnter component context)))\n                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140",
+          "code": "E0100",
+          "diagnostic": "error[E0100]: defmethod para multimethod desconhecido: print-method\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:39:1\n39 | (defmethod print-method Interceptor\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: %\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:150:31\n150 |    :post [(valid-interceptor? %)\n                                    ^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0141]: membro do host n\u00e3o suportado: .enter com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:190:31\n190 |                               (.enter ^io.pedestal.interceptor.OnEnter component context)))\n                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:28:6\n28 |     [(AttributeKey/stringKey k) v])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:33:6\n33 |     [(AttributeKey/booleanKey k) v])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:38:6\n38 |     [(AttributeKey/stringKey k) (str v)])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal",
           "exit_code": 1,
           "gaps": [
             {
@@ -556,18 +510,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "%"
-            },
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 3,
-              "subject": "str/split"
-            },
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 1,
-              "subject": "string/split"
             },
             {
               "class": "host",
@@ -619,8 +561,8 @@
           "status": "pass"
         },
         {
-          "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: defmethod para multimethod desconhecido: print-method\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:39:1\n39 | (defmethod print-method Interceptor\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:49:47\n49 |           [namespace-name & raw-function-ids] (string/split class-name #\"\\$\")\n                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: %\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:150:31\n150 |    :post [(valid-interceptor? %)\n                                    ^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0141]: membro do host n\u00e3o suportado: .enter com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:190:31\n190 |                               (.enter ^io.pedestal.interceptor.OnEnter component context)))\n                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n",
+          "code": "E0100",
+          "diagnostic": "error[E0100]: defmethod para multimethod desconhecido: print-method\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:39:1\n39 | (defmethod print-method Interceptor\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: %\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:150:31\n150 |    :post [(valid-interceptor? %)\n                                    ^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0141]: membro do host n\u00e3o suportado: .enter com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:190:31\n190 |                               (.enter ^io.pedestal.interceptor.OnEnter component context)))\n                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n",
           "exit_code": 1,
           "gaps": [
             {
@@ -634,18 +576,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "%"
-            },
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 2,
-              "subject": "str/split"
-            },
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 1,
-              "subject": "string/split"
             },
             {
               "class": "host",
@@ -756,8 +686,8 @@
           "status": "pass"
         },
         {
-          "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: defmethod para multimethod desconhecido: print-method\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:39:1\n39 | (defmethod print-method Interceptor\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:49:47\n49 |           [namespace-name & raw-function-ids] (string/split class-name #\"\\$\")\n                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: %\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:150:31\n150 |    :post [(valid-interceptor? %)\n                                    ^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0141]: membro do host n\u00e3o suportado: .enter com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:190:31\n190 |                               (.enter ^io.pedestal.interceptor.OnEnter component context)))\n                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101",
+          "code": "E0100",
+          "diagnostic": "error[E0100]: defmethod para multimethod desconhecido: print-method\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:39:1\n39 | (defmethod print-method Interceptor\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: %\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:150:31\n150 |    :post [(valid-interceptor? %)\n                                    ^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0141]: membro do host n\u00e3o suportado: .enter com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:190:31\n190 |                               (.enter ^io.pedestal.interceptor.OnEnter component context)))\n                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: interleave\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:53:14\n53 |              (interleave (repeat \"/\")\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
           "exit_code": 1,
           "gaps": [
             {
@@ -773,22 +703,10 @@
               "subject": "%"
             },
             {
-              "class": "regex",
-              "code": "E0101",
-              "count": 3,
-              "subject": "re-pattern"
-            },
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 3,
-              "subject": "str/split"
-            },
-            {
-              "class": "regex",
+              "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "string/split"
+              "subject": "interleave"
             },
             {
               "class": "host",
@@ -817,7 +735,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:44:16\n44 |                (str/split path #\"/\")))\n                    ^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:51:5\n51 |     (re-pattern\n         ^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/internal.clj:164:40\n164 |                                  (mapv re-pattern (vals path-constraints)))]\n                                             ^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/internal.clj:211:6\n211 |   [k (re-pattern (str \"(\" v \")\"))])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: defmethod para multimethod desconhecido: print-method\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:39:1\n39 | (defmethod print-method Interceptor\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora d",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: interleave\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:53:14\n53 |              (interleave (repeat \"/\")\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: defmethod para multimethod desconhecido: print-method\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:39:1\n39 | (defmethod print-method Interceptor\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: %\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:150:31\n150 |    :post [(valid-interceptor? %)\n                                    ^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0141]: membro do host n\u00e3o suportado: .enter com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:190:31\n190 |                               (.enter ^io.pedestal.interceptor.OnEnter component context)))\n                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: clojure.lang.APersistentMap\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:49:30\n49 | (defmethod expand-constraint clojure.lang.APersistentMap [query-constraint-spec]\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: clojure.lang.PersistentVector\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:52:30\n52 | (defmethod expand-constraint clojure.lang.PersistentVector [spec]\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: locais, capturas, f",
           "exit_code": 1,
           "gaps": [
             {
@@ -854,6 +772,12 @@
               "class": "language",
               "code": "E0101",
               "count": 1,
+              "subject": "interleave"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
               "subject": "number?"
             },
             {
@@ -867,24 +791,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "split-with"
-            },
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 3,
-              "subject": "re-pattern"
-            },
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 3,
-              "subject": "str/split"
-            },
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 1,
-              "subject": "string/split"
             },
             {
               "class": "host",
@@ -913,7 +819,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:44:16\n44 |                (str/split path #\"/\")))\n                    ^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:51:5\n51 |     (re-pattern\n         ^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/internal.clj:164:40\n164 |                                  (mapv re-pattern (vals path-constraints)))]\n                                             ^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/internal.clj:211:6\n211 |   [k (re-pattern (str \"(\" v \")\"))])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: defmethod para multimethod desconhecido: print-method\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:39:1\n39 | (defmethod print-method Interceptor\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora d",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: interleave\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:53:14\n53 |              (interleave (repeat \"/\")\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: defmethod para multimethod desconhecido: print-method\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:39:1\n39 | (defmethod print-method Interceptor\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: %\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:150:31\n150 |    :post [(valid-interceptor? %)\n                                    ^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0141]: membro do host n\u00e3o suportado: .enter com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:190:31\n190 |                               (.enter ^io.pedestal.interceptor.OnEnter component context)))\n                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n",
           "exit_code": 1,
           "gaps": [
             {
@@ -929,22 +835,10 @@
               "subject": "%"
             },
             {
-              "class": "regex",
-              "code": "E0101",
-              "count": 3,
-              "subject": "re-pattern"
-            },
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 3,
-              "subject": "str/split"
-            },
-            {
-              "class": "regex",
+              "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "string/split"
+              "subject": "interleave"
             },
             {
               "class": "host",
@@ -973,20 +867,14 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:44:16\n44 |                (str/split path #\"/\")))\n                    ^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:51:5\n51 |     (re-pattern\n         ^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/internal.clj:164:40\n164 |                                  (mapv re-pattern (vals path-constraints)))]\n                                             ^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/internal.clj:211:6\n211 |   [k (re-pattern (str \"(\" v \")\"))])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: interleave\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:53:14\n53 |              (interleave (repeat \"/\")\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
           "exit_code": 1,
           "gaps": [
             {
-              "class": "regex",
+              "class": "language",
               "code": "E0101",
-              "count": 3,
-              "subject": "re-pattern"
-            },
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 2,
-              "subject": "str/split"
+              "count": 1,
+              "subject": "interleave"
             }
           ],
           "phase": "build",
@@ -1009,20 +897,14 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:44:16\n44 |                (str/split path #\"/\")))\n                    ^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:51:5\n51 |     (re-pattern\n         ^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/internal.clj:164:40\n164 |                                  (mapv re-pattern (vals path-constraints)))]\n                                             ^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/internal.clj:211:6\n211 |   [k (re-pattern (str \"(\" v \")\"))])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: interleave\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:53:14\n53 |              (interleave (repeat \"/\")\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
           "exit_code": 1,
           "gaps": [
             {
-              "class": "regex",
+              "class": "language",
               "code": "E0101",
-              "count": 3,
-              "subject": "re-pattern"
-            },
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 2,
-              "subject": "str/split"
+              "count": 1,
+              "subject": "interleave"
             }
           ],
           "phase": "build",
@@ -1045,20 +927,14 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:44:16\n44 |                (str/split path #\"/\")))\n                    ^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:51:5\n51 |     (re-pattern\n         ^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/internal.clj:164:40\n164 |                                  (mapv re-pattern (vals path-constraints)))]\n                                             ^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/internal.clj:211:6\n211 |   [k (re-pattern (str \"(\" v \")\"))])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/prefix_tree.clj:55:36\n55 |   (let [groups (partition-by wild? (str/split path-spec #\"/\"))\n                                        ^^",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: interleave\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:53:14\n53 |              (interleave (repeat \"/\")\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
           "exit_code": 1,
           "gaps": [
             {
-              "class": "regex",
+              "class": "language",
               "code": "E0101",
-              "count": 3,
-              "subject": "re-pattern"
-            },
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 4,
-              "subject": "str/split"
+              "count": 1,
+              "subject": "interleave"
             }
           ],
           "phase": "build",
@@ -1081,20 +957,14 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:44:16\n44 |                (str/split path #\"/\")))\n                    ^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:51:5\n51 |     (re-pattern\n         ^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: interleave\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:53:14\n53 |              (interleave (repeat \"/\")\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
           "exit_code": 1,
           "gaps": [
             {
-              "class": "regex",
+              "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "re-pattern"
-            },
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 1,
-              "subject": "str/split"
+              "subject": "interleave"
             }
           ],
           "phase": "build",
@@ -1117,20 +987,14 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:44:16\n44 |                (str/split path #\"/\")))\n                    ^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:51:5\n51 |     (re-pattern\n         ^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/internal.clj:164:40\n164 |                                  (mapv re-pattern (vals path-constraints)))]\n                                             ^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/internal.clj:211:6\n211 |   [k (re-pattern (str \"(\" v \")\"))])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/prefix_tree.clj:55:36\n55 |   (let [groups (partition-by wild? (str/split path-spec #\"/\"))\n                                        ^^",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: interleave\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:53:14\n53 |              (interleave (repeat \"/\")\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
           "exit_code": 1,
           "gaps": [
             {
-              "class": "regex",
+              "class": "language",
               "code": "E0101",
-              "count": 3,
-              "subject": "re-pattern"
-            },
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 4,
-              "subject": "str/split"
+              "count": 1,
+              "subject": "interleave"
             }
           ],
           "phase": "build",
@@ -1153,26 +1017,14 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:44:16\n44 |                (str/split path #\"/\")))\n                    ^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:51:5\n51 |     (re-pattern\n         ^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/internal.clj:164:40\n164 |                                  (mapv re-pattern (vals path-constraints)))]\n                                             ^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/internal.clj:211:6\n211 |   [k (re-pattern (str \"(\" v \")\"))])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/sawtooth/impl.clj:61:25\n61 |         path-terms (->> (string/split path #\"/+\")\n                             ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: interleave\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:53:14\n53 |              (interleave (repeat \"/\")\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
           "exit_code": 1,
           "gaps": [
             {
-              "class": "regex",
-              "code": "E0101",
-              "count": 3,
-              "subject": "re-pattern"
-            },
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 2,
-              "subject": "str/split"
-            },
-            {
-              "class": "regex",
+              "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "string/split"
+              "subject": "interleave"
             }
           ],
           "phase": "build",
@@ -1194,25 +1046,12 @@
           "status": "pass"
         },
         {
-          "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/sawtooth/impl.clj:61:25\n61 |         path-terms (->> (string/split path #\"/+\")\n                             ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
-          "exit_code": 1,
-          "gaps": [
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 1,
-              "subject": "str/split"
-            },
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 1,
-              "subject": "string/split"
-            }
-          ],
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
           "phase": "build",
-          "status": "gap"
+          "status": "pass"
         }
       ]
     },
@@ -1253,8 +1092,8 @@
           "status": "pass"
         },
         {
-          "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: defmethod para multimethod desconhecido: print-method\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:39:1\n39 | (defmethod print-method Interceptor\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:49:47\n49 |           [namespace-name & raw-function-ids] (string/split class-name #\"\\$\")\n                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: %\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:150:31\n150 |    :post [(valid-interceptor? %)\n                                    ^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0141]: membro do host n\u00e3o suportado: .enter com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:190:31\n190 |                               (.enter ^io.pedestal.interceptor.OnEnter component context)))\n                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n",
+          "code": "E0100",
+          "diagnostic": "error[E0100]: defmethod para multimethod desconhecido: print-method\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:39:1\n39 | (defmethod print-method Interceptor\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: %\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:150:31\n150 |    :post [(valid-interceptor? %)\n                                    ^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0141]: membro do host n\u00e3o suportado: .enter com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:190:31\n190 |                               (.enter ^io.pedestal.interceptor.OnEnter component context)))\n                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n",
           "exit_code": 1,
           "gaps": [
             {
@@ -1268,18 +1107,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "%"
-            },
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 2,
-              "subject": "str/split"
-            },
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 1,
-              "subject": "string/split"
             },
             {
               "class": "host",
@@ -1307,8 +1134,8 @@
           "status": "pass"
         },
         {
-          "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:28:6\n28 |     [(AttributeKey/stringKey k) v])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:33:6\n33 |     [(AttributeKey/booleanKey k) v])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:38:6\n38 |     [(AttributeKey/stringKey k) (str v)])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:42:6\n42 |     [(AttributeKey/stringKey k) (-> v str (subs 1))])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:46:6\n46 |     [(A",
+          "code": "E0140",
+          "diagnostic": "error[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:28:6\n28 |     [(AttributeKey/stringKey k) v])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:33:6\n33 |     [(AttributeKey/booleanKey k) v])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:38:6\n38 |     [(AttributeKey/stringKey k) (str v)])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:42:6\n42 |     [(AttributeKey/stringKey k) (-> v str (subs 1))])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:46:6\n46 |     [(AttributeKey/longKey k) v])\n          ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:50:6\n50 |     [(AttributeKey/longKey k) (long v)])\n          ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0100]: tipo desconhecido em extend-type: Double\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:23:1\n23 | (extend-protocol AttributeKVPair\n     ^^^^^^^^^",
           "exit_code": 1,
           "gaps": [
             {
@@ -1352,18 +1179,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "%"
-            },
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 2,
-              "subject": "str/split"
-            },
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 1,
-              "subject": "string/split"
             },
             {
               "class": "host",
@@ -1487,19 +1302,12 @@
           "status": "pass"
         },
         {
-          "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
-          "exit_code": 1,
-          "gaps": [
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 2,
-              "subject": "str/split"
-            }
-          ],
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
           "phase": "build",
-          "status": "gap"
+          "status": "pass"
         }
       ]
     },
@@ -1540,19 +1348,12 @@
           "status": "pass"
         },
         {
-          "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
-          "exit_code": 1,
-          "gaps": [
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 2,
-              "subject": "str/split"
-            }
-          ],
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
           "phase": "build",
-          "status": "gap"
+          "status": "pass"
         }
       ]
     },
@@ -1570,19 +1371,12 @@
           "status": "pass"
         },
         {
-          "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
-          "exit_code": 1,
-          "gaps": [
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 2,
-              "subject": "str/split"
-            }
-          ],
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
           "phase": "build",
-          "status": "gap"
+          "status": "pass"
         }
       ]
     },
@@ -1623,19 +1417,12 @@
           "status": "pass"
         },
         {
-          "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
-          "exit_code": 1,
-          "gaps": [
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 2,
-              "subject": "str/split"
-            }
-          ],
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
           "phase": "build",
-          "status": "gap"
+          "status": "pass"
         }
       ]
     },
@@ -1653,8 +1440,8 @@
           "status": "pass"
         },
         {
-          "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:28:6\n28 |     [(AttributeKey/stringKey k) v])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:33:6\n33 |     [(AttributeKey/booleanKey k) v])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:38:6\n38 |     [(AttributeKey/stringKey k) (str v)])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:42:6\n42 |     [(AttributeKey/stringKey k) (-> v str (subs 1))])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:46:6\n46 |     [(A",
+          "code": "E0140",
+          "diagnostic": "error[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:28:6\n28 |     [(AttributeKey/stringKey k) v])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:33:6\n33 |     [(AttributeKey/booleanKey k) v])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:38:6\n38 |     [(AttributeKey/stringKey k) (str v)])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:42:6\n42 |     [(AttributeKey/stringKey k) (-> v str (subs 1))])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:46:6\n46 |     [(AttributeKey/longKey k) v])\n          ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:50:6\n50 |     [(AttributeKey/longKey k) (long v)])\n          ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0100]: tipo desconhecido em extend-type: Double\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:23:1\n23 | (extend-protocol AttributeKVPair\n     ^^^^^^^^^",
           "exit_code": 1,
           "gaps": [
             {
@@ -1668,12 +1455,6 @@
               "code": "E0100",
               "count": 1,
               "subject": "Float"
-            },
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 2,
-              "subject": "str/split"
             },
             {
               "class": "host",
@@ -1719,19 +1500,12 @@
           "status": "pass"
         },
         {
-          "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
-          "exit_code": 1,
-          "gaps": [
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 2,
-              "subject": "str/split"
-            }
-          ],
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
           "phase": "build",
-          "status": "gap"
+          "status": "pass"
         }
       ]
     },
@@ -1749,22 +1523,10 @@
           "status": "pass"
         },
         {
-          "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: ByteArrayOutputStream\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/service/impl.clj:24:23\n24 |   (with-open [bos     (ByteArrayOutputStream. (.capacity bb))\n                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Channels\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/service/impl.clj:31:3\n31 |   (Channels/newInputStream channel))\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: ByteArrayOutputStream\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/service/impl.clj:35:19\n35 |   (with-open [bos (ByteArrayOutputStream. 1000)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/service/impl.clj:42:36\n42 |         [host port] (when raw-host (string/split raw-host #\":\"))\n                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
+          "code": "E0140",
+          "diagnostic": "error[E0140]: classe do host n\u00e3o suportada: ByteArrayOutputStream\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/service/impl.clj:24:23\n24 |   (with-open [bos     (ByteArrayOutputStream. (.capacity bb))\n                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Channels\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/service/impl.clj:31:3\n31 |   (Channels/newInputStream channel))\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: ByteArrayOutputStream\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/service/impl.clj:35:19\n35 |   (with-open [bos (ByteArrayOutputStream. 1000)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n",
           "exit_code": 1,
           "gaps": [
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 2,
-              "subject": "str/split"
-            },
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 1,
-              "subject": "string/split"
-            },
             {
               "class": "host",
               "code": "E0140",
@@ -1827,8 +1589,8 @@
           "status": "pass"
         },
         {
-          "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:28:6\n28 |     [(AttributeKey/stringKey k) v])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:33:6\n33 |     [(AttributeKey/booleanKey k) v])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:38:6\n38 |     [(AttributeKey/stringKey k) (str v)])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:42:6\n42 |     [(AttributeKey/stringKey k) (-> v str (subs 1))])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:46:6\n46 |     [(A",
+          "code": "E0140",
+          "diagnostic": "error[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:28:6\n28 |     [(AttributeKey/stringKey k) v])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:33:6\n33 |     [(AttributeKey/booleanKey k) v])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:38:6\n38 |     [(AttributeKey/stringKey k) (str v)])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:42:6\n42 |     [(AttributeKey/stringKey k) (-> v str (subs 1))])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:46:6\n46 |     [(AttributeKey/longKey k) v])\n          ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:50:6\n50 |     [(AttributeKey/longKey k) (long v)])\n          ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0100]: tipo desconhecido em extend-type: Double\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:23:1\n23 | (extend-protocol AttributeKVPair\n     ^^^^^^^^^",
           "exit_code": 1,
           "gaps": [
             {
@@ -1842,12 +1604,6 @@
               "code": "E0100",
               "count": 1,
               "subject": "Float"
-            },
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 2,
-              "subject": "str/split"
             },
             {
               "class": "host",
@@ -1893,8 +1649,8 @@
           "status": "pass"
         },
         {
-          "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:28:6\n28 |     [(AttributeKey/stringKey k) v])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:33:6\n33 |     [(AttributeKey/booleanKey k) v])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:38:6\n38 |     [(AttributeKey/stringKey k) (str v)])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:42:6\n42 |     [(AttributeKey/stringKey k) (-> v str (subs 1))])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:46:6\n46 |     [(A",
+          "code": "E0140",
+          "diagnostic": "error[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:28:6\n28 |     [(AttributeKey/stringKey k) v])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:33:6\n33 |     [(AttributeKey/booleanKey k) v])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:38:6\n38 |     [(AttributeKey/stringKey k) (str v)])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:42:6\n42 |     [(AttributeKey/stringKey k) (-> v str (subs 1))])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:46:6\n46 |     [(AttributeKey/longKey k) v])\n          ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:50:6\n50 |     [(AttributeKey/longKey k) (long v)])\n          ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0100]: tipo desconhecido em extend-type: Double\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:23:1\n23 | (extend-protocol AttributeKVPair\n     ^^^^^^^^^",
           "exit_code": 1,
           "gaps": [
             {
@@ -1926,12 +1682,6 @@
               "code": "E0100",
               "count": 1,
               "subject": "Tracer"
-            },
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 2,
-              "subject": "str/split"
             },
             {
               "class": "host",
@@ -2049,8 +1799,8 @@
           "status": "pass"
         },
         {
-          "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:28:6\n28 |     [(AttributeKey/stringKey k) v])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:33:6\n33 |     [(AttributeKey/booleanKey k) v])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:38:6\n38 |     [(AttributeKey/stringKey k) (str v)])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:42:6\n42 |     [(AttributeKey/stringKey k) (-> v str (subs 1))])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:46:6\n46 |     [(A",
+          "code": "E0140",
+          "diagnostic": "error[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:28:6\n28 |     [(AttributeKey/stringKey k) v])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:33:6\n33 |     [(AttributeKey/booleanKey k) v])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:38:6\n38 |     [(AttributeKey/stringKey k) (str v)])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:42:6\n42 |     [(AttributeKey/stringKey k) (-> v str (subs 1))])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:46:6\n46 |     [(AttributeKey/longKey k) v])\n          ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:50:6\n50 |     [(AttributeKey/longKey k) (long v)])\n          ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0100]: tipo desconhecido em extend-type: Double\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:23:1\n23 | (extend-protocol AttributeKVPair\n     ^^^^^^^^^",
           "exit_code": 1,
           "gaps": [
             {
@@ -2070,12 +1820,6 @@
               "code": "E0100",
               "count": 1,
               "subject": "Tracer"
-            },
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 2,
-              "subject": "str/split"
             },
             {
               "class": "host",
@@ -2127,19 +1871,12 @@
           "status": "pass"
         },
         {
-          "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
-          "exit_code": 1,
-          "gaps": [
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 1,
-              "subject": "str/split"
-            }
-          ],
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
           "phase": "build",
-          "status": "gap"
+          "status": "pass"
         }
       ]
     },
@@ -2157,19 +1894,12 @@
           "status": "pass"
         },
         {
-          "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
-          "exit_code": 1,
-          "gaps": [
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 2,
-              "subject": "str/split"
-            }
-          ],
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
           "phase": "build",
-          "status": "gap"
+          "status": "pass"
         }
       ]
     },
@@ -2187,19 +1917,12 @@
           "status": "pass"
         },
         {
-          "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
-          "exit_code": 1,
-          "gaps": [
-            {
-              "class": "regex",
-              "code": "E0101",
-              "count": 1,
-              "subject": "str/split"
-            }
-          ],
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
           "phase": "build",
-          "status": "gap"
+          "status": "pass"
         }
       ]
     },
@@ -2228,5 +1951,5 @@
     }
   ],
   "scope": "unchanged pinned sources built with the corpus as source root; no JAR loading or execution",
-  "source_commit": "43979cab92b44e3b1cef3fa05610ab0adcee6069"
+  "source_commit": "be8ef2e2368a466b40869d46649c9d635e5bb7a8"
 }

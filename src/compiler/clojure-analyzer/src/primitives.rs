@@ -170,6 +170,8 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "__cljn-regex-compile" => Prim::Regex(RegexOp::Compile),
         "__cljn-regex-find" => Prim::Regex(RegexOp::Find),
         "__cljn-regex-matches" => Prim::Regex(RegexOp::Matches),
+        "__cljn-regex-slice" => Prim::Regex(RegexOp::Slice),
+        "__cljn-regex-next" => Prim::Regex(RegexOp::Next),
         "symbol" => Prim::Symbol,
         "name" => Prim::Name,
         "namespace" => Prim::Namespace,

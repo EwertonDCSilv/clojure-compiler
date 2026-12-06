@@ -7,5 +7,5 @@ target = "build-run"
 oracle = "equal"
 timeout_ms = 10000
 gc_stress = false
-reason = "Computed global patterns and regex runtime operations are unavailable."
+reason = "re-matcher, Matcher objects and named groups are outside the native regex dialect (ADR-0022)."
 tracking = "specs/COMPATIBILITY_SPEC.md"

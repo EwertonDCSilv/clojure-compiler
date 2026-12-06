@@ -50,7 +50,7 @@ O arquivo de bootstrap define 30 funções:
 | Predicados/HOF | `every?`, `some`, `comp`, `identity` |
 | Exceptions | `ex-info`, `ex-data`, `ex-message` |
 | Runtime reader | `read` |
-| Regex (ADR-0022, #371) | `re-matches`, `re-find` (pattern and string; no Matcher arity); `#"…"` literals as `java.util.regex.Pattern` values in a closed dialect, checked at build time (E0150/E0151); `re-pattern`, `re-seq` and the regex functions of `clojure.string` are **Planned** in #372 |
+| Regex (ADR-0022, #371/#372) | `re-pattern`, `re-matches`, `re-find` (pattern and string; no Matcher arity), `re-seq` (eager); `#"…"` literals and run-time patterns as `java.util.regex.Pattern` values in a closed dialect, checked at build time (E0150/E0151) or throwing PatternSyntaxException; `Pattern/compile` (1 arity), `Pattern/quote`, `.pattern`; `re-matcher`, `re-groups` and Matcher objects are outside |
 
 Active function-level conformance cases define supported arities, normal behavior,
 boundaries and errors; they do not imply complete JVM API parity.
@@ -60,7 +60,7 @@ boundaries and errors; they do not imply complete JVM API parity.
 | Namespace | Estado no caminho compilado | Conformidade |
 | --- | --- | --- |
 | `clojure.core` | subconjunto acima, pré-carregado em `build` | ativo |
-| `clojure.string` | compiler-owned regex-free subset (#230): `join`, `starts-with?`, `ends-with?`, `includes?`, `index-of`, `blank?`, `replace` (strings/chars), `upper-case`, `lower-case`, `trim`, `triml`, `trimr`; `split-lines`, `last-index-of`, `capitalize` (#279); ASCII case and whitespace, byte indices; `split` needs regex | active (13) / pending (`split`) |
+| `clojure.string` | compiler-owned subset (#230): `join`, `starts-with?`, `ends-with?`, `includes?`, `index-of`, `blank?`, `replace` (strings/chars), `upper-case`, `lower-case`, `trim`, `triml`, `trimr`; `split-lines`, `last-index-of`, `capitalize` (#279); with a Pattern (#372): `split` (2 and 3 arities, Java's limit and trailing rules), `replace` and `replace-first` (Java replacement strings with `$n`/`\`, or a function of the groups), and literal `replace-first`; ASCII case and whitespace, UTF-16 indices | active (15) |
 | `clojure.java.io` | native `as-file` path strings and UTF-8/truncating `writer` over `cljn.io`; existing writers retain identity; options and both `resource` arities explicitly throw `:unsupported` (#232); no Java objects/classpath | active (6) |
 | `clojure.set` | compiler-owned subset (#231): `union`, `intersection`, `difference`, `subset?`, `superset?`, `map-invert`; results of `intersection`/`difference` are unsorted | active (6) |
 | `clojure.pprint` | compiler-owned subset (#243): `pprint` (optional writer), `simple-dispatch`, `write` with `:stream`/`:dispatch`; single-line `pr` output, top-level dispatch only, `:length`/`:level` ignored | active (6) |
