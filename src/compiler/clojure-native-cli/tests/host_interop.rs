@@ -219,3 +219,19 @@ fn record_fields_writers_and_print_methods_have_native_error_contracts() {
         "1 :unsupported-host-call :unsupported-host-call\nAbc\n:bad :unsupported-host-call\n[#Box{:name 2}]\n"
     );
 }
+
+#[test]
+fn url_codecs_support_only_utf_8() {
+    let source = "(ns app.main (:import (java.net URLEncoder URLDecoder)))\n\
+                  (println (URLEncoder/encode \"a b\" \"UTF8\") (URLDecoder/decode \"a+b\" \"Utf-8\"))\n\
+                  (println (try (URLEncoder/encode \"a\" \"ISO-8859-1\") (catch Exception e (ex-data e))))\n\
+                  (println (try (URLDecoder/decode \"a\" nil) (catch Exception e (:member (ex-data e)))))\n";
+    let (ok, stdout, stderr) = run("url-charsets", source);
+    assert!(ok, "{stderr}");
+    assert_eq!(
+        stdout,
+        "a+b a b\n\
+         {:kind :unsupported-host-call, :member encode, :type java.lang.String}\n\
+         decode\n"
+    );
+}

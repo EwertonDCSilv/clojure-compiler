@@ -325,7 +325,8 @@
          __cljn-ref-new __cljn-ref-get __cljn-ref-put __cljn-ref-kind
          __cljn-sb-new __cljn-sb-append __cljn-sb-length __cljn-sb-capacity __cljn-sb?
          __cljn-host-object __cljn-host-object-class __cljn-host-object-slot
-         __cljn-host-object-set! __cljn-str-lower getenv process-environment process-cwd)
+         __cljn-host-object-set! __cljn-str-lower getenv process-environment process-cwd
+         bytes->vec bytes->string bytes-of-vec)
 
 ;; Mutable references (issue #280): atoms (kind 0), volatiles (1) and delays,
 ;; pending (2, holding their thunk) or realized (3), over one runtime Ref type.
@@ -994,6 +995,225 @@
   throws NumberFormatException."
   [s]
   (parse-decimal "parseLong" s -4611686018427387904 4611686018427387903))
+
+;; java.net.URLEncoder/URLDecoder with UTF-8 (#327), as io.pedestal.http.route
+;; encodes and decodes query parts. Both follow the JDK algorithms over the
+;; string's UTF-16 units; the decoder replaces malformed UTF-8 as
+;; `new String(bytes, UTF_8)` does. Byte and code-unit bounds are decimal, as
+;; the native reader has no hex literals: 128..191 are continuation bytes,
+;; 55296..57343 the surrogates (55296..56319 high, 56320..57343 low).
+
+(defn- url-between?
+  "Whether integer `x` lies in [`low`, `high`]; native `<=` takes two arguments."
+  [low x high]
+  (and (<= low x) (<= x high)))
+
+(defn- url-utf-8!
+  "Throws `:unsupported-host-call` for `member` unless `charset` names UTF-8
+  (`UTF-8` or `UTF8`, any case); the JVM supports every installed charset."
+  [member charset]
+  (when-not (and (string? charset)
+                 (contains? #{"utf-8" "utf8"} (__cljn-str-lower charset)))
+    (host-unsupported member charset)))
+
+(def ^:private url-hex-digits
+  [\0 \1 \2 \3 \4 \5 \6 \7 \8 \9 \A \B \C \D \E \F])
+
+(defn- url-unreserved?
+  "Whether char `c` is left unencoded by URLEncoder: ASCII letters, digits and
+  `.-*_`."
+  [c]
+  (let [u (int c)]
+    (or (url-between? 97 u 122)
+        (url-between? 65 u 90)
+        (url-between? 48 u 57)
+        (contains? #{\. \- \* \_} c))))
+
+(defn- url-append-escaped!
+  "Appends each byte (0..255) of `bs` to StringBuilder `sb` as `%XX`."
+  [sb bs]
+  (doseq [b bs]
+    (let [high (quot b 16)]
+      (.append sb \%)
+      (.append sb (nth url-hex-digits high))
+      (.append sb (nth url-hex-digits (- b (* 16 high)))))))
+
+(defn- url-encode-step!
+  "Appends the encoding of the UTF-16 unit at index `i` of `units` (a surrogate
+  pair counts as one character) to `sb` and returns the next index. A lone
+  surrogate encodes as `%3F`, as the JVM's replacement `?`."
+  [sb units i]
+  (let [c (nth units i)
+        u (int c)
+        low (get units (inc i))]
+    (cond
+      (url-unreserved? c) (do (.append sb c) (inc i))
+      (= c \space) (do (.append sb \+) (inc i))
+      (and (url-between? 55296 u 56319) low (url-between? 56320 (int low) 57343))
+      (do (url-append-escaped! sb (bytes->vec (bytes (str c low)))) (+ i 2))
+      (url-between? 55296 u 57343) (do (.append sb "%3F") (inc i))
+      :else (do (url-append-escaped! sb (bytes->vec (bytes (str c)))) (inc i)))))
+
+(defn __cljn-host-URLEncoder-encode-2
+  "`(URLEncoder/encode s charset)`: `s` in application/x-www-form-urlencoded form:
+  ASCII letters, digits and `.-*_` unchanged, space as `+`, every other
+  character as `%XX` of its UTF-8 bytes (uppercase hex). Eager, O(n). Only UTF-8
+  is supported; another charset throws `:unsupported-host-call`."
+  [s charset]
+  (url-utf-8! "encode" charset)
+  (let [units (vec s)
+        n (count units)
+        sb (StringBuilder.)]
+    (loop [i 0]
+      (if (< i n)
+        (recur (url-encode-step! sb units i))
+        (.toString sb)))))
+
+(defn- url-decoder-error
+  "An IllegalArgumentException with message `URLDecoder: ` and `detail`."
+  [detail]
+  (host-throwable 'java.lang.IllegalArgumentException (str "URLDecoder: " detail) nil nil))
+
+(defn- url-hex-value
+  "The value of ASCII hex digit char `c`, or nil. Unlike the JVM's
+  Character/digit, non-ASCII digits are not accepted."
+  [c]
+  (let [u (int c)]
+    (cond
+      (url-between? 48 u 57) (- u 48)
+      (url-between? 65 u 70) (- u 55)
+      (url-between? 97 u 102) (- u 87)
+      :else nil)))
+
+(defn- url-escape-byte
+  "The byte of the escape whose two characters start at index `j` of `units`,
+  parsed as `Integer/parseInt` with radix 16 does (a leading `+` or `-` is a
+  sign). Throws URLDecoder's IllegalArgumentException for a non-hex character
+  (with the JVM's NumberFormatException text) or a negative value."
+  [units j]
+  (let [c0 (nth units j)
+        c1 (nth units (inc j))
+        illegal (fn [k] (url-decoder-error
+                         (str "Illegal hex characters in escape (%) pattern - Error at index "
+                              k " in: \"" c0 c1 "\"")))
+        signed (< (int c0) 48)]
+    (when (and signed (not (contains? #{\+ \-} c0))) (throw (illegal 0)))
+    (when-not (or signed (url-hex-value c0)) (throw (illegal 0)))
+    (when-not (url-hex-value c1) (throw (illegal 1)))
+    (let [low (url-hex-value c1)
+          v (cond (= c0 \-) (- low) signed low :else (+ (* 16 (url-hex-value c0)) low))]
+      (when (neg? v)
+        (throw (url-decoder-error "Illegal hex characters in escape (%) pattern - negative value")))
+      v)))
+
+(def ^:private utf8-replacement [239 191 189])
+
+(defn- utf8-continuation?
+  "Whether byte `b` (nil at the end of input) is a UTF-8 continuation byte."
+  [b]
+  (and b (url-between? 128 b 191)))
+
+(defn- utf8-step-2
+  "The [bytes next-index] step for 2-byte lead `b1` at index `i` of `bs`."
+  [bs i b1]
+  (let [b2 (get bs (inc i))]
+    (cond
+      (nil? b2) [utf8-replacement nil]
+      (utf8-continuation? b2) [[b1 b2] (+ i 2)]
+      :else [utf8-replacement (inc i)])))
+
+(defn- utf8-step-3
+  "The [bytes next-index] step for 3-byte lead `b1` at index `i` of `bs`; an
+  overlong form, a bad continuation or a surrogate is replaced as the JDK does."
+  [bs i b1]
+  (let [b2 (get bs (inc i))
+        b3 (get bs (+ i 2))
+        bad2 (or (not (utf8-continuation? b2)) (and (= b1 224) (< b2 160)))]
+    (cond
+      (nil? b3) [utf8-replacement (when (and b2 bad2) (inc i))]
+      (or bad2 (not (utf8-continuation? b3))) [utf8-replacement (+ i (if bad2 1 2))]
+      (and (= b1 237) (>= b2 160)) [utf8-replacement (+ i 3)]
+      :else [[b1 b2 b3] (+ i 3)])))
+
+(defn- utf8-bad-second-of-4?
+  "Whether `b2` cannot follow 4-byte lead `b1` (out of range or not a
+  continuation byte)."
+  [b1 b2]
+  (or (not (utf8-continuation? b2))
+      (and (= b1 240) (< b2 144))
+      (and (= b1 244) (> b2 143))))
+
+(defn- utf8-step-4
+  "The [bytes next-index] step for 4-byte lead `b1` (240..247) at index `i` of
+  `bs`, following the JDK's replacement lengths."
+  [bs i b1]
+  (let [[b2 b3 b4] (map #(get bs (+ i %)) [1 2 3])
+        bad2 (or (> b1 244) (utf8-bad-second-of-4? b1 b2))]
+    (cond
+      (and b4 (or bad2 (not (utf8-continuation? b3)) (not (utf8-continuation? b4))))
+      [utf8-replacement (+ i (cond bad2 1 (utf8-continuation? b3) 3 :else 2))]
+      b4 [[b1 b2 b3 b4] (+ i 4)]
+      (and b2 bad2) [utf8-replacement (inc i)]
+      (and b3 (not (utf8-continuation? b3))) [utf8-replacement (+ i 2)]
+      :else [utf8-replacement nil])))
+
+(defn- utf8-step
+  "Decodes the sequence at index `i` of byte vector `bs` as `new String(bytes,
+  UTF_8)` does: returns [valid-utf8-bytes next-index], with U+FFFD for a
+  malformed sequence and a nil index when decoding stops at a truncated end."
+  [bs i]
+  (let [b1 (nth bs i)]
+    (cond
+      (< b1 128) [[b1] (inc i)]
+      (url-between? 194 b1 223) (utf8-step-2 bs i b1)
+      (url-between? 224 b1 239) (utf8-step-3 bs i b1)
+      (url-between? 240 b1 247) (utf8-step-4 bs i b1)
+      :else [utf8-replacement (inc i)])))
+
+(defn- utf8-decode-replacing
+  "The string of byte vector `bs` (0..255), malformed UTF-8 replaced by U+FFFD."
+  [bs]
+  (loop [i 0
+         out []]
+    (if (and i (< i (count bs)))
+      (let [[piece next-index] (utf8-step bs i)]
+        (recur next-index (into out piece)))
+      (bytes->string (bytes-of-vec out)))))
+
+(defn- url-decode-run!
+  "Decodes the run of `%XX` escapes starting at index `i` of `units`, appends its
+  UTF-8 text to `sb` and returns the index after it. Throws IllegalArgumentException
+  for an escape with fewer than two characters left."
+  [sb units i]
+  (let [n (count units)]
+    (loop [i i
+           bs []]
+      (cond
+        (and (< (+ i 2) n) (= \% (nth units i)))
+        (recur (+ i 3) (conj bs (url-escape-byte units (inc i))))
+        (and (< i n) (= \% (nth units i)))
+        (throw (url-decoder-error "Incomplete trailing escape (%) pattern"))
+        :else (do (.append sb (utf8-decode-replacing bs)) i)))))
+
+(defn __cljn-host-URLDecoder-decode-2
+  "`(URLDecoder/decode s charset)`: `s` decoded from application/x-www-form-urlencoded
+  form: `+` as space and each run of `%XX` escapes as UTF-8, malformed bytes
+  replaced by U+FFFD. An illegal or incomplete escape throws IllegalArgumentException
+  with the JVM's message. Eager, O(n). Only UTF-8 is supported; another charset
+  throws `:unsupported-host-call`."
+  [s charset]
+  (url-utf-8! "decode" charset)
+  (let [units (vec s)
+        n (count units)
+        sb (StringBuilder.)]
+    (loop [i 0]
+      (if (< i n)
+        (let [c (nth units i)]
+          (cond
+            (= c \+) (do (.append sb \space) (recur (inc i)))
+            (= c \%) (recur (url-decode-run! sb units i))
+            :else (do (.append sb c) (recur (inc i)))))
+        (.toString sb)))))
 
 (defn __cljn-host-Boolean-valueOf-1
   "`(Boolean/valueOf x)`: a boolean `x` itself; for a string, true exactly when it

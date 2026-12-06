@@ -119,6 +119,10 @@ type names to dispatch codes (`key_for` in `clojure-analyzer/src/top_level.rs`).
      resolve through the namespace's `:import`, which also applies to `catch`.
    - `java.io`/`java.nio` streams are views over existing `cljn.io` handles
      (`T_WRITER`, `T_READER`, byte buffers); they add no new file ownership rules.
+     *Implementation note (#327):* `URLEncoder/encode` and `URLDecoder/decode`
+     are compiled-core statics over UTF-16 units, UTF-8 only, with the JDK's
+     escape errors and malformed-input replacement. The stream views moved to
+     #413, with the Ring body of roadmap step 6.
 6. **Type names.** `instance?`, `extend-type`, `extend-protocol` and `catch` resolve
    registered class names and the `clojure.lang.*` names in the inventory
    (`Keyword`, `Symbol`, `IPersistentMap`, `ExceptionInfo`, `PersistentQueue`, ...)

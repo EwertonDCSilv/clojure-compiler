@@ -2253,6 +2253,9 @@ c6840514e3c5b4be8ce898751c96adad2725412da0ded7c8319a93cf3faa67d0  level-e-ecosys
 74d1c3526a93788ac41de2f21fc641c6793d1c715bc474d09fc9fe32696a1145  level-e-ecosystem/java-interop/throwable/case.toml
 a415342ef697ea357d95dcea1297404dd4b375c22b7808a6beeb760f8a9cd93b  level-e-ecosystem/java-interop/throwable/expected.stdout
 63ae141f5c98ef3c27845aa867bacbaa5c734e762d71de09af9280dadd444e63  level-e-ecosystem/java-interop/throwable/input.clj
+443375801bfd3bb2b68642b8c3478f175d3f52607624d46044c6982f388a2c44  level-e-ecosystem/java-interop/url-encoding/case.toml
+f67a5f1141adb8a9bcd4289a83817560352d11dbabb26557d68145c0406ec501  level-e-ecosystem/java-interop/url-encoding/expected.stdout
+128d9d9ce41d00c39f494793fe8c151572ed3d905f91f487c027d3f6d6258d17  level-e-ecosystem/java-interop/url-encoding/input.clj
 f76802671c269a960b4f567a8254e9fee0e0e09862e2188ed2c51807e807143e  level-e-ecosystem/web-frameworks/pedestal/hello-world-api/case.toml
 3762f978132e13d8e49211fc23430f2ec1abc252234a90f130ec0fe9c01b495e  level-e-ecosystem/web-frameworks/pedestal/hello-world-api/deps.edn
 34114c042838ddc07644786cafa1a3415e41c0aae16373e5a949dde54be301cc  level-e-ecosystem/web-frameworks/pedestal/hello-world-api/expected-response.edn

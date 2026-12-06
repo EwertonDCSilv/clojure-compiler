@@ -456,6 +456,9 @@ pub(crate) const REGISTRY: &[HostClass] = &[
     static_class("java.lang.Integer", &[("parseInt", 1)]),
     static_class("java.lang.Long", &[("parseLong", 1)]),
     static_class("java.lang.Boolean", &[("valueOf", 1)]),
+    // Query-part encoding of io.pedestal.http.route, UTF-8 only (#327).
+    static_class("java.net.URLEncoder", &[("encode", 2)]),
+    static_class("java.net.URLDecoder", &[("decode", 2)]),
     static_class(
         "java.lang.System",
         &[

@@ -228,6 +228,14 @@ tags.
 
 ### Added
 
+- `java.net.URLEncoder/encode` and `java.net.URLDecoder/decode` with UTF-8
+  (#327), as `io.pedestal.http.route` encodes and decodes query parts: JDK
+  unreserved characters, `+` for space, `%XX` of UTF-8 bytes, U+FFFD for
+  malformed input as `new String(bytes, UTF_8)` gives, and the JDK's
+  IllegalArgumentException messages for illegal or incomplete escapes. Another
+  charset throws `:unsupported-host-call`. The `java.io` stream views of #327
+  moved to #413 (roadmap step 6).
+
 - Differential run of the original Pedestal interceptor chain (#408):
   conformance cases may declare `run.source_roots` (relative to `tests/`),
   passed to the native build as `--source-path` and appended to the oracle

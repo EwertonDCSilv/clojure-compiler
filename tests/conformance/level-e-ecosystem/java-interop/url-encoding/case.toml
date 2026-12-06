@@ -1,0 +1,11 @@
+id = "e.java_interop.url_encoding"
+level = "E"
+area = "ecosystem/java-interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "java.net.URLEncoder/encode and URLDecoder/decode with UTF-8 (#327), as io.pedestal.http.route encodes and decodes query parts: unreserved characters, space as +, %XX of multi-byte UTF-8, + and %XX decoding, malformed bytes as U+FFFD, and IllegalArgumentException for illegal or incomplete escapes."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/327"
