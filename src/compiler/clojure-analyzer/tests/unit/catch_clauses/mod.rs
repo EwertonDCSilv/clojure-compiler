@@ -20,10 +20,24 @@ fn split(source: &str) -> Result<TryParts, String> {
 fn handler(source: &str) -> Option<String> {
     let parts = split(source).expect("valid try");
     let span = read(source)[0].span;
-    catch_handler(&parts.catches, span, &find_class).map(|(param, body)| {
+    let handler = catch_handler(&parts.catches, span, &find_class).expect("known classes");
+    handler.map(|(param, body)| {
         let body: Vec<String> = body.iter().map(|f| f.node.to_string()).collect();
         format!("{param} => {}", body.join(" "))
     })
+}
+
+/// The diagnostic of the handler of `(try ...)` source `source`, as
+/// `code message @ start..end`.
+fn handler_error(source: &str) -> String {
+    let parts = split(source).expect("valid try");
+    let span = read(source)[0].span;
+    let error = catch_handler(&parts.catches, span, &find_class).expect_err("unknown class");
+    let at = error.span.expect("class span");
+    format!(
+        "{} {} @ {}..{}",
+        error.code, error.message, at.start, at.end
+    )
 }
 
 #[test]
@@ -67,20 +81,16 @@ fn malformed_try_forms_are_rejected() {
 
 #[test]
 fn catch_classes_select_by_registered_hierarchy() {
-    assert_eq!(catch_match("Throwable", &find_class), CatchMatch::All);
+    assert_eq!(catch_match("Throwable", &find_class), Some(CatchMatch::All));
     assert_eq!(
         catch_match("E", &find_class),
-        CatchMatch::All,
-        "unregistered names stay catch-all"
+        None,
+        "unregistered names are not classes"
     );
-    assert_eq!(
-        catch_match("cljn.io/IOException", &find_class),
-        CatchMatch::All
-    );
-    let CatchMatch::Classes {
+    let Some(CatchMatch::Classes {
         classes,
         plain_values,
-    } = catch_match("Exception", &find_class)
+    }) = catch_match("Exception", &find_class)
     else {
         panic!("Exception selects classes");
     };
@@ -89,14 +99,49 @@ fn catch_classes_select_by_registered_hierarchy() {
     assert!(!classes.contains(&"java.lang.Throwable"));
     assert_eq!(
         catch_match("IllegalArgumentException", &find_class),
-        CatchMatch::Classes {
+        Some(CatchMatch::Classes {
             classes: vec![
                 "java.lang.IllegalArgumentException",
                 "java.lang.NumberFormatException",
                 "java.util.regex.PatternSyntaxException"
             ],
             plain_values: false,
-        }
+        })
+    );
+}
+
+#[test]
+fn native_io_errors_are_the_values_thrown_directly() {
+    assert_eq!(
+        catch_match("cljn.io/IOException", &find_class),
+        Some(CatchMatch::Classes {
+            classes: Vec::new(),
+            plain_values: true,
+        })
+    );
+    assert_eq!(
+        handler("(try a (catch cljn.io/IOException e (:kind e)))").as_deref(),
+        Some(
+            "__cljn-caught => (if (clojure.core/contains? (quote #{nil}) \
+             (clojure.core/__cljn-host-object-class __cljn-caught)) \
+             (let* [e __cljn-caught] (:kind e)) (throw __cljn-caught))"
+        )
+    );
+}
+
+#[test]
+fn unregistered_catch_classes_are_e0140_at_the_class() {
+    assert_eq!(
+        handler_error("(try a (catch E e e))"),
+        "E0140 classe do host não suportada: E @ 14..15"
+    );
+    assert_eq!(
+        handler_error("(try a (catch Throwable t 1) (catch IllegalArgumentExeption e 2))"),
+        "E0140 classe do host não suportada: IllegalArgumentExeption @ 36..59"
+    );
+    assert_eq!(
+        handler_error("(try a (catch cljn.io/Missing e e))"),
+        "E0140 classe do host não suportada: cljn.io/Missing @ 14..29"
     );
 }
 
@@ -106,7 +151,10 @@ fn single_catch_all_keeps_its_binding_and_body() {
         handler("(try a (catch Throwable t (f t)))").as_deref(),
         Some("t => (f t)")
     );
-    assert_eq!(handler("(try a (catch E e e))").as_deref(), Some("e => e"));
+    assert_eq!(
+        handler("(try a (catch Throwable e e))").as_deref(),
+        Some("e => e")
+    );
     assert_eq!(handler("(try a (finally b))"), None);
 }
 
@@ -125,7 +173,8 @@ fn typed_catches_test_the_host_class_and_rethrow_otherwise() {
         Some(
             "__cljn-caught => (if (clojure.core/contains? (quote #{java.lang.Exception \
              java.lang.RuntimeException java.lang.IllegalArgumentException \
-             java.lang.IllegalStateException java.lang.ArithmeticException \
+             java.lang.IllegalStateException java.lang.IndexOutOfBoundsException \
+             java.lang.ArithmeticException \
              clojure.lang.ExceptionInfo java.lang.NumberFormatException \
              java.lang.ReflectiveOperationException java.lang.ClassNotFoundException \
              java.util.regex.PatternSyntaxException nil}) \
@@ -143,10 +192,10 @@ fn imported_class_names_resolve_through_the_resolver() {
     };
     assert_eq!(
         catch_match("ExceptionInfo", &imported),
-        CatchMatch::Classes {
+        Some(CatchMatch::Classes {
             classes: vec!["clojure.lang.ExceptionInfo"],
             plain_values: false,
-        }
+        })
     );
-    assert_eq!(catch_match("ExceptionInfo", &find_class), CatchMatch::All);
+    assert_eq!(catch_match("ExceptionInfo", &find_class), None);
 }

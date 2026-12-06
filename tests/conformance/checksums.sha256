@@ -555,7 +555,7 @@ ae804a1e4c0ffcc33bdf0898baf36609f78f4f05cdd44886ebe9e96fde7af9bc  level-b-semant
 4f85d1b0cff7bb76f0c9a58366030c6dc1eb8e1243e3709c72452278ddce7c13  level-b-semantics/io/input/stdin-crlf-eof/stdin-crlf.bin
 3f2cafab28ba9815244fad6d83303b4ac98b0bbee313bac6c2f4f1521deb13c8  level-b-semantics/io/input/stdin-invalid-utf8/case.toml
 2fc64bc390d2c5323cd75b0aa22fbc8727cc8e891b1bff0282dd30f6db4ccbdf  level-b-semantics/io/input/stdin-invalid-utf8/expected.stdout
-0e203ce781e2b94469f933f02c812fbbed14bdf369d17241959e47fc09f46073  level-b-semantics/io/input/stdin-invalid-utf8/input.clj
+dabd1cf3e501b862c87d0ba4e9a965412a654b6f20b96d630059d28e9f47abe4  level-b-semantics/io/input/stdin-invalid-utf8/input.clj
 edb3d848684a3437ea1944dd1361b87aa07f7dbefbf5498b83d85875f50f0444  level-b-semantics/io/input/stdin-invalid-utf8/stdin-invalid.bin
 a9c89826bc6acff5ce30db12a2ee9f01ab5123ab8c6ec886ff5e8499f822a1b3  level-b-semantics/io/lifecycle/close-idempotent/case.toml
 a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74  level-b-semantics/io/lifecycle/close-idempotent/expected.stdout
@@ -1552,7 +1552,7 @@ a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74  level-c-stdlib
 4e8422fd6333255a245331ec0334f9227d7c2f36483c5be17b1f617b8929a82c  level-c-stdlib/clojure-core/io-macros/with_open/boundary/input.clj
 508d2c7264558e88adaa33ee0f6f3088e655a2ed0262c0ee914512bc9613ece1  level-c-stdlib/clojure-core/io-macros/with_open/error/case.toml
 aaf215657c1641b3e65abc4a8aa222131edbb86b8e67d208ba6c8aa9041735c3  level-c-stdlib/clojure-core/io-macros/with_open/error/expected.stdout
-1dbf39cababdb122d4636941f3ed6a86b4528b9561e515beaa8e3d3bc28c8cb1  level-c-stdlib/clojure-core/io-macros/with_open/error/input.clj
+7b7b8af8e392e62243ca5a5d2003264aaf5de8dc4f1a1bfd382581147d4c5097  level-c-stdlib/clojure-core/io-macros/with_open/error/input.clj
 b583d3942536de8a55cae05da6dcee84230c0606d5474c1f256288ae18ea8abf  level-c-stdlib/clojure-core/io-macros/with_open/normal/case.toml
 5fec154aef7e8bf7d1e4dd739a96dc97e74c007eacc80c0339440e1ca2f84132  level-c-stdlib/clojure-core/io-macros/with_open/normal/expected.stdout
 9d41df11a7aa01e92d51cdba014c1d25d62c49d7a1eedc1f1a77e9cbd6dc5406  level-c-stdlib/clojure-core/io-macros/with_open/normal/input.clj
@@ -1561,7 +1561,7 @@ a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74  level-c-stdlib
 5fab7450fcb07ac4502610bc8021cb2395f23db683df64647fa6710361812a9a  level-c-stdlib/clojure-core/io-macros/with_out_str/boundary/input.clj
 e5e35287386da89bfa6bfbf8f3118ad9235379ab9175f7cfe24c4435bc4c2f6e  level-c-stdlib/clojure-core/io-macros/with_out_str/error/case.toml
 aaf215657c1641b3e65abc4a8aa222131edbb86b8e67d208ba6c8aa9041735c3  level-c-stdlib/clojure-core/io-macros/with_out_str/error/expected.stdout
-52441fb29661a98376f1f3b3f0d4008c5ece652c70ae54786a9f0a3d1ed8b938  level-c-stdlib/clojure-core/io-macros/with_out_str/error/input.clj
+a39826dd4105f78f5c009b6335640faa6d21c709c01ca5e6f9e597affa467956  level-c-stdlib/clojure-core/io-macros/with_out_str/error/input.clj
 ce9af51b8029352f726ec867332fe5e4f82af29ae883eb325d12e7553e890872  level-c-stdlib/clojure-core/io-macros/with_out_str/normal/case.toml
 a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74  level-c-stdlib/clojure-core/io-macros/with_out_str/normal/expected.stdout
 731a01cc9b841658639503593106cd004ac74f773a41c8eda537b017ccccdf08  level-c-stdlib/clojure-core/io-macros/with_out_str/normal/input.clj
@@ -1598,8 +1598,8 @@ efbaa227910a57fe2353a6da05ddaa5a8f1ca624a2aa7c19893c0f9877fb0ff1  level-c-stdlib
 351b36cf77d7a5ff95dc23da15d77700ff576b3a5425552ae9c8132fd73145a4  level-c-stdlib/clojure-core/io/prn/error/case.toml
 2fc64bc390d2c5323cd75b0aa22fbc8727cc8e891b1bff0282dd30f6db4ccbdf  level-c-stdlib/clojure-core/io/prn/error/expected.stdout
 7fccd015240bd603aedc6717db83a52da29c93ac2b3555af79d8b5dc6621c5d4  level-c-stdlib/clojure-core/io/prn/error/input.clj
-ceb4c42c1e7fefc0185fa8a15b8823c4ffffa5d79c81ed2301952c92c7f89660  level-c-stdlib/clojure-core/io/prn/normal/case.toml
-343e960c05436a091a10ad1e8dfc1d9b0e0a47d3675ebd8be37b9106d5bd890c  level-c-stdlib/clojure-core/io/prn/normal/expected.stdout
+d29e40f0c46121a5d4d3a9bed765c2dc9884782de26301c17252761b61633cf0  level-c-stdlib/clojure-core/io/prn/normal/case.toml
+2d4455639c34241e9c63fd6d1f82f89c19ff136b7dadabd6504942ce5b0720ab  level-c-stdlib/clojure-core/io/prn/normal/expected.stdout
 a31ddc154e457edb28024547c6b309b774e3537f6774e829c00ae01a0e4ce325  level-c-stdlib/clojure-core/io/prn/normal/input.clj
 424a2ba498347243809ccab9c4a94271ee88c49279c6e0c450d4d218f95f5b62  level-c-stdlib/clojure-core/io/read_line/boundary/case.toml
 5fec154aef7e8bf7d1e4dd739a96dc97e74c007eacc80c0339440e1ca2f84132  level-c-stdlib/clojure-core/io/read_line/boundary/expected.stdout
@@ -1755,6 +1755,9 @@ a3ce2905ccd178506969d23651c61e9fd836aa2e1a6e47244ae0fc92e2673f73  level-c-stdlib
 63b4bfff8edb8531dbdae639b3ddf3d65c725374a63ae15c54fef8856bb629e5  level-c-stdlib/clojure-core/range/case.toml
 2553c062f93dd11c42af3ef1253bb5df7318532ef94eb176bc2286574a4b153b  level-c-stdlib/clojure-core/range/expected.stdout
 d2a2972a6b66cc92b3dd28752f9f8e4dbe88536287fa139c44544b4c075f1472  level-c-stdlib/clojure-core/range/input.clj
+899002a2571fac1363ea936c11f52e91c1afa4ff1d7443f59086712c5f5d8d16  level-c-stdlib/clojure-core/readable-printing/case.toml
+7a984fc0a1b7ee65548c229481d9d1b0636c89be430e86300ca0f0868eed7124  level-c-stdlib/clojure-core/readable-printing/expected.stdout
+51b7e8d6af0891b955f25e7a23083c706c4590cb4b8d790d7fc794180bd9cd50  level-c-stdlib/clojure-core/readable-printing/input.clj
 959566ccec65bb6d1a549cbf261fe89b861f85c814e9768215345733fb463ee9  level-c-stdlib/clojure-core/reader/read/boundary/case.toml
 5fec154aef7e8bf7d1e4dd739a96dc97e74c007eacc80c0339440e1ca2f84132  level-c-stdlib/clojure-core/reader/read/boundary/expected.stdout
 c846be0ddde19ea06e7e8a150d337de0b279b8438a6e823318eedbb53a885583  level-c-stdlib/clojure-core/reader/read/boundary/input.clj

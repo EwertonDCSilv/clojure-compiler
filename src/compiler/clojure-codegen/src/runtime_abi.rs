@@ -37,6 +37,7 @@ pub(crate) struct Runtime {
     pub(crate) str_from: FuncId,    // (ptr,i64)->i64
     pub(crate) truthy: FuncId,      // (i64)->i32
     pub(crate) print: FuncId,       // (i64)->void
+    pub(crate) pr: FuncId,          // (i64)->void, readable form (#350)
     pub(crate) print_space: FuncId, // ()->void
     pub(crate) print_newline: FuncId,
     pub(crate) out_check: FuncId,   // ()->void, throws on closed *out*
@@ -351,6 +352,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         str_from,
         truthy,
         print: voidfn(m, "cljn_print", true),
+        pr: voidfn(m, "cljn_pr", true),
         print_space: voidfn(m, "cljn_print_space", false),
         print_newline: voidfn(m, "cljn_print_newline", false),
         out_check: voidfn(m, "cljn_out_check", false),

@@ -46,6 +46,19 @@ fn an_unregistered_class_is_e0140_with_its_span() {
 }
 
 #[test]
+fn an_unregistered_catch_class_is_e0140_at_the_class() {
+    let stderr = build_error(
+        "catch",
+        "(println (try (throw :x)\n  (catch IllegalArgumentExeption e :typo)))\n",
+    );
+    assert!(
+        stderr.contains("error[E0140]: classe do host não suportada: IllegalArgumentExeption"),
+        "{stderr}"
+    );
+    assert!(stderr.contains("main.clj:2:10"), "{stderr}");
+}
+
+#[test]
 fn an_unregistered_member_is_e0141() {
     let stderr = build_error("member", "(defn f [s] (.reverse s))\n(f \"a\")\n");
     assert!(
@@ -147,7 +160,7 @@ fn native_exception_rules_hold_for_plain_values_and_unregistered_names() {
     let source = "(defn -main []\n  \
                   (println (try (throw {:kind :io}) (catch RuntimeException _ :runtime)\n                \
                   (catch Exception e (ex-data e))))\n  \
-                  (println (try (throw :boom) (catch IllegalStateException _ :state) (catch E e e)))\n  \
+                  (println (try (throw :boom) (catch IllegalStateException _ :state) (catch Throwable e e)))\n  \
                   (println (try (ex-info \"m\" nil) (catch IllegalArgumentException e (.getMessage e))))\n  \
                   (println (try (.getMessage \"s\") (catch Exception e (:member (ex-data e)))))\n  \
                   (println (ex-message {:a 1}) (ex-cause :k) (ex-data (Exception. \"x\")))\n  \

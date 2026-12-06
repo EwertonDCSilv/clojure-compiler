@@ -798,7 +798,8 @@
                 java.lang.IllegalArgumentException java.lang.IllegalStateException
                 java.lang.ArithmeticException clojure.lang.ExceptionInfo
                 java.lang.NumberFormatException java.lang.ReflectiveOperationException
-                java.lang.ClassNotFoundException java.util.regex.PatternSyntaxException}
+                java.lang.ClassNotFoundException java.util.regex.PatternSyntaxException
+                java.lang.IndexOutOfBoundsException}
              c))
 
 (defn- throwable?
@@ -1597,7 +1598,8 @@
 (defn pr-str
   "Returns the `pr` form of the arguments as one string, separated by spaces.
 
-  Strings inside print unquoted, like the native `pr` (ADR-0016)."
+  Eager. Strings are quoted with escapes and characters printed by name at every
+  level, as on the JVM (#350); `*print-readably*` is not supported."
   ([] "")
   ([x] (with-out-str (pr x)))
   ([x & more]
@@ -2281,9 +2283,8 @@
   replacement's UTF-16 units `units`, for engine match `m`: the longest digit
   run naming an existing group, as on the JVM. Returns `[group next-index]`.
   Throws IllegalArgumentException for a missing or non-digit index and for
-  `${…}` (there are no named groups natively), and `ex-info`
-  `{:kind :index-out-of-bounds}` for a group the pattern lacks (the JVM throws
-  IndexOutOfBoundsException)."
+  `${…}` (there are no named groups natively), and IndexOutOfBoundsException
+  for a group the pattern lacks, as on the JVM."
   [units i m]
   (let [groups (- (count m) 3)
         at (fn [j] (get units j))]
@@ -2297,8 +2298,8 @@
         (let [wider (some-> (replacement-digit (at j)) (+ (* 10 g)))]
           (cond
             (and wider (<= wider groups)) (recur wider (inc j))
-            (> g groups) (throw (ex-info (str "No group " g)
-                                         {:kind :index-out-of-bounds}))
+            (> g groups) (throw (host-throwable 'java.lang.IndexOutOfBoundsException
+                                                (str "No group " g) nil nil))
             :else [g j]))))))
 
 (defn- append-escaped

@@ -242,7 +242,7 @@ fn linear_router_params_404_405_and_via_chain() {
     (println (get (run :delete "/users/42") :status)))
   (println (try (route/router [{:segments ["a"] :method :get :handler home}
                                {:segments ["a"] :method :get :handler home}])
-                (catch E e (get e :kind)))))
+                (catch Throwable e (get e :kind)))))
 (-main)"#;
     let expected = "user 42\nhome\n404\n405\n:ambiguous-routes\n";
     let files = &[("app.clj", app)][..];
@@ -513,7 +513,7 @@ fn loopback_http_server_serves_real_requests() {
   (try
     (let [req (http-server-accept srv)]
       (http-server-respond srv (handler req)))
-    (catch E e (http-server-respond srv {:status 400 :headers {} :body nil})))
+    (catch Throwable e (http-server-respond srv {:status 400 :headers {} :body nil})))
   (recur srv))
 (defn -main []
   (let [srv (http-server-open 0)]
@@ -579,7 +579,7 @@ fn http_request_parser_valid_and_malformed() {
     // ADR-0013 Gate 4 §5: strict bounded HTTP request parser; valid requests parse
     // to a request map, malformed/incomplete input throws categorized errors.
     let src = r#"(ns h.core)
-(defn kind [x] (try (do (parse-http-request x) :ok) (catch E e (get e :kind))))
+(defn kind [x] (try (do (parse-http-request x) :ok) (catch Throwable e (get e :kind))))
 (defn -main []
   (let [r (parse-http-request "GET /users/42 HTTP/1.1\r\nHost: x\r\n\r\n")]
     (println (get r :method) (get r :path) (get (get r :headers) :host) (get r :body)))
@@ -609,7 +609,7 @@ fn http_response_serializer_bytes_and_validation() {
     // ADR-0013 Gate 4 §5: response serializer emits deterministic HTTP/1.1 bytes
     // (computed Content-Length, Connection: close) and revalidates status/headers.
     let src = r#"(ns s.core)
-(defn kind [f] (try (do (f) :ok) (catch E e (get e :kind))))
+(defn kind [f] (try (do (f) :ok) (catch Throwable e (get e :kind))))
 (defn -main []
   (print (serialize-http-response {:status 200 :headers {:x-b "2" :x-a "1"} :body "hi"}))
   (println "|")
@@ -837,10 +837,10 @@ fn native_connector_validates_request_and_response() {
 (defn -main []
   (let [c (conn/create-connector good)]
     (println (get (conn/test-request c (req/request :get "/health")) :status))
-    (println (try (conn/test-request c {:method "GET"}) (catch E e (get e :kind))))
+    (println (try (conn/test-request c {:method "GET"}) (catch Throwable e (get e :kind))))
     (println (try (conn/test-request (conn/create-connector bad) (req/request :get "/x"))
-                  (catch E e (get e :kind))))
-    (println (try (conn/create-connector nil) (catch E e (get e :kind))))))
+                  (catch Throwable e (get e :kind))))
+    (println (try (conn/create-connector nil) (catch Throwable e (get e :kind))))))
 (-main)"#;
     let expected = "200\n:invalid-request\n:invalid-response\n:invalid-connector\n";
     assert_eq!(
@@ -1238,7 +1238,7 @@ fn native_io_slurp_spit_getenv() {
   (println (file-exists? "/tmp/cljn_e2e_io.txt") (file-exists? "/tmp/cljn_e2e_nope.txt"))
   (println (count (slurp "/tmp/cljn_e2e_io.txt")))
   (println (try (slurp "/tmp/cljn_e2e_nope.txt")
-                (catch E e (str (get e :kind) " " (get e :operation) " " (get e :os-code)))))
+                (catch Throwable e (str (get e :kind) " " (get e :operation) " " (get e :os-code)))))
   (println (getenv "CLJN_E2E_VAR") (getenv "CLJN_E2E_MISSING")))
 (-main)"#;
     let expected = "true false\n8\n:not-found :open-reader 2\nxyz nil\n";
@@ -1270,7 +1270,7 @@ fn with_out_str_captures_and_restores_out() {
   (let [o (with-out-str (print "A") (print (with-out-str (print "BC"))) (print "-D"))]
     (println (= o "ABC-D")))
   (println "normal")
-  (println (try (with-out-str (print "x") (throw {:e 1})) (catch E e "caught")))
+  (println (try (with-out-str (print "x") (throw {:e 1})) (catch Throwable e "caught")))
   (println "still-ok"))
 (-main)"#;
     let expected = "5 true\ntrue\nnormal\ncaught\nstill-ok\n";
@@ -1294,7 +1294,7 @@ fn binding_rebinds_and_restores_dynamic_vars() {
   (println (binding [*flush-on-newline* false] *flush-on-newline*))
   (println *flush-on-newline*)
   (println (binding [*flush-on-newline* false] (+ 40 2)))
-  (println (try (binding [*flush-on-newline* false] (throw {:e 1})) (catch E e :caught)))
+  (println (try (binding [*flush-on-newline* false] (throw {:e 1})) (catch Throwable e :caught)))
   (println *flush-on-newline*))
 (-main)"#;
     let expected = "true\nfalse\ntrue\n42\n:caught\ntrue\n";
@@ -1391,7 +1391,7 @@ fn bytes_type_and_binary_io() {
   (spit-bytes "/tmp/cljn_e2e_bytes.bin" (bytes "hello world"))
   (let [r (slurp-bytes "/tmp/cljn_e2e_bytes.bin")]
     (println (count r) (= "hello world" (bytes->string r))))
-  (println (try (slurp-bytes "/nao/existe.bin") (catch E e (get e :kind)))))
+  (println (try (slurp-bytes "/nao/existe.bin") (catch Throwable e (get e :kind)))))
 (-main)"#;
     let expected = "4 65 195 true #bytes[4]\n11 true\n:not-found\n";
     assert_eq!(build_and_run("bytes_io", src), expected);
@@ -1445,9 +1445,9 @@ fn file_streams_and_with_open() {
   (println (= "l1\nl2\nend" (slurp "/tmp/cljn_e2e_wo.txt")))
   (println (try (with-open [w (writer "/tmp/cljn_e2e_wo2.txt")]
                   (binding [*out* w] (print "partial") (throw {:e 1})))
-                (catch E e "caught")))
+                (catch Throwable e "caught")))
   (println (slurp "/tmp/cljn_e2e_wo2.txt"))
-  (println (try (reader "/nao/existe.txt") (catch E e (get e :kind)))))
+  (println (try (reader "/nao/existe.txt") (catch Throwable e (get e :kind)))))
 (-main)"##;
     let expected = "[l1 l2 end]\ntrue\ncaught\npartial\n:not-found\n";
     assert_eq!(build_and_run("file_streams", src), expected);
@@ -1496,7 +1496,7 @@ fn command_line_args_and_file_metadata() {
   (spit "/tmp/cljn_e2e_size.txt" "12345")
   (println (file-size "/tmp/cljn_e2e_size.txt") (> (file-modified "/tmp/cljn_e2e_size.txt") 0))
   (delete-file "/tmp/cljn_e2e_size.txt")
-  (println (try (file-size "/nao/existe") (catch E e (get e :kind)))))
+  (println (try (file-size "/nao/existe") (catch Throwable e (get e :kind)))))
 (-main)"#;
     assert_eq!(
         build_and_run_argv("cla_args", src, &["alpha", "beta"]),
@@ -1527,7 +1527,7 @@ fn filesystem_operations() {
     (delete-file (path-join root "z.txt"))
     (delete-file (path-join root "y.txt"))
     (println (count (list-dir root)))
-    (println (try (list-dir "/nao/existe/dir") (catch E e (get e :kind))))
+    (println (try (list-dir "/nao/existe/dir") (catch Throwable e (get e :kind))))
     (delete-file (path-join root "a/b"))
     (delete-file (path-join root "a"))
     (delete-file root)
@@ -1723,10 +1723,10 @@ fn compiles_try_catch_finally() {
 (defn -main []
   (println (safe-div 10 2) (safe-div 10 0))
   (println (try 42 (finally (println "fin"))))
-  (println (try (throw "boom") (catch T e (str "peguei: " e)) (finally (println "fin2"))))
-  (println (try (throw 99) (catch E e (+ e 1))))
-  (println (try (try (throw "in") (finally (println "inf"))) (catch E e (str "out: " e))))
-  (let [base 100] (println (try (throw base) (catch E e (+ e base))))))
+  (println (try (throw "boom") (catch Throwable e (str "peguei: " e)) (finally (println "fin2"))))
+  (println (try (throw 99) (catch Throwable e (+ e 1))))
+  (println (try (try (throw "in") (finally (println "inf"))) (catch Throwable e (str "out: " e))))
+  (let [base 100] (println (try (throw base) (catch Throwable e (+ e base))))))
 (-main)"#;
     let expected = "5 erro: div0\nfin\n42\nfin2\npeguei: boom\n100\ninf\nout: in\n200\n";
     assert_eq!(build_and_run("cljn_e2e_try", src), expected);

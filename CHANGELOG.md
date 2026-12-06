@@ -10,6 +10,24 @@ tags.
 
 ### Changed
 
+- A `catch` class outside the host-class registry is now the build error E0140
+  at the class symbol, as on the JVM, instead of a silent catch-all (#357).
+  `cljn.io/IOException` is an explicit mapping that selects exactly the values
+  thrown directly (the native I/O error maps); `java.lang.IndexOutOfBoundsException`
+  is registered and is what a `$n` replacement naming a missing group throws.
+  The stdlib and tests replace the `E`/`T`/`IOException` placeholders with
+  `Throwable`, and the `with_open`/`with_out_str` error cases catch their user
+  `ex-info` with `Exception`.
+
+- `pr`, `prn` and `pr-str` print readably, as on the JVM (#350): strings are
+  quoted with the `\"`, `\\`, `\n`, `\t`, `\r`, `\f` and `\b` escapes and
+  characters print as `\a` or by name (`\newline`, `\space`, ...) at every level.
+  `print`/`println` stay raw, and `str` stays raw at the top level while
+  collection elements, nil included, print readably (`(str ["a" nil])` is
+  `["a" nil]`). The new runtime entry `cljn_pr` backs `pr`/`prn`. The
+  `c.clojure_core.prn.normal` case is now an official JVM-equal case, and the
+  new `readable-printing` case covers the three modes.
+
 - `clojure.java.io/resource` no longer throws `:unsupported` (#409, replacing
   the #232 rule): it returns nil for an absent resource, as the JVM does outside
   its classpath, and finds the UTF-8 files embedded from the new repeatable

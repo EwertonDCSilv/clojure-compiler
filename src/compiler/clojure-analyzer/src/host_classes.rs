@@ -408,6 +408,11 @@ pub(crate) const REGISTRY: &[HostClass] = &[
         "java.lang.IllegalStateException",
         "java.lang.RuntimeException",
     ),
+    // Thrown by a `$n` replacement naming a group the pattern lacks (#357).
+    throwable_class(
+        "java.lang.IndexOutOfBoundsException",
+        "java.lang.RuntimeException",
+    ),
     ARITHMETIC_EXCEPTION,
     EXCEPTION_INFO,
     STACK_TRACE_ELEMENT,

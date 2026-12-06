@@ -84,6 +84,14 @@ bindings correntes. `print` produz representação legível por humanos; `pr` pr
 representação de dados quando houver uma. As variantes com `n` acrescentam newline.
 `println`/`newline` fazem flush somente quando `*flush-on-newline*` for verdadeiro.
 
+Readable printing (#350): `pr`, `prn` and `pr-str` quote strings with the JVM
+escapes (`\"`, `\\`, `\n`, `\t`, `\r`, `\f`, `\b`) and print characters as
+`\a` or by name (`\newline`, `\space`, `\tab`, `\return`, `\formfeed`,
+`\backspace`) at every level. `print` and `println` print them raw at every level.
+`str` of a string or character is raw and of nil is empty at the top level, while
+collection elements, nil included, use the readable form. `*print-readably*` is
+not supported.
+
 `with-in-str` vincula `*in*` a um reader em memória. `with-out-str` vincula `*out*` a
 um writer em memória, fecha o recurso e retorna seu conteúdo mesmo com zero writes.
 `with-open` avalia os inicializadores da esquerda para a direita e fecha os handles na
@@ -233,7 +241,10 @@ reduzir corridas entre validação e uso; a API não promete atomicidade para á
 
 ## Erros
 
-Falhas de I/O lançam `cljn.io/IOException`. `ex-data` contém:
+Falhas de I/O lançam `cljn.io/IOException`. Natively, that name is an explicit
+`catch` mapping rather than a class (#357): the runtime and `cljn.io` throw the
+error map directly, so `(catch cljn.io/IOException e ...)` selects exactly the
+values thrown without a host class. `ex-data` contém:
 
 ```clojure
 {:kind      :not-found

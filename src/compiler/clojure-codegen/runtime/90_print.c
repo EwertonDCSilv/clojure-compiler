@@ -15,16 +15,23 @@ static void sb_putc(SB *b, char c) {
 static void sb_write(SB *b, const char *s, size_t n) { for (size_t i=0;i<n;i++) sb_putc(b,s[i]); }
 static void sb_str(SB *b, const char *s) { sb_write(b, s, strlen(s)); }
 
-static void write_val(SB *b, Value v, int for_str);
-static void sb_write_hmap(SB *b, Value node, int for_str, int *first) {
+/* Formatting styles of the printer (#350). A nested value is printed in
+ * PRINT_READABLE under PRINT_STR, as the JVM prints collection elements for str. */
+enum print_mode {
+    PRINT_RAW = 0,      /* print/println: strings and chars raw at every level */
+    PRINT_STR = 1,      /* str: raw string/char and "" for nil at the top level */
+    PRINT_READABLE = 2, /* pr/prn/pr-str: quoted strings and named chars */
+};
+static void write_val(SB *b, Value v, int mode);
+static void sb_write_hmap(SB *b, Value node, int mode, int *first) {
     if (obj_type(node) == T_MCOLL) {
         MColl *c = (MColl *)node;
         for (int64_t i = 0; i < c->n; i++) {
             if (!*first) sb_str(b, ", ");
             *first = 0;
-            write_val(b, c->pairs[2 * i], for_str);
+            write_val(b, c->pairs[2 * i], mode);
             sb_putc(b, ' ');
-            write_val(b, c->pairs[2 * i + 1], for_str);
+            write_val(b, c->pairs[2 * i + 1], mode);
         }
         return;
     }
@@ -32,23 +39,23 @@ static void sb_write_hmap(SB *b, Value node, int for_str, int *first) {
     int cnt = __builtin_popcount(nd->bitmap);
     for (int idx = 0; idx < cnt; idx++) {
         Value k = nd->arr[2 * idx];
-        if (k == MNODEKEY) { sb_write_hmap(b, nd->arr[2 * idx + 1], for_str, first); }
+        if (k == MNODEKEY) { sb_write_hmap(b, nd->arr[2 * idx + 1], mode, first); }
         else {
             if (!*first) sb_str(b, ", ");
             *first = 0;
-            write_val(b, k, for_str);
+            write_val(b, k, mode);
             sb_putc(b, ' ');
-            write_val(b, nd->arr[2 * idx + 1], for_str);
+            write_val(b, nd->arr[2 * idx + 1], mode);
         }
     }
 }
-static void sb_write_hset(SB *b, Value node, int for_str, int *first) {
+static void sb_write_hset(SB *b, Value node, int mode, int *first) {
     if (obj_type(node) == T_MCOLL) {
         MColl *c = (MColl *)node;
         for (int64_t i = 0; i < c->n; i++) {
             if (!*first) sb_putc(b, ' ');
             *first = 0;
-            write_val(b, c->pairs[2 * i], for_str);
+            write_val(b, c->pairs[2 * i], mode);
         }
         return;
     }
@@ -56,34 +63,34 @@ static void sb_write_hset(SB *b, Value node, int for_str, int *first) {
     int cnt = __builtin_popcount(nd->bitmap);
     for (int idx = 0; idx < cnt; idx++) {
         Value k = nd->arr[2 * idx];
-        if (k == MNODEKEY) { sb_write_hset(b, nd->arr[2 * idx + 1], for_str, first); }
+        if (k == MNODEKEY) { sb_write_hset(b, nd->arr[2 * idx + 1], mode, first); }
         else {
             if (!*first) sb_putc(b, ' ');
             *first = 0;
-            write_val(b, k, for_str);
+            write_val(b, k, mode);
         }
     }
 }
 /* In-order traversal prints sorted collections in ascending order. */
-static void sb_write_tree(SB *b, Value node, int is_map, int for_str, int *first) {
+static void sb_write_tree(SB *b, Value node, int is_map, int mode, int *first) {
     if (node == NIL) return;
     TNode *h = (TNode *)node;
-    sb_write_tree(b, h->left, is_map, for_str, first);
+    sb_write_tree(b, h->left, is_map, mode, first);
     if (!*first) sb_str(b, is_map ? ", " : " ");
     *first = 0;
-    write_val(b, h->key, for_str);
-    if (is_map) { sb_putc(b, ' '); write_val(b, h->val, for_str); }
-    sb_write_tree(b, h->right, is_map, for_str, first);
+    write_val(b, h->key, mode);
+    if (is_map) { sb_putc(b, ' '); write_val(b, h->val, mode); }
+    sb_write_tree(b, h->right, is_map, mode, first);
 }
 /* Render a StringBuilder (#324): `str` yields its content; print shows a JVM-like
  * #object without the identity hash, which has no native counterpart. Appends to
  * the temporary buffer `b` only; does not allocate GC objects. */
-static void write_string_builder(SB *b, const StrBuilder *x, int for_str) {
-    if (!for_str) {
+static void write_string_builder(SB *b, const StrBuilder *x, int mode) {
+    if (mode != PRINT_STR) {
         sb_str(b, "#object[java.lang.StringBuilder \"");
     }
     sb_write(b, x->buf, x->len);
-    if (!for_str) {
+    if (mode != PRINT_STR) {
         sb_str(b, "\"]");
     }
 }
@@ -102,17 +109,17 @@ static int print_class_is(Value cls, const char *name) {
 /* Render a java.lang.StackTraceElement (#325): `str` gives the JVM toString
  * `class.method(file:line)` (`(file)` without a line, `(Unknown Source)` without a
  * file); print gives Clojure's `[class method file line]`. Appends to `b` only. */
-static void write_stack_frame(SB *b, const HostObject *x, int for_str) {
+static void write_stack_frame(SB *b, const HostObject *x, int mode) {
     Value file = x->slots[FRAME_FILE], line = x->slots[FRAME_LINE];
-    if (!for_str) {
+    if (mode != PRINT_STR) {
         sb_putc(b, '[');
-        write_val(b, x->slots[FRAME_CLASS], 0);
+        write_val(b, x->slots[FRAME_CLASS], PRINT_RAW);
         sb_putc(b, ' ');
-        write_val(b, x->slots[FRAME_METHOD], 0);
+        write_val(b, x->slots[FRAME_METHOD], PRINT_RAW);
         sb_putc(b, ' ');
-        write_val(b, file, 0);
+        write_val(b, file, mode);
         sb_putc(b, ' ');
-        write_val(b, line, 0);
+        write_val(b, line, mode);
         sb_putc(b, ']');
         return;
     }
@@ -142,20 +149,20 @@ static void write_throwable_text(SB *b, const HostObject *x) {
     }
     if (print_class_is(x->cls, "clojure.lang.ExceptionInfo")) {
         sb_putc(b, ' ');
-        write_val(b, x->slots[THROWABLE_DATA], 0);
+        write_val(b, x->slots[THROWABLE_DATA], PRINT_READABLE);
     }
 }
 
 /* One `{:type class :message m}` entry of a printed throwable's `:via`, with
- * `:data` when present. Appends to `b` only. */
-static void write_throwable_via(SB *b, const HostObject *x) {
+ * `:data` when present; the message and data use `mode`. Appends to `b` only. */
+static void write_throwable_via(SB *b, const HostObject *x, int mode) {
     sb_str(b, "{:type ");
-    write_val(b, x->cls, 0);
+    write_val(b, x->cls, PRINT_RAW);
     sb_str(b, ", :message ");
-    write_val(b, x->slots[THROWABLE_MESSAGE], 0);
+    write_val(b, x->slots[THROWABLE_MESSAGE], mode);
     if (x->slots[THROWABLE_DATA] != NIL) {
         sb_str(b, ", :data ");
-        write_val(b, x->slots[THROWABLE_DATA], 0);
+        write_val(b, x->slots[THROWABLE_DATA], mode);
     }
     sb_putc(b, '}');
 }
@@ -177,18 +184,18 @@ static const HostObject *throwable_root(const HostObject *x) {
  * the root cause's message and data, then the cause chain outermost first (at
  * most THROWABLE_CHAIN_MAX entries). `:trace` is empty because native frames are
  * not reported; the JVM prints the same keys over several lines with frames.
- * Appends to `b` only. */
-static void write_throwable(SB *b, const HostObject *x) {
+ * Messages and data use `mode` (raw or readable). Appends to `b` only. */
+static void write_throwable(SB *b, const HostObject *x, int mode) {
     const HostObject *root = throwable_root(x);
     sb_str(b, "#error {:cause ");
-    write_val(b, root->slots[THROWABLE_MESSAGE], 0);
+    write_val(b, root->slots[THROWABLE_MESSAGE], mode);
     if (root->slots[THROWABLE_DATA] != NIL) {
         sb_str(b, ", :data ");
-        write_val(b, root->slots[THROWABLE_DATA], 0);
+        write_val(b, root->slots[THROWABLE_DATA], mode);
     }
     sb_str(b, ", :via [");
     for (int i = 0; i < THROWABLE_CHAIN_MAX; i++) {
-        write_throwable_via(b, x);
+        write_throwable_via(b, x, mode);
         if (x == root) {
             break;
         }
@@ -202,55 +209,119 @@ static void write_throwable(SB *b, const HostObject *x) {
  * (slot 0: its value) and Thread (slot 0: its toString text). `str` gives the
  * slot alone; print adds the JVM-like frame without the identity hash. Appends to
  * `b` only. */
-static void write_object_form(SB *b, const HostObject *x, int for_str) {
-    if (!for_str) {
+static void write_object_form(SB *b, const HostObject *x, int mode) {
+    if (mode != PRINT_STR) {
         sb_str(b, "#object[");
         write_val(b, x->cls, 1);
         sb_str(b, " \"");
     }
     write_val(b, x->slots[0], 1);
-    if (!for_str) {
+    if (mode != PRINT_STR) {
         sb_str(b, "\"]");
     }
 }
 
-/* Render host object `x` (#325) for str (`for_str`) or print. A Var (#366)
+/* Render host object `x` (#325) in print mode `mode`. A Var (#366)
  * prints as #'ns/name; a PersistentQueue (#363) as its class, as the JVM's
  * toString does without the hash; a Pattern (ADR-0022) as #"source", or its
  * source for str. */
-static void write_host_object(SB *b, const HostObject *x, int for_str) {
+static void write_host_object(SB *b, const HostObject *x, int mode) {
     if (print_class_is(x->cls, "clojure.lang.Var")) {
         sb_str(b, "#'"); /* a Var (#366) prints #'ns/name for str and print */
         write_val(b, x->slots[0], 1);
         return;
     }
     if (print_class_is(x->cls, "clojure.lang.PersistentQueue")) {
-        sb_str(b, for_str ? "clojure.lang.PersistentQueue"
+        sb_str(b, mode == PRINT_STR ? "clojure.lang.PersistentQueue"
                           : "#object[clojure.lang.PersistentQueue \"clojure.lang.PersistentQueue\"]");
         return;
     }
     if (print_class_is(x->cls, "java.util.regex.Pattern")) {
         /* ADR-0022: str gives the source; pr and print the #"source" literal. */
-        sb_str(b, for_str ? "" : "#\"");
+        sb_str(b, mode == PRINT_STR ? "" : "#\"");
         write_val(b, x->slots[0], 1);
-        sb_str(b, for_str ? "" : "\"");
+        sb_str(b, mode == PRINT_STR ? "" : "\"");
         return;
     }
     if (print_class_is(x->cls, "java.lang.StackTraceElement")) {
-        write_stack_frame(b, x, for_str);
+        write_stack_frame(b, x, mode);
         return;
     }
     if (print_class_is(x->cls, "java.util.concurrent.atomic.AtomicLong")
         || print_class_is(x->cls, "java.lang.Thread")) {
-        write_object_form(b, x, for_str);
+        write_object_form(b, x, mode);
         return;
     }
-    if (for_str) {
+    if (mode == PRINT_STR) {
         write_throwable_text(b, x);
         return;
     }
-    write_throwable(b, x);
+    write_throwable(b, x, mode);
 }
+/* The escape of byte `c` inside a readable string literal (#350), as the JVM
+ * prints it, or NULL when `c` is written as is. Pure. */
+static const char *print_string_escape(char c) {
+    switch (c) {
+        case '"': return "\\\"";
+        case '\\': return "\\\\";
+        case '\n': return "\\n";
+        case '\t': return "\\t";
+        case '\r': return "\\r";
+        case '\f': return "\\f";
+        case '\b': return "\\b";
+        default: return NULL;
+    }
+}
+
+/* Append string `s`: raw, or quoted with JVM escapes under PRINT_READABLE (#350).
+ * Other bytes, multi-byte UTF-8 included, are copied. Appends to `b` only. */
+static void write_string(SB *b, const Str *s, int mode) {
+    if (mode != PRINT_READABLE) {
+        sb_write(b, s->data, s->len);
+        return;
+    }
+    sb_putc(b, '"');
+    for (size_t i = 0; i < s->len; i++) {
+        const char *escape = print_string_escape(s->data[i]);
+        if (escape) {
+            sb_str(b, escape);
+        } else {
+            sb_putc(b, s->data[i]);
+        }
+    }
+    sb_putc(b, '"');
+}
+
+/* The JVM name of character `cp` in a readable literal (\newline...), or NULL
+ * for a character printed as itself after the backslash. Pure. */
+static const char *print_char_name(uint32_t cp) {
+    switch (cp) {
+        case '\n': return "newline";
+        case '\t': return "tab";
+        case ' ': return "space";
+        case '\b': return "backspace";
+        case '\f': return "formfeed";
+        case '\r': return "return";
+        default: return NULL;
+    }
+}
+
+/* Append character `cp`: its UTF-8 bytes, or under PRINT_READABLE a backslash
+ * and its name or bytes, as the JVM prints it (#350). Appends to `b` only. */
+static void write_char(SB *b, uint32_t cp, int mode) {
+    if (mode == PRINT_READABLE) {
+        sb_putc(b, '\\');
+        const char *name = print_char_name(cp);
+        if (name) {
+            sb_str(b, name);
+            return;
+        }
+    }
+    char t[4];
+    int n = utf8_encode(cp, t);
+    sb_write(b, t, (size_t)n);
+}
+
 /*
  * User print-method support (#391).
  *
@@ -268,12 +339,12 @@ static void write_host_object(SB *b, const HostObject *x, int for_str) {
  * leaks its malloc'd text buffer; GC roots are restored by the handler.
  */
 static Value print_hook = 0;
-/* INVARIANT: the formatting style (1 for str, 0 for print) of the value whose
+/* INVARIANT: the print mode (enum print_mode) of the value whose
  * hook call started last; cljn_print_native consumes it and resets it to 0, so
  * a direct (print-method x w) call uses the print style. */
-static int print_hook_for_str = 0;
+static int print_hook_mode = 0;
 static Value call_fn1(Value f, Value a); /* fwd: 100_exceptions.c */
-static void write_native(SB *b, Value v, int for_str);
+static void write_native(SB *b, Value v, int mode);
 
 static void gc_mark_print_hook(void) {
     if (print_hook) gc_mark(print_hook);
@@ -287,67 +358,68 @@ static int print_hooked(Value v) {
 }
 
 /* Append the hook's text for `v`; a non-string result is a runtime error. */
-static void write_hooked(SB *b, Value v, int for_str) {
-    print_hook_for_str = for_str;
+static void write_hooked(SB *b, Value v, int mode) {
+    print_hook_mode = mode;
     Value text = call_fn1(print_hook, v);
     if (obj_type(text) != T_STR) die("print-method: o gancho de impressão não devolveu string");
     Str *s = (Str *)text;
     sb_write(b, s->data, s->len);
 }
 
-static void write_val(SB *b, Value v, int for_str) {
-    if (print_hooked(v)) { write_hooked(b, v, for_str); return; }
-    write_native(b, v, for_str);
+static void write_val(SB *b, Value v, int mode) {
+    if (print_hooked(v)) { write_hooked(b, v, mode); return; }
+    write_native(b, v, mode);
 }
 
-/* Native formatting of `v`; nested values go through write_val (and the hook). */
-static void write_native(SB *b, Value v, int for_str) {
+/* Native formatting of `v` in print mode `mode`; nested values go through
+ * write_val (and the hook), readably under PRINT_STR. */
+static void write_native(SB *b, Value v, int mode) {
+    int inner = mode == PRINT_STR ? PRINT_READABLE : mode;
     if (IS_FIX(v)) { char t[32]; int n=snprintf(t,sizeof t,"%ld",(long)FIX(v)); sb_write(b,t,(size_t)n); return; }
-    /* Characters emit their UTF-8 bytes; this runtime has no separate pr form. */
-    if (IS_CHAR(v)) { char t[4]; int n=utf8_encode(CHAR_CP(v),t); sb_write(b,t,(size_t)n); return; }
-    if (v == NIL) { if (!for_str) sb_str(b,"nil"); return; }
+    if (IS_CHAR(v)) { write_char(b, CHAR_CP(v), mode); return; }
+    if (v == NIL) { if (mode != PRINT_STR) sb_str(b,"nil"); return; }
     if (v == TRUEV) { sb_str(b,"true"); return; }
     if (v == FALSEV) { sb_str(b,"false"); return; }
     if (v == EMPTY) { sb_str(b,"()"); return; }
     switch (obj_type(v)) {
-        case T_STR: { Str *s=(Str*)v; sb_write(b,s->data,s->len); return; }
+        case T_STR: write_string(b, (const Str *)v, mode); return;
         case T_KW: { Str *s=(Str*)v; sb_putc(b,':'); sb_write(b,s->data,s->len); return; }
         case T_SYM: { Str *s = (Str *)v; sb_write(b, s->data, s->len); return; }
         case T_CONS: {
             sb_putc(b,'('); int first=1;
             while (v != EMPTY && obj_type(v)==T_CONS) {
                 if(!first) sb_putc(b,' '); first=0;
-                write_val(b,((Cons*)v)->head,for_str);
+                write_val(b,((Cons*)v)->head,inner);
                 v=((Cons*)v)->tail;
             }
             sb_putc(b,')'); return;
         }
         case T_VEC: {
             PVec *x=(PVec*)v; sb_putc(b,'[');
-            for (int64_t i=0;i<x->count;i++){ if(i) sb_putc(b,' '); write_val(b,pv_nth(x,i),for_str); }
+            for (int64_t i=0;i<x->count;i++){ if(i) sb_putc(b,' '); write_val(b,pv_nth(x,i),inner); }
             sb_putc(b,']'); return;
         }
         case T_SET: {
             Vec *x=(Vec*)v; sb_str(b,"#{");
-            for (int64_t i=0;i<x->len;i++){ if(i) sb_putc(b,' '); write_val(b,x->items[i],for_str); }
+            for (int64_t i=0;i<x->len;i++){ if(i) sb_putc(b,' '); write_val(b,x->items[i],inner); }
             sb_putc(b,'}'); return;
         }
         case T_HSET: {
-            sb_str(b,"#{"); int first=1; sb_write_hset(b, ((HMap*)v)->root, for_str, &first); sb_putc(b,'}'); return;
+            sb_str(b,"#{"); int first=1; sb_write_hset(b, ((HMap*)v)->root, inner, &first); sb_putc(b,'}'); return;
         }
         case T_MAP: {
             Map *m=(Map*)v; sb_putc(b,'{');
-            for (int64_t i=0;i<m->n;i++){ if(i) sb_str(b,", "); write_val(b,m->kv[2*i],for_str); sb_putc(b,' '); write_val(b,m->kv[2*i+1],for_str); }
+            for (int64_t i=0;i<m->n;i++){ if(i) sb_str(b,", "); write_val(b,m->kv[2*i],inner); sb_putc(b,' '); write_val(b,m->kv[2*i+1],inner); }
             sb_putc(b,'}'); return;
         }
         case T_HMAP: {
-            sb_putc(b,'{'); int first=1; sb_write_hmap(b, ((HMap*)v)->root, for_str, &first); sb_putc(b,'}'); return;
+            sb_putc(b,'{'); int first=1; sb_write_hmap(b, ((HMap*)v)->root, inner, &first); sb_putc(b,'}'); return;
         }
         case T_SSET: {
-            sb_str(b,"#{"); int first=1; sb_write_tree(b, ((Sorted*)v)->root, 0, for_str, &first); sb_putc(b,'}'); return;
+            sb_str(b,"#{"); int first=1; sb_write_tree(b, ((Sorted*)v)->root, 0, inner, &first); sb_putc(b,'}'); return;
         }
         case T_SMAP: {
-            sb_putc(b,'{'); int first=1; sb_write_tree(b, ((Sorted*)v)->root, 1, for_str, &first); sb_putc(b,'}'); return;
+            sb_putc(b,'{'); int first=1; sb_write_tree(b, ((Sorted*)v)->root, 1, inner, &first); sb_putc(b,'}'); return;
         }
         case T_BYTES: { char t[32]; int n=snprintf(t,sizeof t,"#bytes[%ld]",(long)((Bytes*)v)->len); sb_write(b,t,(size_t)n); return; }
         case T_FLOAT: {
@@ -358,13 +430,13 @@ static void write_native(SB *b, Value v, int for_str) {
             sb_write(b,t,(size_t)n); return;
         }
         case T_FN: sb_str(b, "#<fn>"); return;
-        case T_SBUILDER: write_string_builder(b, (StrBuilder *)v, for_str); return;
-        case T_HOST: write_host_object(b, (HostObject *)v, for_str); return;
+        case T_SBUILDER: write_string_builder(b, (StrBuilder *)v, mode); return;
+        case T_HOST: write_host_object(b, (HostObject *)v, mode); return;
         case T_RECORD: {
             Record *r = (Record *)v;
             sb_putc(b, '#');
             if (obj_type(r->type_name) == T_KW) { Str *n = (Str *)r->type_name; sb_write(b, n->data, n->len); }
-            write_val(b, r->map, for_str);
+            write_val(b, r->map, inner);
             return;
         }
         default: sb_str(b,"#<obj>");
@@ -389,20 +461,36 @@ Value cljn_print_set_hook(Value fn) {
  */
 Value cljn_print_native(Value w, Value v) {
     if (obj_type(w) != T_WRITER) die("print-method: esperava java.io.Writer");
-    int for_str = print_hook_for_str;
-    print_hook_for_str = 0;
-    SB b; sb_init(&b); write_native(&b, v, for_str);
+    int mode = print_hook_mode;
+    print_hook_mode = 0;
+    SB b; sb_init(&b); write_native(&b, v, mode);
     writer_write(w, b.p, b.len);
     free(b.p);
     return NIL;
 }
 
-/* Format `v` for print and write it to current *out*. Returns no Value. */
-void cljn_print(Value v) {
-    SB b; sb_init(&b); write_val(&b,v,0);
+/* Format `v` in print mode `mode` and write it to current *out*. */
+static void print_to_out(Value v, int mode) {
+    SB b;
+    sb_init(&b);
+    write_val(&b, v, mode);
     Value out = dynvar_get(VAR_OUT);
     writer_write(out, b.p, b.len);
     free(b.p);
+}
+
+/* Write the print/println form of `v` (raw strings and characters) to current
+ * *out*. `v` must be rooted by the caller: print-methods may allocate. Returns no
+ * Value; a closed *out* throws through the Writer. */
+void cljn_print(Value v) {
+    print_to_out(v, PRINT_RAW);
+}
+
+/* Write the pr/prn form of `v` (quoted strings, named characters, at every level;
+ * #350) to current *out*. Same rooting and failure contract as cljn_print.
+ * ABI: counterpart `pr` in clojure-codegen/src/runtime_abi.rs. */
+void cljn_pr(Value v) {
+    print_to_out(v, PRINT_READABLE);
 }
 /* Allocate a runtime string containing str-style formatting of `v`. */
 Value cljn_to_str(Value v) {
