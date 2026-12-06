@@ -23,6 +23,7 @@ use std::collections::HashMap;
 /// forms. No partial [`Program`] is returned when any error is present.
 pub fn analyze(forms: &[SForm]) -> Result<Program, Diagnostics> {
     let expanded = crate::expand_all(forms);
+    let expanded = crate::go_blocks::rewrite_program(&expanded)?;
     analyze_expanded(&expanded)
 }
 

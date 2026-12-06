@@ -1,0 +1,12 @@
+id = "c.clojure_core_async.channels_and_go"
+level = "C"
+area = "stdlib/clojure-core-async"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "Single-threaded clojure.core.async subset (ADR-0023): buffered and unbuffered channels, put!/take! with caller-run callbacks, close!, <!!/>!! as scheduler yield points, go with <! and >! in let, do, if, when-let and loop/recur, instance? ReadPort, and the io.pedestal.interceptor.impl wrap-handler and chain go-async shapes."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/369"
+namespace = "clojure.core.async"

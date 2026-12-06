@@ -1385,6 +1385,9 @@ c333ba7d8c2d524eb2100ffd6df8e008c32a7d232455812d23e8cd63910d3c37  level-c-stdlib
 92a25447abfa7f11e0ab133bce27ef232780af11bbb34aa5b53b484fa4821d62  level-c-stdlib/cljn-process/getenv/normal/case.toml
 5fec154aef7e8bf7d1e4dd739a96dc97e74c007eacc80c0339440e1ca2f84132  level-c-stdlib/cljn-process/getenv/normal/expected.stdout
 78505a3e74ca491cf7ac5328988b1581d33ad6d10179e40594118ff35717199b  level-c-stdlib/cljn-process/getenv/normal/input.clj
+2d57647fc5fa20990181e98140f2ac2e9a6e77ee512979bb8adca71e2248ac93  level-c-stdlib/clojure-core-async/channels-and-go/case.toml
+8adbf2efd27024674aeabddf584c0c736cba1e9fc4ac56112bc90ce8e4fd271b  level-c-stdlib/clojure-core-async/channels-and-go/expected.stdout
+66e6fac361ae176f331cd4ccbd2c14b1f89c0610cfb41324d35e51568661b9c7  level-c-stdlib/clojure-core-async/channels-and-go/input.clj
 39c67bd84a82998b86e1d7f7a854c79b8101c89a6c55de52241a7c9c1da3d9e8  level-c-stdlib/clojure-core/assert/case.toml
 c872aba75558027c65e4f8a00526fb357dc19eda42205f3ea5b9f70b8ec88430  level-c-stdlib/clojure-core/assert/expected.stdout
 589fa7f4e97e0ad0e519736b4eb6a5ef02aaea2cf9320aa832b127881d663759  level-c-stdlib/clojure-core/assert/input.clj

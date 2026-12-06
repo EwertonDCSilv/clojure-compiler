@@ -15,6 +15,14 @@ pub(crate) const BUILTIN_MODULES: &[(&str, &str)] = &[
         include_str!("../../../stdlib/cljn/process.clj"),
     ),
     (
+        "clojure.core.async.impl.protocols",
+        include_str!("../../../stdlib/clojure/core/async/impl/protocols.clj"),
+    ),
+    (
+        "clojure.core.async",
+        include_str!("../../../stdlib/clojure/core/async.clj"),
+    ),
+    (
         "clojure.edn",
         include_str!("../../../stdlib/clojure/edn.clj"),
     ),
@@ -63,6 +71,23 @@ pub(crate) const BUILTIN_MODULES: &[(&str, &str)] = &[
         include_str!("../../../stdlib/cljn/pedestal/service.clj"),
     ),
 ];
+
+/// The forms appended after the entry namespace for the loaded built-in
+/// namespaces that must run work at program exit, with `span` as their span.
+///
+/// `clojure.core.async` runs its dispatch queue to empty (ADR-0023), so callbacks
+/// and `go` blocks accepted before the last top-level form still run.
+pub(crate) fn exit_forms(
+    loaded: &std::collections::HashSet<String>,
+    span: clojure_span::Span,
+) -> Vec<clojure_syntax::SForm> {
+    use clojure_syntax::{Form, Name, SForm};
+    if !loaded.contains("clojure.core.async") {
+        return Vec::new();
+    }
+    let drain = Form::Symbol(Name::qualified("clojure.core.async", "__run-pending!"));
+    vec![SForm::new(Form::List(vec![SForm::new(drain, span)]), span)]
+}
 
 /// Returns the embedded source of a built-in namespace, if any.
 pub(crate) fn builtin_source(ns: &str) -> Option<&'static str> {

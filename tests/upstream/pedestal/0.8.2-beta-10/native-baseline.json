@@ -39,48 +39,63 @@
     "ring.util.response": "external",
     "ring.util.time": "external"
   },
-  "compiler_sha256": "d6471eedcbd111ba20f425e0ecb086092a58cafaf3ff8a0ee7a5db4fd02adc6c",
+  "compiler_sha256": "3c452f668b6da2b1ab509cfa2a4467701a7bd243a17ca64efb58a1857ebb2b1a",
   "inventory": {
-    "async": {
-      "clojure.core.async": 1,
-      "clojure.core.async.impl.protocols": 13
-    },
+    "async": {},
     "external": {
-      "cognitect.transit": 4
+      "cognitect.transit": 6,
+      "ring.middleware.cookies": 1
     },
     "host": {
-      ".build": 4,
-      ".end": 1,
-      ".makeCurrent": 1,
-      ".recordException": 1,
-      ".setAttribute": 1,
-      ".setNoParent": 1,
-      ".setParent": 1,
-      ".setSpanKind": 1,
-      ".setStatus": 1,
-      ".spanBuilder": 2,
-      ".startSpan": 1,
-      ".updateName": 1,
-      ".with": 1,
-      "AttributeKey/booleanKey": 4,
-      "AttributeKey/longKey": 4,
-      "AttributeKey/stringKey": 4,
+      ".build": 6,
+      ".end": 2,
+      ".enter": 10,
+      ".makeCurrent": 2,
+      ".recordException": 2,
+      ".setAttribute": 2,
+      ".setNoParent": 2,
+      ".setParent": 2,
+      ".setSpanKind": 2,
+      ".setStatus": 2,
+      ".spanBuilder": 3,
+      ".startSpan": 2,
+      ".updateName": 2,
+      ".with": 2,
+      "APersistentMap": 1,
+      "APersistentSet": 1,
+      "APersistentVector": 2,
+      "AttributeKey/booleanKey": 6,
+      "AttributeKey/longKey": 6,
+      "AttributeKey/stringKey": 6,
       "ByteArrayOutputStream.": 1,
       "Channels/newInputStream": 1,
-      "Double": 4,
-      "Float": 4,
-      "Pattern": 14,
-      "SpanKind/INTERNAL": 1,
-      "StatusCode/OK": 1,
-      "Tracer": 2
+      "Double": 6,
+      "Float": 6,
+      "Pattern": 24,
+      "RoutingFragment": 1,
+      "SpanKind/INTERNAL": 2,
+      "StatusCode/OK": 2,
+      "Tracer": 3,
+      "URLDecoder/decode": 1,
+      "URLEncoder/encode": 1,
+      "clojure.lang.APersistentMap": 2,
+      "clojure.lang.PersistentVector": 2
     },
-    "language": {},
+    "language": {
+      "%": 10,
+      "defmethod para multimethod desconhecido: print-method": 10,
+      "merge-with": 1,
+      "number?": 2,
+      "some-fn": 2,
+      "split-with": 2,
+      "true?": 1
+    },
     "regex": {
-      "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel": 14,
-      "re-matches": 18,
-      "re-pattern": 6,
-      "str/split": 20,
-      "string/split": 2
+      "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel": 24,
+      "re-matches": 28,
+      "re-pattern": 10,
+      "str/split": 30,
+      "string/split": 12
     }
   },
   "observations": [
@@ -121,15 +136,57 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:126:9\n126 |    [:id #\"\\Qclojure.lang.AFn.applyTo\\E(Helper)?.*\" :hide]\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:152:18\n152 |       (instance? Pattern match)\n                       ^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:204:7\n204 |       (re-matches #\"form-init\\d+\\.clj\" file-name))))\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:786:3\n786 |   #\"(?ix)\n        ^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:795:3\n795 |   #\"(?ix)\n        ^^^^^^",
           "exit_code": 1,
           "gaps": [
             {
-              "class": "async",
-              "code": null,
+              "class": "language",
+              "code": "E0100",
               "count": 1,
-              "subject": "clojure.core.async.impl.protocols"
+              "subject": "defmethod para multimethod desconhecido: print-method"
+            },
+            {
+              "class": "regex",
+              "code": "E0100",
+              "count": 4,
+              "subject": "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "%"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 2,
+              "subject": "re-matches"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 2,
+              "subject": "str/split"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 1,
+              "subject": "string/split"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "Pattern"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".enter"
             }
           ],
           "phase": "build",
@@ -151,15 +208,57 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async\n",
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:126:9\n126 |    [:id #\"\\Qclojure.lang.AFn.applyTo\\E(Helper)?.*\" :hide]\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:152:18\n152 |       (instance? Pattern match)\n                       ^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:204:7\n204 |       (re-matches #\"form-init\\d+\\.clj\" file-name))))\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:786:3\n786 |   #\"(?ix)\n        ^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:795:3\n795 |   #\"(?ix)\n        ^^^^^^",
           "exit_code": 1,
           "gaps": [
             {
-              "class": "async",
-              "code": null,
+              "class": "language",
+              "code": "E0100",
               "count": 1,
-              "subject": "clojure.core.async"
+              "subject": "defmethod para multimethod desconhecido: print-method"
+            },
+            {
+              "class": "regex",
+              "code": "E0100",
+              "count": 4,
+              "subject": "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "%"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 2,
+              "subject": "re-matches"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 2,
+              "subject": "str/split"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 1,
+              "subject": "string/split"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "Pattern"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".enter"
             }
           ],
           "phase": "build",
@@ -181,15 +280,141 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:126:9\n126 |    [:id #\"\\Qclojure.lang.AFn.applyTo\\E(Helper)?.*\" :hide]\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:152:18\n152 |       (instance? Pattern match)\n                       ^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:204:7\n204 |       (re-matches #\"form-init\\d+\\.clj\" file-name))))\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:786:3\n786 |   #\"(?ix)\n        ^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:795:3\n795 |   #\"(?ix)\n        ^^^^^^",
           "exit_code": 1,
           "gaps": [
             {
-              "class": "async",
-              "code": null,
+              "class": "host",
+              "code": "E0100",
               "count": 1,
-              "subject": "clojure.core.async.impl.protocols"
+              "subject": "APersistentMap"
+            },
+            {
+              "class": "host",
+              "code": "E0100",
+              "count": 1,
+              "subject": "APersistentSet"
+            },
+            {
+              "class": "host",
+              "code": "E0100",
+              "count": 2,
+              "subject": "APersistentVector"
+            },
+            {
+              "class": "host",
+              "code": "E0100",
+              "count": 1,
+              "subject": "RoutingFragment"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "defmethod para multimethod desconhecido: print-method"
+            },
+            {
+              "class": "regex",
+              "code": "E0100",
+              "count": 5,
+              "subject": "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "clojure.lang.APersistentMap"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "clojure.lang.PersistentVector"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "%"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "merge-with"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "number?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "some-fn"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "split-with"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "true?"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 7,
+              "subject": "re-matches"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 3,
+              "subject": "re-pattern"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 4,
+              "subject": "str/split"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 2,
+              "subject": "string/split"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "Pattern"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "URLDecoder/decode"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "URLEncoder/encode"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".enter"
             }
           ],
           "phase": "build",
@@ -212,14 +437,14 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: cognitect.transit\n",
           "exit_code": 1,
           "gaps": [
             {
-              "class": "async",
+              "class": "external",
               "code": null,
               "count": 1,
-              "subject": "clojure.core.async.impl.protocols"
+              "subject": "cognitect.transit"
             }
           ],
           "phase": "build",
@@ -350,14 +575,14 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: cognitect.transit\n",
           "exit_code": 1,
           "gaps": [
             {
-              "class": "async",
+              "class": "external",
               "code": null,
               "count": 1,
-              "subject": "clojure.core.async.impl.protocols"
+              "subject": "cognitect.transit"
             }
           ],
           "phase": "build",
@@ -379,15 +604,93 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:126:9\n126 |    [:id #\"\\Qclojure.lang.AFn.applyTo\\E(Helper)?.*\" :hide]\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:152:18\n152 |       (instance? Pattern match)\n                       ^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:204:7\n204 |       (re-matches #\"form-init\\d+\\.clj\" file-name))))\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:786:3\n786 |   #\"(?ix)\n        ^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:795:3\n795 |   #\"(?ix)\n        ^^^^^^",
           "exit_code": 1,
           "gaps": [
             {
-              "class": "async",
-              "code": null,
+              "class": "host",
+              "code": "E0100",
               "count": 1,
-              "subject": "clojure.core.async.impl.protocols"
+              "subject": "Double"
+            },
+            {
+              "class": "host",
+              "code": "E0100",
+              "count": 1,
+              "subject": "Float"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "defmethod para multimethod desconhecido: print-method"
+            },
+            {
+              "class": "regex",
+              "code": "E0100",
+              "count": 4,
+              "subject": "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "%"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 2,
+              "subject": "re-matches"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 3,
+              "subject": "str/split"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 1,
+              "subject": "string/split"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "AttributeKey/booleanKey"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 2,
+              "subject": "AttributeKey/longKey"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 3,
+              "subject": "AttributeKey/stringKey"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "Pattern"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".build"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".enter"
             }
           ],
           "phase": "build",
@@ -409,15 +712,57 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:126:9\n126 |    [:id #\"\\Qclojure.lang.AFn.applyTo\\E(Helper)?.*\" :hide]\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:152:18\n152 |       (instance? Pattern match)\n                       ^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:204:7\n204 |       (re-matches #\"form-init\\d+\\.clj\" file-name))))\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:786:3\n786 |   #\"(?ix)\n        ^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:795:3\n795 |   #\"(?ix)\n        ^^^^^^",
           "exit_code": 1,
           "gaps": [
             {
-              "class": "async",
-              "code": null,
+              "class": "language",
+              "code": "E0100",
               "count": 1,
-              "subject": "clojure.core.async.impl.protocols"
+              "subject": "defmethod para multimethod desconhecido: print-method"
+            },
+            {
+              "class": "regex",
+              "code": "E0100",
+              "count": 4,
+              "subject": "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "%"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 2,
+              "subject": "re-matches"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 2,
+              "subject": "str/split"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 1,
+              "subject": "string/split"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "Pattern"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".enter"
             }
           ],
           "phase": "build",
@@ -470,14 +815,14 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
+          "diagnostic": "namespace n\u00e3o encontrado no source-path: ring.middleware.cookies\n",
           "exit_code": 1,
           "gaps": [
             {
-              "class": "async",
+              "class": "external",
               "code": null,
               "count": 1,
-              "subject": "clojure.core.async.impl.protocols"
+              "subject": "ring.middleware.cookies"
             }
           ],
           "phase": "build",
@@ -522,15 +867,63 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:126:9\n126 |    [:id #\"\\Qclojure.lang.AFn.applyTo\\E(Helper)?.*\" :hide]\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:152:18\n152 |       (instance? Pattern match)\n                       ^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:204:7\n204 |       (re-matches #\"form-init\\d+\\.clj\" file-name))))\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:786:3\n786 |   #\"(?ix)\n        ^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:795:3\n795 |   #\"(?ix)\n        ^^^^^^",
           "exit_code": 1,
           "gaps": [
             {
-              "class": "async",
-              "code": null,
+              "class": "language",
+              "code": "E0100",
               "count": 1,
-              "subject": "clojure.core.async.impl.protocols"
+              "subject": "defmethod para multimethod desconhecido: print-method"
+            },
+            {
+              "class": "regex",
+              "code": "E0100",
+              "count": 4,
+              "subject": "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "%"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 5,
+              "subject": "re-matches"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 3,
+              "subject": "re-pattern"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 2,
+              "subject": "str/split"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 1,
+              "subject": "string/split"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "Pattern"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".enter"
             }
           ],
           "phase": "build",
@@ -552,15 +945,99 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: re-matches\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:22:10\n22 |   (condp re-matches string\n              ^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:40:15\n40 |    (if-let [m (re-matches #\"/(.*)\" pattern)]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:51:5\n51 |     (re-pattern\n         ^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/internal.clj:155:19\n155 |                   (re-matches re v)))\n                        ^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/internal.clj:164:40\n164 |                                  (mapv re-pattern (vals path-constraints)))]\n                                             ^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/internal.clj:211:6\n211 |   [k (re-pattern (str \"(\" v \")\"))])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: liter",
           "exit_code": 1,
           "gaps": [
             {
-              "class": "async",
-              "code": null,
+              "class": "host",
+              "code": "E0100",
               "count": 1,
-              "subject": "clojure.core.async.impl.protocols"
+              "subject": "APersistentVector"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "defmethod para multimethod desconhecido: print-method"
+            },
+            {
+              "class": "regex",
+              "code": "E0100",
+              "count": 5,
+              "subject": "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "clojure.lang.APersistentMap"
+            },
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "clojure.lang.PersistentVector"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "%"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "number?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 2,
+              "subject": "some-fn"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "split-with"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 5,
+              "subject": "re-matches"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 3,
+              "subject": "re-pattern"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 2,
+              "subject": "str/split"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 1,
+              "subject": "string/split"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "Pattern"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".enter"
             }
           ],
           "phase": "build",
@@ -582,15 +1059,63 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: re-matches\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:22:10\n22 |   (condp re-matches string\n              ^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:40:15\n40 |    (if-let [m (re-matches #\"/(.*)\" pattern)]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:51:5\n51 |     (re-pattern\n         ^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/internal.clj:155:19\n155 |                   (re-matches re v)))\n                        ^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/internal.clj:164:40\n164 |                                  (mapv re-pattern (vals path-constraints)))]\n                                             ^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/internal.clj:211:6\n211 |   [k (re-pattern (str \"(\" v \")\"))])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: liter",
           "exit_code": 1,
           "gaps": [
             {
-              "class": "async",
-              "code": null,
+              "class": "language",
+              "code": "E0100",
               "count": 1,
-              "subject": "clojure.core.async.impl.protocols"
+              "subject": "defmethod para multimethod desconhecido: print-method"
+            },
+            {
+              "class": "regex",
+              "code": "E0100",
+              "count": 5,
+              "subject": "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "%"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 5,
+              "subject": "re-matches"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 3,
+              "subject": "re-pattern"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 2,
+              "subject": "str/split"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 1,
+              "subject": "string/split"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "Pattern"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".enter"
             }
           ],
           "phase": "build",
@@ -947,15 +1472,57 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:126:9\n126 |    [:id #\"\\Qclojure.lang.AFn.applyTo\\E(Helper)?.*\" :hide]\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:152:18\n152 |       (instance? Pattern match)\n                       ^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:204:7\n204 |       (re-matches #\"form-init\\d+\\.clj\" file-name))))\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:786:3\n786 |   #\"(?ix)\n        ^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:795:3\n795 |   #\"(?ix)\n        ^^^^^^",
           "exit_code": 1,
           "gaps": [
             {
-              "class": "async",
-              "code": null,
+              "class": "language",
+              "code": "E0100",
               "count": 1,
-              "subject": "clojure.core.async.impl.protocols"
+              "subject": "defmethod para multimethod desconhecido: print-method"
+            },
+            {
+              "class": "regex",
+              "code": "E0100",
+              "count": 4,
+              "subject": "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "%"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 2,
+              "subject": "re-matches"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 2,
+              "subject": "str/split"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 1,
+              "subject": "string/split"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "Pattern"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".enter"
             }
           ],
           "phase": "build",
@@ -977,15 +1544,183 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:126:9\n126 |    [:id #\"\\Qclojure.lang.AFn.applyTo\\E(Helper)?.*\" :hide]\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:152:18\n152 |       (instance? Pattern match)\n                       ^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:204:7\n204 |       (re-matches #\"form-init\\d+\\.clj\" file-name))))\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:786:3\n786 |   #\"(?ix)\n        ^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:795:3\n795 |   #\"(?ix)\n        ^^^^^^",
           "exit_code": 1,
           "gaps": [
             {
-              "class": "async",
-              "code": null,
+              "class": "host",
+              "code": "E0100",
               "count": 1,
-              "subject": "clojure.core.async.impl.protocols"
+              "subject": "Double"
+            },
+            {
+              "class": "host",
+              "code": "E0100",
+              "count": 1,
+              "subject": "Float"
+            },
+            {
+              "class": "host",
+              "code": "E0100",
+              "count": 1,
+              "subject": "SpanKind/INTERNAL"
+            },
+            {
+              "class": "host",
+              "code": "E0100",
+              "count": 1,
+              "subject": "StatusCode/OK"
+            },
+            {
+              "class": "host",
+              "code": "E0100",
+              "count": 1,
+              "subject": "Tracer"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "defmethod para multimethod desconhecido: print-method"
+            },
+            {
+              "class": "regex",
+              "code": "E0100",
+              "count": 4,
+              "subject": "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "%"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 2,
+              "subject": "re-matches"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 2,
+              "subject": "str/split"
+            },
+            {
+              "class": "regex",
+              "code": "E0101",
+              "count": 1,
+              "subject": "string/split"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "AttributeKey/booleanKey"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 2,
+              "subject": "AttributeKey/longKey"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 3,
+              "subject": "AttributeKey/stringKey"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "Pattern"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".build"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".end"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".enter"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".makeCurrent"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".recordException"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".setAttribute"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".setNoParent"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".setParent"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".setSpanKind"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".setStatus"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".spanBuilder"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".startSpan"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".updateName"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".with"
             }
           ],
           "phase": "build",
@@ -1056,18 +1791,11 @@
         },
         {
           "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: clojure.core.async.impl.protocols\n",
-          "exit_code": 1,
-          "gaps": [
-            {
-              "class": "async",
-              "code": null,
-              "count": 1,
-              "subject": "clojure.core.async.impl.protocols"
-            }
-          ],
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
           "phase": "build",
-          "status": "gap"
+          "status": "pass"
         }
       ]
     },
@@ -1947,5 +2675,5 @@
     }
   ],
   "scope": "unchanged pinned sources built with the corpus as source root; no JAR loading or execution",
-  "source_commit": "217b0f0744659f2a35a7ba849e8efebd8438e5ea"
+  "source_commit": "9b53bef33b12827c46865b8bec1aa5de666c1e30"
 }

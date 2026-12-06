@@ -93,7 +93,10 @@ Semantics checked against Clojure/JVM 1.12.5 with `org.clojure/core.async`
 
 5. **Dynamic bindings.** As on the JVM, `go` and callbacks capture the bindings
    of dynamic Vars in effect when they are created (bound-fn semantics) and
-   restore them when they run from the queue.
+   restore them when they run from the queue. **Planned** in
+   [#390](https://github.com/EwertonDCSilv/clojure-compiler/issues/390): #369
+   does not capture them, because `binding` is set-and-restore with no frame
+   stack to capture; a queued function sees the bindings in effect when it runs.
 
 6. **Exceptions.** An exception escaping a queued callback or `go` body is
    printed to `*err*` with the same `Exception in thread …` prefix shape that the
@@ -103,8 +106,9 @@ Semantics checked against Clojure/JVM 1.12.5 with `org.clojure/core.async`
 7. **Limits.** No threads, `thread`, `thread-call`, `alts!`/`alts!!`, `timeout`,
    `pipe`, `mult`, `pub`, `mix`, `onto-chan` or `pipeline` in this subset; using
    them is a build-time unresolved-name error naming the function. At most 1024
-   pending puts and 1024 pending takes per channel, matching the JVM's
-   AssertionError. Order among ready thunks is FIFO, which is one of the orders
+   pending puts and 1024 pending takes per channel, with the JVM's
+   AssertionError message carried by an ex-info `{:kind :assertion-error}`, as
+   native `assert` does; the same holds for `<!`/`>!` outside `go`. Order among ready thunks is FIFO, which is one of the orders
    the JVM's thread pool can produce; programs that depend on a particular
    interleaving are not portable on either platform.
 
