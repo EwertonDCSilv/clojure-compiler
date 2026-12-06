@@ -3,7 +3,9 @@
 //! The JVM-matched Var behavior is covered by the conformance case
 //! `b.references.var_objects`; these tests cover the native-only contracts: the
 //! catchable `:unsupported` error of `eval`, an uncaught `eval` failing the
-//! process, and the build diagnostics of `var` operands without a Var.
+//! process, the build diagnostics of `var` operands without a Var, and the
+//! native `with-bindings` rules (#380): any `def` can be bound, as with
+//! `binding`, and every key is checked before any Var changes.
 
 use std::path::PathBuf;
 use std::process::{Command, Output};
@@ -83,4 +85,16 @@ fn var_without_a_top_level_definition_is_a_build_error() {
         assert!(stderr.contains("error[E0100]"), "{name}: {stderr}");
         assert!(stderr.contains(message), "{name}: {stderr}");
     }
+}
+
+#[test]
+fn with_bindings_binds_any_def_and_checks_every_key_first() {
+    let source = "(def ^:dynamic *a* 1)\n(def plain 2)\n\
+                  (println (with-bindings {#'plain 20} plain) plain)\n\
+                  (println (try (with-bindings {#'*a* 10 :k 3} *a*)\n\
+                  \x20             (catch Exception e (:kind (ex-data e))))\n\
+                  \x20        *a*)\n";
+    let (ok, stdout, stderr) = run("with-bindings", source);
+    assert!(ok, "{stderr}");
+    assert_eq!(stdout, "20 2\n:unsupported-host-call 1\n");
 }

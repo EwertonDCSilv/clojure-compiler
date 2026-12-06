@@ -1269,12 +1269,13 @@
 (def ^:private var-table (atom {}))
 
 (defn __cljn-var
-  "Returns the interned Var of qualified symbol `sym`, creating it with `getter`,
-  a function of no arguments returning the var's value, on first use. `(var x)`
+  "Returns the interned Var of qualified symbol `sym`, creating it on first use
+  with `getter`, a function of no arguments returning the var's value, and
+  `setter`, a function of one argument storing it (nil for a `defn`). `(var x)`
   lowers to this call; there is no `alter-var-root` or `intern` natively."
-  [sym getter]
+  [sym getter setter]
   (or (get (deref var-table) sym)
-      (let [v (__cljn-host-object 'clojure.lang.Var [sym getter])]
+      (let [v (__cljn-host-object 'clojure.lang.Var [sym getter setter])]
         (swap! var-table assoc sym v)
         v)))
 
@@ -1285,6 +1286,45 @@
   [c n]
   (throw (ex-info "make-array não é suportado em código nativo: não há arrays Java"
                   {:kind :unsupported :class c :length n})))
+
+(defn- var-setter
+  "The setter of Var `v`; a non-Var throws `:unsupported-host-call`, and a Var
+  without one (a `defn`) throws IllegalStateException with the JVM's message."
+  [v]
+  (cond
+    (not (var? v)) (host-unsupported "with-bindings" v)
+    (__cljn-host-object-slot v 2) (__cljn-host-object-slot v 2)
+    :else (illegal-state (str "Can't dynamically bind non-dynamic var: "
+                              (__cljn-host-object-slot v 0)))))
+
+(defn- check-vars
+  "Throws unless every element of `vars` is a Var that can be bound."
+  [vars]
+  (dotimes [i (count vars)]
+    (var-setter (nth vars i))))
+
+(defn- set-vars!
+  "Stores each value of `values` in the Var with the same index in `vars`."
+  [vars values]
+  (dotimes [i (count vars)]
+    ((var-setter (nth vars i)) (nth values i))))
+
+(defn with-bindings*
+  "Calls `f` with no arguments while each Var key of map `bindings` holds its
+  value, restoring the previous values when `f` returns or throws; returns the
+  result of `f`. Every Var is checked before any is set. Natively any global
+  `def` can be bound, as with `binding`, where the JVM requires `^:dynamic`; a
+  `defn` Var throws IllegalStateException as a non-dynamic Var does."
+  [bindings f]
+  (let [vars (vec (keys bindings))
+        values (vec (vals bindings))]
+    (check-vars vars)
+    (let [olds (mapv deref vars)]
+      (set-vars! vars values)
+      (try
+        (f)
+        (finally
+          (set-vars! vars olds))))))
 
 (defn eval
   "Always throws: compiled programs cannot evaluate forms at run time. The

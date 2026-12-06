@@ -17,7 +17,7 @@ tags.
 - Update the pinned Pedestal native audit baseline and roadmap after #367: the
   slf4j names and `.currentThread` left the host inventory (29 → 24 subjects).
 
-- Record the #381/#379 slice in the Pedestal roadmap.
+- Record the #381/#379 and #380 slices in the Pedestal roadmap.
 
 - Analyzer unit tests expect the #367 registry entries: `catch Exception` also
   selects ReflectiveOperationException and ClassNotFoundException, and Thread
@@ -168,6 +168,14 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- `with-bindings` and `with-bindings*` (#380): rebind the Vars of a map built at
+  run time, such as the `:bindings` of `io.pedestal.interceptor.chain`, for the
+  extent of a body, restoring them on return and on exceptions; every key is
+  checked before any Var changes. A Var of a global `def` now carries a setter;
+  as with `binding`, any `def` can be bound natively where the JVM requires
+  `^:dynamic`, and a `defn` Var throws IllegalStateException with the JVM's
+  message. Fixture `level-b-semantics/references/with-bindings`.
 
 - `conj` with no arguments (`[]`), one collection (returned unchanged) or several
   items (#381), called directly and as a value through `apply`, `reduce` or a

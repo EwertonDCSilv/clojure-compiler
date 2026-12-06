@@ -164,7 +164,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | `deref`/`@` | ✅ | | | |
 | `volatile!` | ✅ | | | |
 | `delay` / `force` | ✅ | | | |
-| `binding` / dynamic Vars | ✅ | | | thread-local; base de macros de I/O |
+| `binding` / dynamic Vars | ✅ | | | thread-local; base de macros de I/O. `with-bindings`/`with-bindings*` sobre mapas de Vars montados em tempo de execução (#380); nativamente qualquer `def` pode ser vinculada, e uma Var de `defn` lança IllegalStateException |
 | `promise` / `deliver` | | ✅ | | precisa de threads/bloqueio |
 | `future` | | ✅ | | precisa de pool de threads |
 | Thread-local bindings além de `binding` | | ✅ | | |

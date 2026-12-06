@@ -6,15 +6,20 @@
 //! does, and lowers to
 //!
 //! ```clojure
-//! (clojure.core/__cljn-var (quote ns/x) (fn* [] ns/x))
+//! (clojure.core/__cljn-var (quote ns/x) (fn* [] ns/x) setter)
 //! ```
 //!
 //! The compiled-core `__cljn-var` interns one `clojure.lang.Var` host object per
 //! qualified name, so `#'x` is identical each time; `deref` calls the getter,
 //! which reads the current value, including a `binding` of a dynamic Var. The
 //! getter names `x` qualified, so a local that shadows `x` does not capture it.
-//! Locals and names that are not top-level definitions, such as primitives,
-//! cannot be named by `var`.
+//! For a global `def` the setter is `(fn* [v] (__cljn-set-global! ns/x v))`,
+//! which `with-bindings` uses (#380); a `defn` has no setter (nil), so it cannot
+//! be rebound, as a non-dynamic Var on the JVM. Locals and names that are not
+//! top-level definitions, such as primitives, cannot be named by `var`.
+//!
+//! [`expand`] rewrites the `with-bindings` macro to a call of the compiled-core
+//! `with-bindings*` with a thunk of its body, as Clojure defines it.
 
 use crate::analysis::Analyzer;
 use crate::ast::Ast;
@@ -24,8 +29,46 @@ use clojure_diagnostics::Diagnostic;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 
-/// The form that interns and returns the Var of `qualified`.
-fn var_form(qualified: Name, span: Span) -> SForm {
+/// `(fn* [v] (__cljn-set-global! qualified v))`: stores `v` in global `def`
+/// `qualified`.
+fn setter_form(qualified: &Name, span: Span) -> SForm {
+    let form = |f: Form| Spanned::new(f, span);
+    let value = || form(Form::sym("__cljn_var_value"));
+    form(Form::List(vec![
+        form(Form::sym("fn*")),
+        form(Form::Vector(vec![value()])),
+        form(Form::List(vec![
+            form(Form::sym("__cljn-set-global!")),
+            form(Form::Symbol(qualified.clone())),
+            value(),
+        ])),
+    ]))
+}
+
+/// Expands `(with-bindings bindings body...)` to
+/// `(clojure.core/with-bindings* bindings (fn* [] body...))`, or returns `None`
+/// for another name or a call without the bindings map.
+pub(crate) fn expand(name: &str, args: &[SForm], span: Span) -> Option<SForm> {
+    if name != "with-bindings" {
+        return None;
+    }
+    let (bindings, body) = args.split_first()?;
+    let form = |f: Form| Spanned::new(f, span);
+    let mut thunk = vec![form(Form::sym("fn*")), form(Form::Vector(Vec::new()))];
+    thunk.extend(body.iter().cloned());
+    Some(form(Form::List(vec![
+        form(Form::Symbol(Name::qualified(
+            "clojure.core",
+            "with-bindings*",
+        ))),
+        bindings.clone(),
+        form(Form::List(thunk)),
+    ])))
+}
+
+/// The form that interns and returns the Var of `qualified`, with `setter` (a
+/// setter function form, or nil) for its value.
+fn var_form(qualified: Name, setter: SForm, span: Span) -> SForm {
     let form = |f: Form| Spanned::new(f, span);
     let reference = form(Form::Symbol(qualified.clone()));
     let getter = form(Form::List(vec![
@@ -41,6 +84,7 @@ fn var_form(qualified: Name, span: Span) -> SForm {
         form(Form::Symbol(Name::qualified("clojure.core", "__cljn-var"))),
         quoted,
         getter,
+        setter,
     ]))
 }
 
@@ -98,7 +142,13 @@ impl Analyzer<'_> {
                 operand.span,
             ));
         };
-        self.analyze(&var_form(Name::qualified(&ns, &name.name), span), false)
+        let qualified = Name::qualified(&ns, &name.name);
+        let setter = if self.globals.contains_key(&mangle(&ns, &name.name)) {
+            setter_form(&qualified, span)
+        } else {
+            Spanned::new(Form::Nil, span)
+        };
+        self.analyze(&var_form(qualified, setter, span), false)
     }
 }
 
