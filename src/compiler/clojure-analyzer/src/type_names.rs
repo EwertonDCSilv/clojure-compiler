@@ -103,6 +103,21 @@ fn type_predicate(full: &str) -> Option<&'static str> {
     Some(predicate)
 }
 
+/// The class name symbol that class name `name` (with `full` its `:import`
+/// resolution) evaluates to as a value (#358): the fully qualified name of a
+/// built-in `java.lang`/`clojure.lang` type or a registered host class, the
+/// value `class` returns for its instances. `None` for other names.
+pub(crate) fn class_value(name: &str, full: &str, resolve: ClassResolver<'_>) -> Option<String> {
+    if type_predicate(full).is_some() {
+        return Some(if full.contains('.') {
+            full.to_string()
+        } else {
+            format!("java.lang.{full}")
+        });
+    }
+    resolve(name).map(|class| class.name.to_string())
+}
+
 /// The test for `(instance? name x)`, where `full` is `name` after `:import`
 /// resolution: a record first, then a built-in type, then a registered host
 /// class (by `resolve`, which applies the same imports). `None` for a class the
@@ -148,6 +163,16 @@ impl Analyzer<'_> {
             .and_then(|refers| refers.imports.get(name))
             .cloned()
             .unwrap_or_else(|| name.to_string())
+    }
+
+    /// The value of unqualified symbol `name` when it names a class: its class
+    /// name symbol (see [`class_value`]), or `None`.
+    pub(crate) fn analyze_class_value(&self, name: &str) -> Option<Ast> {
+        if !looks_like_class(name) {
+            return None;
+        }
+        let full = self.imported_name(name);
+        class_value(name, &full, &|c| self.host_class(c)).map(Ast::Symbol)
     }
 
     /// Lowers `(instance? Class x)` when `Class` is a literal class name: a

@@ -198,12 +198,15 @@ static void write_throwable(SB *b, const HostObject *x) {
     sb_str(b, "], :trace []}");
 }
 
-/* Render an AtomicLong (#326): `str` gives its value; print a JVM-like
- * `#object[java.util.concurrent.atomic.AtomicLong "v"]` without the identity
- * hash. Appends to `b` only. */
-static void write_atomic_long(SB *b, const HostObject *x, int for_str) {
+/* Render a host object shown as `#object[cls "text"]` (#326, #358): AtomicLong
+ * (slot 0: its value) and Thread (slot 0: its toString text). `str` gives the
+ * slot alone; print adds the JVM-like frame without the identity hash. Appends to
+ * `b` only. */
+static void write_object_form(SB *b, const HostObject *x, int for_str) {
     if (!for_str) {
-        sb_str(b, "#object[java.util.concurrent.atomic.AtomicLong \"");
+        sb_str(b, "#object[");
+        write_val(b, x->cls, 1);
+        sb_str(b, " \"");
     }
     write_val(b, x->slots[0], 1);
     if (!for_str) {
@@ -217,8 +220,9 @@ static void write_host_object(SB *b, const HostObject *x, int for_str) {
         write_stack_frame(b, x, for_str);
         return;
     }
-    if (print_class_is(x->cls, "java.util.concurrent.atomic.AtomicLong")) {
-        write_atomic_long(b, x, for_str);
+    if (print_class_is(x->cls, "java.util.concurrent.atomic.AtomicLong")
+        || print_class_is(x->cls, "java.lang.Thread")) {
+        write_object_form(b, x, for_str);
         return;
     }
     if (for_str) {

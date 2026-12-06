@@ -41,8 +41,8 @@ every error of every source from the full, untruncated diagnostic. Its limit: a
 source stopped by a missing external namespace is not analyzed further, so its
 hidden gaps appear only once that namespace exists.
 
-Current slice: #349 (`dotimes`, `while`, `long`, `identical?`, `repeat`) on
-`feature/349-dotimes-while-long`, stacked on #321, 2026-12-06; 683 cases: 573
+Current slice: #358 (`class`, `java.lang.Class`, `Thread/currentThread`) on
+`feature/358-class-and-thread`, stacked on #349, 2026-12-05; 684 cases: 574
 active, 31 expected failures, 79 pending. Remaining
 language gaps are fixed only when a step-5 slice needs them.
 
@@ -1046,6 +1046,25 @@ pinned native-source namespaces call (34 of them are absent natively):
   `PersistentQueue`), #364, #365, #366 (`eval`, `var`, `Var`), #367 (slf4j
   provider), #368/#369 (`core.async` single-threaded subset, ADR first) and the
   regex slices #370–#372 of epic #264, besides #357, #358 and #360.
+
+## Class names and the current thread (#358)
+
+- `class` delegates to `type`; class literals resolve to fully qualified name
+  symbols after locals and Vars, with the existing `:import` rules. Records keep
+  their name keyword; native maps, sequences and functions keep interface names.
+  These names do not provide JVM Class identity or reflection.
+- `getClass`, `getName` and `getSimpleName` cover the corpus's class-name calls.
+  `Thread/currentThread` returns one rooted host object named `main`, with an
+  empty stack trace; its display text is fixed. Native `.getClass` on nil returns
+  nil rather than throwing the JVM's NullPointerException.
+- The level-E differential fixture covers the corpus shapes under GC stress.
+  Analyzer tests cover class resolution and registry entries; the C harness checks
+  Thread display and preserves AtomicLong display.
+- Reviewed corpus audit: `.getName` disappears from 14 sources,
+  `Thread/currentThread` from 12, and `Object` from 14. Five of 44 pinned sources
+  build; the remaining language, regex, async and external gaps remain tracked.
+- Prerequisite deliveries #321 (PR #362) and #349 (PR #374) were merged into
+  their parent feature branches; they are not yet reachable from `master`.
 
 ## Tasks to register before their implementation
 

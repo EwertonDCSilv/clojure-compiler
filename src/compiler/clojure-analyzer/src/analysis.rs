@@ -220,6 +220,13 @@ impl<'a> Analyzer<'a> {
                 span,
             ));
         }
+        if let Some(class) = ns
+            .is_none()
+            .then(|| self.analyze_class_value(name))
+            .flatten()
+        {
+            return Ok(class);
+        }
         Err(Diagnostic::error(
             "E0101",
             self.unresolved_message("símbolo não resolvido", name),

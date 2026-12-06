@@ -150,6 +150,14 @@ tags.
 
 ### Added
 
+- `class`, `java.lang.Class`, `getClass` and `Thread/currentThread` (#358): `class`
+  returns the fully qualified class name symbol that `type` reports (nil for nil),
+  and a class name used as a value (`String`, `clojure.lang.Keyword`, a registered
+  class) evaluates to the same symbol; `.getName`/`.getSimpleName` read it and
+  `.getClass` works on any receiver. `Thread/currentThread` is the runtime's single
+  thread, named `main`, with an empty `.getStackTrace`; str/print follow the JVM
+  `toString` and `#object` forms.
+
 - `dotimes`, `while`, `long`, `identical?` and `repeat` (#349): `dotimes` and
   `while` expand to `loop*`/`recur` and return nil; `long` shares the fixnum
   coercion of `int` (characters and truncated floats); `identical?` is reference

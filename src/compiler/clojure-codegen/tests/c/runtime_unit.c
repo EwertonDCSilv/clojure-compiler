@@ -584,6 +584,18 @@ static int test_identity_of_values(void) {
     return 0;
 }
 
+/* Thread (#358): str gives its toString text, print the #object form. */
+static int test_thread_prints_as_object(void) {
+    Value base = cljn_gc_enter(4);
+    const char *slots[] = {"Thread[#1,main,5,main]", "main"};
+    Value thread = host_object_from(base, "java.lang.Thread", slots, 2);
+    cljn_gc_set(base + 3, thread);
+    CHECK(printed_as(thread, 1, "Thread[#1,main,5,main]"));
+    CHECK(printed_as(thread, 0, "#object[java.lang.Thread \"Thread[#1,main,5,main]\"]"));
+    cljn_gc_leave(base);
+    return 0;
+}
+
 int main(void) {
     CHECK(test_tagged_values_and_truthiness() == 0);
     CHECK(test_shadow_stack_frames() == 0);
@@ -601,6 +613,7 @@ int main(void) {
     CHECK(test_host_objects_keep_slots_and_print() == 0);
     CHECK(test_atomic_long_slot_writes() == 0);
     CHECK(test_identity_of_values() == 0);
+    CHECK(test_thread_prints_as_object() == 0);
     puts("runtime C unit tests: ok");
     return 0;
 }

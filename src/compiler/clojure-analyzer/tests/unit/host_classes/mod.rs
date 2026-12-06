@@ -135,3 +135,16 @@ fn every_throwable_class_is_known_to_the_compiled_core() {
         assert!(set.contains(name), "{name} missing from throwable-class?");
     }
 }
+
+#[test]
+fn class_object_and_thread_members_are_registered() {
+    assert_eq!(
+        find_class("Thread").map(|c| c.statics),
+        Some(&[("currentThread", 0)][..])
+    );
+    assert!(has_instance_method("getName", 0));
+    assert!(has_instance_method("getSimpleName", 0));
+    assert!(has_instance_method("getClass", 0));
+    assert_eq!(find_class("Class").map(|c| c.name), Some("java.lang.Class"));
+    assert!(!has_instance_method("getContextClassLoader", 0));
+}

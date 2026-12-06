@@ -127,3 +127,35 @@ fn instance_calls_resolve_imports_locals_and_reject_unknown_classes() {
         ["E0100 instance? requer classe e valor"]
     );
 }
+
+#[test]
+fn class_names_as_values_are_their_fully_qualified_symbols() {
+    let value = |name: &str, full: &str| class_value(name, full, &find_class);
+    assert_eq!(
+        value("String", "String").as_deref(),
+        Some("java.lang.String")
+    );
+    assert_eq!(
+        value("Keyword", "clojure.lang.Keyword").as_deref(),
+        Some("clojure.lang.Keyword")
+    );
+    assert_eq!(
+        value("Thread", "Thread").as_deref(),
+        Some("java.lang.Thread")
+    );
+    assert_eq!(
+        value("AtomicLong", "AtomicLong"),
+        None,
+        "outside java.lang the class needs :import"
+    );
+    assert_eq!(value("Pattern", "Pattern"), None);
+}
+
+#[test]
+fn class_values_resolve_only_unbound_class_like_names() {
+    assert_eq!(codes("(def s String) (def t Thread)"), Vec::<String>::new());
+    assert_eq!(
+        codes("(def p Pattern)"),
+        ["E0101 símbolo não resolvido: Pattern"]
+    );
+}

@@ -180,6 +180,39 @@ const ATOMIC_LONG: HostClass = HostClass {
     constructor_family: None,
 };
 
+/// `java.lang.Object`: `getClass` on any receiver (#358), the class name that
+/// `class` returns.
+const OBJECT: HostClass = HostClass {
+    name: "java.lang.Object",
+    constructors: &[],
+    statics: &[],
+    methods: &[("getClass", 0)],
+    superclass: None,
+    constructor_family: None,
+};
+
+/// `java.lang.Class` (#358): native class values are the fully qualified class
+/// name symbols that `class` and `type` return, so these members read the name.
+const CLASS: HostClass = HostClass {
+    name: "java.lang.Class",
+    constructors: &[],
+    statics: &[],
+    methods: &[("getName", 0), ("getSimpleName", 0)],
+    superclass: None,
+    constructor_family: None,
+};
+
+/// `java.lang.Thread` (#358): the single-threaded runtime's one thread, named
+/// `main`; its stack trace is empty, as native frames are not reported.
+const THREAD: HostClass = HostClass {
+    name: "java.lang.Thread",
+    constructors: &[],
+    statics: &[("currentThread", 0)],
+    methods: &[("getName", 0), ("getStackTrace", 0)],
+    superclass: None,
+    constructor_family: None,
+};
+
 /// Every registered class.
 pub(crate) const REGISTRY: &[HostClass] = &[
     STRING,
@@ -200,6 +233,9 @@ pub(crate) const REGISTRY: &[HostClass] = &[
     STACK_TRACE_ELEMENT,
     NUMBER_FORMAT_EXCEPTION,
     ATOMIC_LONG,
+    OBJECT,
+    CLASS,
+    THREAD,
     static_class("java.lang.Math", &[("floorDiv", 2)]),
     static_class("java.lang.Integer", &[("parseInt", 1)]),
     static_class("java.lang.Long", &[("parseLong", 1)]),

@@ -2175,6 +2175,9 @@ b7fb39fcffbecf0488db83592a960bac0597e3810284afb098673f47325349b8  level-e-ecosys
 861b59e42f4c4a61b5ab12e876b1c3a26f7ee51b013e92150150d4e057dfa579  level-e-ecosystem/jar-classpath/foreign-class/input.clj
 77a222bfa858b46796126f37d401b7dd76f670c17d3362044c66ba045b1f784d  level-e-ecosystem/jar-classpath/input.clj
 770a60ca77514cc56a3578eeb66b60ef3c369d917069658bd850c2fce9d1541d  level-e-ecosystem/java-interop/case.toml
+8ced9919455dc18cd1e2cb7e65908232658de3402805815b7203bdbf0e9fcf6f  level-e-ecosystem/java-interop/class-and-thread/case.toml
+97457633effd5826d8ac5670acac44d1171eeca7738335660fbb2bbbffa03664  level-e-ecosystem/java-interop/class-and-thread/expected.stdout
+3f24697c31221d7310b4ed5c9c6200c1215c49a9325a688bb8036de5ea7d3807  level-e-ecosystem/java-interop/class-and-thread/input.clj
 ea9d9bdefce23ae973aeafec985288936fcb6df806509b6ad007f4c5c634cb27  level-e-ecosystem/java-interop/input.clj
 6cae03d09256bec953af5e9c864a45d221328aa87ed9f72b09e18fbdbf1dee9d  level-e-ecosystem/java-interop/instance-types/case.toml
 4647d3d7d99d712d1f5d3a9bcd9b5695533205d5d2baa10d5a5df53043e50233  level-e-ecosystem/java-interop/instance-types/expected.stdout
