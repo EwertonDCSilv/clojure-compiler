@@ -10,6 +10,10 @@ tags.
 
 ### Changed
 
+- Accept ADR-0019 (original Pedestal source over an explicit native provider). It
+  supersedes the P2/P3 sequencing of ADR-0013 §1/Gate 7; P1 contracts are unchanged
+  and each platform dependency (transit, cookies) still needs its own native contract.
+
 - `type` and `class` of maps and sets return their concrete JVM classes
   (`clojure.lang.PersistentArrayMap`, `PersistentHashMap`, `PersistentTreeMap`,
   `PersistentHashSet`, `PersistentTreeSet`) instead of `IPersistentMap` and

@@ -189,9 +189,10 @@ para reproduzir uma medição histórica.
 ADRs aceitas não são reescritas para representar o estado posterior. Uma mudança
 fundamental deve criar uma nova ADR que substitua explicitamente a anterior.
 
-- [0019](adr/0019-upstream-pedestal-source-and-native-provider.md) — **Proposed**:
-  original Pedestal source over an explicit native provider, with pinned dependency
-  inventory and measured reader/build blockers; P1 contracts remain unchanged.
+- [0019](adr/0019-upstream-pedestal-source-and-native-provider.md) — **Accepted**
+  (2026-12-06): original Pedestal source over an explicit native provider, with pinned
+  dependency inventory and measured reader/build blockers; supersedes the P2/P3
+  sequencing of ADR-0013; P1 contracts remain unchanged.
 - [0020](adr/0020-java-code-execution-bridge.md) — **Proposed**: execute selected
   third-party Java code through an opt-in host bridge (JNI first, GraalVM shared
   library as a candidate); default builds stay JVM-free.

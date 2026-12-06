@@ -1,11 +1,12 @@
 # ADR-0019 — Compile original Pedestal namespaces over an explicit native provider
 
-- Status: **Proposed**; acceptance requires review. No compatibility contract changes
-  are accepted merely by publishing this document.
-- Date: 2026-11-28
+- Status: **Accepted** (2026-12-06, by the maintainer). Compatibility contracts change
+  only as each delivery slice lands with its own tests; item 6 still requires a
+  separate review per platform dependency.
+- Date: 2026-11-28; accepted 2026-12-06
 - Tracking: [#198](https://github.com/EwertonDCSilv/clojure-compiler/issues/198),
   child of [#8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
-- On acceptance, supersedes the P2/P3 sequencing and usefulness conclusion in
+- Supersedes the P2/P3 sequencing and usefulness conclusion in
   [ADR-0013](0013-compiled-clojure-pedestal-native-connector.md) §1/Gate 7.
   Its P1 ownership, provider, HTTP and GC contracts remain in force.
 
@@ -28,7 +29,7 @@ an auto-resolved keyword. General Java interop is therefore not their first obse
 compiler error. Their transitive source also requires macros, asynchronous APIs,
 platform operations, qualified protocol identity and unsupported library functions.
 
-## Proposed decision
+## Decision
 
 1. Preserve upstream source under `io.pedestal.*` byte-for-byte. Compiler-owned
    adapters remain under `cljn.*`; replacing imports or deleting unsupported forms
