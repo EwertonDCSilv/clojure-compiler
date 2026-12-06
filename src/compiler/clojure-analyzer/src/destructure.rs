@@ -278,7 +278,7 @@ fn pattern_bindings(args: &[SForm]) -> Option<&[SForm]> {
 }
 
 /// Counts the leading name, docstring, and attribute-map forms before methods.
-fn prefix_len(args: &[SForm]) -> usize {
+pub(crate) fn prefix_len(args: &[SForm]) -> usize {
     args.iter()
         .take_while(|form| {
             matches!(

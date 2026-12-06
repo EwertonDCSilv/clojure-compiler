@@ -83,6 +83,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | Múltiplas aridades | ✅ | | | dispatch por aridade em runtime + direto quando estático |
 | Variádicas (`& rest`) | ✅ | | | |
 | Destructuring (seq e map) | ✅ | | | `:keys :as :or` e vetorial `[a b & r]`; sequential patterns delivered in #210 and associative patterns (`:keys`/`:strs`/`:as`/`:or`) in #211 for `let`/`loop`/`fn`/`defn`; keyword arguments `& {...}` and the JVM seq-to-map coercion since #275; `:syms` remains planned |
+| Condições `:pre`/`:post` | ✅ | | | a map before more body forms of `fn`/`defn`/`defn-` asserts `:pre` before the body and `:post` over `%` after it, with the JVM `Assert failed:` message (#392); a map that is the only body form stays the return value |
 | `apply` | ✅ | | | |
 | `partial`, `comp`, `complement` | ✅ | | | em `clojure.core` (Clojure) |
 | Higher-order (`map`/`filter`/…) | ✅ | | | ver STANDARD_LIBRARY_SCOPE |

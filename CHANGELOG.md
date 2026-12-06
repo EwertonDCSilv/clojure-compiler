@@ -198,6 +198,11 @@ tags.
 
 ### Added
 
+- `fn`, `defn` and `defn-` condition maps (#392): a map followed by more
+  body forms runs each `:pre` form as an `assert` before the body and each
+  `:post` form as an `assert` with `%` bound to the result, as the JVM `fn`
+  macro does, including destructured and multi-arity methods.
+
 - Native regular expression API (#372, ADR-0022 item 6): `re-pattern` and
   `Pattern/compile` compile at run time and throw PatternSyntaxException for a
   pattern that is invalid or outside the dialect; `re-seq` (eager, one code

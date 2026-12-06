@@ -1,0 +1,9 @@
+5 3 a! [1 2] 2
+{:pre [false]}
+Assert failed: (even? n)
+Assert failed: (integer? n)
+Assert failed: (pos? %)
+Assert failed: (< a b)
+Assert failed: (string? x)
+9
+Assert failed: (nil? %)

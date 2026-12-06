@@ -31,6 +31,7 @@ mod comprehension;
 mod conditional;
 mod core_names;
 mod destructure;
+mod fn_conditions;
 mod go_blocks;
 mod host_classes;
 mod interop;

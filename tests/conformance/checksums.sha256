@@ -1478,6 +1478,9 @@ bf34fae8d14e33c1becb046ff40953b7d1da378de2cd15483dd1e15f4e754dfe  level-c-stdlib
 d8dc05b831e67b5da999a2dcd9f7ea4501a9ad9c3c5cb78e34d4d0a98344adaf  level-c-stdlib/clojure-core/flatten/case.toml
 406056d0de47231e7fd70f0e556877a6147a388db3a2fb86c3817ebe75d4e781  level-c-stdlib/clojure-core/flatten/expected.stdout
 e0cd63c8d42884591ed9a4b97c56a70e6fec2a8f25be5c0ae4895fb82b85c2b6  level-c-stdlib/clojure-core/flatten/input.clj
+0c532c6f9e7e6d5aa434d8135372074ce7b8f6f0e2357cc6d8dfd976358dee3e  level-c-stdlib/clojure-core/fn-conditions/case.toml
+38486b5cf4bc22991f55c161f1bc99db935254c86181da47cd9f486a30818df6  level-c-stdlib/clojure-core/fn-conditions/expected.stdout
+42867cc05d8570afaf138abca4f0bee9b30703a8e95ad61751c38f8f69bd5178  level-c-stdlib/clojure-core/fn-conditions/input.clj
 b038b0f5b2c6aa0d20f03dda5f7245559daba68c32c10c184b3d97c5601adf7d  level-c-stdlib/clojure-core/fnil-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/fnil-invalid-arity/expected.stderr
 e593233143845310f3d4907334d4dc4ead2f62ec24aabf6373eba8c85a9eb0f1  level-c-stdlib/clojure-core/fnil-invalid-arity/input.clj
