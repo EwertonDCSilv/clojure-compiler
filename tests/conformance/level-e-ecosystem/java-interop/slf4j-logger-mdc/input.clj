@@ -76,3 +76,21 @@
 (println (-get-mdc mdc "user") (identical? mdc (MDC/getMDCAdapter)))
 (println (instance? Logger logger) (.getName logger)
          (identical? logger (LoggerFactory/getLogger "e.java-interop.slf4j-logger-mdc")))
+
+;; io.pedestal.log/maybe-init-java-util-log: the jul-to-slf4j bridge is absent.
+(defn maybe-init-java-util-log
+  []
+  (when-let [bridge (try (.. Thread currentThread getContextClassLoader
+                             (loadClass "org.slf4j.bridge.SLF4JBridgeHandler"))
+                         (catch Throwable _
+                           nil))]
+    (.. ^Class bridge
+        (getMethod "removeHandlersForRootLogger" (make-array Class 0))
+        (invoke nil (make-array Object 0)))
+    (.. ^Class bridge
+        (getMethod "install" (make-array Class 0))
+        (invoke nil (make-array Object 0)))))
+
+(println (maybe-init-java-util-log)
+         (try (.loadClass (.getContextClassLoader (Thread/currentThread)) "x.Y")
+              (catch ClassNotFoundException e [(.getMessage e) (instance? Exception e)])))

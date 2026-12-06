@@ -3,7 +3,8 @@
 //! The behavior shared with slf4j-simple 2.0.17 under the default level is
 //! covered by the conformance case `e.java_interop.slf4j_logger_mdc`; these tests
 //! cover the native-only contracts: the `CLJN_LOG_LEVEL` threshold, a Throwable
-//! printed without frames, and the unsupported slf4j format arguments.
+//! printed without frames, the unsupported slf4j format arguments, and the
+//! reflection and array stubs that `maybe-init-java-util-log` compiles against.
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -105,4 +106,23 @@ fn format_arguments_and_foreign_receivers_are_unsupported() {
     assert!(ok, "{stderr}");
     assert_eq!(stdout, ":unsupported-host-call\nnil put getLogger\n");
     assert_eq!(stderr, "");
+}
+
+#[test]
+fn reflection_and_arrays_throw_catchable_unsupported_errors() {
+    let source = "(defn kind [f] (try (f) (catch Exception e [(:kind (ex-data e)) (:member (ex-data e))])))\n\
+                  (println (kind #(make-array Class 0))\n\
+                  \x20        (kind #(.getMethod String \"length\" nil))\n\
+                  \x20        (kind #(.invoke :m nil nil))\n\
+                  \x20        (kind #(.loadClass \"s\" \"a.B\"))\n\
+                  \x20        (try (.loadClass (.getContextClassLoader (Thread/currentThread)) \"a.B\")\n\
+                  \x20             (catch ReflectiveOperationException e (str e))))\n";
+    let (ok, stdout, stderr) = run(&build("reflection", source), None);
+    assert!(ok, "{stderr}");
+    assert_eq!(
+        stdout,
+        "[:unsupported nil] [:unsupported-host-call getMethod] \
+         [:unsupported-host-call invoke] [:unsupported-host-call loadClass] \
+         java.lang.ClassNotFoundException: a.B\n"
+    );
 }

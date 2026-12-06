@@ -219,7 +219,32 @@ const CLASS: HostClass = HostClass {
     constructors: &[],
     statics: &[],
     fields: &[],
-    methods: &[("getName", 0), ("getSimpleName", 0)],
+    methods: &[("getName", 0), ("getSimpleName", 0), ("getMethod", 2)],
+    superclass: None,
+    constructor_family: None,
+};
+
+/// `java.lang.reflect.Method` (#367): `getMethod` and `invoke` compile so that
+/// `io.pedestal.log/maybe-init-java-util-log` builds, but there is no native
+/// reflection: both throw `:unsupported-host-call`.
+const REFLECT_METHOD: HostClass = HostClass {
+    name: "java.lang.reflect.Method",
+    constructors: &[],
+    statics: &[],
+    fields: &[],
+    methods: &[("invoke", 2)],
+    superclass: None,
+    constructor_family: None,
+};
+
+/// `java.lang.ClassLoader` (#367): the thread's context class loader, which can
+/// load no class natively.
+const CLASS_LOADER: HostClass = HostClass {
+    name: "java.lang.ClassLoader",
+    constructors: &[],
+    statics: &[],
+    fields: &[],
+    methods: &[("loadClass", 1)],
     superclass: None,
     constructor_family: None,
 };
@@ -231,7 +256,11 @@ const THREAD: HostClass = HostClass {
     constructors: &[],
     statics: &[("currentThread", 0)],
     fields: &[],
-    methods: &[("getName", 0), ("getStackTrace", 0)],
+    methods: &[
+        ("getName", 0),
+        ("getStackTrace", 0),
+        ("getContextClassLoader", 0),
+    ],
     superclass: None,
     constructor_family: None,
 };
@@ -339,10 +368,20 @@ pub(crate) const REGISTRY: &[HostClass] = &[
     EXCEPTION_INFO,
     STACK_TRACE_ELEMENT,
     NUMBER_FORMAT_EXCEPTION,
+    throwable_class(
+        "java.lang.ReflectiveOperationException",
+        "java.lang.Exception",
+    ),
+    throwable_class(
+        "java.lang.ClassNotFoundException",
+        "java.lang.ReflectiveOperationException",
+    ),
     ATOMIC_LONG,
     OBJECT,
     CLASS,
     THREAD,
+    CLASS_LOADER,
+    REFLECT_METHOD,
     COMPILER,
     PERSISTENT_QUEUE,
     VAR,

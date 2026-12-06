@@ -164,7 +164,13 @@ tags.
   sets the threshold; a Throwable prints its text without frames, and slf4j
   format arguments are unsupported. `Logger` and `MDCAdapter` are
   `extend-protocol` targets. Registering these third-party names is a proposed
-  amendment to ADR-0021 §7, pending maintainer acceptance. Fixture
+  amendment to ADR-0021 §7, pending maintainer acceptance. For
+  `io.pedestal.log/maybe-init-java-util-log`, `(. Class member)` and
+  `(.. Class member ...)` call a registered static when the target names its
+  class, `Thread.getContextClassLoader` returns a class loader whose `loadClass`
+  throws ClassNotFoundException (registered with ReflectiveOperationException),
+  and `Class.getMethod`, `Method.invoke` and `make-array` compile but throw
+  catchable `:unsupported` errors. Fixture
   `level-e-ecosystem/java-interop/slf4j-logger-mdc` (JVM-equal stdout and
   stderr); CLI E2E `slf4j_provider`.
 

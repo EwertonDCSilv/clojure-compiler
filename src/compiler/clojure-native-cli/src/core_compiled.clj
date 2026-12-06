@@ -797,7 +797,8 @@
   (contains? '#{java.lang.Throwable java.lang.Exception java.lang.RuntimeException
                 java.lang.IllegalArgumentException java.lang.IllegalStateException
                 java.lang.ArithmeticException clojure.lang.ExceptionInfo
-                java.lang.NumberFormatException}
+                java.lang.NumberFormatException java.lang.ReflectiveOperationException
+                java.lang.ClassNotFoundException}
              c))
 
 (defn- throwable?
@@ -1077,6 +1078,35 @@
   [x]
   (= 'java.lang.Thread (__cljn-host-object-class x)))
 
+(defn __cljn-host-getContextClassLoader-0
+  "`(.getContextClassLoader thread)`: the native class loader of Thread `thread`,
+  which loads no class (#367). Other receivers throw `:unsupported-host-call`."
+  [t]
+  (if (thread? t)
+    (__cljn-host-object 'java.lang.ClassLoader [])
+    (host-unsupported "getContextClassLoader" t)))
+
+(defn __cljn-host-loadClass-1
+  "`(.loadClass loader name)`: always throws ClassNotFoundException with message
+  `name`, as compiled programs cannot load classes; the JVM loads the class when
+  it is on the classpath."
+  [loader class-name]
+  (if (= 'java.lang.ClassLoader (__cljn-host-object-class loader))
+    (throw (host-throwable 'java.lang.ClassNotFoundException class-name nil nil))
+    (host-unsupported "loadClass" loader)))
+
+(defn __cljn-host-getMethod-2
+  "`(.getMethod class name parameter-types)`: always throws
+  `:unsupported-host-call`; there is no native reflection."
+  [c _method-name _parameter-types]
+  (host-unsupported "getMethod" c))
+
+(defn __cljn-host-invoke-2
+  "`(.invoke method target args)`: always throws `:unsupported-host-call`; there
+  is no native reflection."
+  [m _target _args]
+  (host-unsupported "invoke" m))
+
 (defn __cljn-host-Thread-currentThread-0
   "`(Thread/currentThread)`: the runtime's single thread, always the same object."
   []
@@ -1247,6 +1277,14 @@
       (let [v (__cljn-host-object 'clojure.lang.Var [sym getter])]
         (swap! var-table assoc sym v)
         v)))
+
+(defn make-array
+  "Always throws: compiled programs have no Java arrays. The `ex-info` carries
+  `:kind :unsupported`; the JVM returns an array of `n` default values of class
+  `c`."
+  [c n]
+  (throw (ex-info "make-array não é suportado em código nativo: não há arrays Java"
+                  {:kind :unsupported :class c :length n})))
 
 (defn eval
   "Always throws: compiled programs cannot evaluate forms at run time. The
