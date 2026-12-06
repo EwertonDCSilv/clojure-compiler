@@ -21,3 +21,5 @@ osaca-analysis/
 books/
 # Local planning notes kept outside version control.
 /external_plan/
+# Local editor settings (machine-specific paths).
+.vscode/
