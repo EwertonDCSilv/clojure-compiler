@@ -1,0 +1,11 @@
+id = "c.clojure_core.conj_arities"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "conj with no arguments, one collection or several items, called directly and as a value through apply and reduce, over vectors, lists, maps, sets, queues and nil."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/381"

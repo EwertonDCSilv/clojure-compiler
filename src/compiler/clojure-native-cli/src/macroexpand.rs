@@ -20,7 +20,10 @@
 //! namespace that defines it (syntax quote emits the latter). Each macro runs in
 //! the interpreter of the namespace that defined it, so its helpers stay
 //! available. Results are converted back to syntax with the call's span, and
-//! `quote` forms are never traversed. Expansion does not track lexical locals,
+//! `quote` forms are never traversed. A core threading macro (`->`, `->>`,
+//! `some->`, `some->>`, `cond->`, `cond->>`) is threaded before its steps are
+//! expanded, as the JVM expands the outer form first, so a user macro used as a
+//! step receives the threaded argument (#379). Expansion does not track lexical locals,
 //! so a local that shadows a macro name in operator position is still expanded.
 //!
 //! The interpreter has no file, network, environment or process primitives, so
@@ -116,6 +119,7 @@ fn expand_namespace(
         own,
         registry,
         pending,
+        threading_locals: 0,
     };
     let output = group.run(forms)?;
     if let Some(own) = group.own {
@@ -142,6 +146,8 @@ struct GroupExpander<'r> {
     registry: &'r mut Registry,
     /// Macros defined later in this group, so earlier calls are rejected.
     pending: HashSet<String>,
+    /// Numbers the locals of threading macros expanded here (#379).
+    threading_locals: u64,
 }
 
 impl GroupExpander<'_> {
@@ -196,6 +202,9 @@ impl GroupExpander<'_> {
                     let expanded = self.call(&owner, &name, &call, depth)?;
                     return self.expand(expanded, depth + 1);
                 }
+                if let Some(threaded) = self.thread(&items, span) {
+                    return self.expand(threaded, depth + 1);
+                }
                 if head_is_quote(&items) {
                     Form::List(items)
                 } else {
@@ -212,6 +221,21 @@ impl GroupExpander<'_> {
             other => other,
         };
         Ok(Spanned::new(node, span))
+    }
+
+    /// Threads a core threading-macro call before its steps are expanded, as the
+    /// JVM expands the outer form first (#379), so a user macro used as a step
+    /// receives the threaded argument. `None` for any other call.
+    fn thread(&mut self, items: &[SForm], span: clojure_span::Span) -> Option<SForm> {
+        let (head, args) = items.split_first()?;
+        let Form::Symbol(name) = head.node.strip_meta() else {
+            return None;
+        };
+        let core = name.ns.is_none() || name.ns.as_deref() == Some("clojure.core");
+        if !core || !clojure_analyzer::THREADING_MACROS.contains(&name.name.as_str()) {
+            return None;
+        }
+        clojure_analyzer::expand_threading(&name.name, args, span, &mut self.threading_locals)
     }
 
     fn expand_all(&mut self, items: Vec<SForm>, depth: usize) -> Result<Vec<SForm>, Diagnostic> {

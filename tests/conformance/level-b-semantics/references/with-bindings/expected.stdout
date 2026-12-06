@@ -1,0 +1,5 @@
+nobody@0 ana@0 bia@2 nobody@0
+[nobody@1 nobody@2 nobody@1]
+[boom nobody@0]
+zoe@0 0
+Can't dynamically bind non-dynamic var: b.references.with-bindings/greet nobody@0

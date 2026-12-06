@@ -188,6 +188,9 @@ impl Expander {
         if let Some(expanded) = crate::loops::expand(name, args, span, &mut gensym) {
             return Some(expanded);
         }
+        if let Some(expanded) = crate::var_objects::expand(name, args, span) {
+            return Some(expanded);
+        }
         let destructured = match name {
             "let" => destructure::expand_let(args, span, &mut gensym),
             "loop" => destructure::expand_loop(args, span, &mut gensym),
@@ -309,7 +312,7 @@ impl Expander {
 }
 
 /// Inserts `expr` first for `->` or last for `->>` in one threading step.
-fn thread_into(step: &SForm, expr: SForm, first: bool, span: Span) -> SForm {
+pub(crate) fn thread_into(step: &SForm, expr: SForm, first: bool, span: Span) -> SForm {
     match step.node.strip_meta() {
         Form::List(items) if !items.is_empty() => {
             let head = items[0].clone();

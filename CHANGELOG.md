@@ -10,9 +10,24 @@ tags.
 
 ### Changed
 
+- Propose ADR-0022 (#370, pending maintainer acceptance): native regular
+  expressions as a closed Java `Pattern` subset compiled to a priority NFA
+  (linear-time, leftmost-first captures), Pattern host objects, build-time
+  E0150/E0151 for literals, the API of slices #371/#372 and the classification
+  of the 28 regex literals of the pinned Pedestal corpus (all in the dialect).
+
 - Update the pinned Pedestal native audit baseline and roadmap after #360 and
   #363–#366: the language gap inventory is empty and the interceptor namespaces
   now stop only at `clojure.core.async` and regex; register #379–#381.
+
+- Update the pinned Pedestal native audit baseline and roadmap after #367: the
+  slf4j names and `.currentThread` left the host inventory (29 → 24 subjects).
+
+- Record the #381/#379 and #380 slices in the Pedestal roadmap.
+
+- Analyzer unit tests expect the #367 registry entries: `catch Exception` also
+  selects ReflectiveOperationException and ClassNotFoundException, and Thread
+  registers `getContextClassLoader`.
 
 - Refresh the documented current capabilities (issue #331): the README in English
   and Portuguese, `docs/overview.md` and the project page in its six languages now
@@ -75,6 +90,12 @@ tags.
   new paths. Compiler specifications remain in `specs/`.
 
 ### Fixed
+
+- User macros used as steps of `->`, `->>`, `some->`, `some->>`, `cond->` and
+  `cond->>` receive the threaded argument (#379): the user-macro stage threads
+  these core forms first, as the JVM expands the outer form first, so
+  `(-> ctx (chain/bind *x* v))` no longer fails with E0130. Fixture
+  `level-b-semantics/macros/threading-user-macros`.
 
 - `finally` now runs when a `catch` clause throws, and the in-flight exception
   stays rooted while `finally` runs (#325).
@@ -153,6 +174,39 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- `with-bindings` and `with-bindings*` (#380): rebind the Vars of a map built at
+  run time, such as the `:bindings` of `io.pedestal.interceptor.chain`, for the
+  extent of a body, restoring them on return and on exceptions; every key is
+  checked before any Var changes. A Var of a global `def` now carries a setter;
+  as with `binding`, any `def` can be bound natively where the JVM requires
+  `^:dynamic`, and a `defn` Var throws IllegalStateException with the JVM's
+  message. Fixture `level-b-semantics/references/with-bindings`.
+
+- `conj` with no arguments (`[]`), one collection (returned unchanged) or several
+  items (#381), called directly and as a value through `apply`, `reduce` or a
+  local, as on the JVM; the two-argument call keeps its primitive. Fixture
+  `level-c-stdlib/clojure-core/conj-arities`.
+
+- Native slf4j provider (#367): `org.slf4j.LoggerFactory/getLogger`,
+  `org.slf4j.Logger` (level checks and `trace`…`error` with a message and an
+  optional Throwable), `org.slf4j.MDC/getMDCAdapter` and
+  `org.slf4j.spi.MDCAdapter` compile after `:import` and behave like the pinned
+  reference provider slf4j-simple 2.0.17: `[main] LEVEL name - message` lines on
+  stderr, default level info, one cached Logger per name and a no-op MDC. The
+  `CLJN_LOG_LEVEL` environment variable (trace, debug, info, warn, error, off)
+  sets the threshold; a Throwable prints its text without frames, and slf4j
+  format arguments are unsupported. `Logger` and `MDCAdapter` are
+  `extend-protocol` targets. Registering these third-party names is a proposed
+  amendment to ADR-0021 §7, pending maintainer acceptance. For
+  `io.pedestal.log/maybe-init-java-util-log`, `(. Class member)` and
+  `(.. Class member ...)` call a registered static when the target names its
+  class, `Thread.getContextClassLoader` returns a class loader whose `loadClass`
+  throws ClassNotFoundException (registered with ReflectiveOperationException),
+  and `Class.getMethod`, `Method.invoke` and `make-array` compile but throw
+  catchable `:unsupported` errors. Fixture
+  `level-e-ecosystem/java-interop/slf4j-logger-mdc` (JVM-equal stdout and
+  stderr); CLI E2E `slf4j_provider`.
 
 - Var objects and `eval` (#366): `(var x)`/`#'x` of a top-level definition gives
   one interned `clojure.lang.Var` per qualified name, which `deref`/`@` read

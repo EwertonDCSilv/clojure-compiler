@@ -125,7 +125,8 @@ fn typed_catches_test_the_host_class_and_rethrow_otherwise() {
             "__cljn-caught => (if (clojure.core/contains? (quote #{java.lang.Exception \
              java.lang.RuntimeException java.lang.IllegalArgumentException \
              java.lang.IllegalStateException java.lang.ArithmeticException \
-             clojure.lang.ExceptionInfo java.lang.NumberFormatException nil}) \
+             clojure.lang.ExceptionInfo java.lang.NumberFormatException \
+             java.lang.ReflectiveOperationException java.lang.ClassNotFoundException nil}) \
              (clojure.core/__cljn-host-object-class __cljn-caught)) \
              (let* [e __cljn-caught] 1) (throw __cljn-caught))"
         )

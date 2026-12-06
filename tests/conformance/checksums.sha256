@@ -627,6 +627,9 @@ fa47559aefa1b2c921661a9817a1d152fcc6943f9f8cacae97f963854b953bbf  level-b-semant
 b4c919f49c8f5ad8a66809d8616fc939282abba7a4a6887006912b29e9051589  level-b-semantics/macros/private-macro-error/expected.stderr
 fc16f29fb1de113d9d86d3f2d3834fbdd5be8b428e45ff2afed0b21bca04347e  level-b-semantics/macros/private-macro-error/input.clj
 8774f51faa49430c74eb2ec95e2fa84ab3ee5826f56d2a5e4b1190f978a15f88  level-b-semantics/macros/private-macro-error/lib/macros.clj
+5745e39e1b70c1af6f8e1f55d10c7104d92d06697fbcf55e4859aee5bf1ab20f  level-b-semantics/macros/threading-user-macros/case.toml
+cd6fd3c36d99962cde4c9340295270bddf74c200278a7e84d2590c4be514dc26  level-b-semantics/macros/threading-user-macros/expected.stdout
+92214e3943425a891b83e7c331639d7986c6018f7cc8347417b592003c3e2bee  level-b-semantics/macros/threading-user-macros/input.clj
 2d9304133907c9bb463d4e5bfbbf99c8a2647ca8ad5a1d1b1b21346c712f0312  level-b-semantics/macros/user-defmacro/case.toml
 084c799cd551dd1d8d5c5f9a5d593b2e931f5e36122ee5c793c1d08a19839cc0  level-b-semantics/macros/user-defmacro/expected.stdout
 5fca55f5118ee1202d8d0fc6f6a25649795b1ce9c5e84ceff348278ab3ec7757  level-b-semantics/macros/user-defmacro/input.clj
@@ -690,6 +693,9 @@ b893d9e0499e8818af589867b75a5a8ad1460674d5938c3ccc3d8d6c2f57eb06  level-b-semant
 32b2e04ba67ec08d6f643974642be631b2c2698c2537f7d83039a2ab6e876315  level-b-semantics/references/var-objects/case.toml
 23b3afd3cd8fa9463e9cb0e060706c49d8275632084349952c26113358e116ec  level-b-semantics/references/var-objects/expected.stdout
 9dbeda1c9e051d71d6712778baaa0f81709658216cf4a61d261ba215e62b57a9  level-b-semantics/references/var-objects/input.clj
+b8f25aa850d9579f14333e9844a8612a5bc3a02bdd06dc2841215c83c1f95307  level-b-semantics/references/with-bindings/case.toml
+9a00ff06f4148441acd439fa862a5f02d5b90966739d5a999f5607f11940cf5f  level-b-semantics/references/with-bindings/expected.stdout
+4c7a0e013eec236e750ecad852ea4f772a35a6b9381c648b995433c1c58c5d1f  level-b-semantics/references/with-bindings/input.clj
 9742353a7a07d9e70c4bd55552faeb0fc9088660582bd167458a6d4e629f3cb1  level-b-semantics/symbols/native-symbols/case.toml
 41f7ecfacbe10d979c9a8a4ec69d7258f7bae8b307033f2dc08af1c0ba1d75f1  level-b-semantics/symbols/native-symbols/expected.stdout
 c4a0dee509d89ec85ebcc33bb01f56c5a21152e8e33c49eaf0a7c71013a25300  level-b-semantics/symbols/native-symbols/input.clj
@@ -1415,6 +1421,9 @@ d47d0f5f77837c3c315dcb3418a7e3b5e85d2aed939fc8d594230117ed29eeef  level-c-stdlib
 faf0a4c0c9d4f53d88d3d0bbe37e69f0fecdd6a690e67c25fb6bcbce3b8ae58f  level-c-stdlib/clojure-core/condp/case.toml
 0ddd873fc494919f31216b99b75bb89e7c05ad89991c5bb363e88a3987e7ac10  level-c-stdlib/clojure-core/condp/expected.stdout
 2a36cbe0fee23efd5922ff7bf12e7deac6e282d2ebc1d4d7b2245e9d970afeef  level-c-stdlib/clojure-core/condp/input.clj
+e0649fcc13ee7cf199776539c66b0cf72a6e3449c66467668fa965945357ba1d  level-c-stdlib/clojure-core/conj-arities/case.toml
+3f6ea48b013fc9b7f71ec12ef0099b5faa68c4bf615b2848229a5a3121a8d56e  level-c-stdlib/clojure-core/conj-arities/expected.stdout
+f418c6997b1bca1abfbea578ea9d64fa90ad9cc7a1c1874abf3d9a28a6924d1e  level-c-stdlib/clojure-core/conj-arities/input.clj
 2aaf692404b7f2be6474e0213e11686c39ef4a905348084c1c48962adacf0654  level-c-stdlib/clojure-core/cons-collection-tail/case.toml
 6b9bf9b34baea5f565ce51287154f2a9469f4b1b359c6818b99a299850545a00  level-c-stdlib/clojure-core/cons-collection-tail/expected.stdout
 debca800d7f2d975148be5f5d1fc29013cec990bae35f32e3849d4169f512ace  level-c-stdlib/clojure-core/cons-collection-tail/input.clj
@@ -2194,6 +2203,10 @@ ea9d9bdefce23ae973aeafec985288936fcb6df806509b6ad007f4c5c634cb27  level-e-ecosys
 6cae03d09256bec953af5e9c864a45d221328aa87ed9f72b09e18fbdbf1dee9d  level-e-ecosystem/java-interop/instance-types/case.toml
 4647d3d7d99d712d1f5d3a9bcd9b5695533205d5d2baa10d5a5df53043e50233  level-e-ecosystem/java-interop/instance-types/expected.stdout
 716c610783b611b66bc8dd494d745ef8c7cd55ab0a89947ba171c9e8c7df1e4e  level-e-ecosystem/java-interop/instance-types/input.clj
+7c205c007ff935e645c9f6e873a0c4be2eb3401627bbdfdb02c2064352141839  level-e-ecosystem/java-interop/slf4j-logger-mdc/case.toml
+c66aa7202f5deeb4f8ca74b0071f723c3173a4945126669a3a84f844fd662bf0  level-e-ecosystem/java-interop/slf4j-logger-mdc/expected.stderr
+40fd2f040daf3713cf9857f8d2f2c6e49cb75b8aff8d8f7d67d88d6b5a2c718d  level-e-ecosystem/java-interop/slf4j-logger-mdc/expected.stdout
+73cf660b604d298e6e640e147184e277b7a90bda9eed99259bf984d081496e6a  level-e-ecosystem/java-interop/slf4j-logger-mdc/input.clj
 f1f7480e0d424c247d6bb725665bc9f022b247ca2d40a64d9aa90ea9fc8742a9  level-e-ecosystem/java-interop/static-method/case.toml
 10159baf262b43a92d95db59dae1f72c645127301661e0a3ce4e38b295a97c58  level-e-ecosystem/java-interop/static-method/expected.stdout
 ec80fe20b8015119a9834008f277ddea3e9b6aeb13fb2ff8eaad58debe56956e  level-e-ecosystem/java-interop/static-method/input.clj
