@@ -1,8 +1,8 @@
 # ADR-0023 — A single-threaded `core.async` subset for compiled programs
 
-- Status: **Proposed**; acceptance requires maintainer review. No compatibility
-  contract changes merely by publishing this document.
-- Date: 2026-12-06
+- Status: **Accepted** (2026-12-06, by the maintainer). Contracts change only as
+  each delivery slice (#369) lands.
+- Date: 2026-12-06; accepted 2026-12-06
 - Tracking: [#368](https://github.com/EwertonDCSilv/clojure-compiler/issues/368);
   delivery slice [#369](https://github.com/EwertonDCSilv/clojure-compiler/issues/369).
 - Scope: step 5 of [ROADMAP_PEDESTAL](../ROADMAP_PEDESTAL.md) (the interceptor
@@ -49,7 +49,7 @@ Semantics checked against Clojure/JVM 1.12.5 with `org.clojure/core.async`
   `#object[clojure.core.async.impl.channels.ManyToManyChannel 0x… "…"]`, with an
   identity hash, so fixtures must not print channels.
 
-## Proposed decision
+## Decision
 
 1. **Namespaces.** `clojure.core.async` and `clojure.core.async.impl.protocols`
    are compiler-owned namespaces under `src/stdlib/clojure/`, embedded like
