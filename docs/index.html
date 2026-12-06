@@ -1788,6 +1788,7 @@
 
       .footer-grid {
         display: grid;
+        height: 7em;
         grid-template-columns: 1fr auto;
         gap: 1rem;
         align-items: center;
@@ -2320,7 +2321,7 @@
         }
 
         .footer-grid {
-          grid-template-columns: 1fr;
+          grid-template-columns: minmax(0, 1fr) auto;
         }
 
         .site-footer {
@@ -2329,7 +2330,7 @@
 
         .footer-links {
           display: grid;
-          grid-template-columns: repeat(2, max-content);
+          grid-template-columns: max-content;
         }
       }
 
