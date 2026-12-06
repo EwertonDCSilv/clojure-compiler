@@ -1,0 +1,11 @@
+id = "e.java_interop.statics_atomic_long"
+level = "E"
+area = "ecosystem/java-interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Registered statics and AtomicLong (ADR-0021 slice 4): Math/floorDiv with ArithmeticException on zero, Integer/parseInt and Long/parseLong with NumberFormatException, Boolean/valueOf, System/getenv and System/getProperty with a default; AtomicLong through :import and by full name with get, set, incrementAndGet, decrementAndGet, getAndIncrement, addAndGet, getAndSet and compareAndSet; catch of an imported clojure.lang class, in the io.pedestal.interceptor.chain, io.pedestal.internal, io.pedestal.service.impl and clj-commons shapes."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/326"

@@ -1,5 +1,8 @@
 #include <stdint.h>
 #include <stdio.h>
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
 
 /*
  * Unidade de tradução única: permite testar invariantes internos estáticos sem
@@ -330,6 +333,269 @@ static int test_string_utf16_units(void) {
     return 0;
 }
 
+/* Count connections accepted from `fd` (non-blocking) until `want` or ~300 ms. */
+static int drain_accept_queue(int fd, int want) {
+    int accepted = 0;
+    for (int tries = 0; tries < 30 && accepted < want; tries++) {
+        int c;
+        while ((c = accept(fd, NULL, NULL)) >= 0) { close(c); accepted++; }
+        poll(NULL, 0, 10);
+    }
+    return accepted;
+}
+
+/* #344: handshakes that arrive while the single-threaded server is busy must wait
+ * in the accept queue. With `listen(fd, 16)` Linux dropped the final ACK of the
+ * 18th and later clients, which then stalled for a TCP retransmission. */
+static int test_listener_queues_more_than_sixteen_handshakes(void) {
+    enum { CLIENTS = 64 };
+    int64_t base = (int64_t)cljn_gc_enter(MK_FIX(1));
+    Value server = cljn_http_server_open(MK_FIX(0));
+    cljn_gc_set(base, server);
+    HttpServer *s = (HttpServer *)server;
+    struct sockaddr_in addr;
+    memset(&addr, 0, sizeof addr);
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons((uint16_t)FIX(cljn_http_server_port(server)));
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    int clients[CLIENTS];
+    for (int i = 0; i < CLIENTS; i++) {
+        clients[i] = socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK, 0);
+        CHECK(clients[i] >= 0);
+        connect(clients[i], (struct sockaddr *)&addr, sizeof addr);
+    }
+    fcntl(s->listen_fd, F_SETFL, fcntl(s->listen_fd, F_GETFL) | O_NONBLOCK);
+    int accepted = drain_accept_queue(s->listen_fd, CLIENTS);
+    for (int i = 0; i < CLIENTS; i++) close(clients[i]);
+    cljn_http_server_close(server);
+    cljn_gc_leave(base);
+    CHECK(accepted == CLIENTS);
+    return 0;
+}
+
+/* Collected keywords release their text buffer, like strings and symbols (#223).
+ * Measured through glibc's allocator statistics; other libcs skip the check. */
+static int test_collected_keywords_release_their_text(void) {
+#ifdef __GLIBC__
+    cljn_gc_force();
+    size_t before = mallinfo2().uordblks;
+    for (int i = 0; i < 20000; i++) {
+        (void)cljn_kw("keyword-text-that-must-be-released", 34);
+    }
+    cljn_gc_force();
+    size_t after = mallinfo2().uordblks;
+    /* 20000 leaked buffers would hold at least 680000 bytes. */
+    CHECK(after < before + 65536);
+#endif
+    return 0;
+}
+
+/* java.lang.StringBuilder (#324): UTF-16 length, the JVM capacity rule, a surrogate
+ * pair joined across appends, str/toString copies, and buffers freed by the sweep. */
+static int test_string_builder_appends_and_grows(void) {
+    CHECK(sbuilder_next_capacity(16, 16) == 16);
+    CHECK(sbuilder_next_capacity(16, 17) == 34);
+    CHECK(sbuilder_next_capacity(16, 100) == 100);
+    CHECK(sbuilder_next_capacity(INT64_MAX - 1, INT64_MAX) == INT64_MAX);
+    Value base = cljn_gc_enter(3);
+    Value sb = cljn_sb_new(MK_FIX(16));
+    cljn_gc_set(base, sb);
+    Value text = cljn_str_from("0123456789abcdefg", 17);
+    cljn_gc_set(base + 1, text);
+    CHECK(cljn_sb_append(sb, text) == sb);
+    CHECK(cljn_sb_length(sb) == MK_FIX(17) && cljn_sb_capacity(sb) == MK_FIX(34));
+    Value high = cljn_str_from("\xed\xa0\xbd", 3);
+    cljn_gc_set(base + 1, high);
+    cljn_sb_append(sb, high);
+    Value low = cljn_str_from("\xed\xb8\x80", 3);
+    cljn_gc_set(base + 1, low);
+    cljn_sb_append(sb, low);
+    CHECK(cljn_sb_length(sb) == MK_FIX(19) && ((StrBuilder *)sb)->len == 21);
+    Value copy = cljn_sb_to_string(sb);
+    cljn_gc_set(base + 2, copy);
+    cljn_gc_force();
+    CHECK(memcmp(((Str *)copy)->data, "0123456789abcdefg\xf0\x9f\x98\x80", 21) == 0);
+    Value shown = cljn_to_str(sb);
+    cljn_gc_set(base + 1, shown);
+    CHECK(cljn_equal_raw(shown, copy));
+    SB printed;
+    sb_init(&printed);
+    write_val(&printed, sb, 0);
+    CHECK(printed.len == 56 && memcmp(printed.p, "#object[java.lang.StringBuilder \"0123", 37) == 0);
+    free(printed.p);
+    CHECK(cljn_sbp(sb) == TRUEV && cljn_sbp(copy) == FALSEV);
+    /* GC: `copy` stays rooted in base + 2 while the loop below allocates. */
+#ifdef __GLIBC__
+    cljn_gc_force();
+    size_t before = mallinfo2().uordblks;
+    for (int i = 0; i < 2000; i++) {
+        (void)cljn_sb_append(cljn_sb_new(MK_FIX(0)), copy);
+    }
+    cljn_gc_force();
+    /* 2000 leaked 32-byte buffers would hold at least 64000 bytes. */
+    CHECK(mallinfo2().uordblks < before + 16384);
+#endif
+    cljn_gc_leave(base);
+    return 0;
+}
+
+static Value rethrowing_handler(Value self, int64_t argc, Value *argv) {
+    (void)self;
+    CHECK(argc == 1);
+    return cljn_throw(cljn_inc(argv[0]));
+}
+
+static Value returning_handler(Value self, int64_t argc, Value *argv) {
+    (void)self;
+    CHECK(argc == 1);
+    return argv[0];
+}
+
+/* A throwing catch still runs finally before the new exception leaves (#325). */
+static int test_throwing_catch_runs_finally(void) {
+    Value base = cljn_gc_enter(4);
+    cljn_gc_set(base, cljn_make_fn((Value)(intptr_t)&throwing_body, 0, 0));
+    cljn_gc_set(base + 1, cljn_make_fn((Value)(intptr_t)&rethrowing_handler, 1, 0));
+    cljn_gc_set(base + 2, cljn_make_fn((Value)(intptr_t)&finally_handler, 0, 0));
+    cljn_gc_set(base + 3, cljn_make_fn((Value)(intptr_t)&returning_handler, 1, 0));
+    Handler outer;
+    outer.prev = handler_top;
+    outer.saved_sp = gc_sp;
+    outer.saved_gc_disabled = gc_disabled;
+    finally_calls = 0;
+    Value caught = NIL;
+    if (setjmp(outer.env) == 0) {
+        handler_top = &outer;
+        (void)cljn_try(gc_stack[base], gc_stack[base + 1], gc_stack[base + 2]);
+        CHECK(0);
+    } else {
+        try_restore(&outer);
+        caught = exception_value;
+    }
+    CHECK(caught == MK_FIX(42));
+    CHECK(finally_calls == 1);
+    CHECK(cljn_try(gc_stack[base], gc_stack[base + 3], gc_stack[base + 2]) == MK_FIX(41));
+    CHECK(finally_calls == 2);
+    CHECK((size_t)gc_sp == outer.saved_sp);
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* A host object built from symbol class `name` and the strings `fields`. */
+static Value host_object_from(Value base, const char *name, const char **fields, int n) {
+    cljn_gc_set(base, cljn_sym(name, (long)strlen(name)));
+    cljn_gc_set(base + 1, cljn_vec_empty());
+    for (int i = 0; i < n; i++) {
+        Value field = fields[i] ? cljn_str_from(fields[i], (long)strlen(fields[i])) : NIL;
+        cljn_gc_set(base + 2, field);
+        cljn_gc_set(base + 1, cljn_conj(gc_stack[base + 1], field));
+    }
+    return cljn_host_object_new(gc_stack[base], gc_stack[base + 1]);
+}
+
+/* `str` (for_str 1) or print (0) of `v`, compared with `expected`. */
+static int printed_as(Value v, int for_str, const char *expected) {
+    SB b;
+    sb_init(&b);
+    write_val(&b, v, for_str);
+    int same = b.len == strlen(expected) && memcmp(b.p, expected, b.len) == 0;
+    if (!same) {
+        fprintf(stderr, "printed: %.*s\n", (int)b.len, b.p);
+    }
+    free(b.p);
+    return same;
+}
+
+/* Host objects (#325): slots survive collection; class, type key and the
+ * Throwable and StackTraceElement print forms. */
+static int test_host_objects_keep_slots_and_print(void) {
+    Value base = cljn_gc_enter(6);
+    const char *inner_fields[] = {"inner"};
+    Value inner = host_object_from(base, "java.lang.IllegalStateException", inner_fields, 1);
+    cljn_gc_set(base + 3, inner);
+    const char *outer_fields[] = {"outer"};
+    Value outer = host_object_from(base, "java.lang.RuntimeException", outer_fields, 1);
+    ((HostObject *)outer)->slots[1] = inner;
+    cljn_gc_set(base + 4, outer);
+    const char *frame_fields[] = {"io.Foo", "run", NULL};
+    Value frame = host_object_from(base, "java.lang.StackTraceElement", frame_fields, 3);
+    cljn_gc_set(base + 5, frame);
+    cljn_gc_force();
+    Value message = cljn_host_object_slot(inner, MK_FIX(0));
+    CHECK(obj_type(message) == T_STR && memcmp(((Str *)message)->data, "inner", 5) == 0);
+    CHECK(cljn_host_object_slot(inner, MK_FIX(3)) == NIL);
+    CHECK(cljn_host_object_slot(outer, MK_FIX(1)) == inner);
+    CHECK(cljn_host_object_class(MK_FIX(1)) == NIL && cljn_host_object_class(message) == NIL);
+    CHECK(cljn_type_key(outer) == ((HostObject *)outer)->cls);
+    CHECK(printed_as(outer, 1, "java.lang.RuntimeException: outer"));
+    CHECK(printed_as(outer, 0,
+                     "#error {:cause inner, :via [{:type java.lang.RuntimeException, :message outer} "
+                     "{:type java.lang.IllegalStateException, :message inner}], :trace []}"));
+    CHECK(printed_as(frame, 1, "io.Foo.run(Unknown Source)"));
+    CHECK(printed_as(frame, 0, "[io.Foo run nil nil]"));
+    cljn_gc_leave(base);
+    cljn_gc_force();
+    return 0;
+}
+
+/* AtomicLong (#326): a slot write replaces the value, which survives collection
+ * and prints as str or #object. */
+static int test_atomic_long_slot_writes(void) {
+    Value base = cljn_gc_enter(4);
+    Value counter = host_object_from(base, "java.util.concurrent.atomic.AtomicLong", NULL, 0);
+    cljn_gc_set(base + 3, counter);
+    CHECK(cljn_host_object_slot(counter, MK_FIX(0)) == NIL);
+    CHECK(cljn_host_object_set(counter, MK_FIX(0), MK_FIX(41)) == MK_FIX(41));
+    Value text = cljn_str_from("boxed", 5);
+    cljn_gc_set(base + 2, text);
+    CHECK(cljn_host_object_set(counter, MK_FIX(1), text) == text);
+    cljn_gc_set(base + 2, NIL);
+    cljn_gc_force();
+    CHECK(cljn_host_object_slot(counter, MK_FIX(0)) == MK_FIX(41));
+    CHECK(memcmp(((Str *)cljn_host_object_slot(counter, MK_FIX(1)))->data, "boxed", 5) == 0);
+    CHECK(printed_as(counter, 1, "41"));
+    CHECK(printed_as(counter, 0, "#object[java.util.concurrent.atomic.AtomicLong \"41\"]"));
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* identical? (#349): immediates and equal keywords are identical; distinct
+ * objects with equal contents are not. */
+static int test_identity_of_values(void) {
+    Value base = cljn_gc_enter(4);
+    CHECK(cljn_identical(MK_FIX(7), MK_FIX(7)) == TRUEV);
+    CHECK(cljn_identical(NIL, FALSEV) == FALSEV);
+    CHECK(cljn_identical(MK_CHAR('a'), MK_CHAR('a')) == TRUEV);
+    /* GC: each object is rooted before the next allocation; the collector does
+     * not move objects, so the C locals stay valid. */
+    Value k1 = cljn_kw("k", 1);
+    cljn_gc_set(base + 0, k1);
+    Value k2 = cljn_kw("k", 1);
+    cljn_gc_set(base + 1, k2);
+    Value s1 = cljn_str_from("s", 1);
+    cljn_gc_set(base + 2, s1);
+    Value s2 = cljn_str_from("s", 1);
+    cljn_gc_set(base + 3, s2);
+    CHECK(cljn_identical(k1, k2) == TRUEV);
+    CHECK(cljn_identical(s1, s2) == FALSEV);
+    CHECK(cljn_identical(s1, s1) == TRUEV);
+    CHECK(cljn_identical(k1, s1) == FALSEV);
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* Thread (#358): str gives its toString text, print the #object form. */
+static int test_thread_prints_as_object(void) {
+    Value base = cljn_gc_enter(4);
+    const char *slots[] = {"Thread[#1,main,5,main]", "main"};
+    Value thread = host_object_from(base, "java.lang.Thread", slots, 2);
+    cljn_gc_set(base + 3, thread);
+    CHECK(printed_as(thread, 1, "Thread[#1,main,5,main]"));
+    CHECK(printed_as(thread, 0, "#object[java.lang.Thread \"Thread[#1,main,5,main]\"]"));
+    cljn_gc_leave(base);
+    return 0;
+}
+
 int main(void) {
     CHECK(test_tagged_values_and_truthiness() == 0);
     CHECK(test_shadow_stack_frames() == 0);
@@ -340,6 +606,14 @@ int main(void) {
     CHECK(test_sorted_map_llrb_invariants() == 0);
     CHECK(test_exception_unwind_restores_runtime_state() == 0);
     CHECK(test_string_utf16_units() == 0);
+    CHECK(test_listener_queues_more_than_sixteen_handshakes() == 0);
+    CHECK(test_collected_keywords_release_their_text() == 0);
+    CHECK(test_string_builder_appends_and_grows() == 0);
+    CHECK(test_throwing_catch_runs_finally() == 0);
+    CHECK(test_host_objects_keep_slots_and_print() == 0);
+    CHECK(test_atomic_long_slot_writes() == 0);
+    CHECK(test_identity_of_values() == 0);
+    CHECK(test_thread_prints_as_object() == 0);
     puts("runtime C unit tests: ok");
     return 0;
 }

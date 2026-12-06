@@ -1,0 +1,213 @@
+//! Native meaning of JVM type names in `extend-type` and `instance?` (#321).
+//!
+//! Native values have no classes. A type name written in source maps onto what
+//! the runtime can observe instead:
+//!
+//! - [`dispatch_code`]: the fixnum dispatch key that `cljn_type_key` reports for
+//!   a built-in type, used by `extend-type`/`extend-protocol` targets such as
+//!   `String` or `clojure.lang.IPersistentMap`;
+//! - [`record_name`]: a `defrecord` written by short, imported or fully
+//!   qualified name, whose dispatch key is its keyword;
+//! - [`instance_test`]: how `(instance? Class x)` tests `x` when `Class` is
+//!   written literally, lowered by [`Analyzer::analyze_instance`].
+//!
+//! `java.lang` names resolve by short name, as on the JVM; `clojure.lang` names
+//! need their full name or an `:import`, which the caller resolves first.
+
+use crate::analysis::Analyzer;
+use crate::ast::Ast;
+use crate::host_classes::subclasses_of;
+use crate::interop::{looks_like_class, unsupported_class, ClassResolver};
+use crate::primitives::unsupported;
+use clojure_diagnostics::Diagnostic;
+use clojure_span::{Span, Spanned};
+use clojure_syntax::{Form, Name, SForm};
+use std::collections::HashSet;
+
+/// Package prefixes whose classes have built-in native counterparts.
+const NATIVE_PACKAGES: [&str; 2] = ["clojure.lang.", "java.lang."];
+
+/// The dispatch key of built-in type `typename`, by short name or under
+/// `clojure.lang`/`java.lang`.
+///
+/// ABI: the codes match `cljn_type_key` in `runtime/60_records_and_dispatch.c`.
+/// `clojure.lang` interfaces map onto the one native type that implements them:
+/// `IPersistentMap` is every native map but not records, which keep their own
+/// keyword key, and `IPersistentList`/`ISeq` share the key of lists and seqs.
+pub(crate) fn dispatch_code(typename: &str) -> Option<i64> {
+    let short = NATIVE_PACKAGES
+        .iter()
+        .find_map(|package| typename.strip_prefix(package))
+        .unwrap_or(typename);
+    let code = match short {
+        "Int" | "Long" | "Integer" | "Number" => 1000,
+        "String" => 1001,
+        "List" | "PersistentList" | "IPersistentList" | "ISeq" | "Cons" | "Seq" => 1002,
+        "Fn" | "IFn" | "Function" => 1003,
+        "Keyword" => 1004,
+        "Vector" | "PersistentVector" | "IPersistentVector" => 1005,
+        "Map" | "PersistentArrayMap" | "PersistentHashMap" | "IPersistentMap" => 1006,
+        "Set" | "PersistentHashSet" | "IPersistentSet" => 1007,
+        "Nil" | "nil" => 1010,
+        "Boolean" | "Bool" => 1011,
+        "Symbol" => 1012,
+        _ => return None,
+    };
+    Some(code)
+}
+
+/// The record `typename` names, as written or by the last segment of a fully
+/// qualified class name (`io.pedestal.http.route.types.RoutingTable`).
+pub(crate) fn record_name<'r>(typename: &str, records: &'r HashSet<String>) -> Option<&'r str> {
+    let short = typename.rsplit('.').next().unwrap_or(typename);
+    records.get(short).map(String::as_str)
+}
+
+/// How `(instance? Class x)` tests `x` for a literal class.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum InstanceTest {
+    /// Call the compiled-core predicate of this name on `x`.
+    Predicate(&'static str),
+    /// `x` is an instance of the record with this name.
+    Record(String),
+    /// `(type x)` is one of these fully qualified class names (a registered host
+    /// class and its registered subclasses).
+    Classes(Vec<&'static str>),
+}
+
+/// The compiled-core predicate for the JVM type `full` (fully qualified, or a
+/// short `java.lang` name), when native values of that type have one.
+fn type_predicate(full: &str) -> Option<&'static str> {
+    let full = if full.contains('.') {
+        full.to_string()
+    } else {
+        format!("java.lang.{full}")
+    };
+    let predicate = match full.as_str() {
+        "java.lang.String" => "string?",
+        "java.lang.Long" => "int?",
+        "java.lang.Double" => "float?",
+        "java.lang.Boolean" => "boolean?",
+        "java.lang.Character" => "char?",
+        "java.lang.Object" => "some?",
+        "clojure.lang.Keyword" => "keyword?",
+        "clojure.lang.Symbol" => "symbol?",
+        "clojure.lang.Named" => "ident?",
+        "clojure.lang.IPersistentMap" => "__cljn-instance-map?",
+        "clojure.lang.IPersistentVector" => "vector?",
+        "clojure.lang.IPersistentSet" => "set?",
+        "clojure.lang.ISeq" => "seq?",
+        "clojure.lang.Fn" => "fn?",
+        _ => return None,
+    };
+    Some(predicate)
+}
+
+/// The class name symbol that class name `name` (with `full` its `:import`
+/// resolution) evaluates to as a value (#358): the fully qualified name of a
+/// built-in `java.lang`/`clojure.lang` type or a registered host class, the
+/// value `class` returns for its instances. `None` for other names.
+pub(crate) fn class_value(name: &str, full: &str, resolve: ClassResolver<'_>) -> Option<String> {
+    if type_predicate(full).is_some() {
+        return Some(if full.contains('.') {
+            full.to_string()
+        } else {
+            format!("java.lang.{full}")
+        });
+    }
+    resolve(name).map(|class| class.name.to_string())
+}
+
+/// The test for `(instance? name x)`, where `full` is `name` after `:import`
+/// resolution: a record first, then a built-in type, then a registered host
+/// class (by `resolve`, which applies the same imports). `None` for a class the
+/// native subset does not know.
+pub(crate) fn instance_test(
+    name: &str,
+    full: &str,
+    records: &HashSet<String>,
+    resolve: ClassResolver<'_>,
+) -> Option<InstanceTest> {
+    if let Some(record) = record_name(full, records) {
+        return Some(InstanceTest::Record(record.to_string()));
+    }
+    if let Some(predicate) = type_predicate(full) {
+        return Some(InstanceTest::Predicate(predicate));
+    }
+    resolve(name).map(|class| InstanceTest::Classes(subclasses_of(class)))
+}
+
+/// The form that applies `test` to the value form `x`.
+fn test_form(test: InstanceTest, x: &SForm, span: Span) -> SForm {
+    let form = |f: Form| Spanned::new(f, span);
+    let core = |n: &str| form(Form::Symbol(Name::qualified("clojure.core", n)));
+    let list = |items: Vec<SForm>| form(Form::List(items));
+    let keys = match test {
+        InstanceTest::Predicate(predicate) => return list(vec![core(predicate), x.clone()]),
+        InstanceTest::Record(name) => vec![form(Form::Keyword(Name::simple(&name)))],
+        InstanceTest::Classes(classes) => classes.iter().map(|c| form(Form::sym(c))).collect(),
+    };
+    list(vec![
+        core("contains?"),
+        list(vec![form(Form::sym("quote")), form(Form::Set(keys))]),
+        list(vec![core("type"), x.clone()]),
+    ])
+}
+
+impl Analyzer<'_> {
+    /// The class name `name` stands for in the current namespace through its
+    /// `:import`, or `name` itself.
+    fn imported_name(&self, name: &str) -> String {
+        self.refers
+            .get(&self.cur_ns)
+            .and_then(|refers| refers.imports.get(name))
+            .cloned()
+            .unwrap_or_else(|| name.to_string())
+    }
+
+    /// The value of unqualified symbol `name` when it names a class: its class
+    /// name symbol (see [`class_value`]), or `None`.
+    pub(crate) fn analyze_class_value(&self, name: &str) -> Option<Ast> {
+        if !looks_like_class(name) {
+            return None;
+        }
+        let full = self.imported_name(name);
+        class_value(name, &full, &|c| self.host_class(c)).map(Ast::Symbol)
+    }
+
+    /// Lowers `(instance? Class x)` when `Class` is a literal class name: a
+    /// record, a built-in `java.lang`/`clojure.lang` type or a registered host
+    /// class. Returns `None` when `Class` is an expression or a local, which the
+    /// compiled-core `instance?` compares with `(type x)` at run time.
+    ///
+    /// # Errors
+    ///
+    /// E0100 for a wrong argument count, E0140 for a class name the native subset
+    /// does not know, and analysis errors of `x`.
+    pub(crate) fn analyze_instance(
+        &mut self,
+        args: &[SForm],
+        span: Span,
+    ) -> Option<Result<Ast, Diagnostic>> {
+        let [class, x] = args else {
+            return Some(Err(unsupported("instance? requer classe e valor", span)));
+        };
+        let Form::Symbol(Name { ns: None, name }) = class.node.strip_meta() else {
+            return None;
+        };
+        let full = self.imported_name(name);
+        let literal = looks_like_class(&full) || record_name(&full, self.records).is_some();
+        if !literal || self.resolve(name).is_some() {
+            return None;
+        }
+        let test = instance_test(name, &full, self.records, &|c| self.host_class(c));
+        let Some(test) = test else {
+            return Some(Err(unsupported_class(name, class.span)));
+        };
+        Some(self.analyze(&test_form(test, x, span), false))
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/unit/type_names/mod.rs"]
+mod tests;

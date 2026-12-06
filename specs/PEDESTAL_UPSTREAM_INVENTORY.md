@@ -57,7 +57,7 @@ All six entries pass reading. All 44 pinned sources, including the four
 `with-meta`/`array-map`, `gensym`, `*ns*` and `dissoc` in the macro interpreter
 (#246, #247, #256) and build-time configuration reads (`System/getProperty`,
 `System/getenv`, `Boolean/valueOf`, `when-let`; #268), the first
-gaps are Java interop `(StringBuilder.)` (21), the external
+gaps are `dotimes` (21, #349; behind it since the native `StringBuilder` of #324), the external
 `clojure.core.async.impl.protocols` (13), the external `cognitect.transit` (4),
 `clojure.core.async` (1), and `re-matches` (1). The namespace bridge does not implement resource/classloader
 lookup; later source and JVM boundaries remain visible.

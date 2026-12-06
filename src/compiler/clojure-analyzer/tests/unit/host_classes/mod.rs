@@ -1,0 +1,150 @@
+//! Unit tests for host_classes.rs.
+
+use super::*;
+
+/// The compiled core, whose host functions must cover the registry.
+const CORE: &str = include_str!("../../../../clojure-native-cli/src/core_compiled.clj");
+
+#[test]
+fn string_resolves_by_short_and_qualified_name_only() {
+    assert_eq!(
+        find_class("String").map(|c| c.name),
+        Some("java.lang.String")
+    );
+    assert_eq!(
+        find_class("java.lang.String").map(|c| c.short_name()),
+        Some("String")
+    );
+    assert!(find_class("StringBuffer").is_none());
+    assert!(find_class("java.util.String").is_none());
+}
+
+#[test]
+fn string_builder_is_registered_with_both_constructors() {
+    let class = find_class("StringBuilder").expect("StringBuilder registered");
+    assert_eq!(class.name, "java.lang.StringBuilder");
+    assert_eq!(class.constructors, &[0, 1]);
+    assert!(find_class("java.lang.StringBuilder").is_some());
+}
+
+#[test]
+fn instance_methods_are_matched_by_name_and_arity() {
+    assert!(has_instance_method("length", 0));
+    assert!(has_instance_method("substring", 2));
+    assert!(!has_instance_method("length", 1));
+    assert!(has_instance_method("append", 1));
+    assert!(has_instance_method("toString", 0));
+    assert!(!has_instance_method("append", 2));
+    assert!(!has_instance_method("reverse", 0));
+    assert_eq!(member_function("charAt", 1), "__cljn-host-charAt-1");
+}
+
+#[test]
+fn every_registered_member_has_a_compiled_core_function() {
+    for class in REGISTRY {
+        for (method, arity) in class.methods {
+            let definition = format!("(defn {}\n", member_function(method, *arity));
+            assert!(CORE.contains(&definition), "missing {definition}");
+        }
+        for (member, arity) in class.statics {
+            let definition = format!(
+                "(defn __cljn-host-{}-{member}-{arity}\n",
+                class.short_name()
+            );
+            assert!(CORE.contains(&definition), "missing {definition}");
+        }
+        let owner = class.constructor_family.unwrap_or(class.short_name());
+        for arity in class.constructors {
+            let definition = format!("(defn __cljn-host-new-{owner}-{arity}\n");
+            assert!(CORE.contains(&definition), "missing {definition}");
+        }
+    }
+}
+
+#[test]
+fn throwable_hierarchy_resolves_short_names_in_java_lang_only() {
+    for (short, name) in [
+        ("Throwable", "java.lang.Throwable"),
+        ("Exception", "java.lang.Exception"),
+        ("RuntimeException", "java.lang.RuntimeException"),
+        (
+            "IllegalArgumentException",
+            "java.lang.IllegalArgumentException",
+        ),
+        ("IllegalStateException", "java.lang.IllegalStateException"),
+        ("ArithmeticException", "java.lang.ArithmeticException"),
+        ("StackTraceElement", "java.lang.StackTraceElement"),
+    ] {
+        assert_eq!(find_class(short).map(|c| c.name), Some(name));
+    }
+    assert!(
+        find_class("ExceptionInfo").is_none(),
+        "clojure.lang needs :import"
+    );
+    assert!(find_class("clojure.lang.ExceptionInfo").is_some());
+    assert!(find_class("IOException").is_none());
+}
+
+#[test]
+fn subclasses_follow_the_registered_superclass_chain() {
+    let of = |name: &str| subclasses_of(find_class(name).expect("registered"));
+    assert_eq!(
+        of("RuntimeException"),
+        vec![
+            "java.lang.RuntimeException",
+            "java.lang.IllegalArgumentException",
+            "java.lang.IllegalStateException",
+            "java.lang.ArithmeticException",
+            "clojure.lang.ExceptionInfo",
+            "java.lang.NumberFormatException",
+        ]
+    );
+    assert_eq!(
+        of("IllegalStateException"),
+        vec!["java.lang.IllegalStateException"]
+    );
+    assert!(of("Throwable").contains(&"java.lang.Exception"));
+    assert!(!of("Exception").contains(&"java.lang.Throwable"));
+    assert_eq!(of("String"), vec!["java.lang.String"]);
+}
+
+#[test]
+fn throwable_constructors_share_a_family_and_members_are_inherited() {
+    let exception = find_class("Exception").expect("registered");
+    assert_eq!(exception.constructor_family, Some("throwable"));
+    assert_eq!(exception.constructors, &[0, 1, 2]);
+    assert_eq!(
+        find_class("ArithmeticException").map(|c| c.constructors),
+        Some(&[0, 1][..])
+    );
+    assert!(has_instance_method("getMessage", 0));
+    assert!(has_instance_method("getStackTrace", 0));
+    assert!(has_instance_method("getData", 0));
+    assert!(has_instance_method("getLineNumber", 0));
+    assert!(!has_instance_method("getSuppressed", 0));
+}
+
+#[test]
+fn every_throwable_class_is_known_to_the_compiled_core() {
+    let start = CORE
+        .find("(defn- throwable-class?")
+        .expect("throwable-class? in core");
+    let set = &CORE[start..start + CORE[start..].find("c))").expect("end of the set")];
+    let throwable = find_class("Throwable").expect("registered");
+    for name in subclasses_of(throwable) {
+        assert!(set.contains(name), "{name} missing from throwable-class?");
+    }
+}
+
+#[test]
+fn class_object_and_thread_members_are_registered() {
+    assert_eq!(
+        find_class("Thread").map(|c| c.statics),
+        Some(&[("currentThread", 0)][..])
+    );
+    assert!(has_instance_method("getName", 0));
+    assert!(has_instance_method("getSimpleName", 0));
+    assert!(has_instance_method("getClass", 0));
+    assert_eq!(find_class("Class").map(|c| c.name), Some("java.lang.Class"));
+    assert!(!has_instance_method("getContextClassLoader", 0));
+}

@@ -12,8 +12,9 @@
 //! `defrecord`/`defprotocol`/`extend-type`/`defmulti`/`defmethod`), `analysis`
 //! (scopes, captures, and the expression analyzer -- the cohesive core, not
 //! split further), `destructure` (vector and map binding patterns rewritten during
-//! expansion), `optimizations` (the transient-accumulator rewrite), and
-//! `primitives` (the primitive name table and arity checks). Submodules share
+//! expansion), `optimizations` (the transient-accumulator rewrite),
+//! `primitives` (the primitive name table and arity checks), and `host_classes`/
+//! `interop` (the ADR-0021 host-class registry and Java interop lowering). Submodules share
 //! crate-internal helpers freely; only the historical public surface below is
 //! re-exported outside the crate.
 
@@ -24,10 +25,14 @@ pub use expand::expand_all;
 mod analysis;
 mod ast;
 mod binding;
+mod catch_clauses;
 mod comprehension;
 mod conditional;
 mod core_names;
 mod destructure;
+mod host_classes;
+mod interop;
+mod loops;
 mod named_fn;
 mod optimizations;
 mod prim_values;
@@ -38,10 +43,11 @@ mod records;
 mod refers;
 mod reflection;
 mod top_level;
+mod type_names;
 
 pub use ast::{
-    Ast, Callee, Dispatch, FnMethod, Function, MethodOptimization, Prim, Program, QueryOp, RefOp,
-    StringOp,
+    Ast, BuilderOp, Callee, Dispatch, FnMethod, Function, HostObjectOp, MethodOptimization, Prim,
+    Program, QueryOp, RefOp, StringOp,
 };
 pub use top_level::analyze;
 

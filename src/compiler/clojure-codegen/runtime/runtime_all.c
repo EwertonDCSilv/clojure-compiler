@@ -17,6 +17,8 @@
 #include "85_writers.c"
 #include "90_print.c"
 #include "95_strings.c"
+#include "97_string_builder.c"
+#include "98_host_objects.c"
 #include "100_exceptions.c"
 #include "110_multimethods.c"
 #include "120_test_introspection.c"

@@ -19,6 +19,7 @@ run_guard() {
     PATH="${fixture_bin}:${PATH}" \
       FAKE_GH_ROW="${row}" \
       FAKE_GH_EXIT="${FAKE_GH_EXIT:-0}" \
+      FAKE_GH_POSITION="${FAKE_GH_POSITION:-1}" \
       "${guard}" "$@" 2>&1
   )"
   status=$?
@@ -65,6 +66,11 @@ run_guard 0 "branch não é de feature" "" \
 run_guard 0 "issue #101 aprovada com 3 story points" \
   $'3\tdocumentation\tAgent guard\thttps://example.invalid/101' \
   --branch feature/101-agent-story-point-guard
+
+# Regression #346: the Roadmap holds more than 200 items.
+FAKE_GH_POSITION=206 run_guard 0 "issue #109 aprovada com 2 story points" \
+  $'2\tarea: runtime\tLate roadmap item\thttps://example.invalid/109' \
+  --issue 109 --branch feature/109-late-roadmap-item
 
 FAKE_GH_EXIT=1 run_guard 1 "não foi possível consultar o Roadmap" "" \
   --issue 107 --branch feature/107-network-failure

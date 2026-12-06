@@ -331,6 +331,31 @@ error[E0101]: função não resolvida: split
         gaps = [(gap["class"], gap["subject"]) for gap in AUDIT.diagnostic_gaps(text, {})]
         self.assertEqual(gaps, [("host", "Double"), ("host", ".."), ("regex", "str/split")])
 
+    def test_host_registry_diagnostics_are_host_gaps_named_as_written(self):
+        text = """error[E0140]: classe do host não suportada: StringBuilder
+  --> ./x.clj:2:12
+2 |   (let [sb (StringBuilder. (int x))]
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0140]: classe do host não suportada: Math
+  --> ./x.clj:3:3
+3 |   (Math/floorDiv a b)
+      ^^^^^^^^^^^^^^^^^^^
+
+error[E0140]: classe do host não suportada: Foo
+  --> ./x.clj:4:3
+4 |   (new Foo)
+      ^^^^^^^^^
+
+error[E0141]: membro do host não suportado: .append com 1 argumento(s)
+  --> ./x.clj:5:3
+5 |   (.append sb "x")
+      ^^^^^^^^^^^^^^^^
+"""
+        gaps = [(gap["code"], gap["class"], gap["subject"]) for gap in AUDIT.diagnostic_gaps(text, {})]
+        self.assertEqual(gaps, [("E0140", "host", "Foo"), ("E0140", "host", "Math/floorDiv"),
+                                ("E0140", "host", "StringBuilder."), ("E0141", "host", ".append")])
+
     def test_summary_counts_sources_per_subject_and_lists_language_first(self):
         observations = [
             {"namespace": "a", "steps": [{"gaps": [

@@ -403,6 +403,10 @@ pub enum Prim {
     Query(QueryOp),
     /// Mutable reference operation behind atoms, volatiles and delays (#280).
     Ref(RefOp),
+    /// Mutable string builder behind `java.lang.StringBuilder` (#324).
+    Builder(BuilderOp),
+    /// Instances of registered host classes such as the Throwable family (#325).
+    HostObject(HostObjectOp),
     /// `(symbol x)` or `(symbol ns name)`: build a symbol.
     Symbol,
     /// `(keyword x)` or `(keyword ns name)`: build a keyword (issue #229).
@@ -567,6 +571,9 @@ pub enum QueryOp {
     /// `__cljn-type-key`: the runtime dispatch key of a value, the record name
     /// keyword for records and a fixnum for built-in types (issue #313).
     TypeKey,
+    /// `(identical? x y)`: reference identity; immediates and keywords compare by
+    /// value (issue #349).
+    Identical,
 }
 
 /// Operations on the runtime's mutable references (issue #280).
@@ -580,6 +587,67 @@ pub enum RefOp {
     Put,
     /// `__cljn-ref-kind`: the kind, or -1 for a non-reference.
     Kind,
+}
+
+/// Operations on native string builders, `java.lang.StringBuilder` (#324).
+///
+/// Each is reachable only through its `__cljn-sb-*` primitive name, called by the
+/// compiled core's host-interop functions, and maps to one entry of
+/// `runtime/97_string_builder.c`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BuilderOp {
+    /// `__cljn-sb-new`: an empty builder with a logical capacity (fixnum >= 0).
+    New,
+    /// `__cljn-sb-append`: append a string's text; returns the builder.
+    Append,
+    /// `__cljn-sb-to-string`: a fresh string with the current content.
+    ToString,
+    /// `__cljn-sb-length`: the content length in UTF-16 units.
+    Length,
+    /// `__cljn-sb-capacity`: the JVM logical capacity.
+    Capacity,
+    /// `__cljn-sb?`: whether a value is a builder.
+    BuilderP,
+}
+
+impl BuilderOp {
+    /// The fixed number of arguments the operation takes.
+    pub fn arity(self) -> usize {
+        match self {
+            BuilderOp::Append => 2,
+            _ => 1,
+        }
+    }
+}
+
+/// Operations on instances of registered host classes without their own runtime
+/// type: the Throwable family and `java.lang.StackTraceElement` (#325).
+///
+/// Each is reachable only through its `__cljn-host-object*` primitive name, called
+/// by the compiled core, and maps to one entry of `runtime/98_host_objects.c`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HostObjectOp {
+    /// `__cljn-host-object`: a new instance of a class symbol with a vector of at
+    /// most four slot values.
+    New,
+    /// `__cljn-host-object-class`: the class symbol of an instance, or nil.
+    Class,
+    /// `__cljn-host-object-slot`: one slot of an instance, by index.
+    Slot,
+    /// `__cljn-host-object-set!`: store a slot of a mutable instance such as an
+    /// `AtomicLong` (#326); returns the stored value.
+    Set,
+}
+
+impl HostObjectOp {
+    /// The fixed number of arguments the operation takes.
+    pub fn arity(self) -> usize {
+        match self {
+            HostObjectOp::Class => 1,
+            HostObjectOp::New | HostObjectOp::Slot => 2,
+            HostObjectOp::Set => 3,
+        }
+    }
 }
 
 impl RefOp {
@@ -599,7 +667,7 @@ impl QueryOp {
         match self {
             QueryOp::GensymNext => 0,
             QueryOp::FnP | QueryOp::SortedP | QueryOp::SetP | QueryOp::TypeKey => 1,
-            QueryOp::Satisfies => 2,
+            QueryOp::Satisfies | QueryOp::Identical => 2,
         }
     }
 }

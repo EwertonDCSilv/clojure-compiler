@@ -67,8 +67,8 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | `set!` (de Var dinâmica/campo) | | ✅ | | MVP só para `set!` de Var dinâmica em `binding` |
 | `loop*`/`recur` | ✅ | | | recur em tail-position de fn/loop |
 | `throw` | ✅ | | | lança valor de exceção nativo |
-| `try`/`catch`/`finally` | ✅ | | | snapshot atual: um catch-all; tipos nativos são o alvo |
-| `new` / `.` / `..` interop | | | ✅ | sem equivalente nativo → erro claro (Compat) |
+| `try`/`catch`/`finally` | ✅ | | | vários `catch` pela hierarquia Throwable registrada (ADR-0021, #325) |
+| `new` / `.` / `..` interop | ✅ | | | só membros do registro da ADR-0021 (`String`, #323; `StringBuilder`, #324); demais: E0140/E0141 |
 | `monitor-enter`/`monitor-exit` | | | ✅ | sem modelo de lock de objeto no MVP |
 | `case*` | ✅ | | | `case` como forma otimizada (const dispatch) |
 | `deftype*`/`reify*` | | ✅ | | base p/ protocols/records |
@@ -144,7 +144,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | Recurso | MVP | Depois | Fora | Observações |
 | --- | :-: | :-: | :-: | --- |
 | `defprotocol` / `extend-type` | | ✅ | | existing single-arity subset, including literal nil |
-| `extend-protocol` | | ✅ | | implemented at top level for the same subset (#196) |
+| `extend-protocol` | | ✅ | | implemented at top level for the same subset (#196); targets may be `clojure.lang` interfaces (`IPersistentMap`, `IPersistentVector`, `IPersistentSet`, `IPersistentList`, `ISeq`) or fully qualified names (#321) |
 | dynamic `extend` | | ✅ | | Planned |
 | `defrecord` | | ✅ | | Fase 10 |
 | `deftype` | | ✅ | | sem interfaces Java |
@@ -203,7 +203,10 @@ MVP:
 
 - `nil` e `false` são os únicos valores falsos; todo o resto é verdadeiro.
 - `nil` ≠ `false` em `=` (`(= nil false)` → `false`).
-- `=` é igualdade de valor estrutural; `identical?` é identidade de referência.
+- `=` é igualdade de valor estrutural; `identical?` é identidade de referência
+  (#349): imediatos (fixnums, chars, nil, booleanos) e keywords iguais são
+  idênticos, como os valores internados ou em cache da JVM; strings e símbolos
+  comparam por referência.
 - Igualdade numérica entre categorias segue `[JVM]` no que estiver no escopo (só `i64`
   e `f64` no MVP): `(= 1 1.0)` → `false` (como Clojure). `==` faz comparação numérica.
 
@@ -211,7 +214,7 @@ MVP:
 
 ## Resumo do que **não** está no MVP (para evitar ambiguidade)
 
-Interop Java (todas as formas), `proxy`, `gen-class`, regex, ratios/bignum,
+Interop Java fora do registro da ADR-0021, `proxy`, `gen-class`, regex, ratios/bignum,
 reader conditionals multi-plataforma, tagged literals, multimethods,
 transients, chunked seqs, STM/agents/core.async, `future`/`promise`,
 `eval`/REPL/hot-reload, `monitor-*`/`locking`.

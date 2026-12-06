@@ -1,11 +1,11 @@
 id = "b.exceptions.typed_multiple_catches"
 level = "B"
 area = "semantics/exceptions"
-status = "xfail"
-class = "unsupported"
+status = "active"
+class = "spec"
 target = "build-run"
 oracle = "equal"
 timeout_ms = 10000
 gc_stress = false
-reason = "The native subset currently accepts one catch-all clause and does not dispatch catches by exception class."
-tracking = "specs/RUNTIME_SPEC.md#erros"
+reason = "Class-based catch with several clauses (#325): a keyword thrown directly has no host class, misses ArithmeticException and is selected by Exception, as the JVM ClassCastException is."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/325"

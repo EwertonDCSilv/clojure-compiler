@@ -1,0 +1,5 @@
+java.lang.Long java.lang.String clojure.lang.Keyword clojure.lang.Symbol clojure.lang.PersistentVector nil java.lang.Double java.lang.Boolean clojure.lang.ExceptionInfo
+[java.lang.Long java.lang.String clojure.lang.Keyword java.lang.RuntimeException java.lang.IllegalStateException]
+clojure.lang.ExceptionInfo String ArithmeticException
+true false true true
+main true true

@@ -1,0 +1,302 @@
+//! The closed registry of basic JDK classes compiled natively (ADR-0021, #323).
+//!
+//! Each entry lists a class by fully qualified name with the constructors, static
+//! members and instance methods that native code provides, by name and argument
+//! count (the receiver of an instance method is not counted). The registry is
+//! data only: `interop` lowers a registered member to a call of the compiled-core
+//! function named by [`member_function`], which dispatches on the runtime type of
+//! its receiver. Anything absent is rejected at build time (E0140/E0141). The
+//! registry grows only through the delivery slices of epic #248; there is no
+//! reflection and no class loading.
+
+/// One supported host class.
+#[derive(Debug)]
+pub(crate) struct HostClass {
+    /// Fully qualified class name, e.g. `java.lang.String`.
+    pub(crate) name: &'static str,
+    /// Supported constructor argument counts.
+    pub(crate) constructors: &'static [usize],
+    /// Supported static members as `(name, argument count)`.
+    pub(crate) statics: &'static [(&'static str, usize)],
+    /// Supported instance methods as `(name, argument count without the receiver)`.
+    pub(crate) methods: &'static [(&'static str, usize)],
+    /// The registered superclass by fully qualified name, or `None` for a root.
+    pub(crate) superclass: Option<&'static str>,
+    /// Constructor family shared by several classes: `Some(family)` lowers
+    /// `(Class. args)` to `__cljn-host-new-<family>-<n>` with the class name
+    /// symbol as first argument; `None` gives each class its own functions.
+    pub(crate) constructor_family: Option<&'static str>,
+}
+
+impl HostClass {
+    /// The class name without its package, e.g. `String`.
+    pub(crate) fn short_name(&self) -> &'static str {
+        self.name.rsplit('.').next().unwrap_or(self.name)
+    }
+
+    /// Whether the short name resolves without `:import`, as for `java.lang`.
+    fn implicitly_imported(&self) -> bool {
+        self.name
+            .strip_prefix("java.lang.")
+            .is_some_and(|rest| !rest.contains('.'))
+    }
+}
+
+/// `java.lang.String`: UTF-16 indexed members over native strings (ADR-0021 §5).
+const STRING: HostClass = HostClass {
+    name: "java.lang.String",
+    constructors: &[],
+    statics: &[],
+    methods: &[
+        ("length", 0),
+        ("charAt", 1),
+        ("substring", 1),
+        ("substring", 2),
+        ("indexOf", 1),
+        ("indexOf", 2),
+        ("toString", 0),
+    ],
+    superclass: None,
+    constructor_family: None,
+};
+
+/// `java.lang.StringBuilder`: a mutable native buffer with UTF-16 lengths and the
+/// JVM capacity rule (ADR-0021, #324). `(StringBuilder. x)` takes a capacity or an
+/// initial string.
+const STRING_BUILDER: HostClass = HostClass {
+    name: "java.lang.StringBuilder",
+    constructors: &[0, 1],
+    statics: &[],
+    methods: &[
+        ("append", 1),
+        ("length", 0),
+        ("toString", 0),
+        ("capacity", 0),
+    ],
+    superclass: None,
+    constructor_family: None,
+};
+
+/// A class of the Throwable family (#325): constructors `()`, `(message)` or
+/// `(cause)`, and `(message cause)`; the members are inherited from `Throwable`.
+const fn throwable_class(name: &'static str, superclass: &'static str) -> HostClass {
+    HostClass {
+        name,
+        constructors: &[0, 1, 2],
+        statics: &[],
+        methods: &[],
+        superclass: Some(superclass),
+        constructor_family: Some("throwable"),
+    }
+}
+
+/// `java.lang.Throwable`, the root of the exception hierarchy over native host
+/// objects holding a message, a cause and, for `ExceptionInfo`, data (#325).
+/// `getStackTrace` is empty: native frames are not reported.
+const THROWABLE: HostClass = HostClass {
+    name: "java.lang.Throwable",
+    constructors: &[0, 1, 2],
+    statics: &[],
+    methods: &[("getMessage", 0), ("getCause", 0), ("getStackTrace", 0)],
+    superclass: None,
+    constructor_family: Some("throwable"),
+};
+
+/// `java.lang.ArithmeticException`: only `()` and `(message)`, as on the JVM.
+const ARITHMETIC_EXCEPTION: HostClass = HostClass {
+    constructors: &[0, 1],
+    ..throwable_class(
+        "java.lang.ArithmeticException",
+        "java.lang.RuntimeException",
+    )
+};
+
+/// `clojure.lang.ExceptionInfo`, the class of `ex-info`: `(message data)` and
+/// `(message data cause)`, and `getData`.
+const EXCEPTION_INFO: HostClass = HostClass {
+    name: "clojure.lang.ExceptionInfo",
+    constructors: &[2, 3],
+    statics: &[],
+    methods: &[("getData", 0)],
+    superclass: Some("java.lang.RuntimeException"),
+    constructor_family: None,
+};
+
+/// `java.lang.StackTraceElement`: `(class method file line)` and its readers
+/// (#325); values are constructed by library code, never by native frames.
+const STACK_TRACE_ELEMENT: HostClass = HostClass {
+    name: "java.lang.StackTraceElement",
+    constructors: &[4],
+    statics: &[],
+    methods: &[
+        ("getClassName", 0),
+        ("getMethodName", 0),
+        ("getFileName", 0),
+        ("getLineNumber", 0),
+    ],
+    superclass: None,
+    constructor_family: None,
+};
+
+/// `java.lang.NumberFormatException`, thrown by `Integer/parseInt` and
+/// `Long/parseLong` (#326): `()` and `(message)`, as on the JVM.
+const NUMBER_FORMAT_EXCEPTION: HostClass = HostClass {
+    constructors: &[0, 1],
+    ..throwable_class(
+        "java.lang.NumberFormatException",
+        "java.lang.IllegalArgumentException",
+    )
+};
+
+/// A class registered only for static members (#326).
+const fn static_class(name: &'static str, statics: &'static [(&'static str, usize)]) -> HostClass {
+    HostClass {
+        name,
+        constructors: &[],
+        statics,
+        methods: &[],
+        superclass: None,
+        constructor_family: None,
+    }
+}
+
+/// `java.util.concurrent.atomic.AtomicLong`: a mutable native box with the
+/// single-threaded runtime's semantics (#326); needs `:import` or its full name.
+const ATOMIC_LONG: HostClass = HostClass {
+    name: "java.util.concurrent.atomic.AtomicLong",
+    constructors: &[0, 1],
+    statics: &[],
+    methods: &[
+        ("get", 0),
+        ("set", 1),
+        ("incrementAndGet", 0),
+        ("decrementAndGet", 0),
+        ("getAndIncrement", 0),
+        ("addAndGet", 1),
+        ("getAndSet", 1),
+        ("compareAndSet", 2),
+    ],
+    superclass: None,
+    constructor_family: None,
+};
+
+/// `java.lang.Object`: `getClass` on any receiver (#358), the class name that
+/// `class` returns.
+const OBJECT: HostClass = HostClass {
+    name: "java.lang.Object",
+    constructors: &[],
+    statics: &[],
+    methods: &[("getClass", 0)],
+    superclass: None,
+    constructor_family: None,
+};
+
+/// `java.lang.Class` (#358): native class values are the fully qualified class
+/// name symbols that `class` and `type` return, so these members read the name.
+const CLASS: HostClass = HostClass {
+    name: "java.lang.Class",
+    constructors: &[],
+    statics: &[],
+    methods: &[("getName", 0), ("getSimpleName", 0)],
+    superclass: None,
+    constructor_family: None,
+};
+
+/// `java.lang.Thread` (#358): the single-threaded runtime's one thread, named
+/// `main`; its stack trace is empty, as native frames are not reported.
+const THREAD: HostClass = HostClass {
+    name: "java.lang.Thread",
+    constructors: &[],
+    statics: &[("currentThread", 0)],
+    methods: &[("getName", 0), ("getStackTrace", 0)],
+    superclass: None,
+    constructor_family: None,
+};
+
+/// Every registered class.
+pub(crate) const REGISTRY: &[HostClass] = &[
+    STRING,
+    STRING_BUILDER,
+    THROWABLE,
+    throwable_class("java.lang.Exception", "java.lang.Throwable"),
+    throwable_class("java.lang.RuntimeException", "java.lang.Exception"),
+    throwable_class(
+        "java.lang.IllegalArgumentException",
+        "java.lang.RuntimeException",
+    ),
+    throwable_class(
+        "java.lang.IllegalStateException",
+        "java.lang.RuntimeException",
+    ),
+    ARITHMETIC_EXCEPTION,
+    EXCEPTION_INFO,
+    STACK_TRACE_ELEMENT,
+    NUMBER_FORMAT_EXCEPTION,
+    ATOMIC_LONG,
+    OBJECT,
+    CLASS,
+    THREAD,
+    static_class("java.lang.Math", &[("floorDiv", 2)]),
+    static_class("java.lang.Integer", &[("parseInt", 1)]),
+    static_class("java.lang.Long", &[("parseLong", 1)]),
+    static_class("java.lang.Boolean", &[("valueOf", 1)]),
+    static_class(
+        "java.lang.System",
+        &[
+            ("getenv", 0),
+            ("getenv", 1),
+            ("getProperty", 1),
+            ("getProperty", 2),
+            ("console", 0),
+        ],
+    ),
+];
+
+/// The registered class named `name`, by fully qualified name or, for implicitly
+/// imported packages, by short name.
+pub(crate) fn find_class(name: &str) -> Option<&'static HostClass> {
+    REGISTRY.iter().find(|class| {
+        class.name == name || (class.implicitly_imported() && class.short_name() == name)
+    })
+}
+
+/// Whether some registered class defines instance method `method` with `arity`
+/// arguments; dispatch among those classes happens at run time.
+pub(crate) fn has_instance_method(method: &str, arity: usize) -> bool {
+    REGISTRY
+        .iter()
+        .any(|class| class.methods.contains(&(method, arity)))
+}
+
+/// Whether registered class `class` is `ancestor` or inherits from it, both by
+/// fully qualified name.
+fn inherits_from(class: &HostClass, ancestor: &str) -> bool {
+    let mut current = Some(class);
+    while let Some(c) = current {
+        if c.name == ancestor {
+            return true;
+        }
+        current = c.superclass.and_then(find_class);
+    }
+    false
+}
+
+/// The fully qualified names of the registered classes that are `class` or
+/// inherit from it, in registry order: the classes a `catch` of `class` matches.
+pub(crate) fn subclasses_of(class: &HostClass) -> Vec<&'static str> {
+    REGISTRY
+        .iter()
+        .filter(|c| inherits_from(c, class.name))
+        .map(|c| c.name)
+        .collect()
+}
+
+/// The compiled-core function implementing a registered member: instance methods
+/// are `__cljn-host-<method>-<arity>`, shared by every class that defines them.
+pub(crate) fn member_function(method: &str, arity: usize) -> String {
+    format!("__cljn-host-{method}-{arity}")
+}
+
+#[cfg(test)]
+#[path = "../tests/unit/host_classes/mod.rs"]
+mod tests;

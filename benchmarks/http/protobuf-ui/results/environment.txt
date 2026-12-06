@@ -1,0 +1,8 @@
+date: 2026-12-05
+compiler: 8ee39c0
+cpu: AMD Ryzen 5 8600G w/ Radeon 760M Graphics
+kernel: 6.14.0-37-generic
+java: openjdk version "21.0.9" 2025-10-21; Clojure 1.12.8
+wrk: wrk debian/4.1.0-4build2 [epoll] Copyright (C) 2012 Will Glozer
+protocol: 5 paired rounds x 30 s at 32 connections; sweep 1 8 128 at 20 s
+cpus: server 2,3, wrk 4,5,10,11; memory max 1G

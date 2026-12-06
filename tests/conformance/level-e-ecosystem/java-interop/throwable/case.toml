@@ -1,0 +1,11 @@
+id = "e.java_interop.throwable"
+level = "E"
+area = "ecosystem/java-interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Registered Throwable hierarchy (Throwable, Exception, RuntimeException, IllegalArgumentException, IllegalStateException, ArithmeticException, clojure.lang.ExceptionInfo): constructors, getMessage, getCause, getData, toString, type; class-based catch with several clauses, rethrow when no clause matches, finally after a throwing catch; ex-info with a cause, ex-cause; StackTraceElement construction and readers, in the io.pedestal.interceptor.chain, io.pedestal.http.route and clj-commons.format.exceptions shapes (ADR-0021 slice 3)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/325"

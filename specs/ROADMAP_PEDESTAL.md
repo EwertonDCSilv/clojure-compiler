@@ -21,7 +21,7 @@ Tracking: [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
 | 2 | Pin the selected upstream dependency graph, hashes and first-blocker report; accept a superseding ADR before changing P2/P3 compatibility contracts | [#198](https://github.com/EwertonDCSilv/clojure-compiler/issues/198), 8 SP | Corpus/audit implemented; ADR-0019 proposed for review |
 | 3 | Read required syntax with source spans and JVM differential evidence | #74 → #70 → #10/#11; #13 | #74/#70/#10/#11/#13 delivered on master; all six selected entries read |
 | 4 | Compile user macros, destructuring and the core functions exercised by the corpus | [#210](https://github.com/EwertonDCSilv/clojure-compiler/issues/210) → [#211](https://github.com/EwertonDCSilv/clojure-compiler/issues/211); [#212](https://github.com/EwertonDCSilv/clojure-compiler/issues/212) → [#213](https://github.com/EwertonDCSilv/clojure-compiler/issues/213); [#214](https://github.com/EwertonDCSilv/clojure-compiler/issues/214); [#215](https://github.com/EwertonDCSilv/clojure-compiler/issues/215) | #210/#211/#218/#212/#213/#214/#215/#224/#225/#226/#230 are on master; #232 in draft PR #241; #242 clj-commons/pretty sources pinned and measured; #231 native `clojure.set` implemented/tested; #243 native `clojure.pprint` subset implemented/tested; #245 macro-parameter destructuring and #246 interpreter `with-meta`/`array-map`, #247 build-wide `gensym`, #257 compiled `not=`, #256 interpreter `*ns*`/`dissoc` #261 `some?`/`subvec`/`map-indexed` #262 `clojure.walk` #244 compiled `:refer`/`:use`, #270 `assert`, #263 gap inventory, #273 `defn` attribute maps, #276 `comment`, #274 variadic `dissoc`/`concat`, #277 sequence functions, #278 `boolean`/`boolean?`/`simple-keyword?`, #228 `case` and the #229/#279/#282 batch (`subs`, `keyword`, `pr-str`, `split-lines`, `last-index-of`, `capitalize`) the #295 batch (identifier predicates, `array-map`, `tap>`) the #287/#265/#258 block (`cons` tails, `reduced`, multi-collection `map`) the #227/#275 block (`for`/`doseq`, keyword arguments) #300 `range` arities #290 runtime type queries (`fn?`, `sorted?`, `satisfies?`, compiled `gensym`) #233 variadic primitives as values the #266/#281 reflection block the #280/#43/#44 references block and the #308 block (self-referring named `fn`, `empty`, `set?`, `list?`, `ns-resolve`) the #283/#303 block (user dynamic Vars, inline record methods) and #293 `format` implemented/tested; the remaining language gaps are registered (see the step-4 inventory) |
-| 5 | Execute original interceptor namespaces with explicit native dependency contracts and differential chain tests; includes the basic JDK classes the sources call directly | #42/#44/#45/#64; [#248](https://github.com/EwertonDCSilv/clojure-compiler/issues/248): ADR-0021 accepted 2026-12-05; slices #322 (UTF-16/WTF-8 strings) → #323 (registry, interop lowering, `String`) → #324 (`StringBuilder`) → #325 (`Throwable`, class `catch`) → #326 (statics, `AtomicLong`) → #321 (`instance?`/`extend-type` names) → #327 (streams, `URLEncoder`) | In progress: JDK classes first |
+| 5 | Execute original interceptor namespaces with explicit native dependency contracts and differential chain tests; includes the basic JDK classes the sources call directly | #42/#44/#45/#64; [#248](https://github.com/EwertonDCSilv/clojure-compiler/issues/248): ADR-0021 accepted 2026-12-05; slices #322 (UTF-16/WTF-8 strings) → #323 (registry, interop lowering, `String`) → #324 (`StringBuilder`) → #325 (`Throwable`, class `catch`) → #326 (statics, `AtomicLong`) → #321 (`instance?`/`extend-type` names) → #327 (streams, `URLEncoder`); found on the way: #349, #350, #357, #358, #360 | In progress: JDK classes first |
 | 6 | Compile original routing/connector namespaces; connect their protocol to native HTTP using Ring maps and native streams; serve third-party Java APIs (slf4j, OpenTelemetry, transit) through native providers | Register adapter and integration tasks; ADR-0019, ADR-0020 | Planned |
 | 7 | Pass real HTTP 200/404/405/500, timeout/disconnect, restart, shutdown and resource-leak contracts | #66 is delivered; register remaining hardening tasks | Planned |
 | 8 | Add bounded concurrent HTTP without losing GC, cancellation or backpressure guarantees; includes `core.async` | #58–#65; refine tasks above 8 SP | Planned |
@@ -41,9 +41,9 @@ every error of every source from the full, untruncated diagnostic. Its limit: a
 source stopped by a missing external namespace is not analyzed further, so its
 hidden gaps appear only once that namespace exists.
 
-Current slice: #322 (UTF-16 string units over WTF-8, ADR-0021 slice 0) on
-`feature/322-utf16-string-units`, stacked on the ADR acceptance (PR #328),
-2026-12-05; 677 cases: 565 active, 33 expected failures, 79 pending. Remaining
+Current slice: #358 (`class`, `java.lang.Class`, `Thread/currentThread`) on
+`feature/358-class-and-thread`, stacked on #349, 2026-12-05; 684 cases: 574
+active, 31 expected failures, 79 pending. Remaining
 language gaps are fixed only when a step-5 slice needs them.
 
 Next slices, in order:
@@ -326,7 +326,7 @@ pinned native-source namespaces call (34 of them are absent natively):
 | [#316](https://github.com/EwertonDCSilv/clojure-compiler/issues/316) | Maps and records as seqs of `[k v]` entries (`seq`, `first`, `rest`) | 5 |
 | [#317](https://github.com/EwertonDCSilv/clojure-compiler/issues/317) | Keywords, maps, sets and records callable as function values | 5 |
 | [#232](https://github.com/EwertonDCSilv/clojure-compiler/issues/232) | `clojure.java.io` on `cljn.io` | 5 |
-| [#223](https://github.com/EwertonDCSilv/clojure-compiler/issues/223) | Bug: keyword text never released | 2 |
+| [#223](https://github.com/EwertonDCSilv/clojure-compiler/issues/223) | Bug: keyword text never released — fixed: `gc_sweep` frees `T_KW` text (found again by the HTTP benchmark, #333) | 2 |
 | [#233](https://github.com/EwertonDCSilv/clojure-compiler/issues/233) | Bug: variadic primitives as values have arity 2 | 3 |
 
 `atom`/`swap!`/`volatile!` remain #43/#44. A native regex engine (`split`,
@@ -916,6 +916,155 @@ pinned native-source namespaces call (34 of them are absent natively):
 - Red: `(count "a😀b")` was 3 (JVM 4); a level-C case (GC stress) matches the JVM
   byte for byte, and C unit tests cover locating, seqs, joining and stray bytes.
 - Known difference: `spit` and `bytes` still write an unpaired half's WTF-8 bytes.
+
+## Host-class registry and String members (#323, ADR-0021 slice 1)
+
+- `clojure-analyzer/src/host_classes.rs` holds the closed registry (data only);
+  `interop.rs` classifies `.m`, `.`, `..`, `Class.`, `new` and `Class/m` and lowers
+  registered members to compiled-core functions `__cljn-host-<method>-<arity>`,
+  reached from `resolve_call` only after primitives, locals and definitions.
+  Unregistered classes and members are E0140/E0141; receivers without the member
+  throw `:unsupported-host-call`.
+- Registered: `java.lang.String` `length`, `charAt`, `substring` (1, 2) and
+  `indexOf` (1, 2) in UTF-16 units; `indexOf` with a char is rejected, as the JVM's
+  reflective call is.
+- Red: `função não resolvida: .length`; a level-E case (GC stress) matches the JVM,
+  CLI E2E tests cover E0140/E0141 spans and the catchable receiver error, and a
+  unit test checks every registry member has a core function.
+- Corpus audit: E0140/E0141 are host gaps named as written; `StringBuilder.`
+  remains the first gap of 21 sources (#324 next).
+
+## Native StringBuilder (#324, ADR-0021 slice 2)
+
+- Runtime: `T_SBUILDER` in `runtime/97_string_builder.c` owns a malloc'd WTF-8
+  buffer freed by the sweep (an implementation note in ADR-0021 records the change
+  from a GC-managed array); `append` allocates no GC object, joins a surrogate pair
+  across the boundary and keeps the UTF-16 length; the logical capacity follows the
+  JVM rule (16, n or 16 + length; max(needed, 2 * old + 2)). `str` reads the
+  content, `type` is `java.lang.StringBuilder` (dispatch key 1013), and `print`
+  shows `#object[java.lang.StringBuilder "…"]` without the identity hash.
+- Registered: constructors with 0 and 1 argument (capacity, string or builder),
+  `append`, `length`, `toString` and `capacity`; `String` gains `toString`.
+  `append` of nil appends `null`; a negative capacity throws
+  `:negative-array-size`.
+- Red: E0140 for `(StringBuilder.)`; a level-E case after `pretty-impl/padding`,
+  `table/make-bar`, `exceptions/demangle` and route query splitting (GC stress)
+  matches the JVM, a C unit test covers growth, the surrogate join and the sweep
+  freeing buffers, and a CLI E2E covers the catchable errors.
+- Found and registered: `dotimes`, `while`, `long`, `identical?` and `repeat` are
+  missing (#349); `pr-str`/`prn` do not quote strings (#350).
+- Corpus audit: the 21 sources move from `StringBuilder.` to `dotimes` (#349); host
+  subjects 43 → 41 (`StringBuilder.` and `.append` gone); language subjects 2 → 5
+  (`dotimes` 21, `long` 14, `while` 6 became visible).
+
+## Throwable hierarchy and class-based catch (#325, ADR-0021 slice 3)
+
+- Runtime: `T_HOST` objects in `runtime/98_host_objects.c` hold a class name
+  symbol and four slots (Throwable: message, cause, data; StackTraceElement:
+  class, method, file, line). The class symbol is the type key, so `type` returns
+  it; `str` follows the JVM `toString`, print a one-line `#error {...}` with an
+  empty `:trace`. `cljn_try` now runs `finally` when a `catch` throws and keeps the
+  in-flight exception rooted while `finally` runs.
+- Registered: `Throwable` → `Exception` → `RuntimeException` →
+  `IllegalArgumentException`/`IllegalStateException`/`ArithmeticException`/
+  `clojure.lang.ExceptionInfo`, with one constructor family; `.getMessage`,
+  `.getCause`, `.getStackTrace` (empty), `.getData`; `StackTraceElement` and its
+  four readers. `ex-info` returns an `ExceptionInfo` (with an optional cause) and
+  `ex-cause` is added.
+- `catch`: clauses are tried in order against the class and its registered
+  subclasses; the value is rethrown when none matches. Values thrown directly
+  match `Exception` and `Throwable`; unregistered names stay catch-all until #357.
+- Red: "múltiplos catch não suportados" and E0141 `.getMessage` on a level-E case
+  in the `interceptor.chain`, `http.route` and `format.exceptions` shapes (GC
+  stress, JVM-equal); C unit tests for slots, print forms and the throwing catch
+  (mutation-checked), and CLI E2E for the native-only forms.
+- Promoted: `b.exceptions.typed_multiple_catches`, `d.errors.typed_exception_api`.
+- Corpus audit: host subjects 41 → 36 (`.getCause`, `.getClassName`,
+  `.getStackTrace`, `IllegalArgumentException.`, `RuntimeException.`,
+  `StackTraceElement.` gone); behind them `Thread/currentThread` (12) and
+  `Class.getName` (14) became visible, registered as #358.
+
+## Host statics and AtomicLong (#326, ADR-0021 slice 4)
+
+- Registered statics: `Math/floorDiv`, `Integer/parseInt`, `Long/parseLong` (63-bit
+  fixnum range), `Boolean/valueOf`, `System/getenv` (0 and 1 argument),
+  `System/getProperty` (`user.dir`, separators, default) and `System/console`
+  (nil); `NumberFormatException` joins the Throwable family.
+- `AtomicLong` is a `T_HOST` object written through `__cljn-host-object-set!`
+  (`cljn_host_object_set`), with `get`, `set`, `incrementAndGet`,
+  `decrementAndGet`, `getAndIncrement`, `addAndGet`, `getAndSet` and
+  `compareAndSet`; print shows `#object[java.util.concurrent.atomic.AtomicLong "v"]`.
+- `:import` specs (`pkg.Class`, `(pkg A B)`, `[pkg A B]`) map short names per
+  namespace (`refers.rs`); interop forms and `catch` resolve through them.
+- Red: E0140 `AtomicLong` and E0141 `.get`/`.incrementAndGet` on a level-E case in
+  the `interceptor.chain`, `internal`, `service.impl` and clj-commons shapes (GC
+  stress, JVM-equal); C unit test for slot writes; CLI E2E for the native ranges
+  and forms.
+- Corpus audit: host subjects 36 → 32 (`Math/floorDiv`, `System/getenv`,
+  `System/getProperty`, `Boolean/valueOf` gone); `long` grows from 14 to 20 sources
+  (#349). Registered: #360 (`String.lastIndexOf`/`regionMatches`,
+  `Compiler/CHAR_MAP`).
+
+## instance? and clojure.lang type names (#321, ADR-0021 slice 5)
+
+- `clojure-analyzer/src/type_names.rs` lowers `(instance? Class x)` with a literal
+  class: records by short, imported or fully qualified name compare `(type x)`;
+  `java.lang` `String`/`Long`/`Double`/`Boolean`/`Character`/`Object` and the
+  `clojure.lang` interfaces of native values call a core predicate
+  (`IPersistentMap` covers records through `__cljn-instance-map?`); registered
+  host classes test `(type x)` against the class and its subclasses. A class held
+  in a local reaches the core `instance?`, which compares `(type x)` exactly. An
+  unknown literal class is E0140, so the audit counts it as a host gap.
+- `extend-type`/`extend-protocol` accept fully qualified `clojure.lang`/`java.lang`
+  names and `IPersistentMap`, `IPersistentVector`, `IPersistentSet`,
+  `IPersistentList` and `ISeq`; records are found by their last name segment.
+  Records keep their own key, so an `IPersistentMap` extension does not reach them.
+- Red: `tipo desconhecido em extend-type: IPersistentMap` and `função não
+  resolvida: instance?` on a level-E case in the `route.internal`,
+  `route.definition.verbose`, `internal`, `interceptor` and `format.exceptions`
+  shapes (GC stress, JVM-equal), plus analyzer unit tests.
+- Corpus audit: `instance?` (17) leaves the language inventory; behind it `bean`
+  (14, language) and `Pattern` (14, host, waits for #264) became visible. The two
+  `extend-protocol` gaps are multi-arity protocol methods in `io.pedestal.log`.
+  `filterv` is missing too (`route.definition.table`).
+
+## dotimes, while, long, identical? and repeat (#349)
+
+- `clojure-analyzer/src/loops.rs` expands `dotimes` (limit evaluated once through
+  `long`) and `while` to `loop*`/`recur`; both return nil. `long` is the `int`
+  primitive; `identical?` is `QueryOp::Identical` over the new runtime entry
+  `cljn_identical` (equal immediates and keywords are identical, strings and
+  symbols by reference); `(repeat n x)` is an eager core list.
+- Red: five `função não resolvida` errors on a level-C case in the
+  `pretty-impl`, `ansi`, `format.exceptions` and `interceptor.chain` shapes (GC
+  stress, JVM-equal); unit tests for the expansions; a C unit test for identity.
+- Corpus audit: language subjects 5 → 2 (`dotimes` 21, `long` 20 and `while` 6
+  gone); `clj-commons.pretty-impl` builds. Remaining language gaps: `bean` (#365)
+  and multi-arity protocol methods (#364).
+- Step-5 exit blockers registered from the dependency graph of
+  `io.pedestal.interceptor.chain`: #363 (`filterv`, `peek`/`pop`,
+  `PersistentQueue`), #364, #365, #366 (`eval`, `var`, `Var`), #367 (slf4j
+  provider), #368/#369 (`core.async` single-threaded subset, ADR first) and the
+  regex slices #370–#372 of epic #264, besides #357, #358 and #360.
+
+## Class names and the current thread (#358)
+
+- `class` delegates to `type`; class literals resolve to fully qualified name
+  symbols after locals and Vars, with the existing `:import` rules. Records keep
+  their name keyword; native maps, sequences and functions keep interface names.
+  These names do not provide JVM Class identity or reflection.
+- `getClass`, `getName` and `getSimpleName` cover the corpus's class-name calls.
+  `Thread/currentThread` returns one rooted host object named `main`, with an
+  empty stack trace; its display text is fixed. Native `.getClass` on nil returns
+  nil rather than throwing the JVM's NullPointerException.
+- The level-E differential fixture covers the corpus shapes under GC stress.
+  Analyzer tests cover class resolution and registry entries; the C harness checks
+  Thread display and preserves AtomicLong display.
+- Reviewed corpus audit: `.getName` disappears from 14 sources,
+  `Thread/currentThread` from 12, and `Object` from 14. Five of 44 pinned sources
+  build; the remaining language, regex, async and external gaps remain tracked.
+- Prerequisite deliveries #321 (PR #362) and #349 (PR #374) were merged into
+  their parent feature branches; they are not yet reachable from `master`.
 
 ## Tasks to register before their implementation
 

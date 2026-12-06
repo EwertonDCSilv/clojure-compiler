@@ -72,6 +72,25 @@ tags.
 
 ### Fixed
 
+- `finally` now runs when a `catch` clause throws, and the in-flight exception
+  stays rooted while `finally` runs (#325).
+
+- The native HTTP listener uses a `SOMAXCONN` backlog instead of 16 (issue #344).
+  The server accepts one connection at a time, so with more than 16 concurrent
+  clients the accept queue filled up and Linux dropped the final handshake ACK,
+  stalling those requests for a TCP retransmission (200 ms or more) or a 1 s SYN
+  retry. A runtime test now queues 64 handshakes without accepting.
+
+- The agent story-point guard reads the whole Roadmap instead of its first 200
+  items, so newly added issues are no longer reported as untracked (issue #346).
+
+- The garbage collector frees the text of collected keywords (issue #223). Every
+  evaluation of a keyword literal allocates a keyword whose text buffer the sweep
+  never released, so memory grew with every evaluation: the native Protobuf HTTP
+  server of the #333 benchmark retained about 1.6 KiB per request and was killed by
+  its 1 GiB cgroup limit within a minute of load. A loop over 20.2 million keyword
+  evaluations now peaks at 7.8 MB instead of 636 MB.
+
 - `rest`, `seq` and `vals`-style walks of a sorted map could lose an entry under
   garbage-collection pressure: the fresh `[k v]` vector was not rooted while its
   list cell was allocated (found by the #316 GC-stress case).
@@ -132,7 +151,106 @@ tags.
 ### Added
 
 - Add a Polish (`pl`) translation of the project page (`docs/index.html`): all
-  134 `docs/i18n.js` messages, a language-menu entry and an `hreflang` alternate.
+  165 `docs/i18n.js` messages, including HTTP navigation, methodology and results,
+  a language-menu entry and an `hreflang` alternate.
+
+- `class`, `java.lang.Class`, `getClass` and `Thread/currentThread` (#358): `class`
+  returns the fully qualified class name symbol that `type` reports (nil for nil),
+  and a class name used as a value (`String`, `clojure.lang.Keyword`, a registered
+  class) evaluates to the same symbol; `.getName`/`.getSimpleName` read it and
+  `.getClass` works on any receiver. `Thread/currentThread` is the runtime's single
+  thread, named `main`, with an empty `.getStackTrace`; str/print follow the JVM
+  `toString` and `#object` forms.
+
+- `dotimes`, `while`, `long`, `identical?` and `repeat` (#349): `dotimes` and
+  `while` expand to `loop*`/`recur` and return nil; `long` shares the fixnum
+  coercion of `int` (characters and truncated floats); `identical?` is reference
+  identity with equal immediates and keywords identical, through the new runtime
+  entry `cljn_identical`; `(repeat n x)` eagerly returns `n` copies (the infinite
+  1-arity needs lazy sequences).
+
+- `instance?` and `clojure.lang` type names (ADR-0021 slice 5, #321): `(instance?
+  Class x)` with a literal class tests records (by short, imported or fully
+  qualified name), `java.lang` `String`/`Long`/`Double`/`Boolean`/`Character`/
+  `Object`, `clojure.lang` `IPersistentMap` (maps and records), `IPersistentVector`,
+  `IPersistentSet`, `ISeq`, `Keyword`, `Symbol`, `Named` and `Fn`, and registered
+  host classes with their subclasses; a class held in a local is compared with
+  `(type x)` at run time, and an unknown class is E0140. `extend-type` and
+  `extend-protocol` accept fully qualified `clojure.lang`/`java.lang` names and
+  `IPersistentMap`, `IPersistentVector`, `IPersistentSet`, `IPersistentList` and
+  `ISeq`.
+
+- Host statics and `AtomicLong` (ADR-0021 slice 4, #326): `Math/floorDiv`
+  (ArithmeticException on zero), `Integer/parseInt` and `Long/parseLong` (with the
+  new `NumberFormatException`; `parseLong` accepts the 63-bit fixnum range),
+  `Boolean/valueOf`, `System/getenv`, `System/getProperty` (`user.dir`, the
+  separators and a default) and `System/console` (nil), plus
+  `java.util.concurrent.atomic.AtomicLong` with `get`, `set`, `incrementAndGet`,
+  `decrementAndGet`, `getAndIncrement`, `addAndGet`, `getAndSet` and
+  `compareAndSet`. Short class names from an `ns` `:import` now resolve in interop
+  forms and `catch`.
+
+- Throwable hierarchy and class-based `catch` (ADR-0021 slice 3, #325):
+  `Throwable`, `Exception`, `RuntimeException`, `IllegalArgumentException`,
+  `IllegalStateException`, `ArithmeticException` and `clojure.lang.ExceptionInfo`
+  are registered host classes with their constructors, `.getMessage`, `.getCause`,
+  `.getStackTrace` (empty: native frames are not reported) and `.getData`, plus
+  `StackTraceElement` construction and readers. `try` accepts several `catch`
+  clauses, selected by this hierarchy, and rethrows when none matches. `ex-info`
+  now returns a real `ExceptionInfo` (3-arity with a cause; nil data throws
+  `IllegalArgumentException`), `ex-cause` is added, and `type`/`str`/print report
+  the JVM class and `toString`. Values thrown directly stay catchable by
+  `Exception`/`Throwable`, and unregistered `catch` names stay catch-all (#357).
+  The conformance cases `b.exceptions.typed_multiple_catches` and
+  `d.errors.typed_exception_api` are promoted to active.
+
+- Add an HTTP server section to the project page (issue #353): a dark
+  introduction explains the Native × JVM method (equivalence gate, isolated
+  scopes, paired rounds, automation) and a results section shows the partial
+  Protobuf server-driven UI measurements as summary numbers and three generated
+  SVG charts (efficiency at 32 connections, throughput and P99 by concurrency)
+  in all six languages. `benchmarks/http/protobuf-ui/` versions the round
+  harness (`round.sh`, `collect-rounds.py`), the 2026-12-05 results and their
+  report. `make http-benchmark-page-refresh` measures and republishes them,
+  refusing any invalid round; `make benchmarks-http-charts` regenerates the
+  charts. New targets `test-http-charts` and `test-http-benchmark-page-refresh`
+  run in `make test`.
+
+- Native `java.lang.StringBuilder` (ADR-0021 slice 2, #324): `(StringBuilder.)`,
+  `(StringBuilder. capacity-or-string)`, `.append`, `.length`, `.toString` and
+  `.capacity` compile to a mutable runtime buffer (`runtime/97_string_builder.c`)
+  with UTF-16 lengths, surrogate pairs joined across appends and the JVM capacity
+  rule; `String` gains `.toString`. `str` reads the content and `type` returns
+  `java.lang.StringBuilder`. The 21 Pedestal corpus sources that stopped at
+  `StringBuilder.` now reach `dotimes` (#349).
+
+- Version the Protobuf server-driven UI example (issue #334):
+  `examples/protobuffer/server.clj` runs unchanged on the native compiler and on
+  Clojure/JVM through the `jvm/` stand-ins for `cljn.io` and
+  `cljn.pedestal.{connector,service}`, with a Flutter web/Linux desktop client
+  selecting the server via `--dart-define=API_URL=...`. The new
+  `examples/protobuffer/equivalence-gate.sh` fails unless both runtimes return the
+  same status, compared headers and byte-identical bodies on every route, and both
+  screen payloads decode with `protoc`. The JVM stand-ins now answer 404/405 with an
+  empty body, like the native router, and listen with the same 4096 backlog as the
+  native listener (#344). `scripts/lint-clojure.sh` lints the stand-ins
+  in isolation so they do not shadow the compiler's `cljn.*` namespaces. The
+  Dart command-line client now reads the v2 `UiScreen` format from `/v2/screen`
+  and `/v2/screen/details` (the v1 `screen.proto` client is removed), the Flutter
+  app's default counter test is replaced by renderer tests. The local
+  `external_plan/` notes and `.vscode/` editor settings stay out of version
+  control.
+
+- Java interop through the closed host-class registry of ADR-0021 (issue #323):
+  `(.method x ...)`, `(. x method ...)`, `(. x (method ...))`, `(.. x ...)`,
+  `(Class. ...)`, `(new Class ...)` and `(Class/member ...)` lower to native
+  functions for registered members, starting with `java.lang.String` `length`,
+  `charAt`, `substring` and `indexOf` in UTF-16 units. An unregistered class is the
+  build error E0140 and an unregistered member E0141; a receiver without the member
+  throws `ex-info` `{:kind :unsupported-host-call}`. `clojure.string/index-of` now
+  clamps `from` to the length, as Java does (`last-index-of` stops when a match no
+  longer advances, so an empty needle still terminates). The corpus audit classifies E0140/E0141
+  as host gaps.
 
 - String indices count UTF-16 code units everywhere, as on the JVM (issue #322,
   ADR-0021 §5): `count`, `nth`, `get`, `subs`, `clojure.string/index-of` and string

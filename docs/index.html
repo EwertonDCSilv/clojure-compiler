@@ -1830,6 +1830,102 @@
         outline-offset: 4px;
       }
 
+      .http-summary {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        margin: 1.25rem 0;
+        border: 1px solid var(--line-dark);
+        border-radius: 18px;
+        background: var(--paper);
+      }
+
+      .http-summary-item {
+        padding: 1.25rem 1.5rem;
+        border-right: 1px solid var(--line-dark);
+      }
+
+      .http-summary-item:last-child {
+        border-right: 0;
+      }
+
+      .http-summary-value {
+        display: block;
+        margin-bottom: 0.4rem;
+        color: var(--ink);
+        font-family: var(--mono);
+        font-size: clamp(1.05rem, 2vw, 1.35rem);
+        font-weight: 600;
+        letter-spacing: -0.04em;
+      }
+
+      .http-summary-label {
+        color: #60746a;
+        font-size: 0.78rem;
+        line-height: 1.45;
+      }
+
+      .http-figure {
+        margin: 1.25rem 0 0;
+      }
+
+      .http-figure img {
+        display: block;
+        width: 100%;
+        height: auto;
+        border-radius: 16px;
+      }
+
+      .http-figure figcaption {
+        margin-top: 0.6rem;
+        color: #60746a;
+        font-size: 0.82rem;
+        line-height: 1.5;
+      }
+
+      .http-chart-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 0;
+      }
+
+      .http-note {
+        max-width: 72ch;
+        margin: 1.25rem 0;
+        color: #3d5248;
+        font-size: var(--text-small);
+        line-height: 1.6;
+      }
+
+      @media (max-width: 980px) {
+        .http-summary {
+          grid-template-columns: repeat(2, 1fr);
+        }
+
+        .http-summary-item:nth-child(2n) {
+          border-right: 0;
+        }
+
+        .http-summary-item:nth-child(-n + 2) {
+          border-bottom: 1px solid var(--line-dark);
+        }
+      }
+
+      @media (max-width: 720px) {
+        .http-summary {
+          grid-template-columns: 1fr;
+        }
+
+        .http-summary-item {
+          border-right: 0;
+          border-bottom: 1px solid var(--line-dark);
+        }
+
+        .http-summary-item:last-child {
+          border-bottom: 0;
+        }
+
+      }
+
       @media (max-width: 980px) {
         .hero-grid {
           grid-template-columns: 1fr;
@@ -2293,6 +2389,7 @@
           <li><a href="#pipeline" data-i18n="nav.pipeline">Pipeline</a></li>
           <li><a href="#recursos" data-i18n="nav.features">Recursos</a></li>
           <li><a href="#benchmarks" data-i18n="nav.benchmarks">Benchmarks</a></li>
+          <li><a href="#servidor-http" data-i18n="nav.http">Servidor HTTP</a></li>
           <li><a href="#comecar" data-i18n="nav.start">Começar</a></li>
           <li class="language-item">
             <div class="language-switcher">
@@ -2892,6 +2989,167 @@
         </div>
       </section>
 
+      <section class="section section-dark" id="servidor-http" aria-labelledby="http-title">
+        <div class="shell">
+          <span class="section-kicker" data-i18n="http.kicker">Servidor HTTP</span>
+          <h2 class="section-title reveal" id="http-title" data-i18n="http.title">
+            Um servidor Clojure real, nativo e na JVM.
+          </h2>
+          <p class="section-lead reveal" data-i18n="http.lead">
+            Além dos programas de benchmark, o compilador já executa um servidor HTTP: o
+            exemplo de UI dirigida pelo servidor envia telas Flutter como mensagens
+            Protocol Buffers. O mesmo server.clj roda compilado em nativo e na
+            Clojure/JVM, sem mudar uma linha.
+          </p>
+
+          <div class="pipeline">
+            <article class="stage reveal">
+              <span class="stage-icon">01</span>
+              <span class="stage-label" data-i18n="http.step1Label">Equivalência</span>
+              <h3 data-i18n="http.step1Title">Mesmas respostas</h3>
+              <p data-i18n="http.step1Body">
+                Antes de medir, um gate compara status, cabeçalhos e corpo byte a byte em todas as rotas e decodifica as telas com protoc.
+              </p>
+            </article>
+            <article class="stage reveal">
+              <span class="stage-icon">02</span>
+              <span class="stage-label" data-i18n="http.step2Label">Isolamento</span>
+              <h3 data-i18n="http.step2Title">Memória limitada</h3>
+              <p data-i18n="http.step2Body">
+                Cada servidor roda no próprio scope systemd, com 1 GiB, sem swap e em núcleos fixos; o gerador de carga usa outros núcleos.
+              </p>
+            </article>
+            <article class="stage reveal">
+              <span class="stage-icon">03</span>
+              <span class="stage-label" data-i18n="http.step3Label">Medição</span>
+              <h3 data-i18n="http.step3Title">Rodadas pareadas</h3>
+              <p data-i18n="http.step3Body">
+                Cinco rodadas de 30 s a 32 conexões em ordem alternada e uma varredura de 1 a 128 conexões. OOM, swap ou payload alterado invalidam a execução.
+              </p>
+            </article>
+            <article class="stage reveal">
+              <span class="stage-icon">04</span>
+              <span class="stage-label" data-i18n="http.step4Label">Automação</span>
+              <h3 data-i18n="http.step4Title">Um comando</h3>
+              <p data-i18n="http.step4Body">
+                make http-benchmark-page-refresh mede, publica o CSV e gera os gráficos e os números desta página.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="servidor-http-resultados" aria-labelledby="http-results-title">
+        <div class="shell">
+          <span class="section-kicker" data-i18n="http.resultsKicker">Resultados parciais</span>
+          <h2 class="section-title reveal" id="http-results-title" data-i18n="http.resultsTitle">
+            Menos CPU e memória. Cauda de latência ainda maior.
+          </h2>
+          <p class="section-lead reveal" data-i18n="http.resultsLead">
+            Medianas das rodadas válidas. Nos gráficos, verde favorece o nativo e laranja
+            favorece a JVM.
+          </p>
+
+          <div class="reveal">
+            <div class="http-summary" aria-live="polite">
+              <div class="http-summary-item">
+                <span class="http-summary-value" data-http-metric="cpuUsPerRequest" data-http-digits="1" data-http-unit="µs">—</span>
+                <span class="http-summary-label" data-i18n="http.summaryCpu">
+                  CPU por requisição · nativo / JVM
+                </span>
+              </div>
+              <div class="http-summary-item">
+                <span class="http-summary-value" data-http-metric="anonPeakMib" data-http-digits="1" data-http-unit="MiB">—</span>
+                <span class="http-summary-label" data-i18n="http.summaryMemory">
+                  pico de memória anônima · nativo / JVM
+                </span>
+              </div>
+              <div class="http-summary-item">
+                <span class="http-summary-value" data-http-metric="startupMs" data-http-digits="0" data-http-unit="ms">—</span>
+                <span class="http-summary-label" data-i18n="http.summaryStartup">
+                  até a primeira resposta Protobuf · nativo / JVM
+                </span>
+              </div>
+              <div class="http-summary-item">
+                <span class="http-summary-value" data-http-metric="goodput" data-http-digits="0" data-http-unit="">—</span>
+                <span class="http-summary-label" data-i18n="http.summaryThroughput">
+                  requisições/s a 32 conexões · nativo / JVM
+                </span>
+              </div>
+            </div>
+
+              <figure class="http-figure">
+                <img
+                  src="./assets/benchmarks/http/efficiency.svg"
+                  alt="Eficiência a 32 conexões: CPU por requisição, memória, startup, vazão e P99 do nativo e da JVM"
+                  data-i18n-alt="http.altEfficiency"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <figcaption data-i18n="http.captionEfficiency">
+                  Cada métrica tem a própria escala; o número à direita é a razão JVM/nativo.
+                </figcaption>
+              </figure>
+
+            <div class="http-chart-grid">
+              <figure class="http-figure">
+                <img
+                  src="./assets/benchmarks/http/throughput.svg"
+                  alt="Requisições por segundo do nativo e da JVM com 1, 8, 32 e 128 conexões"
+                  data-i18n-alt="http.altThroughput"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <figcaption data-i18n="http.captionThroughput">
+                  Vazão por número de conexões simultâneas.
+                </figcaption>
+              </figure>
+              <figure class="http-figure">
+                <img
+                  src="./assets/benchmarks/http/latency-p99.svg"
+                  alt="Latência P99 do nativo e da JVM com 1, 8, 32 e 128 conexões"
+                  data-i18n-alt="http.altLatency"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <figcaption data-i18n="http.captionLatency">
+                  Latência P99 por número de conexões simultâneas.
+                </figcaption>
+              </figure>
+            </div>
+
+            <p class="http-note" data-i18n="http.note">
+              O nativo usa uma thread e cerca de um terço menos CPU por requisição; a
+              JVM usa 1,6 núcleo e entrega até 13% mais vazão a 32 e 128 conexões. O
+              P99 nativo, cerca de 2× o da JVM, vem sobretudo das pausas de GC (#345).
+              Resultados parciais: uma máquina (Ryzen 5 8600G), loopback, carga fechada
+              com wrk e um único workload; não são uma promessa de custo em produção.
+            </p>
+
+            <div class="benchmark-actions">
+              <a
+                class="benchmark-link"
+                href="https://github.com/EwertonDCSilv/clojure-compiler/blob/master/benchmarks/http/protobuf-ui/README.md"
+                target="_blank"
+                rel="noreferrer"
+                data-i18n="http.openReport"
+              >
+                Abrir resultados e metodologia
+              </a>
+              <a
+                class="benchmark-link"
+                href="https://github.com/EwertonDCSilv/clojure-compiler/blob/master/benchmarks/http/protobuf-ui/results/rounds.csv"
+                target="_blank"
+                rel="noreferrer"
+                data-i18n="benchmarks.openCsv"
+              >
+                Ver CSV
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section class="section section-dark" id="comecar">
         <div class="demo-grid shell">
           <div class="demo-copy reveal">
@@ -3034,8 +3292,9 @@
       </div>
     </footer>
 
-    <script src="./i18n.js"></script>
+    <script src="./i18n.js?v=353"></script>
     <script src="./assets/benchmarks/data.js"></script>
+    <script src="./assets/benchmarks/http/data.js"></script>
     <script>
       const menuButton = document.querySelector(".menu-button");
       const navLinks = document.querySelector("#nav-links");
@@ -3305,6 +3564,23 @@
       });
 
       window.addEventListener("page:languagechange", updateBenchmarkDashboard);
+
+      // HTTP server summary tiles: medians from assets/benchmarks/http/data.js,
+      // generated by `make http-benchmark-page-refresh`, formatted per language.
+      const formatHttpResults = () => {
+        document.querySelectorAll("[data-http-metric]").forEach((element) => {
+          const pair = window.httpBenchmarkData?.[element.dataset.httpMetric];
+          if (!pair) return;
+          const digits = Number(element.dataset.httpDigits);
+          const unit = element.dataset.httpUnit ? ` ${element.dataset.httpUnit}` : "";
+          element.textContent = `${formatBenchmarkValue(pair[0], digits)} / ${formatBenchmarkValue(
+            pair[1],
+            digits
+          )}${unit}`;
+        });
+      };
+      formatHttpResults();
+      window.addEventListener("page:languagechange", formatHttpResults);
       updateBenchmarkDashboard();
 
       const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;

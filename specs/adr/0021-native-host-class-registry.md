@@ -85,6 +85,11 @@ type names to dispatch codes (`key_for` in `clojure-analyzer/src/top_level.rs`).
    - `StringBuilder` is a new mutable runtime type whose contents live in a
      GC-managed byte array that is replaced when it grows (rooted across the
      allocation), so no finalizer or malloc ownership is needed. `toString` copies.
+     *Implementation note (#324):* the builder (`T_SBUILDER`,
+     `runtime/97_string_builder.c`) instead owns a malloc'd buffer that the sweep
+     frees, as strings, byte arrays and writers already do since #223. `append`
+     then allocates no GC object, so it needs no rooting and is not a safepoint;
+     only the constructor and `toString` allocate.
    - The `Throwable` hierarchy (`Throwable` → `Exception` → `RuntimeException` →
      `IllegalArgumentException`/`IllegalStateException`, plus `ExceptionInfo`) is a
      registry hierarchy over the runtime's exception values, with class name,
@@ -92,9 +97,24 @@ type names to dispatch codes (`key_for` in `clojure-analyzer/src/top_level.rs`).
      `StackTraceElement` values can be constructed and read but native frames are
      not reported. `catch` clauses match by this hierarchy, which closes the
      single-catch-all limit.
+     *Implementation note (#325):* throwables and `StackTraceElement` are `T_HOST`
+     objects (`runtime/98_host_objects.c`): a class name symbol plus four slots
+     that the compiled core assigns per class, so `ex-info` now returns a real
+     `clojure.lang.ExceptionInfo` instead of a tagged map. The Throwable classes
+     share one constructor family (`__cljn-host-new-throwable-<n>` receives the
+     class symbol). `catch` of `Throwable`, and of a name outside the registry
+     (the native subset's `cljn.io/IOException` and other placeholders), keeps
+     catching every value; values thrown directly have no class and are also
+     selected by `Exception`. Making unregistered `catch` names E0140 is a
+     separate task (#357).
    - `Integer`/`Long`/`Boolean`/`Math`/`System` statics map to runtime functions
      over 64-bit fixnums and doubles; `int` and `long` are the same native integer.
    - `AtomicLong` is a mutable box with the single-threaded runtime's semantics.
+     *Implementation note (#326):* it is a `T_HOST` object whose single slot is
+     written by `__cljn-host-object-set!`. Static members lower to
+     `__cljn-host-<Class>-<member>-<n>`; `Long/parseLong` accepts the 63-bit
+     fixnum range, narrower than the JVM's long. Short names outside `java.lang`
+     resolve through the namespace's `:import`, which also applies to `catch`.
    - `java.io`/`java.nio` streams are views over existing `cljn.io` handles
      (`T_WRITER`, `T_READER`, byte buffers); they add no new file ownership rules.
 6. **Type names.** `instance?`, `extend-type`, `extend-protocol` and `catch` resolve
@@ -123,6 +143,17 @@ types:
 4. Number and `System` statics; `AtomicLong` (#326).
 5. Registry-driven `instance?`/`extend-type` names, including `clojure.lang.*` and
    imported record names (#321).
+   *Implementation note (#358):* class values are fully qualified class name
+   symbols, as `type` returns them; they support class-name equality and display,
+   but do not have JVM Class identity or reflection. Records keep their name
+   keyword, maps/sequences/functions keep the native interface names reported by
+   `type`, and `.getClass` on nil returns nil. `java.lang.Class` members read the
+   name and the single `java.lang.Thread` is a `T_HOST` object. Its display text
+   is fixed and its stack trace is empty.
+   *Implementation note (#321):* `clojure.lang` interfaces are not registry
+   entries; `clojure-analyzer/src/type_names.rs` maps each one onto the native
+   predicate or dispatch key of the values implementing it, and only the
+   Throwable family and other registered classes go through the registry.
 6. `java.io`/`java.nio` stream views over `cljn.io`; then URL encoding and, after
    a native regex engine, `Pattern` (#327).
 

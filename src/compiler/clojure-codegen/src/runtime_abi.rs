@@ -83,7 +83,20 @@ pub(crate) struct Runtime {
     pub(crate) sortedp: FuncId,     // (x)->bool (cljn_sortedp)
     pub(crate) setp: FuncId,        // (x)->bool (cljn_setp, issue #308)
     pub(crate) satisfies: FuncId,   // (method_id,x)->bool (cljn_satisfies)
+    pub(crate) identical: FuncId,   // (x,y)->bool (cljn_identical, #349)
     pub(crate) gensym_next: FuncId, // ()->fixnum (cljn_gensym_next)
+    // ABI: string builders match runtime/97_string_builder.c (#324).
+    pub(crate) sb_new: FuncId,       // (capacity)->builder (cljn_sb_new)
+    pub(crate) sb_append: FuncId,    // (builder,string)->builder (cljn_sb_append)
+    pub(crate) sb_to_string: FuncId, // (builder)->string (cljn_sb_to_string)
+    pub(crate) sb_length: FuncId,    // (builder)->fixnum (cljn_sb_length)
+    pub(crate) sb_capacity: FuncId,  // (builder)->fixnum (cljn_sb_capacity)
+    pub(crate) sbp: FuncId,          // (x)->bool (cljn_sbp)
+    // ABI: host objects match runtime/98_host_objects.c (#325).
+    pub(crate) host_object_new: FuncId, // (class,fields)->object (cljn_host_object_new)
+    pub(crate) host_object_class: FuncId, // (x)->symbol|nil (cljn_host_object_class)
+    pub(crate) host_object_slot: FuncId, // (object,index)->value (cljn_host_object_slot)
+    pub(crate) host_object_set: FuncId, // (object,index,value)->value (cljn_host_object_set)
     // ABI: mutable references match runtime/80_core_operations.c (issue #280).
     pub(crate) ref_new: FuncId,    // (kind,value)->ref (cljn_ref_new)
     pub(crate) ref_get: FuncId,    // (ref)->value (cljn_ref_get)
@@ -373,10 +386,21 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         sortedp: una(m, "cljn_sortedp"),
         setp: una(m, "cljn_setp"),
         satisfies: bin(m, "cljn_satisfies"),
+        identical: bin(m, "cljn_identical"),
         ref_new: bin(m, "cljn_ref_new"),
         ref_get: una(m, "cljn_ref_get"),
         ref_put: ternary(m, "cljn_ref_put"),
         ref_kind: una(m, "cljn_ref_kind"),
+        sb_new: una(m, "cljn_sb_new"),
+        sb_append: bin(m, "cljn_sb_append"),
+        sb_to_string: una(m, "cljn_sb_to_string"),
+        sb_length: una(m, "cljn_sb_length"),
+        sb_capacity: una(m, "cljn_sb_capacity"),
+        sbp: una(m, "cljn_sbp"),
+        host_object_new: bin(m, "cljn_host_object_new"),
+        host_object_class: una(m, "cljn_host_object_class"),
+        host_object_slot: bin(m, "cljn_host_object_slot"),
+        host_object_set: ternary(m, "cljn_host_object_set"),
         gensym_next: {
             let mut s = m.make_signature();
             s.returns.push(AbiParam::new(types::I64));

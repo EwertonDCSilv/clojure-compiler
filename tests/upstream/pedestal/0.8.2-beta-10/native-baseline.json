@@ -39,7 +39,7 @@
     "ring.util.response": "external",
     "ring.util.time": "external"
   },
-  "compiler_sha256": "3584a97f3f2b745cd0013baa62f0e91250a677fc5f7767f32325741ea90c97eb",
+  "compiler_sha256": "7c994574f7ef346db954dbaaa443cf0b62454731903009b3e506434c16a3de28",
   "inventory": {
     "async": {
       "clojure.core.async": 1,
@@ -49,17 +49,10 @@
       "cognitect.transit": 4
     },
     "host": {
-      "..": 2,
-      ".append": 20,
       ".build": 4,
+      ".currentThread": 2,
       ".end": 1,
-      ".getCause": 14,
-      ".getClassName": 14,
-      ".getName": 4,
-      ".getStackTrace": 14,
-      ".indexOf": 4,
       ".lastIndexOf": 14,
-      ".length": 20,
       ".makeCurrent": 1,
       ".recordException": 1,
       ".regionMatches": 14,
@@ -75,29 +68,21 @@
       "AttributeKey/booleanKey": 4,
       "AttributeKey/longKey": 4,
       "AttributeKey/stringKey": 4,
-      "Boolean/valueOf": 12,
       "ByteArrayOutputStream.": 1,
       "Channels/newInputStream": 1,
       "Compiler/CHAR_MAP": 14,
       "Double": 4,
       "Float": 4,
-      "IllegalArgumentException.": 12,
       "LoggerFactory/getLogger": 2,
       "MDC/getMDCAdapter": 2,
-      "Math/floorDiv": 21,
-      "Object": 14,
-      "RuntimeException.": 5,
+      "Pattern": 14,
       "SpanKind/INTERNAL": 1,
-      "StackTraceElement.": 14,
       "StatusCode/OK": 1,
-      "StringBuilder.": 21,
-      "System/getProperty": 14,
-      "System/getenv": 20,
       "Tracer": 2
     },
     "language": {
-      "extend-protocol": 2,
-      "instance?": 17
+      "bean": 14,
+      "extend-protocol": 2
     },
     "regex": {
       "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel": 14,
@@ -326,7 +311,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .length\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:249:34\n249 |                 (vswap! *width + (.length value-str))\n                                       ^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .append\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:284:24\n284 |                        (.append buffer font-str))\n                             ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o re",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .regionMatches com 4 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:80:28\n80 |        (filter (fn [[k _]] (.regionMatches s i k 0 (length k))))\n                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:126:9\n126 |    [:id #\"\\Qclojure.lang.AFn.applyTo\\E(Helper)?.*\" :hide]\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:152:18\n152 |       (instance? Pattern match)\n                       ^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  --> ./test",
           "exit_code": 1,
           "gaps": [
             {
@@ -342,100 +327,10 @@
               "subject": "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel"
             },
             {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".append"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".getCause"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".getClassName"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": ".getStackTrace"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".lastIndexOf"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 4,
-              "subject": ".length"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".regionMatches"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "Boolean/valueOf"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "IllegalArgumentException."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "Object"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "StackTraceElement."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "StringBuilder."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "System/getProperty"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "System/getenv"
-            },
-            {
               "class": "language",
               "code": "E0101",
-              "count": 5,
-              "subject": "instance?"
+              "count": 1,
+              "subject": "bean"
             },
             {
               "class": "regex",
@@ -448,6 +343,24 @@
               "code": "E0101",
               "count": 2,
               "subject": "str/split"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "Pattern"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".lastIndexOf"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".regionMatches"
             }
           ],
           "phase": "build",
@@ -733,45 +646,9 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .length\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:249:34\n249 |                 (vswap! *width + (.length value-str))\n                                       ^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .append\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:284:24\n284 |                        (.append buffer font-str))\n                             ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o re",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: re-matches\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:22:10\n22 |   (condp re-matches string\n              ^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:40:15\n40 |    (if-let [m (re-matches #\"/(.*)\" pattern)]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:51:5\n51 |     (re-pattern\n         ^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/internal.clj:155:19\n155 |                   (re-matches re v)))\n                        ^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/internal.clj:164:40\n164 |                                  (mapv re-pattern (vals path-constraints)))]\n                                             ^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/internal.clj:211:6\n211 |   [k (re-pattern (str \"(\" v \")\"))])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
           "exit_code": 1,
           "gaps": [
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".append"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 3,
-              "subject": ".length"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 3,
-              "subject": "StringBuilder."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "System/getenv"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "instance?"
-            },
             {
               "class": "regex",
               "code": "E0101",
@@ -811,45 +688,9 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .length\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:249:34\n249 |                 (vswap! *width + (.length value-str))\n                                       ^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .append\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:284:24\n284 |                        (.append buffer font-str))\n                             ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o re",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: re-matches\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:22:10\n22 |   (condp re-matches string\n              ^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:40:15\n40 |    (if-let [m (re-matches #\"/(.*)\" pattern)]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:51:5\n51 |     (re-pattern\n         ^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/internal.clj:155:19\n155 |                   (re-matches re v)))\n                        ^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/internal.clj:164:40\n164 |                                  (mapv re-pattern (vals path-constraints)))]\n                                             ^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/internal.clj:211:6\n211 |   [k (re-pattern (str \"(\" v \")\"))])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3",
           "exit_code": 1,
           "gaps": [
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".append"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 3,
-              "subject": ".length"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 3,
-              "subject": "StringBuilder."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "System/getenv"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "instance?"
-            },
             {
               "class": "regex",
               "code": "E0101",
@@ -889,7 +730,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .length\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:249:34\n249 |                 (vswap! *width + (.length value-str))\n                                       ^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .append\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:284:24\n284 |                        (.append buffer font-str))\n                             ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o re",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .regionMatches com 4 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:80:28\n80 |        (filter (fn [[k _]] (.regionMatches s i k 0 (length k))))\n                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:126:9\n126 |    [:id #\"\\Qclojure.lang.AFn.applyTo\\E(Helper)?.*\" :hide]\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:152:18\n152 |       (instance? Pattern match)\n                       ^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  --> ./test",
           "exit_code": 1,
           "gaps": [
             {
@@ -905,106 +746,10 @@
               "subject": "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel"
             },
             {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".append"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".getCause"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".getClassName"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": ".getStackTrace"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".indexOf"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".lastIndexOf"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 6,
-              "subject": ".length"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".regionMatches"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "Boolean/valueOf"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "IllegalArgumentException."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "Object"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "StackTraceElement."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 3,
-              "subject": "StringBuilder."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "System/getProperty"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "System/getenv"
-            },
-            {
               "class": "language",
               "code": "E0101",
-              "count": 6,
-              "subject": "instance?"
+              "count": 1,
+              "subject": "bean"
             },
             {
               "class": "regex",
@@ -1023,6 +768,24 @@
               "code": "E0101",
               "count": 3,
               "subject": "str/split"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "Pattern"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".lastIndexOf"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".regionMatches"
             }
           ],
           "phase": "build",
@@ -1081,7 +844,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .length\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:249:34\n249 |                 (vswap! *width + (.length value-str))\n                                       ^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .append\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:284:24\n284 |                        (.append buffer font-str))\n                             ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o re",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .regionMatches com 4 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:80:28\n80 |        (filter (fn [[k _]] (.regionMatches s i k 0 (length k))))\n                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:126:9\n126 |    [:id #\"\\Qclojure.lang.AFn.applyTo\\E(Helper)?.*\" :hide]\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:152:18\n152 |       (instance? Pattern match)\n                       ^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  --> ./test",
           "exit_code": 1,
           "gaps": [
             {
@@ -1097,106 +860,10 @@
               "subject": "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel"
             },
             {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".append"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".getCause"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".getClassName"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": ".getStackTrace"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".indexOf"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".lastIndexOf"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 6,
-              "subject": ".length"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".regionMatches"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "Boolean/valueOf"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "IllegalArgumentException."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "Object"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "StackTraceElement."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 3,
-              "subject": "StringBuilder."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "System/getProperty"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "System/getenv"
-            },
-            {
               "class": "language",
               "code": "E0101",
-              "count": 6,
-              "subject": "instance?"
+              "count": 1,
+              "subject": "bean"
             },
             {
               "class": "regex",
@@ -1215,6 +882,24 @@
               "code": "E0101",
               "count": 3,
               "subject": "str/split"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "Pattern"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".lastIndexOf"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".regionMatches"
             }
           ],
           "phase": "build",
@@ -1237,51 +922,9 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .length\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:249:34\n249 |                 (vswap! *width + (.length value-str))\n                                       ^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .append\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:284:24\n284 |                        (.append buffer font-str))\n                             ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o re",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: re-matches\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:22:10\n22 |   (condp re-matches string\n              ^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:40:15\n40 |    (if-let [m (re-matches #\"/(.*)\" pattern)]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:51:5\n51 |     (re-pattern\n         ^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/internal.clj:155:19\n155 |                   (re-matches re v)))\n                        ^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/internal.clj:164:40\n164 |                                  (mapv re-pattern (vals path-constraints)))]\n                                             ^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/internal.clj:211:6\n211 |   [k (re-pattern (str \"(\" v \")\"))])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3",
           "exit_code": 1,
           "gaps": [
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".append"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 3,
-              "subject": ".indexOf"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 3,
-              "subject": ".length"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 3,
-              "subject": "StringBuilder."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "System/getenv"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "instance?"
-            },
             {
               "class": "regex",
               "code": "E0101",
@@ -1327,45 +970,9 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .length\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:249:34\n249 |                 (vswap! *width + (.length value-str))\n                                       ^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .append\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:284:24\n284 |                        (.append buffer font-str))\n                             ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o re",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/sawtooth/impl.clj:61:25\n61 |         path-terms (->> (string/split path #\"/+\")\n                             ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
           "exit_code": 1,
           "gaps": [
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".append"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 3,
-              "subject": ".indexOf"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".length"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "StringBuilder."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "System/getenv"
-            },
             {
               "class": "regex",
               "code": "E0101",
@@ -1482,7 +1089,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .length\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:249:34\n249 |                 (vswap! *width + (.length value-str))\n                                       ^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .append\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:284:24\n284 |                        (.append buffer font-str))\n                             ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o re",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .regionMatches com 4 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:80:28\n80 |        (filter (fn [[k _]] (.regionMatches s i k 0 (length k))))\n                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:126:9\n126 |    [:id #\"\\Qclojure.lang.AFn.applyTo\\E(Helper)?.*\" :hide]\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:152:18\n152 |       (instance? Pattern match)\n                       ^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  --> ./test",
           "exit_code": 1,
           "gaps": [
             {
@@ -1498,124 +1105,16 @@
               "subject": "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel"
             },
             {
-              "class": "host",
+              "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": ".."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".append"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".getCause"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".getClassName"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": ".getStackTrace"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".lastIndexOf"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 4,
-              "subject": ".length"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".regionMatches"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "Boolean/valueOf"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "IllegalArgumentException."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "LoggerFactory/getLogger"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "MDC/getMDCAdapter"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "Object"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "StackTraceElement."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "StringBuilder."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "System/getProperty"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "System/getenv"
+              "subject": "bean"
             },
             {
               "class": "language",
               "code": "E0101",
               "count": 2,
               "subject": "extend-protocol"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 5,
-              "subject": "instance?"
             },
             {
               "class": "regex",
@@ -1628,6 +1127,42 @@
               "code": "E0101",
               "count": 2,
               "subject": "str/split"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "LoggerFactory/getLogger"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "MDC/getMDCAdapter"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "Pattern"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".currentThread"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".lastIndexOf"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".regionMatches"
             }
           ],
           "phase": "build",
@@ -1680,7 +1215,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .length\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:249:34\n249 |                 (vswap! *width + (.length value-str))\n                                       ^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .append\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:284:24\n284 |                        (.append buffer font-str))\n                             ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o re",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .regionMatches com 4 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:80:28\n80 |        (filter (fn [[k _]] (.regionMatches s i k 0 (length k))))\n                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:126:9\n126 |    [:id #\"\\Qclojure.lang.AFn.applyTo\\E(Helper)?.*\" :hide]\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:152:18\n152 |       (instance? Pattern match)\n                       ^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  --> ./test",
           "exit_code": 1,
           "gaps": [
             {
@@ -1696,100 +1231,10 @@
               "subject": "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel"
             },
             {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".append"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".getCause"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".getClassName"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": ".getStackTrace"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".lastIndexOf"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 4,
-              "subject": ".length"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".regionMatches"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "Boolean/valueOf"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "IllegalArgumentException."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "Object"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "StackTraceElement."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "StringBuilder."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "System/getProperty"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "System/getenv"
-            },
-            {
               "class": "language",
               "code": "E0101",
-              "count": 5,
-              "subject": "instance?"
+              "count": 1,
+              "subject": "bean"
             },
             {
               "class": "regex",
@@ -1802,6 +1247,24 @@
               "code": "E0101",
               "count": 2,
               "subject": "str/split"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "Pattern"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".lastIndexOf"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".regionMatches"
             }
           ],
           "phase": "build",
@@ -1824,7 +1287,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .length\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:249:34\n249 |                 (vswap! *width + (.length value-str))\n                                       ^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .append\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:284:24\n284 |                        (.append buffer font-str))\n                             ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o re",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .regionMatches com 4 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:80:28\n80 |        (filter (fn [[k _]] (.regionMatches s i k 0 (length k))))\n                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:126:9\n126 |    [:id #\"\\Qclojure.lang.AFn.applyTo\\E(Helper)?.*\" :hide]\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:152:18\n152 |       (instance? Pattern match)\n                       ^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  --> ./test",
           "exit_code": 1,
           "gaps": [
             {
@@ -1840,106 +1303,10 @@
               "subject": "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel"
             },
             {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".append"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".getCause"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".getClassName"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": ".getStackTrace"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".lastIndexOf"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 4,
-              "subject": ".length"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".regionMatches"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "Boolean/valueOf"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "IllegalArgumentException."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "Object"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "RuntimeException."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "StackTraceElement."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "StringBuilder."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "System/getProperty"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "System/getenv"
-            },
-            {
               "class": "language",
               "code": "E0101",
-              "count": 5,
-              "subject": "instance?"
+              "count": 1,
+              "subject": "bean"
             },
             {
               "class": "regex",
@@ -1952,6 +1319,24 @@
               "code": "E0101",
               "count": 2,
               "subject": "str/split"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "Pattern"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".lastIndexOf"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".regionMatches"
             }
           ],
           "phase": "build",
@@ -1997,7 +1382,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .length\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:249:34\n249 |                 (vswap! *width + (.length value-str))\n                                       ^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .append\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:284:24\n284 |                        (.append buffer font-str))\n                             ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o re",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .regionMatches com 4 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:80:28\n80 |        (filter (fn [[k _]] (.regionMatches s i k 0 (length k))))\n                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:126:9\n126 |    [:id #\"\\Qclojure.lang.AFn.applyTo\\E(Helper)?.*\" :hide]\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:152:18\n152 |       (instance? Pattern match)\n                       ^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  --> ./test",
           "exit_code": 1,
           "gaps": [
             {
@@ -2013,124 +1398,16 @@
               "subject": "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel"
             },
             {
-              "class": "host",
+              "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": ".."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".append"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".getCause"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".getClassName"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": ".getStackTrace"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".lastIndexOf"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 4,
-              "subject": ".length"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".regionMatches"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "Boolean/valueOf"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "IllegalArgumentException."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "LoggerFactory/getLogger"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "MDC/getMDCAdapter"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "Object"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "StackTraceElement."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "StringBuilder."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "System/getProperty"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "System/getenv"
+              "subject": "bean"
             },
             {
               "class": "language",
               "code": "E0101",
               "count": 2,
               "subject": "extend-protocol"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 5,
-              "subject": "instance?"
             },
             {
               "class": "regex",
@@ -2143,6 +1420,42 @@
               "code": "E0101",
               "count": 2,
               "subject": "str/split"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "LoggerFactory/getLogger"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "MDC/getMDCAdapter"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "Pattern"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".currentThread"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".lastIndexOf"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".regionMatches"
             }
           ],
           "phase": "build",
@@ -2165,7 +1478,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .length\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:249:34\n249 |                 (vswap! *width + (.length value-str))\n                                       ^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .append\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:284:24\n284 |                        (.append buffer font-str))\n                             ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o re",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .regionMatches com 4 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:80:28\n80 |        (filter (fn [[k _]] (.regionMatches s i k 0 (length k))))\n                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:126:9\n126 |    [:id #\"\\Qclojure.lang.AFn.applyTo\\E(Helper)?.*\" :hide]\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:152:18\n152 |       (instance? Pattern match)\n                       ^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  --> ./test",
           "exit_code": 1,
           "gaps": [
             {
@@ -2193,136 +1506,10 @@
               "subject": "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel"
             },
             {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".append"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".build"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".getCause"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".getClassName"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".getName"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": ".getStackTrace"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".lastIndexOf"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 4,
-              "subject": ".length"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".regionMatches"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "AttributeKey/booleanKey"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "AttributeKey/longKey"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 3,
-              "subject": "AttributeKey/stringKey"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "Boolean/valueOf"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "IllegalArgumentException."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "Object"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "RuntimeException."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "StackTraceElement."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "StringBuilder."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "System/getProperty"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "System/getenv"
-            },
-            {
               "class": "language",
               "code": "E0101",
-              "count": 5,
-              "subject": "instance?"
+              "count": 1,
+              "subject": "bean"
             },
             {
               "class": "regex",
@@ -2335,6 +1522,48 @@
               "code": "E0101",
               "count": 2,
               "subject": "str/split"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "AttributeKey/booleanKey"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 2,
+              "subject": "AttributeKey/longKey"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 3,
+              "subject": "AttributeKey/stringKey"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "Pattern"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".build"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".lastIndexOf"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".regionMatches"
             }
           ],
           "phase": "build",
@@ -2357,7 +1586,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .length\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:249:34\n249 |                 (vswap! *width + (.length value-str))\n                                       ^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .append\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:284:24\n284 |                        (.append buffer font-str))\n                             ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o re",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .regionMatches com 4 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:80:28\n80 |        (filter (fn [[k _]] (.regionMatches s i k 0 (length k))))\n                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:126:9\n126 |    [:id #\"\\Qclojure.lang.AFn.applyTo\\E(Helper)?.*\" :hide]\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:152:18\n152 |       (instance? Pattern match)\n                       ^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  --> ./test",
           "exit_code": 1,
           "gaps": [
             {
@@ -2373,100 +1602,10 @@
               "subject": "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel"
             },
             {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".append"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".getCause"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".getClassName"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": ".getStackTrace"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".lastIndexOf"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 4,
-              "subject": ".length"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".regionMatches"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "Boolean/valueOf"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "IllegalArgumentException."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "Object"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "StackTraceElement."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "StringBuilder."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "System/getProperty"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "System/getenv"
-            },
-            {
               "class": "language",
               "code": "E0101",
-              "count": 5,
-              "subject": "instance?"
+              "count": 1,
+              "subject": "bean"
             },
             {
               "class": "regex",
@@ -2479,6 +1618,24 @@
               "code": "E0101",
               "count": 2,
               "subject": "str/split"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "Pattern"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".lastIndexOf"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".regionMatches"
             }
           ],
           "phase": "build",
@@ -2501,7 +1658,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .length\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:249:34\n249 |                 (vswap! *width + (.length value-str))\n                                       ^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .append\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:284:24\n284 |                        (.append buffer font-str))\n                             ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o re",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .regionMatches com 4 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:80:28\n80 |        (filter (fn [[k _]] (.regionMatches s i k 0 (length k))))\n                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:126:9\n126 |    [:id #\"\\Qclojure.lang.AFn.applyTo\\E(Helper)?.*\" :hide]\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:152:18\n152 |       (instance? Pattern match)\n                       ^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  --> ./test",
           "exit_code": 1,
           "gaps": [
             {
@@ -2517,100 +1674,10 @@
               "subject": "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel"
             },
             {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".append"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".getCause"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".getClassName"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".getStackTrace"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".lastIndexOf"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 4,
-              "subject": ".length"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".regionMatches"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "ByteArrayOutputStream."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "Channels/newInputStream"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "Object"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "StackTraceElement."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "StringBuilder."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "System/getProperty"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "System/getenv"
-            },
-            {
               "class": "language",
               "code": "E0101",
-              "count": 4,
-              "subject": "instance?"
+              "count": 1,
+              "subject": "bean"
             },
             {
               "class": "regex",
@@ -2623,6 +1690,36 @@
               "code": "E0101",
               "count": 2,
               "subject": "str/split"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 2,
+              "subject": "ByteArrayOutputStream."
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "Channels/newInputStream"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "Pattern"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".lastIndexOf"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".regionMatches"
             }
           ],
           "phase": "build",
@@ -2675,7 +1772,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .length\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:249:34\n249 |                 (vswap! *width + (.length value-str))\n                                       ^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .append\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:284:24\n284 |                        (.append buffer font-str))\n                             ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o re",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .regionMatches com 4 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:80:28\n80 |        (filter (fn [[k _]] (.regionMatches s i k 0 (length k))))\n                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:126:9\n126 |    [:id #\"\\Qclojure.lang.AFn.applyTo\\E(Helper)?.*\" :hide]\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:152:18\n152 |       (instance? Pattern match)\n                       ^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  --> ./test",
           "exit_code": 1,
           "gaps": [
             {
@@ -2703,136 +1800,10 @@
               "subject": "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel"
             },
             {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".append"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".build"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".getCause"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".getClassName"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".getName"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": ".getStackTrace"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".lastIndexOf"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 4,
-              "subject": ".length"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".regionMatches"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "AttributeKey/booleanKey"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "AttributeKey/longKey"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 3,
-              "subject": "AttributeKey/stringKey"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "Boolean/valueOf"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "IllegalArgumentException."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "Object"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "RuntimeException."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "StackTraceElement."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "StringBuilder."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "System/getProperty"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "System/getenv"
-            },
-            {
               "class": "language",
               "code": "E0101",
-              "count": 5,
-              "subject": "instance?"
+              "count": 1,
+              "subject": "bean"
             },
             {
               "class": "regex",
@@ -2845,6 +1816,48 @@
               "code": "E0101",
               "count": 2,
               "subject": "str/split"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "AttributeKey/booleanKey"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 2,
+              "subject": "AttributeKey/longKey"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 3,
+              "subject": "AttributeKey/stringKey"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "Pattern"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".build"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".lastIndexOf"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".regionMatches"
             }
           ],
           "phase": "build",
@@ -2867,7 +1880,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .length\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:249:34\n249 |                 (vswap! *width + (.length value-str))\n                                       ^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .append\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:284:24\n284 |                        (.append buffer font-str))\n                             ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o re",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .regionMatches com 4 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:80:28\n80 |        (filter (fn [[k _]] (.regionMatches s i k 0 (length k))))\n                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:126:9\n126 |    [:id #\"\\Qclojure.lang.AFn.applyTo\\E(Helper)?.*\" :hide]\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:152:18\n152 |       (instance? Pattern match)\n                       ^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  --> ./test",
           "exit_code": 1,
           "gaps": [
             {
@@ -2913,208 +1926,10 @@
               "subject": "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel"
             },
             {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".append"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".build"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".end"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".getCause"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".getClassName"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".getName"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": ".getStackTrace"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".lastIndexOf"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 4,
-              "subject": ".length"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".makeCurrent"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".recordException"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".regionMatches"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".setAttribute"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".setNoParent"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".setParent"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".setSpanKind"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".setStatus"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".spanBuilder"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".startSpan"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".updateName"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".with"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "AttributeKey/booleanKey"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "AttributeKey/longKey"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 3,
-              "subject": "AttributeKey/stringKey"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "Boolean/valueOf"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "IllegalArgumentException."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "Object"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "RuntimeException."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "StackTraceElement."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "StringBuilder."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "System/getProperty"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "System/getenv"
-            },
-            {
               "class": "language",
               "code": "E0101",
-              "count": 5,
-              "subject": "instance?"
+              "count": 1,
+              "subject": "bean"
             },
             {
               "class": "regex",
@@ -3127,6 +1942,120 @@
               "code": "E0101",
               "count": 2,
               "subject": "str/split"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "AttributeKey/booleanKey"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 2,
+              "subject": "AttributeKey/longKey"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 3,
+              "subject": "AttributeKey/stringKey"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "Pattern"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".build"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".end"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".lastIndexOf"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".makeCurrent"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".recordException"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".regionMatches"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".setAttribute"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".setNoParent"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".setParent"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".setSpanKind"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".setStatus"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".spanBuilder"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".startSpan"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".updateName"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".with"
             }
           ],
           "phase": "build",
@@ -3149,7 +2078,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .length\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:249:34\n249 |                 (vswap! *width + (.length value-str))\n                                       ^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .append\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:284:24\n284 |                        (.append buffer font-str))\n                             ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o re",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .regionMatches com 4 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:80:28\n80 |        (filter (fn [[k _]] (.regionMatches s i k 0 (length k))))\n                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:126:9\n126 |    [:id #\"\\Qclojure.lang.AFn.applyTo\\E(Helper)?.*\" :hide]\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:152:18\n152 |       (instance? Pattern match)\n                       ^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  --> ./test",
           "exit_code": 1,
           "gaps": [
             {
@@ -3183,142 +2112,10 @@
               "subject": "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel"
             },
             {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".append"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".build"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".getCause"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".getClassName"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".getName"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": ".getStackTrace"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".lastIndexOf"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 4,
-              "subject": ".length"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".regionMatches"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".spanBuilder"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "AttributeKey/booleanKey"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "AttributeKey/longKey"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 3,
-              "subject": "AttributeKey/stringKey"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "Boolean/valueOf"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "IllegalArgumentException."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "Object"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "RuntimeException."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "StackTraceElement."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "StringBuilder."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "System/getProperty"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "System/getenv"
-            },
-            {
               "class": "language",
               "code": "E0101",
-              "count": 5,
-              "subject": "instance?"
+              "count": 1,
+              "subject": "bean"
             },
             {
               "class": "regex",
@@ -3331,6 +2128,54 @@
               "code": "E0101",
               "count": 2,
               "subject": "str/split"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "AttributeKey/booleanKey"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 2,
+              "subject": "AttributeKey/longKey"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 3,
+              "subject": "AttributeKey/stringKey"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "Pattern"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".build"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".lastIndexOf"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".regionMatches"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".spanBuilder"
             }
           ],
           "phase": "build",
@@ -3353,39 +2198,9 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .length\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:249:34\n249 |                 (vswap! *width + (.length value-str))\n                                       ^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .append\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:284:24\n284 |                        (.append buffer font-str))\n                             ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o re",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
           "exit_code": 1,
           "gaps": [
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".append"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".length"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "StringBuilder."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "System/getenv"
-            },
             {
               "class": "regex",
               "code": "E0101",
@@ -3413,7 +2228,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .length\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:249:34\n249 |                 (vswap! *width + (.length value-str))\n                                       ^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .append\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:284:24\n284 |                        (.append buffer font-str))\n                             ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o re",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .regionMatches com 4 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:80:28\n80 |        (filter (fn [[k _]] (.regionMatches s i k 0 (length k))))\n                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:126:9\n126 |    [:id #\"\\Qclojure.lang.AFn.applyTo\\E(Helper)?.*\" :hide]\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:152:18\n152 |       (instance? Pattern match)\n                       ^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:174:45\n174 |   (let [[namespace-name & raw-function-ids] (str/split class-name #\"\\$\")\n                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  --> ./test",
           "exit_code": 1,
           "gaps": [
             {
@@ -3429,88 +2244,10 @@
               "subject": "literal regex ainda n\u00e3o \u00e9 compil\u00e1vel"
             },
             {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".append"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".getCause"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".getClassName"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".getStackTrace"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".lastIndexOf"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 4,
-              "subject": ".length"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".regionMatches"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "Object"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "StackTraceElement."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "StringBuilder."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "System/getProperty"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "System/getenv"
-            },
-            {
               "class": "language",
               "code": "E0101",
-              "count": 4,
-              "subject": "instance?"
+              "count": 1,
+              "subject": "bean"
             },
             {
               "class": "regex",
@@ -3523,6 +2260,24 @@
               "code": "E0101",
               "count": 2,
               "subject": "str/split"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "Pattern"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".lastIndexOf"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".regionMatches"
             }
           ],
           "phase": "build",
@@ -3545,39 +2300,9 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: getenv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .length\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:249:34\n249 |                 (vswap! *width + (.length value-str))\n                                       ^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: .append\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:284:24\n284 |                        (.append buffer font-str))\n                             ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o re",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
           "exit_code": 1,
           "gaps": [
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": ".append"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 3,
-              "subject": ".length"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 3,
-              "subject": "StringBuilder."
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "System/getenv"
-            },
             {
               "class": "regex",
               "code": "E0101",
@@ -3604,29 +2329,16 @@
           "status": "pass"
         },
         {
-          "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: StringBuilder.\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:7:14\n7 |     (let [sb (StringBuilder. (int x))]\n                 ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: floorDiv\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
-          "exit_code": 1,
-          "gaps": [
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "StringBuilder."
-            }
-          ],
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
           "phase": "build",
-          "status": "gap"
+          "status": "pass"
         }
       ]
     }
   ],
   "scope": "unchanged pinned sources built with the corpus as source root; no JAR loading or execution",
-  "source_commit": "3f53b968e0b5f2b9f01a80e3fc0dfb3843da4865"
+  "source_commit": "a23c1da3917fe8df2be94f16e466d2dcc193fef9"
 }

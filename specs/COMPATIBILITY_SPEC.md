@@ -46,15 +46,17 @@ mais a **política** aplicada (ver seção seguinte).
 
 | Área | `[JVM]` | `clojure-native` MVP | Política |
 | --- | --- | --- | --- |
-| Classes Java (`java.util.Date`, etc.) | disponíveis | inexistentes | **erro de compilação** + sugestão |
+| Classes Java (`java.util.Date`, etc.) | disponíveis | só o registro fechado da ADR-0021 (`java.lang.String`, #323; `java.lang.StringBuilder`, #324; `Object`/`Class`/`Thread`, #358) | outras: **erro de compilação** E0140 |
+| Objetos `Class` (`class`, `String` como valor) | `java.lang.Class` | símbolo do nome qualificado, o mesmo de `type` (#358); records dão a keyword do nome | sem reflexão |
 | Reflexão Java | disponível | inexistente | erro de compilação |
+| `instance?` | qualquer classe | classe literal: records, tipos `java.lang`/`clojure.lang` dos valores nativos e classes registradas com subclasses (#321); classe num local: compara com `(type x)`, sem supertipos | classe desconhecida: E0140 |
 | Type hints Java (`^long`, `^String`, `^Foo`) | afetam boxing/reflexão | ignorados/erro se referem classe Java | warning (hint numérico) / erro (classe) |
-| Java interop `.m` `Foo/bar` `(new ...)` | suportado | não suportado | erro de compilação + sugestão de API nativa |
+| Java interop `.m` `Foo/bar` `(new ...)` | suportado | formas `.m`, `.`, `..`, `new`, `Class.`, `Class/m` para membros registrados (ADR-0021); nomes curtos fora de `java.lang` via `:import` (#326) | membro ou classe fora do registro: E0141/E0140; receptor sem o membro: `ex-info` `:unsupported-host-call` |
 | `proxy` | cria classe anônima | não suportado | erro de compilação |
 | `gen-class` | gera `.class` | não suportado | erro de compilação |
 | `deftype` c/ interfaces Java | suportado | só protocols nativos | erro se lista interface Java |
 | Exceções Java (`catch IOException`) | classes JVM | tipos de exceção nativos | erro/mapeamento; ver Exceções |
-| Dispatch de `catch` | múltiplos catches por classe/hierarquia | um catch-all; classe aceita mas ignorada | `xfail` até existir hierarquia nativa |
+| Dispatch de `catch` | múltiplos catches por classe/hierarquia | múltiplos catches pela hierarquia registrada (ADR-0021, #325); valores lançados diretamente casam só `Exception`/`Throwable`; nome fora do registro é catch-all | sem cláusula compatível: `finally` roda e o valor é relançado |
 | Falhas do runtime | erros aritméticos/de tipo viram exceções capturáveis | ainda encerram o processo; somente `throw` explícito é capturável | erro fatal catalogado |
 | Multimétodos | hierarquias, preferências e dispatch por qualquer `IFn` | igualdade de valor, `:default`, função explícita e keyword/coleção invocável (#317) | `xfail` para hierarquia |
 | Transients | edit token, invalidação e API completa | vetor mutável; map/set em caixa, sem invalidação | `xfail` para lifecycle, `disj!` e `pop!` |

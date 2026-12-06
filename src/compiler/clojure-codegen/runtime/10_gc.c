@@ -190,6 +190,10 @@ static void gc_mark(Value v) {
             gc_mark(r->type_name);
             gc_mark(r->map);
             return;
+        } else if (o->type == T_HOST) {
+            HostObject *h = (HostObject *)v;
+            for (int i = 0; i < HOST_SLOTS; i++) gc_mark(h->slots[i]);
+            v = h->cls; /* Iterate the class name symbol. */
         } else {
             return; /* Remaining object types are leaves. */
         }
@@ -205,7 +209,8 @@ static void gc_sweep(void) {
             pp = &o->next_all;
         } else {
             *pp = o->next_all;
-            if (o->type == T_STR || o->type == T_SYM) free(((Str *)o)->data);
+            /* Strings, symbols and keywords own their text buffer (#223). */
+            if (o->type == T_STR || o->type == T_SYM || o->type == T_KW) free(((Str *)o)->data);
             if (o->type == T_WRITER) {
                 Writer *w = (Writer *)o;
                 free(w->buf);
@@ -216,6 +221,7 @@ static void gc_sweep(void) {
                 if (r->kind == RD_FILE && r->fp) fclose((FILE *)r->fp);
             }
             if (o->type == T_BYTES) free(((Bytes *)o)->data);
+            if (o->type == T_SBUILDER) free(((StrBuilder *)o)->buf);
             if (o->type == T_HTTP_SERVER) {
                 HttpServer *hs = (HttpServer *)o;
                 if (hs->conn_fd >= 0) close(hs->conn_fd);   /* descriptor vazado */

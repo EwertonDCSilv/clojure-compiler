@@ -229,6 +229,8 @@ REGEX_FUNCTIONS = {"re-pattern", "re-matches", "re-find", "re-seq", "re-groups",
 UNRESOLVED_PREFIXES = ("função não resolvida: ", "símbolo não resolvido: ",
                        "referência qualificada não resolvida: ")
 UNKNOWN_TYPE_PREFIX = "tipo desconhecido em extend-type: "
+# ADR-0021 registry diagnostics: E0140 names the class, E0141 the member.
+HOST_PREFIXES = ("classe do host não suportada: ", "membro do host não suportado: ")
 ERROR_BLOCK = re.compile(
     r"error\[(E\d{4})\]: ([^\n]*)\n(?:[ \t]*--> [^\n]*:(\d+):(\d+)\n\d+ \| ([^\n]*)\n)?")
 MISSING_NAMESPACE = re.compile(r"namespace não encontrado no source-path: (\S+)")
@@ -242,10 +244,15 @@ def span_token(text, column):
 
 def gap_subject(message, token):
     """The construct a diagnostic is about: the unresolved name, qualified as written
-    at the span (for example `Math/floorDiv`), an unknown `extend-type` type, or the
+    at the span (for example `Math/floorDiv`), an unknown `extend-type` type, the
+    host class or member of E0140/E0141 as written (`StringBuilder.`), or the
     message itself."""
     if message.startswith(UNKNOWN_TYPE_PREFIX):
         return message[len(UNKNOWN_TYPE_PREFIX):]
+    for prefix in HOST_PREFIXES:
+        if message.startswith(prefix):
+            name = message[len(prefix):].split(" com ", 1)[0]
+            return token if token and token != name and token.startswith(name) else name
     for prefix in UNRESOLVED_PREFIXES:
         if message.startswith(prefix):
             name = message[len(prefix):].split(" (", 1)[0]
