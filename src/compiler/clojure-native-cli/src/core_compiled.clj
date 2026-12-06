@@ -1597,7 +1597,8 @@
 (defn pr-str
   "Returns the `pr` form of the arguments as one string, separated by spaces.
 
-  Strings inside print unquoted, like the native `pr` (ADR-0016)."
+  Eager. Strings are quoted with escapes and characters printed by name at every
+  level, as on the JVM (#350); `*print-readably*` is not supported."
   ([] "")
   ([x] (with-out-str (pr x)))
   ([x & more]

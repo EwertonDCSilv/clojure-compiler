@@ -3000,7 +3000,8 @@ impl<'a> FnGen<'a> {
                 self.call_void(self.rt.print_space, &[]);
             }
             let v = self.spill_arg(a)?; // Spill immediates and root during print.
-            self.call_void(self.rt.print, &[v]);
+            let print = if readable { self.rt.pr } else { self.rt.print };
+            self.call_void(print, &[v]);
         }
         self.gc_popn(args.len());
         if matches!(prim, Prim::Println) {

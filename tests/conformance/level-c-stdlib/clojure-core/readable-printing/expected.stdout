@@ -1,0 +1,9 @@
+"plain" "q\"uote" "back\\slash" "line\nfeed" "tab\tret\rff\fbs\b" "ü ✓"
+\a \newline \space \tab \return \formfeed \backspace \" \\ \ü
+["a" \b nil] ("l" \c) {:k "v", "s" \d} #{"set"} {"z" "y"}
+"pr" \p
+"a" \a ["a" \b nil] "x" "y"
+print c [a b nil] {:k v}
+println c [a b nil] (l) #{s}
+a c  ["a" \b nil] {:k "v"} ("l" \c)
+x["y"]z [[nil "deep"]]

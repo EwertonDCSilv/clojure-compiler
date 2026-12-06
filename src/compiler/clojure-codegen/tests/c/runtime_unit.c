@@ -493,11 +493,12 @@ static Value host_object_from(Value base, const char *name, const char **fields,
     return cljn_host_object_new(gc_stack[base], gc_stack[base + 1]);
 }
 
-/* `str` (for_str 1) or print (0) of `v`, compared with `expected`. */
-static int printed_as(Value v, int for_str, const char *expected) {
+/* The text of `v` in print mode `mode` (enum print_mode), compared with
+ * `expected`. */
+static int printed_as(Value v, int mode, const char *expected) {
     SB b;
     sb_init(&b);
-    write_val(&b, v, for_str);
+    write_val(&b, v, mode);
     int same = b.len == strlen(expected) && memcmp(b.p, expected, b.len) == 0;
     if (!same) {
         fprintf(stderr, "printed: %.*s\n", (int)b.len, b.p);
@@ -535,6 +536,29 @@ static int test_host_objects_keep_slots_and_print(void) {
     CHECK(printed_as(frame, 0, "[io.Foo run nil nil]"));
     cljn_gc_leave(base);
     cljn_gc_force();
+    return 0;
+}
+
+/* Readable printing (#350): strings quoted with JVM escapes and characters by
+ * name under PRINT_READABLE; raw under PRINT_RAW; under PRINT_STR raw at the top
+ * level and readable for collection elements, nil included. */
+static int test_print_modes_quote_strings_and_name_chars(void) {
+    Value base = cljn_gc_enter(2);
+    cljn_gc_set(base, cljn_str_from("a\"b\\\n\t\r\f\b\xc3\xbc", 11));
+    CHECK(printed_as(gc_stack[base], PRINT_READABLE, "\"a\\\"b\\\\\\n\\t\\r\\f\\b\xc3\xbc\""));
+    CHECK(printed_as(gc_stack[base], PRINT_RAW, "a\"b\\\n\t\r\f\b\xc3\xbc"));
+    CHECK(printed_as(MK_CHAR('\n'), PRINT_READABLE, "\\newline"));
+    CHECK(printed_as(MK_CHAR(' '), PRINT_READABLE, "\\space"));
+    CHECK(printed_as(MK_CHAR(0xFC), PRINT_READABLE, "\\\xc3\xbc"));
+    CHECK(printed_as(MK_CHAR('x'), PRINT_STR, "x") && printed_as(NIL, PRINT_STR, ""));
+    cljn_gc_set(base + 1, cljn_vec_empty());
+    cljn_gc_set(base + 1, cljn_conj(gc_stack[base + 1], gc_stack[base]));
+    cljn_gc_set(base + 1, cljn_conj(gc_stack[base + 1], NIL));
+    cljn_gc_set(base + 1, cljn_conj(gc_stack[base + 1], MK_CHAR('c')));
+    CHECK(printed_as(gc_stack[base + 1], PRINT_STR,
+                     "[\"a\\\"b\\\\\\n\\t\\r\\f\\b\xc3\xbc\" nil \\c]"));
+    CHECK(printed_as(gc_stack[base + 1], PRINT_RAW, "[a\"b\\\n\t\r\f\b\xc3\xbc nil c]"));
+    cljn_gc_leave(base);
     return 0;
 }
 
@@ -666,6 +690,7 @@ int main(void) {
     CHECK(test_throwing_catch_runs_finally() == 0);
     CHECK(test_host_objects_keep_slots_and_print() == 0);
     CHECK(test_embedded_resource_slurps_its_content() == 0);
+    CHECK(test_print_modes_quote_strings_and_name_chars() == 0);
     CHECK(test_atomic_long_slot_writes() == 0);
     CHECK(test_identity_of_values() == 0);
     CHECK(test_thread_prints_as_object() == 0);

@@ -273,8 +273,8 @@ symbols to protocol names in `io.pedestal.interceptor`.
   imports are added. Cormen (7 pairs, scale 25): aggregate wall 1.0059 (CI
   0.9827–1.1482). A chapter-03 signal of 1.0779 was not reproduced with 15 pairs
   (1.0086, CI 0.9797–1.0392); an A/A run of the same binary varies by 1.0587.
-- Native `pr`/`prn` still print strings unquoted (ADR-0016). The sweep never releases
-  keyword text, a pre-existing leak measured and tracked in
+- Native `pr`/`prn` then still printed strings unquoted (ADR-0016), until #350.
+  The sweep never releases keyword text, a pre-existing leak measured and tracked in
   [#223](https://github.com/EwertonDCSilv/clojure-compiler/issues/223).
 
 ## Offline corpus dependencies (#215)

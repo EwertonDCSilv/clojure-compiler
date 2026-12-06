@@ -1,0 +1,12 @@
+id = "c.clojure_core.readable_printing"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "pr, prn and pr-str print strings quoted with escapes and characters by name at every level; print and println print them raw at every level; str of a string or character is raw at the top level, while the elements of a collection, nil included, use the readable form."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/350"
+namespace = "clojure.core"

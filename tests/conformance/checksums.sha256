@@ -1598,8 +1598,8 @@ efbaa227910a57fe2353a6da05ddaa5a8f1ca624a2aa7c19893c0f9877fb0ff1  level-c-stdlib
 351b36cf77d7a5ff95dc23da15d77700ff576b3a5425552ae9c8132fd73145a4  level-c-stdlib/clojure-core/io/prn/error/case.toml
 2fc64bc390d2c5323cd75b0aa22fbc8727cc8e891b1bff0282dd30f6db4ccbdf  level-c-stdlib/clojure-core/io/prn/error/expected.stdout
 7fccd015240bd603aedc6717db83a52da29c93ac2b3555af79d8b5dc6621c5d4  level-c-stdlib/clojure-core/io/prn/error/input.clj
-ceb4c42c1e7fefc0185fa8a15b8823c4ffffa5d79c81ed2301952c92c7f89660  level-c-stdlib/clojure-core/io/prn/normal/case.toml
-343e960c05436a091a10ad1e8dfc1d9b0e0a47d3675ebd8be37b9106d5bd890c  level-c-stdlib/clojure-core/io/prn/normal/expected.stdout
+d29e40f0c46121a5d4d3a9bed765c2dc9884782de26301c17252761b61633cf0  level-c-stdlib/clojure-core/io/prn/normal/case.toml
+2d4455639c34241e9c63fd6d1f82f89c19ff136b7dadabd6504942ce5b0720ab  level-c-stdlib/clojure-core/io/prn/normal/expected.stdout
 a31ddc154e457edb28024547c6b309b774e3537f6774e829c00ae01a0e4ce325  level-c-stdlib/clojure-core/io/prn/normal/input.clj
 424a2ba498347243809ccab9c4a94271ee88c49279c6e0c450d4d218f95f5b62  level-c-stdlib/clojure-core/io/read_line/boundary/case.toml
 5fec154aef7e8bf7d1e4dd739a96dc97e74c007eacc80c0339440e1ca2f84132  level-c-stdlib/clojure-core/io/read_line/boundary/expected.stdout
@@ -1755,6 +1755,9 @@ a3ce2905ccd178506969d23651c61e9fd836aa2e1a6e47244ae0fc92e2673f73  level-c-stdlib
 63b4bfff8edb8531dbdae639b3ddf3d65c725374a63ae15c54fef8856bb629e5  level-c-stdlib/clojure-core/range/case.toml
 2553c062f93dd11c42af3ef1253bb5df7318532ef94eb176bc2286574a4b153b  level-c-stdlib/clojure-core/range/expected.stdout
 d2a2972a6b66cc92b3dd28752f9f8e4dbe88536287fa139c44544b4c075f1472  level-c-stdlib/clojure-core/range/input.clj
+899002a2571fac1363ea936c11f52e91c1afa4ff1d7443f59086712c5f5d8d16  level-c-stdlib/clojure-core/readable-printing/case.toml
+7a984fc0a1b7ee65548c229481d9d1b0636c89be430e86300ca0f0868eed7124  level-c-stdlib/clojure-core/readable-printing/expected.stdout
+51b7e8d6af0891b955f25e7a23083c706c4590cb4b8d790d7fc794180bd9cd50  level-c-stdlib/clojure-core/readable-printing/input.clj
 959566ccec65bb6d1a549cbf261fe89b861f85c814e9768215345733fb463ee9  level-c-stdlib/clojure-core/reader/read/boundary/case.toml
 5fec154aef7e8bf7d1e4dd739a96dc97e74c007eacc80c0339440e1ca2f84132  level-c-stdlib/clojure-core/reader/read/boundary/expected.stdout
 c846be0ddde19ea06e7e8a150d337de0b279b8438a6e823318eedbb53a885583  level-c-stdlib/clojure-core/reader/read/boundary/input.clj

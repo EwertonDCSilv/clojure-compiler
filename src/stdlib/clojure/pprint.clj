@@ -11,8 +11,7 @@
 ;;   JVM would break across lines at the right margin stays on one line;
 ;; - a `:dispatch` function applies to the top-level object only; nested elements
 ;;   print with `pr` instead of being dispatched again;
-;; - `:length`, `:level` and the other `write` options are accepted and ignored;
-;; - strings print unquoted, like the native `pr` (ADR-0016).
+;; - `:length`, `:level` and the other `write` options are accepted and ignored.
 ;; Errors come from the dispatch function or the writer and propagate unchanged.
 (ns clojure.pprint)
 

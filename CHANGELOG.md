@@ -10,6 +10,15 @@ tags.
 
 ### Changed
 
+- `pr`, `prn` and `pr-str` print readably, as on the JVM (#350): strings are
+  quoted with the `\"`, `\\`, `\n`, `\t`, `\r`, `\f` and `\b` escapes and
+  characters print as `\a` or by name (`\newline`, `\space`, ...) at every level.
+  `print`/`println` stay raw, and `str` stays raw at the top level while
+  collection elements, nil included, print readably (`(str ["a" nil])` is
+  `["a" nil]`). The new runtime entry `cljn_pr` backs `pr`/`prn`. The
+  `c.clojure_core.prn.normal` case is now an official JVM-equal case, and the
+  new `readable-printing` case covers the three modes.
+
 - `clojure.java.io/resource` no longer throws `:unsupported` (#409, replacing
   the #232 rule): it returns nil for an absent resource, as the JVM does outside
   its classpath, and finds the UTF-8 files embedded from the new repeatable
