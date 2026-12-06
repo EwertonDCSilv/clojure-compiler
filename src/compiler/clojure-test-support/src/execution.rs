@@ -358,6 +358,9 @@ pub(crate) fn execute_build_run(
     let input = case.directory.join("input.clj");
     let mut build = Command::new(compiler);
     build.arg("build").arg(&input).arg("-o").arg(&executable);
+    for root in &case.source_roots {
+        build.arg("--source-path").arg(root);
+    }
     if let Some(profile) = ir_optimization {
         build.arg("--ir-opt").arg(profile);
     }
@@ -515,6 +518,9 @@ pub(crate) fn execute_build_error(
     let input = case.directory.join("input.clj");
     let mut command = Command::new(compiler);
     command.arg("build").arg(&input).arg("-o").arg(&executable);
+    for root in &case.source_roots {
+        command.arg("--source-path").arg(root);
+    }
     if let Some(profile) = ir_optimization {
         command.arg("--ir-opt").arg(profile);
     }

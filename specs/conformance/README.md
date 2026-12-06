@@ -139,6 +139,7 @@ expected_exit = 0
 platforms = ["linux"]
 setup_symlinks = [{ path = "link", target = "target.txt" }]
 expected_symlinks = [{ path = "copy/link", target = "target.txt" }]
+source_roots = ["upstream/pedestal/0.8.2-beta-10"]
 ```
 
 Allowed values are:
@@ -158,6 +159,14 @@ copied into it before launch; when `work.after/` exists, its entries, file bytes
 directories, and declared symlink targets must match exactly. Fixture paths must be
 relative normal components: absolute paths and `..` are rejected before execution.
 A platform mismatch is reported as skipped rather than passed.
+
+`run.source_roots` adds source roots for namespaces that live outside the case
+directory, such as the pinned Pedestal corpus, so a case can run the original
+sources without copying them. Each path is relative to the directory that contains
+the conformance root (`tests/`), uses only normal components and must be an existing
+directory. The native build receives each root as `--source-path`, and the oracle
+appends them to its classpath after the case directory; the case's `reason` names
+any extra JVM jars the oracle classpath needs.
 
 ## Checksums
 

@@ -27,6 +27,7 @@ fn case(id: &str, status: CaseStatus, oracle: Oracle) -> Case {
             run: RunConfig::default(),
         },
         directory: PathBuf::new(),
+        source_roots: Vec::new(),
     }
 }
 

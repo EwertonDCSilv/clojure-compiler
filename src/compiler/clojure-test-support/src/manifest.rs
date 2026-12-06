@@ -120,6 +120,12 @@ pub struct RunConfig {
     /// Symbolic links that must exist after the executable exits.
     #[serde(default)]
     pub expected_symlinks: Vec<SymlinkFixture>,
+    /// Extra source roots for namespaces outside the case directory, such as
+    /// the pinned Pedestal corpus, relative to the directory that contains the
+    /// conformance root (`tests/`). Each one is passed to the native build as
+    /// `--source-path` and appended to the oracle classpath.
+    #[serde(default)]
+    pub source_roots: Vec<String>,
 }
 
 /// Validated contents of a fixture's `case.toml`.
@@ -163,6 +169,8 @@ pub struct Case {
     pub manifest: CaseManifest,
     /// Absolute or caller-relative directory containing the fixture.
     pub directory: PathBuf,
+    /// Resolved `run.source_roots` directories, in manifest order.
+    pub source_roots: Vec<PathBuf>,
 }
 
 /// Optional selectors applied after fixture discovery and validation.
@@ -311,10 +319,39 @@ pub(crate) fn load_case(root: &Path, manifest_path: &Path) -> Result<Case, Strin
         .ok_or_else(|| format!("{}: missing parent directory", manifest_path.display()))?
         .to_path_buf();
     validate_manifest(root, &directory, &manifest)?;
+    let source_roots = resolve_source_roots(root, &manifest.run.source_roots)
+        .map_err(|message| format!("{}: {message}", manifest_path.display()))?;
     Ok(Case {
         manifest,
         directory,
+        source_roots,
     })
+}
+
+/// Resolves `run.source_roots` against the parent of the conformance `root`.
+///
+/// # Errors
+///
+/// Returns a message for a path that is not made of relative normal components,
+/// a root without a parent directory, or a path that is not an existing directory.
+pub(crate) fn resolve_source_roots(root: &Path, roots: &[String]) -> Result<Vec<PathBuf>, String> {
+    if roots.is_empty() {
+        return Ok(Vec::new());
+    }
+    let base = root
+        .parent()
+        .ok_or("run.source_roots requires a conformance root with a parent directory")?;
+    roots
+        .iter()
+        .map(|relative| {
+            let path = safe_join(base, relative)?;
+            if path.is_dir() {
+                Ok(path)
+            } else {
+                Err(format!("run.source_roots `{relative}` is not a directory"))
+            }
+        })
+        .collect()
 }
 
 pub(crate) fn validate_manifest(
