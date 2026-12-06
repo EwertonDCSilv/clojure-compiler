@@ -110,6 +110,11 @@ type names to dispatch codes (`key_for` in `clojure-analyzer/src/top_level.rs`).
    - `Integer`/`Long`/`Boolean`/`Math`/`System` statics map to runtime functions
      over 64-bit fixnums and doubles; `int` and `long` are the same native integer.
    - `AtomicLong` is a mutable box with the single-threaded runtime's semantics.
+     *Implementation note (#326):* it is a `T_HOST` object whose single slot is
+     written by `__cljn-host-object-set!`. Static members lower to
+     `__cljn-host-<Class>-<member>-<n>`; `Long/parseLong` accepts the 63-bit
+     fixnum range, narrower than the JVM's long. Short names outside `java.lang`
+     resolve through the namespace's `:import`, which also applies to `catch`.
    - `java.io`/`java.nio` streams are views over existing `cljn.io` handles
      (`T_WRITER`, `T_READER`, byte buffers); they add no new file ownership rules.
 6. **Type names.** `instance?`, `extend-type`, `extend-protocol` and `catch` resolve

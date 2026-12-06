@@ -39,7 +39,7 @@
     "ring.util.response": "external",
     "ring.util.time": "external"
   },
-  "compiler_sha256": "9f32eee8991193e07fa30197740a949a53ae52d78176b84687ffc9eafc274a73",
+  "compiler_sha256": "c48c16a3c27e961a1c43404b5ae966e00b6718e52f438fdd729fc2094bb4a952",
   "inventory": {
     "async": {
       "clojure.core.async": 1,
@@ -69,7 +69,6 @@
       "AttributeKey/booleanKey": 4,
       "AttributeKey/longKey": 4,
       "AttributeKey/stringKey": 4,
-      "Boolean/valueOf": 12,
       "ByteArrayOutputStream.": 1,
       "Channels/newInputStream": 1,
       "Compiler/CHAR_MAP": 14,
@@ -77,12 +76,9 @@
       "Float": 4,
       "LoggerFactory/getLogger": 2,
       "MDC/getMDCAdapter": 2,
-      "Math/floorDiv": 21,
       "Object": 14,
       "SpanKind/INTERNAL": 1,
       "StatusCode/OK": 1,
-      "System/getProperty": 14,
-      "System/getenv": 20,
       "Thread/currentThread": 12,
       "Tracer": 2
     },
@@ -90,7 +86,7 @@
       "dotimes": 21,
       "extend-protocol": 2,
       "instance?": 17,
-      "long": 14,
+      "long": 20,
       "while": 6
     },
     "regex": {
@@ -320,7 +316,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: System\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: System\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:60:8\n60 |   (str (System/getProperty \"user.dir\") \"/\"))\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SC",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: long\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:31\n176 |   (let [base (Math/floorDiv x (long 2))]\n                                    ^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .regionMatches com 4 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:80:28\n80 |        (filter (fn [[k _]] (.regionMatches s i k 0 (length k))))\n                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: long\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:95:39\n95 |                                (recur (long (+ i (length match)))))\n                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:126:9\n126 |    [:id #\"\\Qclojure.lang.AFn.applyTo\\E(Helper)?.*\" :hide]\n         ",
           "exit_code": 1,
           "gaps": [
             {
@@ -356,7 +352,7 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 1,
+              "count": 2,
               "subject": "long"
             },
             {
@@ -370,30 +366,6 @@
               "code": "E0101",
               "count": 2,
               "subject": "str/split"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "Boolean/valueOf"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
-              "subject": "System/getProperty"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "System/getenv"
             },
             {
               "class": "host",
@@ -703,7 +675,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: System\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: while\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/table.clj:27:5\n27 |     (while (< (.length b) width)\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: re-matches\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:22:10\n22 |   (condp re-matches string\n              ^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  ",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: long\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:31\n176 |   (let [base (Math/floorDiv x (long 2))]\n                                    ^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: while\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/table.clj:27:5\n27 |     (while (< (.length b) width)\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: re-matches\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:22:10\n22 |   (condp re-matches string\n              ^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:40:15\n40 |    (if-let [m (re-matches #\"/(.*)\" pattern)]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:51:5\n51 |     (re-pattern\n         ^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: instance?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/internal.clj:36:3\n36 |   (instance? RoutingTable ",
           "exit_code": 1,
           "gaps": [
             {
@@ -717,6 +689,12 @@
               "code": "E0101",
               "count": 1,
               "subject": "instance?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "long"
             },
             {
               "class": "language",
@@ -741,18 +719,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "str/split"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "System/getenv"
             }
           ],
           "phase": "build",
@@ -775,7 +741,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: System\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: while\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/table.clj:27:5\n27 |     (while (< (.length b) width)\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: re-matches\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:22:10\n22 |   (condp re-matches string\n              ^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  ",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: long\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:31\n176 |   (let [base (Math/floorDiv x (long 2))]\n                                    ^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: while\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/table.clj:27:5\n27 |     (while (< (.length b) width)\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: re-matches\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:22:10\n22 |   (condp re-matches string\n              ^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:40:15\n40 |    (if-let [m (re-matches #\"/(.*)\" pattern)]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:51:5\n51 |     (re-pattern\n         ^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: instance?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/internal.clj:36:3\n36 |   (instance? RoutingTable ",
           "exit_code": 1,
           "gaps": [
             {
@@ -789,6 +755,12 @@
               "code": "E0101",
               "count": 1,
               "subject": "instance?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "long"
             },
             {
               "class": "language",
@@ -813,18 +785,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "str/split"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "System/getenv"
             }
           ],
           "phase": "build",
@@ -847,7 +807,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: System\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: System\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:60:8\n60 |   (str (System/getProperty \"user.dir\") \"/\"))\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SC",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: long\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:31\n176 |   (let [base (Math/floorDiv x (long 2))]\n                                    ^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .regionMatches com 4 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:80:28\n80 |        (filter (fn [[k _]] (.regionMatches s i k 0 (length k))))\n                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: long\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:95:39\n95 |                                (recur (long (+ i (length match)))))\n                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:126:9\n126 |    [:id #\"\\Qclojure.lang.AFn.applyTo\\E(Helper)?.*\" :hide]\n         ",
           "exit_code": 1,
           "gaps": [
             {
@@ -883,7 +843,7 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 1,
+              "count": 2,
               "subject": "long"
             },
             {
@@ -909,30 +869,6 @@
               "code": "E0101",
               "count": 3,
               "subject": "str/split"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "Boolean/valueOf"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
-              "subject": "System/getProperty"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "System/getenv"
             },
             {
               "class": "host",
@@ -1015,7 +951,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: System\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: System\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:60:8\n60 |   (str (System/getProperty \"user.dir\") \"/\"))\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SC",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: long\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:31\n176 |   (let [base (Math/floorDiv x (long 2))]\n                                    ^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .regionMatches com 4 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:80:28\n80 |        (filter (fn [[k _]] (.regionMatches s i k 0 (length k))))\n                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: long\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:95:39\n95 |                                (recur (long (+ i (length match)))))\n                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:126:9\n126 |    [:id #\"\\Qclojure.lang.AFn.applyTo\\E(Helper)?.*\" :hide]\n         ",
           "exit_code": 1,
           "gaps": [
             {
@@ -1051,7 +987,7 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 1,
+              "count": 2,
               "subject": "long"
             },
             {
@@ -1077,30 +1013,6 @@
               "code": "E0101",
               "count": 3,
               "subject": "str/split"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "Boolean/valueOf"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
-              "subject": "System/getProperty"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "System/getenv"
             },
             {
               "class": "host",
@@ -1147,7 +1059,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: System\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: while\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/table.clj:27:5\n27 |     (while (< (.length b) width)\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: re-matches\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:22:10\n22 |   (condp re-matches string\n              ^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  ",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: long\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:31\n176 |   (let [base (Math/floorDiv x (long 2))]\n                                    ^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: while\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/table.clj:27:5\n27 |     (while (< (.length b) width)\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: re-matches\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:22:10\n22 |   (condp re-matches string\n              ^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-matches\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:40:15\n40 |    (if-let [m (re-matches #\"/(.*)\" pattern)]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: re-pattern\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:51:5\n51 |     (re-pattern\n         ^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: instance?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/internal.clj:36:3\n36 |   (instance? RoutingTable ",
           "exit_code": 1,
           "gaps": [
             {
@@ -1161,6 +1073,12 @@
               "code": "E0101",
               "count": 1,
               "subject": "instance?"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "long"
             },
             {
               "class": "language",
@@ -1191,18 +1109,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "string/split"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "System/getenv"
             }
           ],
           "phase": "build",
@@ -1225,7 +1131,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: System\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/sawtooth/impl.clj:61:25\n61 |         path-terms (->> (string/split path #\"/+\")\n                             ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: long\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:31\n176 |   (let [base (Math/floorDiv x (long 2))]\n                                    ^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/sawtooth/impl.clj:61:25\n61 |         path-terms (->> (string/split path #\"/+\")\n                             ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
           "exit_code": 1,
           "gaps": [
             {
@@ -1233,6 +1139,12 @@
               "code": "E0101",
               "count": 1,
               "subject": "dotimes"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "long"
             },
             {
               "class": "regex",
@@ -1245,18 +1157,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "string/split"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "System/getenv"
             }
           ],
           "phase": "build",
@@ -1362,7 +1262,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: System\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: System\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:60:8\n60 |   (str (System/getProperty \"user.dir\") \"/\"))\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SC",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: long\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:31\n176 |   (let [base (Math/floorDiv x (long 2))]\n                                    ^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .regionMatches com 4 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:80:28\n80 |        (filter (fn [[k _]] (.regionMatches s i k 0 (length k))))\n                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: long\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:95:39\n95 |                                (recur (long (+ i (length match)))))\n                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:126:9\n126 |    [:id #\"\\Qclojure.lang.AFn.applyTo\\E(Helper)?.*\" :hide]\n         ",
           "exit_code": 1,
           "gaps": [
             {
@@ -1404,7 +1304,7 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 1,
+              "count": 2,
               "subject": "long"
             },
             {
@@ -1423,12 +1323,6 @@
               "class": "host",
               "code": "E0140",
               "count": 1,
-              "subject": "Boolean/valueOf"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
               "subject": "LoggerFactory/getLogger"
             },
             {
@@ -1436,24 +1330,6 @@
               "code": "E0140",
               "count": 1,
               "subject": "MDC/getMDCAdapter"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
-              "subject": "System/getProperty"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "System/getenv"
             },
             {
               "class": "host",
@@ -1536,7 +1412,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: System\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: System\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:60:8\n60 |   (str (System/getProperty \"user.dir\") \"/\"))\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SC",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: long\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:31\n176 |   (let [base (Math/floorDiv x (long 2))]\n                                    ^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .regionMatches com 4 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:80:28\n80 |        (filter (fn [[k _]] (.regionMatches s i k 0 (length k))))\n                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: long\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:95:39\n95 |                                (recur (long (+ i (length match)))))\n                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:126:9\n126 |    [:id #\"\\Qclojure.lang.AFn.applyTo\\E(Helper)?.*\" :hide]\n         ",
           "exit_code": 1,
           "gaps": [
             {
@@ -1572,7 +1448,7 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 1,
+              "count": 2,
               "subject": "long"
             },
             {
@@ -1586,30 +1462,6 @@
               "code": "E0101",
               "count": 2,
               "subject": "str/split"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "Boolean/valueOf"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
-              "subject": "System/getProperty"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "System/getenv"
             },
             {
               "class": "host",
@@ -1656,7 +1508,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: System\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: System\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:60:8\n60 |   (str (System/getProperty \"user.dir\") \"/\"))\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SC",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: long\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:31\n176 |   (let [base (Math/floorDiv x (long 2))]\n                                    ^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .regionMatches com 4 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:80:28\n80 |        (filter (fn [[k _]] (.regionMatches s i k 0 (length k))))\n                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: long\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:95:39\n95 |                                (recur (long (+ i (length match)))))\n                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:126:9\n126 |    [:id #\"\\Qclojure.lang.AFn.applyTo\\E(Helper)?.*\" :hide]\n         ",
           "exit_code": 1,
           "gaps": [
             {
@@ -1692,7 +1544,7 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 1,
+              "count": 2,
               "subject": "long"
             },
             {
@@ -1706,30 +1558,6 @@
               "code": "E0101",
               "count": 2,
               "subject": "str/split"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "Boolean/valueOf"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
-              "subject": "System/getProperty"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "System/getenv"
             },
             {
               "class": "host",
@@ -1799,7 +1627,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: System\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: System\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:60:8\n60 |   (str (System/getProperty \"user.dir\") \"/\"))\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SC",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: long\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:31\n176 |   (let [base (Math/floorDiv x (long 2))]\n                                    ^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .regionMatches com 4 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:80:28\n80 |        (filter (fn [[k _]] (.regionMatches s i k 0 (length k))))\n                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: long\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:95:39\n95 |                                (recur (long (+ i (length match)))))\n                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:126:9\n126 |    [:id #\"\\Qclojure.lang.AFn.applyTo\\E(Helper)?.*\" :hide]\n         ",
           "exit_code": 1,
           "gaps": [
             {
@@ -1841,7 +1669,7 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 1,
+              "count": 2,
               "subject": "long"
             },
             {
@@ -1860,12 +1688,6 @@
               "class": "host",
               "code": "E0140",
               "count": 1,
-              "subject": "Boolean/valueOf"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
               "subject": "LoggerFactory/getLogger"
             },
             {
@@ -1873,24 +1695,6 @@
               "code": "E0140",
               "count": 1,
               "subject": "MDC/getMDCAdapter"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
-              "subject": "System/getProperty"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "System/getenv"
             },
             {
               "class": "host",
@@ -1943,7 +1747,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: System\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: System\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:60:8\n60 |   (str (System/getProperty \"user.dir\") \"/\"))\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SC",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: long\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:31\n176 |   (let [base (Math/floorDiv x (long 2))]\n                                    ^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .regionMatches com 4 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:80:28\n80 |        (filter (fn [[k _]] (.regionMatches s i k 0 (length k))))\n                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: long\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:95:39\n95 |                                (recur (long (+ i (length match)))))\n                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:126:9\n126 |    [:id #\"\\Qclojure.lang.AFn.applyTo\\E(Helper)?.*\" :hide]\n         ",
           "exit_code": 1,
           "gaps": [
             {
@@ -1991,7 +1795,7 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 1,
+              "count": 2,
               "subject": "long"
             },
             {
@@ -2023,30 +1827,6 @@
               "code": "E0140",
               "count": 3,
               "subject": "AttributeKey/stringKey"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "Boolean/valueOf"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
-              "subject": "System/getProperty"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "System/getenv"
             },
             {
               "class": "host",
@@ -2099,7 +1879,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: System\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: System\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:60:8\n60 |   (str (System/getProperty \"user.dir\") \"/\"))\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SC",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: long\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:31\n176 |   (let [base (Math/floorDiv x (long 2))]\n                                    ^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .regionMatches com 4 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:80:28\n80 |        (filter (fn [[k _]] (.regionMatches s i k 0 (length k))))\n                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: long\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:95:39\n95 |                                (recur (long (+ i (length match)))))\n                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:126:9\n126 |    [:id #\"\\Qclojure.lang.AFn.applyTo\\E(Helper)?.*\" :hide]\n         ",
           "exit_code": 1,
           "gaps": [
             {
@@ -2135,7 +1915,7 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 1,
+              "count": 2,
               "subject": "long"
             },
             {
@@ -2149,30 +1929,6 @@
               "code": "E0101",
               "count": 2,
               "subject": "str/split"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "Boolean/valueOf"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
-              "subject": "System/getProperty"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "System/getenv"
             },
             {
               "class": "host",
@@ -2219,7 +1975,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: System\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: System\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:60:8\n60 |   (str (System/getProperty \"user.dir\") \"/\"))\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SC",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: long\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:31\n176 |   (let [base (Math/floorDiv x (long 2))]\n                                    ^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .regionMatches com 4 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:80:28\n80 |        (filter (fn [[k _]] (.regionMatches s i k 0 (length k))))\n                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: long\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:95:39\n95 |                                (recur (long (+ i (length match)))))\n                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:126:9\n126 |    [:id #\"\\Qclojure.lang.AFn.applyTo\\E(Helper)?.*\" :hide]\n         ",
           "exit_code": 1,
           "gaps": [
             {
@@ -2255,7 +2011,7 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 1,
+              "count": 2,
               "subject": "long"
             },
             {
@@ -2281,24 +2037,6 @@
               "code": "E0140",
               "count": 1,
               "subject": "Channels/newInputStream"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "System/getProperty"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "System/getenv"
             },
             {
               "class": "host",
@@ -2369,7 +2107,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: System\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: System\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:60:8\n60 |   (str (System/getProperty \"user.dir\") \"/\"))\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SC",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: long\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:31\n176 |   (let [base (Math/floorDiv x (long 2))]\n                                    ^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .regionMatches com 4 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:80:28\n80 |        (filter (fn [[k _]] (.regionMatches s i k 0 (length k))))\n                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: long\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:95:39\n95 |                                (recur (long (+ i (length match)))))\n                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:126:9\n126 |    [:id #\"\\Qclojure.lang.AFn.applyTo\\E(Helper)?.*\" :hide]\n         ",
           "exit_code": 1,
           "gaps": [
             {
@@ -2417,7 +2155,7 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 1,
+              "count": 2,
               "subject": "long"
             },
             {
@@ -2449,30 +2187,6 @@
               "code": "E0140",
               "count": 3,
               "subject": "AttributeKey/stringKey"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "Boolean/valueOf"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
-              "subject": "System/getProperty"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "System/getenv"
             },
             {
               "class": "host",
@@ -2525,7 +2239,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: System\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: System\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:60:8\n60 |   (str (System/getProperty \"user.dir\") \"/\"))\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SC",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: long\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:31\n176 |   (let [base (Math/floorDiv x (long 2))]\n                                    ^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .regionMatches com 4 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:80:28\n80 |        (filter (fn [[k _]] (.regionMatches s i k 0 (length k))))\n                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: long\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:95:39\n95 |                                (recur (long (+ i (length match)))))\n                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:126:9\n126 |    [:id #\"\\Qclojure.lang.AFn.applyTo\\E(Helper)?.*\" :hide]\n         ",
           "exit_code": 1,
           "gaps": [
             {
@@ -2591,7 +2305,7 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 1,
+              "count": 2,
               "subject": "long"
             },
             {
@@ -2623,30 +2337,6 @@
               "code": "E0140",
               "count": 3,
               "subject": "AttributeKey/stringKey"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "Boolean/valueOf"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
-              "subject": "System/getProperty"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "System/getenv"
             },
             {
               "class": "host",
@@ -2771,7 +2461,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: System\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: System\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:60:8\n60 |   (str (System/getProperty \"user.dir\") \"/\"))\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SC",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: long\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:31\n176 |   (let [base (Math/floorDiv x (long 2))]\n                                    ^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .regionMatches com 4 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:80:28\n80 |        (filter (fn [[k _]] (.regionMatches s i k 0 (length k))))\n                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: long\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:95:39\n95 |                                (recur (long (+ i (length match)))))\n                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:126:9\n126 |    [:id #\"\\Qclojure.lang.AFn.applyTo\\E(Helper)?.*\" :hide]\n         ",
           "exit_code": 1,
           "gaps": [
             {
@@ -2825,7 +2515,7 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 1,
+              "count": 2,
               "subject": "long"
             },
             {
@@ -2857,30 +2547,6 @@
               "code": "E0140",
               "count": 3,
               "subject": "AttributeKey/stringKey"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "Boolean/valueOf"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
-              "subject": "System/getProperty"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "System/getenv"
             },
             {
               "class": "host",
@@ -2939,7 +2605,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: System\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: long\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:31\n176 |   (let [base (Math/floorDiv x (long 2))]\n                                    ^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
           "exit_code": 1,
           "gaps": [
             {
@@ -2949,22 +2615,16 @@
               "subject": "dotimes"
             },
             {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "long"
+            },
+            {
               "class": "regex",
               "code": "E0101",
               "count": 1,
               "subject": "str/split"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "System/getenv"
             }
           ],
           "phase": "build",
@@ -2987,7 +2647,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: System\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: System\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:60:8\n60 |   (str (System/getProperty \"user.dir\") \"/\"))\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SC",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: long\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:31\n176 |   (let [base (Math/floorDiv x (long 2))]\n                                    ^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: refer\u00eancia qualificada n\u00e3o resolvida: CHAR_MAP\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:72:8\n72 |   (->> Compiler/CHAR_MAP\n            ^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .regionMatches com 4 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:80:28\n80 |        (filter (fn [[k _]] (.regionMatches s i k 0 (length k))))\n                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: long\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:95:39\n95 |                                (recur (long (+ i (length match)))))\n                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: literal regex ainda n\u00e3o \u00e9 compil\u00e1vel\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/exceptions.clj:126:9\n126 |    [:id #\"\\Qclojure.lang.AFn.applyTo\\E(Helper)?.*\" :hide]\n         ",
           "exit_code": 1,
           "gaps": [
             {
@@ -3023,7 +2683,7 @@
             {
               "class": "language",
               "code": "E0101",
-              "count": 1,
+              "count": 2,
               "subject": "long"
             },
             {
@@ -3037,24 +2697,6 @@
               "code": "E0101",
               "count": 2,
               "subject": "str/split"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "System/getProperty"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "System/getenv"
             },
             {
               "class": "host",
@@ -3095,7 +2737,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: System\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:33:12\n33 |   (if (seq (System/getenv \"NO_COLOR\"))\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:14\n176 |   (let [base (Math/floorDiv x (long 2))]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: while\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/table.clj:27:5\n27 |     (while (< (.length b) width)\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: split\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:120:17\n120 |   (mapv keyword (str/split (name font-def) #\"\\.\")))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: long\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/ansi.clj:176:31\n176 |   (let [base (Math/floorDiv x (long 2))]\n                                    ^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: while\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/format/table.clj:27:5\n27 |     (while (< (.length b) width)\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
           "exit_code": 1,
           "gaps": [
             {
@@ -3108,6 +2750,12 @@
               "class": "language",
               "code": "E0101",
               "count": 1,
+              "subject": "long"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
               "subject": "while"
             },
             {
@@ -3115,18 +2763,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "str/split"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
-              "subject": "Math/floorDiv"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "System/getenv"
             }
           ],
           "phase": "build",
@@ -3149,7 +2785,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: Math\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:31:19\n31 |         max-width (Math/floorDiv ^long remaining 2)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: dotimes\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/clj_commons/pretty_impl.clj:8:7\n8 |       (dotimes [_ x]\n          ^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
           "exit_code": 1,
           "gaps": [
             {
@@ -3157,12 +2793,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "dotimes"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "Math/floorDiv"
             }
           ],
           "phase": "build",
@@ -3172,5 +2802,5 @@
     }
   ],
   "scope": "unchanged pinned sources built with the corpus as source root; no JAR loading or execution",
-  "source_commit": "27a5e48ea9e5dd39d58e84a54b9c9364a64ceabb"
+  "source_commit": "83280aadc344ddbfc73216f6cac51fe9a811c6fa"
 }

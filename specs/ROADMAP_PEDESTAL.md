@@ -21,7 +21,7 @@ Tracking: [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
 | 2 | Pin the selected upstream dependency graph, hashes and first-blocker report; accept a superseding ADR before changing P2/P3 compatibility contracts | [#198](https://github.com/EwertonDCSilv/clojure-compiler/issues/198), 8 SP | Corpus/audit implemented; ADR-0019 proposed for review |
 | 3 | Read required syntax with source spans and JVM differential evidence | #74 → #70 → #10/#11; #13 | #74/#70/#10/#11/#13 delivered on master; all six selected entries read |
 | 4 | Compile user macros, destructuring and the core functions exercised by the corpus | [#210](https://github.com/EwertonDCSilv/clojure-compiler/issues/210) → [#211](https://github.com/EwertonDCSilv/clojure-compiler/issues/211); [#212](https://github.com/EwertonDCSilv/clojure-compiler/issues/212) → [#213](https://github.com/EwertonDCSilv/clojure-compiler/issues/213); [#214](https://github.com/EwertonDCSilv/clojure-compiler/issues/214); [#215](https://github.com/EwertonDCSilv/clojure-compiler/issues/215) | #210/#211/#218/#212/#213/#214/#215/#224/#225/#226/#230 are on master; #232 in draft PR #241; #242 clj-commons/pretty sources pinned and measured; #231 native `clojure.set` implemented/tested; #243 native `clojure.pprint` subset implemented/tested; #245 macro-parameter destructuring and #246 interpreter `with-meta`/`array-map`, #247 build-wide `gensym`, #257 compiled `not=`, #256 interpreter `*ns*`/`dissoc` #261 `some?`/`subvec`/`map-indexed` #262 `clojure.walk` #244 compiled `:refer`/`:use`, #270 `assert`, #263 gap inventory, #273 `defn` attribute maps, #276 `comment`, #274 variadic `dissoc`/`concat`, #277 sequence functions, #278 `boolean`/`boolean?`/`simple-keyword?`, #228 `case` and the #229/#279/#282 batch (`subs`, `keyword`, `pr-str`, `split-lines`, `last-index-of`, `capitalize`) the #295 batch (identifier predicates, `array-map`, `tap>`) the #287/#265/#258 block (`cons` tails, `reduced`, multi-collection `map`) the #227/#275 block (`for`/`doseq`, keyword arguments) #300 `range` arities #290 runtime type queries (`fn?`, `sorted?`, `satisfies?`, compiled `gensym`) #233 variadic primitives as values the #266/#281 reflection block the #280/#43/#44 references block and the #308 block (self-referring named `fn`, `empty`, `set?`, `list?`, `ns-resolve`) the #283/#303 block (user dynamic Vars, inline record methods) and #293 `format` implemented/tested; the remaining language gaps are registered (see the step-4 inventory) |
-| 5 | Execute original interceptor namespaces with explicit native dependency contracts and differential chain tests; includes the basic JDK classes the sources call directly | #42/#44/#45/#64; [#248](https://github.com/EwertonDCSilv/clojure-compiler/issues/248): ADR-0021 accepted 2026-12-05; slices #322 (UTF-16/WTF-8 strings) → #323 (registry, interop lowering, `String`) → #324 (`StringBuilder`) → #325 (`Throwable`, class `catch`) → #326 (statics, `AtomicLong`) → #321 (`instance?`/`extend-type` names) → #327 (streams, `URLEncoder`); found on the way: #349, #350, #357, #358 | In progress: JDK classes first |
+| 5 | Execute original interceptor namespaces with explicit native dependency contracts and differential chain tests; includes the basic JDK classes the sources call directly | #42/#44/#45/#64; [#248](https://github.com/EwertonDCSilv/clojure-compiler/issues/248): ADR-0021 accepted 2026-12-05; slices #322 (UTF-16/WTF-8 strings) → #323 (registry, interop lowering, `String`) → #324 (`StringBuilder`) → #325 (`Throwable`, class `catch`) → #326 (statics, `AtomicLong`) → #321 (`instance?`/`extend-type` names) → #327 (streams, `URLEncoder`); found on the way: #349, #350, #357, #358, #360 | In progress: JDK classes first |
 | 6 | Compile original routing/connector namespaces; connect their protocol to native HTTP using Ring maps and native streams; serve third-party Java APIs (slf4j, OpenTelemetry, transit) through native providers | Register adapter and integration tasks; ADR-0019, ADR-0020 | Planned |
 | 7 | Pass real HTTP 200/404/405/500, timeout/disconnect, restart, shutdown and resource-leak contracts | #66 is delivered; register remaining hardening tasks | Planned |
 | 8 | Add bounded concurrent HTTP without losing GC, cancellation or backpressure guarantees; includes `core.async` | #58–#65; refine tasks above 8 SP | Planned |
@@ -41,9 +41,9 @@ every error of every source from the full, untruncated diagnostic. Its limit: a
 source stopped by a missing external namespace is not analyzed further, so its
 hidden gaps appear only once that namespace exists.
 
-Current slice: #325 (Throwable hierarchy and class-based `catch`, ADR-0021 slice 3)
-on `feature/325-throwable-class-catch`, 2026-12-06; 680 cases: 570 active, 31
-expected failures, 79 pending. Remaining
+Current slice: #326 (host statics and `AtomicLong`, ADR-0021 slice 4) on
+`feature/326-host-statics-atomic-long`, stacked on #325, 2026-12-06; 681 cases: 571
+active, 31 expected failures, 79 pending. Remaining
 language gaps are fixed only when a step-5 slice needs them.
 
 Next slices, in order:
@@ -983,6 +983,27 @@ pinned native-source namespaces call (34 of them are absent natively):
   `.getStackTrace`, `IllegalArgumentException.`, `RuntimeException.`,
   `StackTraceElement.` gone); behind them `Thread/currentThread` (12) and
   `Class.getName` (14) became visible, registered as #358.
+
+## Host statics and AtomicLong (#326, ADR-0021 slice 4)
+
+- Registered statics: `Math/floorDiv`, `Integer/parseInt`, `Long/parseLong` (63-bit
+  fixnum range), `Boolean/valueOf`, `System/getenv` (0 and 1 argument),
+  `System/getProperty` (`user.dir`, separators, default) and `System/console`
+  (nil); `NumberFormatException` joins the Throwable family.
+- `AtomicLong` is a `T_HOST` object written through `__cljn-host-object-set!`
+  (`cljn_host_object_set`), with `get`, `set`, `incrementAndGet`,
+  `decrementAndGet`, `getAndIncrement`, `addAndGet`, `getAndSet` and
+  `compareAndSet`; print shows `#object[java.util.concurrent.atomic.AtomicLong "v"]`.
+- `:import` specs (`pkg.Class`, `(pkg A B)`, `[pkg A B]`) map short names per
+  namespace (`refers.rs`); interop forms and `catch` resolve through them.
+- Red: E0140 `AtomicLong` and E0141 `.get`/`.incrementAndGet` on a level-E case in
+  the `interceptor.chain`, `internal`, `service.impl` and clj-commons shapes (GC
+  stress, JVM-equal); C unit test for slot writes; CLI E2E for the native ranges
+  and forms.
+- Corpus audit: host subjects 36 → 32 (`Math/floorDiv`, `System/getenv`,
+  `System/getProperty`, `Boolean/valueOf` gone); `long` grows from 14 to 20 sources
+  (#349). Registered: #360 (`String.lastIndexOf`/`regionMatches`,
+  `Compiler/CHAR_MAP`).
 
 ## Tasks to register before their implementation
 

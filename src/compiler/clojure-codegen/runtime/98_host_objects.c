@@ -1,16 +1,19 @@
 /*
  * Instances of registered host classes without a dedicated runtime type
- * (ADR-0021, #325): the Throwable family and java.lang.StackTraceElement.
+ * (ADR-0021): the Throwable family and java.lang.StackTraceElement (#325), and
+ * java.util.concurrent.atomic.AtomicLong (#326).
  *
  * A T_HOST object holds its fully qualified class name symbol and HOST_SLOTS
  * Values. The compiled core assigns the slots per class (Throwable: message,
- * cause, data; StackTraceElement: class, method, file and line) and dispatches
- * host members on the class symbol, which is also the object's type key, so
- * `type` returns it. Objects are immutable after construction and compare by
- * identity.
+ * cause, data; StackTraceElement: class, method, file and line; AtomicLong: its
+ * value) and dispatches host members on the class symbol, which is also the
+ * object's type key, so `type` returns it. Only mutable classes such as AtomicLong
+ * write slots after construction (single-threaded runtime: no atomicity is
+ * needed). Objects compare by identity.
  *
  * GC: the class symbol and every slot are edges (gc_mark); only the constructor
- * allocates. ABI: counterparts in clojure-codegen/src/runtime_abi.rs
+ * allocates. The collector is non-moving and non-generational, so a slot write
+ * needs no barrier. ABI: counterparts in clojure-codegen/src/runtime_abi.rs
  * (`host_object_*` fields).
  */
 
@@ -67,4 +70,16 @@ Value cljn_host_object_slot(Value v, Value index) {
         die("objeto do host: índice de campo inválido");
     }
     return o->slots[FIX(index)];
+}
+
+/* Store `value` in slot `index` (a fixnum in [0, HOST_SLOTS)) of host object `v`
+ * and return `value`; backs mutable classes such as AtomicLong. Fatal for any
+ * other receiver or index. Does not allocate. */
+Value cljn_host_object_set(Value v, Value index, Value value) {
+    HostObject *o = host_object_require(v);
+    if (!IS_FIX(index) || FIX(index) < 0 || FIX(index) >= HOST_SLOTS) {
+        die("objeto do host: índice de campo inválido");
+    }
+    o->slots[FIX(index)] = value;
+    return value;
 }

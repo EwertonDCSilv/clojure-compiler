@@ -46,6 +46,13 @@ fn every_registered_member_has_a_compiled_core_function() {
             let definition = format!("(defn {}\n", member_function(method, *arity));
             assert!(CORE.contains(&definition), "missing {definition}");
         }
+        for (member, arity) in class.statics {
+            let definition = format!(
+                "(defn __cljn-host-{}-{member}-{arity}\n",
+                class.short_name()
+            );
+            assert!(CORE.contains(&definition), "missing {definition}");
+        }
         let owner = class.constructor_family.unwrap_or(class.short_name());
         for arity in class.constructors {
             let definition = format!("(defn __cljn-host-new-{owner}-{arity}\n");
@@ -89,6 +96,7 @@ fn subclasses_follow_the_registered_superclass_chain() {
             "java.lang.IllegalStateException",
             "java.lang.ArithmeticException",
             "clojure.lang.ExceptionInfo",
+            "java.lang.NumberFormatException",
         ]
     );
     assert_eq!(
@@ -114,4 +122,16 @@ fn throwable_constructors_share_a_family_and_members_are_inherited() {
     assert!(has_instance_method("getData", 0));
     assert!(has_instance_method("getLineNumber", 0));
     assert!(!has_instance_method("getSuppressed", 0));
+}
+
+#[test]
+fn every_throwable_class_is_known_to_the_compiled_core() {
+    let start = CORE
+        .find("(defn- throwable-class?")
+        .expect("throwable-class? in core");
+    let set = &CORE[start..start + CORE[start..].find("c))").expect("end of the set")];
+    let throwable = find_class("Throwable").expect("registered");
+    for name in subclasses_of(throwable) {
+        assert!(set.contains(name), "{name} missing from throwable-class?");
+    }
 }

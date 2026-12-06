@@ -163,6 +163,7 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "__cljn-host-object" => Prim::HostObject(HostObjectOp::New),
         "__cljn-host-object-class" => Prim::HostObject(HostObjectOp::Class),
         "__cljn-host-object-slot" => Prim::HostObject(HostObjectOp::Slot),
+        "__cljn-host-object-set!" => Prim::HostObject(HostObjectOp::Set),
         "symbol" => Prim::Symbol,
         "name" => Prim::Name,
         "namespace" => Prim::Namespace,

@@ -138,6 +138,48 @@ const STACK_TRACE_ELEMENT: HostClass = HostClass {
     constructor_family: None,
 };
 
+/// `java.lang.NumberFormatException`, thrown by `Integer/parseInt` and
+/// `Long/parseLong` (#326): `()` and `(message)`, as on the JVM.
+const NUMBER_FORMAT_EXCEPTION: HostClass = HostClass {
+    constructors: &[0, 1],
+    ..throwable_class(
+        "java.lang.NumberFormatException",
+        "java.lang.IllegalArgumentException",
+    )
+};
+
+/// A class registered only for static members (#326).
+const fn static_class(name: &'static str, statics: &'static [(&'static str, usize)]) -> HostClass {
+    HostClass {
+        name,
+        constructors: &[],
+        statics,
+        methods: &[],
+        superclass: None,
+        constructor_family: None,
+    }
+}
+
+/// `java.util.concurrent.atomic.AtomicLong`: a mutable native box with the
+/// single-threaded runtime's semantics (#326); needs `:import` or its full name.
+const ATOMIC_LONG: HostClass = HostClass {
+    name: "java.util.concurrent.atomic.AtomicLong",
+    constructors: &[0, 1],
+    statics: &[],
+    methods: &[
+        ("get", 0),
+        ("set", 1),
+        ("incrementAndGet", 0),
+        ("decrementAndGet", 0),
+        ("getAndIncrement", 0),
+        ("addAndGet", 1),
+        ("getAndSet", 1),
+        ("compareAndSet", 2),
+    ],
+    superclass: None,
+    constructor_family: None,
+};
+
 /// Every registered class.
 pub(crate) const REGISTRY: &[HostClass] = &[
     STRING,
@@ -156,6 +198,22 @@ pub(crate) const REGISTRY: &[HostClass] = &[
     ARITHMETIC_EXCEPTION,
     EXCEPTION_INFO,
     STACK_TRACE_ELEMENT,
+    NUMBER_FORMAT_EXCEPTION,
+    ATOMIC_LONG,
+    static_class("java.lang.Math", &[("floorDiv", 2)]),
+    static_class("java.lang.Integer", &[("parseInt", 1)]),
+    static_class("java.lang.Long", &[("parseLong", 1)]),
+    static_class("java.lang.Boolean", &[("valueOf", 1)]),
+    static_class(
+        "java.lang.System",
+        &[
+            ("getenv", 0),
+            ("getenv", 1),
+            ("getProperty", 1),
+            ("getProperty", 2),
+            ("console", 0),
+        ],
+    ),
 ];
 
 /// The registered class named `name`, by fully qualified name or, for implicitly

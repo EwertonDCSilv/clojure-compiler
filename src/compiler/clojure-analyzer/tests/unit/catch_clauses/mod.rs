@@ -1,6 +1,7 @@
 //! Unit tests for catch_clauses.rs.
 
 use super::*;
+use crate::host_classes::find_class;
 
 fn read(source: &str) -> Vec<SForm> {
     clojure_reader::read_all(0, source).expect("reader")
@@ -19,7 +20,7 @@ fn split(source: &str) -> Result<TryParts, String> {
 fn handler(source: &str) -> Option<String> {
     let parts = split(source).expect("valid try");
     let span = read(source)[0].span;
-    catch_handler(&parts.catches, span).map(|(param, body)| {
+    catch_handler(&parts.catches, span, &find_class).map(|(param, body)| {
         let body: Vec<String> = body.iter().map(|f| f.node.to_string()).collect();
         format!("{param} => {}", body.join(" "))
     })
@@ -66,17 +67,20 @@ fn malformed_try_forms_are_rejected() {
 
 #[test]
 fn catch_classes_select_by_registered_hierarchy() {
-    assert_eq!(catch_match("Throwable"), CatchMatch::All);
+    assert_eq!(catch_match("Throwable", &find_class), CatchMatch::All);
     assert_eq!(
-        catch_match("E"),
+        catch_match("E", &find_class),
         CatchMatch::All,
         "unregistered names stay catch-all"
     );
-    assert_eq!(catch_match("cljn.io/IOException"), CatchMatch::All);
+    assert_eq!(
+        catch_match("cljn.io/IOException", &find_class),
+        CatchMatch::All
+    );
     let CatchMatch::Classes {
         classes,
         plain_values,
-    } = catch_match("Exception")
+    } = catch_match("Exception", &find_class)
     else {
         panic!("Exception selects classes");
     };
@@ -84,9 +88,12 @@ fn catch_classes_select_by_registered_hierarchy() {
     assert!(classes.contains(&"clojure.lang.ExceptionInfo"));
     assert!(!classes.contains(&"java.lang.Throwable"));
     assert_eq!(
-        catch_match("IllegalArgumentException"),
+        catch_match("IllegalArgumentException", &find_class),
         CatchMatch::Classes {
-            classes: vec!["java.lang.IllegalArgumentException"],
+            classes: vec![
+                "java.lang.IllegalArgumentException",
+                "java.lang.NumberFormatException"
+            ],
             plain_values: false,
         }
     );
@@ -118,8 +125,25 @@ fn typed_catches_test_the_host_class_and_rethrow_otherwise() {
             "__cljn-caught => (if (clojure.core/contains? (quote #{java.lang.Exception \
              java.lang.RuntimeException java.lang.IllegalArgumentException \
              java.lang.IllegalStateException java.lang.ArithmeticException \
-             clojure.lang.ExceptionInfo nil}) (clojure.core/__cljn-host-object-class __cljn-caught)) \
+             clojure.lang.ExceptionInfo java.lang.NumberFormatException nil}) \
+             (clojure.core/__cljn-host-object-class __cljn-caught)) \
              (let* [e __cljn-caught] 1) (throw __cljn-caught))"
         )
     );
+}
+
+#[test]
+fn imported_class_names_resolve_through_the_resolver() {
+    let imported = |name: &str| match name {
+        "ExceptionInfo" => find_class("clojure.lang.ExceptionInfo"),
+        other => find_class(other),
+    };
+    assert_eq!(
+        catch_match("ExceptionInfo", &imported),
+        CatchMatch::Classes {
+            classes: vec!["clojure.lang.ExceptionInfo"],
+            plain_values: false,
+        }
+    );
+    assert_eq!(catch_match("ExceptionInfo", &find_class), CatchMatch::All);
 }

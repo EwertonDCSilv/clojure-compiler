@@ -38,9 +38,9 @@ fn an_unregistered_class_is_e0140_with_its_span() {
         "{stderr}"
     );
     assert!(stderr.contains("main.clj:1:12"), "{stderr}");
-    let stderr = build_error("static", "(println (Math/floorDiv 7 2))\n");
+    let stderr = build_error("static", "(println (Character/isDigit \\7))\n");
     assert!(
-        stderr.contains("error[E0140]: classe do host não suportada: Math"),
+        stderr.contains("error[E0140]: classe do host não suportada: Character"),
         "{stderr}"
     );
 }
@@ -161,5 +161,29 @@ fn native_exception_rules_hold_for_plain_values_and_unregistered_names() {
     assert!(
         stderr.contains("exceção não capturada: #error {:cause fatal, :via [{:type java.lang.IllegalStateException"),
         "{stderr}"
+    );
+}
+
+#[test]
+fn statics_and_atomic_long_follow_native_ranges_and_forms() {
+    let source = "(ns app (:import java.util.concurrent.atomic.AtomicLong))\n\
+                  (defn -main []\n  \
+                  (let [a (AtomicLong. 2)] (.incrementAndGet a) (println a (str a)))\n  \
+                  (println (System/getProperty \"user.dir\"))\n  \
+                  (println (try (Long/parseLong \"4611686018427387904\")\n                \
+                  (catch NumberFormatException e (.getMessage e))))\n  \
+                  (println (try (.get \"s\") (catch Exception e (:member (ex-data e))))\n           \
+                  (try (Math/floorDiv 1.5 2) (catch Exception e (:member (ex-data e))))\n           \
+                  (System/console)))\n(-main)\n";
+    let (ok, stdout, stderr) = run("statics", source);
+    assert!(ok, "{stderr}");
+    let cwd = std::env::current_dir().unwrap();
+    assert_eq!(
+        stdout,
+        format!(
+            "#object[java.util.concurrent.atomic.AtomicLong \"3\"] 3\n{}\n\
+             For input string: \"4611686018427387904\"\nget floorDiv nil\n",
+            cwd.display()
+        )
     );
 }

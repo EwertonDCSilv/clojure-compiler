@@ -27,8 +27,25 @@ fn use_refers_everything_unless_only_lists_names() {
 #[test]
 fn other_forms_and_clauses_refer_nothing() {
     assert_eq!(refers_of("(defn f [] 1)"), NamespaceRefers::default());
-    assert_eq!(
-        refers_of("(ns a (:import (java.io File)) (:refer-clojure :exclude [map]))"),
-        NamespaceRefers::default()
+    let imports_only = refers_of("(ns a (:import (java.io File)) (:refer-clojure :exclude [map]))");
+    assert!(imports_only.names.is_empty() && imports_only.all.is_empty());
+}
+
+#[test]
+fn import_specs_map_short_class_names_to_full_names() {
+    let refers = refers_of(
+        "(ns a (:import java.util.concurrent.atomic.AtomicLong (clojure.lang ExceptionInfo Named) \
+         [java.io File]) (:require [b :refer [x]]))",
     );
+    let full = |short: &str| refers.imports.get(short).map(String::as_str);
+    assert_eq!(
+        full("AtomicLong"),
+        Some("java.util.concurrent.atomic.AtomicLong")
+    );
+    assert_eq!(full("ExceptionInfo"), Some("clojure.lang.ExceptionInfo"));
+    assert_eq!(full("Named"), Some("clojure.lang.Named"));
+    assert_eq!(full("File"), Some("java.io.File"));
+    assert_eq!(refers.imports.len(), 4);
+    assert_eq!(refers.names.get("x").map(String::as_str), Some("b"));
+    assert!(refers_of("(ns a (:import))").imports.is_empty());
 }

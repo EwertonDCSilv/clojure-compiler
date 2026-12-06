@@ -15,7 +15,7 @@ fn lowered(source: &str) -> Result<String, String> {
         panic!("no operator");
     };
     let operator = classify(op.ns.as_deref(), &op.name).expect("interop");
-    lower(operator, &items[1..], forms[0].span)
+    lower(operator, &items[1..], forms[0].span, &find_class)
         .map(|form| form.node.to_string())
         .map_err(|d| format!("{} {}", d.code, d.message))
 }
@@ -93,8 +93,8 @@ fn unregistered_classes_and_members_are_build_errors() {
         Err("E0140 classe do host não suportada: Foo".into())
     );
     assert_eq!(
-        lowered("(Math/floorDiv 7 2)"),
-        Err("E0140 classe do host não suportada: Math".into())
+        lowered("(Character/isDigit c)"),
+        Err("E0140 classe do host não suportada: Character".into())
     );
     assert_eq!(
         lowered("(String/valueOf 1)"),
@@ -143,5 +143,30 @@ fn throwable_constructors_pass_the_quoted_class_to_their_family() {
     assert_eq!(
         lowered("(ArithmeticException. m c)"),
         Err("E0141 membro do host não suportado: ArithmeticException. com 2 argumento(s)".into())
+    );
+}
+
+#[test]
+fn statics_and_imported_classes_lower_to_core_functions() {
+    assert_eq!(
+        lowered("(Math/floorDiv x 2)"),
+        Ok("(clojure.core/__cljn-host-Math-floorDiv-2 x 2)".into())
+    );
+    assert_eq!(
+        lowered("(System/getProperty \"k\" d)"),
+        Ok("(clojure.core/__cljn-host-System-getProperty-2 \"k\" d)".into())
+    );
+    assert_eq!(
+        lowered("(java.util.concurrent.atomic.AtomicLong. 5)"),
+        Ok("(clojure.core/__cljn-host-new-AtomicLong-1 5)".into())
+    );
+    assert_eq!(
+        lowered("(AtomicLong.)"),
+        Err("E0140 classe do host não suportada: AtomicLong".into()),
+        "AtomicLong is outside java.lang and needs :import"
+    );
+    assert_eq!(
+        lowered("(Math/floorMod x 2)"),
+        Err("E0141 membro do host não suportado: Math/floorMod com 2 argumento(s)".into())
     );
 }

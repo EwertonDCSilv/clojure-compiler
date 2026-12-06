@@ -49,7 +49,7 @@ mais a **política** aplicada (ver seção seguinte).
 | Classes Java (`java.util.Date`, etc.) | disponíveis | só o registro fechado da ADR-0021 (`java.lang.String`, #323; `java.lang.StringBuilder`, #324) | outras: **erro de compilação** E0140 |
 | Reflexão Java | disponível | inexistente | erro de compilação |
 | Type hints Java (`^long`, `^String`, `^Foo`) | afetam boxing/reflexão | ignorados/erro se referem classe Java | warning (hint numérico) / erro (classe) |
-| Java interop `.m` `Foo/bar` `(new ...)` | suportado | formas `.m`, `.`, `..`, `new`, `Class.`, `Class/m` para membros registrados (ADR-0021) | membro ou classe fora do registro: E0141/E0140; receptor sem o membro: `ex-info` `:unsupported-host-call` |
+| Java interop `.m` `Foo/bar` `(new ...)` | suportado | formas `.m`, `.`, `..`, `new`, `Class.`, `Class/m` para membros registrados (ADR-0021); nomes curtos fora de `java.lang` via `:import` (#326) | membro ou classe fora do registro: E0141/E0140; receptor sem o membro: `ex-info` `:unsupported-host-call` |
 | `proxy` | cria classe anônima | não suportado | erro de compilação |
 | `gen-class` | gera `.class` | não suportado | erro de compilação |
 | `deftype` c/ interfaces Java | suportado | só protocols nativos | erro se lista interface Java |

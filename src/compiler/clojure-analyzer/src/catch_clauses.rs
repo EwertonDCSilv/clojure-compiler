@@ -16,7 +16,8 @@
 //! `Exception` (the set then also holds `nil`) and the catch-all clauses, as
 //! their JVM counterparts, exceptions of other classes, would.
 
-use crate::host_classes::{find_class, subclasses_of};
+use crate::host_classes::subclasses_of;
+use crate::interop::ClassResolver;
 use crate::primitives::unsupported as malformed;
 use clojure_diagnostics::Diagnostic;
 use clojure_span::{Span, Spanned};
@@ -143,8 +144,8 @@ pub(crate) fn split_try(args: &[SForm], span: Span) -> Result<TryParts, Diagnost
 /// catch everything; other registered classes catch their own instances and
 /// those of their registered subclasses, and `Exception` also catches values
 /// thrown directly, which have no host class.
-pub(crate) fn catch_match(class: &str) -> CatchMatch {
-    match find_class(class) {
+pub(crate) fn catch_match(class: &str, resolve: ClassResolver<'_>) -> CatchMatch {
+    match resolve(class) {
         None => CatchMatch::All,
         Some(c) if c.name == "java.lang.Throwable" => CatchMatch::All,
         Some(c) => CatchMatch::Classes {
@@ -157,7 +158,7 @@ pub(crate) fn catch_match(class: &str) -> CatchMatch {
 /// Builds the dispatch over `catches` for the thrown value in [`CAUGHT`]: each
 /// clause binds the value and runs its body when its class matches, otherwise
 /// the next clause is tried; after the last, the value is rethrown.
-fn dispatch(catches: &[CatchClause], span: Span) -> SForm {
+fn dispatch(catches: &[CatchClause], span: Span, resolve: ClassResolver<'_>) -> SForm {
     let form = |f: Form| Spanned::new(f, span);
     let symbol = |n: &str| form(Form::sym(n));
     let core = |n: &str| form(Form::Symbol(Name::qualified("clojure.core", n)));
@@ -169,7 +170,7 @@ fn dispatch(catches: &[CatchClause], span: Span) -> SForm {
             form(Form::Vector(vec![symbol(&clause.binding), symbol(CAUGHT)])),
         ];
         bound.extend(clause.body.iter().cloned());
-        let (classes, plain_values) = match catch_match(&clause.class) {
+        let (classes, plain_values) = match catch_match(&clause.class, resolve) {
             CatchMatch::All => {
                 chain = list(bound);
                 continue;
@@ -196,13 +197,18 @@ fn dispatch(catches: &[CatchClause], span: Span) -> SForm {
 
 /// The single handler for `catches` as `(parameter, body)`, or `None` without
 /// clauses. One catch-all clause keeps its own binding and body unchanged.
-pub(crate) fn catch_handler(catches: &[CatchClause], span: Span) -> Option<(String, Vec<SForm>)> {
+/// `resolve` maps class names as written to registered classes (`:import`).
+pub(crate) fn catch_handler(
+    catches: &[CatchClause],
+    span: Span,
+    resolve: ClassResolver<'_>,
+) -> Option<(String, Vec<SForm>)> {
     match catches {
         [] => None,
-        [only] if catch_match(&only.class) == CatchMatch::All => {
+        [only] if catch_match(&only.class, resolve) == CatchMatch::All => {
             Some((only.binding.clone(), only.body.clone()))
         }
-        _ => Some((CAUGHT.to_string(), vec![dispatch(catches, span)])),
+        _ => Some((CAUGHT.to_string(), vec![dispatch(catches, span, resolve)])),
     }
 }
 
