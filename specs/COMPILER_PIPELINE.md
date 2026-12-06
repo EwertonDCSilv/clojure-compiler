@@ -31,8 +31,10 @@ byte spans into a [`SourceMap`](../src/compiler/clojure-span/src/lib.rs).
   gensyms, metadata and symbolic namespace/Var/class resolution (#11). See the
   [expansion contract](SYNTAX_QUOTE_SPEC.md) for native execution limits.
 - Regex literals retain typed opaque patterns, raw escapes and exact EOF spans (#13).
-  Bootstrap evaluation preserves pattern identity; native compilation rejects regex
-  execution. [Pattern validation and matching remain planned](REGEX_READER_SPEC.md).
+  Bootstrap evaluation preserves pattern identity. Native analysis validates each
+  literal against the [ADR-0022 dialect](adr/0022-native-regex-engine.md) (E0150,
+  E0151) and lowers it to a per-site Pattern compiled by the C runtime (#371); see
+  the [regex contract](REGEX_READER_SPEC.md).
 - **Planned:** remaining cataloged reader gaps.
 - Invalid delimiters, escapes, and tokens produce deterministic diagnostics.
 

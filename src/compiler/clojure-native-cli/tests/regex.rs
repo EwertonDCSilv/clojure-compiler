@@ -1,9 +1,60 @@
-//! CLI regex reading, bootstrap data and explicit native execution boundary.
+//! CLI regex reading, bootstrap data, and native compilation of regex literals:
+//! a literal in the ADR-0022 dialect builds into a Pattern, and one outside it
+//! or invalid is a build error at the literal (E0150, E0151).
 
-use std::process::Command;
+use std::process::{Command, Output};
+
+/// Builds `source` from an isolated file; returns the build output and the
+/// path of the source.
+fn build(name: &str, source: &str) -> (Output, std::path::PathBuf) {
+    let dir = std::env::temp_dir().join(format!("cljn-regex-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("main.clj");
+    std::fs::write(&path, source).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_clojure-native"))
+        .arg("build")
+        .arg(&path)
+        .arg("-o")
+        .arg(dir.join("app"))
+        .output()
+        .unwrap();
+    (output, path)
+}
 
 #[test]
-fn regex_can_be_read_and_evaluated_but_is_not_compiled_as_a_string() {
+fn a_literal_outside_the_dialect_is_e0150_at_the_literal() {
+    let (output, path) = build(
+        "dialect",
+        "(ns app.main)\n(println (re-find #\"(?=a)\" \"a\"))\n",
+    );
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("E0150"), "{stderr}");
+    assert!(
+        stderr.contains("construção regex fora do dialeto suportado: lookaround, grupo nomeado ou atômico perto do índice 2"),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains(&format!("{}:2:19", path.display())),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn an_invalid_literal_is_e0151() {
+    let (output, _) = build("invalid", "(ns app.main)\n(def p #\"a{3,2}\")\n");
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("E0151"), "{stderr}");
+    assert!(
+        stderr.contains("padrão regex inválido: intervalo de repetição inválido perto do índice 6"),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn regex_can_be_read_evaluated_and_compiled() {
     let path = std::env::temp_dir().join(format!("cljn-regex-{}.clj", std::process::id()));
     std::fs::write(&path, r##"#"\d+""##).unwrap();
     let compiler = env!("CARGO_BIN_EXE_clojure-native");
@@ -41,12 +92,11 @@ fn regex_can_be_read_and_evaluated_but_is_not_compiled_as_a_string() {
         .arg(path.with_extension("bin"))
         .output()
         .unwrap();
-    assert_eq!(build.status.code(), Some(1));
-    let error = String::from_utf8(build.stderr).unwrap();
     assert!(
-        error.contains("E0100") && error.contains("regex"),
-        "{error}"
+        build.status.success(),
+        "{}",
+        String::from_utf8_lossy(&build.stderr)
     );
-    assert!(!path.with_extension("bin").exists());
+    std::fs::remove_file(path.with_extension("bin")).unwrap();
     std::fs::remove_file(path).unwrap();
 }

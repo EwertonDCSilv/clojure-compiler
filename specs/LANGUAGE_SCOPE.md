@@ -43,7 +43,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | Tagged literals `#inst` `#uuid` | | ✅ | | infra de data readers pós-MVP |
 | Tagged literals custom `#foo/bar` | | ✅ | | |
 | Anon fn `#(...)` `%` `%1` `%&` | ✅ | | | desugar p/ `fn` |
-| Regex `#"..."` | | ✅ | | Lexical reader support delivered in #13; native matching and closed-pattern validation remain planned ([contract](REGEX_READER_SPEC.md)) |
+| Regex `#"..."` | ✅ | | | Reader support in #13; native literals compile to `java.util.regex.Pattern` values in the [ADR-0022](adr/0022-native-regex-engine.md) dialect (#371), validated at build time (outside the dialect E0150, invalid E0151); quoted regex literals remain E0100 ([contract](REGEX_READER_SPEC.md)) |
 | Discard `#_` | ✅ | | | |
 | Namespaced map `#:ns{...}` | | ✅ | | |
 | Deref `@` | ✅ | | | desugar p/ `(deref x)` |
@@ -214,7 +214,7 @@ MVP:
 
 ## Resumo do que **não** está no MVP (para evitar ambiguidade)
 
-Interop Java fora do registro da ADR-0021, `proxy`, `gen-class`, regex, ratios/bignum,
+Interop Java fora do registro da ADR-0021, `proxy`, `gen-class`, regex fora do dialeto da ADR-0022, ratios/bignum,
 reader conditionals multi-plataforma, tagged literals, multimethods,
 transients, chunked seqs, STM/agents/core.async, `future`/`promise`,
 `eval`/REPL/hot-reload, `monitor-*`/`locking`.

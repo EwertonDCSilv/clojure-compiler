@@ -50,6 +50,7 @@ O arquivo de bootstrap define 30 funções:
 | Predicados/HOF | `every?`, `some`, `comp`, `identity` |
 | Exceptions | `ex-info`, `ex-data`, `ex-message` |
 | Runtime reader | `read` |
+| Regex (ADR-0022, #371) | `re-matches`, `re-find` (pattern and string; no Matcher arity); `#"…"` literals as `java.util.regex.Pattern` values in a closed dialect, checked at build time (E0150/E0151); `re-pattern`, `re-seq` and the regex functions of `clojure.string` are **Planned** in #372 |
 
 Active function-level conformance cases define supported arities, normal behavior,
 boundaries and errors; they do not imply complete JVM API parity.

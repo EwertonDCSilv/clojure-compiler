@@ -1,8 +1,11 @@
 # Opaque regex reader literals
 
 Tracking: [#13](https://github.com/EwertonDCSilv/clojure-compiler/issues/13),
+[#371](https://github.com/EwertonDCSilv/clojure-compiler/issues/371),
 [Pedestal roadmap](ROADMAP_PEDESTAL.md).
-Implementation: [regex.rs](../src/compiler/clojure-reader/src/regex.rs).
+Implementation: [regex.rs](../src/compiler/clojure-reader/src/regex.rs) (reader),
+[regex_dialect.rs](../src/compiler/clojure-analyzer/src/regex_dialect.rs) (build-time
+validation and lowering), `runtime/99_regex_{syntax,parse,program,match}.c` (engine).
 
 ## Delivered contract
 
@@ -28,25 +31,45 @@ quote and collections. Shared source-literal identity survives clones and repeat
 evaluation; separately read patterns are distinct. This matches JVM pattern identity
 without introducing a compiled engine. `pr-str`, `print-str` and printing retain
 regex delimiters; explicit `str` returns the raw pattern text. Regex values are neither
-strings nor callable functions. Native analysis rejects evaluated regex literals with
-E0100; no pattern may silently compile as a string.
+strings nor callable functions.
 
-## Engine decision and JVM difference
+## Native compilation (#371)
 
-No regex dependency, matcher, native ABI, GC tag or foreign resource is introduced
-yet. [ADR-0022](adr/0022-native-regex-engine.md) (accepted 2026-12-06) selects the
-engine: a closed Java `Pattern` subset compiled by the C runtime to a priority NFA,
-with build-time E0150/E0151 for literals. **Planned:** the matcher and literal
-compilation in #371 and the core/string regex APIs in #372.
+[ADR-0022](adr/0022-native-regex-engine.md) defines the engine: a closed
+`java.util.regex.Pattern` dialect compiled by the C runtime to a priority NFA
+(Pike VM), with no regex dependency or foreign resource.
+
+- **Validation.** The analyzer's recognizer walks the runtime parser's grammar
+  over each evaluated literal and reports, at the literal's span, **E0150** for a
+  construct outside the dialect and **E0151** for an invalid pattern or one above
+  the ADR-0022 §8 limits. Both sides run the shared table
+  `tests/regex/dialect_table.inc` and produce the same Portuguese message, whose
+  index counts UTF-16 units.
+- **Lowering.** A valid literal becomes
+  `(clojure.core/__cljn-regex-literal "<source-id>:<offset>" "pattern")`. The core
+  compiles it on first evaluation and returns the same Pattern afterwards, so each
+  literal site is `identical?` to itself, while two literals are different
+  objects, as on the JVM.
+- **Values.** A Pattern is an ADR-0021 host object of class
+  `java.util.regex.Pattern` whose slots hold the source string and the compiled
+  program (a byte buffer). `str` returns the source; `pr` and `print` write
+  `#"source"`; equality is identity; `instance?` works.
+- **Matching.** `re-matches` and `re-find` (pattern and string) return nil, the
+  match, or the vector of the match and each group (nil when unset), with Java's
+  leftmost-first, code-point, line-terminator and zero-length-iteration results.
+  `re-pattern`, `re-seq`, the `clojure.string` regex functions and `Pattern`
+  members are **Planned** in #372.
+- Quoted regex literals (`'#"x"`) remain E0100 in native code.
 
 The JVM reader calls `Pattern.compile` while reading. This native structural reader
 retains closed patterns without semantic validation, including invalid patterns such
-as `#"["`, `#"("` and `#"\q"`. This is an explicit phase difference, not a claim that
-these patterns match or execute. Malformed literal framing fails now; native build
-rejects even well-framed valid patterns until execution support exists.
+as `#"["`, `#"("` and `#"\q"`; native analysis rejects them when they are evaluated.
+This is an explicit phase difference: a malformed pattern in a form that is never
+analyzed (for example inside a discarded or unevaluated macro argument) is accepted.
 
-The `regex-validation-deferred` conformance case records the build rejection as
-`expected-diff`. The general JVM oracle supports successful reader/build-run targets,
+The `regex-validation-deferred` conformance case records the E0151 build rejection
+as `expected-diff`; `regex-native-execution` pins E0150 for a lookbehind, which is
+valid on the JVM but outside the dialect. The general JVM oracle supports successful reader/build-run targets,
 so the dedicated manual oracle checks the three JVM read-time rejections and the
 phase difference. The frozen boundary scenario therefore does not claim strict parity.
 The separate native runtime `read-string` and data-reader contracts are unchanged.
@@ -57,6 +80,8 @@ The separate native runtime `read-string` and data-reader contracts are unchange
 cargo test -p clojure-reader --test regex
 cargo test -p clojure-interp --test regex
 cargo test -p clojure-native-cli --test regex
+cargo test -p clojure-analyzer regex_dialect
+cargo test -p clojure-codegen --test runtime_c runtime_regex_engine_suite
 make compatibility
 make pedestal-upstream-audit
 ```
@@ -64,8 +89,13 @@ make pedestal-upstream-audit
 Four reader tests, two bootstrap tests and the CLI boundary test failed with E0012
 before implementation. Five reader integration tests now cover the pinned patterns,
 raw escapes/newlines, full EOF spans, syntax quote/placeholders and deferred validation.
-Bootstrap tests cover category, identity and explicit string conversion; CLI checks
-read/eval success and E0100 native rejection.
+Bootstrap tests cover category, identity and explicit string conversion. For #371,
+the CLI checks read/eval/build success and the E0150/E0151 diagnostics; the analyzer
+and the C harness `runtime_regex.c` run the shared dialect table; the C harness also
+checks 57 match results recorded from Clojure 1.12.5 and runs every prefix of every
+table pattern under the sanitizers; and the `regex-literals` conformance case
+compares 20 lines of `re-matches`/`re-find`, identity and printing output with the
+JVM.
 
 The manual oracle uses cached Clojure 1.12.5 JARs and downloads nothing:
 
@@ -85,5 +115,5 @@ Algorithm references: *Engineering a Compiler*, second edition, §2.2 (Recognizi
 Words), for the character/state scanner, and the pinned
 [LispReader RegexReader](https://github.com/clojure/clojure/blob/clojure-1.12.5/src/jvm/clojure/lang/LispReader.java)
 and [Pattern printer](https://github.com/clojure/clojure/blob/clojure-1.12.5/src/clj/clojure/core_print.clj)
-for lexical escaping, framing and readable output. Pattern-engine semantics remain a
-separate contract.
+for lexical escaping, framing and readable output. Pattern-engine semantics are in
+[ADR-0022](adr/0022-native-regex-engine.md).

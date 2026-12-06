@@ -144,6 +144,23 @@ fn runtime_http_parser_serializer_fuzz_suite() {
 }
 
 #[test]
+fn runtime_regex_engine_suite() {
+    // ADR-0022: the dialect table shared with the analyzer, JVM-recorded match
+    // results, and every prefix of every pattern under ASan/UBSan.
+    let source = manifest_dir().join("tests/c/runtime_regex.c");
+    let binary = compile("regex", &[&source]);
+
+    assert_success(
+        &run(&binary.executable, &[], &[]),
+        "runtime C regex tests: ok\n",
+    );
+    assert_success(
+        &run(&binary.executable, &[], &[("CLJN_GC_STRESS", "1")]),
+        "runtime C regex tests: ok\n",
+    );
+}
+
+#[test]
 fn runtime_public_abi_integration_suite() {
     let root = manifest_dir();
     let runtime = root.join("runtime.c");

@@ -28,7 +28,9 @@ and require no JVM or Java bytecode at runtime.
   (`defmacro`, in the same or a required namespace) run these templates at build
   time; `quote` and runtime templates compile natively.
 - [Regex literals](../specs/REGEX_READER_SPEC.md) preserve raw pattern text in typed
-  source/bootstrap values. Native matching and closed-pattern validation remain planned.
+  source/bootstrap values and compile natively to Patterns in a closed
+  `java.util.regex` dialect, validated at build time; `re-matches` and `re-find`
+  match them (#371).
 - Functions, closures, higher-order calls, fixed/multiple/variadic arities, `apply`,
   `if`, `do`, `let`, `loop/recur`, `case`, `cond`, `for`, `doseq`, threading and
   conditional macros, sequential and associative destructuring, and self-referring
@@ -102,7 +104,7 @@ compiler `73f6dd4` and `make benchmark-page-refresh` (ten rounds and 980 compari
 
 ## Planned compatibility
 
-Bignums, ratios, BigDecimal, regex matching, lazy/infinite sequences, threads and
+Bignums, ratios, BigDecimal, the remaining regex API (#372), lazy/infinite sequences, threads and
 `core.async`, runtime `eval`/`require`, metadata, dynamic dependency loading, Java
 interop (being delivered through [ADR-0021](../specs/adr/0021-native-host-class-registry.md)),
 full Pedestal (4 of 44 pinned sources compile), typed exception hierarchies and

@@ -216,7 +216,8 @@ static void write_object_form(SB *b, const HostObject *x, int for_str) {
 
 /* Render host object `x` (#325) for str (`for_str`) or print. A Var (#366)
  * prints as #'ns/name; a PersistentQueue (#363) as its class, as the JVM's
- * toString does without the hash. */
+ * toString does without the hash; a Pattern (ADR-0022) as #"source", or its
+ * source for str. */
 static void write_host_object(SB *b, const HostObject *x, int for_str) {
     if (print_class_is(x->cls, "clojure.lang.Var")) {
         sb_str(b, "#'"); /* a Var (#366) prints #'ns/name for str and print */
@@ -226,6 +227,13 @@ static void write_host_object(SB *b, const HostObject *x, int for_str) {
     if (print_class_is(x->cls, "clojure.lang.PersistentQueue")) {
         sb_str(b, for_str ? "clojure.lang.PersistentQueue"
                           : "#object[clojure.lang.PersistentQueue \"clojure.lang.PersistentQueue\"]");
+        return;
+    }
+    if (print_class_is(x->cls, "java.util.regex.Pattern")) {
+        /* ADR-0022: str gives the source; pr and print the #"source" literal. */
+        sb_str(b, for_str ? "" : "#\"");
+        write_val(b, x->slots[0], 1);
+        sb_str(b, for_str ? "" : "\"");
         return;
     }
     if (print_class_is(x->cls, "java.lang.StackTraceElement")) {

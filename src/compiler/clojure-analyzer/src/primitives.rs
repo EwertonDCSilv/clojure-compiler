@@ -167,6 +167,9 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "__cljn-host-object-class" => Prim::HostObject(HostObjectOp::Class),
         "__cljn-host-object-slot" => Prim::HostObject(HostObjectOp::Slot),
         "__cljn-host-object-set!" => Prim::HostObject(HostObjectOp::Set),
+        "__cljn-regex-compile" => Prim::Regex(RegexOp::Compile),
+        "__cljn-regex-find" => Prim::Regex(RegexOp::Find),
+        "__cljn-regex-matches" => Prim::Regex(RegexOp::Matches),
         "symbol" => Prim::Symbol,
         "name" => Prim::Name,
         "namespace" => Prim::Namespace,
@@ -312,6 +315,7 @@ pub(crate) fn prim_value_arity(prim: Prim) -> Option<usize> {
         Prim::Ref(op) => op.arity(),
         Prim::Builder(op) => op.arity(),
         Prim::HostObject(op) => op.arity(),
+        Prim::Regex(op) => op.arity(),
         Prim::Str
         | Prim::List
         | Prim::Vector
@@ -394,6 +398,7 @@ pub(crate) fn check_prim_arity(prim: Prim, n: usize, span: Span) -> Result<(), D
         Prim::Ref(op) => n == op.arity(),
         Prim::Builder(op) => n == op.arity(),
         Prim::HostObject(op) => n == op.arity(),
+        Prim::Regex(op) => n == op.arity(),
         Prim::PathJoin => n == 2,
         Prim::FileName | Prim::Parent => n == 1,
         Prim::Bytes | Prim::BytesToString | Prim::SlurpBytes | Prim::ReadString => n == 1,

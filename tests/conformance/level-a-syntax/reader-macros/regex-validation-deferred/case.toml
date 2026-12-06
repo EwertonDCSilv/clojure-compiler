@@ -7,5 +7,5 @@ target = "build-error"
 oracle = "expected-diff"
 timeout_ms = 10000
 gc_stress = false
-reason = "JVM validates closed patterns while reading; native structural reading defers validation and analysis rejects execution. The dedicated manual oracle checks the phase difference."
+reason = "JVM validates closed patterns while reading; native structural reading defers validation to analysis, which rejects the invalid literal with E0151 (ADR-0022). The dedicated manual oracle checks the phase difference."
 tracking = "specs/REGEX_READER_SPEC.md"

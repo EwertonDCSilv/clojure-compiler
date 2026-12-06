@@ -104,6 +104,7 @@ fn subclasses_follow_the_registered_superclass_chain() {
             "java.lang.ArithmeticException",
             "clojure.lang.ExceptionInfo",
             "java.lang.NumberFormatException",
+            "java.util.regex.PatternSyntaxException",
         ]
     );
     assert_eq!(

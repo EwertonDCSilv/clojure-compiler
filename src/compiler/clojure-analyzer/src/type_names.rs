@@ -59,8 +59,9 @@ pub(crate) fn dispatch_code(typename: &str) -> Option<i64> {
 /// Registered classes whose instances are always host objects of exactly that
 /// class (no registered subclass), so their class name symbol is a sound
 /// `extend-type` dispatch key.
-const HOST_OBJECT_CLASSES: [&str; 8] = [
+const HOST_OBJECT_CLASSES: [&str; 9] = [
     "clojure.lang.Var",
+    "java.util.regex.Pattern",
     "clojure.core.async.impl.channels.ManyToManyChannel",
     "org.slf4j.Logger",
     "org.slf4j.spi.MDCAdapter",
