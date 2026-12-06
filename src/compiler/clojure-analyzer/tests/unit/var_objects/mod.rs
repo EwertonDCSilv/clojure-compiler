@@ -26,11 +26,28 @@ fn var_rejected(source: &str) -> bool {
 
 #[test]
 fn var_form_interns_by_qualified_name_with_a_qualified_getter() {
-    let form = var_form(Name::qualified("a.b", "x"), Span::point(0, 0));
+    let span = Span::point(0, 0);
+    let name = Name::qualified("a.b", "x");
+    let form = var_form(name.clone(), setter_form(&name, span), span);
     assert_eq!(
         form.node.to_string(),
-        "(clojure.core/__cljn-var (quote a.b/x) (fn* [] a.b/x))"
+        "(clojure.core/__cljn-var (quote a.b/x) (fn* [] a.b/x) \
+         (fn* [__cljn_var_value] (__cljn-set-global! a.b/x __cljn_var_value)))"
     );
+    let function = var_form(name, Spanned::new(Form::Nil, span), span);
+    assert!(function.node.to_string().ends_with("(fn* [] a.b/x) nil)"));
+}
+
+#[test]
+fn with_bindings_expands_to_with_bindings_star_with_a_thunk() {
+    let args = clojure_reader::read_all(0, "m (f) (g)").expect("reader");
+    let span = Span::point(0, 0);
+    assert_eq!(
+        expand("with-bindings", &args, span).map(|f| f.node.to_string()),
+        Some("(clojure.core/with-bindings* m (fn* [] (f) (g)))".into())
+    );
+    assert_eq!(expand("with-bindings", &[], span), None);
+    assert_eq!(expand("binding", &args, span), None);
 }
 
 #[test]
