@@ -43,6 +43,7 @@ mod primitives;
 mod protocol_interop;
 mod queries;
 mod quote;
+mod record_fields;
 mod records;
 mod refers;
 mod reflection;
@@ -54,7 +55,7 @@ mod var_objects;
 
 pub use ast::{
     Ast, BuilderOp, Callee, Dispatch, FnMethod, Function, HostObjectOp, MethodOptimization, Prim,
-    Program, QueryOp, RefOp, RegexOp, StringOp,
+    PrintOp, Program, QueryOp, RefOp, RegexOp, StringOp,
 };
 pub use top_level::analyze;
 

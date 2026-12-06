@@ -74,7 +74,7 @@ Value cljn_multi_call(Value mid, Value argc, Value argv_) {
     gc_sp--;
     if (obj_type(impl) != T_FN) {
         fputs("erro: sem método de multimethod para o valor de dispatch: ", stderr);
-        SB b; sb_init(&b); write_val(&b, dv, 0); fwrite(b.p, 1, b.len, stderr); free(b.p);
+        SB b; sb_init(&b); write_native(&b, dv, 0); fwrite(b.p, 1, b.len, stderr); free(b.p);
         fputc('\n', stderr);
         exit(1);
     }

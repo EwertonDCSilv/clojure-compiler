@@ -1,0 +1,8 @@
+#Interceptor{:name :c.print-method/auth}
+#Interceptor{:name :c.print-method/auth} #Interceptor{}
+[#Interceptor{:name :c.print-method/auth} {:k #Interceptor{}}]
+#Interceptor{:name :c.print-method/auth} (#Interceptor{})
+#{#Interceptor{:name :c.print-method/auth}}
+[#Interceptor{:name :c.print-method/auth}] {:a #Interceptor{}}
+#Interceptor{:name :c.print-method/auth}
+2051

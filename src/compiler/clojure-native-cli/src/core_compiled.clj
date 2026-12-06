@@ -1581,6 +1581,60 @@
      (pr x)
      (reduce (fn [_ y] (print " ") (pr y)) nil more))))
 
+;; print-method (#391): the native printer calls the installed hook for each
+;; record and host object it formats (also inside collections) and uses the text
+;; the value's method wrote to a string Writer. The :default method writes the
+;; native form of the value itself, so each value is formatted once.
+
+(declare __cljn-print-native __cljn-print-hook! string-writer writer->string
+         writer? write-to)
+
+(defmulti print-method
+  "Writes the printed form of `x` to the java.io.Writer `writer`; returns nil.
+
+  Dispatches on `(class x)`, so a record dispatches on its record name. pr, prn,
+  print, println, pr-str and str call it eagerly for every record and host object
+  they print, including those inside collections; the :default method writes the
+  native form. Unlike the JVM, other values (numbers, strings, collections) never
+  call it, and `*print-readably*`, `print-dup` and `:type` metadata dispatch are
+  not supported."
+  (fn [x _writer] (class x)))
+
+(defmethod print-method :default [x writer]
+  (__cljn-print-native writer x))
+
+(defn- print-with-method
+  "Returns the text `(print-method x w)` writes to a fresh string Writer."
+  [x]
+  (let [w (string-writer)]
+    (print-method x w)
+    (writer->string w)))
+
+(__cljn-print-hook! print-with-method)
+
+(defn __cljn-record-field
+  "`(.field r)` for a field `k` (a keyword) declared by some record of the
+  program: the value of that field of record `r`. A value that is not a record
+  with that field throws `ex-info` with `{:kind :unsupported-host-call}`, where
+  the JVM throws IllegalArgumentException."
+  [r k]
+  (if (and (record? r) (contains? r k))
+    (get r k)
+    (host-unsupported (name k) r)))
+
+(defn __cljn-host-write-1
+  "`(.write writer x)` on a java.io.Writer: writes string `x`, or the character
+  `x` given as a character or an integer code; returns nil. Another receiver or
+  argument throws `ex-info` with `{:kind :unsupported-host-call}`, where the JVM
+  throws IllegalArgumentException."
+  [w x]
+  (cond
+    (not (writer? w)) (host-unsupported "write" w)
+    (string? x) (write-to w x)
+    (char? x) (write-to w (str x))
+    (integer? x) (write-to w (str (char x)))
+    :else (host-unsupported "write" x)))
+
 (defn boolean
   "Returns true when `x` is truthy and false for nil and false."
   [x]

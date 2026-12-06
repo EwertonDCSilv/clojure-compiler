@@ -114,6 +114,10 @@ tags.
 
 ### Fixed
 
+- `defmulti` with a docstring or attribute map (#391): `(defmulti name "doc"
+  {:attr 1} dispatch-fn)` used the docstring as the dispatch function; both
+  are now skipped as on the JVM.
+
 - User macros used as steps of `->`, `->>`, `some->`, `some->>`, `cond->` and
   `cond->>` receive the threaded argument (#379): the user-macro stage threads
   these core forms first, as the JVM expands the outer form first, so
@@ -197,6 +201,15 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- `print-method` (#391): a compiled-core multimethod on `class` that `pr`,
+  `prn`, `print`, `println`, `pr-str` and `str` call for every record and host
+  object they print, also inside collections, so a user `defmethod` such as
+  Pedestal's `#Interceptor{:name ...}` replaces the native form; `:default`
+  writes the native form. Methods write with `.write` on the `java.io.Writer`
+  (newly registered), and `(.field r)` reads a field declared by a program
+  record. With #392 and #393, `io.pedestal.interceptor` and
+  `io.pedestal.interceptor.chain` build: 20 of 44 corpus sources (was 16).
 
 - Protocol methods through their interface (#393): `(.method ^ns.Protocol x
   args)`, whose hint names a program protocol that declares the method, calls

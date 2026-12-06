@@ -251,7 +251,57 @@ static void write_host_object(SB *b, const HostObject *x, int for_str) {
     }
     write_throwable(b, x);
 }
+/*
+ * User print-method support (#391).
+ *
+ * The compiled core installs one hook function. The printer calls it with each
+ * record or host object it meets, and the string the hook returns (what the
+ * value's print-method wrote to a string Writer) replaces the native form. The
+ * core's :default print-method calls cljn_print_native, which writes the native
+ * form of that value without the hook, so each value is formatted once and its
+ * elements still reach user methods. Error paths that print a value
+ * (uncaught exceptions, missing multimethod methods) use write_native directly.
+ * GC: the hook is a permanent root once installed. The printed value must be
+ * rooted by the caller; the collector does not move objects, so the elements
+ * being traversed stay valid while the hook allocates.
+ * An exception thrown by a print-method leaves the printer through longjmp and
+ * leaks its malloc'd text buffer; GC roots are restored by the handler.
+ */
+static Value print_hook = 0;
+/* INVARIANT: the formatting style (1 for str, 0 for print) of the value whose
+ * hook call started last; cljn_print_native consumes it and resets it to 0, so
+ * a direct (print-method x w) call uses the print style. */
+static int print_hook_for_str = 0;
+static Value call_fn1(Value f, Value a); /* fwd: 100_exceptions.c */
+static void write_native(SB *b, Value v, int for_str);
+
+static void gc_mark_print_hook(void) {
+    if (print_hook) gc_mark(print_hook);
+}
+
+/* Whether `v` is formatted by the hook: a record or host object, once installed. */
+static int print_hooked(Value v) {
+    if (print_hook == 0 || !IS_PTR(v) || v == 0) return 0;
+    int t = obj_type(v);
+    return t == T_RECORD || t == T_HOST;
+}
+
+/* Append the hook's text for `v`; a non-string result is a runtime error. */
+static void write_hooked(SB *b, Value v, int for_str) {
+    print_hook_for_str = for_str;
+    Value text = call_fn1(print_hook, v);
+    if (obj_type(text) != T_STR) die("print-method: o gancho de impressão não devolveu string");
+    Str *s = (Str *)text;
+    sb_write(b, s->data, s->len);
+}
+
 static void write_val(SB *b, Value v, int for_str) {
+    if (print_hooked(v)) { write_hooked(b, v, for_str); return; }
+    write_native(b, v, for_str);
+}
+
+/* Native formatting of `v`; nested values go through write_val (and the hook). */
+static void write_native(SB *b, Value v, int for_str) {
     if (IS_FIX(v)) { char t[32]; int n=snprintf(t,sizeof t,"%ld",(long)FIX(v)); sb_write(b,t,(size_t)n); return; }
     /* Characters emit their UTF-8 bytes; this runtime has no separate pr form. */
     if (IS_CHAR(v)) { char t[4]; int n=utf8_encode(CHAR_CP(v),t); sb_write(b,t,(size_t)n); return; }
@@ -319,6 +369,32 @@ static void write_val(SB *b, Value v, int for_str) {
         }
         default: sb_str(b,"#<obj>");
     }
+}
+
+/*
+ * Install `fn` as the print-method hook (see above); returns nil. A later call
+ * replaces it. GC: `fn` becomes a permanent root.
+ */
+Value cljn_print_set_hook(Value fn) {
+    if (obj_type(fn) != T_FN) die("print-method: gancho de impressão deve ser função");
+    print_hook = fn;
+    return NIL;
+}
+
+/*
+ * Write the native form of `v` to Writer `w` without the hook for `v` itself:
+ * the :default print-method. Uses and resets the pending str/print style.
+ * Returns nil; a non-Writer `w` is a runtime error. GC: `w` and `v` must be
+ * rooted by the caller (elements of `v` may run user print-methods).
+ */
+Value cljn_print_native(Value w, Value v) {
+    if (obj_type(w) != T_WRITER) die("print-method: esperava java.io.Writer");
+    int for_str = print_hook_for_str;
+    print_hook_for_str = 0;
+    SB b; sb_init(&b); write_native(&b, v, for_str);
+    writer_write(w, b.p, b.len);
+    free(b.p);
+    return NIL;
 }
 
 /* Format `v` for print and write it to current *out*. Returns no Value. */

@@ -23,7 +23,7 @@ The order is dependency-sensitive:
 | `60_records_and_dispatch.c` | records, protocols and generic collection dispatch |
 | `70_transients.c` | transient vectors and boxed transient maps/sets |
 | `80_core_operations.c` | arithmetic, equality, predicates and sequence operations |
-| `90_print.c` | value rendering and string conversion |
+| `90_print.c` | value rendering and string conversion; the `print-method` hook for records and host objects (#391) |
 | `95_strings.c` | string search, replacement, ASCII case and trimming for `clojure.string` |
 | `97_string_builder.c` | mutable `java.lang.StringBuilder` buffers with UTF-16 lengths |
 | `98_host_objects.c` | instances of registered host classes: the Throwable family and `StackTraceElement` |

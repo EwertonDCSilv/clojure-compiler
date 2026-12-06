@@ -93,3 +93,31 @@ fn extend_type_joins_arities_of_the_same_method() {
     let rest = clojure_reader::read_all(0, "(extend-type R P (m [x & r] 1))").expect("reader");
     assert!(match_extend_type(&rest[0]).is_none());
 }
+
+fn multi_dispatch(source: &str) -> Option<String> {
+    let form = clojure_reader::read_all(0, source)
+        .expect("reader")
+        .remove(0);
+    match_defmulti(&form).map(|(name, dispatch)| format!("{name} {}", dispatch.node))
+}
+
+#[test]
+fn match_defmulti_skips_docstring_and_attribute_map() {
+    assert_eq!(
+        multi_dispatch("(defmulti area :shape)").unwrap(),
+        "area :shape"
+    );
+    assert_eq!(
+        multi_dispatch("(defmulti area \"doc\" {:added 1} :shape :default :x)").unwrap(),
+        "area :shape"
+    );
+    assert_eq!(
+        multi_dispatch("(defmulti pick {:a 1})").unwrap(),
+        "pick {:a 1}"
+    );
+    assert_eq!(
+        multi_dispatch("(defmulti label \"name\")").unwrap(),
+        "label \"name\""
+    );
+    assert_eq!(multi_dispatch("(defmulti area)"), None);
+}

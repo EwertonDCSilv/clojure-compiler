@@ -1,0 +1,37 @@
+//! Unit tests for record_fields.rs.
+
+use super::*;
+use std::collections::HashSet;
+
+fn fields() -> HashSet<String> {
+    ["name", "enter", "length"]
+        .iter()
+        .map(|f| f.to_string())
+        .collect()
+}
+
+#[test]
+fn a_zero_argument_member_named_like_a_record_field_reads_it() {
+    assert!(reads_record_field("name", 0, &fields()));
+    assert!(reads_record_field("enter", 0, &fields()));
+}
+
+#[test]
+fn other_members_arities_and_host_methods_are_not_field_reads() {
+    assert!(!reads_record_field("leave", 0, &fields()));
+    assert!(!reads_record_field("name", 1, &fields()));
+    // `String.length()` is a registered host method; it keeps the registry.
+    assert!(!reads_record_field("length", 0, &fields()));
+}
+
+#[test]
+fn the_read_passes_the_target_and_the_field_keyword() {
+    let target = clojure_reader::read_all(0, "^Interceptor i")
+        .expect("reader")
+        .remove(0);
+    let span = target.span;
+    assert_eq!(
+        field_read(&target, "name", span).node.to_string(),
+        "(clojure.core/__cljn-record-field ^Interceptor i :name)"
+    );
+}

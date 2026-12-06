@@ -187,3 +187,22 @@ fn statics_and_atomic_long_follow_native_ranges_and_forms() {
         )
     );
 }
+
+#[test]
+fn record_fields_writers_and_print_methods_have_native_error_contracts() {
+    let source = "(defrecord Box [name])\n\
+                  (defrecord Bad [v])\n\
+                  (defmethod print-method Bad [b w] (throw (ex-info \"no print\" {:kind :bad})))\n\
+                  (defn kind [f] (try (f) (catch Exception e (:kind (ex-data e)))))\n\
+                  (defn -main []\n  \
+                  (println (.name (->Box 1)) (kind #(.name {:name 1})) (kind #(.write \"s\" \"x\")))\n  \
+                  (println (with-out-str (.write *out* 65) (.write *out* \\b) (.write *out* \"c\")))\n  \
+                  (println (kind #(pr-str [(->Bad 1)])) (kind #(.write *out* 1.5)))\n  \
+                  (println (pr-str [(->Box 2)])))\n(-main)\n";
+    let (ok, stdout, stderr) = run("print-method", source);
+    assert!(ok, "{stderr}");
+    assert_eq!(
+        stdout,
+        "1 :unsupported-host-call :unsupported-host-call\nAbc\n:bad :unsupported-host-call\n[#Box{:name 2}]\n"
+    );
+}

@@ -286,6 +286,7 @@ static void gc_mark_method_table(void); /* fwd */
 static void gc_mark_exceptions(void);   /* fwd */
 static void gc_mark_multi(void);        /* fwd */
 static void gc_mark_dynvars(void);      /* fwd */
+static void gc_mark_print_hook(void);   /* fwd */
 static void gc_collect(void) {
     for (int64_t i = 0; i < gc_sp; i++) gc_mark(gc_stack[i]);
     gc_mark_method_table(); /* Permanent protocol keys and implementations. */
@@ -293,6 +294,7 @@ static void gc_collect(void) {
     gc_mark_multi();        /* Multimethod dispatch functions and :default. */
     gc_mark_consts();       /* Cached constant vector literals. */
     gc_mark_dynvars();      /* Built-in dynamic Vars. */
+    gc_mark_print_hook();   /* Installed print-method hook (#391). */
     gc_mark_globals();      /* Top-level def globals (ADR-0013). */
     gc_sweep();
     alloc_since_gc = 0;

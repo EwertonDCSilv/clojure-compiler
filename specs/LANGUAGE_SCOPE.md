@@ -68,7 +68,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | `loop*`/`recur` | ✅ | | | recur em tail-position de fn/loop |
 | `throw` | ✅ | | | lança valor de exceção nativo |
 | `try`/`catch`/`finally` | ✅ | | | vários `catch` pela hierarquia Throwable registrada (ADR-0021, #325) |
-| `new` / `.` / `..` interop | ✅ | | | só membros do registro da ADR-0021 (`String`, #323; `StringBuilder`, #324); demais: E0140/E0141. `(.method ^ns.Protocol x args)` with a hint naming a program protocol that declares the method calls that protocol method (#393) |
+| `new` / `.` / `..` interop | ✅ | | | só membros do registro da ADR-0021 (`String`, #323; `StringBuilder`, #324); demais: E0140/E0141. `(.method ^ns.Protocol x args)` with a hint naming a program protocol that declares the method calls that protocol method (#393); `(.field r)` reads a field declared by a program record unless a registered host method has that name (#391) |
 | `monitor-enter`/`monitor-exit` | | | ✅ | sem modelo de lock de objeto no MVP |
 | `case*` | ✅ | | | `case` como forma otimizada (const dispatch) |
 | `deftype*`/`reify*` | | ✅ | | base p/ protocols/records |
@@ -151,7 +151,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | `deftype` | | ✅ | | sem interfaces Java |
 | `reify` | | ✅ | | |
 | Metadata em valores | ✅ | | | maps/vectors/symbols/collections |
-| Multimethods (`defmulti`/`defmethod`) | | ✅ | | dispatch por igualdade já executável; hierarquias depois |
+| Multimethods (`defmulti`/`defmethod`) | | ✅ | | dispatch por igualdade já executável; hierarquias depois; `defmulti` accepts a docstring and attribute map before the dispatch function (#391) |
 | Hierarquias (`derive`,`isa?`,`parents`) | | ✅ | | |
 | Interfaces Java equivalentes | | | ✅ | não existem; usar protocols |
 

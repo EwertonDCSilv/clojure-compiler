@@ -1740,6 +1740,9 @@ bbe184def07c720103264910a9f4a8adfc0e6f3b185cdd06369668f7ad89a66c  level-c-stdlib
 0692f81eb7794b5537ba9b8050c7372ef6aa2313cc7f21a94b1427de89800ffb  level-c-stdlib/clojure-core/pr-str/case.toml
 5a07911008e1a79bc659e2f582e07aa3afe486f3d082c83b6101859f2f143777  level-c-stdlib/clojure-core/pr-str/expected.stdout
 f2841a177a29ff64eb770a5f61efbd1a881d0a38ed5db489297382366ec07466  level-c-stdlib/clojure-core/pr-str/input.clj
+e54fb260271c1aec3f7911e8488af522c354214fadb8dcdf8c7f14966b81ef85  level-c-stdlib/clojure-core/print-method-records/case.toml
+2a7b1b2c48b2d394180a4e6e16a7f3fa00e0eb966d9180da8a54e0c464920d2a  level-c-stdlib/clojure-core/print-method-records/expected.stdout
+d633f3b6533873511a9b1cc097fa84ab7ae6b1225bb97a48a16ca2e9b8e247d8  level-c-stdlib/clojure-core/print-method-records/input.clj
 d03934e8071a0c1a17fc268cc3df4f83810d1d16e01ce57e449cc352b75aa936  level-c-stdlib/clojure-core/queue-peek-pop-filterv/case.toml
 b1a04ae6bd1346e246b367287d609796ea2141058d7ac30421c383d489eebc98  level-c-stdlib/clojure-core/queue-peek-pop-filterv/expected.stdout
 4cd3a9da06c66a73b3370f6296dee6fdb900e67a2043982311807b7ce08486c6  level-c-stdlib/clojure-core/queue-peek-pop-filterv/input.clj

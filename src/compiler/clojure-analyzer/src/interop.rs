@@ -10,7 +10,8 @@
 //! Portuguese with the call's span. Operators that are not interop (a lowercase
 //! qualifier such as an unknown namespace alias) are left to the caller's E0101.
 //! `(.method ^Protocol target args)` naming a program protocol is a protocol
-//! method call instead (see [`crate::protocol_interop`], #393).
+//! method call instead (see [`crate::protocol_interop`], #393), and `(.field r)`
+//! naming a program record field reads it (see [`crate::record_fields`], #391).
 
 use crate::analysis::Analyzer;
 use crate::ast::Ast;
@@ -294,7 +295,8 @@ impl Analyzer<'_> {
 
     /// Analyzes call `ns/name args` as an interop form, or returns `None` when
     /// the operator is not one. `(.method ^Protocol target args)` is tried as a
-    /// protocol method call first (see [`crate::protocol_interop`]).
+    /// protocol method call first (see [`crate::protocol_interop`]), then
+    /// `(.field r)` as a record field read (see [`crate::record_fields`]).
     ///
     /// # Errors
     ///
@@ -311,6 +313,9 @@ impl Analyzer<'_> {
         if let Operator::Instance(method) = operator {
             if let Some(call) = self.analyze_protocol_interface_call(method, args, span) {
                 return Some(call);
+            }
+            if let Some(read) = self.analyze_record_field_read(method, args, span) {
+                return Some(read);
             }
         }
         let lowered = lower(operator, args, span, &|class| self.host_class(class));
