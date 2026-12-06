@@ -147,6 +147,18 @@ tags.
 
 ### Added
 
+- Add an HTTP server section to the project page (issue #353): a dark
+  introduction explains the Native × JVM method (equivalence gate, isolated
+  scopes, paired rounds, automation) and a results section shows the partial
+  Protobuf server-driven UI measurements as summary numbers and three generated
+  SVG charts (efficiency at 32 connections, throughput and P99 by concurrency)
+  in all six languages. `benchmarks/http/protobuf-ui/` versions the round
+  harness (`round.sh`, `collect-rounds.py`), the 2026-12-05 results and their
+  report. `make http-benchmark-page-refresh` measures and republishes them,
+  refusing any invalid round; `make benchmarks-http-charts` regenerates the
+  charts. New targets `test-http-charts` and `test-http-benchmark-page-refresh`
+  run in `make test`.
+
 - Native `java.lang.StringBuilder` (ADR-0021 slice 2, #324): `(StringBuilder.)`,
   `(StringBuilder. capacity-or-string)`, `.append`, `.length`, `.toString` and
   `.capacity` compile to a mutable runtime buffer (`runtime/97_string_builder.c`)

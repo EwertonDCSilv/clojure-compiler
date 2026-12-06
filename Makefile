@@ -12,6 +12,8 @@ CLI_BINARY := target/release/$(CLI_NAME)
 BENCHMARK_CHART_RENDERER := target/benchmark-tools/render-benchmark-charts
 BENCHMARK_CHART_TESTS := target/benchmark-tools/render-benchmark-charts-tests
 IR_AB_ANALYZER_TESTS := target/benchmark-tools/analyze-ir-ab-tests
+HTTP_CHART_RENDERER := target/benchmark-tools/render-http-charts
+HTTP_CHART_TESTS := target/benchmark-tools/render-http-charts-tests
 
 PREFIX ?= $(HOME)/.local
 BINDIR ?= $(PREFIX)/bin
@@ -38,12 +40,12 @@ EXERCISM_COMPARISON_CSV ?= $(BENCHMARK_OUTPUT_DIR)/exercism-comparison.csv
 	help all ci quality docs-check pre-commit pre-push hooks-install agent-feature-guard \
 	build release check \
 	fmt fmt-check lint lint-files lint-rust lint-c lint-clojure \
-	test test-runtime test-runtime-sanitize test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh coverage \
+	test test-runtime test-runtime-sanitize test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh coverage \
 	compatibility reader-syntax-coverage compatibility-list compatibility-oracle \
 	exercism-compatibility \
 	pedestal-upstream-check pedestal-upstream-pin pedestal-upstream-pin-sources pedestal-upstream-audit test-pedestal-upstream-audit \
 	benchmarks benchmarks-cracking benchmarks-cormen benchmarks-cormen-ir benchmarks-exercism benchmarks-list \
-	benchmarks-charts benchmark-page-refresh \
+	benchmarks-charts benchmarks-http-charts benchmark-page-refresh http-benchmark-page-refresh \
 	benchmarks-ci benchmarks-compare benchmarks-compare-cracking \
 	benchmarks-compare-cormen benchmarks-compare-exercism \
 	install \
@@ -71,8 +73,10 @@ help:
 		"  benchmarks               Executa as suítes Cracking, Cormen e Exercism" \
 		"  benchmarks-cormen-ir     Executa o gate A/B da IR opcional no Cormen" \
 		"  benchmarks-charts        Atualiza os gráficos SVG dos resultados" \
+		"  benchmarks-http-charts   Atualiza os gráficos SVG do servidor HTTP" \
 		"  benchmarks-compare       Compara as três suítes com Clojure/JVM AOT" \
 		"  benchmark-page-refresh   Testa, mede Native × JVM e atualiza a página" \
+		"  http-benchmark-page-refresh Mede o servidor HTTP Native × JVM e atualiza a página" \
 		"  exercism-compatibility   Audita 101 práticas, 13 conceitos e 493 arquivos Exercism" \
 		"  pedestal-upstream-check Verifica o corpus Pedestal fixado, sem JVM ou rede" \
 		"  pedestal-upstream-audit Mede os bloqueios nativos das seis entradas originais" \
@@ -90,6 +94,7 @@ help:
 		"  test-agent-guard         Testa o guard rail de story points sem rede" \
 		"  test-benchmark-aggregation Testa a mediana das dez rodadas publicadas" \
 		"  test-benchmark-charts    Testa o gerador Rust de gráficos" \
+		"  test-http-charts         Testa o gerador dos gráficos do servidor HTTP" \
 		"  test-ir-ab-analyzer      Testa o analisador estatístico do gate de IR" \
 		"  test-coverage-report     Testa o relatório e ratchet de cobertura" \
 		"  compatibility-list       Lista casos da matriz de compatibilidade" \
@@ -149,11 +154,13 @@ check:
 fmt:
 	$(CARGO) fmt --all
 	rustfmt --edition 2021 benchmarks/render-benchmark-charts.rs
+	rustfmt --edition 2021 benchmarks/render-http-charts.rs
 	rustfmt --edition 2021 benchmarks/analyze-ir-ab.rs
 
 fmt-check:
 	$(CARGO) fmt --all --check
 	rustfmt --edition 2021 --check benchmarks/render-benchmark-charts.rs
+	rustfmt --edition 2021 --check benchmarks/render-http-charts.rs
 	rustfmt --edition 2021 --check benchmarks/analyze-ir-ab.rs
 
 lint: lint-files lint-rust lint-c lint-clojure
@@ -171,7 +178,7 @@ lint-c:
 lint-clojure:
 	scripts/lint-clojure.sh
 
-test: test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-pedestal-upstream-audit
+test: test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-pedestal-upstream-audit
 	$(CARGO) test --workspace
 
 test-agent-guard:
@@ -224,6 +231,9 @@ pedestal-upstream-audit: release
 test-benchmark-page-refresh:
 	tests/scripts/refresh-benchmark-page.sh
 	tests/scripts/render-benchmark-page-data.sh
+
+test-http-benchmark-page-refresh:
+	tests/scripts/refresh-http-benchmark-page.sh
 
 test-benchmark-aggregation:
 	tests/scripts/aggregate-benchmark-runs.sh
@@ -283,6 +293,24 @@ $(BENCHMARK_CHART_TESTS): benchmarks/render-benchmark-charts.rs
 test-benchmark-charts: $(BENCHMARK_CHART_TESTS)
 	$(BENCHMARK_CHART_TESTS)
 
+$(HTTP_CHART_RENDERER): benchmarks/render-http-charts.rs
+	mkdir -p "$(dir $@)"
+	$(RUSTC) --edition=2021 -D warnings -O "$<" -o "$@"
+
+$(HTTP_CHART_TESTS): benchmarks/render-http-charts.rs
+	mkdir -p "$(dir $@)"
+	$(RUSTC) --edition=2021 -D warnings --test "$<" -o "$@"
+
+test-http-charts: $(HTTP_CHART_TESTS)
+	$(HTTP_CHART_TESTS)
+
+# Charts of the HTTP server benchmark (#353): versioned results and project page.
+benchmarks-http-charts: $(HTTP_CHART_RENDERER)
+	$(HTTP_CHART_RENDERER) benchmarks/http/protobuf-ui/results/rounds.csv \
+		benchmarks/http/protobuf-ui/results/charts
+	$(HTTP_CHART_RENDERER) benchmarks/http/protobuf-ui/results/rounds.csv \
+		docs/assets/benchmarks/http
+
 benchmarks-charts: $(BENCHMARK_CHART_RENDERER)
 	$(BENCHMARK_CHART_RENDERER) \
 		benchmarks/cracking/results/extreme.csv \
@@ -311,6 +339,9 @@ benchmarks-charts: $(BENCHMARK_CHART_RENDERER)
 
 benchmark-page-refresh:
 	scripts/refresh-benchmark-page.sh
+
+http-benchmark-page-refresh:
+	scripts/refresh-http-benchmark-page.sh
 
 benchmarks-ci: release
 	benchmarks/cracking/run.sh --chapter 01

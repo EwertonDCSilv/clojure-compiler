@@ -37,6 +37,9 @@ padrão pertence à [suíte de conformidade](../specs/conformance/README.md).
 | [Exercism](exercism/README.md) | 8 | soluções públicas com adaptadores determinísticos | comparação independente Native × JVM |
 | **Total** | **98** | **18 grupos** | correção, regressões e comparação Native × Clojure/JVM |
 
+O servidor HTTP do exemplo Protobuf tem resultados parciais próprios, fora desse
+catálogo: [`http/protobuf-ui`](http/protobuf-ui/README.md) (epic #333).
+
 As implementações Cracking e Cormen são originais. A suíte Exercism preserva oito
 soluções públicas MIT do snapshot documentado e adiciona cargas e checksums. A
 auditoria das demais soluções não é benchmark: ela alimenta o catálogo de
