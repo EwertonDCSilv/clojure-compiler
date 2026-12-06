@@ -10,6 +10,12 @@ tags.
 
 ### Changed
 
+- Propose ADR-0022 (#370, pending maintainer acceptance): native regular
+  expressions as a closed Java `Pattern` subset compiled to a priority NFA
+  (linear-time, leftmost-first captures), Pattern host objects, build-time
+  E0150/E0151 for literals, the API of slices #371/#372 and the classification
+  of the 28 regex literals of the pinned Pedestal corpus (all in the dialect).
+
 - Update the pinned Pedestal native audit baseline and roadmap after #360 and
   #363–#366: the language gap inventory is empty and the interceptor namespaces
   now stop only at `clojure.core.async` and regex; register #379–#381.
