@@ -17,6 +17,10 @@ tags.
 - Update the pinned Pedestal native audit baseline and roadmap after #367: the
   slf4j names and `.currentThread` left the host inventory (29 → 24 subjects).
 
+- Analyzer unit tests expect the #367 registry entries: `catch Exception` also
+  selects ReflectiveOperationException and ClassNotFoundException, and Thread
+  registers `getContextClassLoader`.
+
 - Refresh the documented current capabilities (issue #331): the README in English
   and Portuguese, `docs/overview.md` and the project page in its six languages now
   describe user macros, destructuring, `:refer`/`:use` namespaces, multimethods with

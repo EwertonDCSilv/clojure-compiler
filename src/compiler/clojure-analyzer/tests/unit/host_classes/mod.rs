@@ -153,7 +153,8 @@ fn class_object_and_thread_members_are_registered() {
     assert!(has_instance_method("getSimpleName", 0));
     assert!(has_instance_method("getClass", 0));
     assert_eq!(find_class("Class").map(|c| c.name), Some("java.lang.Class"));
-    assert!(!has_instance_method("getContextClassLoader", 0));
+    assert!(has_instance_method("getContextClassLoader", 0), "#367");
+    assert!(!has_instance_method("getContextClassLoader", 1));
 }
 
 #[test]
