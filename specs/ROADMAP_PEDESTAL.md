@@ -41,9 +41,8 @@ every error of every source from the full, untruncated diagnostic. Its limit: a
 source stopped by a missing external namespace is not analyzed further, so its
 hidden gaps appear only once that namespace exists.
 
-Current slice: #367 (native slf4j provider) on `feature/367-slf4j-provider`,
-stacked on the #360/#363–#366 batch, 2026-12-06; 690 cases: 581 active, 30
-expected failures, 79 pending. Remaining
+Current slice: #381 and #379 batched on `feature/381-conj-arities`, stacked on
+#367, 2026-12-06; 692 cases: 583 active, 30 expected failures, 79 pending. Remaining
 language gaps are fixed only when a step-5 slice needs them.
 
 Next slices, in order:
@@ -1110,6 +1109,17 @@ pinned native-source namespaces call (34 of them are absent natively):
   `MDCAdapter` and `.currentThread` left the host inventory (29 → 24 subjects);
   per-namespace outcomes are unchanged, as `io.pedestal.log` still stops at
   regex in `clj-commons.ansi` (#264, #370–#372).
+
+## conj arities and threading over user macros (#381, #379)
+
+- #381: `conj` with no arguments, one collection or several items, as a call
+  (rewritten to binary `conj`) and as a value (a multi-arity function).
+- #379: the user-macro stage threads `->`, `->>`, `some->`, `some->>`, `cond->`
+  and `cond->>` before expanding their steps, so `(-> ctx (chain/bind *x* v))`
+  calls `bind` with the context, as on the JVM.
+- Both are JVM-equal cases under GC stress. Corpus outcomes are unchanged; they
+  remove failures that `io.pedestal.interceptor.chain` users and the existing
+  fixtures had to work around.
 
 ## Tasks to register before their implementation
 
