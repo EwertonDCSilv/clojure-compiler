@@ -1,0 +1,12 @@
+id = "c.clojure_core.fn_conditions"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "A condition map before more body forms adds :pre asserts before the body and :post asserts over % after it in fn and defn, as the JVM fn macro does; a map alone stays the return value."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/392"
+namespace = "clojure.core"

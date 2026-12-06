@@ -215,3 +215,15 @@ fn pattern_registers_the_adr_0022_members_and_its_exception() {
     let error = find_class("java.util.regex.PatternSyntaxException").expect("registered");
     assert_eq!(error.superclass, Some("java.lang.IllegalArgumentException"));
 }
+
+#[test]
+fn writer_registers_only_write_and_needs_an_import() {
+    let writer = find_class("java.io.Writer").expect("registered");
+    assert_eq!(writer.methods, &[("write", 1)]);
+    assert!(writer.constructors.is_empty() && writer.statics.is_empty());
+    assert!(
+        find_class("Writer").is_none(),
+        "java.io is not imported by default"
+    );
+    assert!(has_instance_method("write", 1));
+}

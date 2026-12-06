@@ -6,7 +6,9 @@
 //! semantic analysis. Top-level `extend-protocol` becomes ordered `extend-type`
 //! declarations. `let`, `loop`, `fn`, `defn`, and `defn-` with vector or map binding
 //! patterns are rewritten by [`crate::destructure`]; without patterns they remain
-//! intact. Other special forms are kept, and quoted data is never traversed.
+//! intact. Condition maps of `fn`/`defn`/`defn-` are rewritten first by
+//! [`crate::fn_conditions`]. Other special forms are kept, and quoted data is
+//! never traversed.
 //!
 //! Core-macro expansion mirrors the bootstrap interpreter without creating a
 //! dependency on it; destructuring is implemented only for the compiled pipeline.
@@ -180,6 +182,9 @@ impl Expander {
             return Some(expanded);
         }
         if let Some(expanded) = crate::comprehension::expand(name, args, span, &mut gensym) {
+            return Some(expanded);
+        }
+        if let Some(expanded) = crate::fn_conditions::expand(name, args, span) {
             return Some(expanded);
         }
         if let Some(expanded) = crate::named_fn::expand(name, args, span, &mut gensym) {

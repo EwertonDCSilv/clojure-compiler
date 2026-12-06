@@ -48,7 +48,7 @@ static Value exception_value = NIL;
 Value cljn_throw(Value v) {
     exception_value = v;
     if (handler_top == NULL) {
-        SB b; sb_init(&b); write_val(&b, v, 0);
+        SB b; sb_init(&b); write_native(&b, v, 0);
         fputs("exceção não capturada: ", stderr);
         fwrite(b.p, 1, b.len, stderr); fputc('\n', stderr);
         free(b.p);

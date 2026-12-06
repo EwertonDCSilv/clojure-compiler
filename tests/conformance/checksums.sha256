@@ -675,6 +675,9 @@ e20a0f92d21aaa36926d66ee7b270857d8d97718ca3f7a9b2541626b30fc0a35  level-b-semant
 76504b8803e3ea07b4295ecfdfdde4a87ac00aace8a658ab6b4a36d8950f000f  level-b-semantics/records-protocols/multi-arity-methods/case.toml
 97530b01e8628abd9ef87c1758a1ba79607205735271d9b3af846748056e6e73  level-b-semantics/records-protocols/multi-arity-methods/expected.stdout
 0fe230172a4637485e29a0ba5c165e69e0d0cf62d1a5660db3ab997337ae5605  level-b-semantics/records-protocols/multi-arity-methods/input.clj
+3ae2f7dd9d6a75201ca812536aa983a5ebef107033001f5d841574332f56ffb5  level-b-semantics/records-protocols/protocol-interface-calls/case.toml
+054ecefb23c042f647506d2120aedfce25a8d5cced95aab15e508debdb5074f9  level-b-semantics/records-protocols/protocol-interface-calls/expected.stdout
+de00e8846f3f0503a26dd75ef8e02f0fd5399c28c467b11cd80d5f93cdc4c37c  level-b-semantics/records-protocols/protocol-interface-calls/input.clj
 1f590577b91a64f48fb5b6a292d47984989c65977bc4a83b7315b4fd5b112554  level-b-semantics/records-protocols/protocol-record/case.toml
 409f503e6c66e66048abac6fbc002a4c196158e9a0915629047ac76c00d65add  level-b-semantics/records-protocols/protocol-record/expected.stdout
 c30ccdbc404ee287b86bd345f9b61c360e73ec26e10442aaca024415083358d8  level-b-semantics/records-protocols/protocol-record/input.clj
@@ -1478,6 +1481,9 @@ bf34fae8d14e33c1becb046ff40953b7d1da378de2cd15483dd1e15f4e754dfe  level-c-stdlib
 d8dc05b831e67b5da999a2dcd9f7ea4501a9ad9c3c5cb78e34d4d0a98344adaf  level-c-stdlib/clojure-core/flatten/case.toml
 406056d0de47231e7fd70f0e556877a6147a388db3a2fb86c3817ebe75d4e781  level-c-stdlib/clojure-core/flatten/expected.stdout
 e0cd63c8d42884591ed9a4b97c56a70e6fec2a8f25be5c0ae4895fb82b85c2b6  level-c-stdlib/clojure-core/flatten/input.clj
+0c532c6f9e7e6d5aa434d8135372074ce7b8f6f0e2357cc6d8dfd976358dee3e  level-c-stdlib/clojure-core/fn-conditions/case.toml
+38486b5cf4bc22991f55c161f1bc99db935254c86181da47cd9f486a30818df6  level-c-stdlib/clojure-core/fn-conditions/expected.stdout
+42867cc05d8570afaf138abca4f0bee9b30703a8e95ad61751c38f8f69bd5178  level-c-stdlib/clojure-core/fn-conditions/input.clj
 b038b0f5b2c6aa0d20f03dda5f7245559daba68c32c10c184b3d97c5601adf7d  level-c-stdlib/clojure-core/fnil-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/fnil-invalid-arity/expected.stderr
 e593233143845310f3d4907334d4dc4ead2f62ec24aabf6373eba8c85a9eb0f1  level-c-stdlib/clojure-core/fnil-invalid-arity/input.clj
@@ -1734,6 +1740,9 @@ bbe184def07c720103264910a9f4a8adfc0e6f3b185cdd06369668f7ad89a66c  level-c-stdlib
 0692f81eb7794b5537ba9b8050c7372ef6aa2313cc7f21a94b1427de89800ffb  level-c-stdlib/clojure-core/pr-str/case.toml
 5a07911008e1a79bc659e2f582e07aa3afe486f3d082c83b6101859f2f143777  level-c-stdlib/clojure-core/pr-str/expected.stdout
 f2841a177a29ff64eb770a5f61efbd1a881d0a38ed5db489297382366ec07466  level-c-stdlib/clojure-core/pr-str/input.clj
+e54fb260271c1aec3f7911e8488af522c354214fadb8dcdf8c7f14966b81ef85  level-c-stdlib/clojure-core/print-method-records/case.toml
+2a7b1b2c48b2d394180a4e6e16a7f3fa00e0eb966d9180da8a54e0c464920d2a  level-c-stdlib/clojure-core/print-method-records/expected.stdout
+d633f3b6533873511a9b1cc097fa84ab7ae6b1225bb97a48a16ca2e9b8e247d8  level-c-stdlib/clojure-core/print-method-records/input.clj
 d03934e8071a0c1a17fc268cc3df4f83810d1d16e01ce57e449cc352b75aa936  level-c-stdlib/clojure-core/queue-peek-pop-filterv/case.toml
 b1a04ae6bd1346e246b367287d609796ea2141058d7ac30421c383d489eebc98  level-c-stdlib/clojure-core/queue-peek-pop-filterv/expected.stdout
 4cd3a9da06c66a73b3370f6296dee6fdb900e67a2043982311807b7ce08486c6  level-c-stdlib/clojure-core/queue-peek-pop-filterv/input.clj

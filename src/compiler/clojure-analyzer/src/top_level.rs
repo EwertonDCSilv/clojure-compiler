@@ -45,6 +45,8 @@ pub(crate) fn analyze_expanded(forms: &[SForm]) -> Result<Program, Diagnostics> 
     // Protocol name -> its first method id, for `satisfies?` (#290).
     let mut protocols: HashMap<String, i64> = HashMap::new();
     let mut records: std::collections::HashSet<String> = std::collections::HashSet::new();
+    // Field names declared by any record, for `(.field r)` reads (#391).
+    let mut record_fields: std::collections::HashSet<String> = std::collections::HashSet::new();
     // Multimethod names share the positive runtime method-ID namespace.
     let mut multis: HashMap<String, i64> = HashMap::new();
     // Top-level `def` globals: mangled name -> permanent-root index, source order.
@@ -87,6 +89,7 @@ pub(crate) fn analyze_expanded(forms: &[SForm]) -> Result<Program, Diagnostics> 
             );
         } else if let Some((name, fields)) = match_defrecord(f) {
             records.insert(name.clone());
+            record_fields.extend(fields.iter().cloned());
             sigs.insert(format!("->{name}"), vec![(fields.len(), false)]);
         } else if let Some((pname, methods)) = match_defprotocol(f) {
             if !methods.is_empty() {
@@ -109,6 +112,7 @@ pub(crate) fn analyze_expanded(forms: &[SForm]) -> Result<Program, Diagnostics> 
         protos: &protos,
         protocols: &protocols,
         records: &records,
+        record_fields: &record_fields,
         globals: &globals,
         aliases: &aliases,
         refers: &refers,
@@ -585,7 +589,8 @@ pub(crate) fn match_extend_type(f: &SForm) -> Option<(String, MethodImpls)> {
     Some((typename, impls))
 }
 
-/// Extracts a multimethod name and dispatch-function form.
+/// Extracts a multimethod name and dispatch-function form, skipping an optional
+/// docstring and attribute map.
 pub(crate) fn match_defmulti(f: &SForm) -> Option<(String, SForm)> {
     let Form::List(items) = f.node.strip_meta() else {
         return None;
@@ -600,7 +605,16 @@ pub(crate) fn match_defmulti(f: &SForm) -> Option<(String, SForm)> {
         Some(Form::Symbol(nm)) if nm.ns.is_none() => nm.name.clone(),
         _ => return None,
     };
-    Some((name, items.get(2)?.clone()))
+    // `(defmulti name docstring? attr-map? dispatch-fn & options)`: a string or
+    // map followed by more forms is documentation, not the dispatch function.
+    let mut rest = items.get(2..)?;
+    if rest.len() > 1 && matches!(rest[0].node.strip_meta(), Form::Str(_)) {
+        rest = &rest[1..];
+    }
+    if rest.len() > 1 && matches!(rest[0].node.strip_meta(), Form::Map(_)) {
+        rest = &rest[1..];
+    }
+    Some((name, rest.first()?.clone()))
 }
 
 /// Extracts a method name, dispatch value, parameters, and body from `defmethod`.

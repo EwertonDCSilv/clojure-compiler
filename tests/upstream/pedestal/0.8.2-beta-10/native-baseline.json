@@ -39,7 +39,7 @@
     "ring.util.response": "external",
     "ring.util.time": "external"
   },
-  "compiler_sha256": "05409502e7bbc4dc9c03c81fbe991e7b20a6c55aa492a3cf75e936536674a289",
+  "compiler_sha256": "a07dce07fc67dae7c02ee8202488c0c4b6edecb2a7edc00b1c07e27790519ccb",
   "inventory": {
     "async": {},
     "external": {
@@ -49,7 +49,6 @@
     "host": {
       ".build": 6,
       ".end": 2,
-      ".enter": 10,
       ".makeCurrent": 2,
       ".recordException": 2,
       ".setAttribute": 2,
@@ -81,8 +80,6 @@
       "clojure.lang.PersistentVector": 2
     },
     "language": {
-      "%": 10,
-      "defmethod para multimethod desconhecido: print-method": 10,
       "interleave": 10,
       "merge-with": 1,
       "number?": 2,
@@ -130,31 +127,12 @@
           "status": "pass"
         },
         {
-          "code": "E0100",
-          "diagnostic": "error[E0100]: defmethod para multimethod desconhecido: print-method\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:39:1\n39 | (defmethod print-method Interceptor\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: %\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:150:31\n150 |    :post [(valid-interceptor? %)\n                                    ^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0141]: membro do host n\u00e3o suportado: .enter com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:190:31\n190 |                               (.enter ^io.pedestal.interceptor.OnEnter component context)))\n                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n",
-          "exit_code": 1,
-          "gaps": [
-            {
-              "class": "language",
-              "code": "E0100",
-              "count": 1,
-              "subject": "defmethod para multimethod desconhecido: print-method"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "%"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".enter"
-            }
-          ],
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
           "phase": "build",
-          "status": "gap"
+          "status": "pass"
         }
       ]
     },
@@ -172,31 +150,12 @@
           "status": "pass"
         },
         {
-          "code": "E0100",
-          "diagnostic": "error[E0100]: defmethod para multimethod desconhecido: print-method\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:39:1\n39 | (defmethod print-method Interceptor\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: %\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:150:31\n150 |    :post [(valid-interceptor? %)\n                                    ^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0141]: membro do host n\u00e3o suportado: .enter com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:190:31\n190 |                               (.enter ^io.pedestal.interceptor.OnEnter component context)))\n                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n",
-          "exit_code": 1,
-          "gaps": [
-            {
-              "class": "language",
-              "code": "E0100",
-              "count": 1,
-              "subject": "defmethod para multimethod desconhecido: print-method"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "%"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".enter"
-            }
-          ],
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
           "phase": "build",
-          "status": "gap"
+          "status": "pass"
         }
       ]
     },
@@ -214,8 +173,8 @@
           "status": "pass"
         },
         {
-          "code": "E0100",
-          "diagnostic": "error[E0100]: defmethod para multimethod desconhecido: print-method\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:39:1\n39 | (defmethod print-method Interceptor\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: %\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:150:31\n150 |    :post [(valid-interceptor? %)\n                                    ^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0141]: membro do host n\u00e3o suportado: .enter com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:190:31\n190 |                               (.enter ^io.pedestal.interceptor.OnEnter component context)))\n                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: interleave\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:53:14\n53 |              (interleave (repeat \"/\")\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: clojure.lang.APersistentMap\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:49:30\n49 | (defmethod expand-constraint clojure.lang.APersistentMap [query-constraint-spec]\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: clojure.lang.PersistentVector\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:52:30\n52 | (defmethod expand-constraint clojure.lang.PersistentVector [spec]\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: locais, capturas, f",
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: interleave\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:53:14\n53 |              (interleave (repeat \"/\")\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: clojure.lang.APersistentMap\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:49:30\n49 | (defmethod expand-constraint clojure.lang.APersistentMap [query-constraint-spec]\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: clojure.lang.PersistentVector\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:52:30\n52 | (defmethod expand-constraint clojure.lang.PersistentVector [spec]\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: some-fn\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:62:31\n62 | (def ^:private valid-handler? (some-fn seq? symbol? interceptor/interceptor?))\n                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: tipo desconhecido em extend-type: APersistentVector\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:66:1\n66 | (extend-protocol ExpandableVerbAction\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: number?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:154:13\n154 |   (first-of number? route-domain))\n                  ^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor)",
           "exit_code": 1,
           "gaps": [
             {
@@ -243,12 +202,6 @@
               "subject": "RoutingFragment"
             },
             {
-              "class": "language",
-              "code": "E0100",
-              "count": 1,
-              "subject": "defmethod para multimethod desconhecido: print-method"
-            },
-            {
               "class": "host",
               "code": "E0101",
               "count": 1,
@@ -259,12 +212,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "clojure.lang.PersistentVector"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "%"
             },
             {
               "class": "language",
@@ -313,12 +260,6 @@
               "code": "E0140",
               "count": 1,
               "subject": "URLEncoder/encode"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".enter"
             }
           ],
           "phase": "build",
@@ -483,8 +424,8 @@
           "status": "pass"
         },
         {
-          "code": "E0100",
-          "diagnostic": "error[E0100]: defmethod para multimethod desconhecido: print-method\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:39:1\n39 | (defmethod print-method Interceptor\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: %\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:150:31\n150 |    :post [(valid-interceptor? %)\n                                    ^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0141]: membro do host n\u00e3o suportado: .enter com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:190:31\n190 |                               (.enter ^io.pedestal.interceptor.OnEnter component context)))\n                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:28:6\n28 |     [(AttributeKey/stringKey k) v])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:33:6\n33 |     [(AttributeKey/booleanKey k) v])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:38:6\n38 |     [(AttributeKey/stringKey k) (str v)])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal",
+          "code": "E0140",
+          "diagnostic": "error[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:28:6\n28 |     [(AttributeKey/stringKey k) v])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:33:6\n33 |     [(AttributeKey/booleanKey k) v])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:38:6\n38 |     [(AttributeKey/stringKey k) (str v)])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:42:6\n42 |     [(AttributeKey/stringKey k) (-> v str (subs 1))])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:46:6\n46 |     [(AttributeKey/longKey k) v])\n          ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: AttributeKey\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:50:6\n50 |     [(AttributeKey/longKey k) (long v)])\n          ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0100]: tipo desconhecido em extend-type: Double\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/telemetry/internal.clj:23:1\n23 | (extend-protocol AttributeKVPair\n     ^^^^^^^^^",
           "exit_code": 1,
           "gaps": [
             {
@@ -498,18 +439,6 @@
               "code": "E0100",
               "count": 1,
               "subject": "Float"
-            },
-            {
-              "class": "language",
-              "code": "E0100",
-              "count": 1,
-              "subject": "defmethod para multimethod desconhecido: print-method"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "%"
             },
             {
               "class": "host",
@@ -534,12 +463,6 @@
               "code": "E0141",
               "count": 1,
               "subject": ".build"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".enter"
             }
           ],
           "phase": "build",
@@ -561,31 +484,12 @@
           "status": "pass"
         },
         {
-          "code": "E0100",
-          "diagnostic": "error[E0100]: defmethod para multimethod desconhecido: print-method\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:39:1\n39 | (defmethod print-method Interceptor\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: %\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:150:31\n150 |    :post [(valid-interceptor? %)\n                                    ^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0141]: membro do host n\u00e3o suportado: .enter com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:190:31\n190 |                               (.enter ^io.pedestal.interceptor.OnEnter component context)))\n                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n",
-          "exit_code": 1,
-          "gaps": [
-            {
-              "class": "language",
-              "code": "E0100",
-              "count": 1,
-              "subject": "defmethod para multimethod desconhecido: print-method"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "%"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".enter"
-            }
-          ],
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
           "phase": "build",
-          "status": "gap"
+          "status": "pass"
         }
       ]
     },
@@ -686,33 +590,15 @@
           "status": "pass"
         },
         {
-          "code": "E0100",
-          "diagnostic": "error[E0100]: defmethod para multimethod desconhecido: print-method\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:39:1\n39 | (defmethod print-method Interceptor\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: %\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:150:31\n150 |    :post [(valid-interceptor? %)\n                                    ^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0141]: membro do host n\u00e3o suportado: .enter com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:190:31\n190 |                               (.enter ^io.pedestal.interceptor.OnEnter component context)))\n                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: interleave\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:53:14\n53 |              (interleave (repeat \"/\")\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: interleave\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:53:14\n53 |              (interleave (repeat \"/\")\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
           "exit_code": 1,
           "gaps": [
-            {
-              "class": "language",
-              "code": "E0100",
-              "count": 1,
-              "subject": "defmethod para multimethod desconhecido: print-method"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "%"
-            },
             {
               "class": "language",
               "code": "E0101",
               "count": 1,
               "subject": "interleave"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".enter"
             }
           ],
           "phase": "build",
@@ -735,7 +621,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: interleave\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:53:14\n53 |              (interleave (repeat \"/\")\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: defmethod para multimethod desconhecido: print-method\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:39:1\n39 | (defmethod print-method Interceptor\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: %\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:150:31\n150 |    :post [(valid-interceptor? %)\n                                    ^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0141]: membro do host n\u00e3o suportado: .enter com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:190:31\n190 |                               (.enter ^io.pedestal.interceptor.OnEnter component context)))\n                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: clojure.lang.APersistentMap\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:49:30\n49 | (defmethod expand-constraint clojure.lang.APersistentMap [query-constraint-spec]\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: clojure.lang.PersistentVector\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:52:30\n52 | (defmethod expand-constraint clojure.lang.PersistentVector [spec]\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: locais, capturas, f",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: interleave\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:53:14\n53 |              (interleave (repeat \"/\")\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: clojure.lang.APersistentMap\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:49:30\n49 | (defmethod expand-constraint clojure.lang.APersistentMap [query-constraint-spec]\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: clojure.lang.PersistentVector\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:52:30\n52 | (defmethod expand-constraint clojure.lang.PersistentVector [spec]\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: some-fn\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:62:31\n62 | (def ^:private valid-handler? (some-fn seq? symbol? interceptor/interceptor?))\n                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: tipo desconhecido em extend-type: APersistentVector\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:66:1\n66 | (extend-protocol ExpandableVerbAction\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: number?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:154:13\n154 |   (first-of number? route-domain))\n                  ^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor)",
           "exit_code": 1,
           "gaps": [
             {
@@ -743,12 +629,6 @@
               "code": "E0100",
               "count": 1,
               "subject": "APersistentVector"
-            },
-            {
-              "class": "language",
-              "code": "E0100",
-              "count": 1,
-              "subject": "defmethod para multimethod desconhecido: print-method"
             },
             {
               "class": "host",
@@ -761,12 +641,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "clojure.lang.PersistentVector"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "%"
             },
             {
               "class": "language",
@@ -791,12 +665,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "split-with"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".enter"
             }
           ],
           "phase": "build",
@@ -819,32 +687,14 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: interleave\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:53:14\n53 |              (interleave (repeat \"/\")\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: defmethod para multimethod desconhecido: print-method\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:39:1\n39 | (defmethod print-method Interceptor\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: %\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:150:31\n150 |    :post [(valid-interceptor? %)\n                                    ^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0141]: membro do host n\u00e3o suportado: .enter com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:190:31\n190 |                               (.enter ^io.pedestal.interceptor.OnEnter component context)))\n                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: interleave\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/path.clj:53:14\n53 |              (interleave (repeat \"/\")\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
           "exit_code": 1,
           "gaps": [
-            {
-              "class": "language",
-              "code": "E0100",
-              "count": 1,
-              "subject": "defmethod para multimethod desconhecido: print-method"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "%"
-            },
             {
               "class": "language",
               "code": "E0101",
               "count": 1,
               "subject": "interleave"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".enter"
             }
           ],
           "phase": "build",
@@ -1092,31 +942,12 @@
           "status": "pass"
         },
         {
-          "code": "E0100",
-          "diagnostic": "error[E0100]: defmethod para multimethod desconhecido: print-method\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:39:1\n39 | (defmethod print-method Interceptor\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: %\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:150:31\n150 |    :post [(valid-interceptor? %)\n                                    ^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0141]: membro do host n\u00e3o suportado: .enter com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/interceptor.clj:190:31\n190 |                               (.enter ^io.pedestal.interceptor.OnEnter component context)))\n                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n",
-          "exit_code": 1,
-          "gaps": [
-            {
-              "class": "language",
-              "code": "E0100",
-              "count": 1,
-              "subject": "defmethod para multimethod desconhecido: print-method"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "%"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".enter"
-            }
-          ],
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
           "phase": "build",
-          "status": "gap"
+          "status": "pass"
         }
       ]
     },
@@ -1169,18 +1000,6 @@
               "subject": "Tracer"
             },
             {
-              "class": "language",
-              "code": "E0100",
-              "count": 1,
-              "subject": "defmethod para multimethod desconhecido: print-method"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "%"
-            },
-            {
               "class": "host",
               "code": "E0140",
               "count": 1,
@@ -1209,12 +1028,6 @@
               "code": "E0141",
               "count": 1,
               "subject": ".end"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".enter"
             },
             {
               "class": "host",
@@ -1951,5 +1764,5 @@
     }
   ],
   "scope": "unchanged pinned sources built with the corpus as source root; no JAR loading or execution",
-  "source_commit": "be8ef2e2368a466b40869d46649c9d635e5bb7a8"
+  "source_commit": "f99bfb62cbe3749647a2a0cd03fac8ee04448f46"
 }

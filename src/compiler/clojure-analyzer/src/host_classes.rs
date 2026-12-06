@@ -351,6 +351,18 @@ const SLF4J_MDC_ADAPTER: HostClass = HostClass {
 
 /// `java.util.regex.Pattern` (ADR-0022 §6, #372): compiled regular expressions
 /// of the native engine; `compile` takes no flags.
+/// `java.io.Writer` (#391): the native writers (`*out*`, `*err*`, string and
+/// file writers) as received by `print-method`; only `.write` is supported.
+const WRITER: HostClass = HostClass {
+    name: "java.io.Writer",
+    constructors: &[],
+    statics: &[],
+    fields: &[],
+    methods: &[("write", 1)],
+    superclass: None,
+    constructor_family: None,
+};
+
 const PATTERN: HostClass = HostClass {
     name: "java.util.regex.Pattern",
     constructors: &[],
@@ -421,6 +433,7 @@ pub(crate) const REGISTRY: &[HostClass] = &[
     SLF4J_MDC_ADAPTER,
     // `java.util.regex.Pattern` (ADR-0022, #371): regex literals; its members
     // arrive with #372.
+    WRITER,
     PATTERN,
     throwable_class(
         "java.util.regex.PatternSyntaxException",

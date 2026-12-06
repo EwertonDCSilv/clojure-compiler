@@ -1,0 +1,11 @@
+id = "b.records_protocols.protocol_interface_calls"
+level = "B"
+area = "semantics/records-protocols"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "(.method ^ns.Protocol x args) with a hint naming a program protocol calls that protocol method, as the JVM does through the generated interface for records that implement it inline."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/393"

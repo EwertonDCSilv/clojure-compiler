@@ -21,7 +21,7 @@ Tracking: [epic #8](https://github.com/EwertonDCSilv/clojure-compiler/issues/8).
 | 2 | Pin the selected upstream dependency graph, hashes and first-blocker report; accept a superseding ADR before changing P2/P3 compatibility contracts | [#198](https://github.com/EwertonDCSilv/clojure-compiler/issues/198), 8 SP | Corpus/audit implemented; ADR-0019 proposed for review |
 | 3 | Read required syntax with source spans and JVM differential evidence | #74 → #70 → #10/#11; #13 | #74/#70/#10/#11/#13 delivered on master; all six selected entries read |
 | 4 | Compile user macros, destructuring and the core functions exercised by the corpus | [#210](https://github.com/EwertonDCSilv/clojure-compiler/issues/210) → [#211](https://github.com/EwertonDCSilv/clojure-compiler/issues/211); [#212](https://github.com/EwertonDCSilv/clojure-compiler/issues/212) → [#213](https://github.com/EwertonDCSilv/clojure-compiler/issues/213); [#214](https://github.com/EwertonDCSilv/clojure-compiler/issues/214); [#215](https://github.com/EwertonDCSilv/clojure-compiler/issues/215) | #210/#211/#218/#212/#213/#214/#215/#224/#225/#226/#230 are on master; #232 in draft PR #241; #242 clj-commons/pretty sources pinned and measured; #231 native `clojure.set` implemented/tested; #243 native `clojure.pprint` subset implemented/tested; #245 macro-parameter destructuring and #246 interpreter `with-meta`/`array-map`, #247 build-wide `gensym`, #257 compiled `not=`, #256 interpreter `*ns*`/`dissoc` #261 `some?`/`subvec`/`map-indexed` #262 `clojure.walk` #244 compiled `:refer`/`:use`, #270 `assert`, #263 gap inventory, #273 `defn` attribute maps, #276 `comment`, #274 variadic `dissoc`/`concat`, #277 sequence functions, #278 `boolean`/`boolean?`/`simple-keyword?`, #228 `case` and the #229/#279/#282 batch (`subs`, `keyword`, `pr-str`, `split-lines`, `last-index-of`, `capitalize`) the #295 batch (identifier predicates, `array-map`, `tap>`) the #287/#265/#258 block (`cons` tails, `reduced`, multi-collection `map`) the #227/#275 block (`for`/`doseq`, keyword arguments) #300 `range` arities #290 runtime type queries (`fn?`, `sorted?`, `satisfies?`, compiled `gensym`) #233 variadic primitives as values the #266/#281 reflection block the #280/#43/#44 references block and the #308 block (self-referring named `fn`, `empty`, `set?`, `list?`, `ns-resolve`) the #283/#303 block (user dynamic Vars, inline record methods) and #293 `format` implemented/tested; the remaining language gaps are registered (see the step-4 inventory) |
-| 5 | Execute original interceptor namespaces with explicit native dependency contracts and differential chain tests; includes the basic JDK classes the sources call directly | #42/#44/#45/#64; [#248](https://github.com/EwertonDCSilv/clojure-compiler/issues/248): ADR-0021 accepted 2026-12-05; slices #322 (UTF-16/WTF-8 strings) → #323 (registry, interop lowering, `String`) → #324 (`StringBuilder`) → #325 (`Throwable`, class `catch`) → #326 (statics, `AtomicLong`) → #321 (`instance?`/`extend-type` names) → #327 (streams, `URLEncoder`); found on the way: #349, #350, #357, #358, #360, #363–#367, #379–#381; exit blockers: #368 → #369 (`core.async`, ADR-0023), #370 → #371 → #372 (regex, ADR-0022, epic #264), #391–#393 (`print-method`, `:pre`/`:post`, protocol-interface calls in `io.pedestal.interceptor`) | In progress: ADR-0021 slices #322–#326 and #321, plus #349, #358 and #360/#363–#366 (PR #382), on master; #327, #350 and #357 open; #367, #379–#381 and ADR-0022 (#370) on master through PR #387; ADR-0022 and ADR-0023 (#368) accepted 2026-12-06; #369 (`core.async` subset), #371 (regex engine, literals) and #372 (regex API) implemented and tested; the ADR-0021 §7 amendment (#367) awaits maintainer acceptance; remaining: #391–#393 (the interceptor namespaces now stop at `print-method`, #391) and the differential chain tests |
+| 5 | Execute original interceptor namespaces with explicit native dependency contracts and differential chain tests; includes the basic JDK classes the sources call directly | #42/#44/#45/#64; [#248](https://github.com/EwertonDCSilv/clojure-compiler/issues/248): ADR-0021 accepted 2026-12-05; slices #322 (UTF-16/WTF-8 strings) → #323 (registry, interop lowering, `String`) → #324 (`StringBuilder`) → #325 (`Throwable`, class `catch`) → #326 (statics, `AtomicLong`) → #321 (`instance?`/`extend-type` names) → #327 (streams, `URLEncoder`); found on the way: #349, #350, #357, #358, #360, #363–#367, #379–#381; exit blockers: #368 → #369 (`core.async`, ADR-0023), #370 → #371 → #372 (regex, ADR-0022, epic #264), #391–#393 (`print-method`, `:pre`/`:post`, protocol-interface calls in `io.pedestal.interceptor`) | In progress: ADR-0021 slices #322–#326 and #321, plus #349, #358 and #360/#363–#366 (PR #382), on master; #327, #350 and #357 open; #367, #379–#381 and ADR-0022 (#370) on master through PR #387; ADR-0022 and ADR-0023 (#368) accepted 2026-12-06; #369 (`core.async` subset), #371 (regex engine, literals) and #372 (regex API) implemented and tested; the ADR-0021 §7 amendment (#367) awaits maintainer acceptance; #391–#393 (`print-method`, `:pre`/`:post`, protocol-interface calls) implemented and tested, so `io.pedestal.interceptor` and `io.pedestal.interceptor.chain` build; remaining: the differential chain tests |
 | 6 | Compile original routing/connector namespaces; connect their protocol to native HTTP using Ring maps and native streams; serve third-party Java APIs (slf4j, OpenTelemetry, transit) through native providers | Register adapter and integration tasks; ADR-0019, ADR-0020 | Planned |
 | 7 | Pass real HTTP 200/404/405/500, timeout/disconnect, restart, shutdown and resource-leak contracts | #66 is delivered; register remaining hardening tasks | Planned |
 | 8 | Add bounded concurrent HTTP without losing GC, cancellation or backpressure guarantees; includes `core.async` | #58–#65; refine tasks above 8 SP | Planned |
@@ -1192,6 +1192,30 @@ pinned native-source namespaces call (34 of them are absent natively):
   and `route.sawtooth.impl` join them. The interceptor namespaces stop at
   `print-method` (#391); the route namespaces at `interleave`, added to #394.
   Found on the way: #399 (hexadecimal, radix and octal integer literals).
+  Registered after the review: #401 (`parse-long` family), #402
+  (`java.lang.Character`), #403 (`re-matcher`/named groups), #404 (quoted regex
+  literals) and #405 (linear `clojure.string/join`).
+
+## Interceptor namespace blockers (#391–#393)
+
+- #392: a condition map before more body forms of `fn`/`defn`/`defn-` becomes
+  `assert`s for `:pre` and, with `%` bound to the result, for `:post`; the
+  rewrite runs before named-fn self-reference and destructuring.
+- #393: `(.enter ^ns.OnEnter component context)` calls the protocol method when
+  the hint names a program protocol that declares it, ahead of host members of
+  the same name (slf4j's `.error`).
+- #391: `print-method` is a compiled-core multimethod on `class`; the native
+  printer calls a hook for every record and host object (also inside
+  collections), and `:default` writes the native form. `java.io.Writer` is
+  registered with `.write`, `(.name i)` reads a record field, and `defmulti`
+  skips a docstring and attribute map.
+- JVM-equal cases under GC stress (`fn-conditions`, `protocol-interface-calls`,
+  `print-method-records`), unit tests of each rewrite and CLI tests of the
+  native-only error contracts.
+- Reviewed corpus audit: 20 of 44 sources build (was 16): `io.pedestal.interceptor`,
+  `interceptor.chain`, `http.params` and `http.secure-headers` join them; the
+  language inventory drops `%` and `print-method` (6 subjects) and the host
+  inventory `.enter` (31). Found on the way: #406 (`number?`).
 
 ## Tasks to register before their implementation
 

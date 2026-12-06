@@ -1,0 +1,4 @@
+{:seen [:a :b]}
+{:error boom}
+stage :a
+(stage :a stage :b)

@@ -1,0 +1,12 @@
+id = "c.clojure_core.print_method_records"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "A user defmethod of print-method for a record, written with .write on the java.io.Writer and the record field read with (.name i), replaces the native form in pr, prn, print, println, pr-str and str, also inside collections, as Pedestal's Interceptor does."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/391"
+namespace = "clojure.core"

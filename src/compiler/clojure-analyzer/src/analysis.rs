@@ -46,6 +46,8 @@ pub(crate) struct Analyzer<'a> {
     /// Protocol name -> first method id, for `satisfies?` (issue #290).
     pub(crate) protocols: &'a HashMap<String, i64>,
     pub(crate) records: &'a std::collections::HashSet<String>,
+    /// Field names declared by any `defrecord`, for `(.field r)` reads (#391).
+    pub(crate) record_fields: &'a std::collections::HashSet<String>,
     /// Mangled top-level `def` name -> permanent-root index (ADR-0013 Gate 1).
     pub(crate) globals: &'a HashMap<String, u32>,
     /// Per-namespace alias -> target-namespace, for qualified references.

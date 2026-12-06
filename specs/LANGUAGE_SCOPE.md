@@ -68,7 +68,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | `loop*`/`recur` | ✅ | | | recur em tail-position de fn/loop |
 | `throw` | ✅ | | | lança valor de exceção nativo |
 | `try`/`catch`/`finally` | ✅ | | | vários `catch` pela hierarquia Throwable registrada (ADR-0021, #325) |
-| `new` / `.` / `..` interop | ✅ | | | só membros do registro da ADR-0021 (`String`, #323; `StringBuilder`, #324); demais: E0140/E0141 |
+| `new` / `.` / `..` interop | ✅ | | | só membros do registro da ADR-0021 (`String`, #323; `StringBuilder`, #324); demais: E0140/E0141. `(.method ^ns.Protocol x args)` with a hint naming a program protocol that declares the method calls that protocol method (#393); `(.field r)` reads a field declared by a program record unless a registered host method has that name (#391) |
 | `monitor-enter`/`monitor-exit` | | | ✅ | sem modelo de lock de objeto no MVP |
 | `case*` | ✅ | | | `case` como forma otimizada (const dispatch) |
 | `deftype*`/`reify*` | | ✅ | | base p/ protocols/records |
@@ -83,6 +83,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | Múltiplas aridades | ✅ | | | dispatch por aridade em runtime + direto quando estático |
 | Variádicas (`& rest`) | ✅ | | | |
 | Destructuring (seq e map) | ✅ | | | `:keys :as :or` e vetorial `[a b & r]`; sequential patterns delivered in #210 and associative patterns (`:keys`/`:strs`/`:as`/`:or`) in #211 for `let`/`loop`/`fn`/`defn`; keyword arguments `& {...}` and the JVM seq-to-map coercion since #275; `:syms` remains planned |
+| Condições `:pre`/`:post` | ✅ | | | a map before more body forms of `fn`/`defn`/`defn-` asserts `:pre` before the body and `:post` over `%` after it, with the JVM `Assert failed:` message (#392); a map that is the only body form stays the return value |
 | `apply` | ✅ | | | |
 | `partial`, `comp`, `complement` | ✅ | | | em `clojure.core` (Clojure) |
 | Higher-order (`map`/`filter`/…) | ✅ | | | ver STANDARD_LIBRARY_SCOPE |
@@ -150,7 +151,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | `deftype` | | ✅ | | sem interfaces Java |
 | `reify` | | ✅ | | |
 | Metadata em valores | ✅ | | | maps/vectors/symbols/collections |
-| Multimethods (`defmulti`/`defmethod`) | | ✅ | | dispatch por igualdade já executável; hierarquias depois |
+| Multimethods (`defmulti`/`defmethod`) | | ✅ | | dispatch por igualdade já executável; hierarquias depois; `defmulti` accepts a docstring and attribute map before the dispatch function (#391) |
 | Hierarquias (`derive`,`isa?`,`parents`) | | ✅ | | |
 | Interfaces Java equivalentes | | | ✅ | não existem; usar protocols |
 

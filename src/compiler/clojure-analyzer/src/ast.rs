@@ -409,6 +409,8 @@ pub enum Prim {
     HostObject(HostObjectOp),
     /// Regular-expression engine entry points (ADR-0022, #371).
     Regex(RegexOp),
+    /// User `print-method` support in the native printer (#391).
+    PrintMethod(PrintOp),
     /// `(symbol x)` or `(symbol ns name)`: build a symbol.
     Symbol,
     /// `(keyword x)` or `(keyword ns name)`: build a keyword (issue #229).
@@ -660,6 +662,32 @@ pub enum RegexOp {
     /// `__cljn-regex-next`: the byte cursor after the code point at a cursor, or
     /// nil at the end (#372).
     Next,
+}
+
+/// The native printer's link to the compiled-core `print-method` (#391).
+///
+/// Each is reachable only through its `__cljn-print-*` primitive name, called by
+/// the compiled core when it defines `print-method`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PrintOp {
+    /// `__cljn-print-hook!`: installs the one-argument function that the printer
+    /// calls for each record and host object, whose string result replaces the
+    /// native form; returns nil.
+    SetHook,
+    /// `__cljn-print-native`: writes the native form of a value to a writer,
+    /// without the hook for that value itself (its elements still use it);
+    /// returns nil.
+    Native,
+}
+
+impl PrintOp {
+    /// The fixed number of arguments the operation takes.
+    pub fn arity(self) -> usize {
+        match self {
+            PrintOp::SetHook => 1,
+            PrintOp::Native => 2,
+        }
+    }
 }
 
 impl RegexOp {
