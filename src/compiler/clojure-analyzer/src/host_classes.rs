@@ -18,6 +18,8 @@ pub(crate) struct HostClass {
     pub(crate) constructors: &'static [usize],
     /// Supported static members as `(name, argument count)`.
     pub(crate) statics: &'static [(&'static str, usize)],
+    /// Supported static fields, read as `Class/FIELD` in value position (#360).
+    pub(crate) fields: &'static [&'static str],
     /// Supported instance methods as `(name, argument count without the receiver)`.
     pub(crate) methods: &'static [(&'static str, usize)],
     /// The registered superclass by fully qualified name, or `None` for a root.
@@ -34,19 +36,27 @@ impl HostClass {
         self.name.rsplit('.').next().unwrap_or(self.name)
     }
 
-    /// Whether the short name resolves without `:import`, as for `java.lang`.
+    /// Whether the short name resolves without `:import`, as for `java.lang` and
+    /// Clojure's other default imports.
     fn implicitly_imported(&self) -> bool {
-        self.name
-            .strip_prefix("java.lang.")
-            .is_some_and(|rest| !rest.contains('.'))
+        DEFAULT_IMPORTS.contains(&self.name)
+            || self
+                .name
+                .strip_prefix("java.lang.")
+                .is_some_and(|rest| !rest.contains('.'))
     }
 }
+
+/// Classes outside `java.lang` that every Clojure namespace imports by default
+/// (`clojure.lang.RT/DEFAULT_IMPORTS`).
+const DEFAULT_IMPORTS: &[&str] = &["clojure.lang.Compiler"];
 
 /// `java.lang.String`: UTF-16 indexed members over native strings (ADR-0021 §5).
 const STRING: HostClass = HostClass {
     name: "java.lang.String",
     constructors: &[],
     statics: &[],
+    fields: &[],
     methods: &[
         ("length", 0),
         ("charAt", 1),
@@ -54,6 +64,9 @@ const STRING: HostClass = HostClass {
         ("substring", 2),
         ("indexOf", 1),
         ("indexOf", 2),
+        ("lastIndexOf", 1),
+        ("lastIndexOf", 2),
+        ("regionMatches", 4),
         ("toString", 0),
     ],
     superclass: None,
@@ -67,6 +80,7 @@ const STRING_BUILDER: HostClass = HostClass {
     name: "java.lang.StringBuilder",
     constructors: &[0, 1],
     statics: &[],
+    fields: &[],
     methods: &[
         ("append", 1),
         ("length", 0),
@@ -84,6 +98,7 @@ const fn throwable_class(name: &'static str, superclass: &'static str) -> HostCl
         name,
         constructors: &[0, 1, 2],
         statics: &[],
+        fields: &[],
         methods: &[],
         superclass: Some(superclass),
         constructor_family: Some("throwable"),
@@ -97,6 +112,7 @@ const THROWABLE: HostClass = HostClass {
     name: "java.lang.Throwable",
     constructors: &[0, 1, 2],
     statics: &[],
+    fields: &[],
     methods: &[("getMessage", 0), ("getCause", 0), ("getStackTrace", 0)],
     superclass: None,
     constructor_family: Some("throwable"),
@@ -117,6 +133,7 @@ const EXCEPTION_INFO: HostClass = HostClass {
     name: "clojure.lang.ExceptionInfo",
     constructors: &[2, 3],
     statics: &[],
+    fields: &[],
     methods: &[("getData", 0)],
     superclass: Some("java.lang.RuntimeException"),
     constructor_family: None,
@@ -128,6 +145,7 @@ const STACK_TRACE_ELEMENT: HostClass = HostClass {
     name: "java.lang.StackTraceElement",
     constructors: &[4],
     statics: &[],
+    fields: &[],
     methods: &[
         ("getClassName", 0),
         ("getMethodName", 0),
@@ -154,6 +172,7 @@ const fn static_class(name: &'static str, statics: &'static [(&'static str, usiz
         name,
         constructors: &[],
         statics,
+        fields: &[],
         methods: &[],
         superclass: None,
         constructor_family: None,
@@ -166,6 +185,7 @@ const ATOMIC_LONG: HostClass = HostClass {
     name: "java.util.concurrent.atomic.AtomicLong",
     constructors: &[0, 1],
     statics: &[],
+    fields: &[],
     methods: &[
         ("get", 0),
         ("set", 1),
@@ -186,6 +206,7 @@ const OBJECT: HostClass = HostClass {
     name: "java.lang.Object",
     constructors: &[],
     statics: &[],
+    fields: &[],
     methods: &[("getClass", 0)],
     superclass: None,
     constructor_family: None,
@@ -197,6 +218,7 @@ const CLASS: HostClass = HostClass {
     name: "java.lang.Class",
     constructors: &[],
     statics: &[],
+    fields: &[],
     methods: &[("getName", 0), ("getSimpleName", 0)],
     superclass: None,
     constructor_family: None,
@@ -208,7 +230,21 @@ const THREAD: HostClass = HostClass {
     name: "java.lang.Thread",
     constructors: &[],
     statics: &[("currentThread", 0)],
+    fields: &[],
     methods: &[("getName", 0), ("getStackTrace", 0)],
+    superclass: None,
+    constructor_family: None,
+};
+
+/// `clojure.lang.Compiler`, for its `CHAR_MAP` field: the character → munged
+/// name text table of Clojure 1.12.5 that libraries invert to demangle class
+/// names (#360).
+const COMPILER: HostClass = HostClass {
+    name: "clojure.lang.Compiler",
+    constructors: &[],
+    statics: &[],
+    fields: &["CHAR_MAP"],
+    methods: &[],
     superclass: None,
     constructor_family: None,
 };
@@ -236,6 +272,7 @@ pub(crate) const REGISTRY: &[HostClass] = &[
     OBJECT,
     CLASS,
     THREAD,
+    COMPILER,
     static_class("java.lang.Math", &[("floorDiv", 2)]),
     static_class("java.lang.Integer", &[("parseInt", 1)]),
     static_class("java.lang.Long", &[("parseLong", 1)]),

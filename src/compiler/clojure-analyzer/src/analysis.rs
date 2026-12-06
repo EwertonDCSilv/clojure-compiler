@@ -200,6 +200,12 @@ impl<'a> Analyzer<'a> {
         if ns.is_none() && self.records.contains(name) {
             return Ok(Ast::Keyword(name.to_string()));
         }
+        if let Some(field) = ns
+            .as_deref()
+            .and_then(|class| self.analyze_static_field(class, name, span))
+        {
+            return field;
+        }
         if ns.is_some() && !(is_core(ns.as_deref()) && prim_of(name).is_some()) {
             return Err(unsupported(
                 format!("referência qualificada não resolvida: {name}"),

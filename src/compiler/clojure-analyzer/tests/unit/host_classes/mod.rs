@@ -53,6 +53,13 @@ fn every_registered_member_has_a_compiled_core_function() {
             );
             assert!(CORE.contains(&definition), "missing {definition}");
         }
+        for field in class.fields {
+            let definition = format!(
+                "(defn {}\n",
+                crate::interop::static_field_function(class, field)
+            );
+            assert!(CORE.contains(&definition), "missing {definition}");
+        }
         let owner = class.constructor_family.unwrap_or(class.short_name());
         for arity in class.constructors {
             let definition = format!("(defn __cljn-host-new-{owner}-{arity}\n");
@@ -147,4 +154,19 @@ fn class_object_and_thread_members_are_registered() {
     assert!(has_instance_method("getClass", 0));
     assert_eq!(find_class("Class").map(|c| c.name), Some("java.lang.Class"));
     assert!(!has_instance_method("getContextClassLoader", 0));
+}
+
+#[test]
+fn compiler_is_a_default_import_with_its_char_map_field() {
+    let compiler = find_class("Compiler").expect("Compiler is imported by default");
+    assert_eq!(compiler.name, "clojure.lang.Compiler");
+    assert_eq!(compiler.fields, &["CHAR_MAP"]);
+    assert!(find_class("clojure.lang.Compiler").is_some());
+    assert!(
+        find_class("Named").is_none(),
+        "other clojure.lang names need :import"
+    );
+    assert!(has_instance_method("lastIndexOf", 2));
+    assert!(has_instance_method("regionMatches", 4));
+    assert!(!has_instance_method("regionMatches", 5));
 }

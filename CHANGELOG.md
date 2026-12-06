@@ -150,6 +150,13 @@ tags.
 
 ### Added
 
+- Static host fields and String search (#360): `Class/FIELD` in value position
+  reads a registered static field, starting with `clojure.lang.Compiler/CHAR_MAP`
+  (the 24 munging entries of Clojure 1.12.5; `Compiler` resolves without
+  `:import`, as Clojure imports it by default); `String` gains `lastIndexOf` (1 and
+  2 arguments) and `regionMatches` (4 arguments) in UTF-16 units. A char argument
+  to `lastIndexOf` is rejected, as the JVM's reflective call does.
+
 - Add centered author attribution below a full-width divider in the project-page
   footer with Ewerton Silva Santos's name and accessible GitHub/LinkedIn icon links.
   Tighten footer spacing and set the footer grid height to `7em`, with stacked

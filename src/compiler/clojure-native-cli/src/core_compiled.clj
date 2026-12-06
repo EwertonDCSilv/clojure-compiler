@@ -668,6 +668,64 @@
   [s sub]
   (__cljn-host-indexOf-2 s sub 0))
 
+(defn __cljn-host-lastIndexOf-2
+  "`(.lastIndexOf s sub from)`: the last UTF-16 index of string `sub` in string
+  `s` at or before `from` (capped at the last possible start), or -1; an empty
+  `sub` is found at the cap. Scans backward comparing units, O(length * length of
+  `sub`). A non-string `sub` throws `:unsupported-host-call`, as the JVM's
+  reflective call does for a char."
+  [s sub from]
+  (if (and (string? s) (string? sub))
+    (let [width (count sub)]
+      ;; loop/recur scans backward without consuming the native stack.
+      (loop [i (min from (- (count s) width))]
+        (cond
+          (neg? i) -1
+          (= sub (subs s i (+ i width))) i
+          :else (recur (dec i)))))
+    (host-unsupported "lastIndexOf" s)))
+
+(defn __cljn-host-lastIndexOf-1
+  "`(.lastIndexOf s sub)`: the last UTF-16 index of string `sub` in string `s`, or
+  -1; see `__cljn-host-lastIndexOf-2`."
+  [s sub]
+  (__cljn-host-lastIndexOf-2 s sub (count s)))
+
+(defn- region-in-bounds?
+  "Whether `length` units from `offset` fit in string `s`, a negative `length`
+  counting as an empty region, as String.regionMatches checks its offsets."
+  [s offset length]
+  (and (not (neg? offset)) (<= offset (- (count s) length))))
+
+(defn __cljn-host-regionMatches-4
+  "`(.regionMatches s offset other other-offset length)`: whether `length` UTF-16
+  units of string `s` from `offset` equal those of string `other` from
+  `other-offset`. An offset out of range is false; a non-positive `length` with
+  valid offsets is true. Five parameters mirror the JVM method and its receiver.
+  Other receivers throw `:unsupported-host-call`."
+  [s offset other other-offset length]
+  (cond
+    (not (and (string? s) (string? other))) (host-unsupported "regionMatches" s)
+    (not (and (region-in-bounds? s offset length)
+              (region-in-bounds? other other-offset length))) false
+    (<= length 0) true
+    :else (= (subs s offset (+ offset length))
+             (subs other other-offset (+ other-offset length)))))
+
+(def ^:private compiler-char-map
+  {\- "_", \: "_COLON_", \+ "_PLUS_", \> "_GT_", \< "_LT_", \= "_EQ_",
+   \~ "_TILDE_", \! "_BANG_", \@ "_CIRCA_", \# "_SHARP_", \' "_SINGLEQUOTE_",
+   \" "_DOUBLEQUOTE_", \% "_PERCENT_", \^ "_CARET_", \& "_AMPERSAND_",
+   \* "_STAR_", \| "_BAR_", \{ "_LBRACE_", \} "_RBRACE_", \[ "_LBRACK_",
+   \] "_RBRACK_", \/ "_SLASH_", \\ "_BSLASH_", \? "_QMARK_"})
+
+(defn __cljn-host-Compiler-CHAR_MAP
+  "`Compiler/CHAR_MAP`: the map from characters to the munged name text of
+  Clojure 1.12.5 (#360), with the same 24 entries; its iteration order differs
+  from the JVM's hash map."
+  []
+  compiler-char-map)
+
 (defn __cljn-host-toString-0
   "`(.toString x)`: the text of any non-nil `x`, which is `(str x)`: a string
   returns its own text and a StringBuilder a fresh string with its content. A nil
