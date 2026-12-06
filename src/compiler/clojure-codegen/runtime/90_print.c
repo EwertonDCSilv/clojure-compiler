@@ -198,10 +198,27 @@ static void write_throwable(SB *b, const HostObject *x) {
     sb_str(b, "], :trace []}");
 }
 
+/* Render an AtomicLong (#326): `str` gives its value; print a JVM-like
+ * `#object[java.util.concurrent.atomic.AtomicLong "v"]` without the identity
+ * hash. Appends to `b` only. */
+static void write_atomic_long(SB *b, const HostObject *x, int for_str) {
+    if (!for_str) {
+        sb_str(b, "#object[java.util.concurrent.atomic.AtomicLong \"");
+    }
+    write_val(b, x->slots[0], 1);
+    if (!for_str) {
+        sb_str(b, "\"]");
+    }
+}
+
 /* Render host object `x` (#325) for str (`for_str`) or print. */
 static void write_host_object(SB *b, const HostObject *x, int for_str) {
     if (print_class_is(x->cls, "java.lang.StackTraceElement")) {
         write_stack_frame(b, x, for_str);
+        return;
+    }
+    if (print_class_is(x->cls, "java.util.concurrent.atomic.AtomicLong")) {
+        write_atomic_long(b, x, for_str);
         return;
     }
     if (for_str) {

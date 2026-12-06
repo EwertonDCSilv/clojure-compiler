@@ -312,7 +312,8 @@
 (declare __cljn-str-sub __cljn-str-index-of __cljn-gensym-next __cljn-type-key
          __cljn-ref-new __cljn-ref-get __cljn-ref-put __cljn-ref-kind
          __cljn-sb-new __cljn-sb-append __cljn-sb-length __cljn-sb-capacity __cljn-sb?
-         __cljn-host-object __cljn-host-object-class __cljn-host-object-slot)
+         __cljn-host-object __cljn-host-object-class __cljn-host-object-slot
+         __cljn-host-object-set! __cljn-str-lower getenv process-environment process-cwd)
 
 ;; Mutable references (issue #280): atoms (kind 0), volatiles (1) and delays,
 ;; pending (2, holding their thunk) or realized (3), over one runtime Ref type.
@@ -687,7 +688,8 @@
   [c]
   (contains? '#{java.lang.Throwable java.lang.Exception java.lang.RuntimeException
                 java.lang.IllegalArgumentException java.lang.IllegalStateException
-                java.lang.ArithmeticException clojure.lang.ExceptionInfo}
+                java.lang.ArithmeticException clojure.lang.ExceptionInfo
+                java.lang.NumberFormatException}
              c))
 
 (defn- throwable?
@@ -794,6 +796,195 @@
   "`(.getLineNumber e)`: the line number of StackTraceElement `e`."
   [e]
   (frame-slot e 3 "getLineNumber"))
+
+;; -- Statics and AtomicLong (ADR-0021 slice 4, #326) -----------------------
+;; A static member `Class/member` with n arguments is `__cljn-host-<Class>-<member>-<n>`.
+;; Integers are the runtime's 63-bit fixnums: `int` and `long` are the same type.
+
+(defn- arithmetic-error
+  "Throws java.lang.ArithmeticException with `message`."
+  [message]
+  (throw (host-throwable 'java.lang.ArithmeticException message nil nil)))
+
+(defn __cljn-host-Math-floorDiv-2
+  "`(Math/floorDiv x y)`: the largest integer not above x / y. A zero `y` throws
+  ArithmeticException \"/ by zero\"; non-integers throw `:unsupported-host-call`."
+  [x y]
+  (cond
+    (not (and (integer? x) (integer? y))) (host-unsupported "floorDiv" x)
+    (zero? y) (arithmetic-error "/ by zero")
+    :else (let [q (quot x y)]
+            (if (and (not= x (* q y)) (not= (neg? x) (neg? y))) (dec q) q))))
+
+(defn- number-format-error
+  "Throws java.lang.NumberFormatException with `message`."
+  [message]
+  (throw (host-throwable 'java.lang.NumberFormatException message nil nil)))
+
+(defn- parse-decimal-digits
+  "Parses string `s`, an optional sign and ASCII digits, as an integer in
+  [`lo`, `hi`], accumulating negatively as the JVM does so the bound `lo` itself
+  parses; any other text or a value out of range throws NumberFormatException."
+  [s lo hi]
+  (let [n (count s)
+        sign (when (pos? n) (nth s 0))
+        negative (= sign \-)
+        start (if (or negative (= sign \+)) 1 0)
+        limit (if negative lo (- hi))
+        bad (fn [] (number-format-error (str "For input string: \"" s "\"")))]
+    (if (= start n)
+      (bad)
+      (loop [i start acc 0]
+        (if (= i n)
+          (if negative acc (- acc))
+          (let [d (- (int (nth s i)) 48)]
+            (cond
+              (or (neg? d) (> d 9) (< acc (quot limit 10))) (bad)
+              (< (* acc 10) (+ limit d)) (bad)
+              :else (recur (inc i) (- (* acc 10) d)))))))))
+
+(defn- parse-decimal
+  "Parses `s` for static `member` within [`lo`, `hi`]: nil throws
+  NumberFormatException \"Cannot parse null string\", a non-string
+  `:unsupported-host-call`."
+  [member s lo hi]
+  (cond
+    (nil? s) (number-format-error "Cannot parse null string")
+    (string? s) (parse-decimal-digits s lo hi)
+    :else (host-unsupported member s)))
+
+(defn __cljn-host-Integer-parseInt-1
+  "`(Integer/parseInt s)`: decimal string `s` as an integer in the 32-bit range;
+  malformed or out-of-range text throws NumberFormatException."
+  [s]
+  (parse-decimal "parseInt" s -2147483648 2147483647))
+
+(defn __cljn-host-Long-parseLong-1
+  "`(Long/parseLong s)`: decimal string `s` as an integer. The range is the
+  runtime's 63-bit fixnums, narrower than the JVM's 64-bit long; text outside it
+  throws NumberFormatException."
+  [s]
+  (parse-decimal "parseLong" s -4611686018427387904 4611686018427387903))
+
+(defn __cljn-host-Boolean-valueOf-1
+  "`(Boolean/valueOf x)`: a boolean `x` itself; for a string, true exactly when it
+  equals \"true\" ignoring case; nil is false."
+  [x]
+  (cond
+    (boolean? x) x
+    (string? x) (= "true" (__cljn-str-lower x))
+    (nil? x) false
+    :else (host-unsupported "valueOf" x)))
+
+(defn __cljn-host-System-getenv-1
+  "`(System/getenv variable)`: the process environment variable `variable`, or nil."
+  [variable]
+  (if (string? variable) (getenv variable) (host-unsupported "getenv" variable)))
+
+(defn __cljn-host-System-getenv-0
+  "`(System/getenv)`: a snapshot of the process environment as a map of strings;
+  the JVM returns an unmodifiable java.util.Map."
+  []
+  (process-environment))
+
+(defn __cljn-host-System-getProperty-2
+  "`(System/getProperty property default)`: the native value of system property
+  `property`, else `default`. Natively only `user.dir` (the working directory),
+  `line.separator`, `file.separator` and `path.separator` are defined; there is
+  no `-D` option."
+  [property default]
+  (case property
+    "user.dir" (process-cwd)
+    "line.separator" "\n"
+    "file.separator" "/"
+    "path.separator" ":"
+    default))
+
+(defn __cljn-host-System-getProperty-1
+  "`(System/getProperty property)`: see `__cljn-host-System-getProperty-2`; nil
+  when undefined."
+  [property]
+  (__cljn-host-System-getProperty-2 property nil))
+
+(defn __cljn-host-System-console-0
+  "`(System/console)`: nil, since the native runtime has no java.io.Console; the
+  JVM also returns nil when the process is not attached to a terminal."
+  []
+  nil)
+
+(defn- atomic-long?
+  "Whether `x` is a native AtomicLong."
+  [x]
+  (= 'java.util.concurrent.atomic.AtomicLong (__cljn-host-object-class x)))
+
+(defn __cljn-host-new-AtomicLong-0
+  "`(AtomicLong.)`: a mutable box holding 0. `str` gives its value. The runtime is
+  single-threaded, so every update is trivially atomic."
+  []
+  (__cljn-host-object 'java.util.concurrent.atomic.AtomicLong [0]))
+
+(defn __cljn-host-new-AtomicLong-1
+  "`(AtomicLong. n)`: a mutable box holding integer `n`."
+  [n]
+  (if (integer? n)
+    (__cljn-host-object 'java.util.concurrent.atomic.AtomicLong [n])
+    (host-unsupported "AtomicLong." n)))
+
+(defn- atomic-value
+  "The value of AtomicLong `a` for host member `member`; other receivers throw
+  `:unsupported-host-call`."
+  [a member]
+  (if (atomic-long? a) (__cljn-host-object-slot a 0) (host-unsupported member a)))
+
+(defn __cljn-host-get-0
+  "`(.get a)`: the value of AtomicLong `a`."
+  [a]
+  (atomic-value a "get"))
+
+(defn __cljn-host-set-1
+  "`(.set a n)`: stores `n` in AtomicLong `a`; returns nil, as the JVM's void."
+  [a n]
+  (atomic-value a "set")
+  (__cljn-host-object-set! a 0 n)
+  nil)
+
+(defn __cljn-host-incrementAndGet-0
+  "`(.incrementAndGet a)`: adds one to AtomicLong `a` and returns the new value."
+  [a]
+  (__cljn-host-object-set! a 0 (inc (atomic-value a "incrementAndGet"))))
+
+(defn __cljn-host-decrementAndGet-0
+  "`(.decrementAndGet a)`: subtracts one from AtomicLong `a` and returns the new
+  value."
+  [a]
+  (__cljn-host-object-set! a 0 (dec (atomic-value a "decrementAndGet"))))
+
+(defn __cljn-host-getAndIncrement-0
+  "`(.getAndIncrement a)`: adds one to AtomicLong `a` and returns the old value."
+  [a]
+  (let [old (atomic-value a "getAndIncrement")]
+    (__cljn-host-object-set! a 0 (inc old))
+    old))
+
+(defn __cljn-host-addAndGet-1
+  "`(.addAndGet a n)`: adds `n` to AtomicLong `a` and returns the new value."
+  [a n]
+  (__cljn-host-object-set! a 0 (+ (atomic-value a "addAndGet") n)))
+
+(defn __cljn-host-getAndSet-1
+  "`(.getAndSet a n)`: stores `n` in AtomicLong `a` and returns the old value."
+  [a n]
+  (let [old (atomic-value a "getAndSet")]
+    (__cljn-host-object-set! a 0 n)
+    old))
+
+(defn __cljn-host-compareAndSet-2
+  "`(.compareAndSet a expected n)`: stores `n` in AtomicLong `a` and returns true
+  when its value equals `expected`; otherwise returns false."
+  [a expected n]
+  (if (= expected (atomic-value a "compareAndSet"))
+    (do (__cljn-host-object-set! a 0 n) true)
+    false))
 
 (def ^:dynamic *ns*
   "The current namespace at run time: the symbol `user`, as in a JVM program started

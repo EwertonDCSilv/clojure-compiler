@@ -95,6 +95,7 @@ pub(crate) struct Runtime {
     pub(crate) host_object_new: FuncId, // (class,fields)->object (cljn_host_object_new)
     pub(crate) host_object_class: FuncId, // (x)->symbol|nil (cljn_host_object_class)
     pub(crate) host_object_slot: FuncId, // (object,index)->value (cljn_host_object_slot)
+    pub(crate) host_object_set: FuncId, // (object,index,value)->value (cljn_host_object_set)
     // ABI: mutable references match runtime/80_core_operations.c (issue #280).
     pub(crate) ref_new: FuncId,    // (kind,value)->ref (cljn_ref_new)
     pub(crate) ref_get: FuncId,    // (ref)->value (cljn_ref_get)
@@ -397,6 +398,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         host_object_new: bin(m, "cljn_host_object_new"),
         host_object_class: una(m, "cljn_host_object_class"),
         host_object_slot: bin(m, "cljn_host_object_slot"),
+        host_object_set: ternary(m, "cljn_host_object_set"),
         gensym_next: {
             let mut s = m.make_signature();
             s.returns.push(AbiParam::new(types::I64));

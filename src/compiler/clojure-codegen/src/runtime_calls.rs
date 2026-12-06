@@ -38,6 +38,7 @@ impl FnGen<'_> {
             Prim::HostObject(HostObjectOp::New) => self.bin(self.rt.host_object_new, args),
             Prim::HostObject(HostObjectOp::Class) => self.una(self.rt.host_object_class, args),
             Prim::HostObject(HostObjectOp::Slot) => self.bin(self.rt.host_object_slot, args),
+            Prim::HostObject(HostObjectOp::Set) => self.tern(self.rt.host_object_set, args),
             Prim::StrSplit => self.bin(self.rt.str_split, args),
             Prim::ParseHttpRequest => self.una(self.rt.parse_http_request, args),
             Prim::SerializeHttpResponse => self.una(self.rt.serialize_http_response, args),

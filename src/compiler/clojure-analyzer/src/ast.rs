@@ -631,6 +631,9 @@ pub enum HostObjectOp {
     Class,
     /// `__cljn-host-object-slot`: one slot of an instance, by index.
     Slot,
+    /// `__cljn-host-object-set!`: store a slot of a mutable instance such as an
+    /// `AtomicLong` (#326); returns the stored value.
+    Set,
 }
 
 impl HostObjectOp {
@@ -639,6 +642,7 @@ impl HostObjectOp {
         match self {
             HostObjectOp::Class => 1,
             HostObjectOp::New | HostObjectOp::Slot => 2,
+            HostObjectOp::Set => 3,
         }
     }
 }

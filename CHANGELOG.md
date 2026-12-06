@@ -150,6 +150,16 @@ tags.
 
 ### Added
 
+- Host statics and `AtomicLong` (ADR-0021 slice 4, #326): `Math/floorDiv`
+  (ArithmeticException on zero), `Integer/parseInt` and `Long/parseLong` (with the
+  new `NumberFormatException`; `parseLong` accepts the 63-bit fixnum range),
+  `Boolean/valueOf`, `System/getenv`, `System/getProperty` (`user.dir`, the
+  separators and a default) and `System/console` (nil), plus
+  `java.util.concurrent.atomic.AtomicLong` with `get`, `set`, `incrementAndGet`,
+  `decrementAndGet`, `getAndIncrement`, `addAndGet`, `getAndSet` and
+  `compareAndSet`. Short class names from an `ns` `:import` now resolve in interop
+  forms and `catch`.
+
 - Throwable hierarchy and class-based `catch` (ADR-0021 slice 3, #325):
   `Throwable`, `Exception`, `RuntimeException`, `IllegalArgumentException`,
   `IllegalStateException`, `ArithmeticException` and `clojure.lang.ExceptionInfo`

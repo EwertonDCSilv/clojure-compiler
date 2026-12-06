@@ -538,6 +538,27 @@ static int test_host_objects_keep_slots_and_print(void) {
     return 0;
 }
 
+/* AtomicLong (#326): a slot write replaces the value, which survives collection
+ * and prints as str or #object. */
+static int test_atomic_long_slot_writes(void) {
+    Value base = cljn_gc_enter(4);
+    Value counter = host_object_from(base, "java.util.concurrent.atomic.AtomicLong", NULL, 0);
+    cljn_gc_set(base + 3, counter);
+    CHECK(cljn_host_object_slot(counter, MK_FIX(0)) == NIL);
+    CHECK(cljn_host_object_set(counter, MK_FIX(0), MK_FIX(41)) == MK_FIX(41));
+    Value text = cljn_str_from("boxed", 5);
+    cljn_gc_set(base + 2, text);
+    CHECK(cljn_host_object_set(counter, MK_FIX(1), text) == text);
+    cljn_gc_set(base + 2, NIL);
+    cljn_gc_force();
+    CHECK(cljn_host_object_slot(counter, MK_FIX(0)) == MK_FIX(41));
+    CHECK(memcmp(((Str *)cljn_host_object_slot(counter, MK_FIX(1)))->data, "boxed", 5) == 0);
+    CHECK(printed_as(counter, 1, "41"));
+    CHECK(printed_as(counter, 0, "#object[java.util.concurrent.atomic.AtomicLong \"41\"]"));
+    cljn_gc_leave(base);
+    return 0;
+}
+
 int main(void) {
     CHECK(test_tagged_values_and_truthiness() == 0);
     CHECK(test_shadow_stack_frames() == 0);
@@ -553,6 +574,7 @@ int main(void) {
     CHECK(test_string_builder_appends_and_grows() == 0);
     CHECK(test_throwing_catch_runs_finally() == 0);
     CHECK(test_host_objects_keep_slots_and_print() == 0);
+    CHECK(test_atomic_long_slot_writes() == 0);
     puts("runtime C unit tests: ok");
     return 0;
 }
