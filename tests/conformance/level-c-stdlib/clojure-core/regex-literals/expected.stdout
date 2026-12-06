@@ -1,0 +1,20 @@
+aaab nil [12-345 12 345]
+123 [b nil b] nil
+a [abcd a bcd]
+😀 nil éé
+x nil nil x
+HeLLo nil Ab nil
+a
+b nil nil
+b nil
+ab aa  a
+a.b nil
+aaa nil aa aa
+foo nil foo
+xyz a.b_c cab-  	  x!y
+abab   [aaab ]
+Aé	\.
+[http://h.com/p/q?x=1 http h.com p/q x=1] [:id id] __42
+[clojure.lang.AFn.applyToHelper Helper]
+true true false x #"x" true
+#"a\.b" [#"q"]

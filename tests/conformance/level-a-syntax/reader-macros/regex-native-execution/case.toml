@@ -7,5 +7,5 @@ target = "build-error"
 oracle = "not-applicable"
 timeout_ms = 10000
 gc_stress = false
-reason = "A typed regex cannot silently lower to a native string; engine execution is planned."
+reason = "A regex literal outside the ADR-0022 dialect (here a lookbehind, valid on the JVM) is a build error E0150 at the literal, never a string or a run-time failure (#371)."
 tracking = "specs/REGEX_READER_SPEC.md"

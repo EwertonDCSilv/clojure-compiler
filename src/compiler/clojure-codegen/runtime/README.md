@@ -27,6 +27,10 @@ The order is dependency-sensitive:
 | `95_strings.c` | string search, replacement, ASCII case and trimming for `clojure.string` |
 | `97_string_builder.c` | mutable `java.lang.StringBuilder` buffers with UTF-16 lengths |
 | `98_host_objects.c` | instances of registered host classes: the Throwable family and `StackTraceElement` |
+| `99_regex_syntax.c` | `java.util.regex.Pattern` subset (ADR-0022): program types and limits, escapes and classes, error classification |
+| `99_regex_parse.c` | regex grammar: quotes, flags, groups, quantifiers and alternation into a parse tree |
+| `99_regex_program.c` | Thompson construction of regex programs serialized as T_BYTES (`cljn_regex_compile`) |
+| `99_regex_match.c` | priority NFA (Pike VM) matching with captures (`cljn_regex_find`, `cljn_regex_matches`) |
 | `100_exceptions.c` | native throw, catch and finally |
 | `110_multimethods.c` | multimethod registration and invocation |
 | `120_test_introspection.c` | GC observations used only by tests |

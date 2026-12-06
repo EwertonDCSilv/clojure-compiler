@@ -1,0 +1,12 @@
+id = "c.clojure_core.regex_literals"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "Regex literals as java.util.regex.Pattern values (ADR-0022): code-point matching, leftmost-first alternation, Java's $ and \\Z rules, flags i/s/m/x (ASCII case folding, scoped groups), \\Q..\\E, counted and lazy quantifiers, \\b, classes and escapes, numbered and non-capturing groups, identity per literal, str and printing, read through re-matches and re-find."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/371"
+namespace = "clojure.core"

@@ -92,7 +92,8 @@ fn catch_classes_select_by_registered_hierarchy() {
         CatchMatch::Classes {
             classes: vec![
                 "java.lang.IllegalArgumentException",
-                "java.lang.NumberFormatException"
+                "java.lang.NumberFormatException",
+                "java.util.regex.PatternSyntaxException"
             ],
             plain_values: false,
         }
@@ -126,7 +127,8 @@ fn typed_catches_test_the_host_class_and_rethrow_otherwise() {
              java.lang.RuntimeException java.lang.IllegalArgumentException \
              java.lang.IllegalStateException java.lang.ArithmeticException \
              clojure.lang.ExceptionInfo java.lang.NumberFormatException \
-             java.lang.ReflectiveOperationException java.lang.ClassNotFoundException nil}) \
+             java.lang.ReflectiveOperationException java.lang.ClassNotFoundException \
+             java.util.regex.PatternSyntaxException nil}) \
              (clojure.core/__cljn-host-object-class __cljn-caught)) \
              (let* [e __cljn-caught] 1) (throw __cljn-caught))"
         )

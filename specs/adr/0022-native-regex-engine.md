@@ -85,6 +85,15 @@ bookkeeping below adapts that simulation to Java's submatch semantics.
    Time is O(input × program) and memory O(program) per match, so there is no
    catastrophic backtracking. No DFA is built.
 
+   *Amendment (#371).* Java lets a loop over a sub-pattern that can match the
+   empty string run one empty iteration, whose captures survive (`(a*)*b` on
+   "aaab" captures ""). The program brackets such iterations with MARK/CHECK
+   registers, and the simulation keys its per-step visited set by program
+   counter and by the number of enclosing iterations begun at the current
+   position, so a re-entry in an empty iteration is not cut by an earlier
+   arrival. Time and memory gain a factor of that nesting depth, which item 8
+   bounds.
+
 3. **Representation.** A Pattern is a `T_HOST` object of class
    `java.util.regex.Pattern` (ADR-0021) holding its source string and its
    compiled program as a byte buffer. Programs are immutable; the GC traces the
@@ -119,9 +128,11 @@ bookkeeping below adapts that simulation to Java's submatch semantics.
    pattern and index, not the JVM's multi-line text. Wrong argument types throw
    `:unsupported-host-call`, as for other host members.
 
-8. **Limits.** Pattern source up to 64 KiB, programs up to 65,535 instructions
-   and 1,000 for a counted repetition bound; exceeding them is E0151 at build
-   time or PatternSyntaxException at run time. Input length is unbounded.
+8. **Limits.** Pattern source up to 64 KiB, programs up to 65,535 instructions,
+   1,000 for a counted repetition bound, and (amendment, #371) 16 nested
+   unbounded loops over sub-patterns that can match the empty string; exceeding
+   them is E0151 at build time or PatternSyntaxException at run time. Input
+   length is unbounded.
 
 ## Corpus inventory (appendix)
 

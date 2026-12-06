@@ -798,7 +798,7 @@
                 java.lang.IllegalArgumentException java.lang.IllegalStateException
                 java.lang.ArithmeticException clojure.lang.ExceptionInfo
                 java.lang.NumberFormatException java.lang.ReflectiveOperationException
-                java.lang.ClassNotFoundException}
+                java.lang.ClassNotFoundException java.util.regex.PatternSyntaxException}
              c))
 
 (defn- throwable?
@@ -2023,3 +2023,74 @@
   "Returns `f` with `args` supplied before the arguments of each later call."
   ([f] f)
   ([f & args] (fn [& more] (apply f (concat args more)))))
+
+;; -- Regular expressions (ADR-0022, #371) --------------------------------------
+;; A java.util.regex.Pattern is a host object whose slots are [source program]:
+;; the pattern string and the T_BYTES program of runtime/99_regex_*.c. The
+;; `__cljn-regex-*` primitives are declared with the other runtime primitives.
+
+(declare __cljn-regex-compile __cljn-regex-find __cljn-regex-matches)
+
+;; INVARIANT: one Pattern per regex literal site, keyed by the analyzer's
+;; `[source-id offset]`, created on first evaluation and kept for the program's
+;; lifetime, so `#"x"` is identical each time it is evaluated, as on the JVM.
+(def ^:private regex-literals
+  (atom {}))
+
+(defn- pattern?
+  "Whether `x` is a native java.util.regex.Pattern."
+  [x]
+  (= 'java.util.regex.Pattern (__cljn-host-object-class x)))
+
+(defn- compile-pattern
+  "Returns a new Pattern for pattern string `source`. Throws
+  java.util.regex.PatternSyntaxException with a Portuguese message naming the
+  UTF-16 index when `source` is invalid or outside the ADR-0022 dialect."
+  [source]
+  (let [program (__cljn-regex-compile source)]
+    (if (string? program)
+      (throw (host-throwable 'java.util.regex.PatternSyntaxException program nil nil))
+      (__cljn-host-object 'java.util.regex.Pattern [source program]))))
+
+(defn __cljn-regex-literal
+  "Internal: the Pattern of the regex literal at site `site` with text `source`,
+  compiled on first evaluation; the analyzer has already validated it."
+  [site source]
+  (or (get (deref regex-literals) site)
+      (let [p (compile-pattern source)]
+        (swap! regex-literals assoc site p)
+        p)))
+
+(defn- regex-groups
+  "The value of an engine result `[end g0 g1 ...]`: the matched string without
+  groups, else the vector of the whole match and every group (nil when unset)."
+  [result]
+  (when result
+    (if (= 2 (count result))
+      (nth result 1)
+      (subvec result 1))))
+
+(defn- regex-operands
+  "Throws `:unsupported-host-call` for `fname` unless `re` is a Pattern and `s` a
+  string (the JVM throws ClassCastException or NullPointerException)."
+  [fname re s]
+  (when-not (pattern? re)
+    (host-unsupported fname re))
+  (when-not (string? s)
+    (host-unsupported fname s)))
+
+(defn re-matches
+  "Returns the match of Pattern `re` against the whole string `s`: nil, the
+  matched string when `re` has no groups, else a vector of the match and each
+  group (nil for a group that did not participate). Eager. Patterns follow the
+  ADR-0022 subset of java.util.regex; there is no Matcher arity."
+  [re s]
+  (regex-operands "re-matches" re s)
+  (regex-groups (__cljn-regex-matches (__cljn-host-object-slot re 1) s)))
+
+(defn re-find
+  "Returns the leftmost-first match of Pattern `re` in string `s`, shaped as
+  `re-matches` returns it, or nil. Eager. The Matcher arity is not supported."
+  [re s]
+  (regex-operands "re-find" re s)
+  (regex-groups (__cljn-regex-find (__cljn-host-object-slot re 1) s 0)))

@@ -407,6 +407,8 @@ pub enum Prim {
     Builder(BuilderOp),
     /// Instances of registered host classes such as the Throwable family (#325).
     HostObject(HostObjectOp),
+    /// Regular-expression engine entry points (ADR-0022, #371).
+    Regex(RegexOp),
     /// `(symbol x)` or `(symbol ns name)`: build a symbol.
     Symbol,
     /// `(keyword x)` or `(keyword ns name)`: build a keyword (issue #229).
@@ -637,6 +639,33 @@ pub enum HostObjectOp {
     /// `__cljn-host-object-set!`: store a slot of a mutable instance such as an
     /// `AtomicLong` (#326); returns the stored value.
     Set,
+}
+
+/// The regular-expression engine of `runtime/99_regex_*.c` (ADR-0022, #371).
+///
+/// Each is reachable only through its `__cljn-regex-*` primitive name, called by
+/// the compiled core, which builds `java.util.regex.Pattern` values on top.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RegexOp {
+    /// `__cljn-regex-compile`: the program bytes of a pattern string, or the
+    /// Portuguese error message string when it is invalid or outside the dialect.
+    Compile,
+    /// `__cljn-regex-find`: the leftmost-first match of a program in a string from
+    /// a byte offset, as nil or `[end group0 group1 ...]`.
+    Find,
+    /// `__cljn-regex-matches`: a match of the whole string, in the same shape.
+    Matches,
+}
+
+impl RegexOp {
+    /// The fixed number of arguments the operation takes.
+    pub fn arity(self) -> usize {
+        match self {
+            RegexOp::Compile => 1,
+            RegexOp::Matches => 2,
+            RegexOp::Find => 3,
+        }
+    }
 }
 
 impl HostObjectOp {

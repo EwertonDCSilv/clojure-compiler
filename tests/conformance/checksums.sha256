@@ -241,11 +241,11 @@ c3664445580507c1658335d30a40aeafbd15f2fb521f4fcef68dab30c5d3a7ac  level-a-syntax
 5fc5a6ab3ba8b39606dcf62726b6873ab4b3bf735cbe0e4eed9c888547b1e4c4  level-a-syntax/reader-macros/regex-escape-error/case.toml
 86886918caa4bc7800fd3b14e00b2ac9ba83e706095f3e8bdb58397e433c39f8  level-a-syntax/reader-macros/regex-escape-error/expected.stderr
 ec01e9662179019a7170ce6d2c92518b6b37c2335d79254c3e75973176d43390  level-a-syntax/reader-macros/regex-escape-error/input.clj
-cdef4bf02577703cfab5306dd2f8cf407abd116886ce50513005e501880b7825  level-a-syntax/reader-macros/regex-native-execution/case.toml
-3e8c1ad8f0489cb15aba9eb580bab14b4cfd1e5921faa7165549f2c156645a7a  level-a-syntax/reader-macros/regex-native-execution/expected.stderr
-4c73f0fa98c63f192cfa85dc6c73d17d185c2fbbc8c3815877969f62953f27f8  level-a-syntax/reader-macros/regex-native-execution/input.clj
-cac8cfb4f8f8475b5f3ba0077b301b9abdc608ffa31e53ba0f0cc5c22685905f  level-a-syntax/reader-macros/regex-validation-deferred/case.toml
-3e8c1ad8f0489cb15aba9eb580bab14b4cfd1e5921faa7165549f2c156645a7a  level-a-syntax/reader-macros/regex-validation-deferred/expected.stderr
+8373c0873685bc1e239eaeb216a30594cdc9c3828b95a9c915f880ecb37bf756  level-a-syntax/reader-macros/regex-native-execution/case.toml
+081224792e4e725c518c8b5ffdf61895855eb1f2ce443e257b4d0a96d4e4e093  level-a-syntax/reader-macros/regex-native-execution/expected.stderr
+04201c4b1e3b0766341b622d7c052524d31c72eac8d3faa7dd26988a29d41496  level-a-syntax/reader-macros/regex-native-execution/input.clj
+3ccb96618db577216b1476614daa62417dd35761f1ad57e1c0b7c4d357e0ef74  level-a-syntax/reader-macros/regex-validation-deferred/case.toml
+3a01aa0e39a21361f68965c241302c565b5b6262437d1d85a3d0d0b1a75b53cc  level-a-syntax/reader-macros/regex-validation-deferred/expected.stderr
 45590e6527105cb9571dc238ad3176d3fc5c6d27e30ae79ffd73eb6d4206d173  level-a-syntax/reader-macros/regex-validation-deferred/input.clj
 387540c5f429c40ecfbdbfeff218de7cbb597a4b071fc6e04535b4e6c11ceb7b  level-a-syntax/reader-macros/regex/case.toml
 2512fbffb2a368b65d68f5c2bbfb38344f792a8069a15d86d10603e5ecc83ce5  level-a-syntax/reader-macros/regex/expected.edn
@@ -1782,6 +1782,9 @@ a40763e72664a414fb79834f943e3b3f82e0b7c2ce128902cc0fde1c054d4c9e  level-c-stdlib
 2ce56e9b737a958c43a862f27d6447532570a4db8901949fde25168486803d27  level-c-stdlib/clojure-core/reduced/case.toml
 572da53bb7c06069e19b049df29fced36583512b9c1a90eea414887c05abfadb  level-c-stdlib/clojure-core/reduced/expected.stdout
 a4ec31d3a7f843724b9c20c78e625d4bb549ecd5b99cb2c04bf2804ab2895da6  level-c-stdlib/clojure-core/reduced/input.clj
+2155a123d77fd085ce8c3390ebbdb881fcf53ce62849565febdaffabaa8c3786  level-c-stdlib/clojure-core/regex-literals/case.toml
+4e94407e3e58b2ebf66e99a6216a18102a867dcf88e89f14edec81e163d82898  level-c-stdlib/clojure-core/regex-literals/expected.stdout
+553bd781e2aa189b5d00cbdeb2b7960ac0926e82fad04d4484caffb8b57ad78f  level-c-stdlib/clojure-core/regex-literals/input.clj
 461982d9d05c3338e7911a7e320c8a84f948d2e91157b7eda5fd3c13488d3e61  level-c-stdlib/clojure-core/remove-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/remove-invalid-arity/expected.stderr
 219cee5c1ae733c3a639db0c001a50952f32c8adf4bcdf92c50669f907bc6c69  level-c-stdlib/clojure-core/remove-invalid-arity/input.clj

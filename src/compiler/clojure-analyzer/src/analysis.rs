@@ -8,6 +8,7 @@ use crate::catch_clauses::{catch_handler, split_try};
 use crate::core_names::is_core;
 use crate::destructure;
 use crate::primitives::*;
+use crate::regex_dialect;
 use crate::top_level::*;
 use clojure_diagnostics::Diagnostic;
 use clojure_span::Span;
@@ -165,6 +166,9 @@ impl<'a> Analyzer<'a> {
                 Ok(Ast::MapLit(out))
             }
             Form::List(items) => self.analyze_list(items, f.span, tail),
+            Form::Regex(source) => {
+                self.analyze(&regex_dialect::literal_form(source, f.span)?, tail)
+            }
             other => Err(unsupported_literal(other, f.span)),
         }
     }

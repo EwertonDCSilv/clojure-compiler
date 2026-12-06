@@ -1,5 +1,5 @@
 //! Direct runtime calls for HTTP, transient, string-split, runtime-query,
-//! mutable-reference, string-builder and host-object primitives.
+//! mutable-reference, string-builder, host-object and regex primitives.
 //!
 //! These primitives lower to one call into the runtime with net-zero root-stack
 //! effect (`una`/`bin`/`tern`), so their dispatch lives here instead of the main
@@ -8,7 +8,7 @@
 
 use crate::diagnostics::single_d;
 use crate::{CValue, FnGen};
-use clojure_analyzer::{Ast, BuilderOp, HostObjectOp, Prim, QueryOp, RefOp};
+use clojure_analyzer::{Ast, BuilderOp, HostObjectOp, Prim, QueryOp, RefOp, RegexOp};
 use clojure_diagnostics::Diagnostic;
 
 impl FnGen<'_> {
@@ -40,6 +40,9 @@ impl FnGen<'_> {
             Prim::HostObject(HostObjectOp::Class) => self.una(self.rt.host_object_class, args),
             Prim::HostObject(HostObjectOp::Slot) => self.bin(self.rt.host_object_slot, args),
             Prim::HostObject(HostObjectOp::Set) => self.tern(self.rt.host_object_set, args),
+            Prim::Regex(RegexOp::Compile) => self.una(self.rt.regex_compile, args),
+            Prim::Regex(RegexOp::Find) => self.tern(self.rt.regex_find, args),
+            Prim::Regex(RegexOp::Matches) => self.bin(self.rt.regex_matches, args),
             Prim::StrSplit => self.bin(self.rt.str_split, args),
             Prim::ParseHttpRequest => self.una(self.rt.parse_http_request, args),
             Prim::SerializeHttpResponse => self.una(self.rt.serialize_http_response, args),

@@ -10,6 +10,11 @@ tags.
 
 ### Changed
 
+- A native regex literal no longer fails with E0100: a literal in the ADR-0022
+  dialect compiles (#371). The `regex-validation-deferred` case now expects
+  E0151 for `#"["`, and `regex-native-execution` now pins E0150 for a
+  lookbehind instead of rejecting every literal.
+
 - Accept ADR-0023 (#368, maintainer, 2026-12-06): a single-threaded
   `core.async` subset for step 5 of the Pedestal roadmap: compiler-owned
   `clojure.core.async` namespaces, channels as host objects with a `ReadPort`
@@ -187,6 +192,25 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Native regular expressions, first slice (#371, ADR-0022): regex literals
+  compile to `java.util.regex.Pattern` host objects through a C runtime engine
+  (Thompson construction, priority Pike VM: leftmost-first captures in linear
+  time, code-point matching, Java's line-terminator, `\b` and zero-length
+  iteration rules, flags `i`/`s`/`m`/`x`); each literal is one identical
+  Pattern; `str` gives its source and printing `#"…"`. `re-matches` and
+  `re-find` take a pattern and a string. The analyzer checks every literal at
+  build time against the same grammar, through a pattern table shared with the
+  runtime's tests: E0150 outside the dialect, E0151 for an invalid pattern or
+  one above the limits (now including 16 nested loops over sub-patterns that
+  match "", an ADR-0022 amendment). `java.util.regex.Pattern` and
+  `PatternSyntaxException` (under IllegalArgumentException, so `catch` clauses
+  of its superclasses select it) join the host-class registry. `re-pattern`,
+  `re-seq` and the `clojure.string` regex functions follow in #372.
+
+- Update the pinned Pedestal native audit baseline and roadmap after #371: the
+  regex-literal, `re-matches` and `Pattern` subjects left the inventory, and the
+  interceptor namespaces now stop first at `clojure.string/split` (#372).
 
 - Native single-threaded `clojure.core.async` subset (#369, ADR-0023):
   compiler-owned `clojure.core.async` and `clojure.core.async.impl.protocols`

@@ -44,6 +44,7 @@ mod quote;
 mod records;
 mod refers;
 mod reflection;
+mod regex_dialect;
 mod threading;
 mod top_level;
 mod type_names;
@@ -51,7 +52,7 @@ mod var_objects;
 
 pub use ast::{
     Ast, BuilderOp, Callee, Dispatch, FnMethod, Function, HostObjectOp, MethodOptimization, Prim,
-    Program, QueryOp, RefOp, StringOp,
+    Program, QueryOp, RefOp, RegexOp, StringOp,
 };
 pub use top_level::analyze;
 

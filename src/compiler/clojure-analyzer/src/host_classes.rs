@@ -407,6 +407,13 @@ pub(crate) const REGISTRY: &[HostClass] = &[
     VAR,
     SLF4J_LOGGER,
     SLF4J_MDC_ADAPTER,
+    // `java.util.regex.Pattern` (ADR-0022, #371): regex literals; its members
+    // arrive with #372.
+    marker_class("java.util.regex.Pattern", None),
+    throwable_class(
+        "java.util.regex.PatternSyntaxException",
+        "java.lang.IllegalArgumentException",
+    ),
     marker_class(ASYNC_WRITE_PORT, None),
     marker_class(ASYNC_READ_PORT, Some(ASYNC_WRITE_PORT)),
     marker_class(ASYNC_CHANNEL, Some(ASYNC_READ_PORT)),
