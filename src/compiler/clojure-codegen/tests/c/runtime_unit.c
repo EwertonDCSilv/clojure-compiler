@@ -621,6 +621,18 @@ static int test_persistent_queue_conj_and_seq(void) {
     return 0;
 }
 
+/* Var (#366): str and print both give #'ns/name from the name symbol slot. */
+static int test_var_prints_its_qualified_name(void) {
+    Value base = cljn_gc_enter(4);
+    Value var = host_object_from(base, "clojure.lang.Var", NULL, 0);
+    cljn_gc_set(base + 3, var);
+    ((HostObject *)var)->slots[0] = cljn_sym("a.b/x", 5);
+    CHECK(printed_as(var, 1, "#'a.b/x"));
+    CHECK(printed_as(var, 0, "#'a.b/x"));
+    cljn_gc_leave(base);
+    return 0;
+}
+
 int main(void) {
     CHECK(test_tagged_values_and_truthiness() == 0);
     CHECK(test_shadow_stack_frames() == 0);
@@ -640,6 +652,7 @@ int main(void) {
     CHECK(test_identity_of_values() == 0);
     CHECK(test_thread_prints_as_object() == 0);
     CHECK(test_persistent_queue_conj_and_seq() == 0);
+    CHECK(test_var_prints_its_qualified_name() == 0);
     puts("runtime C unit tests: ok");
     return 0;
 }

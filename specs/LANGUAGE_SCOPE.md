@@ -63,7 +63,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | `fn*` / `fn` | ✅ | | | closures, multi-aridade, variádica |
 | `def` | ✅ | | | cria/atualiza Var |
 | `quote` | ✅ | | | |
-| `var` | ✅ | | | |
+| `var` | ✅ | | | só defs de nível superior (#366): um objeto `clojure.lang.Var` internado por nome qualificado, com `deref`, `var?`, `#'ns/nome` impresso e `Var` como alvo de `extend-type`/`instance?`; sem `alter-var-root`/`intern` |
 | `set!` (de Var dinâmica/campo) | | ✅ | | MVP só para `set!` de Var dinâmica em `binding` |
 | `loop*`/`recur` | ✅ | | | recur em tail-position de fn/loop |
 | `throw` | ✅ | | | lança valor de exceção nativo |
@@ -218,6 +218,10 @@ Interop Java fora do registro da ADR-0021, `proxy`, `gen-class`, regex, ratios/b
 reader conditionals multi-plataforma, tagged literals, multimethods,
 transients, chunked seqs, STM/agents/core.async, `future`/`promise`,
 `eval`/REPL/hot-reload, `monitor-*`/`locking`.
+
+Exceção explícita: `eval` existe no core compilado para que namespaces como
+`io.pedestal.interceptor` compilem, mas sempre lança um `ex-info` capturável com
+`:kind :unsupported` em tempo de execução (#366).
 
 Cada item acima que alguém tente usar deve produzir **erro de compilação diagnosticável**
 (arquivo:linha:coluna + sugestão), nunca comportamento silencioso divergente — ver

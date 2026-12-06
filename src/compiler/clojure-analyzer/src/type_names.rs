@@ -56,6 +56,30 @@ pub(crate) fn dispatch_code(typename: &str) -> Option<i64> {
     Some(code)
 }
 
+/// Registered classes whose instances are always host objects of exactly that
+/// class (no registered subclass), so their class name symbol is a sound
+/// `extend-type` dispatch key.
+const HOST_OBJECT_CLASSES: [&str; 5] = [
+    "clojure.lang.Var",
+    "clojure.lang.PersistentQueue",
+    "java.lang.Thread",
+    "java.lang.StackTraceElement",
+    "java.util.concurrent.atomic.AtomicLong",
+];
+
+/// The dispatch key of host-object class `typename` (#366): its fully qualified
+/// name, which `cljn_type_key` returns for its instances. Written by full name
+/// or by the short name, as [`dispatch_code`] accepts `clojure.lang` names.
+///
+/// ABI: `cljn_type_key` in `runtime/60_records_and_dispatch.c` returns the class
+/// name symbol of a `T_HOST` object.
+pub(crate) fn host_object_key(typename: &str) -> Option<&'static str> {
+    HOST_OBJECT_CLASSES
+        .iter()
+        .copied()
+        .find(|class| *class == typename || class.rsplit('.').next() == Some(typename))
+}
+
 /// The record `typename` names, as written or by the last segment of a fully
 /// qualified class name (`io.pedestal.http.route.types.RoutingTable`).
 pub(crate) fn record_name<'r>(typename: &str, records: &'r HashSet<String>) -> Option<&'r str> {

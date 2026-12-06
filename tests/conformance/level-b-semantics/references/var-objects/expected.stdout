@@ -1,0 +1,4 @@
+[:n 42] [:k :default] [:n 42] true false true false
+#'b.references.var-objects/answer #'b.references.var-objects/*user* #'b.references.var-objects/answer true true false
+1 :ana {}
+42 :default [:bia [:k :bia]]

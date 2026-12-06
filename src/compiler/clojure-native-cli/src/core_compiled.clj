@@ -363,14 +363,21 @@
   [x]
   (= 3 (__cljn-ref-kind x)))
 
+(defn var?
+  "Returns true when `x` is a Var object, as `(var x)` and `#'x` return (#366)."
+  [x]
+  (= 'clojure.lang.Var (__cljn-host-object-class x)))
+
 (defn deref
-  "Returns the value of atom, volatile or delay `r`, forcing a pending delay once.
+  "Returns the value of atom, volatile or delay `r`, forcing a pending delay once,
+  or the current value of Var `r`, including a `binding` of a dynamic Var.
 
   Other values are fatal; there is no blocking deref with a timeout."
   [r]
-  (if (= 2 (__cljn-ref-kind r))
-    (__cljn-ref-put r 3 ((__cljn-ref-get r)))
-    (__cljn-ref-get r)))
+  (cond
+    (var? r) ((__cljn-host-object-slot r 1))
+    (= 2 (__cljn-ref-kind r)) (__cljn-ref-put r 3 ((__cljn-ref-get r)))
+    :else (__cljn-ref-get r)))
 
 (defn force
   "Returns the value of delay `x`, forcing it once, or `x` when it is not a delay."
@@ -1222,6 +1229,31 @@
     (queue? coll) (pop-queue coll)
     (empty? coll) (illegal-state "Can't pop empty list")
     :else (rest coll)))
+
+;; Var objects (#366): a host object of class clojure.lang.Var whose slots hold
+;; its qualified name symbol and a getter of its current value.
+;; INVARIANT: var-table holds the one Var of each qualified name, so `(var x)`
+;; is identical each time and Var map keys compare by identity; it only grows,
+;; bounded by the program's `var` forms.
+(def ^:private var-table (atom {}))
+
+(defn __cljn-var
+  "Returns the interned Var of qualified symbol `sym`, creating it with `getter`,
+  a function of no arguments returning the var's value, on first use. `(var x)`
+  lowers to this call; there is no `alter-var-root` or `intern` natively."
+  [sym getter]
+  (or (get (deref var-table) sym)
+      (let [v (__cljn-host-object 'clojure.lang.Var [sym getter])]
+        (swap! var-table assoc sym v)
+        v)))
+
+(defn eval
+  "Always throws: compiled programs cannot evaluate forms at run time. The
+  `ex-info` carries `:kind :unsupported` and the `:form`; the JVM compiles and
+  runs `form` instead."
+  [form]
+  (throw (ex-info "eval não é suportado em código nativo: não há compilador em tempo de execução"
+                  {:kind :unsupported :form form})))
 
 (defn filterv
   "Eagerly returns a vector of the items of `coll` for which `(pred item)` is

@@ -639,15 +639,20 @@ pub(crate) fn core_capability_mid(mname: &str) -> Option<i64> {
 }
 
 /// Builds the runtime dispatch key for a declared type name: a record (short or
-/// fully qualified name) or a built-in type (`type_names::dispatch_code`).
+/// fully qualified name), a built-in type (`type_names::dispatch_code`) or a
+/// host-object class (`type_names::host_object_key`).
 ///
-/// ABI: record types use keywords and built-in types use fixnums matching
-/// `cljn_type_key` in `runtime/60_records_and_dispatch.c`.
+/// ABI: record types use keywords, built-in types use fixnums and host-object
+/// classes their class name symbol, matching `cljn_type_key` in
+/// `runtime/60_records_and_dispatch.c`.
 pub(crate) fn key_for(typename: &str, records: &std::collections::HashSet<String>) -> Option<Ast> {
     if let Some(record) = crate::type_names::record_name(typename, records) {
         return Some(Ast::Keyword(record.to_string()));
     }
-    crate::type_names::dispatch_code(typename).map(Ast::Int)
+    if let Some(code) = crate::type_names::dispatch_code(typename) {
+        return Some(Ast::Int(code));
+    }
+    crate::type_names::host_object_key(typename).map(|class| Ast::Symbol(class.to_string()))
 }
 
 /// Parses either `[params] body...` or multi-arity method lists.

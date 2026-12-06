@@ -1,0 +1,11 @@
+id = "b.references.var_objects"
+level = "B"
+area = "semantics/references"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "var and #' give one Var object per top-level def, deref reads its current (dynamic) value, Var is an extend-protocol and instance? target, and the bind/unbind macros of io.pedestal.interceptor.chain key a map by Var."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/366"

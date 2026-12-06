@@ -150,6 +150,14 @@ tags.
 
 ### Added
 
+- Var objects and `eval` (#366): `(var x)`/`#'x` of a top-level definition gives
+  one interned `clojure.lang.Var` per qualified name, which `deref`/`@` read
+  (including a dynamic `binding`), `var?` recognizes and `str`/`pr` print as
+  `#'ns/name`. `Var`, and the other leaf host-object classes (`PersistentQueue`,
+  `Thread`, `StackTraceElement`, `AtomicLong`), are `extend-type`/`extend-protocol`
+  targets. `eval` always throws a catchable `ex-info` with `:kind :unsupported`.
+  Fixture `level-b-semantics/references/var-objects`; CLI E2E `var_objects`.
+
 - Queues, `peek`, `pop` and `filterv` (#363): `clojure.lang.PersistentQueue/EMPTY`
   (with `:import`) is a FIFO queue that `conj` extends at the back and `peek`/`pop`
   read at the front; `seq`, `count`, `first`, `rest`, `reduce` and `into` accept it

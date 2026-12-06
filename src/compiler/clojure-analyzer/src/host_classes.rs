@@ -261,6 +261,18 @@ const PERSISTENT_QUEUE: HostClass = HostClass {
     constructor_family: None,
 };
 
+/// `clojure.lang.Var` (#366): the object `(var x)` interns for a top-level
+/// definition; `deref` reads its current value.
+const VAR: HostClass = HostClass {
+    name: "clojure.lang.Var",
+    constructors: &[],
+    statics: &[],
+    fields: &[],
+    methods: &[],
+    superclass: None,
+    constructor_family: None,
+};
+
 /// Every registered class.
 pub(crate) const REGISTRY: &[HostClass] = &[
     STRING,
@@ -286,6 +298,7 @@ pub(crate) const REGISTRY: &[HostClass] = &[
     THREAD,
     COMPILER,
     PERSISTENT_QUEUE,
+    VAR,
     static_class("java.lang.Math", &[("floorDiv", 2)]),
     static_class("java.lang.Integer", &[("parseInt", 1)]),
     static_class("java.lang.Long", &[("parseLong", 1)]),
