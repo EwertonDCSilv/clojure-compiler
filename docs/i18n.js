@@ -30,6 +30,7 @@
       "nav.pipeline": "Pipeline",
       "nav.features": "Recursos",
       "nav.benchmarks": "Benchmarks",
+      "nav.http": "Servidor HTTP",
       "nav.start": "Começar",
       "nav.github": "GitHub",
       "hero.eyebrow": "Compilação nativa experimental",
@@ -134,6 +135,46 @@
         "Azul representa o nativo e roxo representa Clojure/JVM. Os pontos mostram RSS absoluto em MiB, em escala logarítmica.",
       "benchmarks.openReport": "Abrir relatório completo",
       "benchmarks.openCsv": "Ver CSV",
+      "http.kicker": "Servidor HTTP",
+      "http.title": "Um servidor Clojure real, nativo e na JVM.",
+      "http.lead":
+        "Além dos programas de benchmark, o compilador já executa um servidor HTTP: o exemplo de UI dirigida pelo servidor envia telas Flutter como mensagens Protocol Buffers. O mesmo server.clj roda compilado em nativo e na Clojure/JVM, sem mudar uma linha.",
+      "http.step1Label": "Equivalência",
+      "http.step1Title": "Mesmas respostas",
+      "http.step1Body":
+        "Antes de medir, um gate compara status, cabeçalhos e corpo byte a byte em todas as rotas e decodifica as telas com protoc.",
+      "http.step2Label": "Isolamento",
+      "http.step2Title": "Memória limitada",
+      "http.step2Body":
+        "Cada servidor roda no próprio scope systemd, com 1 GiB, sem swap e em núcleos fixos; o gerador de carga usa outros núcleos.",
+      "http.step3Label": "Medição",
+      "http.step3Title": "Rodadas pareadas",
+      "http.step3Body":
+        "Cinco rodadas de 30 s a 32 conexões em ordem alternada e uma varredura de 1 a 128 conexões. OOM, swap ou payload alterado invalidam a execução.",
+      "http.step4Label": "Automação",
+      "http.step4Title": "Um comando",
+      "http.step4Body":
+        "make http-benchmark-page-refresh mede, publica o CSV e gera os gráficos e os números desta página.",
+      "http.resultsKicker": "Resultados parciais",
+      "http.resultsTitle": "Menos CPU e memória. Cauda de latência ainda maior.",
+      "http.resultsLead":
+        "Medianas das rodadas válidas. Nos gráficos, verde favorece o nativo e laranja favorece a JVM.",
+      "http.summaryCpu": "CPU por requisição · nativo / JVM",
+      "http.summaryMemory": "pico de memória anônima · nativo / JVM",
+      "http.summaryStartup": "até a primeira resposta Protobuf · nativo / JVM",
+      "http.summaryThroughput": "requisições/s a 32 conexões · nativo / JVM",
+      "http.altEfficiency":
+        "Eficiência a 32 conexões: CPU por requisição, memória, startup, vazão e P99 do nativo e da JVM",
+      "http.captionEfficiency":
+        "Cada métrica tem a própria escala; o número à direita é a razão JVM/nativo.",
+      "http.altThroughput":
+        "Requisições por segundo do nativo e da JVM com 1, 8, 32 e 128 conexões",
+      "http.captionThroughput": "Vazão por número de conexões simultâneas.",
+      "http.altLatency": "Latência P99 do nativo e da JVM com 1, 8, 32 e 128 conexões",
+      "http.captionLatency": "Latência P99 por número de conexões simultâneas.",
+      "http.note":
+        "O nativo usa uma thread e cerca de um terço menos CPU por requisição; a JVM usa 1,6 núcleo e entrega até 13% mais vazão a 32 e 128 conexões. O P99 nativo, cerca de 2× o da JVM, vem sobretudo das pausas de GC (#345). Resultados parciais: uma máquina (Ryzen 5 8600G), loopback, carga fechada com wrk e um único workload; não são uma promessa de custo em produção.",
+      "http.openReport": "Abrir resultados e metodologia",
       "benchmarks.chartTitle": "{suite} · {metric}",
       "benchmarks.legendLabel": "Legenda do gráfico",
       "benchmarks.legendNativeFaster": "Nativo mais rápido",
@@ -197,6 +238,7 @@
       "nav.pipeline": "Pipeline",
       "nav.features": "Funciones",
       "nav.benchmarks": "Benchmarks",
+      "nav.http": "Servidor HTTP",
       "nav.start": "Empezar",
       "nav.github": "GitHub",
       "hero.eyebrow": "Compilación nativa experimental",
@@ -301,6 +343,47 @@
         "Azul representa al nativo y morado a Clojure/JVM. Los puntos muestran RSS absoluto en MiB, en escala logarítmica.",
       "benchmarks.openReport": "Abrir informe completo",
       "benchmarks.openCsv": "Ver CSV",
+      "http.kicker": "Servidor HTTP",
+      "http.title": "Un servidor Clojure real, nativo y en la JVM.",
+      "http.lead":
+        "Además de los programas de benchmark, el compilador ya ejecuta un servidor HTTP: el ejemplo de UI dirigida por el servidor envía pantallas Flutter como mensajes Protocol Buffers. El mismo server.clj se ejecuta compilado a nativo y en Clojure/JVM, sin cambiar una línea.",
+      "http.step1Label": "Equivalencia",
+      "http.step1Title": "Mismas respuestas",
+      "http.step1Body":
+        "Antes de medir, un gate compara estado, cabeceras y cuerpo byte a byte en todas las rutas y decodifica las pantallas con protoc.",
+      "http.step2Label": "Aislamiento",
+      "http.step2Title": "Memoria limitada",
+      "http.step2Body":
+        "Cada servidor se ejecuta en su propio scope de systemd, con 1 GiB, sin swap y en núcleos fijos; el generador de carga usa otros núcleos.",
+      "http.step3Label": "Medición",
+      "http.step3Title": "Rondas emparejadas",
+      "http.step3Body":
+        "Cinco rondas de 30 s con 32 conexiones en orden alterno y un barrido de 1 a 128 conexiones. OOM, swap o un payload alterado invalidan la ejecución.",
+      "http.step4Label": "Automatización",
+      "http.step4Title": "Un comando",
+      "http.step4Body":
+        "make http-benchmark-page-refresh mide, publica el CSV y genera los gráficos y los números de esta página.",
+      "http.resultsKicker": "Resultados parciales",
+      "http.resultsTitle": "Menos CPU y memoria. Cola de latencia aún mayor.",
+      "http.resultsLead":
+        "Medianas de las rondas válidas. En los gráficos, el verde favorece al nativo y el naranja a la JVM.",
+      "http.summaryCpu": "CPU por solicitud · nativo / JVM",
+      "http.summaryMemory": "pico de memoria anónima · nativo / JVM",
+      "http.summaryStartup": "hasta la primera respuesta Protobuf · nativo / JVM",
+      "http.summaryThroughput": "solicitudes/s con 32 conexiones · nativo / JVM",
+      "http.altEfficiency":
+        "Eficiencia con 32 conexiones: CPU por solicitud, memoria, arranque, rendimiento y P99 del nativo y de la JVM",
+      "http.captionEfficiency":
+        "Cada métrica tiene su propia escala; el número de la derecha es la razón JVM/nativo.",
+      "http.altThroughput":
+        "Solicitudes por segundo del nativo y de la JVM con 1, 8, 32 y 128 conexiones",
+      "http.captionThroughput": "Rendimiento según el número de conexiones simultáneas.",
+      "http.altLatency":
+        "Latencia P99 del nativo y de la JVM con 1, 8, 32 y 128 conexiones",
+      "http.captionLatency": "Latencia P99 según el número de conexiones simultáneas.",
+      "http.note":
+        "El nativo usa un hilo y cerca de un tercio menos de CPU por solicitud; la JVM usa 1,6 núcleos y entrega hasta un 13% más de rendimiento con 32 y 128 conexiones. El P99 nativo, cerca de 2× el de la JVM, proviene sobre todo de las pausas del GC (#345). Resultados parciales: una máquina (Ryzen 5 8600G), loopback, carga cerrada con wrk y una sola carga de trabajo; no son una promesa de costo en producción.",
+      "http.openReport": "Abrir resultados y metodología",
       "benchmarks.chartTitle": "{suite} · {metric}",
       "benchmarks.legendLabel": "Leyenda del gráfico",
       "benchmarks.legendNativeFaster": "Nativo más rápido",
@@ -364,6 +447,7 @@
       "nav.pipeline": "Pipeline",
       "nav.features": "Features",
       "nav.benchmarks": "Benchmarks",
+      "nav.http": "HTTP server",
       "nav.start": "Get started",
       "nav.github": "GitHub",
       "hero.eyebrow": "Experimental native compilation",
@@ -468,6 +552,46 @@
         "Blue represents native and purple represents Clojure/JVM. Points show absolute RSS in MiB on a logarithmic scale.",
       "benchmarks.openReport": "Open full report",
       "benchmarks.openCsv": "View CSV",
+      "http.kicker": "HTTP server",
+      "http.title": "A real Clojure server, native and on the JVM.",
+      "http.lead":
+        "Beyond the benchmark programs, the compiler already runs an HTTP server: the server-driven UI example sends Flutter screens as Protocol Buffers messages. The same server.clj runs compiled natively and on Clojure/JVM without changing a line.",
+      "http.step1Label": "Equivalence",
+      "http.step1Title": "Same responses",
+      "http.step1Body":
+        "Before measuring, a gate compares status, headers and body byte for byte on every route and decodes the screens with protoc.",
+      "http.step2Label": "Isolation",
+      "http.step2Title": "Bounded memory",
+      "http.step2Body":
+        "Each server runs in its own systemd scope with 1 GiB, no swap and pinned cores; the load generator uses other cores.",
+      "http.step3Label": "Measurement",
+      "http.step3Title": "Paired rounds",
+      "http.step3Body":
+        "Five 30 s rounds at 32 connections in alternating order and a sweep from 1 to 128 connections. An OOM, swap or changed payload invalidates the run.",
+      "http.step4Label": "Automation",
+      "http.step4Title": "One command",
+      "http.step4Body":
+        "make http-benchmark-page-refresh measures, publishes the CSV and generates the charts and numbers on this page.",
+      "http.resultsKicker": "Partial results",
+      "http.resultsTitle": "Less CPU and memory. A longer latency tail.",
+      "http.resultsLead":
+        "Medians of the valid rounds. In the charts, green favours native and orange favours the JVM.",
+      "http.summaryCpu": "CPU per request · native / JVM",
+      "http.summaryMemory": "peak anonymous memory · native / JVM",
+      "http.summaryStartup": "to the first Protobuf response · native / JVM",
+      "http.summaryThroughput": "requests/s at 32 connections · native / JVM",
+      "http.altEfficiency":
+        "Efficiency at 32 connections: CPU per request, memory, startup, throughput and P99 of native and JVM",
+      "http.captionEfficiency":
+        "Each metric has its own scale; the number on the right is the JVM/native ratio.",
+      "http.altThroughput":
+        "Requests per second of native and JVM at 1, 8, 32 and 128 connections",
+      "http.captionThroughput": "Throughput by number of concurrent connections.",
+      "http.altLatency": "P99 latency of native and JVM at 1, 8, 32 and 128 connections",
+      "http.captionLatency": "P99 latency by number of concurrent connections.",
+      "http.note":
+        "The native server uses one thread and about a third less CPU per request; the JVM uses 1.6 cores and delivers up to 13% more throughput at 32 and 128 connections. The native P99, about 2× the JVM's, comes mostly from GC pauses (#345). Partial results: one machine (Ryzen 5 8600G), loopback, closed-loop load with wrk and a single workload; they are not a promise of production cost.",
+      "http.openReport": "Open results and methodology",
       "benchmarks.chartTitle": "{suite} · {metric}",
       "benchmarks.legendLabel": "Chart legend",
       "benchmarks.legendNativeFaster": "Native faster",
@@ -531,6 +655,7 @@
       "nav.pipeline": "Pipeline",
       "nav.features": "Fonctions",
       "nav.benchmarks": "Benchmarks",
+      "nav.http": "Serveur HTTP",
       "nav.start": "Démarrer",
       "nav.github": "GitHub",
       "hero.eyebrow": "Compilation native expérimentale",
@@ -635,6 +760,46 @@
         "Le bleu représente le natif et le violet Clojure/JVM. Les points indiquent le RSS absolu en MiB sur une échelle logarithmique.",
       "benchmarks.openReport": "Ouvrir le rapport complet",
       "benchmarks.openCsv": "Voir le CSV",
+      "http.kicker": "Serveur HTTP",
+      "http.title": "Un vrai serveur Clojure, en natif et sur la JVM.",
+      "http.lead":
+        "Au-delà des programmes de benchmark, le compilateur exécute déjà un serveur HTTP : l’exemple d’UI pilotée par le serveur envoie des écrans Flutter sous forme de messages Protocol Buffers. Le même server.clj tourne compilé en natif et sur Clojure/JVM, sans changer une ligne.",
+      "http.step1Label": "Équivalence",
+      "http.step1Title": "Mêmes réponses",
+      "http.step1Body":
+        "Avant toute mesure, un gate compare statut, en-têtes et corps octet par octet sur toutes les routes et décode les écrans avec protoc.",
+      "http.step2Label": "Isolation",
+      "http.step2Title": "Mémoire bornée",
+      "http.step2Body":
+        "Chaque serveur tourne dans son propre scope systemd, avec 1 Gio, sans swap et sur des cœurs fixes ; le générateur de charge utilise d’autres cœurs.",
+      "http.step3Label": "Mesure",
+      "http.step3Title": "Tours appariés",
+      "http.step3Body":
+        "Cinq tours de 30 s à 32 connexions dans un ordre alterné et un balayage de 1 à 128 connexions. Un OOM, du swap ou un payload modifié invalident l’exécution.",
+      "http.step4Label": "Automatisation",
+      "http.step4Title": "Une commande",
+      "http.step4Body":
+        "make http-benchmark-page-refresh mesure, publie le CSV et génère les graphiques et les chiffres de cette page.",
+      "http.resultsKicker": "Résultats partiels",
+      "http.resultsTitle": "Moins de CPU et de mémoire. Une queue de latence plus longue.",
+      "http.resultsLead":
+        "Médianes des tours valides. Dans les graphiques, le vert favorise le natif et l’orange la JVM.",
+      "http.summaryCpu": "CPU par requête · natif / JVM",
+      "http.summaryMemory": "pic de mémoire anonyme · natif / JVM",
+      "http.summaryStartup": "jusqu’à la première réponse Protobuf · natif / JVM",
+      "http.summaryThroughput": "requêtes/s à 32 connexions · natif / JVM",
+      "http.altEfficiency":
+        "Efficacité à 32 connexions : CPU par requête, mémoire, démarrage, débit et P99 du natif et de la JVM",
+      "http.captionEfficiency":
+        "Chaque métrique a sa propre échelle ; le nombre à droite est le rapport JVM/natif.",
+      "http.altThroughput":
+        "Requêtes par seconde du natif et de la JVM à 1, 8, 32 et 128 connexions",
+      "http.captionThroughput": "Débit selon le nombre de connexions simultanées.",
+      "http.altLatency": "Latence P99 du natif et de la JVM à 1, 8, 32 et 128 connexions",
+      "http.captionLatency": "Latence P99 selon le nombre de connexions simultanées.",
+      "http.note":
+        "Le natif utilise un seul thread et environ un tiers de CPU en moins par requête ; la JVM utilise 1,6 cœur et offre jusqu’à 13 % de débit en plus à 32 et 128 connexions. Le P99 natif, environ 2× celui de la JVM, vient surtout des pauses du GC (#345). Résultats partiels : une machine (Ryzen 5 8600G), loopback, charge fermée avec wrk et une seule charge de travail ; ce n’est pas une promesse de coût en production.",
+      "http.openReport": "Ouvrir les résultats et la méthodologie",
       "benchmarks.chartTitle": "{suite} · {metric}",
       "benchmarks.legendLabel": "Légende du graphique",
       "benchmarks.legendNativeFaster": "Natif plus rapide",
@@ -698,6 +863,7 @@
       "nav.pipeline": "Конвейер",
       "nav.features": "Возможности",
       "nav.benchmarks": "Бенчмарки",
+      "nav.http": "HTTP-сервер",
       "nav.start": "Начало работы",
       "nav.github": "GitHub",
       "hero.eyebrow": "Экспериментальная нативная компиляция",
@@ -802,6 +968,49 @@
         "Синий обозначает native, фиолетовый — Clojure/JVM. Точки показывают абсолютный RSS в MiB по логарифмической шкале.",
       "benchmarks.openReport": "Открыть полный отчёт",
       "benchmarks.openCsv": "Открыть CSV",
+      "http.kicker": "HTTP-сервер",
+      "http.title": "Настоящий сервер на Clojure: нативно и на JVM.",
+      "http.lead":
+        "Помимо бенчмарк-программ, компилятор уже запускает HTTP-сервер: пример UI, управляемого сервером, отправляет экраны Flutter в виде сообщений Protocol Buffers. Один и тот же server.clj работает и в нативной сборке, и на Clojure/JVM без изменения единой строки.",
+      "http.step1Label": "Эквивалентность",
+      "http.step1Title": "Одинаковые ответы",
+      "http.step1Body":
+        "Перед измерением проверка сравнивает статус, заголовки и тело байт в байт на всех маршрутах и декодирует экраны через protoc.",
+      "http.step2Label": "Изоляция",
+      "http.step2Title": "Ограниченная память",
+      "http.step2Body":
+        "Каждый сервер работает в отдельном scope systemd с 1 ГиБ памяти, без swap и на закреплённых ядрах; генератор нагрузки использует другие ядра.",
+      "http.step3Label": "Измерение",
+      "http.step3Title": "Парные раунды",
+      "http.step3Body":
+        "Пять раундов по 30 с при 32 соединениях в чередующемся порядке и прогон от 1 до 128 соединений. OOM, swap или изменённый payload делают запуск недействительным.",
+      "http.step4Label": "Автоматизация",
+      "http.step4Title": "Одна команда",
+      "http.step4Body":
+        "make http-benchmark-page-refresh измеряет, публикует CSV и генерирует графики и числа этой страницы.",
+      "http.resultsKicker": "Предварительные результаты",
+      "http.resultsTitle": "Меньше CPU и памяти. Хвост задержек пока длиннее.",
+      "http.resultsLead":
+        "Медианы действительных раундов. На графиках зелёный цвет — в пользу нативного сервера, оранжевый — в пользу JVM.",
+      "http.summaryCpu": "CPU на запрос · нативный / JVM",
+      "http.summaryMemory": "пик анонимной памяти · нативный / JVM",
+      "http.summaryStartup": "до первого ответа Protobuf · нативный / JVM",
+      "http.summaryThroughput": "запросов/с при 32 соединениях · нативный / JVM",
+      "http.altEfficiency":
+        "Эффективность при 32 соединениях: CPU на запрос, память, запуск, пропускная способность и P99 нативного сервера и JVM",
+      "http.captionEfficiency":
+        "У каждой метрики своя шкала; число справа — отношение JVM/нативный.",
+      "http.altThroughput":
+        "Запросов в секунду у нативного сервера и JVM при 1, 8, 32 и 128 соединениях",
+      "http.captionThroughput":
+        "Пропускная способность в зависимости от числа одновременных соединений.",
+      "http.altLatency":
+        "Задержка P99 нативного сервера и JVM при 1, 8, 32 и 128 соединениях",
+      "http.captionLatency":
+        "Задержка P99 в зависимости от числа одновременных соединений.",
+      "http.note":
+        "Нативный сервер работает в одном потоке и тратит примерно на треть меньше CPU на запрос; JVM использует 1,6 ядра и даёт до 13% большую пропускную способность при 32 и 128 соединениях. Нативный P99, примерно вдвое выше, чем у JVM, в основном вызван паузами GC (#345). Предварительные результаты: одна машина (Ryzen 5 8600G), loopback, замкнутая нагрузка wrk и одна рабочая нагрузка; это не обещание стоимости в продакшене.",
+      "http.openReport": "Открыть результаты и методику",
       "benchmarks.chartTitle": "{suite} · {metric}",
       "benchmarks.legendLabel": "Легенда графика",
       "benchmarks.legendNativeFaster": "Native быстрее",
@@ -865,6 +1074,7 @@
       "nav.pipeline": "编译流程",
       "nav.features": "特性",
       "nav.benchmarks": "基准测试",
+      "nav.http": "HTTP 服务器",
       "nav.start": "快速开始",
       "nav.github": "GitHub",
       "hero.eyebrow": "实验性原生编译",
@@ -962,6 +1172,39 @@
         "蓝色表示原生，紫色表示 Clojure/JVM。数据点以对数刻度显示绝对 RSS（MiB）。",
       "benchmarks.openReport": "打开完整报告",
       "benchmarks.openCsv": "查看 CSV",
+      "http.kicker": "HTTP 服务器",
+      "http.title": "一个真实的 Clojure 服务器，原生与 JVM。",
+      "http.lead":
+        "除了基准测试程序，编译器已经能运行 HTTP 服务器：服务器驱动 UI 示例以 Protocol Buffers 消息发送 Flutter 界面。同一个 server.clj 无需改动一行，即可编译为原生程序或在 Clojure/JVM 上运行。",
+      "http.step1Label": "等价性",
+      "http.step1Title": "相同的响应",
+      "http.step1Body": "测量前，门禁逐字节比较所有路由的状态、响应头和响应体，并用 protoc 解码界面。",
+      "http.step2Label": "隔离",
+      "http.step2Title": "受限内存",
+      "http.step2Body": "每个服务器运行在独立的 systemd scope 中，内存 1 GiB、无 swap、绑定固定核心；负载生成器使用其他核心。",
+      "http.step3Label": "测量",
+      "http.step3Title": "配对轮次",
+      "http.step3Body":
+        "在 32 个连接下交替顺序进行五轮 30 秒测试，并从 1 到 128 个连接扫描。OOM、swap 或负载内容变化都会使本次运行无效。",
+      "http.step4Label": "自动化",
+      "http.step4Title": "一条命令",
+      "http.step4Body": "make http-benchmark-page-refresh 负责测量、发布 CSV，并生成本页的图表和数字。",
+      "http.resultsKicker": "阶段性结果",
+      "http.resultsTitle": "更少的 CPU 和内存，尾延迟仍然更高。",
+      "http.resultsLead": "有效轮次的中位数。图中绿色表示原生更优，橙色表示 JVM 更优。",
+      "http.summaryCpu": "每个请求的 CPU · 原生 / JVM",
+      "http.summaryMemory": "匿名内存峰值 · 原生 / JVM",
+      "http.summaryStartup": "到第一个 Protobuf 响应 · 原生 / JVM",
+      "http.summaryThroughput": "32 个连接下的每秒请求数 · 原生 / JVM",
+      "http.altEfficiency": "32 个连接下的效率：原生与 JVM 的每请求 CPU、内存、启动、吞吐量和 P99",
+      "http.captionEfficiency": "每个指标使用各自的刻度；右侧数字为 JVM/原生 的比值。",
+      "http.altThroughput": "原生与 JVM 在 1、8、32 和 128 个连接下的每秒请求数",
+      "http.captionThroughput": "不同并发连接数下的吞吐量。",
+      "http.altLatency": "原生与 JVM 在 1、8、32 和 128 个连接下的 P99 延迟",
+      "http.captionLatency": "不同并发连接数下的 P99 延迟。",
+      "http.note":
+        "原生服务器使用单线程，每个请求的 CPU 少约三分之一；JVM 使用 1.6 个核心，在 32 和 128 个连接下吞吐量最多高 13%。原生 P99 约为 JVM 的 2 倍，主要来自 GC 暂停（#345）。阶段性结果：单台机器（Ryzen 5 8600G）、回环网络、wrk 闭环负载、单一工作负载；不代表生产环境成本。",
+      "http.openReport": "打开结果与方法",
       "benchmarks.chartTitle": "{suite} · {metric}",
       "benchmarks.legendLabel": "图表图例",
       "benchmarks.legendNativeFaster": "原生更快",
@@ -1052,6 +1295,10 @@
 
     document.querySelectorAll("[data-i18n-html]").forEach((element) => {
       element.innerHTML = translate(element.dataset.i18nHtml);
+    });
+
+    document.querySelectorAll("[data-i18n-alt]").forEach((element) => {
+      element.setAttribute("alt", translate(element.dataset.i18nAlt));
     });
 
     document.querySelectorAll("[data-i18n-aria-label]").forEach((element) => {
