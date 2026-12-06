@@ -899,11 +899,17 @@
     (__cljn-sb-append sb (if (nil? x) "null" (str x)))
     (host-unsupported "append" sb)))
 
+(declare byte-buffer?)
+
 (defn __cljn-host-capacity-0
-  "`(.capacity sb)`: the logical capacity of StringBuilder `sb` under the JVM
-  growth rule. Other receivers throw `:unsupported-host-call`."
-  [sb]
-  (if (__cljn-sb? sb) (__cljn-sb-capacity sb) (host-unsupported "capacity" sb)))
+  "`(.capacity x)`: the logical capacity of StringBuilder `x` under the JVM
+  growth rule, or the size of java.nio.ByteBuffer `x` (#422). Other receivers
+  throw `:unsupported-host-call`."
+  [x]
+  (cond
+    (__cljn-sb? x) (__cljn-sb-capacity x)
+    (byte-buffer? x) (count (__cljn-host-object-slot x 0))
+    :else (host-unsupported "capacity" x)))
 
 ;; -- Throwable family and StackTraceElement (ADR-0021 slice 3, #325) -------
 ;; Instances are native host objects: a class name symbol and slots read with
@@ -1993,6 +1999,7 @@
 
 ;; Native stream primitives behind the java.io views (#413).
 (declare bget byte-input? byte-input-stream byte-output? byte-output-stream close
+         writable-channel? channel-write! readable-channel?
          closeable? flush-writer output-bytes read-bytes reader? string-reader
          write-bytes!)
 
@@ -2014,11 +2021,12 @@
   `x` given as a character or an integer code; returns nil. On a
   ByteArrayOutputStream, or an OutputStreamWriter over one, see
   `output-stream-write!` (#413): an integer is a byte there, even through the
-  writer view. Another receiver or argument throws `ex-info` with `{:kind
+  writer view. On a WritableByteChannel, see `channel-write!` (#422). Another receiver or argument throws `ex-info` with `{:kind
   :unsupported-host-call}`, where the JVM throws IllegalArgumentException."
   [w x]
   (cond
     (byte-output? w) (output-stream-write! w x)
+    (writable-channel? w) (channel-write! w x)
     (not (writer? w)) (host-unsupported "write" w)
     (string? x) (write-to w x)
     (char? x) (write-to w (str x))
@@ -2115,11 +2123,13 @@
 
 (defn __cljn-host-close-0
   "`(.close x)`: closes a native stream or writer, or the stream under a
-  PushbackInputStream; returns nil. Other receivers throw
+  PushbackInputStream or a channel (#422); returns nil. Other receivers throw
   `:unsupported-host-call`."
   [x]
   (cond
     (pushback-input? x) (__cljn-host-close-0 (__cljn-host-object-slot x 0))
+    (or (writable-channel? x) (readable-channel? x))
+    (__cljn-host-close-0 (__cljn-host-object-slot x 0))
     (closeable? x) (close x)
     :else (host-unsupported "close" x)))
 
@@ -2164,6 +2174,105 @@
   UTF-8."
   [out]
   (__cljn-host-new-OutputStreamWriter-2 out "UTF-8"))
+
+;; java.nio buffers and channels (#422); the registry is
+;; clojure-analyzer/src/host_classes/java_nio.rs. A ByteBuffer is a
+;; java.nio.HeapByteBuffer host object with slots [bytes position limit]; a
+;; channel is a host object whose slot 0 is its native stream.
+
+(defn- byte-buffer?
+  "Whether `x` is a java.nio.ByteBuffer host object."
+  [x]
+  (= 'java.nio.HeapByteBuffer (__cljn-host-object-class x)))
+
+(defn- writable-channel?
+  "Whether `x` is a channel from `Channels/newChannel` over an output stream."
+  [x]
+  (= 'java.nio.channels.Channels$WritableByteChannelImpl (__cljn-host-object-class x)))
+
+(defn- readable-channel?
+  "Whether `x` is a channel from `Channels/newChannel` over an input stream."
+  [x]
+  (= 'java.nio.channels.Channels$ReadableByteChannelImpl (__cljn-host-object-class x)))
+
+(defn- byte-buffer-of
+  "A ByteBuffer over byte array `b`, positioned at 0 with its whole size as limit."
+  [b]
+  (__cljn-host-object 'java.nio.HeapByteBuffer [b 0 (count b)]))
+
+(defn- buffer-member
+  "Slot `i` of ByteBuffer `bb` for member `member`; other receivers throw
+  `:unsupported-host-call`."
+  [bb i member]
+  (if (byte-buffer? bb) (__cljn-host-object-slot bb i) (host-unsupported member bb)))
+
+(defn __cljn-host-ByteBuffer-wrap-1
+  "`(ByteBuffer/wrap b)`: a buffer over byte array `b` (shared, as on the JVM,
+  though native byte arrays are immutable)."
+  [b]
+  (if (bytes? b) (byte-buffer-of b) (host-unsupported "wrap" b)))
+
+(defn __cljn-host-ByteBuffer-allocate-1
+  "`(ByteBuffer/allocate n)`: a buffer of `n` zero bytes. A negative `n` throws
+  IllegalArgumentException with the JVM message."
+  [n]
+  (cond
+    (not (int? n)) (host-unsupported "allocate" n)
+    (neg? n) (throw (host-throwable 'java.lang.IllegalArgumentException
+                                    (str "capacity < 0: (" n " < 0)") nil nil))
+    :else (byte-buffer-of (bytes-of-vec (vec (repeat n 0))))))
+
+(defn __cljn-host-position-0
+  "`(.position bb)`: the index of the next byte ByteBuffer `bb` gives."
+  [bb]
+  (buffer-member bb 1 "position"))
+
+(defn __cljn-host-limit-0
+  "`(.limit bb)`: the index after the last byte ByteBuffer `bb` gives."
+  [bb]
+  (buffer-member bb 2 "limit"))
+
+(defn __cljn-host-remaining-0
+  "`(.remaining bb)`: the bytes left between position and limit of `bb`."
+  [bb]
+  (- (buffer-member bb 2 "remaining") (buffer-member bb 1 "remaining")))
+
+(defn __cljn-host-hasRemaining-0
+  "`(.hasRemaining bb)`: whether ByteBuffer `bb` has bytes left."
+  [bb]
+  (pos? (__cljn-host-remaining-0 bb)))
+
+(defn- channel-write!
+  "`(.write channel bb)` on a WritableByteChannel: writes the remaining bytes of
+  ByteBuffer `bb` to the channel's stream, moves `bb`'s position to its limit
+  and returns the number of bytes written."
+  [channel bb]
+  (let [start (buffer-member bb 1 "write")
+        end (__cljn-host-object-slot bb 2)
+        written (subvec (bytes->vec (__cljn-host-object-slot bb 0)) start end)]
+    (write-bytes! (__cljn-host-object-slot channel 0) (bytes-of-vec written))
+    (__cljn-host-object-set! bb 1 end)
+    (count written)))
+
+(defn __cljn-host-Channels-newChannel-1
+  "`(Channels/newChannel stream)`: a writable channel over native byte output
+  stream `stream`, or a readable channel over input stream `stream`."
+  [stream]
+  (cond
+    (byte-output? stream)
+    (__cljn-host-object 'java.nio.channels.Channels$WritableByteChannelImpl [stream])
+    (input-stream? stream)
+    (__cljn-host-object 'java.nio.channels.Channels$ReadableByteChannelImpl [stream])
+    :else (host-unsupported "newChannel" stream)))
+
+(defn __cljn-host-Channels-newInputStream-1
+  "`(Channels/newInputStream channel)`: the input stream under a readable
+  channel from `Channels/newChannel`, read from its current position; the JVM
+  returns a new stream over the channel."
+  [channel]
+  (if (readable-channel? channel)
+    (__cljn-host-object-slot channel 0)
+    (host-unsupported "newInputStream" channel)))
 
 (defn boolean
   "Returns true when `x` is truthy and false for nil and false."

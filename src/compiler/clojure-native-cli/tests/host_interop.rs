@@ -327,3 +327,32 @@ fn java_io_views_reject_other_charsets_and_a_second_unread() {
          :unsupported-host-call\n"
     );
 }
+
+#[test]
+fn java_nio_channels_need_native_streams_and_buffers() {
+    let source = "(ns app (:import (java.io ByteArrayOutputStream) (java.nio ByteBuffer)\n\
+                  (java.nio.channels Channels)))\n\
+                  (defn kind [f] (try (f) (catch Exception e (:kind (ex-data e)))))\n\
+                  (def out (ByteArrayOutputStream.))\n\
+                  (def channel (Channels/newChannel out))\n\
+                  (println (kind #(Channels/newChannel \"text\")) (kind #(.write channel \"text\"))\n  \
+                  (kind #(Channels/newInputStream channel)) (kind #(.position \"text\"))\n  \
+                  (.write channel (ByteBuffer/allocate 2)) (count (.toByteArray out)))\n";
+    let (dir, output) = build("nio", source);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let run = Command::new(dir.join("app")).output().unwrap();
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(run.stdout).unwrap(),
+        ":unsupported-host-call :unsupported-host-call :unsupported-host-call \
+         :unsupported-host-call 2 2\n"
+    );
+}

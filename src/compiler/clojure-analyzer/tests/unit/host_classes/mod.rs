@@ -249,3 +249,22 @@ fn java_io_views_extend_their_stream_roots() {
     );
     assert!(has_instance_method("toByteArray", 0) && has_instance_method("unread", 1));
 }
+
+#[test]
+fn java_nio_buffers_and_channels_are_registered() {
+    let buffer = find_class("java.nio.ByteBuffer").expect("registered");
+    assert_eq!(buffer.statics, &[("wrap", 1), ("allocate", 1)]);
+    assert_eq!(
+        subclasses_of(buffer),
+        ["java.nio.ByteBuffer", "java.nio.HeapByteBuffer"]
+    );
+    let readable = find_class("java.nio.channels.ReadableByteChannel").expect("registered");
+    assert_eq!(
+        subclasses_of(readable),
+        [
+            "java.nio.channels.ReadableByteChannel",
+            "java.nio.channels.Channels$ReadableByteChannelImpl"
+        ]
+    );
+    assert!(has_instance_method("hasRemaining", 0) && has_instance_method("capacity", 0));
+}

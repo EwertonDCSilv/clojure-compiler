@@ -397,7 +397,7 @@ const ASYNC_WRITE_PORT: &str = "clojure.core.async.impl.protocols.WritePort";
 const ASYNC_READ_PORT: &str = "clojure.core.async.impl.protocols.ReadPort";
 const ASYNC_CHANNEL: &str = "clojure.core.async.impl.channels.ManyToManyChannel";
 
-/// Every registered class outside `java.io`; see [`registry`].
+/// Every registered class outside `java.io` and `java.nio`; see [`registry`].
 pub(crate) const REGISTRY: &[HostClass] = &[
     STRING,
     STRING_BUILDER,
@@ -475,9 +475,13 @@ pub(crate) const REGISTRY: &[HostClass] = &[
     ),
 ];
 
-/// Every registered class: [`REGISTRY`] and the `java.io` stream views (#413).
+/// Every registered class: [`REGISTRY`], the `java.io` stream views (#413) and
+/// the `java.nio` buffers and channels (#422).
 pub(crate) fn registry() -> impl Iterator<Item = &'static HostClass> {
-    REGISTRY.iter().chain(java_io::CLASSES.iter())
+    REGISTRY
+        .iter()
+        .chain(java_io::CLASSES.iter())
+        .chain(java_nio::CLASSES.iter())
 }
 
 /// The registered class named `name`, by fully qualified name or, for implicitly
@@ -524,6 +528,8 @@ pub(crate) fn member_function(method: &str, arity: usize) -> String {
 
 #[path = "host_classes/java_io.rs"]
 mod java_io;
+#[path = "host_classes/java_nio.rs"]
+mod java_nio;
 
 #[cfg(test)]
 #[path = "../tests/unit/host_classes/mod.rs"]

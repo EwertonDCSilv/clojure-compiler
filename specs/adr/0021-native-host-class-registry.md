@@ -189,7 +189,9 @@ types:
    `clojure-analyzer/src/host_classes/java_io.rs` and specified in IO_SPEC. They
    are the native handles themselves, apart from the PushbackInputStream host
    object. `InputStreamReader` decodes eagerly, and only UTF-8 is supported.
-   `java.nio` `ByteBuffer`/`Channels` follow in #422.
+   *Implementation note (#422):* `java.nio.ByteBuffer` and `Channels` over those
+   streams are registered in `host_classes/java_nio.rs`. Buffers are heap-only
+   host objects, without byte order or marks.
 
 On acceptance, slice 1 also rewrites the superseded specification rows.
 

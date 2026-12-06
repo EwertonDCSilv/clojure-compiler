@@ -39,7 +39,7 @@
     "ring.util.response": "external",
     "ring.util.time": "external"
   },
-  "compiler_sha256": "ab125fbdfeba764875a1301b369e33b221d728509e2d4a963ccf51dceb3b98bd",
+  "compiler_sha256": "31afbfef07742535720fe4749c9230b98a0137541c67b95904148eb7748ea1b3",
   "inventory": {
     "async": {},
     "external": {
@@ -63,8 +63,6 @@
       "AttributeKey/booleanKey": 6,
       "AttributeKey/longKey": 6,
       "AttributeKey/stringKey": 6,
-      "Channels/newChannel": 1,
-      "Channels/newInputStream": 1,
       "Double": 6,
       "Float": 6,
       "SpanKind/INTERNAL": 2,
@@ -1137,25 +1135,12 @@
           "status": "pass"
         },
         {
-          "code": "E0140",
-          "diagnostic": "error[E0140]: classe do host n\u00e3o suportada: Channels\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/service/impl.clj:25:23\n25 |               channel (Channels/newChannel bos)]\n                           ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Channels\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/service/impl.clj:31:3\n31 |   (Channels/newInputStream channel))\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n",
-          "exit_code": 1,
-          "gaps": [
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "Channels/newChannel"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "Channels/newInputStream"
-            }
-          ],
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
           "phase": "build",
-          "status": "gap"
+          "status": "pass"
         }
       ]
     },
@@ -1565,5 +1550,5 @@
     }
   ],
   "scope": "unchanged pinned sources built with the corpus as source root; no JAR loading or execution",
-  "source_commit": "93c73e7d214f8c3143dc920ee29cfdfbc27c121c"
+  "source_commit": "9a771a14f62ee8b6724a3ef163b7e843ee7569ad"
 }

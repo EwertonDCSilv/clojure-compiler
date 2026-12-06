@@ -188,7 +188,7 @@ lifecycle; Java object representation, options and classloader lookup deliberate
 differ. Six active level-C cases and native CLI tests cover these boundaries,
 including GC stress, missing parents, NUL paths, truncation and unwind.
 
-## `java.io` stream views (#413)
+## `java.io` stream views (#413) and `java.nio` buffers (#422)
 
 The host-class registry (ADR-0021) exposes `java.io` classes over the native byte
 streams of `cljn.io`, for code written against Java streams such as
@@ -220,9 +220,21 @@ classes, and `instance?` follows their JVM superclasses (`runtime/105_class_hier
 - `java.io.IOException` and `java.io.EOFException` are registered Throwable
   classes, distinct from the native I/O error maps that `cljn.io/IOException`
   catches.
+- `java.nio.ByteBuffer` (#422) is a `java.nio.HeapByteBuffer` host object over a
+  byte array:
+  - `ByteBuffer/wrap` and `ByteBuffer/allocate` create it, and a negative size
+    throws IllegalArgumentException;
+  - `.capacity`, `.position`, `.limit`, `.remaining` and `.hasRemaining` read it;
+  - there are no direct buffers, byte orders, marks or relative puts.
+- `Channels/newChannel` wraps a byte output stream as a writable channel, or an
+  input stream as a readable one.
+  - `.write` on a writable channel copies the buffer's remaining bytes, moves its
+    position to the limit, and returns the count.
+  - `Channels/newInputStream` returns the stream under a readable channel, where
+    the JVM returns a new stream over the channel.
+  - `.close` closes the stream under a channel; `with-open` leaves it open.
 - Every charset other than UTF-8 throws `:unsupported-host-call`, and so does
-  every other receiver or argument. File streams and `java.nio` (#422) are not
-  views.
+  every other receiver or argument. File streams are not views.
 
 ## API nativa `cljn.io`
 

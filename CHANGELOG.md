@@ -232,6 +232,10 @@ tags.
 
 ### Added
 
+- `java.nio.ByteBuffer` (`wrap`, `allocate`, `capacity`, `position`, `limit`,
+  `remaining`, `hasRemaining`) and `java.nio.channels.Channels`
+  (`newChannel`, `newInputStream`, channel `.write`/`.close`) over the native byte
+  streams (#422). `io.pedestal.service.impl` now builds.
 - `java.io` stream views over the native byte streams (#413):
   - `ByteArrayOutputStream` (`.write`, `.toByteArray`) and `ByteArrayInputStream` (`.read`);
   - `PushbackInputStream` (`.unread`);
