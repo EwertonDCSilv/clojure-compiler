@@ -150,6 +150,11 @@ tags.
 
 ### Added
 
+- Add centered author attribution below a full-width divider in the project-page
+  footer with Ewerton Silva Santos's name and accessible GitHub/LinkedIn icon links.
+  Tighten footer spacing and set the footer grid height to `7em`, with stacked
+  navigation beside the project identity on small screens to prevent overlap.
+
 - Add a Polish (`pl`) translation of the project page (`docs/index.html`): all
   165 `docs/i18n.js` messages, including HTTP navigation, methodology and results,
   a language-menu entry and an `hreflang` alternate.
