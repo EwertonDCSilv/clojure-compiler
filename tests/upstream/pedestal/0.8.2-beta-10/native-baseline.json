@@ -39,7 +39,7 @@
     "ring.util.response": "external",
     "ring.util.time": "external"
   },
-  "compiler_sha256": "389af4e111a55f947474152fa6ce979198ff737a68c5ec565c211b68d40568fb",
+  "compiler_sha256": "870bf58beeb712b9890d203a05d80c2f73f50091c61955a3fae73ff3995bc048",
   "inventory": {
     "async": {},
     "external": {
@@ -58,7 +58,6 @@
       ".setStatus": 2,
       ".spanBuilder": 3,
       ".startSpan": 2,
-      ".startsWith": 1,
       ".updateName": 2,
       ".with": 2,
       "AttributeKey/booleanKey": 6,
@@ -162,7 +161,7 @@
         },
         {
           "code": "E0101",
-          "diagnostic": "error[E0101]: s\u00edmbolo n\u00e3o resolvido: clojure.lang.APersistentMap\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:49:30\n49 | (defmethod expand-constraint clojure.lang.APersistentMap [query-constraint-spec]\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: clojure.lang.PersistentVector\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:52:30\n52 | (defmethod expand-constraint clojure.lang.PersistentVector [spec]\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0141]: membro do host n\u00e3o suportado: .startsWith com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route.clj:293:17\n293 |       (when-not (.startsWith path \"/\") \"/\")\n                      ^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n",
+          "diagnostic": "error[E0101]: s\u00edmbolo n\u00e3o resolvido: clojure.lang.APersistentMap\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:49:30\n49 | (defmethod expand-constraint clojure.lang.APersistentMap [query-constraint-spec]\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: clojure.lang.PersistentVector\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:52:30\n52 | (defmethod expand-constraint clojure.lang.PersistentVector [spec]\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n",
           "exit_code": 1,
           "gaps": [
             {
@@ -176,12 +175,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "clojure.lang.PersistentVector"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".startsWith"
             }
           ],
           "phase": "build",
@@ -1600,5 +1593,5 @@
     }
   ],
   "scope": "unchanged pinned sources built with the corpus as source root; no JAR loading or execution",
-  "source_commit": "ac9fe5b44df590e5a3b06507bd6253b1b373c7c7"
+  "source_commit": "eb4d5ec031d48670146eab847c3dea8feffaa730"
 }

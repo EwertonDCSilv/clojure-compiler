@@ -250,3 +250,26 @@ fn an_infinite_repeat_rejects_count_and_printing() {
         "{:kind :infinite-sequence, :operation :count}\n:print\n:print\n(1 1) clojure.lang.Repeat\n"
     );
 }
+
+#[test]
+fn string_affix_tests_reject_non_string_arguments() {
+    let source = "(defn kind [f] (try (f) (catch Exception e (:kind (ex-data e)))))\n\
+                  (println (kind #(.startsWith \"ab\" nil)) (kind #(.startsWith \"ab\" \"a\" nil))\n  \
+                  (kind #(.endsWith \"ab\" 1)) (kind #(.endsWith [\\a] \"a\")))\n";
+    let (dir, output) = build("affixes", source);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let run = Command::new(dir.join("app")).output().unwrap();
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(run.stdout).unwrap(),
+        ":unsupported-host-call :unsupported-host-call :unsupported-host-call :unsupported-host-call\n"
+    );
+}

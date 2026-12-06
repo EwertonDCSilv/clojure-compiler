@@ -228,6 +228,8 @@ tags.
 
 ### Added
 
+- `String.startsWith` (with and without offset) and `String.endsWith` over UTF-16
+  units (#419), as `io.pedestal.http.route/url-for` checks a path's leading `/`.
 - `extend-protocol`/`extend-type` accept the `clojure.lang` abstract classes
   `APersistentVector`, `APersistentMap` and `APersistentSet` (every native vector,
   map or set, not records) and the interface of a program protocol (#416): as on

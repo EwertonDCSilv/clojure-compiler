@@ -156,6 +156,10 @@ types:
 0. One UTF-16 index unit with WTF-8 strings (#322), before the `String` members.
 1. Registry, interop-form lowering, E0140/E0141 and the generic dispatch skeleton,
    with `String` `length`/`charAt`/`substring`/`indexOf` as the first members (#323).
+   *Implementation note (#419):* `startsWith` (with and without offset) and
+   `endsWith` compare UTF-16 units like `regionMatches`; a non-string argument or
+   a non-integer offset throws `:unsupported-host-call` instead of
+   NullPointerException or ClassCastException.
 2. Mutable `StringBuilder` (`append`, `length`, `toString`, `capacity`) (#324).
 3. `Throwable` hierarchy, class-based `catch`, `getMessage`/`getCause`/
    `getStackTrace`/`StackTraceElement` (#325).

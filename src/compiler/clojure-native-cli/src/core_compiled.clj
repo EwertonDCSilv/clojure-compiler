@@ -805,6 +805,31 @@
     :else (= (subs s offset (+ offset length))
              (subs other other-offset (+ other-offset length)))))
 
+(defn __cljn-host-startsWith-2
+  "`(.startsWith s prefix offset)`: whether string `s` has string `prefix` at
+  UTF-16 unit `offset`; an offset out of range is false and an empty `prefix` at
+  a valid offset is true, as on the JVM. A non-string `s` or `prefix`, or a
+  non-integer `offset`, throws `:unsupported-host-call` where the JVM throws
+  NullPointerException or ClassCastException."
+  [s prefix offset]
+  (if (and (string? s) (string? prefix) (int? offset))
+    (__cljn-host-regionMatches-4 s offset prefix 0 (count prefix))
+    (host-unsupported "startsWith" s)))
+
+(defn __cljn-host-startsWith-1
+  "`(.startsWith s prefix)`: whether string `s` begins with string `prefix`; see
+  `__cljn-host-startsWith-2`."
+  [s prefix]
+  (__cljn-host-startsWith-2 s prefix 0))
+
+(defn __cljn-host-endsWith-1
+  "`(.endsWith s suffix)`: whether string `s` ends with string `suffix`, comparing
+  UTF-16 units; see `__cljn-host-startsWith-2` for the failure behavior."
+  [s suffix]
+  (if (and (string? s) (string? suffix))
+    (__cljn-host-startsWith-2 s suffix (- (count s) (count suffix)))
+    (host-unsupported "endsWith" s)))
+
 (def ^:private compiler-char-map
   {\- "_", \: "_COLON_", \+ "_PLUS_", \> "_GT_", \< "_LT_", \= "_EQ_",
    \~ "_TILDE_", \! "_BANG_", \@ "_CIRCA_", \# "_SHARP_", \' "_SINGLEQUOTE_",
