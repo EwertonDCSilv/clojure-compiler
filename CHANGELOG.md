@@ -150,6 +150,10 @@ tags.
 
 ### Added
 
+- Add a Polish (`pl`) translation of the project page (`docs/index.html`): all
+  165 `docs/i18n.js` messages, including HTTP navigation, methodology and results,
+  a language-menu entry and an `hreflang` alternate.
+
 - `class`, `java.lang.Class`, `getClass` and `Thread/currentThread` (#358): `class`
   returns the fully qualified class name symbol that `type` reports (nil for nil),
   and a class name used as a value (`String`, `clojure.lang.Keyword`, a registered

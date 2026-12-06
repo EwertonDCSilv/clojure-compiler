@@ -8,6 +8,7 @@
     en: { htmlLang: "en", locale: "en_US", code: "EN", name: "English", flag: "🇺🇸" },
     fr: { htmlLang: "fr", locale: "fr_FR", code: "FR", name: "Français", flag: "🇫🇷" },
     ru: { htmlLang: "ru", locale: "ru_RU", code: "RU", name: "Русский", flag: "🇷🇺" },
+    pl: { htmlLang: "pl", locale: "pl_PL", code: "PL", name: "Polski", flag: "🇵🇱" },
     ch: { htmlLang: "zh-CN", locale: "zh_CN", code: "中文", name: "中文", flag: "🇨🇳" },
   };
 
@@ -1056,6 +1057,214 @@
       "footer.issues": "Issues",
     },
 
+    pl: {
+      "meta.title": "clojure-native — Clojure skompilowany. Bez JVM.",
+      "meta.description":
+        "clojure-native kompiluje udokumentowany podzbiór Clojure do samodzielnych natywnych plików wykonywalnych, bez JVM w czasie wykonania.",
+      "a11y.skip": "Przejdź do treści",
+      "a11y.mainNav": "Nawigacja główna",
+      "a11y.footerNav": "Linki w stopce",
+      "a11y.menuOpen": "Otwórz menu",
+      "a11y.menuClose": "Zamknij menu",
+      "a11y.home": "clojure-native — strona główna",
+      "a11y.heroVisual": "Przykład kompilacji Clojure do natywnego pliku wykonywalnego",
+      "a11y.proof": "Kluczowe technologie i cechy",
+      "a11y.requirements": "Wymagania",
+      "language.label": "Język",
+      "nav.project": "Projekt",
+      "nav.pipeline": "Pipeline",
+      "nav.features": "Możliwości",
+      "nav.benchmarks": "Benchmarki",
+      "nav.http": "Serwer HTTP",
+      "nav.start": "Zacznij",
+      "nav.github": "GitHub",
+      "hero.eyebrow": "Eksperymentalna kompilacja natywna",
+      "hero.titleHtml": "Clojure, <span class=\"accent\">skompilowany.</span> Bez JVM.",
+      "hero.descriptionHtml":
+        "<strong>clojure-native</strong> zamienia udokumentowany podzbiór Clojure w samodzielne natywne pliki wykonywalne, korzystając z Rusta, Cranelift i kompaktowego środowiska uruchomieniowego w C.",
+      "hero.primaryCta": "Skompiluj pierwszy program",
+      "hero.source": "Zobacz kod źródłowy",
+      "hero.codeComment": ";; Kod źródłowy Clojure",
+      "hero.status": "plik wykonywalny gotowy · JVM 0%",
+      "proof.noJvm": "Bez JVM w czasie wykonania",
+      "proof.cranelift": "Generowanie kodu przez Cranelift",
+      "proof.gc": "Precyzyjny GC",
+      "proof.open": "Open source",
+      "project.kicker": "Dlaczego powstał",
+      "project.quoteHtml":
+        "Ekspresyjność Clojure na ścieżce, która jest <span>natywna od początku do końca.</span>",
+      "project.binaryTitle": "Samodzielny plik binarny",
+      "project.binaryBody":
+        "Obiekt wygenerowany przez Cranelift jest linkowany z osadzonym środowiskiem uruchomieniowym C. Gotowy program nie potrzebuje JVM do działania.",
+      "project.scopeTitle": "Jawny zakres",
+      "project.scopeBody":
+        "Zgodność, ograniczenia i decyzje architektoniczne są dokumentowane jako część produktu, bez obietnicy kompletnej implementacji.",
+      "project.runtimeTitle": "Lekkie środowisko uruchomieniowe",
+      "project.runtimeBody":
+        "Otagowane wartości, trwałe kolekcje i precyzyjny GC mark-sweep w kompaktowym, jednowątkowym środowisku uruchomieniowym C, które nie przenosi obiektów.",
+      "project.labTitle": "Otwarte laboratorium",
+      "project.labBody":
+        "Implementacja, testy zgodności, benchmarki i ADR-y znajdują się w jednym repozytorium, dzięki czemu postęp pozostaje weryfikowalny.",
+      "pipeline.kicker": "Od tekstu do maszyny",
+      "pipeline.title": "Mały pipeline. Każdy etap na widoku.",
+      "pipeline.lead":
+        "CLI łączy odczyt, interpretację i kompilację ahead-of-time. Na ścieżce natywnej kod przechodzi przez cztery jasno wydzielone warstwy.",
+      "pipeline.input": "Wejście",
+      "pipeline.readerBody":
+        "Zamienia kod źródłowy w formy z zakresami pozycji, makrami czytnika, obsługą Unicode i deterministyczną diagnostyką.",
+      "pipeline.semantics": "Semantyka",
+      "pipeline.analyzerBody":
+        "Rozwija obsługiwane makra rdzenia i rozwiązuje funkcje, domknięcia, rekordy, protokoły oraz przepływ sterowania.",
+      "pipeline.code": "Kod",
+      "pipeline.craneliftBody":
+        "Generuje kod maszynowy z natywnymi szybkimi ścieżkami dla fixnumów i bezpośrednim dostępem do shadow stacka korzeni.",
+      "pipeline.output": "Wyjście",
+      "pipeline.linkerTitle": "Natywny linker",
+      "pipeline.linkerBody":
+        "Łączy wygenerowany obiekt ze środowiskiem uruchomieniowym C i dostarcza plik wykonywalny dla platformy hosta.",
+      "features.kicker": "Co działa już dziś",
+      "features.title": "Coś więcej niż eksperyment „hello world”.",
+      "features.lead":
+        "Rosnący podzbiór języka poparty wykonywalnymi testami i dokumentacją zgodności.",
+      "features.memoryTag": "Pamięć zarządzana",
+      "features.memoryTitle": "Precyzyjny GC z shadow stackiem korzeni",
+      "features.memoryBody":
+        "Jednowątkowy mark-sweep bez przenoszenia obiektów, z odczytami i zapisami korzeni emitowanymi bezpośrednio w generowanym kodzie.",
+      "features.collectionsTag": "Niemutowalne dane",
+      "features.collectionsTitle": "Naprawdę trwałe kolekcje",
+      "features.collectionsBody":
+        "Wektory oparte na trie, hybrydowe mapy i zbiory z HAMT, uporządkowane struktury na drzewach czerwono-czarnych oraz operacje transient.",
+      "features.languageTag": "Język",
+      "features.functionsTitle": "Funkcje i domknięcia",
+      "features.functionsBody":
+        "Funkcje wyższego rzędu, stała, wielokrotna i zmienna liczba argumentów, <code>apply</code>, <code>loop/recur</code>, destrukturyzacja oraz makra użytkownika (<code>defmacro</code>) rozwijane w czasie budowania.",
+      "features.abstractionsTag": "Abstrakcje",
+      "features.protocolsTitle": "Protokoły i rekordy",
+      "features.protocolsBody":
+        "<code>defrecord</code>, <code>defprotocol</code>, <code>extend-protocol</code>, multimetody oraz natywne <code>try</code>/<code>catch</code>/<code>finally</code>.",
+      "features.coreTitle": "Skompilowany rdzeń",
+      "features.coreBody":
+        "Około 105 funkcji, w tym <code>map</code>, <code>reduce</code>, <code>group-by</code>, <code>format</code> i <code>atom</code>, a także <code>clojure.string</code>, <code>set</code> i <code>walk</code>.",
+      "features.integrationTag": "Integracja natywna",
+      "features.integrationTitle": "Moduły i HTTP w pamięci",
+      "features.integrationBody":
+        "Wieloplikowe przestrzenie nazw z :require i :refer, natywne I/O na plikach i strumieniach oraz serwer HTTP z routingiem i synchronicznymi interceptorami.",
+      "benchmarks.kicker": "Weryfikowalna wydajność",
+      "benchmarks.title": "Natywnie i na JVM, przypadek po przypadku.",
+      "benchmarks.lead":
+        "Porównaj wszystkie 98 programów przy tym samym obciążeniu i zgodnych sumach kontrolnych. Wybierz zestaw i przełączaj się między czasem rzeczywistym, CPU i pamięcią bez opuszczania strony.",
+      "benchmarks.suiteLabel": "Zestaw",
+      "benchmarks.metricLabel": "Metryka",
+      "benchmarks.suiteTabs": "Wybierz zestaw benchmarków",
+      "benchmarks.metricTabs": "Wybierz metrykę benchmarku",
+      "benchmarks.cormen": "Cormen / CLRS",
+      "benchmarks.cracking": "Cracking",
+      "benchmarks.exercism": "Exercism",
+      "benchmarks.wall": "Czas rzeczywisty",
+      "benchmarks.cpu": "CPU",
+      "benchmarks.memory": "Pamięć",
+      "benchmarks.summaryWall": "łączny czas rzeczywisty · natywnie / JVM",
+      "benchmarks.summaryCpu": "łączny czas CPU · natywnie / JVM",
+      "benchmarks.summaryMemory": "mediana RSS · natywnie / JVM",
+      "benchmarks.altWall":
+        "Porównanie czasu rzeczywistego dla zestawu {suite} między natywnym plikiem wykonywalnym a Clojure/JVM",
+      "benchmarks.altCpu":
+        "Porównanie CPU dla zestawu {suite} między natywnym plikiem wykonywalnym a Clojure/JVM",
+      "benchmarks.altMemory":
+        "Porównanie pamięci dla zestawu {suite} między natywnym plikiem wykonywalnym a Clojure/JVM",
+      "benchmarks.captionWall":
+        "Zielony oznacza przewagę wersji natywnej, pomarańczowy — przewagę JVM. Linia środkowa wyznacza parytet, a skala jest logarytmiczna.",
+      "benchmarks.captionCpu":
+        "Łączny czas CPU używa tej samej linii parytetu: prawa strona to przewaga wersji natywnej, lewa — przewaga JVM.",
+      "benchmarks.captionMemory":
+        "Niebieski oznacza wersję natywną, a fioletowy Clojure/JVM. Punkty pokazują bezwzględny RSS w MiB na skali logarytmicznej.",
+      "benchmarks.openReport": "Otwórz pełny raport",
+      "benchmarks.openCsv": "Zobacz CSV",
+      "http.kicker": "Serwer HTTP",
+      "http.title": "Rzeczywisty serwer Clojure, natywnie i na JVM.",
+      "http.lead":
+        "Oprócz programów benchmarkowych kompilator uruchamia już serwer HTTP: przykład interfejsu sterowanego przez serwer przesyła ekrany Flutter jako komunikaty Protocol Buffers. Ten sam plik server.clj działa po kompilacji natywnej i na Clojure/JVM bez zmiany ani jednej linii.",
+      "http.step1Label": "Równoważność",
+      "http.step1Title": "Takie same odpowiedzi",
+      "http.step1Body":
+        "Przed pomiarami test porównuje status, nagłówki i treść odpowiedzi bajt po bajcie dla każdej trasy oraz dekoduje ekrany za pomocą protoc.",
+      "http.step2Label": "Izolacja",
+      "http.step2Title": "Ograniczona pamięć",
+      "http.step2Body":
+        "Każdy serwer działa we własnej jednostce scope systemd z limitem 1 GiB, bez swapu i z przypisanymi rdzeniami; generator obciążenia korzysta z innych rdzeni.",
+      "http.step3Label": "Pomiar",
+      "http.step3Title": "Sparowane rundy",
+      "http.step3Body":
+        "Pięć rund po 30 s przy 32 połączeniach, z naprzemienną kolejnością uruchomień, oraz pomiary od 1 do 128 połączeń. Brak pamięci (OOM), użycie swapu lub zmiana danych odpowiedzi unieważniają pomiar.",
+      "http.step4Label": "Automatyzacja",
+      "http.step4Title": "Jedno polecenie",
+      "http.step4Body":
+        "make http-benchmark-page-refresh wykonuje pomiary, publikuje CSV oraz generuje wykresy i liczby na tej stronie.",
+      "http.resultsKicker": "Wyniki częściowe",
+      "http.resultsTitle": "Mniej CPU i pamięci. Dłuższy ogon opóźnień.",
+      "http.resultsLead":
+        "Mediany z prawidłowych rund. Na wykresach zielony oznacza przewagę wersji natywnej, a pomarańczowy — JVM.",
+      "http.summaryCpu": "CPU na żądanie · natywnie / JVM",
+      "http.summaryMemory": "szczytowe zużycie pamięci anonimowej · natywnie / JVM",
+      "http.summaryStartup": "do pierwszej odpowiedzi Protobuf · natywnie / JVM",
+      "http.summaryThroughput": "żądania/s przy 32 połączeniach · natywnie / JVM",
+      "http.altEfficiency":
+        "Wydajność przy 32 połączeniach: CPU na żądanie, pamięć, czas uruchomienia, przepustowość i P99 wersji natywnej oraz JVM",
+      "http.captionEfficiency":
+        "Każda metryka ma własną skalę; liczba po prawej to stosunek JVM do wersji natywnej.",
+      "http.altThroughput":
+        "Liczba żądań na sekundę dla wersji natywnej i JVM przy 1, 8, 32 i 128 połączeniach",
+      "http.captionThroughput": "Przepustowość w zależności od liczby jednoczesnych połączeń.",
+      "http.altLatency":
+        "Opóźnienie P99 wersji natywnej i JVM przy 1, 8, 32 i 128 połączeniach",
+      "http.captionLatency": "Opóźnienie P99 w zależności od liczby jednoczesnych połączeń.",
+      "http.note":
+        "Serwer natywny używa jednego wątku i zużywa około jednej trzeciej mniej CPU na żądanie; JVM wykorzystuje 1,6 rdzenia i osiąga do 13% większą przepustowość przy 32 i 128 połączeniach. P99 wersji natywnej, około 2× wyższe niż JVM, wynika głównie z przerw na GC (#345). Wyniki częściowe: jeden komputer (Ryzen 5 8600G), interfejs loopback, obciążenie w pętli zamkniętej generowane przez wrk i jeden rodzaj obciążenia; nie stanowią obietnicy kosztów w środowisku produkcyjnym.",
+      "http.openReport": "Otwórz wyniki i metodologię",
+      "benchmarks.chartTitle": "{suite} · {metric}",
+      "benchmarks.legendLabel": "Legenda wykresu",
+      "benchmarks.legendNativeFaster": "Natywny szybszy",
+      "benchmarks.legendJvmFaster": "JVM szybsza",
+      "benchmarks.legendNative": "Natywny",
+      "benchmarks.legendJvm": "Clojure/JVM",
+      "benchmarks.fullscreenOpen": "Pokaż wykres na pełnym ekranie",
+      "benchmarks.fullscreenClose": "Zamknij pełny ekran",
+      "honesty.label": "Eksperymentalny z założenia",
+      "honesty.bodyHtml":
+        "<strong>Ten projekt nie zastępuje jeszcze Clojure/JVM.</strong> Interop z Javą, wyrażenia regularne, bignumy, leniwe sekwencje, współbieżność i ogólne rozwiązywanie zależności pozostają poza ścieżką natywną. Źródła wieloplikowe i makra użytkownika już kompilują się statycznie.",
+      "honesty.status": "v0.0.2 · w rozwoju",
+      "start.kicker": "Zacznij w kilka minut",
+      "start.title": "Od klonu do natywnego pliku binarnego.",
+      "start.lead":
+        "Zbuduj CLI w trybie release i zamień dowolny zgodny przykład w samodzielny plik wykonywalny dla swojej platformy.",
+      "start.cCompiler": "Kompilator C",
+      "code.terminal": "terminal",
+      "code.copy": "kopiuj",
+      "code.copied": "skopiowano",
+      "code.select": "zaznacz kod",
+      "code.step1": "# 1. Pobierz projekt",
+      "code.step2": "# 2. Zbuduj CLI",
+      "code.step3": "# 3. Zbuduj i uruchom plik binarny",
+      "stats.kicker": "Mierzalny postęp",
+      "stats.title": "Zgodność testowana, nie zakładana.",
+      "stats.lead":
+        "Macierz zgodności rejestruje dostarczone funkcje, znane luki i elementy wciąż inwentaryzowane — wszystko do zweryfikowania offline.",
+      "stats.cases": "przypadków w macierzy A–E",
+      "stats.active": "AKTYWNE",
+      "stats.behaviors": "zaimplementowanych zachowań",
+      "stats.benchmarks": "benchmarków algorytmicznych",
+      "stats.jvm": "w runtime pliku binarnego",
+      "stats.note": "liczby udokumentowane w repozytorium · wersja 0.0.2",
+      "cta.title": "Odkrywaj. Kompiluj. Współtwórz.",
+      "cta.body":
+        "Kod, specyfikacje, benchmarki i decyzje architektoniczne są otwarte. Sprawdź aktualny stan i pomóż zbudować kolejny krok.",
+      "cta.button": "Otwórz na GitHubie",
+      "footer.note": "Projekt eksperymentalny na licencji MIT lub Apache-2.0 ·",
+      "footer.docs": "Dokumentacja",
+      "footer.specs": "Specyfikacje",
+      "footer.benchmarks": "Benchmarki",
+      "footer.issues": "Issues",
+    },
     ch: {
       "meta.title": "clojure-native — 原生编译 Clojure，无需 JVM。",
       "meta.description":
