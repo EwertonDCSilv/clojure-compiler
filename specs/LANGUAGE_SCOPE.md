@@ -133,7 +133,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | `seq` / `ISeq` | ✅ | | | abstração central |
 | Lazy seq | ✅ | | | realização preguiçosa + memoização |
 | Chunked seq | | ✅ | | otimização de throughput |
-| Queue (`PersistentQueue`) | | ✅ | | |
+| Queue (`PersistentQueue`) | | ✅ | | subconjunto executável antecipado (#363): `PersistentQueue/EMPTY` com `:import`, `conj`, `peek`, `pop`, `seq`/`count`/`reduce`/`into`; `pop` copia em tempo linear e não há `=` entre filas |
 | Sorted map / set (red-black) | | ✅ | | |
 | Transients | | ✅ | | subconjunto executável antecipado; edit tokens completos depois |
 

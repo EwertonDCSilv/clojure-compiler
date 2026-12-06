@@ -249,6 +249,18 @@ const COMPILER: HostClass = HostClass {
     constructor_family: None,
 };
 
+/// `clojure.lang.PersistentQueue`, for its `EMPTY` field (#363): a FIFO queue
+/// that `conj`, `peek`, `pop` and the sequence functions accept.
+const PERSISTENT_QUEUE: HostClass = HostClass {
+    name: "clojure.lang.PersistentQueue",
+    constructors: &[],
+    statics: &[],
+    fields: &["EMPTY"],
+    methods: &[],
+    superclass: None,
+    constructor_family: None,
+};
+
 /// Every registered class.
 pub(crate) const REGISTRY: &[HostClass] = &[
     STRING,
@@ -273,6 +285,7 @@ pub(crate) const REGISTRY: &[HostClass] = &[
     CLASS,
     THREAD,
     COMPILER,
+    PERSISTENT_QUEUE,
     static_class("java.lang.Math", &[("floorDiv", 2)]),
     static_class("java.lang.Integer", &[("parseInt", 1)]),
     static_class("java.lang.Long", &[("parseLong", 1)]),

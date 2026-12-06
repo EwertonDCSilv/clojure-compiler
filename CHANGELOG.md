@@ -150,6 +150,14 @@ tags.
 
 ### Added
 
+- Queues, `peek`, `pop` and `filterv` (#363): `clojure.lang.PersistentQueue/EMPTY`
+  (with `:import`) is a FIFO queue that `conj` extends at the back and `peek`/`pop`
+  read at the front; `seq`, `count`, `first`, `rest`, `reduce` and `into` accept it
+  and it prints as an `#object`. `peek`/`pop` follow vectors at the back and lists
+  at the front, throwing IllegalStateException for an empty vector or list. `pop`
+  copies in linear time and queues have no `=`. Fixture
+  `level-c-stdlib/clojure-core/queue-peek-pop-filterv`.
+
 - Protocol methods with several arities (#364): `defprotocol` signatures such as
   `(-info [t body] [t body throwable])`, and implementations per arity in
   `extend-protocol`, `extend-type` (`(m ([x] ...) ([x y] ...))`) and inline record

@@ -170,3 +170,13 @@ fn compiler_is_a_default_import_with_its_char_map_field() {
     assert!(has_instance_method("regionMatches", 4));
     assert!(!has_instance_method("regionMatches", 5));
 }
+
+#[test]
+fn persistent_queue_needs_import_and_has_its_empty_field() {
+    let queue = find_class("clojure.lang.PersistentQueue").expect("queue is registered");
+    assert_eq!(queue.fields, &["EMPTY"]);
+    assert!(
+        find_class("PersistentQueue").is_none(),
+        "clojure.lang names need :import"
+    );
+}

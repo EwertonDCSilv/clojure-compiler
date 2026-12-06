@@ -214,8 +214,14 @@ static void write_object_form(SB *b, const HostObject *x, int for_str) {
     }
 }
 
-/* Render host object `x` (#325) for str (`for_str`) or print. */
+/* Render host object `x` (#325) for str (`for_str`) or print. A PersistentQueue
+ * (#363) prints as its class, as the JVM's toString does without the hash. */
 static void write_host_object(SB *b, const HostObject *x, int for_str) {
+    if (print_class_is(x->cls, "clojure.lang.PersistentQueue")) {
+        sb_str(b, for_str ? "clojure.lang.PersistentQueue"
+                          : "#object[clojure.lang.PersistentQueue \"clojure.lang.PersistentQueue\"]");
+        return;
+    }
     if (print_class_is(x->cls, "java.lang.StackTraceElement")) {
         write_stack_frame(b, x, for_str);
         return;

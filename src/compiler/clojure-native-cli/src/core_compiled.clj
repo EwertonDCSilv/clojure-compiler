@@ -1159,6 +1159,76 @@
     (do (__cljn-host-object-set! a 0 n) true)
     false))
 
+;; clojure.lang.PersistentQueue (#363) is a host object whose slot 0 holds its
+;; items as a persistent vector, front first. The runtime's conj, count, empty?,
+;; first and rest read that vector, so seq, reduce and into work unchanged.
+;; INVARIANT: this rooted global is the only empty queue built here; pop of a
+;; one-item queue builds a new empty queue, as `=` on queues is not provided.
+(def ^:private empty-queue
+  (__cljn-host-object 'clojure.lang.PersistentQueue [[]]))
+
+(defn __cljn-host-PersistentQueue-EMPTY
+  "`PersistentQueue/EMPTY`: the empty FIFO queue; `conj` adds at the back, `peek`
+  and `pop` work at the front."
+  []
+  empty-queue)
+
+(defn- queue?
+  "Whether `x` is a native PersistentQueue."
+  [x]
+  (= 'clojure.lang.PersistentQueue (__cljn-host-object-class x)))
+
+(defn- illegal-state
+  "Throws IllegalStateException with `message`."
+  [message]
+  (throw (host-throwable 'java.lang.IllegalStateException message nil nil)))
+
+(defn peek
+  "Returns the item `pop` would remove: the last item of a vector, the first of a
+  list, seq or PersistentQueue, and nil for nil or an empty collection. Constant
+  time for vectors and queues."
+  [coll]
+  (cond
+    (nil? coll) nil
+    (vector? coll) (when (pos? (count coll)) (nth coll (dec (count coll))))
+    :else (first coll)))
+
+(defn- pop-vector
+  "Vector `v` without its last item; throws IllegalStateException when empty."
+  [v]
+  (if (zero? (count v))
+    (illegal-state "Can't pop empty vector")
+    (subvec v 0 (dec (count v)))))
+
+(defn- pop-queue
+  "PersistentQueue `q` without its front item; an empty queue is returned as is."
+  [q]
+  (let [items (__cljn-host-object-slot q 0)]
+    (if (zero? (count items))
+      q
+      (__cljn-host-object 'clojure.lang.PersistentQueue [(subvec items 1)]))))
+
+(defn pop
+  "Returns `coll` without the item `peek` returns: a vector without its last item,
+  a list without its first and a PersistentQueue without its front; nil for nil.
+  An empty vector or list throws IllegalStateException; an empty queue is
+  returned unchanged. Eager: vectors and queues are copied in linear time, where
+  the JVM shares structure in constant time. Other collections are popped as
+  lists, where the JVM throws ClassCastException."
+  [coll]
+  (cond
+    (nil? coll) nil
+    (vector? coll) (pop-vector coll)
+    (queue? coll) (pop-queue coll)
+    (empty? coll) (illegal-state "Can't pop empty list")
+    :else (rest coll)))
+
+(defn filterv
+  "Eagerly returns a vector of the items of `coll` for which `(pred item)` is
+  truthy, in order; nil gives an empty vector."
+  [pred coll]
+  (persistent! (reduce (fn [acc x] (if (pred x) (conj! acc x) acc)) (transient []) coll)))
+
 (def ^:dynamic *ns*
   "The current namespace at run time: the symbol `user`, as in a JVM program started
   through `-main`. Namespaces are their symbols natively."

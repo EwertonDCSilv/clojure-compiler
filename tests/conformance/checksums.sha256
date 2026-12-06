@@ -1719,6 +1719,9 @@ bbe184def07c720103264910a9f4a8adfc0e6f3b185cdd06369668f7ad89a66c  level-c-stdlib
 0692f81eb7794b5537ba9b8050c7372ef6aa2313cc7f21a94b1427de89800ffb  level-c-stdlib/clojure-core/pr-str/case.toml
 5a07911008e1a79bc659e2f582e07aa3afe486f3d082c83b6101859f2f143777  level-c-stdlib/clojure-core/pr-str/expected.stdout
 f2841a177a29ff64eb770a5f61efbd1a881d0a38ed5db489297382366ec07466  level-c-stdlib/clojure-core/pr-str/input.clj
+d03934e8071a0c1a17fc268cc3df4f83810d1d16e01ce57e449cc352b75aa936  level-c-stdlib/clojure-core/queue-peek-pop-filterv/case.toml
+b1a04ae6bd1346e246b367287d609796ea2141058d7ac30421c383d489eebc98  level-c-stdlib/clojure-core/queue-peek-pop-filterv/expected.stdout
+4cd3a9da06c66a73b3370f6296dee6fdb900e67a2043982311807b7ce08486c6  level-c-stdlib/clojure-core/queue-peek-pop-filterv/input.clj
 728882a90922849b9d2fd49bf155d3cd3619653dc599d73e3bc15969df1d2b27  level-c-stdlib/clojure-core/range-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/range-invalid-arity/expected.stderr
 b00dbe12380990b190faec239677588f62a75807dd4c4a68d936eb1bec9d13d7  level-c-stdlib/clojure-core/range-invalid-arity/input.clj
