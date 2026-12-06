@@ -10,6 +10,14 @@ tags.
 
 ### Changed
 
+- `clojure.java.io/resource` no longer throws `:unsupported` (#409, replacing
+  the #232 rule): it returns nil for an absent resource, as the JVM does outside
+  its classpath, and finds the UTF-8 files embedded from the new repeatable
+  `clojure-native build --resource-path DIR` roots (first root wins) as
+  `java.net.URL` host objects that `slurp` reads. A missing root or a non-UTF-8
+  file is a build error. The `c.clojure_java_io.resource` case is now an
+  official JVM-equal case, and the Pedestal differential chain case is active.
+
 - Exercism `log-levels` is an active conformance case after #372 (regex
   `split`); the `date-parser` and `squeaky-clean` xfail reasons name their
   current first blockers (`re-matcher`/named groups, `Character` interop), and
@@ -206,8 +214,8 @@ tags.
   conformance cases may declare `run.source_roots` (relative to `tests/`),
   passed to the native build as `--source-path` and appended to the oracle
   classpath. The new `level-d-pure-libraries/pedestal/interceptor-chain` case
-  runs the unmodified `io.pedestal.interceptor.chain` and is xfail only on
-  `clojure.java.io/resource` (#409).
+  runs the unmodified `io.pedestal.interceptor.chain` and is active, equal to
+  the JVM byte for byte, after #409.
 
 - `print-method` (#391): a compiled-core multimethod on `class` that `pr`,
   `prn`, `print`, `println`, `pr-str` and `str` call for every record and host

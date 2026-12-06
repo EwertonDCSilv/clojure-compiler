@@ -96,9 +96,10 @@ fn qualified_references_autoload_without_require() {
     assert_eq!(project.run("0"), "implicit.txt\n");
 }
 
-/// Invalid inputs and unsupported options must fail before filesystem effects.
+/// Invalid inputs and unsupported options must fail before filesystem effects;
+/// an absent resource is nil, so `kind-of` sees it accepted (#409).
 #[test]
-fn native_paths_options_and_resource_rejections_are_explicit() {
+fn native_paths_options_and_resource_names_are_explicit() {
     let project = Project::new(
         r#"
 (ns native-io (:require [clojure.java.io :as io] [cljn.io :as native]))
@@ -118,6 +119,6 @@ fn native_paths_options_and_resource_rejections_are_explicit() {
     );
     project.build();
     for stress in ["0", "1"] {
-        assert_eq!(project.run(stress), "native.txt\n:invalid-input\n:invalid-input\n:unsupported\n:unsupported\n:invalid-input\n:unsupported\nfalse\n:unsupported\nsentinel\n");
+        assert_eq!(project.run(stress), "native.txt\n:invalid-input\n:invalid-input\n:accepted\n:accepted\n:invalid-input\n:unsupported\nfalse\n:unsupported\nsentinel\n");
     }
 }

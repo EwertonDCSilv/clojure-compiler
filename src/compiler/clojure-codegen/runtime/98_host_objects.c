@@ -4,7 +4,8 @@
  * java.util.concurrent.atomic.AtomicLong (#326), java.lang.Thread (#358) and
  * clojure.lang.PersistentQueue (#363), whose slot 0 holds its items as a
  * persistent vector, front first, so `conj` appends and the sequence primitives
- * read the vector.
+ * read the vector, and java.net.URL (#409), an embedded resource whose slots are
+ * its name and content, which `slurp` returns.
  *
  * A T_HOST object holds its fully qualified class name symbol and HOST_SLOTS
  * Values. The compiled core assigns the slots per class (Throwable: message,
@@ -90,13 +91,31 @@ Value cljn_host_object_set(Value v, Value index, Value value) {
 /* Name of the PersistentQueue class symbol, compared by text. */
 #define HOST_QUEUE_CLASS "clojure.lang.PersistentQueue"
 
-/* Whether `v` is a PersistentQueue host object. Does not allocate. */
-static int host_queue_p(Value v) {
+/* Name of the class of embedded resources (#409), compared by text. */
+#define HOST_URL_CLASS "java.net.URL"
+
+/* Whether `v` is a host object of class `name` (a NUL-terminated qualified class
+ * name). Does not allocate. */
+static int host_class_p(Value v, const char *name) {
     if (obj_type(v) != T_HOST) {
         return 0;
     }
+    /* SAFETY: the type tag was checked above, and cljn_host_object_new only
+     * stores a symbol, which shares the Str layout, as the class. */
     const Str *cls = (const Str *)((HostObject *)v)->cls;
-    return cls->len == strlen(HOST_QUEUE_CLASS) && memcmp(cls->data, HOST_QUEUE_CLASS, cls->len) == 0;
+    return cls->len == strlen(name) && memcmp(cls->data, name, cls->len) == 0;
+}
+
+/* Whether `v` is a PersistentQueue host object. Does not allocate. */
+static int host_queue_p(Value v) {
+    return host_class_p(v, HOST_QUEUE_CLASS);
+}
+
+/* Whether `v` is an embedded resource: a java.net.URL host object whose slot 0
+ * is its resource name and slot 1 its UTF-8 content string (#409), built by the
+ * compiled core's `__cljn-resource`. Does not allocate. */
+static int host_url_p(Value v) {
+    return host_class_p(v, HOST_URL_CLASS);
 }
 
 /* The item vector of PersistentQueue `q`. Does not allocate. */

@@ -538,6 +538,23 @@ static int test_host_objects_keep_slots_and_print(void) {
     return 0;
 }
 
+/* Embedded resources (#409): only a java.net.URL host object is a resource, and
+ * `slurp` returns its content slot, the same string, without I/O. */
+static int test_embedded_resource_slurps_its_content(void) {
+    Value base = cljn_gc_enter(4);
+    const char *fields[] = {"config.edn", "{:k 1}"};
+    Value url = host_object_from(base, "java.net.URL", fields, 2);
+    cljn_gc_set(base + 3, url);
+    Value other = host_object_from(base, "java.net.URI", fields, 2);
+    CHECK(host_url_p(url) && !host_url_p(other));
+    CHECK(!host_url_p(MK_FIX(1)) && !host_url_p(cljn_host_object_slot(url, MK_FIX(1))));
+    CHECK(host_class_p(other, "java.net.URI") && !host_class_p(other, "java.net.UR"));
+    cljn_gc_force();
+    CHECK(cljn_slurp(url) == cljn_host_object_slot(url, MK_FIX(1)));
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* AtomicLong (#326): a slot write replaces the value, which survives collection
  * and prints as str or #object. */
 static int test_atomic_long_slot_writes(void) {
@@ -648,6 +665,7 @@ int main(void) {
     CHECK(test_string_builder_appends_and_grows() == 0);
     CHECK(test_throwing_catch_runs_finally() == 0);
     CHECK(test_host_objects_keep_slots_and_print() == 0);
+    CHECK(test_embedded_resource_slurps_its_content() == 0);
     CHECK(test_atomic_long_slot_writes() == 0);
     CHECK(test_identity_of_values() == 0);
     CHECK(test_thread_prints_as_object() == 0);

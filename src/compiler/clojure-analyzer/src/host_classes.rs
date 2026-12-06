@@ -434,6 +434,9 @@ pub(crate) const REGISTRY: &[HostClass] = &[
     // `java.util.regex.Pattern` (ADR-0022, #371): regex literals; its members
     // arrive with #372.
     WRITER,
+    // `java.net.URL` (#409): an embedded resource from `clojure.java.io/resource`;
+    // `slurp` reads it, and it has no members.
+    marker_class("java.net.URL", None),
     PATTERN,
     throwable_class(
         "java.util.regex.PatternSyntaxException",

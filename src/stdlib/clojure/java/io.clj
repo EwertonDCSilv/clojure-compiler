@@ -4,8 +4,9 @@
 ;; values are path strings, not Java objects; [:cljn-path string] is also accepted.
 ;; Existing native writer/output handles keep their identity and ownership.
 ;; The caller or with-open closes a writer; construction never closes one.
-;; Invalid arguments throw :invalid-input. Writer options and resource/classloader
-;; lookup throw :unsupported; no option is ignored and no JVM classpath is searched.
+;; Invalid arguments throw :invalid-input. Writer options throw :unsupported; no
+;; option is ignored. `resource` searches only the build's embedded resource roots
+;; (#409), never a JVM classpath or class loader.
 (ns clojure.java.io
   (:require [cljn.io :as native]
             [clojure.string :as text]))
@@ -61,11 +62,16 @@
         (invalid-input :writer)))))
 
 (defn resource
-  "Rejects resource lookup explicitly with a catchable :unsupported error.
+  "Returns the embedded resource named `name`, or nil when it is absent.
 
-  Accepts a string `name`, with an optional uninterpreted loader argument; invalid
-  names throw :invalid-input. Both arities perform no I/O or lookup: declared native
-  resource roots do not exist yet. No JVM classpath, URL or classloader is emulated."
+  The build embeds the UTF-8 files below each `--resource-path` root, the first
+  root winning for a repeated relative name (#409); without roots every name is
+  absent, as on the JVM for a resource outside the classpath. The result is a
+  `java.net.URL` host object that `slurp` reads; it has no other members. The
+  optional loader argument is ignored, as native programs have one fixed resource
+  set. A non-string `name` throws :invalid-input. Performs no run-time I/O."
   ([name] (resource name nil))
   ([name _loader]
-   (if (string? name) (unsupported :resource) (invalid-input :resource))))
+   (if (string? name)
+     (clojure.core/__cljn-resource name)
+     (invalid-input :resource))))

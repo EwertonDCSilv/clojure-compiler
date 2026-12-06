@@ -1,13 +1,13 @@
 id = "d.pedestal.interceptor_chain"
 level = "D"
 area = "pedestal/interceptor-chain"
-status = "xfail"
+status = "active"
 class = "official"
 target = "build-run"
 oracle = "equal"
 timeout_ms = 20000
 gc_stress = true
-reason = "Differential run of the original, unmodified io.pedestal.interceptor.chain from the pinned corpus: enter/leave order, :error handling, an unhandled error, terminate-when, enqueue during execution, print-method and go-async. xfail: io.pedestal.internal reads optional config resources at load and the native clojure.java.io/resource throws :unsupported (#409). JVM oracle classpath: Clojure 1.12.5, core.async 1.9.865, slf4j-api 2.0.18 and slf4j-simple 2.0.17."
+reason = "Differential run of the original, unmodified io.pedestal.interceptor.chain from the pinned corpus: enter/leave order, :error handling, an unhandled error, terminate-when, enqueue during execution, print-method and go-async. io.pedestal.internal finds no optional config resource, as on the JVM (#409). JVM oracle classpath: Clojure 1.12.5, core.async 1.9.865, slf4j-api 2.0.18 and slf4j-simple 2.0.17."
 tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/408"
 
 [run]

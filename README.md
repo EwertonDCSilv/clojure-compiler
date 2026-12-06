@@ -367,7 +367,7 @@ Listed in pipeline order. Component contracts are indexed by
 | `cljn/http/` | HTTP request and response model |
 | `cljn/pedestal/` | Pedestal-compatible routing, interceptor chain, service, and connector |
 | `clojure/edn.clj` | Supported `clojure.edn` subset |
-| `clojure/java/io.clj` | Native path-string `as-file` and UTF-8 `writer`; options and `resource` explicitly unsupported (#232) |
+| `clojure/java/io.clj` | Native path-string `as-file` and UTF-8 `writer`; options explicitly unsupported (#232); `resource` over embedded `--resource-path` roots (#409) |
 
 ### Tests, benchmarks, and examples
 
