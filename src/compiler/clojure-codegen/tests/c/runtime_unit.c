@@ -390,6 +390,55 @@ static int test_collected_keywords_release_their_text(void) {
     return 0;
 }
 
+/* java.lang.StringBuilder (#324): UTF-16 length, the JVM capacity rule, a surrogate
+ * pair joined across appends, str/toString copies, and buffers freed by the sweep. */
+static int test_string_builder_appends_and_grows(void) {
+    CHECK(sbuilder_next_capacity(16, 16) == 16);
+    CHECK(sbuilder_next_capacity(16, 17) == 34);
+    CHECK(sbuilder_next_capacity(16, 100) == 100);
+    CHECK(sbuilder_next_capacity(INT64_MAX - 1, INT64_MAX) == INT64_MAX);
+    Value base = cljn_gc_enter(3);
+    Value sb = cljn_sb_new(MK_FIX(16));
+    cljn_gc_set(base, sb);
+    Value text = cljn_str_from("0123456789abcdefg", 17);
+    cljn_gc_set(base + 1, text);
+    CHECK(cljn_sb_append(sb, text) == sb);
+    CHECK(cljn_sb_length(sb) == MK_FIX(17) && cljn_sb_capacity(sb) == MK_FIX(34));
+    Value high = cljn_str_from("\xed\xa0\xbd", 3);
+    cljn_gc_set(base + 1, high);
+    cljn_sb_append(sb, high);
+    Value low = cljn_str_from("\xed\xb8\x80", 3);
+    cljn_gc_set(base + 1, low);
+    cljn_sb_append(sb, low);
+    CHECK(cljn_sb_length(sb) == MK_FIX(19) && ((StrBuilder *)sb)->len == 21);
+    Value copy = cljn_sb_to_string(sb);
+    cljn_gc_set(base + 2, copy);
+    cljn_gc_force();
+    CHECK(memcmp(((Str *)copy)->data, "0123456789abcdefg\xf0\x9f\x98\x80", 21) == 0);
+    Value shown = cljn_to_str(sb);
+    cljn_gc_set(base + 1, shown);
+    CHECK(cljn_equal_raw(shown, copy));
+    SB printed;
+    sb_init(&printed);
+    write_val(&printed, sb, 0);
+    CHECK(printed.len == 56 && memcmp(printed.p, "#object[java.lang.StringBuilder \"0123", 37) == 0);
+    free(printed.p);
+    CHECK(cljn_sbp(sb) == TRUEV && cljn_sbp(copy) == FALSEV);
+    /* GC: `copy` stays rooted in base + 2 while the loop below allocates. */
+#ifdef __GLIBC__
+    cljn_gc_force();
+    size_t before = mallinfo2().uordblks;
+    for (int i = 0; i < 2000; i++) {
+        (void)cljn_sb_append(cljn_sb_new(MK_FIX(0)), copy);
+    }
+    cljn_gc_force();
+    /* 2000 leaked 32-byte buffers would hold at least 64000 bytes. */
+    CHECK(mallinfo2().uordblks < before + 16384);
+#endif
+    cljn_gc_leave(base);
+    return 0;
+}
+
 int main(void) {
     CHECK(test_tagged_values_and_truthiness() == 0);
     CHECK(test_shadow_stack_frames() == 0);
@@ -402,6 +451,7 @@ int main(void) {
     CHECK(test_string_utf16_units() == 0);
     CHECK(test_listener_queues_more_than_sixteen_handshakes() == 0);
     CHECK(test_collected_keywords_release_their_text() == 0);
+    CHECK(test_string_builder_appends_and_grows() == 0);
     puts("runtime C unit tests: ok");
     return 0;
 }

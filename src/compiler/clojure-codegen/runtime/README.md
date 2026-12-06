@@ -25,6 +25,7 @@ The order is dependency-sensitive:
 | `80_core_operations.c` | arithmetic, equality, predicates and sequence operations |
 | `90_print.c` | value rendering and string conversion |
 | `95_strings.c` | string search, replacement, ASCII case and trimming for `clojure.string` |
+| `97_string_builder.c` | mutable `java.lang.StringBuilder` buffers with UTF-16 lengths |
 | `100_exceptions.c` | native throw, catch and finally |
 | `110_multimethods.c` | multimethod registration and invocation |
 | `120_test_introspection.c` | GC observations used only by tests |

@@ -306,11 +306,12 @@
   [x]
   (not (nil? x)))
 
-;; `__cljn-str-sub` and `__cljn-gensym-next` are internal primitives (runtime
-;; fragments 95 and 60). Primitives resolve before vars in call position; the
-;; declaration only informs linters.
+;; `__cljn-str-sub`, `__cljn-gensym-next` and `__cljn-sb-*` are internal
+;; primitives (runtime fragments 95, 60 and 97). Primitives resolve before vars in
+;; call position; the declaration only informs linters.
 (declare __cljn-str-sub __cljn-str-index-of __cljn-gensym-next __cljn-type-key
-         __cljn-ref-new __cljn-ref-get __cljn-ref-put __cljn-ref-kind)
+         __cljn-ref-new __cljn-ref-get __cljn-ref-put __cljn-ref-kind
+         __cljn-sb-new __cljn-sb-append __cljn-sb-length __cljn-sb-capacity __cljn-sb?)
 
 ;; Mutable references (issue #280): atoms (kind 0), volatiles (1) and delays,
 ;; pending (2, holding their thunk) or realized (3), over one runtime Ref type.
@@ -518,6 +519,7 @@
     1007 'clojure.lang.IPersistentSet
     1011 'java.lang.Boolean
     1012 'clojure.lang.Symbol
+    1013 'java.lang.StringBuilder
     'java.lang.Object))
 
 (defn type
@@ -540,8 +542,9 @@
 ;; -- Host classes (ADR-0021, #323) ----------------------------------------
 ;; Each registered instance method has one function `__cljn-host-<method>-<arity>`
 ;; (the receiver not counted), which the analyzer calls for `(.method target ...)`
-;; and which dispatches on the receiver's runtime type. Only `java.lang.String` is
-;; registered so far. Errors are `ex-info` values where the JVM throws exceptions
+;; and which dispatches on the receiver's runtime type; constructors are
+;; `__cljn-host-new-<Class>-<arity>`. `java.lang.String` and
+;; `java.lang.StringBuilder` (#324) are registered so far. Errors are `ex-info` values where the JVM throws exceptions
 ;; of specific classes; class-based `catch` arrives with #325.
 
 (defn- host-unsupported
@@ -562,10 +565,13 @@
                   {:kind :index-out-of-bounds :length length})))
 
 (defn __cljn-host-length-0
-  "`(.length s)`: the length of string `s` in UTF-16 units. Other receivers throw
-  `:unsupported-host-call`."
+  "`(.length s)`: the length of string or StringBuilder `s` in UTF-16 units. Other
+  receivers throw `:unsupported-host-call`."
   [s]
-  (if (string? s) (count s) (host-unsupported "length" s)))
+  (cond
+    (string? s) (count s)
+    (__cljn-sb? s) (__cljn-sb-length s)
+    :else (host-unsupported "length" s)))
 
 (defn __cljn-host-charAt-1
   "`(.charAt s i)`: UTF-16 unit `i` of string `s` as a char, a surrogate half for a
@@ -612,6 +618,56 @@
   `__cljn-host-indexOf-2`."
   [s sub]
   (__cljn-host-indexOf-2 s sub 0))
+
+(defn __cljn-host-toString-0
+  "`(.toString x)`: the text of any non-nil `x`, which is `(str x)`: a string
+  returns its own text and a StringBuilder a fresh string with its content. A nil
+  receiver throws `:unsupported-host-call`, where the JVM throws
+  NullPointerException."
+  [x]
+  (if (nil? x) (host-unsupported "toString" x) (str x)))
+
+(defn- host-negative-size
+  "Throws the error of negative StringBuilder capacity `n`: `ex-info` with
+  `{:kind :negative-array-size}`, where the JVM throws NegativeArraySizeException."
+  [n]
+  (throw (ex-info (str n) {:kind :negative-array-size :size n})))
+
+(defn __cljn-host-new-StringBuilder-0
+  "`(StringBuilder.)`: a new empty mutable builder of capacity 16. Its content is
+  native WTF-8 text whose lengths count UTF-16 units."
+  []
+  (__cljn-sb-new 16))
+
+(defn __cljn-host-new-StringBuilder-1
+  "`(StringBuilder. x)`: for an integer `x`, an empty builder of capacity `x`
+  (negative throws `:negative-array-size`); for a string or builder, one holding its
+  text with capacity 16 plus its length. Capacity is bookkeeping only and allocates
+  nothing up front. Other arguments throw `:unsupported-host-call`."
+  [x]
+  (cond
+    (string? x) (__cljn-sb-append (__cljn-sb-new (+ 16 (count x))) x)
+    (__cljn-sb? x) (__cljn-host-new-StringBuilder-1 (str x))
+    (not (integer? x)) (host-unsupported "StringBuilder." x)
+    (neg? x) (host-negative-size x)
+    :else (__cljn-sb-new x)))
+
+(defn __cljn-host-append-1
+  "`(.append sb x)`: appends the text of `x` to StringBuilder `sb` and returns
+  `sb`, mutated in place. The text is `(str x)`, except nil appends \"null\" as
+  on the JVM; a high surrogate ending the content joins a low surrogate starting
+  the text. Grows capacity to max(needed, 2 * old + 2). Amortized O(text). Other
+  receivers throw `:unsupported-host-call`."
+  [sb x]
+  (if (__cljn-sb? sb)
+    (__cljn-sb-append sb (if (nil? x) "null" (str x)))
+    (host-unsupported "append" sb)))
+
+(defn __cljn-host-capacity-0
+  "`(.capacity sb)`: the logical capacity of StringBuilder `sb` under the JVM
+  growth rule. Other receivers throw `:unsupported-host-call`."
+  [sb]
+  (if (__cljn-sb? sb) (__cljn-sb-capacity sb) (host-unsupported "capacity" sb)))
 
 (def ^:dynamic *ns*
   "The current namespace at run time: the symbol `user`, as in a JVM program started

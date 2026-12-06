@@ -403,6 +403,8 @@ pub enum Prim {
     Query(QueryOp),
     /// Mutable reference operation behind atoms, volatiles and delays (#280).
     Ref(RefOp),
+    /// Mutable string builder behind `java.lang.StringBuilder` (#324).
+    Builder(BuilderOp),
     /// `(symbol x)` or `(symbol ns name)`: build a symbol.
     Symbol,
     /// `(keyword x)` or `(keyword ns name)`: build a keyword (issue #229).
@@ -580,6 +582,37 @@ pub enum RefOp {
     Put,
     /// `__cljn-ref-kind`: the kind, or -1 for a non-reference.
     Kind,
+}
+
+/// Operations on native string builders, `java.lang.StringBuilder` (#324).
+///
+/// Each is reachable only through its `__cljn-sb-*` primitive name, called by the
+/// compiled core's host-interop functions, and maps to one entry of
+/// `runtime/97_string_builder.c`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BuilderOp {
+    /// `__cljn-sb-new`: an empty builder with a logical capacity (fixnum >= 0).
+    New,
+    /// `__cljn-sb-append`: append a string's text; returns the builder.
+    Append,
+    /// `__cljn-sb-to-string`: a fresh string with the current content.
+    ToString,
+    /// `__cljn-sb-length`: the content length in UTF-16 units.
+    Length,
+    /// `__cljn-sb-capacity`: the JVM logical capacity.
+    Capacity,
+    /// `__cljn-sb?`: whether a value is a builder.
+    BuilderP,
+}
+
+impl BuilderOp {
+    /// The fixed number of arguments the operation takes.
+    pub fn arity(self) -> usize {
+        match self {
+            BuilderOp::Append => 2,
+            _ => 1,
+        }
+    }
 }
 
 impl RefOp {

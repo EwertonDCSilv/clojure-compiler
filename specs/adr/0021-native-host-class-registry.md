@@ -85,6 +85,11 @@ type names to dispatch codes (`key_for` in `clojure-analyzer/src/top_level.rs`).
    - `StringBuilder` is a new mutable runtime type whose contents live in a
      GC-managed byte array that is replaced when it grows (rooted across the
      allocation), so no finalizer or malloc ownership is needed. `toString` copies.
+     *Implementation note (#324):* the builder (`T_SBUILDER`,
+     `runtime/97_string_builder.c`) instead owns a malloc'd buffer that the sweep
+     frees, as strings, byte arrays and writers already do since #223. `append`
+     then allocates no GC object, so it needs no rooting and is not a safepoint;
+     only the constructor and `toString` allocate.
    - The `Throwable` hierarchy (`Throwable` → `Exception` → `RuntimeException` →
      `IllegalArgumentException`/`IllegalStateException`, plus `ExceptionInfo`) is a
      registry hierarchy over the runtime's exception values, with class name,

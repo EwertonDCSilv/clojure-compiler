@@ -84,6 +84,13 @@ pub(crate) struct Runtime {
     pub(crate) setp: FuncId,        // (x)->bool (cljn_setp, issue #308)
     pub(crate) satisfies: FuncId,   // (method_id,x)->bool (cljn_satisfies)
     pub(crate) gensym_next: FuncId, // ()->fixnum (cljn_gensym_next)
+    // ABI: string builders match runtime/97_string_builder.c (#324).
+    pub(crate) sb_new: FuncId,       // (capacity)->builder (cljn_sb_new)
+    pub(crate) sb_append: FuncId,    // (builder,string)->builder (cljn_sb_append)
+    pub(crate) sb_to_string: FuncId, // (builder)->string (cljn_sb_to_string)
+    pub(crate) sb_length: FuncId,    // (builder)->fixnum (cljn_sb_length)
+    pub(crate) sb_capacity: FuncId,  // (builder)->fixnum (cljn_sb_capacity)
+    pub(crate) sbp: FuncId,          // (x)->bool (cljn_sbp)
     // ABI: mutable references match runtime/80_core_operations.c (issue #280).
     pub(crate) ref_new: FuncId,    // (kind,value)->ref (cljn_ref_new)
     pub(crate) ref_get: FuncId,    // (ref)->value (cljn_ref_get)
@@ -377,6 +384,12 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         ref_get: una(m, "cljn_ref_get"),
         ref_put: ternary(m, "cljn_ref_put"),
         ref_kind: una(m, "cljn_ref_kind"),
+        sb_new: una(m, "cljn_sb_new"),
+        sb_append: bin(m, "cljn_sb_append"),
+        sb_to_string: una(m, "cljn_sb_to_string"),
+        sb_length: una(m, "cljn_sb_length"),
+        sb_capacity: una(m, "cljn_sb_capacity"),
+        sbp: una(m, "cljn_sbp"),
         gensym_next: {
             let mut s = m.make_signature();
             s.returns.push(AbiParam::new(types::I64));

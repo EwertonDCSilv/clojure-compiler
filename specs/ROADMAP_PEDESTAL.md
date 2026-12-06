@@ -41,9 +41,9 @@ every error of every source from the full, untruncated diagnostic. Its limit: a
 source stopped by a missing external namespace is not analyzed further, so its
 hidden gaps appear only once that namespace exists.
 
-Current slice: #323 (host-class registry, interop lowering, `String` members,
-ADR-0021 slice 1) on `feature/323-host-registry-string`, stacked on #322 (PR #329),
-2026-12-05; 678 cases: 566 active, 33 expected failures, 79 pending. Remaining
+Current slice: #324 (native `java.lang.StringBuilder`, ADR-0021 slice 2) on
+`feature/324-native-stringbuilder`, 2026-12-05; 679 cases: 567 active, 33 expected
+failures, 79 pending. Remaining
 language gaps are fixed only when a step-5 slice needs them.
 
 Next slices, in order:
@@ -933,6 +933,29 @@ pinned native-source namespaces call (34 of them are absent natively):
   unit test checks every registry member has a core function.
 - Corpus audit: E0140/E0141 are host gaps named as written; `StringBuilder.`
   remains the first gap of 21 sources (#324 next).
+
+## Native StringBuilder (#324, ADR-0021 slice 2)
+
+- Runtime: `T_SBUILDER` in `runtime/97_string_builder.c` owns a malloc'd WTF-8
+  buffer freed by the sweep (an implementation note in ADR-0021 records the change
+  from a GC-managed array); `append` allocates no GC object, joins a surrogate pair
+  across the boundary and keeps the UTF-16 length; the logical capacity follows the
+  JVM rule (16, n or 16 + length; max(needed, 2 * old + 2)). `str` reads the
+  content, `type` is `java.lang.StringBuilder` (dispatch key 1013), and `print`
+  shows `#object[java.lang.StringBuilder "…"]` without the identity hash.
+- Registered: constructors with 0 and 1 argument (capacity, string or builder),
+  `append`, `length`, `toString` and `capacity`; `String` gains `toString`.
+  `append` of nil appends `null`; a negative capacity throws
+  `:negative-array-size`.
+- Red: E0140 for `(StringBuilder.)`; a level-E case after `pretty-impl/padding`,
+  `table/make-bar`, `exceptions/demangle` and route query splitting (GC stress)
+  matches the JVM, a C unit test covers growth, the surrogate join and the sweep
+  freeing buffers, and a CLI E2E covers the catchable errors.
+- Found and registered: `dotimes`, `while`, `long`, `identical?` and `repeat` are
+  missing (#349); `pr-str`/`prn` do not quote strings (#350).
+- Corpus audit: the 21 sources move from `StringBuilder.` to `dotimes` (#349); host
+  subjects 43 → 41 (`StringBuilder.` and `.append` gone); language subjects 2 → 5
+  (`dotimes` 21, `long` 14, `while` 6 became visible).
 
 ## Tasks to register before their implementation
 

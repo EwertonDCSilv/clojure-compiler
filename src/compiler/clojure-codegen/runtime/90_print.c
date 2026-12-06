@@ -75,6 +75,18 @@ static void sb_write_tree(SB *b, Value node, int is_map, int for_str, int *first
     if (is_map) { sb_putc(b, ' '); write_val(b, h->val, for_str); }
     sb_write_tree(b, h->right, is_map, for_str, first);
 }
+/* Render a StringBuilder (#324): `str` yields its content; print shows a JVM-like
+ * #object without the identity hash, which has no native counterpart. Appends to
+ * the temporary buffer `b` only; does not allocate GC objects. */
+static void write_string_builder(SB *b, const StrBuilder *x, int for_str) {
+    if (!for_str) {
+        sb_str(b, "#object[java.lang.StringBuilder \"");
+    }
+    sb_write(b, x->buf, x->len);
+    if (!for_str) {
+        sb_str(b, "\"]");
+    }
+}
 static void write_val(SB *b, Value v, int for_str) {
     if (IS_FIX(v)) { char t[32]; int n=snprintf(t,sizeof t,"%ld",(long)FIX(v)); sb_write(b,t,(size_t)n); return; }
     /* Characters emit their UTF-8 bytes; this runtime has no separate pr form. */
@@ -132,6 +144,7 @@ static void write_val(SB *b, Value v, int for_str) {
             sb_write(b,t,(size_t)n); return;
         }
         case T_FN: sb_str(b, "#<fn>"); return;
+        case T_SBUILDER: write_string_builder(b, (StrBuilder *)v, for_str); return;
         case T_RECORD: {
             Record *r = (Record *)v;
             sb_putc(b, '#');
