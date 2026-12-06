@@ -63,3 +63,33 @@ fn match_defn_skips_docstring_and_attribute_maps() {
     // A single-arity body ending in a map literal keeps its body.
     assert_eq!(defn_arities("(defn f [x] {:a x})"), Some(vec![1]));
 }
+
+#[test]
+fn protocol_methods_record_every_signature_arity() {
+    let forms = clojure_reader::read_all(0, "(defprotocol P (m [x] [x y] \"doc\") (n [x]))")
+        .expect("reader");
+    let (name, methods) = match_defprotocol(&forms[0]).expect("defprotocol");
+    assert_eq!(name, "P");
+    assert_eq!(
+        methods,
+        vec![("m".to_string(), vec![1, 2]), ("n".to_string(), vec![1])]
+    );
+}
+
+#[test]
+fn extend_type_joins_arities_of_the_same_method() {
+    let source = "(extend-type R P (m [x] 1) (m [x y] 2) (n ([x] 3) ([x y z] 4)))";
+    let forms = clojure_reader::read_all(0, source).expect("reader");
+    let (target, impls) = match_extend_type(&forms[0]).expect("extend-type");
+    assert_eq!(target, "R");
+    let arities: Vec<(String, Vec<usize>)> = impls
+        .iter()
+        .map(|(name, decls)| (name.clone(), decls.iter().map(|d| d.0.len()).collect()))
+        .collect();
+    assert_eq!(
+        arities,
+        vec![("m".to_string(), vec![1, 2]), ("n".to_string(), vec![1, 3])]
+    );
+    let rest = clojure_reader::read_all(0, "(extend-type R P (m [x & r] 1))").expect("reader");
+    assert!(match_extend_type(&rest[0]).is_none());
+}

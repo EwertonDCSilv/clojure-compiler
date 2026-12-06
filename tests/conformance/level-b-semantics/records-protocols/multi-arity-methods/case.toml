@@ -1,0 +1,11 @@
+id = "b.records_protocols.multi_arity_methods"
+level = "B"
+area = "semantics/records-protocols"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "Protocol methods with several arities: defprotocol signatures, per-arity implementations in extend-protocol (nil and a clojure.lang interface), extend-type and inline record methods, called by argument count, in the io.pedestal.log shape."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/364"

@@ -91,9 +91,9 @@ pub(crate) fn analyze_expanded(forms: &[SForm]) -> Result<Program, Diagnostics> 
             if !methods.is_empty() {
                 protocols.insert(pname, next_mid);
             }
-            for (mname, arity) in methods {
-                protos.insert(mname.clone(), (next_mid, arity));
-                sigs.insert(mname, vec![(arity, false)]);
+            for (mname, arities) in methods {
+                protos.insert(mname.clone(), (next_mid, arities[0]));
+                sigs.insert(mname, arities.iter().map(|&a| (a, false)).collect());
                 next_mid += 1;
             }
         } else if let Some((name, _df)) = match_defmulti(f) {
@@ -172,7 +172,7 @@ pub(crate) fn analyze_expanded(forms: &[SForm]) -> Result<Program, Diagnostics> 
             });
         } else if let Some((_pname, methods)) = match_defprotocol(f) {
             // Each protocol method becomes a body-less dispatch stub.
-            for (mname, _arity) in methods {
+            for (mname, _arities) in methods {
                 let mid = an.protos[&mname].0;
                 an.functions.push(Function {
                     name: mname,
@@ -183,7 +183,7 @@ pub(crate) fn analyze_expanded(forms: &[SForm]) -> Result<Program, Diagnostics> 
                 });
             }
         } else if let Some((typename, impls)) = match_extend_type(f) {
-            for (mname, params, body_forms) in impls {
+            for (mname, decls) in impls {
                 // ABI: core capabilities use reserved negative IDs outside the
                 // positive program protocol-ID namespace (ADR-0008).
                 let mid = match core_capability_mid(&mname) {
@@ -206,7 +206,6 @@ pub(crate) fn analyze_expanded(forms: &[SForm]) -> Result<Program, Diagnostics> 
                     ));
                     continue;
                 };
-                let decls = vec![(params, None, body_forms)];
                 match an.analyze_methods(&decls, true, f.span) {
                     Ok((lmethods, lc, caps)) => {
                         let lname = format!("__impl_{}", an.lam);
@@ -315,6 +314,12 @@ pub(crate) fn analyze_expanded(forms: &[SForm]) -> Result<Program, Diagnostics> 
 }
 
 pub(crate) type MethodDecl = (Vec<String>, Option<String>, Vec<SForm>);
+
+/// The implementations of one `extend-type`: each method name with its arities.
+pub(crate) type MethodImpls = Vec<(String, Vec<MethodDecl>)>;
+
+/// A `defprotocol` name with each method's name and signature arities.
+pub(crate) type ProtocolMethods = (String, Vec<(String, Vec<usize>)>);
 
 /// Recognizes single- and multi-arity `defn` and returns its declarations.
 pub(crate) fn match_defn(f: &SForm) -> Option<(String, Vec<MethodDecl>)> {
@@ -492,7 +497,7 @@ pub(crate) fn match_defrecord(f: &SForm) -> Option<(String, Vec<String>)> {
 }
 
 /// Extracts a protocol name and `(method, arity)` declarations.
-pub(crate) fn match_defprotocol(f: &SForm) -> Option<(String, Vec<(String, usize)>)> {
+pub(crate) fn match_defprotocol(f: &SForm) -> Option<ProtocolMethods> {
     let Form::List(items) = f.node.strip_meta() else {
         return None;
     };
@@ -508,27 +513,42 @@ pub(crate) fn match_defprotocol(f: &SForm) -> Option<(String, Vec<(String, usize
     };
     let mut methods = Vec::new();
     for m in &items[2..] {
-        if let Form::List(mi) = m.node.strip_meta() {
-            if let (Some(Form::Symbol(mn)), Some(Form::Vector(ps))) = (
-                mi.first().map(|x| x.node.strip_meta()),
-                mi.get(1).map(|x| x.node.strip_meta()),
-            ) {
-                methods.push((mn.name.clone(), ps.len()));
-            }
+        if let Some(signature) = protocol_signature(m) {
+            methods.push(signature);
         }
         // Protocol docstrings and other non-method forms do not affect dispatch.
     }
     Some((name, methods))
 }
 
+/// A `defprotocol` method `(name [params]... "doc"?)` as its name and the
+/// parameter counts of its signatures (several arities, #364), or `None` for
+/// other forms.
+fn protocol_signature(m: &SForm) -> Option<(String, Vec<usize>)> {
+    let Form::List(mi) = m.node.strip_meta() else {
+        return None;
+    };
+    let Form::Symbol(mn) = mi.first()?.node.strip_meta() else {
+        return None;
+    };
+    let arities: Vec<usize> = mi[1..]
+        .iter()
+        .filter_map(|p| match p.node.strip_meta() {
+            Form::Vector(ps) => Some(ps.len()),
+            _ => None,
+        })
+        .collect();
+    (!arities.is_empty()).then(|| (mn.name.clone(), arities))
+}
+
 /// Extracts an `extend-type` target and its method implementations.
 ///
 /// Interleaved protocol names are ignored because current dispatch identity is
-/// the method name.
-#[allow(clippy::type_complexity)]
-pub(crate) fn match_extend_type(
-    f: &SForm,
-) -> Option<(String, Vec<(String, Vec<String>, Vec<SForm>)>)> {
+/// the method name. A method has one arity `(m [params] body...)` or several
+/// `(m ([params] body...) ...)`; repeated entries for the same method, as inline
+/// record methods write them, join into one multi-arity implementation (#364).
+/// Rest parameters are rejected, as protocols do not allow them.
+pub(crate) fn match_extend_type(f: &SForm) -> Option<(String, MethodImpls)> {
     let Form::List(items) = f.node.strip_meta() else {
         return None;
     };
@@ -543,18 +563,23 @@ pub(crate) fn match_extend_type(
         Some(Form::Nil) => "nil".to_string(),
         _ => return None,
     };
-    let mut impls = Vec::new();
+    let mut impls: MethodImpls = Vec::new();
     for it in &items[2..] {
-        if let Form::List(mi) = it.node.strip_meta() {
-            let (params, rest) = parse_params(mi.get(1)?)?;
-            if rest.is_some() {
-                return None;
-            }
-            if let Some(Form::Symbol(mn)) = mi.first().map(|x| x.node.strip_meta()) {
-                impls.push((mn.name.clone(), params, mi[2..].to_vec()));
-            }
-        }
         // A protocol-name symbol does not define a method and is ignored.
+        let Form::List(mi) = it.node.strip_meta() else {
+            continue;
+        };
+        let Some(Form::Symbol(mn)) = mi.first().map(|x| x.node.strip_meta()) else {
+            continue;
+        };
+        let decls = parse_methods(&mi[1..])?;
+        if decls.iter().any(|(_, rest, _)| rest.is_some()) {
+            return None;
+        }
+        match impls.iter_mut().find(|(name, _)| *name == mn.name) {
+            Some((_, existing)) => existing.extend(decls),
+            None => impls.push((mn.name.clone(), decls)),
+        }
     }
     Some((typename, impls))
 }

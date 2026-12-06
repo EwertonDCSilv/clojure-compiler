@@ -150,6 +150,12 @@ tags.
 
 ### Added
 
+- Protocol methods with several arities (#364): `defprotocol` signatures such as
+  `(-info [t body] [t body throwable])`, and implementations per arity in
+  `extend-protocol`, `extend-type` (`(m ([x] ...) ([x y] ...))`) and inline record
+  methods (repeated entries join into one implementation), called by argument
+  count.
+
 - `bean` and class-hierarchy multimethod fallback (#365): `bean` of a Throwable
   returns its JavaBean properties (`:cause`, `:class`, `:localizedMessage`,
   `:message`, empty `:stackTrace`/`:suppressed`, and `:data` for ExceptionInfo);
