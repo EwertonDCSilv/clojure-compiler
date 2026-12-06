@@ -33,12 +33,11 @@ E0100; no pattern may silently compile as a string.
 
 ## Engine decision and JVM difference
 
-No regex dependency, matcher, native ABI, GC tag or foreign resource is introduced.
-**Planned:** select and integrate the native matching engine, validate its supported
-pattern grammar and implement the required core/string regex APIs in a separately
-estimated runtime task. Engine selection must cover the actual Pedestal dependency
-corpus and explicitly reject unsupported syntax; another engine's grammar must not
-be substituted for Java Pattern without a compatibility decision.
+No regex dependency, matcher, native ABI, GC tag or foreign resource is introduced
+yet. [ADR-0022](adr/0022-native-regex-engine.md) (accepted 2026-12-06) selects the
+engine: a closed Java `Pattern` subset compiled by the C runtime to a priority NFA,
+with build-time E0150/E0151 for literals. **Planned:** the matcher and literal
+compilation in #371 and the core/string regex APIs in #372.
 
 The JVM reader calls `Pattern.compile` while reading. This native structural reader
 retains closed patterns without semantic validation, including invalid patterns such
