@@ -1,0 +1,11 @@
+id = "e.java_interop.bean_object_dispatch"
+level = "E"
+area = "ecosystem/java-interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "bean of Throwable values (class, message, localizedMessage, cause, stackTrace, suppressed, and data for ExceptionInfo) and multimethods dispatching on class with a java.lang.Object method as the fallback before :default, in the clj-commons.format.exceptions shapes."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/365"

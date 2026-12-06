@@ -10,6 +10,10 @@ tags.
 
 ### Changed
 
+- Update the pinned Pedestal native audit baseline and roadmap after #360 and
+  #363–#366: the language gap inventory is empty and the interceptor namespaces
+  now stop only at `clojure.core.async` and regex; register #379–#381.
+
 - Refresh the documented current capabilities (issue #331): the README in English
   and Portuguese, `docs/overview.md` and the project page in its six languages now
   describe user macros, destructuring, `:refer`/`:use` namespaces, multimethods with
@@ -149,6 +153,43 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Var objects and `eval` (#366): `(var x)`/`#'x` of a top-level definition gives
+  one interned `clojure.lang.Var` per qualified name, which `deref`/`@` read
+  (including a dynamic `binding`), `var?` recognizes and `str`/`pr` print as
+  `#'ns/name`. `Var`, and the other leaf host-object classes (`PersistentQueue`,
+  `Thread`, `StackTraceElement`, `AtomicLong`), are `extend-type`/`extend-protocol`
+  targets. `eval` always throws a catchable `ex-info` with `:kind :unsupported`.
+  Fixture `level-b-semantics/references/var-objects`; CLI E2E `var_objects`.
+
+- Queues, `peek`, `pop` and `filterv` (#363): `clojure.lang.PersistentQueue/EMPTY`
+  (with `:import`) is a FIFO queue that `conj` extends at the back and `peek`/`pop`
+  read at the front; `seq`, `count`, `first`, `rest`, `reduce` and `into` accept it
+  and it prints as an `#object`. `peek`/`pop` follow vectors at the back and lists
+  at the front, throwing IllegalStateException for an empty vector or list. `pop`
+  copies in linear time and queues have no `=`. Fixture
+  `level-c-stdlib/clojure-core/queue-peek-pop-filterv`; the Exercism
+  `bird-watcher` case, which needed `peek`, is promoted from xfail to active.
+
+- Protocol methods with several arities (#364): `defprotocol` signatures such as
+  `(-info [t body] [t body throwable])`, and implementations per arity in
+  `extend-protocol`, `extend-type` (`(m ([x] ...) ([x y] ...))`) and inline record
+  methods (repeated entries join into one implementation), called by argument
+  count.
+
+- `bean` and class-hierarchy multimethod fallback (#365): `bean` of a Throwable
+  returns its JavaBean properties (`:cause`, `:class`, `:localizedMessage`,
+  `:message`, empty `:stackTrace`/`:suppressed`, and `:data` for ExceptionInfo);
+  a multimethod whose dispatch value is a class name symbol without an exact
+  method uses its `java.lang.Object` method before `:default`, as every JVM class
+  isa Object. `dissoc` works as a variadic value, as in `(apply dissoc m ks)`.
+
+- Static host fields and String search (#360): `Class/FIELD` in value position
+  reads a registered static field, starting with `clojure.lang.Compiler/CHAR_MAP`
+  (the 24 munging entries of Clojure 1.12.5; `Compiler` resolves without
+  `:import`, as Clojure imports it by default); `String` gains `lastIndexOf` (1 and
+  2 arguments) and `regionMatches` (4 arguments) in UTF-16 units. A char argument
+  to `lastIndexOf` is rejected, as the JVM's reflective call does.
 
 - Add centered author attribution below a full-width divider in the project-page
   footer with Ewerton Silva Santos's name and accessible GitHub/LinkedIn icon links.

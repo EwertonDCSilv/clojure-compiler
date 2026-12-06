@@ -363,14 +363,21 @@
   [x]
   (= 3 (__cljn-ref-kind x)))
 
+(defn var?
+  "Returns true when `x` is a Var object, as `(var x)` and `#'x` return (#366)."
+  [x]
+  (= 'clojure.lang.Var (__cljn-host-object-class x)))
+
 (defn deref
-  "Returns the value of atom, volatile or delay `r`, forcing a pending delay once.
+  "Returns the value of atom, volatile or delay `r`, forcing a pending delay once,
+  or the current value of Var `r`, including a `binding` of a dynamic Var.
 
   Other values are fatal; there is no blocking deref with a timeout."
   [r]
-  (if (= 2 (__cljn-ref-kind r))
-    (__cljn-ref-put r 3 ((__cljn-ref-get r)))
-    (__cljn-ref-get r)))
+  (cond
+    (var? r) ((__cljn-host-object-slot r 1))
+    (= 2 (__cljn-ref-kind r)) (__cljn-ref-put r 3 ((__cljn-ref-get r)))
+    :else (__cljn-ref-get r)))
 
 (defn force
   "Returns the value of delay `x`, forcing it once, or `x` when it is not a delay."
@@ -668,6 +675,64 @@
   [s sub]
   (__cljn-host-indexOf-2 s sub 0))
 
+(defn __cljn-host-lastIndexOf-2
+  "`(.lastIndexOf s sub from)`: the last UTF-16 index of string `sub` in string
+  `s` at or before `from` (capped at the last possible start), or -1; an empty
+  `sub` is found at the cap. Scans backward comparing units, O(length * length of
+  `sub`). A non-string `sub` throws `:unsupported-host-call`, as the JVM's
+  reflective call does for a char."
+  [s sub from]
+  (if (and (string? s) (string? sub))
+    (let [width (count sub)]
+      ;; loop/recur scans backward without consuming the native stack.
+      (loop [i (min from (- (count s) width))]
+        (cond
+          (neg? i) -1
+          (= sub (subs s i (+ i width))) i
+          :else (recur (dec i)))))
+    (host-unsupported "lastIndexOf" s)))
+
+(defn __cljn-host-lastIndexOf-1
+  "`(.lastIndexOf s sub)`: the last UTF-16 index of string `sub` in string `s`, or
+  -1; see `__cljn-host-lastIndexOf-2`."
+  [s sub]
+  (__cljn-host-lastIndexOf-2 s sub (count s)))
+
+(defn- region-in-bounds?
+  "Whether `length` units from `offset` fit in string `s`, a negative `length`
+  counting as an empty region, as String.regionMatches checks its offsets."
+  [s offset length]
+  (and (not (neg? offset)) (<= offset (- (count s) length))))
+
+(defn __cljn-host-regionMatches-4
+  "`(.regionMatches s offset other other-offset length)`: whether `length` UTF-16
+  units of string `s` from `offset` equal those of string `other` from
+  `other-offset`. An offset out of range is false; a non-positive `length` with
+  valid offsets is true. Five parameters mirror the JVM method and its receiver.
+  Other receivers throw `:unsupported-host-call`."
+  [s offset other other-offset length]
+  (cond
+    (not (and (string? s) (string? other))) (host-unsupported "regionMatches" s)
+    (not (and (region-in-bounds? s offset length)
+              (region-in-bounds? other other-offset length))) false
+    (<= length 0) true
+    :else (= (subs s offset (+ offset length))
+             (subs other other-offset (+ other-offset length)))))
+
+(def ^:private compiler-char-map
+  {\- "_", \: "_COLON_", \+ "_PLUS_", \> "_GT_", \< "_LT_", \= "_EQ_",
+   \~ "_TILDE_", \! "_BANG_", \@ "_CIRCA_", \# "_SHARP_", \' "_SINGLEQUOTE_",
+   \" "_DOUBLEQUOTE_", \% "_PERCENT_", \^ "_CARET_", \& "_AMPERSAND_",
+   \* "_STAR_", \| "_BAR_", \{ "_LBRACE_", \} "_RBRACE_", \[ "_LBRACK_",
+   \] "_RBRACK_", \/ "_SLASH_", \\ "_BSLASH_", \? "_QMARK_"})
+
+(defn __cljn-host-Compiler-CHAR_MAP
+  "`Compiler/CHAR_MAP`: the map from characters to the munged name text of
+  Clojure 1.12.5 (#360), with the same 24 entries; its iteration order differs
+  from the JVM's hash map."
+  []
+  compiler-char-map)
+
 (defn __cljn-host-toString-0
   "`(.toString x)`: the text of any non-nil `x`, which is `(str x)`: a string
   returns its own text and a StringBuilder a fresh string with its content. A nil
@@ -807,6 +872,23 @@
   (if (= 'clojure.lang.ExceptionInfo (__cljn-host-object-class e))
     (__cljn-host-object-slot e 2)
     (host-unsupported "getData" e)))
+
+(defn bean
+  "Returns the JavaBean properties of Throwable `x` as a map (#365): `:cause`,
+  `:class`, `:localizedMessage`, `:message`, `:stackTrace` (empty: native frames
+  are not reported), `:suppressed` (empty) and, for ExceptionInfo, `:data`. The JVM
+  returns a live proxy map over any object; natively the map is eager and other
+  values throw `:unsupported-host-call`."
+  [x]
+  (if (throwable? x)
+    (let [message (__cljn-host-getMessage-0 x)
+          props {:cause (__cljn-host-getCause-0 x) :class (class x)
+                 :localizedMessage message :message message
+                 :stackTrace [] :suppressed []}]
+      (if (= 'clojure.lang.ExceptionInfo (class x))
+        (assoc props :data (__cljn-host-getData-0 x))
+        props))
+    (host-unsupported "bean" x)))
 
 (defn __cljn-host-new-StackTraceElement-4
   "`(StackTraceElement. class-name method-name file-name line)`: a stack frame
@@ -1083,6 +1165,101 @@
   (if (= expected (atomic-value a "compareAndSet"))
     (do (__cljn-host-object-set! a 0 n) true)
     false))
+
+;; clojure.lang.PersistentQueue (#363) is a host object whose slot 0 holds its
+;; items as a persistent vector, front first. The runtime's conj, count, empty?,
+;; first and rest read that vector, so seq, reduce and into work unchanged.
+;; INVARIANT: this rooted global is the only empty queue built here; pop of a
+;; one-item queue builds a new empty queue, as `=` on queues is not provided.
+(def ^:private empty-queue
+  (__cljn-host-object 'clojure.lang.PersistentQueue [[]]))
+
+(defn __cljn-host-PersistentQueue-EMPTY
+  "`PersistentQueue/EMPTY`: the empty FIFO queue; `conj` adds at the back, `peek`
+  and `pop` work at the front."
+  []
+  empty-queue)
+
+(defn- queue?
+  "Whether `x` is a native PersistentQueue."
+  [x]
+  (= 'clojure.lang.PersistentQueue (__cljn-host-object-class x)))
+
+(defn- illegal-state
+  "Throws IllegalStateException with `message`."
+  [message]
+  (throw (host-throwable 'java.lang.IllegalStateException message nil nil)))
+
+(defn peek
+  "Returns the item `pop` would remove: the last item of a vector, the first of a
+  list, seq or PersistentQueue, and nil for nil or an empty collection. Constant
+  time for vectors and queues."
+  [coll]
+  (cond
+    (nil? coll) nil
+    (vector? coll) (when (pos? (count coll)) (nth coll (dec (count coll))))
+    :else (first coll)))
+
+(defn- pop-vector
+  "Vector `v` without its last item; throws IllegalStateException when empty."
+  [v]
+  (if (zero? (count v))
+    (illegal-state "Can't pop empty vector")
+    (subvec v 0 (dec (count v)))))
+
+(defn- pop-queue
+  "PersistentQueue `q` without its front item; an empty queue is returned as is."
+  [q]
+  (let [items (__cljn-host-object-slot q 0)]
+    (if (zero? (count items))
+      q
+      (__cljn-host-object 'clojure.lang.PersistentQueue [(subvec items 1)]))))
+
+(defn pop
+  "Returns `coll` without the item `peek` returns: a vector without its last item,
+  a list without its first and a PersistentQueue without its front; nil for nil.
+  An empty vector or list throws IllegalStateException; an empty queue is
+  returned unchanged. Eager: vectors and queues are copied in linear time, where
+  the JVM shares structure in constant time. Other collections are popped as
+  lists, where the JVM throws ClassCastException."
+  [coll]
+  (cond
+    (nil? coll) nil
+    (vector? coll) (pop-vector coll)
+    (queue? coll) (pop-queue coll)
+    (empty? coll) (illegal-state "Can't pop empty list")
+    :else (rest coll)))
+
+;; Var objects (#366): a host object of class clojure.lang.Var whose slots hold
+;; its qualified name symbol and a getter of its current value.
+;; INVARIANT: var-table holds the one Var of each qualified name, so `(var x)`
+;; is identical each time and Var map keys compare by identity; it only grows,
+;; bounded by the program's `var` forms.
+(def ^:private var-table (atom {}))
+
+(defn __cljn-var
+  "Returns the interned Var of qualified symbol `sym`, creating it with `getter`,
+  a function of no arguments returning the var's value, on first use. `(var x)`
+  lowers to this call; there is no `alter-var-root` or `intern` natively."
+  [sym getter]
+  (or (get (deref var-table) sym)
+      (let [v (__cljn-host-object 'clojure.lang.Var [sym getter])]
+        (swap! var-table assoc sym v)
+        v)))
+
+(defn eval
+  "Always throws: compiled programs cannot evaluate forms at run time. The
+  `ex-info` carries `:kind :unsupported` and the `:form`; the JVM compiles and
+  runs `form` instead."
+  [form]
+  (throw (ex-info "eval não é suportado em código nativo: não há compilador em tempo de execução"
+                  {:kind :unsupported :form form})))
+
+(defn filterv
+  "Eagerly returns a vector of the items of `coll` for which `(pred item)` is
+  truthy, in order; nil gives an empty vector."
+  [pred coll]
+  (persistent! (reduce (fn [acc x] (if (pred x) (conj! acc x) acc)) (transient []) coll)))
 
 (def ^:dynamic *ns*
   "The current namespace at run time: the symbol `user`, as in a JVM program started

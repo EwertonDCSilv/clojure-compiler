@@ -113,12 +113,22 @@ fn extend_protocol_keeps_quoted_and_malformed_declarations_for_diagnostics() {
         "(extend-protocol P nil (1 [x] x))",
         "(extend-protocol P nil (value x x))",
         "(extend-protocol P nil (value [x & xs] x))",
-        "(extend-protocol P nil (value ([x] x) ([x y] y)))",
+        "(extend-protocol P nil (value ([x] x) [y]))",
+        "(extend-protocol P nil (value ([x & r] x)))",
+        "(extend-protocol P nil (value (x)))",
         "(extend-protocol P nil (value [x] x) false)",
         "[(extend-protocol P nil (value [x] x))]",
     ] {
         assert_eq!(expanded(source), source, "source: {source}");
     }
+}
+
+#[test]
+fn extend_protocol_accepts_methods_with_several_arities() {
+    assert_eq!(
+        expanded("(extend-protocol P nil (value ([x] x) ([x y] y)) String (other [s] s))"),
+        "(extend-type nil P (value ([x] x) ([x y] y)))\n(extend-type String P (other [s] s))"
+    );
 }
 
 #[test]

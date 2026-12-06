@@ -669,6 +669,9 @@ f72298842a2cd4f647c013ce8786e60dbd4c8d5be4fde6e03e8e53c34201bfb1  level-b-semant
 9262ff0d96560f1a03ceafd5c34516bc5b330302b5a10fdbe74a330959703133  level-b-semantics/records-protocols/inline-record-methods/case.toml
 e20a0f92d21aaa36926d66ee7b270857d8d97718ca3f7a9b2541626b30fc0a35  level-b-semantics/records-protocols/inline-record-methods/expected.stdout
 9d6aecf6128fc5a2a46737914cbb25b7b7b0c04ae2dd050bf3de6c8b150bd51c  level-b-semantics/records-protocols/inline-record-methods/input.clj
+76504b8803e3ea07b4295ecfdfdde4a87ac00aace8a658ab6b4a36d8950f000f  level-b-semantics/records-protocols/multi-arity-methods/case.toml
+97530b01e8628abd9ef87c1758a1ba79607205735271d9b3af846748056e6e73  level-b-semantics/records-protocols/multi-arity-methods/expected.stdout
+0fe230172a4637485e29a0ba5c165e69e0d0cf62d1a5660db3ab997337ae5605  level-b-semantics/records-protocols/multi-arity-methods/input.clj
 1f590577b91a64f48fb5b6a292d47984989c65977bc4a83b7315b4fd5b112554  level-b-semantics/records-protocols/protocol-record/case.toml
 409f503e6c66e66048abac6fbc002a4c196158e9a0915629047ac76c00d65add  level-b-semantics/records-protocols/protocol-record/expected.stdout
 c30ccdbc404ee287b86bd345f9b61c360e73ec26e10442aaca024415083358d8  level-b-semantics/records-protocols/protocol-record/input.clj
@@ -684,6 +687,9 @@ a0a06b61a016e7379871b1a1d1b641889ddd41b4fd80f9e9742292bbc1f9b1cc  level-b-semant
 b893d9e0499e8818af589867b75a5a8ad1460674d5938c3ccc3d8d6c2f57eb06  level-b-semantics/references/user-dynamic-binding/case.toml
 476691d8ca6c0737e86abf13f108129a5f61734dec409a68b565bfacacf79aef  level-b-semantics/references/user-dynamic-binding/expected.stdout
 80a896ef4da6db4a4796f007b0ff24f2c04cc402b6b4b02914fc5434c659df92  level-b-semantics/references/user-dynamic-binding/input.clj
+32b2e04ba67ec08d6f643974642be631b2c2698c2537f7d83039a2ab6e876315  level-b-semantics/references/var-objects/case.toml
+23b3afd3cd8fa9463e9cb0e060706c49d8275632084349952c26113358e116ec  level-b-semantics/references/var-objects/expected.stdout
+9dbeda1c9e051d71d6712778baaa0f81709658216cf4a61d261ba215e62b57a9  level-b-semantics/references/var-objects/input.clj
 9742353a7a07d9e70c4bd55552faeb0fc9088660582bd167458a6d4e629f3cb1  level-b-semantics/symbols/native-symbols/case.toml
 41f7ecfacbe10d979c9a8a4ec69d7258f7bae8b307033f2dc08af1c0ba1d75f1  level-b-semantics/symbols/native-symbols/expected.stdout
 c4a0dee509d89ec85ebcc33bb01f56c5a21152e8e33c49eaf0a7c71013a25300  level-b-semantics/symbols/native-symbols/input.clj
@@ -1716,6 +1722,9 @@ bbe184def07c720103264910a9f4a8adfc0e6f3b185cdd06369668f7ad89a66c  level-c-stdlib
 0692f81eb7794b5537ba9b8050c7372ef6aa2313cc7f21a94b1427de89800ffb  level-c-stdlib/clojure-core/pr-str/case.toml
 5a07911008e1a79bc659e2f582e07aa3afe486f3d082c83b6101859f2f143777  level-c-stdlib/clojure-core/pr-str/expected.stdout
 f2841a177a29ff64eb770a5f61efbd1a881d0a38ed5db489297382366ec07466  level-c-stdlib/clojure-core/pr-str/input.clj
+d03934e8071a0c1a17fc268cc3df4f83810d1d16e01ce57e449cc352b75aa936  level-c-stdlib/clojure-core/queue-peek-pop-filterv/case.toml
+b1a04ae6bd1346e246b367287d609796ea2141058d7ac30421c383d489eebc98  level-c-stdlib/clojure-core/queue-peek-pop-filterv/expected.stdout
+4cd3a9da06c66a73b3370f6296dee6fdb900e67a2043982311807b7ce08486c6  level-c-stdlib/clojure-core/queue-peek-pop-filterv/input.clj
 728882a90922849b9d2fd49bf155d3cd3619653dc599d73e3bc15969df1d2b27  level-c-stdlib/clojure-core/range-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/range-invalid-arity/expected.stderr
 b00dbe12380990b190faec239677588f62a75807dd4c4a68d936eb1bec9d13d7  level-c-stdlib/clojure-core/range-invalid-arity/input.clj
@@ -2048,7 +2057,7 @@ f0895eb7baba524b70a97761a01ae0610efaca4d1c4d62519905472ad593141b  level-d-pure-l
 e8cfc7167617b39f7b0fbdef04ac99ba38c5236c15c32e8b5158aca19ae2ced6  level-d-pure-libraries/external/exercism/annalyns-infiltration/case.toml
 a8c8704687490f20e1992b9d6a9578237617ebd0894ee14f5682acea27e3845a  level-d-pure-libraries/external/exercism/annalyns-infiltration/expected.stdout
 1feab8f9e560a56a8b8b66e742ea2865734e553601a5bd0d87674da38f302790  level-d-pure-libraries/external/exercism/annalyns-infiltration/input.clj
-f9d20cb79c5c2995da60e880d7b0848900b00124ee727bfbf1112be9f5553ba9  level-d-pure-libraries/external/exercism/bird-watcher/case.toml
+68d894f10b507d6a2cd21f743941e70c6eb44768022e473c89423230c4005ade  level-d-pure-libraries/external/exercism/bird-watcher/case.toml
 ba46564d3a1c2c2dcb40a0638a6c048dee2ed57ba79384ae0fbb5014ca2bac75  level-d-pure-libraries/external/exercism/bird-watcher/expected.stdout
 1b7559bba2e2eb4ceba7e4419d23a532198d3b6f7e2b1fef8be8d4e49196ec56  level-d-pure-libraries/external/exercism/bird-watcher/input.clj
 a85c5627f178a208555c735cf63d384b94200d84f598c51dffb52735c7a8917e  level-d-pure-libraries/external/exercism/card-games/case.toml
@@ -2174,6 +2183,9 @@ c56b51a564249fab236f18310ce6d28a0a95ca1f7ea72470cf6183a6344815c1  level-e-ecosys
 b7fb39fcffbecf0488db83592a960bac0597e3810284afb098673f47325349b8  level-e-ecosystem/jar-classpath/foreign-class/expected.stdout
 861b59e42f4c4a61b5ab12e876b1c3a26f7ee51b013e92150150d4e057dfa579  level-e-ecosystem/jar-classpath/foreign-class/input.clj
 77a222bfa858b46796126f37d401b7dd76f670c17d3362044c66ba045b1f784d  level-e-ecosystem/jar-classpath/input.clj
+ba9b5a76b81937a617ad8296f9659eae268cf8b2b282bbb134a097eb9ebbbf02  level-e-ecosystem/java-interop/bean-object-dispatch/case.toml
+7bbc9d58ce7498e7c2f8b7af78e24bf0ebd1e1209994387a74149afccf91f0f8  level-e-ecosystem/java-interop/bean-object-dispatch/expected.stdout
+23e908fee31889df573fd06c61a404ccff2243777b5971618206fadd107f393a  level-e-ecosystem/java-interop/bean-object-dispatch/input.clj
 770a60ca77514cc56a3578eeb66b60ef3c369d917069658bd850c2fce9d1541d  level-e-ecosystem/java-interop/case.toml
 8ced9919455dc18cd1e2cb7e65908232658de3402805815b7203bdbf0e9fcf6f  level-e-ecosystem/java-interop/class-and-thread/case.toml
 97457633effd5826d8ac5670acac44d1171eeca7738335660fbb2bbbffa03664  level-e-ecosystem/java-interop/class-and-thread/expected.stdout
@@ -2194,6 +2206,9 @@ bcc0eaef3d2cabbfd62376213ad3a03a633d46f44598b0e840e6839e2521b75f  level-e-ecosys
 213320ccd482f0f24face765af88da0b3d5a194c95eaa5586d762be38988374f  level-e-ecosystem/java-interop/string-members/case.toml
 dc2094aa0f405d54ba4a6a9074895247768dbab90388ff82803ffd3cc1a33456  level-e-ecosystem/java-interop/string-members/expected.stdout
 456983bd5384eb3f7f17c9e02bdc73f119d7e532bf35679f6713942346c2f707  level-e-ecosystem/java-interop/string-members/input.clj
+63176e800c196f36b61f889678134fb1e1bcf8c89214f23a8b522fd9c728b695  level-e-ecosystem/java-interop/string-search-char-map/case.toml
+20666257e449fcfe6bdc48ef2bc4170307552a0838fd0875ef237f72e66ad664  level-e-ecosystem/java-interop/string-search-char-map/expected.stdout
+c6840514e3c5b4be8ce898751c96adad2725412da0ded7c8319a93cf3faa67d0  level-e-ecosystem/java-interop/string-search-char-map/input.clj
 74d1c3526a93788ac41de2f21fc641c6793d1c715bc474d09fc9fe32696a1145  level-e-ecosystem/java-interop/throwable/case.toml
 a415342ef697ea357d95dcea1297404dd4b375c22b7808a6beeb760f8a9cd93b  level-e-ecosystem/java-interop/throwable/expected.stdout
 63ae141f5c98ef3c27845aa867bacbaa5c734e762d71de09af9280dadd444e63  level-e-ecosystem/java-interop/throwable/input.clj

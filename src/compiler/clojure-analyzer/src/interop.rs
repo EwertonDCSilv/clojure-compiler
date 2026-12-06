@@ -198,6 +198,12 @@ fn lower_static(
     Ok(core_call(function, args.to_vec(), span))
 }
 
+/// The compiled-core function that returns static field `field` of `host`:
+/// `__cljn-host-<Class>-<field>`, called without arguments (#360).
+pub(crate) fn static_field_function(host: &HostClass, field: &str) -> String {
+    format!("__cljn-host-{}-{field}", host.short_name())
+}
+
 /// Rewrites the interop call `operator args` into a compiled-core call, resolving
 /// class names with `resolve`.
 fn lower(
@@ -231,6 +237,30 @@ impl Analyzer<'_> {
             let imported = self.refers.get(&self.cur_ns)?.imports.get(name)?;
             find_class(imported)
         })
+    }
+
+    /// Analyzes `class/field` in value position as a read of a registered static
+    /// field (#360), or returns `None` when `class` is not a registered class with
+    /// that field, leaving the caller's diagnostic.
+    ///
+    /// # Errors
+    ///
+    /// Analysis errors of the lowered call.
+    pub(crate) fn analyze_static_field(
+        &mut self,
+        class: &str,
+        field: &str,
+        span: Span,
+    ) -> Option<Result<Ast, Diagnostic>> {
+        if !looks_like_class(class) {
+            return None;
+        }
+        let host = self.host_class(class)?;
+        if !host.fields.contains(&field) {
+            return None;
+        }
+        let call = core_call(static_field_function(host, field), Vec::new(), span);
+        Some(self.analyze(&call, false))
     }
 
     /// Analyzes call `ns/name args` as an interop form, or returns `None` when

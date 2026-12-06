@@ -44,6 +44,7 @@ mod refers;
 mod reflection;
 mod top_level;
 mod type_names;
+mod var_objects;
 
 pub use ast::{
     Ast, BuilderOp, Callee, Dispatch, FnMethod, Function, HostObjectOp, MethodOptimization, Prim,

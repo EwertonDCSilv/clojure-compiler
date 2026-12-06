@@ -28,6 +28,8 @@ pub(crate) fn variadic_value_source(prim: Prim) -> Option<&'static str> {
         Prim::List => "(fn [& xs] (if xs xs (list)))",
         Prim::HashMap => "(fn [& kvs] (clojure.core/apply clojure.core/array-map kvs))",
         Prim::HashSet => "(fn [& xs] (clojure.core/into #{} xs))",
+        // `(apply dissoc m ks)` in clj-commons.format.exceptions (#365).
+        Prim::Dissoc => "(fn ([m] m) ([m k] (dissoc m k)) ([m k & ks] (clojure.core/reduce (fn [acc x] (dissoc acc x)) (dissoc m k) ks)))",
         Prim::Eq => "(fn ([a] true) ([a b] (= a b)) ([a b & more] (if (= a b) (clojure.core/every? (fn [x] (= a x)) more) false)))",
         Prim::Lt => "(fn ([a] true) ([a b] (< a b)) ([a b & more] (loop [x a y b r more] (if (< x y) (if r (recur y (first r) (clojure.core/next r)) true) false))))",
         Prim::Le => "(fn ([a] true) ([a b] (<= a b)) ([a b & more] (loop [x a y b r more] (if (<= x y) (if r (recur y (first r) (clojure.core/next r)) true) false))))",

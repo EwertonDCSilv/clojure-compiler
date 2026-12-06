@@ -1,7 +1,10 @@
 /*
  * Instances of registered host classes without a dedicated runtime type
- * (ADR-0021): the Throwable family and java.lang.StackTraceElement (#325), and
- * java.util.concurrent.atomic.AtomicLong (#326).
+ * (ADR-0021): the Throwable family and java.lang.StackTraceElement (#325),
+ * java.util.concurrent.atomic.AtomicLong (#326), java.lang.Thread (#358) and
+ * clojure.lang.PersistentQueue (#363), whose slot 0 holds its items as a
+ * persistent vector, front first, so `conj` appends and the sequence primitives
+ * read the vector.
  *
  * A T_HOST object holds its fully qualified class name symbol and HOST_SLOTS
  * Values. The compiled core assigns the slots per class (Throwable: message,
@@ -82,4 +85,41 @@ Value cljn_host_object_set(Value v, Value index, Value value) {
     }
     o->slots[FIX(index)] = value;
     return value;
+}
+
+/* Name of the PersistentQueue class symbol, compared by text. */
+#define HOST_QUEUE_CLASS "clojure.lang.PersistentQueue"
+
+/* Whether `v` is a PersistentQueue host object. Does not allocate. */
+static int host_queue_p(Value v) {
+    if (obj_type(v) != T_HOST) {
+        return 0;
+    }
+    const Str *cls = (const Str *)((HostObject *)v)->cls;
+    return cls->len == strlen(HOST_QUEUE_CLASS) && memcmp(cls->data, HOST_QUEUE_CLASS, cls->len) == 0;
+}
+
+/* The item vector of PersistentQueue `q`. Does not allocate. */
+static Value host_queue_items(Value q) {
+    return ((HostObject *)q)->slots[0];
+}
+
+/*
+ * A new PersistentQueue holding the items of `q` followed by `x`; `q` is
+ * unchanged. GC: roots `q` and `x` across the vector append and the allocation.
+ * O(log32 n) for the append.
+ */
+static Value host_queue_conj(Value q, Value x) {
+    gc_stack[gc_sp++] = q;
+    gc_stack[gc_sp++] = x;
+    Value items = cljn_vec_conj(host_queue_items(q), x);
+    gc_stack[gc_sp - 1] = items;
+    HostObject *o = (HostObject *)obj_alloc(sizeof(HostObject), T_HOST);
+    o->cls = ((HostObject *)gc_stack[gc_sp - 2])->cls;
+    o->slots[0] = gc_stack[gc_sp - 1];
+    for (int i = 1; i < HOST_SLOTS; i++) {
+        o->slots[i] = NIL;
+    }
+    gc_sp -= 2;
+    return (Value)o;
 }

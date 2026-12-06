@@ -1,0 +1,6 @@
+[java.lang.RuntimeException boom boom nil true 0]
+[java.lang.IllegalStateException outer outer inner true 0]
+{} {:data {:a 1}}
+(:cause :class :data :localizedMessage :message :stackTrace :suppressed)
+[[:string s] [:keyword :k] [:object 42] :nil [:object 1.5] [:object sym] [:object [1]]]
+:round :other :other

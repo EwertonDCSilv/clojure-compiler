@@ -51,14 +51,14 @@ mais a **política** aplicada (ver seção seguinte).
 | Reflexão Java | disponível | inexistente | erro de compilação |
 | `instance?` | qualquer classe | classe literal: records, tipos `java.lang`/`clojure.lang` dos valores nativos e classes registradas com subclasses (#321); classe num local: compara com `(type x)`, sem supertipos | classe desconhecida: E0140 |
 | Type hints Java (`^long`, `^String`, `^Foo`) | afetam boxing/reflexão | ignorados/erro se referem classe Java | warning (hint numérico) / erro (classe) |
-| Java interop `.m` `Foo/bar` `(new ...)` | suportado | formas `.m`, `.`, `..`, `new`, `Class.`, `Class/m` para membros registrados (ADR-0021); nomes curtos fora de `java.lang` via `:import` (#326) | membro ou classe fora do registro: E0141/E0140; receptor sem o membro: `ex-info` `:unsupported-host-call` |
+| Java interop `.m` `Foo/bar` `(new ...)` | suportado | formas `.m`, `.`, `..`, `new`, `Class.`, `Class/m` para membros registrados (ADR-0021); nomes curtos fora de `java.lang` via `:import` (#326); campos estáticos `Class/FIELD` registrados em posição de valor (`Compiler/CHAR_MAP`, #360) | membro ou classe fora do registro: E0141/E0140; receptor sem o membro: `ex-info` `:unsupported-host-call` |
 | `proxy` | cria classe anônima | não suportado | erro de compilação |
 | `gen-class` | gera `.class` | não suportado | erro de compilação |
 | `deftype` c/ interfaces Java | suportado | só protocols nativos | erro se lista interface Java |
 | Exceções Java (`catch IOException`) | classes JVM | tipos de exceção nativos | erro/mapeamento; ver Exceções |
 | Dispatch de `catch` | múltiplos catches por classe/hierarquia | múltiplos catches pela hierarquia registrada (ADR-0021, #325); valores lançados diretamente casam só `Exception`/`Throwable`; nome fora do registro é catch-all | sem cláusula compatível: `finally` roda e o valor é relançado |
 | Falhas do runtime | erros aritméticos/de tipo viram exceções capturáveis | ainda encerram o processo; somente `throw` explícito é capturável | erro fatal catalogado |
-| Multimétodos | hierarquias, preferências e dispatch por qualquer `IFn` | igualdade de valor, `:default`, função explícita e keyword/coleção invocável (#317) | `xfail` para hierarquia |
+| Multimétodos | hierarquias, preferências e dispatch por qualquer `IFn` | igualdade de valor, `:default`, função explícita e keyword/coleção invocável (#317); valor de dispatch símbolo de classe sem método exato usa o método `Object` antes de `:default` (#365) | `xfail` para hierarquia |
 | Transients | edit token, invalidação e API completa | vetor mutável; map/set em caixa, sem invalidação | `xfail` para lifecycle, `disj!` e `pop!` |
 | Threads da JVM (`Thread.`, `Thread/sleep`) | JVM | threads do SO via API nativa | substituição por API nativa |
 | Classpath / JARs / Maven | runtime | não usados no runtime | N/A (só source deps; ver deps) |

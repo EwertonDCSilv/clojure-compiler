@@ -151,6 +151,12 @@ Value cljn_conj(Value coll, Value x) {
         case T_SET: case T_HSET: return cljn_set_conj(coll, x);
         case T_SSET: return cljn_sorted_set_conj(coll, x);
         case T_CONS: return cljn_cons(x, coll);
+        case T_HOST:
+            if (host_queue_p(coll)) {
+                return host_queue_conj(coll, x);
+            }
+            die("conj: coleção não suportada");
+            return coll;
         case T_MAP: case T_HMAP:
             if (obj_type(x) == T_VEC && ((PVec *)x)->count == 2)
                 return cljn_map_assoc(coll, pv_nth((PVec *)x, 0), pv_nth((PVec *)x, 1));

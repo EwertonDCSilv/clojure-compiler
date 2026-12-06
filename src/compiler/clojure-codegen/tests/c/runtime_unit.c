@@ -596,6 +596,43 @@ static int test_thread_prints_as_object(void) {
     return 0;
 }
 
+/* PersistentQueue (#363): conj appends without changing the original queue; the
+ * sequence primitives read the item vector, which survives collection. */
+static int test_persistent_queue_conj_and_seq(void) {
+    Value base = cljn_gc_enter(6);
+    Value empty = host_object_from(base, "clojure.lang.PersistentQueue", NULL, 0);
+    cljn_gc_set(base + 3, empty);
+    ((HostObject *)empty)->slots[0] = cljn_vec_empty();
+    CHECK(cljn_emptyp(empty) == TRUEV && cljn_count(empty) == MK_FIX(0));
+    CHECK(cljn_first(empty) == NIL);
+    Value one = cljn_conj(empty, MK_FIX(1));
+    cljn_gc_set(base + 4, one);
+    Value two = cljn_conj(one, MK_FIX(2));
+    cljn_gc_set(base + 5, two);
+    cljn_gc_force();
+    CHECK(cljn_count(empty) == MK_FIX(0) && cljn_count(one) == MK_FIX(1));
+    CHECK(cljn_count(two) == MK_FIX(2) && cljn_emptyp(two) == FALSEV);
+    CHECK(cljn_first(two) == MK_FIX(1) && cljn_first(cljn_rest(two)) == MK_FIX(2));
+    CHECK(cljn_host_object_class(two) == cljn_host_object_class(empty));
+    CHECK(printed_as(two, 1, "clojure.lang.PersistentQueue"));
+    CHECK(printed_as(two, 0,
+                     "#object[clojure.lang.PersistentQueue \"clojure.lang.PersistentQueue\"]"));
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* Var (#366): str and print both give #'ns/name from the name symbol slot. */
+static int test_var_prints_its_qualified_name(void) {
+    Value base = cljn_gc_enter(4);
+    Value var = host_object_from(base, "clojure.lang.Var", NULL, 0);
+    cljn_gc_set(base + 3, var);
+    ((HostObject *)var)->slots[0] = cljn_sym("a.b/x", 5);
+    CHECK(printed_as(var, 1, "#'a.b/x"));
+    CHECK(printed_as(var, 0, "#'a.b/x"));
+    cljn_gc_leave(base);
+    return 0;
+}
+
 int main(void) {
     CHECK(test_tagged_values_and_truthiness() == 0);
     CHECK(test_shadow_stack_frames() == 0);
@@ -614,6 +651,8 @@ int main(void) {
     CHECK(test_atomic_long_slot_writes() == 0);
     CHECK(test_identity_of_values() == 0);
     CHECK(test_thread_prints_as_object() == 0);
+    CHECK(test_persistent_queue_conj_and_seq() == 0);
+    CHECK(test_var_prints_its_qualified_name() == 0);
     puts("runtime C unit tests: ok");
     return 0;
 }

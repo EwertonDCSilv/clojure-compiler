@@ -159,3 +159,20 @@ fn class_values_resolve_only_unbound_class_like_names() {
         ["E0101 símbolo não resolvido: Pattern"]
     );
 }
+
+#[test]
+fn host_object_keys_name_leaf_host_object_classes_only() {
+    assert_eq!(host_object_key("Var"), Some("clojure.lang.Var"));
+    assert_eq!(
+        host_object_key("clojure.lang.Var"),
+        Some("clojure.lang.Var")
+    );
+    assert_eq!(
+        host_object_key("PersistentQueue"),
+        Some("clojure.lang.PersistentQueue")
+    );
+    assert_eq!(host_object_key("Throwable"), None, "it has subclasses");
+    assert_eq!(host_object_key("Object"), None);
+    assert_eq!(host_object_key("java.lang.Class"), None);
+    assert_eq!(host_object_key("a.b.Var"), None);
+}

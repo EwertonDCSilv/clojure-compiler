@@ -97,6 +97,12 @@ typedef struct { Obj h; char *buf; size_t len; size_t cap; int64_t units; int64_
  * per class. GC: `cls` and every slot are edges. */
 #define HOST_SLOTS 4
 typedef struct { Obj h; Value cls; Value slots[HOST_SLOTS]; } HostObject; /* T_HOST */
+/* clojure.lang.PersistentQueue (#363) is a host object whose slot 0 is the
+ * persistent vector of its items, front first; the collection primitives below
+ * 98_host_objects.c consult these helpers. */
+static int host_queue_p(Value v);
+static Value host_queue_items(Value q);
+static Value host_queue_conj(Value q, Value x);
 /* HTTP server handle (ADR-0013 Gate 4): owns the listener and one connection
  * descriptor. GC leaf; the sweep closes any still-open descriptor (leak safety).
  * No Clojure closure or OS address escapes into a Value. */

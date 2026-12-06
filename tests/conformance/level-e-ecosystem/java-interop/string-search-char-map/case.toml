@@ -1,0 +1,11 @@
+id = "e.java_interop.string_search_char_map"
+level = "E"
+area = "ecosystem/java-interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "The static field clojure.lang.Compiler/CHAR_MAP (implicitly imported, as in Clojure) inverted for demangling, String.regionMatches and String.lastIndexOf with 1 and 2 arguments in UTF-16 units, in the clj-commons.format.exceptions shapes."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/360"

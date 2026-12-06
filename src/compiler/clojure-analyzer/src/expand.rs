@@ -35,7 +35,8 @@ pub fn expand_all(forms: &[SForm]) -> Vec<SForm> {
 ///
 /// Targets and method forms retain their original spans. Validate every target
 /// before returning any declarations so malformed tails cannot be discarded.
-/// Only the existing single-arity, simple-parameter method subset is supported.
+/// A method is `(name [params] body...)` or, with several arities (#364),
+/// `(name ([params] body...) ...)`; parameters are simple symbols without `&`.
 fn expand_protocol(form: &SForm) -> Option<Vec<SForm>> {
     let Form::List(items) = &form.node else {
         return None;
@@ -67,10 +68,7 @@ fn expand_protocol(form: &SForm) -> Option<Vec<SForm>> {
             if !matches!(parts.first()?.node.strip_meta(), Form::Symbol(n) if n.ns.is_none()) {
                 return None;
             }
-            let Form::Vector(params) = parts.get(1)?.node.strip_meta() else {
-                return None;
-            };
-            if !params.iter().all(|p| matches!(p.node.strip_meta(), Form::Symbol(n) if n.ns.is_none() && n.name != "&")) {
+            if !method_arities_ok(&parts[1..]) {
                 return None;
             }
             declaration.push(method.clone());
@@ -79,6 +77,31 @@ fn expand_protocol(form: &SForm) -> Option<Vec<SForm>> {
         output.push(Spanned::new(Form::List(declaration), form.span));
     }
     Some(output)
+}
+
+/// Whether `params` is a vector of simple, non-`&` symbols.
+fn simple_params(params: &SForm) -> bool {
+    let Form::Vector(params) = params.node.strip_meta() else {
+        return false;
+    };
+    params
+        .iter()
+        .all(|p| matches!(p.node.strip_meta(), Form::Symbol(n) if n.ns.is_none() && n.name != "&"))
+}
+
+/// Whether the forms after a protocol method name are `[params] body...` or one
+/// or more `([params] body...)` arities, each with simple parameters.
+fn method_arities_ok(forms: &[SForm]) -> bool {
+    let Some(first) = forms.first() else {
+        return false;
+    };
+    if matches!(first.node.strip_meta(), Form::Vector(_)) {
+        return simple_params(first);
+    }
+    forms.iter().all(|arity| match arity.node.strip_meta() {
+        Form::List(parts) => parts.first().is_some_and(simple_params),
+        _ => false,
+    })
 }
 
 struct Expander {

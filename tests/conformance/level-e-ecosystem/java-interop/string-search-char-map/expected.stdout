@@ -1,0 +1,5 @@
+24 _QMARK_ _ _STAR_
+(_ _AMPERSAND_ _BANG_ _BAR_ _BSLASH_ _CARET_ _CIRCA_ _COLON_ _DOUBLEQUOTE_ _EQ_ _GT_ _LBRACE_ _LBRACK_ _LT_ _PERCENT_ _PLUS_ _QMARK_ _RBRACE_ _RBRACK_ _SHARP_ _SINGLEQUOTE_ _SLASH_ _STAR_ _TILDE_)
+[valid? swap! a-b>c x*+]
+4 3 1 -1 3 3 1 4 -1
+true false true false true false

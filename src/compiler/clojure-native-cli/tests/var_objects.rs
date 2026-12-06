@@ -1,0 +1,86 @@
+//! `var`, Var objects and `eval` (#366).
+//!
+//! The JVM-matched Var behavior is covered by the conformance case
+//! `b.references.var_objects`; these tests cover the native-only contracts: the
+//! catchable `:unsupported` error of `eval`, an uncaught `eval` failing the
+//! process, and the build diagnostics of `var` operands without a Var.
+
+use std::path::PathBuf;
+use std::process::{Command, Output};
+
+/// Writes `source` to an isolated directory and builds it into `app`.
+fn build(name: &str, source: &str) -> (PathBuf, Output) {
+    let dir = std::env::temp_dir().join(format!("cljn-var-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("main.clj"), source).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_clojure-native"))
+        .arg("build")
+        .arg(dir.join("main.clj"))
+        .arg("-o")
+        .arg(dir.join("app"))
+        .output()
+        .unwrap();
+    (dir, output)
+}
+
+/// Builds and runs `source`, returning its success, stdout and stderr; the
+/// build must succeed.
+fn run(name: &str, source: &str) -> (bool, String, String) {
+    let (dir, output) = build(name, source);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let run = Command::new(dir.join("app")).output().unwrap();
+    (
+        run.status.success(),
+        String::from_utf8(run.stdout).unwrap(),
+        String::from_utf8(run.stderr).unwrap(),
+    )
+}
+
+#[test]
+fn eval_throws_a_catchable_unsupported_error() {
+    let source = "(println (try (eval '(+ 1 2)) (catch Exception e (ex-data e))))\n\
+                  (eval [:x])\n";
+    let (ok, stdout, stderr) = run("eval", source);
+    assert!(!ok, "an uncaught eval error must fail the process");
+    assert_eq!(stdout, "{:kind :unsupported, :form (+ 1 2)}\n");
+    assert!(
+        stderr.contains("eval não é suportado em código nativo"),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn var_names_the_top_level_definition_not_a_shadowing_local() {
+    let source = "(def answer 42)\n\
+                  (println (let [answer 1] [answer @#'answer]) (var? 'answer))\n";
+    let (ok, stdout, stderr) = run("shadow", source);
+    assert!(ok, "{stderr}");
+    assert_eq!(stdout, "[1 42] false\n");
+}
+
+#[test]
+fn var_without_a_top_level_definition_is_a_build_error() {
+    for (name, source, message) in [
+        ("local", "(defn f [x] (var x))\n", "var não resolvida: x"),
+        ("literal", "(println (var 1))\n", "var requer um símbolo"),
+        (
+            "arity",
+            "(println (var))\n",
+            "var requer exatamente um símbolo",
+        ),
+    ] {
+        let (_, output) = build(name, source);
+        assert!(
+            !output.status.success(),
+            "{name}: build unexpectedly succeeded"
+        );
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        assert!(stderr.contains("error[E0100]"), "{name}: {stderr}");
+        assert!(stderr.contains(message), "{name}: {stderr}");
+    }
+}

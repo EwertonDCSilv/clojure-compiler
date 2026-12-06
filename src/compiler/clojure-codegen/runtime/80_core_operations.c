@@ -244,6 +244,9 @@ Value cljn_nilp(Value v) { return b2v(v == NIL); }
 /* Return tagged emptiness for supported collections; unsupported values are false. */
 Value cljn_emptyp(Value v) {
     if (v == EMPTY || v == NIL) return TRUEV;
+    if (host_queue_p(v)) {
+        v = host_queue_items(v); /* a PersistentQueue reads its items (#363) */
+    }
     switch (obj_type(v)) {
         case T_STR: return b2v(((Str *)v)->len == 0);
         case T_SET: return b2v(((Vec *)v)->len == 0);
@@ -266,6 +269,9 @@ Value cljn_emptyp(Value v) {
  */
 Value cljn_first(Value v) {
     if (v == EMPTY || v == NIL) return NIL;
+    if (host_queue_p(v)) {
+        v = host_queue_items(v); /* a PersistentQueue reads its items (#363) */
+    }
     switch (obj_type(v)) {
         case T_CONS: return ((Cons *)v)->head;
         case T_SET: { Vec *x = (Vec *)v; return x->len > 0 ? x->items[0] : NIL; }
@@ -299,6 +305,9 @@ Value cljn_first(Value v) {
  */
 Value cljn_rest(Value v) {
     if (v == EMPTY || v == NIL) return EMPTY;
+    if (host_queue_p(v)) {
+        v = host_queue_items(v); /* a PersistentQueue reads its items (#363) */
+    }
     if (obj_type(v) == T_CONS) return ((Cons *)v)->tail;
     if (obj_type(v) == T_HSET) {
         cljn_gc_push(EMPTY);
@@ -338,6 +347,9 @@ Value cljn_rest(Value v) {
  * UTF-16 units, as on the JVM (#216, #322), by scanning its bytes, O(n).
  */
 Value cljn_count(Value v) {
+    if (host_queue_p(v)) {
+        v = host_queue_items(v); /* a PersistentQueue reads its items (#363) */
+    }
     switch (obj_type(v)) {
         case T_STR: return MK_FIX(str_units_before((Str *)v, ((Str *)v)->len));
         case T_BYTES: return MK_FIX(((Bytes *)v)->len);
