@@ -31,9 +31,10 @@ const NATIVE_PACKAGES: [&str; 2] = ["clojure.lang.", "java.lang."];
 /// `clojure.lang`/`java.lang`.
 ///
 /// ABI: the codes match `cljn_type_key` in `runtime/60_records_and_dispatch.c`.
-/// `clojure.lang` interfaces map onto the one native type that implements them:
-/// `IPersistentMap` is every native map but not records, which keep their own
-/// keyword key, and `IPersistentList`/`ISeq` share the key of lists and seqs.
+/// `clojure.lang` interfaces and abstract classes map onto the one native type
+/// that implements them: `IPersistentMap`/`APersistentMap` are every native map
+/// but not records, which keep their own keyword key (#416), and
+/// `IPersistentList`/`ISeq` share the key of lists and seqs.
 pub(crate) fn dispatch_code(typename: &str) -> Option<i64> {
     let short = NATIVE_PACKAGES
         .iter()
@@ -45,9 +46,10 @@ pub(crate) fn dispatch_code(typename: &str) -> Option<i64> {
         "List" | "PersistentList" | "IPersistentList" | "ISeq" | "Cons" | "Seq" => 1002,
         "Fn" | "IFn" | "Function" => 1003,
         "Keyword" => 1004,
-        "Vector" | "PersistentVector" | "IPersistentVector" => 1005,
-        "Map" | "PersistentArrayMap" | "PersistentHashMap" | "IPersistentMap" => 1006,
-        "Set" | "PersistentHashSet" | "IPersistentSet" => 1007,
+        "Vector" | "PersistentVector" | "APersistentVector" | "IPersistentVector" => 1005,
+        "Map" | "PersistentArrayMap" | "PersistentHashMap" | "APersistentMap"
+        | "IPersistentMap" => 1006,
+        "Set" | "PersistentHashSet" | "APersistentSet" | "IPersistentSet" => 1007,
         "Nil" | "nil" => 1010,
         "Boolean" | "Bool" => 1011,
         "Symbol" => 1012,

@@ -228,6 +228,13 @@ tags.
 
 ### Added
 
+- `extend-protocol`/`extend-type` accept the `clojure.lang` abstract classes
+  `APersistentVector`, `APersistentMap` and `APersistentSet` (every native vector,
+  map or set, not records) and the interface of a program protocol (#416): as on
+  the JVM, extending `ExpandableRoutes` to `RoutingFragment` reaches every record
+  that implements `RoutingFragment` inline, unless the record implements
+  `ExpandableRoutes` itself. `io.pedestal.http.route` now builds past its
+  `extend-protocol`.
 - The one-argument `(repeat x)` returns an infinite native seq (#415), a
   `clojure.lang.Repeat` host object that `first`, `rest`, `next`, `seq`, `take`,
   `interleave`, `map` and `zipmap` consume item by item, as

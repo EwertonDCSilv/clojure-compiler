@@ -2237,6 +2237,9 @@ ea9d9bdefce23ae973aeafec985288936fcb6df806509b6ad007f4c5c634cb27  level-e-ecosys
 6cae03d09256bec953af5e9c864a45d221328aa87ed9f72b09e18fbdbf1dee9d  level-e-ecosystem/java-interop/instance-types/case.toml
 4647d3d7d99d712d1f5d3a9bcd9b5695533205d5d2baa10d5a5df53043e50233  level-e-ecosystem/java-interop/instance-types/expected.stdout
 716c610783b611b66bc8dd494d745ef8c7cd55ab0a89947ba171c9e8c7df1e4e  level-e-ecosystem/java-interop/instance-types/input.clj
+1168b0e2c70928542201dce28907da8304817643af72a4e4d732cdc0cdce45c3  level-e-ecosystem/java-interop/protocol-interface-targets/case.toml
+099a18093b0b90825d5ad84d9e5abd629330813fcd2d6eb4859827389a1ab30e  level-e-ecosystem/java-interop/protocol-interface-targets/expected.stdout
+ac2abc89e85bd65a8d58cb723f97b3a09ab8c0a421795e93d84d76aafb1eeae1  level-e-ecosystem/java-interop/protocol-interface-targets/input.clj
 7c205c007ff935e645c9f6e873a0c4be2eb3401627bbdfdb02c2064352141839  level-e-ecosystem/java-interop/slf4j-logger-mdc/case.toml
 c66aa7202f5deeb4f8ca74b0071f723c3173a4945126669a3a84f844fd662bf0  level-e-ecosystem/java-interop/slf4j-logger-mdc/expected.stderr
 40fd2f040daf3713cf9857f8d2f2c6e49cb75b8aff8d8f7d67d88d6b5a2c718d  level-e-ecosystem/java-interop/slf4j-logger-mdc/expected.stdout

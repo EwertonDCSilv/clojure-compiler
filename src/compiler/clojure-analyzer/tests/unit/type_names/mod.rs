@@ -31,6 +31,9 @@ fn dispatch_codes_accept_short_and_native_package_names() {
     assert_eq!(dispatch_code("clojure.lang.Fn"), Some(1003));
     assert_eq!(dispatch_code("IPersistentList"), Some(1002));
     assert_eq!(dispatch_code("nil"), Some(1010));
+    assert_eq!(dispatch_code("APersistentVector"), Some(1005));
+    assert_eq!(dispatch_code("clojure.lang.APersistentMap"), Some(1006));
+    assert_eq!(dispatch_code("APersistentSet"), Some(1007));
     assert_eq!(dispatch_code("java.util.Map"), None);
     assert_eq!(dispatch_code("Var"), None);
 }

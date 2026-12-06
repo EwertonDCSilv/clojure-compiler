@@ -145,7 +145,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | Recurso | MVP | Depois | Fora | Observações |
 | --- | :-: | :-: | :-: | --- |
 | `defprotocol` / `extend-type` | | ✅ | | simple-parameter subset, including literal nil; methods may have several arities (#364) |
-| `extend-protocol` | | ✅ | | implemented at top level for the same subset (#196); targets may be `clojure.lang` interfaces (`IPersistentMap`, `IPersistentVector`, `IPersistentSet`, `IPersistentList`, `ISeq`) or fully qualified names (#321) |
+| `extend-protocol` | | ✅ | | implemented at top level for the same subset (#196); targets may be `clojure.lang` interfaces (`IPersistentMap`, `IPersistentVector`, `IPersistentSet`, `IPersistentList`, `ISeq`), the abstract classes `APersistentMap`/`APersistentVector`/`APersistentSet` or fully qualified names (#321, #416); a program protocol's interface as target reaches the records that implement that protocol inline, except where a record implements the extended protocol itself (#416) |
 | dynamic `extend` | | ✅ | | Planned |
 | `defrecord` | | ✅ | | Fase 10 |
 | `deftype` | | ✅ | | sem interfaces Java |
