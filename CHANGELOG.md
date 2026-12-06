@@ -10,6 +10,18 @@ tags.
 
 ### Changed
 
+- Propose ADR-0023 (#368, pending maintainer acceptance): a single-threaded
+  `core.async` subset for step 5 of the Pedestal roadmap: compiler-owned
+  `clojure.core.async` namespaces, channels as host objects with a `ReadPort`
+  marker, a FIFO dispatch queue run at `<!!`/`>!!` and program exit (deadlock
+  raises instead of hanging), `go` rewritten to continuations at build time, and
+  JVM-checked semantics for `take!`, `put!`, `close!` and pending-put limits.
+
+- Update the step-5 Status and Tracking cells of the Pedestal roadmap delivery
+  sequence: delivered slices on `master`, the stacked deliveries awaiting
+  promotion (PR #387), the ADRs pending acceptance and the remaining exit
+  blockers (#369, #371, #372, differential chain tests).
+
 - Propose ADR-0022 (#370, pending maintainer acceptance): native regular
   expressions as a closed Java `Pattern` subset compiled to a priority NFA
   (linear-time, leftmost-first captures), Pattern host objects, build-time
