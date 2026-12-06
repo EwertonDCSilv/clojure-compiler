@@ -177,6 +177,12 @@ types:
    entries; `clojure-analyzer/src/type_names.rs` maps each one onto the native
    predicate or dispatch key of the values implementing it, and only the
    Throwable family and other registered classes go through the registry.
+   *Implementation note (#417):* `type` names the concrete map and set classes
+   (`PersistentArrayMap`, `PersistentHashMap`, `PersistentTreeMap`,
+   `PersistentHashSet`, `PersistentTreeSet`). The superclasses and interfaces of
+   the classes `type` reports are class values, from a parent table generated
+   from Clojure 1.12.5 on JDK 21 (`runtime/105_class_hierarchy.c`); multimethods
+   and a run-time `instance?` compare class names through it, as `isa?` does.
 6. `java.io`/`java.nio` stream views over `cljn.io`; then URL encoding and, after
    a native regex engine, `Pattern` (#327).
 

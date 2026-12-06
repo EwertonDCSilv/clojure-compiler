@@ -575,6 +575,12 @@ pub enum QueryOp {
     /// `__cljn-type-key`: the runtime dispatch key of a value, the record name
     /// keyword for records and a fixnum for built-in types (issue #313).
     TypeKey,
+    /// `__cljn-class-code`: the type key, but with distinct codes for hash and
+    /// sorted maps and sorted sets, so `type` can name their JVM classes (#417).
+    ClassCode,
+    /// `__cljn-class-isa?`: whether one class name symbol is another or one of
+    /// its JVM superclasses or interfaces (#417).
+    ClassIsa,
     /// `(identical? x y)`: reference identity; immediates and keywords compare by
     /// value (issue #349).
     Identical,
@@ -728,8 +734,12 @@ impl QueryOp {
     pub fn arity(self) -> usize {
         match self {
             QueryOp::GensymNext => 0,
-            QueryOp::FnP | QueryOp::SortedP | QueryOp::SetP | QueryOp::TypeKey => 1,
-            QueryOp::Satisfies | QueryOp::Identical => 2,
+            QueryOp::FnP
+            | QueryOp::SortedP
+            | QueryOp::SetP
+            | QueryOp::TypeKey
+            | QueryOp::ClassCode => 1,
+            QueryOp::Satisfies | QueryOp::Identical | QueryOp::ClassIsa => 2,
         }
     }
 }

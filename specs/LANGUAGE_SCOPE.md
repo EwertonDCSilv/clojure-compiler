@@ -151,7 +151,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | `deftype` | | ✅ | | sem interfaces Java |
 | `reify` | | ✅ | | |
 | Metadata em valores | ✅ | | | maps/vectors/symbols/collections |
-| Multimethods (`defmulti`/`defmethod`) | | ✅ | | dispatch por igualdade já executável; hierarquias depois; `defmulti` accepts a docstring and attribute map before the dispatch function (#391) |
+| Multimethods (`defmulti`/`defmethod`) | | ✅ | | dispatch por igualdade já executável; `defmulti` accepts a docstring and attribute map before the dispatch function (#391); a class-name dispatch value (`String`, `clojure.lang.APersistentMap`, `java.lang.Number`, ...) also matches the classes below it in the JVM hierarchy of native values, the most specific winning, and unrelated matches throw `{:kind :ambiguous-dispatch}` where the JVM throws IllegalArgumentException (#417); keyword hierarchies (`derive`), `prefer-method` and record classes are not supported |
 | Hierarquias (`derive`,`isa?`,`parents`) | | ✅ | | |
 | Interfaces Java equivalentes | | | ✅ | não existem; usar protocols |
 

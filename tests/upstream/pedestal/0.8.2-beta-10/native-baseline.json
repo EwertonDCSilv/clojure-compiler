@@ -39,7 +39,7 @@
     "ring.util.response": "external",
     "ring.util.time": "external"
   },
-  "compiler_sha256": "870bf58beeb712b9890d203a05d80c2f73f50091c61955a3fae73ff3995bc048",
+  "compiler_sha256": "a6070d799a74ced13bfd37f94a15a1460b112f246d6c5cc88598343e1da9acf4",
   "inventory": {
     "async": {},
     "external": {
@@ -69,9 +69,7 @@
       "Float": 6,
       "SpanKind/INTERNAL": 2,
       "StatusCode/OK": 2,
-      "Tracer": 3,
-      "clojure.lang.APersistentMap": 2,
-      "clojure.lang.PersistentVector": 2
+      "Tracer": 3
     },
     "language": {},
     "regex": {}
@@ -160,25 +158,12 @@
           "status": "pass"
         },
         {
-          "code": "E0101",
-          "diagnostic": "error[E0101]: s\u00edmbolo n\u00e3o resolvido: clojure.lang.APersistentMap\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:49:30\n49 | (defmethod expand-constraint clojure.lang.APersistentMap [query-constraint-spec]\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: clojure.lang.PersistentVector\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:52:30\n52 | (defmethod expand-constraint clojure.lang.PersistentVector [spec]\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n",
-          "exit_code": 1,
-          "gaps": [
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "clojure.lang.APersistentMap"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "clojure.lang.PersistentVector"
-            }
-          ],
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
           "phase": "build",
-          "status": "gap"
+          "status": "pass"
         }
       ]
     },
@@ -528,25 +513,12 @@
           "status": "pass"
         },
         {
-          "code": "E0101",
-          "diagnostic": "error[E0101]: s\u00edmbolo n\u00e3o resolvido: clojure.lang.APersistentMap\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:49:30\n49 | (defmethod expand-constraint clojure.lang.APersistentMap [query-constraint-spec]\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: clojure.lang.PersistentVector\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/io/pedestal/http/route/definition/terse.clj:52:30\n52 | (defmethod expand-constraint clojure.lang.PersistentVector [spec]\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n",
-          "exit_code": 1,
-          "gaps": [
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "clojure.lang.APersistentMap"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "clojure.lang.PersistentVector"
-            }
-          ],
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
           "phase": "build",
-          "status": "gap"
+          "status": "pass"
         }
       ]
     },
@@ -1593,5 +1565,5 @@
     }
   ],
   "scope": "unchanged pinned sources built with the corpus as source root; no JAR loading or execution",
-  "source_commit": "eb4d5ec031d48670146eab847c3dea8feffaa730"
+  "source_commit": "7df789ce680f4cb19a4bf667c1cc2ff733f42314"
 }

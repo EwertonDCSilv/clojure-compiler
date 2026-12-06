@@ -242,6 +242,8 @@ pub(crate) struct Runtime {
     pub(crate) make_record: FuncId, // (type_name,map)->record
     // Protocol and capability dispatch.
     pub(crate) type_key: FuncId,        // (v)->key
+    pub(crate) class_code: FuncId,      // (v)->key|concrete class code (#417)
+    pub(crate) class_isa: FuncId,       // (child,ancestor)->bool (#417)
     pub(crate) register_method: FuncId, // (mid,key,impl)->void
     pub(crate) lookup_method: FuncId,   // (mid,key)->impl|NIL
     pub(crate) no_method: FuncId,       // (mid)->void
@@ -604,6 +606,8 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         dissoc_bang: bin(m, "cljn_dissoc_bang"),
         make_record: bin(m, "cljn_make_record"),
         type_key: una(m, "cljn_type_key"),
+        class_code: una(m, "cljn_class_code"),
+        class_isa: bin(m, "cljn_class_isa"),
         register_method: ternary_void(m, "cljn_register_method"),
         lookup_method: bin(m, "cljn_lookup_method"),
         no_method: voidfn(m, "cljn_no_method", true),

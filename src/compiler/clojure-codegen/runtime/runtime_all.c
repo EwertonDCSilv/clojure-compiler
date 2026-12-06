@@ -24,6 +24,7 @@
 #include "99_regex_program.c"
 #include "99_regex_match.c"
 #include "100_exceptions.c"
+#include "105_class_hierarchy.c"
 #include "110_multimethods.c"
 #include "120_test_introspection.c"
 #include "130_io.c"

@@ -407,6 +407,7 @@
 ;; primitives (runtime fragments 95, 60, 97 and 98). Primitives resolve before vars
 ;; in call position; the declaration only informs linters.
 (declare __cljn-str-sub __cljn-str-index-of __cljn-gensym-next __cljn-type-key
+         __cljn-class-code __cljn-class-isa?
          __cljn-ref-new __cljn-ref-get __cljn-ref-put __cljn-ref-kind
          __cljn-sb-new __cljn-sb-append __cljn-sb-length __cljn-sb-capacity __cljn-sb?
          __cljn-host-object-class __cljn-host-object-slot
@@ -612,8 +613,9 @@
   (keyword? (__cljn-type-key x)))
 
 (defn- builtin-type
-  "Returns the JVM class name symbol for the built-in dispatch key `k`, or
-  `java.lang.Object` for a type without one."
+  "Returns the JVM class name symbol for the built-in class code `k` of
+  `__cljn-class-code`, or `java.lang.Object` for a type without one. Codes 1014
+  to 1016 match CLASS_CODE_* in runtime/105_class_hierarchy.c (#417)."
   [k]
   (case k
     1000 'java.lang.Long
@@ -622,26 +624,31 @@
     1003 'clojure.lang.IFn
     1004 'clojure.lang.Keyword
     1005 'clojure.lang.PersistentVector
-    1006 'clojure.lang.IPersistentMap
-    1007 'clojure.lang.IPersistentSet
+    1006 'clojure.lang.PersistentArrayMap
+    1007 'clojure.lang.PersistentHashSet
     1011 'java.lang.Boolean
     1012 'clojure.lang.Symbol
     1013 'java.lang.StringBuilder
+    1014 'clojure.lang.PersistentHashMap
+    1015 'clojure.lang.PersistentTreeMap
+    1016 'clojure.lang.PersistentTreeSet
     'java.lang.Object))
 
 (defn type
   "Returns the type of `x`: for a record, the value its record name evaluates to, so
   `(= (type r) Name)` holds; nil for nil; otherwise a symbol naming the JVM class.
 
-  Native values carry no metadata, so `:type` metadata is never consulted, and
-  types are not classes: a record's type prints as `:Name` rather than
-  `ns.Name`, lists and seqs report `clojure.lang.ISeq`, functions
-  `clojure.lang.IFn`, maps `clojure.lang.IPersistentMap` and sets
-  `clojure.lang.IPersistentSet` instead of their concrete classes. Instances of
-  registered host classes such as the Throwable family return their class name
-  symbol (#325)."
+  Maps and sets name their concrete JVM classes (#417): `PersistentArrayMap` up
+  to 8 entries and `PersistentHashMap` above, as the native representation
+  promotes at the same size, `PersistentTreeMap`, `PersistentHashSet` and
+  `PersistentTreeSet`. Native values carry no metadata, so `:type` metadata is
+  never consulted, and types are not classes: a record's type prints as `:Name`
+  rather than `ns.Name`, lists and seqs report `clojure.lang.ISeq`, functions
+  `clojure.lang.IFn` and subvectors and map entries
+  `clojure.lang.PersistentVector`. Instances of registered host classes such as
+  the Throwable family return their class name symbol (#325)."
   [x]
-  (let [k (__cljn-type-key x)]
+  (let [k (__cljn-class-code x)]
     (cond
       (keyword? k) k
       (symbol? k) k
@@ -653,9 +660,9 @@
   "Returns the class of `x` as a fully qualified class name symbol, nil for nil
   (#358). A class name written as a value, such as `String`, evaluates to the same
   symbol, so `(= String (class \"s\"))` holds. Native values have no classes: the
-  result is the name `type` reports, so maps give `clojure.lang.IPersistentMap`,
-  seqs `clojure.lang.ISeq`, functions `clojure.lang.IFn`, and a record its name
-  keyword rather than its JVM class."
+  result is the name `type` reports, so maps give `clojure.lang.PersistentArrayMap`
+  or another concrete map class, seqs `clojure.lang.ISeq`, functions
+  `clojure.lang.IFn`, and a record its name keyword rather than its JVM class."
   [x]
   (type x))
 
@@ -665,13 +672,15 @@
 
 (defn instance?
   "Returns true when `x` is an instance of `c`, for a class only known at run time
-  (a local or an expression), as `(type x)` names it: a record's name, which
-  evaluates to the record's type, or a class name symbol. Only the exact type
-  matches, not its supertypes. A class written literally, as in
-  `(instance? String x)`, is resolved by the compiler instead and includes
-  subclasses and the `clojure.lang` interfaces of native values."
+  (a local or an expression) or a class of the native value hierarchy (#417):
+  `c` is `(type x)` (a record's name evaluates to its type) or, for a class name
+  symbol, one of its JVM superclasses or interfaces, so
+  `(instance? java.util.Map {})` holds. Registered host classes match only
+  exactly or as `java.lang.Object` here. A class written literally with a predicate, as in
+  `(instance? String x)`, is resolved by the compiler instead."
   [c x]
-  (= c (type x)))
+  (let [t (type x)]
+    (or (= c t) (__cljn-class-isa? t c))))
 
 (defn __cljn-instance-map?
   "Returns true when `x` is a `clojure.lang.IPersistentMap` on the JVM: a map or

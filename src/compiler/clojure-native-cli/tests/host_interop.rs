@@ -273,3 +273,27 @@ fn string_affix_tests_reject_non_string_arguments() {
         ":unsupported-host-call :unsupported-host-call :unsupported-host-call :unsupported-host-call\n"
     );
 }
+
+#[test]
+fn unrelated_class_methods_make_dispatch_ambiguous() {
+    let source = "(defmulti kind type)\n\
+                  (defmethod kind java.util.Map [_] :map)\n\
+                  (defmethod kind clojure.lang.Counted [_] :counted)\n\
+                  (println (kind [1]) (try (kind {}) (catch Exception e (ex-data e))))\n";
+    let (dir, output) = build("ambiguous", source);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let run = Command::new(dir.join("app")).output().unwrap();
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(run.stdout).unwrap(),
+        ":counted {:kind :ambiguous-dispatch, :dispatch-value clojure.lang.PersistentArrayMap}\n"
+    );
+}

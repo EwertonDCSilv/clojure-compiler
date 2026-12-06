@@ -28,7 +28,7 @@ entra hoje em `clojure-native build` do alvo de compatibilidade.
 | Funções | closures, aridades múltiplas/variádicas e `apply`; `memoize` (#280) |
 | Referências | `atom`, `deref`/`@`, `reset!`, `swap!`, `compare-and-set!`, `volatile!`, `vreset!`, `vswap!`, `delay`, `force`, `realized?` (#280/#43/#44); single-threaded, no validators or watches |
 | Macros conhecidas | `when`, `when-not`, `if-not`, `cond`, `and`, `or`, `->`, `->>`, `when-let`, `if-let`, `when-some`, `if-some`, `cond->`, `cond->>`, `some->`, `some->>`, `condp`, `declare` (#226), `assert` (#270), `comment` (#276), `case` (#228), `for`, `doseq` (#227); user `defmacro` in the same namespace (#212) and across required namespaces (#213) |
-| Tipos/dispatch | `defrecord` (with `->Name`, and `map->Name` when referenced, #313), `defprotocol`, `extend-type`, `extend-protocol`, `defmulti`, `defmethod`; `type` (#313: a record's type is the value its name evaluates to; other types are JVM class-name symbols, see its docstring) |
+| Tipos/dispatch | `defrecord` (with `->Name`, and `map->Name` when referenced, #313), `defprotocol`, `extend-type`, `extend-protocol`, `defmulti`, `defmethod`; `type` (#313: a record's type is the value its name evaluates to; other types are JVM class-name symbols, see its docstring; maps and sets name their concrete classes, such as `PersistentArrayMap`, #417); `instance?` with a class known at run time accepts its JVM superclasses and interfaces (#417) |
 
 Isso não implica todas as aridades e coerções de Clojure/JVM. O contrato exato é dado
 pelos casos `active` e `xfail` da suíte de conformidade.

@@ -580,6 +580,39 @@ static int test_infinite_repeat_is_its_own_rest(void) {
     return 0;
 }
 
+/* Class hierarchy (#417): isa? over class names follows the generated parent
+ * table transitively, every name descends from java.lang.Object, and the class
+ * code separates array, hash and sorted maps. */
+static int test_class_hierarchy_isa_and_codes(void) {
+    const char *array_map = "clojure.lang.PersistentArrayMap";
+    CHECK(class_isa_text(array_map, strlen(array_map), "clojure.lang.APersistentMap", 27));
+    CHECK(class_isa_text(array_map, strlen(array_map), "clojure.lang.Counted", 20));
+    CHECK(class_isa_text(array_map, strlen(array_map), "java.util.Map", 13));
+    CHECK(!class_isa_text(array_map, strlen(array_map), "clojure.lang.IPersistentVector", 30));
+    CHECK(class_isa_text("clojure.lang.ISeq", 17, "java.lang.Object", 16));
+    CHECK(!class_isa_text("clojure.lang.ISeq", 17, "clojure.lang.ISe", 16));
+    CHECK(class_isa_text("java.lang.Long", 14, "java.lang.Number", 16));
+    Value base = cljn_gc_enter(3);
+    Value map = cljn_map_alloc(0);
+    cljn_gc_set(base, map);
+    CHECK(cljn_class_code(map) == MK_FIX(1006));
+    for (int64_t i = 0; i < 9; i++) {
+        map = cljn_map_assoc(map, MK_FIX(i), MK_FIX(i));
+        cljn_gc_set(base, map);
+    }
+    CHECK(cljn_class_code(map) == MK_FIX(CLASS_CODE_HASH_MAP));
+    CHECK(cljn_class_code(cljn_sorted_map_empty()) == MK_FIX(CLASS_CODE_TREE_MAP));
+    CHECK(cljn_class_code(MK_FIX(1)) == MK_FIX(1000) && cljn_class_code(NIL) == MK_FIX(1010));
+    Value child = cljn_sym("clojure.lang.PersistentVector", 29);
+    cljn_gc_set(base + 1, child);
+    Value ancestor = cljn_sym("java.util.List", 14);
+    cljn_gc_set(base + 2, ancestor);
+    CHECK(cljn_class_isa(child, ancestor) == TRUEV && cljn_class_isa(ancestor, child) == FALSEV);
+    CHECK(cljn_class_isa(MK_FIX(1), ancestor) == FALSEV);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* Embedded resources (#409): only a java.net.URL host object is a resource, and
  * `slurp` returns its content slot, the same string, without I/O. */
 static int test_embedded_resource_slurps_its_content(void) {
@@ -709,6 +742,7 @@ int main(void) {
     CHECK(test_host_objects_keep_slots_and_print() == 0);
     CHECK(test_embedded_resource_slurps_its_content() == 0);
     CHECK(test_infinite_repeat_is_its_own_rest() == 0);
+    CHECK(test_class_hierarchy_isa_and_codes() == 0);
     CHECK(test_print_modes_quote_strings_and_name_chars() == 0);
     CHECK(test_atomic_long_slot_writes() == 0);
     CHECK(test_identity_of_values() == 0);

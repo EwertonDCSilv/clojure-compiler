@@ -10,6 +10,10 @@ tags.
 
 ### Changed
 
+- `type` and `class` of maps and sets return their concrete JVM classes
+  (`clojure.lang.PersistentArrayMap`, `PersistentHashMap`, `PersistentTreeMap`,
+  `PersistentHashSet`, `PersistentTreeSet`) instead of `IPersistentMap` and
+  `IPersistentSet` (#417).
 - A `catch` class outside the host-class registry is now the build error E0140
   at the class symbol, as on the JVM, instead of a silent catch-all (#357).
   `cljn.io/IOException` is an explicit mapping that selects exactly the values
@@ -228,6 +232,15 @@ tags.
 
 ### Added
 
+- Multimethods with class dispatch values select the most specific superclass or
+  interface of the dispatch value, as `isa?` does on the JVM (#417), so
+  `io.pedestal.http.route.definition.terse` dispatches `(type constraint)` to
+  `String`, `clojure.lang.APersistentMap` and `clojure.lang.PersistentVector`.
+  The JVM hierarchy of the classes `type` reports is a runtime table (new
+  fragment `105_class_hierarchy.c`), its class names are values, and a run-time
+  `instance?` accepts superclasses and interfaces. Unrelated matches throw
+  `{:kind :ambiguous-dispatch}`. All ten routing namespaces of the Pedestal
+  corpus now build.
 - `String.startsWith` (with and without offset) and `String.endsWith` over UTF-16
   units (#419), as `io.pedestal.http.route/url-for` checks a path's leading `/`.
 - `extend-protocol`/`extend-type` accept the `clojure.lang` abstract classes

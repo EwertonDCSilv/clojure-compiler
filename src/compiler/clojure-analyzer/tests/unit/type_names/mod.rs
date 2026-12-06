@@ -164,6 +164,35 @@ fn class_values_resolve_only_unbound_class_like_names() {
 }
 
 #[test]
+fn hierarchy_classes_are_values_and_run_time_instance_tests() {
+    let value = |name: &str, full: &str| class_value(name, full, &find_class);
+    assert_eq!(
+        value("APersistentMap", "clojure.lang.APersistentMap").as_deref(),
+        Some("clojure.lang.APersistentMap")
+    );
+    assert_eq!(
+        value("Number", "Number").as_deref(),
+        Some("java.lang.Number")
+    );
+    assert_eq!(
+        value("java.util.Map", "java.util.Map").as_deref(),
+        Some("java.util.Map")
+    );
+    assert_eq!(value("Counted", "Counted"), None);
+    assert_eq!(
+        codes(
+            "(defn instance? [c x] c) (def m clojure.lang.PersistentHashMap) \
+             (instance? java.util.Map {})"
+        ),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        codes("(instance? java.util.Mapp {})"),
+        ["E0140 classe do host não suportada: java.util.Mapp"]
+    );
+}
+
+#[test]
 fn host_object_keys_name_leaf_host_object_classes_only() {
     assert_eq!(host_object_key("Var"), Some("clojure.lang.Var"));
     assert_eq!(
