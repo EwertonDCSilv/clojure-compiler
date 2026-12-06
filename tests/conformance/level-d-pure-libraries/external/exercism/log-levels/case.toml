@@ -1,11 +1,11 @@
 id = "d.external.exercism.log_levels"
 level = "D"
 area = "pure-libraries/exercism"
-status = "xfail"
+status = "active"
 class = "official"
 target = "build-run"
 oracle = "equal"
 timeout_ms = 10000
 gc_stress = false
-reason = "Regex literals and the clojure.string runtime are unavailable."
-tracking = "specs/COMPATIBILITY_SPEC.md"
+reason = "Exercism log-levels runs natively: regex literals and clojure.string/split with a Pattern (ADR-0022, #371/#372)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/372"

@@ -2024,16 +2024,22 @@
   ([f] f)
   ([f & args] (fn [& more] (apply f (concat args more)))))
 
-;; -- Regular expressions (ADR-0022, #371) --------------------------------------
+;; -- Regular expressions (ADR-0022, #371, #372) -------------------------------
 ;; A java.util.regex.Pattern is a host object whose slots are [source program]:
 ;; the pattern string and the T_BYTES program of runtime/99_regex_*.c. The
 ;; `__cljn-regex-*` primitives are declared with the other runtime primitives.
+;; An engine match is `[start end g0 g1 ...]`, where `start` and `end` are byte
+;; cursors into the searched string: opaque values passed back only to
+;; `__cljn-regex-find`, `__cljn-regex-slice` and `__cljn-regex-next`.
 
-(declare __cljn-regex-compile __cljn-regex-find __cljn-regex-matches)
+(declare __cljn-regex-compile __cljn-regex-find __cljn-regex-matches
+         __cljn-regex-slice __cljn-regex-next __cljn-sb-to-string
+         __cljn-str-replace)
 
 ;; INVARIANT: one Pattern per regex literal site, keyed by the analyzer's
-;; `[source-id offset]`, created on first evaluation and kept for the program's
-;; lifetime, so `#"x"` is identical each time it is evaluated, as on the JVM.
+;; `"<source-id>:<offset>"`, created on first evaluation and kept for the
+;; program's lifetime, so `#"x"` is identical each time it is evaluated, as on
+;; the JVM.
 (def ^:private regex-literals
   (atom {}))
 
@@ -2044,12 +2050,14 @@
 
 (defn- compile-pattern
   "Returns a new Pattern for pattern string `source`. Throws
-  java.util.regex.PatternSyntaxException with a Portuguese message naming the
-  UTF-16 index when `source` is invalid or outside the ADR-0022 dialect."
+  java.util.regex.PatternSyntaxException, whose Portuguese message names the
+  problem, its UTF-16 index and the pattern, when `source` is invalid, outside
+  the ADR-0022 dialect or above its limits (the JVM message differs)."
   [source]
   (let [program (__cljn-regex-compile source)]
     (if (string? program)
-      (throw (host-throwable 'java.util.regex.PatternSyntaxException program nil nil))
+      (throw (host-throwable 'java.util.regex.PatternSyntaxException
+                             (str program " no padrão \"" source "\"") nil nil))
       (__cljn-host-object 'java.util.regex.Pattern [source program]))))
 
 (defn __cljn-regex-literal
@@ -2062,13 +2070,13 @@
         p)))
 
 (defn- regex-groups
-  "The value of an engine result `[end g0 g1 ...]`: the matched string without
-  groups, else the vector of the whole match and every group (nil when unset)."
-  [result]
-  (when result
-    (if (= 2 (count result))
-      (nth result 1)
-      (subvec result 1))))
+  "The value of an engine match: the matched string without groups, else the
+  vector of the whole match and every group (nil when unset), as re-groups."
+  [m]
+  (when m
+    (if (= 3 (count m))
+      (nth m 2)
+      (subvec m 2))))
 
 (defn- regex-operands
   "Throws `:unsupported-host-call` for `fname` unless `re` is a Pattern and `s` a
@@ -2078,6 +2086,34 @@
     (host-unsupported fname re))
   (when-not (string? s)
     (host-unsupported fname s)))
+
+(defn- regex-search
+  "The engine match of Pattern `re` in string `s` at or after cursor `from`, or
+  nil, also when `from` is nil (the search is exhausted)."
+  [re s from]
+  (when from
+    (__cljn-regex-find (__cljn-host-object-slot re 1) s from)))
+
+(defn- regex-resume
+  "The cursor after match `m` of `s` where the next search starts: its end, or
+  one code point further for an empty match (nil at the end of `s`), as
+  Matcher.find advances."
+  [s m]
+  (if (= (nth m 0) (nth m 1))
+    (__cljn-regex-next s (nth m 1))
+    (nth m 1)))
+
+(defn re-pattern
+  "Returns `s` when it is a Pattern, else a new Pattern compiled from string `s`
+  at run time. Throws java.util.regex.PatternSyntaxException (an
+  IllegalArgumentException) for a pattern that is invalid, outside the ADR-0022
+  dialect, or above its limits; the JVM accepts the constructs outside the
+  dialect, such as lookarounds and backreferences."
+  [s]
+  (cond
+    (pattern? s) s
+    (string? s) (compile-pattern s)
+    :else (host-unsupported "re-pattern" s)))
 
 (defn re-matches
   "Returns the match of Pattern `re` against the whole string `s`: nil, the
@@ -2093,4 +2129,199 @@
   `re-matches` returns it, or nil. Eager. The Matcher arity is not supported."
   [re s]
   (regex-operands "re-find" re s)
-  (regex-groups (__cljn-regex-find (__cljn-host-object-slot re 1) s 0)))
+  (regex-groups (regex-search re s 0)))
+
+(defn- regex-matches-from
+  "The engine matches of `re` in `s` from cursor `from`, in order, with
+  Matcher.find's advance past empty matches."
+  [re s]
+  (loop [from 0
+         acc []]
+    (if-let [m (regex-search re s from)]
+      (recur (regex-resume s m) (conj acc m))
+      acc)))
+
+(defn re-seq
+  "Returns the successive matches of Pattern `re` in string `s`, each shaped as
+  `re-find` returns it, or nil when there is none. An empty match advances the
+  search by one code point. Eager natively: the JVM returns a lazy sequence."
+  [re s]
+  (regex-operands "re-seq" re s)
+  (seq (mapv regex-groups (regex-matches-from re s))))
+
+(defn- drop-trailing-empty
+  "Vector `parts` without its trailing empty strings."
+  [parts]
+  (if (and (seq parts) (= "" (peek parts)))
+    (recur (pop parts))
+    parts))
+
+(defn- split-taken
+  "The parts of a split of `s` whose matches were taken up to cursor `index`,
+  with the rest of `s` appended, trailing empty strings removed for limit 0."
+  [s index parts limit]
+  (let [all (conj parts (__cljn-regex-slice s index nil))]
+    (if (zero? limit) (drop-trailing-empty all) all)))
+
+(defn __cljn-regex-split
+  "Internal: `clojure.string/split` of string `s` around Pattern `re` with
+  `limit`, following java.util.regex.Pattern.split: at most `limit` parts when
+  positive, all parts when negative, and without trailing empty strings when 0;
+  a zero-width match at the start makes no leading empty part, and no match
+  gives `[s]`. Returns a vector."
+  [s re limit]
+  (regex-operands "split" re s)
+  (loop [from 0
+         index 0
+         parts []]
+    (let [m (regex-search re s from)]
+      (cond
+        (nil? m) (if (= 0 index) [s] (split-taken s index parts limit))
+        (and (pos? limit) (= (count parts) (dec limit)))
+        (conj parts (__cljn-regex-slice s index nil))
+        (and (= 0 index) (= 0 (nth m 0)) (= 0 (nth m 1))) (recur (regex-resume s m) index parts)
+        :else (recur (regex-resume s m)
+                     (nth m 1)
+                     (conj parts (__cljn-regex-slice s index (nth m 0))))))))
+
+(defn- replacement-error
+  "Throws IllegalArgumentException with `message`, as Matcher replacement
+  parsing does on the JVM."
+  [message]
+  (throw (host-throwable 'java.lang.IllegalArgumentException message nil nil)))
+
+(defn- replacement-digit
+  "The value of decimal digit char `c`, or nil for another char or nil."
+  [c]
+  (when c
+    (let [code (int c)]
+      (when (and (<= 48 code) (<= code 57))
+        (- code 48)))))
+
+(defn- replacement-group
+  "Reads the group number of a `$` reference starting at index `i` of the
+  replacement's UTF-16 units `units`, for engine match `m`: the longest digit
+  run naming an existing group, as on the JVM. Returns `[group next-index]`.
+  Throws IllegalArgumentException for a missing or non-digit index and for
+  `${…}` (there are no named groups natively), and `ex-info`
+  `{:kind :index-out-of-bounds}` for a group the pattern lacks (the JVM throws
+  IndexOutOfBoundsException)."
+  [units i m]
+  (let [groups (- (count m) 3)
+        at (fn [j] (get units j))]
+    (cond
+      (nil? (at i)) (replacement-error "Illegal group reference: group index is missing")
+      (= \{ (at i)) (replacement-error "No group with name")
+      (nil? (replacement-digit (at i))) (replacement-error "Illegal group reference")
+      :else
+      (loop [g (replacement-digit (at i))
+             j (inc i)]
+        (let [wider (some-> (replacement-digit (at j)) (+ (* 10 g)))]
+          (cond
+            (and wider (<= wider groups)) (recur wider (inc j))
+            (> g groups) (throw (ex-info (str "No group " g)
+                                         {:kind :index-out-of-bounds}))
+            :else [g j]))))))
+
+(defn- append-escaped
+  "Appends the code point after the backslash at index `i` of `replacement`
+  (UTF-16 units `units`) to `sb`; returns the index after it. Throws
+  IllegalArgumentException when the backslash ends the replacement."
+  [sb replacement units i]
+  (let [from (inc i)
+        code (some-> (get units from) int)]
+    (when-not code
+      (replacement-error "character to be escaped is missing"))
+    ;; 55296..56319 is U+D800..U+DBFF, a high surrogate (#399: no hex literals).
+    (let [end (if (and (<= 55296 code) (<= code 56319) (< (inc from) (count units)))
+                (+ from 2)
+                (inc from))]
+      (__cljn-sb-append sb (subs replacement from end))
+      end)))
+
+(defn- append-group
+  "Appends the group named by the `$` reference at index `i` of `units` for
+  engine match `m` to `sb` (nothing for an unset group); returns the index
+  after the reference."
+  [sb units i m]
+  (let [[g j] (replacement-group units (inc i) m)
+        value (nth m (+ 2 g))]
+    (when value
+      (__cljn-sb-append sb value))
+    j))
+
+(defn- expand-replacement
+  "Appends replacement string `replacement` for engine match `m` to string
+  builder `sb` with Java's rules: `$n` is group n and a backslash takes the
+  next character literally. Literal runs are copied whole, so surrogate pairs
+  stay intact. Returns `sb`."
+  [sb replacement m]
+  (let [units (vec replacement)]
+    (loop [i 0
+           start 0]
+      (let [c (get units i)]
+        (if (and c (not= c \\) (not= c \$))
+          (recur (inc i) start)
+          (do (__cljn-sb-append sb (subs replacement start i))
+              (cond
+                (nil? c) sb
+                (= c \\) (let [next-i (append-escaped sb replacement units i)]
+                           (recur next-i next-i))
+                :else (let [next-i (append-group sb units i m)]
+                        (recur next-i next-i)))))))))
+
+(defn- replace-match
+  "Appends the replacement of engine match `m` to `sb`: `replacement` expanded
+  as a Java replacement string, or the string a function returns for the
+  match's groups, taken literally."
+  [sb replacement m]
+  (if (string? replacement)
+    (expand-replacement sb replacement m)
+    (let [value (replacement (regex-groups m))]
+      (if (string? value)
+        (__cljn-sb-append sb value)
+        (host-unsupported "replace" value)))))
+
+(defn __cljn-regex-replace
+  "Internal: `clojure.string/replace` (`first?` false) or `replace-first`
+  (`first?` true) of Pattern `re` in string `s` by `replacement`, a Java
+  replacement string or a function of the match's groups returning a string.
+  Returns `s` itself when nothing matches. Eager."
+  [s re replacement first?]
+  (regex-operands "replace" re s)
+  (let [all (regex-matches-from re s)
+        ms (if first? (take 1 all) all)]
+    (if (empty? ms)
+      s
+      (let [sb (__cljn-sb-new (+ 16 (count s)))
+            index (reduce (fn [index m]
+                            (__cljn-sb-append sb (__cljn-regex-slice s index (nth m 0)))
+                            (replace-match sb replacement m)
+                            (nth m 1))
+                          0
+                          ms)]
+        (__cljn-sb-append sb (__cljn-regex-slice s index nil))
+        (__cljn-sb-to-string sb)))))
+
+(defn __cljn-host-pattern-0
+  "`(.pattern p)`: the source string of Pattern `p`. Other receivers throw
+  `:unsupported-host-call`."
+  [p]
+  (if (pattern? p)
+    (__cljn-host-object-slot p 0)
+    (host-unsupported "pattern" p)))
+
+(defn __cljn-host-Pattern-compile-1
+  "`(Pattern/compile s)`: `re-pattern` of string `s` (flags are not supported)."
+  [s]
+  (if (string? s)
+    (compile-pattern s)
+    (host-unsupported "compile" s)))
+
+(defn __cljn-host-Pattern-quote-1
+  "`(Pattern/quote s)`: a pattern string matching `s` literally, `\\Q…\\E`
+  quoted with each `\\E` inside `s` escaped as on the JVM."
+  [s]
+  (when-not (string? s)
+    (host-unsupported "quote" s))
+  (str "\\Q" (__cljn-str-replace s "\\E" "\\E\\\\E\\Q") "\\E"))

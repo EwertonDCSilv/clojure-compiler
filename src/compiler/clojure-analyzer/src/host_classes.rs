@@ -349,6 +349,18 @@ const SLF4J_MDC_ADAPTER: HostClass = HostClass {
     constructor_family: None,
 };
 
+/// `java.util.regex.Pattern` (ADR-0022 §6, #372): compiled regular expressions
+/// of the native engine; `compile` takes no flags.
+const PATTERN: HostClass = HostClass {
+    name: "java.util.regex.Pattern",
+    constructors: &[],
+    statics: &[("compile", 1), ("quote", 1)],
+    fields: &[],
+    methods: &[("pattern", 0)],
+    superclass: None,
+    constructor_family: None,
+};
+
 /// A class or interface with no members of its own, below `superclass`.
 const fn marker_class(name: &'static str, superclass: Option<&'static str>) -> HostClass {
     HostClass {
@@ -409,7 +421,7 @@ pub(crate) const REGISTRY: &[HostClass] = &[
     SLF4J_MDC_ADAPTER,
     // `java.util.regex.Pattern` (ADR-0022, #371): regex literals; its members
     // arrive with #372.
-    marker_class("java.util.regex.Pattern", None),
+    PATTERN,
     throwable_class(
         "java.util.regex.PatternSyntaxException",
         "java.lang.IllegalArgumentException",

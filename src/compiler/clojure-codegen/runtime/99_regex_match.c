@@ -22,8 +22,10 @@
  * Ownership: the thread lists and stack are malloc'd per call and freed before
  * return. GC: the exported entry points root the program and input while they
  * allocate the result vector and substrings inside a bounded no-GC region.
- * ABI: `cljn_regex_find`, `cljn_regex_matches` (runtime_abi.rs `regex_find`,
- * `regex_matches`). Complexity: O(input x instructions x depth x slots) time
+ * ABI: `cljn_regex_find`, `cljn_regex_matches`, `cljn_regex_slice`,
+ * `cljn_regex_next` (runtime_abi.rs `regex_find`, `regex_matches`,
+ * `regex_slice`, `regex_next`). Byte offsets are opaque cursors of the compiled
+ * core: they only travel between these functions and are never user-visible. Complexity: O(input x instructions x depth x slots) time
  * and O(instructions x (depth + slots)) memory per call, with depth at most
  * RX_MAX_NULLABLE_DEPTH.
  */
@@ -378,11 +380,13 @@ static void rxm_vm(RxVm *vm, Value prog, Value input) {
     vm->nslots = 2 * vm->h->ngroups + vm->h->nregs;
 }
 
-/* The result vector `[end g0 g1 ...]` of a match: `end` is the byte offset after
- * group 0, each group a new substring or nil. GC: caller roots `input`. */
+/* The result vector `[start end g0 g1 ...]` of a match: `start` and `end` are
+ * the byte offsets of group 0, each group a new substring or nil. GC: caller
+ * roots `input`. */
 static Value rxm_result(const RxVm *vm, const int64_t *slots, Value input) {
     gc_disabled++;
-    Value v = cljn_conj(cljn_vec_empty(), MK_FIX(slots[1]));
+    Value v = cljn_conj(cljn_vec_empty(), MK_FIX(slots[0]));
+    v = cljn_conj(v, MK_FIX(slots[1]));
     const char *data = ((Str *)input)->data;
     for (uint32_t g = 0; g < vm->h->ngroups; g++) {
         int64_t a = slots[2 * g];
@@ -423,7 +427,7 @@ static Value rxm_exec(Value prog, Value input, size_t start, int whole) {
  *
  * Accepts: a T_BYTES program of cljn_regex_compile and a T_STR; other types and
  * a negative start are fatal (the compiled core checks first).
- * Returns: nil, or a new vector `[end g0 g1 ...]` (see rxm_result).
+ * Returns: nil, or a new vector `[start end g0 g1 ...]` (see rxm_result).
  * GC: inputs need not be rooted by the caller. Never throws.
  */
 Value cljn_regex_find(Value prog, Value input, Value start) {
@@ -441,4 +445,52 @@ Value cljn_regex_find(Value prog, Value input, Value start) {
  */
 Value cljn_regex_matches(Value prog, Value input) {
     return rxm_exec(prog, input, 0, 1);
+}
+
+/* Whether `v` is a fixnum byte offset within [0, len] of `s`. */
+static int rxm_offset_ok(const Str *s, Value v) {
+    return IS_FIX(v) && FIX(v) >= 0 && FIX(v) <= (int64_t)s->len;
+}
+
+/*
+ * The substring of string `input` between byte offsets `from` and `to` (nil:
+ * the end), both cursors from cljn_regex_find or cljn_regex_next, so they lie
+ * on code-point boundaries.
+ *
+ * Accepts: a T_STR and fixnum offsets with from <= to <= length; anything else
+ * is fatal (the compiled core only passes engine cursors).
+ * Returns: a new string. GC: `input` need not be rooted; it is read before the
+ * single allocation. Never throws. Complexity: O(to - from).
+ */
+Value cljn_regex_slice(Value input, Value from, Value to) {
+    if (obj_type(input) != T_STR) {
+        die("regex: esperava string");
+    }
+    Str *s = (Str *)input;
+    Value end = to == NIL ? MK_FIX((int64_t)s->len) : to;
+    if (!rxm_offset_ok(s, from) || !rxm_offset_ok(s, end) || FIX(from) > FIX(end)) {
+        die("regex: cursor inválido");
+    }
+    return cljn_str_from(s->data + FIX(from), (long)(FIX(end) - FIX(from)));
+}
+
+/*
+ * The byte offset after the code point at cursor `pos` of string `input`, or nil
+ * at the end: where a search resumes after an empty match, as Matcher.find
+ * moves one character past it.
+ *
+ * Accepts: a T_STR and a fixnum cursor within the string; anything else is
+ * fatal. Returns a fixnum or nil without allocating. Never throws.
+ */
+Value cljn_regex_next(Value input, Value pos) {
+    if (obj_type(input) != T_STR || !rxm_offset_ok((Str *)input, pos)) {
+        die("regex: cursor inválido");
+    }
+    Str *s = (Str *)input;
+    if (FIX(pos) >= (int64_t)s->len) {
+        return NIL;
+    }
+    int n;
+    utf8_decode(s->data + FIX(pos), (int64_t)s->len - FIX(pos), &n);
+    return MK_FIX(FIX(pos) + n);
 }

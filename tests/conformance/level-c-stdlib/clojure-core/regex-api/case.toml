@@ -1,0 +1,12 @@
+id = "c.clojure_core.regex_api"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "re-pattern, re-seq and the Pattern members of ADR-0022 (Pattern/compile, Pattern/quote, .pattern): runtime compilation, PatternSyntaxException for invalid patterns, empty-match advance and code points."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/372"
+namespace = "clojure.core"

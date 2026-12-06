@@ -7,5 +7,5 @@ target = "build-run"
 oracle = "equal"
 timeout_ms = 10000
 gc_stress = false
-reason = "Regex, character interop and clojure.string operations are unavailable."
+reason = "java.lang.Character interop (Character/isISOControl) is outside the host-class registry (ADR-0021)."
 tracking = "specs/COMPATIBILITY_SPEC.md"

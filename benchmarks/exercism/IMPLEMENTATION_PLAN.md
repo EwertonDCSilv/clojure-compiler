@@ -16,7 +16,8 @@ with compiler
 - 10 of the 114 complete official solutions build without changes.
 - 104 stop at a compiler diagnostic.
 - Across all roles, 117 files build and 376 stop at a diagnostic.
-- 13 concept exemplars are executable conformance fixtures: 2 active and 11 xfail;
+- 13 concept exemplars are executable conformance fixtures: 9 active and 4 xfail
+  after #372;
   3 compile in the looser inventory.
 - 8 useful workloads have separate Native × JVM benchmark adapters.
 - Java interop remains outside the current native language contract.

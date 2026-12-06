@@ -1,0 +1,8 @@
+[a b  c]
+[a b  c  ] [a b,,c,,] [a,b,c]
+[] [abc] [ a] []
+[a b c] [a bc] [a  b  c]
+[ a b] [x y] [a b c]
+[key value=more] [a b c] [ a b]
+2 true
+[a b c] [] [   ]

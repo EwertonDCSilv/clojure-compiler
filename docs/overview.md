@@ -29,8 +29,8 @@ and require no JVM or Java bytecode at runtime.
   time; `quote` and runtime templates compile natively.
 - [Regex literals](../specs/REGEX_READER_SPEC.md) preserve raw pattern text in typed
   source/bootstrap values and compile natively to Patterns in a closed
-  `java.util.regex` dialect, validated at build time; `re-matches` and `re-find`
-  match them (#371).
+  `java.util.regex` dialect, validated at build time (#371); `re-pattern`,
+  `re-seq`, `clojure.string/split` and regex `replace` use the same engine (#372).
 - Functions, closures, higher-order calls, fixed/multiple/variadic arities, `apply`,
   `if`, `do`, `let`, `loop/recur`, `case`, `cond`, `for`, `doseq`, threading and
   conditional macros, sequential and associative destructuring, and self-referring
@@ -48,7 +48,7 @@ and require no JVM or Java bytecode at runtime.
   `clojure.core` of about 105 functions over ~160 primitives: sequences, maps,
   strings, references (`atom`, `volatile!`, `delay`, `memoize`), user `^:dynamic`
   Vars with `binding`, and namespace reflection.
-- Compiler-owned `clojure.string` (regex-free), `clojure.set`, `clojure.walk`, a
+- Compiler-owned `clojure.string` (with Pattern `split`/`replace`), `clojure.set`, `clojure.walk`, a
   `clojure.pprint` subset, `clojure.edn/read-string` and `clojure.java.io` over
   `cljn.io`; `ns` forms support `:require` aliases, `:refer` and `:use`.
 - Native I/O slices for text, bytes, streams, random-access files, symlinks,
@@ -104,7 +104,7 @@ compiler `73f6dd4` and `make benchmark-page-refresh` (ten rounds and 980 compari
 
 ## Planned compatibility
 
-Bignums, ratios, BigDecimal, the remaining regex API (#372), lazy/infinite sequences, threads and
+Bignums, ratios, BigDecimal, Matcher objects, lazy/infinite sequences, threads and
 `core.async`, runtime `eval`/`require`, metadata, dynamic dependency loading, Java
 interop (being delivered through [ADR-0021](../specs/adr/0021-native-host-class-registry.md)),
 full Pedestal (4 of 44 pinned sources compile), typed exception hierarchies and

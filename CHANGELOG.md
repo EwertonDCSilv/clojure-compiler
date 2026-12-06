@@ -10,6 +10,11 @@ tags.
 
 ### Changed
 
+- Exercism `log-levels` is an active conformance case after #372 (regex
+  `split`); the `date-parser` and `squeaky-clean` xfail reasons name their
+  current first blockers (`re-matcher`/named groups, `Character` interop), and
+  the Exercism docs state the current 9 active and 4 xfail cases.
+
 - A native regex literal no longer fails with E0100: a literal in the ADR-0022
   dialect compiles (#371). The `regex-validation-deferred` case now expects
   E0151 for `#"["`, and `regex-native-execution` now pins E0150 for a
@@ -192,6 +197,22 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Native regular expression API (#372, ADR-0022 item 6): `re-pattern` and
+  `Pattern/compile` compile at run time and throw PatternSyntaxException for a
+  pattern that is invalid or outside the dialect; `re-seq` (eager, one code
+  point past an empty match); `Pattern/quote` and `.pattern`;
+  `clojure.string/split` with Java's limit and trailing-empty rules, and
+  `replace`/`replace-first` with a Pattern and a Java replacement string (`$n`,
+  `\`) or a function of the groups, plus a literal `replace-first`. The engine
+  reports each match's start, and two internal cursor primitives
+  (`cljn_regex_slice`, `cljn_regex_next`) copy the text between matches. The
+  pending `split` case is now an active JVM-equal contract.
+
+- Update the pinned Pedestal native audit baseline and roadmap after #372: the
+  regex inventory is empty, 16 of 44 sources build (was 6), the interceptor
+  namespaces stop at `print-method` (#391), `interleave` joins #394, and #399
+  (integer literal forms) is registered.
 
 - Native regular expressions, first slice (#371, ADR-0022): regex literals
   compile to `java.util.regex.Pattern` host objects through a C runtime engine

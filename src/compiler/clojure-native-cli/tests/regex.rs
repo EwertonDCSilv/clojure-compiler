@@ -100,3 +100,49 @@ fn regex_can_be_read_evaluated_and_compiled() {
     std::fs::remove_file(path.with_extension("bin")).unwrap();
     std::fs::remove_file(path).unwrap();
 }
+
+/// Builds and runs `source`, returning its stdout; the build and run must succeed.
+fn run(name: &str, source: &str) -> String {
+    let (output, path) = build(name, source);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let run = Command::new(path.with_file_name("app")).output().unwrap();
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    String::from_utf8(run.stdout).unwrap()
+}
+
+#[test]
+fn a_runtime_pattern_outside_the_dialect_throws_pattern_syntax_exception() {
+    let stdout = run(
+        "runtime-dialect",
+        "(ns app.main (:import (java.util.regex Pattern PatternSyntaxException)))\n\
+         (println (try (re-pattern \"(?<=a)b\") (catch PatternSyntaxException e (.getMessage e))))\n\
+         (println (try (Pattern/compile \"a{1001}\") (catch IllegalArgumentException e :limit)))\n",
+    );
+    assert_eq!(
+        stdout,
+        "construção regex fora do dialeto suportado: lookaround, grupo nomeado ou atômico \
+         perto do índice 2 no padrão \"(?<=a)b\"\n:limit\n"
+    );
+}
+
+#[test]
+fn replacement_errors_without_a_jvm_class_are_explicit() {
+    let stdout = run(
+        "replacement-errors",
+        "(ns app.main (:require [clojure.string :as str]))\n\
+         (println (try (str/replace \"a\" #\"a\" \"$2\") (catch Exception e (ex-data e))))\n\
+         (println (try (str/replace \"a\" #\"a\" (fn [_] 1)) (catch Exception e (:kind (ex-data e)))))\n",
+    );
+    assert_eq!(
+        stdout,
+        "{:kind :index-out-of-bounds}\n:unsupported-host-call\n"
+    );
+}

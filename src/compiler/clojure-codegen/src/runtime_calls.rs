@@ -43,6 +43,8 @@ impl FnGen<'_> {
             Prim::Regex(RegexOp::Compile) => self.una(self.rt.regex_compile, args),
             Prim::Regex(RegexOp::Find) => self.tern(self.rt.regex_find, args),
             Prim::Regex(RegexOp::Matches) => self.bin(self.rt.regex_matches, args),
+            Prim::Regex(RegexOp::Slice) => self.tern(self.rt.regex_slice, args),
+            Prim::Regex(RegexOp::Next) => self.bin(self.rt.regex_next, args),
             Prim::StrSplit => self.bin(self.rt.str_split, args),
             Prim::ParseHttpRequest => self.una(self.rt.parse_http_request, args),
             Prim::SerializeHttpResponse => self.una(self.rt.serialize_http_response, args),
