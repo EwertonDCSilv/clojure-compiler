@@ -177,7 +177,8 @@ fn typed_catches_test_the_host_class_and_rethrow_otherwise() {
              java.lang.ArithmeticException \
              clojure.lang.ExceptionInfo java.lang.NumberFormatException \
              java.lang.ReflectiveOperationException java.lang.ClassNotFoundException \
-             java.util.regex.PatternSyntaxException nil}) \
+             java.util.regex.PatternSyntaxException java.io.IOException \
+             java.io.EOFException nil}) \
              (clojure.core/__cljn-host-object-class __cljn-caught)) \
              (let* [e __cljn-caught] 1) (throw __cljn-caught))"
         )

@@ -4,7 +4,8 @@
  * java.util.concurrent.atomic.AtomicLong (#326), java.lang.Thread (#358) and
  * clojure.lang.PersistentQueue (#363), whose slot 0 holds its items as a
  * persistent vector, front first, so `conj` appends and the sequence primitives
- * read the vector, and java.net.URL (#409), an embedded resource whose slots are
+ * read the vector, clojure.lang.Repeat (#415), the infinite `(repeat x)` whose
+ * slot 0 is `x`, and java.net.URL (#409), an embedded resource whose slots are
  * its name and content, which `slurp` returns.
  *
  * A T_HOST object holds its fully qualified class name symbol and HOST_SLOTS
@@ -109,6 +110,29 @@ static int host_class_p(Value v, const char *name) {
 /* Whether `v` is a PersistentQueue host object. Does not allocate. */
 static int host_queue_p(Value v) {
     return host_class_p(v, HOST_QUEUE_CLASS);
+}
+
+/* Name of the infinite repeat's class (#415), compared by text. */
+#define HOST_REPEAT_CLASS "clojure.lang.Repeat"
+
+/* Whether `v` is an infinite `(repeat x)` sequence (#415): a clojure.lang.Repeat
+ * host object whose slot 0 is `x`; its first item is `x` and its rest is
+ * itself. Does not allocate. */
+static int host_repeat_p(Value v) {
+    return host_class_p(v, HOST_REPEAT_CLASS);
+}
+
+/* Throw `{:kind :infinite-sequence :operation <operation>}` for an operation
+ * that would never end on an infinite repeat (#415), where the JVM does not
+ * terminate. GC: allocates the map with collection disabled. Does not return. */
+static void host_repeat_infinite(const char *operation) {
+    maybe_gc();
+    gc_disabled++;
+    Value m = cljn_map_alloc(2);
+    cljn_map_set(m, 0, cljn_kw("kind", 4), cljn_kw("infinite-sequence", 17));
+    cljn_map_set(m, 1, cljn_kw("operation", 9), cljn_kw(operation, (long)strlen(operation)));
+    gc_disabled--;
+    cljn_throw(m);
 }
 
 /* Whether `v` is an embedded resource: a java.net.URL host object whose slot 0

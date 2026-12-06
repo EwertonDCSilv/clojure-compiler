@@ -67,6 +67,9 @@ const STRING: HostClass = HostClass {
         ("lastIndexOf", 1),
         ("lastIndexOf", 2),
         ("regionMatches", 4),
+        ("startsWith", 1),
+        ("startsWith", 2),
+        ("endsWith", 1),
         ("toString", 0),
     ],
     superclass: None,
@@ -352,13 +355,14 @@ const SLF4J_MDC_ADAPTER: HostClass = HostClass {
 /// `java.util.regex.Pattern` (ADR-0022 §6, #372): compiled regular expressions
 /// of the native engine; `compile` takes no flags.
 /// `java.io.Writer` (#391): the native writers (`*out*`, `*err*`, string and
-/// file writers) as received by `print-method`; only `.write` is supported.
+/// file writers) as received by `print-method`, with `.write`, `.flush` and
+/// `.close` (#413).
 const WRITER: HostClass = HostClass {
     name: "java.io.Writer",
     constructors: &[],
     statics: &[],
     fields: &[],
-    methods: &[("write", 1)],
+    methods: &[("write", 1), ("flush", 0), ("close", 0)],
     superclass: None,
     constructor_family: None,
 };
@@ -393,7 +397,7 @@ const ASYNC_WRITE_PORT: &str = "clojure.core.async.impl.protocols.WritePort";
 const ASYNC_READ_PORT: &str = "clojure.core.async.impl.protocols.ReadPort";
 const ASYNC_CHANNEL: &str = "clojure.core.async.impl.channels.ManyToManyChannel";
 
-/// Every registered class.
+/// Every registered class outside `java.io` and `java.nio`; see [`registry`].
 pub(crate) const REGISTRY: &[HostClass] = &[
     STRING,
     STRING_BUILDER,
@@ -456,6 +460,9 @@ pub(crate) const REGISTRY: &[HostClass] = &[
     static_class("java.lang.Integer", &[("parseInt", 1)]),
     static_class("java.lang.Long", &[("parseLong", 1)]),
     static_class("java.lang.Boolean", &[("valueOf", 1)]),
+    // Query-part encoding of io.pedestal.http.route, UTF-8 only (#327).
+    static_class("java.net.URLEncoder", &[("encode", 2)]),
+    static_class("java.net.URLDecoder", &[("decode", 2)]),
     static_class(
         "java.lang.System",
         &[
@@ -468,10 +475,19 @@ pub(crate) const REGISTRY: &[HostClass] = &[
     ),
 ];
 
+/// Every registered class: [`REGISTRY`], the `java.io` stream views (#413) and
+/// the `java.nio` buffers and channels (#422).
+pub(crate) fn registry() -> impl Iterator<Item = &'static HostClass> {
+    REGISTRY
+        .iter()
+        .chain(java_io::CLASSES.iter())
+        .chain(java_nio::CLASSES.iter())
+}
+
 /// The registered class named `name`, by fully qualified name or, for implicitly
 /// imported packages, by short name.
 pub(crate) fn find_class(name: &str) -> Option<&'static HostClass> {
-    REGISTRY.iter().find(|class| {
+    registry().find(|class| {
         class.name == name || (class.implicitly_imported() && class.short_name() == name)
     })
 }
@@ -479,9 +495,7 @@ pub(crate) fn find_class(name: &str) -> Option<&'static HostClass> {
 /// Whether some registered class defines instance method `method` with `arity`
 /// arguments; dispatch among those classes happens at run time.
 pub(crate) fn has_instance_method(method: &str, arity: usize) -> bool {
-    REGISTRY
-        .iter()
-        .any(|class| class.methods.contains(&(method, arity)))
+    registry().any(|class| class.methods.contains(&(method, arity)))
 }
 
 /// Whether registered class `class` is `ancestor` or inherits from it, both by
@@ -500,8 +514,7 @@ fn inherits_from(class: &HostClass, ancestor: &str) -> bool {
 /// The fully qualified names of the registered classes that are `class` or
 /// inherit from it, in registry order: the classes a `catch` of `class` matches.
 pub(crate) fn subclasses_of(class: &HostClass) -> Vec<&'static str> {
-    REGISTRY
-        .iter()
+    registry()
         .filter(|c| inherits_from(c, class.name))
         .map(|c| c.name)
         .collect()
@@ -512,6 +525,11 @@ pub(crate) fn subclasses_of(class: &HostClass) -> Vec<&'static str> {
 pub(crate) fn member_function(method: &str, arity: usize) -> String {
     format!("__cljn-host-{method}-{arity}")
 }
+
+#[path = "host_classes/java_io.rs"]
+mod java_io;
+#[path = "host_classes/java_nio.rs"]
+mod java_nio;
 
 #[cfg(test)]
 #[path = "../tests/unit/host_classes/mod.rs"]

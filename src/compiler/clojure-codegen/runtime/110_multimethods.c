@@ -10,8 +10,6 @@
 typedef struct MultiEntry { int64_t mid; Value fn; struct MultiEntry *next; } MultiEntry;
 static MultiEntry *multi_table = NULL;
 static Value cljn_default_kw = 0;
-/* INVARIANT: 0 until first needed, then the permanent symbol java.lang.Object. */
-static Value cljn_object_sym = 0;
 
 /*
  * Register the dispatch function `fn` for raw multimethod ID `mid`. A keyword,
@@ -32,22 +30,66 @@ static Value multi_dispatch_fn(int64_t mid) {
     for (MultiEntry *e = multi_table; e; e = e->next) if (e->mid == mid) return e->fn;
     return NIL;
 }
+/* Whether method-table entry `e` is a class method of multimethod `mid` that
+ * class name symbol `dv` reaches through the class hierarchy. Does not allocate. */
+static int multi_class_entry_p(const MethodEntry *e, int64_t mid, Value dv) {
+    return e->method_id == mid && class_symbol_isa(dv, e->key);
+}
+
+/* Throw `{:kind :ambiguous-dispatch :dispatch-value dv}` when several class
+ * methods match `dv` and none is more specific (#417), where the JVM throws
+ * IllegalArgumentException. GC: `dv` must be rooted by the caller; the map is
+ * allocated with collection disabled. Does not return. */
+static void multi_ambiguous(Value dv) {
+    maybe_gc();
+    gc_disabled++;
+    Value m = cljn_map_alloc(2);
+    cljn_map_set(m, 0, cljn_kw("kind", 4), cljn_kw("ambiguous-dispatch", 18));
+    cljn_map_set(m, 1, cljn_kw("dispatch-value", 14), dv);
+    gc_disabled--;
+    cljn_throw(m);
+}
+
+/*
+ * The method of `mid` for the most specific class that class name symbol `dv`
+ * descends from (#417), as `isa?` selects among class dispatch values on the
+ * JVM; java.lang.Object (#365) is an ancestor of every class name. NIL when no
+ * class method matches. Throws through multi_ambiguous when the matches have no
+ * single most specific class. O(methods * hierarchy).
+ * GC: `dv` must be rooted by the caller.
+ */
+static Value multi_class_method(int64_t mid, Value dv) {
+    const MethodEntry *best = NULL;
+    for (const MethodEntry *e = method_table; e; e = e->next) {
+        if (!multi_class_entry_p(e, mid, dv)) {
+            continue;
+        }
+        if (best == NULL || (!cljn_equal_raw(e->key, best->key) && class_symbol_isa(e->key, best->key))) {
+            best = e;
+        }
+    }
+    if (best == NULL) {
+        return NIL;
+    }
+    for (const MethodEntry *e = method_table; e; e = e->next) {
+        if (multi_class_entry_p(e, mid, dv) && !class_symbol_isa(best->key, e->key)) {
+            multi_ambiguous(dv);
+        }
+    }
+    return best->impl;
+}
+
 /*
  * The implementation of `mid` for dispatch value `dv` that has no exact one: the
- * `java.lang.Object` method when `dv` is a symbol, since native class values are
- * class name symbols and every class isa Object on the JVM (#365); then the
- * `:default` method. NIL when neither exists. Allocates the cached keys once.
- * GC: `dv` must be rooted by the caller; the cached keys are permanent roots.
+ * method of the most specific class `dv` descends from, when `dv` is a class
+ * name symbol (#365, #417); then the `:default` method. NIL when neither exists.
+ * Allocates the cached :default keyword once.
+ * GC: `dv` must be rooted by the caller; the cached keyword is a permanent root.
  */
 static Value multi_fallback(int64_t mid, Value dv) {
-    if (obj_type(dv) == T_SYM) {
-        if (cljn_object_sym == 0) {
-            cljn_object_sym = cljn_sym("java.lang.Object", 16);
-        }
-        Value impl = cljn_lookup_method((Value)mid, cljn_object_sym);
-        if (impl != NIL) {
-            return impl;
-        }
+    Value impl = multi_class_method(mid, dv);
+    if (impl != NIL) {
+        return impl;
     }
     if (cljn_default_kw == 0) {
         cljn_default_kw = cljn_kw("default", 7);
@@ -83,5 +125,4 @@ Value cljn_multi_call(Value mid, Value argc, Value argv_) {
 static void gc_mark_multi(void) {
     for (MultiEntry *e = multi_table; e; e = e->next) gc_mark(e->fn);
     if (cljn_default_kw) gc_mark(cljn_default_kw);
-    if (cljn_object_sym) gc_mark(cljn_object_sym);
 }

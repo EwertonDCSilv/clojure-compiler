@@ -1,0 +1,11 @@
+id = "e.java_interop.string_starts_ends_with"
+level = "E"
+area = "ecosystem/java-interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "String.startsWith with and without offset and String.endsWith over UTF-16 units (#419), in the io.pedestal.http.route url-for shape: empty affixes, offsets out of range and a surrogate pair split by the prefix."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/419"

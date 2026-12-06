@@ -1,0 +1,11 @@
+id = "e.java_interop.java_io_stream_views"
+level = "E"
+area = "ecosystem/java-interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "java.io stream views over the native byte streams (#413), in the io.pedestal.service.impl, http.response and http.body-params shapes: ByteArrayOutputStream/ByteArrayInputStream, an OutputStreamWriter bound to *out*, PushbackInputStream read/unread, EDN through InputStreamReader and PushbackReader, instance? on the stream classes and EOFException as an IOException."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/413"

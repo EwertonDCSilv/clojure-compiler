@@ -1,0 +1,11 @@
+id = "e.java_interop.protocol_interface_targets"
+level = "E"
+area = "ecosystem/java-interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "extend-protocol to a protocol interface implemented inline by records and to the clojure.lang APersistentVector/APersistentMap/APersistentSet classes (#416), in the io.pedestal.http.route ExpandableRoutes shape; a direct implementation wins over the interface one."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/416"

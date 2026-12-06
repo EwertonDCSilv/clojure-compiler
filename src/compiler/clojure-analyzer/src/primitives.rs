@@ -150,6 +150,8 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "set?" => Prim::Query(QueryOp::SetP),
         "__cljn-gensym-next" => Prim::Query(QueryOp::GensymNext),
         "__cljn-type-key" => Prim::Query(QueryOp::TypeKey),
+        "__cljn-class-code" => Prim::Query(QueryOp::ClassCode),
+        "__cljn-class-isa?" => Prim::Query(QueryOp::ClassIsa),
         "identical?" => Prim::Query(QueryOp::Identical),
         "__cljn-ref-new" => Prim::Ref(RefOp::New),
         "__cljn-ref-get" => Prim::Ref(RefOp::Get),

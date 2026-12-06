@@ -1,0 +1,242 @@
+/*
+ * JVM class hierarchy of native values (#417).
+ *
+ * Native values are not JVM objects, but `type` and `class` name them by the
+ * JVM class of the corresponding Clojure value, and multimethod dispatch and a
+ * run-time `instance?` compare those class name symbols as `isa?` compares
+ * classes. This fragment owns the read-only parent table of those classes and
+ * the class code that distinguishes the concrete map and set classes.
+ *
+ * The table lists the superclass and the directly implemented interfaces of each
+ * class reachable from the classes `type` reports, including the java.io stream
+ * views (#413), generated from Clojure 1.12.5 on JDK 21 with
+ * `Class.getSuperclass`/`getInterfaces`. Classes without
+ * parents are omitted, and so is java.lang.Object: every class name descends from
+ * it, as every JVM class and the native seq and function names do.
+ *
+ * Ownership: static constant data; nothing here allocates.
+ * ABI: cljn_class_code and cljn_class_isa back the compiled-core primitives
+ * `__cljn-class-code` and `__cljn-class-isa?`; counterparts `class_code` and
+ * `class_isa` in clojure-codegen/src/runtime_abi.rs.
+ */
+
+#define CLASS_OBJECT "java.lang.Object"
+
+/* Class codes beyond cljn_type_key's, for the concrete classes of maps and
+ * sets and for the byte streams. ABI: must match `builtin-type` in the
+ * compiled core. */
+enum {
+    CLASS_CODE_HASH_MAP = 1014,     /* clojure.lang.PersistentHashMap */
+    CLASS_CODE_TREE_MAP = 1015,     /* clojure.lang.PersistentTreeMap */
+    CLASS_CODE_TREE_SET = 1016,     /* clojure.lang.PersistentTreeSet */
+    CLASS_CODE_BYTES_INPUT = 1017,  /* java.io.ByteArrayInputStream (#413) */
+    CLASS_CODE_BYTES_OUTPUT = 1018  /* java.io.ByteArrayOutputStream (#413) */
+};
+
+/* The class code of byte stream `v` (#413), or 0 for any other Value. Byte
+ * input streams are RD_BYTES readers and byte output streams WR_BYTES writers.
+ * Does not allocate. */
+static int64_t class_code_of_stream(Value v) {
+    if (obj_type(v) == T_READER && ((Reader *)v)->kind == RD_BYTES) {
+        return CLASS_CODE_BYTES_INPUT;
+    }
+    if (obj_type(v) == T_WRITER && ((Writer *)v)->kind == WR_BYTES) {
+        return CLASS_CODE_BYTES_OUTPUT;
+    }
+    return 0;
+}
+
+/* One class and its space-separated parent class names. */
+typedef struct {
+    const char *name;
+    const char *parents;
+} ClassParents;
+
+static const ClassParents class_parents[] = {
+    {"clojure.lang.AFn",
+     "clojure.lang.IFn"},
+    {"clojure.lang.APersistentMap",
+     "clojure.lang.AFn clojure.lang.IPersistentMap java.util.Map "
+     "java.lang.Iterable java.io.Serializable clojure.lang.MapEquivalence "
+     "clojure.lang.IHashEq"},
+    {"clojure.lang.APersistentSet",
+     "clojure.lang.AFn clojure.lang.IPersistentSet java.util.Collection "
+     "java.util.Set java.io.Serializable clojure.lang.IHashEq"},
+    {"clojure.lang.APersistentVector",
+     "clojure.lang.AFn clojure.lang.IPersistentVector java.lang.Iterable "
+     "java.util.List java.util.RandomAccess java.lang.Comparable "
+     "java.io.Serializable clojure.lang.IHashEq"},
+    {"clojure.lang.Associative",
+     "clojure.lang.IPersistentCollection clojure.lang.ILookup"},
+    {"clojure.lang.IFn",
+     "java.util.concurrent.Callable java.lang.Runnable"},
+    {"clojure.lang.IObj",
+     "clojure.lang.IMeta"},
+    {"clojure.lang.IPersistentCollection",
+     "clojure.lang.Seqable"},
+    {"clojure.lang.IPersistentMap",
+     "java.lang.Iterable clojure.lang.Associative clojure.lang.Counted"},
+    {"clojure.lang.IPersistentSet",
+     "clojure.lang.IPersistentCollection clojure.lang.Counted"},
+    {"clojure.lang.IPersistentStack",
+     "clojure.lang.IPersistentCollection"},
+    {"clojure.lang.IPersistentVector",
+     "clojure.lang.Associative clojure.lang.Sequential "
+     "clojure.lang.IPersistentStack clojure.lang.Reversible "
+     "clojure.lang.Indexed"},
+    {"clojure.lang.IReduce",
+     "clojure.lang.IReduceInit"},
+    {"clojure.lang.ISeq",
+     "clojure.lang.IPersistentCollection"},
+    {"clojure.lang.Indexed",
+     "clojure.lang.Counted"},
+    {"clojure.lang.Keyword",
+     "clojure.lang.IFn java.lang.Comparable clojure.lang.Named "
+     "java.io.Serializable clojure.lang.IHashEq"},
+    {"clojure.lang.PersistentArrayMap",
+     "clojure.lang.APersistentMap clojure.lang.IObj "
+     "clojure.lang.IEditableCollection clojure.lang.IMapIterable "
+     "clojure.lang.IKVReduce clojure.lang.IDrop"},
+    {"clojure.lang.PersistentHashMap",
+     "clojure.lang.APersistentMap clojure.lang.IEditableCollection "
+     "clojure.lang.IObj clojure.lang.IMapIterable clojure.lang.IKVReduce"},
+    {"clojure.lang.PersistentHashSet",
+     "clojure.lang.APersistentSet clojure.lang.IObj "
+     "clojure.lang.IEditableCollection"},
+    {"clojure.lang.PersistentTreeMap",
+     "clojure.lang.APersistentMap clojure.lang.IObj clojure.lang.Reversible "
+     "clojure.lang.Sorted clojure.lang.IKVReduce"},
+    {"clojure.lang.PersistentTreeSet",
+     "clojure.lang.APersistentSet clojure.lang.IObj clojure.lang.Reversible "
+     "clojure.lang.Sorted"},
+    {"clojure.lang.PersistentVector",
+     "clojure.lang.APersistentVector clojure.lang.IObj "
+     "clojure.lang.IEditableCollection clojure.lang.IReduce "
+     "clojure.lang.IKVReduce clojure.lang.IDrop"},
+    {"clojure.lang.Symbol",
+     "clojure.lang.AFn clojure.lang.IObj java.lang.Comparable "
+     "clojure.lang.Named java.io.Serializable clojure.lang.IHashEq"},
+    {"java.io.ByteArrayInputStream",
+     "java.io.InputStream"},
+    {"java.io.ByteArrayOutputStream",
+     "java.io.OutputStream"},
+    {"java.io.Closeable",
+     "java.lang.AutoCloseable"},
+    {"java.io.FilterInputStream",
+     "java.io.InputStream"},
+    {"java.io.InputStream",
+     "java.io.Closeable"},
+    {"java.io.OutputStream",
+     "java.io.Closeable java.io.Flushable"},
+    {"java.io.PushbackInputStream",
+     "java.io.FilterInputStream"},
+    {"java.lang.AbstractStringBuilder",
+     "java.lang.Appendable java.lang.CharSequence"},
+    {"java.lang.Boolean",
+     "java.io.Serializable java.lang.Comparable java.lang.constant.Constable"},
+    {"java.lang.Double",
+     "java.lang.Number java.lang.Comparable java.lang.constant.Constable "
+     "java.lang.constant.ConstantDesc"},
+    {"java.lang.Long",
+     "java.lang.Number java.lang.Comparable java.lang.constant.Constable "
+     "java.lang.constant.ConstantDesc"},
+    {"java.lang.Number",
+     "java.io.Serializable"},
+    {"java.lang.String",
+     "java.io.Serializable java.lang.Comparable java.lang.CharSequence "
+     "java.lang.constant.Constable java.lang.constant.ConstantDesc"},
+    {"java.lang.StringBuilder",
+     "java.lang.AbstractStringBuilder java.lang.Appendable "
+     "java.io.Serializable java.lang.Comparable java.lang.CharSequence"},
+    {"java.util.Collection",
+     "java.lang.Iterable"},
+    {"java.util.List",
+     "java.util.SequencedCollection"},
+    {"java.util.SequencedCollection",
+     "java.util.Collection"},
+    {"java.util.Set",
+     "java.util.Collection"},
+};
+
+/* The parent list of the class named by the `len` bytes at `name`, or NULL for
+ * a class without listed parents. O(table size); does not allocate. */
+static const char *class_parents_of(const char *name, size_t len) {
+    size_t count = sizeof(class_parents) / sizeof(class_parents[0]);
+    for (size_t i = 0; i < count; i++) {
+        const char *candidate = class_parents[i].name;
+        if (strlen(candidate) == len && memcmp(candidate, name, len) == 0) {
+            return class_parents[i].parents;
+        }
+    }
+    return NULL;
+}
+
+/* Whether the class named `child` is the class named `ancestor` or descends from
+ * it through the parent table; every class descends from java.lang.Object.
+ * Recursion is bounded by the depth of the acyclic table. Does not allocate. */
+static int class_isa_text(const char *child, size_t child_len, const char *ancestor,
+                          size_t ancestor_len) {
+    if (child_len == ancestor_len && memcmp(child, ancestor, child_len) == 0) {
+        return 1;
+    }
+    if (ancestor_len == strlen(CLASS_OBJECT) && memcmp(ancestor, CLASS_OBJECT, ancestor_len) == 0) {
+        return 1;
+    }
+    const char *parent = class_parents_of(child, child_len);
+    while (parent != NULL && *parent != '\0') {
+        size_t len = strcspn(parent, " ");
+        if (class_isa_text(parent, len, ancestor, ancestor_len)) {
+            return 1;
+        }
+        parent += len;
+        parent += (*parent == ' ');
+    }
+    return 0;
+}
+
+/* Whether class name symbol `child` isa class name symbol `ancestor`; false when
+ * either is not a symbol. Does not allocate. */
+static int class_symbol_isa(Value child, Value ancestor) {
+    if (obj_type(child) != T_SYM || obj_type(ancestor) != T_SYM) {
+        return 0;
+    }
+    Str *c = (Str *)child;
+    Str *a = (Str *)ancestor;
+    return class_isa_text(c->data, c->len, a->data, a->len);
+}
+
+/*
+ * `(__cljn-class-isa? child ancestor)`: tagged true when class name symbol
+ * `child` is `ancestor` or one of its JVM superclasses or interfaces, as
+ * `(isa? child ancestor)` on classes. Any Value is accepted; non-symbols are
+ * false. Does not allocate or throw. O(table size * depth).
+ * ABI: counterpart `class_isa` in clojure-codegen/src/runtime_abi.rs.
+ */
+Value cljn_class_isa(Value child, Value ancestor) {
+    return b2v(class_symbol_isa(child, ancestor));
+}
+
+/*
+ * `(__cljn-class-code x)`: cljn_type_key of `x`, except for the concrete map and
+ * set classes the JVM distinguishes and the byte streams (#413): a hash or
+ * sorted map, a sorted set and a byte input or output stream get their
+ * CLASS_CODE_* code, while array maps and hash sets keep the 1006/1007 keys.
+ * Any Value is accepted; does not allocate or throw.
+ * ABI: counterpart `class_code` in clojure-codegen/src/runtime_abi.rs.
+ */
+Value cljn_class_code(Value v) {
+    int64_t stream = class_code_of_stream(v);
+    if (stream != 0) {
+        return MK_FIX(stream);
+    }
+    Value key = cljn_type_key(v);
+    if (key != MK_FIX(1006) && key != MK_FIX(1007)) {
+        return key;
+    }
+    switch (obj_type(v)) {
+        case T_HMAP: return MK_FIX(CLASS_CODE_HASH_MAP);
+        case T_SMAP: return MK_FIX(CLASS_CODE_TREE_MAP);
+        case T_SSET: return MK_FIX(CLASS_CODE_TREE_SET);
+    }
+    return key;
+}

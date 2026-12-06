@@ -91,6 +91,7 @@ embed_runtime_modules!(
     ("regex-program", "../runtime/99_regex_program.c"),
     ("regex-match", "../runtime/99_regex_match.c"),
     ("exceptions", "../runtime/100_exceptions.c"),
+    ("class-hierarchy", "../runtime/105_class_hierarchy.c"),
     ("multimethods", "../runtime/110_multimethods.c"),
     ("test-introspection", "../runtime/120_test_introspection.c"),
     ("io", "../runtime/130_io.c"),

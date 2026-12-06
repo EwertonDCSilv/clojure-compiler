@@ -10,6 +10,10 @@ tags.
 
 ### Changed
 
+- `type` and `class` of maps and sets return their concrete JVM classes
+  (`clojure.lang.PersistentArrayMap`, `PersistentHashMap`, `PersistentTreeMap`,
+  `PersistentHashSet`, `PersistentTreeSet`) instead of `IPersistentMap` and
+  `IPersistentSet` (#417).
 - A `catch` class outside the host-class registry is now the build error E0140
   at the class symbol, as on the JVM, instead of a silent catch-all (#357).
   `cljn.io/IOException` is an explicit mapping that selects exactly the values
@@ -227,6 +231,62 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- `java.nio.ByteBuffer` (`wrap`, `allocate`, `capacity`, `position`, `limit`,
+  `remaining`, `hasRemaining`) and `java.nio.channels.Channels`
+  (`newChannel`, `newInputStream`, channel `.write`/`.close`) over the native byte
+  streams (#422). `io.pedestal.service.impl` now builds.
+- `java.io` stream views over the native byte streams (#413):
+  - `ByteArrayOutputStream` (`.write`, `.toByteArray`) and `ByteArrayInputStream` (`.read`);
+  - `PushbackInputStream` (`.unread`);
+  - `InputStreamReader` (UTF-8, eager) and `PushbackReader`;
+  - `OutputStreamWriter`, which can be bound to `*out*`;
+  - `.flush`/`.close`;
+  - `java.io.IOException`/`EOFException` as Throwable classes.
+
+  `type` names `ByteArrayInputStream`/`ByteArrayOutputStream`, and `instance?`
+  follows `InputStream`/`OutputStream`, as `io.pedestal.service.impl` and
+  `io.pedestal.http.body-params` use them.
+- Multimethods with class dispatch values select the most specific superclass or
+  interface of the dispatch value, as `isa?` does on the JVM (#417), so
+  `io.pedestal.http.route.definition.terse` dispatches `(type constraint)` to
+  `String`, `clojure.lang.APersistentMap` and `clojure.lang.PersistentVector`.
+  The JVM hierarchy of the classes `type` reports is a runtime table (new
+  fragment `105_class_hierarchy.c`), its class names are values, and a run-time
+  `instance?` accepts superclasses and interfaces. Unrelated matches throw
+  `{:kind :ambiguous-dispatch}`. All ten routing namespaces of the Pedestal
+  corpus now build.
+- `String.startsWith` (with and without offset) and `String.endsWith` over UTF-16
+  units (#419), as `io.pedestal.http.route/url-for` checks a path's leading `/`.
+- `extend-protocol`/`extend-type` accept the `clojure.lang` abstract classes
+  `APersistentVector`, `APersistentMap` and `APersistentSet` (every native vector,
+  map or set, not records) and the interface of a program protocol (#416): as on
+  the JVM, extending `ExpandableRoutes` to `RoutingFragment` reaches every record
+  that implements `RoutingFragment` inline, unless the record implements
+  `ExpandableRoutes` itself. `io.pedestal.http.route` now builds past its
+  `extend-protocol`.
+- The one-argument `(repeat x)` returns an infinite native seq (#415), a
+  `clojure.lang.Repeat` host object that `first`, `rest`, `next`, `seq`, `take`,
+  `interleave`, `map` and `zipmap` consume item by item, as
+  `io.pedestal.http.route.path` joins path parts. `count`, `str` and printing
+  throw the catchable `{:kind :infinite-sequence}` where the JVM never returns.
+  With #394, 8 of the 10 Pedestal routing namespaces build; the audit baseline
+  now records 28 of 44 sources building.
+
+- Compiled `clojure.core`: `merge-with`, `number?`, `true?`, `false?`,
+  `some-fn`, and eager `take-while`, `split-with` and `interleave` (#394), as
+  `io.pedestal.http.route` and its definition namespaces call them. `some-fn`
+  keeps the JVM's argument order and its falsey result for up to three
+  predicates and arguments. The 11 routing namespaces now stop at the next gap,
+  the one-argument infinite `repeat`.
+
+- `java.net.URLEncoder/encode` and `java.net.URLDecoder/decode` with UTF-8
+  (#327), as `io.pedestal.http.route` encodes and decodes query parts: JDK
+  unreserved characters, `+` for space, `%XX` of UTF-8 bytes, U+FFFD for
+  malformed input as `new String(bytes, UTF_8)` gives, and the JDK's
+  IllegalArgumentException messages for illegal or incomplete escapes. Another
+  charset throws `:unsupported-host-call`. The `java.io` stream views of #327
+  moved to #413 (roadmap step 6).
 
 - Differential run of the original Pedestal interceptor chain (#408):
   conformance cases may declare `run.source_roots` (relative to `tests/`),

@@ -103,6 +103,12 @@ typedef struct { Obj h; Value cls; Value slots[HOST_SLOTS]; } HostObject; /* T_H
 static int host_queue_p(Value v);
 static Value host_queue_items(Value q);
 static Value host_queue_conj(Value q, Value x);
+/* The infinite one-argument repeat (#415) is a clojure.lang.Repeat host object
+ * whose slot 0 is the repeated value; first, rest, seq? and count below
+ * 98_host_objects.c consult these helpers. */
+static int host_repeat_p(Value v);
+static void host_repeat_infinite(const char *operation);
+Value cljn_throw(Value v); /* 100_exceptions.c */
 /* HTTP server handle (ADR-0013 Gate 4): owns the listener and one connection
  * descriptor. GC leaf; the sweep closes any still-open descriptor (leak safety).
  * No Clojure closure or OS address escapes into a Value. */

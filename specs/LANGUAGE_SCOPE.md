@@ -145,13 +145,13 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | Recurso | MVP | Depois | Fora | Observações |
 | --- | :-: | :-: | :-: | --- |
 | `defprotocol` / `extend-type` | | ✅ | | simple-parameter subset, including literal nil; methods may have several arities (#364) |
-| `extend-protocol` | | ✅ | | implemented at top level for the same subset (#196); targets may be `clojure.lang` interfaces (`IPersistentMap`, `IPersistentVector`, `IPersistentSet`, `IPersistentList`, `ISeq`) or fully qualified names (#321) |
+| `extend-protocol` | | ✅ | | implemented at top level for the same subset (#196); targets may be `clojure.lang` interfaces (`IPersistentMap`, `IPersistentVector`, `IPersistentSet`, `IPersistentList`, `ISeq`), the abstract classes `APersistentMap`/`APersistentVector`/`APersistentSet` or fully qualified names (#321, #416); a program protocol's interface as target reaches the records that implement that protocol inline, except where a record implements the extended protocol itself (#416) |
 | dynamic `extend` | | ✅ | | Planned |
 | `defrecord` | | ✅ | | Fase 10 |
 | `deftype` | | ✅ | | sem interfaces Java |
 | `reify` | | ✅ | | |
 | Metadata em valores | ✅ | | | maps/vectors/symbols/collections |
-| Multimethods (`defmulti`/`defmethod`) | | ✅ | | dispatch por igualdade já executável; hierarquias depois; `defmulti` accepts a docstring and attribute map before the dispatch function (#391) |
+| Multimethods (`defmulti`/`defmethod`) | | ✅ | | dispatch por igualdade já executável; `defmulti` accepts a docstring and attribute map before the dispatch function (#391); a class-name dispatch value (`String`, `clojure.lang.APersistentMap`, `java.lang.Number`, ...) also matches the classes below it in the JVM hierarchy of native values, the most specific winning, and unrelated matches throw `{:kind :ambiguous-dispatch}` where the JVM throws IllegalArgumentException (#417); keyword hierarchies (`derive`), `prefer-method` and record classes are not supported |
 | Hierarquias (`derive`,`isa?`,`parents`) | | ✅ | | |
 | Interfaces Java equivalentes | | | ✅ | não existem; usar protocols |
 

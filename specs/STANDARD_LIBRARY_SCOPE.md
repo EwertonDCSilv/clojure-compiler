@@ -22,13 +22,13 @@ entra hoje em `clojure-native build` do alvo de compatibilidade.
 | Controle | `if`, `do`, `let`, `loop`, `recur`, `fn`, `defn`, `throw`, `try`/`catch`/`finally`; sequential and associative destructuring in `let`/`loop`/`fn`/`defn` (issues #210/#211) |
 | Aritmética | `+`, `-`, `*`, `quot`, `mod`, `inc`, `dec` |
 | Comparação/predicados | `=`, `<`, `<=`, `>`, `>=`, `not`, `not=` (#257), `some?` (#261), `boolean`, `boolean?`, `simple-keyword?` (#278), `ident?`, `simple-ident?`, `qualified-ident?`, `simple-symbol?`, `qualified-symbol?`, `qualified-keyword?` (#295), `fn?`, `sorted?`, `satisfies?` (#290), `set?`, `list?` (#308), `record?` (#313), `nil?`, `empty?`, `symbol?` |
-| Sequências | `cons`, `first`, `rest`, `count`, `list`; `seq`, `seq?`, `sequential?`, `vec`, `sort`, `sort-by`, `list*`, `flatten`, `interpose`, `partition`, `juxt`, `fnil`, `partial` (#225); `subvec`, `map-indexed` (#261); `reduced`, `reduced?`, `unreduced` (#265); `map`/`mapv` over several collections (#258); `next`, `keep`, `drop-last`, `drop-while`, `distinct`, `constantly`, `every-pred` (#277); `butlast`, `partition-by` (#313) |
-| Coleções | `get` (arities 2 and 3 with not-found, issue #211), `get-in`, `assoc-in`, `update`, `update-in`, `merge`, `select-keys`, `zipmap`, `reduce-kv`, `group-by` (#224), `nth`, `assoc`, `dissoc`, `contains?`, `keys`, `vals`, `conj`, `transient`, `persistent!`, `conj!`, `assoc!`, `dissoc!` |
+| Sequências | `cons`, `first`, `rest`, `count`, `list`; `seq`, `seq?`, `sequential?`, `vec`, `sort`, `sort-by`, `list*`, `flatten`, `interpose`, `partition`, `juxt`, `fnil`, `partial` (#225); `subvec`, `map-indexed` (#261); `reduced`, `reduced?`, `unreduced` (#265); `map`/`mapv` over several collections (#258); `next`, `keep`, `drop-last`, `drop-while`, `distinct`, `constantly`, `every-pred` (#277); `butlast`, `partition-by` (#313); eager `take-while`, `split-with`, `interleave` and `some-fn` with the JVM's argument order and falsey result (#394) |
+| Coleções | `get` (arities 2 and 3 with not-found, issue #211), `get-in`, `assoc-in`, `update`, `update-in`, `merge`, `select-keys`, `zipmap`, `reduce-kv`, `group-by` (#224), `merge-with`, `number?`, `true?`, `false?` (#394), `nth`, `assoc`, `dissoc`, `contains?`, `keys`, `vals`, `conj`, `transient`, `persistent!`, `conj!`, `assoc!`, `dissoc!` |
 | Strings/IO | `str`, `print`, `println`; `symbol`, `name`, `namespace` (#214); `subs`, `keyword` (#229); `pr-str` (#282); readable `pr`/`prn`/`pr-str` with quoted, escaped strings and named characters at every level, raw `print`/`println`, and `str` raw at the top level but readable inside collections (#350); `format` subset, `*print-length*`, `*print-level*` (#293); `gensym` (#290); `resolve`, `requiring-resolve`, `find-ns`, `ns-name`, `*ns*` (#266/#281); `ns-resolve`, `empty` (#308); `print-method` (#391): a multimethod on `class` that pr/prn/print/println/pr-str/str call for every record and host object, also inside collections, with `.write` on the `java.io.Writer` and the native form as `:default`; other values never reach it |
 | Funções | closures, aridades múltiplas/variádicas e `apply`; `memoize` (#280) |
 | Referências | `atom`, `deref`/`@`, `reset!`, `swap!`, `compare-and-set!`, `volatile!`, `vreset!`, `vswap!`, `delay`, `force`, `realized?` (#280/#43/#44); single-threaded, no validators or watches |
 | Macros conhecidas | `when`, `when-not`, `if-not`, `cond`, `and`, `or`, `->`, `->>`, `when-let`, `if-let`, `when-some`, `if-some`, `cond->`, `cond->>`, `some->`, `some->>`, `condp`, `declare` (#226), `assert` (#270), `comment` (#276), `case` (#228), `for`, `doseq` (#227); user `defmacro` in the same namespace (#212) and across required namespaces (#213) |
-| Tipos/dispatch | `defrecord` (with `->Name`, and `map->Name` when referenced, #313), `defprotocol`, `extend-type`, `extend-protocol`, `defmulti`, `defmethod`; `type` (#313: a record's type is the value its name evaluates to; other types are JVM class-name symbols, see its docstring) |
+| Tipos/dispatch | `defrecord` (with `->Name`, and `map->Name` when referenced, #313), `defprotocol`, `extend-type`, `extend-protocol`, `defmulti`, `defmethod`; `type` (#313: a record's type is the value its name evaluates to; other types are JVM class-name symbols, see its docstring; maps and sets name their concrete classes, such as `PersistentArrayMap`, #417); `instance?` with a class known at run time accepts its JVM superclasses and interfaces (#417) |
 
 Isso não implica todas as aridades e coerções de Clojure/JVM. O contrato exato é dado
 pelos casos `active` e `xfail` da suíte de conformidade.
@@ -98,7 +98,8 @@ fora do runtime nativo.
 - `/` com ratios, `rem`, bignums e BigDecimal;
 - Typed exception hierarchies, multiple catches and general fatal-fault conversion;
 - `defmacro` de usuário, syntax-quote executável e `macroexpand`;
-- `lazy-seq`, sequências infinitas e chunked seqs;
+- `lazy-seq`, sequências infinitas e chunked seqs; a exceção é `(repeat x)`, uma
+  sequência infinita nativa consumida item a item (#415);
 - atoms, delays e futures;
 - `deftype`, `reify` e hierarquias de multimétodos;
 - `disj!`, `pop!`, edit tokens e invalidação completa de transients;

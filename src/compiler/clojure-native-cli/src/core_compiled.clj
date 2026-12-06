@@ -131,17 +131,23 @@
     (list)
     (cons (first coll) (take (dec n) (rest coll)))))
 
+(declare __cljn-host-object)
+
 (defn repeat
-  "Eagerly returns a list of `n` copies of `x`; non-positive `n` returns an empty
-  list. Only the counted 2-arity exists natively: the infinite `(repeat x)` needs
-  lazy sequences."
-  [n x]
-  ;; loop/recur builds the list from its end without consuming the native stack.
-  (loop [i n
-         acc (list)]
-    (if (pos? i)
-      (recur (dec i) (cons x acc))
-      acc)))
+  "`(repeat x)` returns the infinite seq of `x` (#415), a `clojure.lang.Repeat`
+  that `first`, `rest`, `next`, `seq`, `take`, `interleave`, `map` and `zipmap`
+  consume item by item; `count`, `str` and printing throw `{:kind
+  :infinite-sequence}` where the JVM never returns. `(repeat n x)` eagerly
+  returns a list of `n` copies of `x`; non-positive `n` returns an empty list.
+  There are no general lazy seqs natively."
+  ([x] (__cljn-host-object 'clojure.lang.Repeat [x]))
+  ([n x]
+   ;; loop/recur builds the list from its end without consuming the native stack.
+   (loop [i n
+          acc (list)]
+     (if (pos? i)
+       (recur (dec i) (cons x acc))
+       acc))))
 
 (defn drop
   "Traverses at most `n` items and returns the remaining collection.
@@ -270,6 +276,35 @@
       (recur (next s))
       (seq-of s))))
 
+(defn take-while
+  "Returns a seq of the leading items of `coll` for which `pred` is truthy.
+  Eager (the JVM's is lazy); nil or no match gives `()`. No transducer arity."
+  [pred coll]
+  (loop [s (seq coll)
+         acc []]
+    (if (and s (pred (first s)))
+      (recur (next s) (conj acc (first s)))
+      (seq-of acc))))
+
+(defn split-with
+  "Returns `[(take-while pred coll) (drop-while pred coll)]`. Eager (the JVM's
+  halves are lazy); each half is a seq, `()` when empty."
+  [pred coll]
+  [(take-while pred coll) (drop-while pred coll)])
+
+(defn interleave
+  "Returns a seq of the first item of each collection, then the second, and so
+  on, stopping at the shortest; `()` with no collections. Eager (the JVM's is
+  lazy)."
+  ([] (seq-of nil))
+  ([c1] (seq-of (seq c1)))
+  ([c1 c2 & colls]
+   (loop [ss (map seq (cons c1 (cons c2 colls)))
+          acc []]
+     (if (every? some? ss)
+       (recur (map next ss) (into acc (map first ss)))
+       (seq-of acc)))))
+
 (defn distinct
   "Returns a seq of the items of `coll` without duplicates, keeping first
   occurrences in order. Eager (the JVM's is lazy); no transducer arity."
@@ -285,6 +320,40 @@
   [x]
   (fn [& _] x))
 
+(defn- or-calls
+  "`(or (f a) (f b) ...)` over `items`: the first truthy value, else the last
+  value (nil without items). Short-circuits."
+  [f items]
+  (loop [s (seq items)
+         v nil]
+    (if s
+      (let [r (f (first s))]
+        (if r r (recur (next s) r)))
+      v)))
+
+(defn some-fn
+  "Returns a function that returns the first truthy value of a predicate of
+  `p`/`ps` applied to its arguments. Short-circuits. As on the JVM, the first
+  three arguments are tried predicate by predicate; with at most three
+  predicates the last falsey value is returned when nothing matches (nil with no
+  arguments or more than three), and further arguments are tried argument by
+  argument; with more predicates the result is then nil and further arguments
+  are tried predicate by predicate."
+  [p & ps]
+  (let [preds (cons p ps)
+        any-pred (fn [x] (some (fn [q] (q x)) preds))
+        any-arg (fn [args] (fn [q] (some q args)))]
+    (fn [& args]
+      (let [head (take 3 args)
+            tail (drop 3 args)
+            found (if (< (count preds) 4)
+                    (or-calls (fn [q] (or-calls q head)) preds)
+                    (some (any-arg head) preds))]
+        (cond
+          (or found (empty? tail)) found
+          (< (count preds) 4) (some any-pred tail)
+          :else (some (any-arg tail) preds))))))
+
 (defn every-pred
   "Returns a predicate that is true when every one of the given predicates is
   truthy for every argument, and true with no arguments. Short-circuits; the
@@ -292,6 +361,22 @@
   [p & ps]
   (let [preds (cons p ps)]
     (fn [& xs] (every? (fn [x] (every? (fn [q] (q x)) preds)) xs))))
+
+(defn number?
+  "Returns true when `x` is a number: natively an integer or a double, as there
+  are no ratios, bignums or boxed numeric classes."
+  [x]
+  (or (integer? x) (float? x)))
+
+(defn true?
+  "Returns true when `x` is the value true."
+  [x]
+  (identical? x true))
+
+(defn false?
+  "Returns true when `x` is the value false."
+  [x]
+  (identical? x false))
 
 (defn every?
   "Returns true when `pred` is truthy for every item in `coll`.
@@ -322,10 +407,12 @@
 ;; primitives (runtime fragments 95, 60, 97 and 98). Primitives resolve before vars
 ;; in call position; the declaration only informs linters.
 (declare __cljn-str-sub __cljn-str-index-of __cljn-gensym-next __cljn-type-key
+         __cljn-class-code __cljn-class-isa?
          __cljn-ref-new __cljn-ref-get __cljn-ref-put __cljn-ref-kind
          __cljn-sb-new __cljn-sb-append __cljn-sb-length __cljn-sb-capacity __cljn-sb?
-         __cljn-host-object __cljn-host-object-class __cljn-host-object-slot
-         __cljn-host-object-set! __cljn-str-lower getenv process-environment process-cwd)
+         __cljn-host-object-class __cljn-host-object-slot
+         __cljn-host-object-set! __cljn-str-lower getenv process-environment process-cwd
+         bytes->vec bytes->string bytes-of-vec)
 
 ;; Mutable references (issue #280): atoms (kind 0), volatiles (1) and delays,
 ;; pending (2, holding their thunk) or realized (3), over one runtime Ref type.
@@ -526,8 +613,9 @@
   (keyword? (__cljn-type-key x)))
 
 (defn- builtin-type
-  "Returns the JVM class name symbol for the built-in dispatch key `k`, or
-  `java.lang.Object` for a type without one."
+  "Returns the JVM class name symbol for the built-in class code `k` of
+  `__cljn-class-code`, or `java.lang.Object` for a type without one. Codes 1014
+  to 1018 match CLASS_CODE_* in runtime/105_class_hierarchy.c (#417, #413)."
   [k]
   (case k
     1000 'java.lang.Long
@@ -536,26 +624,33 @@
     1003 'clojure.lang.IFn
     1004 'clojure.lang.Keyword
     1005 'clojure.lang.PersistentVector
-    1006 'clojure.lang.IPersistentMap
-    1007 'clojure.lang.IPersistentSet
+    1006 'clojure.lang.PersistentArrayMap
+    1007 'clojure.lang.PersistentHashSet
     1011 'java.lang.Boolean
     1012 'clojure.lang.Symbol
     1013 'java.lang.StringBuilder
+    1014 'clojure.lang.PersistentHashMap
+    1015 'clojure.lang.PersistentTreeMap
+    1016 'clojure.lang.PersistentTreeSet
+    1017 'java.io.ByteArrayInputStream
+    1018 'java.io.ByteArrayOutputStream
     'java.lang.Object))
 
 (defn type
   "Returns the type of `x`: for a record, the value its record name evaluates to, so
   `(= (type r) Name)` holds; nil for nil; otherwise a symbol naming the JVM class.
 
-  Native values carry no metadata, so `:type` metadata is never consulted, and
-  types are not classes: a record's type prints as `:Name` rather than
-  `ns.Name`, lists and seqs report `clojure.lang.ISeq`, functions
-  `clojure.lang.IFn`, maps `clojure.lang.IPersistentMap` and sets
-  `clojure.lang.IPersistentSet` instead of their concrete classes. Instances of
-  registered host classes such as the Throwable family return their class name
-  symbol (#325)."
+  Maps and sets name their concrete JVM classes (#417): `PersistentArrayMap` up
+  to 8 entries and `PersistentHashMap` above, as the native representation
+  promotes at the same size, `PersistentTreeMap`, `PersistentHashSet` and
+  `PersistentTreeSet`. Native values carry no metadata, so `:type` metadata is
+  never consulted, and types are not classes: a record's type prints as `:Name`
+  rather than `ns.Name`, lists and seqs report `clojure.lang.ISeq`, functions
+  `clojure.lang.IFn` and subvectors and map entries
+  `clojure.lang.PersistentVector`. Instances of registered host classes such as
+  the Throwable family return their class name symbol (#325)."
   [x]
-  (let [k (__cljn-type-key x)]
+  (let [k (__cljn-class-code x)]
     (cond
       (keyword? k) k
       (symbol? k) k
@@ -567,9 +662,9 @@
   "Returns the class of `x` as a fully qualified class name symbol, nil for nil
   (#358). A class name written as a value, such as `String`, evaluates to the same
   symbol, so `(= String (class \"s\"))` holds. Native values have no classes: the
-  result is the name `type` reports, so maps give `clojure.lang.IPersistentMap`,
-  seqs `clojure.lang.ISeq`, functions `clojure.lang.IFn`, and a record its name
-  keyword rather than its JVM class."
+  result is the name `type` reports, so maps give `clojure.lang.PersistentArrayMap`
+  or another concrete map class, seqs `clojure.lang.ISeq`, functions
+  `clojure.lang.IFn`, and a record its name keyword rather than its JVM class."
   [x]
   (type x))
 
@@ -579,13 +674,15 @@
 
 (defn instance?
   "Returns true when `x` is an instance of `c`, for a class only known at run time
-  (a local or an expression), as `(type x)` names it: a record's name, which
-  evaluates to the record's type, or a class name symbol. Only the exact type
-  matches, not its supertypes. A class written literally, as in
-  `(instance? String x)`, is resolved by the compiler instead and includes
-  subclasses and the `clojure.lang` interfaces of native values."
+  (a local or an expression) or a class of the native value hierarchy (#417):
+  `c` is `(type x)` (a record's name evaluates to its type) or, for a class name
+  symbol, one of its JVM superclasses or interfaces, so
+  `(instance? java.util.Map {})` holds. Registered host classes match only
+  exactly or as `java.lang.Object` here. A class written literally with a predicate, as in
+  `(instance? String x)`, is resolved by the compiler instead."
   [c x]
-  (= c (type x)))
+  (let [t (type x)]
+    (or (= c t) (__cljn-class-isa? t c))))
 
 (defn __cljn-instance-map?
   "Returns true when `x` is a `clojure.lang.IPersistentMap` on the JVM: a map or
@@ -719,6 +816,31 @@
     :else (= (subs s offset (+ offset length))
              (subs other other-offset (+ other-offset length)))))
 
+(defn __cljn-host-startsWith-2
+  "`(.startsWith s prefix offset)`: whether string `s` has string `prefix` at
+  UTF-16 unit `offset`; an offset out of range is false and an empty `prefix` at
+  a valid offset is true, as on the JVM. A non-string `s` or `prefix`, or a
+  non-integer `offset`, throws `:unsupported-host-call` where the JVM throws
+  NullPointerException or ClassCastException."
+  [s prefix offset]
+  (if (and (string? s) (string? prefix) (int? offset))
+    (__cljn-host-regionMatches-4 s offset prefix 0 (count prefix))
+    (host-unsupported "startsWith" s)))
+
+(defn __cljn-host-startsWith-1
+  "`(.startsWith s prefix)`: whether string `s` begins with string `prefix`; see
+  `__cljn-host-startsWith-2`."
+  [s prefix]
+  (__cljn-host-startsWith-2 s prefix 0))
+
+(defn __cljn-host-endsWith-1
+  "`(.endsWith s suffix)`: whether string `s` ends with string `suffix`, comparing
+  UTF-16 units; see `__cljn-host-startsWith-2` for the failure behavior."
+  [s suffix]
+  (if (and (string? s) (string? suffix))
+    (__cljn-host-startsWith-2 s suffix (- (count s) (count suffix)))
+    (host-unsupported "endsWith" s)))
+
 (def ^:private compiler-char-map
   {\- "_", \: "_COLON_", \+ "_PLUS_", \> "_GT_", \< "_LT_", \= "_EQ_",
    \~ "_TILDE_", \! "_BANG_", \@ "_CIRCA_", \# "_SHARP_", \' "_SINGLEQUOTE_",
@@ -777,11 +899,17 @@
     (__cljn-sb-append sb (if (nil? x) "null" (str x)))
     (host-unsupported "append" sb)))
 
+(declare byte-buffer?)
+
 (defn __cljn-host-capacity-0
-  "`(.capacity sb)`: the logical capacity of StringBuilder `sb` under the JVM
-  growth rule. Other receivers throw `:unsupported-host-call`."
-  [sb]
-  (if (__cljn-sb? sb) (__cljn-sb-capacity sb) (host-unsupported "capacity" sb)))
+  "`(.capacity x)`: the logical capacity of StringBuilder `x` under the JVM
+  growth rule, or the size of java.nio.ByteBuffer `x` (#422). Other receivers
+  throw `:unsupported-host-call`."
+  [x]
+  (cond
+    (__cljn-sb? x) (__cljn-sb-capacity x)
+    (byte-buffer? x) (count (__cljn-host-object-slot x 0))
+    :else (host-unsupported "capacity" x)))
 
 ;; -- Throwable family and StackTraceElement (ADR-0021 slice 3, #325) -------
 ;; Instances are native host objects: a class name symbol and slots read with
@@ -792,14 +920,16 @@
 
 (defn- throwable-class?
   "Whether class name symbol `c` names a registered Throwable class. Keep in sync
-  with the Throwable family of clojure-analyzer/src/host_classes.rs."
+  with the Throwable family of clojure-analyzer/src/host_classes.rs and
+  host_classes/java_io.rs."
   [c]
   (contains? '#{java.lang.Throwable java.lang.Exception java.lang.RuntimeException
                 java.lang.IllegalArgumentException java.lang.IllegalStateException
                 java.lang.ArithmeticException clojure.lang.ExceptionInfo
                 java.lang.NumberFormatException java.lang.ReflectiveOperationException
                 java.lang.ClassNotFoundException java.util.regex.PatternSyntaxException
-                java.lang.IndexOutOfBoundsException}
+                java.lang.IndexOutOfBoundsException java.io.IOException
+                java.io.EOFException}
              c))
 
 (defn- throwable?
@@ -994,6 +1124,225 @@
   throws NumberFormatException."
   [s]
   (parse-decimal "parseLong" s -4611686018427387904 4611686018427387903))
+
+;; java.net.URLEncoder/URLDecoder with UTF-8 (#327), as io.pedestal.http.route
+;; encodes and decodes query parts. Both follow the JDK algorithms over the
+;; string's UTF-16 units; the decoder replaces malformed UTF-8 as
+;; `new String(bytes, UTF_8)` does. Byte and code-unit bounds are decimal, as
+;; the native reader has no hex literals: 128..191 are continuation bytes,
+;; 55296..57343 the surrogates (55296..56319 high, 56320..57343 low).
+
+(defn- url-between?
+  "Whether integer `x` lies in [`low`, `high`]; native `<=` takes two arguments."
+  [low x high]
+  (and (<= low x) (<= x high)))
+
+(defn- url-utf-8!
+  "Throws `:unsupported-host-call` for `member` unless `charset` names UTF-8
+  (`UTF-8` or `UTF8`, any case); the JVM supports every installed charset."
+  [member charset]
+  (when-not (and (string? charset)
+                 (contains? #{"utf-8" "utf8"} (__cljn-str-lower charset)))
+    (host-unsupported member charset)))
+
+(def ^:private url-hex-digits
+  [\0 \1 \2 \3 \4 \5 \6 \7 \8 \9 \A \B \C \D \E \F])
+
+(defn- url-unreserved?
+  "Whether char `c` is left unencoded by URLEncoder: ASCII letters, digits and
+  `.-*_`."
+  [c]
+  (let [u (int c)]
+    (or (url-between? 97 u 122)
+        (url-between? 65 u 90)
+        (url-between? 48 u 57)
+        (contains? #{\. \- \* \_} c))))
+
+(defn- url-append-escaped!
+  "Appends each byte (0..255) of `bs` to StringBuilder `sb` as `%XX`."
+  [sb bs]
+  (doseq [b bs]
+    (let [high (quot b 16)]
+      (.append sb \%)
+      (.append sb (nth url-hex-digits high))
+      (.append sb (nth url-hex-digits (- b (* 16 high)))))))
+
+(defn- url-encode-step!
+  "Appends the encoding of the UTF-16 unit at index `i` of `units` (a surrogate
+  pair counts as one character) to `sb` and returns the next index. A lone
+  surrogate encodes as `%3F`, as the JVM's replacement `?`."
+  [sb units i]
+  (let [c (nth units i)
+        u (int c)
+        low (get units (inc i))]
+    (cond
+      (url-unreserved? c) (do (.append sb c) (inc i))
+      (= c \space) (do (.append sb \+) (inc i))
+      (and (url-between? 55296 u 56319) low (url-between? 56320 (int low) 57343))
+      (do (url-append-escaped! sb (bytes->vec (bytes (str c low)))) (+ i 2))
+      (url-between? 55296 u 57343) (do (.append sb "%3F") (inc i))
+      :else (do (url-append-escaped! sb (bytes->vec (bytes (str c)))) (inc i)))))
+
+(defn __cljn-host-URLEncoder-encode-2
+  "`(URLEncoder/encode s charset)`: `s` in application/x-www-form-urlencoded form:
+  ASCII letters, digits and `.-*_` unchanged, space as `+`, every other
+  character as `%XX` of its UTF-8 bytes (uppercase hex). Eager, O(n). Only UTF-8
+  is supported; another charset throws `:unsupported-host-call`."
+  [s charset]
+  (url-utf-8! "encode" charset)
+  (let [units (vec s)
+        n (count units)
+        sb (StringBuilder.)]
+    (loop [i 0]
+      (if (< i n)
+        (recur (url-encode-step! sb units i))
+        (.toString sb)))))
+
+(defn- url-decoder-error
+  "An IllegalArgumentException with message `URLDecoder: ` and `detail`."
+  [detail]
+  (host-throwable 'java.lang.IllegalArgumentException (str "URLDecoder: " detail) nil nil))
+
+(defn- url-hex-value
+  "The value of ASCII hex digit char `c`, or nil. Unlike the JVM's
+  Character/digit, non-ASCII digits are not accepted."
+  [c]
+  (let [u (int c)]
+    (cond
+      (url-between? 48 u 57) (- u 48)
+      (url-between? 65 u 70) (- u 55)
+      (url-between? 97 u 102) (- u 87)
+      :else nil)))
+
+(defn- url-escape-byte
+  "The byte of the escape whose two characters start at index `j` of `units`,
+  parsed as `Integer/parseInt` with radix 16 does (a leading `+` or `-` is a
+  sign). Throws URLDecoder's IllegalArgumentException for a non-hex character
+  (with the JVM's NumberFormatException text) or a negative value."
+  [units j]
+  (let [c0 (nth units j)
+        c1 (nth units (inc j))
+        illegal (fn [k] (url-decoder-error
+                         (str "Illegal hex characters in escape (%) pattern - Error at index "
+                              k " in: \"" c0 c1 "\"")))
+        signed (< (int c0) 48)]
+    (when (and signed (not (contains? #{\+ \-} c0))) (throw (illegal 0)))
+    (when-not (or signed (url-hex-value c0)) (throw (illegal 0)))
+    (when-not (url-hex-value c1) (throw (illegal 1)))
+    (let [low (url-hex-value c1)
+          v (cond (= c0 \-) (- low) signed low :else (+ (* 16 (url-hex-value c0)) low))]
+      (when (neg? v)
+        (throw (url-decoder-error "Illegal hex characters in escape (%) pattern - negative value")))
+      v)))
+
+(def ^:private utf8-replacement [239 191 189])
+
+(defn- utf8-continuation?
+  "Whether byte `b` (nil at the end of input) is a UTF-8 continuation byte."
+  [b]
+  (and b (url-between? 128 b 191)))
+
+(defn- utf8-step-2
+  "The [bytes next-index] step for 2-byte lead `b1` at index `i` of `bs`."
+  [bs i b1]
+  (let [b2 (get bs (inc i))]
+    (cond
+      (nil? b2) [utf8-replacement nil]
+      (utf8-continuation? b2) [[b1 b2] (+ i 2)]
+      :else [utf8-replacement (inc i)])))
+
+(defn- utf8-step-3
+  "The [bytes next-index] step for 3-byte lead `b1` at index `i` of `bs`; an
+  overlong form, a bad continuation or a surrogate is replaced as the JDK does."
+  [bs i b1]
+  (let [b2 (get bs (inc i))
+        b3 (get bs (+ i 2))
+        bad2 (or (not (utf8-continuation? b2)) (and (= b1 224) (< b2 160)))]
+    (cond
+      (nil? b3) [utf8-replacement (when (and b2 bad2) (inc i))]
+      (or bad2 (not (utf8-continuation? b3))) [utf8-replacement (+ i (if bad2 1 2))]
+      (and (= b1 237) (>= b2 160)) [utf8-replacement (+ i 3)]
+      :else [[b1 b2 b3] (+ i 3)])))
+
+(defn- utf8-bad-second-of-4?
+  "Whether `b2` cannot follow 4-byte lead `b1` (out of range or not a
+  continuation byte)."
+  [b1 b2]
+  (or (not (utf8-continuation? b2))
+      (and (= b1 240) (< b2 144))
+      (and (= b1 244) (> b2 143))))
+
+(defn- utf8-step-4
+  "The [bytes next-index] step for 4-byte lead `b1` (240..247) at index `i` of
+  `bs`, following the JDK's replacement lengths."
+  [bs i b1]
+  (let [[b2 b3 b4] (map #(get bs (+ i %)) [1 2 3])
+        bad2 (or (> b1 244) (utf8-bad-second-of-4? b1 b2))]
+    (cond
+      (and b4 (or bad2 (not (utf8-continuation? b3)) (not (utf8-continuation? b4))))
+      [utf8-replacement (+ i (cond bad2 1 (utf8-continuation? b3) 3 :else 2))]
+      b4 [[b1 b2 b3 b4] (+ i 4)]
+      (and b2 bad2) [utf8-replacement (inc i)]
+      (and b3 (not (utf8-continuation? b3))) [utf8-replacement (+ i 2)]
+      :else [utf8-replacement nil])))
+
+(defn- utf8-step
+  "Decodes the sequence at index `i` of byte vector `bs` as `new String(bytes,
+  UTF_8)` does: returns [valid-utf8-bytes next-index], with U+FFFD for a
+  malformed sequence and a nil index when decoding stops at a truncated end."
+  [bs i]
+  (let [b1 (nth bs i)]
+    (cond
+      (< b1 128) [[b1] (inc i)]
+      (url-between? 194 b1 223) (utf8-step-2 bs i b1)
+      (url-between? 224 b1 239) (utf8-step-3 bs i b1)
+      (url-between? 240 b1 247) (utf8-step-4 bs i b1)
+      :else [utf8-replacement (inc i)])))
+
+(defn- utf8-decode-replacing
+  "The string of byte vector `bs` (0..255), malformed UTF-8 replaced by U+FFFD."
+  [bs]
+  (loop [i 0
+         out []]
+    (if (and i (< i (count bs)))
+      (let [[piece next-index] (utf8-step bs i)]
+        (recur next-index (into out piece)))
+      (bytes->string (bytes-of-vec out)))))
+
+(defn- url-decode-run!
+  "Decodes the run of `%XX` escapes starting at index `i` of `units`, appends its
+  UTF-8 text to `sb` and returns the index after it. Throws IllegalArgumentException
+  for an escape with fewer than two characters left."
+  [sb units i]
+  (let [n (count units)]
+    (loop [i i
+           bs []]
+      (cond
+        (and (< (+ i 2) n) (= \% (nth units i)))
+        (recur (+ i 3) (conj bs (url-escape-byte units (inc i))))
+        (and (< i n) (= \% (nth units i)))
+        (throw (url-decoder-error "Incomplete trailing escape (%) pattern"))
+        :else (do (.append sb (utf8-decode-replacing bs)) i)))))
+
+(defn __cljn-host-URLDecoder-decode-2
+  "`(URLDecoder/decode s charset)`: `s` decoded from application/x-www-form-urlencoded
+  form: `+` as space and each run of `%XX` escapes as UTF-8, malformed bytes
+  replaced by U+FFFD. An illegal or incomplete escape throws IllegalArgumentException
+  with the JVM's message. Eager, O(n). Only UTF-8 is supported; another charset
+  throws `:unsupported-host-call`."
+  [s charset]
+  (url-utf-8! "decode" charset)
+  (let [units (vec s)
+        n (count units)
+        sb (StringBuilder.)]
+    (loop [i 0]
+      (if (< i n)
+        (let [c (nth units i)]
+          (cond
+            (= c \+) (do (.append sb \space) (recur (inc i)))
+            (= c \%) (recur (url-decode-run! sb units i))
+            :else (do (.append sb c) (recur (inc i)))))
+        (.toString sb)))))
 
 (defn __cljn-host-Boolean-valueOf-1
   "`(Boolean/valueOf x)`: a boolean `x` itself; for a string, true exactly when it
@@ -1648,18 +1997,282 @@
     (get r k)
     (host-unsupported (name k) r)))
 
+;; Native stream primitives behind the java.io views (#413).
+(declare bget byte-input? byte-input-stream byte-output? byte-output-stream close
+         writable-channel? channel-write! readable-channel?
+         closeable? flush-writer output-bytes read-bytes reader? string-reader
+         write-bytes!)
+
+(defn- output-stream-write!
+  "Writes `x` to native byte output stream `out` (#413): byte array `x` as is, an
+  integer as the byte `(mod x 256)` as java.io.OutputStream.write(int) does, and
+  a string or character as its UTF-8 bytes, for the OutputStreamWriter view.
+  Returns nil; other arguments throw `:unsupported-host-call`."
+  [out x]
+  (cond
+    (bytes? x) (write-bytes! out x)
+    (integer? x) (write-bytes! out (bytes-of-vec [(mod x 256)]))
+    (string? x) (write-to out x)
+    (char? x) (write-to out (str x))
+    :else (host-unsupported "write" x)))
+
 (defn __cljn-host-write-1
   "`(.write writer x)` on a java.io.Writer: writes string `x`, or the character
-  `x` given as a character or an integer code; returns nil. Another receiver or
-  argument throws `ex-info` with `{:kind :unsupported-host-call}`, where the JVM
-  throws IllegalArgumentException."
+  `x` given as a character or an integer code; returns nil. On a
+  ByteArrayOutputStream, or an OutputStreamWriter over one, see
+  `output-stream-write!` (#413): an integer is a byte there, even through the
+  writer view. On a WritableByteChannel, see `channel-write!` (#422). Another receiver or argument throws `ex-info` with `{:kind
+  :unsupported-host-call}`, where the JVM throws IllegalArgumentException."
   [w x]
   (cond
+    (byte-output? w) (output-stream-write! w x)
+    (writable-channel? w) (channel-write! w x)
     (not (writer? w)) (host-unsupported "write" w)
     (string? x) (write-to w x)
     (char? x) (write-to w (str x))
     (integer? x) (write-to w (str (char x)))
     :else (host-unsupported "write" x)))
+
+;; java.io stream views (#413) over the native byte streams; the registry is
+;; clojure-analyzer/src/host_classes/java_io.rs. A PushbackInputStream is a host
+;; object with slots [underlying-stream pushed-back-bytes].
+
+(defn- pushback-input?
+  "Whether `x` is a java.io.PushbackInputStream host object."
+  [x]
+  (= 'java.io.PushbackInputStream (__cljn-host-object-class x)))
+
+(defn- input-stream?
+  "Whether `x` is a java.io.InputStream view: a native byte input stream or a
+  PushbackInputStream."
+  [x]
+  (or (byte-input? x) (pushback-input? x)))
+
+(defn- read-byte!
+  "The next byte (0..255) of input stream `in`, or -1 at its end; pushed-back
+  bytes come first."
+  [in]
+  (if (pushback-input? in)
+    (let [pushed (__cljn-host-object-slot in 1)]
+      (if (seq pushed)
+        (do (__cljn-host-object-set! in 1 (rest pushed)) (first pushed))
+        (read-byte! (__cljn-host-object-slot in 0))))
+    (let [b (read-bytes in 1)]
+      (if (zero? (count b)) -1 (bget b 0)))))
+
+(defn- remaining-bytes!
+  "A vector of the bytes (0..255) left in input stream `in`, consuming them."
+  [in]
+  (if (pushback-input? in)
+    (let [pushed (__cljn-host-object-slot in 1)]
+      (__cljn-host-object-set! in 1 nil)
+      (into (vec pushed) (remaining-bytes! (__cljn-host-object-slot in 0))))
+    (bytes->vec (read-bytes in 2147483647))))
+
+(defn __cljn-host-new-ByteArrayInputStream-1
+  "`(ByteArrayInputStream. b)`: a native byte input stream over byte array `b`.
+  Another argument throws `:unsupported-host-call`."
+  [b]
+  (if (bytes? b) (byte-input-stream b) (host-unsupported "ByteArrayInputStream." b)))
+
+(defn __cljn-host-new-ByteArrayOutputStream-0
+  "`(ByteArrayOutputStream.)`: a new native byte output stream."
+  []
+  (byte-output-stream))
+
+(defn __cljn-host-new-ByteArrayOutputStream-1
+  "`(ByteArrayOutputStream. size)`: a new native byte output stream; `size` is
+  only validated. A negative size throws IllegalArgumentException, as on the
+  JVM, and a non-integer `:unsupported-host-call`."
+  [size]
+  (cond
+    (not (int? size)) (host-unsupported "ByteArrayOutputStream." size)
+    (neg? size) (throw (host-throwable 'java.lang.IllegalArgumentException
+                                       (str "Negative initial size: " size) nil nil))
+    :else (byte-output-stream)))
+
+(defn __cljn-host-toByteArray-0
+  "`(.toByteArray out)`: the bytes written so far to byte output stream `out`."
+  [out]
+  (if (byte-output? out) (output-bytes out) (host-unsupported "toByteArray" out)))
+
+(defn __cljn-host-new-PushbackInputStream-1
+  "`(PushbackInputStream. in)`: a stream reading input stream `in` that can push
+  one byte back."
+  [in]
+  (if (input-stream? in)
+    (__cljn-host-object 'java.io.PushbackInputStream [in nil])
+    (host-unsupported "PushbackInputStream." in)))
+
+(defn __cljn-host-read-0
+  "`(.read in)`: the next byte (0..255) of input stream `in`, or -1 at its end.
+  Other receivers throw `:unsupported-host-call`."
+  [in]
+  (if (input-stream? in) (read-byte! in) (host-unsupported "read" in)))
+
+(defn __cljn-host-unread-1
+  "`(.unread in b)`: pushes byte `(mod b 256)` back into PushbackInputStream `in`.
+  Its buffer holds one byte, as by default on the JVM: a second unread before a
+  read throws java.io.IOException `Push back buffer is full`."
+  [in b]
+  (cond
+    (not (and (pushback-input? in) (int? b))) (host-unsupported "unread" in)
+    (seq (__cljn-host-object-slot in 1))
+    (throw (host-throwable 'java.io.IOException "Push back buffer is full" nil nil))
+    :else (__cljn-host-object-set! in 1 (list (mod b 256)))))
+
+(defn __cljn-host-close-0
+  "`(.close x)`: closes a native stream or writer, or the stream under a
+  PushbackInputStream or a channel (#422); returns nil. Other receivers throw
+  `:unsupported-host-call`."
+  [x]
+  (cond
+    (pushback-input? x) (__cljn-host-close-0 (__cljn-host-object-slot x 0))
+    (or (writable-channel? x) (readable-channel? x))
+    (__cljn-host-close-0 (__cljn-host-object-slot x 0))
+    (closeable? x) (close x)
+    :else (host-unsupported "close" x)))
+
+(defn __cljn-host-flush-0
+  "`(.flush w)`: flushes writer or output stream `w`; returns nil."
+  [w]
+  (if (writer? w) (flush-writer w) (host-unsupported "flush" w)))
+
+(defn __cljn-host-new-InputStreamReader-2
+  "`(InputStreamReader. in charset)`: a reader over the rest of input stream `in`
+  decoded as UTF-8, malformed input replaced by U+FFFD as on the JVM. The bytes
+  are read eagerly into a native string reader. Charsets other than UTF-8
+  throw `:unsupported-host-call`."
+  [in charset]
+  (url-utf-8! "InputStreamReader." charset)
+  (if (input-stream? in)
+    (string-reader (utf8-decode-replacing (remaining-bytes! in)))
+    (host-unsupported "InputStreamReader." in)))
+
+(defn __cljn-host-new-InputStreamReader-1
+  "`(InputStreamReader. in)`: see `__cljn-host-new-InputStreamReader-2`; the
+  default charset is UTF-8, as on JDK 18 and later."
+  [in]
+  (__cljn-host-new-InputStreamReader-2 in "UTF-8"))
+
+(defn __cljn-host-new-PushbackReader-1
+  "`(PushbackReader. r)`: native reader `r` itself, which already supports
+  pushing one character back."
+  [r]
+  (if (reader? r) r (host-unsupported "PushbackReader." r)))
+
+(defn __cljn-host-new-OutputStreamWriter-2
+  "`(OutputStreamWriter. out charset)`: byte output stream `out` itself, whose
+  text writes (`*out*` bindings, `.write`) append UTF-8, so the writer has no
+  buffer of its own. Charsets other than UTF-8 throw `:unsupported-host-call`."
+  [out charset]
+  (url-utf-8! "OutputStreamWriter." charset)
+  (if (byte-output? out) out (host-unsupported "OutputStreamWriter." out)))
+
+(defn __cljn-host-new-OutputStreamWriter-1
+  "`(OutputStreamWriter. out)`: see `__cljn-host-new-OutputStreamWriter-2`, in
+  UTF-8."
+  [out]
+  (__cljn-host-new-OutputStreamWriter-2 out "UTF-8"))
+
+;; java.nio buffers and channels (#422); the registry is
+;; clojure-analyzer/src/host_classes/java_nio.rs. A ByteBuffer is a
+;; java.nio.HeapByteBuffer host object with slots [bytes position limit]; a
+;; channel is a host object whose slot 0 is its native stream.
+
+(defn- byte-buffer?
+  "Whether `x` is a java.nio.ByteBuffer host object."
+  [x]
+  (= 'java.nio.HeapByteBuffer (__cljn-host-object-class x)))
+
+(defn- writable-channel?
+  "Whether `x` is a channel from `Channels/newChannel` over an output stream."
+  [x]
+  (= 'java.nio.channels.Channels$WritableByteChannelImpl (__cljn-host-object-class x)))
+
+(defn- readable-channel?
+  "Whether `x` is a channel from `Channels/newChannel` over an input stream."
+  [x]
+  (= 'java.nio.channels.Channels$ReadableByteChannelImpl (__cljn-host-object-class x)))
+
+(defn- byte-buffer-of
+  "A ByteBuffer over byte array `b`, positioned at 0 with its whole size as limit."
+  [b]
+  (__cljn-host-object 'java.nio.HeapByteBuffer [b 0 (count b)]))
+
+(defn- buffer-member
+  "Slot `i` of ByteBuffer `bb` for member `member`; other receivers throw
+  `:unsupported-host-call`."
+  [bb i member]
+  (if (byte-buffer? bb) (__cljn-host-object-slot bb i) (host-unsupported member bb)))
+
+(defn __cljn-host-ByteBuffer-wrap-1
+  "`(ByteBuffer/wrap b)`: a buffer over byte array `b` (shared, as on the JVM,
+  though native byte arrays are immutable)."
+  [b]
+  (if (bytes? b) (byte-buffer-of b) (host-unsupported "wrap" b)))
+
+(defn __cljn-host-ByteBuffer-allocate-1
+  "`(ByteBuffer/allocate n)`: a buffer of `n` zero bytes. A negative `n` throws
+  IllegalArgumentException with the JVM message."
+  [n]
+  (cond
+    (not (int? n)) (host-unsupported "allocate" n)
+    (neg? n) (throw (host-throwable 'java.lang.IllegalArgumentException
+                                    (str "capacity < 0: (" n " < 0)") nil nil))
+    :else (byte-buffer-of (bytes-of-vec (vec (repeat n 0))))))
+
+(defn __cljn-host-position-0
+  "`(.position bb)`: the index of the next byte ByteBuffer `bb` gives."
+  [bb]
+  (buffer-member bb 1 "position"))
+
+(defn __cljn-host-limit-0
+  "`(.limit bb)`: the index after the last byte ByteBuffer `bb` gives."
+  [bb]
+  (buffer-member bb 2 "limit"))
+
+(defn __cljn-host-remaining-0
+  "`(.remaining bb)`: the bytes left between position and limit of `bb`."
+  [bb]
+  (- (buffer-member bb 2 "remaining") (buffer-member bb 1 "remaining")))
+
+(defn __cljn-host-hasRemaining-0
+  "`(.hasRemaining bb)`: whether ByteBuffer `bb` has bytes left."
+  [bb]
+  (pos? (__cljn-host-remaining-0 bb)))
+
+(defn- channel-write!
+  "`(.write channel bb)` on a WritableByteChannel: writes the remaining bytes of
+  ByteBuffer `bb` to the channel's stream, moves `bb`'s position to its limit
+  and returns the number of bytes written."
+  [channel bb]
+  (let [start (buffer-member bb 1 "write")
+        end (__cljn-host-object-slot bb 2)
+        written (subvec (bytes->vec (__cljn-host-object-slot bb 0)) start end)]
+    (write-bytes! (__cljn-host-object-slot channel 0) (bytes-of-vec written))
+    (__cljn-host-object-set! bb 1 end)
+    (count written)))
+
+(defn __cljn-host-Channels-newChannel-1
+  "`(Channels/newChannel stream)`: a writable channel over native byte output
+  stream `stream`, or a readable channel over input stream `stream`."
+  [stream]
+  (cond
+    (byte-output? stream)
+    (__cljn-host-object 'java.nio.channels.Channels$WritableByteChannelImpl [stream])
+    (input-stream? stream)
+    (__cljn-host-object 'java.nio.channels.Channels$ReadableByteChannelImpl [stream])
+    :else (host-unsupported "newChannel" stream)))
+
+(defn __cljn-host-Channels-newInputStream-1
+  "`(Channels/newInputStream channel)`: the input stream under a readable
+  channel from `Channels/newChannel`, read from its current position; the JVM
+  returns a new stream over the channel."
+  [channel]
+  (if (readable-channel? channel)
+    (__cljn-host-object-slot channel 0)
+    (host-unsupported "newInputStream" channel)))
 
 (defn boolean
   "Returns true when `x` is truthy and false for nil and false."
@@ -1878,6 +2491,19 @@
   Missing levels are created as maps, as `assoc-in` does."
   [m ks f & args]
   (assoc-in m ks (apply f (get-in m ks) args)))
+
+(defn merge-with
+  "Returns the maps merged left to right, combining the values of a key present
+  in several maps with `(f earlier later)`; nil when every map is nil or there
+  are none. Eager; a nil map is skipped."
+  [f & maps]
+  (when (some some? maps)
+    (reduce (fn [acc m]
+              (reduce (fn [merged [k v]]
+                        (assoc merged k (if (contains? merged k) (f (get merged k) v) v)))
+                      (or acc {})
+                      m))
+            maps)))
 
 (defn merge
   "Returns a map with the entries of each map in `maps`, later keys winning.

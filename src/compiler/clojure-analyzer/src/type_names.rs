@@ -31,9 +31,10 @@ const NATIVE_PACKAGES: [&str; 2] = ["clojure.lang.", "java.lang."];
 /// `clojure.lang`/`java.lang`.
 ///
 /// ABI: the codes match `cljn_type_key` in `runtime/60_records_and_dispatch.c`.
-/// `clojure.lang` interfaces map onto the one native type that implements them:
-/// `IPersistentMap` is every native map but not records, which keep their own
-/// keyword key, and `IPersistentList`/`ISeq` share the key of lists and seqs.
+/// `clojure.lang` interfaces and abstract classes map onto the one native type
+/// that implements them: `IPersistentMap`/`APersistentMap` are every native map
+/// but not records, which keep their own keyword key (#416), and
+/// `IPersistentList`/`ISeq` share the key of lists and seqs.
 pub(crate) fn dispatch_code(typename: &str) -> Option<i64> {
     let short = NATIVE_PACKAGES
         .iter()
@@ -45,9 +46,10 @@ pub(crate) fn dispatch_code(typename: &str) -> Option<i64> {
         "List" | "PersistentList" | "IPersistentList" | "ISeq" | "Cons" | "Seq" => 1002,
         "Fn" | "IFn" | "Function" => 1003,
         "Keyword" => 1004,
-        "Vector" | "PersistentVector" | "IPersistentVector" => 1005,
-        "Map" | "PersistentArrayMap" | "PersistentHashMap" | "IPersistentMap" => 1006,
-        "Set" | "PersistentHashSet" | "IPersistentSet" => 1007,
+        "Vector" | "PersistentVector" | "APersistentVector" | "IPersistentVector" => 1005,
+        "Map" | "PersistentArrayMap" | "PersistentHashMap" | "APersistentMap"
+        | "IPersistentMap" => 1006,
+        "Set" | "PersistentHashSet" | "APersistentSet" | "IPersistentSet" => 1007,
         "Nil" | "nil" => 1010,
         "Boolean" | "Bool" => 1011,
         "Symbol" => 1012,
@@ -131,17 +133,97 @@ fn type_predicate(full: &str) -> Option<&'static str> {
     Some(predicate)
 }
 
+/// Class names of the JVM hierarchy that native values report through `type`
+/// (#417): the concrete map, set and vector classes, the `java.lang` value classes
+/// and every superclass and interface above them. Each is a class value, the
+/// fully qualified name symbol, usable as a multimethod dispatch value or a
+/// run-time `instance?` class.
+///
+/// ABI: the same names as the parent table `class_parents` in
+/// `runtime/105_class_hierarchy.c` (which omits parentless classes), generated
+/// from Clojure 1.12.5 on JDK 21.
+const HIERARCHY_CLASSES: [&str; 61] = [
+    "clojure.lang.AFn",
+    "clojure.lang.APersistentMap",
+    "clojure.lang.APersistentSet",
+    "clojure.lang.APersistentVector",
+    "clojure.lang.Associative",
+    "clojure.lang.Counted",
+    "clojure.lang.IDrop",
+    "clojure.lang.IEditableCollection",
+    "clojure.lang.IFn",
+    "clojure.lang.IHashEq",
+    "clojure.lang.IKVReduce",
+    "clojure.lang.ILookup",
+    "clojure.lang.IMapIterable",
+    "clojure.lang.IMeta",
+    "clojure.lang.Indexed",
+    "clojure.lang.IObj",
+    "clojure.lang.IPersistentCollection",
+    "clojure.lang.IPersistentMap",
+    "clojure.lang.IPersistentSet",
+    "clojure.lang.IPersistentStack",
+    "clojure.lang.IPersistentVector",
+    "clojure.lang.IReduce",
+    "clojure.lang.IReduceInit",
+    "clojure.lang.ISeq",
+    "clojure.lang.Keyword",
+    "clojure.lang.MapEquivalence",
+    "clojure.lang.Named",
+    "clojure.lang.PersistentArrayMap",
+    "clojure.lang.PersistentHashMap",
+    "clojure.lang.PersistentHashSet",
+    "clojure.lang.PersistentTreeMap",
+    "clojure.lang.PersistentTreeSet",
+    "clojure.lang.PersistentVector",
+    "clojure.lang.Reversible",
+    "clojure.lang.Seqable",
+    "clojure.lang.Sequential",
+    "clojure.lang.Sorted",
+    "clojure.lang.Symbol",
+    "java.io.Serializable",
+    "java.lang.AbstractStringBuilder",
+    "java.lang.Appendable",
+    "java.lang.Boolean",
+    "java.lang.CharSequence",
+    "java.lang.Comparable",
+    "java.lang.constant.Constable",
+    "java.lang.constant.ConstantDesc",
+    "java.lang.Double",
+    "java.lang.Iterable",
+    "java.lang.Long",
+    "java.lang.Number",
+    "java.lang.Object",
+    "java.lang.Runnable",
+    "java.lang.String",
+    "java.lang.StringBuilder",
+    "java.util.Collection",
+    "java.util.concurrent.Callable",
+    "java.util.List",
+    "java.util.Map",
+    "java.util.RandomAccess",
+    "java.util.SequencedCollection",
+    "java.util.Set",
+];
+
+/// `full` qualified as a `java.lang` class when written by its short name.
+fn qualified_class(full: &str) -> String {
+    if full.contains('.') {
+        full.to_string()
+    } else {
+        format!("java.lang.{full}")
+    }
+}
+
 /// The class name symbol that class name `name` (with `full` its `:import`
 /// resolution) evaluates to as a value (#358): the fully qualified name of a
-/// built-in `java.lang`/`clojure.lang` type or a registered host class, the
-/// value `class` returns for its instances. `None` for other names.
+/// built-in `java.lang`/`clojure.lang` type, of a class in the hierarchy of
+/// native values (#417) or of a registered host class, the value `class` returns
+/// for its instances. `None` for other names.
 pub(crate) fn class_value(name: &str, full: &str, resolve: ClassResolver<'_>) -> Option<String> {
-    if type_predicate(full).is_some() {
-        return Some(if full.contains('.') {
-            full.to_string()
-        } else {
-            format!("java.lang.{full}")
-        });
+    let qualified = qualified_class(full);
+    if type_predicate(full).is_some() || HIERARCHY_CLASSES.contains(&qualified.as_str()) {
+        return Some(qualified);
     }
     resolve(name).map(|class| class.name.to_string())
 }
@@ -205,8 +287,9 @@ impl Analyzer<'_> {
 
     /// Lowers `(instance? Class x)` when `Class` is a literal class name: a
     /// record, a built-in `java.lang`/`clojure.lang` type or a registered host
-    /// class. Returns `None` when `Class` is an expression or a local, which the
-    /// compiled-core `instance?` compares with `(type x)` at run time.
+    /// class. Returns `None` when `Class` is an expression, a local or another
+    /// class of the native value hierarchy (#417), which the compiled-core
+    /// `instance?` tests against `(type x)` at run time.
     ///
     /// # Errors
     ///
@@ -230,6 +313,11 @@ impl Analyzer<'_> {
         }
         let test = instance_test(name, &full, self.records, &|c| self.host_class(c));
         let Some(test) = test else {
+            // A hierarchy class without a predicate is tested at run time (#417).
+            let qualified = qualified_class(&full);
+            if HIERARCHY_CLASSES.contains(&qualified.as_str()) {
+                return None;
+            }
             return Some(Err(unsupported_class(name, class.span)));
         };
         Some(self.analyze(&test_form(test, x, span), false))

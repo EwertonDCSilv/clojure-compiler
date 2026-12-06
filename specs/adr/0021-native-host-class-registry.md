@@ -119,6 +119,10 @@ type names to dispatch codes (`key_for` in `clojure-analyzer/src/top_level.rs`).
      resolve through the namespace's `:import`, which also applies to `catch`.
    - `java.io`/`java.nio` streams are views over existing `cljn.io` handles
      (`T_WRITER`, `T_READER`, byte buffers); they add no new file ownership rules.
+     *Implementation note (#327):* `URLEncoder/encode` and `URLDecoder/decode`
+     are compiled-core statics over UTF-16 units, UTF-8 only, with the JDK's
+     escape errors and malformed-input replacement. The stream views moved to
+     #413, with the Ring body of roadmap step 6.
 6. **Type names.** `instance?`, `extend-type`, `extend-protocol` and `catch` resolve
    registered class names and the `clojure.lang.*` names in the inventory
    (`Keyword`, `Symbol`, `IPersistentMap`, `ExceptionInfo`, `PersistentQueue`, ...)
@@ -152,6 +156,10 @@ types:
 0. One UTF-16 index unit with WTF-8 strings (#322), before the `String` members.
 1. Registry, interop-form lowering, E0140/E0141 and the generic dispatch skeleton,
    with `String` `length`/`charAt`/`substring`/`indexOf` as the first members (#323).
+   *Implementation note (#419):* `startsWith` (with and without offset) and
+   `endsWith` compare UTF-16 units like `regionMatches`; a non-string argument or
+   a non-integer offset throws `:unsupported-host-call` instead of
+   NullPointerException or ClassCastException.
 2. Mutable `StringBuilder` (`append`, `length`, `toString`, `capacity`) (#324).
 3. `Throwable` hierarchy, class-based `catch`, `getMessage`/`getCause`/
    `getStackTrace`/`StackTraceElement` (#325).
@@ -169,8 +177,21 @@ types:
    entries; `clojure-analyzer/src/type_names.rs` maps each one onto the native
    predicate or dispatch key of the values implementing it, and only the
    Throwable family and other registered classes go through the registry.
+   *Implementation note (#417):* `type` names the concrete map and set classes
+   (`PersistentArrayMap`, `PersistentHashMap`, `PersistentTreeMap`,
+   `PersistentHashSet`, `PersistentTreeSet`). The superclasses and interfaces of
+   the classes `type` reports are class values, from a parent table generated
+   from Clojure 1.12.5 on JDK 21 (`runtime/105_class_hierarchy.c`); multimethods
+   and a run-time `instance?` compare class names through it, as `isa?` does.
 6. `java.io`/`java.nio` stream views over `cljn.io`; then URL encoding and, after
    a native regex engine, `Pattern` (#327).
+   *Implementation note (#413):* the `java.io` byte-stream views are registered in
+   `clojure-analyzer/src/host_classes/java_io.rs` and specified in IO_SPEC. They
+   are the native handles themselves, apart from the PushbackInputStream host
+   object. `InputStreamReader` decodes eagerly, and only UTF-8 is supported.
+   *Implementation note (#422):* `java.nio.ByteBuffer` and `Channels` over those
+   streams are registered in `host_classes/java_nio.rs`. Buffers are heap-only
+   host objects, without byte order or marks.
 
 On acceptance, slice 1 also rewrites the superseded specification rows.
 

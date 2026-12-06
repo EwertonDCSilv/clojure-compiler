@@ -219,3 +219,140 @@ fn record_fields_writers_and_print_methods_have_native_error_contracts() {
         "1 :unsupported-host-call :unsupported-host-call\nAbc\n:bad :unsupported-host-call\n[#Box{:name 2}]\n"
     );
 }
+
+#[test]
+fn url_codecs_support_only_utf_8() {
+    let source = "(ns app.main (:import (java.net URLEncoder URLDecoder)))\n\
+                  (println (URLEncoder/encode \"a b\" \"UTF8\") (URLDecoder/decode \"a+b\" \"Utf-8\"))\n\
+                  (println (try (URLEncoder/encode \"a\" \"ISO-8859-1\") (catch Exception e (ex-data e))))\n\
+                  (println (try (URLDecoder/decode \"a\" nil) (catch Exception e (:member (ex-data e)))))\n";
+    let (ok, stdout, stderr) = run("url-charsets", source);
+    assert!(ok, "{stderr}");
+    assert_eq!(
+        stdout,
+        "a+b a b\n\
+         {:kind :unsupported-host-call, :member encode, :type java.lang.String}\n\
+         decode\n"
+    );
+}
+
+#[test]
+fn an_infinite_repeat_rejects_count_and_printing() {
+    let source = "(let [r (repeat 1)]\n  \
+                  (println (try (count r) (catch Exception e (ex-data e))))\n  \
+                  (println (try (str r) (catch Exception e (:operation (ex-data e)))))\n  \
+                  (println (try (pr-str [r]) (catch Exception e (:operation (ex-data e)))))\n  \
+                  (println (take 2 r) (type r)))\n";
+    let (ok, stdout, stderr) = run("repeat-infinite", source);
+    assert!(ok, "{stderr}");
+    assert_eq!(
+        stdout,
+        "{:kind :infinite-sequence, :operation :count}\n:print\n:print\n(1 1) clojure.lang.Repeat\n"
+    );
+}
+
+#[test]
+fn string_affix_tests_reject_non_string_arguments() {
+    let source = "(defn kind [f] (try (f) (catch Exception e (:kind (ex-data e)))))\n\
+                  (println (kind #(.startsWith \"ab\" nil)) (kind #(.startsWith \"ab\" \"a\" nil))\n  \
+                  (kind #(.endsWith \"ab\" 1)) (kind #(.endsWith [\\a] \"a\")))\n";
+    let (dir, output) = build("affixes", source);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let run = Command::new(dir.join("app")).output().unwrap();
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(run.stdout).unwrap(),
+        ":unsupported-host-call :unsupported-host-call :unsupported-host-call :unsupported-host-call\n"
+    );
+}
+
+#[test]
+fn unrelated_class_methods_make_dispatch_ambiguous() {
+    let source = "(defmulti kind type)\n\
+                  (defmethod kind java.util.Map [_] :map)\n\
+                  (defmethod kind clojure.lang.Counted [_] :counted)\n\
+                  (println (kind [1]) (try (kind {}) (catch Exception e (ex-data e))))\n";
+    let (dir, output) = build("ambiguous", source);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let run = Command::new(dir.join("app")).output().unwrap();
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(run.stdout).unwrap(),
+        ":counted {:kind :ambiguous-dispatch, :dispatch-value clojure.lang.PersistentArrayMap}\n"
+    );
+}
+
+#[test]
+fn java_io_views_reject_other_charsets_and_a_second_unread() {
+    let source = "(ns app (:import (java.io ByteArrayInputStream ByteArrayOutputStream IOException\n\
+                  InputStreamReader OutputStreamWriter PushbackInputStream)))\n\
+                  (defn kind [f] (try (f) (catch IOException e (ex-message e))\n  \
+                  (catch Exception e (:kind (ex-data e)))))\n\
+                  (def in (PushbackInputStream. (ByteArrayInputStream. (.toByteArray (ByteArrayOutputStream.)))))\n\
+                  (println (kind #(InputStreamReader. in \"ISO-8859-1\"))\n  \
+                  (kind #(OutputStreamWriter. (ByteArrayOutputStream.) \"UTF-16\"))\n  \
+                  (kind #(do (.unread in 1) (.unread in 2)))\n  \
+                  (.read in) (.read in) (.close in) (kind #(.toByteArray in)))\n";
+    let (dir, output) = build("io_views", source);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let run = Command::new(dir.join("app")).output().unwrap();
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(run.stdout).unwrap(),
+        ":unsupported-host-call :unsupported-host-call Push back buffer is full 1 -1 nil \
+         :unsupported-host-call\n"
+    );
+}
+
+#[test]
+fn java_nio_channels_need_native_streams_and_buffers() {
+    let source = "(ns app (:import (java.io ByteArrayOutputStream) (java.nio ByteBuffer)\n\
+                  (java.nio.channels Channels)))\n\
+                  (defn kind [f] (try (f) (catch Exception e (:kind (ex-data e)))))\n\
+                  (def out (ByteArrayOutputStream.))\n\
+                  (def channel (Channels/newChannel out))\n\
+                  (println (kind #(Channels/newChannel \"text\")) (kind #(.write channel \"text\"))\n  \
+                  (kind #(Channels/newInputStream channel)) (kind #(.position \"text\"))\n  \
+                  (.write channel (ByteBuffer/allocate 2)) (count (.toByteArray out)))\n";
+    let (dir, output) = build("nio", source);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let run = Command::new(dir.join("app")).output().unwrap();
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(run.stdout).unwrap(),
+        ":unsupported-host-call :unsupported-host-call :unsupported-host-call \
+         :unsupported-host-call 2 2\n"
+    );
+}

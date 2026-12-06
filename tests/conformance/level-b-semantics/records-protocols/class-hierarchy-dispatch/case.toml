@@ -1,0 +1,11 @@
+id = "b.records_protocols.class_hierarchy_dispatch"
+level = "B"
+area = "semantics/records-protocols"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Multimethods dispatching on (type x) with class dispatch values select the most specific superclass or interface, as isa? does on the JVM (#417), in the io.pedestal.http.route.definition.terse shape; type/class name the concrete map and set classes and a run-time instance? accepts superclasses and interfaces."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/417"

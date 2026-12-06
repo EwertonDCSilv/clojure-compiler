@@ -31,6 +31,9 @@ fn dispatch_codes_accept_short_and_native_package_names() {
     assert_eq!(dispatch_code("clojure.lang.Fn"), Some(1003));
     assert_eq!(dispatch_code("IPersistentList"), Some(1002));
     assert_eq!(dispatch_code("nil"), Some(1010));
+    assert_eq!(dispatch_code("APersistentVector"), Some(1005));
+    assert_eq!(dispatch_code("clojure.lang.APersistentMap"), Some(1006));
+    assert_eq!(dispatch_code("APersistentSet"), Some(1007));
     assert_eq!(dispatch_code("java.util.Map"), None);
     assert_eq!(dispatch_code("Var"), None);
 }
@@ -157,6 +160,35 @@ fn class_values_resolve_only_unbound_class_like_names() {
     assert_eq!(
         codes("(def p Pattern)"),
         ["E0101 símbolo não resolvido: Pattern"]
+    );
+}
+
+#[test]
+fn hierarchy_classes_are_values_and_run_time_instance_tests() {
+    let value = |name: &str, full: &str| class_value(name, full, &find_class);
+    assert_eq!(
+        value("APersistentMap", "clojure.lang.APersistentMap").as_deref(),
+        Some("clojure.lang.APersistentMap")
+    );
+    assert_eq!(
+        value("Number", "Number").as_deref(),
+        Some("java.lang.Number")
+    );
+    assert_eq!(
+        value("java.util.Map", "java.util.Map").as_deref(),
+        Some("java.util.Map")
+    );
+    assert_eq!(value("Counted", "Counted"), None);
+    assert_eq!(
+        codes(
+            "(defn instance? [c x] c) (def m clojure.lang.PersistentHashMap) \
+             (instance? java.util.Map {})"
+        ),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        codes("(instance? java.util.Mapp {})"),
+        ["E0140 classe do host não suportada: java.util.Mapp"]
     );
 }
 
