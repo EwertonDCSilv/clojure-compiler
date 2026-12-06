@@ -40,6 +40,7 @@ mod named_fn;
 mod optimizations;
 mod prim_values;
 mod primitives;
+mod protocol_interop;
 mod queries;
 mod quote;
 mod records;

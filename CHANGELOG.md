@@ -198,6 +198,12 @@ tags.
 
 ### Added
 
+- Protocol methods through their interface (#393): `(.method ^ns.Protocol x
+  args)`, whose hint names a program protocol that declares the method, calls
+  that protocol method, as Pedestal's `component->interceptor` does with
+  `.enter`/`.leave`/`.error`; such a hint takes precedence over a host member
+  of the same name, and other hints keep the ADR-0021 registry lowering.
+
 - `fn`, `defn` and `defn-` condition maps (#392): a map followed by more
   body forms runs each `:pre` form as an `assert` before the body and each
   `:post` form as an `assert` with `%` bound to the result, as the JVM `fn`
