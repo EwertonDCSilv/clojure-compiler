@@ -349,6 +349,26 @@ const SLF4J_MDC_ADAPTER: HostClass = HostClass {
     constructor_family: None,
 };
 
+/// A class or interface with no members of its own, below `superclass`.
+const fn marker_class(name: &'static str, superclass: Option<&'static str>) -> HostClass {
+    HostClass {
+        name,
+        constructors: &[],
+        statics: &[],
+        fields: &[],
+        methods: &[],
+        superclass,
+        constructor_family: None,
+    }
+}
+
+/// The `core.async` channel and port interfaces (ADR-0023, #369). Channels are
+/// the only instances, so the interfaces form one chain, channel → `ReadPort` →
+/// `WritePort`, which makes `instance?` true for both, as on the JVM.
+const ASYNC_WRITE_PORT: &str = "clojure.core.async.impl.protocols.WritePort";
+const ASYNC_READ_PORT: &str = "clojure.core.async.impl.protocols.ReadPort";
+const ASYNC_CHANNEL: &str = "clojure.core.async.impl.channels.ManyToManyChannel";
+
 /// Every registered class.
 pub(crate) const REGISTRY: &[HostClass] = &[
     STRING,
@@ -387,6 +407,9 @@ pub(crate) const REGISTRY: &[HostClass] = &[
     VAR,
     SLF4J_LOGGER,
     SLF4J_MDC_ADAPTER,
+    marker_class(ASYNC_WRITE_PORT, None),
+    marker_class(ASYNC_READ_PORT, Some(ASYNC_WRITE_PORT)),
+    marker_class(ASYNC_CHANNEL, Some(ASYNC_READ_PORT)),
     static_class("org.slf4j.LoggerFactory", &[("getLogger", 1)]),
     static_class("org.slf4j.MDC", &[("getMDCAdapter", 0)]),
     static_class("java.lang.Math", &[("floorDiv", 2)]),

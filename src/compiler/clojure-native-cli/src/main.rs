@@ -311,7 +311,11 @@ fn cmd_build(args: &[String]) -> ExitCode {
         eprintln!("{msg}");
         return ExitCode::FAILURE;
     }
+    let exit_span = entry_forms.last().map(|form| form.span);
     forms.extend(entry_forms);
+    if let Some(span) = exit_span {
+        forms.extend(project::exit_forms(&loaded, span));
+    }
     // Stage 1c: expand same-namespace user macros at build time (ADR-0004).
     let forms = match macroexpand::expand_user_macros(forms) {
         Ok(forms) => forms,

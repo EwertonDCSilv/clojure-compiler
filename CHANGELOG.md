@@ -188,6 +188,18 @@ tags.
 
 ### Added
 
+- Native single-threaded `clojure.core.async` subset (#369, ADR-0023):
+  compiler-owned `clojure.core.async` and `clojure.core.async.impl.protocols`
+  namespaces with `chan`, `put!`, `take!`, `close!`, `<!!`, `>!!`, `go` with
+  `<!`/`>!` (rewritten to continuations at build time; unsupported park
+  positions are E0100), `ReadPort`/`WritePort` for `instance?`, a dispatch queue
+  run at `<!!`/`>!!` and at program exit, and a deadlock IllegalStateException
+  instead of a hang. `io.pedestal.interceptor.impl` now builds unchanged.
+
+- Update the pinned Pedestal native audit baseline and roadmap after #369 and
+  register the gaps it exposed: #390 (binding capture in queued work), #391–#393
+  (`io.pedestal.interceptor`) and #394 (`io.pedestal.http.route`).
+
 - `with-bindings` and `with-bindings*` (#380): rebind the Vars of a map built at
   run time, such as the `:bindings` of `io.pedestal.interceptor.chain`, for the
   extent of a body, restoring them on return and on exceptions; every key is

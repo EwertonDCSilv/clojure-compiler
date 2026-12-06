@@ -1,0 +1,16 @@
+:buffered true true
+:taken [1 2]
+:sum 10
+:nested 42
+:once :done nil
+:go-nil nil
+:closed [:x nil]
+:put-closed false
+:put-nil Can't put nil on channel
+:instance true true false
+:log [[:first :a] [:second :b] :closed]
+:sync {:status 200, :body /a} false
+:async true {:status 202, :body /b}
+:chain {:n 2}
+:outside Assert failed: <! used not in (go ...) block
+nil
