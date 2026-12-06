@@ -32,6 +32,7 @@ mod core_names;
 mod destructure;
 mod host_classes;
 mod interop;
+mod loops;
 mod named_fn;
 mod optimizations;
 mod prim_values;

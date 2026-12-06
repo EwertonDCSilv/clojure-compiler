@@ -150,6 +150,13 @@ tags.
 
 ### Added
 
+- `dotimes`, `while`, `long`, `identical?` and `repeat` (#349): `dotimes` and
+  `while` expand to `loop*`/`recur` and return nil; `long` shares the fixnum
+  coercion of `int` (characters and truncated floats); `identical?` is reference
+  identity with equal immediates and keywords identical, through the new runtime
+  entry `cljn_identical`; `(repeat n x)` eagerly returns `n` copies (the infinite
+  1-arity needs lazy sequences).
+
 - `instance?` and `clojure.lang` type names (ADR-0021 slice 5, #321): `(instance?
   Class x)` with a literal class tests records (by short, imported or fully
   qualified name), `java.lang` `String`/`Long`/`Double`/`Boolean`/`Character`/

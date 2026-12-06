@@ -1427,6 +1427,9 @@ da1baeb1c79d3b96321dea25380e8dd5e22cfac33cbd6b5df3c0122bac6b01c0  level-c-stdlib
 4c77b6b5f14d25ca1cc6d0e440caeee86a458aaeccfe86e5a4487bc08b27bf61  level-c-stdlib/clojure-core/dissoc-concat-variadic/case.toml
 5da1eab8d92bcfad39c636aff60178ee78d5f139a3aea9682df1fe47b4205bb8  level-c-stdlib/clojure-core/dissoc-concat-variadic/expected.stdout
 2cf3d2fb1fb006f0cc21e6507e4b322dd40cbe599d5e1fc3fa72126be5de7815  level-c-stdlib/clojure-core/dissoc-concat-variadic/input.clj
+d9736bcd8bd834a4963beb95edb20b8775e6fd7d066fa7bc8a6f9b9ace4a0a68  level-c-stdlib/clojure-core/dotimes-while-long-identical/case.toml
+4b7ae9095e3f1c574888521f8f3bcb54ad0afd0e4668f1528a2900b487b6f1b3  level-c-stdlib/clojure-core/dotimes-while-long-identical/expected.stdout
+32dd96c18f2390e17d3a4fa7c94eb6e6c56875e2a3161a7bb07209104585ce0e  level-c-stdlib/clojure-core/dotimes-while-long-identical/input.clj
 2750afb4d7696c28000126f8c6d8de18082ded9d1d6545bc05d5a5781a2dc698  level-c-stdlib/clojure-core/drop-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/drop-invalid-arity/expected.stderr
 bc8c7c8f1a3f0baee462f5afebedb4279f2b8d07a6102ed8b588d4e05856d462  level-c-stdlib/clojure-core/drop-invalid-arity/input.clj

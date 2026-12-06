@@ -1,0 +1,12 @@
+id = "c.clojure_core.dotimes_while_long_identical"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "dotimes and while expand to loop/recur and return nil; long coerces integers, characters and floats (truncating); identical? compares identity (equal fixnums, keywords and booleans are identical, as the JVM caches and interns them); repeat with a count builds a finite seq. Shapes from clj-commons.pretty-impl, clj-commons.ansi, clj-commons.format.exceptions and io.pedestal.interceptor.chain."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/349"
+namespace = "clojure.core"

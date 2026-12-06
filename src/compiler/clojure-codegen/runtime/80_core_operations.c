@@ -171,6 +171,23 @@ int cljn_equal_raw(Value a, Value b) {
 }
 /* Return tagged boolean structural equality; see cljn_equal_raw. */
 Value cljn_eq(Value a, Value b) { return b2v(cljn_equal_raw(a,b)); }
+/*
+ * `(identical? a b)`: tagged true when `a` and `b` are the same object. Immediates
+ * (fixnums, characters, nil, booleans) are identical when equal. Keywords are
+ * identical when equal, as the JVM interns them while native keywords are not
+ * interned. Symbols and strings compare by reference, as uninterned JVM values do.
+ * Pure; does not allocate. ABI: counterpart `identical` in
+ * clojure-codegen/src/runtime_abi.rs (issue #349).
+ */
+Value cljn_identical(Value a, Value b) {
+    if (a == b) {
+        return TRUEV;
+    }
+    if (obj_type(a) == T_KW && obj_type(b) == T_KW) {
+        return cljn_eq(a, b);
+    }
+    return FALSEV;
+}
 
 /* Convert a fixnum to a character, or return a character unchanged. */
 Value cljn_char(Value x) {

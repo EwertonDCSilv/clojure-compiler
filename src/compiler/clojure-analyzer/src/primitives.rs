@@ -62,6 +62,8 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "read-char" => Prim::ReadChar,
         "char" => Prim::CharOf,
         "int" => Prim::IntOf,
+        // `long` and `int` share the 63-bit fixnum coercion natively (#349).
+        "long" => Prim::IntOf,
         "char?" => Prim::CharP,
         "path-join" => Prim::PathJoin,
         "file-name" => Prim::FileName,
@@ -148,6 +150,7 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "set?" => Prim::Query(QueryOp::SetP),
         "__cljn-gensym-next" => Prim::Query(QueryOp::GensymNext),
         "__cljn-type-key" => Prim::Query(QueryOp::TypeKey),
+        "identical?" => Prim::Query(QueryOp::Identical),
         "__cljn-ref-new" => Prim::Ref(RefOp::New),
         "__cljn-ref-get" => Prim::Ref(RefOp::Get),
         "__cljn-ref-put" => Prim::Ref(RefOp::Put),

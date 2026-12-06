@@ -203,7 +203,10 @@ MVP:
 
 - `nil` e `false` são os únicos valores falsos; todo o resto é verdadeiro.
 - `nil` ≠ `false` em `=` (`(= nil false)` → `false`).
-- `=` é igualdade de valor estrutural; `identical?` é identidade de referência.
+- `=` é igualdade de valor estrutural; `identical?` é identidade de referência
+  (#349): imediatos (fixnums, chars, nil, booleanos) e keywords iguais são
+  idênticos, como os valores internados ou em cache da JVM; strings e símbolos
+  comparam por referência.
 - Igualdade numérica entre categorias segue `[JVM]` no que estiver no escopo (só `i64`
   e `f64` no MVP): `(= 1 1.0)` → `false` (como Clojure). `==` faz comparação numérica.
 

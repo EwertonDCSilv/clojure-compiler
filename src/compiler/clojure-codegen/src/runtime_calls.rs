@@ -30,6 +30,7 @@ impl FnGen<'_> {
             Prim::Query(QueryOp::Satisfies) => self.bin(self.rt.satisfies, args),
             Prim::Query(QueryOp::GensymNext) => Ok(self.call0(self.rt.gensym_next)),
             Prim::Query(QueryOp::TypeKey) => self.una(self.rt.type_key, args),
+            Prim::Query(QueryOp::Identical) => self.bin(self.rt.identical, args),
             Prim::Ref(RefOp::New) => self.bin(self.rt.ref_new, args),
             Prim::Ref(RefOp::Get) => self.una(self.rt.ref_get, args),
             Prim::Ref(RefOp::Put) => self.tern(self.rt.ref_put, args),
