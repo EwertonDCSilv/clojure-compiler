@@ -232,6 +232,10 @@ tags.
 
 ### Added
 
+- Protobuf example Make targets for optimized build, systemd start/stop, wrk load,
+  memory monitoring and payload checks (#425). Commands share port 18091 by default;
+  the example reads PORT at runtime while retaining its default port 18081.
+
 - `java.nio.ByteBuffer` (`wrap`, `allocate`, `capacity`, `position`, `limit`,
   `remaining`, `hasRemaining`) and `java.nio.channels.Channels`
   (`newChannel`, `newInputStream`, channel `.write`/`.close`) over the native byte

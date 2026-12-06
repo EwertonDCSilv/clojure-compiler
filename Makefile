@@ -15,6 +15,15 @@ IR_AB_ANALYZER_TESTS := target/benchmark-tools/analyze-ir-ab-tests
 HTTP_CHART_RENDERER := target/benchmark-tools/render-http-charts
 HTTP_CHART_TESTS := target/benchmark-tools/render-http-charts-tests
 
+PROTOBUF_BUILD_DIR ?= target/protobuf-poc
+PROTOBUF_PORT ?= 18091
+PROTOBUF_CONNECTIONS ?= 128
+PROTOBUF_SECONDS ?= 1000
+PROTOBUF_REFERENCE_SHA256 ?= 35a0e8c588a2a60cfd75d89e29527ba616a49b16a7e371cfeef7f03501a47789
+PROTOBUF_NATIVE := $(abspath $(PROTOBUF_BUILD_DIR))/server-native
+PROTOBUF_UNIT := protobuf-native-$(PROTOBUF_PORT)
+PROTOBUF_URL := http://127.0.0.1:$(PROTOBUF_PORT)
+
 PREFIX ?= $(HOME)/.local
 BINDIR ?= $(PREFIX)/bin
 DESTDIR ?=
@@ -46,6 +55,7 @@ EXERCISM_COMPARISON_CSV ?= $(BENCHMARK_OUTPUT_DIR)/exercism-comparison.csv
 	pedestal-upstream-check pedestal-upstream-pin pedestal-upstream-pin-sources pedestal-upstream-audit test-pedestal-upstream-audit \
 	benchmarks benchmarks-cracking benchmarks-cormen benchmarks-cormen-ir benchmarks-exercism benchmarks-list \
 	benchmarks-charts benchmarks-http-charts benchmark-page-refresh http-benchmark-page-refresh \
+	protobuf-build protobuf-start protobuf-stop protobuf-load protobuf-watch protobuf-check test-protobuf-make \
 	benchmarks-ci benchmarks-compare benchmarks-compare-cracking \
 	benchmarks-compare-cormen benchmarks-compare-exercism \
 	install \
@@ -77,6 +87,12 @@ help:
 		"  benchmarks-compare       Compara as três suítes com Clojure/JVM AOT" \
 		"  benchmark-page-refresh   Testa, mede Native × JVM e atualiza a página" \
 		"  http-benchmark-page-refresh Mede o servidor HTTP Native × JVM e atualiza a página" \
+		"  protobuf-build           Compila o servidor Protobuf com speed/safe" \
+		"  protobuf-start           Inicia na porta 18091, com 1 GiB e CPUs 2,3" \
+		"  protobuf-stop            Para o serviço Protobuf" \
+		"  protobuf-load            Executa wrk: 128 conexões por 1000 s" \
+		"  protobuf-watch           Acompanha memória e estado a cada 5 s" \
+		"  protobuf-check           Confere o SHA-256 da resposta Protobuf" \
 		"  exercism-compatibility   Audita 101 práticas, 13 conceitos e 493 arquivos Exercism" \
 		"  pedestal-upstream-check Verifica o corpus Pedestal fixado, sem JVM ou rede" \
 		"  pedestal-upstream-audit Mede os bloqueios nativos das seis entradas originais" \
@@ -117,6 +133,7 @@ help:
 		"  CORMEN_COMPARISON_CSV=/tmp/cormen.csv" \
 		"  EXERCISM_COMPARISON_CSV=/tmp/exercism.csv" \
 		"  PREFIX=/usr/local ou BINDIR=/outro/diretorio/bin" \
+		"  PROTOBUF_PORT=18091 PROTOBUF_CONNECTIONS=32 PROTOBUF_SECONDS=600" \
 		"" \
 		"Observação: coverage, all e ci exigem cargo-llvm-cov e llvm-tools-preview." \
 		"" \
@@ -178,7 +195,7 @@ lint-c:
 lint-clojure:
 	scripts/lint-clojure.sh
 
-test: test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-pedestal-upstream-audit
+test: test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-pedestal-upstream-audit test-protobuf-make
 	$(CARGO) test --workspace
 
 test-agent-guard:
@@ -342,6 +359,43 @@ benchmark-page-refresh:
 
 http-benchmark-page-refresh:
 	scripts/refresh-http-benchmark-page.sh
+
+# Manual Protobuf lifecycle: one port and systemd unit for load and monitoring.
+protobuf-build: release
+	mkdir -p "$(PROTOBUF_BUILD_DIR)"
+	cd "$(PROTOBUF_BUILD_DIR)" && "$(abspath $(CLI_BINARY))" build \
+		"$(abspath examples/protobuffer/server.clj)" -o server-native --opt-level speed --ir-opt safe
+
+protobuf-start:
+	@test -x "$(PROTOBUF_NATIVE)" || { printf '%s\n' "Execute make protobuf-build primeiro." >&2; exit 2; }
+	systemd-run --user --unit="$(PROTOBUF_UNIT)" --collect \
+		-p MemoryAccounting=yes -p MemoryMax=1G -p MemorySwapMax=0 \
+		-p WorkingDirectory="$(abspath $(PROTOBUF_BUILD_DIR))" \
+		env PORT="$(PROTOBUF_PORT)" taskset -c 2,3 "$(PROTOBUF_NATIVE)"
+	@curl --fail --silent --retry 10 --retry-connrefused \
+		--retry-delay 1 --retry-max-time 15 --max-time 2 --output /dev/null "$(PROTOBUF_URL)/health" || { \
+		systemctl --user stop "$(PROTOBUF_UNIT)"; \
+		printf '%s\n' "Servidor não respondeu em $(PROTOBUF_URL)/health; consulte journalctl --user -u $(PROTOBUF_UNIT)." >&2; exit 1; }
+
+protobuf-stop:
+	systemctl --user stop "$(PROTOBUF_UNIT)"
+
+protobuf-check:
+	mkdir -p "$(PROTOBUF_BUILD_DIR)"
+	curl --fail --silent --show-error --max-time 5 \
+		--output "$(PROTOBUF_BUILD_DIR)/screen.bin" "$(PROTOBUF_URL)/v2/screen"
+	@printf '%s  %s\n' "$(PROTOBUF_REFERENCE_SHA256)" "$(PROTOBUF_BUILD_DIR)/screen.bin" | sha256sum --check
+
+protobuf-load: protobuf-check
+	taskset -c 4,5,10,11 wrk -t$$(( $(PROTOBUF_CONNECTIONS) < 4 ? $(PROTOBUF_CONNECTIONS) : 4 )) \
+		-c$(PROTOBUF_CONNECTIONS) -d$(PROTOBUF_SECONDS)s --latency "$(PROTOBUF_URL)/v2/screen"
+	$(MAKE) --no-print-directory protobuf-check
+
+protobuf-watch:
+	watch -n5 systemctl --user show "$(PROTOBUF_UNIT)" -p MemoryCurrent -p MemoryPeak -p ActiveState
+
+test-protobuf-make:
+	tests/scripts/protobuf-make.sh
 
 benchmarks-ci: release
 	benchmarks/cracking/run.sh --chapter 01

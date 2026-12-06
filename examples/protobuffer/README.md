@@ -31,6 +31,42 @@ Both screen payloads are serialized once at startup. Responses carry
 
 ## Run
 
+### Managed native server with Make
+
+From the repository root, use one endpoint and systemd user unit for the complete
+manual workflow:
+
+```bash
+make protobuf-build     # release compiler; native server with speed/safe
+make protobuf-start     # 127.0.0.1:18091, CPUs 2,3, 1 GiB, no swap
+make protobuf-load      # 128 connections, 1000 s, client CPUs 4,5,10,11
+make protobuf-check     # verify the reference Protobuf SHA-256
+make protobuf-stop
+```
+
+In another terminal, `make protobuf-watch` shows memory and service state every
+five seconds. Start waits for `/health` and stops its newly created service if
+readiness fails. `protobuf-load` checks the payload before and after load,
+propagates nonzero tool exits and leaves the server running for inspection;
+inspect the wrk report for HTTP errors and stop the service explicitly. Stop an
+existing managed instance before rebuilding or starting it again. These Linux
+targets require a systemd user session, `taskset`, `curl`, `sha256sum`, `watch` and
+`wrk`.
+
+For a ten-minute run at 32 connections:
+
+```bash
+make protobuf-load PROTOBUF_CONNECTIONS=32 PROTOBUF_SECONDS=600
+```
+
+`PROTOBUF_PORT` changes the endpoint and the `protobuf-native-<port>` unit; use the
+same value for start, load, watch, check and stop. `PROTOBUF_BUILD_DIR` changes the
+artifact directory. `PROTOBUF_REFERENCE_SHA256` overrides the reference only when
+intentionally changing the example payload. Memory can fluctuate with GC;
+`MemoryPeak` is a high-water mark, not current heap usage.
+
+### Direct execution
+
 From the repository root:
 
 ```bash
@@ -46,6 +82,11 @@ target/protobuf-poc/server-native
 PORT=18082 clojure -Sdeps '{:paths ["examples/protobuffer/jvm"]}' \
   -M examples/protobuffer/server.clj
 ```
+
+The source reads `PORT` at process startup, defaulting to 18081. The managed Make
+commands set it to 18091; the equivalence gate and benchmark runner explicitly
+keep their existing 18081/18082 ports. An invalid decimal `PORT` fails before the
+listener is opened.
 
 ## Equivalence gate
 

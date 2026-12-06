@@ -33,7 +33,7 @@ reference_sha=${REFERENCE_SHA256:?REFERENCE_SHA256 é obrigatório}
 case "${runtime}" in
   native)
     port=18081
-    command=("${NATIVE_BIN:?NATIVE_BIN é obrigatório para native}") ;;
+    command=(env PORT="${port}" "${NATIVE_BIN:?NATIVE_BIN é obrigatório para native}") ;;
   jvm-512)
     port=18082
     command=(env PORT=18082 java -Xms128m -Xmx512m -cp "${JVM_CLASSPATH:?JVM_CLASSPATH é obrigatório para jvm-512}"
