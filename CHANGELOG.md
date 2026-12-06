@@ -150,6 +150,13 @@ tags.
 
 ### Added
 
+- `bean` and class-hierarchy multimethod fallback (#365): `bean` of a Throwable
+  returns its JavaBean properties (`:cause`, `:class`, `:localizedMessage`,
+  `:message`, empty `:stackTrace`/`:suppressed`, and `:data` for ExceptionInfo);
+  a multimethod whose dispatch value is a class name symbol without an exact
+  method uses its `java.lang.Object` method before `:default`, as every JVM class
+  isa Object. `dissoc` works as a variadic value, as in `(apply dissoc m ks)`.
+
 - Static host fields and String search (#360): `Class/FIELD` in value position
   reads a registered static field, starting with `clojure.lang.Compiler/CHAR_MAP`
   (the 24 munging entries of Clojure 1.12.5; `Compiler` resolves without

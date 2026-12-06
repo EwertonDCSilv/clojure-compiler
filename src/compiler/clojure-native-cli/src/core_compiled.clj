@@ -866,6 +866,23 @@
     (__cljn-host-object-slot e 2)
     (host-unsupported "getData" e)))
 
+(defn bean
+  "Returns the JavaBean properties of Throwable `x` as a map (#365): `:cause`,
+  `:class`, `:localizedMessage`, `:message`, `:stackTrace` (empty: native frames
+  are not reported), `:suppressed` (empty) and, for ExceptionInfo, `:data`. The JVM
+  returns a live proxy map over any object; natively the map is eager and other
+  values throw `:unsupported-host-call`."
+  [x]
+  (if (throwable? x)
+    (let [message (__cljn-host-getMessage-0 x)
+          props {:cause (__cljn-host-getCause-0 x) :class (class x)
+                 :localizedMessage message :message message
+                 :stackTrace [] :suppressed []}]
+      (if (= 'clojure.lang.ExceptionInfo (class x))
+        (assoc props :data (__cljn-host-getData-0 x))
+        props))
+    (host-unsupported "bean" x)))
+
 (defn __cljn-host-new-StackTraceElement-4
   "`(StackTraceElement. class-name method-name file-name line)`: a stack frame
   value; `str` gives `class.method(file:line)`."

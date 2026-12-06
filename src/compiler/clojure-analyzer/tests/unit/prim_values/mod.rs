@@ -13,6 +13,7 @@ fn every_variadic_source_reads_as_one_fn_form() {
         Prim::List,
         Prim::HashMap,
         Prim::HashSet,
+        Prim::Dissoc,
         Prim::Eq,
         Prim::Lt,
         Prim::Le,
