@@ -627,6 +627,9 @@ fa47559aefa1b2c921661a9817a1d152fcc6943f9f8cacae97f963854b953bbf  level-b-semant
 b4c919f49c8f5ad8a66809d8616fc939282abba7a4a6887006912b29e9051589  level-b-semantics/macros/private-macro-error/expected.stderr
 fc16f29fb1de113d9d86d3f2d3834fbdd5be8b428e45ff2afed0b21bca04347e  level-b-semantics/macros/private-macro-error/input.clj
 8774f51faa49430c74eb2ec95e2fa84ab3ee5826f56d2a5e4b1190f978a15f88  level-b-semantics/macros/private-macro-error/lib/macros.clj
+5745e39e1b70c1af6f8e1f55d10c7104d92d06697fbcf55e4859aee5bf1ab20f  level-b-semantics/macros/threading-user-macros/case.toml
+cd6fd3c36d99962cde4c9340295270bddf74c200278a7e84d2590c4be514dc26  level-b-semantics/macros/threading-user-macros/expected.stdout
+92214e3943425a891b83e7c331639d7986c6018f7cc8347417b592003c3e2bee  level-b-semantics/macros/threading-user-macros/input.clj
 2d9304133907c9bb463d4e5bfbbf99c8a2647ca8ad5a1d1b1b21346c712f0312  level-b-semantics/macros/user-defmacro/case.toml
 084c799cd551dd1d8d5c5f9a5d593b2e931f5e36122ee5c793c1d08a19839cc0  level-b-semantics/macros/user-defmacro/expected.stdout
 5fca55f5118ee1202d8d0fc6f6a25649795b1ce9c5e84ceff348278ab3ec7757  level-b-semantics/macros/user-defmacro/input.clj

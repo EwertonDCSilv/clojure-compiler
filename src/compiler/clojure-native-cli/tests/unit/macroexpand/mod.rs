@@ -117,3 +117,20 @@ fn each_source_file_starts_in_user_even_after_another_namespace() {
         ["(ns lib)", "(defn concat [a b] a)", "(clojure.core/+ 1)"]
     );
 }
+
+#[test]
+fn threading_forms_thread_before_their_user_macro_steps_expand() {
+    let source = "(defmacro twice [x] `(* 2 ~x)) (println (-> 3 (twice) inc) (->> 4 (twice)))";
+    assert_eq!(
+        expanded(source),
+        "(println (inc (clojure.core/* 2 3)) (clojure.core/* 2 4))"
+    );
+    let quoted = "(defmacro twice [x] `(* 2 ~x)) (println '(-> 3 (twice)))";
+    assert_eq!(expanded(quoted), "(println (quote (-> 3 (twice))))");
+    let shadowed = "(defmacro -> [x & _] x) (println (-> 3 (twice)))";
+    assert_eq!(
+        expanded(shadowed),
+        "(println 3)",
+        "a user macro named -> wins over the core threading"
+    );
+}

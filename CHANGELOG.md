@@ -83,6 +83,12 @@ tags.
 
 ### Fixed
 
+- User macros used as steps of `->`, `->>`, `some->`, `some->>`, `cond->` and
+  `cond->>` receive the threaded argument (#379): the user-macro stage threads
+  these core forms first, as the JVM expands the outer form first, so
+  `(-> ctx (chain/bind *x* v))` no longer fails with E0130. Fixture
+  `level-b-semantics/macros/threading-user-macros`.
+
 - `finally` now runs when a `catch` clause throws, and the in-flight exception
   stays rooted while `finally` runs (#325).
 
