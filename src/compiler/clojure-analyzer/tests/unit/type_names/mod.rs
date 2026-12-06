@@ -1,0 +1,129 @@
+//! Unit tests for type_names.rs.
+
+use super::*;
+use crate::host_classes::find_class;
+
+fn records(names: &[&str]) -> HashSet<String> {
+    names.iter().map(|n| n.to_string()).collect()
+}
+
+/// The diagnostic codes of analyzing program `source`, in emission order.
+fn codes(source: &str) -> Vec<String> {
+    let forms = clojure_reader::read_all(0, source).expect("reader");
+    match crate::analyze(&forms) {
+        Ok(_) => Vec::new(),
+        Err(diagnostics) => diagnostics
+            .items
+            .iter()
+            .map(|d| format!("{} {}", d.code, d.message))
+            .collect(),
+    }
+}
+
+#[test]
+fn dispatch_codes_accept_short_and_native_package_names() {
+    assert_eq!(dispatch_code("String"), Some(1001));
+    assert_eq!(dispatch_code("java.lang.String"), Some(1001));
+    assert_eq!(dispatch_code("IPersistentMap"), Some(1006));
+    assert_eq!(dispatch_code("clojure.lang.IPersistentMap"), Some(1006));
+    assert_eq!(dispatch_code("clojure.lang.IPersistentVector"), Some(1005));
+    assert_eq!(dispatch_code("clojure.lang.Keyword"), Some(1004));
+    assert_eq!(dispatch_code("clojure.lang.Fn"), Some(1003));
+    assert_eq!(dispatch_code("IPersistentList"), Some(1002));
+    assert_eq!(dispatch_code("nil"), Some(1010));
+    assert_eq!(dispatch_code("java.util.Map"), None);
+    assert_eq!(dispatch_code("Var"), None);
+}
+
+#[test]
+fn records_resolve_by_short_or_qualified_name() {
+    let known = records(&["RoutingTable"]);
+    assert_eq!(record_name("RoutingTable", &known), Some("RoutingTable"));
+    assert_eq!(
+        record_name("io.pedestal.http.route.types.RoutingTable", &known),
+        Some("RoutingTable")
+    );
+    assert_eq!(record_name("Route", &known), None);
+}
+
+#[test]
+fn instance_tests_prefer_records_then_types_then_host_classes() {
+    let known = records(&["Route", "String"]);
+    let test = |name: &str, full: &str| instance_test(name, full, &known, &find_class);
+    assert_eq!(
+        test("Route", "a.b.Route"),
+        Some(InstanceTest::Record("Route".into()))
+    );
+    assert_eq!(
+        test("String", "String"),
+        Some(InstanceTest::Record("String".into())),
+        "a user record shadows the java.lang name"
+    );
+    assert_eq!(
+        test("Named", "clojure.lang.Named"),
+        Some(InstanceTest::Predicate("ident?"))
+    );
+    assert_eq!(
+        test("IPersistentMap", "clojure.lang.IPersistentMap"),
+        Some(InstanceTest::Predicate("__cljn-instance-map?"))
+    );
+    assert_eq!(test("Long", "Long"), Some(InstanceTest::Predicate("int?")));
+    let Some(InstanceTest::Classes(classes)) = test("RuntimeException", "RuntimeException") else {
+        panic!("RuntimeException is a registered host class");
+    };
+    assert!(classes.contains(&"clojure.lang.ExceptionInfo"));
+    assert!(!classes.contains(&"java.lang.Exception"));
+    assert_eq!(
+        test("IPersistentMap", "IPersistentMap"),
+        None,
+        "clojure.lang names need :import, as on the JVM"
+    );
+    assert_eq!(test("Pattern", "Pattern"), None);
+}
+
+#[test]
+fn test_forms_call_predicates_or_compare_types() {
+    let span = Span::point(0, 0);
+    let x = Spanned::new(Form::sym("x"), span);
+    let render = |test| test_form(test, &x, span).node.to_string();
+    assert_eq!(
+        render(InstanceTest::Predicate("ident?")),
+        "(clojure.core/ident? x)"
+    );
+    assert_eq!(
+        render(InstanceTest::Record("Route".into())),
+        "(clojure.core/contains? (quote #{:Route}) (clojure.core/type x))"
+    );
+    assert_eq!(
+        render(InstanceTest::Classes(vec![
+            "java.lang.IllegalStateException"
+        ])),
+        "(clojure.core/contains? (quote #{java.lang.IllegalStateException}) (clojure.core/type x))"
+    );
+}
+
+#[test]
+fn instance_calls_resolve_imports_locals_and_reject_unknown_classes() {
+    assert_eq!(
+        codes("(ns a (:import (clojure.lang Keyword))) (defn f [x] (instance? Keyword x))"),
+        Vec::<String>::new()
+    );
+    // Without the compiled core loaded, the run-time comparison shows up as an
+    // unresolved call of its `instance?` function.
+    assert_eq!(
+        codes("(defn f [c x] (instance? c x)) (defn g [Klass x] (instance? Klass x))"),
+        [
+            "E0101 função não resolvida: instance?",
+            "E0101 função não resolvida: instance?"
+        ],
+        "a class held in a local is compared at run time"
+    );
+    assert_eq!(
+        codes("(defn f [x] (instance? Pattern x))"),
+        ["E0140 classe do host não suportada: Pattern"]
+    );
+    assert_eq!(
+        codes("(defn f [x] (instance? String))"),
+        ["E0100 instance? requer classe e valor"]
+    );
+}

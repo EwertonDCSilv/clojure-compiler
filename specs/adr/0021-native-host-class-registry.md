@@ -143,6 +143,10 @@ types:
 4. Number and `System` statics; `AtomicLong` (#326).
 5. Registry-driven `instance?`/`extend-type` names, including `clojure.lang.*` and
    imported record names (#321).
+   *Implementation note (#321):* `clojure.lang` interfaces are not registry
+   entries; `clojure-analyzer/src/type_names.rs` maps each one onto the native
+   predicate or dispatch key of the values implementing it, and only the
+   Throwable family and other registered classes go through the registry.
 6. `java.io`/`java.nio` stream views over `cljn.io`; then URL encoding and, after
    a native regex engine, `Pattern` (#327).
 

@@ -144,7 +144,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | Recurso | MVP | Depois | Fora | Observações |
 | --- | :-: | :-: | :-: | --- |
 | `defprotocol` / `extend-type` | | ✅ | | existing single-arity subset, including literal nil |
-| `extend-protocol` | | ✅ | | implemented at top level for the same subset (#196) |
+| `extend-protocol` | | ✅ | | implemented at top level for the same subset (#196); targets may be `clojure.lang` interfaces (`IPersistentMap`, `IPersistentVector`, `IPersistentSet`, `IPersistentList`, `ISeq`) or fully qualified names (#321) |
 | dynamic `extend` | | ✅ | | Planned |
 | `defrecord` | | ✅ | | Fase 10 |
 | `deftype` | | ✅ | | sem interfaces Java |
@@ -203,7 +203,10 @@ MVP:
 
 - `nil` e `false` são os únicos valores falsos; todo o resto é verdadeiro.
 - `nil` ≠ `false` em `=` (`(= nil false)` → `false`).
-- `=` é igualdade de valor estrutural; `identical?` é identidade de referência.
+- `=` é igualdade de valor estrutural; `identical?` é identidade de referência
+  (#349): imediatos (fixnums, chars, nil, booleanos) e keywords iguais são
+  idênticos, como os valores internados ou em cache da JVM; strings e símbolos
+  comparam por referência.
 - Igualdade numérica entre categorias segue `[JVM]` no que estiver no escopo (só `i64`
   e `f64` no MVP): `(= 1 1.0)` → `false` (como Clojure). `==` faz comparação numérica.
 

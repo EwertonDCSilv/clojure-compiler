@@ -131,6 +131,18 @@
     (list)
     (cons (first coll) (take (dec n) (rest coll)))))
 
+(defn repeat
+  "Eagerly returns a list of `n` copies of `x`; non-positive `n` returns an empty
+  list. Only the counted 2-arity exists natively: the infinite `(repeat x)` needs
+  lazy sequences."
+  [n x]
+  ;; loop/recur builds the list from its end without consuming the native stack.
+  (loop [i n
+         acc (list)]
+    (if (pos? i)
+      (recur (dec i) (cons x acc))
+      acc)))
+
 (defn drop
   "Traverses at most `n` items and returns the remaining collection.
 
@@ -543,6 +555,27 @@
       (nil? x) nil
       (float? x) 'java.lang.Double
       :else (builtin-type k))))
+
+;; `(instance? Class x)` with a literal class name is lowered by the analyzer
+;; (type_names.rs, #321): records, java.lang and clojure.lang types and registered
+;; host classes with their subclasses. These functions serve the rest.
+
+(defn instance?
+  "Returns true when `x` is an instance of `c`, for a class only known at run time
+  (a local or an expression), as `(type x)` names it: a record's name, which
+  evaluates to the record's type, or a class name symbol. Only the exact type
+  matches, not its supertypes. A class written literally, as in
+  `(instance? String x)`, is resolved by the compiler instead and includes
+  subclasses and the `clojure.lang` interfaces of native values."
+  [c x]
+  (= c (type x)))
+
+(defn __cljn-instance-map?
+  "Returns true when `x` is a `clojure.lang.IPersistentMap` on the JVM: a map or
+  a record. Backs `(instance? IPersistentMap x)`; `map?` is false for native
+  records."
+  [x]
+  (or (map? x) (record? x)))
 
 ;; -- Host classes (ADR-0021, #323) ----------------------------------------
 ;; Each registered instance method has one function `__cljn-host-<method>-<arity>`

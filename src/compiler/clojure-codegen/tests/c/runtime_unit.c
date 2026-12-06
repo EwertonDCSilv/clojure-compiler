@@ -559,6 +559,31 @@ static int test_atomic_long_slot_writes(void) {
     return 0;
 }
 
+/* identical? (#349): immediates and equal keywords are identical; distinct
+ * objects with equal contents are not. */
+static int test_identity_of_values(void) {
+    Value base = cljn_gc_enter(4);
+    CHECK(cljn_identical(MK_FIX(7), MK_FIX(7)) == TRUEV);
+    CHECK(cljn_identical(NIL, FALSEV) == FALSEV);
+    CHECK(cljn_identical(MK_CHAR('a'), MK_CHAR('a')) == TRUEV);
+    /* GC: each object is rooted before the next allocation; the collector does
+     * not move objects, so the C locals stay valid. */
+    Value k1 = cljn_kw("k", 1);
+    cljn_gc_set(base + 0, k1);
+    Value k2 = cljn_kw("k", 1);
+    cljn_gc_set(base + 1, k2);
+    Value s1 = cljn_str_from("s", 1);
+    cljn_gc_set(base + 2, s1);
+    Value s2 = cljn_str_from("s", 1);
+    cljn_gc_set(base + 3, s2);
+    CHECK(cljn_identical(k1, k2) == TRUEV);
+    CHECK(cljn_identical(s1, s2) == FALSEV);
+    CHECK(cljn_identical(s1, s1) == TRUEV);
+    CHECK(cljn_identical(k1, s1) == FALSEV);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 int main(void) {
     CHECK(test_tagged_values_and_truthiness() == 0);
     CHECK(test_shadow_stack_frames() == 0);
@@ -575,6 +600,7 @@ int main(void) {
     CHECK(test_throwing_catch_runs_finally() == 0);
     CHECK(test_host_objects_keep_slots_and_print() == 0);
     CHECK(test_atomic_long_slot_writes() == 0);
+    CHECK(test_identity_of_values() == 0);
     puts("runtime C unit tests: ok");
     return 0;
 }
