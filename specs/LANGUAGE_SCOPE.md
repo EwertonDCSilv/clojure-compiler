@@ -67,7 +67,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | `set!` (de Var dinâmica/campo) | | ✅ | | MVP só para `set!` de Var dinâmica em `binding` |
 | `loop*`/`recur` | ✅ | | | recur em tail-position de fn/loop |
 | `throw` | ✅ | | | lança valor de exceção nativo |
-| `try`/`catch`/`finally` | ✅ | | | snapshot atual: um catch-all; tipos nativos são o alvo |
+| `try`/`catch`/`finally` | ✅ | | | vários `catch` pela hierarquia Throwable registrada (ADR-0021, #325) |
 | `new` / `.` / `..` interop | ✅ | | | só membros do registro da ADR-0021 (`String`, #323; `StringBuilder`, #324); demais: E0140/E0141 |
 | `monitor-enter`/`monitor-exit` | | | ✅ | sem modelo de lock de objeto no MVP |
 | `case*` | ✅ | | | `case` como forma otimizada (const dispatch) |

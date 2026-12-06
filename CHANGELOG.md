@@ -72,6 +72,9 @@ tags.
 
 ### Fixed
 
+- `finally` now runs when a `catch` clause throws, and the in-flight exception
+  stays rooted while `finally` runs (#325).
+
 - The native HTTP listener uses a `SOMAXCONN` backlog instead of 16 (issue #344).
   The server accepts one connection at a time, so with more than 16 concurrent
   clients the accept queue filled up and Linux dropped the final handshake ACK,
@@ -146,6 +149,30 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Host statics and `AtomicLong` (ADR-0021 slice 4, #326): `Math/floorDiv`
+  (ArithmeticException on zero), `Integer/parseInt` and `Long/parseLong` (with the
+  new `NumberFormatException`; `parseLong` accepts the 63-bit fixnum range),
+  `Boolean/valueOf`, `System/getenv`, `System/getProperty` (`user.dir`, the
+  separators and a default) and `System/console` (nil), plus
+  `java.util.concurrent.atomic.AtomicLong` with `get`, `set`, `incrementAndGet`,
+  `decrementAndGet`, `getAndIncrement`, `addAndGet`, `getAndSet` and
+  `compareAndSet`. Short class names from an `ns` `:import` now resolve in interop
+  forms and `catch`.
+
+- Throwable hierarchy and class-based `catch` (ADR-0021 slice 3, #325):
+  `Throwable`, `Exception`, `RuntimeException`, `IllegalArgumentException`,
+  `IllegalStateException`, `ArithmeticException` and `clojure.lang.ExceptionInfo`
+  are registered host classes with their constructors, `.getMessage`, `.getCause`,
+  `.getStackTrace` (empty: native frames are not reported) and `.getData`, plus
+  `StackTraceElement` construction and readers. `try` accepts several `catch`
+  clauses, selected by this hierarchy, and rethrows when none matches. `ex-info`
+  now returns a real `ExceptionInfo` (3-arity with a cause; nil data throws
+  `IllegalArgumentException`), `ex-cause` is added, and `type`/`str`/print report
+  the JVM class and `toString`. Values thrown directly stay catchable by
+  `Exception`/`Throwable`, and unregistered `catch` names stay catch-all (#357).
+  The conformance cases `b.exceptions.typed_multiple_catches` and
+  `d.errors.typed_exception_api` are promoted to active.
 
 - Add an HTTP server section to the project page (issue #353): a dark
   introduction explains the Native × JVM method (equivalence gate, isolated

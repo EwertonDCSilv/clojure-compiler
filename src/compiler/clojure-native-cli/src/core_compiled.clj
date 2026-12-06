@@ -307,11 +307,13 @@
   (not (nil? x)))
 
 ;; `__cljn-str-sub`, `__cljn-gensym-next` and `__cljn-sb-*` are internal
-;; primitives (runtime fragments 95, 60 and 97). Primitives resolve before vars in
-;; call position; the declaration only informs linters.
+;; primitives (runtime fragments 95, 60, 97 and 98). Primitives resolve before vars
+;; in call position; the declaration only informs linters.
 (declare __cljn-str-sub __cljn-str-index-of __cljn-gensym-next __cljn-type-key
          __cljn-ref-new __cljn-ref-get __cljn-ref-put __cljn-ref-kind
-         __cljn-sb-new __cljn-sb-append __cljn-sb-length __cljn-sb-capacity __cljn-sb?)
+         __cljn-sb-new __cljn-sb-append __cljn-sb-length __cljn-sb-capacity __cljn-sb?
+         __cljn-host-object __cljn-host-object-class __cljn-host-object-slot
+         __cljn-host-object-set! __cljn-str-lower getenv process-environment process-cwd)
 
 ;; Mutable references (issue #280): atoms (kind 0), volatiles (1) and delays,
 ;; pending (2, holding their thunk) or realized (3), over one runtime Ref type.
@@ -530,11 +532,14 @@
   types are not classes: a record's type prints as `:Name` rather than
   `ns.Name`, lists and seqs report `clojure.lang.ISeq`, functions
   `clojure.lang.IFn`, maps `clojure.lang.IPersistentMap` and sets
-  `clojure.lang.IPersistentSet` instead of their concrete classes."
+  `clojure.lang.IPersistentSet` instead of their concrete classes. Instances of
+  registered host classes such as the Throwable family return their class name
+  symbol (#325)."
   [x]
   (let [k (__cljn-type-key x)]
     (cond
       (keyword? k) k
+      (symbol? k) k
       (nil? x) nil
       (float? x) 'java.lang.Double
       :else (builtin-type k))))
@@ -544,8 +549,9 @@
 ;; (the receiver not counted), which the analyzer calls for `(.method target ...)`
 ;; and which dispatches on the receiver's runtime type; constructors are
 ;; `__cljn-host-new-<Class>-<arity>`. `java.lang.String` and
-;; `java.lang.StringBuilder` (#324) are registered so far. Errors are `ex-info` values where the JVM throws exceptions
-;; of specific classes; class-based `catch` arrives with #325.
+;; `java.lang.StringBuilder` (#324) are registered here; the Throwable family follows
+;; (#325). Errors are `ex-info` values where the JVM throws exceptions of specific
+;; classes, so `catch` of those classes does not select them.
 
 (defn- host-unsupported
   "Throws the error of host member `member` called on `x`, whose type lacks it:
@@ -668,6 +674,317 @@
   growth rule. Other receivers throw `:unsupported-host-call`."
   [sb]
   (if (__cljn-sb? sb) (__cljn-sb-capacity sb) (host-unsupported "capacity" sb)))
+
+;; -- Throwable family and StackTraceElement (ADR-0021 slice 3, #325) -------
+;; Instances are native host objects: a class name symbol and slots read with
+;; `__cljn-host-object-slot`. Throwable slots are [message cause data] (data only
+;; for ExceptionInfo); StackTraceElement slots are [class method file line].
+;; `(Class. args)` of a Throwable class calls `__cljn-host-new-throwable-<n>` with
+;; the class symbol first. `catch` selects among these classes by hierarchy.
+
+(defn- throwable-class?
+  "Whether class name symbol `c` names a registered Throwable class. Keep in sync
+  with the Throwable family of clojure-analyzer/src/host_classes.rs."
+  [c]
+  (contains? '#{java.lang.Throwable java.lang.Exception java.lang.RuntimeException
+                java.lang.IllegalArgumentException java.lang.IllegalStateException
+                java.lang.ArithmeticException clojure.lang.ExceptionInfo
+                java.lang.NumberFormatException}
+             c))
+
+(defn- throwable?
+  "Whether `x` is a native Throwable instance; values thrown directly (data maps,
+  keywords) are not."
+  [x]
+  (throwable-class? (__cljn-host-object-class x)))
+
+(defn- host-throwable
+  "Returns a new instance of Throwable class symbol `cls` with `message`, `cause`
+  and `data` (non-nil only for ExceptionInfo)."
+  [cls message cause data]
+  (__cljn-host-object cls [message cause data]))
+
+(defn __cljn-host-new-throwable-0
+  "`(Class.)` for Throwable class symbol `cls`: no message and no cause."
+  [cls]
+  (host-throwable cls nil nil nil))
+
+(defn __cljn-host-new-throwable-1
+  "`(Class. x)` for Throwable class symbol `cls`: a string or nil `x` is the
+  message; a throwable `x` is the cause and its `toString` the message, as on the
+  JVM. Other arguments throw `:unsupported-host-call`."
+  [cls x]
+  (cond
+    (or (nil? x) (string? x)) (host-throwable cls x nil nil)
+    (throwable? x) (host-throwable cls (str x) x nil)
+    :else (host-unsupported (str cls ".") x)))
+
+(defn __cljn-host-new-throwable-2
+  "`(Class. message cause)` for Throwable class symbol `cls`."
+  [cls message cause]
+  (host-throwable cls message cause nil))
+
+(defn __cljn-host-new-ExceptionInfo-2
+  "`(clojure.lang.ExceptionInfo. message data)`: the same value as `ex-info`."
+  [message data]
+  (ex-info message data))
+
+(defn __cljn-host-new-ExceptionInfo-3
+  "`(clojure.lang.ExceptionInfo. message data cause)`: the same value as `ex-info`."
+  [message data cause]
+  (ex-info message data cause))
+
+(defn- throwable-slot
+  "Slot `i` of throwable `t` for host member `member`; other receivers throw
+  `:unsupported-host-call`."
+  [t i member]
+  (if (throwable? t) (__cljn-host-object-slot t i) (host-unsupported member t)))
+
+(defn __cljn-host-getMessage-0
+  "`(.getMessage t)`: the message of throwable `t`, or nil."
+  [t]
+  (throwable-slot t 0 "getMessage"))
+
+(defn __cljn-host-getCause-0
+  "`(.getCause t)`: the cause of throwable `t`, or nil."
+  [t]
+  (throwable-slot t 1 "getCause"))
+
+(defn __cljn-host-getStackTrace-0
+  "`(.getStackTrace t)`: an empty vector, since native frames are not reported;
+  the JVM returns an array of StackTraceElement."
+  [t]
+  (if (throwable? t) [] (host-unsupported "getStackTrace" t)))
+
+(defn __cljn-host-getData-0
+  "`(.getData e)`: the data map of ExceptionInfo `e`."
+  [e]
+  (if (= 'clojure.lang.ExceptionInfo (__cljn-host-object-class e))
+    (__cljn-host-object-slot e 2)
+    (host-unsupported "getData" e)))
+
+(defn __cljn-host-new-StackTraceElement-4
+  "`(StackTraceElement. class-name method-name file-name line)`: a stack frame
+  value; `str` gives `class.method(file:line)`."
+  [class-name method-name file-name line]
+  (__cljn-host-object 'java.lang.StackTraceElement [class-name method-name file-name line]))
+
+(defn- frame-slot
+  "Slot `i` of StackTraceElement `e` for host member `member`; other receivers
+  throw `:unsupported-host-call`."
+  [e i member]
+  (if (= 'java.lang.StackTraceElement (__cljn-host-object-class e))
+    (__cljn-host-object-slot e i)
+    (host-unsupported member e)))
+
+(defn __cljn-host-getClassName-0
+  "`(.getClassName e)`: the class name of StackTraceElement `e`."
+  [e]
+  (frame-slot e 0 "getClassName"))
+
+(defn __cljn-host-getMethodName-0
+  "`(.getMethodName e)`: the method name of StackTraceElement `e`."
+  [e]
+  (frame-slot e 1 "getMethodName"))
+
+(defn __cljn-host-getFileName-0
+  "`(.getFileName e)`: the file name of StackTraceElement `e`, or nil."
+  [e]
+  (frame-slot e 2 "getFileName"))
+
+(defn __cljn-host-getLineNumber-0
+  "`(.getLineNumber e)`: the line number of StackTraceElement `e`."
+  [e]
+  (frame-slot e 3 "getLineNumber"))
+
+;; -- Statics and AtomicLong (ADR-0021 slice 4, #326) -----------------------
+;; A static member `Class/member` with n arguments is `__cljn-host-<Class>-<member>-<n>`.
+;; Integers are the runtime's 63-bit fixnums: `int` and `long` are the same type.
+
+(defn- arithmetic-error
+  "Throws java.lang.ArithmeticException with `message`."
+  [message]
+  (throw (host-throwable 'java.lang.ArithmeticException message nil nil)))
+
+(defn __cljn-host-Math-floorDiv-2
+  "`(Math/floorDiv x y)`: the largest integer not above x / y. A zero `y` throws
+  ArithmeticException \"/ by zero\"; non-integers throw `:unsupported-host-call`."
+  [x y]
+  (cond
+    (not (and (integer? x) (integer? y))) (host-unsupported "floorDiv" x)
+    (zero? y) (arithmetic-error "/ by zero")
+    :else (let [q (quot x y)]
+            (if (and (not= x (* q y)) (not= (neg? x) (neg? y))) (dec q) q))))
+
+(defn- number-format-error
+  "Throws java.lang.NumberFormatException with `message`."
+  [message]
+  (throw (host-throwable 'java.lang.NumberFormatException message nil nil)))
+
+(defn- parse-decimal-digits
+  "Parses string `s`, an optional sign and ASCII digits, as an integer in
+  [`lo`, `hi`], accumulating negatively as the JVM does so the bound `lo` itself
+  parses; any other text or a value out of range throws NumberFormatException."
+  [s lo hi]
+  (let [n (count s)
+        sign (when (pos? n) (nth s 0))
+        negative (= sign \-)
+        start (if (or negative (= sign \+)) 1 0)
+        limit (if negative lo (- hi))
+        bad (fn [] (number-format-error (str "For input string: \"" s "\"")))]
+    (if (= start n)
+      (bad)
+      (loop [i start acc 0]
+        (if (= i n)
+          (if negative acc (- acc))
+          (let [d (- (int (nth s i)) 48)]
+            (cond
+              (or (neg? d) (> d 9) (< acc (quot limit 10))) (bad)
+              (< (* acc 10) (+ limit d)) (bad)
+              :else (recur (inc i) (- (* acc 10) d)))))))))
+
+(defn- parse-decimal
+  "Parses `s` for static `member` within [`lo`, `hi`]: nil throws
+  NumberFormatException \"Cannot parse null string\", a non-string
+  `:unsupported-host-call`."
+  [member s lo hi]
+  (cond
+    (nil? s) (number-format-error "Cannot parse null string")
+    (string? s) (parse-decimal-digits s lo hi)
+    :else (host-unsupported member s)))
+
+(defn __cljn-host-Integer-parseInt-1
+  "`(Integer/parseInt s)`: decimal string `s` as an integer in the 32-bit range;
+  malformed or out-of-range text throws NumberFormatException."
+  [s]
+  (parse-decimal "parseInt" s -2147483648 2147483647))
+
+(defn __cljn-host-Long-parseLong-1
+  "`(Long/parseLong s)`: decimal string `s` as an integer. The range is the
+  runtime's 63-bit fixnums, narrower than the JVM's 64-bit long; text outside it
+  throws NumberFormatException."
+  [s]
+  (parse-decimal "parseLong" s -4611686018427387904 4611686018427387903))
+
+(defn __cljn-host-Boolean-valueOf-1
+  "`(Boolean/valueOf x)`: a boolean `x` itself; for a string, true exactly when it
+  equals \"true\" ignoring case; nil is false."
+  [x]
+  (cond
+    (boolean? x) x
+    (string? x) (= "true" (__cljn-str-lower x))
+    (nil? x) false
+    :else (host-unsupported "valueOf" x)))
+
+(defn __cljn-host-System-getenv-1
+  "`(System/getenv variable)`: the process environment variable `variable`, or nil."
+  [variable]
+  (if (string? variable) (getenv variable) (host-unsupported "getenv" variable)))
+
+(defn __cljn-host-System-getenv-0
+  "`(System/getenv)`: a snapshot of the process environment as a map of strings;
+  the JVM returns an unmodifiable java.util.Map."
+  []
+  (process-environment))
+
+(defn __cljn-host-System-getProperty-2
+  "`(System/getProperty property default)`: the native value of system property
+  `property`, else `default`. Natively only `user.dir` (the working directory),
+  `line.separator`, `file.separator` and `path.separator` are defined; there is
+  no `-D` option."
+  [property default]
+  (case property
+    "user.dir" (process-cwd)
+    "line.separator" "\n"
+    "file.separator" "/"
+    "path.separator" ":"
+    default))
+
+(defn __cljn-host-System-getProperty-1
+  "`(System/getProperty property)`: see `__cljn-host-System-getProperty-2`; nil
+  when undefined."
+  [property]
+  (__cljn-host-System-getProperty-2 property nil))
+
+(defn __cljn-host-System-console-0
+  "`(System/console)`: nil, since the native runtime has no java.io.Console; the
+  JVM also returns nil when the process is not attached to a terminal."
+  []
+  nil)
+
+(defn- atomic-long?
+  "Whether `x` is a native AtomicLong."
+  [x]
+  (= 'java.util.concurrent.atomic.AtomicLong (__cljn-host-object-class x)))
+
+(defn __cljn-host-new-AtomicLong-0
+  "`(AtomicLong.)`: a mutable box holding 0. `str` gives its value. The runtime is
+  single-threaded, so every update is trivially atomic."
+  []
+  (__cljn-host-object 'java.util.concurrent.atomic.AtomicLong [0]))
+
+(defn __cljn-host-new-AtomicLong-1
+  "`(AtomicLong. n)`: a mutable box holding integer `n`."
+  [n]
+  (if (integer? n)
+    (__cljn-host-object 'java.util.concurrent.atomic.AtomicLong [n])
+    (host-unsupported "AtomicLong." n)))
+
+(defn- atomic-value
+  "The value of AtomicLong `a` for host member `member`; other receivers throw
+  `:unsupported-host-call`."
+  [a member]
+  (if (atomic-long? a) (__cljn-host-object-slot a 0) (host-unsupported member a)))
+
+(defn __cljn-host-get-0
+  "`(.get a)`: the value of AtomicLong `a`."
+  [a]
+  (atomic-value a "get"))
+
+(defn __cljn-host-set-1
+  "`(.set a n)`: stores `n` in AtomicLong `a`; returns nil, as the JVM's void."
+  [a n]
+  (atomic-value a "set")
+  (__cljn-host-object-set! a 0 n)
+  nil)
+
+(defn __cljn-host-incrementAndGet-0
+  "`(.incrementAndGet a)`: adds one to AtomicLong `a` and returns the new value."
+  [a]
+  (__cljn-host-object-set! a 0 (inc (atomic-value a "incrementAndGet"))))
+
+(defn __cljn-host-decrementAndGet-0
+  "`(.decrementAndGet a)`: subtracts one from AtomicLong `a` and returns the new
+  value."
+  [a]
+  (__cljn-host-object-set! a 0 (dec (atomic-value a "decrementAndGet"))))
+
+(defn __cljn-host-getAndIncrement-0
+  "`(.getAndIncrement a)`: adds one to AtomicLong `a` and returns the old value."
+  [a]
+  (let [old (atomic-value a "getAndIncrement")]
+    (__cljn-host-object-set! a 0 (inc old))
+    old))
+
+(defn __cljn-host-addAndGet-1
+  "`(.addAndGet a n)`: adds `n` to AtomicLong `a` and returns the new value."
+  [a n]
+  (__cljn-host-object-set! a 0 (+ (atomic-value a "addAndGet") n)))
+
+(defn __cljn-host-getAndSet-1
+  "`(.getAndSet a n)`: stores `n` in AtomicLong `a` and returns the old value."
+  [a n]
+  (let [old (atomic-value a "getAndSet")]
+    (__cljn-host-object-set! a 0 n)
+    old))
+
+(defn __cljn-host-compareAndSet-2
+  "`(.compareAndSet a expected n)`: stores `n` in AtomicLong `a` and returns true
+  when its value equals `expected`; otherwise returns false."
+  [a expected n]
+  (if (= expected (atomic-value a "compareAndSet"))
+    (do (__cljn-host-object-set! a 0 n) true)
+    false))
 
 (def ^:dynamic *ns*
   "The current namespace at run time: the symbol `user`, as in a JVM program started
@@ -840,27 +1157,39 @@
   (reduce (fn [acc x] (if (pred x) (inc acc) acc)) 0 coll))
 
 (defn ex-info
-  "Creates a throwable value carrying a message and an ex-data map. Native
-  exceptions are plain values, so this is a tagged map that ex-data/ex-message
-  distinguish from directly-thrown data maps."
-  [msg data]
-  {:cljn-ex-info true :cljn-ex-message msg :cljn-ex-data data})
+  "Creates a `clojure.lang.ExceptionInfo` with message `msg`, data map `data` and
+  optional `cause` (#325). A nil `data` throws IllegalArgumentException, as on
+  the JVM. The value is a native host object: `type` returns its class, `catch`
+  of ExceptionInfo, RuntimeException, Exception or Throwable selects it, and
+  `str` gives `clojure.lang.ExceptionInfo: msg {data}`."
+  ([msg data] (ex-info msg data nil))
+  ([msg data cause]
+   (if (nil? data)
+     (throw (host-throwable 'java.lang.IllegalArgumentException
+                            "Additional data must be non-nil." nil nil))
+     (host-throwable 'clojure.lang.ExceptionInfo msg cause data))))
 
 (defn ex-data
-  "Returns the payload map carried by a thrown value, or nil for non-map values.
+  "Returns the data map of an ExceptionInfo, a data map thrown directly as itself,
+  and nil for other values, including other throwables.
 
-  For an `ex-info` value this is its data map; other maps are returned as-is,
-  since the native runtime throws data maps directly (there is no JVM
-  `ExceptionInfo`). Native I/O handlers read `:kind` from such maps."
+  Native runtime errors (for example from `cljn.io`) are thrown as data maps with
+  a `:kind`, where the JVM throws exceptions of specific classes."
   [e]
-  (if (map? e)
-    (if (:cljn-ex-info e) (:cljn-ex-data e) e)
-    nil))
+  (cond
+    (= 'clojure.lang.ExceptionInfo (__cljn-host-object-class e)) (__cljn-host-object-slot e 2)
+    (map? e) e
+    :else nil))
 
 (defn ex-message
-  "Returns the message string of an `ex-info` value, or nil for other values."
+  "Returns the message of throwable `e`, or nil for other values."
   [e]
-  (if (map? e) (if (:cljn-ex-info e) (:cljn-ex-message e) nil) nil))
+  (if (throwable? e) (__cljn-host-object-slot e 0) nil))
+
+(defn ex-cause
+  "Returns the cause of throwable `e`, or nil for other values."
+  [e]
+  (if (throwable? e) (__cljn-host-object-slot e 1) nil))
 
 ;; `read-from`/`reader-eof?` are native compiler primitives and the invalid-input
 ;; payload is a plain data map, both resolved by the native compiler, not clj-kondo.

@@ -190,6 +190,10 @@ static void gc_mark(Value v) {
             gc_mark(r->type_name);
             gc_mark(r->map);
             return;
+        } else if (o->type == T_HOST) {
+            HostObject *h = (HostObject *)v;
+            for (int i = 0; i < HOST_SLOTS; i++) gc_mark(h->slots[i]);
+            v = h->cls; /* Iterate the class name symbol. */
         } else {
             return; /* Remaining object types are leaves. */
         }

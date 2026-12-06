@@ -10,6 +10,11 @@
 //! are expanded before analysis and never reach this lookup.
 //!
 //! `:rename` and `:exclude` are not interpreted; such names stay unresolved.
+//!
+//! The same pass records `(:import pkg.Class)`, `(:import (pkg A B))` and
+//! `[pkg A B]` specs as short class names of that namespace, which
+//! [`Analyzer::host_class`](crate::analysis::Analyzer) resolves through the
+//! host-class registry (ADR-0021, #326).
 
 use crate::analysis::Analyzer;
 use crate::top_level::mangle;
@@ -23,6 +28,8 @@ pub(crate) struct NamespaceRefers {
     pub(crate) names: HashMap<String, String>,
     /// Namespaces referred wholesale (`:refer :all`, `:use` without `:only`).
     pub(crate) all: Vec<String>,
+    /// Imported short class name -> its fully qualified name (`:import`).
+    pub(crate) imports: HashMap<String, String>,
 }
 
 fn keyword_is(form: &SForm, name: &str) -> bool {
@@ -60,8 +67,41 @@ impl NamespaceRefers {
         }
     }
 
-    /// Records every spec of one `(:require ...)` or `(:use ...)` clause.
+    /// Records one `:import` spec: `pkg.Class`, or `(pkg A B)`/`[pkg A B]`.
+    fn add_import(&mut self, spec: &SForm) {
+        let classes: Vec<String> = match spec.node.strip_meta() {
+            Form::Symbol(_) => symbol_text(spec).into_iter().collect(),
+            Form::List(items) | Form::Vector(items) => {
+                let Some((package, names)) = items.split_first() else {
+                    return;
+                };
+                let Some(package) = symbol_text(package) else {
+                    return;
+                };
+                names
+                    .iter()
+                    .filter_map(symbol_text)
+                    .map(|name| format!("{package}.{name}"))
+                    .collect()
+            }
+            _ => return,
+        };
+        for class in classes {
+            let short = class.rsplit('.').next().unwrap_or(&class).to_string();
+            self.imports.insert(short, class);
+        }
+    }
+
+    /// Records every spec of one `(:require ...)`, `(:use ...)` or `(:import ...)`
+    /// clause.
     fn add_clause(&mut self, clause: &[SForm]) {
+        if clause
+            .first()
+            .is_some_and(|head| keyword_is(head, "import"))
+        {
+            clause[1..].iter().for_each(|spec| self.add_import(spec));
+            return;
+        }
         let names_key = match clause.first() {
             Some(head) if keyword_is(head, "require") => "refer",
             Some(head) if keyword_is(head, "use") => "only",

@@ -85,6 +85,7 @@ embed_runtime_modules!(
     ("print", "../runtime/90_print.c"),
     ("strings", "../runtime/95_strings.c"),
     ("string-builder", "../runtime/97_string_builder.c"),
+    ("host-objects", "../runtime/98_host_objects.c"),
     ("exceptions", "../runtime/100_exceptions.c"),
     ("multimethods", "../runtime/110_multimethods.c"),
     ("test-introspection", "../runtime/120_test_introspection.c"),

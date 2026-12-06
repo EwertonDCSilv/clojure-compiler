@@ -439,6 +439,126 @@ static int test_string_builder_appends_and_grows(void) {
     return 0;
 }
 
+static Value rethrowing_handler(Value self, int64_t argc, Value *argv) {
+    (void)self;
+    CHECK(argc == 1);
+    return cljn_throw(cljn_inc(argv[0]));
+}
+
+static Value returning_handler(Value self, int64_t argc, Value *argv) {
+    (void)self;
+    CHECK(argc == 1);
+    return argv[0];
+}
+
+/* A throwing catch still runs finally before the new exception leaves (#325). */
+static int test_throwing_catch_runs_finally(void) {
+    Value base = cljn_gc_enter(4);
+    cljn_gc_set(base, cljn_make_fn((Value)(intptr_t)&throwing_body, 0, 0));
+    cljn_gc_set(base + 1, cljn_make_fn((Value)(intptr_t)&rethrowing_handler, 1, 0));
+    cljn_gc_set(base + 2, cljn_make_fn((Value)(intptr_t)&finally_handler, 0, 0));
+    cljn_gc_set(base + 3, cljn_make_fn((Value)(intptr_t)&returning_handler, 1, 0));
+    Handler outer;
+    outer.prev = handler_top;
+    outer.saved_sp = gc_sp;
+    outer.saved_gc_disabled = gc_disabled;
+    finally_calls = 0;
+    Value caught = NIL;
+    if (setjmp(outer.env) == 0) {
+        handler_top = &outer;
+        (void)cljn_try(gc_stack[base], gc_stack[base + 1], gc_stack[base + 2]);
+        CHECK(0);
+    } else {
+        try_restore(&outer);
+        caught = exception_value;
+    }
+    CHECK(caught == MK_FIX(42));
+    CHECK(finally_calls == 1);
+    CHECK(cljn_try(gc_stack[base], gc_stack[base + 3], gc_stack[base + 2]) == MK_FIX(41));
+    CHECK(finally_calls == 2);
+    CHECK((size_t)gc_sp == outer.saved_sp);
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* A host object built from symbol class `name` and the strings `fields`. */
+static Value host_object_from(Value base, const char *name, const char **fields, int n) {
+    cljn_gc_set(base, cljn_sym(name, (long)strlen(name)));
+    cljn_gc_set(base + 1, cljn_vec_empty());
+    for (int i = 0; i < n; i++) {
+        Value field = fields[i] ? cljn_str_from(fields[i], (long)strlen(fields[i])) : NIL;
+        cljn_gc_set(base + 2, field);
+        cljn_gc_set(base + 1, cljn_conj(gc_stack[base + 1], field));
+    }
+    return cljn_host_object_new(gc_stack[base], gc_stack[base + 1]);
+}
+
+/* `str` (for_str 1) or print (0) of `v`, compared with `expected`. */
+static int printed_as(Value v, int for_str, const char *expected) {
+    SB b;
+    sb_init(&b);
+    write_val(&b, v, for_str);
+    int same = b.len == strlen(expected) && memcmp(b.p, expected, b.len) == 0;
+    if (!same) {
+        fprintf(stderr, "printed: %.*s\n", (int)b.len, b.p);
+    }
+    free(b.p);
+    return same;
+}
+
+/* Host objects (#325): slots survive collection; class, type key and the
+ * Throwable and StackTraceElement print forms. */
+static int test_host_objects_keep_slots_and_print(void) {
+    Value base = cljn_gc_enter(6);
+    const char *inner_fields[] = {"inner"};
+    Value inner = host_object_from(base, "java.lang.IllegalStateException", inner_fields, 1);
+    cljn_gc_set(base + 3, inner);
+    const char *outer_fields[] = {"outer"};
+    Value outer = host_object_from(base, "java.lang.RuntimeException", outer_fields, 1);
+    ((HostObject *)outer)->slots[1] = inner;
+    cljn_gc_set(base + 4, outer);
+    const char *frame_fields[] = {"io.Foo", "run", NULL};
+    Value frame = host_object_from(base, "java.lang.StackTraceElement", frame_fields, 3);
+    cljn_gc_set(base + 5, frame);
+    cljn_gc_force();
+    Value message = cljn_host_object_slot(inner, MK_FIX(0));
+    CHECK(obj_type(message) == T_STR && memcmp(((Str *)message)->data, "inner", 5) == 0);
+    CHECK(cljn_host_object_slot(inner, MK_FIX(3)) == NIL);
+    CHECK(cljn_host_object_slot(outer, MK_FIX(1)) == inner);
+    CHECK(cljn_host_object_class(MK_FIX(1)) == NIL && cljn_host_object_class(message) == NIL);
+    CHECK(cljn_type_key(outer) == ((HostObject *)outer)->cls);
+    CHECK(printed_as(outer, 1, "java.lang.RuntimeException: outer"));
+    CHECK(printed_as(outer, 0,
+                     "#error {:cause inner, :via [{:type java.lang.RuntimeException, :message outer} "
+                     "{:type java.lang.IllegalStateException, :message inner}], :trace []}"));
+    CHECK(printed_as(frame, 1, "io.Foo.run(Unknown Source)"));
+    CHECK(printed_as(frame, 0, "[io.Foo run nil nil]"));
+    cljn_gc_leave(base);
+    cljn_gc_force();
+    return 0;
+}
+
+/* AtomicLong (#326): a slot write replaces the value, which survives collection
+ * and prints as str or #object. */
+static int test_atomic_long_slot_writes(void) {
+    Value base = cljn_gc_enter(4);
+    Value counter = host_object_from(base, "java.util.concurrent.atomic.AtomicLong", NULL, 0);
+    cljn_gc_set(base + 3, counter);
+    CHECK(cljn_host_object_slot(counter, MK_FIX(0)) == NIL);
+    CHECK(cljn_host_object_set(counter, MK_FIX(0), MK_FIX(41)) == MK_FIX(41));
+    Value text = cljn_str_from("boxed", 5);
+    cljn_gc_set(base + 2, text);
+    CHECK(cljn_host_object_set(counter, MK_FIX(1), text) == text);
+    cljn_gc_set(base + 2, NIL);
+    cljn_gc_force();
+    CHECK(cljn_host_object_slot(counter, MK_FIX(0)) == MK_FIX(41));
+    CHECK(memcmp(((Str *)cljn_host_object_slot(counter, MK_FIX(1)))->data, "boxed", 5) == 0);
+    CHECK(printed_as(counter, 1, "41"));
+    CHECK(printed_as(counter, 0, "#object[java.util.concurrent.atomic.AtomicLong \"41\"]"));
+    cljn_gc_leave(base);
+    return 0;
+}
+
 int main(void) {
     CHECK(test_tagged_values_and_truthiness() == 0);
     CHECK(test_shadow_stack_frames() == 0);
@@ -452,6 +572,9 @@ int main(void) {
     CHECK(test_listener_queues_more_than_sixteen_handshakes() == 0);
     CHECK(test_collected_keywords_release_their_text() == 0);
     CHECK(test_string_builder_appends_and_grows() == 0);
+    CHECK(test_throwing_catch_runs_finally() == 0);
+    CHECK(test_host_objects_keep_slots_and_print() == 0);
+    CHECK(test_atomic_long_slot_writes() == 0);
     puts("runtime C unit tests: ok");
     return 0;
 }

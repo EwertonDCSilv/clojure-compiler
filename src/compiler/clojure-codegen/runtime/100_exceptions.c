@@ -58,11 +58,53 @@ Value cljn_throw(Value v) {
 }
 
 /*
+ * Run `finally` and rethrow the in-flight exception `ex`.
+ *
+ * GC: `ex` stays rooted on the shadow stack while `finally` runs, since a throw
+ * caught inside `finally` replaces exception_value. Never returns.
+ */
+static Value try_finally_rethrow(Value finally, Value ex) {
+    gc_stack[gc_sp++] = ex;
+    call_fn0(finally);
+    gc_sp--;
+    return cljn_throw(ex);
+}
+
+/* Unwind bookkeeping after a longjmp to handler `h`: pop it and restore the
+ * shadow-stack depth and no-GC nesting saved when it was installed. */
+static void try_restore(const Handler *h) {
+    handler_top = h->prev;
+    gc_sp = h->saved_sp;
+    gc_disabled = h->saved_gc_disabled;
+}
+
+/*
+ * Call `catch` with `ex` so that `finally` (non-nil) still runs when the catch
+ * throws, including the rethrow of a typed catch whose classes do not match.
+ * Returns the catch result (the caller then runs `finally`); when the catch
+ * throws, runs `finally` and rethrows.
+ */
+static Value try_guarded_catch(Value catch, Value ex, Value finally) {
+    Handler h;
+    h.prev = handler_top;
+    h.saved_sp = gc_sp;
+    h.saved_gc_disabled = gc_disabled;
+    if (setjmp(h.env) == 0) {
+        handler_top = &h;
+        Value result = call_fn1(catch, ex);
+        handler_top = h.prev;
+        return result;
+    }
+    try_restore(&h);
+    return try_finally_rethrow(finally, exception_value);
+}
+
+/*
  * Invoke body with optional catch and finally closures.
  *
- * Catch receives the thrown Value. Finally runs after normal or caught exit;
- * when no catch exists it runs before rethrow. Restores GC bookkeeping on
- * longjmp and returns the body/catch result.
+ * Catch receives the thrown Value. Finally runs after normal or caught exit, and
+ * before the rethrow when there is no catch or the catch throws. Restores GC
+ * bookkeeping on longjmp and returns the body/catch result.
  */
 Value cljn_try(Value body, Value catch, Value finally) {
     Handler h;
@@ -75,15 +117,15 @@ Value cljn_try(Value body, Value catch, Value finally) {
         result = call_fn0(body);
         handler_top = h.prev;
     } else {
-        handler_top = h.prev;
-        gc_sp = h.saved_sp;
-        gc_disabled = h.saved_gc_disabled;
+        try_restore(&h);
         Value ex = exception_value;
         if (catch == NIL) {
-            if (finally != NIL) call_fn0(finally);
+            if (finally != NIL) {
+                return try_finally_rethrow(finally, ex);
+            }
             return cljn_throw(ex);
         }
-        result = call_fn1(catch, ex);
+        result = finally != NIL ? try_guarded_catch(catch, ex, finally) : call_fn1(catch, ex);
     }
     if (finally != NIL) {
         gc_stack[gc_sp++] = result;

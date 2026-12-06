@@ -13,6 +13,10 @@
 use crate::analysis::Analyzer;
 use crate::ast::Ast;
 use crate::host_classes::{find_class, has_instance_method, member_function, HostClass};
+
+/// Resolves a class name as written to its registered class: by fully qualified
+/// name, implicit `java.lang` short name, or the namespace's `:import`.
+pub(crate) type ClassResolver<'r> = &'r dyn Fn(&str) -> Option<&'static HostClass>;
 use clojure_diagnostics::Diagnostic;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
@@ -146,24 +150,43 @@ fn lower_dot_dot(args: &[SForm], span: Span) -> Result<SForm, Diagnostic> {
     })
 }
 
-/// Lowers a constructor call of `class` with `args`.
-fn lower_constructor(class: &str, args: &[SForm], span: Span) -> Result<SForm, Diagnostic> {
-    let host = find_class(class).ok_or_else(|| unsupported_class(class, span))?;
+/// `(quote <name>)` at `span`: the class name symbol of a family constructor.
+fn quoted_class(name: &str, span: Span) -> SForm {
+    let symbol = |n: &str| Spanned::new(Form::Symbol(Name::simple(n)), span);
+    Spanned::new(Form::List(vec![symbol("quote"), symbol(name)]), span)
+}
+
+/// Lowers a constructor call of `class` with `args`: to the class's own
+/// `__cljn-host-new-<Class>-<n>`, or for a constructor family to
+/// `__cljn-host-new-<family>-<n>` with the quoted class name first.
+fn lower_constructor(
+    class: &str,
+    args: &[SForm],
+    span: Span,
+    resolve: ClassResolver<'_>,
+) -> Result<SForm, Diagnostic> {
+    let host = resolve(class).ok_or_else(|| unsupported_class(class, span))?;
     if !host.constructors.contains(&args.len()) {
         return Err(unsupported_member(&format!("{class}."), args.len(), span));
     }
-    let function = format!("__cljn-host-new-{}-{}", host.short_name(), args.len());
-    Ok(core_call(function, args.to_vec(), span))
+    let Some(family) = host.constructor_family else {
+        let function = format!("__cljn-host-new-{}-{}", host.short_name(), args.len());
+        return Ok(core_call(function, args.to_vec(), span));
+    };
+    let function = format!("__cljn-host-new-{family}-{}", args.len());
+    let mut call_args = vec![quoted_class(host.name, span)];
+    call_args.extend(args.iter().cloned());
+    Ok(core_call(function, call_args, span))
 }
 
 /// Lowers a static call `class/member` with `args`.
 fn lower_static(
-    class: &str,
-    member: &str,
+    (class, member): (&str, &str),
     args: &[SForm],
     span: Span,
+    resolve: ClassResolver<'_>,
 ) -> Result<SForm, Diagnostic> {
-    let host: &HostClass = find_class(class).ok_or_else(|| unsupported_class(class, span))?;
+    let host: &HostClass = resolve(class).ok_or_else(|| unsupported_class(class, span))?;
     if !host.statics.contains(&(member, args.len())) {
         return Err(unsupported_member(
             &format!("{class}/{member}"),
@@ -175,8 +198,14 @@ fn lower_static(
     Ok(core_call(function, args.to_vec(), span))
 }
 
-/// Rewrites the interop call `operator args` into a compiled-core call.
-fn lower(operator: Operator<'_>, args: &[SForm], span: Span) -> Result<SForm, Diagnostic> {
+/// Rewrites the interop call `operator args` into a compiled-core call, resolving
+/// class names with `resolve`.
+fn lower(
+    operator: Operator<'_>,
+    args: &[SForm],
+    span: Span,
+    resolve: ClassResolver<'_>,
+) -> Result<SForm, Diagnostic> {
     match operator {
         Operator::Instance(method) => match args.split_first() {
             Some((target, rest)) => lower_instance(method, target, rest, span),
@@ -184,17 +213,26 @@ fn lower(operator: Operator<'_>, args: &[SForm], span: Span) -> Result<SForm, Di
         },
         Operator::Dot => lower_dot(args, span),
         Operator::DotDot => lower_dot_dot(args, span),
-        Operator::Constructor(class) => lower_constructor(class, args, span),
+        Operator::Constructor(class) => lower_constructor(class, args, span, resolve),
         Operator::New => {
             let class =
                 class_operand(args.first()).ok_or_else(|| unsupported_class("new", span))?;
-            lower_constructor(class, &args[1..], span)
+            lower_constructor(class, &args[1..], span, resolve)
         }
-        Operator::Static(class, member) => lower_static(class, member, args, span),
+        Operator::Static(class, member) => lower_static((class, member), args, span, resolve),
     }
 }
 
 impl Analyzer<'_> {
+    /// The registered class `name` denotes in the current namespace: by fully
+    /// qualified name, implicit `java.lang` short name, or `:import` (#326).
+    pub(crate) fn host_class(&self, name: &str) -> Option<&'static HostClass> {
+        find_class(name).or_else(|| {
+            let imported = self.refers.get(&self.cur_ns)?.imports.get(name)?;
+            find_class(imported)
+        })
+    }
+
     /// Analyzes call `ns/name args` as an interop form, or returns `None` when
     /// the operator is not one.
     ///
@@ -210,7 +248,8 @@ impl Analyzer<'_> {
         span: Span,
     ) -> Option<Result<Ast, Diagnostic>> {
         let operator = classify(ns, name)?;
-        Some(lower(operator, args, span).and_then(|call| self.analyze(&call, false)))
+        let lowered = lower(operator, args, span, &|class| self.host_class(class));
+        Some(lowered.and_then(|call| self.analyze(&call, false)))
     }
 }
 
