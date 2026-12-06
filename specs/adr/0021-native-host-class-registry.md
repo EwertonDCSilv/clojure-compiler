@@ -128,6 +128,19 @@ type names to dispatch codes (`key_for` in `clojure-analyzer/src/top_level.rs`).
    `reify` of Java interfaces, reflection, arrays of arbitrary types and threads
    remain outside this ADR.
 
+   *Proposed amendment (#367), pending maintainer acceptance:* the unchanged
+   `io.pedestal.log` source imports `org.slf4j.Logger`, `LoggerFactory`, `MDC` and
+   `org.slf4j.spi.MDCAdapter`, extends its protocols to `Logger` and
+   `MDCAdapter`, and calls `LoggerFactory/getLogger` and `MDC/getMDCAdapter`, so
+   those names must resolve for the namespace to compile. Branch
+   `feature/367-slf4j-provider` resolves them through registry entries whose
+   members are the ADR-0019 native provider, written in the compiled core: it
+   reproduces the pinned reference provider slf4j-simple 2.0.17 (the
+   `[main] LEVEL name - message` stderr format, default level info, the no-op
+   MDC adapter) rather than any slf4j code, with the threshold read from the
+   `CLJN_LOG_LEVEL` environment variable. Only these four slf4j names are
+   registered; other third-party classes remain outside the registry.
+
 ## Delivery after acceptance
 
 Each slice is an issue of at most 8 story points under #248, with Red differential

@@ -170,3 +170,32 @@ fn statics_and_imported_classes_lower_to_core_functions() {
         Err("E0141 membro do host não suportado: Math/floorMod com 2 argumento(s)".into())
     );
 }
+
+#[test]
+fn a_class_target_with_that_static_is_a_static_call() {
+    assert_eq!(
+        lowered("(. Thread currentThread)"),
+        Ok("(clojure.core/__cljn-host-Thread-currentThread-0)".into())
+    );
+    assert_eq!(
+        lowered("(.currentThread Thread)"),
+        Ok("(clojure.core/__cljn-host-Thread-currentThread-0)".into())
+    );
+    assert_eq!(
+        lowered("(.. Thread currentThread getContextClassLoader (loadClass \"a.B\"))"),
+        Ok("(clojure.core/__cljn-host-loadClass-1 \
+            (clojure.core/__cljn-host-getContextClassLoader-0 \
+            (clojure.core/__cljn-host-Thread-currentThread-0)) \"a.B\")"
+            .into())
+    );
+    assert_eq!(
+        lowered("(.getName Thread)"),
+        Ok("(clojure.core/__cljn-host-getName-0 Thread)".into()),
+        "a member that is not a static of the class stays an instance call"
+    );
+    assert_eq!(
+        lowered("(.currentThread thread)"),
+        Err("E0141 membro do host não suportado: .currentThread com 0 argumento(s)".into()),
+        "a lowercase target is a value"
+    );
+}

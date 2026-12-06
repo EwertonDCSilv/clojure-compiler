@@ -171,6 +171,16 @@ fn host_object_keys_name_leaf_host_object_classes_only() {
         host_object_key("PersistentQueue"),
         Some("clojure.lang.PersistentQueue")
     );
+    assert_eq!(host_object_key("Logger"), Some("org.slf4j.Logger"));
+    assert_eq!(
+        host_object_key("org.slf4j.spi.MDCAdapter"),
+        Some("org.slf4j.spi.MDCAdapter")
+    );
+    assert_eq!(
+        host_object_key("LoggerFactory"),
+        None,
+        "it has no instances"
+    );
     assert_eq!(host_object_key("Throwable"), None, "it has subclasses");
     assert_eq!(host_object_key("Object"), None);
     assert_eq!(host_object_key("java.lang.Class"), None);

@@ -108,13 +108,36 @@ fn class_operand(form: Option<&SForm>) -> Option<&str> {
     }
 }
 
-/// Lowers `(.method target args)` given as `target` and `args`.
+/// The class `target` names when it is a class-like symbol whose registered
+/// class has static `method` with `arity` arguments: `(. Thread currentThread)`
+/// and `(.. Thread currentThread ...)` are static calls, as Clojure resolves a
+/// class target before an instance call (#367).
+fn static_target<'a>(
+    target: &'a SForm,
+    (method, arity): (&str, usize),
+    resolve: ClassResolver<'_>,
+) -> Option<&'a str> {
+    let Form::Symbol(Name { ns: None, name }) = target.node.strip_meta() else {
+        return None;
+    };
+    let host = resolve(name).filter(|_| looks_like_class(name))?;
+    host.statics
+        .contains(&(method, arity))
+        .then_some(name.as_str())
+}
+
+/// Lowers `(.method target args)` given as `target` and `args`: a static call
+/// when `target` names a class with that static, else an instance call.
 fn lower_instance(
     method: &str,
     target: &SForm,
     args: &[SForm],
     span: Span,
+    resolve: ClassResolver<'_>,
 ) -> Result<SForm, Diagnostic> {
+    if let Some(class) = static_target(target, (method, args.len()), resolve) {
+        return lower_static((class, method), args, span, resolve);
+    }
     if !has_instance_method(method, args.len()) {
         return Err(unsupported_member(&format!(".{method}"), args.len(), span));
     }
@@ -128,17 +151,21 @@ fn lower_instance(
 }
 
 /// Lowers `(. target step...)`, where the method may be wrapped in a list.
-fn lower_dot(args: &[SForm], span: Span) -> Result<SForm, Diagnostic> {
+fn lower_dot(args: &[SForm], span: Span, resolve: ClassResolver<'_>) -> Result<SForm, Diagnostic> {
     let malformed = || unsupported_member(".", args.len(), span);
     let (target, rest) = args.split_first().ok_or_else(malformed)?;
     let (step, extra) = rest.split_first().ok_or_else(malformed)?;
     let (method, inner) = method_step(step).ok_or_else(malformed)?;
     let method_args = if inner.is_empty() { extra } else { inner };
-    lower_instance(method, target, method_args, span)
+    lower_instance(method, target, method_args, span, resolve)
 }
 
 /// Lowers `(.. target step...)` as nested `.` calls, left to right.
-fn lower_dot_dot(args: &[SForm], span: Span) -> Result<SForm, Diagnostic> {
+fn lower_dot_dot(
+    args: &[SForm],
+    span: Span,
+    resolve: ClassResolver<'_>,
+) -> Result<SForm, Diagnostic> {
     let (target, steps) = args
         .split_first()
         .filter(|(_, steps)| !steps.is_empty())
@@ -146,7 +173,7 @@ fn lower_dot_dot(args: &[SForm], span: Span) -> Result<SForm, Diagnostic> {
     steps.iter().try_fold(target.clone(), |current, step| {
         let (method, method_args) =
             method_step(step).ok_or_else(|| unsupported_member("..", args.len(), span))?;
-        lower_instance(method, &current, method_args, span)
+        lower_instance(method, &current, method_args, span, resolve)
     })
 }
 
@@ -214,11 +241,11 @@ fn lower(
 ) -> Result<SForm, Diagnostic> {
     match operator {
         Operator::Instance(method) => match args.split_first() {
-            Some((target, rest)) => lower_instance(method, target, rest, span),
+            Some((target, rest)) => lower_instance(method, target, rest, span, resolve),
             None => Err(unsupported_member(&format!(".{method}"), 0, span)),
         },
-        Operator::Dot => lower_dot(args, span),
-        Operator::DotDot => lower_dot_dot(args, span),
+        Operator::Dot => lower_dot(args, span, resolve),
+        Operator::DotDot => lower_dot_dot(args, span, resolve),
         Operator::Constructor(class) => lower_constructor(class, args, span, resolve),
         Operator::New => {
             let class =

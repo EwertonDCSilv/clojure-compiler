@@ -1,0 +1,11 @@
+id = "e.java_interop.slf4j_logger_mdc"
+level = "E"
+area = "ecosystem/java-interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "The native slf4j provider: LoggerFactory/getLogger caches one Logger per name, the default level is info, messages go to stderr in the slf4j-simple format, MDC/getMDCAdapter is the no-op adapter of slf4j-simple, and the context class loader loads no class, in the io.pedestal.log shapes. JVM oracle classpath: Clojure 1.12.5 plus the pinned slf4j-api 2.0.18 and slf4j-simple 2.0.17."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/367"

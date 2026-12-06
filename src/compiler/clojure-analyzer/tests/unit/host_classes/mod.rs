@@ -180,3 +180,23 @@ fn persistent_queue_needs_import_and_has_its_empty_field() {
         "clojure.lang names need :import"
     );
 }
+
+#[test]
+fn slf4j_classes_need_import_and_cover_the_pedestal_log_members() {
+    assert!(
+        find_class("LoggerFactory").is_none(),
+        "org.slf4j needs :import"
+    );
+    let factory = find_class("org.slf4j.LoggerFactory").expect("factory is registered");
+    assert_eq!(factory.statics, &[("getLogger", 1)]);
+    let mdc = find_class("org.slf4j.MDC").expect("MDC is registered");
+    assert_eq!(mdc.statics, &[("getMDCAdapter", 0)]);
+    assert!(find_class("org.slf4j.Logger").is_some());
+    assert!(find_class("org.slf4j.spi.MDCAdapter").is_some());
+    for level in ["trace", "debug", "info", "warn", "error"] {
+        assert!(has_instance_method(level, 1) && has_instance_method(level, 2));
+        assert!(!has_instance_method(level, 3), "no slf4j format varargs");
+    }
+    assert!(has_instance_method("isDebugEnabled", 0));
+    assert!(has_instance_method("setContextMap", 1));
+}

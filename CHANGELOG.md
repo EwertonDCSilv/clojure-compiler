@@ -14,6 +14,9 @@ tags.
   #363–#366: the language gap inventory is empty and the interceptor namespaces
   now stop only at `clojure.core.async` and regex; register #379–#381.
 
+- Update the pinned Pedestal native audit baseline and roadmap after #367: the
+  slf4j names and `.currentThread` left the host inventory (29 → 24 subjects).
+
 - Refresh the documented current capabilities (issue #331): the README in English
   and Portuguese, `docs/overview.md` and the project page in its six languages now
   describe user macros, destructuring, `:refer`/`:use` namespaces, multimethods with
@@ -153,6 +156,26 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Native slf4j provider (#367): `org.slf4j.LoggerFactory/getLogger`,
+  `org.slf4j.Logger` (level checks and `trace`…`error` with a message and an
+  optional Throwable), `org.slf4j.MDC/getMDCAdapter` and
+  `org.slf4j.spi.MDCAdapter` compile after `:import` and behave like the pinned
+  reference provider slf4j-simple 2.0.17: `[main] LEVEL name - message` lines on
+  stderr, default level info, one cached Logger per name and a no-op MDC. The
+  `CLJN_LOG_LEVEL` environment variable (trace, debug, info, warn, error, off)
+  sets the threshold; a Throwable prints its text without frames, and slf4j
+  format arguments are unsupported. `Logger` and `MDCAdapter` are
+  `extend-protocol` targets. Registering these third-party names is a proposed
+  amendment to ADR-0021 §7, pending maintainer acceptance. For
+  `io.pedestal.log/maybe-init-java-util-log`, `(. Class member)` and
+  `(.. Class member ...)` call a registered static when the target names its
+  class, `Thread.getContextClassLoader` returns a class loader whose `loadClass`
+  throws ClassNotFoundException (registered with ReflectiveOperationException),
+  and `Class.getMethod`, `Method.invoke` and `make-array` compile but throw
+  catchable `:unsupported` errors. Fixture
+  `level-e-ecosystem/java-interop/slf4j-logger-mdc` (JVM-equal stdout and
+  stderr); CLI E2E `slf4j_provider`.
 
 - Var objects and `eval` (#366): `(var x)`/`#'x` of a top-level definition gives
   one interned `clojure.lang.Var` per qualified name, which `deref`/`@` read
