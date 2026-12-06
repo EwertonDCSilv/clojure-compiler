@@ -1095,6 +1095,30 @@
     (throw (host-throwable 'java.lang.ClassNotFoundException class-name nil nil))
     (host-unsupported "loadClass" loader)))
 
+;; INVARIANT: maps each resource name embedded by `clojure-native build
+;; --resource-path` to its UTF-8 content (#409). It is empty until the build's
+;; generated `__cljn-resources-init!` form runs, which precedes every
+;; dependency and the entry namespace, and it never changes afterwards.
+(def ^:private embedded-resources (atom {}))
+
+(defn __cljn-resources-init!
+  "Installs the map of embedded resource names to contents `resources`; called
+  once by the form that `clojure-native build` generates for its declared
+  `--resource-path` roots, never by user code (#409). Returns nil."
+  [resources]
+  (reset! embedded-resources resources)
+  nil)
+
+(defn __cljn-resource
+  "The embedded resource named `resource-name` as a `java.net.URL` host object
+  whose slots are the name and its content, which `slurp` returns, or nil when no
+  declared root holds that name (#409). Names are relative paths with `/`
+  separators, compared verbatim: unlike the JVM, a directory or a leading `/` is
+  never found, and the classpath is not searched."
+  [resource-name]
+  (when-let [content (get @embedded-resources resource-name)]
+    (__cljn-host-object 'java.net.URL [resource-name content])))
+
 (defn __cljn-host-getMethod-2
   "`(.getMethod class name parameter-types)`: always throws
   `:unsupported-host-call`; there is no native reflection."

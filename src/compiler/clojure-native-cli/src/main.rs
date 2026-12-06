@@ -12,6 +12,7 @@ use std::process::ExitCode;
 
 mod macroexpand;
 mod project;
+mod resources;
 
 use project::{implicit_builtin_requires, load_deps, parse_requires};
 
@@ -45,6 +46,7 @@ fn print_usage() {
          \x20 clojure-native eval  <expr>                  Avalia uma expressão (interpretador)\n\
          \x20 clojure-native run   <arquivo.clj> [--main]  Executa via interpretador (script)\n\
          \x20 clojure-native build <arquivo.clj> [-o out] [--opt-level nível] [--ir-opt modo] [--ir-experiment nome] [--ir-stats arquivo]\n\
+         \x20                                              [--source-path dir]... [--resource-path dir]...\n\
          \x20                                              Compila para binário nativo\n\
          \n\
          NÍVEIS DE OTIMIZAÇÃO DO BUILD:\n\
@@ -159,6 +161,33 @@ fn cmd_run(args: &[String]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// The executable name `build` writes without `-o`: the stem of `path`, or `a`.
+fn default_output(path: &str) -> String {
+    std::path::Path::new(path)
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "a".to_string())
+}
+
+/// Stage 0 prepends the compiled bootstrap core, so its functions are available
+/// without user declarations (ADR-0005); the forms that embed the declared
+/// resource roots follow it, ahead of every dependency (#409).
+///
+/// # Errors
+///
+/// The rendered message of an internal core reader error or of a resource
+/// root that cannot be embedded.
+fn core_forms(
+    sm: &mut SourceMap,
+    resource_roots: &[std::path::PathBuf],
+) -> Result<Vec<clojure_syntax::SForm>, String> {
+    let core_id = sm.add("clojure/core.clj", CORE_COMPILED);
+    let mut forms = clojure_reader::read_all(core_id, CORE_COMPILED)
+        .map_err(|d| format!("erro interno no core.clj compilável:\n{}", d.render(sm)))?;
+    forms.extend(resources::resource_forms(resource_roots, sm)?);
+    Ok(forms)
+}
+
 fn cmd_build(args: &[String]) -> ExitCode {
     // The first positional argument is the source file; flags configure the
     // output path and Cranelift optimization level.
@@ -169,6 +198,7 @@ fn cmd_build(args: &[String]) -> ExitCode {
     let mut ir_experiment = None;
     let mut ir_stats_path = None;
     let mut source_paths: Vec<std::path::PathBuf> = Vec::new();
+    let mut resource_roots: Vec<std::path::PathBuf> = Vec::new();
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -176,12 +206,16 @@ fn cmd_build(args: &[String]) -> ExitCode {
                 output = args.get(i + 1).cloned();
                 i += 2;
             }
-            "--source-path" => {
+            flag @ ("--source-path" | "--resource-path") => {
                 let Some(value) = args.get(i + 1) else {
-                    eprintln!("--source-path requer um diretório");
+                    eprintln!("{flag} requer um diretório");
                     return ExitCode::FAILURE;
                 };
-                source_paths.push(std::path::PathBuf::from(value));
+                let roots = match flag {
+                    "--source-path" => &mut source_paths,
+                    _ => &mut resource_roots,
+                };
+                roots.push(std::path::PathBuf::from(value));
                 i += 2;
             }
             "--opt-level" => {
@@ -257,12 +291,7 @@ fn cmd_build(args: &[String]) -> ExitCode {
         Ok(t) => t,
         Err(c) => return c,
     };
-    let out_name = output.unwrap_or_else(|| {
-        std::path::Path::new(&path)
-            .file_stem()
-            .map(|s| s.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "a".to_string())
-    });
+    let out_name = output.unwrap_or_else(|| default_output(&path));
 
     // The entry file's own directory is always a resolution root (ADR-0013).
     if let Some(parent) = std::path::Path::new(&path).parent() {
@@ -270,19 +299,16 @@ fn cmd_build(args: &[String]) -> ExitCode {
     }
 
     let mut sm = SourceMap::new();
-    // Stage 0: prepend the compiled bootstrap core so its collection functions
-    // are available without user declarations (ADR-0005).
-    let core_id = sm.add("clojure/core.clj", CORE_COMPILED);
-    let id = sm.add(path.clone(), text.clone());
-
-    // Stage 1: read core and entry forms with distinct source identities.
-    let mut forms = match clojure_reader::read_all(core_id, CORE_COMPILED) {
+    // Stages 0 and 1: the core and resources, then the entry, each read with a
+    // distinct source identity.
+    let mut forms = match core_forms(&mut sm, &resource_roots) {
         Ok(f) => f,
-        Err(d) => {
-            eprintln!("erro interno no core.clj compilável:\n{}", d.render(&sm));
+        Err(msg) => {
+            eprintln!("{msg}");
             return ExitCode::FAILURE;
         }
     };
+    let id = sm.add(path.clone(), text.clone());
     let entry_forms = match clojure_reader::read_source(
         id,
         &text,

@@ -157,10 +157,17 @@ dependencies offline, via `:require` or qualified references. It adds no C ABI.
   handle, including on exception unwind; wrapping never closes or duplicates it.
 - Every trailing `writer` option, including `:append` and `:encoding`, throws
   `:unsupported` **before opening or truncating**. No option is silently ignored.
-- Both `resource` arities validate a string name, then throw `:unsupported` without
-  lookup or I/O. Bad names throw `:invalid-input`; the optional loader is ignored
-  only because lookup itself is rejected. Native resource roots are **Planned**;
-  classloaders, URLs, URIs and JVM classpath lookup are not emulated.
+- `resource` searches the build's declared resource roots (#409, replacing the
+  #232 rejection). `clojure-native build --resource-path DIR` (repeatable) embeds
+  every regular UTF-8 file below `DIR`, named by its `/`-separated relative path;
+  the first declared root wins for a repeated name. Symbolic links to files are
+  followed and to directories skipped. A missing root or a non-UTF-8 file is a
+  build error. Both arities return a `java.net.URL` host object that `slurp`
+  reads without I/O, or nil for an absent name, as the JVM does for a resource
+  outside its classpath; without roots every name is absent. Names are compared
+  verbatim, so directories and leading `/` are never found. Bad names throw
+  `:invalid-input`; the optional loader is ignored. Classloaders, URIs, URL
+  members, binary resources and JVM classpath lookup are not emulated.
 
 Native validation errors include `:operation`; underlying opening failures retain
 `cljn.io`'s error contract. `as-file` does not normalize or decode paths. Existing

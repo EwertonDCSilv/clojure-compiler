@@ -1967,9 +1967,9 @@ a3e858dc1d4ff1f15a09783ba5ffcb1243292aa78a9e338f2b544187c8758ba6  level-c-stdlib
 88fb1963d3408852b23a609cf75aac4696db1823c6c7c00488fdab97a580fcbb  level-c-stdlib/clojure-java-io/representation/case.toml
 a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74  level-c-stdlib/clojure-java-io/representation/expected.stdout
 5344d5fc0b07f1a9cb2b015f6cfa46a3e00c3db981d78969cb9bd8691aab591e  level-c-stdlib/clojure-java-io/representation/input.clj
-d85e3b1e58fa4281fe7c6f6e994201e50abc9d96002b2af73c9acc0c700f9b93  level-c-stdlib/clojure-java-io/resource/case.toml
-f7fbe44e2994832d14cbc74300841c48ad7f99e37fa8b559860757ecbb8e5768  level-c-stdlib/clojure-java-io/resource/expected.stdout
-f0f2df24ffde48fb87e032926a3ba0ab1221bc48ff3aa146044d6093cbdd974b  level-c-stdlib/clojure-java-io/resource/input.clj
+d9eeb9b52b791eb20c3e01b2534b7589842e7d5d9f1d2c45b48ae01fea38ae62  level-c-stdlib/clojure-java-io/resource/case.toml
+aa085002d832b2c0adfbe59d861378e778fbca09d912ba31052b29d78f9ad320  level-c-stdlib/clojure-java-io/resource/expected.stdout
+d7bcdf902fff6fe9a327ae7d961a7a23f7d429b367541364bcde5e482c2b74fc  level-c-stdlib/clojure-java-io/resource/input.clj
 5420aaac36fc3d8728c822dd74cf848106fe8fc8d4a874295341339564946a79  level-c-stdlib/clojure-java-io/writer-options/case.toml
 0cc6a829f12ede0299f62d4fae1db2ec3b027c5d82a58912b2350948cfbf1f00  level-c-stdlib/clojure-java-io/writer-options/expected.stdout
 c6c3bac4ecd1fde09423b7ad31935312cad1ec0cc6298f510b13b358a7a59429  level-c-stdlib/clojure-java-io/writer-options/input.clj
@@ -2148,7 +2148,7 @@ c3713eb9b39cf12b9da571a0b40d169d6fb7f000766b15ff6441962ff5f9bb86  level-d-pure-l
 5b4052c08fc85e971b7dd5b19c66e648227748f563ab1e4eb83628242b81ea7d  level-d-pure-libraries/namespaces/cross-namespace-api/case.toml
 084c799cd551dd1d8d5c5f9a5d593b2e931f5e36122ee5c793c1d08a19839cc0  level-d-pure-libraries/namespaces/cross-namespace-api/expected.stdout
 ba068ca287a8f0a875e102aa826799ff95072f36776f741e9d61535ff696a117  level-d-pure-libraries/namespaces/cross-namespace-api/input.clj
-85c86107e8ba0a5b1cd31bbd487a620b6945fa28149c4a6ff83210d65454fe4e  level-d-pure-libraries/pedestal/interceptor-chain/case.toml
+db7cb0cfd4018612e87f7579362c0505c6b1b733c42d3c353750042b94dab4db  level-d-pure-libraries/pedestal/interceptor-chain/case.toml
 425b83ebac5fc225bfbbaf87656058f84761b5335cf8ceaecda728c2656505aa  level-d-pure-libraries/pedestal/interceptor-chain/expected.stdout
 e3dfb224d1f3b9db926e18483821466441ca43fef12b35a770faf6786b7022a2  level-d-pure-libraries/pedestal/interceptor-chain/input.clj
 a302c09b9294ba798785c35781cea8601e68d46b8e0dd45ed0f8f62d8b1716f8  level-d-pure-libraries/pedestal/service-protocols-gc/case.toml
