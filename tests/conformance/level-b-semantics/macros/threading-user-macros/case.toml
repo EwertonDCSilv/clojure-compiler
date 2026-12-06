@@ -1,0 +1,11 @@
+id = "b.macros.threading_user_macros"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "User macros used as steps of ->, ->>, some->, some->>, cond-> and cond->> receive the threaded argument, as the JVM expands the outer threading form first; the io.pedestal.interceptor.chain bind/unbind shape."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/379"

@@ -17,6 +17,8 @@ tags.
 - Update the pinned Pedestal native audit baseline and roadmap after #367: the
   slf4j names and `.currentThread` left the host inventory (29 → 24 subjects).
 
+- Record the #381/#379 slice in the Pedestal roadmap.
+
 - Analyzer unit tests expect the #367 registry entries: `catch Exception` also
   selects ReflectiveOperationException and ClassNotFoundException, and Thread
   registers `getContextClassLoader`.
@@ -82,6 +84,12 @@ tags.
   new paths. Compiler specifications remain in `specs/`.
 
 ### Fixed
+
+- User macros used as steps of `->`, `->>`, `some->`, `some->>`, `cond->` and
+  `cond->>` receive the threaded argument (#379): the user-macro stage threads
+  these core forms first, as the JVM expands the outer form first, so
+  `(-> ctx (chain/bind *x* v))` no longer fails with E0130. Fixture
+  `level-b-semantics/macros/threading-user-macros`.
 
 - `finally` now runs when a `catch` clause throws, and the in-flight exception
   stays rooted while `finally` runs (#325).
@@ -160,6 +168,11 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- `conj` with no arguments (`[]`), one collection (returned unchanged) or several
+  items (#381), called directly and as a value through `apply`, `reduce` or a
+  local, as on the JVM; the two-argument call keeps its primitive. Fixture
+  `level-c-stdlib/clojure-core/conj-arities`.
 
 - Native slf4j provider (#367): `org.slf4j.LoggerFactory/getLogger`,
   `org.slf4j.Logger` (level checks and `trace`…`error` with a message and an

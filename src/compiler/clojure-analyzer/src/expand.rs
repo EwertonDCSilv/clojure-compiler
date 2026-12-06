@@ -309,7 +309,7 @@ impl Expander {
 }
 
 /// Inserts `expr` first for `->` or last for `->>` in one threading step.
-fn thread_into(step: &SForm, expr: SForm, first: bool, span: Span) -> SForm {
+pub(crate) fn thread_into(step: &SForm, expr: SForm, first: bool, span: Span) -> SForm {
     match step.node.strip_meta() {
         Form::List(items) if !items.is_empty() => {
             let head = items[0].clone();

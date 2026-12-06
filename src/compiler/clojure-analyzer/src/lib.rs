@@ -21,6 +21,7 @@
 mod expand;
 
 pub use expand::expand_all;
+pub use threading::{expand_threading, THREADING_MACROS};
 
 mod analysis;
 mod ast;
@@ -42,6 +43,7 @@ mod quote;
 mod records;
 mod refers;
 mod reflection;
+mod threading;
 mod top_level;
 mod type_names;
 mod var_objects;

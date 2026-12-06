@@ -14,7 +14,7 @@ use crate::analysis::Analyzer;
 use crate::ast::{Ast, Callee, Dispatch, FnMethod, Function, MethodOptimization, Prim};
 use clojure_diagnostics::Diagnostic;
 use clojure_span::{Span, Spanned};
-use clojure_syntax::{Form, SForm};
+use clojure_syntax::{Form, Name, SForm};
 
 /// The Clojure source of the function that stands for `prim` as a value, or
 /// `None` when the primitive keeps its fixed-arity wrapper or has no value form.
@@ -28,6 +28,7 @@ pub(crate) fn variadic_value_source(prim: Prim) -> Option<&'static str> {
         Prim::List => "(fn [& xs] (if xs xs (list)))",
         Prim::HashMap => "(fn [& kvs] (clojure.core/apply clojure.core/array-map kvs))",
         Prim::HashSet => "(fn [& xs] (clojure.core/into #{} xs))",
+        Prim::Conj => "(fn ([] []) ([c] c) ([c x] (conj c x)) ([c x & xs] (clojure.core/reduce (fn [acc y] (conj acc y)) (conj c x) xs)))",
         // `(apply dissoc m ks)` in clj-commons.format.exceptions (#365).
         Prim::Dissoc => "(fn ([m] m) ([m k] (dissoc m k)) ([m k & ks] (clojure.core/reduce (fn [acc x] (dissoc acc x)) (dissoc m k) ks)))",
         Prim::Eq => "(fn ([a] true) ([a b] (= a b)) ([a b & more] (if (= a b) (clojure.core/every? (fn [x] (= a x)) more) false)))",
@@ -36,6 +37,20 @@ pub(crate) fn variadic_value_source(prim: Prim) -> Option<&'static str> {
         Prim::Gt => "(fn ([a] true) ([a b] (> a b)) ([a b & more] (loop [x a y b r more] (if (> x y) (if r (recur y (first r) (clojure.core/next r)) true) false))))",
         Prim::Ge => "(fn ([a] true) ([a b] (>= a b)) ([a b & more] (loop [x a y b r more] (if (>= x y) (if r (recur y (first r) (clojure.core/next r)) true) false))))",
         _ => return None,
+    })
+}
+
+/// The form that `(conj args...)` stands for when `args` are not exactly a
+/// collection and one item (#381), as on the JVM: `[]` without arguments, the
+/// collection itself with one, and nested two-argument `conj` calls, left to
+/// right, with several items.
+pub(crate) fn conj_call_form(args: &[SForm], span: Span) -> SForm {
+    let Some((coll, items)) = args.split_first() else {
+        return Spanned::new(Form::Vector(Vec::new()), span);
+    };
+    let conj = Spanned::new(Form::Symbol(Name::qualified("clojure.core", "conj")), span);
+    items.iter().fold(coll.clone(), |acc, item| {
+        Spanned::new(Form::List(vec![conj.clone(), acc, item.clone()]), span)
     })
 }
 
