@@ -1,0 +1,11 @@
+id = "e.java_interop.class_and_thread"
+level = "E"
+area = "ecosystem/java-interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "class returns the class name of a value, java.lang.Class getName/getSimpleName and getClass on any receiver, and Thread/currentThread as the single main thread with getName and a stack trace, in the clj-commons.format.exceptions, io.pedestal.telemetry.internal, io.pedestal.interceptor and io.pedestal.internal shapes."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/358"

@@ -143,6 +143,17 @@ types:
 4. Number and `System` statics; `AtomicLong` (#326).
 5. Registry-driven `instance?`/`extend-type` names, including `clojure.lang.*` and
    imported record names (#321).
+   *Implementation note (#358):* class values are fully qualified class name
+   symbols, as `type` returns them; they support class-name equality and display,
+   but do not have JVM Class identity or reflection. Records keep their name
+   keyword, maps/sequences/functions keep the native interface names reported by
+   `type`, and `.getClass` on nil returns nil. `java.lang.Class` members read the
+   name and the single `java.lang.Thread` is a `T_HOST` object. Its display text
+   is fixed and its stack trace is empty.
+   *Implementation note (#321):* `clojure.lang` interfaces are not registry
+   entries; `clojure-analyzer/src/type_names.rs` maps each one onto the native
+   predicate or dispatch key of the values implementing it, and only the
+   Throwable family and other registered classes go through the registry.
 6. `java.io`/`java.nio` stream views over `cljn.io`; then URL encoding and, after
    a native regex engine, `Pattern` (#327).
 

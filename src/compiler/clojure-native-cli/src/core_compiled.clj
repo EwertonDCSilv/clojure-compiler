@@ -131,6 +131,18 @@
     (list)
     (cons (first coll) (take (dec n) (rest coll)))))
 
+(defn repeat
+  "Eagerly returns a list of `n` copies of `x`; non-positive `n` returns an empty
+  list. Only the counted 2-arity exists natively: the infinite `(repeat x)` needs
+  lazy sequences."
+  [n x]
+  ;; loop/recur builds the list from its end without consuming the native stack.
+  (loop [i n
+         acc (list)]
+    (if (pos? i)
+      (recur (dec i) (cons x acc))
+      acc)))
+
 (defn drop
   "Traverses at most `n` items and returns the remaining collection.
 
@@ -544,6 +556,37 @@
       (float? x) 'java.lang.Double
       :else (builtin-type k))))
 
+(defn class
+  "Returns the class of `x` as a fully qualified class name symbol, nil for nil
+  (#358). A class name written as a value, such as `String`, evaluates to the same
+  symbol, so `(= String (class \"s\"))` holds. Native values have no classes: the
+  result is the name `type` reports, so maps give `clojure.lang.IPersistentMap`,
+  seqs `clojure.lang.ISeq`, functions `clojure.lang.IFn`, and a record its name
+  keyword rather than its JVM class."
+  [x]
+  (type x))
+
+;; `(instance? Class x)` with a literal class name is lowered by the analyzer
+;; (type_names.rs, #321): records, java.lang and clojure.lang types and registered
+;; host classes with their subclasses. These functions serve the rest.
+
+(defn instance?
+  "Returns true when `x` is an instance of `c`, for a class only known at run time
+  (a local or an expression), as `(type x)` names it: a record's name, which
+  evaluates to the record's type, or a class name symbol. Only the exact type
+  matches, not its supertypes. A class written literally, as in
+  `(instance? String x)`, is resolved by the compiler instead and includes
+  subclasses and the `clojure.lang` interfaces of native values."
+  [c x]
+  (= c (type x)))
+
+(defn __cljn-instance-map?
+  "Returns true when `x` is a `clojure.lang.IPersistentMap` on the JVM: a map or
+  a record. Backs `(instance? IPersistentMap x)`; `map?` is false for native
+  records."
+  [x]
+  (or (map? x) (record? x)))
+
 ;; -- Host classes (ADR-0021, #323) ----------------------------------------
 ;; Each registered instance method has one function `__cljn-host-<method>-<arity>`
 ;; (the receiver not counted), which the analyzer calls for `(.method target ...)`
@@ -750,11 +793,13 @@
   [t]
   (throwable-slot t 1 "getCause"))
 
+(declare thread?)
+
 (defn __cljn-host-getStackTrace-0
-  "`(.getStackTrace t)`: an empty vector, since native frames are not reported;
-  the JVM returns an array of StackTraceElement."
+  "`(.getStackTrace t)` of a Throwable or Thread `t`: an empty vector, since native
+  frames are not reported; the JVM returns an array of StackTraceElement."
   [t]
-  (if (throwable? t) [] (host-unsupported "getStackTrace" t)))
+  (if (or (throwable? t) (thread? t)) [] (host-unsupported "getStackTrace" t)))
 
 (defn __cljn-host-getData-0
   "`(.getData e)`: the data map of ExceptionInfo `e`."
@@ -911,6 +956,59 @@
   JVM also returns nil when the process is not attached to a terminal."
   []
   nil)
+
+;; java.lang.Object, java.lang.Class and java.lang.Thread (#358). Class values
+;; are class name symbols; the runtime's single thread is a host object whose
+;; slots hold its toString text and its name.
+
+(defn __cljn-host-getClass-0
+  "Eagerly returns the class name of `x`, as `class` does, for one argument.
+  Native class values are names rather than JVM Class objects; nil returns nil
+  instead of throwing the JVM's NullPointerException."
+  [x]
+  (class x))
+
+(defn- simple-class-name
+  "The part of class name string `n` after its last dot."
+  [n]
+  (loop [i (dec (count n))]
+    (cond
+      (neg? i) n
+      (= \. (nth n i)) (subs n (inc i))
+      :else (recur (dec i)))))
+
+(defn __cljn-host-getSimpleName-0
+  "`(.getSimpleName c)`: the name of class `c` without its package. Receivers
+  other than a class name symbol throw `:unsupported-host-call`."
+  [c]
+  (if (symbol? c)
+    (simple-class-name (name c))
+    (host-unsupported "getSimpleName" c)))
+
+;; INVARIANT: this rooted global is the sole Thread object; every currentThread
+;; call returns it, and its slots hold the display text and the name.
+(def ^:private main-thread
+  (__cljn-host-object 'java.lang.Thread ["Thread[#1,main,5,main]" "main"]))
+
+(defn- thread?
+  "Whether `x` is the native Thread."
+  [x]
+  (= 'java.lang.Thread (__cljn-host-object-class x)))
+
+(defn __cljn-host-Thread-currentThread-0
+  "`(Thread/currentThread)`: the runtime's single thread, always the same object."
+  []
+  main-thread)
+
+(defn __cljn-host-getName-0
+  "`(.getName x)`: the fully qualified name of class `x` (a class name symbol, a
+  keyword for a record class) or the name of Thread `x`, `main`. Other receivers
+  throw `:unsupported-host-call`."
+  [x]
+  (cond
+    (ident? x) (name x)
+    (thread? x) (__cljn-host-object-slot x 1)
+    :else (host-unsupported "getName" x)))
 
 (defn- atomic-long?
   "Whether `x` is a native AtomicLong."

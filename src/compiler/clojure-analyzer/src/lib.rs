@@ -32,6 +32,7 @@ mod core_names;
 mod destructure;
 mod host_classes;
 mod interop;
+mod loops;
 mod named_fn;
 mod optimizations;
 mod prim_values;
@@ -42,6 +43,7 @@ mod records;
 mod refers;
 mod reflection;
 mod top_level;
+mod type_names;
 
 pub use ast::{
     Ast, BuilderOp, Callee, Dispatch, FnMethod, Function, HostObjectOp, MethodOptimization, Prim,

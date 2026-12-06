@@ -46,8 +46,10 @@ mais a **política** aplicada (ver seção seguinte).
 
 | Área | `[JVM]` | `clojure-native` MVP | Política |
 | --- | --- | --- | --- |
-| Classes Java (`java.util.Date`, etc.) | disponíveis | só o registro fechado da ADR-0021 (`java.lang.String`, #323; `java.lang.StringBuilder`, #324) | outras: **erro de compilação** E0140 |
+| Classes Java (`java.util.Date`, etc.) | disponíveis | só o registro fechado da ADR-0021 (`java.lang.String`, #323; `java.lang.StringBuilder`, #324; `Object`/`Class`/`Thread`, #358) | outras: **erro de compilação** E0140 |
+| Objetos `Class` (`class`, `String` como valor) | `java.lang.Class` | símbolo do nome qualificado, o mesmo de `type` (#358); records dão a keyword do nome | sem reflexão |
 | Reflexão Java | disponível | inexistente | erro de compilação |
+| `instance?` | qualquer classe | classe literal: records, tipos `java.lang`/`clojure.lang` dos valores nativos e classes registradas com subclasses (#321); classe num local: compara com `(type x)`, sem supertipos | classe desconhecida: E0140 |
 | Type hints Java (`^long`, `^String`, `^Foo`) | afetam boxing/reflexão | ignorados/erro se referem classe Java | warning (hint numérico) / erro (classe) |
 | Java interop `.m` `Foo/bar` `(new ...)` | suportado | formas `.m`, `.`, `..`, `new`, `Class.`, `Class/m` para membros registrados (ADR-0021); nomes curtos fora de `java.lang` via `:import` (#326) | membro ou classe fora do registro: E0141/E0140; receptor sem o membro: `ex-info` `:unsupported-host-call` |
 | `proxy` | cria classe anônima | não suportado | erro de compilação |

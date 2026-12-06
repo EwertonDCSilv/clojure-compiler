@@ -1427,6 +1427,9 @@ da1baeb1c79d3b96321dea25380e8dd5e22cfac33cbd6b5df3c0122bac6b01c0  level-c-stdlib
 4c77b6b5f14d25ca1cc6d0e440caeee86a458aaeccfe86e5a4487bc08b27bf61  level-c-stdlib/clojure-core/dissoc-concat-variadic/case.toml
 5da1eab8d92bcfad39c636aff60178ee78d5f139a3aea9682df1fe47b4205bb8  level-c-stdlib/clojure-core/dissoc-concat-variadic/expected.stdout
 2cf3d2fb1fb006f0cc21e6507e4b322dd40cbe599d5e1fc3fa72126be5de7815  level-c-stdlib/clojure-core/dissoc-concat-variadic/input.clj
+d9736bcd8bd834a4963beb95edb20b8775e6fd7d066fa7bc8a6f9b9ace4a0a68  level-c-stdlib/clojure-core/dotimes-while-long-identical/case.toml
+4b7ae9095e3f1c574888521f8f3bcb54ad0afd0e4668f1528a2900b487b6f1b3  level-c-stdlib/clojure-core/dotimes-while-long-identical/expected.stdout
+32dd96c18f2390e17d3a4fa7c94eb6e6c56875e2a3161a7bb07209104585ce0e  level-c-stdlib/clojure-core/dotimes-while-long-identical/input.clj
 2750afb4d7696c28000126f8c6d8de18082ded9d1d6545bc05d5a5781a2dc698  level-c-stdlib/clojure-core/drop-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/drop-invalid-arity/expected.stderr
 bc8c7c8f1a3f0baee462f5afebedb4279f2b8d07a6102ed8b588d4e05856d462  level-c-stdlib/clojure-core/drop-invalid-arity/input.clj
@@ -2172,7 +2175,13 @@ b7fb39fcffbecf0488db83592a960bac0597e3810284afb098673f47325349b8  level-e-ecosys
 861b59e42f4c4a61b5ab12e876b1c3a26f7ee51b013e92150150d4e057dfa579  level-e-ecosystem/jar-classpath/foreign-class/input.clj
 77a222bfa858b46796126f37d401b7dd76f670c17d3362044c66ba045b1f784d  level-e-ecosystem/jar-classpath/input.clj
 770a60ca77514cc56a3578eeb66b60ef3c369d917069658bd850c2fce9d1541d  level-e-ecosystem/java-interop/case.toml
+8ced9919455dc18cd1e2cb7e65908232658de3402805815b7203bdbf0e9fcf6f  level-e-ecosystem/java-interop/class-and-thread/case.toml
+97457633effd5826d8ac5670acac44d1171eeca7738335660fbb2bbbffa03664  level-e-ecosystem/java-interop/class-and-thread/expected.stdout
+3f24697c31221d7310b4ed5c9c6200c1215c49a9325a688bb8036de5ea7d3807  level-e-ecosystem/java-interop/class-and-thread/input.clj
 ea9d9bdefce23ae973aeafec985288936fcb6df806509b6ad007f4c5c634cb27  level-e-ecosystem/java-interop/input.clj
+6cae03d09256bec953af5e9c864a45d221328aa87ed9f72b09e18fbdbf1dee9d  level-e-ecosystem/java-interop/instance-types/case.toml
+4647d3d7d99d712d1f5d3a9bcd9b5695533205d5d2baa10d5a5df53043e50233  level-e-ecosystem/java-interop/instance-types/expected.stdout
+716c610783b611b66bc8dd494d745ef8c7cd55ab0a89947ba171c9e8c7df1e4e  level-e-ecosystem/java-interop/instance-types/input.clj
 f1f7480e0d424c247d6bb725665bc9f022b247ca2d40a64d9aa90ea9fc8742a9  level-e-ecosystem/java-interop/static-method/case.toml
 10159baf262b43a92d95db59dae1f72c645127301661e0a3ce4e38b295a97c58  level-e-ecosystem/java-interop/static-method/expected.stdout
 ec80fe20b8015119a9834008f277ddea3e9b6aeb13fb2ff8eaad58debe56956e  level-e-ecosystem/java-interop/static-method/input.clj

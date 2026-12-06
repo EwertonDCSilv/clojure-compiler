@@ -220,6 +220,13 @@ impl<'a> Analyzer<'a> {
                 span,
             ));
         }
+        if let Some(class) = ns
+            .is_none()
+            .then(|| self.analyze_class_value(name))
+            .flatten()
+        {
+            return Ok(class);
+        }
         Err(Diagnostic::error(
             "E0101",
             self.unresolved_message("símbolo não resolvido", name),
@@ -337,6 +344,10 @@ impl<'a> Analyzer<'a> {
             }
             "quote" => crate::quote::quote_operands(args, span),
             "satisfies?" => self.analyze_satisfies(args, span),
+            "instance?" => match self.analyze_instance(args, span) {
+                Some(lowered) => lowered,
+                None => self.resolve_call(op.ns.as_deref(), "instance?", args, span),
+            },
             "__cljn-set-global!" => self.analyze_set_global(args, span),
             "resolve" | "requiring-resolve" | "find-ns" | "ns-resolve" => {
                 self.analyze_reflection(op.name.as_str(), args, span)

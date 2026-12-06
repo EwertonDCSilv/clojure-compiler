@@ -1,0 +1,11 @@
+id = "e.java_interop.instance_types"
+level = "E"
+area = "ecosystem/java-interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "instance? and extend-protocol over native types (#321): records by short, imported and fully qualified name, clojure.lang IPersistentMap/IPersistentVector/Keyword/Fn/Named, registered host classes and their subclasses, java.lang String/Long/Object, and a class held in a local, in the io.pedestal.http.route.internal, route.definition.verbose, io.pedestal.internal, io.pedestal.interceptor and clj-commons.format.exceptions shapes."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/321"

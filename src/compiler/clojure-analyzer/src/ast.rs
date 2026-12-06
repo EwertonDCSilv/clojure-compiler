@@ -571,6 +571,9 @@ pub enum QueryOp {
     /// `__cljn-type-key`: the runtime dispatch key of a value, the record name
     /// keyword for records and a fixnum for built-in types (issue #313).
     TypeKey,
+    /// `(identical? x y)`: reference identity; immediates and keywords compare by
+    /// value (issue #349).
+    Identical,
 }
 
 /// Operations on the runtime's mutable references (issue #280).
@@ -664,7 +667,7 @@ impl QueryOp {
         match self {
             QueryOp::GensymNext => 0,
             QueryOp::FnP | QueryOp::SortedP | QueryOp::SetP | QueryOp::TypeKey => 1,
-            QueryOp::Satisfies => 2,
+            QueryOp::Satisfies | QueryOp::Identical => 2,
         }
     }
 }
