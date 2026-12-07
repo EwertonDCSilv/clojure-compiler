@@ -16,41 +16,37 @@
     "clojure.set": "native-stdlib",
     "clojure.string": "native-stdlib",
     "clojure.walk": "native-stdlib",
-    "cognitect.transit": "external",
-    "ring.middleware.cookies": "external",
-    "ring.middleware.file": "external",
-    "ring.middleware.file-info": "external",
-    "ring.middleware.flash": "external",
-    "ring.middleware.head": "external",
-    "ring.middleware.multipart-params": "external",
-    "ring.middleware.multipart-params.temp-file": "external",
-    "ring.middleware.nested-params": "external",
-    "ring.middleware.not-modified": "external",
-    "ring.middleware.params": "external",
-    "ring.middleware.resource": "external",
-    "ring.middleware.session": "external",
-    "ring.middleware.session.memory": "external",
-    "ring.middleware.session.store": "external",
-    "ring.util.codec": "external",
-    "ring.util.io": "external",
-    "ring.util.mime-type": "external",
-    "ring.util.parsing": "external",
-    "ring.util.request": "external",
-    "ring.util.response": "external",
-    "ring.util.time": "external"
+    "cognitect.transit": "external"
   },
-  "compiler_sha256": "31afbfef07742535720fe4749c9230b98a0137541c67b95904148eb7748ea1b3",
+  "compiler_sha256": "5027ff5e892febf309c35e15ad3212c71a3ece317d97ca967521254658560f32",
   "inventory": {
     "async": {},
     "external": {
-      "cognitect.transit": 6,
-      "ring.middleware.cookies": 1
+      "cognitect.transit": 6
     },
     "host": {
+      ".addShutdownHook": 1,
+      ".before": 2,
       ".build": 6,
+      ".delete": 1,
       ".end": 2,
+      ".equalsIgnoreCase": 3,
+      ".format": 4,
+      ".getBytes": 4,
+      ".getCanonicalPath": 3,
+      ".getContentLength": 3,
+      ".getFile": 3,
+      ".getJarFile": 3,
+      ".getLastModified": 3,
+      ".getPath": 1,
+      ".getProtocol": 3,
+      ".isDirectory": 3,
+      ".lastModified": 1,
       ".makeCurrent": 2,
+      ".openConnection": 3,
       ".recordException": 2,
+      ".replace": 3,
+      ".replaceAll": 3,
       ".setAttribute": 2,
       ".setNoParent": 2,
       ".setParent": 2,
@@ -58,18 +54,38 @@
       ".setStatus": 2,
       ".spanBuilder": 3,
       ".startSpan": 2,
+      ".toLowerCase": 3,
       ".updateName": 2,
       ".with": 2,
       "AttributeKey/booleanKey": 6,
       "AttributeKey/longKey": 6,
       "AttributeKey/stringKey": 6,
       "Double": 6,
+      "File": 1,
+      "File.": 3,
+      "File/createTempFile": 1,
       "Float": 6,
+      "Long/valueOf": 1,
+      "MemoryStore.": 1,
+      "ParseException": 4,
+      "PipedInputStream.": 4,
+      "SimpleDateFormat.": 4,
       "SpanKind/INTERNAL": 2,
       "StatusCode/OK": 2,
-      "Tracer": 3
+      "Thread.": 1,
+      "Tracer": 3,
+      "java.io.Closeable": 4,
+      "java.io.File": 1,
+      "java.lang.Thread/sleep": 1,
+      "java.util.Date": 4
     },
-    "language": {},
+    "language": {
+      "deftype": 1,
+      "enumeration-seq": 3,
+      "erro ao expandir macro fix-string-replace-bug: s\u00edmbolo n\u00e3o resolvido: string-replace-bug?": 9,
+      "io/copy": 1,
+      "ns-unmap": 1
+    },
     "regex": {}
   },
   "observations": [
@@ -435,15 +451,15 @@
           "status": "pass"
         },
         {
-          "code": null,
-          "diagnostic": "namespace n\u00e3o encontrado no source-path: ring.middleware.cookies\n",
+          "code": "E0130",
+          "diagnostic": "error[E0130]: erro ao expandir macro fix-string-replace-bug: s\u00edmbolo n\u00e3o resolvido: string-replace-bug?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:68:21\n68 |                     (-> (parse-bytes chars)\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  note: defini\u00e7\u00f5es n\u00e3o avaliadas em build-time: ^:private string-replace-bug?, ^:private ^Charset utf-8\n",
           "exit_code": 1,
           "gaps": [
             {
-              "class": "external",
-              "code": null,
+              "class": "language",
+              "code": "E0130",
               "count": 1,
-              "subject": "ring.middleware.cookies"
+              "subject": "erro ao expandir macro fix-string-replace-bug: s\u00edmbolo n\u00e3o resolvido: string-replace-bug?"
             }
           ],
           "phase": "build",
@@ -1547,8 +1563,1071 @@
           "status": "pass"
         }
       ]
+    },
+    {
+      "namespace": "ring.middleware.cookies",
+      "role": "pinned-dependency",
+      "source_sha256": "d1ca92302200935991139329d40cbebc6268aee66e653820f02292b3b526e160",
+      "steps": [
+        {
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
+          "phase": "read",
+          "status": "pass"
+        },
+        {
+          "code": "E0130",
+          "diagnostic": "error[E0130]: erro ao expandir macro fix-string-replace-bug: s\u00edmbolo n\u00e3o resolvido: string-replace-bug?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:68:21\n68 |                     (-> (parse-bytes chars)\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  note: defini\u00e7\u00f5es n\u00e3o avaliadas em build-time: ^:private string-replace-bug?, ^:private ^Charset utf-8\n",
+          "exit_code": 1,
+          "gaps": [
+            {
+              "class": "language",
+              "code": "E0130",
+              "count": 1,
+              "subject": "erro ao expandir macro fix-string-replace-bug: s\u00edmbolo n\u00e3o resolvido: string-replace-bug?"
+            }
+          ],
+          "phase": "build",
+          "status": "gap"
+        }
+      ]
+    },
+    {
+      "namespace": "ring.middleware.file",
+      "role": "pinned-dependency",
+      "source_sha256": "df06f342f8bcbaa6dc831cc69712a560cf51976481874512cbfd7d0a1a8f5f58",
+      "steps": [
+        {
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
+          "phase": "read",
+          "status": "pass"
+        },
+        {
+          "code": "E0130",
+          "diagnostic": "error[E0130]: erro ao expandir macro fix-string-replace-bug: s\u00edmbolo n\u00e3o resolvido: string-replace-bug?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:68:21\n68 |                     (-> (parse-bytes chars)\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  note: defini\u00e7\u00f5es n\u00e3o avaliadas em build-time: ^:private string-replace-bug?, ^:private ^Charset utf-8\n",
+          "exit_code": 1,
+          "gaps": [
+            {
+              "class": "language",
+              "code": "E0130",
+              "count": 1,
+              "subject": "erro ao expandir macro fix-string-replace-bug: s\u00edmbolo n\u00e3o resolvido: string-replace-bug?"
+            }
+          ],
+          "phase": "build",
+          "status": "gap"
+        }
+      ]
+    },
+    {
+      "namespace": "ring.middleware.file-info",
+      "role": "pinned-dependency",
+      "source_sha256": "25240d23be3af36b03c047675827dd6f513f3b76c4403e2d6617f345c499d00f",
+      "steps": [
+        {
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
+          "phase": "read",
+          "status": "pass"
+        },
+        {
+          "code": "E0140",
+          "diagnostic": "error[E0140]: classe do host n\u00e3o suportada: PipedInputStream\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/io.clj:21:16\n21 |   (let [input  (PipedInputStream.)\n                    ^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getBytes com 0 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/io.clj:34:27\n34 |    (ByteArrayInputStream. (.getBytes s)))\n                               ^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: java.io.Closeable\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/io.clj:42:20\n42 |   (when (instance? java.io.Closeable stream)\n                        ^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: java.util.Date\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/io.clj:52:3\n52 |   (-> (.lastModified file)\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: SimpleDateFormat\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:13:9\n13 |   (doto (SimpleDateFormat. ^String (http-date-formats format) Locale/US)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: ParseException\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:19:12\n19 |     (catch ParseException _ nil)))\n                ^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .format com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:37:3\n37 |   (.format (formatter :rfc1123) date))\n       ^^^^",
+          "exit_code": 1,
+          "gaps": [
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "enumeration-seq"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "File"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 3,
+              "subject": "File."
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "ParseException"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "PipedInputStream."
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 2,
+              "subject": "SimpleDateFormat."
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "java.io.Closeable"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "java.util.Date"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".before"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".equalsIgnoreCase"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".format"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".getBytes"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".getCanonicalPath"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".getContentLength"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".getFile"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".getJarFile"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".getLastModified"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".getPath"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".getProtocol"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 2,
+              "subject": ".isDirectory"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".openConnection"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".replace"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".replaceAll"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".toLowerCase"
+            }
+          ],
+          "phase": "build",
+          "status": "gap"
+        }
+      ]
+    },
+    {
+      "namespace": "ring.middleware.flash",
+      "role": "pinned-dependency",
+      "source_sha256": "956d3f949bd5077bca1d54f4c73ff26aefa306b31c319376e26412f55f209594",
+      "steps": [
+        {
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
+          "phase": "read",
+          "status": "pass"
+        },
+        {
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
+          "phase": "build",
+          "status": "pass"
+        }
+      ]
+    },
+    {
+      "namespace": "ring.middleware.head",
+      "role": "pinned-dependency",
+      "source_sha256": "ce3be7d82612157b40311d0566ff37ae632bb76e5e27bdc105950b8726c0ea72",
+      "steps": [
+        {
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
+          "phase": "read",
+          "status": "pass"
+        },
+        {
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
+          "phase": "build",
+          "status": "pass"
+        }
+      ]
+    },
+    {
+      "namespace": "ring.middleware.multipart-params",
+      "role": "pinned-dependency",
+      "source_sha256": "2602272b4d0d47a56b2c564c3fe93f6d85af939a10f21441179971ba19ee60bd",
+      "steps": [
+        {
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
+          "phase": "read",
+          "status": "pass"
+        },
+        {
+          "code": "E0130",
+          "diagnostic": "error[E0130]: erro ao expandir macro fix-string-replace-bug: s\u00edmbolo n\u00e3o resolvido: string-replace-bug?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:68:21\n68 |                     (-> (parse-bytes chars)\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  note: defini\u00e7\u00f5es n\u00e3o avaliadas em build-time: ^:private string-replace-bug?, ^:private ^Charset utf-8\n",
+          "exit_code": 1,
+          "gaps": [
+            {
+              "class": "language",
+              "code": "E0130",
+              "count": 1,
+              "subject": "erro ao expandir macro fix-string-replace-bug: s\u00edmbolo n\u00e3o resolvido: string-replace-bug?"
+            }
+          ],
+          "phase": "build",
+          "status": "gap"
+        }
+      ]
+    },
+    {
+      "namespace": "ring.middleware.multipart-params.temp-file",
+      "role": "pinned-dependency",
+      "source_sha256": "4196696916982df72d00308f9c392021407e303f26555df79c6e57c200e75be0",
+      "steps": [
+        {
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
+          "phase": "read",
+          "status": "pass"
+        },
+        {
+          "code": "E0141",
+          "diagnostic": "error[E0141]: membro do host n\u00e3o suportado: Thread. com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/multipart_params/temp_file.clj:7:9\n7 |   (doto (Thread. f)\n            ^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .lastModified com 0 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/multipart_params/temp_file.clj:19:6\n19 |   (< (.lastModified file)\n          ^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .delete com 0 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/multipart_params/temp_file.clj:26:7\n26 |       (.delete file)\n           ^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: File\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/multipart_params/temp_file.clj:30:19\n30 |   (let [temp-file (File/createTempFile \"ring-multipart-\" nil)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: java.lang.Thread/sleep com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/multipart_params/temp_file.clj:36:5\n36 |     (do-every expires-in\n         ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .addShutdownHook com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/multipart_params/temp_file.clj:40:3\n40 |   (.addShutdownHook\n       ^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: copy\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/multip",
+          "exit_code": 1,
+          "gaps": [
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "io/copy"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "File/createTempFile"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".addShutdownHook"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".delete"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".lastModified"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": "Thread."
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": "java.lang.Thread/sleep"
+            }
+          ],
+          "phase": "build",
+          "status": "gap"
+        }
+      ]
+    },
+    {
+      "namespace": "ring.middleware.nested-params",
+      "role": "pinned-dependency",
+      "source_sha256": "5dcee2ea7a9e82a9da71c28bda772dd1aae5578ea169d563930dda2133900640",
+      "steps": [
+        {
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
+          "phase": "read",
+          "status": "pass"
+        },
+        {
+          "code": "E0130",
+          "diagnostic": "error[E0130]: erro ao expandir macro fix-string-replace-bug: s\u00edmbolo n\u00e3o resolvido: string-replace-bug?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:68:21\n68 |                     (-> (parse-bytes chars)\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  note: defini\u00e7\u00f5es n\u00e3o avaliadas em build-time: ^:private string-replace-bug?, ^:private ^Charset utf-8\n",
+          "exit_code": 1,
+          "gaps": [
+            {
+              "class": "language",
+              "code": "E0130",
+              "count": 1,
+              "subject": "erro ao expandir macro fix-string-replace-bug: s\u00edmbolo n\u00e3o resolvido: string-replace-bug?"
+            }
+          ],
+          "phase": "build",
+          "status": "gap"
+        }
+      ]
+    },
+    {
+      "namespace": "ring.middleware.not-modified",
+      "role": "pinned-dependency",
+      "source_sha256": "2e5a3a552eef4cf7560ecb73ee1104230b3513083d7eb32432305aaea07000bf",
+      "steps": [
+        {
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
+          "phase": "read",
+          "status": "pass"
+        },
+        {
+          "code": "E0140",
+          "diagnostic": "error[E0140]: classe do host n\u00e3o suportada: SimpleDateFormat\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:13:9\n13 |   (doto (SimpleDateFormat. ^String (http-date-formats format) Locale/US)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: ParseException\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:19:12\n19 |     (catch ParseException _ nil)))\n                ^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .format com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:37:3\n37 |   (.format (formatter :rfc1123) date))\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: PipedInputStream\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/io.clj:21:16\n21 |   (let [input  (PipedInputStream.)\n                    ^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getBytes com 0 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/io.clj:34:27\n34 |    (ByteArrayInputStream. (.getBytes s)))\n                               ^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: java.io.Closeable\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/io.clj:42:20\n42 |   (when (instance? java.io.Closeable stream)\n                        ^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: java.util.Date\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/io.clj:52:3\n52 |   (-> (.lastModified file)\n  ",
+          "exit_code": 1,
+          "gaps": [
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "enumeration-seq"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 3,
+              "subject": "File."
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "ParseException"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "PipedInputStream."
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "SimpleDateFormat."
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "java.io.Closeable"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "java.util.Date"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".before"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".equalsIgnoreCase"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".format"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".getBytes"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".getCanonicalPath"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".getContentLength"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".getFile"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".getJarFile"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".getLastModified"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".getProtocol"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 2,
+              "subject": ".isDirectory"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".openConnection"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".replace"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".replaceAll"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".toLowerCase"
+            }
+          ],
+          "phase": "build",
+          "status": "gap"
+        }
+      ]
+    },
+    {
+      "namespace": "ring.middleware.params",
+      "role": "pinned-dependency",
+      "source_sha256": "f883ccd75c6b0ad4e670308f50e37cb9a3cab3f0c407a0b66e6f1a907d9c40b1",
+      "steps": [
+        {
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
+          "phase": "read",
+          "status": "pass"
+        },
+        {
+          "code": "E0130",
+          "diagnostic": "error[E0130]: erro ao expandir macro fix-string-replace-bug: s\u00edmbolo n\u00e3o resolvido: string-replace-bug?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:68:21\n68 |                     (-> (parse-bytes chars)\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  note: defini\u00e7\u00f5es n\u00e3o avaliadas em build-time: ^:private string-replace-bug?, ^:private ^Charset utf-8\n",
+          "exit_code": 1,
+          "gaps": [
+            {
+              "class": "language",
+              "code": "E0130",
+              "count": 1,
+              "subject": "erro ao expandir macro fix-string-replace-bug: s\u00edmbolo n\u00e3o resolvido: string-replace-bug?"
+            }
+          ],
+          "phase": "build",
+          "status": "gap"
+        }
+      ]
+    },
+    {
+      "namespace": "ring.middleware.resource",
+      "role": "pinned-dependency",
+      "source_sha256": "64ef1d6d1e2b8e1b83dcb472200c2e1a5028f5bba70290c7b7442e8378a2dda7",
+      "steps": [
+        {
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
+          "phase": "read",
+          "status": "pass"
+        },
+        {
+          "code": "E0130",
+          "diagnostic": "error[E0130]: erro ao expandir macro fix-string-replace-bug: s\u00edmbolo n\u00e3o resolvido: string-replace-bug?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:68:21\n68 |                     (-> (parse-bytes chars)\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  note: defini\u00e7\u00f5es n\u00e3o avaliadas em build-time: ^:private string-replace-bug?, ^:private ^Charset utf-8\n",
+          "exit_code": 1,
+          "gaps": [
+            {
+              "class": "language",
+              "code": "E0130",
+              "count": 1,
+              "subject": "erro ao expandir macro fix-string-replace-bug: s\u00edmbolo n\u00e3o resolvido: string-replace-bug?"
+            }
+          ],
+          "phase": "build",
+          "status": "gap"
+        }
+      ]
+    },
+    {
+      "namespace": "ring.middleware.session",
+      "role": "pinned-dependency",
+      "source_sha256": "8466bc060a34c55a2334d655efc57596fe2d868078548adcf3ac49e5737cc831",
+      "steps": [
+        {
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
+          "phase": "read",
+          "status": "pass"
+        },
+        {
+          "code": "E0130",
+          "diagnostic": "error[E0130]: erro ao expandir macro fix-string-replace-bug: s\u00edmbolo n\u00e3o resolvido: string-replace-bug?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:68:21\n68 |                     (-> (parse-bytes chars)\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  note: defini\u00e7\u00f5es n\u00e3o avaliadas em build-time: ^:private string-replace-bug?, ^:private ^Charset utf-8\n",
+          "exit_code": 1,
+          "gaps": [
+            {
+              "class": "language",
+              "code": "E0130",
+              "count": 1,
+              "subject": "erro ao expandir macro fix-string-replace-bug: s\u00edmbolo n\u00e3o resolvido: string-replace-bug?"
+            }
+          ],
+          "phase": "build",
+          "status": "gap"
+        }
+      ]
+    },
+    {
+      "namespace": "ring.middleware.session.memory",
+      "role": "pinned-dependency",
+      "source_sha256": "b5cb84e48014b515fbce0589822b780849abeebe5594775c21d2ce13929bc35a",
+      "steps": [
+        {
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
+          "phase": "read",
+          "status": "pass"
+        },
+        {
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: deftype\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/session/memory.clj:6:1\n6 | (deftype MemoryStore [session-map]\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: ns-unmap\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/session/memory.clj:18:1\n18 | (ns-unmap *ns* '->MemoryStore)\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: MemoryStore\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/session/memory.clj:24:19\n24 |   ([session-atom] (MemoryStore. session-atom)))\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n",
+          "exit_code": 1,
+          "gaps": [
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "deftype"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "ns-unmap"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "MemoryStore."
+            }
+          ],
+          "phase": "build",
+          "status": "gap"
+        }
+      ]
+    },
+    {
+      "namespace": "ring.middleware.session.store",
+      "role": "pinned-dependency",
+      "source_sha256": "12f718e5873c970788eadf67c5074394a029225c0460ded811764f891a423cd4",
+      "steps": [
+        {
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
+          "phase": "read",
+          "status": "pass"
+        },
+        {
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
+          "phase": "build",
+          "status": "pass"
+        }
+      ]
+    },
+    {
+      "namespace": "ring.util.codec",
+      "role": "pinned-dependency",
+      "source_sha256": "c04472b279e7b80c9cae33acbc58d167808136f5d591caee22af4e356d2aa4b0",
+      "steps": [
+        {
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
+          "phase": "read",
+          "status": "pass"
+        },
+        {
+          "code": "E0130",
+          "diagnostic": "error[E0130]: erro ao expandir macro fix-string-replace-bug: s\u00edmbolo n\u00e3o resolvido: string-replace-bug?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:68:21\n68 |                     (-> (parse-bytes chars)\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  note: defini\u00e7\u00f5es n\u00e3o avaliadas em build-time: ^:private string-replace-bug?, ^:private ^Charset utf-8\n",
+          "exit_code": 1,
+          "gaps": [
+            {
+              "class": "language",
+              "code": "E0130",
+              "count": 1,
+              "subject": "erro ao expandir macro fix-string-replace-bug: s\u00edmbolo n\u00e3o resolvido: string-replace-bug?"
+            }
+          ],
+          "phase": "build",
+          "status": "gap"
+        }
+      ]
+    },
+    {
+      "namespace": "ring.util.io",
+      "role": "pinned-dependency",
+      "source_sha256": "053028007da343e22c906175a7b441c2ec9f759f548a41a041d9b8b85ab10685",
+      "steps": [
+        {
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
+          "phase": "read",
+          "status": "pass"
+        },
+        {
+          "code": "E0140",
+          "diagnostic": "error[E0140]: classe do host n\u00e3o suportada: PipedInputStream\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/io.clj:21:16\n21 |   (let [input  (PipedInputStream.)\n                    ^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getBytes com 0 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/io.clj:34:27\n34 |    (ByteArrayInputStream. (.getBytes s)))\n                               ^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: java.io.Closeable\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/io.clj:42:20\n42 |   (when (instance? java.io.Closeable stream)\n                        ^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: java.util.Date\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/io.clj:52:3\n52 |   (-> (.lastModified file)\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n",
+          "exit_code": 1,
+          "gaps": [
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "PipedInputStream."
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "java.io.Closeable"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "java.util.Date"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".getBytes"
+            }
+          ],
+          "phase": "build",
+          "status": "gap"
+        }
+      ]
+    },
+    {
+      "namespace": "ring.util.mime-type",
+      "role": "pinned-dependency",
+      "source_sha256": "f5f9c980d888ae27bf49c52b7bd967377f1343af29caf1e851b1f7ccb8af1332",
+      "steps": [
+        {
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
+          "phase": "read",
+          "status": "pass"
+        },
+        {
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
+          "phase": "build",
+          "status": "pass"
+        }
+      ]
+    },
+    {
+      "namespace": "ring.util.parsing",
+      "role": "pinned-dependency",
+      "source_sha256": "e9a9b06546fefad4de5b17ef7d8ac21ff64bb79022136b0e9ee93cacf1d8126c",
+      "steps": [
+        {
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
+          "phase": "read",
+          "status": "pass"
+        },
+        {
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
+          "phase": "build",
+          "status": "pass"
+        }
+      ]
+    },
+    {
+      "namespace": "ring.util.request",
+      "role": "pinned-dependency",
+      "source_sha256": "97656d265b5c45c776ec302a4b94bdfc948ca999db2926a1e55e00c8342d27e7",
+      "steps": [
+        {
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
+          "phase": "read",
+          "status": "pass"
+        },
+        {
+          "code": "E0141",
+          "diagnostic": "error[E0141]: membro do host n\u00e3o suportado: Long/valueOf com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/request.clj:29:5\n29 |     (Long/valueOf length)))\n         ^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: java.io.File\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/request.clj:58:24\n58 | (defmethod body-string java.io.File [request]\n                            ^^^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n",
+          "exit_code": 1,
+          "gaps": [
+            {
+              "class": "host",
+              "code": "E0101",
+              "count": 1,
+              "subject": "java.io.File"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": "Long/valueOf"
+            }
+          ],
+          "phase": "build",
+          "status": "gap"
+        }
+      ]
+    },
+    {
+      "namespace": "ring.util.response",
+      "role": "pinned-dependency",
+      "source_sha256": "e3bccc33e76d5030e62399ad5110ecb1c8add8ca3a86bc25491a45d0636e78ec",
+      "steps": [
+        {
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
+          "phase": "read",
+          "status": "pass"
+        },
+        {
+          "code": "E0140",
+          "diagnostic": "error[E0140]: classe do host n\u00e3o suportada: PipedInputStream\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/io.clj:21:16\n21 |   (let [input  (PipedInputStream.)\n                    ^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getBytes com 0 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/io.clj:34:27\n34 |    (ByteArrayInputStream. (.getBytes s)))\n                               ^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: java.io.Closeable\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/io.clj:42:20\n42 |   (when (instance? java.io.Closeable stream)\n                        ^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: java.util.Date\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/io.clj:52:3\n52 |   (-> (.lastModified file)\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: SimpleDateFormat\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:13:9\n13 |   (doto (SimpleDateFormat. ^String (http-date-formats format) Locale/US)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: ParseException\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:19:12\n19 |     (catch ParseException _ nil)))\n                ^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .format com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:37:3\n37 |   (.format (formatter :rfc1123) date))\n       ^^^^",
+          "exit_code": 1,
+          "gaps": [
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "enumeration-seq"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 3,
+              "subject": "File."
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "ParseException"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "PipedInputStream."
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "SimpleDateFormat."
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "java.io.Closeable"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "java.util.Date"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".equalsIgnoreCase"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".format"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".getBytes"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".getCanonicalPath"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".getContentLength"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".getFile"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".getJarFile"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".getLastModified"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".getProtocol"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 2,
+              "subject": ".isDirectory"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".openConnection"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".replace"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".replaceAll"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".toLowerCase"
+            }
+          ],
+          "phase": "build",
+          "status": "gap"
+        }
+      ]
+    },
+    {
+      "namespace": "ring.util.time",
+      "role": "pinned-dependency",
+      "source_sha256": "324d56faa0264bee764aa02023ce040c678711abb2290f3c394285e5f195f325",
+      "steps": [
+        {
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
+          "phase": "read",
+          "status": "pass"
+        },
+        {
+          "code": "E0140",
+          "diagnostic": "error[E0140]: classe do host n\u00e3o suportada: SimpleDateFormat\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:13:9\n13 |   (doto (SimpleDateFormat. ^String (http-date-formats format) Locale/US)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: ParseException\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:19:12\n19 |     (catch ParseException _ nil)))\n                ^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .format com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:37:3\n37 |   (.format (formatter :rfc1123) date))\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n",
+          "exit_code": 1,
+          "gaps": [
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "ParseException"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "SimpleDateFormat."
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".format"
+            }
+          ],
+          "phase": "build",
+          "status": "gap"
+        }
+      ]
     }
   ],
   "scope": "unchanged pinned sources built with the corpus as source root; no JAR loading or execution",
-  "source_commit": "9a771a14f62ee8b6724a3ef163b7e843ee7569ad"
+  "source_commit": "e484065b2d3016a572ab003c4a4163c4160c9c23"
 }

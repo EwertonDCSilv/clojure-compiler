@@ -240,6 +240,10 @@ tags.
   memory monitoring and payload checks (#425). Commands share port 18091 by default;
   the example reads PORT at runtime while retaining its default port 18081.
 
+- The Pedestal corpus pins the 21 reachable Ring namespaces (`ring/ring-core` 1.15.4
+  and `ring/ring-codec` 1.3.0) byte-exact with their MIT license texts, and the
+  audit builds them: 36 of 65 pinned sources build (#428).
+
 - `java.nio.ByteBuffer` (`wrap`, `allocate`, `capacity`, `position`, `limit`,
   `remaining`, `hasRemaining`) and `java.nio.channels.Channels`
   (`newChannel`, `newInputStream`, channel `.write`/`.close`) over the native byte

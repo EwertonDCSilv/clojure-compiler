@@ -50,9 +50,12 @@ retains source hashes, exact diagnostic text/spans and the compiler hash.
 | `io.pedestal.connector` | build | gap | — | — | missing source namespace `clojure.core.async.impl.protocols`; complete entry reads |
 | `io.pedestal.http.http-kit` | build | gap | — | — | missing source namespace `cognitect.transit`; complete entry reads |
 
-All six entries pass reading. All 44 pinned sources, including the four
+All six entries pass reading. All 65 pinned sources, including the four
 `org.clj-commons/pretty` 3.8.0 namespaces pinned with their Apache-2.0 license
-(#242), are audited with the corpus as `--source-path`; four build. With the native
+(#242) and the 21 reachable Ring namespaces pinned with their MIT licenses (#428),
+are audited with the corpus as `--source-path`; 36 build (measured on 2026-12-06,
+see the [corpus README](../tests/upstream/pedestal/0.8.2-beta-10/README.md)). When
+#242 landed, four built. With the native
 `clojure.pprint` subset (#243), destructured macro parameters (#245) and
 `with-meta`/`array-map`, `gensym`, `*ns*` and `dissoc` in the macro interpreter
 (#246, #247, #256) and build-time configuration reads (`System/getProperty`,

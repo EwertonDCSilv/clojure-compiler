@@ -19,6 +19,8 @@ CORPUS = ROOT / "tests/upstream/pedestal/0.8.2-beta-10"
 PINNABLE_ARTIFACTS = {
     "io.pedestal/": None,
     "org.clj-commons/pretty": "licenses/org.clj-commons-pretty/LICENSE",
+    "ring/ring-core": "licenses/ring-ring-core/LICENSE",
+    "ring/ring-codec": "licenses/ring-ring-codec/LICENSE",
 }
 # Namespaces the native compiler embeds (`builtin_source` in clojure-native-cli/src/project.rs).
 NATIVE_STDLIB = {
