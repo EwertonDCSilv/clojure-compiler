@@ -2246,6 +2246,9 @@ ea9d9bdefce23ae973aeafec985288936fcb6df806509b6ad007f4c5c634cb27  level-e-ecosys
 6cae03d09256bec953af5e9c864a45d221328aa87ed9f72b09e18fbdbf1dee9d  level-e-ecosystem/java-interop/instance-types/case.toml
 4647d3d7d99d712d1f5d3a9bcd9b5695533205d5d2baa10d5a5df53043e50233  level-e-ecosystem/java-interop/instance-types/expected.stdout
 716c610783b611b66bc8dd494d745ef8c7cd55ab0a89947ba171c9e8c7df1e4e  level-e-ecosystem/java-interop/instance-types/input.clj
+3ba587afc0722dafa4bdcb5e20d66139f23786f2137673b751c35cb110b68342  level-e-ecosystem/java-interop/java-io-file/case.toml
+d2faaaea9a544b86599e9af0d4073094e91d8eca324afd0641791c96b3abfa17  level-e-ecosystem/java-interop/java-io-file/expected.stdout
+abd1f055e07adce07b68ecfa643f20c89a8522bc3368d12e9edd2de3fe0df5f4  level-e-ecosystem/java-interop/java-io-file/input.clj
 310e10bb32bbf46e475951f837a9d68c86a5ea051c57302c973542172ae58255  level-e-ecosystem/java-interop/java-io-stream-views/case.toml
 63dd37f4f797887116207579faa6efb8d684f5f1c10c94949ab0a95714cb2d72  level-e-ecosystem/java-interop/java-io-stream-views/expected.stdout
 566c1d2fed60826bbf4b56bba3b389eaccd0d9c394f577de2c8a0bd2c72aaeca  level-e-ecosystem/java-interop/java-io-stream-views/input.clj

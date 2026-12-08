@@ -1262,6 +1262,10 @@ pinned native-source namespaces call (34 of them are absent natively):
   sources behind `PipedInputStream` (`ring.util.io`, `ring.util.response`,
   `ring.middleware.file-info`) now stop at `java.io.Closeable` (#431); 36 of 65
   still build.
+- #431: `java.io.File` and `instance? java.io.Closeable` are supported, so
+  `ring.util.request` builds (37 of 65). `ring.util.io`, `ring.util.response`
+  and `ring.middleware.file-info` now stop at `java.util.Date` (#430).
+  `clojure.java.io` File values are #455.
 
 ## Tasks to register before their implementation
 

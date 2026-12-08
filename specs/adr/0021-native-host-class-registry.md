@@ -200,6 +200,10 @@ types:
    single-threaded pipe (IO_SPEC), `String.getBytes` returns UTF-8 bytes and
    accepts only a UTF-8 charset name, and `java.util.concurrent.ExecutionException`
    is the Throwable that `deref` of a failed `future` throws.
+   *Implementation note (#431):* `java.io.File` is a host object over a native
+   path with the members Ring uses (IO_SPEC). `java.io.Closeable` is not a
+   registry entry: `instance?` maps it to a predicate over the closeable native
+   values in `type_names.rs`.
 
 On acceptance, slice 1 also rewrites the superseded specification rows.
 

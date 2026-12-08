@@ -221,6 +221,21 @@ classes, and `instance?` follows their JVM superclasses (`runtime/105_class_hier
   then (see the single-threaded `future` in LANGUAGE_SCOPE); a JVM reader would also
   see later writes. Reading an unconnected or closed pipe, or connecting a pipe
   twice, throws `java.io.IOException` with the JVM message.
+- `java.io.File` (#431) is a host object over its path, normalized as on Unix
+  (repeated slashes collapse, a trailing slash is dropped). `(File. parent child)`
+  takes a File or string parent; an empty parent resolves against `/`.
+  - `getPath`, `getName`, `getParent`, `getAbsolutePath` (against the process
+    working directory) and `str` read the path without I/O.
+  - `exists`, `isDirectory`, `isFile`, `length`, `lastModified`, `delete` and
+    `listFiles` call the `cljn.io` file-system primitives. A missing path has
+    length and time 0, and `delete` returns false on failure, as on the JVM.
+  - Differences: `lastModified` has second precision; `listFiles` returns a
+    vector sorted by name, not an array; `getCanonicalPath` of a missing path is
+    lexical, while the JVM resolves links in its existing prefix.
+  - `File/separator` and `File/separatorChar` are `/`. `clojure.java.io/as-file`
+    still returns a path string (#455).
+- `instance? java.io.Closeable` is true for native streams, readers and writers,
+  PushbackInputStream and PipedInputStream objects and channels.
 - `.close` closes the native handle, or the stream under a `PushbackInputStream`.
   `with-open` closes native handles directly. On a PushbackInputStream it leaves
   the underlying stream open, while the JVM closes it.

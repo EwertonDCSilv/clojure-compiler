@@ -206,7 +206,8 @@ static void write_throwable(SB *b, const HostObject *x, int mode) {
 }
 
 /* Render a host object shown as `#object[cls "text"]` (#326, #358): AtomicLong
- * (slot 0: its value) and Thread (slot 0: its toString text). `str` gives the
+ * (slot 0: its value), Thread (slot 0: its toString text) and java.io.File
+ * (#431, slot 0: its path). `str` gives the
  * slot alone; print adds the JVM-like frame without the identity hash. Appends to
  * `b` only. */
 static void write_object_form(SB *b, const HostObject *x, int mode) {
@@ -253,7 +254,8 @@ static void write_host_object(SB *b, const HostObject *x, int mode) {
         return;
     }
     if (print_class_is(x->cls, "java.util.concurrent.atomic.AtomicLong")
-        || print_class_is(x->cls, "java.lang.Thread")) {
+        || print_class_is(x->cls, "java.lang.Thread")
+        || print_class_is(x->cls, "java.io.File")) {
         write_object_form(b, x, mode);
         return;
     }

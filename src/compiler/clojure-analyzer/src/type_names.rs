@@ -128,6 +128,7 @@ fn type_predicate(full: &str) -> Option<&'static str> {
         "clojure.lang.IPersistentSet" => "set?",
         "clojure.lang.ISeq" => "seq?",
         "clojure.lang.Fn" => "fn?",
+        "java.io.Closeable" => "__cljn-closeable-instance?",
         _ => return None,
     };
     Some(predicate)
