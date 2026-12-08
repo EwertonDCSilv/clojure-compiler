@@ -263,7 +263,8 @@ tags.
     fall back to it, as on the JVM.
   - `Object` is the default for every non-nil value; `nil` stays separate.
   - `satisfies?` sees both fallbacks.
-  - A reified `IReduceInit` is consumed by `reduce` with an init value.
+  - A reified `IReduceInit` is consumed by `reduce` with an init value. The
+    check costs ordinary collections one non-allocating primitive call.
   - The original `ring.util.codec` now compiles and runs with JVM-identical output
     (`d.pedestal.ring_codec`).
 

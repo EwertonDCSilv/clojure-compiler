@@ -54,7 +54,10 @@
 
 (defn- reduce-init-object?
   "Whether `x` is a `(reify clojure.lang.IReduceInit ...)` object (#462): a host
-  object whose slot 0 is its `reduce` method as a function of `[f init]`."
+  object whose slot 0 is its `reduce` method as a function of `[f init]`.
+
+  The quoted class symbol is built on each evaluation, so `reduce` calls this
+  only for host objects (see `reduce`)."
   [x]
   (= 'clojure.lang.IReduceInit (__cljn-host-object-class x)))
 
@@ -68,14 +71,16 @@
   result is returned as is; it has no items, so reducing it without `acc` throws
   `:unsupported-host-call`, where the JVM fails to make a seq of it."
   ([f coll]
-   (when (reduce-init-object? coll)
+   ;; Hot path: `__cljn-host-object-class` is a non-allocating primitive that
+   ;; returns nil for every ordinary value, so they skip the class test.
+   (when (and (__cljn-host-object-class coll) (reduce-init-object? coll))
      (throw (ex-info "reduce sem valor inicial: o objeto só implementa IReduceInit"
                      {:kind :unsupported-host-call :member "reduce"
                       :type "clojure.lang.IReduceInit"})))
    (let [items (if (map? coll) (map-entries coll) coll)]
      (if (empty? items) (f) (reduce-items f (first items) (rest items)))))
   ([f acc coll]
-   (if (reduce-init-object? coll)
+   (if (and (__cljn-host-object-class coll) (reduce-init-object? coll))
      ((__cljn-host-object-slot coll 0) f acc)
      (reduce-items f acc (if (map? coll) (map-entries coll) coll)))))
 
