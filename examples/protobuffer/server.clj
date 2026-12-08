@@ -1,4 +1,7 @@
 
+;; Protobuf UI example, loaded as a script on native or JVM with cljn.* providers.
+;; PORT selects the listener; invalid text throws NumberFormatException and
+;; listener failures use the provider's I/O error contract.
 (ns native-ui.server
   (:require [cljn.io :as io]
             [cljn.pedestal.connector :as connector]
@@ -329,17 +332,22 @@
 ;; NATIVE SERVER
 ;; ==========================================
 
-(defn -main []
-  (let [server
+(defn -main
+  "Eagerly starts the blocking HTTP server with no arguments.
+  PORT is parsed as a decimal integer, defaulting to 18081; malformed text throws
+  NumberFormatException. Native and JVM providers serve the same screen bytes."
+  []
+  (let [port (Integer/parseInt (or (System/getenv "PORT") "18081"))
+        server
         (service/start!
          (connector/create-router-connector routes)
-         {:port 18081})]
+         {:port port})]
 
     (println "=================================")
     (println "Native UI Server V2")
     (println "Runtime: Clojure Native")
     (println "Protocol: Protocol Buffers")
-    (println "Port: 18081")
+    (println "Port:" port)
     (println "=================================")
     (println "GET /health")
     (println "GET /v2/screen")

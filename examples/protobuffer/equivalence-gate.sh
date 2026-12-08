@@ -80,7 +80,7 @@ start_servers() {
   for port in "${native_port}" "${jvm_port}"; do
     if port_in_use "${port}"; then printf 'porta %s ocupada\n' "${port}" >&2; exit 3; fi
   done
-  (ulimit -v 2097152; exec timeout 300 "${native_bin}") >"${out_dir}/native.log" 2>&1 &
+  (ulimit -v 2097152; export PORT="${native_port}"; exec timeout 300 "${native_bin}") >"${out_dir}/native.log" 2>&1 &
   pids+=("$!")
   classpath="$(cd "${repo_root}" && clojure -Sdeps '{:paths ["examples/protobuffer/jvm"]}' -Spath)"
   PORT="${jvm_port}" timeout 300 java -cp "${classpath}" clojure.main "${example}/server.clj" \
