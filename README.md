@@ -188,6 +188,12 @@ Cranelift optimization can be selected with `--opt-level none`, `speed`, or
 `speed-and-size`. The current default is `none`; optimized modes remain explicit while
 their benchmark regressions are investigated.
 
+`--jvm-interop` lets a program use Java classes outside the native host-class
+registry through an on-demand JVM ([ADR-0024](specs/adr/0024-transitive-native-compilation-and-jvm-boundary.md)).
+The build needs a JDK (`JAVA_HOME` or `javac` on `PATH`). The binary loads `libjvm`
+from `JAVA_HOME` only on its first Java call. `--jvm-classpath CP` records the
+classpath for third-party classes. Without the flag, builds never contain the bridge.
+
 The compiler-owned IR can be enabled explicitly with `--ir-opt safe`. The current
 partial implementation optimizes verified scalar islands and propagates conservative
 fixnum facts through loops and non-escaping direct calls. Its seven-pair, scale-25
@@ -432,4 +438,5 @@ part of the published tree.
   will place roots from liveness information at allocation safepoints.
 - CHAMP maps/sets, transient edit tokens, `disj!`, `pop!`, and invalidation after
   `persistent!` remain future work.
-- Java interop and JVM ecosystem libraries are outside the current native runtime.
+- Java interop outside the host-class registry needs `--jvm-interop` and a JVM at
+  run time; collections are not converted across the bridge yet (#444).

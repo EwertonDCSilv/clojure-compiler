@@ -427,9 +427,9 @@ pub enum Prim {
     BytesP,
     /// Split a string on an ASCII separator char into a vector of strings.
     StrSplit,
-    /// `__cljn-jvm`: one generic JVM-bridge operation (ADR-0024 spike, #437):
+    /// `__cljn-jvm`: one generic JVM-bridge operation (ADR-0024, #459):
     /// opcode fixnum, subject (class name string or receiver) and a payload
-    /// vector. Emitted only by interop lowering under `CLJN_JVM_INTEROP`.
+    /// vector. Emitted only by interop lowering under `--jvm-interop`.
     Jvm,
     /// Parse raw HTTP request bytes into a request map (ADR-0013 Gate 4).
     ParseHttpRequest,

@@ -180,6 +180,9 @@ GCC- or Clang-compatible C compiler.
   of buffers and resources.
 - Run `make test-runtime-sanitize` for changes involving allocation, pointers, I/O,
   exceptions, or GC.
+- Run `make test-jvm-bridge` (requires a JDK) for changes to the generic JVM bridge
+  (`--jvm-interop`, ADR-0024): it compiles the bridge fragment's C unit harness with the
+  strict lint flags and runs the ignored E2E tests of `clojure-native-cli/tests/jvm_bridge.rs`.
 
 ### Clojure
 

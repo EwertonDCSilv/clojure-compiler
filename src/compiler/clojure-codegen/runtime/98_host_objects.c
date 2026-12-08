@@ -167,7 +167,7 @@ static Value host_queue_conj(Value q, Value x) {
     return (Value)o;
 }
 
-/* ---- Generic JVM bridge seam (ADR-0024 amendment, spike #437) ---- */
+/* ---- Generic JVM bridge seam (ADR-0024 amendment, #459) ---- */
 
 /* Opcodes of `__cljn-jvm` that the analyzer emits (clojure-analyzer
  * jvm_interop.rs). ABI: keep in sync with JvmOp. */

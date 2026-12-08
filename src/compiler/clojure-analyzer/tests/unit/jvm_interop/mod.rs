@@ -1,4 +1,4 @@
-//! Unit tests for jvm_interop.rs (spike #437).
+//! Unit tests for jvm_interop.rs (#459).
 
 use super::*;
 use clojure_span::Span;

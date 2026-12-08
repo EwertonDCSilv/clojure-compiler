@@ -1,9 +1,8 @@
-//! Generic JVM-bridge lowering of Java interop (ADR-0024 amendment, spike #437).
+//! Generic JVM-bridge lowering of Java interop (ADR-0024 amendment, #459).
 //!
-//! **Spike code, not a product contract.** When the `CLJN_JVM_INTEROP`
-//! environment variable is set at build time, an interop form that the ADR-0021
-//! registry cannot lower becomes one call of the `__cljn-jvm` primitive instead
-//! of E0140/E0141:
+//! Under `build --jvm-interop` ([`crate::AnalyzeOptions::jvm_interop`], #459),
+//! an interop form that the ADR-0021 registry cannot lower becomes one call of
+//! the `__cljn-jvm` primitive instead of E0140/E0141:
 //!
 //! `(__cljn-jvm opcode subject [payload...])`
 //!
@@ -41,14 +40,6 @@ pub(crate) enum JvmOp {
     HandleP = 5,
     /// `instance?` restricted to Java handles, for `catch`.
     HandleInstanceP = 6,
-}
-
-/// Whether this build lowers unregistered interop through the JVM bridge.
-///
-/// Spike shortcut: an environment variable instead of the `--jvm-interop` flag
-/// and class index that ADR-0024 specifies.
-pub(crate) fn enabled() -> bool {
-    std::env::var_os("CLJN_JVM_INTEROP").is_some()
 }
 
 /// The fully qualified Java name of `name` as written, after `:import`

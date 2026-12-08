@@ -49,7 +49,7 @@ EXERCISM_COMPARISON_CSV ?= $(BENCHMARK_OUTPUT_DIR)/exercism-comparison.csv
 	help all ci quality docs-check pre-commit pre-push hooks-install agent-feature-guard \
 	build release check \
 	fmt fmt-check lint lint-files lint-rust lint-c lint-clojure \
-	test test-runtime test-runtime-sanitize test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh coverage \
+	test test-runtime test-runtime-sanitize test-jvm-bridge test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh coverage \
 	compatibility reader-syntax-coverage compatibility-list compatibility-oracle \
 	exercism-compatibility \
 	pedestal-upstream-check pedestal-upstream-pin pedestal-upstream-pin-sources pedestal-upstream-audit test-pedestal-upstream-audit \
@@ -107,6 +107,7 @@ help:
 		"  lint                     Executa higiene e lints Rust, C e Clojure" \
 		"  test-runtime             Testa o runtime C" \
 		"  test-runtime-sanitize    Testa o runtime C com sanitizers" \
+		"  test-jvm-bridge          Testa a ponte JVM (--jvm-interop; requer JDK)" \
 		"  test-agent-guard         Testa o guard rail de story points sem rede" \
 		"  test-benchmark-aggregation Testa a mediana das dez rodadas publicadas" \
 		"  test-benchmark-charts    Testa o gerador Rust de gráficos" \
@@ -224,6 +225,9 @@ test-runtime:
 
 test-runtime-sanitize:
 	scripts/test-runtime-c.sh --sanitize
+
+test-jvm-bridge:
+	scripts/test-jvm-bridge.sh
 
 fuzz-http:
 	scripts/fuzz-http.sh $(FUZZ_SECONDS)

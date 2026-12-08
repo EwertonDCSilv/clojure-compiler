@@ -73,7 +73,7 @@ pub(crate) enum CatchMatch {
         plain_values: bool,
     },
     /// Java handles that are instances of this unregistered class, through the
-    /// JVM bridge (spike #437).
+    /// JVM bridge (#459).
     Java(String),
 }
 
@@ -254,7 +254,7 @@ fn dispatch(
 /// # Errors
 ///
 /// E0140 at the class symbol of the first clause whose class is unknown and,
-/// without `java` (the JVM bridge namer, spike #437), unregistered.
+/// without `java` (the JVM bridge namer, #459), unregistered.
 pub(crate) fn catch_handler(
     catches: &[CatchClause],
     span: Span,

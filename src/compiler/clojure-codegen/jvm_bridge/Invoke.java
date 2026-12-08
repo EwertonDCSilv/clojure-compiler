@@ -1,5 +1,5 @@
 // Generic member access for natively compiled Clojure (ADR-0024 amendment,
-// spike #437). SPIKE CODE: not a product contract.
+// #459).
 //
 // The native runtime defines this class in the system class loader through JNI
 // DefineClass and calls only its static methods. It depends on the JDK alone, so

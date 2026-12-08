@@ -22,12 +22,33 @@ use std::collections::HashMap;
 /// Returns all diagnostics collected while analyzing independent top-level
 /// forms. No partial [`Program`] is returned when any error is present.
 pub fn analyze(forms: &[SForm]) -> Result<Program, Diagnostics> {
-    let expanded = crate::expand_all(forms);
-    let expanded = crate::go_blocks::rewrite_program(&expanded)?;
-    analyze_expanded(&expanded)
+    analyze_with(forms, &AnalyzeOptions::default())
 }
 
-pub(crate) fn analyze_expanded(forms: &[SForm]) -> Result<Program, Diagnostics> {
+/// Build options that change how the analyzer lowers source forms.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct AnalyzeOptions {
+    /// `build --jvm-interop` (ADR-0024, #459). When set, interop with classes
+    /// or members outside the host-class registry lowers to the generic JVM
+    /// bridge (see `jvm_interop`) instead of E0140/E0141.
+    pub jvm_interop: bool,
+}
+
+/// [`analyze`] with explicit build `options`.
+///
+/// # Errors
+///
+/// As [`analyze`].
+pub fn analyze_with(forms: &[SForm], options: &AnalyzeOptions) -> Result<Program, Diagnostics> {
+    let expanded = crate::expand_all(forms);
+    let expanded = crate::go_blocks::rewrite_program(&expanded)?;
+    analyze_expanded(&expanded, options)
+}
+
+pub(crate) fn analyze_expanded(
+    forms: &[SForm],
+    options: &AnalyzeOptions,
+) -> Result<Program, Diagnostics> {
     let mut diags = Diagnostics::new();
     // Inline record methods become extend-type forms (#303) and records get their
     // map factories (#313); programs using
@@ -123,6 +144,7 @@ pub(crate) fn analyze_expanded(forms: &[SForm]) -> Result<Program, Diagnostics> 
         frames: Vec::new(),
         functions: Vec::new(),
         lam: 0,
+        jvm_interop: options.jvm_interop,
     };
     let mut main_body = Vec::new();
 

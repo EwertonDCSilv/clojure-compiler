@@ -42,7 +42,7 @@ Value cljn_seqp(Value value);
 Value cljn_compare(Value left, Value right);
 Value cljn_rest(Value value);
 Value cljn_count(Value value);
-/* ABI: generic JVM bridge entry (spike #437), runtime_abi.rs `jvm`. */
+/* ABI: generic JVM bridge entry (#459), runtime_abi.rs `jvm`. */
 Value cljn_jvm(Value opcode, Value subject, Value payload);
 
 Value cljn_vec_empty(void);

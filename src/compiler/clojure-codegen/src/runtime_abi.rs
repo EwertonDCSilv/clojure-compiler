@@ -98,7 +98,7 @@ pub(crate) struct Runtime {
     pub(crate) host_object_class: FuncId, // (x)->symbol|nil (cljn_host_object_class)
     pub(crate) host_object_slot: FuncId, // (object,index)->value (cljn_host_object_slot)
     pub(crate) host_object_set: FuncId, // (object,index,value)->value (cljn_host_object_set)
-    // ABI: generic JVM bridge entry, runtime/98_host_objects.c stub (#437 spike).
+    // ABI: generic JVM bridge entry, runtime/98_host_objects.c `cljn_jvm` (#459).
     pub(crate) jvm: FuncId, // (opcode,subject,payload)->value (cljn_jvm)
     // ABI: regex engine matches runtime/99_regex_program.c and 99_regex_match.c (#371).
     pub(crate) regex_compile: FuncId, // (source)->bytes|message (cljn_regex_compile)

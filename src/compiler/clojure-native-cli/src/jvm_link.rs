@@ -1,14 +1,29 @@
-//! Linking of the generic JVM bridge (ADR-0024 amendment, spike #437).
+//! Build options and linking of the generic JVM bridge (ADR-0024, #459).
 //!
-//! **Spike code.** When `CLJN_JVM_INTEROP` is set, the build compiles
-//! `cljn.bridge.Invoke` with the JDK's `javac`, embeds its class bytes as a C
-//! array, appends [`clojure_codegen::JVM_BRIDGE_C`] to the runtime, and adds the
-//! JDK's JNI headers and `-ldl` to the link. The JDK is `$JAVA_HOME`, else the
-//! installation that owns `javac` on `PATH`. Without the variable the runtime and
-//! link are unchanged, so programs without interop never contain the bridge.
+//! `build --jvm-interop` lowers interop outside the host-class registry to the
+//! JVM bridge. The bridge needs three things at link time:
+//!
+//! - the compiled `cljn.bridge.Invoke` class, built with the JDK's `javac` and
+//!   embedded as a C array;
+//! - [`clojure_codegen::JVM_BRIDGE_C`], appended to the runtime translation unit;
+//! - the JDK's JNI headers and `-ldl`.
+//!
+//! The JDK is `$JAVA_HOME`, else the installation that owns `javac` on `PATH`.
+//! `--jvm-classpath CP` records a classpath in the binary. Without
+//! `--jvm-interop`, the runtime and the link are unchanged, so default builds
+//! never contain the bridge and never need a JDK.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+
+/// The JVM-bridge options of one `build`.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub(crate) struct JvmOptions {
+    /// `--jvm-interop`: lower unregistered interop to the bridge and link it.
+    pub(crate) enabled: bool,
+    /// `--jvm-classpath CP`: the classpath recorded in the binary.
+    pub(crate) classpath: Option<String>,
+}
 
 /// The runtime source to compile and the extra C compiler arguments.
 pub(crate) struct RuntimeLink {
@@ -18,22 +33,51 @@ pub(crate) struct RuntimeLink {
     pub(crate) cc_args: Vec<String>,
 }
 
-/// The runtime for this build, with the bridge when `CLJN_JVM_INTEROP` is set.
+/// Splits the JVM-bridge flags out of `build` arguments `args`, returning the
+/// remaining arguments in order and the parsed options.
+///
+/// # Errors
+///
+/// A Portuguese message for `--jvm-classpath` without a value or without
+/// `--jvm-interop`.
+pub(crate) fn take_options(args: &[String]) -> Result<(Vec<String>, JvmOptions), String> {
+    let mut rest = Vec::new();
+    let mut options = JvmOptions::default();
+    let mut items = args.iter();
+    while let Some(arg) = items.next() {
+        match arg.as_str() {
+            "--jvm-interop" => options.enabled = true,
+            "--jvm-classpath" => {
+                let value = items.next().ok_or("--jvm-classpath requer um classpath")?;
+                options.classpath = Some(value.clone());
+            }
+            _ => rest.push(arg.clone()),
+        }
+    }
+    if options.classpath.is_some() && !options.enabled {
+        return Err("--jvm-classpath requer --jvm-interop".to_string());
+    }
+    Ok((rest, options))
+}
+
+/// The runtime for this build: [`clojure_codegen::RUNTIME_C`], plus the bridge
+/// when `options.enabled`. `scratch` is a temporary directory for `javac`.
 ///
 /// # Errors
 ///
 /// A Portuguese message when the JDK or `javac` is unavailable or fails.
-pub(crate) fn runtime(tmp: &Path, out_name: &str) -> Result<RuntimeLink, String> {
+pub(crate) fn runtime(options: &JvmOptions, scratch: &Path) -> Result<RuntimeLink, String> {
     let mut link = RuntimeLink {
         source: clojure_codegen::RUNTIME_C.to_string(),
         cc_args: Vec::new(),
     };
-    if std::env::var_os("CLJN_JVM_INTEROP").is_none() {
+    if !options.enabled {
         return Ok(link);
     }
     let jdk = jdk_home()?;
-    let class = compile_invoke(&jdk, &tmp.join(format!("{out_name}.cljn_jvm")))?;
-    link.source.push_str(&c_array(&class));
+    let class = compile_invoke(&jdk, scratch)?;
+    link.source
+        .push_str(&bridge_prelude(&class, options.classpath.as_deref()));
     link.source.push_str(clojure_codegen::JVM_BRIDGE_C);
     let include = jdk.join("include");
     link.cc_args = vec![
@@ -79,14 +123,32 @@ fn compile_invoke(jdk: &Path, dir: &Path) -> Result<Vec<u8>, String> {
     class.map_err(fail)
 }
 
-/// The C definitions of `cljn_bridge_class` and `cljn_bridge_class_len`.
-fn c_array(bytes: &[u8]) -> String {
-    let items: Vec<String> = bytes.iter().map(|b| b.to_string()).collect();
+/// The C definitions the bridge fragment expects before it: the class bytes
+/// (`cljn_bridge_class`, `cljn_bridge_class_len`) and the recorded classpath
+/// (`cljn_jvm_classpath`, empty when none).
+fn bridge_prelude(class: &[u8], classpath: Option<&str>) -> String {
+    let items: Vec<String> = class.iter().map(|b| b.to_string()).collect();
     format!(
-        "\nstatic const unsigned char cljn_bridge_class[] = {{{}}};\nstatic const int cljn_bridge_class_len = {};\n",
+        "\nstatic const unsigned char cljn_bridge_class[] = {{{}}};\n\
+         static const int cljn_bridge_class_len = {};\n\
+         static const char cljn_jvm_classpath[] = \"{}\";\n",
         items.join(","),
-        bytes.len()
+        class.len(),
+        c_string_body(classpath.unwrap_or(""))
     )
+}
+
+/// `text` escaped for a C string literal: backslash, quote and every byte
+/// outside printable ASCII as an octal escape.
+fn c_string_body(text: &str) -> String {
+    text.bytes()
+        .map(|b| match b {
+            b'\\' => "\\\\".to_string(),
+            b'"' => "\\\"".to_string(),
+            0x20..=0x7e => (b as char).to_string(),
+            _ => format!("\\{b:03o}"),
+        })
+        .collect()
 }
 
 #[cfg(test)]

@@ -252,14 +252,20 @@ tags.
 
 ### Added
 
-- Spike for ADR-0024 (#437), not a product contract: with `CLJN_JVM_INTEROP` set at
-  build time, constructors, methods, static fields, `instance?` and `catch` of
-  classes outside the host-class registry lower to one `__cljn-jvm` primitive. The
-  runtime then loads `libjvm` on the first such call, selects overloads with the
-  `clojure.lang.Reflector` rules in a JDK-only class, and holds Java objects as
-  handles that the collector releases. Without the variable, builds and runtime
-  behave exactly as before. The bridged E2E needs a JDK and runs only with
-  `--ignored`.
+- `build --jvm-interop` enables the generic JVM bridge (ADR-0024, #459; promoted from
+  spike #437).
+  - Constructors, methods, static methods, static fields, `instance?` and `catch` of
+    any Java class outside the host-class registry call an on-demand JVM. The
+    binary loads `libjvm` from `JAVA_HOME` only on its first Java call.
+  - Overloads follow the `clojure.lang.Reflector` rules in a JDK-only class.
+  - Scalars and strings are copied, and other Java objects are handles that the
+    collector releases.
+  - Java exceptions arrive as handles of the throwable, so `catch` matches by JVM
+    hierarchy.
+  - `--jvm-classpath` records the classpath for third-party classes.
+  - A missing JVM is the catchable `:jvm-unavailable`.
+  - Builds without the flag are unchanged.
+  - `make test-jvm-bridge` runs the JDK-dependent tests.
 
 - Protobuf example Make targets for optimized build, systemd start/stop, wrk load,
   memory monitoring and payload checks (#425). Commands share port 18091 by default;

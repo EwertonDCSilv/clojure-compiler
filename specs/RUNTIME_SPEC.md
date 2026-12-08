@@ -38,6 +38,8 @@ O runtime atual possui tags para:
 - array-set e HAMT set;
 - record;
 - sorted map/set e nós LLRB;
+- Java handle (`T_JAVA`, #459): one JNI global reference, created only by builds with
+  `--jvm-interop`; a GC leaf whose reference the sweep releases through the bridge hooks;
 - tipos internos usados pelo runtime.
 
 Símbolos são necessários durante leitura/análise, mas não são objetos de primeira classe
@@ -237,6 +239,19 @@ ligados a um registro explícito de recursos externos; buffers e syscalls perman
 atrás da ABI C; `close!` remove o registro. Finalizers não são requisito de correção.
 A base genérica de unwind, Vars dinâmicas e `binding` já existem; a matriz restante
 continua registrando os contratos ainda não promovidos.
+
+**JVM bridge (ADR-0024, #459).** Every runtime has the `cljn_jvm` entry and the
+`T_JAVA` handle type, but only `build --jvm-interop` appends the bridge fragment
+(`clojure-codegen/jvm_bridge/jvm_bridge.c`).
+
+- The fragment loads `libjvm` with `dlopen` on the first bridge operation, from
+  `$CLJN_JVM_LIB` or `$JAVA_HOME/lib/server/libjvm.so`.
+- It runs the JVM with `-Xrs` and the classpath from `$CLJN_JVM_CLASSPATH`, else the
+  one `--jvm-classpath` recorded in the binary.
+- It defines the JDK-only class `cljn.bridge.Invoke` from bytes embedded at build
+  time.
+- Handle tests (`catch`, guarded registered members) never start the JVM.
+- A failure to find or start the JVM is the catchable `{:kind :jvm-unavailable}`.
 
 ## Estado futuro
 

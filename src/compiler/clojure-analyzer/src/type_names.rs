@@ -319,7 +319,7 @@ impl Analyzer<'_> {
             if HIERARCHY_CLASSES.contains(&qualified.as_str()) {
                 return None;
             }
-            if crate::jvm_interop::enabled() {
+            if self.jvm_interop {
                 let java = crate::jvm_interop::string(&self.java_class_name(name), span);
                 let call = crate::jvm_interop::bridge_call(
                     crate::jvm_interop::JvmOp::InstanceP,

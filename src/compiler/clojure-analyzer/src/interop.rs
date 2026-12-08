@@ -23,7 +23,7 @@ use crate::jvm_interop::{self, JvmOp};
 pub(crate) type ClassResolver<'r> = &'r dyn Fn(&str) -> Option<&'static HostClass>;
 
 /// Maps a class name as written to its fully qualified Java name, for the JVM
-/// bridge (spike #437).
+/// bridge (#459).
 pub(crate) type JavaNamer<'r> = &'r dyn Fn(&str) -> String;
 
 /// Class resolution for interop lowering: the registry, and the Java namer when
@@ -31,7 +31,7 @@ pub(crate) type JavaNamer<'r> = &'r dyn Fn(&str) -> String;
 pub(crate) struct Resolvers<'r> {
     /// Registered classes (ADR-0021).
     pub(crate) host: ClassResolver<'r>,
-    /// Present only under `CLJN_JVM_INTEROP` (see [`crate::jvm_interop`]).
+    /// Present only under `build --jvm-interop` (see [`crate::jvm_interop`]).
     pub(crate) java: Option<JavaNamer<'r>>,
 }
 use clojure_diagnostics::Diagnostic;
@@ -300,7 +300,7 @@ fn lower(
 
 impl Analyzer<'_> {
     /// The fully qualified Java name of class `name` in the current namespace,
-    /// for the JVM bridge (spike #437): `:import`ed, qualified or `java.lang`.
+    /// for the JVM bridge (#459): `:import`ed, qualified or `java.lang`.
     pub(crate) fn java_class_name(&self, name: &str) -> String {
         jvm_interop::java_name(&self.imported_name(name))
     }
@@ -331,10 +331,13 @@ impl Analyzer<'_> {
             return None;
         }
         let Some(host) = self.host_class(class) else {
+            if !self.jvm_interop {
+                return None;
+            }
             let name = jvm_interop::string(&self.java_class_name(class), span);
             let payload = vec![jvm_interop::string(field, span)];
             let read = jvm_interop::bridge_call(JvmOp::Field, name, payload, span);
-            return jvm_interop::enabled().then(|| self.analyze(&read, false));
+            return Some(self.analyze(&read, false));
         };
         if !host.fields.contains(&field) {
             return None;
@@ -372,7 +375,7 @@ impl Analyzer<'_> {
         let java = |class: &str| self.java_class_name(class);
         let resolve = Resolvers {
             host: &host,
-            java: jvm_interop::enabled().then_some(&java as JavaNamer<'_>),
+            java: self.jvm_interop.then_some(&java as JavaNamer<'_>),
         };
         let lowered = lower(operator, args, span, &resolve);
         Some(lowered.and_then(|call| self.analyze(&call, false)))

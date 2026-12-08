@@ -97,10 +97,10 @@ typedef struct { Obj h; char *buf; size_t len; size_t cap; int64_t units; int64_
  * per class. GC: `cls` and every slot are edges. */
 #define HOST_SLOTS 4
 typedef struct { Obj h; Value cls; Value slots[HOST_SLOTS]; } HostObject; /* T_HOST */
-/* JVM object handle (ADR-0024 spike, #437): owns one opaque JNI global
- * reference. GC leaf; the sweep releases the reference through
- * jvm_hooks.release. Only a program linked with the bridge fragment
- * (jvm_bridge.c) installs the hooks and ever creates a handle. */
+/* JVM object handle (ADR-0024, #459): owns one opaque JNI global reference.
+ * GC leaf; the sweep releases the reference through jvm_hooks.release. Only a
+ * program built with --jvm-interop links the bridge fragment (jvm_bridge.c),
+ * which installs the hooks and is the only creator of handles. */
 typedef struct { Obj h; void *ref; } JavaHandle; /* T_JAVA */
 /* Bridge entry points installed by jvm_bridge.c before main; all NULL in a
  * program without interop, which then never loads libjvm. `write` renders a

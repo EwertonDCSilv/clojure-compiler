@@ -370,6 +370,16 @@ Findings and open questions:
 Still to demonstrate in #437: transit-clj with a reified `WriteHandler`
 callback, a native `OutputStream` adapter, and slf4j.
 
+*Implementation note (#459, 2026-12-08):* the maintainer promoted generic
+member lowering to product ahead of the rest of this ADR.
+
+- `build --jvm-interop` replaces the spike's environment variable.
+- `--jvm-classpath` records the classpath, which `CLJN_JVM_CLASSPATH`
+  overrides.
+- Java exceptions arrive as handles, as the spike did.
+- The open questions above (1, 3 and 4) and the build-time class index remain
+  in #443/#444.
+
 **Planned** slices, registered under #206. Implementation starts after
 acceptance.
 
