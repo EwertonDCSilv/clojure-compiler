@@ -17,7 +17,9 @@ mod destructure;
 mod gensym;
 mod host;
 mod namespace;
+mod pattern;
 mod primitives;
+mod strings;
 mod to_form;
 pub use gensym::GensymCounter;
 pub use to_form::value_to_form;
@@ -75,6 +77,8 @@ pub struct Interp {
     globals: HashMap<String, Value>,
     macros: std::collections::HashSet<&'static str>,
     current_ns: String,
+    /// `:require … :as` aliases of the current `ns` form, alias to namespace.
+    aliases: HashMap<String, String>,
     /// Output buffer shared with the installed `print` and `println` primitives.
     ///
     /// Prefer [`Self::take_output`] or [`Self::peek_output`] unless a primitive
@@ -109,11 +113,13 @@ impl Interp {
             .into_iter()
             .collect(),
             current_ns: "user".to_string(),
+            aliases: HashMap::new(),
             output: Rc::new(RefCell::new(String::new())),
             gensym: counter,
         };
         primitives::install(&mut it);
         host::install_natives(&mut it);
+        strings::install(&mut it);
         it.set_namespace("user");
         it
     }
@@ -266,7 +272,8 @@ impl Interp {
                 }
             }
         }
-        if let Some(v) = self.globals.get(&n.name) {
+        let qualified = self.qualified_global(n);
+        if let Some(v) = qualified.or_else(|| self.globals.get(&n.name)) {
             return Ok(v.clone());
         }
         Err(Control::Err(EvalError::at(
@@ -492,10 +499,7 @@ impl Interp {
     }
 
     fn sf_ns(&mut self, args: &[SForm]) -> E {
-        if let Some(Form::Symbol(n)) = args.first().map(|f| f.node.strip_meta()) {
-            let ns = n.name.clone();
-            self.set_namespace(&ns);
-        }
+        self.enter_namespace(args);
         Ok(Value::Nil)
     }
 

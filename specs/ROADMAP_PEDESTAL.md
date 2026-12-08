@@ -1248,6 +1248,9 @@ pinned native-source namespaces call (34 of them are absent natively):
   `Long/valueOf` (1 each).
 - `cognitect.transit` (over transit-java) and `org.apache.commons.fileupload2` are
   Java libraries; each needs its own native contract under ADR-0019 item 6.
+- #429: the build-time interpreter evaluates `clojure.string` and regexes, so
+  `ring.util.codec`'s `fix-string-replace-bug` expands. The 9 sources behind it now
+  stop at `String.replace` of two strings (#434); 36 of 65 still build.
 
 ## Tasks to register before their implementation
 

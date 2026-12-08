@@ -89,3 +89,26 @@ fn failing_unbounded_unrepresentable_and_malformed_macros_report_diagnostics() {
         std::fs::remove_dir_all(dir).unwrap();
     }
 }
+
+#[test]
+fn a_skipped_build_time_definition_reports_its_reason() {
+    let dir = scratch("skipped-reason");
+    let built = build(
+        &dir,
+        r##"(ns demo (:require [clojure.string :as str]))
+(def ahead? (= "x" (str/replace "ab" #"a(?=b)" "x")))
+(defmacro m [] ahead?)
+(println (m))
+"##,
+    );
+    let stderr = String::from_utf8_lossy(&built.stderr);
+    assert!(!built.status.success());
+    assert!(stderr.contains("E0130"), "{stderr}");
+    assert!(
+        stderr.contains(
+            "definições não avaliadas em build-time: ahead? (regex em build-time não suporta"
+        ),
+        "{stderr}"
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}

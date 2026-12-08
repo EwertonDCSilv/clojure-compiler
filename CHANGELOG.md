@@ -240,6 +240,11 @@ tags.
   memory monitoring and payload checks (#425). Commands share port 18091 by default;
   the example reads PORT at runtime while retaining its default port 18081.
 
+- Macro helpers evaluated at build time can call `clojure.string` (`replace`,
+  `split`, `join`, case, `trim`, `blank?`, affix tests) through `:require … :as`
+  aliases, with regex matching over a documented ADR-0022 subset; a skipped
+  build-time definition now reports its reason in the E0130 note (#429).
+
 - The Pedestal corpus pins the 21 reachable Ring namespaces (`ring/ring-core` 1.15.4
   and `ring/ring-codec` 1.3.0) byte-exact with their MIT license texts, and the
   audit builds them: 36 of 65 pinned sources build (#428).

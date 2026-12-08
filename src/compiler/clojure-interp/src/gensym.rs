@@ -43,6 +43,7 @@ impl Interp {
     pub fn with_core_and_gensym(counter: GensymCounter) -> Result<Interp, String> {
         let mut it = Interp::with_gensym(counter);
         it.eval_source("core.clj", CORE_CLJ).map_err(|e| e.msg)?;
+        crate::strings::load_bootstrap(&mut it)?;
         // The core declares `clojure.core`; user code starts in `user`.
         it.set_namespace("user");
         Ok(it)
