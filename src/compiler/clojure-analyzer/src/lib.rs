@@ -36,6 +36,7 @@ mod go_blocks;
 mod host_classes;
 mod interop;
 mod jvm_interop;
+mod letfn;
 mod loops;
 mod named_fn;
 mod optimizations;

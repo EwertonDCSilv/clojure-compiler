@@ -18,8 +18,9 @@ use crate::destructure::Gensym;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 
-/// Whether `form` mentions the unqualified symbol `name`.
-fn mentions(form: &SForm, name: &str) -> bool {
+/// Whether `form` mentions the unqualified symbol `name`; also used by
+/// [`crate::letfn`].
+pub(crate) fn mentions(form: &SForm, name: &str) -> bool {
     match form.node.strip_meta() {
         Form::Symbol(n) => n.ns.is_none() && n.name == name,
         Form::List(items) | Form::Vector(items) | Form::Set(items) => {

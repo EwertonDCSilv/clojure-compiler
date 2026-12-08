@@ -36,7 +36,8 @@ mista fixnum/float. BigInt, ratio e BigDecimal permanecem trabalho futuro.
 
 O runtime atual possui tags para:
 
-- string, keyword, `Float` e `Bytes`;
+- string, keyword, `Float` e `Bytes` (o `byte[]` do interop, mutável por `aset`;
+  `first`/`rest`/`empty?` o percorrem como Bytes com sinal, #452);
 - cons;
 - closure/função;
 - vetor persistente e seus nós;

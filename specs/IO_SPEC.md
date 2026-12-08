@@ -51,9 +51,12 @@ capturáveis por tipo e `ex-data` completo ainda não estão entregues.
 
 ## Modelo de valores e ABI
 
-`Bytes` é um valor imutável, compacto e indexado por bytes sem sinal de 0 a 255.
-Conversões de/para string validam UTF-8. Uma fatia lida pode compartilhar armazenamento
-internamente, mas mutação nunca é observável pela linguagem.
+`Bytes` é um array compacto indexado por bytes sem sinal de 0 a 255. A API `cljn.io`
+nunca o altera, mas ele é o `byte[]` do interop (#452): `byte-array` cria um array novo,
+`aset` o altera no lugar e `aget`/`seq` leem itens `java.lang.Byte` com sinal.
+Conversões de/para string validam UTF-8. Cada operação que produz `Bytes` aloca um
+array próprio; uma mutação por `aset` é vista por quem guarda o mesmo array (como um
+`ByteArrayInputStream` sobre ele), como na JVM.
 
 `Path` guarda a representação nativa do SO. Strings fornecidas a construtores de I/O
 sempre representam paths; texto em memória exige `string-reader`. Um `Path` pode

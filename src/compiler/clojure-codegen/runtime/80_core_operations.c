@@ -267,6 +267,30 @@ Value cljn_vectorp(Value x) { int t = obj_type(x); return b2v(t == T_VEC || t ==
 Value cljn_mapp(Value x) { int t = obj_type(x); return b2v(t == T_MAP || t == T_HMAP || t == T_SMAP); }
 /* Return tagged boolean indicating whether `x` is an immutable byte sequence. */
 Value cljn_bytesp(Value x) { return b2v(obj_type(x) == T_BYTES); }
+/*
+ * Store the low 8 bits of fixnum `x` at fixnum index `i` of byte array `b` in
+ * place, for `aset` (#452), and return NIL. Byte arrays are mutable, as JVM
+ * byte[] values are.
+ * ABI: Rust `bset` in clojure-codegen/src/runtime_abi.rs. The compiled `aset`
+ * validates its arguments and the index first, so the fatal paths for a
+ * non-bytes receiver, non-fixnum argument or out-of-range index are internal
+ * errors. Does not allocate. O(1).
+ */
+Value cljn_bset(Value b, Value i, Value x) {
+    if (obj_type(b) != T_BYTES) {
+        die("aset: esperava bytes");
+    }
+    if (!IS_FIX(i) || !IS_FIX(x)) {
+        die("aset: índice e valor devem ser inteiros");
+    }
+    Bytes *bb = (Bytes *)b;
+    int64_t idx = FIX(i);
+    if (idx < 0 || idx >= bb->len) {
+        die("aset: índice fora dos limites");
+    }
+    bb->data[idx] = (uint8_t)FIX(x);
+    return NIL;
+}
 
 /* Return raw C truthiness: only NIL and FALSEV are false. */
 int cljn_truthy(Value v) { return (v != NIL && v != FALSEV) ? 1 : 0; }
@@ -289,14 +313,37 @@ Value cljn_emptyp(Value v) {
         case T_HMAP: return b2v(((HMap *)v)->count == 0);
         case T_SMAP: case T_SSET: return b2v(((Sorted *)v)->count == 0);
         case T_RECORD: return b2v(FIX(cljn_count(v)) == 0);
+        case T_BYTES: return b2v(((Bytes *)v)->len == 0);
     }
     return FALSEV;
+}
+/* The first item of byte array `v` as a signed java.lang.Byte immediate
+ * (#452), or NIL when empty. Does not allocate. */
+static Value bytes_first(Value v) {
+    const Bytes *b = (const Bytes *)v;
+    return b->len > 0 ? MK_BYTE(b->data[0]) : NIL;
+}
+/*
+ * The items of byte array `v` after the first, as a new list of signed
+ * java.lang.Byte immediates (#452), or EMPTY.
+ * GC: the caller roots `v`; the list under construction stays rooted across
+ * each cons allocation, and its items are immediates. O(n) cells.
+ */
+static Value bytes_rest(Value v) {
+    Value acc = EMPTY;
+    cljn_gc_push(acc);
+    for (int64_t i = ((Bytes *)v)->len - 1; i >= 1; i--) {
+        acc = cljn_cons(MK_BYTE(((Bytes *)v)->data[i]), acc);
+        gc_stack[gc_sp - 1] = acc;
+    }
+    cljn_gc_popn(1);
+    return acc;
 }
 /*
  * Return the first item of a supported sequence or NIL when empty.
  *
  * A string yields its first UTF-16 unit (#216, #322); a map or record its first `[k v]`
- * entry in `keys` order (#316). Hash-set order follows its internal traversal.
+ * entry in `keys` order (#316); a byte array its first signed Byte (#452). Hash-set order follows its internal traversal.
  * Invalid receivers are fatal. May allocate while materializing a hash, sorted,
  * map or record view; `v` must be rooted by the caller. An infinite repeat
  * (#415) yields its value.
@@ -329,6 +376,7 @@ Value cljn_first(Value v) {
             Value entries = map_entry_seq(v);
             return entries == EMPTY ? NIL : ((Cons *)entries)->head;
         }
+        case T_BYTES: return bytes_first(v);
     }
     die("first: não é uma sequência"); return NIL;
 }
@@ -336,7 +384,7 @@ Value cljn_first(Value v) {
  * Return the remaining items as a sequence, or EMPTY when no items remain.
  *
  * Vectors, sets, strings (UTF-16 units, #216/#322), maps and records (`[k v]` entries,
- * #316) are eagerly materialized as lists and therefore allocate O(n) cells;
+ * #316) and byte arrays (signed Bytes, #452) are eagerly materialized as lists and therefore allocate O(n) cells;
  * `v` must be rooted by the caller. An infinite repeat (#415) is its own rest.
  * Invalid receivers terminate through the fatal path.
  */
@@ -374,6 +422,7 @@ Value cljn_rest(Value v) {
         return acc;
     }
     if (obj_type(v) == T_STR) return str_unit_seq(v, 1);
+    if (obj_type(v) == T_BYTES) return bytes_rest(v);
     if (obj_type(v) == T_MAP || obj_type(v) == T_HMAP || obj_type(v) == T_RECORD) {
         Value entries = map_entry_seq(v);
         return entries == EMPTY ? EMPTY : ((Cons *)entries)->tail;

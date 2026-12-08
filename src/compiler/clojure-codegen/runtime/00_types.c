@@ -99,7 +99,8 @@ typedef struct { Obj h; int64_t kind; char *buf; size_t len; size_t cap; void *f
 enum { RD_STDIN = 0, RD_STRING = 1, RD_FILE = 2, RD_BYTES = 3 };
 /* `pushback` holds one unread immediate Char (or NIL); `closed` gates further I/O. */
 typedef struct { Obj h; int64_t kind; Value src; int64_t pos; void *fp; Value pushback; int64_t closed; } Reader; /* T_READER; fp=FILE* p/ RD_FILE */
-/* Immutable binary array. GC treats it as a leaf and sweep frees `data`. */
+/* Binary array, mutable only through `aset` (#452). GC treats it as a leaf and
+ * sweep frees `data`. */
 typedef struct { Obj h; int64_t len; uint8_t *data; } Bytes; /* T_BYTES */
 /* Boxed IEEE-754 double. GC leaf; arithmetic promotes fixnums to this. */
 typedef struct { Obj h; double d; } Float; /* T_FLOAT */

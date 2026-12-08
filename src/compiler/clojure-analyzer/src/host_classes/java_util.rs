@@ -1,0 +1,44 @@
+//! `java.util` classes of ring.util.codec (#452, #453): the `Base64` basic
+//! encoder and decoder and `StringTokenizer`.
+//!
+//! `Base64/getEncoder` and `Base64/getDecoder` return `java.util.Base64$Encoder`
+//! and `java.util.Base64$Decoder` host objects without slots; `.encode` and
+//! `.decode` convert byte arrays with the basic alphabet and padding only (no
+//! URL-safe or MIME variants). A `StringTokenizer` is a host object with slots
+//! `[string delimiters position]` advanced by `.nextToken`. The compiled core
+//! implements every member (`__cljn-host-*`).
+
+use super::{static_class, throwable_class, HostClass};
+
+/// A slotless host class with only the instance methods `methods`.
+const fn method_class(name: &'static str, methods: &'static [(&'static str, usize)]) -> HostClass {
+    HostClass {
+        name,
+        constructors: &[],
+        statics: &[],
+        fields: &[],
+        methods,
+        superclass: None,
+        constructor_family: None,
+    }
+}
+
+/// The `java.util` codec classes of the registry, roots before subclasses.
+pub(super) static CLASSES: [HostClass; 5] = [
+    static_class("java.util.Base64", &[("getEncoder", 0), ("getDecoder", 0)]),
+    method_class("java.util.Base64$Encoder", &[("encode", 1)]),
+    method_class("java.util.Base64$Decoder", &[("decode", 1)]),
+    HostClass {
+        name: "java.util.StringTokenizer",
+        constructors: &[2],
+        statics: &[],
+        fields: &[],
+        methods: &[("hasMoreTokens", 0), ("nextToken", 0)],
+        superclass: None,
+        constructor_family: None,
+    },
+    throwable_class(
+        "java.util.NoSuchElementException",
+        "java.lang.RuntimeException",
+    ),
+];

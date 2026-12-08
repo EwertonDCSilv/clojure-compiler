@@ -255,7 +255,8 @@ static void write_host_object(SB *b, const HostObject *x, int mode) {
     }
     if (print_class_is(x->cls, "java.util.concurrent.atomic.AtomicLong")
         || print_class_is(x->cls, "java.lang.Thread")
-        || print_class_is(x->cls, "java.io.File")) {
+        || print_class_is(x->cls, "java.io.File")
+        || print_class_is(x->cls, "sun.nio.cs.UTF_8")) {
         write_object_form(b, x, mode);
         return;
     }

@@ -71,6 +71,7 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "bytes" => Prim::Bytes,
         "bytes->string" => Prim::BytesToString,
         "bget" => Prim::Bget,
+        "__cljn-bset!" => Prim::Bset,
         "string-reader" => Prim::StringReader,
         "string-writer" => Prim::StringWriter,
         "writer->string" => Prim::WriterToString,
@@ -318,7 +319,7 @@ pub(crate) fn prim_value_arity(prim: Prim) -> Option<usize> {
         | Prim::StrSplit
         | Prim::HttpServerRespond
         | Prim::Conj => 2,
-        Prim::Assoc | Prim::AssocBang | Prim::Jvm => 3,
+        Prim::Assoc | Prim::AssocBang | Prim::Jvm | Prim::Bset => 3,
         Prim::StringOp(op) => op.arity(),
         Prim::Query(op) => op.arity(),
         Prim::Ref(op) => op.arity(),
@@ -432,6 +433,7 @@ pub(crate) fn check_prim_arity(prim: Prim, n: usize, span: Span) -> Result<(), D
         | Prim::HttpServerStop => n == 1,
         Prim::HttpServerRespond => n == 2,
         Prim::Bget | Prim::SpitBytes | Prim::StrSplit => n == 2,
+        Prim::Bset => n == 3,
         Prim::Jvm => n == 3,
         Prim::WriterOpen | Prim::ReaderOpen | Prim::Close => n == 1,
         Prim::Flush => n == 0,

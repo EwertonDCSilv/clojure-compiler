@@ -2905,6 +2905,7 @@ impl<'a> FnGen<'a> {
             Prim::Bytes => self.una(self.rt.bytes, args),
             Prim::BytesToString => self.una(self.rt.bytes_to_string, args),
             Prim::Bget => self.bin(self.rt.bget, args),
+            Prim::Bset => self.tern(self.rt.bset, args),
             Prim::BytesOfVec => self.una(self.rt.bytes_of_vec, args),
             Prim::BytesToVec => self.una(self.rt.bytes_to_vec, args),
             Prim::ValidUtf8 => self.una(self.rt.valid_utf8, args),

@@ -257,6 +257,28 @@ tags.
 
 ### Added
 
+- `letfn` binds mutually recursive local functions with multiple arities, `recur`,
+  destructuring and closures over enclosing locals (#465). The documentation
+  already listed it as supported.
+
+- Byte arrays, `Charset`, `String` over bytes and Base64 for `ring.util.codec` (#452).
+  - `byte-array`, `aget`, `aset` and `alength` work on native byte arrays. `aset`
+    mutates in place, and `aget`/`seq` read signed `java.lang.Byte` items.
+  - `Integer/valueOf` with a radix and `.byteValue` truncation.
+  - `Charset/forName` for UTF-8, accepted wherever a charset name was
+    (`getBytes`, `URLEncoder`, `URLDecoder`).
+  - `(String. bytes [charset])` decodes UTF-8, replacing malformed input.
+  - `java.util.Base64` basic `getEncoder`/`getDecoder` with the JDK's error messages.
+  - Other charsets throw `UnsupportedCharsetException`/`UnsupportedEncodingException`.
+- `java.util.StringTokenizer`, `(MapEntry. k v)` as the native `[k v]` entry,
+  `String.contains` and `String.indexOf` of an integer code point for
+  `ring.util.codec` form decoding (#453).
+
+- `DECISOES_ARQUITETURAIS_DE_ALTO_RISCO.md` (Portuguese) records 28 construction
+  decisions that risk failures, JVM incompatibility or costly evolution, with code
+  evidence, a 159-expression native/JVM differential probe, `clojure.core` coverage
+  (383 of 600 functions unresolved as values) and a suggested order of attack.
+
 - `build --jvm-interop` enables the generic JVM bridge (ADR-0024, #459; promoted from
   spike #437).
   - Constructors, methods, static methods, static fields, `instance?` and `catch` of

@@ -1,0 +1,11 @@
+id = "e.java_interop.ring_codec_bytes"
+level = "E"
+area = "ecosystem/java-interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Byte arrays, Charset, String over bytes and Base64 as ring.util.codec uses them (#452): byte-array, aget/aset/alength and seq with signed Byte items, Integer/valueOf with a radix, .byteValue truncation, Charset/forName for UTF-8, (String. bytes charset) with malformed input replaced, getBytes/URLEncoder/URLDecoder with a Charset value, and the java.util.Base64 basic encoder and decoder with the JVM's IllegalArgumentException messages."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/452"

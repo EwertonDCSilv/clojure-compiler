@@ -1462,6 +1462,18 @@ ADR-0020 (Proposed); routing: #394 → #415 → #416 → #419 → #417; stream v
   elements renders `C3` for the byte -61 as on the JVM. The codec chain continues with
   byte arrays, `Charset` and Base64 (#452), `StringTokenizer`/`MapEntry.` (#453) and
   `reify IReduceInit` with `extend-protocol` on `java.util.Map`/`Object` (#462).
+- #452/#453: byte arrays (`byte-array`, `aget`, `aset`, `alength`, `seq` of signed
+  Bytes), `Charset/forName` for UTF-8, `String.` over bytes, `Integer/valueOf` with a
+  radix, `.byteValue`, `java.util.Base64`, `StringTokenizer`, `MapEntry.`,
+  `String.contains` and `String.indexOf` of a code point are supported. Every host
+  gap of `ring.util.codec` is closed, so the 8 sources behind it now stop at `letfn`
+  (`form-encode*` on `Map`), followed by `reify` and `extend-protocol` on `Object`
+  (#462). 37 of 65 still build.
+- #465: `letfn` expands to `let*` with `atom` cells, as a self-referring named `fn`
+  does, so local functions call each other. The 8 sources behind `ring.util.codec`
+  now stop at `extend-protocol` on `Object`, followed by `reify` (#462); 37 of 65
+  still build. A local named like a core function does not shadow it in call
+  position (#467).
 
 ## Steps 7 and 8: HTTP hardening and concurrency
 

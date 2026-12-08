@@ -275,14 +275,14 @@ Value cljn_file_modified(Value path) {
     return MK_FIX((intptr_t)st.st_mtime);
 }
 
-/* Allocate an immutable byte array and its owned external data buffer. */
+/* Allocate a byte array and its owned external data buffer. */
 static Value bytes_alloc(int64_t n) {
     Bytes *b = (Bytes *)obj_alloc(sizeof(Bytes), T_BYTES);
     b->len = n;
     b->data = (uint8_t *)xalloc(n ? n : 1);
     return (Value)b;
 }
-/* Copy a runtime string's UTF-8 bytes into an immutable byte array. */
+/* Copy a runtime string's UTF-8 bytes into a byte array. */
 Value cljn_bytes(Value s) {
     if (obj_type(s) != T_STR) die("bytes: esperava string");
     cljn_gc_push(s);
@@ -298,7 +298,7 @@ Value cljn_bytes_to_string(Value b) {
     Bytes *bb = (Bytes *)b;
     return cljn_str_from((char *)bb->data, (long)bb->len);
 }
-/* Build an immutable byte array from a vector of fixnums 0..255.
+/* Build a byte array from a vector of fixnums 0..255.
    ABI: aborts on a non-vector, non-fixnum element, or out-of-range value; the
    compiled cljn.io/bytes wrapper validates first, so reaching those is an
    internal error. GC: roots the source vector across allocation. */
@@ -317,7 +317,7 @@ Value cljn_bytes_of_vec(Value v) {
     cljn_gc_popn(1);
     return bv;
 }
-/* Convert an immutable byte array to a persistent vector of fixnums 0..255.
+/* Convert a byte array to a persistent vector of fixnums 0..255.
    GC: roots the source and disables collection while conjoining. */
 Value cljn_bytes_to_vec(Value b) {
     if (obj_type(b) != T_BYTES) die("bytes->vector: esperava bytes");
@@ -384,7 +384,7 @@ Value cljn_bget(Value b, Value i) {
     return MK_FIX((int64_t)bb->data[idx]);
 }
 
-/* Byte input stream: a Reader cursor over an immutable byte array. */
+/* Byte input stream: a Reader cursor over a byte array. */
 Value cljn_byte_input_stream(Value b) {
     if (obj_type(b) != T_BYTES) die("byte-input-stream: esperava bytes");
     return mk_reader(RD_BYTES, b);
@@ -409,7 +409,7 @@ Value cljn_read_bytes(Value rv, Value nv) {
     cljn_gc_popn(1);
     return out;
 }
-/* Append an immutable byte array to a byte-output Writer. */
+/* Append a byte array to a byte-output Writer. */
 Value cljn_write_bytes(Value wv, Value b) {
     if (obj_type(wv) != T_WRITER) die("write-bytes!: esperava writer");
     if (obj_type(b) != T_BYTES) die("write-bytes!: esperava bytes");
@@ -463,7 +463,7 @@ Value cljn_byte_input_p(Value x) {
 Value cljn_byte_output_p(Value x) {
     return b2v(obj_type(x) == T_WRITER && ((Writer *)x)->kind == WR_BYTES);
 }
-/* Read a complete file in binary mode into an immutable byte array. */
+/* Read a complete file in binary mode into a byte array. */
 Value cljn_slurp_bytes(Value path) {
     if (obj_type(path) != T_STR) die("slurp-bytes: path deve ser string");
     cljn_gc_push(path);
@@ -489,7 +489,7 @@ Value cljn_slurp_bytes(Value path) {
     cljn_gc_popn(1);
     return bv;
 }
-/* Write an immutable byte array to a truncated binary file and return NIL. */
+/* Write a byte array to a truncated binary file and return NIL. */
 Value cljn_spit_bytes(Value path, Value b) {
     if (obj_type(path) != T_STR) die("spit-bytes: path deve ser string");
     if (obj_type(b) != T_BYTES) die("spit-bytes: esperava bytes");

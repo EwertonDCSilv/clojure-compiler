@@ -190,6 +190,9 @@ impl Expander {
         if let Some(expanded) = crate::named_fn::expand(name, args, span, &mut gensym) {
             return Some(expanded);
         }
+        if let Some(expanded) = crate::letfn::expand(name, args, span, &mut gensym) {
+            return Some(expanded);
+        }
         if let Some(expanded) = crate::loops::expand(name, args, span, &mut gensym) {
             return Some(expanded);
         }

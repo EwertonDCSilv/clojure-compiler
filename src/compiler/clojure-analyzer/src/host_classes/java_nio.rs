@@ -7,15 +7,20 @@
 //! or an input stream as a readable one, both host objects whose slot 0 is the
 //! stream, and `Channels/newInputStream` returns that stream. The compiled core
 //! implements every member (`__cljn-host-*`).
+//!
+//! `Charset/forName` supports only UTF-8 (#452): it returns a `sun.nio.cs.UTF_8`
+//! host object whose slot 0 is the canonical name, and any other name throws
+//! `UnsupportedCharsetException`, where the JVM supports every installed charset.
 
-use super::{marker_class, static_class, HostClass};
+use super::{marker_class, static_class, throwable_class, HostClass};
 
 const BYTE_BUFFER: &str = "java.nio.ByteBuffer";
 const WRITABLE_CHANNEL: &str = "java.nio.channels.WritableByteChannel";
 const READABLE_CHANNEL: &str = "java.nio.channels.ReadableByteChannel";
+const CHARSET: &str = "java.nio.charset.Charset";
 
 /// The `java.nio` classes of the registry, roots before subclasses.
-pub(super) static CLASSES: [HostClass; 7] = [
+pub(super) static CLASSES: [HostClass; 10] = [
     HostClass {
         name: BYTE_BUFFER,
         constructors: &[],
@@ -61,5 +66,11 @@ pub(super) static CLASSES: [HostClass; 7] = [
     marker_class(
         "java.nio.channels.Channels$ReadableByteChannelImpl",
         Some(READABLE_CHANNEL),
+    ),
+    static_class(CHARSET, &[("forName", 1)]),
+    marker_class("sun.nio.cs.UTF_8", Some(CHARSET)),
+    throwable_class(
+        "java.nio.charset.UnsupportedCharsetException",
+        "java.lang.IllegalArgumentException",
     ),
 ];

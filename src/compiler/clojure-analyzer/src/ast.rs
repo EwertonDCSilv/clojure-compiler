@@ -297,6 +297,8 @@ pub enum Prim {
     BytesToString,
     /// Read one byte by index.
     Bget,
+    /// `__cljn-bset!`: store an octet at an index of a byte array in place (#452).
+    Bset,
     /// Builds an immutable byte array from a vector of 0..255 fixnums.
     BytesOfVec,
     /// Converts an immutable byte array to a vector of 0..255 fixnums.

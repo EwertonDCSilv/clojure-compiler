@@ -1,0 +1,8 @@
+[a=1 b=2] [a=1 b=2] [] []
+[a b c] [no-delims] [x y] [a=b]
+true a false [:nsee nil]
+k v [k v] true 2 true
+[a b=c] [ x] [x ] [ ]
+true true false true true true false
+{a [1 3 4], b 2} {q a b&c, empty ,  v, flag }
+{} {x é} {ok 1}

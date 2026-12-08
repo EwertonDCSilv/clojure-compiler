@@ -1,0 +1,11 @@
+id = "e.java_interop.ring_codec_tokens"
+level = "E"
+area = "ecosystem/java-interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "ring.util.codec form decoding (#453): java.util.StringTokenizer with delimiter sets and skipped empty tokens, NoSuchElementException past the end, (MapEntry. k v) as a two-item vector entry for key/val, and String.contains, composed into form-decode-map."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/453"
