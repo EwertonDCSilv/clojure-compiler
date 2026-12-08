@@ -1,0 +1,16 @@
+(ns c.byte-values)
+(defn -main []
+  (let [b (byte -61) m (byte 127) n (byte -128)]
+    (println b m n (class b) (type m) (= b -61) (= (byte 1) 1) (= 1 (byte 1)) (= (byte 1) 1.0))
+    (println (+ b 1) (- b) (* m 2) (inc m) (dec n) (quot b 2) (mod b 7) (/ (byte 10) 5))
+    (println (< b 0) (> m n) (compare b 0) (max b m) (min b n) (zero? (byte 0)) (pos? m) (neg? b))
+    (println (number? b) (integer? b) (int? b) (instance? Byte b) (instance? Number b) (instance? Long b))
+    (println (get {1 :one -61 :x} b) (contains? #{127} m) (identical? (byte 5) (byte 5)))
+    (println (int b) (long b) (char (byte 65)) (double b) (str b) (pr-str [b]) (byte 3.9))
+    (println (unchecked-byte 200) (unchecked-byte 255) (unchecked-byte -129) (unchecked-byte 256))
+    (println (try (byte 128) (catch IllegalArgumentException e (.getMessage e))))
+    (println (try (byte -129) (catch IllegalArgumentException e (.getMessage e))))
+    (println (format "%02X|%x|%X|%o|%5d|%-4d|%04d|" b b -61 b m n 7))
+    (println (format "%02X %02x %X %x %o" 255 10 -1 (byte -1) -8))
+    (println (apply str (map #(format "%%%02X" %) [(byte 97) (byte -61) (byte -87)])))))
+(-main)

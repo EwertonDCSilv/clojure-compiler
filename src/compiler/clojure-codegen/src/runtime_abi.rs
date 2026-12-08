@@ -220,6 +220,7 @@ pub(crate) struct Runtime {
     pub(crate) div: FuncId,        // (a,b)->fixnum|float
     pub(crate) floatp: FuncId,     // (x)->bool
     pub(crate) double_of: FuncId,  // (x)->float
+    pub(crate) unchecked_byte: FuncId, // (x)->Byte imediato (#461)
     pub(crate) stringp: FuncId,    // (x)->bool
     pub(crate) intp: FuncId,       // (x)->bool
     pub(crate) keywordp: FuncId,   // (x)->bool
@@ -574,6 +575,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         div: bin(m, "cljn_div"),
         floatp: una(m, "cljn_floatp"),
         double_of: una(m, "cljn_double"),
+        unchecked_byte: una(m, "cljn_unchecked_byte"),
         stringp: una(m, "cljn_stringp"),
         intp: una(m, "cljn_intp"),
         keywordp: una(m, "cljn_keywordp"),

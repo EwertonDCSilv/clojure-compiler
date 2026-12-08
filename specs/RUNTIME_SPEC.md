@@ -16,6 +16,12 @@ O tipo ABI `Value` é uma palavra do tamanho de ponteiro (`intptr_t`):
 
 - fixnums são inteiros tagueados;
 - `nil`, `false`, `true` e a lista vazia usam valores imediatos reservados;
+- characters are immediates with low bits `100` and the code point above them;
+- Bytes (`java.lang.Byte`, #461) are immediates with low bits `1110`, the octet of
+  the value's two's complement in bits 4..11 and every other bit zero. Generated fast
+  paths test the fixnum bit only, so a Byte always reaches the runtime slow path, which
+  widens it to the fixnum of the same value for arithmetic, comparison, `=`, `hash`,
+  `compare` and printing; `cljn_type_key` gives it the dispatch key 1019;
 - strings, keywords, cons cells, funções, vetores, mapas, sets, records e nós internos
   são ponteiros para objetos com cabeçalho de GC.
 

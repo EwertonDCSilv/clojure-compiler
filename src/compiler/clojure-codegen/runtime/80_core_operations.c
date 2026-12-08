@@ -1,11 +1,14 @@
 /*
  * Core arithmetic, equality, predicates, and sequence operations.
  *
- * Numeric operations accept tagged fixnums only and terminate with Portuguese
- * diagnostics on type, divide-by-zero, or range errors. Equality is structural
+ * Numeric operations accept tagged fixnums, boxed doubles and immediate Bytes
+ * (#461), which widen to the fixnum of the same value as Clojure widens a Byte
+ * to long, and terminate with Portuguese diagnostics on type, divide-by-zero,
+ * or range errors. Equality is structural
  * across compatible collection representations and does not allocate.
  */
 static intptr_t need_fix(Value v, const char *op) {
+    v = num_unbyte(v);
     if (!IS_FIX(v)) { fprintf(stderr, "erro: argumento não-numérico em %s\n", op); exit(1); }
     return FIX(v);
 }
@@ -30,26 +33,35 @@ Value cljn_float_from_bits(Value bits) {
 /* Coerce a numeric Value to double; type errors are fatal. */
 static double num_to_double(Value v, const char *op) {
     if (IS_FIX(v)) return (double)FIX(v);
+    if (IS_BYTE(v)) return (double)BYTE_VAL(v);
     if (obj_type(v) == T_FLOAT) return ((Float *)v)->d;
     fprintf(stderr, "erro: argumento não-numérico em %s\n", op); exit(1);
 }
 /* Add: fixnum fast path; otherwise promote to double. */
 Value cljn_add(Value a, Value b) {
+    a = num_unbyte(a);
+    b = num_unbyte(b);
     if (IS_FIX(a) && IS_FIX(b)) { intptr_t r; if (__builtin_add_overflow(FIX(a),FIX(b),&r)) die("overflow em +"); return mk_fix_checked(r,"+"); }
     return mk_float(num_to_double(a,"+") + num_to_double(b,"+"));
 }
 /* Subtract: fixnum fast path; otherwise promote to double. */
 Value cljn_sub(Value a, Value b) {
+    a = num_unbyte(a);
+    b = num_unbyte(b);
     if (IS_FIX(a) && IS_FIX(b)) { intptr_t r; if (__builtin_sub_overflow(FIX(a),FIX(b),&r)) die("overflow em -"); return mk_fix_checked(r,"-"); }
     return mk_float(num_to_double(a,"-") - num_to_double(b,"-"));
 }
 /* Multiply: fixnum fast path; otherwise promote to double. */
 Value cljn_mul(Value a, Value b) {
+    a = num_unbyte(a);
+    b = num_unbyte(b);
     if (IS_FIX(a) && IS_FIX(b)) { intptr_t r; if (__builtin_mul_overflow(FIX(a),FIX(b),&r)) die("overflow em *"); return mk_fix_checked(r,"*"); }
     return mk_float(num_to_double(a,"*") * num_to_double(b,"*"));
 }
 /* Divide: exact fixnum quotient when divisible, otherwise a double. */
 Value cljn_div(Value a, Value b) {
+    a = num_unbyte(a);
+    b = num_unbyte(b);
     if (IS_FIX(a) && IS_FIX(b)) {
         intptr_t x = FIX(a), y = FIX(b);
         if (y == 0) die("divisão por zero");
@@ -71,11 +83,13 @@ Value cljn_mod(Value a, Value b) {
 }
 /* Increment: fixnum fast path; otherwise promote to double. */
 Value cljn_inc(Value a) {
+    a = num_unbyte(a);
     if (IS_FIX(a)) { intptr_t r; if(__builtin_add_overflow(FIX(a),(intptr_t)1,&r)) die("overflow em inc"); return mk_fix_checked(r,"inc"); }
     return mk_float(num_to_double(a,"inc") + 1.0);
 }
 /* Decrement: fixnum fast path; otherwise promote to double. */
 Value cljn_dec(Value a) {
+    a = num_unbyte(a);
     if (IS_FIX(a)) { intptr_t r; if(__builtin_sub_overflow(FIX(a),(intptr_t)1,&r)) die("overflow em dec"); return mk_fix_checked(r,"dec"); }
     return mk_float(num_to_double(a,"dec") - 1.0);
 }
@@ -113,6 +127,8 @@ static int64_t seq_len(Value coll, int t) {
  */
 int cljn_equal_raw(Value a, Value b) {
     if (a == b) return 1;
+    /* A Byte equals the Long of the same value, as Clojure = compares integers. */
+    if (IS_BYTE(a) || IS_BYTE(b)) return num_unbyte(a) == num_unbyte(b);
     int ta = obj_type(a), tb = obj_type(b);
     if ((ta == T_STR && tb == T_STR) || (ta == T_KW && tb == T_KW) || (ta == T_SYM && tb == T_SYM)) {
         Str *x = (Str *)a, *y = (Str *)b;
@@ -191,13 +207,16 @@ Value cljn_identical(Value a, Value b) {
 
 /* Convert a fixnum to a character, or return a character unchanged. */
 Value cljn_char(Value x) {
+    x = num_unbyte(x);
     if (IS_CHAR(x)) return x;
     if (IS_FIX(x)) return MK_CHAR((uint32_t)FIX(x));
     die("char: esperava inteiro ou char");
     return NIL;
 }
-/* Convert to a fixnum: char code point, truncated float, or fixnum unchanged. */
+/* Convert to a fixnum: char code point, truncated float, Byte value, or fixnum
+ * unchanged. */
 Value cljn_int(Value x) {
+    x = num_unbyte(x);
     if (IS_CHAR(x)) return MK_FIX((intptr_t)CHAR_CP(x));
     if (IS_FIX(x)) return x;
     if (obj_type(x) == T_FLOAT) return mk_fix_checked((intptr_t)((Float *)x)->d, "int");
@@ -215,8 +234,22 @@ Value cljn_double(Value x) {
 Value cljn_floatp(Value x) { return b2v(obj_type(x) == T_FLOAT); }
 /* Return tagged boolean indicating whether `x` is a string. */
 Value cljn_stringp(Value x) { return b2v(obj_type(x) == T_STR); }
-/* Return tagged boolean indicating whether `x` is a fixnum. */
-Value cljn_intp(Value x) { return b2v(IS_FIX(x)); }
+/* `(integer? x)`/`(int? x)`: tagged true for a fixnum or a Byte (#461). Pure. */
+Value cljn_intp(Value x) { return b2v(IS_FIX(x) || IS_BYTE(x)); }
+/*
+ * `(unchecked-byte x)` (#461): the Byte holding the low 8 bits of the two's
+ * complement of `x`, a fixnum, Byte or double (truncated toward zero first, as
+ * the JVM narrows a double to long). Immediate result; does not allocate.
+ * Fatal "argumento não-numérico" for other Values; doubles outside the long
+ * range are fatal, as with `int`. ABI: counterpart `unchecked_byte` in
+ * clojure-codegen/src/runtime_abi.rs.
+ */
+Value cljn_unchecked_byte(Value x) {
+    if (obj_type(x) == T_FLOAT) {
+        x = cljn_int(x);
+    }
+    return MK_BYTE(need_fix(x, "unchecked-byte"));
+}
 /* Return tagged boolean indicating whether `x` is a keyword. */
 Value cljn_keywordp(Value x) { return b2v(obj_type(x) == T_KW); }
 /*

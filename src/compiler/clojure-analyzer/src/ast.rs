@@ -387,6 +387,8 @@ pub enum Prim {
     FloatP,
     /// Coerce a number to a boxed double.
     DoubleOf,
+    /// `unchecked-byte`: the immediate Byte of a number's low 8 bits (#461).
+    UncheckedByte,
     /// Test whether a value is a string.
     StringP,
     /// Test whether a value is a fixnum integer.

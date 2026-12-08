@@ -45,6 +45,8 @@ static int compare_vectors(PVec *a, PVec *b) {
     return 0;
 }
 static int compare_raw(Value a, Value b) {
+    a = num_unbyte(a); /* Bytes order as the equal Longs (#461) */
+    b = num_unbyte(b);
     if (IS_FIX(a) && IS_FIX(b)) { int64_t x = FIX(a), y = FIX(b); return x < y ? -1 : (x > y ? 1 : 0); }
     /* Ordering class: fixnum, string, keyword, symbol, then remaining Values. */
     int ca = compare_class(a);

@@ -363,8 +363,9 @@
     (fn [& xs] (every? (fn [x] (every? (fn [q] (q x)) preds)) xs))))
 
 (defn number?
-  "Returns true when `x` is a number: natively an integer or a double, as there
-  are no ratios, bignums or boxed numeric classes."
+  "Returns true when `x` is a number: natively an integer (a Long or a Byte,
+  #461) or a double, as there are no ratios, bignums or other boxed numeric
+  classes."
   [x]
   (or (integer? x) (float? x)))
 
@@ -544,48 +545,150 @@
         (str s out)
         (recur (subs s 0 (- (count s) 3)) (str "," (subs s (- (count s) 3)) out))))))
 
+(defn __cljn-byte?
+  "Whether `x` is a native java.lang.Byte (#461), the immediate value that `byte`
+  and `unchecked-byte` return; its class code 1019 matches cljn_type_key."
+  [x]
+  (= 1019 (__cljn-class-code x)))
+
+(defn __cljn-long?
+  "Whether `x` is a java.lang.Long: an integer that is not a Byte (#461)."
+  [x]
+  (and (int? x) (not (__cljn-byte? x))))
+
+(defn- format-integer
+  "Returns `arg` when it is an integer; otherwise throws `:invalid-input` naming
+  directive `directive`."
+  [directive arg]
+  (if (integer? arg)
+    arg
+    (throw (ex-info (str "format: %" directive " requer um inteiro")
+                    {:kind :invalid-input}))))
+
+(defn- radix-digit-values
+  "The digits, most significant first, of the `total-bits` two's complement of
+  integer `v` in base 2^`digit-bits`, as the JVM formats a negative Byte (8 bits)
+  or Long (64 bits) in hex or octal; the top digit keeps only the bits left.
+  Uses floored `mod` and exact `quot`, so negative values shift arithmetically."
+  [v total-bits digit-bits]
+  (loop [v v remaining total-bits out (list)]
+    (if (<= remaining 0)
+      out
+      (let [width (min digit-bits remaining)
+            base (case width 1 2 2 4 3 8 16)
+            digit (mod v base)]
+        (recur (quot (- v digit) base) (- remaining width) (cons digit out))))))
+
+(defn- radix-text
+  "Text of integer `arg` in base 2^`digit-bits` (4 hex, 3 octal), lowercase and
+  without leading zeros: a Byte in 8-bit and any other integer in 64-bit two's
+  complement, as `java.util.Formatter` renders Byte and Long values (#461)."
+  [directive arg digit-bits]
+  (let [v (format-integer directive arg)
+        digits (radix-digit-values v (if (__cljn-byte? v) 8 64) digit-bits)
+        significant (or (seq (drop-while zero? digits)) [0])]
+    (apply str (map (fn [d] (subs "0123456789abcdef" d (inc d))) significant))))
+
 (defn- format-arg
-  "Returns the text of `arg` for format conversion `conversion` (`s`, `d`, `,d`)."
-  [conversion arg]
+  "Returns the unpadded text of `arg` for conversion `conversion` (`s`, `d`, `x`,
+  `X` or `o`), with `d` comma-grouped when `grouped?`."
+  [conversion grouped? arg]
   (case conversion
     "s" (if (nil? arg) "null" (str arg))
-    "d" (if (integer? arg)
-          (str arg)
-          (throw (ex-info "format: %d requer um inteiro" {:kind :invalid-input})))
-    ",d" (if (integer? arg)
-           (group-digits (str arg))
-           (throw (ex-info "format: %,d requer um inteiro" {:kind :invalid-input})))
+    "d" (let [text (str (format-integer (if grouped? ",d" "d") arg))]
+          (if grouped? (group-digits text) text))
+    "x" (radix-text "x" arg 4)
+    "X" (__cljn-str-upper (radix-text "X" arg 4))
+    "o" (radix-text "o" arg 3)
     (throw (ex-info (str "format: diretiva não suportada %" conversion)
                     {:kind :invalid-input}))))
 
+(defn- format-flag?
+  "Whether flag character `flag` occurs in the flags text `flags`."
+  [flags flag]
+  (some? (__cljn-str-index-of flags flag 0)))
+
+(defn- scan-chars
+  "The index of the first character of `s` at or after `i` outside the string
+  `allowed`."
+  [s i allowed]
+  (if (and (< i (count s)) (format-flag? allowed (subs s i (inc i))))
+    (recur s (inc i) allowed)
+    i))
+
+(defn- decimal-value
+  "The value of the decimal digit text `digits`."
+  [digits]
+  (reduce (fn [acc c] (+ (* acc 10) (- (int c) 48))) 0 digits))
+
 (defn- directive-at
-  "Returns `[conversion length]` of the format directive at index `i` (a `%`)."
+  "Returns `[flags width conversion length]` of the format directive at index `i`
+  (a `%`) of `fmt`: the flags text over `-`, `0` and `,`, the width or nil, the
+  one-character conversion and the directive's length."
   [fmt i]
-  (when (<= (count fmt) (inc i))
-    (throw (ex-info "format: diretiva incompleta no fim" {:kind :invalid-input})))
-  (let [c (subs fmt (inc i) (+ i 2))]
-    (if (and (= c ",") (< (+ i 2) (count fmt)))
-      [(str c (subs fmt (+ i 2) (+ i 3))) 3]
-      [c 2])))
+  (let [flags-end (scan-chars fmt (inc i) "-0,")
+        width-end (scan-chars fmt flags-end "0123456789")]
+    (when (<= (count fmt) width-end)
+      (throw (ex-info "format: diretiva incompleta no fim" {:kind :invalid-input})))
+    [(subs fmt (inc i) flags-end)
+     (when (< flags-end width-end) (decimal-value (subs fmt flags-end width-end)))
+     (subs fmt width-end (inc width-end))
+     (- (inc width-end) i)]))
+
+(defn- check-flags
+  "Throws `:invalid-input` when `flags` do not apply to `conversion`, as
+  `java.util.Formatter` rejects them: `-` and `0` need a width, `0` a numeric
+  conversion and `,` the `d` conversion."
+  [flags width conversion]
+  (let [fail (fn [] (throw (ex-info (str "format: flags inválidas %" flags conversion)
+                                    {:kind :invalid-input})))]
+    (when (and (nil? width) (or (format-flag? flags "-") (format-flag? flags "0"))) (fail))
+    (when (and (format-flag? flags "0") (= "s" conversion)) (fail))
+    (when (and (format-flag? flags ",") (not= "d" conversion)) (fail))))
+
+(defn- pad-text
+  "Pads `text` to `width` (nil for none): left-justified with spaces for flag `-`,
+  with zeros after any sign for flag `0`, and right-justified with spaces
+  otherwise."
+  [text flags width]
+  (let [gap (if width (- width (count text)) 0)
+        fill (fn [c] (apply str (repeat gap c)))]
+    (cond
+      (<= gap 0) text
+      (format-flag? flags "-") (str text (fill " "))
+      (not (format-flag? flags "0")) (str (fill " ") text)
+      (= "-" (subs text 0 1)) (str "-" (fill "0") (subs text 1))
+      :else (str (fill "0") text))))
+
+(defn- format-directive
+  "The text of directive `[flags width conversion]` applied to `arg`."
+  [[flags width conversion] arg]
+  (check-flags flags width conversion)
+  (pad-text (format-arg conversion (format-flag? flags ",") arg) flags width))
 
 (defn format
-  "Returns `fmt` with each directive replaced by the next argument: `%s` (nil as
-  `null`), `%d`, `%,d` (comma-grouped), `%%` and `%n`.
+  "Returns `fmt` with each directive replaced by the next argument. Directives are
+  `%[flags][width]conversion` with conversions `s` (nil as `null`), `d`, `x`,
+  `X`, `o`, `%` and `n`, and flags `-` (left-justify), `0` (zero-pad) and `,`
+  (grouping, `d` only). `x`/`X`/`o` render a negative Byte in 8-bit and any
+  other negative integer in 64-bit two's complement, as the JVM formats Byte and
+  Long values (#461).
 
-  Eager. Other directives, widths and flags throw `ex-info` with
-  `:kind :invalid-input`; grouping always uses commas, where the JVM follows the
-  default locale."
+  Eager. Other conversions, precision, argument indexes and flags that do not
+  apply throw `ex-info` with `:kind :invalid-input`; grouping always uses commas,
+  where the JVM follows the default locale."
   [fmt & args]
   (loop [i 0 out "" remaining args]
     (let [at (__cljn-str-index-of fmt "%" i)]
       (if (nil? at)
         (str out (subs fmt i))
-        (let [[conversion width] (directive-at fmt at)
+        (let [[flags width conversion length] (directive-at fmt at)
               text (str out (subs fmt i at))]
           (case conversion
-            "%" (recur (+ at width) (str text "%") remaining)
-            "n" (recur (+ at width) (str text "\n") remaining)
-            (recur (+ at width) (str text (format-arg conversion (first remaining)))
+            "%" (recur (+ at length) (str text "%") remaining)
+            "n" (recur (+ at length) (str text "\n") remaining)
+            (recur (+ at length)
+                   (str text (format-directive [flags width conversion] (first remaining)))
                    (rest remaining))))))))
 
 (defn empty
@@ -624,7 +727,8 @@
 (defn- builtin-type
   "Returns the JVM class name symbol for the built-in class code `k` of
   `__cljn-class-code`, or `java.lang.Object` for a type without one. Codes 1014
-  to 1018 match CLASS_CODE_* in runtime/105_class_hierarchy.c (#417, #413)."
+  to 1018 match CLASS_CODE_* in runtime/105_class_hierarchy.c (#417, #413), and
+  1019 is the Byte key of cljn_type_key (#461)."
   [k]
   (case k
     1000 'java.lang.Long
@@ -643,6 +747,7 @@
     1016 'clojure.lang.PersistentTreeSet
     1017 'java.io.ByteArrayInputStream
     1018 'java.io.ByteArrayOutputStream
+    1019 'java.lang.Byte
     'java.lang.Object))
 
 (defn type
@@ -1011,6 +1116,19 @@
   and `data` (non-nil only for ExceptionInfo)."
   [cls message cause data]
   (__cljn-host-object cls [message cause data]))
+
+(defn byte
+  "Coerces number `x` to a java.lang.Byte (#461): an immediate native value that
+  arithmetic widens to a Long and that `=` and hashed collections treat as the
+  Long of the same value. A double truncates toward zero. Values outside
+  -128..127 throw IllegalArgumentException `Value out of range for byte: x`, as
+  on the JVM; `unchecked-byte` truncates instead. A non-number is a fatal
+  numeric error, where the JVM throws ClassCastException."
+  [x]
+  (if (and (<= -128 x) (<= x 127))
+    (unchecked-byte x)
+    (throw (host-throwable 'java.lang.IllegalArgumentException
+                           (str "Value out of range for byte: " x) nil nil))))
 
 (defn __cljn-host-new-throwable-0
   "`(Class.)` for Throwable class symbol `cls`: no message and no cause."

@@ -1269,6 +1269,11 @@ pinned native-source namespaces call (34 of them are absent natively):
 - #430 was closed without a native emulation. Under the ADR-0024 amendment,
   `java.util.Date` and `SimpleDateFormat` are `jvm-interop` classes reached
   through generic member lowering, which spike #437 must demonstrate first.
+- #461: native `java.lang.Byte` values and `format` `%x`/`%X`/`%o` with widths and
+  flags, so `ring.util.codec/percent-encode`'s `(format "%%%02X" b)` over byte-array
+  elements renders `C3` for the byte -61 as on the JVM. The codec chain continues with
+  byte arrays, `Charset` and Base64 (#452), `StringTokenizer`/`MapEntry.` (#453) and
+  `reify IReduceInit` with `extend-protocol` on `java.util.Map`/`Object` (#462).
 
 ## Tasks to register before their implementation
 

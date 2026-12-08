@@ -267,6 +267,15 @@ tags.
   - Builds without the flag are unchanged.
   - `make test-jvm-bridge` runs the JDK-dependent tests.
 
+- Native `java.lang.Byte` values (#461): `byte` (range-checked, throwing
+  `IllegalArgumentException` "Value out of range for byte: n") and `unchecked-byte`
+  return an immediate Byte that arithmetic widens to a Long, that `=`, hashed
+  collections and `compare` treat as the Long of the same value, and whose `class` is
+  `java.lang.Byte`. `format` gains `%x`, `%X` and `%o`, widths and the `-`, `0` and
+  `,` flags, rendering a negative Byte in 8-bit and a Long in 64-bit two's
+  complement, as the JVM does. `(instance? Long x)` is now false for Bytes. New
+  runtime entry `cljn_unchecked_byte`.
+
 - Protobuf example Make targets for optimized build, systemd start/stop, wrk load,
   memory monitoring and payload checks (#425). Commands share port 18091 by default;
   the example reads PORT at runtime while retaining its default port 18081.
