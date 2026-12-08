@@ -167,7 +167,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | `delay` / `force` | ✅ | | | |
 | `binding` / dynamic Vars | ✅ | | | thread-local; base de macros de I/O. `with-bindings`/`with-bindings*` sobre mapas de Vars montados em tempo de execução (#380); nativamente qualquer `def` pode ser vinculada, e uma Var de `defn` lança IllegalStateException |
 | `promise` / `deliver` | | ✅ | | precisa de threads/bloqueio |
-| `future` | | ✅ | | precisa de pool de threads |
+| `future` / `future-call` | ✅ | | | single-threaded (#432, ADR-0023 runtime): the body runs on the calling thread before `future` returns; `deref` returns its value or throws `java.util.concurrent.ExecutionException` over what it threw; `future?`, `future-done?`, `realized?`, no-op `shutdown-agents`; no `future-cancel` or timed `deref` |
 | Thread-local bindings além de `binding` | | ✅ | | |
 | `locking` | | | ✅ | depende de `monitor-*` |
 | `ref` / STM / `dosync` | | | ✅ | complexidade alta; adiado deliberadamente |

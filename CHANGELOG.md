@@ -245,6 +245,15 @@ tags.
   memory monitoring and payload checks (#425). Commands share port 18091 by default;
   the example reads PORT at runtime while retaining its default port 18081.
 
+- `future` and `future-call` for the single-threaded runtime: the body runs on the
+  calling thread before `future` returns, and `deref` returns its value or throws
+  `java.util.concurrent.ExecutionException` over what it threw; also `future?`,
+  `future-done?`, `realized?` of a future and a no-op `shutdown-agents`.
+  `PipedInputStream`/`PipedOutputStream` form a pipe without a buffer limit, and
+  `String.getBytes` returns UTF-8 bytes, so `ring.util.io/piped-input-stream`
+  works (#432). The `e.concurrency.future_api` case is promoted from xfail, and
+  `e.concurrency.promise_deliver` records the remaining `promise`/`deliver` gap.
+
 - `String` members `replace` (chars or strings), `replaceAll`, `toLowerCase`,
   `toUpperCase` and `equalsIgnoreCase` (ASCII case mapping), and `Long/valueOf`,
   as used by Ring's codec, request and response helpers (#434).

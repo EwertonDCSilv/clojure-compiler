@@ -1256,6 +1256,12 @@ pinned native-source namespaces call (34 of them are absent natively):
   (9 sources) now stops at `Charset`, `String.getBytes` with a charset,
   `byte-array`, `String.` over bytes and `Base64`; `ring.util.request` stops at
   `java.io.File` (#431). 36 of 65 still build.
+- #432: `future` runs its body on the calling thread (ADR-0023 runtime), and
+  `PipedInputStream`/`PipedOutputStream` and `String.getBytes` are registered, so
+  `ring.util.io/piped-input-stream` reads the whole body its writer produced. The 3
+  sources behind `PipedInputStream` (`ring.util.io`, `ring.util.response`,
+  `ring.middleware.file-info`) now stop at `java.io.Closeable` (#431); 36 of 65
+  still build.
 
 ## Tasks to register before their implementation
 

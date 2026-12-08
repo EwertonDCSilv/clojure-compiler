@@ -196,6 +196,10 @@ types:
    *Implementation note (#422):* `java.nio.ByteBuffer` and `Channels` over those
    streams are registered in `host_classes/java_nio.rs`. Buffers are heap-only
    host objects, without byte order or marks.
+   *Implementation note (#432):* `PipedInputStream`/`PipedOutputStream` are a
+   single-threaded pipe (IO_SPEC), `String.getBytes` returns UTF-8 bytes and
+   accepts only a UTF-8 charset name, and `java.util.concurrent.ExecutionException`
+   is the Throwable that `deref` of a failed `future` throws.
 
 On acceptance, slice 1 also rewrites the superseded specification rows.
 

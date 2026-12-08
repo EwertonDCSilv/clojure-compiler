@@ -100,7 +100,7 @@ fora do runtime nativo.
 - `defmacro` de usuário, syntax-quote executável e `macroexpand`;
 - `lazy-seq`, sequências infinitas e chunked seqs; a exceção é `(repeat x)`, uma
   sequência infinita nativa consumida item a item (#415);
-- atoms, delays e futures;
+- atoms, delays e futures concorrentes (o `future` nativo roda na thread chamadora, #432);
 - `deftype`, `reify` e hierarquias de multimétodos;
 - `disj!`, `pop!`, edit tokens e invalidação completa de transients;
 - require dinâmico, classpath/JAR e bibliotecas JVM.

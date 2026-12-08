@@ -446,10 +446,13 @@
   (let [kind (__cljn-ref-kind x)]
     (or (= kind 2) (= kind 3))))
 
+(declare future-object? future-value)
+
 (defn realized?
-  "Returns true when delay `x` has been forced."
+  "Returns true when delay `x` has been forced, or when `x` is a future (#432),
+  whose body has always run."
   [x]
-  (= 3 (__cljn-ref-kind x)))
+  (or (= 3 (__cljn-ref-kind x)) (future-object? x)))
 
 (defn var?
   "Returns true when `x` is a Var object, as `(var x)` and `#'x` return (#366)."
@@ -458,12 +461,15 @@
 
 (defn deref
   "Returns the value of atom, volatile or delay `r`, forcing a pending delay once,
-  or the current value of Var `r`, including a `binding` of a dynamic Var.
+  the current value of Var `r`, including a `binding` of a dynamic Var, or the
+  value of future `r` (#432), which throws ExecutionException over what its body
+  threw.
 
   Other values are fatal; there is no blocking deref with a timeout."
   [r]
   (cond
     (var? r) ((__cljn-host-object-slot r 1))
+    (future-object? r) (future-value r)
     (= 2 (__cljn-ref-kind r)) (__cljn-ref-put r 3 ((__cljn-ref-get r)))
     :else (__cljn-ref-get r)))
 
@@ -985,7 +991,7 @@
                 java.lang.NumberFormatException java.lang.ReflectiveOperationException
                 java.lang.ClassNotFoundException java.util.regex.PatternSyntaxException
                 java.lang.IndexOutOfBoundsException java.io.IOException
-                java.io.EOFException}
+                java.io.EOFException java.util.concurrent.ExecutionException}
              c))
 
 (defn- throwable?
@@ -1077,6 +1083,60 @@
         (assoc props :data (__cljn-host-getData-0 x))
         props))
     (host-unsupported "bean" x)))
+
+;; -- Single-threaded futures (ADR-0023 runtime, #432) -----------------------
+;; Native programs have one thread, so `future-call` runs its function before it
+;; returns. A future is a host object of class `clojure.core$future_call$reify`
+;; with slots [succeeded? value-or-thrown].
+
+(defn- future-object?
+  "Whether `x` is a future from `future-call`."
+  [x]
+  (= 'clojure.core$future_call$reify (__cljn-host-object-class x)))
+
+(defn- future-outcome
+  "`[true v]` when calling `f` returns `v`, `[false e]` when it throws `e`."
+  [f]
+  (try [true (f)] (catch Throwable e [false e])))
+
+(defn future-call
+  "Calls the no-argument function `f` and returns a future holding its value or
+  what it threw; `future` expands to `(future-call (fn [] body...))`. Eager: the
+  body has run when this returns, on the calling thread, where the JVM runs it on
+  the agent pool; a body that blocks or never ends blocks the caller. A
+  non-function `f` throws `:unsupported-host-call`, where the JVM fails on deref.
+  There is no `future-cancel`."
+  [f]
+  (if (fn? f)
+    (__cljn-host-object 'clojure.core$future_call$reify (future-outcome f))
+    (host-unsupported "future-call" f)))
+
+(defn- future-value
+  "The value of future `fut`, or a java.util.concurrent.ExecutionException over
+  what its body threw, as `deref` of a failed JVM future throws."
+  [fut]
+  (let [outcome (__cljn-host-object-slot fut 1)]
+    (if (__cljn-host-object-slot fut 0)
+      outcome
+      (throw (host-throwable 'java.util.concurrent.ExecutionException
+                             (str outcome) outcome nil)))))
+
+(defn future?
+  "Returns true when `x` is a future from `future` or `future-call`."
+  [x]
+  (future-object? x))
+
+(defn future-done?
+  "Returns true for future `fut`, whose body has always run (#432). Other values
+  throw `:unsupported-host-call`, where the JVM throws ClassCastException."
+  [fut]
+  (if (future-object? fut) true (host-unsupported "future-done?" fut)))
+
+(defn shutdown-agents
+  "Returns nil. Native programs have no agent thread pool to stop (#432); JVM
+  programs call it so that pending futures do not delay their exit."
+  []
+  nil)
 
 (defn __cljn-host-new-StackTraceElement-4
   "`(StackTraceElement. class-name method-name file-name line)`: a stack frame
@@ -2097,7 +2157,41 @@
 
 ;; java.io stream views (#413) over the native byte streams; the registry is
 ;; clojure-analyzer/src/host_classes/java_io.rs. A PushbackInputStream is a host
-;; object with slots [underlying-stream pushed-back-bytes].
+;; object with slots [underlying-stream pushed-back-bytes]. A PipedInputStream
+;; (#432) is a host object with slots [connected-output source], where source is
+;; nil before the first read, then a byte input stream over the bytes written to
+;; the output so far, or :closed.
+
+(defn- piped-input?
+  "Whether `x` is a java.io.PipedInputStream host object."
+  [x]
+  (= 'java.io.PipedInputStream (__cljn-host-object-class x)))
+
+(defn- pipe-error
+  "Throws java.io.IOException with `message`, as the JVM pipe does."
+  [message]
+  (throw (host-throwable 'java.io.IOException message nil nil)))
+
+(defn- piped-source!
+  "The byte input stream behind PipedInputStream `in`. The first read takes the
+  bytes written to the connected output so far: with one thread, the writer of
+  `piped-input-stream` has finished by then, while a JVM reader would block for
+  later writes. An unconnected or closed pipe throws IOException."
+  [in]
+  (let [out (__cljn-host-object-slot in 0)
+        source (__cljn-host-object-slot in 1)]
+    (cond
+      (= :closed source) (pipe-error "Pipe closed")
+      (some? source) source
+      (nil? out) (pipe-error "Pipe not connected")
+      :else (let [fresh (byte-input-stream (output-bytes out))]
+              (__cljn-host-object-set! in 1 fresh)
+              fresh))))
+
+(defn- native-input
+  "The native byte input stream that input stream `in` reads from."
+  [in]
+  (if (piped-input? in) (piped-source! in) in))
 
 (defn- pushback-input?
   "Whether `x` is a java.io.PushbackInputStream host object."
@@ -2105,10 +2199,10 @@
   (= 'java.io.PushbackInputStream (__cljn-host-object-class x)))
 
 (defn- input-stream?
-  "Whether `x` is a java.io.InputStream view: a native byte input stream or a
-  PushbackInputStream."
+  "Whether `x` is a java.io.InputStream view: a native byte input stream, a
+  PushbackInputStream or a PipedInputStream."
   [x]
-  (or (byte-input? x) (pushback-input? x)))
+  (or (byte-input? x) (pushback-input? x) (piped-input? x)))
 
 (defn- read-byte!
   "The next byte (0..255) of input stream `in`, or -1 at its end; pushed-back
@@ -2119,7 +2213,7 @@
       (if (seq pushed)
         (do (__cljn-host-object-set! in 1 (rest pushed)) (first pushed))
         (read-byte! (__cljn-host-object-slot in 0))))
-    (let [b (read-bytes in 1)]
+    (let [b (read-bytes (native-input in) 1)]
       (if (zero? (count b)) -1 (bget b 0)))))
 
 (defn- remaining-bytes!
@@ -2129,7 +2223,42 @@
     (let [pushed (__cljn-host-object-slot in 1)]
       (__cljn-host-object-set! in 1 nil)
       (into (vec pushed) (remaining-bytes! (__cljn-host-object-slot in 0))))
-    (bytes->vec (read-bytes in 2147483647))))
+    (bytes->vec (read-bytes (native-input in) 2147483647))))
+
+(defn __cljn-host-new-PipedInputStream-0
+  "`(PipedInputStream.)`: an unconnected pipe; see `piped-source!` for how it
+  reads without a second thread (#432)."
+  []
+  (__cljn-host-object 'java.io.PipedInputStream [nil nil]))
+
+(defn __cljn-host-new-PipedOutputStream-0
+  "`(PipedOutputStream.)`: a new native byte output stream, without the JVM's
+  1024-byte pipe buffer, so writes never block (#432)."
+  []
+  (byte-output-stream))
+
+(defn __cljn-host-connect-1
+  "`(.connect in out)`: connects PipedInputStream `in` to output stream `out` and
+  returns nil. A connected pipe throws IOException `Already connected`; other
+  arguments throw `:unsupported-host-call`."
+  [in out]
+  (cond
+    (not (and (piped-input? in) (byte-output? out))) (host-unsupported "connect" in)
+    (some? (__cljn-host-object-slot in 0)) (pipe-error "Already connected")
+    :else (do (__cljn-host-object-set! in 0 out) nil)))
+
+(defn __cljn-host-getBytes-0
+  "`(.getBytes s)`: the UTF-8 bytes of string `s`, the JVM default charset since
+  JDK 18. Other receivers throw `:unsupported-host-call`."
+  [s]
+  (if (string? s) (bytes s) (host-unsupported "getBytes" s)))
+
+(defn __cljn-host-getBytes-1
+  "`(.getBytes s charset)`: see `__cljn-host-getBytes-0`; `charset` must name
+  UTF-8, other charsets throw `:unsupported-host-call` (#432)."
+  [s charset]
+  (url-utf-8! "getBytes" charset)
+  (__cljn-host-getBytes-0 s))
 
 (defn __cljn-host-new-ByteArrayInputStream-1
   "`(ByteArrayInputStream. b)`: a native byte input stream over byte array `b`.
@@ -2190,6 +2319,7 @@
   [x]
   (cond
     (pushback-input? x) (__cljn-host-close-0 (__cljn-host-object-slot x 0))
+    (piped-input? x) (do (__cljn-host-object-set! x 1 :closed) nil)
     (or (writable-channel? x) (readable-channel? x))
     (__cljn-host-close-0 (__cljn-host-object-slot x 0))
     (closeable? x) (close x)
