@@ -734,6 +734,24 @@ static int test_var_prints_its_qualified_name(void) {
     return 0;
 }
 
+/* NaN and the infinities print as the JVM printer does (#471). */
+static int test_special_doubles_print_like_the_jvm(void) {
+    double inf = 1e308 * 10.0;
+    const double cases[] = {inf - inf, inf, -inf, 2.5};
+    const char *expected[] = {"##NaN", "##Inf", "##-Inf", NULL};
+    for (size_t i = 0; i < 4; i++) {
+        SB b;
+        sb_init(&b);
+        int special = write_special_double(&b, cases[i]);
+        CHECK(special == (expected[i] != NULL));
+        if (expected[i] != NULL) {
+            CHECK(b.len == strlen(expected[i]) && memcmp(b.p, expected[i], b.len) == 0);
+        }
+        free(b.p);
+    }
+    return 0;
+}
+
 int main(void) {
     CHECK(test_tagged_values_and_truthiness() == 0);
     CHECK(test_shadow_stack_frames() == 0);
@@ -758,6 +776,7 @@ int main(void) {
     CHECK(test_thread_prints_as_object() == 0);
     CHECK(test_persistent_queue_conj_and_seq() == 0);
     CHECK(test_var_prints_its_qualified_name() == 0);
+    CHECK(test_special_doubles_print_like_the_jvm() == 0);
     puts("runtime C unit tests: ok");
     return 0;
 }

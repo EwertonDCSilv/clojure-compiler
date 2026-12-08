@@ -19,6 +19,10 @@ pub(crate) struct Runtime {
     pub(crate) le: FuncId,
     pub(crate) gt: FuncId,
     pub(crate) ge: FuncId,
+    /// ABI: `cljn_max2` in runtime/80_core_operations.c, the non-fixnum path of `(max a b)` (#471).
+    pub(crate) max2: FuncId,
+    /// ABI: `cljn_min2` in runtime/80_core_operations.c, the non-fixnum path of `(min a b)` (#471).
+    pub(crate) min2: FuncId,
     pub(crate) eq: FuncId,
     pub(crate) cons: FuncId,
     pub(crate) str_concat: FuncId,
@@ -342,6 +346,8 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         le: bin(m, "cljn_le"),
         gt: bin(m, "cljn_gt"),
         ge: bin(m, "cljn_ge"),
+        max2: bin(m, "cljn_max2"),
+        min2: bin(m, "cljn_min2"),
         eq: bin(m, "cljn_eq"),
         cons: bin(m, "cljn_cons"),
         str_concat: bin(m, "cljn_str_concat"),

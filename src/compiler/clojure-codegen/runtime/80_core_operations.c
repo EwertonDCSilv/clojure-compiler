@@ -104,6 +104,42 @@ Value cljn_gt(Value a, Value b) { if (IS_FIX(a)&&IS_FIX(b)) return b2v(FIX(a)>FI
 /* Return tagged boolean `a >= b`. */
 Value cljn_ge(Value a, Value b) { if (IS_FIX(a)&&IS_FIX(b)) return b2v(FIX(a)>=FIX(b)); return b2v(num_to_double(a,">=")>=num_to_double(b,">=")); }
 
+/* Whether `v` is a NaN double; any other Value, numeric or not, is not.
+ * `d != d` holds only for NaN, which avoids pulling <math.h> into the runtime. */
+static int num_is_nan(Value v) {
+    if (obj_type(v) != T_FLOAT) {
+        return 0;
+    }
+    double d = ((Float *)v)->d;
+    return d != d;
+}
+/* Greater of numbers `a` and `b`, as JVM `Numbers.max(Object, Object)` (#471):
+ * a NaN operand is returned (the first when both are), otherwise `a` when
+ * `a > b`, else `b`. The chosen operand is returned unconverted, so `(max 3 2.5)`
+ * is the fixnum 3. Does not allocate; inputs need no rooting. A non-number
+ * terminates with the `>` diagnostic. Generated code calls it only when the
+ * inline both-fixnum test fails. ABI: `RuntimeAbi::max2` in runtime_abi.rs. */
+Value cljn_max2(Value a, Value b) {
+    if (num_is_nan(a)) {
+        return a;
+    }
+    if (num_is_nan(b)) {
+        return b;
+    }
+    return cljn_gt(a, b) == TRUEV ? a : b;
+}
+/* Lesser of numbers `a` and `b`, as JVM `Numbers.min(Object, Object)` (#471);
+ * the mirror of cljn_max2 with `<`. Does not allocate. ABI: `RuntimeAbi::min2`. */
+Value cljn_min2(Value a, Value b) {
+    if (num_is_nan(a)) {
+        return a;
+    }
+    if (num_is_nan(b)) {
+        return b;
+    }
+    return cljn_lt(a, b) == TRUEV ? a : b;
+}
+
 static int is_seq(int t) { return t == T_CONS || t == T_VEC; }
 static Value seq_nth(Value coll, int t, int64_t i) {
     if (t == T_VEC) return pv_nth((PVec *)coll, i);

@@ -167,6 +167,11 @@ pub enum Prim {
     Gt,
     /// Numeric greater-than-or-equal comparison.
     Ge,
+    /// Binary `clojure.core/max` in call position (#471); other arities and
+    /// value uses call the core function.
+    Max,
+    /// Binary `clojure.core/min` in call position (#471).
+    Min,
     /// Clojure logical negation.
     Not,
     /// Test for `nil`.

@@ -135,3 +135,32 @@ fn an_unknown_capitalized_name_is_still_unresolved() {
     let diagnostics = err("(defrecord Node [a]) (def k Other)");
     assert!(format!("{diagnostics:?}").contains("Other"));
 }
+
+/// Body of the single method of top-level function `name`.
+fn body_of<'p>(program: &'p Program, name: &str) -> &'p Ast {
+    let function = program.functions.iter().find(|f| f.name == name).unwrap();
+    &function.methods[0].body
+}
+
+#[test]
+fn binary_max_and_min_calls_lower_to_primitives() {
+    let p = prog("(defn hi [a b] (max a b)) (defn lo [a b] (min a b))");
+    assert!(matches!(
+        body_of(&p, "user__hi"),
+        Ast::Call { callee: Callee::Prim(Prim::Max), args } if args.len() == 2
+    ));
+    assert!(matches!(
+        body_of(&p, "user__lo"),
+        Ast::Call { callee: Callee::Prim(Prim::Min), args } if args.len() == 2
+    ));
+}
+
+#[test]
+fn a_local_max_or_a_user_max_is_not_the_primitive() {
+    let p = prog("(defn f [max a] (max a 1)) (defn min [a b] a) (defn g [a b] (min a b))");
+    assert!(matches!(body_of(&p, "user__f"), Ast::CallValue { .. }));
+    assert!(matches!(
+        body_of(&p, "user__g"),
+        Ast::Call { callee: Callee::Fn(name), .. } if name == "user__min"
+    ));
+}

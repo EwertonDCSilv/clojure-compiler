@@ -198,6 +198,20 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
     })
 }
 
+/// Returns the primitive for a binary `max`/`min` call (#471).
+///
+/// Only the two-argument call is a primitive: the one-argument and variadic
+/// arities, and `max`/`min` as values, stay calls of the compiled core
+/// functions. The caller must still rule out a local or a non-core global of
+/// the same name.
+pub(crate) fn binary_extremum(name: &str, argc: usize) -> Option<Prim> {
+    match (name, argc) {
+        ("max", 2) => Some(Prim::Max),
+        ("min", 2) => Some(Prim::Min),
+        _ => None,
+    }
+}
+
 /// Returns the canonical arity when a primitive is used as a first-class value.
 ///
 /// Variadic and synthesized primitives return `None`.
@@ -302,6 +316,8 @@ pub(crate) fn prim_value_arity(prim: Prim) -> Option<usize> {
         | Prim::Le
         | Prim::Gt
         | Prim::Ge
+        | Prim::Max
+        | Prim::Min
         | Prim::Cons
         | Prim::Get
         | Prim::Nth
@@ -450,6 +466,7 @@ pub(crate) fn check_prim_arity(prim: Prim, n: usize, span: Span) -> Result<(), D
         | Prim::UncheckedByte => n == 1,
         Prim::Rename | Prim::Div => n == 2,
         Prim::Eq | Prim::Lt | Prim::Le | Prim::Gt | Prim::Ge | Prim::Compare => n == 2,
+        Prim::Max | Prim::Min => n == 2,
         Prim::HashMap | Prim::SortedMap => n & 1 == 0,
         Prim::Newline => n == 0,
         Prim::List

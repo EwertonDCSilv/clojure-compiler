@@ -26,19 +26,23 @@
   "Returns the greatest of `x`, `y` and the eagerly reduced `more` arguments.
 
   The one- and two-argument arities allocate nothing (#470); `more` is folded
-  pairwise. Requires at least one argument and supports the native numeric
-  comparison semantics; it does not implement the JVM numeric tower."
+  pairwise. A call with two arguments compiles to an inline fixnum comparison
+  (#471). As on the JVM, a NaN operand is returned and the chosen operand is
+  not converted (`(max 3 2.5)` is 3); there is no numeric tower beyond fixnums
+  and doubles."
   ([x] x)
-  ([x y] (if (> x y) x y))
+  ([x y] (max x y))
   ([x y & more] (reduce max (max x y) more)))
 (defn min
   "Returns the least of `x`, `y` and the eagerly reduced `more` arguments.
 
   The one- and two-argument arities allocate nothing (#470); `more` is folded
-  pairwise. Requires at least one argument and supports the native numeric
-  comparison semantics; it does not implement the JVM numeric tower."
+  pairwise. A call with two arguments compiles to an inline fixnum comparison
+  (#471). As on the JVM, a NaN operand is returned and the chosen operand is
+  not converted (`(min 1 2.5)` is 1); there is no numeric tower beyond fixnums
+  and doubles."
   ([x] x)
-  ([x y] (if (< x y) x y))
+  ([x y] (min x y))
   ([x y & more] (reduce min (min x y) more)))
 
 (defn- reduce-items

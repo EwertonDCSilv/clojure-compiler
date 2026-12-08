@@ -105,6 +105,9 @@ Value cljn_lt(Value left, Value right);
 Value cljn_le(Value left, Value right);
 Value cljn_gt(Value left, Value right);
 Value cljn_ge(Value left, Value right);
+Value cljn_max2(Value left, Value right);
+Value cljn_min2(Value left, Value right);
+Value cljn_float_from_bits(Value bits);
 Value cljn_eq(Value left, Value right);
 int cljn_equal_raw(Value left, Value right);
 Value cljn_unchecked_byte(Value value);
@@ -718,6 +721,26 @@ static int test_protocol_fallbacks(void) {
     return 0;
 }
 
+/* max/min slow paths follow JVM Numbers.max/min(Object, Object) (#471). */
+static int test_numeric_extremes(void) {
+    Value base = cljn_gc_enter(2);
+    Value half = cljn_float_from_bits((Value)0x4004000000000000LL); /* 2.5 */
+    cljn_gc_set(base, half);
+    Value nan = cljn_float_from_bits((Value)0x7FF8000000000000LL);
+    cljn_gc_set(base + 1, nan);
+    CHECK(cljn_max2(MK_FIX(3), half) == MK_FIX(3));
+    CHECK(cljn_max2(MK_FIX(1), half) == half);
+    CHECK(cljn_min2(MK_FIX(3), half) == half);
+    CHECK(cljn_min2(MK_FIX(1), half) == MK_FIX(1));
+    CHECK(cljn_max2(MK_FIX(4), MK_FIX(4)) == MK_FIX(4));
+    CHECK(cljn_max2(nan, MK_FIX(1)) == nan);
+    CHECK(cljn_max2(MK_FIX(1), nan) == nan);
+    CHECK(cljn_min2(nan, half) == nan);
+    CHECK(cljn_min2(half, nan) == nan);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 int main(void) {
     CHECK(test_arithmetic_and_predicates() == 0);
     CHECK(test_heap_values_and_collections() == 0);
@@ -733,6 +756,7 @@ int main(void) {
     CHECK(test_byte_values() == 0);
     CHECK(test_byte_arrays() == 0);
     CHECK(test_protocol_fallbacks() == 0);
+    CHECK(test_numeric_extremes() == 0);
     puts("runtime C ABI integration: ok");
     return 0;
 }

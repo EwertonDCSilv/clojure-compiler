@@ -1,10 +1,13 @@
 //! Direct runtime calls for HTTP, transient, string-split, runtime-query,
-//! mutable-reference, string-builder, host-object, regex and print-hook primitives.
+//! mutable-reference, string-builder, host-object, regex and print-hook primitives,
+//! and binary `max`/`min` (inline fixnum path in [`extremum`]).
 //!
 //! These primitives lower to one call into the runtime with net-zero root-stack
 //! effect (`una`/`bin`/`tern`), so their dispatch lives here instead of the main
 //! primitive `match` in `lib.rs` (tidy for #290). Arities were validated by the
 //! analyzer. ABI: see the matching fields of [`crate::runtime_abi::Runtime`].
+
+mod extremum;
 
 use crate::diagnostics::single_d;
 use crate::{CValue, FnGen};
@@ -24,6 +27,7 @@ impl FnGen<'_> {
         args: &[Ast],
     ) -> Result<CValue, Diagnostic> {
         match prim {
+            Prim::Max | Prim::Min => self.gen_extremum(prim, args),
             Prim::Query(QueryOp::FnP) => self.una(self.rt.fnp, args),
             Prim::Query(QueryOp::SortedP) => self.una(self.rt.sortedp, args),
             Prim::Query(QueryOp::SetP) => self.una(self.rt.setp, args),

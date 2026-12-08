@@ -169,6 +169,9 @@ tags.
 
 ### Fixed
 
+- NaN and the infinities print as `##NaN`, `##Inf` and `##-Inf`, as on the
+  JVM, instead of the C library's `-nan`/`inf` (#471).
+
 - `defmulti` with a docstring or attribute map (#391): `(defmulti name "doc"
   {:attr 1} dispatch-fn)` used the docstring as the dispatch function; both
   are now skipped as on the JVM.
@@ -1056,6 +1059,11 @@ tags.
   compiler on all three suites (cracking, Cormen/CLRS, exercism).
 
 ### Performance
+- `(max a b)` and `(min a b)` compile to an inline comparison when both values
+  are fixnums, with no function call (#471). Other operands call
+  `cljn_max2`/`cljn_min2`, which follow the JVM: a NaN operand wins and the
+  chosen operand keeps its type (`(max 3 2.5)` is 3). The Cormen knapsack
+  runs about 4x faster than before #470.
 - `max` and `min` have fixed one- and two-argument arities, as in
   `clojure.core` (#470). `(max a b)` no longer builds a rest list, a closure
   and a `reduce` per call, so it allocates nothing. The Cormen knapsack and
