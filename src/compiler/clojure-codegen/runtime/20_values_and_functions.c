@@ -10,7 +10,7 @@ static size_t str_join_surrogates(char *data, size_t len); /* fwd (95_strings.c,
 Value cljn_str_from(const char *p, long len) {
     Str *s = (Str *)obj_alloc(sizeof(Str), T_STR);
     s->len = (size_t)len;
-    s->data = (len > 0) ? xalloc((size_t)len) : NULL;
+    s->data = (len > 0) ? gc_owned_alloc((size_t)len) : NULL;
     if (len > 0) memcpy(s->data, p, (size_t)len);
     /* INVARIANT: no adjacent surrogate halves survive (WTF-8 join, #322). */
     if (len > 0) s->len = str_join_surrogates(s->data, s->len);
@@ -256,7 +256,7 @@ static Value sym_from_parts(const char *ns, size_t ns_len, const char *name, siz
     size_t len = ns_len + (ns_len > 0 ? 1 : 0) + name_len;
     Str *s = (Str *)obj_alloc(sizeof(Str), T_SYM);
     s->len = len;
-    s->data = (len > 0) ? xalloc(len) : NULL;
+    s->data = (len > 0) ? gc_owned_alloc(len) : NULL;
     if (ns_len > 0) {
         memcpy(s->data, ns, ns_len);
         s->data[ns_len] = '/';
@@ -278,7 +278,7 @@ Value cljn_sym(const char *p, long len) { return sym_from_parts(NULL, 0, p, (siz
 Value cljn_kw(const char *p, long len) {
     Str *s = (Str *)obj_alloc(sizeof(Str), T_KW);
     s->len = (size_t)len;
-    s->data = (len > 0) ? xalloc((size_t)len) : NULL;
+    s->data = (len > 0) ? gc_owned_alloc((size_t)len) : NULL;
     if (len > 0) memcpy(s->data, p, (size_t)len);
     return (Value)s;
 }

@@ -201,7 +201,7 @@ static Value rx_program_value(const RxGen *g, const RxParser *p) {
     size_t size = sizeof h + code_size + p->nranges * sizeof(RxRange);
     Bytes *b = (Bytes *)obj_alloc(sizeof(Bytes), T_BYTES);
     b->len = (int64_t)size;
-    b->data = xalloc(size);
+    b->data = gc_owned_alloc(size);
     memcpy(b->data, &h, sizeof h);
     memcpy(b->data + sizeof h, g->code, code_size);
     if (p->nranges) {

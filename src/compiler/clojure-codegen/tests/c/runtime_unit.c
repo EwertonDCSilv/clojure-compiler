@@ -82,6 +82,30 @@ static int test_allocator_reuses_swept_small_objects(void) {
     return 0;
 }
 
+/* Either budget alone triggers a collection; neither does below its limit (#474). */
+static int test_gc_budget_is_spent_by_objects_or_bytes(void) {
+    CHECK(!gc_budget_spent(GC_OBJECT_BUDGET - 1, GC_BYTE_BUDGET - 1));
+    CHECK(gc_budget_spent(GC_OBJECT_BUDGET, 0));
+    CHECK(gc_budget_spent(0, GC_BYTE_BUDGET));
+    return 0;
+}
+
+/* Few large unrooted strings exhaust the byte budget long before the object
+ * budget, so the collector must run and reclaim some of them (#474). */
+static int test_large_garbage_triggers_collection_by_bytes(void) {
+    static char text[64 * 1024];
+    memset(text, 'x', sizeof text);
+    cljn_gc_force();
+    long baseline = cljn_gc_live_objects();
+    for (int i = 0; i < 200; i++) {
+        (void)cljn_str_from(text, (long)sizeof text);
+    }
+    CHECK(cljn_gc_live_objects() < baseline + 200);
+    cljn_gc_force();
+    CHECK(cljn_gc_live_objects() == baseline);
+    return 0;
+}
+
 static int test_gc_marks_cycles_and_reclaims_them(void) {
     cljn_gc_force();
     long baseline = cljn_gc_live_objects();
@@ -756,6 +780,8 @@ int main(void) {
     CHECK(test_tagged_values_and_truthiness() == 0);
     CHECK(test_shadow_stack_frames() == 0);
     CHECK(test_allocator_reuses_swept_small_objects() == 0);
+    CHECK(test_gc_budget_is_spent_by_objects_or_bytes() == 0);
+    CHECK(test_large_garbage_triggers_collection_by_bytes() == 0);
     CHECK(test_gc_marks_cycles_and_reclaims_them() == 0);
     CHECK(test_vector_trie_boundaries_and_persistence() == 0);
     CHECK(test_hamt_promotion_update_and_demotion() == 0);

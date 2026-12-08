@@ -42,8 +42,17 @@ void cljn_gc_set(Value idx, Value v) { gc_stack[(size_t)idx] = v; }
 
 /* ---------- heap + coletor ---------- */
 static Obj *all_objs = NULL;
+/*
+ * Collection budget (#474): an allocation safepoint collects once either
+ * budget has been spent since the previous collection. The object budget
+ * bounds mark/sweep frequency under small garbage; the byte budget bounds
+ * peak memory when objects are large (vector nodes, string text, byte arrays).
+ * INVARIANT: both counters are reset only by gc_collect.
+ */
+#define GC_OBJECT_BUDGET ((size_t)100000)
+#define GC_BYTE_BUDGET ((size_t)4 << 20) /* 4 MiB */
 static size_t alloc_since_gc = 0;
-static size_t gc_threshold = 100000;
+static size_t alloc_bytes_since_gc = 0;
 static int gc_stress = -1;
 
 static void gc_collect(void);
@@ -57,6 +66,20 @@ static void *xrealloc(void *old, size_t n) {
     void *p = realloc(old, n);
     if (!p) { fprintf(stderr, "erro: sem memória\n"); exit(1); }
     return p;
+}
+/*
+ * Allocate `n` bytes for a payload owned by a collectable object (string,
+ * symbol or keyword text; byte-array data) and charge them to the byte budget.
+ * Ownership: the owner's gc_sweep branch frees the buffer. Fatal on OOM.
+ * GC: does not collect; the charge is checked at the next allocation safepoint.
+ */
+static void *gc_owned_alloc(size_t n) {
+    alloc_bytes_since_gc += n;
+    return xalloc(n);
+}
+/* Pure policy: whether the counts since the last collection spend a budget. */
+static int gc_budget_spent(size_t objects, size_t bytes) {
+    return objects >= GC_OBJECT_BUDGET || bytes >= GC_BYTE_BUDGET;
 }
 static void die(const char *m) { fprintf(stderr, "erro: %s\n", m); exit(1); }
 static int obj_type(Value v) { return (IS_PTR(v) && v != 0) ? ((Obj *)v)->type : 0; }
@@ -95,13 +118,15 @@ static void gc_init_env(void) {
 static void maybe_gc(void) {
     if (gc_stress < 0) gc_init_env();
     if (gc_off || gc_disabled) return;
-    if (gc_stress || alloc_since_gc >= gc_threshold) gc_collect();
+    if (gc_stress || gc_budget_spent(alloc_since_gc, alloc_bytes_since_gc)) gc_collect();
 }
 
 static Obj *obj_alloc(size_t size, int type) {
     /* Allocation is a safepoint unless a bounded no-GC region is active. */
     if (gc_stress < 0) gc_init_env();
-    if (!gc_disabled && !gc_off && (gc_stress || alloc_since_gc >= gc_threshold)) gc_collect();
+    if (!gc_disabled && !gc_off && (gc_stress || gc_budget_spent(alloc_since_gc, alloc_bytes_since_gc))) {
+        gc_collect();
+    }
     size_t asz = (size + (SZC_GRAN - 1)) & ~(size_t)(SZC_GRAN - 1);
     unsigned c = (unsigned)(asz / SZC_GRAN);
     Obj *o;
@@ -120,6 +145,7 @@ static Obj *obj_alloc(size_t size, int type) {
     o->next_all = all_objs;
     all_objs = o;
     alloc_since_gc++;
+    alloc_bytes_since_gc += c ? asz : size;
     return o;
 }
 
@@ -299,4 +325,5 @@ static void gc_collect(void) {
     gc_mark_globals();      /* Top-level def globals (ADR-0013). */
     gc_sweep();
     alloc_since_gc = 0;
+    alloc_bytes_since_gc = 0;
 }

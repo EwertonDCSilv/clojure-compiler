@@ -1059,6 +1059,14 @@ tags.
   compiler on all three suites (cracking, Cormen/CLRS, exercism).
 
 ### Performance
+- The collector also runs after 4 MiB of allocation, not only after 100 000
+  objects (#474, part of #345). Object sizes and the text of strings, symbols
+  and keywords and byte-array data count toward the byte budget. Without small
+  garbage, heaps of large objects (vector nodes, strings) grew between
+  collections: peak RSS of most Cormen cases drops from 13–22 MB to about
+  6 MB, and the Cormen aggregate runs at 0.60x the time of #473 (3 pairs,
+  scale 5). Against `master` before #462, the aggregate is 0.45x, with no
+  slower case.
 - Generated functions open shadow-stack frames of up to 16 slots inline and
   close every frame by storing `gc_sp` directly (#473, part of #345). Direct
   calls also compute `argv` from the cached `gc_sp`. `cljn_gc_leave` and

@@ -116,7 +116,12 @@ descrito acima:
   scans `[0, gc_sp)` and **never** scans the native stack.
 - **Objetos** têm header (`mark` + lista global) para o sweep; `mark` itera a cauda de
   listas (não recursa) para não estourar a pilha em listas longas.
-- **Gatilho**: a cada `N` alocações; `CLJN_GC_STRESS=1` coleta a cada alocação
+- **Gatilho**: uma alocação coleta quando, desde a coleta anterior, foram alocados
+  100 000 objetos **ou** 4 MiB (#474). Os bytes contam o tamanho do objeto e o texto
+  de strings, símbolos e keywords e os dados de byte arrays; buffers de writers e
+  string builders não contam. O limite de objetos controla a frequência com lixo
+  pequeno; o de bytes limita o pico de memória com objetos grandes.
+  `CLJN_GC_STRESS=1` coleta a cada alocação
   (usado nos testes para validar o rooting); `CLJN_GC_OFF=1` desliga (diagnóstico).
 - **Validação**: a suíte e2e roda sob `CLJN_GC_STRESS=1` (coleta a cada alocação) e
   mantém a saída correta — evidência de que o rooting é preciso (rooting incorreto
