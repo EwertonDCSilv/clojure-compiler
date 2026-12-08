@@ -34,8 +34,14 @@ const NATIVE_PACKAGES: [&str; 2] = ["clojure.lang.", "java.lang."];
 /// `clojure.lang` interfaces and abstract classes map onto the one native type
 /// that implements them: `IPersistentMap`/`APersistentMap` are every native map
 /// but not records, which keep their own keyword key (#416), and
-/// `IPersistentList`/`ISeq` share the key of lists and seqs.
+/// `IPersistentList`/`ISeq` share the key of lists and seqs. `java.util.Map`
+/// shares the map key and `Object` has the default key 1020; the protocol
+/// lookup (`cljn_lookup_protocol`) falls back from a record to the map key and
+/// from any non-nil value to the `Object` key (#462).
 pub(crate) fn dispatch_code(typename: &str) -> Option<i64> {
+    if typename == "java.util.Map" {
+        return Some(1006); // every native map; a record falls back to it (#462)
+    }
     let short = NATIVE_PACKAGES
         .iter()
         .find_map(|package| typename.strip_prefix(package))
@@ -54,6 +60,8 @@ pub(crate) fn dispatch_code(typename: &str) -> Option<i64> {
         "Boolean" | "Bool" => 1011,
         "Symbol" => 1012,
         "Byte" => 1019,
+        // The default of every non-nil value without a more specific key (#462).
+        "Object" => 1020,
         _ => return None,
     };
     Some(code)

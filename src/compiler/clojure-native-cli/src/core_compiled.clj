@@ -50,17 +50,34 @@
   [m]
   (reduce-kv (fn [acc k v] (conj acc [k v])) [] m))
 
+(declare __cljn-host-object-class __cljn-host-object-slot)
+
+(defn- reduce-init-object?
+  "Whether `x` is a `(reify clojure.lang.IReduceInit ...)` object (#462): a host
+  object whose slot 0 is its `reduce` method as a function of `[f init]`."
+  [x]
+  (= 'clojure.lang.IReduceInit (__cljn-host-object-class x)))
+
 (defn reduce
   "Eagerly folds `coll` from left to right, starting with `acc`.
 
   Without `acc`, the first item starts the fold, and an empty `coll` returns
   `(f)`, as on the JVM. A step returning `(reduced x)` stops the fold with `x`.
-  A map folds over its `[k v]` entries, as on the JVM."
+  A map folds over its `[k v]` entries, as on the JVM. A reified
+  `clojure.lang.IReduceInit` (#462) folds through its own `reduce` method, whose
+  result is returned as is; it has no items, so reducing it without `acc` throws
+  `:unsupported-host-call`, where the JVM fails to make a seq of it."
   ([f coll]
+   (when (reduce-init-object? coll)
+     (throw (ex-info "reduce sem valor inicial: o objeto só implementa IReduceInit"
+                     {:kind :unsupported-host-call :member "reduce"
+                      :type "clojure.lang.IReduceInit"})))
    (let [items (if (map? coll) (map-entries coll) coll)]
      (if (empty? items) (f) (reduce-items f (first items) (rest items)))))
   ([f acc coll]
-   (reduce-items f acc (if (map? coll) (map-entries coll) coll))))
+   (if (reduce-init-object? coll)
+     ((__cljn-host-object-slot coll 0) f acc)
+     (reduce-items f acc (if (map? coll) (map-entries coll) coll)))))
 
 (defn reduced
   "Wraps `x` so that `reduce` and `reduce-kv` stop and return `x`.
@@ -411,7 +428,6 @@
          __cljn-class-code __cljn-class-isa?
          __cljn-ref-new __cljn-ref-get __cljn-ref-put __cljn-ref-kind
          __cljn-sb-new __cljn-sb-append __cljn-sb-length __cljn-sb-capacity __cljn-sb?
-         __cljn-host-object-class __cljn-host-object-slot
          __cljn-host-object-set! __cljn-str-lower __cljn-str-upper __cljn-str-replace
          getenv process-environment process-cwd
          bytes->vec bytes->string bytes-of-vec

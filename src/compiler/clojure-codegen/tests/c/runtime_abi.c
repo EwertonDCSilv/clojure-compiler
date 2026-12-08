@@ -112,6 +112,7 @@ Value cljn_bytes_of_vec(Value vector);
 Value cljn_bget(Value bytes, Value index);
 Value cljn_bset(Value bytes, Value index, Value octet);
 Value cljn_emptyp(Value value);
+Value cljn_lookup_protocol(Value method_id, Value key);
 Value cljn_intp(Value value);
 Value cljn_int(Value value);
 uint32_t cljn_hash(Value value);
@@ -697,6 +698,26 @@ static int test_byte_arrays(void) {
     return 0;
 }
 
+/* Protocol lookup (#462) falls back from a record to `java.util.Map` (1006) and
+ * from any non-nil key to `Object` (1020); the exact lookup has no fallback. */
+static int test_protocol_fallbacks(void) {
+    Value mid = (Value)9001;
+    Value record = cljn_kw("Point", 5);
+    cljn_register_method(mid, MK_FIX(1020), MK_FIX(1));
+    CHECK(cljn_lookup_protocol(mid, MK_FIX(1000)) == MK_FIX(1));
+    CHECK(cljn_lookup_protocol(mid, record) == MK_FIX(1));
+    CHECK(cljn_lookup_protocol(mid, MK_FIX(1010)) == NIL);
+    CHECK(cljn_lookup_method(mid, MK_FIX(1000)) == NIL);
+    cljn_register_method(mid, MK_FIX(1006), MK_FIX(2));
+    CHECK(cljn_lookup_protocol(mid, record) == MK_FIX(2));
+    CHECK(cljn_lookup_protocol(mid, MK_FIX(1006)) == MK_FIX(2));
+    cljn_register_method(mid, record, MK_FIX(3));
+    CHECK(cljn_lookup_protocol(mid, record) == MK_FIX(3));
+    CHECK(cljn_lookup_protocol(mid, MK_FIX(1001)) == MK_FIX(1));
+    CHECK(cljn_lookup_protocol((Value)9002, MK_FIX(1000)) == NIL);
+    return 0;
+}
+
 int main(void) {
     CHECK(test_arithmetic_and_predicates() == 0);
     CHECK(test_heap_values_and_collections() == 0);
@@ -711,6 +732,7 @@ int main(void) {
     CHECK(test_jvm_handle_tests_without_bridge() == 0);
     CHECK(test_byte_values() == 0);
     CHECK(test_byte_arrays() == 0);
+    CHECK(test_protocol_fallbacks() == 0);
     puts("runtime C ABI integration: ok");
     return 0;
 }

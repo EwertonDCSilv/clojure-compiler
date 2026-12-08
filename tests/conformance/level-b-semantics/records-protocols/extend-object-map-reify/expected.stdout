@@ -1,0 +1,9 @@
+s:a s:1 s::k s:[1 2] nil
+a=s:1 a=s:2&b=s:x c=nil
+named:n x=s:1&y=s:2
+true true true
+value:42 text:"s" value:{:a [1]}
+[a=1 b=2 c=3]
+{a 1, b 2}
+103
+[true]

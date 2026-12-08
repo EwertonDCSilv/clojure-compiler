@@ -306,6 +306,8 @@ impl<'a> Analyzer<'a> {
             "loop" | "loop*" => self.analyze_loop(args, span, tail),
             "recur" => self.analyze_recur(args, span, tail),
             "fn" | "fn*" => self.analyze_fn(args, span),
+            // A supported `reify` was already expanded (#462).
+            "reify" => Err(unsupported(crate::reify::unsupported_message(args), span)),
             "try" => self.analyze_try(args, span),
             "with-out-str" => {
                 // `with-out-str` turns its body into a thunk rebound through *out*.

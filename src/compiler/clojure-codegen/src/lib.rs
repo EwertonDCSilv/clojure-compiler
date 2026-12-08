@@ -1136,12 +1136,12 @@ impl<'a> FnGen<'a> {
 
     /// Resolves a protocol implementation and forwards the original arguments.
     ///
-    /// The lookup is `lookup(mid, type_key(argv[0]))`.
+    /// The lookup is `lookup_protocol(mid, type_key(argv[0]))` (Map/Object fallbacks).
     fn gen_dispatch(&mut self, mid: i64, argc_v: CValue, argv_v: CValue) {
         let arg0 = self.builder.ins().load(types::I64, M::trusted(), argv_v, 0);
         let key = self.call1(self.rt.type_key, arg0);
         let mid_v = self.builder.ins().iconst(types::I64, mid);
-        let impl_v = self.call2(self.rt.lookup_method, mid_v, key);
+        let impl_v = self.call2(self.rt.lookup_protocol, mid_v, key);
         let is_nil = self.builder.ins().icmp_imm_s(IntCC::Equal, impl_v, NIL);
         let err_b = self.builder.create_block();
         let ok_b = self.builder.create_block();

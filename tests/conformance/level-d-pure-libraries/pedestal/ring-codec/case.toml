@@ -1,0 +1,14 @@
+id = "d.pedestal.ring_codec"
+level = "D"
+area = "pedestal/ring-codec"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 20000
+gc_stress = true
+reason = "Differential run of the original, unmodified ring.util.codec 1.2.0 from the pinned corpus: percent, URL and Base64 coding with the default, named and Charset encodings, form-encode over strings, maps, sequential and set values, other values and nil, form-decode with repeated, empty and malformed parameters, and assoc-conj (#452, #453, #465, #462). JVM oracle classpath: Clojure 1.12.5 and the corpus source root."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/462"
+
+[run]
+source_roots = ["upstream/pedestal/0.8.2-beta-10"]

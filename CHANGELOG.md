@@ -257,6 +257,16 @@ tags.
 
 ### Added
 
+- `extend-protocol`/`extend-type` on `java.util.Map` and `Object`, and `reify` of
+  `clojure.lang.IReduceInit` (#462).
+  - `Map` covers every native map, and records without their own implementation
+    fall back to it, as on the JVM.
+  - `Object` is the default for every non-nil value; `nil` stays separate.
+  - `satisfies?` sees both fallbacks.
+  - A reified `IReduceInit` is consumed by `reduce` with an init value.
+  - The original `ring.util.codec` now compiles and runs with JVM-identical output
+    (`d.pedestal.ring_codec`).
+
 - `letfn` binds mutually recursive local functions with multiple arities, `recur`,
   destructuring and closures over enclosing locals (#465). The documentation
   already listed it as supported.

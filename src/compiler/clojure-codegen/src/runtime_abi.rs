@@ -249,7 +249,7 @@ pub(crate) struct Runtime {
     pub(crate) class_code: FuncId,      // (v)->key|concrete class code (#417)
     pub(crate) class_isa: FuncId,       // (child,ancestor)->bool (#417)
     pub(crate) register_method: FuncId, // (mid,key,impl)->void
-    pub(crate) lookup_method: FuncId,   // (mid,key)->impl|NIL
+    pub(crate) lookup_protocol: FuncId, // (mid,key)->impl|NIL with Map/Object fallback (#462)
     pub(crate) no_method: FuncId,       // (mid)->void
 }
 
@@ -616,7 +616,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         class_code: una(m, "cljn_class_code"),
         class_isa: bin(m, "cljn_class_isa"),
         register_method: ternary_void(m, "cljn_register_method"),
-        lookup_method: bin(m, "cljn_lookup_method"),
+        lookup_protocol: bin(m, "cljn_lookup_protocol"),
         no_method: voidfn(m, "cljn_no_method", true),
     }
 }

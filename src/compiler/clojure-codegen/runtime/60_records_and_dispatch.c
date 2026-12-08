@@ -71,6 +71,35 @@ Value cljn_lookup_method(Value method_id, Value key) {
         if (e->method_id == (int64_t)method_id && cljn_equal_raw(e->key, key)) return e->impl;
     return NIL;
 }
+/* Protocol dispatch keys with a fallback role (#462). ABI: they match
+ * `dispatch_code` in clojure-analyzer/src/type_names.rs. */
+enum {
+    TYPE_KEY_MAP = 1006,    /* every native map; records fall back to it */
+    TYPE_KEY_NIL = 1010,    /* nil, never covered by Object */
+    TYPE_KEY_OBJECT = 1020, /* extend-type Object: every non-nil value */
+};
+/*
+ * Look up the protocol implementation of method `method_id` for type key `key`
+ * (from cljn_type_key), as the JVM resolves extend-protocol (#462): the exact
+ * key first; for a record without its own implementation, the `java.util.Map`
+ * one, as records are maps; then, for any key but nil's, the `Object` one.
+ * Returns NIL when none applies. Multimethods and core capabilities keep the
+ * exact cljn_lookup_method. Does not allocate. O(entries).
+ * ABI: counterpart `lookup_protocol` in clojure-codegen/src/runtime_abi.rs.
+ */
+Value cljn_lookup_protocol(Value method_id, Value key) {
+    Value impl = cljn_lookup_method(method_id, key);
+    if (impl != NIL || key == MK_FIX(TYPE_KEY_NIL)) {
+        return impl;
+    }
+    if (obj_type(key) == T_KW) {
+        impl = cljn_lookup_method(method_id, MK_FIX(TYPE_KEY_MAP));
+        if (impl != NIL) {
+            return impl;
+        }
+    }
+    return cljn_lookup_method(method_id, MK_FIX(TYPE_KEY_OBJECT));
+}
 /* Emit a Portuguese missing-protocol diagnostic and terminate the process. */
 void cljn_no_method(Value method_id) {
     fprintf(stderr, "erro: protocolo não implementado para o tipo (método %ld)\n", (long)method_id);
@@ -267,13 +296,14 @@ Value cljn_setp(Value x) {
 /*
  * `(satisfies? P x)`: tagged true when the runtime type of `x` (nil, a builtin
  * type or a record) has an implementation of method `method_id`, the first method
- * of protocol P, as registered by extend-type/extend-protocol/defrecord.
+ * of protocol P, as registered by extend-type/extend-protocol/defrecord, including
+ * the `java.util.Map` and `Object` fallbacks of cljn_lookup_protocol (#462).
  *
  * `method_id` is a tagged fixnum emitted by the analyzer. Does not allocate.
  * ABI: counterpart `satisfies` in clojure-codegen/src/runtime_abi.rs (issue #290).
  */
 Value cljn_satisfies(Value method_id, Value x) {
-    return b2v(cljn_lookup_method(FIX(method_id), cljn_type_key(x)) != NIL);
+    return b2v(cljn_lookup_protocol(FIX(method_id), cljn_type_key(x)) != NIL);
 }
 
 /*

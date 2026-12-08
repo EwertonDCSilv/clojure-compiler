@@ -36,7 +36,11 @@ fn dispatch_codes_accept_short_and_native_package_names() {
     assert_eq!(dispatch_code("APersistentSet"), Some(1007));
     assert_eq!(dispatch_code("Byte"), Some(1019));
     assert_eq!(dispatch_code("java.lang.Byte"), Some(1019));
-    assert_eq!(dispatch_code("java.util.Map"), None);
+    // #462: java.util.Map is every native map; Object is the default key.
+    assert_eq!(dispatch_code("java.util.Map"), Some(1006));
+    assert_eq!(dispatch_code("Object"), Some(1020));
+    assert_eq!(dispatch_code("java.lang.Object"), Some(1020));
+    assert_eq!(dispatch_code("java.util.List"), None);
     assert_eq!(dispatch_code("Var"), None);
 }
 

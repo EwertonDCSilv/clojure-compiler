@@ -141,7 +141,10 @@ O subconjunto atual implementa:
   igualdade e impressão nominal;
 - `defprotocol`, gerando funções de dispatch;
 - `extend-type` and top-level `extend-protocol` for records, builtins, and literal `nil`;
-- lookup por `(method_id, type_key(primeiro-argumento))`;
+- lookup por `(method_id, type_key(primeiro-argumento))` (`cljn_lookup_protocol`):
+  sem implementação exata, um record usa a de `java.util.Map` (chave 1006) e qualquer
+  valor não-nil usa a de `Object` (chave 1020), como na JVM (#462); multimétodos e
+  capacidades do core usam o lookup exato (`cljn_lookup_method`);
 - tabela de métodos mantida como root permanente do GC.
 
 `extend-protocol` expands into ordered `extend-type` declarations before analysis.
@@ -153,7 +156,9 @@ Design reference: Cooper and Torczon, *Engineering a Compiler*, second edition,
 section 4.4, on syntax-directed translation. Here the frontend rewrites forms
 before semantic analysis and reuses the existing dispatch representation.
 
-Impls inline em `defrecord`, `deftype`, `reify`, hierarquias e
+`reify` existe só para `clojure.lang.IReduceInit` (#462): um host object cuja slot 0
+é o método `reduce` como função de `[f init]`, chamado pelo `reduce` com valor
+inicial. Impls inline em `deftype`, outras interfaces de `reify`, hierarquias e
 devirtualização continuam futuros.
 
 O runtime também implementa `defmulti`/`defmethod`: a função de dispatch recebe os

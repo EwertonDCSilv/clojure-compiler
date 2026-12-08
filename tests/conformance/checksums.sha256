@@ -672,6 +672,9 @@ ab01aa45ad6591d164d30962d872eba8db62a7dbee01771a84c737a4c82fc800  level-b-semant
 923184b3894a146cd5d32e8df9ae3f6c8ae905469990c5d6aef0eaacd7f81363  level-b-semantics/records-protocols/extend-list/case.toml
 350195e792e3f97da28b8c02fe2f90f2c128d5713ea1414caa32c5c3c98c64cf  level-b-semantics/records-protocols/extend-list/expected.stdout
 54e0ee7334152380ce3b75c08f2fa42d267fb75a921be29c1adb2d5c0da75e3e  level-b-semantics/records-protocols/extend-list/input.clj
+85db71df792cd81566f2d7a8a2472e8e524afd4e604feaa1eb0ff79643bbd2b0  level-b-semantics/records-protocols/extend-object-map-reify/case.toml
+4900114aeea88fb742ef56a6cee3197164aebe652fe2b039b7a3a6295c3a4997  level-b-semantics/records-protocols/extend-object-map-reify/expected.stdout
+84c5466fcdc963204b6442ab6159ca1132452246790bb6c77a2c72a644f583c1  level-b-semantics/records-protocols/extend-object-map-reify/input.clj
 d389ea656464fd0aebd71d6d55ad19bcf88289feed39d67ae8af388c197a11b1  level-b-semantics/records-protocols/extend-protocol/case.toml
 1be4337473788be7670407da2e9706a0e64b474498e3d1f8f763c89c2dbe2735  level-b-semantics/records-protocols/extend-protocol/expected.stdout
 037030d9ff8a1fbe6eb88502ce19a52272f097d43478e9e6ef99755120f33800  level-b-semantics/records-protocols/extend-protocol/input.clj
@@ -2172,6 +2175,9 @@ ba068ca287a8f0a875e102aa826799ff95072f36776f741e9d61535ff696a117  level-d-pure-l
 db7cb0cfd4018612e87f7579362c0505c6b1b733c42d3c353750042b94dab4db  level-d-pure-libraries/pedestal/interceptor-chain/case.toml
 425b83ebac5fc225bfbbaf87656058f84761b5335cf8ceaecda728c2656505aa  level-d-pure-libraries/pedestal/interceptor-chain/expected.stdout
 e3dfb224d1f3b9db926e18483821466441ca43fef12b35a770faf6786b7022a2  level-d-pure-libraries/pedestal/interceptor-chain/input.clj
+8632db0b4b2b081adfba5dbce1dcfbe72016c8e4e48c8c1c56028081b7424e09  level-d-pure-libraries/pedestal/ring-codec/case.toml
+2191e657cfe6513bc84b03d406f78c19f29424368e3d414897fc70708eea3393  level-d-pure-libraries/pedestal/ring-codec/expected.stdout
+14579fce5761f584999d642a1c729811247dfb4ef4454fb22420b07fd87582b5  level-d-pure-libraries/pedestal/ring-codec/input.clj
 a302c09b9294ba798785c35781cea8601e68d46b8e0dd45ed0f8f62d8b1716f8  level-d-pure-libraries/pedestal/service-protocols-gc/case.toml
 aaf215657c1641b3e65abc4a8aa222131edbb86b8e67d208ba6c8aa9041735c3  level-d-pure-libraries/pedestal/service-protocols-gc/expected.stdout
 764a9be2fe5e2abea84ef803dce97240db2535adc483265e0f6dbc7dd9040244  level-d-pure-libraries/pedestal/service-protocols-gc/input.clj
