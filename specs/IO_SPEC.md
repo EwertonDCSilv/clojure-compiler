@@ -214,6 +214,13 @@ classes, and `instance?` follows their JVM superclasses (`runtime/105_class_hier
   it, including `binding [*out* writer]`, is appended as UTF-8, and `.flush` has
   nothing to flush. An integer `.write` through this view writes a byte, not a
   character.
+- `PipedOutputStream.` is a native byte output stream without the JVM's 1024-byte
+  pipe buffer, so writes never block. `PipedInputStream.` is a host object; after
+  `.connect` to such a stream, its first read takes every byte written so far (#432).
+  With one thread, the writer of `ring.util.io/piped-input-stream` has finished by
+  then (see the single-threaded `future` in LANGUAGE_SCOPE); a JVM reader would also
+  see later writes. Reading an unconnected or closed pipe, or connecting a pipe
+  twice, throws `java.io.IOException` with the JVM message.
 - `.close` closes the native handle, or the stream under a `PushbackInputStream`.
   `with-open` closes native handles directly. On a PushbackInputStream it leaves
   the underlying stream open, while the JVM closes it.

@@ -58,7 +58,7 @@ and 5 of the 21 Ring sources (`ring.middleware.flash`, `ring.middleware.head`,
 `ring.middleware.session.store`, `ring.util.mime-type` and `ring.util.parsing`).
 All 65 read. The 29 first build gaps are `java.nio.charset.Charset` in
 `ring.util.codec` (8), the external `cognitect.transit` (6), the OpenTelemetry
-`AttributeKey` class (6), `PipedInputStream` (3), `SimpleDateFormat` (2),
+`AttributeKey` class (6), `java.io.Closeable` (3), `SimpleDateFormat` (2),
 `Thread.` (2), `deftype` (1) and `java.io.File` (1). These are first observed gaps,
 not successful compilation or server execution. Crashes/timeouts fail the tool.
 Investigate changed outcomes before reviewing a baseline update. The audit does not

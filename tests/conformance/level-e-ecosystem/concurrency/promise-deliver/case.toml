@@ -1,0 +1,11 @@
+id = "e.concurrency.promise_deliver"
+level = "E"
+area = "ecosystem/concurrency"
+status = "xfail"
+class = "unsupported"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "promise/deliver are not implemented; the single-threaded future (#432) does not provide blocking promises."
+tracking = "specs/LANGUAGE_SCOPE.md"

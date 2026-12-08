@@ -1,0 +1,11 @@
+id = "e.java_interop.piped_streams_and_future"
+level = "E"
+area = "ecosystem/java-interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Single-threaded future/future-call with deref, future?, future-done?, realized? and ExecutionException, PipedInputStream/PipedOutputStream in the ring.util.io/piped-input-stream shape, pipe IOExceptions and String.getBytes (#432)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/432"

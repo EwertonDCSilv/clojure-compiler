@@ -115,3 +115,19 @@ fn case_binds_once_and_compares_quoted_constants() {
     );
     assert_eq!(expanded("(case)"), None);
 }
+
+#[test]
+fn delay_and_future_wrap_their_body_in_a_thunk() {
+    assert_eq!(
+        expanded("(delay (f) 1)").unwrap(),
+        "(clojure.core/__cljn-delay (fn [] (f) 1))"
+    );
+    assert_eq!(
+        expanded("(future (f) 2)").unwrap(),
+        "(clojure.core/future-call (fn [] (f) 2))"
+    );
+    assert_eq!(
+        expanded("(future)").unwrap(),
+        "(clojure.core/future-call (fn []))"
+    );
+}

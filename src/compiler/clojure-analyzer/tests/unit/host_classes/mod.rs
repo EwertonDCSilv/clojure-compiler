@@ -238,7 +238,8 @@ fn java_io_views_extend_their_stream_roots() {
         [
             "java.io.InputStream",
             "java.io.ByteArrayInputStream",
-            "java.io.PushbackInputStream"
+            "java.io.PushbackInputStream",
+            "java.io.PipedInputStream"
         ]
     );
     let eof = find_class("java.io.EOFException").expect("registered");
@@ -281,4 +282,20 @@ fn ring_string_members_and_long_value_of_are_registered() {
     let long = find_class("Long").expect("Long registered");
     assert!(long.statics.contains(&("valueOf", 1)));
     assert!(long.statics.contains(&("parseLong", 1)));
+}
+
+#[test]
+fn piped_streams_get_bytes_and_execution_exception_are_registered() {
+    assert!(has_instance_method("getBytes", 0));
+    assert!(has_instance_method("getBytes", 1));
+    assert!(has_instance_method("connect", 1));
+    assert!(!has_instance_method("getBytes", 2));
+    let input = find_class("java.io.PipedInputStream").expect("PipedInputStream");
+    assert_eq!(input.constructors, &[0]);
+    assert_eq!(input.superclass, Some("java.io.InputStream"));
+    let output = find_class("java.io.PipedOutputStream").expect("PipedOutputStream");
+    assert_eq!(output.superclass, Some("java.io.OutputStream"));
+    let execution = find_class("java.util.concurrent.ExecutionException").expect("registered");
+    assert_eq!(execution.superclass, Some("java.lang.Exception"));
+    assert!(find_class("ExecutionException").is_none());
 }

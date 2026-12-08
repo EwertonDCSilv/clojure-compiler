@@ -76,6 +76,9 @@ const STRING: HostClass = HostClass {
         ("toLowerCase", 0),
         ("toUpperCase", 0),
         ("equalsIgnoreCase", 1),
+        // UTF-8 bytes of ring.util.io/string-input-stream (#432).
+        ("getBytes", 0),
+        ("getBytes", 1),
         ("toString", 0),
     ],
     superclass: None,
@@ -434,6 +437,11 @@ pub(crate) const REGISTRY: &[HostClass] = &[
     throwable_class(
         "java.lang.ClassNotFoundException",
         "java.lang.ReflectiveOperationException",
+    ),
+    // What `deref` of a failed single-threaded `future` throws (#432).
+    throwable_class(
+        "java.util.concurrent.ExecutionException",
+        "java.lang.Exception",
     ),
     ATOMIC_LONG,
     OBJECT,

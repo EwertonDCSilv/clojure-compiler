@@ -1,11 +1,11 @@
 id = "e.concurrency.future_api"
 level = "E"
 area = "ecosystem/concurrency"
-status = "xfail"
-class = "unsupported"
+status = "active"
+class = "spec"
 target = "build-run"
 oracle = "not-applicable"
 timeout_ms = 10000
 gc_stress = false
-reason = "JVM oracle cannot evaluate native future semantics; verified natively and excluded from the JVM oracle (ADR-0016)."
-tracking = "specs/COMPATIBILITY_SPEC.md"
+reason = "Single-threaded future (#432): the body runs on the calling thread and deref returns its value. Not compared with the JVM oracle, whose agent pool delays exit by 60 s without shutdown-agents; e.java_interop.piped_streams_and_future is the JVM-matched case."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/432"

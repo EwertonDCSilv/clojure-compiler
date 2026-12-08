@@ -118,8 +118,9 @@ compatibility boundaries, implementation plans, and architectural decisions live
 
 Not yet available natively: Java interop (the [ADR-0021](specs/adr/0021-native-host-class-registry.md)
 registry is being delivered slice by slice), regex matching, lazy or infinite
-sequences, bignums and ratios, threads, futures and `core.async`, runtime `eval` and
-`require`, metadata, and class-based `catch`. Of the 44 pinned upstream Pedestal
+sequences, bignums and ratios, threads (`future` and the `core.async` subset run
+on the calling thread), runtime `eval` and `require`, metadata, and class-based
+`catch`. Of the 44 pinned upstream Pedestal
 sources, 4 compile today.
 
 For detailed implementation status, see [`specs/README.md`](specs/README.md). The
