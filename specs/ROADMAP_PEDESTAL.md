@@ -1266,6 +1266,9 @@ pinned native-source namespaces call (34 of them are absent natively):
   `ring.util.request` builds (37 of 65). `ring.util.io`, `ring.util.response`
   and `ring.middleware.file-info` now stop at `java.util.Date` (#430).
   `clojure.java.io` File values are #455.
+- #430 was closed without a native emulation. Under the ADR-0024 amendment,
+  `java.util.Date` and `SimpleDateFormat` are `jvm-interop` classes reached
+  through generic member lowering, which spike #437 must demonstrate first.
 
 ## Tasks to register before their implementation
 

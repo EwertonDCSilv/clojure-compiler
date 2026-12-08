@@ -204,7 +204,8 @@ fundamental deve criar uma nova ADR que substitua explicitamente a anterior.
 - [0024](adr/0024-transitive-native-compilation-and-jvm-boundary.md) — **Proposed**:
   compile every reachable Clojure dependency natively from a pinned lock; cross into
   an on-demand JVM only at Java code or JVM-only features, with callbacks, a
-  dependency report and no JVM for fully native programs; refines ADR-0019 item 6
+  dependency report and no JVM for fully native programs; lowers every Java member
+  of a non-registry class to five generic bridge operations; refines ADR-0019 item 6
   and restates ADR-0020's bridge.
 
 ## Resumo das decisões
