@@ -245,6 +245,10 @@ tags.
   memory monitoring and payload checks (#425). Commands share port 18091 by default;
   the example reads PORT at runtime while retaining its default port 18081.
 
+- `String` members `replace` (chars or strings), `replaceAll`, `toLowerCase`,
+  `toUpperCase` and `equalsIgnoreCase` (ASCII case mapping), and `Long/valueOf`,
+  as used by Ring's codec, request and response helpers (#434).
+
 - Ignored project scratch directory `temp/` with `make temp` and `make clean-temp`,
   which empties it and prunes Git worktrees kept there.
 

@@ -70,6 +70,12 @@ const STRING: HostClass = HostClass {
         ("startsWith", 1),
         ("startsWith", 2),
         ("endsWith", 1),
+        // Ring codec, request and response helpers (#434).
+        ("replace", 2),
+        ("replaceAll", 2),
+        ("toLowerCase", 0),
+        ("toUpperCase", 0),
+        ("equalsIgnoreCase", 1),
         ("toString", 0),
     ],
     superclass: None,
@@ -458,7 +464,7 @@ pub(crate) const REGISTRY: &[HostClass] = &[
     static_class("org.slf4j.MDC", &[("getMDCAdapter", 0)]),
     static_class("java.lang.Math", &[("floorDiv", 2)]),
     static_class("java.lang.Integer", &[("parseInt", 1)]),
-    static_class("java.lang.Long", &[("parseLong", 1)]),
+    static_class("java.lang.Long", &[("parseLong", 1), ("valueOf", 1)]),
     static_class("java.lang.Boolean", &[("valueOf", 1)]),
     // Query-part encoding of io.pedestal.http.route, UTF-8 only (#327).
     static_class("java.net.URLEncoder", &[("encode", 2)]),

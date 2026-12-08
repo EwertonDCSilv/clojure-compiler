@@ -160,6 +160,10 @@ types:
    `endsWith` compare UTF-16 units like `regionMatches`; a non-string argument or
    a non-integer offset throws `:unsupported-host-call` instead of
    NullPointerException or ClassCastException.
+   *Implementation note (#434):* `replace` takes two chars or two strings (a mix
+   throws `:unsupported-host-call`), `replaceAll` uses the native regex engine
+   with `$n` replacements, and `toLowerCase`/`toUpperCase`/`equalsIgnoreCase`
+   map ASCII letters only. `Long/valueOf` parses like `Long/parseLong`.
 2. Mutable `StringBuilder` (`append`, `length`, `toString`, `capacity`) (#324).
 3. `Throwable` hierarchy, class-based `catch`, `getMessage`/`getCause`/
    `getStackTrace`/`StackTraceElement` (#325).

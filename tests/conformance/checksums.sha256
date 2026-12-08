@@ -2268,6 +2268,9 @@ bcc0eaef3d2cabbfd62376213ad3a03a633d46f44598b0e840e6839e2521b75f  level-e-ecosys
 213320ccd482f0f24face765af88da0b3d5a194c95eaa5586d762be38988374f  level-e-ecosystem/java-interop/string-members/case.toml
 dc2094aa0f405d54ba4a6a9074895247768dbab90388ff82803ffd3cc1a33456  level-e-ecosystem/java-interop/string-members/expected.stdout
 456983bd5384eb3f7f17c9e02bdc73f119d7e532bf35679f6713942346c2f707  level-e-ecosystem/java-interop/string-members/input.clj
+b84ce4cddeffd2877f807621a0b9be5524ca60bca4029cd33bfa573e419268da  level-e-ecosystem/java-interop/string-replace-members/case.toml
+25752eb0ce889f67a60a31cbd2a08379c653922472819e67997555918e718e63  level-e-ecosystem/java-interop/string-replace-members/expected.stdout
+ba17a10f2c96b5d96402e8a4547e8d65e054d6008d47b3b40a07d0d32f8e33c2  level-e-ecosystem/java-interop/string-replace-members/input.clj
 63176e800c196f36b61f889678134fb1e1bcf8c89214f23a8b522fd9c728b695  level-e-ecosystem/java-interop/string-search-char-map/case.toml
 20666257e449fcfe6bdc48ef2bc4170307552a0838fd0875ef237f72e66ad664  level-e-ecosystem/java-interop/string-search-char-map/expected.stdout
 c6840514e3c5b4be8ce898751c96adad2725412da0ded7c8319a93cf3faa67d0  level-e-ecosystem/java-interop/string-search-char-map/input.clj

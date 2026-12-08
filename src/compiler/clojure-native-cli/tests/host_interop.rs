@@ -356,3 +356,29 @@ fn java_nio_channels_need_native_streams_and_buffers() {
          :unsupported-host-call 2 2\n"
     );
 }
+
+#[test]
+fn string_replace_members_reject_mixed_and_invalid_arguments() {
+    let source = "(defn kind [f] (try (f) (catch java.util.regex.PatternSyntaxException _ :syntax)\n  \
+                  (catch NumberFormatException _ :number) (catch Exception e (:kind (ex-data e)))))\n\
+                  (println (kind #(.replace \"ab\" \\a \"b\")) (kind #(.replace [1] \"a\" \"b\"))\n  \
+                  (kind #(.replaceAll \"ab\" \"(\" \"x\")) (kind #(.toLowerCase 1))\n  \
+                  (kind #(.equalsIgnoreCase 1 \"a\")) (kind #(Long/valueOf \"x\")))\n";
+    let (dir, output) = build("replace-members", source);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let run = Command::new(dir.join("app")).output().unwrap();
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(run.stdout).unwrap(),
+        ":unsupported-host-call :unsupported-host-call :syntax :unsupported-host-call \
+         :unsupported-host-call :number\n"
+    );
+}

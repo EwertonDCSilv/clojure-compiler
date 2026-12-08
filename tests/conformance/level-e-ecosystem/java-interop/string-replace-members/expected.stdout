@@ -1,0 +1,7 @@
+a\\b\$c
+["a/b/c" "a+b+c" "-a-b-" "/x/" "abc"]
+["root/a" "a<1>b<22>" "x$y" "--"]
+["content-type" "GZIP, BR"]
+(["Content-Length" "3"])
+[true false false]
+[42 -7]
