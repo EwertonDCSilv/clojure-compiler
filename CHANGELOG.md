@@ -257,6 +257,11 @@ tags.
 
 ### Added
 
+- `DECISOES_ARQUITETURAIS_DE_ALTO_RISCO.md` (Portuguese) records 28 construction
+  decisions that risk failures, JVM incompatibility or costly evolution, with code
+  evidence, a 159-expression native/JVM differential probe, `clojure.core` coverage
+  (383 of 600 functions unresolved as values) and a suggested order of attack.
+
 - `build --jvm-interop` enables the generic JVM bridge (ADR-0024, #459; promoted from
   spike #437).
   - Constructors, methods, static methods, static fields, `instance?` and `catch` of
