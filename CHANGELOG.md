@@ -26,7 +26,9 @@ tags.
   `clojure.core` in the JVM (measured at about +300 ms and +50 MB). A build-time
   class index keeps E0140 and E0141. The ADR-0021 registry now grows only for
   hot or natively represented classes, so #430 is closed in favor of the bridge
-  (#439, #437).
+  (#439, #437). The first part of the #437 spike report is recorded: output
+  byte-identical to the JVM under GC stress and sanitizers, no JVM loaded without
+  a bridge call, and startup, memory, size and per-call measurements.
 
 - `type` and `class` of maps and sets return their concrete JVM classes
   (`clojure.lang.PersistentArrayMap`, `PersistentHashMap`, `PersistentTreeMap`,

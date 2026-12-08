@@ -177,19 +177,26 @@ class and member names are string constants, and the arguments form a vector:
   | `java.lang.reflect` | 30–32 ms | 0.06 s | 49 MB |
   | `Reflector` after loading Clojure | 317–380 ms | 0.36–0.42 s | 99 MB |
 
-- **Runtime.** A single runtime fragment, `140_jvm_bridge.c`, implements the
-  five operations, handles and conversions. It is linked only into programs
-  that contain a lowered bridge operation (§5).
+- **Runtime.** Every runtime keeps only the handle type and a small native
+  entry point. That entry answers the handle tests used by `catch` and guarded
+  calls without the JVM. One bridge fragment, `jvm_bridge.c`, implements the
+  five operations, handles and conversions. Only builds with interop append it
+  to the runtime translation unit (§5).
   - It loads `libjvm` with `dlopen` on the first operation.
   - A handle owns a JNI global reference, and the collector's sweep releases
     it (ADR-0020's bounded finalization).
   - Scalars and strings are copied.
   - `str` of a handle calls `toString`. Printing follows the JVM
     `#object[...]` form.
-- **Exceptions.** A Java exception becomes the `ex-info` of §4 and also
-  records the exception's class and superclass chain. `catch` of a registered
-  class (for example `Exception`) or of a `jvm-interop` class (for example
-  `java.text.ParseException`) then matches by hierarchy, as on the JVM.
+- **Exceptions.** The spike throws a Java exception natively as a handle of
+  the throwable itself, instead of the `ex-info` of §4. This keeps its class,
+  identity and members (`.getMessage`).
+  - `catch` of a `jvm-interop` class (for example
+    `java.text.ParseException`) matches by hierarchy, through the bridge.
+  - `catch` of a registered class (for example `Exception`) matches both
+    native values and Java handles of that class.
+
+  Acceptance decides between this and §4's `ex-info`. See the spike report.
 
 ### 5. Hybrid execution and on-demand JVM start
 
@@ -305,6 +312,63 @@ The ADR-0020 spike, extended as
   `ParseException` and a handle released by the collector;
 - the JVM not started by a program that does not call the bridge;
 - startup time, resident memory and binary size with and without interop.
+
+### Spike report, part 1: generic member lowering (2026-12-07)
+
+The spike branch `feature/437-jvm-generic-bridge-spike` implements the five
+generic operations behind a build-time environment variable,
+`CLJN_JVM_INTEROP`. It stands in for `--jvm-interop` and the class index. The
+program `clojure-native-cli/tests/jvm_bridge_spike.rs` covers:
+
+- `SimpleDateFormat`, `Date` and `TimeZone`;
+- the field `Locale/US`;
+- the overloaded `format`;
+- `instance?`;
+- a caught `ParseException` with `.getMessage`;
+- 2000 short-lived handles.
+
+Its output is byte-identical to Clojure 1.12.5 on the JVM:
+
+- in a normal run and under `CLJN_GC_STRESS=1`;
+- under UBSan with GC stress;
+- under ASan with GC stress, run with `handle_segv=0` (the JVM owns SIGSEGV)
+  and `detect_leaks=0` (the JVM is never destroyed).
+
+Measured with OpenJDK 21.0.9 (wall time and max RSS: medians of 10 runs; size
+of the binary):
+
+| Program | Wall time | Max RSS | Binary |
+| --- | --- | --- | --- |
+| `hello`, default build | < 10 ms | 1.9 MB | 646,616 B |
+| `hello`, bridge linked but never called | < 10 ms | 1.9 MB | 671,712 B (+3.9%) |
+| date program, native with bridge | 85 ms | 65.1 MB | 684,848 B |
+| date program, Clojure on the JVM | 490 ms | 103.5 MB | — |
+
+`LD_DEBUG` shows that `libjvm` is loaded only by the program that reaches a
+bridge operation.
+
+A call loop measures the per-call cost. 200,000 `.getTime` calls cost about
+2.5 µs each through the bridge, against about 1.2 µs for reflective Clojure
+on the JVM. Both runs reach about 380 MB RSS, because the JVM's default heap
+grows.
+
+Findings and open questions:
+
+1. The call-site cache is not implemented: the bridge selects the overload on
+   every call. Caching the JNI method ID should remove most of the per-call
+   cost.
+2. Java exceptions are handles (see Exceptions above). `ex-message`,
+   `ex-data`, `type` and `class` of a handle are not defined yet.
+3. Collections are not converted. A native collection argument is the
+   catchable error `:jvm-unsupported-value`.
+4. The JVM runs with `-Xrs` and default heap options. Heap limits and
+   build-time JVM options need a contract.
+5. The bridge class is compiled with `javac` at build time and defined from
+   embedded bytes. The binary therefore needs only `libjvm` at run time, but
+   the build needs a JDK.
+
+Still to demonstrate in #437: transit-clj with a reified `WriteHandler`
+callback, a native `OutputStream` adapter, and slf4j.
 
 **Planned** slices, registered under #206. Implementation starts after
 acceptance.
