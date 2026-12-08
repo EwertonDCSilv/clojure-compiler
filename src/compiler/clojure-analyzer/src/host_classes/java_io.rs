@@ -13,7 +13,11 @@
 //! The runtime is single-threaded (ADR-0023), so a pipe has no buffer limit
 //! (#432): a `PipedOutputStream` is a native byte output stream, and a
 //! `PipedInputStream` is a host object that reads, once `.connect`ed, the bytes
-//! written to it. `type` of the output side names `ByteArrayOutputStream`. The compiled core implements every member (`__cljn-host-*`).
+//! written to it. `type` of the output side names `ByteArrayOutputStream`.
+//!
+//! A `java.io.File` (#431) is a host object over its normalized path; its
+//! members read the native file system and `instance? java.io.Closeable` is a
+//! predicate over every closeable native value (`clojure-analyzer/src/type_names.rs`). The compiled core implements every member (`__cljn-host-*`).
 
 use super::{throwable_class, HostClass};
 
@@ -35,13 +39,38 @@ const fn stream_class(
     }
 }
 
+/// `java.io.File` over a native path string (#431): the members Ring uses,
+/// over the file-system primitives behind `cljn.io`, and the separator fields.
+const FILE: HostClass = HostClass {
+    name: "java.io.File",
+    constructors: &[1, 2],
+    statics: &[],
+    fields: &["separator", "separatorChar"],
+    methods: &[
+        ("getPath", 0),
+        ("getName", 0),
+        ("getParent", 0),
+        ("getAbsolutePath", 0),
+        ("getCanonicalPath", 0),
+        ("exists", 0),
+        ("isDirectory", 0),
+        ("isFile", 0),
+        ("length", 0),
+        ("lastModified", 0),
+        ("delete", 0),
+        ("listFiles", 0),
+    ],
+    superclass: None,
+    constructor_family: None,
+};
+
 const INPUT_STREAM: &str = "java.io.InputStream";
 const OUTPUT_STREAM: &str = "java.io.OutputStream";
 const READER: &str = "java.io.Reader";
 const IO_EXCEPTION: &str = "java.io.IOException";
 
 /// The `java.io` classes of the registry, roots before subclasses.
-pub(super) static CLASSES: [HostClass; 13] = [
+pub(super) static CLASSES: [HostClass; 14] = [
     stream_class(INPUT_STREAM, &[], &[("read", 0), ("close", 0)], None),
     stream_class(
         "java.io.ByteArrayInputStream",
@@ -75,6 +104,7 @@ pub(super) static CLASSES: [HostClass; 13] = [
         Some(INPUT_STREAM),
     ),
     stream_class("java.io.PipedOutputStream", &[0], &[], Some(OUTPUT_STREAM)),
+    FILE,
     stream_class(READER, &[], &[("close", 0)], None),
     stream_class("java.io.InputStreamReader", &[1, 2], &[], Some(READER)),
     stream_class("java.io.PushbackReader", &[1], &[], Some(READER)),

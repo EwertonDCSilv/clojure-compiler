@@ -413,7 +413,9 @@
          __cljn-host-object-class __cljn-host-object-slot
          __cljn-host-object-set! __cljn-str-lower __cljn-str-upper __cljn-str-replace
          getenv process-environment process-cwd
-         bytes->vec bytes->string bytes-of-vec)
+         bytes->vec bytes->string bytes-of-vec
+         file-exists? directory? file? file-size file-modified delete-file list-dir
+         path-absolute path-normalize real-path)
 
 ;; Mutable references (issue #280): atoms (kind 0), volatiles (1) and delays,
 ;; pending (2, holding their thunk) or realized (3), over one runtime Ref type.
@@ -724,13 +726,17 @@
   (throw (ex-info (str detail ", length " length)
                   {:kind :index-out-of-bounds :length length})))
 
+(declare file-object? file-length file-last-name)
+
 (defn __cljn-host-length-0
-  "`(.length s)`: the length of string or StringBuilder `s` in UTF-16 units. Other
-  receivers throw `:unsupported-host-call`."
+  "`(.length s)`: the length of string or StringBuilder `s` in UTF-16 units, or
+  the size in bytes of File `s` (#431). Other receivers throw
+  `:unsupported-host-call`."
   [s]
   (cond
     (string? s) (count s)
     (__cljn-sb? s) (__cljn-sb-length s)
+    (file-object? s) (file-length s)
     :else (host-unsupported "length" s)))
 
 (defn __cljn-host-charAt-1
@@ -1610,13 +1616,15 @@
 
 (defn __cljn-host-getName-0
   "`(.getName x)`: the fully qualified name of class `x` (a class name symbol, a
-  keyword for a record class), the name of Thread `x`, `main`, or the name of
-  slf4j Logger `x` (#367). Other receivers throw `:unsupported-host-call`."
+  keyword for a record class), the name of Thread `x`, `main`, the name of
+  slf4j Logger `x` (#367), or the last name of File `x` (#431). Other receivers
+  throw `:unsupported-host-call`."
   [x]
   (cond
     (ident? x) (name x)
     (thread? x) (__cljn-host-object-slot x 1)
     (= 'org.slf4j.Logger (__cljn-host-object-class x)) (__cljn-host-object-slot x 0)
+    (file-object? x) (file-last-name x)
     :else (host-unsupported "getName" x)))
 
 (defn- atomic-long?
@@ -2446,6 +2454,14 @@
     (__cljn-host-object-set! bb 1 end)
     (count written)))
 
+(defn __cljn-closeable-instance?
+  "Internal: `(instance? java.io.Closeable x)` (#431): true for native streams,
+  readers and writers, PushbackInputStream and PipedInputStream objects and
+  channels."
+  [x]
+  (or (closeable? x) (pushback-input? x) (piped-input? x)
+      (writable-channel? x) (readable-channel? x)))
+
 (defn __cljn-host-Channels-newChannel-1
   "`(Channels/newChannel stream)`: a writable channel over native byte output
   stream `stream`, or a readable channel over input stream `stream`."
@@ -3221,3 +3237,154 @@
   (when-not (string? s)
     (host-unsupported "quote" s))
   (str "\\Q" (__cljn-str-replace s "\\E" "\\E\\\\E\\Q") "\\E"))
+
+;; -- java.io.File (ADR-0021, #431) ---------------------------------------------
+;; A File is a host object of class `java.io.File` whose slot 0 is its path,
+;; normalized as java.io.File does on Unix. Metadata members call the native
+;; file-system primitives behind `cljn.io`; `str` of a File is its path
+;; (runtime/90_print.c).
+
+(defn- file-object?
+  "Whether `x` is a java.io.File host object."
+  [x]
+  (= 'java.io.File (__cljn-host-object-class x)))
+
+(defn- file-path
+  "The path of File `f`, or `:unsupported-host-call` for `member` on another
+  receiver."
+  [member f]
+  (if (file-object? f) (__cljn-host-object-slot f 0) (host-unsupported member f)))
+
+(defn- file-normalize
+  "`path` as java.io.File stores it on Unix: repeated slashes collapse into one
+  and a trailing slash is dropped, except for the root itself."
+  [path]
+  (let [collapsed (__cljn-regex-replace path (re-pattern "/+") "/" false)
+        n (count collapsed)]
+    (if (and (> n 1) (= "/" (subs collapsed (dec n))))
+      (subs collapsed 0 (dec n))
+      collapsed)))
+
+(defn- new-file
+  "A File over `path`, normalized."
+  [path]
+  (__cljn-host-object 'java.io.File [(file-normalize path)]))
+
+(defn __cljn-host-new-File-1
+  "`(File. path)`: a File over string `path`, normalized; no I/O. A non-string
+  `path` throws `:unsupported-host-call`, where the JVM throws
+  NullPointerException for nil."
+  [path]
+  (if (string? path) (new-file path) (host-unsupported "File." path)))
+
+(defn __cljn-host-new-File-2
+  "`(File. parent child)`: a File over `child` below `parent`, a File, a string
+  or nil (then `child` alone). An empty parent string resolves `child` against
+  the root, as on the JVM. No I/O."
+  [parent child]
+  (let [base (if (file-object? parent) (__cljn-host-object-slot parent 0) parent)]
+    (cond
+      (not (string? child)) (host-unsupported "File." child)
+      (nil? base) (new-file child)
+      (not (string? base)) (host-unsupported "File." parent)
+      (= "" base) (new-file (str "/" child))
+      :else (new-file (str base "/" child)))))
+
+(defn- file-split
+  "`[parent name]` of normalized path `path`: parent is nil without a slash, and
+  `/` for a child of the root, as java.io.File reports them."
+  [path]
+  (let [[_ parent child] (re-find (re-pattern "^(.*)/([^/]*)$") path)]
+    (cond
+      (nil? child) [nil path]
+      (and (= "" parent) (= "" child)) [nil ""]
+      (= "" parent) ["/" child]
+      :else [parent child])))
+
+(defn __cljn-host-getPath-0
+  "`(.getPath f)`: the normalized path of File `f`."
+  [f]
+  (file-path "getPath" f))
+
+(defn- file-last-name
+  "The last name of File `f`'s path, `getName` on the JVM."
+  [f]
+  (second (file-split (file-path "getName" f))))
+
+(defn __cljn-host-getParent-0
+  "`(.getParent f)`: the path of File `f` without its last name, or nil when it
+  has no parent."
+  [f]
+  (first (file-split (file-path "getParent" f))))
+
+(defn __cljn-host-getAbsolutePath-0
+  "`(.getAbsolutePath f)`: the path of File `f`, resolved against the process
+  working directory when relative; `..` and `.` are kept, as on the JVM."
+  [f]
+  (let [path (file-path "getAbsolutePath" f)]
+    (if (path-absolute path) path (file-normalize (str (process-cwd) "/" path)))))
+
+(defn __cljn-host-getCanonicalPath-0
+  "`(.getCanonicalPath f)`: the absolute path of File `f` with symbolic links
+  resolved when it exists. A missing path is normalized lexically (`.` and `..`
+  removed); the JVM still resolves the links of its existing prefix."
+  [f]
+  (let [absolute (__cljn-host-getAbsolutePath-0 f)]
+    (if (file-exists? absolute) (real-path absolute) (path-normalize absolute))))
+
+(defn __cljn-host-exists-0
+  "`(.exists f)`: whether the path of File `f` names an existing file."
+  [f]
+  (file-exists? (file-path "exists" f)))
+
+(defn __cljn-host-isDirectory-0
+  "`(.isDirectory f)`: whether File `f` names an existing directory."
+  [f]
+  (directory? (file-path "isDirectory" f)))
+
+(defn __cljn-host-isFile-0
+  "`(.isFile f)`: whether File `f` names an existing regular file."
+  [f]
+  (file? (file-path "isFile" f)))
+
+(defn- file-length
+  "The size in bytes of File `f`, or 0 when it does not exist, as `length` on
+  the JVM."
+  [f]
+  (let [path (file-path "length" f)]
+    (if (file-exists? path) (file-size path) 0)))
+
+(defn __cljn-host-lastModified-0
+  "`(.lastModified f)`: the modification time of File `f` in milliseconds since
+  the epoch, or 0 when it does not exist. The native value has second
+  precision (a multiple of 1000); the JVM keeps the file system's precision."
+  [f]
+  (let [path (file-path "lastModified" f)]
+    (if (file-exists? path) (* 1000 (file-modified path)) 0)))
+
+(defn __cljn-host-delete-0
+  "`(.delete f)`: deletes the file or empty directory of File `f` and returns
+  whether it did; a missing path or a failure returns false, as on the JVM."
+  [f]
+  (let [path (file-path "delete" f)]
+    (and (file-exists? path)
+         (try (delete-file path) true (catch Throwable _ false)))))
+
+(defn __cljn-host-listFiles-0
+  "`(.listFiles f)`: a vector of Files for the entries of directory `f`, sorted
+  by name, or nil when `f` is not a directory. The JVM returns an array in file
+  system order."
+  [f]
+  (let [path (file-path "listFiles" f)]
+    (when (directory? path)
+      (mapv #(new-file (str path "/" %)) (sort (list-dir path))))))
+
+(defn __cljn-host-File-separator
+  "`File/separator`: the name separator, `/` on the supported Unix targets."
+  []
+  "/")
+
+(defn __cljn-host-File-separatorChar
+  "`File/separatorChar`: the name separator character, `\\/`."
+  []
+  \/)

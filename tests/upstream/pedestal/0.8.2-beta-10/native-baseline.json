@@ -18,7 +18,7 @@
     "clojure.walk": "native-stdlib",
     "cognitect.transit": "external"
   },
-  "compiler_sha256": "7354c0c3652b4d7958be383130632651dc4c072091915202c5896b9fa9095667",
+  "compiler_sha256": "d499c410410952b1291663485ee524a19c1df5a0e86a3ffa734b1b4d95f5a28e",
   "inventory": {
     "async": {},
     "external": {
@@ -30,23 +30,15 @@
       ".build": 7,
       ".contains": 9,
       ".decode": 9,
-      ".delete": 3,
       ".end": 3,
-      ".exists": 2,
       ".format": 7,
-      ".getAbsolutePath": 1,
-      ".getCanonicalPath": 6,
       ".getContentLength": 6,
       ".getContentType": 2,
       ".getFile": 6,
       ".getJarFile": 6,
       ".getLastModified": 6,
-      ".getPath": 2,
       ".getProtocol": 6,
-      ".isDirectory": 6,
       ".isFormField": 2,
-      ".lastModified": 3,
-      ".listFiles": 6,
       ".makeCurrent": 3,
       ".openConnection": 6,
       ".recordException": 3,
@@ -68,9 +60,8 @@
       "Class/forName": 3,
       "Double": 7,
       "Duration": 3,
-      "File": 6,
-      "File.": 6,
       "File/createTempFile": 3,
+      "FileChannel/open": 1,
       "FileUploadException": 2,
       "Float": 7,
       "MapEntry.": 9,
@@ -81,10 +72,9 @@
       "SpanKind/INTERNAL": 3,
       "StatusCode/OK": 3,
       "String.": 9,
+      "System/currentTimeMillis": 3,
       "Thread.": 3,
       "Tracer": 4,
-      "java.io.Closeable": 7,
-      "java.io.File": 6,
       "java.lang.Thread/sleep": 3,
       "java.util.Date": 7
     },
@@ -93,6 +83,7 @@
       "byte-array": 9,
       "coll?": 2,
       "deftype": 3,
+      "disj": 3,
       "doall": 3,
       "enumeration-seq": 6,
       "extend": 3,
@@ -516,12 +507,6 @@
               "subject": "Tracer"
             },
             {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "java.io.File"
-            },
-            {
               "class": "language",
               "code": "E0101",
               "count": 1,
@@ -538,6 +523,12 @@
               "code": "E0101",
               "count": 1,
               "subject": "deftype"
+            },
+            {
+              "class": "language",
+              "code": "E0101",
+              "count": 1,
+              "subject": "disj"
             },
             {
               "class": "language",
@@ -632,20 +623,8 @@
             {
               "class": "host",
               "code": "E0140",
-              "count": 2,
-              "subject": "File"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 3,
-              "subject": "File."
-            },
-            {
-              "class": "host",
-              "code": "E0140",
               "count": 1,
-              "subject": "File/createTempFile"
+              "subject": "FileChannel/open"
             },
             {
               "class": "host",
@@ -676,12 +655,6 @@
               "code": "E0140",
               "count": 2,
               "subject": "SimpleDateFormat."
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "java.io.Closeable"
             },
             {
               "class": "host",
@@ -723,37 +696,13 @@
               "class": "host",
               "code": "E0141",
               "count": 1,
-              "subject": ".delete"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
               "subject": ".end"
             },
             {
               "class": "host",
               "code": "E0141",
-              "count": 1,
-              "subject": ".exists"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
+              "count": 2,
               "subject": ".format"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".getAbsolutePath"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".getCanonicalPath"
             },
             {
               "class": "host",
@@ -788,38 +737,14 @@
             {
               "class": "host",
               "code": "E0141",
-              "count": 1,
-              "subject": ".getPath"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
               "count": 2,
               "subject": ".getProtocol"
             },
             {
               "class": "host",
               "code": "E0141",
-              "count": 2,
-              "subject": ".isDirectory"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
               "count": 1,
               "subject": ".isFormField"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".lastModified"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".listFiles"
             },
             {
               "class": "host",
@@ -914,8 +839,20 @@
             {
               "class": "host",
               "code": "E0141",
+              "count": 1,
+              "subject": "File/createTempFile"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
               "count": 4,
               "subject": "String."
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": "System/currentTimeMillis"
             },
             {
               "class": "host",
@@ -2165,12 +2102,6 @@
               "subject": "Object"
             },
             {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "java.io.File"
-            },
-            {
               "class": "language",
               "code": "E0101",
               "count": 1,
@@ -2204,18 +2135,6 @@
               "class": "host",
               "code": "E0140",
               "count": 1,
-              "subject": "File"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 3,
-              "subject": "File."
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
               "subject": "MapEntry."
             },
             {
@@ -2229,12 +2148,6 @@
               "code": "E0140",
               "count": 1,
               "subject": "SimpleDateFormat."
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "java.io.Closeable"
             },
             {
               "class": "host",
@@ -2258,19 +2171,7 @@
               "class": "host",
               "code": "E0141",
               "count": 1,
-              "subject": ".exists"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
               "subject": ".format"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".getCanonicalPath"
             },
             {
               "class": "host",
@@ -2301,18 +2202,6 @@
               "code": "E0141",
               "count": 2,
               "subject": ".getProtocol"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 2,
-              "subject": ".isDirectory"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".listFiles"
             },
             {
               "class": "host",
@@ -2347,7 +2236,7 @@
         },
         {
           "code": "E0140",
-          "diagnostic": "error[E0140]: classe do host n\u00e3o suportada: java.io.Closeable\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/io.clj:42:20\n42 |   (when (instance? java.io.Closeable stream)\n                        ^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: java.util.Date\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/io.clj:52:3\n52 |   (-> (.lastModified file)\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: SimpleDateFormat\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:13:9\n13 |   (doto (SimpleDateFormat. ^String (http-date-formats format) Locale/US)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: ParseException\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:19:12\n19 |     (catch ParseException _ nil)))\n                ^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .format com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:37:3\n37 |   (.format (formatter :rfc1123) date))\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getCanonicalPath com 0 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/response.clj:86:8\n86 |   (str (.getCanonicalPath file)\n            ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: File\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/response.clj:90:32\n90 |   (.startsWith (canonical-path (File. root path))\n    ",
+          "diagnostic": "error[E0140]: classe do host n\u00e3o suportada: java.util.Date\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/io.clj:52:3\n52 |   (-> (.lastModified file)\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: SimpleDateFormat\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:13:9\n13 |   (doto (SimpleDateFormat. ^String (http-date-formats format) Locale/US)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: ParseException\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:19:12\n19 |     (catch ParseException _ nil)))\n                ^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .format com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:37:3\n37 |   (.format (formatter :rfc1123) date))\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getFile com 0 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/response.clj:174:7\n174 |   (-> (.getFile u)\n            ^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getProtocol com 0 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/response.clj:264:14\n264 |     (keyword (.getProtocol url))))\n                   ^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getJarFile com 0 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/response.clj:278:20\n278 |   (let [jar-file   (.getJarFile conn)\n            ",
           "exit_code": 1,
           "gaps": [
             {
@@ -2355,18 +2244,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "enumeration-seq"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 2,
-              "subject": "File"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 3,
-              "subject": "File."
             },
             {
               "class": "host",
@@ -2384,12 +2261,6 @@
               "class": "host",
               "code": "E0140",
               "count": 1,
-              "subject": "java.io.Closeable"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
               "subject": "java.util.Date"
             },
             {
@@ -2401,14 +2272,8 @@
             {
               "class": "host",
               "code": "E0141",
-              "count": 1,
+              "count": 2,
               "subject": ".format"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".getCanonicalPath"
             },
             {
               "class": "host",
@@ -2437,26 +2302,8 @@
             {
               "class": "host",
               "code": "E0141",
-              "count": 1,
-              "subject": ".getPath"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
               "count": 2,
               "subject": ".getProtocol"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 2,
-              "subject": ".isDirectory"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".listFiles"
             },
             {
               "class": "host",
@@ -2531,7 +2378,7 @@
         },
         {
           "code": "E0141",
-          "diagnostic": "error[E0141]: membro do host n\u00e3o suportado: Thread. com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/multipart_params/temp_file.clj:7:9\n7 |   (doto (Thread. f)\n            ^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .lastModified com 0 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/multipart_params/temp_file.clj:19:6\n19 |   (< (.lastModified file)\n          ^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .delete com 0 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/multipart_params/temp_file.clj:26:7\n26 |       (.delete file)\n           ^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: File\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/multipart_params/temp_file.clj:30:19\n30 |   (let [temp-file (File/createTempFile \"ring-multipart-\" nil)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: java.lang.Thread/sleep com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/multipart_params/temp_file.clj:36:5\n36 |     (do-every expires-in\n         ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .addShutdownHook com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/multipart_params/temp_file.clj:40:3\n40 |   (.addShutdownHook\n       ^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: copy\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/multip",
+          "diagnostic": "error[E0141]: membro do host n\u00e3o suportado: Thread. com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/multipart_params/temp_file.clj:7:9\n7 |   (doto (Thread. f)\n            ^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: System/currentTimeMillis com 0 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/multipart_params/temp_file.clj:20:9\n20 |      (- (System/currentTimeMillis)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: disj\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/multipart_params/temp_file.clj:27:23\n27 |       (swap! file-set disj file))))\n                           ^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0141]: membro do host n\u00e3o suportado: File/createTempFile com 2 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/multipart_params/temp_file.clj:30:19\n30 |   (let [temp-file (File/createTempFile \"ring-multipart-\" nil)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: java.lang.Thread/sleep com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/multipart_params/temp_file.clj:36:5\n36 |     (do-every expires-in\n         ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .addShutdownHook com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/multipart_params/temp_file.clj:40:3\n40 |   (.addShutdownHook\n       ^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: copy\n  --> ./tests/",
           "exit_code": 1,
           "gaps": [
             {
@@ -2541,16 +2388,16 @@
               "subject": "Object"
             },
             {
-              "class": "host",
+              "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "java.io.File"
+              "subject": "byte-array"
             },
             {
               "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "byte-array"
+              "subject": "disj"
             },
             {
               "class": "language",
@@ -2592,12 +2439,6 @@
               "class": "host",
               "code": "E0140",
               "count": 1,
-              "subject": "File/createTempFile"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
               "subject": "FileUploadException"
             },
             {
@@ -2628,12 +2469,6 @@
               "class": "host",
               "code": "E0141",
               "count": 1,
-              "subject": ".delete"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
               "subject": ".getContentType"
             },
             {
@@ -2646,19 +2481,25 @@
               "class": "host",
               "code": "E0141",
               "count": 1,
-              "subject": ".lastModified"
+              "subject": ".setProgressListener"
             },
             {
               "class": "host",
               "code": "E0141",
               "count": 1,
-              "subject": ".setProgressListener"
+              "subject": "File/createTempFile"
             },
             {
               "class": "host",
               "code": "E0141",
               "count": 4,
               "subject": "String."
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": "System/currentTimeMillis"
             },
             {
               "class": "host",
@@ -2693,20 +2534,20 @@
         },
         {
           "code": "E0141",
-          "diagnostic": "error[E0141]: membro do host n\u00e3o suportado: Thread. com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/multipart_params/temp_file.clj:7:9\n7 |   (doto (Thread. f)\n            ^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .lastModified com 0 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/multipart_params/temp_file.clj:19:6\n19 |   (< (.lastModified file)\n          ^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .delete com 0 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/multipart_params/temp_file.clj:26:7\n26 |       (.delete file)\n           ^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: File\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/multipart_params/temp_file.clj:30:19\n30 |   (let [temp-file (File/createTempFile \"ring-multipart-\" nil)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: java.lang.Thread/sleep com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/multipart_params/temp_file.clj:36:5\n36 |     (do-every expires-in\n         ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .addShutdownHook com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/multipart_params/temp_file.clj:40:3\n40 |   (.addShutdownHook\n       ^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: copy\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/multip",
+          "diagnostic": "error[E0141]: membro do host n\u00e3o suportado: Thread. com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/multipart_params/temp_file.clj:7:9\n7 |   (doto (Thread. f)\n            ^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: System/currentTimeMillis com 0 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/multipart_params/temp_file.clj:20:9\n20 |      (- (System/currentTimeMillis)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: disj\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/multipart_params/temp_file.clj:27:23\n27 |       (swap! file-set disj file))))\n                           ^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n\nerror[E0141]: membro do host n\u00e3o suportado: File/createTempFile com 2 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/multipart_params/temp_file.clj:30:19\n30 |   (let [temp-file (File/createTempFile \"ring-multipart-\" nil)]\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: java.lang.Thread/sleep com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/multipart_params/temp_file.clj:36:5\n36 |     (do-every expires-in\n         ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .addShutdownHook com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/multipart_params/temp_file.clj:40:3\n40 |   (.addShutdownHook\n       ^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: copy\n  --> ./tests/",
           "exit_code": 1,
           "gaps": [
             {
               "class": "language",
               "code": "E0101",
               "count": 1,
-              "subject": "io/copy"
+              "subject": "disj"
             },
             {
-              "class": "host",
-              "code": "E0140",
+              "class": "language",
+              "code": "E0101",
               "count": 1,
-              "subject": "File/createTempFile"
+              "subject": "io/copy"
             },
             {
               "class": "host",
@@ -2718,13 +2559,13 @@
               "class": "host",
               "code": "E0141",
               "count": 1,
-              "subject": ".delete"
+              "subject": "File/createTempFile"
             },
             {
               "class": "host",
               "code": "E0141",
               "count": 1,
-              "subject": ".lastModified"
+              "subject": "System/currentTimeMillis"
             },
             {
               "class": "host",
@@ -2843,7 +2684,7 @@
         },
         {
           "code": "E0140",
-          "diagnostic": "error[E0140]: classe do host n\u00e3o suportada: SimpleDateFormat\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:13:9\n13 |   (doto (SimpleDateFormat. ^String (http-date-formats format) Locale/US)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: ParseException\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:19:12\n19 |     (catch ParseException _ nil)))\n                ^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .format com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:37:3\n37 |   (.format (formatter :rfc1123) date))\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: java.io.Closeable\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/io.clj:42:20\n42 |   (when (instance? java.io.Closeable stream)\n                        ^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: java.util.Date\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/io.clj:52:3\n52 |   (-> (.lastModified file)\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getCanonicalPath com 0 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/response.clj:86:8\n86 |   (str (.getCanonicalPath file)\n            ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: File\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/response.clj:90:32\n90 |   (.startsWith (canonical-path (File. root path))\n    ",
+          "diagnostic": "error[E0140]: classe do host n\u00e3o suportada: SimpleDateFormat\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:13:9\n13 |   (doto (SimpleDateFormat. ^String (http-date-formats format) Locale/US)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: ParseException\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:19:12\n19 |     (catch ParseException _ nil)))\n                ^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .format com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:37:3\n37 |   (.format (formatter :rfc1123) date))\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: java.util.Date\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/io.clj:52:3\n52 |   (-> (.lastModified file)\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getFile com 0 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/response.clj:174:7\n174 |   (-> (.getFile u)\n            ^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getProtocol com 0 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/response.clj:264:14\n264 |     (keyword (.getProtocol url))))\n                   ^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getJarFile com 0 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/response.clj:278:20\n278 |   (let [jar-file   (.getJarFile conn)\n            ",
           "exit_code": 1,
           "gaps": [
             {
@@ -2856,18 +2697,6 @@
               "class": "host",
               "code": "E0140",
               "count": 1,
-              "subject": "File"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 3,
-              "subject": "File."
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
               "subject": "ParseException"
             },
             {
@@ -2875,12 +2704,6 @@
               "code": "E0140",
               "count": 1,
               "subject": "SimpleDateFormat."
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "java.io.Closeable"
             },
             {
               "class": "host",
@@ -2899,12 +2722,6 @@
               "code": "E0141",
               "count": 1,
               "subject": ".format"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".getCanonicalPath"
             },
             {
               "class": "host",
@@ -2935,18 +2752,6 @@
               "code": "E0141",
               "count": 2,
               "subject": ".getProtocol"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 2,
-              "subject": ".isDirectory"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".listFiles"
             },
             {
               "class": "host",
@@ -2983,12 +2788,6 @@
               "code": "E0100",
               "count": 1,
               "subject": "Object"
-            },
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "java.io.File"
             },
             {
               "class": "language",
@@ -3075,12 +2874,6 @@
               "subject": "Object"
             },
             {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "java.io.File"
-            },
-            {
               "class": "language",
               "code": "E0101",
               "count": 1,
@@ -3114,18 +2907,6 @@
               "class": "host",
               "code": "E0140",
               "count": 1,
-              "subject": "File"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 3,
-              "subject": "File."
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
               "subject": "MapEntry."
             },
             {
@@ -3139,12 +2920,6 @@
               "code": "E0140",
               "count": 1,
               "subject": "SimpleDateFormat."
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "java.io.Closeable"
             },
             {
               "class": "host",
@@ -3169,12 +2944,6 @@
               "code": "E0141",
               "count": 1,
               "subject": ".format"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".getCanonicalPath"
             },
             {
               "class": "host",
@@ -3205,18 +2974,6 @@
               "code": "E0141",
               "count": 2,
               "subject": ".getProtocol"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 2,
-              "subject": ".isDirectory"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".listFiles"
             },
             {
               "class": "host",
@@ -3526,15 +3283,9 @@
         },
         {
           "code": "E0140",
-          "diagnostic": "error[E0140]: classe do host n\u00e3o suportada: java.io.Closeable\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/io.clj:42:20\n42 |   (when (instance? java.io.Closeable stream)\n                        ^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: java.util.Date\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/io.clj:52:3\n52 |   (-> (.lastModified file)\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n",
+          "diagnostic": "error[E0140]: classe do host n\u00e3o suportada: java.util.Date\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/io.clj:52:3\n52 |   (-> (.lastModified file)\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n",
           "exit_code": 1,
           "gaps": [
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "java.io.Closeable"
-            },
             {
               "class": "host",
               "code": "E0140",
@@ -3607,19 +3358,12 @@
           "status": "pass"
         },
         {
-          "code": "E0101",
-          "diagnostic": "error[E0101]: s\u00edmbolo n\u00e3o resolvido: java.io.File\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/request.clj:58:24\n58 | (defmethod body-string java.io.File [request]\n                            ^^^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n",
-          "exit_code": 1,
-          "gaps": [
-            {
-              "class": "host",
-              "code": "E0101",
-              "count": 1,
-              "subject": "java.io.File"
-            }
-          ],
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
           "phase": "build",
-          "status": "gap"
+          "status": "pass"
         }
       ]
     },
@@ -3638,7 +3382,7 @@
         },
         {
           "code": "E0140",
-          "diagnostic": "error[E0140]: classe do host n\u00e3o suportada: java.io.Closeable\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/io.clj:42:20\n42 |   (when (instance? java.io.Closeable stream)\n                        ^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: java.util.Date\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/io.clj:52:3\n52 |   (-> (.lastModified file)\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: SimpleDateFormat\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:13:9\n13 |   (doto (SimpleDateFormat. ^String (http-date-formats format) Locale/US)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: ParseException\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:19:12\n19 |     (catch ParseException _ nil)))\n                ^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .format com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:37:3\n37 |   (.format (formatter :rfc1123) date))\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getCanonicalPath com 0 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/response.clj:86:8\n86 |   (str (.getCanonicalPath file)\n            ^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: File\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/response.clj:90:32\n90 |   (.startsWith (canonical-path (File. root path))\n    ",
+          "diagnostic": "error[E0140]: classe do host n\u00e3o suportada: java.util.Date\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/io.clj:52:3\n52 |   (-> (.lastModified file)\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: SimpleDateFormat\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:13:9\n13 |   (doto (SimpleDateFormat. ^String (http-date-formats format) Locale/US)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: ParseException\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:19:12\n19 |     (catch ParseException _ nil)))\n                ^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .format com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:37:3\n37 |   (.format (formatter :rfc1123) date))\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getFile com 0 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/response.clj:174:7\n174 |   (-> (.getFile u)\n            ^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getProtocol com 0 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/response.clj:264:14\n264 |     (keyword (.getProtocol url))))\n                   ^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getJarFile com 0 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/response.clj:278:20\n278 |   (let [jar-file   (.getJarFile conn)\n            ",
           "exit_code": 1,
           "gaps": [
             {
@@ -3646,18 +3390,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "enumeration-seq"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
-              "subject": "File"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 3,
-              "subject": "File."
             },
             {
               "class": "host",
@@ -3675,12 +3407,6 @@
               "class": "host",
               "code": "E0140",
               "count": 1,
-              "subject": "java.io.Closeable"
-            },
-            {
-              "class": "host",
-              "code": "E0140",
-              "count": 1,
               "subject": "java.util.Date"
             },
             {
@@ -3688,12 +3414,6 @@
               "code": "E0141",
               "count": 1,
               "subject": ".format"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".getCanonicalPath"
             },
             {
               "class": "host",
@@ -3724,18 +3444,6 @@
               "code": "E0141",
               "count": 2,
               "subject": ".getProtocol"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 2,
-              "subject": ".isDirectory"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".listFiles"
             },
             {
               "class": "host",
@@ -3793,5 +3501,5 @@
     }
   ],
   "scope": "unchanged pinned sources built with the corpus as source root; no JAR loading or execution",
-  "source_commit": "89ab1685e2d887ed80201bcc073c58289c594c3f"
+  "source_commit": "51a081d17bf5aaa04f549d866c0bebb4795dd4cd"
 }

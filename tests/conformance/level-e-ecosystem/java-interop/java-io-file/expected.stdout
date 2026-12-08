@@ -1,0 +1,16 @@
+["a" "a" nil "a" "a"]
+["a/b" "b" "a" "a/b" "a/b"]
+["a/b" "b" "a" "a/b" "a/b"]
+["/" "" nil "/" "/"]
+["/a" "a" "/" "/a" "/a"]
+["/a/b/c.txt" "c.txt" "/a/b" "/a/b/c.txt" "/a/b/c.txt"]
+["" "" nil "" ""]
+["a/./b" "b" "a/." "a/./b" "a/./b"]
+["../x" "x" ".." "../x" "../x"]
+["root/index.html" "root/a/b" "/x" "root/x"]
+["/" \/]
+[false false false 0 0 false nil]
+true
+false
+true
+[true true false false true false]

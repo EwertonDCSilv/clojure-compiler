@@ -299,3 +299,21 @@ fn piped_streams_get_bytes_and_execution_exception_are_registered() {
     assert_eq!(execution.superclass, Some("java.lang.Exception"));
     assert!(find_class("ExecutionException").is_none());
 }
+
+#[test]
+fn java_io_file_has_the_ring_members_and_separator_fields() {
+    let file = find_class("java.io.File").expect("File registered");
+    assert_eq!(file.constructors, &[1, 2]);
+    assert_eq!(file.fields, &["separator", "separatorChar"]);
+    for (member, arity) in [
+        ("getCanonicalPath", 0),
+        ("listFiles", 0),
+        ("lastModified", 0),
+        ("delete", 0),
+        ("length", 0),
+    ] {
+        assert!(file.methods.contains(&(member, arity)), "{member}");
+    }
+    assert!(!has_instance_method("listFiles", 1));
+    assert!(find_class("File").is_none(), "java.io needs an import");
+}

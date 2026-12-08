@@ -245,6 +245,13 @@ tags.
   memory monitoring and payload checks (#425). Commands share port 18091 by default;
   the example reads PORT at runtime while retaining its default port 18081.
 
+- `java.io.File` over native paths (`getPath`, `getName`, `getParent`,
+  `getAbsolutePath`, `getCanonicalPath`, `exists`, `isDirectory`, `isFile`,
+  `length`, `lastModified`, `delete`, `listFiles`, `File/separator`,
+  `File/separatorChar`; `str` is the path) and `instance? java.io.Closeable` over
+  native closeable values. `ring.util.request` now builds: 37 of 65 pinned
+  sources (#431).
+
 - `future` and `future-call` for the single-threaded runtime: the body runs on the
   calling thread before `future` returns, and `deref` returns its value or throws
   `java.util.concurrent.ExecutionException` over what it threw; also `future?`,

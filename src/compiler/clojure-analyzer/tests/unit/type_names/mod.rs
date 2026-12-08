@@ -218,3 +218,13 @@ fn host_object_keys_name_leaf_host_object_classes_only() {
     assert_eq!(host_object_key("java.lang.Class"), None);
     assert_eq!(host_object_key("a.b.Var"), None);
 }
+
+#[test]
+fn closeable_is_a_predicate_over_native_closeable_values() {
+    assert_eq!(
+        type_predicate("java.io.Closeable"),
+        Some("__cljn-closeable-instance?")
+    );
+    assert_eq!(type_predicate("Closeable"), None);
+    assert_eq!(type_predicate("java.lang.AutoCloseable"), None);
+}
