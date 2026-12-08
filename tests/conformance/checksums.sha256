@@ -1412,6 +1412,9 @@ a0f7322b821e354855c4352655f76a6f3357efe7af11af2ae930ea687d68f890  level-c-stdlib
 9085f7256348b7e5cb4b696a6d4841426423fe11437d855294ced1a2409fecc8  level-c-stdlib/clojure-core/butlast-partition-by/case.toml
 8568a8205a604efb04e0a2a83fdd0d5286d63bf89a33ed9b43f8c91665d0ee4d  level-c-stdlib/clojure-core/butlast-partition-by/expected.stdout
 dbe8ba3ccc270d362192b44548fcec7c01d29ed34978880ba889d2ae851a3ab4  level-c-stdlib/clojure-core/butlast-partition-by/input.clj
+c32fdfb283e84930f7cfaa79358ed17f02407568feb3811f175ffc1fd99e45a5  level-c-stdlib/clojure-core/byte-values/case.toml
+8359920cff155e2ee2959f52a5b768d2f4820cdfb50767e9f67a8b0f0b574ecb  level-c-stdlib/clojure-core/byte-values/expected.stdout
+ba90963c2c040bdc4b903db25e4072d6d3c266342dfd73ec319f3dceeb2f8c01  level-c-stdlib/clojure-core/byte-values/input.clj
 f14e71d3911e96e79e8789b8c860423f8ca1fa46b62bc2683e264d243cc733d7  level-c-stdlib/clojure-core/comment/case.toml
 a5dfdd2c8036d5aef7d0f1284b7aae318cf7a70ede9f05f9364c543e9cb83bd3  level-c-stdlib/clojure-core/comment/expected.stdout
 19132ca6f449d6ef41ea7d275f99d0bf043c67e518c38443a25b48d26ee7cd0e  level-c-stdlib/clojure-core/comment/input.clj

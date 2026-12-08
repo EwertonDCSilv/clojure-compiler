@@ -73,6 +73,7 @@ pub(crate) fn prim_imm_result(p: Prim) -> bool {
             | Prim::FileExists
             | Prim::CharOf
             | Prim::IntOf
+            | Prim::UncheckedByte
             | Prim::CharP
             | Prim::ReadChar
             | Prim::Bget

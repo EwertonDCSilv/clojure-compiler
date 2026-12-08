@@ -53,6 +53,7 @@ pub(crate) fn dispatch_code(typename: &str) -> Option<i64> {
         "Nil" | "nil" => 1010,
         "Boolean" | "Bool" => 1011,
         "Symbol" => 1012,
+        "Byte" => 1019,
         _ => return None,
     };
     Some(code)
@@ -115,7 +116,8 @@ fn type_predicate(full: &str) -> Option<&'static str> {
     };
     let predicate = match full.as_str() {
         "java.lang.String" => "string?",
-        "java.lang.Long" => "int?",
+        "java.lang.Long" => "__cljn-long?",
+        "java.lang.Byte" => "__cljn-byte?",
         "java.lang.Double" => "float?",
         "java.lang.Boolean" => "boolean?",
         "java.lang.Character" => "char?",
@@ -143,7 +145,7 @@ fn type_predicate(full: &str) -> Option<&'static str> {
 /// ABI: the same names as the parent table `class_parents` in
 /// `runtime/105_class_hierarchy.c` (which omits parentless classes), generated
 /// from Clojure 1.12.5 on JDK 21.
-const HIERARCHY_CLASSES: [&str; 61] = [
+const HIERARCHY_CLASSES: [&str; 62] = [
     "clojure.lang.AFn",
     "clojure.lang.APersistentMap",
     "clojure.lang.APersistentSet",
@@ -186,6 +188,7 @@ const HIERARCHY_CLASSES: [&str; 61] = [
     "java.lang.AbstractStringBuilder",
     "java.lang.Appendable",
     "java.lang.Boolean",
+    "java.lang.Byte",
     "java.lang.CharSequence",
     "java.lang.Comparable",
     "java.lang.constant.Constable",

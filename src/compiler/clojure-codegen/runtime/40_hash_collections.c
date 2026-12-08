@@ -96,6 +96,7 @@ static uint32_t hash_bytes(const char *p, size_t n) {
  * Composite keys currently share a fallback hash; equality resolves collisions.
  */
 uint32_t cljn_hash(Value v) {
+    v = num_unbyte(v); /* a Byte hashes as the equal Long (#461) */
     if (IS_FIX(v)) {
         uint64_t x = (uint64_t)(intptr_t)FIX(v);
         x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ull;

@@ -2950,6 +2950,7 @@ impl<'a> FnGen<'a> {
             Prim::Div => self.bin(self.rt.div, args),
             Prim::FloatP => self.una(self.rt.floatp, args),
             Prim::DoubleOf => self.una(self.rt.double_of, args),
+            Prim::UncheckedByte => self.una(self.rt.unchecked_byte, args),
             Prim::StringP => self.una(self.rt.stringp, args),
             Prim::IntP => self.una(self.rt.intp, args),
             Prim::KeywordP => self.una(self.rt.keywordp, args),

@@ -55,7 +55,8 @@ Por que essas propriedades:
 
 - **Ownership no runtime:** o heap gerenciado é dono dos `Obj`; código Rust do runtime
   segura valores vivos via `Rooted<T>`/handles enquanto manipula. `Value` imediatos não
-  são heap.
+  são heap. Fixnums, characters and Bytes (#461) are immediates; the collector traces
+  only words with low bits `000`.
 - **Roots:** (1) Vars/namespaces globais (raízes permanentes); (2) shadow-stack por frame
   de chamada; (3) registradores temporários rooteados durante operações do runtime;
   (4) o valor sendo retornado.

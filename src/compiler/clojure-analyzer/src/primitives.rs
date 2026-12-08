@@ -128,6 +128,7 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "/" => Prim::Div,
         "float?" => Prim::FloatP,
         "double" => Prim::DoubleOf,
+        "unchecked-byte" => Prim::UncheckedByte,
         "string?" => Prim::StringP,
         "int?" => Prim::IntP,
         "integer?" => Prim::IntP,
@@ -250,6 +251,7 @@ pub(crate) fn prim_value_arity(prim: Prim) -> Option<usize> {
         | Prim::FileModified
         | Prim::FloatP
         | Prim::DoubleOf
+        | Prim::UncheckedByte
         | Prim::StringP
         | Prim::IntP
         | Prim::KeywordP
@@ -442,7 +444,8 @@ pub(crate) fn check_prim_arity(prim: Prim, n: usize, span: Span) -> Result<(), D
         | Prim::FileSize
         | Prim::FileModified
         | Prim::FloatP
-        | Prim::DoubleOf => n == 1,
+        | Prim::DoubleOf
+        | Prim::UncheckedByte => n == 1,
         Prim::Rename | Prim::Div => n == 2,
         Prim::Eq | Prim::Lt | Prim::Le | Prim::Gt | Prim::Ge | Prim::Compare => n == 2,
         Prim::HashMap | Prim::SortedMap => n & 1 == 0,

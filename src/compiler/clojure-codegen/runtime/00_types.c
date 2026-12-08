@@ -38,6 +38,21 @@ typedef intptr_t Value;
 #define MK_CHAR(cp) ((Value)(((uintptr_t)(uint32_t)(cp) << 3) | 4u))
 #define CHAR_CP(v)  ((uint32_t)((uintptr_t)(v) >> 3))
 
+/* Bytes (java.lang.Byte, #461) are immediate signed 8-bit integers: the octet
+ * of the value's two's complement in bits 4..11 above low bits 1110, every
+ * other bit zero. They are invisible to GC and distinct from every reserved
+ * immediate (NIL, FALSEV, TRUEV, EMPTY, MNODEKEY, MNOTFOUND); generated fast
+ * paths test the fixnum bit only, so Bytes always reach the runtime slow paths.
+ * INVARIANT: only MK_BYTE creates Bytes, so a Byte is never a fixnum. */
+#define BYTE_TAG 14
+#define BYTE_PAYLOAD_MASK 0xFF0u
+#define IS_BYTE(v)  ((((uintptr_t)(v)) & ~(uintptr_t)BYTE_PAYLOAD_MASK) == BYTE_TAG)
+#define MK_BYTE(n)  ((Value)(((uintptr_t)(uint8_t)(n) << 4) | BYTE_TAG))
+#define BYTE_VAL(v) ((intptr_t)(int8_t)(uint8_t)(((uintptr_t)(v)) >> 4))
+/* `v` with a Byte replaced by the fixnum of the same value, as Clojure widens a
+ * Byte operand to long; every other Value is returned unchanged. Pure. */
+static inline Value num_unbyte(Value v) { return IS_BYTE(v) ? MK_FIX(BYTE_VAL(v)) : v; }
+
 /* ABI: 64-bit fixnum range must match the Rust backend. */
 #define FIXNUM_MIN (-((intptr_t)1 << 62))
 #define FIXNUM_MAX (((intptr_t)1 << 62) - 1)

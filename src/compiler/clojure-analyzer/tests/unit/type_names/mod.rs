@@ -34,6 +34,8 @@ fn dispatch_codes_accept_short_and_native_package_names() {
     assert_eq!(dispatch_code("APersistentVector"), Some(1005));
     assert_eq!(dispatch_code("clojure.lang.APersistentMap"), Some(1006));
     assert_eq!(dispatch_code("APersistentSet"), Some(1007));
+    assert_eq!(dispatch_code("Byte"), Some(1019));
+    assert_eq!(dispatch_code("java.lang.Byte"), Some(1019));
     assert_eq!(dispatch_code("java.util.Map"), None);
     assert_eq!(dispatch_code("Var"), None);
 }
@@ -70,7 +72,15 @@ fn instance_tests_prefer_records_then_types_then_host_classes() {
         test("IPersistentMap", "clojure.lang.IPersistentMap"),
         Some(InstanceTest::Predicate("__cljn-instance-map?"))
     );
-    assert_eq!(test("Long", "Long"), Some(InstanceTest::Predicate("int?")));
+    assert_eq!(
+        test("Long", "Long"),
+        Some(InstanceTest::Predicate("__cljn-long?")),
+        "a Byte is an integer but not a Long (#461)"
+    );
+    assert_eq!(
+        test("Byte", "java.lang.Byte"),
+        Some(InstanceTest::Predicate("__cljn-byte?"))
+    );
     let Some(InstanceTest::Classes(classes)) = test("RuntimeException", "RuntimeException") else {
         panic!("RuntimeException is a registered host class");
     };

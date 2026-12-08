@@ -10,6 +10,11 @@ tags.
 
 ### Changed
 
+- Reorganize `specs/ROADMAP_PEDESTAL.md` by delivery step: a short status table,
+  the execution rules and the tasks still to register come first, and each step
+  has its own section with its gate, tracking and status followed by its delivery
+  evidence. Delivery sections move verbatim; no status or measurement changes.
+
 - Accept ADR-0019 (original Pedestal source over an explicit native provider). It
   supersedes the P2/P3 sequencing of ADR-0013 §1/Gate 7; P1 contracts are unchanged
   and each platform dependency (transit, cookies) still needs its own native contract.
@@ -266,6 +271,15 @@ tags.
   - A missing JVM is the catchable `:jvm-unavailable`.
   - Builds without the flag are unchanged.
   - `make test-jvm-bridge` runs the JDK-dependent tests.
+
+- Native `java.lang.Byte` values (#461): `byte` (range-checked, throwing
+  `IllegalArgumentException` "Value out of range for byte: n") and `unchecked-byte`
+  return an immediate Byte that arithmetic widens to a Long, that `=`, hashed
+  collections and `compare` treat as the Long of the same value, and whose `class` is
+  `java.lang.Byte`. `format` gains `%x`, `%X` and `%o`, widths and the `-`, `0` and
+  `,` flags, rendering a negative Byte in 8-bit and a Long in 64-bit two's
+  complement, as the JVM does. `(instance? Long x)` is now false for Bytes. New
+  runtime entry `cljn_unchecked_byte`.
 
 - Protobuf example Make targets for optimized build, systemd start/stop, wrk load,
   memory monitoring and payload checks (#425). Commands share port 18091 by default;

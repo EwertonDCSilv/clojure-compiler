@@ -134,6 +134,8 @@ static const ClassParents class_parents[] = {
      "java.lang.Appendable java.lang.CharSequence"},
     {"java.lang.Boolean",
      "java.io.Serializable java.lang.Comparable java.lang.constant.Constable"},
+    {"java.lang.Byte",
+     "java.lang.Number java.lang.Comparable java.lang.constant.Constable"},
     {"java.lang.Double",
      "java.lang.Number java.lang.Comparable java.lang.constant.Constable "
      "java.lang.constant.ConstantDesc"},

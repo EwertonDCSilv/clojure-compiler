@@ -32,6 +32,7 @@ static MethodEntry *method_table = NULL;
  * ABI: fixnum keys must match analyzer key_for and core capability IDs. */
 Value cljn_type_key(Value v) {
     if (IS_FIX(v)) return MK_FIX(1000);
+    if (IS_BYTE(v)) return MK_FIX(1019); /* java.lang.Byte (#461) */
     if (v == NIL) return MK_FIX(1010);
     if (v == TRUEV || v == FALSEV) return MK_FIX(1011);
     if (v == EMPTY) return MK_FIX(1002);

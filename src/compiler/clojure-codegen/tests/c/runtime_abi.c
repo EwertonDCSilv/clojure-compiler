@@ -107,6 +107,10 @@ Value cljn_gt(Value left, Value right);
 Value cljn_ge(Value left, Value right);
 Value cljn_eq(Value left, Value right);
 int cljn_equal_raw(Value left, Value right);
+Value cljn_unchecked_byte(Value value);
+Value cljn_intp(Value value);
+Value cljn_int(Value value);
+uint32_t cljn_hash(Value value);
 int cljn_truthy(Value value);
 
 typedef Value (*FnCode)(Value self, int64_t argc, Value *argv);
@@ -631,6 +635,32 @@ static int test_jvm_handle_tests_without_bridge(void) {
     return 0;
 }
 
+/* Bytes (#461) are immediates that widen to the Long of the same value in
+ * arithmetic, equality, hashing, ordering, map lookup and printing. */
+static int test_byte_values(void) {
+    Value b = cljn_unchecked_byte(MK_FIX(-61));
+    CHECK(b == cljn_unchecked_byte(MK_FIX(195)));
+    CHECK(b != MK_FIX(-61));
+    CHECK(FIX(cljn_int(b)) == -61);
+    CHECK(FIX(cljn_int(cljn_unchecked_byte(MK_FIX(256)))) == 0);
+    CHECK(FIX(cljn_int(cljn_unchecked_byte(MK_FIX(-129)))) == 127);
+    CHECK(cljn_add(b, MK_FIX(1)) == MK_FIX(-60));
+    CHECK(cljn_inc(cljn_unchecked_byte(MK_FIX(127))) == MK_FIX(128));
+    CHECK(cljn_quot(b, MK_FIX(2)) == MK_FIX(-30));
+    CHECK(cljn_lt(b, MK_FIX(0)) == TRUEV);
+    CHECK(FIX(cljn_compare(b, MK_FIX(0))) == -1);
+    CHECK(cljn_equal_raw(b, MK_FIX(-61)) && cljn_equal_raw(MK_FIX(-61), b));
+    CHECK(!cljn_equal_raw(b, MK_FIX(61)));
+    CHECK(cljn_hash(b) == cljn_hash(MK_FIX(-61)));
+    CHECK(cljn_intp(b) == TRUEV);
+    CHECK(FIX(cljn_type_key(b)) == 1019);
+    Value map = cljn_assoc(cljn_map_alloc(0), MK_FIX(-61), MK_FIX(1));
+    CHECK(cljn_get(map, b) == MK_FIX(1));
+    Value text = cljn_to_str(b);
+    CHECK(cljn_equal_raw(text, cljn_str_from("-61", 3)));
+    return 0;
+}
+
 int main(void) {
     CHECK(test_arithmetic_and_predicates() == 0);
     CHECK(test_heap_values_and_collections() == 0);
@@ -643,6 +673,7 @@ int main(void) {
     CHECK(test_maps_and_records_as_entry_seqs() == 0);
     CHECK(test_callable_keys_and_collections() == 0);
     CHECK(test_jvm_handle_tests_without_bridge() == 0);
+    CHECK(test_byte_values() == 0);
     puts("runtime C ABI integration: ok");
     return 0;
 }
