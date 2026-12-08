@@ -58,7 +58,7 @@ EXERCISM_COMPARISON_CSV ?= $(BENCHMARK_OUTPUT_DIR)/exercism-comparison.csv
 	protobuf-build protobuf-start protobuf-stop protobuf-load protobuf-watch protobuf-check test-protobuf-make \
 	benchmarks-ci benchmarks-compare benchmarks-compare-cracking \
 	benchmarks-compare-cormen benchmarks-compare-exercism \
-	install \
+	install temp clean-temp \
 	compilar testes compatibilidade instalar
 
 help:
@@ -117,6 +117,8 @@ help:
 		"  compatibility-oracle     Compara com o oracle Clojure/JVM manual" \
 		"  benchmarks-list          Lista todos os casos das três suítes" \
 		"  benchmarks-ci            Executa o recorte de benchmarks usado no CI" \
+		"  temp                     Cria o diretório temporário local temp/ (ignorado pelo Git)" \
+		"  clean-temp               Apaga todo o conteúdo de temp/ e poda worktrees removidas" \
 		"" \
 		"Variáveis úteis:" \
 		"  CONFORMANCE_ARGS='--level A --status active'" \
@@ -138,6 +140,19 @@ help:
 		"Observação: coverage, all e ci exigem cargo-llvm-cov e llvm-tools-preview." \
 		"" \
 		"Aliases em português: compilar, testes, compatibilidade, instalar"
+
+# Project-local scratch space (builds, worktrees, logs) kept out of the system
+# /tmp, which may be a small tmpfs. Fixed path: `clean-temp` deletes it entirely.
+PROJECT_TEMP := $(CURDIR)/temp
+
+temp:
+	@mkdir -p -- "$(PROJECT_TEMP)"
+
+clean-temp:
+	@rm -rf -- "$(PROJECT_TEMP)"
+	@mkdir -p -- "$(PROJECT_TEMP)"
+	@git worktree prune
+	@printf 'temp/ limpo: %s\n' "$(PROJECT_TEMP)"
 
 all: quality coverage compatibility benchmarks
 

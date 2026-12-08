@@ -245,6 +245,9 @@ tags.
   memory monitoring and payload checks (#425). Commands share port 18091 by default;
   the example reads PORT at runtime while retaining its default port 18081.
 
+- Ignored project scratch directory `temp/` with `make temp` and `make clean-temp`,
+  which empties it and prunes Git worktrees kept there.
+
 - Macro helpers evaluated at build time can call `clojure.string` (`replace`,
   `split`, `join`, case, `trim`, `blank?`, affix tests) through `:require … :as`
   aliases, with regex matching over a documented ADR-0022 subset; a skipped

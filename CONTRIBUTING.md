@@ -152,6 +152,11 @@ non-executable lines are excluded from that calculation. Update a baseline only 
 reviewing the report and documenting the intentional coverage change in the same pull
 request.
 
+Use the ignored project directory `temp/` for local scratch work: extra worktrees,
+build logs and investigation output. It keeps large builds out of a small tmpfs
+`/tmp`. `make temp` creates it. `make clean-temp` deletes everything inside it and
+prunes the Git worktrees that lived there.
+
 `clj-kondo` is installed automatically with a pinned checksum on Linux x86_64. On
 other platforms, set `CLJ_KONDO_BIN` or place it on `PATH`. Set `CC` to choose a
 GCC- or Clang-compatible C compiler.
