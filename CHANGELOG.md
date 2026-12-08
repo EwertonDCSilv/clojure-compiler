@@ -10,6 +10,11 @@ tags.
 
 ### Changed
 
+- Reorganize `specs/ROADMAP_PEDESTAL.md` by delivery step: a short status table,
+  the execution rules and the tasks still to register come first, and each step
+  has its own section with its gate, tracking and status followed by its delivery
+  evidence. Delivery sections move verbatim; no status or measurement changes.
+
 - Accept ADR-0019 (original Pedestal source over an explicit native provider). It
   supersedes the P2/P3 sequencing of ADR-0013 §1/Gate 7; P1 contracts are unchanged
   and each platform dependency (transit, cookies) still needs its own native contract.
