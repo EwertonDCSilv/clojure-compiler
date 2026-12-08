@@ -694,8 +694,10 @@ Ponto a **verificar**; não é uma conclusão jurídica.
     `double?`, `nat-int?`, `parse-long`, `parse-double`, `abs`, `update-vals`,
     `update-keys`, `promise`, `deliver`, `agent`, `trampoline`, `reductions`,
     `line-seq`, `into-array`, `to-array`, `char-array`.
-  - `letfn` não resolve, embora a [LANGUAGE_SCOPE](specs/LANGUAGE_SCOPE.md) o marque
-    como ✅.
+  - `letfn` não resolvia, embora a [LANGUAGE_SCOPE](specs/LANGUAGE_SCOPE.md) o marcasse
+    como ✅. **Resolvido no #465.**
+  - Um local com nome de primitiva ou de função do core não a sombreia em posição de
+    chamada: `(let [inc dec] (inc 1))` dá `2` (JVM: `0`). Registrado no #467.
   - `(var inc)` é erro de compilação ("só defs de nível superior têm Var"), e
     `(resolve 'inc)` devolve `nil` **silenciosamente**.
 - **Consequência:** o principal bloqueio para compilar bibliotecas reais não é
@@ -706,7 +708,7 @@ Ponto a **verificar**; não é uma conclusão jurídica.
     abaixo) como métrica de progresso.
   - Fazer toda primitiva ter uma versão de valor, um wrapper `fn`, para que funções
     de ordem superior funcionem.
-  - Corrigir `letfn` ou o status na LANGUAGE_SCOPE.
+  - ~~Corrigir `letfn` ou o status na LANGUAGE_SCOPE~~ (feito no #465).
   - Fazer `resolve` de um símbolo do core falhar alto, em vez de devolver `nil`.
 
 ## D24 — Reader sem literais comuns
@@ -811,7 +813,7 @@ e claro." Estes comportamentos violam essa regra hoje:
 | COMPATIBILITY_SPEC, LANGUAGE_SCOPE (Números) | `(/ 1 2)` lança "ratio não suportado" | devolve `0.5` (`cljn_div`) |
 | LANGUAGE_SCOPE (Números) | overflow lança `ArithmeticException` | encerra o processo (`die`) |
 | RISK_REGISTER R8 | Windows na matriz desde a Fase 0 | CI só Linux; runtime POSIX |
-| LANGUAGE_SCOPE (Formas especiais) | `letfn` ✅ | `função não resolvida: letfn` |
+| LANGUAGE_SCOPE (Formas especiais) | `letfn` ✅ | `função não resolvida: letfn` (resolvido no #465) |
 | LANGUAGE_SCOPE (Números) | ponto flutuante com semântica IEEE-754 | `(/ 1.0 0)` encerra o processo |
 
 ## Prioridade sugerida

@@ -1,0 +1,11 @@
+id = "b.functions.letfn"
+level = "B"
+area = "semantics/functions"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "letfn binds local functions visible to the body and to each other: mutual recursion, multiple arities with recur, closures over enclosing locals (the ring.util.codec form-encode* shape), shadowing, an empty binding vector, destructuring and variadic parameters."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/465"

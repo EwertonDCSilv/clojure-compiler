@@ -257,6 +257,10 @@ tags.
 
 ### Added
 
+- `letfn` binds mutually recursive local functions with multiple arities, `recur`,
+  destructuring and closures over enclosing locals (#465). The documentation
+  already listed it as supported.
+
 - Byte arrays, `Charset`, `String` over bytes and Base64 for `ring.util.codec` (#452).
   - `byte-array`, `aget`, `aset` and `alength` work on native byte arrays. `aset`
     mutates in place, and `aget`/`seq` read signed `java.lang.Byte` items.

@@ -57,8 +57,8 @@ Thirty-seven pinned sources build: 31 of the 44 Pedestal and `clj-commons.*`
 sources and 6 of the 21 Ring sources (`ring.middleware.flash`,
 `ring.middleware.head`, `ring.middleware.session.store`, `ring.util.mime-type`,
 `ring.util.parsing` and `ring.util.request`). All 65 read. The 28 first build gaps
-are `letfn` in `ring.util.codec` (8; its host gaps closed with #452/#453, and
-`reify` and `extend-protocol` on `Object` follow), the external
+are `extend-protocol` on `Object` in `ring.util.codec` (8; its host gaps closed
+with #452/#453 and `letfn` with #465, and `reify` follows), the external
 `cognitect.transit` (6), the OpenTelemetry `AttributeKey` class (6),
 `java.util.Date` (3), `SimpleDateFormat` (2), `Thread.` (2) and `deftype` (1).
 These are first observed gaps,
