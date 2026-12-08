@@ -102,10 +102,13 @@ fn subclasses_follow_the_registered_superclass_chain() {
             "java.lang.IllegalArgumentException",
             "java.lang.IllegalStateException",
             "java.lang.IndexOutOfBoundsException",
+            "java.lang.ArrayIndexOutOfBoundsException",
             "java.lang.ArithmeticException",
             "clojure.lang.ExceptionInfo",
             "java.lang.NumberFormatException",
             "java.util.regex.PatternSyntaxException",
+            "java.nio.charset.UnsupportedCharsetException",
+            "java.util.NoSuchElementException",
         ]
     );
     assert_eq!(
@@ -316,4 +319,66 @@ fn java_io_file_has_the_ring_members_and_separator_fields() {
     }
     assert!(!has_instance_method("listFiles", 1));
     assert!(find_class("File").is_none(), "java.io needs an import");
+}
+
+#[test]
+fn ring_codec_byte_and_charset_members_are_registered() {
+    let string = find_class("String").expect("String registered");
+    assert_eq!(string.constructors, &[1, 2]);
+    assert!(has_instance_method("contains", 1));
+    assert!(!has_instance_method("contains", 2));
+    let integer = find_class("Integer").expect("Integer registered");
+    for (member, arity) in [("parseInt", 1), ("valueOf", 1), ("valueOf", 2)] {
+        assert!(integer.statics.contains(&(member, arity)), "{member}");
+    }
+    assert!(has_instance_method("byteValue", 0));
+    let charset = find_class("java.nio.charset.Charset").expect("Charset registered");
+    assert_eq!(charset.statics, &[("forName", 1)]);
+    assert!(
+        find_class("Charset").is_none(),
+        "java.nio.charset needs an import"
+    );
+    let utf_8 = find_class("sun.nio.cs.UTF_8").expect("UTF_8 registered");
+    assert_eq!(utf_8.superclass, Some("java.nio.charset.Charset"));
+    for (name, superclass) in [
+        (
+            "java.nio.charset.UnsupportedCharsetException",
+            "java.lang.IllegalArgumentException",
+        ),
+        (
+            "java.io.UnsupportedEncodingException",
+            "java.io.IOException",
+        ),
+        (
+            "java.lang.ArrayIndexOutOfBoundsException",
+            "java.lang.IndexOutOfBoundsException",
+        ),
+    ] {
+        let class = find_class(name).expect(name);
+        assert_eq!(class.superclass, Some(superclass), "{name}");
+    }
+    assert!(find_class("ArrayIndexOutOfBoundsException").is_some());
+}
+
+#[test]
+fn ring_codec_base64_tokenizer_and_map_entry_are_registered() {
+    let base64 = find_class("java.util.Base64").expect("Base64 registered");
+    assert_eq!(base64.statics, &[("getEncoder", 0), ("getDecoder", 0)]);
+    assert!(find_class("java.util.Base64$Encoder").is_some());
+    assert!(find_class("java.util.Base64$Decoder").is_some());
+    assert!(has_instance_method("encode", 1));
+    assert!(has_instance_method("decode", 1));
+    let tokenizer = find_class("java.util.StringTokenizer").expect("StringTokenizer");
+    assert_eq!(tokenizer.constructors, &[2]);
+    assert!(has_instance_method("hasMoreTokens", 0));
+    assert!(has_instance_method("nextToken", 0));
+    assert!(!has_instance_method("nextToken", 1));
+    let missing = find_class("java.util.NoSuchElementException").expect("registered");
+    assert_eq!(missing.superclass, Some("java.lang.RuntimeException"));
+    let entry = find_class("clojure.lang.MapEntry").expect("MapEntry registered");
+    assert_eq!(entry.constructors, &[2]);
+    assert!(
+        find_class("MapEntry").is_none(),
+        "clojure.lang needs an import"
+    );
 }

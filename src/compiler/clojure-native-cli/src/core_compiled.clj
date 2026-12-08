@@ -875,18 +875,41 @@
   [s begin end]
   (if (string? s) (host-substring s begin end) (host-unsupported "substring" s)))
 
+(defn __cljn-host-contains-1
+  "`(.contains s sub)`: whether string `sub` occurs in string `s`; the empty
+  string occurs in every string. A non-string `sub` throws
+  `:unsupported-host-call`, where the JVM accepts any CharSequence (#453)."
+  [s sub]
+  (if (and (string? s) (string? sub))
+    (some? (__cljn-str-index-of s sub 0))
+    (host-unsupported "contains" s)))
+
+(defn- code-point-text
+  "The string of code point `cp`, a surrogate pair above U+FFFF, or nil outside
+  0..U+10FFFF."
+  [cp]
+  (cond
+    (and (<= 0 cp) (<= cp 65535)) (str (char cp))
+    (and (<= 65536 cp) (<= cp 1114111))
+    (let [v (- cp 65536)]
+      (str (char (+ 55296 (quot v 1024))) (char (+ 56320 (mod v 1024)))))))
+
 (defn __cljn-host-indexOf-2
-  "`(.indexOf s sub from)`: the UTF-16 index of string `sub` in string `s` at or
-  after `from` (clamped to `[0, length]`), or -1. A non-string `sub` throws
+  "`(.indexOf s sub from)`: the UTF-16 index of `sub` in string `s` at or after
+  `from` (clamped to `[0, length]`), or -1. `sub` is a string or an integer code
+  point, as `String.indexOf(int)` (ring.util.codec passes `(int \\=)`, #453); a
+  code point outside Unicode is never found. Any other `sub` throws
   `:unsupported-host-call`, as the JVM's reflective call does for a char."
   [s sub from]
-  (if (and (string? s) (string? sub))
-    (let [at (__cljn-str-index-of s sub from)] (if (nil? at) -1 at))
-    (host-unsupported "indexOf" s)))
+  (let [target (if (integer? sub) (code-point-text sub) sub)]
+    (cond
+      (not (and (string? s) (or (string? sub) (integer? sub)))) (host-unsupported "indexOf" s)
+      (nil? target) -1
+      :else (let [at (__cljn-str-index-of s target from)] (if (nil? at) -1 at)))))
 
 (defn __cljn-host-indexOf-1
-  "`(.indexOf s sub)`: the UTF-16 index of string `sub` in string `s`, or -1; see
-  `__cljn-host-indexOf-2`."
+  "`(.indexOf s sub)`: the UTF-16 index of string or code point `sub` in string
+  `s`, or -1; see `__cljn-host-indexOf-2`."
   [s sub]
   (__cljn-host-indexOf-2 s sub 0))
 
@@ -1093,8 +1116,8 @@
 
 (defn- throwable-class?
   "Whether class name symbol `c` names a registered Throwable class. Keep in sync
-  with the Throwable family of clojure-analyzer/src/host_classes.rs and
-  host_classes/java_io.rs."
+  with the Throwable family of clojure-analyzer/src/host_classes.rs and its
+  java_io, java_nio and java_util modules."
   [c]
   (contains? '#{java.lang.Throwable java.lang.Exception java.lang.RuntimeException
                 java.lang.IllegalArgumentException java.lang.IllegalStateException
@@ -1102,7 +1125,9 @@
                 java.lang.NumberFormatException java.lang.ReflectiveOperationException
                 java.lang.ClassNotFoundException java.util.regex.PatternSyntaxException
                 java.lang.IndexOutOfBoundsException java.io.IOException
-                java.io.EOFException java.util.concurrent.ExecutionException}
+                java.io.EOFException java.util.concurrent.ExecutionException
+                java.lang.ArrayIndexOutOfBoundsException java.io.UnsupportedEncodingException
+                java.nio.charset.UnsupportedCharsetException java.util.NoSuchElementException}
              c))
 
 (defn- throwable?
@@ -1320,27 +1345,41 @@
   [message]
   (throw (host-throwable 'java.lang.NumberFormatException message nil nil)))
 
-(defn- parse-decimal-digits
-  "Parses string `s`, an optional sign and ASCII digits, as an integer in
+(defn- radix-digit
+  "The value of char `c` as a digit of `radix` (2..36): ASCII `0`-`9`, then `a`-`z`
+  or `A`-`Z` from 10; nil for any other char or a value not below `radix`. Unlike
+  the JVM's Character/digit, non-ASCII digits are rejected."
+  [c radix]
+  (let [u (int c)
+        d (cond
+            (and (<= 48 u) (<= u 57)) (- u 48)
+            (and (<= 97 u) (<= u 122)) (- u 87)
+            (and (<= 65 u) (<= u 90)) (- u 55))]
+    (when (and d (< d radix)) d)))
+
+(defn- parse-radix-digits
+  "Parses string `s`, an optional sign and digits of `radix`, as an integer in
   [`lo`, `hi`], accumulating negatively as the JVM does so the bound `lo` itself
-  parses; any other text or a value out of range throws NumberFormatException."
-  [s lo hi]
+  parses; any other text or a value out of range throws NumberFormatException
+  `For input string`, suffixed `under radix r` outside radix 10 (JDK 17+)."
+  [s radix lo hi]
   (let [n (count s)
         sign (when (pos? n) (nth s 0))
         negative (= sign \-)
         start (if (or negative (= sign \+)) 1 0)
         limit (if negative lo (- hi))
-        bad (fn [] (number-format-error (str "For input string: \"" s "\"")))]
+        suffix (if (= radix 10) "" (str " under radix " radix))
+        bad (fn [] (number-format-error (str "For input string: \"" s "\"" suffix)))]
     (if (= start n)
       (bad)
       (loop [i start acc 0]
         (if (= i n)
           (if negative acc (- acc))
-          (let [d (- (int (nth s i)) 48)]
+          (let [d (radix-digit (nth s i) radix)]
             (cond
-              (or (neg? d) (> d 9) (< acc (quot limit 10))) (bad)
-              (< (* acc 10) (+ limit d)) (bad)
-              :else (recur (inc i) (- (* acc 10) d)))))))))
+              (or (nil? d) (< acc (quot limit radix))) (bad)
+              (< (* acc radix) (+ limit d)) (bad)
+              :else (recur (inc i) (- (* acc radix) d)))))))))
 
 (defn- parse-decimal
   "Parses `s` for static `member` within [`lo`, `hi`]: nil throws
@@ -1349,7 +1388,7 @@
   [member s lo hi]
   (cond
     (nil? s) (number-format-error "Cannot parse null string")
-    (string? s) (parse-decimal-digits s lo hi)
+    (string? s) (parse-radix-digits s 10 lo hi)
     :else (host-unsupported member s)))
 
 (defn __cljn-host-Integer-parseInt-1
@@ -1357,6 +1396,34 @@
   malformed or out-of-range text throws NumberFormatException."
   [s]
   (parse-decimal "parseInt" s -2147483648 2147483647))
+
+(defn __cljn-host-Integer-valueOf-1
+  "`(Integer/valueOf s)`: decimal string `s` as an integer in the 32-bit range, as
+  `__cljn-host-Integer-parseInt-1` (the JVM boxes the same value)."
+  [s]
+  (parse-decimal "valueOf" s -2147483648 2147483647))
+
+(defn __cljn-host-Integer-valueOf-2
+  "`(Integer/valueOf s radix)`: string `s` in base `radix` (2..36) as an integer
+  in the 32-bit range, as ring.util.codec parses `%XX` escapes (#452). Malformed
+  or out-of-range text, nil, or a radix outside 2..36 throws NumberFormatException
+  with the JVM's message; a non-string `s` throws `:unsupported-host-call`."
+  [s radix]
+  (cond
+    (nil? s) (number-format-error "Cannot parse null string")
+    (not (and (string? s) (integer? radix))) (host-unsupported "valueOf" s)
+    (< radix 2) (number-format-error (str "radix " radix " less than Character.MIN_RADIX"))
+    (> radix 36) (number-format-error (str "radix " radix " greater than Character.MAX_RADIX"))
+    :else (parse-radix-digits s radix -2147483648 2147483647)))
+
+(defn __cljn-host-byteValue-0
+  "`(.byteValue n)`: the low 8 bits of integer `n` as a signed Byte (two's
+  complement truncation, as Number.byteValue); a double is first truncated toward
+  zero. Other receivers throw `:unsupported-host-call`."
+  [n]
+  (if (or (integer? n) (float? n))
+    (unchecked-byte n)
+    (host-unsupported "byteValue" n)))
 
 (defn __cljn-host-Long-parseLong-1
   "`(Long/parseLong s)`: decimal string `s` as an integer. The range is the
@@ -1383,12 +1450,44 @@
   [low x high]
   (and (<= low x) (<= x high)))
 
+(defn- utf-8-name?
+  "Whether `charset-name` is a string naming UTF-8: `UTF-8` or `UTF8`, any case."
+  [charset-name]
+  (and (string? charset-name)
+       (contains? #{"utf-8" "utf8"} (__cljn-str-lower charset-name))))
+
+;; The only native Charset (#452): a `sun.nio.cs.UTF_8` host object whose slot 0
+;; is its canonical name, shared as the JVM shares its instance.
+(def ^:private utf-8-charset (__cljn-host-object 'sun.nio.cs.UTF_8 ["UTF-8"]))
+
+(defn- utf-8-charset?
+  "Whether `charset` is UTF-8: a name accepted by `utf-8-name?` or the Charset
+  value of `Charset/forName`."
+  [charset]
+  (or (utf-8-name? charset)
+      (= 'sun.nio.cs.UTF_8 (__cljn-host-object-class charset))))
+
+(defn __cljn-host-Charset-forName-1
+  "`(Charset/forName charset-name)`: the UTF-8 Charset for `UTF-8` or `UTF8` in
+  any case, whose `str` is `UTF-8`. Any other name throws UnsupportedCharsetException with
+  the name as message, where the JVM supports every installed charset and throws
+  IllegalCharsetNameException for a malformed name; nil throws
+  IllegalArgumentException `Null charset name`."
+  [charset-name]
+  (cond
+    (utf-8-name? charset-name) utf-8-charset
+    (string? charset-name)
+    (throw (host-throwable 'java.nio.charset.UnsupportedCharsetException charset-name nil nil))
+    (nil? charset-name)
+    (throw (host-throwable 'java.lang.IllegalArgumentException "Null charset name" nil nil))
+    :else (host-unsupported "forName" charset-name)))
+
 (defn- url-utf-8!
-  "Throws `:unsupported-host-call` for `member` unless `charset` names UTF-8
-  (`UTF-8` or `UTF8`, any case); the JVM supports every installed charset."
+  "Throws `:unsupported-host-call` for `member` unless `charset` is UTF-8, by name
+  (`UTF-8` or `UTF8`, any case) or as the Charset of `Charset/forName`; the JVM
+  supports every installed charset."
   [member charset]
-  (when-not (and (string? charset)
-                 (contains? #{"utf-8" "utf8"} (__cljn-str-lower charset)))
+  (when-not (utf-8-charset? charset)
     (host-unsupported member charset)))
 
 (def ^:private url-hex-digits
@@ -2249,7 +2348,7 @@
 (declare bget byte-input? byte-input-stream byte-output? byte-output-stream close
          writable-channel? channel-write! readable-channel?
          closeable? flush-writer output-bytes read-bytes reader? string-reader
-         write-bytes!)
+         write-bytes! __cljn-bset! valid-utf8?)
 
 (defn- output-stream-write!
   "Writes `x` to native byte output stream `out` (#413): byte array `x` as is, an
@@ -2380,11 +2479,301 @@
   (if (string? s) (bytes s) (host-unsupported "getBytes" s)))
 
 (defn __cljn-host-getBytes-1
-  "`(.getBytes s charset)`: see `__cljn-host-getBytes-0`; `charset` must name
-  UTF-8, other charsets throw `:unsupported-host-call` (#432)."
+  "`(.getBytes s charset)`: see `__cljn-host-getBytes-0`; `charset` must be UTF-8,
+  by name or as a Charset value (#452); other charsets throw
+  `:unsupported-host-call` (#432)."
   [s charset]
   (url-utf-8! "getBytes" charset)
   (__cljn-host-getBytes-0 s))
+
+;; -- Byte arrays, String over bytes and Base64 (ring.util.codec, #452) ------
+;; A JVM byte[] is the native bytes value: `aset` mutates it in place, and
+;; `aget`/`seq` read signed java.lang.Byte items while `bget` and cljn.io read
+;; octets 0..255.
+
+(defn- byte-octet
+  "The octet 0..255 of the low 8 bits of number `x`, as Number.byteValue keeps."
+  [x]
+  (mod (int (unchecked-byte x)) 256))
+
+(defn byte-array
+  "Returns a new mutable byte array. `(byte-array size)` holds `size` zero bytes;
+  `(byte-array coll)` the low 8 bits of each number of `coll`; `(byte-array size
+  init)` `size` copies of number `init`, or the first `size` items of collection
+  `init` followed by zeros. Eager, O(n). A negative size throws
+  `:unsupported-host-call`, where the JVM throws NegativeArraySizeException."
+  ([size-or-coll]
+   (if (number? size-or-coll)
+     (byte-array size-or-coll 0)
+     (bytes-of-vec (mapv byte-octet size-or-coll))))
+  ([size init]
+   (let [n (int size)]
+     (when (neg? n) (host-unsupported "byte-array" size))
+     (bytes-of-vec
+      (if (number? init)
+        (vec (repeat n (byte-octet init)))
+        (let [items (mapv byte-octet (take n init))]
+          (into items (repeat (- n (count items)) 0))))))))
+
+(defn- byte-index!
+  "Throws ArrayIndexOutOfBoundsException with the JVM's message unless integer
+  `i` indexes byte array `bs`."
+  [bs i]
+  (when-not (and (<= 0 i) (< i (count bs)))
+    (throw (host-throwable 'java.lang.ArrayIndexOutOfBoundsException
+                           (str "Index " i " out of bounds for length " (count bs))
+                           nil nil))))
+
+(defn aget
+  "Returns item `i` of byte array `array` as a signed java.lang.Byte. An index
+  outside the array throws ArrayIndexOutOfBoundsException; any other array type
+  throws `:unsupported-host-call`, as byte arrays are the only native arrays.
+  O(1)."
+  [array i]
+  (if (and (bytes? array) (integer? i))
+    (do (byte-index! array i)
+        (unchecked-byte (bget array i)))
+    (host-unsupported "aget" array)))
+
+(defn aset
+  "Stores Byte `v` at index `i` of byte array `array` in place and returns `v`.
+  An index outside the array throws ArrayIndexOutOfBoundsException. As the JVM's
+  reflective call, a non-Byte value (such as a long) throws, here
+  `:unsupported-host-call`; so does any other array type. O(1)."
+  [array i v]
+  (if (and (bytes? array) (integer? i) (__cljn-byte? v))
+    (do (byte-index! array i)
+        (__cljn-bset! array i (byte-octet v))
+        v)
+    (host-unsupported "aset" array)))
+
+(defn alength
+  "Returns the number of items of byte array `array`; any other value throws
+  `:unsupported-host-call`. O(1)."
+  [array]
+  (if (bytes? array) (count array) (host-unsupported "alength" array)))
+
+(defn- decode-utf-8
+  "The string of byte array `bs` decoded as UTF-8, malformed input replaced by
+  U+FFFD as `new String(bytes, UTF_8)` does."
+  [bs]
+  (if (valid-utf8? bs) (bytes->string bs) (utf8-decode-replacing (bytes->vec bs))))
+
+(defn __cljn-host-new-String-1
+  "`(String. x)`: byte array `x` decoded as UTF-8 (the JVM default charset), with
+  malformed input replaced by U+FFFD, or a string `x` itself. Other values throw
+  `:unsupported-host-call`."
+  [x]
+  (cond
+    (bytes? x) (decode-utf-8 x)
+    (string? x) x
+    :else (host-unsupported "String." x)))
+
+(defn __cljn-host-new-String-2
+  "`(String. bytes charset)`: byte array `bytes` decoded with UTF-8 `charset`, a
+  name or a Charset value, with malformed input replaced by U+FFFD. Another
+  charset name throws UnsupportedEncodingException with the name as message, as
+  the JVM does only for names it does not support."
+  [bs charset]
+  (cond
+    (not (bytes? bs)) (host-unsupported "String." bs)
+    (utf-8-charset? charset) (decode-utf-8 bs)
+    (string? charset) (throw (host-throwable 'java.io.UnsupportedEncodingException
+                                             charset nil nil))
+    :else (host-unsupported "String." charset)))
+
+(def ^:private base64-alphabet
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/")
+
+(defn __cljn-host-Base64-getEncoder-0
+  "`(Base64/getEncoder)`: the basic Base64 encoder, with padding (RFC 4648)."
+  []
+  (__cljn-host-object 'java.util.Base64$Encoder []))
+
+(defn __cljn-host-Base64-getDecoder-0
+  "`(Base64/getDecoder)`: the basic Base64 decoder (RFC 4648)."
+  []
+  (__cljn-host-object 'java.util.Base64$Decoder []))
+
+(defn- base64-encode-unit
+  "Appends to vector `out` the four ASCII codes encoding the `k` (1..3) octets of
+  byte array `bs` at index `i`, padded with `=` (61)."
+  [out bs i k]
+  (let [octet (fn [j] (if (< j k) (bget bs (+ i j)) 0))
+        bits (+ (* (octet 0) 65536) (* (octet 1) 256) (octet 2))
+        code (fn [weight] (int (nth base64-alphabet (mod (quot bits weight) 64))))]
+    (-> out
+        (conj (code 262144))
+        (conj (code 4096))
+        (conj (if (> k 1) (code 64) 61))
+        (conj (if (> k 2) (code 1) 61)))))
+
+(defn __cljn-host-encode-1
+  "`(.encode encoder bs)`: a new byte array with the basic Base64 encoding of byte
+  array `bs`, padded with `=`. Eager, O(n). Other receivers or arguments throw
+  `:unsupported-host-call`."
+  [encoder bs]
+  (if (and (= 'java.util.Base64$Encoder (__cljn-host-object-class encoder)) (bytes? bs))
+    (let [n (count bs)]
+      (loop [i 0 out []]
+        (if (< i n)
+          (recur (+ i 3) (base64-encode-unit out bs i (min 3 (- n i))))
+          (bytes-of-vec out))))
+    (host-unsupported "encode" bs)))
+
+(defn- base64-error
+  "Throws IllegalArgumentException with the JDK Base64 decoder's `message`."
+  [message]
+  (throw (host-throwable 'java.lang.IllegalArgumentException message nil nil)))
+
+(defn- base64-value
+  "The sextet of ASCII code `b` in the basic alphabet, -2 for `=`, or -1."
+  [b]
+  (cond
+    (and (<= 65 b) (<= b 90)) (- b 65)
+    (and (<= 97 b) (<= b 122)) (- b 71)
+    (and (<= 48 b) (<= b 57)) (+ b 4)
+    (= b 43) 62
+    (= b 47) 63
+    (= b 61) -2
+    :else -1))
+
+(defn- base64-illegal
+  "Throws the error of illegal input byte `b` (0..255), named in signed
+  lowercase hex as the JDK's Integer.toString(b, 16)."
+  [b]
+  (let [signed (if (> b 127) (- b 256) b)
+        magnitude (if (neg? signed) (- signed) signed)]
+    (base64-error (str "Illegal base64 character " (when (neg? signed) "-")
+                       (format "%x" magnitude)))))
+
+(defn- base64-padding-end
+  "The index after the `=` padding that ends a unit at index `sp` (just past the
+  first `=`) with `shift` bits pending, as the JDK decoder accepts it; a lone
+  `=` after two sextets or a `=` opening a unit throws."
+  [src sp shift]
+  (cond
+    (= shift 18) (base64-error "Input byte array has wrong 4-byte ending unit")
+    (not= shift 6) sp
+    (and (< sp (count src)) (= 61 (nth src sp))) (inc sp)
+    :else (base64-error "Input byte array has wrong 4-byte ending unit")))
+
+(defn- base64-flush
+  "Appends to `out` the octets left in `bits` when decoding stops with `shift`;
+  a unit with a single sextet throws."
+  [out bits shift]
+  (case shift
+    6 (conj out (quot bits 65536))
+    0 (-> out (conj (quot bits 65536)) (conj (mod (quot bits 256) 256)))
+    12 (base64-error "Last unit does not have enough valid bits")
+    out))
+
+(defn- base64-emit
+  "Appends the three octets of the 24-bit unit `bits` to `out`."
+  [out bits]
+  (-> out (conj (quot bits 65536)) (conj (mod (quot bits 256) 256)) (conj (mod bits 256))))
+
+(defn- base64-decode-octets
+  "Decodes vector `src` of input bytes (0..255) as the JDK basic decoder:
+  returns `[octets end]`, where `end` is the index after the last consumed byte
+  (padding included). Illegal bytes and malformed padding throw."
+  [src]
+  (let [n (count src)]
+    (loop [sp 0 bits 0 shift 18 out []]
+      (if (= sp n)
+        [(base64-flush out bits shift) sp]
+        (let [b (nth src sp)
+              v (base64-value b)]
+          (cond
+            (= v -2) (let [end (base64-padding-end src (inc sp) shift)]
+                       [(base64-flush out bits shift) end])
+            (neg? v) (base64-illegal b)
+            (zero? shift) (recur (inc sp) 0 18 (base64-emit out (+ bits v)))
+            :else (recur (inc sp) (+ bits (* v (case shift 18 262144 12 4096 64)))
+                         (- shift 6) out)))))))
+
+(defn- base64-source
+  "The input bytes (0..255) of `.decode` argument `x`: a byte array, or a
+  string encoded as ISO-8859-1 (other characters become `?`); nil otherwise."
+  [x]
+  (cond
+    (bytes? x) (bytes->vec x)
+    (string? x) (mapv (fn [c] (let [u (int c)] (if (< u 256) u 63))) x)))
+
+(defn __cljn-host-decode-1
+  "`(.decode decoder x)`: a new byte array decoded from the basic Base64 byte
+  array or string `x`, padding optional. Input of one byte, an illegal byte,
+  malformed padding or bytes after the padding throw IllegalArgumentException
+  with the JDK's message. Eager, O(n). Other receivers or arguments throw
+  `:unsupported-host-call`."
+  [decoder x]
+  (let [src (base64-source x)
+        n (count src)]
+    (cond
+      (not (and src (= 'java.util.Base64$Decoder (__cljn-host-object-class decoder))))
+      (host-unsupported "decode" x)
+      (= n 1) (base64-error "Input byte[] should at least have 2 bytes for base64 bytes")
+      :else (let [[out end] (base64-decode-octets src)]
+              (when (< end n)
+                (base64-error (str "Input byte array has incorrect ending byte at " end)))
+              (bytes-of-vec out)))))
+
+;; -- StringTokenizer and MapEntry (ring.util.codec form decoding, #453) -------
+
+(defn __cljn-host-new-StringTokenizer-2
+  "`(StringTokenizer. s delims)`: a tokenizer over string `s` whose delimiters
+  are the UTF-16 units of string `delims`; a host object with slots `[s
+  delimiter-set position]`. Delimiters are never returned as tokens. Other
+  arguments throw `:unsupported-host-call`."
+  [s delims]
+  (if (and (string? s) (string? delims))
+    (__cljn-host-object 'java.util.StringTokenizer [s (into #{} delims) 0])
+    (host-unsupported "StringTokenizer." s)))
+
+(defn- tokenizer-skip
+  "The first index at or after `i` of string `s` whose unit is (when `in?`) or
+  is not (when not `in?`) in set `delims`, or the length of `s`."
+  [s delims i in?]
+  (let [n (count s)]
+    (loop [i i]
+      (if (and (< i n) (= in? (contains? delims (nth s i))))
+        (recur (inc i))
+        i))))
+
+(defn- tokenizer-start
+  "The index of the next token of StringTokenizer `t` for host member `member`,
+  or the length of its string when no token remains; other receivers throw
+  `:unsupported-host-call`."
+  [t member]
+  (if (= 'java.util.StringTokenizer (__cljn-host-object-class t))
+    (tokenizer-skip (__cljn-host-object-slot t 0) (__cljn-host-object-slot t 1)
+                    (__cljn-host-object-slot t 2) true)
+    (host-unsupported member t)))
+
+(defn __cljn-host-hasMoreTokens-0
+  "`(.hasMoreTokens t)`: whether StringTokenizer `t` has another token."
+  [t]
+  (< (tokenizer-start t "hasMoreTokens") (count (__cljn-host-object-slot t 0))))
+
+(defn __cljn-host-nextToken-0
+  "`(.nextToken t)`: the next token of StringTokenizer `t`, a maximal run of
+  non-delimiter units, advancing past it; with no token left, throws
+  NoSuchElementException without a message."
+  [t]
+  (let [start (tokenizer-start t "nextToken")
+        s (__cljn-host-object-slot t 0)]
+    (when (= start (count s))
+      (throw (host-throwable 'java.util.NoSuchElementException nil nil nil)))
+    (let [end (tokenizer-skip s (__cljn-host-object-slot t 1) start false)]
+      (__cljn-host-object-set! t 2 end)
+      (subs s start end))))
+
+(defn __cljn-host-new-MapEntry-2
+  "`(MapEntry. k v)`: the native map entry `[k v]`, a two-item vector as map
+  entries are natively (RUNTIME_SPEC), so `key` and `val` read it. Unlike the
+  JVM, its class is the vector class and `map-entry?` is not provided."
+  [k v]
+  [k v])
 
 (defn __cljn-host-new-ByteArrayInputStream-1
   "`(ByteArrayInputStream. b)`: a native byte input stream over byte array `b`.

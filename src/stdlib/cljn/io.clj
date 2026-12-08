@@ -39,12 +39,12 @@
   (nth p 1))
 
 (defn bytes
-  "Builds an immutable byte array from a vector of 0..255 integers."
+  "Builds a new byte array from a vector of 0..255 integers."
   [v]
   (if (and (vector? v) (every? a-byte? v)) (bytes-of-vec v) (fail)))
 
 (defn bytes?
-  "Returns true when `b` is an immutable byte array."
+  "Returns true when `b` is a byte array."
   [b]
   (bytes? b))
 
@@ -243,7 +243,7 @@
 ;; --- byte streams ------------------------------------------------------------
 
 (defn byte-input-stream
-  "Returns a byte input stream over an immutable byte array."
+  "Returns a byte input stream over a byte array."
   [b]
   (if (bytes? b) (byte-input-stream b) (fail)))
 

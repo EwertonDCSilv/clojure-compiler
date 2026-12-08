@@ -108,6 +108,10 @@ Value cljn_ge(Value left, Value right);
 Value cljn_eq(Value left, Value right);
 int cljn_equal_raw(Value left, Value right);
 Value cljn_unchecked_byte(Value value);
+Value cljn_bytes_of_vec(Value vector);
+Value cljn_bget(Value bytes, Value index);
+Value cljn_bset(Value bytes, Value index, Value octet);
+Value cljn_emptyp(Value value);
 Value cljn_intp(Value value);
 Value cljn_int(Value value);
 uint32_t cljn_hash(Value value);
@@ -661,6 +665,38 @@ static int test_byte_values(void) {
     return 0;
 }
 
+/* Byte arrays (#452) are mutable through cljn_bset and read as seqs of signed
+ * Byte immediates, while cljn_bget keeps returning octets 0..255. */
+static int test_byte_arrays(void) {
+    Value base = cljn_gc_enter(3);
+    Value vector = cljn_vec_conj(cljn_vec_empty(), MK_FIX(1));
+    cljn_gc_set(base, vector);
+    vector = cljn_vec_conj(vector, MK_FIX(255));
+    cljn_gc_set(base, vector);
+    vector = cljn_vec_conj(vector, MK_FIX(0));
+    cljn_gc_set(base, vector);
+    Value bytes = cljn_bytes_of_vec(vector);
+    cljn_gc_set(base + 1, bytes);
+    CHECK(cljn_emptyp(bytes) == FALSEV);
+    CHECK(cljn_first(bytes) == cljn_unchecked_byte(MK_FIX(1)));
+    Value rest = cljn_rest(bytes);
+    cljn_gc_set(base + 2, rest);
+    CHECK(FIX(cljn_count(rest)) == 2);
+    CHECK(cljn_first(rest) == cljn_unchecked_byte(MK_FIX(-1)));
+    CHECK(cljn_bset(bytes, MK_FIX(2), MK_FIX(200)) == NIL);
+    CHECK(cljn_bget(bytes, MK_FIX(2)) == MK_FIX(200));
+    rest = cljn_rest(bytes);
+    cljn_gc_set(base + 2, rest);
+    CHECK(cljn_first(cljn_rest(rest)) == cljn_unchecked_byte(MK_FIX(-56)));
+    Value empty = cljn_bytes_of_vec(cljn_vec_empty());
+    cljn_gc_set(base, empty);
+    CHECK(cljn_emptyp(empty) == TRUEV);
+    CHECK(cljn_first(empty) == NIL);
+    CHECK(cljn_rest(empty) == EMPTY);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 int main(void) {
     CHECK(test_arithmetic_and_predicates() == 0);
     CHECK(test_heap_values_and_collections() == 0);
@@ -674,6 +710,7 @@ int main(void) {
     CHECK(test_callable_keys_and_collections() == 0);
     CHECK(test_jvm_handle_tests_without_bridge() == 0);
     CHECK(test_byte_values() == 0);
+    CHECK(test_byte_arrays() == 0);
     puts("runtime C ABI integration: ok");
     return 0;
 }

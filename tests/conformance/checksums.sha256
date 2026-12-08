@@ -2264,6 +2264,12 @@ b8e85cc430e3c90333ebecee65f579242d53aa262548e6abd60bad226352446f  level-e-ecosys
 1168b0e2c70928542201dce28907da8304817643af72a4e4d732cdc0cdce45c3  level-e-ecosystem/java-interop/protocol-interface-targets/case.toml
 099a18093b0b90825d5ad84d9e5abd629330813fcd2d6eb4859827389a1ab30e  level-e-ecosystem/java-interop/protocol-interface-targets/expected.stdout
 ac2abc89e85bd65a8d58cb723f97b3a09ab8c0a421795e93d84d76aafb1eeae1  level-e-ecosystem/java-interop/protocol-interface-targets/input.clj
+3beb8170b4d6bb2a995c5800984dfe77053f647f107114c8234f83446e8da7af  level-e-ecosystem/java-interop/ring-codec-bytes/case.toml
+dfee33fa3ab4e1c11d365aa3cc99911e4fb02edec89951f57ba233f91d5f9ead  level-e-ecosystem/java-interop/ring-codec-bytes/expected.stdout
+e7280967939cf4ff86e950f92fe91c6b8911f96cefa5e25519cecfee25546ea3  level-e-ecosystem/java-interop/ring-codec-bytes/input.clj
+7e3ef63e0452c8845d41702a70cfbafeac1f9c237670ce1c07f70552ea1faeb4  level-e-ecosystem/java-interop/ring-codec-tokens/case.toml
+0942a96a88c06ea3683d2de809a33a837c67511a8e1d35aff68ba72fd56b305c  level-e-ecosystem/java-interop/ring-codec-tokens/expected.stdout
+f6675b069de905b97ee684fa319b6c1c35f3e9543858747502b3daddfca9bd28  level-e-ecosystem/java-interop/ring-codec-tokens/input.clj
 7c205c007ff935e645c9f6e873a0c4be2eb3401627bbdfdb02c2064352141839  level-e-ecosystem/java-interop/slf4j-logger-mdc/case.toml
 c66aa7202f5deeb4f8ca74b0071f723c3173a4945126669a3a84f844fd662bf0  level-e-ecosystem/java-interop/slf4j-logger-mdc/expected.stderr
 40fd2f040daf3713cf9857f8d2f2c6e49cb75b8aff8d8f7d67d88d6b5a2c718d  level-e-ecosystem/java-interop/slf4j-logger-mdc/expected.stdout

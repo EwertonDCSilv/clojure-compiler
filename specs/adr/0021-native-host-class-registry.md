@@ -204,6 +204,19 @@ types:
    path with the members Ring uses (IO_SPEC). `java.io.Closeable` is not a
    registry entry: `instance?` maps it to a predicate over the closeable native
    values in `type_names.rs`.
+   *Implementation note (#452):* a JVM `byte[]` is the native bytes value:
+   `byte-array`, `aget`, `aset` and `alength` are compiled-core functions,
+   `aset` mutates in place through `cljn_bset`, and `aget`/`seq` read signed
+   `java.lang.Byte` items. `Charset/forName` supports only UTF-8 (a shared
+   `sun.nio.cs.UTF_8` host object; other names throw
+   `UnsupportedCharsetException`), `(String. bytes charset)` decodes UTF-8 with
+   replacement, `Integer/valueOf` takes a radix and `.byteValue` truncates. The
+   `java.util.Base64` basic encoder and decoder follow the JDK's padding rules and
+   messages (`host_classes/java_util.rs`).
+   *Implementation note (#453):* `StringTokenizer` is a host object over a
+   string, a delimiter set and a position; `(MapEntry. k v)` is the native
+   `[k v]` entry vector, so `map-entry?` is not provided; `String.contains`
+   takes a string and `String.indexOf` also takes an integer code point.
 
 On acceptance, slice 1 also rewrites the superseded specification rows.
 

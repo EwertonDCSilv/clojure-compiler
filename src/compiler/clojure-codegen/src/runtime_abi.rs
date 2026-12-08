@@ -172,6 +172,7 @@ pub(crate) struct Runtime {
     pub(crate) bytes: FuncId,      // (string)->bytes
     pub(crate) bytes_to_string: FuncId, // (bytes)->string
     pub(crate) bget: FuncId,       // (bytes,i)->fixnum
+    pub(crate) bset: FuncId,       // (bytes,i,octet)->nil; ABI: cljn_bset (#452)
     pub(crate) bytes_of_vec: FuncId, // (vec)->bytes
     pub(crate) bytes_to_vec: FuncId, // (bytes)->vec
     pub(crate) valid_utf8: FuncId, // (bytes)->bool
@@ -513,6 +514,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         bytes: una(m, "cljn_bytes"),
         bytes_to_string: una(m, "cljn_bytes_to_string"),
         bget: bin(m, "cljn_bget"),
+        bset: ternary(m, "cljn_bset"),
         bytes_of_vec: una(m, "cljn_bytes_of_vec"),
         bytes_to_vec: una(m, "cljn_bytes_to_vec"),
         valid_utf8: una(m, "cljn_valid_utf8"),

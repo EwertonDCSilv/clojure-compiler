@@ -70,7 +70,7 @@ const READER: &str = "java.io.Reader";
 const IO_EXCEPTION: &str = "java.io.IOException";
 
 /// The `java.io` classes of the registry, roots before subclasses.
-pub(super) static CLASSES: [HostClass; 14] = [
+pub(super) static CLASSES: [HostClass; 15] = [
     stream_class(INPUT_STREAM, &[], &[("read", 0), ("close", 0)], None),
     stream_class(
         "java.io.ByteArrayInputStream",
@@ -116,4 +116,6 @@ pub(super) static CLASSES: [HostClass; 14] = [
     ),
     throwable_class(IO_EXCEPTION, "java.lang.Exception"),
     throwable_class("java.io.EOFException", IO_EXCEPTION),
+    // `(String. bytes name)` with a charset name other than UTF-8 (#452).
+    throwable_class("java.io.UnsupportedEncodingException", IO_EXCEPTION),
 ];

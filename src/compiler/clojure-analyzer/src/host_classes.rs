@@ -52,9 +52,10 @@ impl HostClass {
 const DEFAULT_IMPORTS: &[&str] = &["clojure.lang.Compiler"];
 
 /// `java.lang.String`: UTF-16 indexed members over native strings (ADR-0021 §5).
+/// `(String. bytes)` and `(String. bytes charset)` decode UTF-8 (#452).
 const STRING: HostClass = HostClass {
     name: "java.lang.String",
-    constructors: &[],
+    constructors: &[1, 2],
     statics: &[],
     fields: &[],
     methods: &[
@@ -80,6 +81,8 @@ const STRING: HostClass = HostClass {
         ("getBytes", 0),
         ("getBytes", 1),
         ("toString", 0),
+        // ring.util.codec form decoding (#453).
+        ("contains", 1),
     ],
     superclass: None,
     constructor_family: None,
@@ -190,6 +193,31 @@ const fn static_class(name: &'static str, statics: &'static [(&'static str, usiz
         constructor_family: None,
     }
 }
+
+/// `java.lang.Integer`: decimal and radix parsing and the `byteValue`
+/// truncation of ring.util.codec (#452). Integers are fixnums, so `byteValue`
+/// applies to every native integer.
+const INTEGER: HostClass = HostClass {
+    name: "java.lang.Integer",
+    constructors: &[],
+    statics: &[("parseInt", 1), ("valueOf", 1), ("valueOf", 2)],
+    fields: &[],
+    methods: &[("byteValue", 0)],
+    superclass: None,
+    constructor_family: None,
+};
+
+/// `clojure.lang.MapEntry`: `(MapEntry. k v)` is the native `[k v]` entry
+/// vector (RUNTIME_SPEC), so `key` and `val` apply (#453).
+const MAP_ENTRY: HostClass = HostClass {
+    name: "clojure.lang.MapEntry",
+    constructors: &[2],
+    statics: &[],
+    fields: &[],
+    methods: &[],
+    superclass: None,
+    constructor_family: None,
+};
 
 /// `java.util.concurrent.atomic.AtomicLong`: a mutable native box with the
 /// single-threaded runtime's semantics (#326); needs `:import` or its full name.
@@ -406,7 +434,8 @@ const ASYNC_WRITE_PORT: &str = "clojure.core.async.impl.protocols.WritePort";
 const ASYNC_READ_PORT: &str = "clojure.core.async.impl.protocols.ReadPort";
 const ASYNC_CHANNEL: &str = "clojure.core.async.impl.channels.ManyToManyChannel";
 
-/// Every registered class outside `java.io` and `java.nio`; see [`registry`].
+/// Every registered class outside `java.io`, `java.nio` and the `java.util`
+/// codec classes; see [`registry`].
 pub(crate) const REGISTRY: &[HostClass] = &[
     STRING,
     STRING_BUILDER,
@@ -425,6 +454,11 @@ pub(crate) const REGISTRY: &[HostClass] = &[
     throwable_class(
         "java.lang.IndexOutOfBoundsException",
         "java.lang.RuntimeException",
+    ),
+    // Thrown by `aget`/`aset` outside a byte array (#452).
+    throwable_class(
+        "java.lang.ArrayIndexOutOfBoundsException",
+        "java.lang.IndexOutOfBoundsException",
     ),
     ARITHMETIC_EXCEPTION,
     EXCEPTION_INFO,
@@ -451,6 +485,7 @@ pub(crate) const REGISTRY: &[HostClass] = &[
     REFLECT_METHOD,
     COMPILER,
     PERSISTENT_QUEUE,
+    MAP_ENTRY,
     VAR,
     SLF4J_LOGGER,
     SLF4J_MDC_ADAPTER,
@@ -471,7 +506,7 @@ pub(crate) const REGISTRY: &[HostClass] = &[
     static_class("org.slf4j.LoggerFactory", &[("getLogger", 1)]),
     static_class("org.slf4j.MDC", &[("getMDCAdapter", 0)]),
     static_class("java.lang.Math", &[("floorDiv", 2)]),
-    static_class("java.lang.Integer", &[("parseInt", 1)]),
+    INTEGER,
     static_class("java.lang.Long", &[("parseLong", 1), ("valueOf", 1)]),
     static_class("java.lang.Boolean", &[("valueOf", 1)]),
     // Query-part encoding of io.pedestal.http.route, UTF-8 only (#327).
@@ -489,13 +524,15 @@ pub(crate) const REGISTRY: &[HostClass] = &[
     ),
 ];
 
-/// Every registered class: [`REGISTRY`], the `java.io` stream views (#413) and
-/// the `java.nio` buffers and channels (#422).
+/// Every registered class: [`REGISTRY`], the `java.io` stream views (#413),
+/// the `java.nio` buffers, channels and charsets (#422, #452) and the
+/// `java.util` codec classes (#452, #453).
 pub(crate) fn registry() -> impl Iterator<Item = &'static HostClass> {
     REGISTRY
         .iter()
         .chain(java_io::CLASSES.iter())
         .chain(java_nio::CLASSES.iter())
+        .chain(java_util::CLASSES.iter())
 }
 
 /// The registered class named `name`, by fully qualified name or, for implicitly
@@ -544,6 +581,8 @@ pub(crate) fn member_function(method: &str, arity: usize) -> String {
 mod java_io;
 #[path = "host_classes/java_nio.rs"]
 mod java_nio;
+#[path = "host_classes/java_util.rs"]
+mod java_util;
 
 #[cfg(test)]
 #[path = "../tests/unit/host_classes/mod.rs"]

@@ -1,0 +1,31 @@
+[0 0 0] 3 3 -5 [0 -5 0]
+[1 -1 127 -128 127 -1] [1 -1 127 -128 127 -1] (1 -1 127 -128 127 -1) java.lang.Byte 1 nil
+[] 0 [7 7]
+[:aioobe Index 2 out of bounds for length 2] [:aioobe Index -1 out of bounds for length 2]
+(%00 %0F %FF %80 %7F)
+12 195 -128 2147483647 1295 -5
+-61 -56 127 9 java.lang.Byte
+[:nfe For input string: "zz" under radix 16]
+[:nfe For input string: "80000000" under radix 16]
+[:nfe For input string: "" under radix 16]
+[:nfe For input string: "-"]
+[:nfe For input string: "12a"]
+[:nfe For input string: "9" under radix 8]
+[:nfe For input string: "zz"] [:nfe For input string: "2147483648"]
+UTF-8 UTF-8 true
+hi é é 
+[65533 104 65533]
+[-61 -87 -30 -100 -109] [97]
+%61%20%62%2F%C3%A9  %F0%9F%98%80
+a b/é 😀! é plain
+[65533 120 65533]
+a+b%26%C3%A9 a b&é
+aGVsbG8=  //4= ++++
+hello [-1 -2] [-1 -2] [] [-5 -17 -17]
+[104 105]
+[:iae Input byte[] should at least have 2 bytes for base64 bytes]
+[:iae Illegal base64 character 24]
+[:iae Input byte array has incorrect ending byte at 4]
+[:iae Input byte array has wrong 4-byte ending unit]
+[:iae Last unit does not have enough valid bits]
+[:iae Input byte array has incorrect ending byte at 4]
