@@ -1704,6 +1704,9 @@ e4bd594ca7a59733d545efc7a2175e83096ed7f1658e69743adad530db46811d  level-c-stdlib
 2a19c98a313663c04409193859844c750cb3820514fde04486efbcd3d02b7cf0  level-c-stdlib/clojure-core/max-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/max-invalid-arity/expected.stderr
 608c7bb8e0e3b0ef9715176d6abe0edc0975fad0558c36c8ca421fbd1c1b3bee  level-c-stdlib/clojure-core/max-invalid-arity/input.clj
+6e7e1d30b291cf19fa0b6d48b7513e44cf6f33fd9bd5816532e61119499e3f66  level-c-stdlib/clojure-core/max-min-arities/case.toml
+76cbfbff4636dcd60b1532594f4c823844c5d20441f8491f905b09b87d4df57f  level-c-stdlib/clojure-core/max-min-arities/expected.stdout
+fb83b7ccfda328cf747532d6fa401bc87969f522fe8a0cbeea387ae53c8232e4  level-c-stdlib/clojure-core/max-min-arities/input.clj
 e94107048fecd879279213a32d198fb54b2a58a8e8f92238e5d3fb180279537a  level-c-stdlib/clojure-core/max/case.toml
 5c6b64e5c4f0272a1716c697868fb1b9709faa6ef2f77f2ff211d16524b7e095  level-c-stdlib/clojure-core/max/expected.stdout
 453d4f090c93235bdcde300bbc79b08682356824fd3612eed3c2748689aa148b  level-c-stdlib/clojure-core/max/input.clj

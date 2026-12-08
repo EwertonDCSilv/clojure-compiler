@@ -1,0 +1,12 @@
+id = "c.clojure_core.max_min_arities"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "max and min have fixed one- and two-argument arities and a variadic arity, as in clojure.core; covers values, mixed integer/double operands and use as a function value."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/470"
+namespace = "clojure.core"

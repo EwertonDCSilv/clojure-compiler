@@ -23,17 +23,23 @@
   "Returns true when fixnum `n` is not even."
   [n] (not (even? n)))
 (defn max
-  "Returns the greatest of `x` and the eagerly reduced `more` arguments.
+  "Returns the greatest of `x`, `y` and the eagerly reduced `more` arguments.
 
-  Requires at least one argument and supports the native numeric comparison
-  semantics; it does not implement the JVM numeric tower."
-  [x & more] (reduce (fn [a b] (if (> a b) a b)) x more))
+  The one- and two-argument arities allocate nothing (#470); `more` is folded
+  pairwise. Requires at least one argument and supports the native numeric
+  comparison semantics; it does not implement the JVM numeric tower."
+  ([x] x)
+  ([x y] (if (> x y) x y))
+  ([x y & more] (reduce max (max x y) more)))
 (defn min
-  "Returns the least of `x` and the eagerly reduced `more` arguments.
+  "Returns the least of `x`, `y` and the eagerly reduced `more` arguments.
 
-  Requires at least one argument and supports the native numeric comparison
-  semantics; it does not implement the JVM numeric tower."
-  [x & more] (reduce (fn [a b] (if (< a b) a b)) x more))
+  The one- and two-argument arities allocate nothing (#470); `more` is folded
+  pairwise. Requires at least one argument and supports the native numeric
+  comparison semantics; it does not implement the JVM numeric tower."
+  ([x] x)
+  ([x y] (if (< x y) x y))
+  ([x y & more] (reduce min (min x y) more)))
 
 (defn- reduce-items
   "Folds `f` over the items of sequential `coll` from `acc`, honoring `reduced`."

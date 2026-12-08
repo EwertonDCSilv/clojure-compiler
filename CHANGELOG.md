@@ -1056,6 +1056,10 @@ tags.
   compiler on all three suites (cracking, Cormen/CLRS, exercism).
 
 ### Performance
+- `max` and `min` have fixed one- and two-argument arities, as in
+  `clojure.core` (#470). `(max a b)` no longer builds a rest list, a closure
+  and a `reduce` per call, so it allocates nothing. The Cormen knapsack and
+  rod-cutting cases run about 3x and 2.6x faster.
 - Link the generated object against the embedded C runtime with `-O3`
   (`clojure-native-cli`'s `cc` invocation previously passed no optimization
   flag at all, so `RUNTIME_C` — GC, collections, arithmetic, dispatch, I/O —
