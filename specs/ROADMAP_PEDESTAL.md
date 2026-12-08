@@ -1251,6 +1251,11 @@ pinned native-source namespaces call (34 of them are absent natively):
 - #429: the build-time interpreter evaluates `clojure.string` and regexes, so
   `ring.util.codec`'s `fix-string-replace-bug` expands. The 9 sources behind it now
   stop at `String.replace` of two strings (#434); 36 of 65 still build.
+- #434: `String` `replace`, `replaceAll`, `toLowerCase`, `toUpperCase`,
+  `equalsIgnoreCase` and `Long/valueOf` are registered. The `ring.util.codec` chain
+  (9 sources) now stops at `Charset`, `String.getBytes` with a charset,
+  `byte-array`, `String.` over bytes and `Base64`; `ring.util.request` stops at
+  `java.io.File` (#431). 36 of 65 still build.
 
 ## Tasks to register before their implementation
 

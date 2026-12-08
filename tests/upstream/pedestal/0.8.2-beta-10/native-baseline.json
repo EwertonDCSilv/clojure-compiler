@@ -18,7 +18,7 @@
     "clojure.walk": "native-stdlib",
     "cognitect.transit": "external"
   },
-  "compiler_sha256": "8fc9cd7e92876977aa2290cf91813e3c971880547abb9d5d1702c331682fdcac",
+  "compiler_sha256": "17e676b26ffdc765d05582d52e1fefc801c5f529be29f8b94f578ec25bba87f9",
   "inventory": {
     "async": {},
     "external": {
@@ -32,9 +32,9 @@
       ".decode": 9,
       ".delete": 3,
       ".end": 3,
-      ".equalsIgnoreCase": 6,
       ".exists": 2,
       ".format": 7,
+      ".getAbsolutePath": 1,
       ".getBytes": 13,
       ".getCanonicalPath": 6,
       ".getContentLength": 6,
@@ -47,11 +47,10 @@
       ".isDirectory": 6,
       ".isFormField": 2,
       ".lastModified": 3,
+      ".listFiles": 6,
       ".makeCurrent": 3,
       ".openConnection": 6,
       ".recordException": 3,
-      ".replace": 12,
-      ".replaceAll": 6,
       ".setAttribute": 3,
       ".setNoParent": 3,
       ".setParent": 3,
@@ -60,7 +59,6 @@
       ".setStatus": 3,
       ".spanBuilder": 4,
       ".startSpan": 3,
-      ".toLowerCase": 6,
       ".updateName": 3,
       ".with": 3,
       ".withZone": 3,
@@ -71,12 +69,11 @@
       "Class/forName": 3,
       "Double": 7,
       "Duration": 3,
-      "File": 2,
+      "File": 6,
       "File.": 6,
       "File/createTempFile": 3,
       "FileUploadException": 2,
       "Float": 7,
-      "Long/valueOf": 6,
       "MapEntry.": 9,
       "MemoryStore.": 3,
       "Object": 9,
@@ -474,8 +471,8 @@
           "status": "pass"
         },
         {
-          "code": "E0141",
-          "diagnostic": "error[E0141]: membro do host n\u00e3o suportado: .replace com 2 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:22:3\n22 |   (.replace (.replace x \"\\\\\" \"\\\\\\\\\") \"$\" \"\\\\$\"))\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Charset\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:32:31\n32 | (def ^:private ^Charset utf-8 (Charset/forName \"UTF-8\"))\n                                   ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Charset\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:35:38\n35 |   (if (nil? s) utf-8 (if (string? s) (Charset/forName s) s)))\n                                          ^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getBytes com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:43:9\n43 |    (->> (.getBytes unencoded (to-charset encoding))\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: byte-array\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:49:12\n49 |         bs (byte-array (/ encoded-len 3))]\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0141]: membro do host n\u00e3o suportado: String. com 2 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:68:21\n68 |                     (-> (parse-bytes chars)\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: String. com 1 argumento(s)\n  --> ./t",
+          "code": "E0140",
+          "diagnostic": "error[E0140]: classe do host n\u00e3o suportada: Charset\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:32:31\n32 | (def ^:private ^Charset utf-8 (Charset/forName \"UTF-8\"))\n                                   ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Charset\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:35:38\n35 |   (if (nil? s) utf-8 (if (string? s) (Charset/forName s) s)))\n                                          ^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getBytes com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:43:9\n43 |    (->> (.getBytes unencoded (to-charset encoding))\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: byte-array\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:49:12\n49 |         bs (byte-array (/ encoded-len 3))]\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0141]: membro do host n\u00e3o suportado: String. com 2 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:68:21\n68 |                     (-> (parse-bytes chars)\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: String. com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:95:3\n95 |   (String. (.encode (Base64/getEncoder) unencoded)))\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .decode com 1 argumento(s)\n  ",
           "exit_code": 1,
           "gaps": [
             {
@@ -637,7 +634,7 @@
             {
               "class": "host",
               "code": "E0140",
-              "count": 1,
+              "count": 2,
               "subject": "File"
             },
             {
@@ -746,12 +743,6 @@
               "class": "host",
               "code": "E0141",
               "count": 1,
-              "subject": ".equalsIgnoreCase"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
               "subject": ".exists"
             },
             {
@@ -759,6 +750,12 @@
               "code": "E0141",
               "count": 1,
               "subject": ".format"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
+              "subject": ".getAbsolutePath"
             },
             {
               "class": "host",
@@ -811,7 +808,7 @@
             {
               "class": "host",
               "code": "E0141",
-              "count": 1,
+              "count": 2,
               "subject": ".getProtocol"
             },
             {
@@ -836,6 +833,12 @@
               "class": "host",
               "code": "E0141",
               "count": 1,
+              "subject": ".listFiles"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
               "subject": ".makeCurrent"
             },
             {
@@ -849,18 +852,6 @@
               "code": "E0141",
               "count": 1,
               "subject": ".recordException"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 2,
-              "subject": ".replace"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 2,
-              "subject": ".replaceAll"
             },
             {
               "class": "host",
@@ -914,12 +905,6 @@
               "class": "host",
               "code": "E0141",
               "count": 1,
-              "subject": ".toLowerCase"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
               "subject": ".updateName"
             },
             {
@@ -939,12 +924,6 @@
               "code": "E0141",
               "count": 1,
               "subject": "Class/forName"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": "Long/valueOf"
             },
             {
               "class": "host",
@@ -2081,8 +2060,8 @@
           "status": "pass"
         },
         {
-          "code": "E0141",
-          "diagnostic": "error[E0141]: membro do host n\u00e3o suportado: .replace com 2 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:22:3\n22 |   (.replace (.replace x \"\\\\\" \"\\\\\\\\\") \"$\" \"\\\\$\"))\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Charset\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:32:31\n32 | (def ^:private ^Charset utf-8 (Charset/forName \"UTF-8\"))\n                                   ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Charset\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:35:38\n35 |   (if (nil? s) utf-8 (if (string? s) (Charset/forName s) s)))\n                                          ^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getBytes com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:43:9\n43 |    (->> (.getBytes unencoded (to-charset encoding))\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: byte-array\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:49:12\n49 |         bs (byte-array (/ encoded-len 3))]\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0141]: membro do host n\u00e3o suportado: String. com 2 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:68:21\n68 |                     (-> (parse-bytes chars)\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: String. com 1 argumento(s)\n  --> ./t",
+          "code": "E0140",
+          "diagnostic": "error[E0140]: classe do host n\u00e3o suportada: Charset\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:32:31\n32 | (def ^:private ^Charset utf-8 (Charset/forName \"UTF-8\"))\n                                   ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Charset\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:35:38\n35 |   (if (nil? s) utf-8 (if (string? s) (Charset/forName s) s)))\n                                          ^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getBytes com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:43:9\n43 |    (->> (.getBytes unencoded (to-charset encoding))\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: byte-array\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:49:12\n49 |         bs (byte-array (/ encoded-len 3))]\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0141]: membro do host n\u00e3o suportado: String. com 2 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:68:21\n68 |                     (-> (parse-bytes chars)\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: String. com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:95:3\n95 |   (String. (.encode (Base64/getEncoder) unencoded)))\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .decode com 1 argumento(s)\n  ",
           "exit_code": 1,
           "gaps": [
             {
@@ -2161,12 +2140,6 @@
               "class": "host",
               "code": "E0141",
               "count": 1,
-              "subject": ".replace"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
               "subject": ".withZone"
             },
             {
@@ -2201,8 +2174,8 @@
           "status": "pass"
         },
         {
-          "code": "E0141",
-          "diagnostic": "error[E0141]: membro do host n\u00e3o suportado: .replace com 2 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:22:3\n22 |   (.replace (.replace x \"\\\\\" \"\\\\\\\\\") \"$\" \"\\\\$\"))\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Charset\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:32:31\n32 | (def ^:private ^Charset utf-8 (Charset/forName \"UTF-8\"))\n                                   ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Charset\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:35:38\n35 |   (if (nil? s) utf-8 (if (string? s) (Charset/forName s) s)))\n                                          ^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getBytes com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:43:9\n43 |    (->> (.getBytes unencoded (to-charset encoding))\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: byte-array\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:49:12\n49 |         bs (byte-array (/ encoded-len 3))]\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0141]: membro do host n\u00e3o suportado: String. com 2 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:68:21\n68 |                     (-> (parse-bytes chars)\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: String. com 1 argumento(s)\n  --> ./t",
+          "code": "E0140",
+          "diagnostic": "error[E0140]: classe do host n\u00e3o suportada: Charset\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:32:31\n32 | (def ^:private ^Charset utf-8 (Charset/forName \"UTF-8\"))\n                                   ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Charset\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:35:38\n35 |   (if (nil? s) utf-8 (if (string? s) (Charset/forName s) s)))\n                                          ^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getBytes com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:43:9\n43 |    (->> (.getBytes unencoded (to-charset encoding))\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: byte-array\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:49:12\n49 |         bs (byte-array (/ encoded-len 3))]\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0141]: membro do host n\u00e3o suportado: String. com 2 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:68:21\n68 |                     (-> (parse-bytes chars)\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: String. com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:95:3\n95 |   (String. (.encode (Base64/getEncoder) unencoded)))\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .decode com 1 argumento(s)\n  ",
           "exit_code": 1,
           "gaps": [
             {
@@ -2246,6 +2219,12 @@
               "code": "E0140",
               "count": 2,
               "subject": "Charset/forName"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "File"
             },
             {
               "class": "host",
@@ -2305,12 +2284,6 @@
               "class": "host",
               "code": "E0141",
               "count": 1,
-              "subject": ".equalsIgnoreCase"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
               "subject": ".exists"
             },
             {
@@ -2358,7 +2331,7 @@
             {
               "class": "host",
               "code": "E0141",
-              "count": 1,
+              "count": 2,
               "subject": ".getProtocol"
             },
             {
@@ -2371,31 +2344,13 @@
               "class": "host",
               "code": "E0141",
               "count": 1,
+              "subject": ".listFiles"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
               "subject": ".openConnection"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 2,
-              "subject": ".replace"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".replaceAll"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".toLowerCase"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": "Long/valueOf"
             },
             {
               "class": "host",
@@ -2436,7 +2391,7 @@
             {
               "class": "host",
               "code": "E0140",
-              "count": 1,
+              "count": 2,
               "subject": "File"
             },
             {
@@ -2480,12 +2435,6 @@
               "code": "E0141",
               "count": 1,
               "subject": ".before"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".equalsIgnoreCase"
             },
             {
               "class": "host",
@@ -2538,7 +2487,7 @@
             {
               "class": "host",
               "code": "E0141",
-              "count": 1,
+              "count": 2,
               "subject": ".getProtocol"
             },
             {
@@ -2551,25 +2500,13 @@
               "class": "host",
               "code": "E0141",
               "count": 1,
+              "subject": ".listFiles"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
               "subject": ".openConnection"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".replace"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".replaceAll"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".toLowerCase"
             }
           ],
           "phase": "build",
@@ -2765,19 +2702,7 @@
               "class": "host",
               "code": "E0141",
               "count": 1,
-              "subject": ".replace"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
               "subject": ".setProgressListener"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": "Long/valueOf"
             },
             {
               "class": "host",
@@ -2883,8 +2808,8 @@
           "status": "pass"
         },
         {
-          "code": "E0141",
-          "diagnostic": "error[E0141]: membro do host n\u00e3o suportado: .replace com 2 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:22:3\n22 |   (.replace (.replace x \"\\\\\" \"\\\\\\\\\") \"$\" \"\\\\$\"))\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Charset\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:32:31\n32 | (def ^:private ^Charset utf-8 (Charset/forName \"UTF-8\"))\n                                   ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Charset\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:35:38\n35 |   (if (nil? s) utf-8 (if (string? s) (Charset/forName s) s)))\n                                          ^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getBytes com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:43:9\n43 |    (->> (.getBytes unencoded (to-charset encoding))\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: byte-array\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:49:12\n49 |         bs (byte-array (/ encoded-len 3))]\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0141]: membro do host n\u00e3o suportado: String. com 2 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:68:21\n68 |                     (-> (parse-bytes chars)\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: String. com 1 argumento(s)\n  --> ./t",
+          "code": "E0140",
+          "diagnostic": "error[E0140]: classe do host n\u00e3o suportada: Charset\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:32:31\n32 | (def ^:private ^Charset utf-8 (Charset/forName \"UTF-8\"))\n                                   ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Charset\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:35:38\n35 |   (if (nil? s) utf-8 (if (string? s) (Charset/forName s) s)))\n                                          ^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getBytes com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:43:9\n43 |    (->> (.getBytes unencoded (to-charset encoding))\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: byte-array\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:49:12\n49 |         bs (byte-array (/ encoded-len 3))]\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0141]: membro do host n\u00e3o suportado: String. com 2 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:68:21\n68 |                     (-> (parse-bytes chars)\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: String. com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:95:3\n95 |   (String. (.encode (Base64/getEncoder) unencoded)))\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .decode com 1 argumento(s)\n  ",
           "exit_code": 1,
           "gaps": [
             {
@@ -2950,12 +2875,6 @@
             {
               "class": "host",
               "code": "E0141",
-              "count": 1,
-              "subject": ".replace"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
               "count": 2,
               "subject": "String."
             }
@@ -2988,6 +2907,12 @@
               "code": "E0101",
               "count": 1,
               "subject": "enumeration-seq"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "File"
             },
             {
               "class": "host",
@@ -3035,12 +2960,6 @@
               "class": "host",
               "code": "E0141",
               "count": 1,
-              "subject": ".equalsIgnoreCase"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
               "subject": ".format"
             },
             {
@@ -3082,7 +3001,7 @@
             {
               "class": "host",
               "code": "E0141",
-              "count": 1,
+              "count": 2,
               "subject": ".getProtocol"
             },
             {
@@ -3095,25 +3014,13 @@
               "class": "host",
               "code": "E0141",
               "count": 1,
+              "subject": ".listFiles"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
               "subject": ".openConnection"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".replace"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".replaceAll"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".toLowerCase"
             }
           ],
           "phase": "build",
@@ -3135,8 +3042,8 @@
           "status": "pass"
         },
         {
-          "code": "E0141",
-          "diagnostic": "error[E0141]: membro do host n\u00e3o suportado: .replace com 2 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:22:3\n22 |   (.replace (.replace x \"\\\\\" \"\\\\\\\\\") \"$\" \"\\\\$\"))\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Charset\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:32:31\n32 | (def ^:private ^Charset utf-8 (Charset/forName \"UTF-8\"))\n                                   ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Charset\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:35:38\n35 |   (if (nil? s) utf-8 (if (string? s) (Charset/forName s) s)))\n                                          ^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getBytes com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:43:9\n43 |    (->> (.getBytes unencoded (to-charset encoding))\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: byte-array\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:49:12\n49 |         bs (byte-array (/ encoded-len 3))]\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0141]: membro do host n\u00e3o suportado: String. com 2 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:68:21\n68 |                     (-> (parse-bytes chars)\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: String. com 1 argumento(s)\n  --> ./t",
+          "code": "E0140",
+          "diagnostic": "error[E0140]: classe do host n\u00e3o suportada: Charset\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:32:31\n32 | (def ^:private ^Charset utf-8 (Charset/forName \"UTF-8\"))\n                                   ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Charset\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:35:38\n35 |   (if (nil? s) utf-8 (if (string? s) (Charset/forName s) s)))\n                                          ^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getBytes com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:43:9\n43 |    (->> (.getBytes unencoded (to-charset encoding))\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: byte-array\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:49:12\n49 |         bs (byte-array (/ encoded-len 3))]\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0141]: membro do host n\u00e3o suportado: String. com 2 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:68:21\n68 |                     (-> (parse-bytes chars)\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: String. com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:95:3\n95 |   (String. (.encode (Base64/getEncoder) unencoded)))\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .decode com 1 argumento(s)\n  ",
           "exit_code": 1,
           "gaps": [
             {
@@ -3208,18 +3115,6 @@
             {
               "class": "host",
               "code": "E0141",
-              "count": 1,
-              "subject": ".replace"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": "Long/valueOf"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
               "count": 2,
               "subject": "String."
             }
@@ -3243,8 +3138,8 @@
           "status": "pass"
         },
         {
-          "code": "E0141",
-          "diagnostic": "error[E0141]: membro do host n\u00e3o suportado: .replace com 2 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:22:3\n22 |   (.replace (.replace x \"\\\\\" \"\\\\\\\\\") \"$\" \"\\\\$\"))\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Charset\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:32:31\n32 | (def ^:private ^Charset utf-8 (Charset/forName \"UTF-8\"))\n                                   ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Charset\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:35:38\n35 |   (if (nil? s) utf-8 (if (string? s) (Charset/forName s) s)))\n                                          ^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getBytes com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:43:9\n43 |    (->> (.getBytes unencoded (to-charset encoding))\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: byte-array\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:49:12\n49 |         bs (byte-array (/ encoded-len 3))]\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0141]: membro do host n\u00e3o suportado: String. com 2 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:68:21\n68 |                     (-> (parse-bytes chars)\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: String. com 1 argumento(s)\n  --> ./t",
+          "code": "E0140",
+          "diagnostic": "error[E0140]: classe do host n\u00e3o suportada: Charset\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:32:31\n32 | (def ^:private ^Charset utf-8 (Charset/forName \"UTF-8\"))\n                                   ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Charset\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:35:38\n35 |   (if (nil? s) utf-8 (if (string? s) (Charset/forName s) s)))\n                                          ^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getBytes com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:43:9\n43 |    (->> (.getBytes unencoded (to-charset encoding))\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: byte-array\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:49:12\n49 |         bs (byte-array (/ encoded-len 3))]\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0141]: membro do host n\u00e3o suportado: String. com 2 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:68:21\n68 |                     (-> (parse-bytes chars)\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: String. com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:95:3\n95 |   (String. (.encode (Base64/getEncoder) unencoded)))\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .decode com 1 argumento(s)\n  ",
           "exit_code": 1,
           "gaps": [
             {
@@ -3288,6 +3183,12 @@
               "code": "E0140",
               "count": 2,
               "subject": "Charset/forName"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "File"
             },
             {
               "class": "host",
@@ -3347,12 +3248,6 @@
               "class": "host",
               "code": "E0141",
               "count": 1,
-              "subject": ".equalsIgnoreCase"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
               "subject": ".format"
             },
             {
@@ -3394,7 +3289,7 @@
             {
               "class": "host",
               "code": "E0141",
-              "count": 1,
+              "count": 2,
               "subject": ".getProtocol"
             },
             {
@@ -3407,31 +3302,13 @@
               "class": "host",
               "code": "E0141",
               "count": 1,
+              "subject": ".listFiles"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
               "subject": ".openConnection"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 2,
-              "subject": ".replace"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".replaceAll"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".toLowerCase"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": "Long/valueOf"
             },
             {
               "class": "host",
@@ -3459,8 +3336,8 @@
           "status": "pass"
         },
         {
-          "code": "E0141",
-          "diagnostic": "error[E0141]: membro do host n\u00e3o suportado: .replace com 2 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:22:3\n22 |   (.replace (.replace x \"\\\\\" \"\\\\\\\\\") \"$\" \"\\\\$\"))\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Charset\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:32:31\n32 | (def ^:private ^Charset utf-8 (Charset/forName \"UTF-8\"))\n                                   ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Charset\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:35:38\n35 |   (if (nil? s) utf-8 (if (string? s) (Charset/forName s) s)))\n                                          ^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getBytes com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:43:9\n43 |    (->> (.getBytes unencoded (to-charset encoding))\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: byte-array\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:49:12\n49 |         bs (byte-array (/ encoded-len 3))]\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0141]: membro do host n\u00e3o suportado: String. com 2 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:68:21\n68 |                     (-> (parse-bytes chars)\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: String. com 1 argumento(s)\n  --> ./t",
+          "code": "E0140",
+          "diagnostic": "error[E0140]: classe do host n\u00e3o suportada: Charset\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:32:31\n32 | (def ^:private ^Charset utf-8 (Charset/forName \"UTF-8\"))\n                                   ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Charset\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:35:38\n35 |   (if (nil? s) utf-8 (if (string? s) (Charset/forName s) s)))\n                                          ^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getBytes com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:43:9\n43 |    (->> (.getBytes unencoded (to-charset encoding))\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: byte-array\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:49:12\n49 |         bs (byte-array (/ encoded-len 3))]\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0141]: membro do host n\u00e3o suportado: String. com 2 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:68:21\n68 |                     (-> (parse-bytes chars)\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: String. com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:95:3\n95 |   (String. (.encode (Base64/getEncoder) unencoded)))\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .decode com 1 argumento(s)\n  ",
           "exit_code": 1,
           "gaps": [
             {
@@ -3558,12 +3435,6 @@
               "code": "E0141",
               "count": 1,
               "subject": ".getBytes"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".replace"
             },
             {
               "class": "host",
@@ -3668,8 +3539,8 @@
           "status": "pass"
         },
         {
-          "code": "E0141",
-          "diagnostic": "error[E0141]: membro do host n\u00e3o suportado: .replace com 2 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:22:3\n22 |   (.replace (.replace x \"\\\\\" \"\\\\\\\\\") \"$\" \"\\\\$\"))\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Charset\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:32:31\n32 | (def ^:private ^Charset utf-8 (Charset/forName \"UTF-8\"))\n                                   ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Charset\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:35:38\n35 |   (if (nil? s) utf-8 (if (string? s) (Charset/forName s) s)))\n                                          ^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getBytes com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:43:9\n43 |    (->> (.getBytes unencoded (to-charset encoding))\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: byte-array\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:49:12\n49 |         bs (byte-array (/ encoded-len 3))]\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0141]: membro do host n\u00e3o suportado: String. com 2 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:68:21\n68 |                     (-> (parse-bytes chars)\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: String. com 1 argumento(s)\n  --> ./t",
+          "code": "E0140",
+          "diagnostic": "error[E0140]: classe do host n\u00e3o suportada: Charset\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:32:31\n32 | (def ^:private ^Charset utf-8 (Charset/forName \"UTF-8\"))\n                                   ^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: Charset\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:35:38\n35 |   (if (nil? s) utf-8 (if (string? s) (Charset/forName s) s)))\n                                          ^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getBytes com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:43:9\n43 |    (->> (.getBytes unencoded (to-charset encoding))\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: byte-array\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:49:12\n49 |         bs (byte-array (/ encoded-len 3))]\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0141]: membro do host n\u00e3o suportado: String. com 2 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:68:21\n68 |                     (-> (parse-bytes chars)\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: String. com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:95:3\n95 |   (String. (.encode (Base64/getEncoder) unencoded)))\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .decode com 1 argumento(s)\n  ",
           "exit_code": 1,
           "gaps": [
             {
@@ -3725,12 +3596,6 @@
               "code": "E0141",
               "count": 1,
               "subject": ".getBytes"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".replace"
             },
             {
               "class": "host",
@@ -3852,8 +3717,8 @@
           "status": "pass"
         },
         {
-          "code": "E0141",
-          "diagnostic": "error[E0141]: membro do host n\u00e3o suportado: Long/valueOf com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/request.clj:29:5\n29 |     (Long/valueOf length)))\n         ^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: s\u00edmbolo n\u00e3o resolvido: java.io.File\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/request.clj:58:24\n58 | (defmethod body-string java.io.File [request]\n                            ^^^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n",
+          "code": "E0101",
+          "diagnostic": "error[E0101]: s\u00edmbolo n\u00e3o resolvido: java.io.File\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/request.clj:58:24\n58 | (defmethod body-string java.io.File [request]\n                            ^^^^^^^^^^^^\n  help: locais, capturas, fun\u00e7\u00f5es de topo (como valor) e primitivas (em chamada)\n",
           "exit_code": 1,
           "gaps": [
             {
@@ -3861,12 +3726,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "java.io.File"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": "Long/valueOf"
             }
           ],
           "phase": "build",
@@ -3897,6 +3756,12 @@
               "code": "E0101",
               "count": 1,
               "subject": "enumeration-seq"
+            },
+            {
+              "class": "host",
+              "code": "E0140",
+              "count": 1,
+              "subject": "File"
             },
             {
               "class": "host",
@@ -3933,12 +3798,6 @@
               "code": "E0140",
               "count": 1,
               "subject": "java.util.Date"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".equalsIgnoreCase"
             },
             {
               "class": "host",
@@ -3985,7 +3844,7 @@
             {
               "class": "host",
               "code": "E0141",
-              "count": 1,
+              "count": 2,
               "subject": ".getProtocol"
             },
             {
@@ -3998,25 +3857,13 @@
               "class": "host",
               "code": "E0141",
               "count": 1,
+              "subject": ".listFiles"
+            },
+            {
+              "class": "host",
+              "code": "E0141",
+              "count": 1,
               "subject": ".openConnection"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".replace"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".replaceAll"
-            },
-            {
-              "class": "host",
-              "code": "E0141",
-              "count": 1,
-              "subject": ".toLowerCase"
             }
           ],
           "phase": "build",
@@ -4068,5 +3915,5 @@
     }
   ],
   "scope": "unchanged pinned sources built with the corpus as source root; no JAR loading or execution",
-  "source_commit": "de013cd4afa06370f8ec8015d08cd700961d5c04"
+  "source_commit": "5d1a4d47f1a3268c639d0b2eb500078e687083a2"
 }

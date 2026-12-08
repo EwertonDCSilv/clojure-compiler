@@ -268,3 +268,17 @@ fn java_nio_buffers_and_channels_are_registered() {
     );
     assert!(has_instance_method("hasRemaining", 0) && has_instance_method("capacity", 0));
 }
+
+#[test]
+fn ring_string_members_and_long_value_of_are_registered() {
+    assert!(has_instance_method("replace", 2));
+    assert!(has_instance_method("replaceAll", 2));
+    assert!(has_instance_method("toLowerCase", 0));
+    assert!(has_instance_method("toUpperCase", 0));
+    assert!(has_instance_method("equalsIgnoreCase", 1));
+    assert!(!has_instance_method("replace", 1));
+    assert!(!has_instance_method("toLowerCase", 1));
+    let long = find_class("Long").expect("Long registered");
+    assert!(long.statics.contains(&("valueOf", 1)));
+    assert!(long.statics.contains(&("parseLong", 1)));
+}

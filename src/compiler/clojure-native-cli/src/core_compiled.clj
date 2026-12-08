@@ -411,7 +411,8 @@
          __cljn-ref-new __cljn-ref-get __cljn-ref-put __cljn-ref-kind
          __cljn-sb-new __cljn-sb-append __cljn-sb-length __cljn-sb-capacity __cljn-sb?
          __cljn-host-object-class __cljn-host-object-slot
-         __cljn-host-object-set! __cljn-str-lower getenv process-environment process-cwd
+         __cljn-host-object-set! __cljn-str-lower __cljn-str-upper __cljn-str-replace
+         getenv process-environment process-cwd
          bytes->vec bytes->string bytes-of-vec)
 
 ;; Mutable references (issue #280): atoms (kind 0), volatiles (1) and delays,
@@ -841,6 +842,61 @@
     (__cljn-host-startsWith-2 s suffix (- (count s) (count suffix)))
     (host-unsupported "endsWith" s)))
 
+;; String members of the Ring codec, request and response helpers (#434). Case
+;; mapping and case-insensitive comparison are ASCII-only, as the compiled
+;; clojure.string: the JVM also maps non-ASCII letters.
+
+(declare re-pattern __cljn-regex-replace)
+
+(defn __cljn-host-replace-2
+  "`(.replace s target replacement)`: string `s` with every non-overlapping
+  `target` replaced by `replacement`, both chars or both strings, left to right.
+  An empty target inserts `replacement` before every unit and at the end; for
+  non-ASCII text the native unit is a byte, where the JVM's is a UTF-16 unit.
+  Other argument types throw `:unsupported-host-call`, where the JVM throws
+  IllegalArgumentException or NullPointerException."
+  [s target replacement]
+  (cond
+    (not (string? s)) (host-unsupported "replace" s)
+    (and (char? target) (char? replacement))
+    (__cljn-str-replace s (str target) (str replacement))
+    (and (string? target) (string? replacement))
+    (__cljn-str-replace s target replacement)
+    :else (host-unsupported "replace" target)))
+
+(defn __cljn-host-replaceAll-2
+  "`(.replaceAll s regex replacement)`: string `s` with every match of the
+  pattern text `regex` replaced by the Java replacement string `replacement`
+  (`$n` names group n, a backslash quotes the next character). Eager. An invalid
+  pattern throws PatternSyntaxException as `re-pattern`; non-string arguments
+  throw `:unsupported-host-call`."
+  [s regex replacement]
+  (if (and (string? s) (string? regex) (string? replacement))
+    (__cljn-regex-replace s (re-pattern regex) replacement false)
+    (host-unsupported "replaceAll" s)))
+
+(defn __cljn-host-toLowerCase-0
+  "`(.toLowerCase s)`: string `s` with ASCII letters in lower case. Other
+  receivers throw `:unsupported-host-call`."
+  [s]
+  (if (string? s) (__cljn-str-lower s) (host-unsupported "toLowerCase" s)))
+
+(defn __cljn-host-toUpperCase-0
+  "`(.toUpperCase s)`: string `s` with ASCII letters in upper case. Other
+  receivers throw `:unsupported-host-call`."
+  [s]
+  (if (string? s) (__cljn-str-upper s) (host-unsupported "toUpperCase" s)))
+
+(defn __cljn-host-equalsIgnoreCase-1
+  "`(.equalsIgnoreCase s other)`: whether strings `s` and `other` are equal
+  ignoring ASCII case; a non-string `other`, such as nil, is false, as on the JVM.
+  A non-string receiver throws `:unsupported-host-call`."
+  [s other]
+  (cond
+    (not (string? s)) (host-unsupported "equalsIgnoreCase" s)
+    (not (string? other)) false
+    :else (= (__cljn-str-lower s) (__cljn-str-lower other))))
+
 (def ^:private compiler-char-map
   {\- "_", \: "_COLON_", \+ "_PLUS_", \> "_GT_", \< "_LT_", \= "_EQ_",
    \~ "_TILDE_", \! "_BANG_", \@ "_CIRCA_", \# "_SHARP_", \' "_SINGLEQUOTE_",
@@ -1124,6 +1180,12 @@
   throws NumberFormatException."
   [s]
   (parse-decimal "parseLong" s -4611686018427387904 4611686018427387903))
+
+(defn __cljn-host-Long-valueOf-1
+  "`(Long/valueOf s)`: decimal string `s` as an integer, as
+  `__cljn-host-Long-parseLong-1` (the JVM boxes the same value)."
+  [s]
+  (parse-decimal "valueOf" s -4611686018427387904 4611686018427387903))
 
 ;; java.net.URLEncoder/URLDecoder with UTF-8 (#327), as io.pedestal.http.route
 ;; encodes and decodes query parts. Both follow the JDK algorithms over the
@@ -2739,8 +2801,7 @@
 ;; `__cljn-regex-find`, `__cljn-regex-slice` and `__cljn-regex-next`.
 
 (declare __cljn-regex-compile __cljn-regex-find __cljn-regex-matches
-         __cljn-regex-slice __cljn-regex-next __cljn-sb-to-string
-         __cljn-str-replace)
+         __cljn-regex-slice __cljn-regex-next __cljn-sb-to-string)
 
 ;; INVARIANT: one Pattern per regex literal site, keyed by the analyzer's
 ;; `"<source-id>:<offset>"`, created on first evaluation and kept for the
