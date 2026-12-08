@@ -1,0 +1,198 @@
+// Generic member access for natively compiled Clojure (ADR-0024 amendment,
+// spike #437). SPIKE CODE: not a product contract.
+//
+// The native runtime defines this class in the system class loader through JNI
+// DefineClass and calls only its static methods. It depends on the JDK alone, so
+// using it never loads clojure.core in the JVM. Overload selection follows the
+// rules clojure.lang.Reflector applies to reflective calls: filter by arity, a
+// single candidate is used as is, otherwise the most specific candidate whose
+// parameters accept the runtime argument classes wins (Compiler.subsumes), and
+// arguments are coerced as Reflector.boxArg does.
+package cljn.bridge;
+
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Executable;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.List;
+
+public final class Invoke {
+    private Invoke() {}
+
+    /** `(Foo. args...)`: a new instance of class `cls`. */
+    public static Object construct(String cls, Object[] args) throws Throwable {
+        Class<?> c = Class.forName(cls);
+        List<Executable> candidates = new ArrayList<>();
+        for (Constructor<?> k : c.getConstructors()) {
+            if (k.getParameterCount() == args.length) candidates.add(k);
+        }
+        Constructor<?> k = (Constructor<?>) select(candidates, args);
+        if (k == null) {
+            throw new IllegalArgumentException("No matching ctor found for " + c);
+        }
+        try {
+            return k.newInstance(coerce(k.getParameterTypes(), args));
+        } catch (InvocationTargetException e) {
+            throw e.getCause();
+        }
+    }
+
+    /** `(.name target args...)`: instance method `name` of `target`. */
+    public static Object call(Object target, String name, Object[] args) throws Throwable {
+        if (target == null) {
+            throw new NullPointerException("Cannot invoke \"" + name + "\" on nil");
+        }
+        return invoke(target.getClass(), target, name, args);
+    }
+
+    /** `(Foo/name args...)`: static method `name` of class `cls`. */
+    public static Object callStatic(String cls, String name, Object[] args) throws Throwable {
+        return invoke(Class.forName(cls), null, name, args);
+    }
+
+    /** `Foo/NAME`: the value of public static field `name` of class `cls`. */
+    public static Object field(String cls, String name) throws Throwable {
+        return Class.forName(cls).getField(name).get(null);
+    }
+
+    /** `(instance? Foo x)`. */
+    public static boolean isInstance(String cls, Object x) throws Throwable {
+        return Class.forName(cls).isInstance(x);
+    }
+
+    /** The `str` text of `x`, or its `#object[...]` form when `readably`. */
+    public static String printForm(Object x, boolean readably) {
+        String text = String.valueOf(x);
+        if (!readably) return text;
+        return "#object[" + x.getClass().getName() + " 0x"
+            + Integer.toHexString(System.identityHashCode(x)) + " \"" + text + "\"]";
+    }
+
+    private static Object invoke(Class<?> c, Object target, String name, Object[] args)
+            throws Throwable {
+        boolean wantStatic = target == null;
+        List<Executable> candidates = new ArrayList<>();
+        for (Method m : c.getMethods()) {
+            if (m.getName().equals(name) && m.getParameterCount() == args.length
+                    && Modifier.isStatic(m.getModifiers()) == wantStatic) {
+                candidates.add(m);
+            }
+        }
+        Method m = (Method) select(candidates, args);
+        if (m == null) {
+            throw new IllegalArgumentException("No matching method " + name + " found taking "
+                + args.length + " args for class " + c.getName());
+        }
+        m = publicBase(m);
+        try {
+            return m.invoke(target, coerce(m.getParameterTypes(), args));
+        } catch (InvocationTargetException e) {
+            throw e.getCause();
+        }
+    }
+
+    /** `m` as declared by a public class or interface, as Reflector does. */
+    private static Method publicBase(Method m) {
+        if (Modifier.isPublic(m.getDeclaringClass().getModifiers())) return m;
+        for (Class<?> c = m.getDeclaringClass(); c != null; c = c.getSuperclass()) {
+            Method found = publicIn(c, m);
+            if (found != null) return found;
+            for (Class<?> i : c.getInterfaces()) {
+                found = publicIn(i, m);
+                if (found != null) return found;
+            }
+        }
+        return m;
+    }
+
+    private static Method publicIn(Class<?> c, Method m) {
+        if (!Modifier.isPublic(c.getModifiers())) return null;
+        try {
+            return c.getMethod(m.getName(), m.getParameterTypes());
+        } catch (NoSuchMethodException e) {
+            return null;
+        }
+    }
+
+    private static Executable select(List<Executable> candidates, Object[] args) {
+        if (candidates.size() == 1) return candidates.get(0);
+        Executable found = null;
+        for (Executable e : candidates) {
+            Class<?>[] params = e.getParameterTypes();
+            if (congruent(params, args)
+                    && (found == null || subsumes(params, found.getParameterTypes()))) {
+                found = e;
+            }
+        }
+        return found;
+    }
+
+    private static boolean congruent(Class<?>[] params, Object[] args) {
+        for (int i = 0; i < params.length; i++) {
+            Class<?> arg = args[i] == null ? null : args[i].getClass();
+            if (!accepts(params[i], arg)) return false;
+        }
+        return true;
+    }
+
+    private static boolean subsumes(Class<?>[] c1, Class<?>[] c2) {
+        boolean better = false;
+        for (int i = 0; i < c1.length; i++) {
+            if (c1[i] != c2[i]) {
+                if (!c1[i].isPrimitive() && c2[i].isPrimitive() || c2[i].isAssignableFrom(c1[i])) {
+                    better = true;
+                } else {
+                    return false;
+                }
+            }
+        }
+        return better;
+    }
+
+    // Reflector.paramArgTypeMatch.
+    private static boolean accepts(Class<?> param, Class<?> arg) {
+        if (arg == null) return !param.isPrimitive();
+        if (param == arg || param.isAssignableFrom(arg)) return true;
+        if (param == int.class) {
+            return arg == Integer.class || arg == long.class || arg == Long.class
+                || arg == short.class || arg == byte.class;
+        }
+        if (param == float.class) return arg == Float.class || arg == double.class;
+        if (param == double.class) return arg == Double.class || arg == float.class;
+        if (param == long.class) {
+            return arg == Long.class || arg == int.class || arg == short.class
+                || arg == byte.class;
+        }
+        if (param == char.class) return arg == Character.class;
+        if (param == short.class) return arg == Short.class;
+        if (param == byte.class) return arg == Byte.class;
+        if (param == boolean.class) return arg == Boolean.class;
+        return false;
+    }
+
+    // Reflector.boxArgs.
+    private static Object[] coerce(Class<?>[] params, Object[] args) {
+        Object[] out = new Object[args.length];
+        for (int i = 0; i < args.length; i++) out[i] = coerceOne(params[i], args[i]);
+        return out;
+    }
+
+    private static Object coerceOne(Class<?> param, Object arg) {
+        if (!param.isPrimitive()) return param.cast(arg);
+        if (param == boolean.class) return Boolean.class.cast(arg);
+        if (param == char.class) return Character.class.cast(arg);
+        if (arg instanceof Number) {
+            Number n = (Number) arg;
+            if (param == int.class) return n.intValue();
+            if (param == float.class) return n.floatValue();
+            if (param == double.class) return n.doubleValue();
+            if (param == long.class) return n.longValue();
+            if (param == short.class) return n.shortValue();
+            if (param == byte.class) return n.byteValue();
+        }
+        throw new IllegalArgumentException("Unexpected param type, expected: " + param
+            + ", given: " + (arg == null ? "nil" : arg.getClass().getName()));
+    }
+}

@@ -16,10 +16,24 @@
 use crate::analysis::Analyzer;
 use crate::ast::Ast;
 use crate::host_classes::{find_class, has_instance_method, member_function, HostClass};
+use crate::jvm_interop::{self, JvmOp};
 
 /// Resolves a class name as written to its registered class: by fully qualified
 /// name, implicit `java.lang` short name, or the namespace's `:import`.
 pub(crate) type ClassResolver<'r> = &'r dyn Fn(&str) -> Option<&'static HostClass>;
+
+/// Maps a class name as written to its fully qualified Java name, for the JVM
+/// bridge (spike #437).
+pub(crate) type JavaNamer<'r> = &'r dyn Fn(&str) -> String;
+
+/// Class resolution for interop lowering: the registry, and the Java namer when
+/// the build lowers unregistered interop through the JVM bridge.
+pub(crate) struct Resolvers<'r> {
+    /// Registered classes (ADR-0021).
+    pub(crate) host: ClassResolver<'r>,
+    /// Present only under `CLJN_JVM_INTEROP` (see [`crate::jvm_interop`]).
+    pub(crate) java: Option<JavaNamer<'r>>,
+}
 use clojure_diagnostics::Diagnostic;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
@@ -118,12 +132,12 @@ fn class_operand(form: Option<&SForm>) -> Option<&str> {
 fn static_target<'a>(
     target: &'a SForm,
     (method, arity): (&str, usize),
-    resolve: ClassResolver<'_>,
+    resolve: &Resolvers<'_>,
 ) -> Option<&'a str> {
     let Form::Symbol(Name { ns: None, name }) = target.node.strip_meta() else {
         return None;
     };
-    let host = resolve(name).filter(|_| looks_like_class(name))?;
+    let host = (resolve.host)(name).filter(|_| looks_like_class(name))?;
     host.statics
         .contains(&(method, arity))
         .then_some(name.as_str())
@@ -136,25 +150,40 @@ fn lower_instance(
     target: &SForm,
     args: &[SForm],
     span: Span,
-    resolve: ClassResolver<'_>,
+    resolve: &Resolvers<'_>,
 ) -> Result<SForm, Diagnostic> {
     if let Some(class) = static_target(target, (method, args.len()), resolve) {
         return lower_static((class, method), args, span, resolve);
     }
-    if !has_instance_method(method, args.len()) {
+    let registered = has_instance_method(method, args.len());
+    if resolve.java.is_some() && !registered {
+        let payload = jvm_interop::member_payload(method, args, span);
+        return Ok(jvm_interop::bridge_call(
+            JvmOp::Call,
+            target.clone(),
+            payload,
+            span,
+        ));
+    }
+    if !registered {
         return Err(unsupported_member(&format!(".{method}"), args.len(), span));
     }
     let mut call_args = vec![target.clone()];
     call_args.extend(args.iter().cloned());
-    Ok(core_call(
-        member_function(method, args.len()),
-        call_args,
-        span,
-    ))
+    let native = core_call(member_function(method, args.len()), call_args, span);
+    if resolve.java.is_some() {
+        return Ok(jvm_interop::guarded_call(
+            (method, native),
+            target,
+            args,
+            span,
+        ));
+    }
+    Ok(native)
 }
 
 /// Lowers `(. target step...)`, where the method may be wrapped in a list.
-fn lower_dot(args: &[SForm], span: Span, resolve: ClassResolver<'_>) -> Result<SForm, Diagnostic> {
+fn lower_dot(args: &[SForm], span: Span, resolve: &Resolvers<'_>) -> Result<SForm, Diagnostic> {
     let malformed = || unsupported_member(".", args.len(), span);
     let (target, rest) = args.split_first().ok_or_else(malformed)?;
     let (step, extra) = rest.split_first().ok_or_else(malformed)?;
@@ -164,11 +193,7 @@ fn lower_dot(args: &[SForm], span: Span, resolve: ClassResolver<'_>) -> Result<S
 }
 
 /// Lowers `(.. target step...)` as nested `.` calls, left to right.
-fn lower_dot_dot(
-    args: &[SForm],
-    span: Span,
-    resolve: ClassResolver<'_>,
-) -> Result<SForm, Diagnostic> {
+fn lower_dot_dot(args: &[SForm], span: Span, resolve: &Resolvers<'_>) -> Result<SForm, Diagnostic> {
     let (target, steps) = args
         .split_first()
         .filter(|(_, steps)| !steps.is_empty())
@@ -193,9 +218,18 @@ fn lower_constructor(
     class: &str,
     args: &[SForm],
     span: Span,
-    resolve: ClassResolver<'_>,
+    resolve: &Resolvers<'_>,
 ) -> Result<SForm, Diagnostic> {
-    let host = resolve(class).ok_or_else(|| unsupported_class(class, span))?;
+    let Some(host) = (resolve.host)(class) else {
+        let java = resolve.java.ok_or_else(|| unsupported_class(class, span))?;
+        let name = jvm_interop::string(&java(class), span);
+        return Ok(jvm_interop::bridge_call(
+            JvmOp::New,
+            name,
+            args.to_vec(),
+            span,
+        ));
+    };
     if !host.constructors.contains(&args.len()) {
         return Err(unsupported_member(&format!("{class}."), args.len(), span));
     }
@@ -214,9 +248,14 @@ fn lower_static(
     (class, member): (&str, &str),
     args: &[SForm],
     span: Span,
-    resolve: ClassResolver<'_>,
+    resolve: &Resolvers<'_>,
 ) -> Result<SForm, Diagnostic> {
-    let host: &HostClass = resolve(class).ok_or_else(|| unsupported_class(class, span))?;
+    let Some(host) = (resolve.host)(class) else {
+        let java = resolve.java.ok_or_else(|| unsupported_class(class, span))?;
+        let name = jvm_interop::string(&java(class), span);
+        let payload = jvm_interop::member_payload(member, args, span);
+        return Ok(jvm_interop::bridge_call(JvmOp::Static, name, payload, span));
+    };
     if !host.statics.contains(&(member, args.len())) {
         return Err(unsupported_member(
             &format!("{class}/{member}"),
@@ -240,7 +279,7 @@ fn lower(
     operator: Operator<'_>,
     args: &[SForm],
     span: Span,
-    resolve: ClassResolver<'_>,
+    resolve: &Resolvers<'_>,
 ) -> Result<SForm, Diagnostic> {
     match operator {
         Operator::Instance(method) => match args.split_first() {
@@ -260,6 +299,12 @@ fn lower(
 }
 
 impl Analyzer<'_> {
+    /// The fully qualified Java name of class `name` in the current namespace,
+    /// for the JVM bridge (spike #437): `:import`ed, qualified or `java.lang`.
+    pub(crate) fn java_class_name(&self, name: &str) -> String {
+        jvm_interop::java_name(&self.imported_name(name))
+    }
+
     /// The registered class `name` denotes in the current namespace: by fully
     /// qualified name, implicit `java.lang` short name, or `:import` (#326).
     pub(crate) fn host_class(&self, name: &str) -> Option<&'static HostClass> {
@@ -285,7 +330,12 @@ impl Analyzer<'_> {
         if !looks_like_class(class) {
             return None;
         }
-        let host = self.host_class(class)?;
+        let Some(host) = self.host_class(class) else {
+            let name = jvm_interop::string(&self.java_class_name(class), span);
+            let payload = vec![jvm_interop::string(field, span)];
+            let read = jvm_interop::bridge_call(JvmOp::Field, name, payload, span);
+            return jvm_interop::enabled().then(|| self.analyze(&read, false));
+        };
         if !host.fields.contains(&field) {
             return None;
         }
@@ -318,7 +368,13 @@ impl Analyzer<'_> {
                 return Some(read);
             }
         }
-        let lowered = lower(operator, args, span, &|class| self.host_class(class));
+        let host = |class: &str| self.host_class(class);
+        let java = |class: &str| self.java_class_name(class);
+        let resolve = Resolvers {
+            host: &host,
+            java: jvm_interop::enabled().then_some(&java as JavaNamer<'_>),
+        };
+        let lowered = lower(operator, args, span, &resolve);
         Some(lowered.and_then(|call| self.analyze(&call, false)))
     }
 }

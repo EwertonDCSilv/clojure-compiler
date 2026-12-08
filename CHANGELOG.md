@@ -252,6 +252,15 @@ tags.
 
 ### Added
 
+- Spike for ADR-0024 (#437), not a product contract: with `CLJN_JVM_INTEROP` set at
+  build time, constructors, methods, static fields, `instance?` and `catch` of
+  classes outside the host-class registry lower to one `__cljn-jvm` primitive. The
+  runtime then loads `libjvm` on the first such call, selects overloads with the
+  `clojure.lang.Reflector` rules in a JDK-only class, and holds Java objects as
+  handles that the collector releases. Without the variable, builds and runtime
+  behave exactly as before. The bridged E2E needs a JDK and runs only with
+  `--ignored`.
+
 - Protobuf example Make targets for optimized build, systemd start/stop, wrk load,
   memory monitoring and payload checks (#425). Commands share port 18091 by default;
   the example reads PORT at runtime while retaining its default port 18081.

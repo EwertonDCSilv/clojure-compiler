@@ -46,7 +46,7 @@ enum { T_STR = 1, T_CONS = 2, T_FN = 3, T_KW = 4, T_VEC = 5, T_MAP = 6, T_SET = 
        T_VNODE = 9, T_HMAP = 10, T_MNODE = 11, T_MCOLL = 12, T_HSET = 13,
        T_TNODE = 14, T_SMAP = 15, T_SSET = 16, T_TVEC = 17, T_TBOX = 18, T_EDIT = 19,
        T_WRITER = 20, T_READER = 21, T_BYTES = 22, T_FLOAT = 23, T_HTTP_SERVER = 24,
-       T_SYM = 25, T_REF = 26, T_SBUILDER = 27, T_HOST = 28 };
+       T_SYM = 25, T_REF = 26, T_SBUILDER = 27, T_HOST = 28, T_JAVA = 29 };
 
 typedef struct Obj {
     uint8_t type;
@@ -97,6 +97,20 @@ typedef struct { Obj h; char *buf; size_t len; size_t cap; int64_t units; int64_
  * per class. GC: `cls` and every slot are edges. */
 #define HOST_SLOTS 4
 typedef struct { Obj h; Value cls; Value slots[HOST_SLOTS]; } HostObject; /* T_HOST */
+/* JVM object handle (ADR-0024 spike, #437): owns one opaque JNI global
+ * reference. GC leaf; the sweep releases the reference through
+ * jvm_hooks.release. Only a program linked with the bridge fragment
+ * (jvm_bridge.c) installs the hooks and ever creates a handle. */
+typedef struct { Obj h; void *ref; } JavaHandle; /* T_JAVA */
+/* Bridge entry points installed by jvm_bridge.c before main; all NULL in a
+ * program without interop, which then never loads libjvm. `write` renders a
+ * handle into a print buffer (an `SB *`) in print mode `mode`. */
+typedef struct {
+    Value (*op)(Value opcode, Value subject, Value payload);
+    void (*release)(void *ref);
+    void (*write)(void *sb, void *ref, int mode);
+} JvmBridgeHooks;
+static JvmBridgeHooks jvm_hooks;
 /* clojure.lang.PersistentQueue (#363) is a host object whose slot 0 is the
  * persistent vector of its items, front first; the collection primitives below
  * 98_host_objects.c consult these helpers. */

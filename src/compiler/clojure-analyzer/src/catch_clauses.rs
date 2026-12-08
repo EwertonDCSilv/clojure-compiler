@@ -21,7 +21,8 @@
 //! their JVM counterparts, exceptions of other classes, would.
 
 use crate::host_classes::subclasses_of;
-use crate::interop::{unsupported_class, ClassResolver};
+use crate::interop::{unsupported_class, ClassResolver, JavaNamer};
+use crate::jvm_interop::{self, JvmOp};
 use crate::primitives::unsupported as malformed;
 use clojure_diagnostics::Diagnostic;
 use clojure_span::{Span, Spanned};
@@ -71,6 +72,9 @@ pub(crate) enum CatchMatch {
         /// Whether values thrown directly (no host class) are selected too.
         plain_values: bool,
     },
+    /// Java handles that are instances of this unregistered class, through the
+    /// JVM bridge (spike #437).
+    Java(String),
 }
 
 /// The operator name of `form` when it is a list headed by an unqualified symbol.
@@ -176,13 +180,30 @@ pub(crate) fn catch_match(class: &str, resolve: ClassResolver<'_>) -> Option<Cat
 /// thrown value in [`CAUGHT`]: each clause binds the value and runs its body
 /// when its class matches, otherwise the next clause is tried; after the last,
 /// the value is rethrown.
-fn dispatch(catches: &[CatchClause], matches: Vec<CatchMatch>, span: Span) -> SForm {
+///
+/// `bridged` holds, per clause, the Java name of its class when the build uses
+/// the JVM bridge: a Java exception handle of that class then matches too.
+fn dispatch(
+    catches: &[CatchClause],
+    matches: Vec<CatchMatch>,
+    bridged: Vec<Option<String>>,
+    span: Span,
+) -> SForm {
     let form = |f: Form| Spanned::new(f, span);
     let symbol = |n: &str| form(Form::sym(n));
     let core = |n: &str| form(Form::Symbol(Name::qualified("clojure.core", n)));
     let list = |items: Vec<SForm>| form(Form::List(items));
     let mut chain = list(vec![symbol("throw"), symbol(CAUGHT)]);
-    for (clause, selected) in catches.iter().zip(matches).rev() {
+    let handle_of = |class: &str| {
+        let payload = vec![symbol(CAUGHT)];
+        jvm_interop::bridge_call(
+            JvmOp::HandleInstanceP,
+            jvm_interop::string(class, span),
+            payload,
+            span,
+        )
+    };
+    for ((clause, selected), java) in catches.iter().zip(matches).zip(bridged).rev() {
         let mut bound = vec![
             symbol("let*"),
             form(Form::Vector(vec![symbol(&clause.binding), symbol(CAUGHT)])),
@@ -197,6 +218,10 @@ fn dispatch(catches: &[CatchClause], matches: Vec<CatchMatch>, span: Span) -> SF
                 classes,
                 plain_values,
             } => (classes, plain_values),
+            CatchMatch::Java(class) => {
+                chain = list(vec![symbol("if"), handle_of(&class), list(bound), chain]);
+                continue;
+            }
         };
         let mut names: Vec<SForm> = classes.iter().map(|c| symbol(c)).collect();
         if plain_values {
@@ -208,6 +233,15 @@ fn dispatch(catches: &[CatchClause], matches: Vec<CatchMatch>, span: Span) -> SF
             list(vec![symbol("quote"), names]),
             list(vec![core("__cljn-host-object-class"), symbol(CAUGHT)]),
         ]);
+        let test = match java {
+            Some(class) => list(vec![
+                symbol("if"),
+                test,
+                form(Form::Bool(true)),
+                handle_of(&class),
+            ]),
+            None => test,
+        };
         chain = list(vec![symbol("if"), test, list(bound), chain]);
     }
     chain
@@ -219,22 +253,36 @@ fn dispatch(catches: &[CatchClause], matches: Vec<CatchMatch>, span: Span) -> SF
 ///
 /// # Errors
 ///
-/// E0140 at the class symbol of the first clause whose class is unknown.
+/// E0140 at the class symbol of the first clause whose class is unknown and,
+/// without `java` (the JVM bridge namer, spike #437), unregistered.
 pub(crate) fn catch_handler(
     catches: &[CatchClause],
     span: Span,
     resolve: ClassResolver<'_>,
+    java: Option<JavaNamer<'_>>,
 ) -> Result<Option<(String, Vec<SForm>)>, Diagnostic> {
     let matches = catches
         .iter()
         .map(|c| {
-            catch_match(&c.class, resolve).ok_or_else(|| unsupported_class(&c.class, c.class_span))
+            catch_match(&c.class, resolve)
+                .or_else(|| java.map(|name| CatchMatch::Java(name(&c.class))))
+                .ok_or_else(|| unsupported_class(&c.class, c.class_span))
         })
         .collect::<Result<Vec<_>, _>>()?;
+    let bridged = catches
+        .iter()
+        .map(|c| {
+            java.filter(|_| c.class != NATIVE_IO_ERROR)
+                .map(|name| name(&c.class))
+        })
+        .collect();
     Ok(match (catches, matches.as_slice()) {
         ([], _) => None,
         ([only], [CatchMatch::All]) => Some((only.binding.clone(), only.body.clone())),
-        _ => Some((CAUGHT.to_string(), vec![dispatch(catches, matches, span)])),
+        _ => Some((
+            CAUGHT.to_string(),
+            vec![dispatch(catches, matches, bridged, span)],
+        )),
     })
 }
 

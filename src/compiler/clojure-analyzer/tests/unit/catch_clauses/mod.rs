@@ -20,7 +20,7 @@ fn split(source: &str) -> Result<TryParts, String> {
 fn handler(source: &str) -> Option<String> {
     let parts = split(source).expect("valid try");
     let span = read(source)[0].span;
-    let handler = catch_handler(&parts.catches, span, &find_class).expect("known classes");
+    let handler = catch_handler(&parts.catches, span, &find_class, None).expect("known classes");
     handler.map(|(param, body)| {
         let body: Vec<String> = body.iter().map(|f| f.node.to_string()).collect();
         format!("{param} => {}", body.join(" "))
@@ -32,7 +32,7 @@ fn handler(source: &str) -> Option<String> {
 fn handler_error(source: &str) -> String {
     let parts = split(source).expect("valid try");
     let span = read(source)[0].span;
-    let error = catch_handler(&parts.catches, span, &find_class).expect_err("unknown class");
+    let error = catch_handler(&parts.catches, span, &find_class, None).expect_err("unknown class");
     let at = error.span.expect("class span");
     format!(
         "{} {} @ {}..{}",

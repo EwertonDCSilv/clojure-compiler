@@ -183,6 +183,7 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "map?" => Prim::MapP,
         "bytes?" => Prim::BytesP,
         "str-split" => Prim::StrSplit,
+        "__cljn-jvm" => Prim::Jvm,
         "parse-http-request" => Prim::ParseHttpRequest,
         "serialize-http-response" => Prim::SerializeHttpResponse,
         "http-server-open" => Prim::HttpServerOpen,
@@ -315,7 +316,7 @@ pub(crate) fn prim_value_arity(prim: Prim) -> Option<usize> {
         | Prim::StrSplit
         | Prim::HttpServerRespond
         | Prim::Conj => 2,
-        Prim::Assoc | Prim::AssocBang => 3,
+        Prim::Assoc | Prim::AssocBang | Prim::Jvm => 3,
         Prim::StringOp(op) => op.arity(),
         Prim::Query(op) => op.arity(),
         Prim::Ref(op) => op.arity(),
@@ -429,6 +430,7 @@ pub(crate) fn check_prim_arity(prim: Prim, n: usize, span: Span) -> Result<(), D
         | Prim::HttpServerStop => n == 1,
         Prim::HttpServerRespond => n == 2,
         Prim::Bget | Prim::SpitBytes | Prim::StrSplit => n == 2,
+        Prim::Jvm => n == 3,
         Prim::WriterOpen | Prim::ReaderOpen | Prim::Close => n == 1,
         Prim::Flush => n == 0,
         Prim::Mkdir

@@ -222,6 +222,7 @@ static void gc_sweep(void) {
             }
             if (o->type == T_BYTES) free(((Bytes *)o)->data);
             if (o->type == T_SBUILDER) free(((StrBuilder *)o)->buf);
+            if (o->type == T_JAVA && jvm_hooks.release) jvm_hooks.release(((JavaHandle *)o)->ref);
             if (o->type == T_HTTP_SERVER) {
                 HttpServer *hs = (HttpServer *)o;
                 if (hs->conn_fd >= 0) close(hs->conn_fd);   /* descriptor vazado */

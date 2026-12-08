@@ -10,6 +10,7 @@ use clojure_interp::Interp;
 use clojure_span::SourceMap;
 use std::process::ExitCode;
 
+mod jvm_link;
 mod macroexpand;
 mod project;
 mod resources;
@@ -403,7 +404,14 @@ fn cmd_build(args: &[String]) -> ExitCode {
         eprintln!("erro ao escrever objeto: {e}");
         return ExitCode::FAILURE;
     }
-    if let Err(e) = std::fs::write(&rt_path, clojure_codegen::RUNTIME_C) {
+    let runtime = match jvm_link::runtime(&tmp, &out_name) {
+        Ok(runtime) => runtime,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    if let Err(e) = std::fs::write(&rt_path, &runtime.source) {
         eprintln!("erro ao escrever runtime: {e}");
         return ExitCode::FAILURE;
     }
@@ -414,6 +422,7 @@ fn cmd_build(args: &[String]) -> ExitCode {
         .arg(&rt_path)
         .arg("-o")
         .arg(&out_name)
+        .args(&runtime.cc_args)
         .status();
     let _ = std::fs::remove_file(&obj_path);
     let _ = std::fs::remove_file(&rt_path);

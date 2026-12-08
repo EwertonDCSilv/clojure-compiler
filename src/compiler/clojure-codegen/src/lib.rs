@@ -29,6 +29,7 @@ mod constants;
 mod diagnostics;
 mod gc_frame;
 mod ir_adapter;
+mod jvm_bridge;
 mod options;
 mod runtime_abi;
 mod runtime_calls;
@@ -37,6 +38,7 @@ mod strings;
 mod symbols;
 mod value;
 
+pub use jvm_bridge::{JVM_BRIDGE_C, JVM_BRIDGE_JAVA};
 pub use options::{CodegenOptions, IrExperiment, IrOptimizationMode, OptimizationLevel};
 pub use stats::OptimizationStats;
 
