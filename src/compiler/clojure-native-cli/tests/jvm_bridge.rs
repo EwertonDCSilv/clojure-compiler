@@ -1,0 +1,146 @@
+//! Generic JVM bridge, `build --jvm-interop` (ADR-0024 amendment, #459).
+//!
+//! Native verification must not require Java. The tests that need a JDK
+//! (`javac` and `libjvm`) are `#[ignore]`d and run through
+//! `make test-jvm-bridge`. The tests without a JDK run in the default suite.
+//! Expected outputs were produced by Clojure 1.12.5 on the JVM.
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+/// `SimpleDateFormat`, `Date`, `TimeZone` and `Locale/US` through the five
+/// generic operations, an overload (`format`), a caught `ParseException`, a
+/// guarded registered member (`getMessage`) and 2000 short-lived handles for
+/// the collector to release.
+const DATES: &str = r#"(ns app.dates
+  (:import (java.text SimpleDateFormat ParseException)
+           (java.util Date TimeZone Locale)))
+
+(defn formatter []
+  (let [f (SimpleDateFormat. "EEE, dd MMM yyyy HH:mm:ss zzz" Locale/US)]
+    (.setTimeZone f (TimeZone/getTimeZone "GMT"))
+    f))
+
+(let [f (formatter)
+      d (Date. 0)]
+  (println (.format f d))
+  (println (.getTime (.parse f "Sun, 06 Nov 1994 08:49:37 GMT")))
+  (println (instance? Date d) (instance? Date "x") (instance? java.lang.CharSequence "x"))
+  (println (try (.parse f "not a date")
+                (catch ParseException e (str "ParseException: " (.getMessage e)))))
+  (println (try (Integer/parseInt "x")
+                (catch NumberFormatException e (.getMessage e))))
+  (println (count (map (fn [i] (.getTime (Date. (long i)))) (range 2000)))))
+"#;
+
+/// The JVM output of [`DATES`] (Clojure 1.12.5, OpenJDK 21).
+const DATES_EXPECTED: &str = "Thu, 01 Jan 1970 00:00:00 GMT\n784111777000\ntrue false true\n\
+ParseException: Unparseable date: \"not a date\"\nFor input string: \"x\"\n2000\n";
+
+/// A fresh scratch directory named after `name`.
+fn scratch(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("cljn-jvm-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+/// Builds `source` in `dir` into `dir/app` with the extra build `flags`.
+fn build(dir: &Path, source: &str, flags: &[&str]) -> Output {
+    std::fs::write(dir.join("main.clj"), source).unwrap();
+    Command::new(env!("CARGO_BIN_EXE_clojure-native"))
+        .arg("build")
+        .arg(dir.join("main.clj"))
+        .arg("-o")
+        .arg(dir.join("app"))
+        .args(flags)
+        .output()
+        .unwrap()
+}
+
+/// Asserts that `output` succeeded and returns its stdout.
+fn stdout(output: &Output) -> String {
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8(output.stdout.clone()).unwrap()
+}
+
+#[test]
+fn default_build_keeps_unregistered_classes_as_e0140() {
+    let dir = scratch("default");
+    let output = build(&dir, DATES, &[]);
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("E0140"), "{stderr}");
+}
+
+#[test]
+fn classpath_without_jvm_interop_is_rejected() {
+    let dir = scratch("classpath-alone");
+    let output = build(&dir, DATES, &["--jvm-classpath", "x.jar"]);
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("--jvm-classpath requer --jvm-interop"),
+        "{stderr}"
+    );
+}
+
+#[test]
+#[ignore = "needs a JDK (javac and libjvm); run with make test-jvm-bridge"]
+fn bridged_program_matches_the_jvm_under_gc_stress() {
+    let dir = scratch("dates");
+    stdout(&build(&dir, DATES, &["--jvm-interop"]));
+    for stress in ["0", "1"] {
+        let run = Command::new(dir.join("app"))
+            .env("CLJN_GC_STRESS", stress)
+            .output()
+            .unwrap();
+        assert_eq!(stdout(&run), DATES_EXPECTED);
+    }
+}
+
+#[test]
+#[ignore = "needs a JDK (javac and libjvm); run with make test-jvm-bridge"]
+fn recorded_classpath_loads_third_party_classes() {
+    let dir = scratch("classpath");
+    let classes = dir.join("classes");
+    std::fs::create_dir_all(classes.join("acme")).unwrap();
+    let java = classes.join("acme/Greeter.java");
+    std::fs::write(
+        &java,
+        "package acme; public class Greeter {\n\
+         public static String greet(String name) { return \"oi, \" + name; } }\n",
+    )
+    .unwrap();
+    let javac = Command::new("javac").arg(&java).status().unwrap();
+    assert!(javac.success());
+    let source = "(ns app (:import (acme Greeter)))\n(println (Greeter/greet \"mundo\"))\n";
+    let classpath = classes.to_str().unwrap();
+    stdout(&build(
+        &dir,
+        source,
+        &["--jvm-interop", "--jvm-classpath", classpath],
+    ));
+    let run = Command::new(dir.join("app")).output().unwrap();
+    assert_eq!(stdout(&run), "oi, mundo\n");
+}
+
+#[test]
+#[ignore = "needs a JDK (javac); run with make test-jvm-bridge"]
+fn missing_jvm_is_a_catchable_error() {
+    let dir = scratch("no-jvm");
+    let source = "(ns app (:import (java.util Date)))\n\
+                  (println (try (Date. 0) (catch Exception e (:kind (ex-data e)))))\n\
+                  (println :still-running)\n";
+    stdout(&build(&dir, source, &["--jvm-interop"]));
+    let run = Command::new(dir.join("app"))
+        .env_remove("JAVA_HOME")
+        .env_remove("CLJN_JVM_LIB")
+        .output()
+        .unwrap();
+    assert_eq!(stdout(&run), ":jvm-unavailable\n:still-running\n");
+}

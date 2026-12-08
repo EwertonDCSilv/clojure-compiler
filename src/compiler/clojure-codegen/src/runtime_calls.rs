@@ -50,6 +50,7 @@ impl FnGen<'_> {
             Prim::PrintMethod(PrintOp::SetHook) => self.una(self.rt.print_set_hook, args),
             Prim::PrintMethod(PrintOp::Native) => self.bin(self.rt.print_native, args),
             Prim::StrSplit => self.bin(self.rt.str_split, args),
+            Prim::Jvm => self.tern(self.rt.jvm, args),
             Prim::ParseHttpRequest => self.una(self.rt.parse_http_request, args),
             Prim::SerializeHttpResponse => self.una(self.rt.serialize_http_response, args),
             Prim::HttpServerOpen => self.una(self.rt.http_server_open, args),

@@ -439,6 +439,10 @@ static void write_native(SB *b, Value v, int mode) {
         case T_FN: sb_str(b, "#<fn>"); return;
         case T_SBUILDER: write_string_builder(b, (StrBuilder *)v, mode); return;
         case T_HOST: write_host_object(b, (HostObject *)v, mode); return;
+        case T_JAVA:
+            if (jvm_hooks.write) { jvm_hooks.write(b, ((JavaHandle *)v)->ref, mode); return; }
+            sb_str(b, "#object[java]");
+            return;
         case T_RECORD: {
             Record *r = (Record *)v;
             sb_putc(b, '#');

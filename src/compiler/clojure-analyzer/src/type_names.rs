@@ -268,7 +268,7 @@ fn test_form(test: InstanceTest, x: &SForm, span: Span) -> SForm {
 impl Analyzer<'_> {
     /// The class name `name` stands for in the current namespace through its
     /// `:import`, or `name` itself.
-    fn imported_name(&self, name: &str) -> String {
+    pub(crate) fn imported_name(&self, name: &str) -> String {
         self.refers
             .get(&self.cur_ns)
             .and_then(|refers| refers.imports.get(name))
@@ -318,6 +318,16 @@ impl Analyzer<'_> {
             let qualified = qualified_class(&full);
             if HIERARCHY_CLASSES.contains(&qualified.as_str()) {
                 return None;
+            }
+            if self.jvm_interop {
+                let java = crate::jvm_interop::string(&self.java_class_name(name), span);
+                let call = crate::jvm_interop::bridge_call(
+                    crate::jvm_interop::JvmOp::InstanceP,
+                    java,
+                    vec![x.clone()],
+                    span,
+                );
+                return Some(self.analyze(&call, false));
             }
             return Some(Err(unsupported_class(name, class.span)));
         };

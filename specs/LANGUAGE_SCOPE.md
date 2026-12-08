@@ -68,7 +68,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | `loop*`/`recur` | ✅ | | | recur em tail-position de fn/loop |
 | `throw` | ✅ | | | lança valor de exceção nativo |
 | `try`/`catch`/`finally` | ✅ | | | vários `catch` pela hierarquia Throwable registrada (ADR-0021, #325) |
-| `new` / `.` / `..` interop | ✅ | | | só membros do registro da ADR-0021 (`String`, #323; `StringBuilder`, #324); demais: E0140/E0141. `(.method ^ns.Protocol x args)` with a hint naming a program protocol that declares the method calls that protocol method (#393); `(.field r)` reads a field declared by a program record unless a registered host method has that name (#391) |
+| `new` / `.` / `..` interop | ✅ | | | só membros do registro da ADR-0021 (`String`, #323; `StringBuilder`, #324); demais: E0140/E0141, or the generic JVM bridge under `build --jvm-interop` (ADR-0024, #459). `(.method ^ns.Protocol x args)` with a hint naming a program protocol that declares the method calls that protocol method (#393); `(.field r)` reads a field declared by a program record unless a registered host method has that name (#391) |
 | `monitor-enter`/`monitor-exit` | | | ✅ | sem modelo de lock de objeto no MVP |
 | `case*` | ✅ | | | `case` como forma otimizada (const dispatch) |
 | `deftype*`/`reify*` | | ✅ | | base p/ protocols/records |
@@ -215,7 +215,7 @@ MVP:
 
 ## Resumo do que **não** está no MVP (para evitar ambiguidade)
 
-Interop Java fora do registro da ADR-0021, `proxy`, `gen-class`, regex fora do dialeto da ADR-0022, ratios/bignum,
+Interop Java fora do registro da ADR-0021 sem `build --jvm-interop` (#459), `proxy`, `gen-class`, regex fora do dialeto da ADR-0022, ratios/bignum,
 reader conditionals multi-plataforma, tagged literals, multimethods,
 transients, chunked seqs, STM/agents/core.async, `future`/`promise`,
 `eval`/REPL/hot-reload, `monitor-*`/`locking`.

@@ -10,6 +10,7 @@ use clojure_interp::Interp;
 use clojure_span::SourceMap;
 use std::process::ExitCode;
 
+mod jvm_link;
 mod macroexpand;
 mod project;
 mod resources;
@@ -47,6 +48,7 @@ fn print_usage() {
          \x20 clojure-native run   <arquivo.clj> [--main]  Executa via interpretador (script)\n\
          \x20 clojure-native build <arquivo.clj> [-o out] [--opt-level nível] [--ir-opt modo] [--ir-experiment nome] [--ir-stats arquivo]\n\
          \x20                                              [--source-path dir]... [--resource-path dir]...\n\
+         \x20                                              [--jvm-interop [--jvm-classpath cp]]\n\
          \x20                                              Compila para binário nativo\n\
          \n\
          NÍVEIS DE OTIMIZAÇÃO DO BUILD:\n\
@@ -189,6 +191,13 @@ fn core_forms(
 }
 
 fn cmd_build(args: &[String]) -> ExitCode {
+    let (args, jvm) = match jvm_link::take_options(args) {
+        Ok(split) => split,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
+    };
     // The first positional argument is the source file; flags configure the
     // output path and Cranelift optimization level.
     let mut path = None;
@@ -351,7 +360,10 @@ fn cmd_build(args: &[String]) -> ExitCode {
         }
     };
     // Stage 2: resolve and validate the combined program.
-    let program = match clojure_analyzer::analyze(&forms) {
+    let options = clojure_analyzer::AnalyzeOptions {
+        jvm_interop: jvm.enabled,
+    };
+    let program = match clojure_analyzer::analyze_with(&forms, &options) {
         Ok(p) => p,
         Err(d) => {
             eprintln!("{}", d.render(&sm));
@@ -403,7 +415,14 @@ fn cmd_build(args: &[String]) -> ExitCode {
         eprintln!("erro ao escrever objeto: {e}");
         return ExitCode::FAILURE;
     }
-    if let Err(e) = std::fs::write(&rt_path, clojure_codegen::RUNTIME_C) {
+    let runtime = match jvm_link::runtime(&jvm, &tmp.join(format!("{out_name}.cljn_jvm"))) {
+        Ok(runtime) => runtime,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    if let Err(e) = std::fs::write(&rt_path, &runtime.source) {
         eprintln!("erro ao escrever runtime: {e}");
         return ExitCode::FAILURE;
     }
@@ -414,6 +433,7 @@ fn cmd_build(args: &[String]) -> ExitCode {
         .arg(&rt_path)
         .arg("-o")
         .arg(&out_name)
+        .args(&runtime.cc_args)
         .status();
     let _ = std::fs::remove_file(&obj_path);
     let _ = std::fs::remove_file(&rt_path);

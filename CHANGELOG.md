@@ -252,6 +252,21 @@ tags.
 
 ### Added
 
+- `build --jvm-interop` enables the generic JVM bridge (ADR-0024, #459; promoted from
+  spike #437).
+  - Constructors, methods, static methods, static fields, `instance?` and `catch` of
+    any Java class outside the host-class registry call an on-demand JVM. The
+    binary loads `libjvm` from `JAVA_HOME` only on its first Java call.
+  - Overloads follow the `clojure.lang.Reflector` rules in a JDK-only class.
+  - Scalars and strings are copied, and other Java objects are handles that the
+    collector releases.
+  - Java exceptions arrive as handles of the throwable, so `catch` matches by JVM
+    hierarchy.
+  - `--jvm-classpath` records the classpath for third-party classes.
+  - A missing JVM is the catchable `:jvm-unavailable`.
+  - Builds without the flag are unchanged.
+  - `make test-jvm-bridge` runs the JDK-dependent tests.
+
 - Protobuf example Make targets for optimized build, systemd start/stop, wrk load,
   memory monitoring and payload checks (#425). Commands share port 18091 by default;
   the example reads PORT at runtime while retaining its default port 18081.

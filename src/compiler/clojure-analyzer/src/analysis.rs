@@ -59,6 +59,8 @@ pub(crate) struct Analyzer<'a> {
     pub(crate) frames: Vec<Frame>,
     pub(crate) functions: Vec<Function>,
     pub(crate) lam: u32,
+    /// Whether unregistered interop lowers to the JVM bridge (`--jvm-interop`).
+    pub(crate) jvm_interop: bool,
 }
 
 /// Returns whether any declared arity accepts `n` arguments.
@@ -684,7 +686,16 @@ impl<'a> Analyzer<'a> {
     /// and rethrows when none matches (see [`catch_handler`]).
     pub(crate) fn analyze_try(&mut self, args: &[SForm], span: Span) -> Result<Ast, Diagnostic> {
         let parts = split_try(args, span)?;
-        let handler = catch_handler(&parts.catches, span, &|class| self.host_class(class))?;
+        let java = |class: &str| self.java_class_name(class);
+        let bridge = self
+            .jvm_interop
+            .then_some(&java as crate::interop::JavaNamer<'_>);
+        let handler = catch_handler(
+            &parts.catches,
+            span,
+            &|class| self.host_class(class),
+            bridge,
+        )?;
         let body_fn = self.make_lambda(vec![], parts.body, span)?;
         let catch_fn = match handler {
             Some((bind, forms)) => self.make_lambda(vec![bind], forms, span)?,

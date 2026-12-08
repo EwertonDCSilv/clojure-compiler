@@ -35,6 +35,7 @@ mod fn_conditions;
 mod go_blocks;
 mod host_classes;
 mod interop;
+mod jvm_interop;
 mod loops;
 mod named_fn;
 mod optimizations;
@@ -58,7 +59,7 @@ pub use ast::{
     Ast, BuilderOp, Callee, Dispatch, FnMethod, Function, HostObjectOp, MethodOptimization, Prim,
     PrintOp, Program, QueryOp, RefOp, RegexOp, StringOp,
 };
-pub use top_level::analyze;
+pub use top_level::{analyze, analyze_with, AnalyzeOptions};
 
 #[cfg(test)]
 pub(crate) use clojure_diagnostics::Diagnostics;

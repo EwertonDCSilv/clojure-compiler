@@ -65,7 +65,9 @@ Por que essas propriedades:
   `[FUTURO]`.
 - **Finalização:** evitada por padrão (não-determinística). Recursos externos (FFI,
   arquivos) usam fechamento explícito / `with-open`-like, **não** finalizers. Finalizers
-  fracos ⇒ `[FUTURO]` se necessário.
+  fracos ⇒ `[FUTURO]` se necessário. Exception (ADR-0020's bounded finalization,
+  #459): the sweep releases the JNI global reference of an unreachable Java handle
+  (`T_JAVA`); it runs no Java code and needs no ordering.
 - **Weak references:** `[FUTURO]` (necessárias para caches de dispatch/intern que não
   devem reter). No MVP, caches são limpáveis ou de tamanho limitado.
 - **Thread safety:** N/A no MVP (single-thread). Modelo multi-thread (safepoints, handshake

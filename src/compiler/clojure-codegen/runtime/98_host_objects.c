@@ -166,3 +166,38 @@ static Value host_queue_conj(Value q, Value x) {
     gc_sp -= 2;
     return (Value)o;
 }
+
+/* ---- Generic JVM bridge seam (ADR-0024 amendment, #459) ---- */
+
+/* Opcodes of `__cljn-jvm` that the analyzer emits (clojure-analyzer
+ * jvm_interop.rs). ABI: keep in sync with JvmOp. */
+enum { JVM_OP_HANDLE_P = 5, JVM_OP_HANDLE_INSTANCE_P = 6 };
+
+/*
+ * `(__cljn-jvm opcode subject payload)`: one generic JVM-bridge operation.
+ *
+ * Opcode 5 (is `subject` a Java handle?) and opcode 6 on a non-handle answer
+ * natively, so `catch` and guarded member calls never start the JVM for
+ * native values. Every other operation goes to the bridge fragment; without it
+ * the call throws `{:kind :jvm-interop-disabled}`.
+ *
+ * GC: `subject` and `payload` are rooted by the generated caller. Allocation and
+ * rooting of results belong to the bridge. ABI: runtime_abi.rs `jvm` (ternary).
+ */
+Value cljn_jvm(Value opcode, Value subject, Value payload) {
+    if (FIX(opcode) == JVM_OP_HANDLE_P) {
+        return obj_type(subject) == T_JAVA ? TRUEV : FALSEV;
+    }
+    if (FIX(opcode) == JVM_OP_HANDLE_INSTANCE_P
+        && obj_type(cljn_nth(payload, MK_FIX(0))) != T_JAVA) {
+        return FALSEV;
+    }
+    if (!jvm_hooks.op) {
+        Value m = cljn_map_alloc(2);
+        cljn_map_set(m, 0, cljn_kw("kind", 4), cljn_kw("jvm-interop-disabled", 20));
+        const char *msg = "interop JVM não habilitado neste build";
+        cljn_map_set(m, 1, cljn_kw("message", 7), cljn_str_from(msg, (long)strlen(msg)));
+        return cljn_throw(m);
+    }
+    return jvm_hooks.op(opcode, subject, payload);
+}

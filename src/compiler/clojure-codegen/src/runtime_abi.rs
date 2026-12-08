@@ -98,6 +98,8 @@ pub(crate) struct Runtime {
     pub(crate) host_object_class: FuncId, // (x)->symbol|nil (cljn_host_object_class)
     pub(crate) host_object_slot: FuncId, // (object,index)->value (cljn_host_object_slot)
     pub(crate) host_object_set: FuncId, // (object,index,value)->value (cljn_host_object_set)
+    // ABI: generic JVM bridge entry, runtime/98_host_objects.c `cljn_jvm` (#459).
+    pub(crate) jvm: FuncId, // (opcode,subject,payload)->value (cljn_jvm)
     // ABI: regex engine matches runtime/99_regex_program.c and 99_regex_match.c (#371).
     pub(crate) regex_compile: FuncId, // (source)->bytes|message (cljn_regex_compile)
     pub(crate) regex_find: FuncId,    // (program,string,start)->nil|vector (cljn_regex_find)
@@ -414,6 +416,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         host_object_class: una(m, "cljn_host_object_class"),
         host_object_slot: bin(m, "cljn_host_object_slot"),
         host_object_set: ternary(m, "cljn_host_object_set"),
+        jvm: ternary(m, "cljn_jvm"),
         regex_compile: una(m, "cljn_regex_compile"),
         regex_find: ternary(m, "cljn_regex_find"),
         regex_matches: bin(m, "cljn_regex_matches"),

@@ -15,7 +15,11 @@ fn lowered(source: &str) -> Result<String, String> {
         panic!("no operator");
     };
     let operator = classify(op.ns.as_deref(), &op.name).expect("interop");
-    lower(operator, &items[1..], forms[0].span, &find_class)
+    let resolve = Resolvers {
+        host: &find_class,
+        java: None,
+    };
+    lower(operator, &items[1..], forms[0].span, &resolve)
         .map(|form| form.node.to_string())
         .map_err(|d| format!("{} {}", d.code, d.message))
 }
@@ -197,5 +201,41 @@ fn a_class_target_with_that_static_is_a_static_call() {
         lowered("(.currentThread thread)"),
         Err("E0141 membro do host não suportado: .currentThread com 0 argumento(s)".into()),
         "a lowercase target is a value"
+    );
+}
+
+#[test]
+fn bridge_lowers_unregistered_classes_and_guards_registered_members() {
+    let forms = read("(java.text.SimpleDateFormat. \"yyyy\") (.format f d) (.toLowerCase s)");
+    let java = |name: &str| name.to_string();
+    let resolve = Resolvers {
+        host: &find_class,
+        java: Some(&java),
+    };
+    let lowered: Vec<String> = forms
+        .iter()
+        .map(|form| {
+            let Form::List(items) = form.node.strip_meta() else {
+                panic!("not a call");
+            };
+            let Form::Symbol(op) = items[0].node.strip_meta() else {
+                panic!("no operator");
+            };
+            let operator = classify(op.ns.as_deref(), &op.name).expect("interop");
+            lower(operator, &items[1..], form.span, &resolve)
+                .expect("lowered")
+                .node
+                .to_string()
+        })
+        .collect();
+    assert_eq!(
+        lowered[0],
+        "(clojure.core/__cljn-jvm 0 \"java.text.SimpleDateFormat\" [\"yyyy\"])"
+    );
+    assert_eq!(lowered[1], "(clojure.core/__cljn-jvm 1 f [\"format\" d])");
+    assert!(
+        lowered[2].starts_with("(let* [__cljn-jvm-receiver s]"),
+        "{}",
+        lowered[2]
     );
 }

@@ -42,6 +42,8 @@ Value cljn_seqp(Value value);
 Value cljn_compare(Value left, Value right);
 Value cljn_rest(Value value);
 Value cljn_count(Value value);
+/* ABI: generic JVM bridge entry (#459), runtime_abi.rs `jvm`. */
+Value cljn_jvm(Value opcode, Value subject, Value payload);
 
 Value cljn_vec_empty(void);
 Value cljn_vec_conj(Value vector, Value value);
@@ -618,6 +620,17 @@ static int test_callable_keys_and_collections(void) {
     return 0;
 }
 
+/* Without the bridge fragment, the handle tests answer natively: no native
+ * value is a Java handle, so `catch` and guarded calls never need the JVM. */
+static int test_jvm_handle_tests_without_bridge(void) {
+    Value text = cljn_str_from("x", 1);
+    CHECK(cljn_jvm(MK_FIX(5), text, NIL) == FALSEV);
+    CHECK(cljn_jvm(MK_FIX(5), MK_FIX(1), NIL) == FALSEV);
+    Value payload = cljn_vec_conj(cljn_vec_empty(), text);
+    CHECK(cljn_jvm(MK_FIX(6), cljn_str_from("java.lang.Exception", 19), payload) == FALSEV);
+    return 0;
+}
+
 int main(void) {
     CHECK(test_arithmetic_and_predicates() == 0);
     CHECK(test_heap_values_and_collections() == 0);
@@ -629,6 +642,7 @@ int main(void) {
     CHECK(test_strings_as_character_seqs() == 0);
     CHECK(test_maps_and_records_as_entry_seqs() == 0);
     CHECK(test_callable_keys_and_collections() == 0);
+    CHECK(test_jvm_handle_tests_without_bridge() == 0);
     puts("runtime C ABI integration: ok");
     return 0;
 }
