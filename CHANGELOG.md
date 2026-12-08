@@ -14,6 +14,11 @@ tags.
   supersedes the P2/P3 sequencing of ADR-0013 §1/Gate 7; P1 contracts are unchanged
   and each platform dependency (transit, cookies) still needs its own native contract.
 
+- Propose ADR-0024: transitive native compilation of every reachable Clojure
+  dependency from a pinned lock, with an on-demand JVM interop boundary only at Java
+  code, callbacks and a dependency report (#439); its spike is #437 and its
+  slices are #440–#446.
+
 - `type` and `class` of maps and sets return their concrete JVM classes
   (`clojure.lang.PersistentArrayMap`, `PersistentHashMap`, `PersistentTreeMap`,
   `PersistentHashSet`, `PersistentTreeSet`) instead of `IPersistentMap` and

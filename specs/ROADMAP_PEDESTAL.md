@@ -1273,6 +1273,12 @@ pinned native-source namespaces call (34 of them are absent natively):
   lookalikes or silently remove imports to claim upstream compilation.
 - Preserve the HTTP-Kit fixture as pending until its actual dependencies work.
   The native-adapter application receives its own acceptance fixture.
+- Strategy adopted on 2026-12-07, pending acceptance of
+  [ADR-0024](adr/0024-transitive-native-compilation-and-jvm-boundary.md): compile
+  every Clojure dependency natively and cross into an on-demand JVM only at Java
+  code. #436 and #438 compile transit-clj and Ring multipart natively, with a JVM
+  boundary at their Java libraries; #437 is the acceptance spike; the bridge slices
+  are #440–#446.
 
 ## First-slice evidence
 
