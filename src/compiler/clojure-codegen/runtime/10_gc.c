@@ -9,7 +9,7 @@
  * ABI: generated code also accesses `gc_stack` and `gc_sp` directly.
  * GC: every heap-capable Value live across allocation must occupy a live slot.
  */
-#define GC_STACK_CAP (1u << 22) /* 4M slots */
+#define GC_STACK_CAP (1u << 22) /* 4M slots; ABI: GC_STACK_CAP in clojure-codegen/src/constants.rs */
 Value gc_stack[GC_STACK_CAP];
 int64_t gc_sp = 0;
 
@@ -246,7 +246,7 @@ static int64_t const_hi = 0;
 /*
  * Store `v` in the permanent constant cache at raw index `id`.
  *
- * ABI: CONST_MAX must match CONST_CACHE_MAX in clojure-codegen/src/lib.rs.
+ * ABI: CONST_MAX must match CONST_CACHE_MAX in clojure-codegen/src/constants.rs.
  * GC: does not allocate; the value becomes a root at the next collection.
  */
 void cljn_const_register(Value id, Value v) {

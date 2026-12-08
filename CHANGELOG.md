@@ -1059,6 +1059,12 @@ tags.
   compiler on all three suites (cracking, Cormen/CLRS, exercism).
 
 ### Performance
+- Generated functions open shadow-stack frames of up to 16 slots inline and
+  close every frame by storing `gc_sp` directly (#473, part of #345). Direct
+  calls also compute `argv` from the cached `gc_sp`. `cljn_gc_leave` and
+  `cljn_argv` are no longer called from generated code; `cljn_gc_enter` is
+  still called for larger frames and, on a cold path, to report shadow-stack
+  overflow with the same message.
 - Keyword and symbol literals are built once and cached in `cljn_const_cache`,
   with one slot per distinct name in the program (#472, part of #345). Before,
   every evaluation of `:k` or `'s` allocated an object and copied its text,

@@ -61,3 +61,44 @@ fn elides_only_the_rootless_function_that_cannot_leave_a_temporary_root() {
         "a heap result still needs a frame to restore its temporary root"
     );
 }
+
+/// One-parameter function `name` returning its argument, so its parameter is a
+/// fixed root and it enters a shadow-stack frame.
+fn identity_function(name: &str) -> Function {
+    Function {
+        name: name.to_owned(),
+        methods: vec![FnMethod {
+            params: vec!["x".to_owned()],
+            rest: None,
+            body: Ast::Local(0),
+            optimization: Default::default(),
+        }],
+        local_count: 1,
+        is_lambda: false,
+        dispatch: Dispatch::None,
+    }
+}
+
+#[test]
+fn frame_entry_exit_and_direct_call_argv_are_inline() {
+    let baseline = compile_stats(vec![]);
+    let program = compile_stats(vec![
+        identity_function("test/id"),
+        rootless_function(
+            "test/caller",
+            Ast::Call {
+                callee: Callee::Fn("test/id".to_owned()),
+                args: vec![Ast::Int(7)],
+            },
+        ),
+    ]);
+    assert!(program.root_frame_entries > baseline.root_frame_entries);
+    // Only cold diagnostics remain runtime call sites (#473), one arity
+    // mismatch and one frame overflow per function: frame entry, exit and argv
+    // are emitted inline (before #473 the two functions emitted 7 call sites).
+    assert_eq!(
+        program.runtime_abi_calls - baseline.runtime_abi_calls,
+        4,
+        "{program:?}"
+    );
+}

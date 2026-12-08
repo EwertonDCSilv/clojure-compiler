@@ -14,7 +14,7 @@ pub(crate) enum Flow {
 ///
 /// `Imm` proves that a Value cannot be a heap pointer; `Heap` conservatively
 /// retains eager rooting. GC: elision is sound because only proven immediates
-/// omit roots. Unwritten frame slots remain NIL after `cljn_gc_enter`.
+/// omit roots. Unwritten frame slots remain NIL after frame entry.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum VKind {
     Fixnum,

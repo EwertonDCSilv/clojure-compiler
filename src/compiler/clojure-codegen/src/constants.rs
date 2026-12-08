@@ -11,6 +11,8 @@ pub(crate) const NIL: i64 = 2;
 pub(crate) const FALSEV: i64 = 6;
 pub(crate) const TRUEV: i64 = 10;
 pub(crate) const T_VEC: i64 = 5;
+/// ABI: shadow-stack capacity in slots; matches `GC_STACK_CAP` in runtime/10_gc.c.
+pub(crate) const GC_STACK_CAP: i64 = 1 << 22;
 pub(crate) const CONST_CACHE_MAX: usize = 8192; // ABI: matches CONST_MAX in runtime/10_gc.c.
                                                 // ABI: PVec/VNode offsets assume a 16-byte Obj and match runtime/00_types.c.
 pub(crate) const PV_COUNT: i32 = 16;

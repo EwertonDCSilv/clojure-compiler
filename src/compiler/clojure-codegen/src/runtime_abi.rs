@@ -48,7 +48,6 @@ pub(crate) struct Runtime {
     pub(crate) out_newline: FuncId, // ()->void, checked newline
     // GC shadow-stack frame operations.
     pub(crate) gc_enter: FuncId, // (slot_count) -> base.
-    pub(crate) gc_leave: FuncId, // (base) -> void.
     // GC: push/pop/set lower to direct stores in these exported globals.
     pub(crate) gc_stack_data: DataId,    // Value gc_stack[]
     pub(crate) gc_sp_data: DataId,       // int64_t gc_sp
@@ -61,7 +60,6 @@ pub(crate) struct Runtime {
     pub(crate) fn_code: FuncId,  // (fn)->code
     pub(crate) as_fn: FuncId,    // (v)->fn: v itself or a key/collection wrapper (#317)
     // ABI: uniform entry convention is (self, argc, argv).
-    pub(crate) argv: FuncId,         // (argc)->ptr (topo do shadow-stack)
     pub(crate) check_arity: FuncId,  // (argc,expected)->void
     pub(crate) collect_rest: FuncId, // (argc,argv,nfixed)->list
     pub(crate) spread_args: FuncId,  // (fixed_argc,coll)->argc_total
@@ -370,7 +368,6 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         out_check: voidfn(m, "cljn_out_check", false),
         out_newline: voidfn(m, "cljn_out_newline", false),
         gc_enter: una(m, "cljn_gc_enter"),
-        gc_leave: voidfn(m, "cljn_gc_leave", true),
         gc_stack_data: m
             .declare_data("gc_stack", Linkage::Import, true, false)
             .unwrap(),
@@ -386,7 +383,6 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         fn_free: bin(m, "cljn_fn_free"),
         fn_code: una(m, "cljn_fn_code"),
         as_fn: una(m, "cljn_as_fn"),
-        argv: una(m, "cljn_argv"),
         check_arity: bin_void(m, "cljn_check_arity"),
         collect_rest: ternary(m, "cljn_collect_rest"),
         spread_args: bin(m, "cljn_spread_args"),
