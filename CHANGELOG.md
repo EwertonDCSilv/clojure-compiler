@@ -1059,6 +1059,11 @@ tags.
   compiler on all three suites (cracking, Cormen/CLRS, exercism).
 
 ### Performance
+- Keyword and symbol literals are built once and cached in `cljn_const_cache`,
+  with one slot per distinct name in the program (#472, part of #345). Before,
+  every evaluation of `:k` or `'s` allocated an object and copied its text,
+  about 17 ns and 63 bytes each. A loop testing two literals goes from 0.10 s
+  to 0.01 s, and keyword map keys in literals stop allocating too.
 - `(max a b)` and `(min a b)` compile to an inline comparison when both values
   are fixnums, with no function call (#471). Other operands call
   `cljn_max2`/`cljn_min2`, which follow the JVM: a NaN operand wins and the

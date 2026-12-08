@@ -43,8 +43,8 @@ pub use options::{CodegenOptions, IrExperiment, IrOptimizationMode, Optimization
 pub use stats::OptimizationStats;
 
 use constants::{
-    collect_strings, CONST_CACHE_MAX, FALSEV, FIX_MAX, FIX_MIN, NIL, PV_COUNT, PV_ROOT, PV_SHIFT,
-    PV_TAIL, PV_TAILLEN, TRUEV, T_VEC, VNODE_SLOTS,
+    collect_strings, ConstSites, NamedKind, FALSEV, FIX_MAX, FIX_MIN, NIL, PV_COUNT, PV_ROOT,
+    PV_SHIFT, PV_TAIL, PV_TAILLEN, TRUEV, T_VEC, VNODE_SLOTS,
 };
 use diagnostics::{single, single_d};
 use runtime_abi::{declare_runtime, Runtime};
@@ -262,7 +262,7 @@ pub fn compile_object_with_options_and_stats(
     }
 
     let mut diags = Diagnostics::new();
-    let next_const = std::cell::Cell::new(0u32); // sites de vetor literal constante
+    let next_const = ConstSites::default(); // constant-cache slots (vectors, keywords, symbols)
 
     for f in &program.functions {
         let (id, _) = fn_ids[&f.name];
@@ -427,7 +427,7 @@ struct FnGen<'a> {
     /// Current closure `self`, used to read capture slots.
     self_var: Option<Variable>,
     /// Program-wide constant-vector site counter.
-    next_const: &'a std::cell::Cell<u32>,
+    next_const: &'a ConstSites,
     /// Whether the isolated ADR-0015 candidate bundle is enabled.
     enable_adr15: bool,
     /// Shared aggregate metrics for every generated entry.
@@ -445,7 +445,7 @@ impl<'a> FnGen<'a> {
         fn_ids: &'a HashMap<String, (FuncId, usize)>,
         specialized_fn_ids: &'a HashMap<(String, usize), FuncId>,
         str_data: &'a HashMap<String, (DataId, usize)>,
-        next_const: &'a std::cell::Cell<u32>,
+        next_const: &'a ConstSites,
         enable_adr15: bool,
         stats: &'a RefCell<OptimizationStats>,
     ) -> Self {
@@ -1483,8 +1483,8 @@ impl<'a> FnGen<'a> {
                 arity,
                 captures,
             } => self.gen_make_fn(lambda, *arity, captures)?,
-            Ast::Keyword(name) => Flow::Val(self.gen_named_constant(name, self.rt.kw)),
-            Ast::Symbol(name) => Flow::Val(self.gen_named_constant(name, self.rt.sym)),
+            Ast::Keyword(name) => Flow::Val(self.gen_named_constant(name, NamedKind::Keyword)),
+            Ast::Symbol(name) => Flow::Val(self.gen_named_constant(name, NamedKind::Symbol)),
             Ast::VecLit(items) => {
                 let v = self.gen_vec(items)?;
                 self.gc_push_val(v);
@@ -1514,9 +1514,7 @@ impl<'a> FnGen<'a> {
                 .iter()
                 .all(|it| matches!(it, Ast::Int(_) | Ast::Bool(_) | Ast::Nil));
         if all_const {
-            let id = self.next_const.get();
-            if (id as usize) < CONST_CACHE_MAX {
-                self.next_const.set(id + 1);
+            if let Some(id) = self.next_const.fresh() {
                 return self.gen_const_vec(id, items);
             }
         }
@@ -1815,13 +1813,9 @@ impl<'a> FnGen<'a> {
         Ok(acc)
     }
 
-    /// Materializes a keyword from object data without pushing the result.
+    /// Loads the cached keyword `name` without pushing the result (#472).
     fn make_kw_value(&mut self, name: &str) -> CValue {
-        let (data_id, len) = self.str_data[name];
-        let gv = self.module.declare_data_in_func(data_id, self.builder.func);
-        let p = self.builder.ins().symbol_value(self.ptr, gv);
-        let len_v = self.builder.ins().iconst(types::I64, len as i64);
-        self.call2(self.rt.kw, p, len_v)
+        self.named_value(name, NamedKind::Keyword)
     }
 
     /// Builds a record with net-zero shadow-stack depth.

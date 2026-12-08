@@ -1,4 +1,4 @@
-//! Allocation budgets of hot operations (#470, #472).
+//! Allocation budgets of hot operations (#470, #471, #472).
 //!
 //! Each test compiles a program that runs one operation in a loop with the
 //! collector disabled (`CLJN_GC_OFF=1`) and prints the growth of the process
@@ -73,4 +73,20 @@ fn binary_max_and_min_do_not_allocate() {
              (if (< i n) (recur (inc i) (max hi i) (min lo (- i))) [hi lo])))",
     );
     assert!(growth < BUDGET_KIB, "(max a b)/(min a b) grew {growth} KiB");
+}
+
+#[test]
+fn keyword_and_symbol_literals_do_not_allocate() {
+    let growth = growth_kib(
+        "literals",
+        "(defn spin [n]\n  \
+           (loop [i 0 hits 0]\n    \
+             (if (< i n)\n      \
+               (recur (inc i) (if (and (= :hot :hot) (= 'sym 'sym)) (inc hits) hits))\n      \
+               hits)))",
+    );
+    assert!(
+        growth < BUDGET_KIB,
+        "keyword/symbol literals grew {growth} KiB"
+    );
 }

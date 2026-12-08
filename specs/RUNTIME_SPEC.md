@@ -61,10 +61,18 @@ imediatos (`Int`, `Bool` ou `Nil`). Cada site constrói o vetor apenas no primei
 registra o valor em `cljn_const_cache`; avaliações seguintes reutilizam o objeto
 imutável.
 
+Literais de keyword e de símbolo (`:a`, `:ns/a`, `'a`, chaves keyword de mapas
+literais) usam o mesmo cache (#472). Há um slot por tipo e texto no programa
+inteiro: a primeira avaliação constrói o objeto com `cljn_kw`/`cljn_sym` e o
+registra, e as seguintes só leem o slot, sem alocar. Por isso, duas avaliações do
+mesmo literal de keyword devolvem o mesmo objeto, como as keywords internadas do
+JVM. Keywords e símbolos criados em tempo de execução (`keyword`, `symbol`) não
+passam pelo cache.
+
 O GC percorre as entradas registradas como roots permanentes antes do sweep. O cache
 não é finalizer nem weak reference e não se aplica a literais com elementos dinâmicos.
-O limite atual é 8.192 sites por objeto compilado; depois dele o codegen usa a construção
-persistente normal.
+O limite atual é 8.192 slots por objeto compilado, somando sites de vetor e nomes
+de keyword e símbolo; depois dele o codegen volta a construir o valor a cada avaliação.
 
 ## Igualdade e hash
 

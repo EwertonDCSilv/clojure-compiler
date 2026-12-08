@@ -1,0 +1,6 @@
+true true true
+true :shared/key shared/sym
+2 1 4
+[:k :k :k]
+5
+true true

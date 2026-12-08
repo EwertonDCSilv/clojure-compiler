@@ -1,0 +1,11 @@
+id = "b.symbols.literal_identity"
+level = "B"
+area = "semantics/symbols"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Keyword literals are built once and shared by every evaluation, so equal keyword literals are identical, as interned JVM keywords; symbol and keyword literals keep their equality and use as map keys and record fields."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/472"
