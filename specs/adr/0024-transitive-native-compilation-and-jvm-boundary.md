@@ -3,7 +3,8 @@
 - Status: **Proposed**. The maintainer adopted the strategy on 2026-12-07. Accepting
   this document is what fixes the contracts below. Until then, no build,
   runtime, ABI or compatibility contract changes because it was published.
-- Date: 2026-12-07
+- Date: 2026-12-07. Amended before acceptance on 2026-12-07: §4 now specifies
+  generic member lowering, and the Consequences now limit registry growth.
 - Tracking: [#439](https://github.com/EwertonDCSilv/clojure-compiler/issues/439),
   child of epic [#206](https://github.com/EwertonDCSilv/clojure-compiler/issues/206).
 - Refines [ADR-0019](0019-upstream-pedestal-source-and-native-provider.md) item 6.
@@ -14,8 +15,9 @@
   granularity, JVM start, callbacks and diagnostics. ADR-0020's value
   conversions, exception mapping, reference lifetime and acceptance spike
   remain in force unless this document changes them.
-- Keeps [ADR-0021](0021-native-host-class-registry.md) unchanged. Registered
-  basic JDK classes are always native and never cross into the JVM.
+- Keeps the [ADR-0021](0021-native-host-class-registry.md) contract unchanged.
+  Registered basic JDK classes are always native and never cross into the JVM.
+  New registrations are limited as the Consequences state.
 
 ## Context and evidence
 
@@ -118,6 +120,84 @@ JAR is on the classpath.
   exception thrown inside a callback is rethrown in Java as a `RuntimeException`
   that carries it.
 
+#### Generic member lowering
+
+Interop with a `jvm-interop` class needs no per-class code in the compiler. The
+analyzer, codegen and runtime learn a fixed set of five bridge operations once.
+Any class reachable from the recorded classpath then works through them. The
+class and member names are string constants, and the arguments form a vector:
+
+| Clojure form | Lowered form |
+| --- | --- |
+| `(Foo. a b)`, `(new Foo a b)` | `(__cljn-jvm-new "pkg.Foo" [a b])` |
+| `(.m obj a)`, `(. obj m a)`, `(.. obj (m a))` | `(__cljn-jvm-call obj "m" [a])` |
+| `(Foo/m a)` | `(__cljn-jvm-static "pkg.Foo" "m" [a])` |
+| `Foo/FIELD` in value position | `(__cljn-jvm-field "pkg.Foo" "FIELD")` |
+| `(instance? Foo x)`, `(catch Foo e ...)` | `(__cljn-jvm-instance? "pkg.Foo" x)` |
+
+- **Instance calls.** The receiver's class is known only at run time. If the
+  member name is registered by ADR-0021, its existing
+  `__cljn-host-<member>-<n>` dispatcher keeps native receivers native and
+  passes a Java handle to `__cljn-jvm-call`. If the name is not registered,
+  the call lowers directly to `__cljn-jvm-call`.
+- **Build-time class index.** The lock command, which may run a JVM (§2),
+  also records a class index next to the lock, with its hash. For each public
+  class on the recorded classpath and in the JDK, the index lists the
+  constructor arities and the method and field names with their arities.
+  The build reads the index offline.
+  - A class found in neither the registry nor the index stays E0140.
+  - A member absent at every arity stays E0141.
+  - A member found at the right arity is resolved at run time.
+- **Overload selection at run time.** The compiler ships a small Java class,
+  `cljn.bridge.Invoke`, on the bridge classpath. It depends only on the JDK.
+  It selects a member with the rules that `clojure.lang.Reflector` applies to
+  reflective calls:
+  - filter by arity;
+  - match each parameter to the runtime class of its argument, widening and
+    narrowing boxed numbers as Clojure does (for example, a `long` argument
+    for an `int` parameter);
+  - prefer the most specific candidate;
+  - an ambiguous or missing match is the catchable error of §4.
+
+  Each lowered call site caches the selected JNI method ID, keyed by the
+  receiver class and the argument classes.
+- **Why not `clojure.lang.Reflector` itself.** `Reflector` reaches
+  `clojure.lang.Compiler`, and through it the static initialization of
+  `clojure.lang.RT`. Called from plain Java without Clojure loaded, it fails in
+  that initializer. Loading Clojure first makes it work, but it boots the
+  whole `clojure.core` inside the JVM: the second Clojure runtime that the
+  Alternatives reject.
+
+  Measured on 2026-12-07 with OpenJDK 21.0.9, Clojure 1.12.5, 3 runs. The
+  workload creates a `SimpleDateFormat` and calls `format` once, in a fresh
+  JVM.
+
+  | Path | First call | Process wall time | Max RSS |
+  | --- | --- | --- | --- |
+  | `java.lang.reflect` | 30–32 ms | 0.06 s | 49 MB |
+  | `Reflector` after loading Clojure | 317–380 ms | 0.36–0.42 s | 99 MB |
+
+- **Runtime.** Every runtime keeps only the handle type and a small native
+  entry point. That entry answers the handle tests used by `catch` and guarded
+  calls without the JVM. One bridge fragment, `jvm_bridge.c`, implements the
+  five operations, handles and conversions. Only builds with interop append it
+  to the runtime translation unit (§5).
+  - It loads `libjvm` with `dlopen` on the first operation.
+  - A handle owns a JNI global reference, and the collector's sweep releases
+    it (ADR-0020's bounded finalization).
+  - Scalars and strings are copied.
+  - `str` of a handle calls `toString`. Printing follows the JVM
+    `#object[...]` form.
+- **Exceptions.** The spike throws a Java exception natively as a handle of
+  the throwable itself, instead of the `ex-info` of §4. This keeps its class,
+  identity and members (`.getMessage`).
+  - `catch` of a `jvm-interop` class (for example
+    `java.text.ParseException`) matches by hierarchy, through the bridge.
+  - `catch` of a registered class (for example `Exception`) matches both
+    native values and Java handles of that class.
+
+  Acceptance decides between this and §4's `ex-info`. See the spike report.
+
 ### 5. Hybrid execution and on-demand JVM start
 
 - A program with no `jvm-interop` reference contains no bridge code and no JVM
@@ -180,6 +260,14 @@ Messages stay in Portuguese, and every interop decision names its reason.
   runtimes, and contradicts the native-first goal.
 - **Always start the JVM when interop is linked**: simpler, but every server
   pays JVM start and memory even when it never crosses the boundary.
+- **A native emulation for each JDK class a dependency touches** (the #430
+  draft for `java.util.Date` and `SimpleDateFormat`): JVM-free, but each class
+  needs its own analyzer entries, runtime code and printing. Each emulation
+  matches the JVM only for the patterns someone wrote. This is rejected for
+  classes outside hot native paths.
+- **Delegate overload selection to `clojure.lang.Reflector`**: exact JVM
+  Clojure semantics, but it boots `clojure.core` inside the JVM. Generic member
+  lowering records the measured cost.
 
 ## Consequences
 
@@ -198,6 +286,17 @@ Messages stay in Portuguese, and every interop decision names its reason.
 
   Each is a separate gated slice of at most 8 points, with sanitizer and GC
   stress evidence.
+- The ADR-0021 registry stops growing for convenience. A JDK class is
+  registered natively only when one of these holds:
+  - native code uses it on a hot path;
+  - native values already represent it (strings, numbers, collections,
+    native streams);
+  - a measured native contract is preferred under §6.
+
+  Any other JDK class is `jvm-interop` and uses generic member lowering.
+  For example, #430 (`java.util.Date`, `SimpleDateFormat` for
+  `ring.util.time`) was closed in favor of the bridge. A program that formats
+  an HTTP date therefore starts the JVM on its first date call, and only then.
 
 ## Acceptance spike and slices
 
@@ -208,8 +307,68 @@ The ADR-0020 spike, extended as
   transit-java;
 - a callback through a reified `WriteHandler`;
 - a native `OutputStream` adapter;
+- a JDK class outside the registry (`SimpleDateFormat`) used through the five
+  generic operations, with an overload, a field, `instance?`, a caught
+  `ParseException` and a handle released by the collector;
 - the JVM not started by a program that does not call the bridge;
 - startup time, resident memory and binary size with and without interop.
+
+### Spike report, part 1: generic member lowering (2026-12-07)
+
+The spike branch `feature/437-jvm-generic-bridge-spike` implements the five
+generic operations behind a build-time environment variable,
+`CLJN_JVM_INTEROP`. It stands in for `--jvm-interop` and the class index. The
+program `clojure-native-cli/tests/jvm_bridge_spike.rs` covers:
+
+- `SimpleDateFormat`, `Date` and `TimeZone`;
+- the field `Locale/US`;
+- the overloaded `format`;
+- `instance?`;
+- a caught `ParseException` with `.getMessage`;
+- 2000 short-lived handles.
+
+Its output is byte-identical to Clojure 1.12.5 on the JVM:
+
+- in a normal run and under `CLJN_GC_STRESS=1`;
+- under UBSan with GC stress;
+- under ASan with GC stress, run with `handle_segv=0` (the JVM owns SIGSEGV)
+  and `detect_leaks=0` (the JVM is never destroyed).
+
+Measured with OpenJDK 21.0.9 (wall time and max RSS: medians of 10 runs; size
+of the binary):
+
+| Program | Wall time | Max RSS | Binary |
+| --- | --- | --- | --- |
+| `hello`, default build | < 10 ms | 1.9 MB | 646,616 B |
+| `hello`, bridge linked but never called | < 10 ms | 1.9 MB | 671,712 B (+3.9%) |
+| date program, native with bridge | 85 ms | 65.1 MB | 684,848 B |
+| date program, Clojure on the JVM | 490 ms | 103.5 MB | — |
+
+`LD_DEBUG` shows that `libjvm` is loaded only by the program that reaches a
+bridge operation.
+
+A call loop measures the per-call cost. 200,000 `.getTime` calls cost about
+2.5 µs each through the bridge, against about 1.2 µs for reflective Clojure
+on the JVM. Both runs reach about 380 MB RSS, because the JVM's default heap
+grows.
+
+Findings and open questions:
+
+1. The call-site cache is not implemented: the bridge selects the overload on
+   every call. Caching the JNI method ID should remove most of the per-call
+   cost.
+2. Java exceptions are handles (see Exceptions above). `ex-message`,
+   `ex-data`, `type` and `class` of a handle are not defined yet.
+3. Collections are not converted. A native collection argument is the
+   catchable error `:jvm-unsupported-value`.
+4. The JVM runs with `-Xrs` and default heap options. Heap limits and
+   build-time JVM options need a contract.
+5. The bridge class is compiled with `javac` at build time and defined from
+   embedded bytes. The binary therefore needs only `libjvm` at run time, but
+   the build needs a JDK.
+
+Still to demonstrate in #437: transit-clj with a reified `WriteHandler`
+callback, a native `OutputStream` adapter, and slf4j.
 
 **Planned** slices, registered under #206. Implementation starts after
 acceptance.

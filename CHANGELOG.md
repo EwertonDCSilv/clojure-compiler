@@ -19,6 +19,17 @@ tags.
   code, callbacks and a dependency report (#439); its spike is #437 and its
   slices are #440–#446.
 
+- Amend the proposed ADR-0024 with generic member lowering. Every constructor,
+  method, field, `instance?` and `catch` on a non-registry Java class lowers to
+  one of five bridge operations. Overloads are resolved by a JDK-only bridge
+  class with the `clojure.lang.Reflector` rules, which avoids booting
+  `clojure.core` in the JVM (measured at about +300 ms and +50 MB). A build-time
+  class index keeps E0140 and E0141. The ADR-0021 registry now grows only for
+  hot or natively represented classes, so #430 is closed in favor of the bridge
+  (#439, #437). The first part of the #437 spike report is recorded: output
+  byte-identical to the JVM under GC stress and sanitizers, no JVM loaded without
+  a bridge call, and startup, memory, size and per-call measurements.
+
 - `type` and `class` of maps and sets return their concrete JVM classes
   (`clojure.lang.PersistentArrayMap`, `PersistentHashMap`, `PersistentTreeMap`,
   `PersistentHashSet`, `PersistentTreeSet`) instead of `IPersistentMap` and
