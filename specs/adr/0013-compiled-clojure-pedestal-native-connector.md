@@ -1,6 +1,6 @@
 # ADR-0013 — Build the Pedestal-compatible native connector in compiled Clojure
 
-- Status: **accepted; P0/P1 implementado** (Gates 1–7: módulos, conector `test-request`, provider HTTP loopback, serviço/roteador, fixture ativa, benchmark, diferencial, inventário); P2/P3 (compilar Pedestal upstream) permanecem pendentes
+- Status: **accepted; P0/P1 implementado** (Gates 1–7: módulos, conector `test-request`, provider HTTP loopback, serviço/roteador, fixture ativa, benchmark, diferencial, inventário); P2/P3 (compilar Pedestal upstream) permanecem pendentes; a sequência P2/P3 e a conclusão de utilidade de §1/Gate 7 foram substituídas pela [ADR-0019](0019-upstream-pedestal-source-and-native-provider.md) (aceita em 2026-12-06)
 - Date: 2026-07-28
 - Baseline: `b3be68d`
 - Related:
