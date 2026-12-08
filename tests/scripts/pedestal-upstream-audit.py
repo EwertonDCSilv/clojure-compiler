@@ -129,12 +129,18 @@ class Integrity(unittest.TestCase):
         self.assertEqual({e["namespace"] for e in lock["entries"]},
                          {e["namespace"] for e in baseline["observations"]})
         roles = [e["role"] for e in lock["entries"]]
-        self.assertEqual(roles.count("pinned-dependency"), 38)
-        self.assertEqual(len(lock["entries"]), 44)
+        self.assertEqual(roles.count("pinned-dependency"), 59)
+        self.assertEqual(len(lock["entries"]), 65)
         licensed = {e["namespace"]: e["license"] for e in lock["entries"] if "license" in e}
-        self.assertEqual(set(licensed), {"clj-commons.ansi", "clj-commons.pretty-impl",
-                                         "clj-commons.format.exceptions", "clj-commons.format.table"})
-        self.assertEqual(set(licensed.values()), {"licenses/org.clj-commons-pretty/LICENSE"})
+        clj_commons = {"clj-commons.ansi", "clj-commons.pretty-impl",
+                       "clj-commons.format.exceptions", "clj-commons.format.table"}
+        self.assertEqual({n for n in licensed if n.startswith("clj-commons.")}, clj_commons)
+        self.assertEqual(len([n for n in licensed if n.startswith("ring.")]), 21)
+        self.assertEqual(licensed["ring.util.codec"], "licenses/ring-ring-codec/LICENSE")
+        self.assertEqual(licensed["ring.util.response"], "licenses/ring-ring-core/LICENSE")
+        self.assertEqual(set(licensed.values()), {"licenses/org.clj-commons-pretty/LICENSE",
+                                                  "licenses/ring-ring-codec/LICENSE",
+                                                  "licenses/ring-ring-core/LICENSE"})
         self.assertEqual(len(lock["artifacts"]), 41)
         self.assertEqual(len(lock["namespaces"]), 90)
         self.assertEqual(baseline["boundaries"], AUDIT.boundaries(lock))
@@ -146,6 +152,15 @@ class Integrity(unittest.TestCase):
         self.assertEqual(baseline["boundaries"]["clojure.walk"], "native-stdlib")
         self.assertEqual(baseline["boundaries"]["clojure.core.async"], "external")
         self.assertNotIn("clj-commons.ansi", baseline["boundaries"])
+        self.assertNotIn("ring.util.response", baseline["boundaries"])
+        self.assertEqual(baseline["boundaries"]["cognitect.transit"], "external")
+
+    def test_ring_artifacts_are_pinned_with_their_mit_licenses(self):
+        self.assertEqual(AUDIT.pin_policy("ring/ring-core"),
+                         (True, "licenses/ring-ring-core/LICENSE"))
+        self.assertEqual(AUDIT.pin_policy("ring/ring-codec"),
+                         (True, "licenses/ring-ring-codec/LICENSE"))
+        self.assertEqual(AUDIT.pin_policy("com.cognitect/transit-clj"), (False, None))
 
     def dependency_lock(self, dependency_source):
         """A manifest whose entry requires one Pedestal and one external namespace."""
@@ -227,6 +242,10 @@ class Integrity(unittest.TestCase):
 
     def test_pinned_source_keeps_its_original_whitespace(self):
         result = self.hygiene("tests/upstream/pedestal/test/io/pedestal/example.clj", "(ns example)  \n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_pinned_ring_source_keeps_its_original_whitespace(self):
+        result = self.hygiene("tests/upstream/pedestal/test/ring/util/example.clj", "(ns example)  \n")
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_pinned_source_still_rejects_conflict_markers(self):

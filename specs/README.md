@@ -201,6 +201,11 @@ fundamental deve criar uma nova ADR que substitua explicitamente a anterior.
   exceptions, numbers, streams) with build-time member checks and runtime dispatch;
   one UTF-16 index unit over WTF-8 strings; supersedes the "no Java interop" rows
   only for registered classes, slice by slice (#322–#327, #321).
+- [0024](adr/0024-transitive-native-compilation-and-jvm-boundary.md) — **Proposed**:
+  compile every reachable Clojure dependency natively from a pinned lock; cross into
+  an on-demand JVM only at Java code or JVM-only features, with callbacks, a
+  dependency report and no JVM for fully native programs; refines ADR-0019 item 6
+  and restates ADR-0020's bridge.
 
 ## Resumo das decisões
 

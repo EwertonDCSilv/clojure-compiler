@@ -14,6 +14,11 @@ tags.
   supersedes the P2/P3 sequencing of ADR-0013 §1/Gate 7; P1 contracts are unchanged
   and each platform dependency (transit, cookies) still needs its own native contract.
 
+- Propose ADR-0024: transitive native compilation of every reachable Clojure
+  dependency from a pinned lock, with an on-demand JVM interop boundary only at Java
+  code, callbacks and a dependency report (#439); its spike is #437 and its
+  slices are #440–#446.
+
 - `type` and `class` of maps and sets return their concrete JVM classes
   (`clojure.lang.PersistentArrayMap`, `PersistentHashMap`, `PersistentTreeMap`,
   `PersistentHashSet`, `PersistentTreeSet`) instead of `IPersistentMap` and
@@ -239,6 +244,18 @@ tags.
 - Protobuf example Make targets for optimized build, systemd start/stop, wrk load,
   memory monitoring and payload checks (#425). Commands share port 18091 by default;
   the example reads PORT at runtime while retaining its default port 18081.
+
+- Ignored project scratch directory `temp/` with `make temp` and `make clean-temp`,
+  which empties it and prunes Git worktrees kept there.
+
+- Macro helpers evaluated at build time can call `clojure.string` (`replace`,
+  `split`, `join`, case, `trim`, `blank?`, affix tests) through `:require … :as`
+  aliases, with regex matching over a documented ADR-0022 subset; a skipped
+  build-time definition now reports its reason in the E0130 note (#429).
+
+- The Pedestal corpus pins the 21 reachable Ring namespaces (`ring/ring-core` 1.15.4
+  and `ring/ring-codec` 1.3.0) byte-exact with their MIT license texts, and the
+  audit builds them: 36 of 65 pinned sources build (#428).
 
 - `java.nio.ByteBuffer` (`wrap`, `allocate`, `capacity`, `position`, `limit`,
   `remaining`, `hasRemaining`) and `java.nio.channels.Channels`

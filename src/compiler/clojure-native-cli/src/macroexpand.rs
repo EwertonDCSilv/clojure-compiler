@@ -160,6 +160,11 @@ impl GroupExpander<'_> {
                 continue;
             }
             let form = self.expand(form, 0)?;
+            if head_is(&form, &["ns"]) {
+                if let Some(own) = self.own.as_mut() {
+                    own.enter_namespace(&form);
+                }
+            }
             if head_is(&form, &["def", "defn", "defn-"]) {
                 if let Some(own) = self.own.as_mut() {
                     own.remember(&form, definition_name(&form));

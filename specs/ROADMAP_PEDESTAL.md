@@ -1233,6 +1233,25 @@ pinned native-source namespaces call (34 of them are absent natively):
   #409 replaced that contract: an absent resource is nil, as on the JVM, and
   `build --resource-path DIR` embeds declared roots, so the case is active.
 
+## Ring sources (#428)
+
+- By decision on 2026-12-06, step 6 compiles its third-party dependencies
+  natively instead of executing them through the ADR-0020 JVM bridge. Ring is pure
+  Clojure over JDK classes, so the 21 reachable namespaces of `ring/ring-core`
+  1.15.4 and `ring/ring-codec` 1.3.0 are pinned byte-exact with their MIT license
+  texts and provenance notes. They are not edited or replaced.
+- Measured: 36 of 65 pinned sources build: 31 of the 44 Pedestal and
+  `clj-commons.*` sources and 5 Ring sources. Ring first gaps are the `ring.util.codec`
+  macro `fix-string-replace-bug`, which calls a function of its own namespace
+  during expansion (9, including `io.pedestal.http.ring-middlewares`),
+  `PipedInputStream` (3), `SimpleDateFormat` (2), `Thread.`, `deftype` and
+  `Long/valueOf` (1 each).
+- `cognitect.transit` (over transit-java) and `org.apache.commons.fileupload2` are
+  Java libraries; each needs its own native contract under ADR-0019 item 6.
+- #429: the build-time interpreter evaluates `clojure.string` and regexes, so
+  `ring.util.codec`'s `fix-string-replace-bug` expands. The 9 sources behind it now
+  stop at `String.replace` of two strings (#434); 36 of 65 still build.
+
 ## Tasks to register before their implementation
 
 - Protocol identity across namespaces and any required inline record methods.
@@ -1254,6 +1273,12 @@ pinned native-source namespaces call (34 of them are absent natively):
   lookalikes or silently remove imports to claim upstream compilation.
 - Preserve the HTTP-Kit fixture as pending until its actual dependencies work.
   The native-adapter application receives its own acceptance fixture.
+- Strategy adopted on 2026-12-07, pending acceptance of
+  [ADR-0024](adr/0024-transitive-native-compilation-and-jvm-boundary.md): compile
+  every Clojure dependency natively and cross into an on-demand JVM only at Java
+  code. #436 and #438 compile transit-clj and Ring multipart natively, with a JVM
+  boundary at their Java libraries; #437 is the acceptance spike; the bridge slices
+  are #440–#446.
 
 ## First-slice evidence
 

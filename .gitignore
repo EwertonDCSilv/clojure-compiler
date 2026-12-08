@@ -21,5 +21,7 @@ osaca-analysis/
 books/
 # Local planning notes kept outside version control.
 /external_plan/
+# Project-local scratch space; `make clean-temp` empties it.
+/temp/
 # Local editor settings (machine-specific paths).
 .vscode/

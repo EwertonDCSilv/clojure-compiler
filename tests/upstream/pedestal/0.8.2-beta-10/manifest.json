@@ -705,6 +705,132 @@
       "namespace": "clj-commons.pretty-impl",
       "path": "clj_commons/pretty_impl.clj",
       "role": "pinned-dependency"
+    },
+    {
+      "license": "licenses/ring-ring-core/LICENSE",
+      "namespace": "ring.middleware.cookies",
+      "path": "ring/middleware/cookies.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "license": "licenses/ring-ring-core/LICENSE",
+      "namespace": "ring.middleware.file",
+      "path": "ring/middleware/file.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "license": "licenses/ring-ring-core/LICENSE",
+      "namespace": "ring.middleware.file-info",
+      "path": "ring/middleware/file_info.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "license": "licenses/ring-ring-core/LICENSE",
+      "namespace": "ring.middleware.flash",
+      "path": "ring/middleware/flash.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "license": "licenses/ring-ring-core/LICENSE",
+      "namespace": "ring.middleware.head",
+      "path": "ring/middleware/head.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "license": "licenses/ring-ring-core/LICENSE",
+      "namespace": "ring.middleware.multipart-params",
+      "path": "ring/middleware/multipart_params.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "license": "licenses/ring-ring-core/LICENSE",
+      "namespace": "ring.middleware.multipart-params.temp-file",
+      "path": "ring/middleware/multipart_params/temp_file.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "license": "licenses/ring-ring-core/LICENSE",
+      "namespace": "ring.middleware.nested-params",
+      "path": "ring/middleware/nested_params.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "license": "licenses/ring-ring-core/LICENSE",
+      "namespace": "ring.middleware.not-modified",
+      "path": "ring/middleware/not_modified.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "license": "licenses/ring-ring-core/LICENSE",
+      "namespace": "ring.middleware.params",
+      "path": "ring/middleware/params.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "license": "licenses/ring-ring-core/LICENSE",
+      "namespace": "ring.middleware.resource",
+      "path": "ring/middleware/resource.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "license": "licenses/ring-ring-core/LICENSE",
+      "namespace": "ring.middleware.session",
+      "path": "ring/middleware/session.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "license": "licenses/ring-ring-core/LICENSE",
+      "namespace": "ring.middleware.session.memory",
+      "path": "ring/middleware/session/memory.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "license": "licenses/ring-ring-core/LICENSE",
+      "namespace": "ring.middleware.session.store",
+      "path": "ring/middleware/session/store.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "license": "licenses/ring-ring-codec/LICENSE",
+      "namespace": "ring.util.codec",
+      "path": "ring/util/codec.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "license": "licenses/ring-ring-core/LICENSE",
+      "namespace": "ring.util.io",
+      "path": "ring/util/io.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "license": "licenses/ring-ring-core/LICENSE",
+      "namespace": "ring.util.mime-type",
+      "path": "ring/util/mime_type.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "license": "licenses/ring-ring-core/LICENSE",
+      "namespace": "ring.util.parsing",
+      "path": "ring/util/parsing.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "license": "licenses/ring-ring-core/LICENSE",
+      "namespace": "ring.util.request",
+      "path": "ring/util/request.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "license": "licenses/ring-ring-core/LICENSE",
+      "namespace": "ring.util.response",
+      "path": "ring/util/response.clj",
+      "role": "pinned-dependency"
+    },
+    {
+      "license": "licenses/ring-ring-core/LICENSE",
+      "namespace": "ring.util.time",
+      "path": "ring/util/time.clj",
+      "role": "pinned-dependency"
     }
   ],
   "namespaces": [

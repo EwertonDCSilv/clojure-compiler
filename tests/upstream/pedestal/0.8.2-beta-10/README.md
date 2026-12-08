@@ -17,7 +17,12 @@ Tracking: #198 / epic #8; first protocol delivery: #196; dependency sources: #21
   `license` field. `licenses/org.clj-commons-pretty/` holds the Apache License 2.0
   text and the provenance note (archive and POM hashes); the archive ships no
   license or notice file.
-- `native-baseline.json`: observed reader/build outcomes of all 44 pinned sources,
+- `ring/`: the 21 Ring namespaces Pedestal reaches (#428): 20 from `ring/ring-core`
+  1.15.4 and `ring.util.codec` from `ring/ring-codec` 1.3.0, copied byte-for-byte and
+  listed as `pinned-dependency` entries with a `license` field.
+  `licenses/ring-ring-core/` and `licenses/ring-ring-codec/` hold each artifact's
+  MIT license text and provenance note (archive and POM hashes).
+- `native-baseline.json`: observed reader/build outcomes of all 65 pinned sources,
   the classification of every other reachable namespace and the compiler hash.
 
 The resolved basis is the existing JVM reference for the HTTP/differential fixture:
@@ -48,18 +53,14 @@ with the baseline:
 make pedestal-upstream-audit
 ```
 
-Four pinned sources build: `io.pedestal.service.protocols`,
-`io.pedestal.json.protocols`, `io.pedestal.http.route.types` and
-`io.pedestal.http.route.definition`. All 44 read. With the clj-commons sources
-pinned (#242), no build stops at a missing `clj-commons.*` namespace, and with the
-native `clojure.pprint` (#243) none stops there either; macro parameters destructure
-since #245, and syntax-quote type hints expand since #246. The 40 build gaps are
-Java interop `(StringBuilder.)` (19, in the four
-`clj-commons.*` sources and the Pedestal sources that reach them), the external
-`clojure.core.async.impl.protocols` (13), the external `cognitect.transit` (4),
-`io.pedestal.internal/*suppress?*`, whose build-time configuration
-(`System/getProperty`, `System/getenv`, resources) the macro interpreter cannot read
-(2), `clojure.core.async` (1) and unresolved `re-matches` (1). These are first observed gaps,
+Thirty-six pinned sources build: 31 of the 44 Pedestal and `clj-commons.*` sources
+and 5 of the 21 Ring sources (`ring.middleware.flash`, `ring.middleware.head`,
+`ring.middleware.session.store`, `ring.util.mime-type` and `ring.util.parsing`).
+All 65 read. The 29 first build gaps are the `ring.util.codec` macro
+`fix-string-replace-bug`, which calls a function of its own namespace at expansion
+time (9), the external `cognitect.transit` (6), the OpenTelemetry `AttributeKey`
+class (6), `PipedInputStream` (3), `SimpleDateFormat` (2), `Thread.` (1),
+`deftype` (1) and `Long/valueOf` (1). These are first observed gaps,
 not successful compilation or server execution. Crashes/timeouts fail the tool.
 Investigate changed outcomes before reviewing a baseline update. The audit does not
 load dependencies from JARs or execute the upstream server.
@@ -77,7 +78,7 @@ Reachable namespaces not pinned are classified in `boundaries`: `native-stdlib`
 when embedded (`clojure.edn`, `clojure.string`, `clojure.java.io`, `clojure.set`,
 `clojure.pprint`, `clojure.walk`: 6), `platform` for other `org.clojure/clojure`
 namespaces (2), and `external` for third-party artifacts
-(30: Ring, core.async, transit). Native `resource` deliberately
+(9: core.async and transit). Native `resource` deliberately
 rejects lookup; module availability does not imply JVM classloader compatibility.
 Third-party sources retain their own licenses and are not redistributed here.
 

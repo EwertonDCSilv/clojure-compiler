@@ -14,7 +14,8 @@ pub(super) struct NamespaceMacros {
     interp: Interp,
     macros: HashMap<String, Value>,
     private: HashSet<String>,
-    /// Definitions the interpreter could not evaluate, reported on failures.
+    /// Definitions the interpreter could not evaluate, each with its reason,
+    /// reported on failures.
     skipped: Vec<String>,
 }
 
@@ -86,13 +87,20 @@ impl NamespaceMacros {
             .map_err(|error| error.msg)
     }
 
+    /// Evaluates the group's `ns` form, so build-time definitions resolve its
+    /// `:require … :as` aliases (`str/replace`, #429).
+    pub(super) fn enter_namespace(&mut self, form: &SForm) {
+        // An `ns` form only records names; the interpreter never rejects it.
+        let _ = self.interp.eval_top(form);
+    }
+
     /// Evaluates a top-level definition so later macro bodies can call it.
     ///
-    /// A definition the interpreter rejects is recorded instead of failing the
-    /// build; the compiled program still receives it.
+    /// A definition the interpreter rejects is recorded with the reason
+    /// instead of failing the build; the compiled program still receives it.
     pub(super) fn remember(&mut self, form: &SForm, name: String) {
-        if self.interp.eval_top(form).is_err() {
-            self.skipped.push(name);
+        if let Err(error) = self.interp.eval_top(form) {
+            self.skipped.push(format!("{name} ({})", error.msg));
         }
     }
 
