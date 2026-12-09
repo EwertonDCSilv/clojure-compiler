@@ -562,6 +562,26 @@ static int test_server_open_collects_startup_garbage(void) {
     return 0;
 }
 
+/* #480: compile-time slot ids are sparse, so most slots below the highest
+ * registered one stay empty. A collection skips the empty slots and keeps every
+ * registered value, including one registered again. */
+static int test_const_cache_keeps_sparse_registered_constants(void) {
+    int saved_stress = gc_stress;
+    gc_stress = 0;
+    int64_t far = CONST_MAX - 1, near = CONST_MAX - 3;
+    cljn_const_register((Value)far, cljn_str_from("far", 3));
+    cljn_const_register((Value)near, cljn_str_from("near", 4));
+    cljn_const_register((Value)far, cljn_const_cache[far]);
+    CHECK(cljn_const_cache[CONST_MAX - 2] == 0);
+    gc_collect();
+    Str *kept_far = (Str *)cljn_const_cache[far];
+    Str *kept_near = (Str *)cljn_const_cache[near];
+    CHECK(kept_far->len == 3 && memcmp(kept_far->data, "far", 3) == 0);
+    CHECK(kept_near->len == 4 && memcmp(kept_near->data, "near", 4) == 0);
+    gc_stress = saved_stress;
+    return 0;
+}
+
 /* Connect a client to `server` that sends only a request line and then closes its
  * write side, so the server reads a truncated request. */
 static int http_test_truncated_client(Value server) {
@@ -1020,6 +1040,7 @@ int main(void) {
     CHECK(test_listener_queues_more_than_sixteen_handshakes() == 0);
     CHECK(test_server_reuses_request_buffer() == 0);
     CHECK(test_server_open_collects_startup_garbage() == 0);
+    CHECK(test_const_cache_keeps_sparse_registered_constants() == 0);
     CHECK(test_server_read_error_keeps_request_buffer() == 0);
     CHECK(test_collected_keywords_release_their_text() == 0);
     CHECK(test_string_builder_appends_and_grows() == 0);

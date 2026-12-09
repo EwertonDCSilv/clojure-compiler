@@ -35,22 +35,36 @@ impl FnGen<'_> {
         let Some(id) = self.next_const.named(kind, name) else {
             return self.build_named(name, kind);
         };
+        self.cached_constant(id, |gen| gen.build_named(name, kind))
+    }
+
+    /// Loads constant-cache slot `id`, or builds its value with `build`,
+    /// registers it in the slot and returns it when the slot is still empty.
+    /// Does not push the result.
+    ///
+    /// GC: `cljn_const_register` makes the built value a permanent root, so it
+    /// needs no temporary root after the merge.
+    pub(crate) fn cached_constant(
+        &mut self,
+        id: u32,
+        build: impl FnOnce(&mut Self) -> CValue,
+    ) -> CValue {
         let cache = self
             .module
             .declare_data_in_func(self.rt.const_cache_data, self.builder.func);
         let base = self.builder.ins().symbol_value(self.ptr, cache);
         let slot = self.builder.ins().iadd_imm_s(base, i64::from(id) * 8);
         let cached = self.builder.ins().load(types::I64, M::trusted(), slot, 0);
-        let build = self.builder.create_block();
+        let build_block = self.builder.create_block();
         let merge = self.builder.create_block();
         self.builder.append_block_param(merge, types::I64);
         let present = self.builder.ins().icmp_imm_s(IntCC::NotEqual, cached, 0);
         self.builder
             .ins()
-            .brif(present, merge, &[cached.into()], build, &[]);
-        self.builder.switch_to_block(build);
-        self.builder.seal_block(build);
-        let built = self.build_named(name, kind);
+            .brif(present, merge, &[cached.into()], build_block, &[]);
+        self.builder.switch_to_block(build_block);
+        self.builder.seal_block(build_block);
+        let built = build(self);
         let id_value = self.builder.ins().iconst(types::I64, i64::from(id));
         self.call_void(self.rt.const_register, &[id_value, built]);
         self.builder.ins().jump(merge, &[built.into()]);

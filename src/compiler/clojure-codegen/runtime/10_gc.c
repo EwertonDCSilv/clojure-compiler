@@ -275,7 +275,7 @@ static void gc_sweep(void) {
     }
 }
 
-/* Immediate-only vector literals are cached after first construction.
+/* Literals and capture-free function values are cached after first construction.
  * GC: registered constants are permanent roots. */
 #define CONST_MAX 8192
 Value cljn_const_cache[CONST_MAX];
@@ -291,8 +291,16 @@ void cljn_const_register(Value id, Value v) {
     cljn_const_cache[i] = v;
     if (i + 1 > const_hi) const_hi = i + 1;
 }
+/* Mark the registered constants. Slot ids are reserved at compile time by every
+ * site of the program, so the range is sparse: empty slots are skipped inline
+ * instead of calling gc_mark for each (#480). Marking stays in slot order. */
 static void gc_mark_consts(void) {
-    for (int64_t i = 0; i < const_hi; i++) gc_mark(cljn_const_cache[i]);
+    for (int64_t i = 0; i < const_hi; i++) {
+        Value v = cljn_const_cache[i];
+        if (v != 0) {
+            gc_mark(v);
+        }
+    }
 }
 
 /* Top-level `def` globals (ADR-0013 Gate 1). Initialized once in source order

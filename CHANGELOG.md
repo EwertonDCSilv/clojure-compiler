@@ -10,6 +10,15 @@ tags.
 
 ### Changed
 
+- Republish the Protobuf HTTP benchmark with compiler `96e3845` (#484, #577 and
+  #480 on top of `3f6cc34`), measured on 2026-12-09 in five paired rounds at 32
+  connections plus the 1/8/128 sweep. Native throughput rose from 41,243 to
+  47,105 req/s (JVM 34,090 in this run), CPU per request fell from 22.8 to
+  20.7 µs (JVM 48.7 µs) and peak anonymous memory fell from 4.9 to 4.4 MiB. The
+  JVM also measured faster than in the previous run, so most of the native
+  timing gain is the quieter machine; the paired throughput ratio rose from 1.35
+  to 1.38. The native P99, 2.05 ms, is below the JVM's 2.49 ms in every round.
+  The HTTP README, charts, page data and the project-page HTTP note are updated.
 - Republish the Protobuf HTTP benchmark with compiler `3f6cc34` (#475–#477,
   #481), measured on 2026-12-09 in five paired rounds at 32 connections plus the
   1/8/128 sweep. Native throughput rose from 35,551 to 41,243 req/s (JVM
@@ -1080,6 +1089,18 @@ tags.
   compiler on all three suites (cracking, Cormen/CLRS, exercism).
 
 ### Performance
+- A function reference used as a value, such as `add` in `(reduce add 0 v)`,
+  and a capture-free `fn` literal passed directly to `reduce`, `reduce-kv`,
+  `mapv`, `filterv`, `some` or `every?` are built once and kept in the constant
+  cache (#480). Before this change, every evaluation allocated a new `Fn`
+  object. A function reference now keeps one identity, so `(identical? f f)` is
+  true, as on the JVM. A `fn` literal anywhere else, or one with captures, still
+  builds a new object at each evaluation. One known limit: `reduce` passes its
+  function to the `reduce` method of a user `IReduceInit` object, which could
+  keep it. A collection now skips empty constant-cache slots without calling
+  the marker. Slot ids are reserved at compile time by every site of the
+  program, so most slots below the highest registered one stay empty, and the
+  new function slots would otherwise have made each collection slower.
 - `reduce` folds a persistent vector, and the entry vector of a map, by index
   with `nth` instead of walking `first`/`rest`, which built one cons per item
   (#484). With and without an initial value, `reduced` and the JVM results are

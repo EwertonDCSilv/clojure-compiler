@@ -62,6 +62,27 @@ pub(crate) fn char_literal(args: &[Ast]) -> Option<i64> {
     }
 }
 
+/// Compiled-core functions that only call their function argument (#480).
+///
+/// INVARIANT: none of them returns, stores or passes on its function argument
+/// except to another function of this list, so a capture-free `fn` literal
+/// passed to one of them can be a shared constant without making its identity
+/// observable. Limit: `reduce` hands its function to a user `IReduceInit`
+/// object's own `reduce` method, which could retain it.
+const CALLBACK_ONLY_CORE_FNS: [&str; 6] = [
+    "clojure_core__reduce",
+    "clojure_core__reduce-kv",
+    "clojure_core__mapv",
+    "clojure_core__filterv",
+    "clojure_core__some",
+    "clojure_core__every?",
+];
+
+/// Whether the direct callee `name` never exposes its function argument (#480).
+pub(crate) fn hides_function_argument(name: &str) -> bool {
+    CALLBACK_ONLY_CORE_FNS.contains(&name)
+}
+
 /// The kind of a named literal that shares a constant-cache slot (#472).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub(crate) enum NamedKind {
@@ -76,12 +97,14 @@ pub(crate) enum NamedKind {
 /// Immediate-only vector literals get one slot per site (ADR-0009). Keyword and
 /// symbol literals get one slot per distinct kind and text (#472), so every
 /// evaluation of `:a` anywhere in the program loads the same object, as an
-/// interned JVM keyword. Allocation stops at [`CONST_CACHE_MAX`]; callers then
-/// build the value at each evaluation instead.
+/// interned JVM keyword. A capture-free function value gets one slot per
+/// generated function (#480). Allocation stops at [`CONST_CACHE_MAX`]; callers
+/// then build the value at each evaluation instead.
 #[derive(Default)]
 pub(crate) struct ConstSites {
     next: Cell<u32>,
     named: RefCell<HashMap<(NamedKind, String), u32>>,
+    functions: RefCell<HashMap<String, u32>>,
 }
 
 impl ConstSites {
@@ -104,6 +127,17 @@ impl ConstSites {
         }
         let id = self.fresh()?;
         self.named.borrow_mut().insert(key, id);
+        Some(id)
+    }
+
+    /// Returns the slot of the capture-free function value of the generated
+    /// function `name`, shared by every use (#480); `None` when the cache is full.
+    pub(crate) fn function(&self, name: &str) -> Option<u32> {
+        if let Some(&id) = self.functions.borrow().get(name) {
+            return Some(id);
+        }
+        let id = self.fresh()?;
+        self.functions.borrow_mut().insert(name.to_string(), id);
         Some(id)
     }
 }
