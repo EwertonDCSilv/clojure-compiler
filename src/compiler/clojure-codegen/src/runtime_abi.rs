@@ -228,7 +228,6 @@ pub(crate) struct Runtime {
     pub(crate) intp: FuncId,       // (x)->bool
     pub(crate) keywordp: FuncId,   // (x)->bool
     pub(crate) vectorp: FuncId,    // (x)->bool
-    pub(crate) mapp: FuncId,       // (x)->bool
     pub(crate) bytesp: FuncId,     // (x)->bool
     pub(crate) str_split: FuncId,  // (string,char)->vetor de strings
     pub(crate) parse_http_request: FuncId, // (string)->mapa de requisição (ADR-0013 Gate 4)
@@ -584,7 +583,6 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         intp: una(m, "cljn_intp"),
         keywordp: una(m, "cljn_keywordp"),
         vectorp: una(m, "cljn_vectorp"),
-        mapp: una(m, "cljn_mapp"),
         bytesp: una(m, "cljn_bytesp"),
         str_split: bin(m, "cljn_str_split"),
         parse_http_request: una(m, "cljn_parse_http_request"),

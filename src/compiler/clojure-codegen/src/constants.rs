@@ -2,7 +2,7 @@
 //! literal string/keyword constants a program references (materialized as
 //! local object data by `compile_object_with_options_and_stats`).
 
-use clojure_analyzer::Ast;
+use clojure_analyzer::{Ast, HostObjectOp, Prim, QueryOp};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
@@ -11,6 +11,23 @@ pub(crate) const NIL: i64 = 2;
 pub(crate) const FALSEV: i64 = 6;
 pub(crate) const TRUEV: i64 = 10;
 pub(crate) const T_VEC: i64 = 5;
+/// ABI: map type tags `T_MAP`, `T_HMAP` and `T_SMAP` in runtime/00_types.c, the
+/// types `cljn_mapp` accepts.
+pub(crate) const MAP_TYPES: [i64; 3] = [6, 10, 15];
+/// ABI: host-object type tag `T_HOST` in runtime/00_types.c.
+pub(crate) const T_HOST: i64 = 28;
+
+/// The object type tags an inline type-test primitive accepts, or `None` for a
+/// primitive that is not one (#484). ABI: `map?` accepts the types of
+/// `cljn_mapp`; see `runtime_calls/type_tests.rs`.
+pub(crate) fn type_test_tags(prim: Prim) -> Option<&'static [i64]> {
+    match prim {
+        Prim::Query(QueryOp::PersistentVectorP) => Some(&[T_VEC]),
+        Prim::HostObject(HostObjectOp::IsHost) => Some(&[T_HOST]),
+        Prim::MapP => Some(&MAP_TYPES),
+        _ => None,
+    }
+}
 /// ABI: shadow-stack capacity in slots; matches `GC_STACK_CAP` in runtime/10_gc.c.
 pub(crate) const GC_STACK_CAP: i64 = 1 << 22;
 pub(crate) const CONST_CACHE_MAX: usize = 8192; // ABI: matches CONST_MAX in runtime/10_gc.c.

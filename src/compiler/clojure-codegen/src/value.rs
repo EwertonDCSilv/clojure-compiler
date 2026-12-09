@@ -2,7 +2,7 @@
 //! allocation safepoints and to fast-path primitives whose result never
 //! needs boxing.
 
-use clojure_analyzer::{Prim, StringOp};
+use clojure_analyzer::{HostObjectOp, Prim, QueryOp, StringOp};
 use cranelift_codegen::ir::Value as CValue;
 
 pub(crate) enum Flow {
@@ -117,6 +117,8 @@ pub(crate) fn prim_imm_result(p: Prim) -> bool {
             | Prim::SeqP
             | Prim::StringOp(StringOp::IndexOf | StringOp::StartsWith | StringOp::EndsWith)
             | Prim::VectorP
+            | Prim::Query(QueryOp::PersistentVectorP)
+            | Prim::HostObject(HostObjectOp::IsHost)
             | Prim::MapP
             | Prim::BytesP
             | Prim::HttpServerPort // devolve fixnum

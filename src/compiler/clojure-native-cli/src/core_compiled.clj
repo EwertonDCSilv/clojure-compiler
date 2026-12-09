@@ -60,7 +60,19 @@
   [m]
   (reduce-kv (fn [acc k v] (conj acc [k v])) [] m))
 
-(declare __cljn-host-object-class __cljn-host-object-slot)
+(declare __cljn-host-object? __cljn-host-object-class __cljn-host-object-slot
+         __cljn-persistent-vector?)
+
+(defn- reduce-vector
+  "Folds `f` over persistent vector `v` from index `i` and `acc`, honoring
+  `reduced`. Reads items with `nth`, so it allocates no seq of `v` (#484)."
+  [f acc v i]
+  (if (< i (count v))
+    (let [next-acc (f acc (nth v i))]
+      (if (reduced? next-acc)
+        (unreduced next-acc)
+        (recur f next-acc v (inc i))))
+    acc))
 
 (defn- reduce-init-object?
   "Whether `x` is a `(reify clojure.lang.IReduceInit ...)` object (#462): a host
@@ -76,23 +88,42 @@
 
   Without `acc`, the first item starts the fold, and an empty `coll` returns
   `(f)`, as on the JVM. A step returning `(reduced x)` stops the fold with `x`.
-  A map folds over its `[k v]` entries, as on the JVM. A reified
+  A map folds over its `[k v]` entries, as on the JVM. A persistent vector, and
+  the entry vector of a map, is folded by index without building a seq (#484). A
+  reified
   `clojure.lang.IReduceInit` (#462) folds through its own `reduce` method, whose
   result is returned as is; it has no items, so reducing it without `acc` throws
   `:unsupported-host-call`, where the JVM fails to make a seq of it."
+  ;; Hot path: `reduce` runs once per call of many core functions, so the
+  ;; dispatch stays in this body (each extra function layer costs more than a
+  ;; short fold saves), and `__cljn-persistent-vector?`, `map?` and
+  ;; `__cljn-host-object?` compile to type-byte tests that branch inline (#484).
   ([f coll]
-   ;; Hot path: `__cljn-host-object-class` is a non-allocating primitive that
-   ;; returns nil for every ordinary value, so they skip the class test.
-   (when (and (__cljn-host-object-class coll) (reduce-init-object? coll))
-     (throw (ex-info "reduce sem valor inicial: o objeto só implementa IReduceInit"
-                     {:kind :unsupported-host-call :member "reduce"
-                      :type "clojure.lang.IReduceInit"})))
-   (let [items (if (map? coll) (map-entries coll) coll)]
-     (if (empty? items) (f) (reduce-items f (first items) (rest items)))))
+   (cond
+     (__cljn-persistent-vector? coll)
+     (if (< 0 (count coll)) (reduce-vector f (nth coll 0) coll 1) (f))
+     (map? coll)
+     (let [entries (map-entries coll)]
+       (if (< 0 (count entries)) (reduce-vector f (nth entries 0) entries 1) (f)))
+     (__cljn-host-object? coll)
+     (cond
+       (reduce-init-object? coll)
+       (throw (ex-info "reduce sem valor inicial: o objeto só implementa IReduceInit"
+                       {:kind :unsupported-host-call :member "reduce"
+                        :type "clojure.lang.IReduceInit"}))
+       (empty? coll) (f)
+       :else (reduce-items f (first coll) (rest coll)))
+     (empty? coll) (f)
+     :else (reduce-items f (first coll) (rest coll))))
   ([f acc coll]
-   (if (and (__cljn-host-object-class coll) (reduce-init-object? coll))
-     ((__cljn-host-object-slot coll 0) f acc)
-     (reduce-items f acc (if (map? coll) (map-entries coll) coll)))))
+   (cond
+     (__cljn-persistent-vector? coll) (reduce-vector f acc coll 0)
+     (map? coll) (reduce-vector f acc (map-entries coll) 0)
+     (__cljn-host-object? coll)
+     (if (reduce-init-object? coll)
+       ((__cljn-host-object-slot coll 0) f acc)
+       (reduce-items f acc coll))
+     :else (reduce-items f acc coll))))
 
 (defn reduced
   "Wraps `x` so that `reduce` and `reduce-kv` stop and return `x`.

@@ -83,7 +83,10 @@ static void http_configure_listener(int fd) {
  * listens with a SOMAXCONN backlog (the kernel caps it at net.core.somaxconn).
  * The server accepts one connection at a time on the serving thread, so pending
  * handshakes wait in this queue; a short queue made Linux drop the final ACK and
- * stall clients for a TCP retransmission (#344). */
+ * stall clients for a TCP retransmission (#344).
+ * GC: collects once before allocating the handle, so the garbage of program
+ * startup does not share the first budget cycle with the first requests and
+ * inflate the peak heap (#577); callers keep live values rooted. */
 Value cljn_http_server_open(Value port_v) {
     if (!IS_FIX(port_v)) die("http-server-open: porta deve ser inteiro");
     long port = FIX(port_v);
@@ -104,6 +107,7 @@ Value cljn_http_server_open(Value port_v) {
     if (listen(fd, SOMAXCONN) < 0) { int e = errno; close(fd); net_throw("listen-failed", "listen", 500, e); }
     http_configure_listener(fd);
     http_install_signals();
+    gc_collect_at_phase_boundary();
     HttpServer *s = (HttpServer *)obj_alloc(sizeof(HttpServer), T_HTTP_SERVER);
     s->listen_fd = fd;
     s->conn_fd = -1;

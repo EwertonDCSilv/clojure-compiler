@@ -1921,29 +1921,37 @@ impl<'a> FnGen<'a> {
         Ok(r)
     }
 
+    /// The branch condition of `(if test ...)`: an inline type test branches on the
+    /// type byte (#484); other tests compare with nil/false (`cljn_truthy` if pushed).
+    fn if_condition(&mut self, test: &Ast) -> Result<CValue, Diagnostic> {
+        if let Some(cond) = self.type_test_condition(test)? {
+            return Ok(cond);
+        }
+        let (test_val, tpushed) = self.operand(test)?;
+        if tpushed {
+            let truth = self.call1(self.rt.truthy, test_val); // i32
+            self.gc_popn(1); // consume the test temporary
+            return Ok(self.builder.ins().icmp_imm_s(IntCC::NotEqual, truth, 0));
+        }
+        // Only FALSEV and NIL are falsey, so the test is an inline comparison.
+        let nf = self
+            .builder
+            .ins()
+            .icmp_imm_s(IntCC::NotEqual, test_val, FALSEV);
+        let nn = self
+            .builder
+            .ins()
+            .icmp_imm_s(IntCC::NotEqual, test_val, NIL);
+        Ok(self.builder.ins().band(nf, nn))
+    }
+
     fn gen_if(&mut self, test: &Ast, then: &Ast, els: &Ast) -> Result<Flow, Diagnostic> {
         let empty = HashMap::new();
         let merge_kind = self.kind_of(then, &empty).join(self.kind_of(els, &empty));
         let then_pushes = self.expr_pushes(then, &empty);
         let els_pushes = self.expr_pushes(els, &empty);
 
-        let (test_val, tpushed) = self.operand(test)?;
-        let cond = if tpushed {
-            let truth = self.call1(self.rt.truthy, test_val); // i32
-            self.gc_popn(1); // consome o temp do teste
-            self.builder.ins().icmp_imm_s(IntCC::NotEqual, truth, 0)
-        } else {
-            // Only FALSEV and NIL are falsey, so the test is an inline comparison.
-            let nf = self
-                .builder
-                .ins()
-                .icmp_imm_s(IntCC::NotEqual, test_val, FALSEV);
-            let nn = self
-                .builder
-                .ins()
-                .icmp_imm_s(IntCC::NotEqual, test_val, NIL);
-            self.builder.ins().band(nf, nn)
-        };
+        let cond = self.if_condition(test)?;
 
         let then_b = self.builder.create_block();
         let else_b = self.builder.create_block();
@@ -2953,7 +2961,7 @@ impl<'a> FnGen<'a> {
                 self.gen_symbol_prim(prim, args)
             }
             Prim::VectorP => self.una(self.rt.vectorp, args),
-            Prim::MapP => self.una(self.rt.mapp, args),
+            Prim::MapP => self.gen_type_test(prim, args),
             Prim::BytesP => self.una(self.rt.bytesp, args),
             other => self.gen_runtime_call(other, args),
         }

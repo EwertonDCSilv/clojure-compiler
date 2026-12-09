@@ -423,3 +423,40 @@ fn char_literal_is_an_immediate_without_a_runtime_call() {
         baseline + 1
     );
 }
+
+#[test]
+fn persistent_vector_test_is_inline() {
+    // #484: `reduce` dispatches on `__cljn-persistent-vector?` once per call, so the
+    // test must be a type-byte check, not a runtime call, and `if` must branch on
+    // it inline.
+    let baseline = runtime_calls_for_unary_body(Ast::Int(0));
+    let test = Ast::Call {
+        callee: Callee::Prim(Prim::Query(clojure_analyzer::QueryOp::PersistentVectorP)),
+        args: vec![Ast::Local(0)],
+    };
+    assert_eq!(runtime_calls_for_unary_body(test.clone()), baseline);
+    let branch = Ast::If(Box::new(test), Box::new(Ast::Int(1)), Box::new(Ast::Int(2)));
+    assert_eq!(runtime_calls_for_unary_body(branch), baseline);
+}
+
+#[test]
+fn map_test_is_inline() {
+    // #484: `map?` is a type-byte check like `cljn_mapp`, not a runtime call.
+    let baseline = runtime_calls_for_unary_body(Ast::Int(0));
+    let test = Ast::Call {
+        callee: Callee::Prim(Prim::MapP),
+        args: vec![Ast::Local(0)],
+    };
+    assert_eq!(runtime_calls_for_unary_body(test), baseline);
+}
+
+#[test]
+fn host_object_test_is_inline() {
+    // #484: `reduce` checks for a reified IReduceInit with this type-byte test.
+    let baseline = runtime_calls_for_unary_body(Ast::Int(0));
+    let test = Ast::Call {
+        callee: Callee::Prim(Prim::HostObject(clojure_analyzer::HostObjectOp::IsHost)),
+        args: vec![Ast::Local(0)],
+    };
+    assert_eq!(runtime_calls_for_unary_body(test), baseline);
+}

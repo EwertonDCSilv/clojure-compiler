@@ -120,6 +120,16 @@ static void maybe_gc(void) {
     if (gc_off || gc_disabled) return;
     if (gc_stress || gc_budget_spent(alloc_since_gc, alloc_bytes_since_gc)) gc_collect();
 }
+/*
+ * Collect now, whatever budget remains, at a phase boundary such as the end of
+ * program startup (#577). Skipped when the collector is off or a no-GC region is
+ * active. GC: a safepoint like any allocation; callers keep live values rooted.
+ */
+static void gc_collect_at_phase_boundary(void) {
+    if (gc_stress < 0) gc_init_env();
+    if (gc_off || gc_disabled) return;
+    gc_collect();
+}
 
 static Obj *obj_alloc(size_t size, int type) {
     /* Allocation is a safepoint unless a bounded no-GC region is active. */
