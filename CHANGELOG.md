@@ -1066,6 +1066,12 @@ tags.
   compiler on all three suites (cracking, Cormen/CLRS, exercism).
 
 ### Performance
+- `http-server-respond` validates the response, reserves one buffer of the
+  exact size and sends it directly, without copying it into a GC string
+  (#476). Response lookups use a temporary stack keyword instead of
+  allocating `:status`, `:body` and `:headers` per call, so
+  `serialize-http-response` allocates only its result string and the server
+  allocates nothing to answer. The output bytes are unchanged.
 - The runtime's temporary text buffer appends whole blocks with one capacity
   check and one `memcpy`, instead of one function call per byte (#475). It
   builds HTTP responses and the text of `str`, `pr-str`, `print` and `println`.

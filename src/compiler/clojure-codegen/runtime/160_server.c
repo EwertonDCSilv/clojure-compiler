@@ -181,19 +181,33 @@ Value cljn_http_server_accept(Value sv) {
     return cljn_parse_http_request(s_bytes); /* throws categorized on malformed */
 }
 
-/* (http-server-respond server response) -> nil. Serializes, writes all bytes, and
- * closes the current connection. */
+/* Send all `len` bytes of `p` on `fd`; stops early when the peer is gone. */
+static void http_send_all(int fd, const char *p, size_t len) {
+    size_t off = 0;
+    while (off < len) {
+        ssize_t w = send(fd, p + off, len - off, MSG_NOSIGNAL);
+        if (w <= 0) {
+            return; /* peer gone; the caller still closes */
+        }
+        off += (size_t)w;
+    }
+}
+
+/* (http-server-respond server response) -> nil. Serializes into one buffer of
+ * the exact size, sends it without an intermediate GC string (#476), frees it
+ * and closes the current connection. Throws the categorized serialize error for
+ * an invalid response before any byte is sent. GC: allocates no heap object;
+ * `response` must be rooted. */
 Value cljn_http_server_respond(Value sv, Value response) {
     if (obj_type(sv) != T_HTTP_SERVER) die("http-server-respond: esperava servidor");
     HttpServer *s = (HttpServer *)sv;
-    Value bytes = cljn_serialize_http_response(response); /* throws on invalid */
-    Str *b = (Str *)bytes;
-    size_t off = 0;
-    while (off < b->len) {
-        ssize_t w = send(s->conn_fd, b->data + off, b->len - off, MSG_NOSIGNAL);
-        if (w <= 0) break; /* peer gone; still close below */
-        off += (size_t)w;
-    }
+    HttpResp r;
+    http_resp_read(response, &r); /* throws on invalid */
+    SB b;
+    sb_init(&b);
+    http_resp_write(&r, &b);
+    http_send_all(s->conn_fd, b.p, b.len);
+    free(b.p);
     if (s->conn_fd >= 0) { close(s->conn_fd); s->conn_fd = -1; }
     return NIL;
 }

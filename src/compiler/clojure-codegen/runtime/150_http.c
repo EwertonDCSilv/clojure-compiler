@@ -195,7 +195,11 @@ static void sb_num(SB *b, int64_t x) {
     int n = snprintf(t, sizeof t, "%ld", (long)x);
     sb_write(b, t, (size_t)n);
 }
+/* Throw the categorized serialize error map for `kind`.
+ * GC: builds the map in a no-GC region, because its keyword arguments are
+ * unrooted between allocations; the unwind restores `gc_disabled`. */
 static void http_ser_throw(const char *kind) {
+    gc_disabled++;
     Value m = cljn_map_alloc(3);
     cljn_map_set(m, 0, cljn_kw("cljn.error/domain", 17), cljn_kw("http", 4));
     cljn_map_set(m, 1, cljn_kw("kind", 4), cljn_kw(kind, (long)strlen(kind)));
@@ -203,100 +207,185 @@ static void http_ser_throw(const char *kind) {
     cljn_throw(m);
 }
 
-/* (serialize-http-response resp) -> string com os bytes da resposta HTTP/1.1.
- * Revalida status/headers/corpo, computa Content-Length e força Connection: close
- * (ADR-0013 §5). Emite os headers da aplicação na ordem do array-map (determinística
- * para <=8 headers); ordenação lexical e HAMT grande são refinamentos (Gate 5).
- * Não confia na normalização em Clojure. GC: região sem-GC; `resp` rooteado. */
-Value cljn_serialize_http_response(Value resp) {
+/* Most application headers a response may carry (array-map limit of P1). */
+#define HTTP_MAX_RESPONSE_HEADERS 64
+
+/*
+ * A validated response view (#476). Pointers borrow from the response map, so
+ * the map must stay rooted until the view is written. `order` lists header
+ * indices in lowercase lexical order for deterministic bytes (ADR-0013 §5).
+ */
+typedef struct {
+    int64_t status;
+    const char *reason;
+    const char *body;
+    size_t body_len;
+    Map *headers; /* NULL when the response has no :headers */
+    int order[HTTP_MAX_RESPONSE_HEADERS];
+    int nheaders;
+} HttpResp;
+
+/*
+ * Look up the keyword `name` in `map` without allocating: the key is a
+ * temporary keyword object on the C stack, compared and hashed by its text.
+ * GC: never stored and never seen by the collector; `map` must be rooted.
+ */
+static Value http_get_named(Value map, const char *name, size_t len) {
+    Str key;
+    key.h.type = T_KW;
+    key.h.mark = 0;
+    key.h.szc = 0;
+    key.h.next_all = NULL;
+    key.len = len;
+    key.data = (char *)name;
+    return cljn_map_get(map, (Value)&key);
+}
+
+/* Throw unless header `k` (keyword) maps to a CR/LF/NUL-free string `v`. */
+static void http_check_header(Value hk, Value hv) {
+    if (obj_type(hk) != T_KW || obj_type(hv) != T_STR) http_ser_throw("invalid-header");
+    Str *kn = (Str *)hk;
+    Str *vs = (Str *)hv;
+    if ((kn->len == 14 && memcmp(kn->data, "content-length", 14) == 0) ||
+        (kn->len == 17 && memcmp(kn->data, "transfer-encoding", 17) == 0)) {
+        http_ser_throw("reserved-header");
+    }
+    for (size_t j = 0; j < kn->len; j++) {
+        if (!http_token_char((unsigned char)kn->data[j])) http_ser_throw("invalid-header");
+    }
+    for (size_t j = 0; j < vs->len; j++) {
+        char c = vs->data[j];
+        if (c == '\r' || c == '\n' || c == 0) http_ser_throw("invalid-header");
+    }
+}
+
+/* Lexical comparison of two header-name keywords (shorter prefix first). */
+static int http_header_cmp(const Str *a, const Str *b) {
+    size_t m = a->len < b->len ? a->len : b->len;
+    int cmp = memcmp(a->data, b->data, m);
+    if (cmp != 0) return cmp;
+    return (a->len < b->len) ? -1 : (a->len > b->len ? 1 : 0);
+}
+
+/* Validate the :headers array-map into `r` and sort its indices (n <= 64). */
+static void http_resp_read_headers(Value headers, HttpResp *r) {
+    r->headers = NULL;
+    r->nheaders = 0;
+    if (headers == NIL) return;
+    if (obj_type(headers) != T_MAP) http_ser_throw("unsupported-headers");
+    Map *hm = (Map *)headers;
+    if (hm->n > HTTP_MAX_RESPONSE_HEADERS) http_ser_throw("unsupported-headers");
+    int n = (int)hm->n;
+    for (int k = 0; k < n; k++) {
+        http_check_header(hm->kv[2 * k], hm->kv[2 * k + 1]);
+        r->order[k] = k;
+    }
+    for (int i = 1; i < n; i++) { /* insertion sort: n is small */
+        int cur = r->order[i];
+        int j = i - 1;
+        while (j >= 0 && http_header_cmp((Str *)hm->kv[2 * cur], (Str *)hm->kv[2 * r->order[j]]) < 0) {
+            r->order[j + 1] = r->order[j];
+            j--;
+        }
+        r->order[j + 1] = cur;
+    }
+    r->headers = hm;
+    r->nheaders = n;
+}
+
+/*
+ * Validate `resp` into the view `r` (#476). Throws the categorized
+ * serialize error for an invalid status, body or header; dies when `resp`
+ * is not a map. GC: does not allocate except to build a thrown error.
+ */
+static void http_resp_read(Value resp, HttpResp *r) {
     int rt = obj_type(resp);
     if (rt != T_MAP && rt != T_HMAP) die("serialize-http-response: esperava mapa");
-    gc_disabled++;
-    Value status_v = cljn_map_get(resp, cljn_kw("status", 6));
+    Value status_v = http_get_named(resp, "status", 6);
     if (!IS_FIX(status_v)) http_ser_throw("invalid-status");
-    int64_t status = FIX(status_v);
-    if (status < 100 || status > 599) http_ser_throw("invalid-status");
-
-    Value body = cljn_map_get(resp, cljn_kw("body", 4));
-    const char *body_data = NULL;
-    int64_t body_len = 0;
-    if (body == NIL) {
-        /* no body */
-    } else if (obj_type(body) == T_STR) {
-        body_data = ((Str *)body)->data;
-        body_len = (int64_t)((Str *)body)->len;
+    r->status = FIX(status_v);
+    if (r->status < 100 || r->status > 599) http_ser_throw("invalid-status");
+    r->reason = http_reason(r->status);
+    Value body = http_get_named(resp, "body", 4);
+    r->body = NULL;
+    r->body_len = 0;
+    if (obj_type(body) == T_STR) {
+        r->body = ((Str *)body)->data;
+        r->body_len = ((Str *)body)->len;
     } else if (obj_type(body) == T_BYTES) {
-        body_data = (const char *)((Bytes *)body)->data;
-        body_len = ((Bytes *)body)->len;
-    } else {
+        r->body = (const char *)((Bytes *)body)->data;
+        r->body_len = (size_t)((Bytes *)body)->len;
+    } else if (body != NIL) {
         http_ser_throw("invalid-body");
     }
+    http_resp_read_headers(http_get_named(resp, "headers", 7), r);
+}
 
+/* Number of decimal characters of the non-negative `x`. */
+static size_t http_decimal_width(uint64_t x) {
+    size_t n = 1;
+    while (x >= 10) {
+        x /= 10;
+        n++;
+    }
+    return n;
+}
+
+static const char HTTP_STATUS_PREFIX[] = "HTTP/1.1 ";
+static const char HTTP_LENGTH_PREFIX[] = "content-length: ";
+static const char HTTP_CLOSE_TRAILER[] = "\r\nconnection: close\r\n\r\n";
+
+/* Exact byte size of the response `http_resp_write` produces from `r`. */
+static size_t http_resp_size(const HttpResp *r) {
+    size_t n = sizeof HTTP_STATUS_PREFIX - 1 + http_decimal_width((uint64_t)r->status) + 1 +
+               strlen(r->reason) + 2;
+    for (int i = 0; i < r->nheaders; i++) {
+        int k = r->order[i];
+        n += ((Str *)r->headers->kv[2 * k])->len + 2 + ((Str *)r->headers->kv[2 * k + 1])->len + 2;
+    }
+    n += sizeof HTTP_LENGTH_PREFIX - 1 + http_decimal_width(r->body_len) + sizeof HTTP_CLOSE_TRAILER - 1;
+    return n + r->body_len;
+}
+
+/*
+ * Append the HTTP/1.1 bytes of `r` to `b` after one reservation of the exact
+ * size: status line, sorted application headers, computed content-length,
+ * `connection: close` and the body. Ownership: `b` stays with the caller.
+ */
+static void http_resp_write(const HttpResp *r, SB *b) {
+    sb_reserve(b, http_resp_size(r));
+    sb_write(b, HTTP_STATUS_PREFIX, sizeof HTTP_STATUS_PREFIX - 1);
+    sb_num(b, r->status);
+    sb_putc(b, ' ');
+    sb_str(b, r->reason);
+    sb_write(b, "\r\n", 2);
+    for (int i = 0; i < r->nheaders; i++) {
+        Str *kn = (Str *)r->headers->kv[2 * r->order[i]];
+        Str *vs = (Str *)r->headers->kv[2 * r->order[i] + 1];
+        sb_write(b, kn->data, kn->len);
+        sb_write(b, ": ", 2);
+        sb_write(b, vs->data, vs->len);
+        sb_write(b, "\r\n", 2);
+    }
+    sb_write(b, HTTP_LENGTH_PREFIX, sizeof HTTP_LENGTH_PREFIX - 1);
+    sb_num(b, (int64_t)r->body_len);
+    sb_write(b, HTTP_CLOSE_TRAILER, sizeof HTTP_CLOSE_TRAILER - 1);
+    sb_write(b, r->body, r->body_len);
+}
+
+/* (serialize-http-response resp) -> string com os bytes da resposta HTTP/1.1.
+ * Revalida status/headers/corpo, computa Content-Length e força Connection: close
+ * (ADR-0013 §5). Emite os headers da aplicação em ordem lexical (determinística,
+ * array-map com até 64 headers). Não confia na normalização em Clojure.
+ * GC: aloca só a string de resultado (#476); `resp` deve estar rooteado.
+ * Throws: erro categorizado de :serialize para status/headers/corpo inválidos. */
+Value cljn_serialize_http_response(Value resp) {
+    HttpResp r;
+    http_resp_read(resp, &r);
     SB b;
     sb_init(&b);
-    sb_str(&b, "HTTP/1.1 ");
-    sb_num(&b, status);
-    sb_putc(&b, ' ');
-    sb_str(&b, http_reason(status));
-    sb_str(&b, "\r\n");
-
-    /* Application headers (array-map only in P1), validated then emitted in stable
-     * lowercase lexical order so byte-level fixtures stay deterministic (§5). */
-    Value headers = cljn_map_get(resp, cljn_kw("headers", 7));
-    if (headers != NIL) {
-        if (obj_type(headers) != T_MAP) { free(b.p); http_ser_throw("unsupported-headers"); }
-        Map *hm = (Map *)headers;
-        int n = (int)hm->n;
-        int idx[64];
-        if (n > 64) { free(b.p); http_ser_throw("unsupported-headers"); }
-        for (int k = 0; k < n; k++) {
-            Value hk = hm->kv[2 * k];
-            Value hv = hm->kv[2 * k + 1];
-            if (obj_type(hk) != T_KW || obj_type(hv) != T_STR) { free(b.p); http_ser_throw("invalid-header"); }
-            Str *kn = (Str *)hk;
-            Str *vs = (Str *)hv;
-            if ((kn->len == 14 && memcmp(kn->data, "content-length", 14) == 0) ||
-                (kn->len == 17 && memcmp(kn->data, "transfer-encoding", 17) == 0)) {
-                free(b.p); http_ser_throw("reserved-header");
-            }
-            for (size_t j = 0; j < kn->len; j++)
-                if (!http_token_char((unsigned char)kn->data[j])) { free(b.p); http_ser_throw("invalid-header"); }
-            for (size_t j = 0; j < vs->len; j++) {
-                char c = vs->data[j];
-                if (c == '\r' || c == '\n' || c == 0) { free(b.p); http_ser_throw("invalid-header"); }
-            }
-            idx[k] = k;
-        }
-        /* Insertion sort of header names (n <= 8 array-map in P1). */
-        for (int i = 1; i < n; i++) {
-            int cur = idx[i];
-            Str *ck = (Str *)hm->kv[2 * cur];
-            int j = i - 1;
-            while (j >= 0) {
-                Str *jk = (Str *)hm->kv[2 * idx[j]];
-                size_t m = ck->len < jk->len ? ck->len : jk->len;
-                int cmp = memcmp(ck->data, jk->data, m);
-                if (cmp == 0) cmp = (ck->len < jk->len) ? -1 : (ck->len > jk->len ? 1 : 0);
-                if (cmp < 0) { idx[j + 1] = idx[j]; j--; } else break;
-            }
-            idx[j + 1] = cur;
-        }
-        for (int ii = 0; ii < n; ii++) {
-            Str *kn = (Str *)hm->kv[2 * idx[ii]];
-            Str *vs = (Str *)hm->kv[2 * idx[ii] + 1];
-            sb_write(&b, kn->data, kn->len);
-            sb_str(&b, ": ");
-            sb_write(&b, vs->data, vs->len);
-            sb_str(&b, "\r\n");
-        }
-    }
-    sb_str(&b, "content-length: ");
-    sb_num(&b, body_len);
-    sb_str(&b, "\r\nconnection: close\r\n\r\n");
-    if (body_len) sb_write(&b, body_data, (size_t)body_len);
-
+    http_resp_write(&r, &b);
     Value out = cljn_str_from(b.p, (long)b.len);
     free(b.p);
-    gc_disabled--;
     return out;
 }

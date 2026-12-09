@@ -82,6 +82,72 @@ static int test_allocator_reuses_swept_small_objects(void) {
     return 0;
 }
 
+/* Build a rooted {:status s :headers h :body b} response in frame slot `slot`. */
+static Value http_test_response(Value frame, int64_t slot, int64_t status, Value headers, Value body) {
+    gc_disabled++; /* `headers`, `body` and the keys are unrooted until stored. */
+    Value m = cljn_map_alloc(3);
+    cljn_gc_set(frame + (Value)slot, m);
+    cljn_map_set(m, 0, cljn_kw("status", 6), MK_FIX(status));
+    cljn_map_set(m, 1, cljn_kw("headers", 7), headers);
+    cljn_map_set(m, 2, cljn_kw("body", 4), body);
+    gc_disabled--;
+    return m;
+}
+
+/* Render `resp` and compare it with `expected`; the size is exact (#476). */
+static int http_test_render(Value resp, const char *expected, size_t expected_len) {
+    HttpResp r;
+    http_resp_read(resp, &r);
+    size_t size = http_resp_size(&r);
+    SB b;
+    sb_init(&b);
+    http_resp_write(&r, &b);
+    CHECK(size == expected_len);
+    CHECK(b.len == expected_len);
+    CHECK(memcmp(b.p, expected, expected_len) == 0);
+    free(b.p);
+    return 0;
+}
+
+static int test_http_response_render_has_exact_size(void) {
+    Value frame = cljn_gc_enter(4);
+    gc_disabled++; /* Unrooted values below live in a no-GC region. */
+    Value headers = cljn_map_alloc(2);
+    cljn_gc_set(frame, headers);
+    cljn_map_set(headers, 0, cljn_kw("x-b", 3), cljn_str_from("2", 1));
+    cljn_map_set(headers, 1, cljn_kw("x-a", 3), cljn_str_from("1", 1));
+    Value ok = http_test_response(frame, 1, 200, headers, cljn_str_from("xyz", 3));
+    Value bytes = bytes_alloc(2);
+    static const char ok_text[] = "HTTP/1.1 200 OK\r\nx-a: 1\r\nx-b: 2\r\n"
+                                  "content-length: 3\r\nconnection: close\r\n\r\nxyz";
+    CHECK(http_test_render(ok, ok_text, sizeof ok_text - 1) == 0);
+    Value unknown = http_test_response(frame, 2, 599, NIL, NIL);
+    static const char unknown_text[] = "HTTP/1.1 599 \r\ncontent-length: 0\r\nconnection: close\r\n\r\n";
+    CHECK(http_test_render(unknown, unknown_text, sizeof unknown_text - 1) == 0);
+    ((Bytes *)bytes)->data[0] = 'h';
+    ((Bytes *)bytes)->data[1] = 'i';
+    Value raw = http_test_response(frame, 3, 404, NIL, bytes);
+    static const char raw_text[] = "HTTP/1.1 404 Not Found\r\ncontent-length: 2\r\n"
+                                   "connection: close\r\n\r\nhi";
+    CHECK(http_test_render(raw, raw_text, sizeof raw_text - 1) == 0);
+    gc_disabled--;
+    cljn_gc_leave(frame);
+    return 0;
+}
+
+/* Serializing allocates only the result string, no lookup keywords (#476). */
+static int test_http_serialize_allocates_only_its_result(void) {
+    Value frame = cljn_gc_enter(1);
+    Value resp = http_test_response(frame, 0, 204, NIL, NIL);
+    cljn_gc_force();
+    long baseline = cljn_gc_live_objects();
+    Value text = cljn_serialize_http_response(resp);
+    CHECK(obj_type(text) == T_STR);
+    CHECK(cljn_gc_live_objects() == baseline + 1);
+    cljn_gc_leave(frame);
+    return 0;
+}
+
 /* SB appends whole blocks and reserves capacity once (#475). */
 static int test_string_buffer_appends_blocks(void) {
     static char block[3000];
@@ -804,6 +870,8 @@ int main(void) {
     CHECK(test_shadow_stack_frames() == 0);
     CHECK(test_allocator_reuses_swept_small_objects() == 0);
     CHECK(test_string_buffer_appends_blocks() == 0);
+    CHECK(test_http_serialize_allocates_only_its_result() == 0);
+    CHECK(test_http_response_render_has_exact_size() == 0);
     CHECK(test_gc_budget_is_spent_by_objects_or_bytes() == 0);
     CHECK(test_large_garbage_triggers_collection_by_bytes() == 0);
     CHECK(test_gc_marks_cycles_and_reclaims_them() == 0);
