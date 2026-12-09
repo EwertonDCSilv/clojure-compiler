@@ -290,6 +290,10 @@ tags.
 
 ### Added
 
+- Record Docker Hub distribution discovery (#610), including verified host build
+  probes, native toolchain requirements, proposed container/release gates and six
+  delivery slices. Keep the GHCR epic (#95) separate; no image is published yet.
+
 - `extend-protocol`/`extend-type` on `java.util.Map` and `Object`, and `reify` of
   `clojure.lang.IReduceInit` (#462).
   - `Map` covers every native map, and records without their own implementation
