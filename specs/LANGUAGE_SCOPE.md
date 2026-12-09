@@ -38,7 +38,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | Sets `#{ }` | ✅ | | | Duplicate elements are reader error E0031 (#27); this ends the duplicate set-literal leniency that [ADR-0016](adr/0016-conformance-oracle-classification.md) left open |
 | Metadata `^{...}` `^:kw` `^Sym` | ✅ | | | Sem *type hints Java* (ver Compat) |
 | Metadata legada `#^` (deprecated) | ✅ | | | Read exactly like `^`, for Clojure 1.12.5 compatibility; new code should use `^` (#79) |
-| Quote `'` | ✅ | | | native constant data and symbols since #214 |
+| Quote `'` | ✅ | | | native constant data and symbols since #214; a quote with no form before the end of the source is E0033 (#77) |
 | Syntax-quote `` ` `` | ✅ | | | com resolução de símbolo p/ ns |
 | Unquote `~` / splicing `~@` | ✅ | | | |
 | Reader conditionals `#?` `#?@` | | ✅ | | precisa de `:features`; MVP usa feature única `:cljn` |
@@ -48,8 +48,8 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | Regex `#"..."` | ✅ | | | Reader support in #13; native literals compile to `java.util.regex.Pattern` values in the [ADR-0022](adr/0022-native-regex-engine.md) dialect (#371), validated at build time (outside the dialect E0150, invalid E0151); quoted regex literals remain E0100 ([contract](REGEX_READER_SPEC.md)) |
 | Discard `#_` | ✅ | | | |
 | Namespaced map `#:ns{...}` | | ✅ | | |
-| Deref `@` | ✅ | | | desugar p/ `(deref x)` |
-| Var-quote `#'x` | ✅ | | | necessário para macros/Vars |
+| Deref `@` | ✅ | | | Reads as `(clojure.core/deref x)`, as in Clojure 1.12.5, so a local named `deref` cannot capture it; no form before the end of the source is E0033 (#77) |
+| Var-quote `#'x` | ✅ | | | necessário para macros/Vars; reads as `(var x)` without checking the form, and no form before the end of the source is E0033 (#77) |
 | Comment `;` e `#!` shebang | ✅ | | | shebang p/ scripts |
 | Unreadable form `#<` | | | ✅ | Always rejected with E0029 spanning only `#<`; the printed object after the prefix is never read, including inside collections and `#_` (#82) |
 | Reader-eval `#=` | | | ✅ | Always rejected with E0032 spanning only `#=`, by security policy, even where Clojure's `*read-eval*` would evaluate it; the following form is never read, resolved, or evaluated (#83) |

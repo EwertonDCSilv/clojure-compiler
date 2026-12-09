@@ -1501,7 +1501,7 @@ fn level_a_b_c_core_cases() -> Vec<Fixture> {
         reader("collections", "map-commas", "{:a,1,:b,2}\n", "{:a 1, :b 2}\n"),
         // Level A — reader macros and metadata.
         reader("reader-macros", "quote", "'(a b)\n", "(quote (a b))\n"),
-        reader("reader-macros", "deref", "@state\n", "(deref state)\n"),
+        reader("reader-macros", "deref", "@state\n", "(clojure.core/deref state)\n"),
         reader("reader-macros", "var-quote", "#'alpha\n", "(var alpha)\n"),
         reader("reader-macros", "discard", "1 #_[:ignored true] 2\n", "1\n2\n"),
         reader_without_oracle(

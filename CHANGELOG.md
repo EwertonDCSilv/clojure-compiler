@@ -10,6 +10,11 @@ tags.
 
 ### Changed
 
+- Deref `@x` reads as `(clojure.core/deref x)`, as in Clojure 1.12.5, instead of the
+  unqualified `(deref x)`, so a local or referred `deref` can no longer capture it, and
+  `a.reader_macros.deref` now matches the JVM oracle. A quote, deref or var-quote with
+  no form before the end of the source is the new E0033 over the prefix instead of the
+  generic E0002; `a.reader_macros.{quote,deref,var_quote}` scenarios are all active (#77).
 - An integer literal with a leading zero is octal, as in Clojure 1.12.5: `052` now reads
   as 42 instead of 52, and `08` or `09` is E0022 instead of 8 or 9 (#17).
 - Map and set literals with duplicate entries are rejected while reading, with the

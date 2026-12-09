@@ -20,11 +20,13 @@ use clojure_diagnostics::{Diagnostic, Diagnostics};
 use clojure_span::{SourceId, Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 use duplicates::DistinctEntries;
+use prefix_form::PrefixForm;
 
 mod char_literal;
 mod context;
 mod duplicates;
 mod integer_literal;
+mod prefix_form;
 mod reader_eval;
 mod regex;
 mod source_context;
@@ -287,23 +289,14 @@ impl<'a> Reader<'a> {
             '"' => self.read_string(start),
             '\\' => self.read_char(start),
             ':' => self.read_keyword(start),
-            '\'' => self.read_wrapper(start, "quote"),
-            '@' => self.read_wrapper(start, "deref"),
+            '\'' => self.read_prefix_form(start, PrefixForm::Quote),
+            '@' => self.read_prefix_form(start, PrefixForm::Deref),
             '^' => self.read_meta(start),
             '`' => self.read_syntax_quote(start),
             '~' => self.read_unquote(start),
             '#' => self.read_dispatch(start),
             _ => self.read_atom(start),
         }
-    }
-
-    /// Desugars `'form` to `(quote form)` and `@form` to `(deref form)`.
-    fn read_wrapper(&mut self, start: u32, op: &str) -> Result<SForm, Diagnostic> {
-        self.bump(); // Consume either quote or dereference.
-        let inner = self.read_form()?;
-        let span = self.span_from(start);
-        let op_form = Spanned::new(Form::sym(op), Span::point(self.src, start));
-        Ok(Spanned::new(Form::List(vec![op_form, inner]), span))
     }
 
     fn read_meta(&mut self, start: u32) -> Result<SForm, Diagnostic> {
@@ -349,14 +342,7 @@ impl<'a> Reader<'a> {
                 self.reject_duplicates(DistinctEntries::SetElements, &items)?;
                 Ok(Spanned::new(Form::Set(items), span))
             }
-            Some('\'') => {
-                // #'x desugars to (var x).
-                self.bump();
-                let inner = self.read_form()?;
-                let span = self.span_from(start);
-                let op = Spanned::new(Form::sym("var"), Span::point(self.src, start));
-                Ok(Spanned::new(Form::List(vec![op, inner]), span))
-            }
+            Some('\'') => self.read_prefix_form(start, PrefixForm::VarQuote),
             Some('(') => self.read_anon_fn(start),
             Some('"') => self.read_regex(start),
             Some('?') => Err(self.err(

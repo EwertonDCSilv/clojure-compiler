@@ -1,0 +1,4 @@
+(clojure.core/deref (clojure.core/deref x))
+(clojure.core/deref x)
+[(clojure.core/deref x)]
+(clojure.core/deref (var x))

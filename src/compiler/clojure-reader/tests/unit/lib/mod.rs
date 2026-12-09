@@ -51,7 +51,7 @@ fn collections() {
 #[test]
 fn reader_macros_desugar() {
     assert_eq!(dump("'x"), "(quote x)");
-    assert_eq!(dump("@x"), "(deref x)");
+    assert_eq!(dump("@x"), "(clojure.core/deref x)");
     assert_eq!(dump("#'x"), "(var x)");
     assert_eq!(dump("#(+ % 1)"), "(fn* [%1] (+ %1 1))");
     assert_eq!(dump("#(+ %1 %2)"), "(fn* [%1 %2] (+ %1 %2))");
@@ -130,7 +130,8 @@ fn macro_boundaries_preserve_utf8_spans_and_eof_errors() {
     assert_eq!(forms[0].span, Span::new(9, 0, 7));
     assert_eq!(forms[1].span, Span::new(9, 8, 9));
     assert_eq!(forms[2].span, Span::new(9, 9, 13));
-    for (source, code, start) in [("1'", "E0002", 2), ("1#", "E0014", 1)] {
+    // A prefix at the end of the source is E0033 over the prefix (#77).
+    for (source, code, start) in [("1'", "E0033", 1), ("1#", "E0014", 1)] {
         let error = read_all(9, source).unwrap_err().items.remove(0);
         assert_eq!(error.code, code, "{source}");
         assert_eq!(error.span, Some(Span::new(9, start, 2)));
@@ -187,6 +188,47 @@ fn invalid_radix_integers_report_over_the_whole_token() {
         assert_eq!(error.code, code, "{source}");
         assert_eq!(error.span, Some(Span::new(0, start, end)), "{source}");
     }
+}
+
+#[test]
+fn prefix_reader_macros_wrap_exactly_one_form() {
+    let cases = [
+        ("@@x", "(clojure.core/deref (clojure.core/deref x))"),
+        ("@ ;c\n x", "(clojure.core/deref x)"),
+        ("'#_ x y", "(quote y)"),
+        ("''x", "(quote (quote x))"),
+        ("@#'x", "(clojure.core/deref (var x))"),
+        ("'@x", "(quote (clojure.core/deref x))"),
+        ("#' x", "(var x)"),
+        ("#'a/b", "(var a/b)"),
+        ("[@x 1]", "[(clojure.core/deref x) 1]"),
+    ];
+    for (source, printed) in cases {
+        assert_eq!(dump(source), printed, "{source:?}");
+    }
+}
+
+#[test]
+fn prefix_reader_macros_at_end_of_file_report_e0033_at_the_prefix() {
+    // (source, prefix start, prefix end): trivia and discarded forms after
+    // the prefix do not count as the wrapped form.
+    let cases = [
+        ("'", 0, 1),
+        ("@", 0, 1),
+        ("#'", 0, 2),
+        ("' ", 0, 1),
+        ("#'\n", 0, 2),
+        ("@ ;c", 0, 1),
+        ("'#_ x", 0, 1),
+        ("[1 @", 3, 4),
+    ];
+    for (source, start, end) in cases {
+        let error = read_all(0, source).unwrap_err().items.remove(0);
+        assert_eq!(error.code, "E0033", "{source:?}");
+        assert_eq!(error.span, Some(Span::new(0, start, end)), "{source:?}");
+    }
+    let unmatched = read_all(0, "(')").unwrap_err().items.remove(0);
+    assert_eq!(unmatched.code, "E0003");
 }
 
 #[test]
