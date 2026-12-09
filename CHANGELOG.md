@@ -183,6 +183,13 @@ tags.
 
 ### Fixed
 
+- The agent story-point guard asks GitHub for the one issue and its project
+  items instead of listing up to 10,000 Roadmap items. The listing cost more
+  GraphQL points than the hourly budget had left, so the guard failed and
+  blocked `git push` through the pre-push hook. One query now costs one point.
+  An issue without labels no longer shifts the title into the labels field.
+  That shift let an unlabeled `Epic:` issue past the epic block and printed an
+  empty URL.
 - NaN and the infinities print as `##NaN`, `##Inf` and `##-Inf`, as on the
   JVM, instead of the C library's `-nan`/`inf` (#471).
 

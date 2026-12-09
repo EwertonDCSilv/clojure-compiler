@@ -86,24 +86,46 @@ if ! command -v gh >/dev/null 2>&1; then
   exit 1
 fi
 
-# gh returns at most --limit items; read the whole Roadmap, not its first page,
-# so recently added issues are found (#346).
-roadmap_item_limit=10000
+# Ask GitHub for this one issue and its project items, not for the whole
+# Roadmap: a full listing paged past late items (#346), and listing 10,000
+# items cost more GraphQL points than the hourly budget left, which blocked
+# pre-push hooks. One issue query costs one point.
+readonly repository_name="clojure-compiler"
+# shellcheck disable=SC2016 # GraphQL variables, expanded by GitHub.
+readonly issue_query='query($owner: String!, $repo: String!, $number: Int!) {
+  repository(owner: $owner, name: $repo) {
+    issue(number: $number) {
+      title
+      url
+      labels(first: 50) { nodes { name } }
+      projectItems(first: 50) {
+        nodes {
+          project { number owner { ... on User { login } ... on Organization { login } } }
+          fieldValueByName(name: "Story points") {
+            ... on ProjectV2ItemFieldNumberValue { number }
+          }
+        }
+      }
+    }
+  }
+}'
 
-query=".items[] \
-| select(.content.number == ${issue_number}) \
-| [(.[\"story points\"] // \"UNESTIMATED\"), \
-   ((.labels // []) | join(\",\")), \
-   .title, \
-   .content.url] \
+query=".data.repository.issue as \$issue \
+| \$issue.projectItems.nodes[] \
+| select(.project.number == ${project_number} and .project.owner.login == \"${project_owner}\") \
+| [((.fieldValueByName.number // \"UNESTIMATED\") | tostring), \
+   ([\$issue.labels.nodes[].name] | join(\",\")), \
+   \$issue.title, \
+   \$issue.url] \
 | @tsv"
 
 set +e
 roadmap_row="$(
-  gh project item-list "${project_number}" \
-    --owner "${project_owner}" \
-    --limit "${roadmap_item_limit}" \
-    --format json \
+  gh api graphql \
+    -f query="${issue_query}" \
+    -F owner="${project_owner}" \
+    -F repo="${repository_name}" \
+    -F number="${issue_number}" \
     --jq "${query}" 2>&1
 )"
 gh_status=$?
@@ -112,7 +134,8 @@ set -e
 if ((gh_status != 0)); then
   printf '%s\n' \
     "guard rail: não foi possível consultar o Roadmap para a issue #${issue_number}." \
-    "Confirme a autenticação do gh e a permissão de leitura do Projects v2." >&2
+    "Confirme a autenticação do gh e a permissão de leitura do Projects v2." \
+    "gh: ${roadmap_row}" >&2
   exit 1
 fi
 
@@ -129,7 +152,10 @@ if [[ "${roadmap_row}" == *$'\n'* ]]; then
   exit 1
 fi
 
-IFS=$'\t' read -r story_points labels title issue_url <<<"${roadmap_row}"
+# Tab is IFS whitespace, so `read` would merge the empty labels field of an
+# unlabeled issue and shift the title; split on a non-whitespace separator.
+IFS=$'\x1f' read -r story_points labels title issue_url \
+  <<<"${roadmap_row//$'\t'/$'\x1f'}"
 
 if [[ "${story_points}" == "UNESTIMATED" || -z "${story_points}" ]]; then
   printf '%s\n' \
