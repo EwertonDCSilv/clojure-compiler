@@ -1,4 +1,4 @@
-//! Allocation budgets of hot operations (#470, #471, #472).
+//! Allocation budgets of hot operations (#470, #471, #472, #484).
 //!
 //! Each test compiles a program that runs one operation in a loop with the
 //! collector disabled (`CLJN_GC_OFF=1`) and prints the growth of the process
@@ -88,5 +88,24 @@ fn keyword_and_symbol_literals_do_not_allocate() {
     assert!(
         growth < BUDGET_KIB,
         "keyword/symbol literals grew {growth} KiB"
+    );
+}
+
+#[test]
+fn reduce_over_a_vector_does_not_allocate_per_item() {
+    // #484: 200 folds of a 1,000-item vector, with and without an initial value.
+    // A seq of the vector would allocate one cons per item, about 6 MiB here.
+    let growth = growth_kib(
+        "reduce-vector",
+        "(def items (vec (range 1000)))\n\
+         (defn spin [n]\n  \
+           (loop [i 0 acc 0]\n    \
+             (if (< i n)\n      \
+               (recur (+ i 2000) (+ acc (reduce + items) (reduce + 0 items)))\n      \
+               acc)))",
+    );
+    assert!(
+        growth < BUDGET_KIB,
+        "reduce over a vector grew {growth} KiB"
     );
 }

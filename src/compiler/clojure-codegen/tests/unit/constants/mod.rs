@@ -42,3 +42,20 @@ fn char_literal_folds_only_a_single_literal_code_point() {
     assert_eq!(char_literal(&[Ast::Int(0x110000)]), None);
     assert_eq!(char_literal(&[]), None);
 }
+
+#[test]
+fn type_test_tags_cover_exactly_the_inline_type_tests() {
+    use clojure_analyzer::{HostObjectOp, Prim, QueryOp};
+    assert_eq!(
+        type_test_tags(Prim::Query(QueryOp::PersistentVectorP)),
+        Some(&[T_VEC][..])
+    );
+    assert_eq!(type_test_tags(Prim::MapP), Some(&MAP_TYPES[..]));
+    assert_eq!(
+        type_test_tags(Prim::HostObject(HostObjectOp::IsHost)),
+        Some(&[T_HOST][..])
+    );
+    // Runtime-call predicates keep their calls.
+    assert_eq!(type_test_tags(Prim::VectorP), None);
+    assert_eq!(type_test_tags(Prim::HostObject(HostObjectOp::Class)), None);
+}

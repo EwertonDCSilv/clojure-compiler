@@ -1073,6 +1073,16 @@ tags.
   compiler on all three suites (cracking, Cormen/CLRS, exercism).
 
 ### Performance
+- `reduce` folds a persistent vector, and the entry vector of a map, by index
+  with `nth` instead of walking `first`/`rest`, which built one cons per item
+  (#484). With and without an initial value, `reduced` and the JVM results are
+  unchanged; seqs, sets, queues and transient vectors keep the previous path.
+  Folding a 1,000-item vector 200 times no longer grows the heap (6.3 MiB before,
+  with the collector off). `reduce` dispatches in its own body on inline
+  type-byte tests: `map?` and the internal `__cljn-persistent-vector?` and
+  `__cljn-host-object?` compile to a header check instead of a runtime call, and
+  an `if` on them branches without building a boolean. Cracking and Cormen cases
+  that reduce short collections run 1.4–6% fewer instructions.
 - A character literal such as `\/` compiles to its immediate value instead of
   a call to `cljn_char` (#481). `(char n)` with a dynamic argument still calls
   the runtime. In the Protobuf server, references to `cljn_char` drop from 68

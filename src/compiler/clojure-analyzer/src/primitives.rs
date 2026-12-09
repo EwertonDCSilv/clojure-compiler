@@ -155,6 +155,7 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "__cljn-class-code" => Prim::Query(QueryOp::ClassCode),
         "__cljn-class-isa?" => Prim::Query(QueryOp::ClassIsa),
         "identical?" => Prim::Query(QueryOp::Identical),
+        "__cljn-persistent-vector?" => Prim::Query(QueryOp::PersistentVectorP),
         "__cljn-ref-new" => Prim::Ref(RefOp::New),
         "__cljn-ref-get" => Prim::Ref(RefOp::Get),
         "__cljn-ref-put" => Prim::Ref(RefOp::Put),
@@ -169,6 +170,7 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         // Instances of registered host classes: the Throwable family (#325).
         "__cljn-host-object" => Prim::HostObject(HostObjectOp::New),
         "__cljn-host-object-class" => Prim::HostObject(HostObjectOp::Class),
+        "__cljn-host-object?" => Prim::HostObject(HostObjectOp::IsHost),
         "__cljn-host-object-slot" => Prim::HostObject(HostObjectOp::Slot),
         "__cljn-host-object-set!" => Prim::HostObject(HostObjectOp::Set),
         "__cljn-regex-compile" => Prim::Regex(RegexOp::Compile),

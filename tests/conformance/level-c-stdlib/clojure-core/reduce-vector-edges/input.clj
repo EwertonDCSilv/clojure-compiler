@@ -1,0 +1,15 @@
+(ns c.reduce-vector-edges)
+(defn -main []
+  (println (reduce + []) (reduce + 0 []) (reduce + [7]) (reduce + 5 [7]))
+  (println (reduce (fn [a b] (reduced [:stop a b])) [1 2 3]))
+  (println (reduce (fn [a b] (reduced [:stop a b])) :init [1 2 3]))
+  (println (reduce + (vec (range 100))) (reduce + 0 (vec (range 1000))))
+  (println (reduce (fn [acc x] (if (= x 40) (reduced acc) (+ acc x))) 0 (vec (range 100))))
+  (println (reduce (fn [acc [a b]] (+ acc (* a b))) 0 [[1 2] [3 4]]))
+  (println (reduce conj [0] [1 2 3]) (reduce (fn [a b] [a b]) [:x]))
+  (println (reduce (fn [acc [k v]] (+ acc k v)) 0 {1 2 3 4}) (reduce (fn [a b] [a b]) {:a 1}))
+  (println (reduce (fn [a b] (if (reduced? a) :saw-reduced b)) (reduced 1) [2]))
+  (println (reduce + (map inc [1 2 3])) (reduce + 0 (list 1 2 3)) (reduce + #{5}))
+  (let [q clojure.lang.PersistentQueue/EMPTY]
+    (println (reduce + q) (reduce + 4 q) (reduce + (conj q 1 2)) (reduce + 4 (conj q 1 2)))))
+(-main)
