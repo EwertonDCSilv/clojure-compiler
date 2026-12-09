@@ -1066,6 +1066,12 @@ tags.
   compiler on all three suites (cracking, Cormen/CLRS, exercism).
 
 ### Performance
+- The runtime's temporary text buffer appends whole blocks with one capacity
+  check and one `memcpy`, instead of one function call per byte (#475). It
+  builds HTTP responses and the text of `str`, `pr-str`, `print` and `println`.
+  On the Protobuf server, one `GET /v2/screen` drops from about 53,000 to
+  37,000 instructions (callgrind, 1,000 requests), and serialization from
+  25,400 to 9,400.
 - The collector also runs after 4 MiB of allocation, not only after 100 000
   objects (#474, part of #345). Object sizes and the text of strings, symbols
   and keywords and byte-array data count toward the byte budget. Without small

@@ -8,11 +8,42 @@
  */
 typedef struct { char *p; size_t len, cap; } SB;
 static void sb_init(SB *b) { b->cap = 32; b->len = 0; b->p = xalloc(b->cap); }
-static void sb_putc(SB *b, char c) {
-    if (b->len + 1 > b->cap) { b->cap *= 2; b->p = realloc(b->p, b->cap); if (!b->p) die("sem memória"); }
+/*
+ * Ensure room for `extra` more bytes, growing the buffer at most once (#475).
+ *
+ * Capacity doubles until it fits, so repeated appends stay amortized O(1).
+ * Ownership: the caller keeps owning `b->p`. Fatal on size overflow or OOM.
+ */
+static void sb_reserve(SB *b, size_t extra) {
+    if (extra > SIZE_MAX - b->len) {
+        die("sem memória");
+    }
+    size_t need = b->len + extra;
+    if (need <= b->cap) {
+        return;
+    }
+    size_t cap = b->cap ? b->cap : 32; /* INVARIANT: doubling needs cap > 0. */
+    while (cap < need) {
+        cap = (cap > SIZE_MAX / 2) ? need : cap * 2;
+    }
+    b->p = xrealloc(b->p, cap);
+    b->cap = cap;
+}
+static inline void sb_putc(SB *b, char c) {
+    if (b->len == b->cap) {
+        sb_reserve(b, 1);
+    }
     b->p[b->len++] = c;
 }
-static void sb_write(SB *b, const char *s, size_t n) { for (size_t i=0;i<n;i++) sb_putc(b,s[i]); }
+/* Append `n` bytes from `s` with one capacity check and one memcpy. */
+static void sb_write(SB *b, const char *s, size_t n) {
+    if (n == 0) {
+        return;
+    }
+    sb_reserve(b, n);
+    memcpy(b->p + b->len, s, n);
+    b->len += n;
+}
 static void sb_str(SB *b, const char *s) { sb_write(b, s, strlen(s)); }
 
 /* Formatting styles of the printer (#350). A nested value is printed in

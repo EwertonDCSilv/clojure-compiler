@@ -82,6 +82,29 @@ static int test_allocator_reuses_swept_small_objects(void) {
     return 0;
 }
 
+/* SB appends whole blocks and reserves capacity once (#475). */
+static int test_string_buffer_appends_blocks(void) {
+    static char block[3000];
+    memset(block, 'b', sizeof block);
+    SB b;
+    sb_init(&b);
+    sb_reserve(&b, 1000);
+    CHECK(b.cap >= 1000);
+    CHECK(b.len == 0);
+    sb_write(&b, block, 0);
+    CHECK(b.len == 0);
+    sb_str(&b, "head:");
+    sb_write(&b, block, sizeof block);
+    sb_putc(&b, '!');
+    CHECK(b.len == 5 + sizeof block + 1);
+    CHECK(b.cap >= b.len);
+    CHECK(memcmp(b.p, "head:", 5) == 0);
+    CHECK(b.p[5] == 'b' && b.p[5 + sizeof block - 1] == 'b');
+    CHECK(b.p[b.len - 1] == '!');
+    free(b.p);
+    return 0;
+}
+
 /* Either budget alone triggers a collection; neither does below its limit (#474). */
 static int test_gc_budget_is_spent_by_objects_or_bytes(void) {
     CHECK(!gc_budget_spent(GC_OBJECT_BUDGET - 1, GC_BYTE_BUDGET - 1));
@@ -780,6 +803,7 @@ int main(void) {
     CHECK(test_tagged_values_and_truthiness() == 0);
     CHECK(test_shadow_stack_frames() == 0);
     CHECK(test_allocator_reuses_swept_small_objects() == 0);
+    CHECK(test_string_buffer_appends_blocks() == 0);
     CHECK(test_gc_budget_is_spent_by_objects_or_bytes() == 0);
     CHECK(test_large_garbage_triggers_collection_by_bytes() == 0);
     CHECK(test_gc_marks_cycles_and_reclaims_them() == 0);
