@@ -274,6 +274,10 @@ tags.
 
 ### Added
 
+- The reader rejects the unreadable printed-object form `#<` with the dedicated
+  diagnostic E0029, spanning only the `#<` prefix and never reading the object text,
+  also inside collections and `#_`; `a.reader_macros.unreadable_{boundary,error}` are
+  active (#82).
 - `extend-protocol`/`extend-type` on `java.util.Map` and `Object`, and `reify` of
   `clojure.lang.IReduceInit` (#462).
   - `Map` covers every native map, and records without their own implementation

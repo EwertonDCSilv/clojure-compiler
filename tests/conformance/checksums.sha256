@@ -287,9 +287,11 @@ f0070fa5d0df364f465593207b3516c944abb1ca5819d2bca760af815e92e044  level-a-syntax
 68718f8b3c859de1297a9e38d21dccd25805ac5ca494ba3ff4e5bcb7efcc0391  level-a-syntax/reader-macros/unquote-structural/case.toml
 0cef02bc23a0c4b71fa14623c4320ca533d7f8402da360d863578fb92010a61f  level-a-syntax/reader-macros/unquote-structural/expected.edn
 1d572939d2ff277b18a56dea00c7a9af53476ed1cfb330db21e2faa3e0196cb1  level-a-syntax/reader-macros/unquote-structural/input.clj
-b59e5cffc1a3dd0eb92d9a170c74784a50c16de4e2b00ace7752418276bf83e8  level-a-syntax/reader-macros/unreadable-boundary/case.toml
+c5257c36af7f9f4ea179f9ca7363cfd3ff5e9f046a64eda9447c7c953fc5eded  level-a-syntax/reader-macros/unreadable-boundary/case.toml
+2835761ef84dfccb1ec7fce3f77a8e87a4debbf7bd3f9b559f0231878b3b1f3e  level-a-syntax/reader-macros/unreadable-boundary/expected.stderr
 6dcd2fc969c89f7729794097456b41ff51a5a859e9823b7b8eb3a96aee8ac65b  level-a-syntax/reader-macros/unreadable-boundary/input.clj
-ed4e46072558adf396181127c6e830aea081e0ce7d52a8b2e95309fcd01fc095  level-a-syntax/reader-macros/unreadable-error/case.toml
+d605cd2f49c8228617d1f84ffa7ec00c7fcac27543d78177fbd0d82160a7cd12  level-a-syntax/reader-macros/unreadable-error/case.toml
+2835761ef84dfccb1ec7fce3f77a8e87a4debbf7bd3f9b559f0231878b3b1f3e  level-a-syntax/reader-macros/unreadable-error/expected.stderr
 61ea67a1bec96e3782edec632060133fe87adfc846ac4baeb17d56ca055e68e5  level-a-syntax/reader-macros/unreadable-error/input.clj
 421e89916fcdb021b057e17a5652b561b9ef54ab6394b3ff9c6061f60e8123c1  level-a-syntax/reader-macros/var-quote-boundary/case.toml
 b596334a2e2effc9addee97ea145ceacecb5c7ed809bd3f3e5fa397a63180c3b  level-a-syntax/reader-macros/var-quote-boundary/input.clj

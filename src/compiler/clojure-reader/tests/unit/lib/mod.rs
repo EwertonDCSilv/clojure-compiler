@@ -210,6 +210,41 @@ fn structural_errors_have_stable_codes() {
 }
 
 #[test]
+fn unreadable_form_is_rejected_at_its_prefix() {
+    // The printed object after `#<` is never read: the span covers only `#<`.
+    let cases = [
+        ("#<", 0),
+        ("#<java.lang.Object@1f>", 0),
+        ("#<unterminated", 0),
+        ("[1 #<Atom 1> 2]", 3),
+        ("(f #<)", 3),
+        ("{:a #<x>}", 4),
+    ];
+    for (source, start) in cases {
+        let error = read_all(5, source).unwrap_err().items.remove(0);
+        assert_eq!(error.code, "E0029", "{source:?}");
+        assert_eq!(
+            error.span,
+            Some(Span::new(5, start, start + 2)),
+            "{source:?}"
+        );
+        assert!(
+            error.message.contains("#<"),
+            "{source:?}: {}",
+            error.message
+        );
+    }
+}
+
+#[test]
+fn unreadable_form_is_not_hidden_by_discard() {
+    // Like the JVM reader, `#_` reads the discarded form, so `#<` still fails.
+    let error = read_all(0, "#_ #<x> 1").unwrap_err().items.remove(0);
+    assert_eq!(error.code, "E0029");
+    assert_eq!(error.span, Some(Span::new(0, 3, 5)));
+}
+
+#[test]
 fn anonymous_function_tracks_positional_and_rest_arguments() {
     assert_eq!(
         dump("#(list % %3 %& {:value %})"),

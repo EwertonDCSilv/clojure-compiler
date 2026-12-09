@@ -358,6 +358,7 @@ impl<'a> Reader<'a> {
                 "reader conditional (#?) não é suportado no MVP inicial",
                 self.span_from(start),
             )),
+            Some('<') => Err(self.unreadable_form(start)),
             other => {
                 let msg = match other {
                     Some(c) => format!("macro de leitura desconhecida `#{c}`"),
@@ -366,6 +367,20 @@ impl<'a> Reader<'a> {
                 Err(self.err("E0014", msg, self.span_from(start)))
             }
         }
+    }
+
+    /// Rejects the unreadable printed-object prefix `#<` with E0029.
+    ///
+    /// INVARIANT: only `#<` is consumed and spanned. The text after the prefix
+    /// is a printed host object, not Clojure syntax, so it is never read.
+    fn unreadable_form(&mut self, start: u32) -> Diagnostic {
+        self.bump(); // Consume '<'.
+        self.err(
+            "E0029",
+            "forma não legível `#<` não pode ser lida",
+            self.span_from(start),
+        )
+        .with_help("objetos impressos com `#<...>` não têm representação legível")
     }
 
     /// Desugars `#(...)` to an `fn*` form with inferred `%N` parameters.
