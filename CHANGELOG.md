@@ -10,6 +10,13 @@ tags.
 
 ### Changed
 
+- Republish the Protobuf HTTP benchmark with compiler `3f6cc34` (#475–#477,
+  #481), measured on 2026-12-09 in five paired rounds at 32 connections plus the
+  1/8/128 sweep. Native throughput rose from 35,551 to 41,243 req/s (JVM
+  31,486 in this run) and CPU per request fell from 27.6 to 22.8 µs (JVM
+  53.7 µs); the P99 values, 2.83 ms native and 3.05 ms JVM, are within the
+  round-to-round spread. The HTTP README, charts, page data and the
+  project-page HTTP note are updated.
 - Republish the Native × JVM benchmarks with compiler `e8f104c` (PR #469: #462,
   #470–#474), measured on 2026-12-08 in ten complete rounds (980 matching
   comparisons). Native wall-time totals: Cormen 23.41 → 11.42 s (JVM 16.64 s),
