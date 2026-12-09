@@ -409,6 +409,29 @@ fn distinct_literal_entries_are_accepted() {
 }
 
 #[test]
+fn reader_eval_is_rejected_before_its_form_is_read() {
+    // (source, offset of `#=`): the form after `#=` is never read, so even an
+    // unterminated one reports E0032 rather than a delimiter error.
+    let cases = [
+        ("#=", 0),
+        ("#=(+ 1 2)", 0),
+        ("#=(java.lang.System/exit 1)", 0),
+        ("#=unterminated (", 0),
+        ("[1 #=(f) 2]", 3),
+        ("{:a #=x}", 4),
+        ("#_ #=(f) 1", 3),
+        ("`(a #=(b))", 4),
+    ];
+    for (source, start) in cases {
+        let error = read_all(0, source).unwrap_err().items.remove(0);
+        assert_eq!(error.code, "E0032", "{source:?}");
+        let span = Span::new(0, start, start + 2);
+        assert_eq!(error.span, Some(span), "{source:?}");
+        assert!(error.message.contains("`#=`"), "{source:?}");
+    }
+}
+
+#[test]
 fn structural_errors_have_stable_codes() {
     let cases = [
         (")", "E0003"),

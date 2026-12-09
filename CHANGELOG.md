@@ -285,6 +285,11 @@ tags.
 
 ### Added
 
+- The reader rejects reader-eval `#=form` in every mode with the dedicated diagnostic
+  E0032, spanning only the `#=` prefix: the following form is never read, resolved or
+  evaluated, also inside collections, syntax-quote and `#_`. Clojure/JVM evaluates it
+  when `*read-eval*` is true; this security policy is a documented divergence.
+  `a.reader_macros.reader_eval_{boundary,error}` are active (#83).
 - The symbolic float values `##Inf`, `##-Inf` and `##NaN`. As in Clojure 1.12.5, `##`
   reads one complete form, so whitespace or metadata may come before the name. Any other
   name or form is the new diagnostic E0030. Printed reader forms

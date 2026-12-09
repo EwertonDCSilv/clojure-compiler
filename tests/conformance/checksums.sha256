@@ -243,9 +243,11 @@ e6ab253c5f96017ea6e588db511c23d610248ae7a411d2532bacb2200cba5729  level-a-syntax
 41af7ebc19d2f42580b67d25b4c6d65e4d6677f17e55ab657f402cb52fd721e5  level-a-syntax/reader-macros/reader-conditional/case.toml
 4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865  level-a-syntax/reader-macros/reader-conditional/expected.edn
 56b0ec4f1c1925366a4528c6fdf9f63566e6143452f5447e64e1ac4300a79e2d  level-a-syntax/reader-macros/reader-conditional/input.clj
-d4811b489449e3c9d3f45ac5b70ad25a5720fcf497eb5c4d7312800099f52112  level-a-syntax/reader-macros/reader-eval-boundary/case.toml
+957c0bf43cc1965ca6ec664b05a973d7aafc73db3ca3356e01e1079cfea595fd  level-a-syntax/reader-macros/reader-eval-boundary/case.toml
+6cf7dad94dbe586f1d3098674e2417732e63007adee977923c38c7a2330334bf  level-a-syntax/reader-macros/reader-eval-boundary/expected.stderr
 6c0ab464265487ba7afe679d8e44adc4dfb672be37698b4116b42c8b3f20a2b8  level-a-syntax/reader-macros/reader-eval-boundary/input.clj
-219332fd59b5b292010fef761c8d3775e9c01cb867d42ed1c2afb86c1b4e8814  level-a-syntax/reader-macros/reader-eval-error/case.toml
+2a163bc07881f7c4ddf1fe42de1e7278fe406cced8413a85e354b0ab278cc084  level-a-syntax/reader-macros/reader-eval-error/case.toml
+75d925296f63a9e2ca5e552723415fbe12f937ffe8a3246d40de91523c78c31b  level-a-syntax/reader-macros/reader-eval-error/expected.stderr
 d734ef448e36dda2bfaf9addb3070958190ad444b9ea72a77f2cd0bc363c116f  level-a-syntax/reader-macros/reader-eval-error/input.clj
 2448b2ebbcb138f30ddbefb6bbe2e5ffc1cdc4fdb87737126facdacc9a862bb4  level-a-syntax/reader-macros/record-constructor-boundary/case.toml
 8c895fbdb78ea72b38b430b95b56e6ab17c631758ba24c172fc8a7f94ee5ae81  level-a-syntax/reader-macros/record-constructor-boundary/input.clj

@@ -52,6 +52,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | Var-quote `#'x` | ✅ | | | necessário para macros/Vars |
 | Comment `;` e `#!` shebang | ✅ | | | shebang p/ scripts |
 | Unreadable form `#<` | | | ✅ | Always rejected with E0029 spanning only `#<`; the printed object after the prefix is never read, including inside collections and `#_` (#82) |
+| Reader-eval `#=` | | | ✅ | Always rejected with E0032 spanning only `#=`, by security policy, even where Clojure's `*read-eval*` would evaluate it; the following form is never read, resolved, or evaluated (#83) |
 
 ---
 

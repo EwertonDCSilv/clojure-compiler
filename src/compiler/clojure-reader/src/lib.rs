@@ -24,6 +24,7 @@ use duplicates::DistinctEntries;
 mod char_literal;
 mod context;
 mod duplicates;
+mod reader_eval;
 mod regex;
 mod source_context;
 mod symbolic_value;
@@ -363,6 +364,7 @@ impl<'a> Reader<'a> {
                 self.span_from(start),
             )),
             Some('<') => Err(self.unreadable_form(start)),
+            Some('=') => Err(self.reject_reader_eval(start)),
             Some('#') => self.read_symbolic_value(start),
             // Deprecated `#^meta form`, still read by Clojure 1.12.5 exactly like `^`.
             Some('^') => self.read_meta(start),
