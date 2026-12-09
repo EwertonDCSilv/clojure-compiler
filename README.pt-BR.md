@@ -155,6 +155,10 @@ make release
 Use `make help` para listar os alvos de build, qualidade, testes, compatibilidade,
 benchmarks e instalação.
 
+A [imagem Docker experimental](docs/container.md) oferece uma alternativa de
+instalação para Linux amd64: `make container-build container-test`.
+A publicação no GitHub ficará disponível após a integração do workflow em `master`.
+
 ## Instalar no Linux
 
 ```bash
