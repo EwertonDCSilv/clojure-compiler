@@ -1090,7 +1090,10 @@ tags.
   true, as on the JVM. A `fn` literal anywhere else, or one with captures, still
   builds a new object at each evaluation. One known limit: `reduce` passes its
   function to the `reduce` method of a user `IReduceInit` object, which could
-  keep it.
+  keep it. A collection now skips empty constant-cache slots without calling
+  the marker. Slot ids are reserved at compile time by every site of the
+  program, so most slots below the highest registered one stay empty, and the
+  new function slots would otherwise have made each collection slower.
 - `reduce` folds a persistent vector, and the entry vector of a map, by index
   with `nth` instead of walking `first`/`rest`, which built one cons per item
   (#484). With and without an initial value, `reduced` and the JVM results are
