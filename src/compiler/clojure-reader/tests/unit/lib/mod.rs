@@ -304,6 +304,111 @@ fn unknown_symbolic_values_report_e0030() {
 }
 
 #[test]
+fn duplicate_map_keys_and_set_elements_report_e0031() {
+    // (source, span of the second occurrence, message, location of the first)
+    let cases = [
+        (
+            "{:a 1 :a 2}",
+            6..8,
+            "chave duplicada no mapa: `:a`",
+            "linha 1, coluna 2",
+        ),
+        (
+            "#{1 2 1}",
+            6..7,
+            "elemento duplicado no set: `1`",
+            "linha 1, coluna 3",
+        ),
+        (
+            "{[1 2] :v (1 2) :w}",
+            10..15,
+            "chave duplicada no mapa: `(1 2)`",
+            "linha 1, coluna 2",
+        ),
+        (
+            "#{#{1 2} #{2 1}}",
+            9..15,
+            "elemento duplicado no set: `#{2 1}`",
+            "linha 1, coluna 3",
+        ),
+        (
+            "{0.0 :z -0.0 :n}",
+            8..12,
+            "chave duplicada no mapa: `-0.0`",
+            "linha 1, coluna 2",
+        ),
+        (
+            "{^:m x 1 x 2}",
+            9..10,
+            "chave duplicada no mapa: `x`",
+            "linha 1, coluna 2",
+        ),
+        (
+            "#{##NaN ##NaN}",
+            8..13,
+            "elemento duplicado no set: `##NaN`",
+            "linha 1, coluna 3",
+        ),
+        (
+            "{'a 1 'a 2}",
+            6..8,
+            "chave duplicada no mapa: `(quote a)`",
+            "linha 1, coluna 2",
+        ),
+        (
+            "{[] 1 () 2}",
+            6..8,
+            "chave duplicada no mapa: `()`",
+            "linha 1, coluna 2",
+        ),
+        (
+            "{:x 0\n  nil 1\n  nil 2}",
+            16..19,
+            "chave duplicada no mapa: `nil`",
+            "linha 2, coluna 3",
+        ),
+    ];
+    for (source, range, message, first) in cases {
+        let error = read_all(0, source).unwrap_err().items.remove(0);
+        assert_eq!(error.code, "E0031", "{source:?}");
+        assert_eq!(error.message, message, "{source:?}");
+        let span = Span::new(0, range.start, range.end);
+        assert_eq!(error.span, Some(span), "{source:?}");
+        let note = format!("primeira ocorrência na {first}");
+        assert_eq!(error.notes, vec![note], "{source:?}");
+    }
+}
+
+#[test]
+fn duplicates_are_found_in_large_and_nested_literals() {
+    let large = "{:a 1 :b 2 :c 3 :d 4 :e 5 :f 6 :g 7 :h 8 :i 9 :a 10}";
+    let error = read_all(0, large).unwrap_err().items.remove(0);
+    assert_eq!(error.code, "E0031");
+    assert_eq!(error.span, Some(Span::new(0, 46, 48)));
+    // The inner literal fails on its own, before the outer one is complete.
+    let error = read_all(0, "[{:k #{1 1}}]").unwrap_err().items.remove(0);
+    assert_eq!(error.message, "elemento duplicado no set: `1`");
+}
+
+#[test]
+fn distinct_literal_entries_are_accepted() {
+    let sources = [
+        "{1 :a 1.0 :b}",
+        "#{x y}",
+        "#{a \"a\" \\a :a}",
+        "#{#\"a\" #\"a\"}",
+        "{(f) 1 (g) 2}",
+        "#{[1 2] [2 1] #{1} {1 2}}",
+        "{:a 1 :user/a 2}",
+        "#{##Inf ##-Inf ##NaN 0.0}",
+        "{[] 1 #{} 2 {} 3}",
+    ];
+    for source in sources {
+        assert!(read_all(0, source).is_ok(), "{source:?}");
+    }
+}
+
+#[test]
 fn structural_errors_have_stable_codes() {
     let cases = [
         (")", "E0003"),

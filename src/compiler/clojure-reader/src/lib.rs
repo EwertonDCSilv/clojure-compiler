@@ -19,9 +19,11 @@
 use clojure_diagnostics::{Diagnostic, Diagnostics};
 use clojure_span::{SourceId, Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
+use duplicates::DistinctEntries;
 
 mod char_literal;
 mod context;
+mod duplicates;
 mod regex;
 mod source_context;
 mod symbolic_value;
@@ -153,7 +155,6 @@ struct Reader<'a> {
     /// Source length in bytes, also used as the EOF offset.
     len: u32,
     pos: usize,
-    #[allow(dead_code)]
     text: &'a str,
     resolver: Option<Resolver>,
     gensyms: Option<std::collections::BTreeMap<String, Name>>,
@@ -343,6 +344,7 @@ impl<'a> Reader<'a> {
         match self.peek() {
             Some('{') => {
                 let (items, span) = self.read_coll(start, '{', '}')?;
+                self.reject_duplicates(DistinctEntries::SetElements, &items)?;
                 Ok(Spanned::new(Form::Set(items), span))
             }
             Some('\'') => {
@@ -466,6 +468,7 @@ impl<'a> Reader<'a> {
                 .err("E0006", "mapa com número ímpar de formas", span)
                 .with_help("mapas exigem pares chave/valor"));
         }
+        self.reject_duplicates(DistinctEntries::MapKeys, items.iter().step_by(2))?;
         let pairs = items
             .chunks_exact(2)
             .map(|c| (c[0].clone(), c[1].clone()))

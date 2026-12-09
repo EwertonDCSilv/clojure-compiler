@@ -114,7 +114,8 @@ fn malformed_and_unsupported_patterns_report_specific_diagnostics() {
         ("(let [{:or [a 1] :keys [a]} {}] a)", "E0110", "1:12"),
         ("(let [{1 :a} {}] 1)", "E0110", "1:8"),
         ("(let [{:foo [a]} {}] a)", "E0110", "1:8"),
-        ("(let [{:keys [a] :as m :as n} {}] a)", "E0110", "1:24"),
+        // A repeated key is a reader error (#27), as in Clojure 1.12.5.
+        ("(let [{:keys [a] :as m :as n} {}] a)", "E0031", "1:24"),
     ];
     for (index, (source, code, position)) in cases.into_iter().enumerate() {
         let dir = scratch(&format!("error-{index}"));

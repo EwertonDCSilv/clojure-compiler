@@ -10,6 +10,14 @@ tags.
 
 ### Changed
 
+- Map and set literals with duplicate entries are rejected while reading, with the
+  new diagnostic E0031 at the second occurrence and a note locating the first, as in
+  Clojure 1.12.5. Equality follows Clojure. Metadata is ignored. `[1 2]` equals `(1 2)`,
+  `0.0` equals `-0.0` and `##NaN` equals `##NaN`; regex literals never match. Before, a
+  duplicate set literal was silently deduplicated, and a destructuring map that
+  repeated `:as` or `:or` was the analyzer error E0110. `b.collections.sets` now
+  builds its set with `hash-set` and is classified `expected-diff` for set print order
+  (ADR-0016). `a.collections.duplicate_rejection_*` are active (#27).
 - Republish the Protobuf HTTP benchmark with compiler `3f6cc34` (#475–#477,
   #481), measured on 2026-12-09 in five paired rounds at 32 connections plus the
   1/8/128 sweep. Native throughput rose from 35,551 to 41,243 req/s (JVM

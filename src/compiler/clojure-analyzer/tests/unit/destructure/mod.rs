@@ -15,6 +15,27 @@ fn items(source: &str) -> Vec<SForm> {
     }
 }
 
+/// Builds the map pattern `source` without the reader's duplicate-key check.
+///
+/// The reader rejects a map literal that repeats a key (E0031, as in Clojure
+/// 1.12.5), so only a form that did not come from the reader can repeat a
+/// directive. Reading the entries between brackets keeps every span at its
+/// offset in `source`.
+fn map_with_repeated_keys(source: &str) -> SForm {
+    let entries = &source[1..source.len() - 1];
+    let mut pattern = form(&format!("[{entries}]"));
+    let mut items = match pattern.node {
+        Form::Vector(items) => items.into_iter(),
+        other => panic!("expected a vector form, got {other}"),
+    };
+    let mut pairs = Vec::new();
+    while let (Some(key), Some(value)) = (items.next(), items.next()) {
+        pairs.push((key, value));
+    }
+    pattern.node = Form::Map(pairs);
+    pattern
+}
+
 /// Returns the diagnostic code and the source text the diagnostic points at.
 fn located(source: &str, diagnostic: Diagnostic) -> (&'static str, String) {
     let span = diagnostic.span.expect("diagnostic span");
@@ -64,10 +85,8 @@ fn validate_reports_the_offending_element() {
         ("{:keys [1]}", "E0110", "1"),
         ("{:strs [a/b]}", "E0110", "a/b"),
         ("{:as 1}", "E0110", "1"),
-        ("{:as m :as n}", "E0110", ":as"),
         ("{:or [a 1]}", "E0110", "[a 1]"),
         ("{:or {1 2}}", "E0110", "1"),
-        ("{:or {a 1} :or {b 2}}", "E0110", ":or"),
         ("{1 :a}", "E0110", "1"),
         ("{:foo [a]}", "E0110", ":foo"),
         ("{[x 1] :k}", "E0110", "1"),
@@ -77,6 +96,20 @@ fn validate_reports_the_offending_element() {
         assert_eq!(
             located(pattern, error),
             (code, at.to_owned()),
+            "pattern: {pattern}"
+        );
+    }
+}
+
+#[test]
+fn validate_reports_a_repeated_map_directive() {
+    for (pattern, at) in [("{:as m :as n}", ":as"), ("{:or {a 1} :or {b 2}}", ":or")] {
+        let read = clojure_reader::read_all(0, pattern).expect_err(pattern);
+        assert_eq!(read.items[0].code, "E0031", "pattern: {pattern}");
+        let error = validate(&map_with_repeated_keys(pattern)).expect_err(pattern);
+        assert_eq!(
+            located(pattern, error),
+            ("E0110", at.to_owned()),
             "pattern: {pattern}"
         );
     }

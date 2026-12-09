@@ -1,11 +1,11 @@
 id = "a.collections.duplicate_rejection_normal"
 level = "A"
 area = "syntax/collections"
-status = "pending"
-class = "unsupported"
+status = "active"
+class = "spec"
 target = "reader"
-oracle = "not-applicable"
+oracle = "equal"
 timeout_ms = 10000
 gc_stress = false
-reason = "Pending: reader support for capability collection.duplicate-rejection (normal scenario) is not yet implemented; fixture provides executable traceability."
+reason = "Map and set literals with distinct entries read unchanged."
 tracking = "specs/conformance/clojure-1.12.5-reader.toml"

@@ -34,8 +34,8 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | Keywords `:k` `:ns/k` `::k` | ✅ | | | `::k` resolve alias do ns atual |
 | Listas `( )` | ✅ | | | |
 | Vetores `[ ]` | ✅ | | | |
-| Mapas `{ }` | ✅ | | | |
-| Sets `#{ }` | ✅ | | | |
+| Mapas `{ }` | ✅ | | | Duplicate keys are reader error E0031 under Clojure value equality, as in Clojure 1.12.5 (#27) |
+| Sets `#{ }` | ✅ | | | Duplicate elements are reader error E0031 (#27); this ends the duplicate set-literal leniency that [ADR-0016](adr/0016-conformance-oracle-classification.md) left open |
 | Metadata `^{...}` `^:kw` `^Sym` | ✅ | | | Sem *type hints Java* (ver Compat) |
 | Metadata legada `#^` (deprecated) | ✅ | | | Read exactly like `^`, for Clojure 1.12.5 compatibility; new code should use `^` (#79) |
 | Quote `'` | ✅ | | | native constant data and symbols since #214 |

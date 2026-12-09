@@ -253,7 +253,10 @@ dependencies = []
 decision = "Equality is the reader value equality used by Clojure 1.12.5."
 normal = ["a.collections.duplicate_rejection_normal"]
 boundary = ["a.collections.duplicate_rejection_boundary"]
-error = ["a.collections.duplicate_rejection_error"]
+error = [
+  "a.collections.duplicate_rejection_error",
+  "a.collections.duplicate_rejection_set_error",
+]
 
 [[capability]]
 id = "reader-macro.quote"

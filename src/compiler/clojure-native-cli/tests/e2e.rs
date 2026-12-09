@@ -1857,7 +1857,7 @@ fn compiles_collections() {
   (println (assoc [1 2 3] 1 99) (nth [10 20 30] 2) (conj [1 2] 3))
   (let [m {:a 1 :b 2}]
     (println (get m :a) (:b m) (assoc m :c 3) (dissoc m :a) (keys m) (vals m) (contains? m :b)))
-  (let [s #{1 2 3 2 1}]
+  (let [s (hash-set 1 2 3 2 1)]
     (println s (count s) (conj s 4) (contains? s 2)))
   (println (= [1 2 3] [1 2 3]) (= {:a 1} {:a 1}) (= #{1 2} #{2 1})))
 (-main)"#;
