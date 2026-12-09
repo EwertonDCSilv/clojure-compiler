@@ -50,7 +50,8 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | Namespaced map `#:ns{...}` | | ✅ | | |
 | Deref `@` | ✅ | | | Reads as `(clojure.core/deref x)`, as in Clojure 1.12.5, so a local named `deref` cannot capture it; no form before the end of the source is E0033 (#77) |
 | Var-quote `#'x` | ✅ | | | necessário para macros/Vars; reads as `(var x)` without checking the form, and no form before the end of the source is E0033 (#77) |
-| Comment `;` e `#!` shebang | ✅ | | | shebang p/ scripts |
+| Comment `;` e `#!` shebang | ✅ | | | shebang p/ scripts; a comment ends at CR, LF, CRLF, or the end of the source, in every collection (#75) |
+| Whitespace and commas | ✅ | | | Separators follow `Character.isWhitespace` plus the comma; NEL, the non-breaking spaces U+00A0, U+2007, U+202F, and the byte order mark are symbol constituents, as in Clojure 1.12.5 (#75) |
 | Unreadable form `#<` | | | ✅ | Always rejected with E0029 spanning only `#<`; the printed object after the prefix is never read, including inside collections and `#_` (#82) |
 | Reader-eval `#=` | | | ✅ | Always rejected with E0032 spanning only `#=`, by security policy, even where Clojure's `*read-eval*` would evaluate it; the following form is never read, resolved, or evaluated (#83) |
 

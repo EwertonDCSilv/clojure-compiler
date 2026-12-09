@@ -245,6 +245,40 @@ fn shebang_commas_unicode_and_nested_discard_are_trivia_safe() {
 }
 
 #[test]
+fn line_comments_end_at_cr_lf_crlf_or_eof_in_every_collection() {
+    assert_eq!(dump("1; c\r2"), "1\n2");
+    assert_eq!(dump("1; c\r\n2"), "1\n2");
+    assert_eq!(dump("#!sh\r3"), "3");
+    assert_eq!(dump("1;eof"), "1");
+    assert_eq!(dump("(1 ;c\r2)"), "(1 2)");
+    assert_eq!(dump("[1 ;c\n 2]"), "[1 2]");
+    assert_eq!(dump("{:a ;c\r\n 1}"), "{:a 1}");
+    assert_eq!(dump("#{1 ;c\r 2}"), "#{1 2}");
+}
+
+#[test]
+fn whitespace_follows_the_java_character_is_whitespace_domain() {
+    // Separators on the JVM, including the information separators U+001C..U+001F.
+    for separator in [
+        '\u{1c}', '\u{1f}', '\u{1680}', '\u{2006}', '\u{2028}', '\u{3000}',
+    ] {
+        assert_eq!(dump(&format!("1{separator}2")), "1\n2", "{separator:?}");
+    }
+    // Non-breaking spaces, NEL and the byte order mark are token constituents.
+    for constituent in ['\u{a0}', '\u{85}', '\u{2007}', '\u{202f}', '\u{feff}'] {
+        let source = format!("a{constituent}b");
+        assert_eq!(read1(&source).node, Form::sym(&source), "{constituent:?}");
+    }
+}
+
+#[test]
+fn trivia_keeps_the_spans_of_adjacent_forms() {
+    let forms = read_all(4, "\u{3000}a ;c\r\u{1c}bb").expect("deve ler");
+    let spans: Vec<_> = forms.iter().map(|form| form.span).collect();
+    assert_eq!(spans, [Span::new(4, 3, 4), Span::new(4, 9, 11)]);
+}
+
+#[test]
 fn named_and_unicode_characters() {
     assert_eq!(read1(r"\tab").node, Form::Char('\t'));
     assert_eq!(read1(r"\space").node, Form::Char(' '));

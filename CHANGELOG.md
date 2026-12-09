@@ -10,6 +10,13 @@ tags.
 
 ### Changed
 
+- Source whitespace follows `Character.isWhitespace`, as in Clojure 1.12.5: the
+  information separators U+001C..U+001F now separate forms, and NEL (U+0085) and
+  the non-breaking spaces U+00A0, U+2007 and U+202F are symbol constituents
+  instead of separators. A `;` or `#!` comment also ends at a lone CR, so a
+  CR-terminated comment no longer swallows the rest of the source. The byte order
+  mark stays a symbol constituent. `a.trivia.whitespace_comments` and
+  `a.trivia.unicode_whitespace` are active and match the JVM oracle (#75).
 - Deref `@x` reads as `(clojure.core/deref x)`, as in Clojure 1.12.5, instead of the
   unqualified `(deref x)`, so a local or referred `deref` can no longer capture it, and
   `a.reader_macros.deref` now matches the JVM oracle. A quote, deref or var-quote with

@@ -544,7 +544,7 @@ issue = 75
 dependencies = []
 decision = "The Unicode domain follows Character.isWhitespace; malformed trivia has no error scenario."
 normal = ["a.trivia.commas_whitespace"]
-boundary = ["a.collections.map_commas"]
+boundary = ["a.collections.map_commas", "a.trivia.unicode_whitespace"]
 error = []
 not_applicable = ["error"]
 
@@ -558,7 +558,7 @@ issue = 75
 dependencies = []
 decision = "A comment ending at EOF is valid, so an error scenario is not applicable."
 normal = ["a.trivia.comments"]
-boundary = ["a.trivia.comments"]
+boundary = ["a.trivia.whitespace_comments"]
 error = []
 not_applicable = ["error"]
 

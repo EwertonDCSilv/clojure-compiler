@@ -32,6 +32,7 @@ mod regex;
 mod source_context;
 mod symbolic_value;
 mod syntax_quote;
+mod trivia;
 
 pub use context::{ReaderContext, Resolver};
 
@@ -229,26 +230,12 @@ impl<'a> Reader<'a> {
     fn skip_trivia(&mut self) -> Result<(), Diagnostic> {
         loop {
             match self.peek() {
-                Some(c) if c.is_whitespace() || c == ',' => {
+                Some(c) if trivia::is_separator(c) => {
                     self.bump();
                 }
-                Some(';') => {
-                    while let Some(c) = self.peek() {
-                        self.bump();
-                        if c == '\n' {
-                            break;
-                        }
-                    }
-                }
-                Some('#') if self.peek2() == Some('!') => {
-                    // A shebang occupies the same trivia category as a comment.
-                    while let Some(c) = self.peek() {
-                        self.bump();
-                        if c == '\n' {
-                            break;
-                        }
-                    }
-                }
+                // A shebang occupies the same trivia category as a comment.
+                Some(';') => self.skip_line_comment(),
+                Some('#') if self.peek2() == Some('!') => self.skip_line_comment(),
                 Some('#') if self.peek2() == Some('_') => {
                     // Parse the discarded form to preserve delimiter validation.
                     self.bump();
@@ -735,7 +722,7 @@ fn is_terminator(c: char, kind: TokenKind) -> bool {
     match c {
         '\'' | '#' | '%' => matches!(kind, TokenKind::Number),
         ',' | '(' | ')' | '[' | ']' | '{' | '}' | '"' | ';' | '@' | '^' | '`' | '~' | '\\' => true,
-        _ => c.is_whitespace(),
+        _ => trivia::is_whitespace(c),
     }
 }
 
