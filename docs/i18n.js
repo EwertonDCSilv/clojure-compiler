@@ -174,7 +174,7 @@
       "http.altLatency": "Latência P99 do nativo e da JVM com 1, 8, 32 e 128 conexões",
       "http.captionLatency": "Latência P99 por número de conexões simultâneas.",
       "http.note":
-        "O nativo usa uma thread e cerca de um terço menos CPU por requisição; a JVM usa 1,6 núcleo e entrega até 13% mais vazão a 32 e 128 conexões. O P99 nativo, cerca de 2× o da JVM, vem sobretudo das pausas de GC (#345). Resultados parciais: uma máquina (Ryzen 5 8600G), loopback, carga fechada com wrk e um único workload; não são uma promessa de custo em produção.",
+        "O nativo usa uma thread e cerca de 44% menos CPU por requisição; a JVM usa 1,7 núcleo. O nativo lidera a vazão com 1, 8 e 32 conexões e empata com 128. Com 32 conexões, o P99 do nativo (2,6 ms) se iguala ao da JVM (2,7 ms). Resultados parciais: uma máquina (Ryzen 5 8600G), loopback, carga fechada com wrk e um único workload; não são uma promessa de custo em produção.",
       "http.openReport": "Abrir resultados e metodologia",
       "benchmarks.chartTitle": "{suite} · {metric}",
       "benchmarks.legendLabel": "Legenda do gráfico",
@@ -383,7 +383,7 @@
         "Latencia P99 del nativo y de la JVM con 1, 8, 32 y 128 conexiones",
       "http.captionLatency": "Latencia P99 según el número de conexiones simultáneas.",
       "http.note":
-        "El nativo usa un hilo y cerca de un tercio menos de CPU por solicitud; la JVM usa 1,6 núcleos y entrega hasta un 13% más de rendimiento con 32 y 128 conexiones. El P99 nativo, cerca de 2× el de la JVM, proviene sobre todo de las pausas del GC (#345). Resultados parciales: una máquina (Ryzen 5 8600G), loopback, carga cerrada con wrk y una sola carga de trabajo; no son una promesa de costo en producción.",
+        "El nativo usa un hilo y cerca de un 44% menos de CPU por solicitud; la JVM usa 1,7 núcleos. El nativo lidera el rendimiento con 1, 8 y 32 conexiones y empata con 128. Con 32 conexiones, el P99 del nativo (2,6 ms) iguala al de la JVM (2,7 ms). Resultados parciales: una máquina (Ryzen 5 8600G), loopback, carga cerrada con wrk y una sola carga de trabajo; no son una promesa de costo en producción.",
       "http.openReport": "Abrir resultados y metodología",
       "benchmarks.chartTitle": "{suite} · {metric}",
       "benchmarks.legendLabel": "Leyenda del gráfico",
@@ -591,7 +591,7 @@
       "http.altLatency": "P99 latency of native and JVM at 1, 8, 32 and 128 connections",
       "http.captionLatency": "P99 latency by number of concurrent connections.",
       "http.note":
-        "The native server uses one thread and about a third less CPU per request; the JVM uses 1.6 cores and delivers up to 13% more throughput at 32 and 128 connections. The native P99, about 2× the JVM's, comes mostly from GC pauses (#345). Partial results: one machine (Ryzen 5 8600G), loopback, closed-loop load with wrk and a single workload; they are not a promise of production cost.",
+        "The native server uses one thread and about 44% less CPU per request; the JVM uses 1.7 cores. Native leads throughput at 1, 8 and 32 connections and ties at 128. At 32 connections the native P99 (2.6 ms) matches the JVM's (2.7 ms). Partial results: one machine (Ryzen 5 8600G), loopback, closed-loop load with wrk and a single workload; they are not a promise of production cost.",
       "http.openReport": "Open results and methodology",
       "benchmarks.chartTitle": "{suite} · {metric}",
       "benchmarks.legendLabel": "Chart legend",
@@ -799,7 +799,7 @@
       "http.altLatency": "Latence P99 du natif et de la JVM à 1, 8, 32 et 128 connexions",
       "http.captionLatency": "Latence P99 selon le nombre de connexions simultanées.",
       "http.note":
-        "Le natif utilise un seul thread et environ un tiers de CPU en moins par requête ; la JVM utilise 1,6 cœur et offre jusqu’à 13 % de débit en plus à 32 et 128 connexions. Le P99 natif, environ 2× celui de la JVM, vient surtout des pauses du GC (#345). Résultats partiels : une machine (Ryzen 5 8600G), loopback, charge fermée avec wrk et une seule charge de travail ; ce n’est pas une promesse de coût en production.",
+        "Le natif utilise un seul thread et environ 44 % de CPU en moins par requête ; la JVM utilise 1,7 cœur. Le natif mène en débit à 1, 8 et 32 connexions et fait jeu égal à 128. À 32 connexions, le P99 natif (2,6 ms) égale celui de la JVM (2,7 ms). Résultats partiels : une machine (Ryzen 5 8600G), loopback, charge fermée avec wrk et une seule charge de travail ; ce n’est pas une promesse de coût en production.",
       "http.openReport": "Ouvrir les résultats et la méthodologie",
       "benchmarks.chartTitle": "{suite} · {metric}",
       "benchmarks.legendLabel": "Légende du graphique",
@@ -1010,7 +1010,7 @@
       "http.captionLatency":
         "Задержка P99 в зависимости от числа одновременных соединений.",
       "http.note":
-        "Нативный сервер работает в одном потоке и тратит примерно на треть меньше CPU на запрос; JVM использует 1,6 ядра и даёт до 13% большую пропускную способность при 32 и 128 соединениях. Нативный P99, примерно вдвое выше, чем у JVM, в основном вызван паузами GC (#345). Предварительные результаты: одна машина (Ryzen 5 8600G), loopback, замкнутая нагрузка wrk и одна рабочая нагрузка; это не обещание стоимости в продакшене.",
+        "Нативный сервер работает в одном потоке и тратит примерно на 44% меньше CPU на запрос; JVM использует 1,7 ядра. Нативный сервер лидирует по пропускной способности при 1, 8 и 32 соединениях и сравнивается с JVM при 128. При 32 соединениях нативный P99 (2,6 мс) равен P99 JVM (2,7 мс). Предварительные результаты: одна машина (Ryzen 5 8600G), loopback, замкнутая нагрузка wrk и одна рабочая нагрузка; это не обещание стоимости в продакшене.",
       "http.openReport": "Открыть результаты и методику",
       "benchmarks.chartTitle": "{suite} · {metric}",
       "benchmarks.legendLabel": "Легенда графика",
@@ -1219,7 +1219,7 @@
         "Opóźnienie P99 wersji natywnej i JVM przy 1, 8, 32 i 128 połączeniach",
       "http.captionLatency": "Opóźnienie P99 w zależności od liczby jednoczesnych połączeń.",
       "http.note":
-        "Serwer natywny używa jednego wątku i zużywa około jednej trzeciej mniej CPU na żądanie; JVM wykorzystuje 1,6 rdzenia i osiąga do 13% większą przepustowość przy 32 i 128 połączeniach. P99 wersji natywnej, około 2× wyższe niż JVM, wynika głównie z przerw na GC (#345). Wyniki częściowe: jeden komputer (Ryzen 5 8600G), interfejs loopback, obciążenie w pętli zamkniętej generowane przez wrk i jeden rodzaj obciążenia; nie stanowią obietnicy kosztów w środowisku produkcyjnym.",
+        "Serwer natywny używa jednego wątku i zużywa około 44% mniej CPU na żądanie; JVM wykorzystuje 1,7 rdzenia. Wersja natywna prowadzi pod względem przepustowości przy 1, 8 i 32 połączeniach i remisuje przy 128. Przy 32 połączeniach P99 wersji natywnej (2,6 ms) dorównuje JVM (2,7 ms). Wyniki częściowe: jeden komputer (Ryzen 5 8600G), interfejs loopback, obciążenie w pętli zamkniętej generowane przez wrk i jeden rodzaj obciążenia; nie stanowią obietnicy kosztów w środowisku produkcyjnym.",
       "http.openReport": "Otwórz wyniki i metodologię",
       "benchmarks.chartTitle": "{suite} · {metric}",
       "benchmarks.legendLabel": "Legenda wykresu",
@@ -1412,7 +1412,7 @@
       "http.altLatency": "原生与 JVM 在 1、8、32 和 128 个连接下的 P99 延迟",
       "http.captionLatency": "不同并发连接数下的 P99 延迟。",
       "http.note":
-        "原生服务器使用单线程，每个请求的 CPU 少约三分之一；JVM 使用 1.6 个核心，在 32 和 128 个连接下吞吐量最多高 13%。原生 P99 约为 JVM 的 2 倍，主要来自 GC 暂停（#345）。阶段性结果：单台机器（Ryzen 5 8600G）、回环网络、wrk 闭环负载、单一工作负载；不代表生产环境成本。",
+        "原生服务器使用单线程，每个请求的 CPU 少约 44%；JVM 使用 1.7 个核心。原生服务器在 1、8 和 32 个连接下吞吐量领先，在 128 个连接下持平。在 32 个连接下，原生 P99（2.6 毫秒）与 JVM（2.7 毫秒）相当。阶段性结果：单台机器（Ryzen 5 8600G）、回环网络、wrk 闭环负载、单一工作负载；不代表生产环境成本。",
       "http.openReport": "打开结果与方法",
       "benchmarks.chartTitle": "{suite} · {metric}",
       "benchmarks.legendLabel": "图表图例",

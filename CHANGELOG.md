@@ -10,6 +10,13 @@ tags.
 
 ### Changed
 
+- Republish the Native × JVM benchmarks with compiler `e8f104c` (PR #469: #462,
+  #470–#474), measured on 2026-12-08 in ten complete rounds (980 matching
+  comparisons). Native wall-time totals: Cormen 23.41 → 11.42 s (JVM 16.64 s),
+  Cracking 5.10 → 3.92 s, Exercism 18.71 → 14.94 s; median Cormen RSS
+  13.4 → 5.7 MiB. The Protobuf HTTP run now shows native throughput 35,551 req/s
+  (JVM 34,461) and a P99 of 2.57 ms (was 5.14 ms; JVM 2.73 ms). README, snapshot,
+  suite reports, provenance hashes and the project-page HTTP note are updated.
 - Reorganize `specs/ROADMAP_PEDESTAL.md` by delivery step: a short status table,
   the execution rules and the tasks still to register come first, and each step
   has its own section with its gate, tracking and status followed by its delivery
