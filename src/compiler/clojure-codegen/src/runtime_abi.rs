@@ -19,6 +19,10 @@ pub(crate) struct Runtime {
     pub(crate) le: FuncId,
     pub(crate) gt: FuncId,
     pub(crate) ge: FuncId,
+    /// ABI: `cljn_max2` in runtime/80_core_operations.c, the non-fixnum path of `(max a b)` (#471).
+    pub(crate) max2: FuncId,
+    /// ABI: `cljn_min2` in runtime/80_core_operations.c, the non-fixnum path of `(min a b)` (#471).
+    pub(crate) min2: FuncId,
     pub(crate) eq: FuncId,
     pub(crate) cons: FuncId,
     pub(crate) str_concat: FuncId,
@@ -44,7 +48,6 @@ pub(crate) struct Runtime {
     pub(crate) out_newline: FuncId, // ()->void, checked newline
     // GC shadow-stack frame operations.
     pub(crate) gc_enter: FuncId, // (slot_count) -> base.
-    pub(crate) gc_leave: FuncId, // (base) -> void.
     // GC: push/pop/set lower to direct stores in these exported globals.
     pub(crate) gc_stack_data: DataId,    // Value gc_stack[]
     pub(crate) gc_sp_data: DataId,       // int64_t gc_sp
@@ -57,7 +60,6 @@ pub(crate) struct Runtime {
     pub(crate) fn_code: FuncId,  // (fn)->code
     pub(crate) as_fn: FuncId,    // (v)->fn: v itself or a key/collection wrapper (#317)
     // ABI: uniform entry convention is (self, argc, argv).
-    pub(crate) argv: FuncId,         // (argc)->ptr (topo do shadow-stack)
     pub(crate) check_arity: FuncId,  // (argc,expected)->void
     pub(crate) collect_rest: FuncId, // (argc,argv,nfixed)->list
     pub(crate) spread_args: FuncId,  // (fixed_argc,coll)->argc_total
@@ -249,7 +251,7 @@ pub(crate) struct Runtime {
     pub(crate) class_code: FuncId,      // (v)->key|concrete class code (#417)
     pub(crate) class_isa: FuncId,       // (child,ancestor)->bool (#417)
     pub(crate) register_method: FuncId, // (mid,key,impl)->void
-    pub(crate) lookup_method: FuncId,   // (mid,key)->impl|NIL
+    pub(crate) lookup_protocol: FuncId, // (mid,key)->impl|NIL with Map/Object fallback (#462)
     pub(crate) no_method: FuncId,       // (mid)->void
 }
 
@@ -342,6 +344,8 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         le: bin(m, "cljn_le"),
         gt: bin(m, "cljn_gt"),
         ge: bin(m, "cljn_ge"),
+        max2: bin(m, "cljn_max2"),
+        min2: bin(m, "cljn_min2"),
         eq: bin(m, "cljn_eq"),
         cons: bin(m, "cljn_cons"),
         str_concat: bin(m, "cljn_str_concat"),
@@ -364,7 +368,6 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         out_check: voidfn(m, "cljn_out_check", false),
         out_newline: voidfn(m, "cljn_out_newline", false),
         gc_enter: una(m, "cljn_gc_enter"),
-        gc_leave: voidfn(m, "cljn_gc_leave", true),
         gc_stack_data: m
             .declare_data("gc_stack", Linkage::Import, true, false)
             .unwrap(),
@@ -380,7 +383,6 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         fn_free: bin(m, "cljn_fn_free"),
         fn_code: una(m, "cljn_fn_code"),
         as_fn: una(m, "cljn_as_fn"),
-        argv: una(m, "cljn_argv"),
         check_arity: bin_void(m, "cljn_check_arity"),
         collect_rest: ternary(m, "cljn_collect_rest"),
         spread_args: bin(m, "cljn_spread_args"),
@@ -616,7 +618,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         class_code: una(m, "cljn_class_code"),
         class_isa: bin(m, "cljn_class_isa"),
         register_method: ternary_void(m, "cljn_register_method"),
-        lookup_method: bin(m, "cljn_lookup_method"),
+        lookup_protocol: bin(m, "cljn_lookup_protocol"),
         no_method: voidfn(m, "cljn_no_method", true),
     }
 }

@@ -104,9 +104,11 @@ path-copying.
 durante a construção e voltam à representação persistente na fronteira de escape.
 
 The GC is precise, non-moving, and single-threaded. Functions with local slots or a
-temporarily rooted heap result open a shadow-stack frame with `cljn_gc_enter` and close
-it with `cljn_gc_leave`; proven balanced zero-slot functions omit the frame according
-to [ADR-0017](adr/0017-selective-zero-slot-gc-frames.md). Generated code updates
+temporarily rooted heap result open a shadow-stack frame and close it by restoring
+`gc_sp`. Frames of at most 16 slots are entered inline, with a cold call to
+`cljn_gc_enter` only on overflow; larger frames call `cljn_gc_enter`. Proven balanced
+zero-slot functions omit the frame according to
+[ADR-0017](adr/0017-selective-zero-slot-gc-frames.md). Generated code updates
 intermediate slots through direct loads and stores. The collector does not scan the
 native stack.
 

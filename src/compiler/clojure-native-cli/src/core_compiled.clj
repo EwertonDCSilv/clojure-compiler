@@ -23,17 +23,27 @@
   "Returns true when fixnum `n` is not even."
   [n] (not (even? n)))
 (defn max
-  "Returns the greatest of `x` and the eagerly reduced `more` arguments.
+  "Returns the greatest of `x`, `y` and the eagerly reduced `more` arguments.
 
-  Requires at least one argument and supports the native numeric comparison
-  semantics; it does not implement the JVM numeric tower."
-  [x & more] (reduce (fn [a b] (if (> a b) a b)) x more))
+  The one- and two-argument arities allocate nothing (#470); `more` is folded
+  pairwise. A call with two arguments compiles to an inline fixnum comparison
+  (#471). As on the JVM, a NaN operand is returned and the chosen operand is
+  not converted (`(max 3 2.5)` is 3); there is no numeric tower beyond fixnums
+  and doubles."
+  ([x] x)
+  ([x y] (max x y))
+  ([x y & more] (reduce max (max x y) more)))
 (defn min
-  "Returns the least of `x` and the eagerly reduced `more` arguments.
+  "Returns the least of `x`, `y` and the eagerly reduced `more` arguments.
 
-  Requires at least one argument and supports the native numeric comparison
-  semantics; it does not implement the JVM numeric tower."
-  [x & more] (reduce (fn [a b] (if (< a b) a b)) x more))
+  The one- and two-argument arities allocate nothing (#470); `more` is folded
+  pairwise. A call with two arguments compiles to an inline fixnum comparison
+  (#471). As on the JVM, a NaN operand is returned and the chosen operand is
+  not converted (`(min 1 2.5)` is 1); there is no numeric tower beyond fixnums
+  and doubles."
+  ([x] x)
+  ([x y] (min x y))
+  ([x y & more] (reduce min (min x y) more)))
 
 (defn- reduce-items
   "Folds `f` over the items of sequential `coll` from `acc`, honoring `reduced`."
@@ -50,17 +60,39 @@
   [m]
   (reduce-kv (fn [acc k v] (conj acc [k v])) [] m))
 
+(declare __cljn-host-object-class __cljn-host-object-slot)
+
+(defn- reduce-init-object?
+  "Whether `x` is a `(reify clojure.lang.IReduceInit ...)` object (#462): a host
+  object whose slot 0 is its `reduce` method as a function of `[f init]`.
+
+  The quoted class symbol is built on each evaluation, so `reduce` calls this
+  only for host objects (see `reduce`)."
+  [x]
+  (= 'clojure.lang.IReduceInit (__cljn-host-object-class x)))
+
 (defn reduce
   "Eagerly folds `coll` from left to right, starting with `acc`.
 
   Without `acc`, the first item starts the fold, and an empty `coll` returns
   `(f)`, as on the JVM. A step returning `(reduced x)` stops the fold with `x`.
-  A map folds over its `[k v]` entries, as on the JVM."
+  A map folds over its `[k v]` entries, as on the JVM. A reified
+  `clojure.lang.IReduceInit` (#462) folds through its own `reduce` method, whose
+  result is returned as is; it has no items, so reducing it without `acc` throws
+  `:unsupported-host-call`, where the JVM fails to make a seq of it."
   ([f coll]
+   ;; Hot path: `__cljn-host-object-class` is a non-allocating primitive that
+   ;; returns nil for every ordinary value, so they skip the class test.
+   (when (and (__cljn-host-object-class coll) (reduce-init-object? coll))
+     (throw (ex-info "reduce sem valor inicial: o objeto só implementa IReduceInit"
+                     {:kind :unsupported-host-call :member "reduce"
+                      :type "clojure.lang.IReduceInit"})))
    (let [items (if (map? coll) (map-entries coll) coll)]
      (if (empty? items) (f) (reduce-items f (first items) (rest items)))))
   ([f acc coll]
-   (reduce-items f acc (if (map? coll) (map-entries coll) coll))))
+   (if (and (__cljn-host-object-class coll) (reduce-init-object? coll))
+     ((__cljn-host-object-slot coll 0) f acc)
+     (reduce-items f acc (if (map? coll) (map-entries coll) coll)))))
 
 (defn reduced
   "Wraps `x` so that `reduce` and `reduce-kv` stop and return `x`.
@@ -411,7 +443,6 @@
          __cljn-class-code __cljn-class-isa?
          __cljn-ref-new __cljn-ref-get __cljn-ref-put __cljn-ref-kind
          __cljn-sb-new __cljn-sb-append __cljn-sb-length __cljn-sb-capacity __cljn-sb?
-         __cljn-host-object-class __cljn-host-object-slot
          __cljn-host-object-set! __cljn-str-lower __cljn-str-upper __cljn-str-replace
          getenv process-environment process-cwd
          bytes->vec bytes->string bytes-of-vec

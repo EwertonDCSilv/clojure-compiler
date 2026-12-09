@@ -2883,7 +2883,7 @@
             <div class="benchmark-summary" aria-live="polite">
               <div class="benchmark-summary-item">
                 <span class="benchmark-summary-value" data-benchmark-summary="wall">
-                  30,60 s / 16,74 s
+                  11,42 s / 16,64 s
                 </span>
                 <span class="benchmark-summary-label" data-i18n="benchmarks.summaryWall">
                   tempo total · nativo / JVM
@@ -2891,7 +2891,7 @@
               </div>
               <div class="benchmark-summary-item">
                 <span class="benchmark-summary-value" data-benchmark-summary="cpu">
-                  30,38 s / 31,82 s
+                  11,34 s / 31,25 s
                 </span>
                 <span class="benchmark-summary-label" data-i18n="benchmarks.summaryCpu">
                   CPU total · nativo / JVM
@@ -2899,7 +2899,7 @@
               </div>
               <div class="benchmark-summary-item">
                 <span class="benchmark-summary-value" data-benchmark-summary="memory">
-                  13,2 MiB / 270,2 MiB
+                  5,7 MiB / 271,0 MiB
                 </span>
                 <span class="benchmark-summary-label" data-i18n="benchmarks.summaryMemory">
                   RSS mediano · nativo / JVM
@@ -3153,10 +3153,10 @@
             </div>
 
             <p class="http-note" data-i18n="http.note">
-              O nativo usa uma thread e cerca de um terço menos CPU por requisição; a
-              JVM usa 1,6 núcleo e entrega até 13% mais vazão a 32 e 128 conexões. O
-              P99 nativo, cerca de 2× o da JVM, vem sobretudo das pausas de GC (#345).
-              Resultados parciais: uma máquina (Ryzen 5 8600G), loopback, carga fechada
+              O nativo usa uma thread e cerca de 44% menos CPU por requisição; a JVM
+              usa 1,7 núcleo. O nativo lidera a vazão com 1, 8 e 32 conexões e empata
+              com 128. Com 32 conexões, o P99 do nativo (2,6 ms) se iguala ao da JVM
+              (2,7 ms). Resultados parciais: uma máquina (Ryzen 5 8600G), loopback, carga fechada
               com wrk e um único workload; não são uma promessa de custo em produção.
             </p>
 

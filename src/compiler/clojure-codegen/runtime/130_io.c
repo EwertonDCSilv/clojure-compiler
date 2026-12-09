@@ -279,7 +279,7 @@ Value cljn_file_modified(Value path) {
 static Value bytes_alloc(int64_t n) {
     Bytes *b = (Bytes *)obj_alloc(sizeof(Bytes), T_BYTES);
     b->len = n;
-    b->data = (uint8_t *)xalloc(n ? n : 1);
+    b->data = (uint8_t *)gc_owned_alloc(n ? n : 1);
     return (Value)b;
 }
 /* Copy a runtime string's UTF-8 bytes into a byte array. */
@@ -520,7 +520,7 @@ Value cljn_path_join(Value a, Value b) {
     size_t total = alen + 1 + sb->len;
     Str *s = (Str *)obj_alloc(sizeof(Str), T_STR);
     s->len = total;
-    s->data = xalloc(total ? total : 1);
+    s->data = gc_owned_alloc(total ? total : 1);
     sa = (Str *)a; sb = (Str *)b;
     memcpy(s->data, sa->data, alen);
     s->data[alen] = '/';

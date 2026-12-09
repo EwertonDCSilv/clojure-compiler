@@ -10,6 +10,13 @@ tags.
 
 ### Changed
 
+- Republish the Native × JVM benchmarks with compiler `e8f104c` (PR #469: #462,
+  #470–#474), measured on 2026-12-08 in ten complete rounds (980 matching
+  comparisons). Native wall-time totals: Cormen 23.41 → 11.42 s (JVM 16.64 s),
+  Cracking 5.10 → 3.92 s, Exercism 18.71 → 14.94 s; median Cormen RSS
+  13.4 → 5.7 MiB. The Protobuf HTTP run now shows native throughput 35,551 req/s
+  (JVM 34,461) and a P99 of 2.57 ms (was 5.14 ms; JVM 2.73 ms). README, snapshot,
+  suite reports, provenance hashes and the project-page HTTP note are updated.
 - Reorganize `specs/ROADMAP_PEDESTAL.md` by delivery step: a short status table,
   the execution rules and the tasks still to register come first, and each step
   has its own section with its gate, tracking and status followed by its delivery
@@ -169,6 +176,9 @@ tags.
 
 ### Fixed
 
+- NaN and the infinities print as `##NaN`, `##Inf` and `##-Inf`, as on the
+  JVM, instead of the C library's `-nan`/`inf` (#471).
+
 - `defmulti` with a docstring or attribute map (#391): `(defmulti name "doc"
   {:attr 1} dispatch-fn)` used the docstring as the dispatch function; both
   are now skipped as on the JVM.
@@ -256,6 +266,17 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- `extend-protocol`/`extend-type` on `java.util.Map` and `Object`, and `reify` of
+  `clojure.lang.IReduceInit` (#462).
+  - `Map` covers every native map, and records without their own implementation
+    fall back to it, as on the JVM.
+  - `Object` is the default for every non-nil value; `nil` stays separate.
+  - `satisfies?` sees both fallbacks.
+  - A reified `IReduceInit` is consumed by `reduce` with an init value. The
+    check costs ordinary collections one non-allocating primitive call.
+  - The original `ring.util.codec` now compiles and runs with JVM-identical output
+    (`d.pedestal.ring_codec`).
 
 - `letfn` binds mutually recursive local functions with multiple arities, `recur`,
   destructuring and closures over enclosing locals (#465). The documentation
@@ -1045,6 +1066,34 @@ tags.
   compiler on all three suites (cracking, Cormen/CLRS, exercism).
 
 ### Performance
+- The collector also runs after 4 MiB of allocation, not only after 100 000
+  objects (#474, part of #345). Object sizes and the text of strings, symbols
+  and keywords and byte-array data count toward the byte budget. Without small
+  garbage, heaps of large objects (vector nodes, strings) grew between
+  collections: peak RSS of most Cormen cases drops from 13–22 MB to about
+  6 MB, and the Cormen aggregate runs at 0.60x the time of #473 (3 pairs,
+  scale 5). Against `master` before #462, the aggregate is 0.45x, with no
+  slower case.
+- Generated functions open shadow-stack frames of up to 16 slots inline and
+  close every frame by storing `gc_sp` directly (#473, part of #345). Direct
+  calls also compute `argv` from the cached `gc_sp`. `cljn_gc_leave` and
+  `cljn_argv` are no longer called from generated code; `cljn_gc_enter` is
+  still called for larger frames and, on a cold path, to report shadow-stack
+  overflow with the same message.
+- Keyword and symbol literals are built once and cached in `cljn_const_cache`,
+  with one slot per distinct name in the program (#472, part of #345). Before,
+  every evaluation of `:k` or `'s` allocated an object and copied its text,
+  about 17 ns and 63 bytes each. A loop testing two literals goes from 0.10 s
+  to 0.01 s, and keyword map keys in literals stop allocating too.
+- `(max a b)` and `(min a b)` compile to an inline comparison when both values
+  are fixnums, with no function call (#471). Other operands call
+  `cljn_max2`/`cljn_min2`, which follow the JVM: a NaN operand wins and the
+  chosen operand keeps its type (`(max 3 2.5)` is 3). The Cormen knapsack
+  runs about 4x faster than before #470.
+- `max` and `min` have fixed one- and two-argument arities, as in
+  `clojure.core` (#470). `(max a b)` no longer builds a rest list, a closure
+  and a `reduce` per call, so it allocates nothing. The Cormen knapsack and
+  rod-cutting cases run about 3x and 2.6x faster.
 - Link the generated object against the embedded C runtime with `-O3`
   (`clojure-native-cli`'s `cc` invocation previously passed no optimization
   flag at all, so `RUNTIME_C` — GC, collections, arithmetic, dispatch, I/O —

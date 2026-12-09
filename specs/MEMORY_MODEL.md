@@ -75,9 +75,10 @@ Por que essas propriedades:
   de coleção) é `[FUTURO]`.
 - **Pausas:** stop-the-world; medir no benchmark de GC pause (PERF). Objetivo MVP: pausas
   aceitáveis para CLIs/serverless; não otimizar prematuramente.
-- **Integração com código compilado:** via ABI C — `cljn_gc_enter`/`cljn_gc_leave`
-  delimitam frames. Os slots e o stack pointer são atualizados diretamente pelo objeto
-  gerado; alocações no runtime podem disparar coleta.
+- **Integração com código compilado:** via ABI C — `gc_stack`/`gc_sp` delimitam frames.
+  O objeto gerado abre frames de até 16 slots inline (o overflow chama
+  `cljn_gc_enter`, que encerra o processo), chama `cljn_gc_enter` para frames maiores e
+  restaura `gc_sp` diretamente na saída; alocações no runtime podem disparar coleta.
 - **Integração com FFI:** objetos passados a C são **pinados/rooteados** durante a chamada;
   ponteiros crus obtidos de C não são gerenciados (ver
   [NATIVE_INTEROP.md](NATIVE_INTEROP.md)).
@@ -106,15 +107,21 @@ Testes de stress/ciclos/retenção e uso de **Miri** nos blocos `unsafe` do GC �
 descrito acima:
 
 - **Roots**: generated code (`clojure-codegen`) maintains a shadow stack. Functions
-  with local slots or a temporarily rooted heap result delimit a frame through
-  `cljn_gc_enter`/`leave`; proven balanced zero-slot functions omit both according to
+  with local slots or a temporarily rooted heap result delimit a frame inline (at most
+  16 slots) or through `cljn_gc_enter`, and restore `gc_sp` directly on exit; proven
+  balanced zero-slot functions omit the frame according to
   [ADR-0017](adr/0017-selective-zero-slot-gc-frames.md). Locals and temporaries use
   direct loads/stores in `gc_stack`/`gc_sp`; generated objects do not import
   `cljn_gc_push`, `cljn_gc_popn`, or `cljn_gc_set` on the common path. The collector
   scans `[0, gc_sp)` and **never** scans the native stack.
 - **Objetos** têm header (`mark` + lista global) para o sweep; `mark` itera a cauda de
   listas (não recursa) para não estourar a pilha em listas longas.
-- **Gatilho**: a cada `N` alocações; `CLJN_GC_STRESS=1` coleta a cada alocação
+- **Gatilho**: uma alocação coleta quando, desde a coleta anterior, foram alocados
+  100 000 objetos **ou** 4 MiB (#474). Os bytes contam o tamanho do objeto e o texto
+  de strings, símbolos e keywords e os dados de byte arrays; buffers de writers e
+  string builders não contam. O limite de objetos controla a frequência com lixo
+  pequeno; o de bytes limita o pico de memória com objetos grandes.
+  `CLJN_GC_STRESS=1` coleta a cada alocação
   (usado nos testes para validar o rooting); `CLJN_GC_OFF=1` desliga (diagnóstico).
 - **Validação**: a suíte e2e roda sob `CLJN_GC_STRESS=1` (coleta a cada alocação) e
   mantém a saída correta — evidência de que o rooting é preciso (rooting incorreto

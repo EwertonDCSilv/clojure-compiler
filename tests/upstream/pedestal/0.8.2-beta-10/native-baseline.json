@@ -18,7 +18,7 @@
     "clojure.walk": "native-stdlib",
     "cognitect.transit": "external"
   },
-  "compiler_sha256": "40956b6c56195d491f92976ea89e7d64064fd1693335827dc6d06389f701d386",
+  "compiler_sha256": "6143e73639a7448ebd53be199e6cacc5393d7d293702dda2c5fdb9b0e20329c6",
   "inventory": {
     "async": {},
     "external": {
@@ -62,7 +62,6 @@
       "FileUploadException": 2,
       "Float": 7,
       "MemoryStore.": 3,
-      "Object": 9,
       "ParseException": 7,
       "SimpleDateFormat.": 7,
       "SpanKind/INTERNAL": 3,
@@ -84,7 +83,9 @@
       "io/copy": 3,
       "ns-unmap": 3,
       "proxy": 2,
-      "reify": 9,
+      "reify n\u00e3o suportado para Iterable: s\u00f3 clojure.lang.IReduceInit com (reduce [this f init] ...)": 2,
+      "reify n\u00e3o suportado para ProgressListener: s\u00f3 clojure.lang.IReduceInit com (reduce [this f init] ...)": 2,
+      "reify n\u00e3o suportado para RequestContext: s\u00f3 clojure.lang.IReduceInit com (reduce [this f init] ...)": 2,
       "sequence": 2,
       "vary-meta": 2
     },
@@ -453,8 +454,8 @@
           "status": "pass"
         },
         {
-          "code": "E0100",
-          "diagnostic": "error[E0100]: tipo desconhecido em extend-type: Object\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:105:1\n105 | (extend-protocol FormEncodeable\n      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: reify\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:152:3\n152 |   (reify clojure.lang.IReduceInit\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0141]: membro do host n\u00e3o suportado: Class/forName com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/cookies.clj:60:8\n60 |   (try (Class/forName s)\n            ^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: extend\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/cookies.clj:70:3\n70 |   (extend dt\n       ^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: extend\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/cookies.clj:82:3\n82 |   (extend interval\n       ^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: tipo desconhecido em extend-type: Duration\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/cookies.clj:87:1\n87 | (extend-protocol CookieInterval\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .withZone com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/cookies.clj:93:7\n93 |       (.. (DateTimeFormatter/ofPattern datetime-format)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: doall\n  --> ",
+          "code": "E0141",
+          "diagnostic": "error[E0141]: membro do host n\u00e3o suportado: Class/forName com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/cookies.clj:60:8\n60 |   (try (Class/forName s)\n            ^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: extend\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/cookies.clj:70:3\n70 |   (extend dt\n       ^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: extend\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/cookies.clj:82:3\n82 |   (extend interval\n       ^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: tipo desconhecido em extend-type: Duration\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/cookies.clj:87:1\n87 | (extend-protocol CookieInterval\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .withZone com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/cookies.clj:93:7\n93 |       (.. (DateTimeFormatter/ofPattern datetime-format)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: doall\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/cookies.clj:134:16\n134 |                (doall (write-cookies cookies encoder)))\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: java.util.Date\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/io.clj:52:3\n52 |   (-> (.lastModified file)\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do ",
           "exit_code": 1,
           "gaps": [
             {
@@ -479,12 +480,6 @@
               "class": "host",
               "code": "E0100",
               "count": 1,
-              "subject": "Object"
-            },
-            {
-              "class": "host",
-              "code": "E0100",
-              "count": 1,
               "subject": "SpanKind/INTERNAL"
             },
             {
@@ -498,6 +493,24 @@
               "code": "E0100",
               "count": 1,
               "subject": "Tracer"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "reify n\u00e3o suportado para Iterable: s\u00f3 clojure.lang.IReduceInit com (reduce [this f init] ...)"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "reify n\u00e3o suportado para ProgressListener: s\u00f3 clojure.lang.IReduceInit com (reduce [this f init] ...)"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "reify n\u00e3o suportado para RequestContext: s\u00f3 clojure.lang.IReduceInit com (reduce [this f init] ...)"
             },
             {
               "class": "language",
@@ -552,12 +565,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "proxy"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 4,
-              "subject": "reify"
             },
             {
               "class": "language",
@@ -1934,8 +1941,8 @@
           "status": "pass"
         },
         {
-          "code": "E0100",
-          "diagnostic": "error[E0100]: tipo desconhecido em extend-type: Object\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:105:1\n105 | (extend-protocol FormEncodeable\n      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: reify\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:152:3\n152 |   (reify clojure.lang.IReduceInit\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0141]: membro do host n\u00e3o suportado: Class/forName com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/cookies.clj:60:8\n60 |   (try (Class/forName s)\n            ^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: extend\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/cookies.clj:70:3\n70 |   (extend dt\n       ^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: extend\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/cookies.clj:82:3\n82 |   (extend interval\n       ^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: tipo desconhecido em extend-type: Duration\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/cookies.clj:87:1\n87 | (extend-protocol CookieInterval\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .withZone com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/cookies.clj:93:7\n93 |       (.. (DateTimeFormatter/ofPattern datetime-format)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: doall\n  --> ",
+          "code": "E0141",
+          "diagnostic": "error[E0141]: membro do host n\u00e3o suportado: Class/forName com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/cookies.clj:60:8\n60 |   (try (Class/forName s)\n            ^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: extend\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/cookies.clj:70:3\n70 |   (extend dt\n       ^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: extend\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/cookies.clj:82:3\n82 |   (extend interval\n       ^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: tipo desconhecido em extend-type: Duration\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/cookies.clj:87:1\n87 | (extend-protocol CookieInterval\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .withZone com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/cookies.clj:93:7\n93 |       (.. (DateTimeFormatter/ofPattern datetime-format)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: doall\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/cookies.clj:134:16\n134 |                (doall (write-cookies cookies encoder)))\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
           "exit_code": 1,
           "gaps": [
             {
@@ -1943,12 +1950,6 @@
               "code": "E0100",
               "count": 1,
               "subject": "Duration"
-            },
-            {
-              "class": "host",
-              "code": "E0100",
-              "count": 1,
-              "subject": "Object"
             },
             {
               "class": "language",
@@ -1961,12 +1962,6 @@
               "code": "E0101",
               "count": 2,
               "subject": "extend"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "reify"
             },
             {
               "class": "host",
@@ -2000,27 +1995,15 @@
           "status": "pass"
         },
         {
-          "code": "E0100",
-          "diagnostic": "error[E0100]: tipo desconhecido em extend-type: Object\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:105:1\n105 | (extend-protocol FormEncodeable\n      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: reify\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:152:3\n152 |   (reify clojure.lang.IReduceInit\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: java.util.Date\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/io.clj:52:3\n52 |   (-> (.lastModified file)\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: SimpleDateFormat\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:13:9\n13 |   (doto (SimpleDateFormat. ^String (http-date-formats format) Locale/US)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: ParseException\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:19:12\n19 |     (catch ParseException _ nil)))\n                ^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .format com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:37:3\n37 |   (.format (formatter :rfc1123) date))\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getFile com 0 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/response.clj:174:7\n174 |   (-> (.getFile u)\n            ^^^^^^^^^^^^\n  help: ver os membros registrados em spec",
+          "code": "E0140",
+          "diagnostic": "error[E0140]: classe do host n\u00e3o suportada: java.util.Date\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/io.clj:52:3\n52 |   (-> (.lastModified file)\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: SimpleDateFormat\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:13:9\n13 |   (doto (SimpleDateFormat. ^String (http-date-formats format) Locale/US)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: ParseException\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:19:12\n19 |     (catch ParseException _ nil)))\n                ^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .format com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:37:3\n37 |   (.format (formatter :rfc1123) date))\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getFile com 0 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/response.clj:174:7\n174 |   (-> (.getFile u)\n            ^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getProtocol com 0 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/response.clj:264:14\n264 |     (keyword (.getProtocol url))))\n                   ^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getJarFile com 0 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/response.clj:278:20\n278 |   (let [jar-file   (.getJarFile conn)\n            ",
           "exit_code": 1,
           "gaps": [
-            {
-              "class": "host",
-              "code": "E0100",
-              "count": 1,
-              "subject": "Object"
-            },
             {
               "class": "language",
               "code": "E0101",
               "count": 1,
               "subject": "enumeration-seq"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "reify"
             },
             {
               "class": "host",
@@ -2249,10 +2232,22 @@
           "exit_code": 1,
           "gaps": [
             {
-              "class": "host",
+              "class": "language",
               "code": "E0100",
               "count": 1,
-              "subject": "Object"
+              "subject": "reify n\u00e3o suportado para Iterable: s\u00f3 clojure.lang.IReduceInit com (reduce [this f init] ...)"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "reify n\u00e3o suportado para ProgressListener: s\u00f3 clojure.lang.IReduceInit com (reduce [this f init] ...)"
+            },
+            {
+              "class": "language",
+              "code": "E0100",
+              "count": 1,
+              "subject": "reify n\u00e3o suportado para RequestContext: s\u00f3 clojure.lang.IReduceInit com (reduce [this f init] ...)"
             },
             {
               "class": "language",
@@ -2271,12 +2266,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "proxy"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 4,
-              "subject": "reify"
             },
             {
               "class": "language",
@@ -2424,27 +2413,15 @@
           "status": "pass"
         },
         {
-          "code": "E0100",
-          "diagnostic": "error[E0100]: tipo desconhecido em extend-type: Object\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:105:1\n105 | (extend-protocol FormEncodeable\n      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: reify\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:152:3\n152 |   (reify clojure.lang.IReduceInit\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: coll?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/nested_params.clj:42:40\n42 |      (if (and (sequential? value) (not (coll? (first value))))\n                                            ^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
+          "code": "E0101",
+          "diagnostic": "error[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: coll?\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/nested_params.clj:42:40\n42 |      (if (and (sequential? value) (not (coll? (first value))))\n                                            ^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
           "exit_code": 1,
           "gaps": [
-            {
-              "class": "host",
-              "code": "E0100",
-              "count": 1,
-              "subject": "Object"
-            },
             {
               "class": "language",
               "code": "E0101",
               "count": 1,
               "subject": "coll?"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "reify"
             }
           ],
           "phase": "build",
@@ -2562,22 +2539,10 @@
           "status": "pass"
         },
         {
-          "code": "E0100",
-          "diagnostic": "error[E0100]: tipo desconhecido em extend-type: Object\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:105:1\n105 | (extend-protocol FormEncodeable\n      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: reify\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:152:3\n152 |   (reify clojure.lang.IReduceInit\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0105]: aridade inv\u00e1lida para primitiva (3 args)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/params.clj:33:32\n33 |                  (parse-params (slurp body :encoding encoding) encoding)\n                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "code": "E0105",
+          "diagnostic": "error[E0105]: aridade inv\u00e1lida para primitiva (3 args)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/params.clj:33:32\n33 |                  (parse-params (slurp body :encoding encoding) encoding)\n                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n",
           "exit_code": 1,
           "gaps": [
-            {
-              "class": "host",
-              "code": "E0100",
-              "count": 1,
-              "subject": "Object"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "reify"
-            },
             {
               "class": "language",
               "code": "E0105",
@@ -2604,27 +2569,15 @@
           "status": "pass"
         },
         {
-          "code": "E0100",
-          "diagnostic": "error[E0100]: tipo desconhecido em extend-type: Object\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:105:1\n105 | (extend-protocol FormEncodeable\n      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: reify\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:152:3\n152 |   (reify clojure.lang.IReduceInit\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0140]: classe do host n\u00e3o suportada: java.util.Date\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/io.clj:52:3\n52 |   (-> (.lastModified file)\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: SimpleDateFormat\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:13:9\n13 |   (doto (SimpleDateFormat. ^String (http-date-formats format) Locale/US)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: ParseException\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:19:12\n19 |     (catch ParseException _ nil)))\n                ^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .format com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:37:3\n37 |   (.format (formatter :rfc1123) date))\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getFile com 0 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/response.clj:174:7\n174 |   (-> (.getFile u)\n            ^^^^^^^^^^^^\n  help: ver os membros registrados em spec",
+          "code": "E0140",
+          "diagnostic": "error[E0140]: classe do host n\u00e3o suportada: java.util.Date\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/io.clj:52:3\n52 |   (-> (.lastModified file)\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: SimpleDateFormat\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:13:9\n13 |   (doto (SimpleDateFormat. ^String (http-date-formats format) Locale/US)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0140]: classe do host n\u00e3o suportada: ParseException\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:19:12\n19 |     (catch ParseException _ nil)))\n                ^^^^^^^^^^^^^^\n  help: ver as classes registradas em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .format com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/time.clj:37:3\n37 |   (.format (formatter :rfc1123) date))\n       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getFile com 0 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/response.clj:174:7\n174 |   (-> (.getFile u)\n            ^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getProtocol com 0 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/response.clj:264:14\n264 |     (keyword (.getProtocol url))))\n                   ^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .getJarFile com 0 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/response.clj:278:20\n278 |   (let [jar-file   (.getJarFile conn)\n            ",
           "exit_code": 1,
           "gaps": [
-            {
-              "class": "host",
-              "code": "E0100",
-              "count": 1,
-              "subject": "Object"
-            },
             {
               "class": "language",
               "code": "E0101",
               "count": 1,
               "subject": "enumeration-seq"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "reify"
             },
             {
               "class": "host",
@@ -2706,8 +2659,8 @@
           "status": "pass"
         },
         {
-          "code": "E0100",
-          "diagnostic": "error[E0100]: tipo desconhecido em extend-type: Object\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:105:1\n105 | (extend-protocol FormEncodeable\n      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: reify\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:152:3\n152 |   (reify clojure.lang.IReduceInit\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0141]: membro do host n\u00e3o suportado: Class/forName com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/cookies.clj:60:8\n60 |   (try (Class/forName s)\n            ^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: extend\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/cookies.clj:70:3\n70 |   (extend dt\n       ^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: extend\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/cookies.clj:82:3\n82 |   (extend interval\n       ^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: tipo desconhecido em extend-type: Duration\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/cookies.clj:87:1\n87 | (extend-protocol CookieInterval\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .withZone com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/cookies.clj:93:7\n93 |       (.. (DateTimeFormatter/ofPattern datetime-format)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: doall\n  --> ",
+          "code": "E0141",
+          "diagnostic": "error[E0141]: membro do host n\u00e3o suportado: Class/forName com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/cookies.clj:60:8\n60 |   (try (Class/forName s)\n            ^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: extend\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/cookies.clj:70:3\n70 |   (extend dt\n       ^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: extend\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/cookies.clj:82:3\n82 |   (extend interval\n       ^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0100]: tipo desconhecido em extend-type: Duration\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/cookies.clj:87:1\n87 | (extend-protocol CookieInterval\n     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0141]: membro do host n\u00e3o suportado: .withZone com 1 argumento(s)\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/cookies.clj:93:7\n93 |       (.. (DateTimeFormatter/ofPattern datetime-format)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: ver os membros registrados em specs/adr/0021-native-host-class-registry.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: doall\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/cookies.clj:134:16\n134 |                (doall (write-cookies cookies encoder)))\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: deftype\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/middleware/session/memory.clj:6:1\n6 | (deftype MemoryStore [session-map]\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o reso",
           "exit_code": 1,
           "gaps": [
             {
@@ -2715,12 +2668,6 @@
               "code": "E0100",
               "count": 1,
               "subject": "Duration"
-            },
-            {
-              "class": "host",
-              "code": "E0100",
-              "count": 1,
-              "subject": "Object"
             },
             {
               "class": "language",
@@ -2745,12 +2692,6 @@
               "code": "E0101",
               "count": 1,
               "subject": "ns-unmap"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "reify"
             },
             {
               "class": "language",
@@ -2861,25 +2802,12 @@
           "status": "pass"
         },
         {
-          "code": "E0100",
-          "diagnostic": "error[E0100]: tipo desconhecido em extend-type: Object\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:105:1\n105 | (extend-protocol FormEncodeable\n      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: fora do subconjunto compil\u00e1vel atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md\n\nerror[E0101]: fun\u00e7\u00e3o n\u00e3o resolvida: reify\n  --> ./tests/upstream/pedestal/0.8.2-beta-10/ring/util/codec.clj:152:3\n152 |   (reify clojure.lang.IReduceInit\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  help: defina-a com defn, use uma primitiva, um local ou um fn\n",
-          "exit_code": 1,
-          "gaps": [
-            {
-              "class": "host",
-              "code": "E0100",
-              "count": 1,
-              "subject": "Object"
-            },
-            {
-              "class": "language",
-              "code": "E0101",
-              "count": 1,
-              "subject": "reify"
-            }
-          ],
+          "code": null,
+          "diagnostic": "",
+          "exit_code": 0,
+          "gaps": [],
           "phase": "build",
-          "status": "gap"
+          "status": "pass"
         }
       ]
     },
@@ -3116,5 +3044,5 @@
     }
   ],
   "scope": "unchanged pinned sources built with the corpus as source root; no JAR loading or execution",
-  "source_commit": "b7c896bc03d7cdda0e0cfe98f0c11cfd1ad20448"
+  "source_commit": "3ee7bcb5c6a4c42e2c80d27c8efff9c15e2a7701"
 }

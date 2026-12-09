@@ -61,10 +61,18 @@ imediatos (`Int`, `Bool` ou `Nil`). Cada site constrói o vetor apenas no primei
 registra o valor em `cljn_const_cache`; avaliações seguintes reutilizam o objeto
 imutável.
 
+Literais de keyword e de símbolo (`:a`, `:ns/a`, `'a`, chaves keyword de mapas
+literais) usam o mesmo cache (#472). Há um slot por tipo e texto no programa
+inteiro: a primeira avaliação constrói o objeto com `cljn_kw`/`cljn_sym` e o
+registra, e as seguintes só leem o slot, sem alocar. Por isso, duas avaliações do
+mesmo literal de keyword devolvem o mesmo objeto, como as keywords internadas do
+JVM. Keywords e símbolos criados em tempo de execução (`keyword`, `symbol`) não
+passam pelo cache.
+
 O GC percorre as entradas registradas como roots permanentes antes do sweep. O cache
 não é finalizer nem weak reference e não se aplica a literais com elementos dinâmicos.
-O limite atual é 8.192 sites por objeto compilado; depois dele o codegen usa a construção
-persistente normal.
+O limite atual é 8.192 slots por objeto compilado, somando sites de vetor e nomes
+de keyword e símbolo; depois dele o codegen volta a construir o valor a cada avaliação.
 
 ## Igualdade e hash
 
@@ -141,7 +149,10 @@ O subconjunto atual implementa:
   igualdade e impressão nominal;
 - `defprotocol`, gerando funções de dispatch;
 - `extend-type` and top-level `extend-protocol` for records, builtins, and literal `nil`;
-- lookup por `(method_id, type_key(primeiro-argumento))`;
+- lookup por `(method_id, type_key(primeiro-argumento))` (`cljn_lookup_protocol`):
+  sem implementação exata, um record usa a de `java.util.Map` (chave 1006) e qualquer
+  valor não-nil usa a de `Object` (chave 1020), como na JVM (#462); multimétodos e
+  capacidades do core usam o lookup exato (`cljn_lookup_method`);
 - tabela de métodos mantida como root permanente do GC.
 
 `extend-protocol` expands into ordered `extend-type` declarations before analysis.
@@ -153,7 +164,9 @@ Design reference: Cooper and Torczon, *Engineering a Compiler*, second edition,
 section 4.4, on syntax-directed translation. Here the frontend rewrites forms
 before semantic analysis and reuses the existing dispatch representation.
 
-Impls inline em `defrecord`, `deftype`, `reify`, hierarquias e
+`reify` existe só para `clojure.lang.IReduceInit` (#462): um host object cuja slot 0
+é o método `reduce` como função de `[f init]`, chamado pelo `reduce` com valor
+inicial. Impls inline em `deftype`, outras interfaces de `reify`, hierarquias e
 devirtualização continuam futuros.
 
 O runtime também implementa `defmulti`/`defmethod`: a função de dispatch recebe os

@@ -1,29 +1,75 @@
 //! Lowering of keyword/symbol constants and the symbol primitives (issue #214).
 //!
-//! Keyword and symbol literals are built at each evaluation from their static
-//! `ns/name` bytes by `cljn_kw`/`cljn_sym`. `symbol?`, `symbol`, `name` and
+//! Keyword and symbol literals are built once, on their first evaluation, from
+//! their static `ns/name` bytes by `cljn_kw`/`cljn_sym`, and kept in a
+//! `cljn_const_cache` slot shared by every literal of the same kind and text
+//! (#472). Later evaluations load the slot without allocating; when the cache is
+//! full the literal is built at each evaluation. `symbol?`, `symbol`, `name` and
 //! `namespace` are direct runtime calls; `symbol` selects the one- or two-argument
 //! runtime entry by arity. ABI: see the symbol fields of [`crate::runtime_abi::Runtime`].
 
+use crate::constants::NamedKind;
 use crate::diagnostics::single_d;
 use crate::{CValue, FnGen};
 use clojure_analyzer::{Ast, Prim};
 use clojure_diagnostics::Diagnostic;
-use cranelift_codegen::ir::{types, InstBuilder};
+use cranelift_codegen::ir::condcodes::IntCC;
+use cranelift_codegen::ir::{types, InstBuilder, MemFlagsData as M};
 use cranelift_module::{FuncId, Module};
 
 impl FnGen<'_> {
-    /// Builds a keyword or symbol from the static bytes registered for `name`.
+    /// Loads the keyword or symbol literal `name`, pushing it as a temporary root
+    /// to keep the stack accounting of every other value-producing form.
+    pub(crate) fn gen_named_constant(&mut self, name: &str, kind: NamedKind) -> CValue {
+        let value = self.named_value(name, kind);
+        self.gc_push_val(value);
+        value
+    }
+
+    /// Loads the cached keyword or symbol `name`, building and registering it on
+    /// the first evaluation (#472). Does not push the result.
     ///
-    /// GC: the new object is pushed as a temporary root before it is returned.
-    pub(crate) fn gen_named_constant(&mut self, name: &str, constructor: FuncId) -> CValue {
+    /// GC: a registered value is a permanent root of `cljn_const_cache`; only
+    /// the first evaluation allocates.
+    pub(crate) fn named_value(&mut self, name: &str, kind: NamedKind) -> CValue {
+        let Some(id) = self.next_const.named(kind, name) else {
+            return self.build_named(name, kind);
+        };
+        let cache = self
+            .module
+            .declare_data_in_func(self.rt.const_cache_data, self.builder.func);
+        let base = self.builder.ins().symbol_value(self.ptr, cache);
+        let slot = self.builder.ins().iadd_imm_s(base, i64::from(id) * 8);
+        let cached = self.builder.ins().load(types::I64, M::trusted(), slot, 0);
+        let build = self.builder.create_block();
+        let merge = self.builder.create_block();
+        self.builder.append_block_param(merge, types::I64);
+        let present = self.builder.ins().icmp_imm_s(IntCC::NotEqual, cached, 0);
+        self.builder
+            .ins()
+            .brif(present, merge, &[cached.into()], build, &[]);
+        self.builder.switch_to_block(build);
+        self.builder.seal_block(build);
+        let built = self.build_named(name, kind);
+        let id_value = self.builder.ins().iconst(types::I64, i64::from(id));
+        self.call_void(self.rt.const_register, &[id_value, built]);
+        self.builder.ins().jump(merge, &[built.into()]);
+        self.builder.switch_to_block(merge);
+        self.builder.seal_block(merge);
+        self.builder.block_params(merge)[0]
+    }
+
+    /// Builds a new keyword or symbol from the static bytes registered for `name`.
+    fn build_named(&mut self, name: &str, kind: NamedKind) -> CValue {
+        let constructor: FuncId = match kind {
+            NamedKind::Keyword => self.rt.kw,
+            NamedKind::Symbol => self.rt.sym,
+        };
         let (data_id, len) = self.str_data[name];
         let global = self.module.declare_data_in_func(data_id, self.builder.func);
         let bytes = self.builder.ins().symbol_value(self.ptr, global);
         let len = self.builder.ins().iconst(types::I64, len as i64);
-        let value = self.call2(constructor, bytes, len);
-        self.gc_push_val(value);
-        value
+        self.call2(constructor, bytes, len)
     }
 
     /// Lowers `symbol?`, `symbol`, `keyword`, `name` and `namespace` to their runtime

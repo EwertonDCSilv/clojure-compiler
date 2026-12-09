@@ -53,14 +53,14 @@ with the baseline:
 make pedestal-upstream-audit
 ```
 
-Thirty-seven pinned sources build: 31 of the 44 Pedestal and `clj-commons.*`
-sources and 6 of the 21 Ring sources (`ring.middleware.flash`,
-`ring.middleware.head`, `ring.middleware.session.store`, `ring.util.mime-type`,
-`ring.util.parsing` and `ring.util.request`). All 65 read. The 28 first build gaps
-are `extend-protocol` on `Object` in `ring.util.codec` (8; its host gaps closed
-with #452/#453 and `letfn` with #465, and `reify` follows), the external
-`cognitect.transit` (6), the OpenTelemetry `AttributeKey` class (6),
-`java.util.Date` (3), `SimpleDateFormat` (2), `Thread.` (2) and `deftype` (1).
+Thirty-eight pinned sources build: 31 of the 44 Pedestal and `clj-commons.*`
+sources and 7 of the 21 Ring sources (`ring.middleware.flash`,
+`ring.middleware.head`, `ring.middleware.session.store`, `ring.util.codec`,
+`ring.util.mime-type`, `ring.util.parsing` and `ring.util.request`). All 65 read.
+The 27 first build gaps are the external `cognitect.transit` (6), the
+OpenTelemetry `AttributeKey` class (6), `java.util.Date` (5), `Class/forName` in
+`ring.middleware.cookies` (3), `Thread.` (2), `SimpleDateFormat` (2), `coll?` (1),
+`slurp` with `:encoding` (1) and `deftype` (1).
 These are first observed gaps,
 not successful compilation or server execution. Crashes/timeouts fail the tool.
 Investigate changed outcomes before reviewing a baseline update. The audit does not

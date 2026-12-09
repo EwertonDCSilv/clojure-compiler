@@ -306,6 +306,8 @@ impl<'a> Analyzer<'a> {
             "loop" | "loop*" => self.analyze_loop(args, span, tail),
             "recur" => self.analyze_recur(args, span, tail),
             "fn" | "fn*" => self.analyze_fn(args, span),
+            // A supported `reify` was already expanded (#462).
+            "reify" => Err(unsupported(crate::reify::unsupported_message(args), span)),
             "try" => self.analyze_try(args, span),
             "with-out-str" => {
                 // `with-out-str` turns its body into a thunk rebound through *out*.
@@ -414,6 +416,35 @@ impl<'a> Analyzer<'a> {
         None
     }
 
+    /// Lowers a binary `max`/`min` call to [`Prim::Max`]/[`Prim::Min`] (#471)
+    /// when the name means the `clojure.core` function: neither a local nor a
+    /// global of another namespace. Returns `None` to keep the ordinary call.
+    ///
+    /// # Errors
+    ///
+    /// Propagates argument analysis failures.
+    fn core_extremum_call(
+        &mut self,
+        ns: Option<&str>,
+        name: &str,
+        args: &[SForm],
+    ) -> Result<Option<Ast>, Diagnostic> {
+        let Some(prim) = binary_extremum(name, args.len()) else {
+            return Ok(None);
+        };
+        let local = ns.is_none() && self.resolve(name).is_some();
+        let core = mangle("clojure.core", name);
+        let other = self.resolve_top(ns, name).is_some_and(|sym| sym != core);
+        if local || other {
+            return Ok(None);
+        }
+        let args = self.analyze_seq(args)?;
+        Ok(Some(Ast::Call {
+            callee: Callee::Prim(prim),
+            args,
+        }))
+    }
+
     /// Resolves a call operator: primitive, local/capture (indirect), top-level
     /// function, or a `def` global holding a callable. `ns` is the operator's
     /// namespace qualifier, if any.
@@ -425,6 +456,9 @@ impl<'a> Analyzer<'a> {
         span: Span,
     ) -> Result<Ast, Diagnostic> {
         if ns.is_none() || is_core(ns) {
+            if let Some(call) = self.core_extremum_call(ns, name, args)? {
+                return Ok(call);
+            }
             if let Some(prim) = prim_of(name) {
                 if prim == Prim::Conj && args.len() != 2 {
                     let form = crate::prim_values::conj_call_form(args, span);

@@ -1,0 +1,11 @@
+id = "b.records_protocols.extend_object_map_reify"
+level = "B"
+area = "semantics/records-protocols"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "extend-protocol/extend-type on java.util.Map (every native map; a record without its own implementation) and on Object (every non-nil value without a more specific implementation; nil stays separate), satisfies?, and reify of clojure.lang.IReduceInit consumed by reduce with an init value, with closures and this, as ring.util.codec uses them."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/462"

@@ -145,11 +145,11 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | Recurso | MVP | Depois | Fora | Observações |
 | --- | :-: | :-: | :-: | --- |
 | `defprotocol` / `extend-type` | | ✅ | | simple-parameter subset, including literal nil; methods may have several arities (#364) |
-| `extend-protocol` | | ✅ | | implemented at top level for the same subset (#196); targets may be `clojure.lang` interfaces (`IPersistentMap`, `IPersistentVector`, `IPersistentSet`, `IPersistentList`, `ISeq`), the abstract classes `APersistentMap`/`APersistentVector`/`APersistentSet` or fully qualified names (#321, #416); a program protocol's interface as target reaches the records that implement that protocol inline, except where a record implements the extended protocol itself (#416) |
+| `extend-protocol` | | ✅ | | implemented at top level for the same subset (#196); targets may be `clojure.lang` interfaces (`IPersistentMap`, `IPersistentVector`, `IPersistentSet`, `IPersistentList`, `ISeq`), the abstract classes `APersistentMap`/`APersistentVector`/`APersistentSet` or fully qualified names (#321, #416); a program protocol's interface as target reaches the records that implement that protocol inline, except where a record implements the extended protocol itself (#416). `java.util.Map` covers every native map and is the fallback of a record without its own implementation, as records are maps on the JVM; `Object` covers every non-nil value without a more specific implementation, and `nil` stays separate (#462) |
 | dynamic `extend` | | ✅ | | Planned |
 | `defrecord` | | ✅ | | Fase 10 |
 | `deftype` | | ✅ | | sem interfaces Java |
-| `reify` | | ✅ | | |
+| `reify` | | ✅ | | só `clojure.lang.IReduceInit` com `(reduce [this f init] ...)` (#462): um objeto que `reduce` com valor inicial chama, com closures e `this`; `reduce` sem valor inicial lança `:unsupported-host-call`, e outras interfaces são erro de build que as nomeia |
 | Metadata em valores | ✅ | | | maps/vectors/symbols/collections |
 | Multimethods (`defmulti`/`defmethod`) | | ✅ | | dispatch por igualdade já executável; `defmulti` accepts a docstring and attribute map before the dispatch function (#391); a class-name dispatch value (`String`, `clojure.lang.APersistentMap`, `java.lang.Number`, ...) also matches the classes below it in the JVM hierarchy of native values, the most specific winning, and unrelated matches throw `{:kind :ambiguous-dispatch}` where the JVM throws IllegalArgumentException (#417); keyword hierarchies (`derive`), `prefer-method` and record classes are not supported |
 | Hierarquias (`derive`,`isa?`,`parents`) | | ✅ | | |

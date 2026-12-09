@@ -51,6 +51,7 @@ mod records;
 mod refers;
 mod reflection;
 mod regex_dialect;
+mod reify;
 mod threading;
 mod top_level;
 mod type_names;

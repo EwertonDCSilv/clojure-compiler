@@ -33,6 +33,7 @@ mod jvm_bridge;
 mod options;
 mod runtime_abi;
 mod runtime_calls;
+mod shadow_stack;
 mod stats;
 mod strings;
 mod symbols;
@@ -43,8 +44,8 @@ pub use options::{CodegenOptions, IrExperiment, IrOptimizationMode, Optimization
 pub use stats::OptimizationStats;
 
 use constants::{
-    collect_strings, CONST_CACHE_MAX, FALSEV, FIX_MAX, FIX_MIN, NIL, PV_COUNT, PV_ROOT, PV_SHIFT,
-    PV_TAIL, PV_TAILLEN, TRUEV, T_VEC, VNODE_SLOTS,
+    collect_strings, ConstSites, NamedKind, FALSEV, FIX_MAX, FIX_MIN, NIL, PV_COUNT, PV_ROOT,
+    PV_SHIFT, PV_TAIL, PV_TAILLEN, TRUEV, T_VEC, VNODE_SLOTS,
 };
 use diagnostics::{single, single_d};
 use runtime_abi::{declare_runtime, Runtime};
@@ -262,7 +263,7 @@ pub fn compile_object_with_options_and_stats(
     }
 
     let mut diags = Diagnostics::new();
-    let next_const = std::cell::Cell::new(0u32); // sites de vetor literal constante
+    let next_const = ConstSites::default(); // constant-cache slots (vectors, keywords, symbols)
 
     for f in &program.functions {
         let (id, _) = fn_ids[&f.name];
@@ -427,7 +428,7 @@ struct FnGen<'a> {
     /// Current closure `self`, used to read capture slots.
     self_var: Option<Variable>,
     /// Program-wide constant-vector site counter.
-    next_const: &'a std::cell::Cell<u32>,
+    next_const: &'a ConstSites,
     /// Whether the isolated ADR-0015 candidate bundle is enabled.
     enable_adr15: bool,
     /// Shared aggregate metrics for every generated entry.
@@ -445,7 +446,7 @@ impl<'a> FnGen<'a> {
         fn_ids: &'a HashMap<String, (FuncId, usize)>,
         specialized_fn_ids: &'a HashMap<(String, usize), FuncId>,
         str_data: &'a HashMap<String, (DataId, usize)>,
-        next_const: &'a std::cell::Cell<u32>,
+        next_const: &'a ConstSites,
         enable_adr15: bool,
         stats: &'a RefCell<OptimizationStats>,
     ) -> Self {
@@ -974,9 +975,7 @@ impl<'a> FnGen<'a> {
         }
         self.stats.borrow_mut().root_slots += self.root_slots.len() as u64;
         self.stats.borrow_mut().root_frame_entries += 1;
-        let slots = self.root_slots.len() as i64;
-        let k = self.builder.ins().iconst(types::I64, slots);
-        let base = self.call1(self.rt.gc_enter, k);
+        let base = self.inline_gc_enter(self.root_slots.len());
         let base_var = self.builder.declare_var(types::I64);
         self.builder.def_var(base_var, base);
         self.frame_base = Some(base_var);
@@ -986,14 +985,9 @@ impl<'a> FnGen<'a> {
             return;
         };
         let base = self.builder.use_var(base_var);
-        // D1 (ADR-0018): gc_leave(base) sets gc_sp = base unconditionally and
-        // never reads gc_sp, so no flush is needed before the call.  All
-        // call-sites return immediately after, so no sync is needed either.
-        self.stats.borrow_mut().runtime_abi_calls += 1;
-        let fref = self
-            .module
-            .declare_func_in_func(self.rt.gc_leave, self.builder.func);
-        self.builder.ins().call(fref, &[base]);
+        // D1 (ADR-0018): leaving sets gc_sp = base unconditionally and never
+        // reads it; every call site returns right after, so no sync is needed.
+        self.inline_gc_leave(base);
     }
     fn build_entry(
         mut self,
@@ -1136,12 +1130,12 @@ impl<'a> FnGen<'a> {
 
     /// Resolves a protocol implementation and forwards the original arguments.
     ///
-    /// The lookup is `lookup(mid, type_key(argv[0]))`.
+    /// The lookup is `lookup_protocol(mid, type_key(argv[0]))` (Map/Object fallbacks).
     fn gen_dispatch(&mut self, mid: i64, argc_v: CValue, argv_v: CValue) {
         let arg0 = self.builder.ins().load(types::I64, M::trusted(), argv_v, 0);
         let key = self.call1(self.rt.type_key, arg0);
         let mid_v = self.builder.ins().iconst(types::I64, mid);
-        let impl_v = self.call2(self.rt.lookup_method, mid_v, key);
+        let impl_v = self.call2(self.rt.lookup_protocol, mid_v, key);
         let is_nil = self.builder.ins().icmp_imm_s(IntCC::Equal, impl_v, NIL);
         let err_b = self.builder.create_block();
         let ok_b = self.builder.create_block();
@@ -1483,8 +1477,8 @@ impl<'a> FnGen<'a> {
                 arity,
                 captures,
             } => self.gen_make_fn(lambda, *arity, captures)?,
-            Ast::Keyword(name) => Flow::Val(self.gen_named_constant(name, self.rt.kw)),
-            Ast::Symbol(name) => Flow::Val(self.gen_named_constant(name, self.rt.sym)),
+            Ast::Keyword(name) => Flow::Val(self.gen_named_constant(name, NamedKind::Keyword)),
+            Ast::Symbol(name) => Flow::Val(self.gen_named_constant(name, NamedKind::Symbol)),
             Ast::VecLit(items) => {
                 let v = self.gen_vec(items)?;
                 self.gc_push_val(v);
@@ -1514,9 +1508,7 @@ impl<'a> FnGen<'a> {
                 .iter()
                 .all(|it| matches!(it, Ast::Int(_) | Ast::Bool(_) | Ast::Nil));
         if all_const {
-            let id = self.next_const.get();
-            if (id as usize) < CONST_CACHE_MAX {
-                self.next_const.set(id + 1);
+            if let Some(id) = self.next_const.fresh() {
                 return self.gen_const_vec(id, items);
             }
         }
@@ -1815,13 +1807,9 @@ impl<'a> FnGen<'a> {
         Ok(acc)
     }
 
-    /// Materializes a keyword from object data without pushing the result.
+    /// Loads the cached keyword `name` without pushing the result (#472).
     fn make_kw_value(&mut self, name: &str) -> CValue {
-        let (data_id, len) = self.str_data[name];
-        let gv = self.module.declare_data_in_func(data_id, self.builder.func);
-        let p = self.builder.ins().symbol_value(self.ptr, gv);
-        let len_v = self.builder.ins().iconst(types::I64, len as i64);
-        self.call2(self.rt.kw, p, len_v)
+        self.named_value(name, NamedKind::Keyword)
     }
 
     /// Builds a record with net-zero shadow-stack depth.
@@ -1878,7 +1866,7 @@ impl<'a> FnGen<'a> {
         }
         let f_val = self.call1(self.rt.as_fn, f_val);
         let argc_v = self.builder.ins().iconst(types::I64, args.len() as i64);
-        let argv_ptr = self.call1(self.rt.argv, argc_v);
+        let argv_ptr = self.inline_argv(argc_v);
         let code = self.call1(self.rt.fn_code, f_val);
         // ABI: every entry uses (self, argc, argv) -> Value.
         let mut sig = self.module.make_signature();
@@ -1911,7 +1899,7 @@ impl<'a> FnGen<'a> {
         // Spread collection elements on top and compute fixed plus extra argc.
         let total = self.call2(self.rt.spread_args, n_fixed, coll_val);
         let f_val = self.call1(self.rt.as_fn, f_val);
-        let argv_ptr = self.call1(self.rt.argv, total); // topo `total` = fixos + elementos
+        let argv_ptr = self.inline_argv(total); // topo `total` = fixos + elementos
         let code = self.call1(self.rt.fn_code, f_val);
         let mut sig = self.module.make_signature();
         sig.params.push(AbiParam::new(types::I64));
@@ -2119,7 +2107,7 @@ impl<'a> FnGen<'a> {
                     self.spill_arg(a)?; // One contiguous slot per argument.
                 }
                 let argc_v = self.builder.ins().iconst(types::I64, args.len() as i64);
-                let argv_ptr = self.call1(self.rt.argv, argc_v);
+                let argv_ptr = self.inline_argv(argc_v);
                 let nil = self.konst(NIL); // Top-level functions have no captures.
                 let fref = self.module.declare_func_in_func(id, self.builder.func);
                 self.flush_sp();

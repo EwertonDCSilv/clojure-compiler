@@ -3,12 +3,16 @@
 //! local object data by `compile_object_with_options_and_stats`).
 
 use clojure_analyzer::Ast;
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 
 // ABI: tagged constants must match runtime/00_types.c.
 pub(crate) const NIL: i64 = 2;
 pub(crate) const FALSEV: i64 = 6;
 pub(crate) const TRUEV: i64 = 10;
 pub(crate) const T_VEC: i64 = 5;
+/// ABI: shadow-stack capacity in slots; matches `GC_STACK_CAP` in runtime/10_gc.c.
+pub(crate) const GC_STACK_CAP: i64 = 1 << 22;
 pub(crate) const CONST_CACHE_MAX: usize = 8192; // ABI: matches CONST_MAX in runtime/10_gc.c.
                                                 // ABI: PVec/VNode offsets assume a 16-byte Obj and match runtime/00_types.c.
 pub(crate) const PV_COUNT: i32 = 16;
@@ -20,6 +24,52 @@ pub(crate) const VNODE_SLOTS: i32 = 24; // Obj(16) followed by the 8-byte edit t
                                         // ABI: fixnum range must match FIXNUM_MIN/MAX in runtime/00_types.c.
 pub(crate) const FIX_MIN: i64 = -(1 << 62);
 pub(crate) const FIX_MAX: i64 = (1 << 62) - 1;
+
+/// The kind of a named literal that shares a constant-cache slot (#472).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub(crate) enum NamedKind {
+    /// A keyword literal such as `:a` or `:ns/a`.
+    Keyword,
+    /// A symbol literal such as `'a` or `'ns/a`.
+    Symbol,
+}
+
+/// Program-wide allocation of `cljn_const_cache` slots.
+///
+/// Immediate-only vector literals get one slot per site (ADR-0009). Keyword and
+/// symbol literals get one slot per distinct kind and text (#472), so every
+/// evaluation of `:a` anywhere in the program loads the same object, as an
+/// interned JVM keyword. Allocation stops at [`CONST_CACHE_MAX`]; callers then
+/// build the value at each evaluation instead.
+#[derive(Default)]
+pub(crate) struct ConstSites {
+    next: Cell<u32>,
+    named: RefCell<HashMap<(NamedKind, String), u32>>,
+}
+
+impl ConstSites {
+    /// Reserves a fresh slot, or returns `None` when the cache is full.
+    pub(crate) fn fresh(&self) -> Option<u32> {
+        let id = self.next.get();
+        if id as usize >= CONST_CACHE_MAX {
+            return None;
+        }
+        self.next.set(id + 1);
+        Some(id)
+    }
+
+    /// Returns the slot shared by every literal of `kind` spelled `name`,
+    /// reserving it on first use; `None` when the cache is full.
+    pub(crate) fn named(&self, kind: NamedKind, name: &str) -> Option<u32> {
+        let key = (kind, name.to_string());
+        if let Some(&id) = self.named.borrow().get(&key) {
+            return Some(id);
+        }
+        let id = self.fresh()?;
+        self.named.borrow_mut().insert(key, id);
+        Some(id)
+    }
+}
 
 pub(crate) fn collect_strings(ast: &Ast, out: &mut Vec<String>) {
     match ast {
@@ -70,3 +120,7 @@ pub(crate) fn collect_strings(ast: &Ast, out: &mut Vec<String>) {
         _ => {}
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/constants/mod.rs"]
+mod tests;

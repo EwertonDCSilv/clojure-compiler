@@ -379,6 +379,26 @@ static void write_val(SB *b, Value v, int mode) {
     write_native(b, v, mode);
 }
 
+/* Writes NaN and the infinities as the JVM printer does (`##NaN`, `##Inf`,
+ * `##-Inf`) and returns 1; returns 0 for every finite double. `d != d` holds
+ * only for NaN, and finite doubles never exceed DBL_MAX in magnitude, so no
+ * <math.h> is needed. Does not allocate beyond the buffer growth of `b`. */
+static int write_special_double(SB *b, double d) {
+    if (d != d) {
+        sb_str(b, "##NaN");
+        return 1;
+    }
+    if (d > 1.7976931348623157e308) {
+        sb_str(b, "##Inf");
+        return 1;
+    }
+    if (d < -1.7976931348623157e308) {
+        sb_str(b, "##-Inf");
+        return 1;
+    }
+    return 0;
+}
+
 /* Native formatting of `v` in print mode `mode`; nested values go through
  * write_val (and the hook), readably under PRINT_STR. */
 static void write_native(SB *b, Value v, int mode) {
@@ -432,6 +452,7 @@ static void write_native(SB *b, Value v, int mode) {
         }
         case T_BYTES: { char t[32]; int n=snprintf(t,sizeof t,"#bytes[%ld]",(long)((Bytes*)v)->len); sb_write(b,t,(size_t)n); return; }
         case T_FLOAT: {
+            if (write_special_double(b, ((Float*)v)->d)) return;
             /* %g, ensuring a trailing ".0" so integral doubles still read as floats. */
             char t[32]; int n=snprintf(t,sizeof t,"%g",((Float*)v)->d);
             int marked=0; for (int i=0;i<n;i++){ char ch=t[i]; if(ch=='.'||ch=='e'||ch=='E'||ch=='n'||ch=='i'){marked=1;break;} }
@@ -518,7 +539,7 @@ Value cljn_str_concat(Value a, Value b) {
     size_t total = x->len + y->len;
     /* GC: a and b are rooted by generated code across obj_alloc. */
     Str *s=(Str*)obj_alloc(sizeof(Str),T_STR);
-    s->len=total; s->data=xalloc(total?total:1);
+    s->len=total; s->data=gc_owned_alloc(total?total:1);
     x=(Str*)a; y=(Str*)b;
     memcpy(s->data,x->data,x->len);
     memcpy(s->data+x->len,y->data,y->len);

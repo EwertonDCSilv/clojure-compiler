@@ -672,6 +672,9 @@ ab01aa45ad6591d164d30962d872eba8db62a7dbee01771a84c737a4c82fc800  level-b-semant
 923184b3894a146cd5d32e8df9ae3f6c8ae905469990c5d6aef0eaacd7f81363  level-b-semantics/records-protocols/extend-list/case.toml
 350195e792e3f97da28b8c02fe2f90f2c128d5713ea1414caa32c5c3c98c64cf  level-b-semantics/records-protocols/extend-list/expected.stdout
 54e0ee7334152380ce3b75c08f2fa42d267fb75a921be29c1adb2d5c0da75e3e  level-b-semantics/records-protocols/extend-list/input.clj
+85db71df792cd81566f2d7a8a2472e8e524afd4e604feaa1eb0ff79643bbd2b0  level-b-semantics/records-protocols/extend-object-map-reify/case.toml
+4900114aeea88fb742ef56a6cee3197164aebe652fe2b039b7a3a6295c3a4997  level-b-semantics/records-protocols/extend-object-map-reify/expected.stdout
+84c5466fcdc963204b6442ab6159ca1132452246790bb6c77a2c72a644f583c1  level-b-semantics/records-protocols/extend-object-map-reify/input.clj
 d389ea656464fd0aebd71d6d55ad19bcf88289feed39d67ae8af388c197a11b1  level-b-semantics/records-protocols/extend-protocol/case.toml
 1be4337473788be7670407da2e9706a0e64b474498e3d1f8f763c89c2dbe2735  level-b-semantics/records-protocols/extend-protocol/expected.stdout
 037030d9ff8a1fbe6eb88502ce19a52272f097d43478e9e6ef99755120f33800  level-b-semantics/records-protocols/extend-protocol/input.clj
@@ -708,6 +711,9 @@ b893d9e0499e8818af589867b75a5a8ad1460674d5938c3ccc3d8d6c2f57eb06  level-b-semant
 b8f25aa850d9579f14333e9844a8612a5bc3a02bdd06dc2841215c83c1f95307  level-b-semantics/references/with-bindings/case.toml
 9a00ff06f4148441acd439fa862a5f02d5b90966739d5a999f5607f11940cf5f  level-b-semantics/references/with-bindings/expected.stdout
 4c7a0e013eec236e750ecad852ea4f772a35a6b9381c648b995433c1c58c5d1f  level-b-semantics/references/with-bindings/input.clj
+993c5bcb3132aa9c7dfe3beab3a5673b9fdbc3989912d9c81295a6cd61ba7200  level-b-semantics/symbols/literal-identity/case.toml
+9755bcf4b9adb0421711823d47fe721d2346656a9acd45cccfbf91a32694c986  level-b-semantics/symbols/literal-identity/expected.stdout
+4bb09baaef6fa1907dc44891fb2ccf6ae8b72f114c59e5a5f939ee183ed0a7b1  level-b-semantics/symbols/literal-identity/input.clj
 9742353a7a07d9e70c4bd55552faeb0fc9088660582bd167458a6d4e629f3cb1  level-b-semantics/symbols/native-symbols/case.toml
 41f7ecfacbe10d979c9a8a4ec69d7258f7bae8b307033f2dc08af1c0ba1d75f1  level-b-semantics/symbols/native-symbols/expected.stdout
 c4a0dee509d89ec85ebcc33bb01f56c5a21152e8e33c49eaf0a7c71013a25300  level-b-semantics/symbols/native-symbols/input.clj
@@ -1701,6 +1707,12 @@ e4bd594ca7a59733d545efc7a2175e83096ed7f1658e69743adad530db46811d  level-c-stdlib
 2a19c98a313663c04409193859844c750cb3820514fde04486efbcd3d02b7cf0  level-c-stdlib/clojure-core/max-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/max-invalid-arity/expected.stderr
 608c7bb8e0e3b0ef9715176d6abe0edc0975fad0558c36c8ca421fbd1c1b3bee  level-c-stdlib/clojure-core/max-invalid-arity/input.clj
+6e7e1d30b291cf19fa0b6d48b7513e44cf6f33fd9bd5816532e61119499e3f66  level-c-stdlib/clojure-core/max-min-arities/case.toml
+76cbfbff4636dcd60b1532594f4c823844c5d20441f8491f905b09b87d4df57f  level-c-stdlib/clojure-core/max-min-arities/expected.stdout
+fb83b7ccfda328cf747532d6fa401bc87969f522fe8a0cbeea387ae53c8232e4  level-c-stdlib/clojure-core/max-min-arities/input.clj
+0b7bbdb5f61e1ee8a9fe85df80dc1d41ec188a680cae54498b7a0cc7d3f3929f  level-c-stdlib/clojure-core/max-min-jvm-semantics/case.toml
+d6cb1c2f40f3128853198eee508b40b185e96c66d02568e9ce0c66dfd2589dab  level-c-stdlib/clojure-core/max-min-jvm-semantics/expected.stdout
+832420d65409a75f0971fefc4bf96668711ea519c4b6fd25696d273855c53db3  level-c-stdlib/clojure-core/max-min-jvm-semantics/input.clj
 e94107048fecd879279213a32d198fb54b2a58a8e8f92238e5d3fb180279537a  level-c-stdlib/clojure-core/max/case.toml
 5c6b64e5c4f0272a1716c697868fb1b9709faa6ef2f77f2ff211d16524b7e095  level-c-stdlib/clojure-core/max/expected.stdout
 453d4f090c93235bdcde300bbc79b08682356824fd3612eed3c2748689aa148b  level-c-stdlib/clojure-core/max/input.clj
@@ -2172,6 +2184,9 @@ ba068ca287a8f0a875e102aa826799ff95072f36776f741e9d61535ff696a117  level-d-pure-l
 db7cb0cfd4018612e87f7579362c0505c6b1b733c42d3c353750042b94dab4db  level-d-pure-libraries/pedestal/interceptor-chain/case.toml
 425b83ebac5fc225bfbbaf87656058f84761b5335cf8ceaecda728c2656505aa  level-d-pure-libraries/pedestal/interceptor-chain/expected.stdout
 e3dfb224d1f3b9db926e18483821466441ca43fef12b35a770faf6786b7022a2  level-d-pure-libraries/pedestal/interceptor-chain/input.clj
+8632db0b4b2b081adfba5dbce1dcfbe72016c8e4e48c8c1c56028081b7424e09  level-d-pure-libraries/pedestal/ring-codec/case.toml
+2191e657cfe6513bc84b03d406f78c19f29424368e3d414897fc70708eea3393  level-d-pure-libraries/pedestal/ring-codec/expected.stdout
+14579fce5761f584999d642a1c729811247dfb4ef4454fb22420b07fd87582b5  level-d-pure-libraries/pedestal/ring-codec/input.clj
 a302c09b9294ba798785c35781cea8601e68d46b8e0dd45ed0f8f62d8b1716f8  level-d-pure-libraries/pedestal/service-protocols-gc/case.toml
 aaf215657c1641b3e65abc4a8aa222131edbb86b8e67d208ba6c8aa9041735c3  level-d-pure-libraries/pedestal/service-protocols-gc/expected.stdout
 764a9be2fe5e2abea84ef803dce97240db2535adc483265e0f6dbc7dd9040244  level-d-pure-libraries/pedestal/service-protocols-gc/input.clj

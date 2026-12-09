@@ -1474,6 +1474,14 @@ ADR-0020 (Proposed); routing: #394 → #415 → #416 → #419 → #417; stream v
   now stop at `extend-protocol` on `Object`, followed by `reify` (#462); 37 of 65
   still build. A local named like a core function does not shadow it in call
   position (#467).
+- #462: `reify` of `clojure.lang.IReduceInit` builds a host object that
+  `reduce` with an initial value consumes, and `extend-protocol`/`extend-type` on
+  `java.util.Map` and `Object` register Map and catch-all implementations; protocol
+  lookup falls back from a record to the Map implementation and from any non-nil
+  value to `Object`, as on the JVM. The original `ring.util.codec` builds and the
+  differential case `d.pedestal.ring_codec` matches the JVM (38 of 65). Its
+  dependents now stop at `Class/forName` in `ring.middleware.cookies` (3),
+  `java.util.Date` (2), `coll?` (1) and `slurp` with `:encoding` (1).
 
 ## Steps 7 and 8: HTTP hardening and concurrency
 
