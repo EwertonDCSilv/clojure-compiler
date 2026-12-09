@@ -28,7 +28,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | BigInt (`7N`) | | ✅ | | Depende de crate bignum |
 | BigDecimal (`1.5M`) | | ✅ | | idem |
 | Strings `"..."` + escapes | ✅ | | | Unicode; escapes padrão |
-| Caracteres `\a \newline \uXXXX` | ✅ | | | |
+| Caracteres `\a \newline \uXXXX \oNNN` | ✅ | | | Octal `\oNNN` takes one to three digits up to `\o377`; longer, non-octal, or out-of-range forms are E0016 (#19) |
 | Símbolos | ✅ | | | com namespace (`foo/bar`) |
 | Keywords `:k` `:ns/k` `::k` | ✅ | | | `::k` resolve alias do ns atual |
 | Listas `( )` | ✅ | | | |

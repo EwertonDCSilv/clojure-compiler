@@ -214,7 +214,8 @@ fn char_name(c: char) -> String {
         '\t' => "tab".to_string(),
         ' ' => "space".to_string(),
         '\r' => "return".to_string(),
-        '\u{0}' => "backspace".to_string(),
+        '\u{8}' => "backspace".to_string(),
+        '\u{c}' => "formfeed".to_string(),
         c => c.to_string(),
     }
 }

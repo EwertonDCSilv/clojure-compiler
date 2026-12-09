@@ -120,9 +120,13 @@ behavior = "Consumes one complete character token and applies named, Unicode, an
 issue = 72
 dependencies = [19]
 decision = "The observable domain follows java.lang.Character for Clojure 1.12.5."
-normal = ["a.literals.characters"]
-boundary = ["a.literals.characters"]
-error = ["a.diagnostics.empty_character", "a.diagnostics.unknown_character"]
+normal = ["a.literals.characters", "a.literals.octal_character_normal"]
+boundary = ["a.literals.characters", "a.literals.octal_character_boundary"]
+error = [
+  "a.diagnostics.empty_character",
+  "a.diagnostics.unknown_character",
+  "a.literals.octal_character_error",
+]
 
 [[capability]]
 id = "literal.string"

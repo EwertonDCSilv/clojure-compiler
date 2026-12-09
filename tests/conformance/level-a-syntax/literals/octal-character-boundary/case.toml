@@ -1,0 +1,11 @@
+id = "a.literals.octal_character_boundary"
+level = "A"
+area = "syntax/literals"
+status = "active"
+class = "spec"
+target = "reader"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "A lone `\\o` is the character o; `\\o0`, `\\o000` and `\\o377` are the range limits."
+tracking = "specs/conformance/clojure-1.12.5-reader.toml"

@@ -83,5 +83,13 @@ fn displays_collections_escapes_and_named_chars() {
     assert_eq!(Form::Char('\t').to_string(), "\\tab");
     assert_eq!(Form::Char(' ').to_string(), "\\space");
     assert_eq!(Form::Char('\r').to_string(), "\\return");
-    assert_eq!(Form::Char('\0').to_string(), "\\backspace");
+}
+
+#[test]
+fn control_characters_print_with_clojure_names() {
+    // Clojure names only backspace (U+0008) and formfeed (U+000C) among these;
+    // NUL has no name and prints as itself after the backslash.
+    assert_eq!(Form::Char('\u{8}').to_string(), "\\backspace");
+    assert_eq!(Form::Char('\u{c}').to_string(), "\\formfeed");
+    assert_eq!(Form::Char('\0').to_string(), "\\\0");
 }

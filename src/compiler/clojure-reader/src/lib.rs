@@ -20,6 +20,7 @@ use clojure_diagnostics::{Diagnostic, Diagnostics};
 use clojure_span::{SourceId, Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 
+mod char_literal;
 mod context;
 mod regex;
 mod source_context;
@@ -584,6 +585,7 @@ impl<'a> Reader<'a> {
                         }
                     }
                 }
+                w if w.starts_with('o') => self.octal_char(w, start)?,
                 w => {
                     return Err(self.err(
                         "E0016",

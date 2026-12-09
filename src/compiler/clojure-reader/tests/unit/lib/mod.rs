@@ -182,6 +182,47 @@ fn named_and_unicode_characters() {
 }
 
 #[test]
+fn octal_characters_read_one_to_three_digits_up_to_377() {
+    let cases = [
+        (r"\o101", 'A'),
+        (r"\o60", '0'),
+        (r"\o0", '\0'),
+        (r"\o000", '\0'),
+        (r"\o7", '\u{7}'),
+        (r"\o377", '\u{ff}'),
+        // A lone `o` is the character itself, not an empty octal escape.
+        (r"\o", 'o'),
+    ];
+    for (source, expected) in cases {
+        assert_eq!(read1(source).node, Form::Char(expected), "{source:?}");
+    }
+    // The delimiter after the digits belongs to the enclosing form.
+    assert_eq!(read1(r"[\o101]").node.to_string(), r"[\A]");
+}
+
+#[test]
+fn invalid_octal_characters_report_e0016_over_the_whole_token() {
+    let cases = [
+        (r"\o400", "[0, 377]"),
+        (r"\o1234", "4 dígitos"),
+        (r"\o8", "`8`"),
+        (r"\o12a", "`a`"),
+        (r"\oops", "`o`"),
+    ];
+    for (source, fragment) in cases {
+        let error = read_all(3, source).unwrap_err().items.remove(0);
+        assert_eq!(error.code, "E0016", "{source:?}");
+        let end = u32::try_from(source.len()).unwrap();
+        assert_eq!(error.span, Some(Span::new(3, 0, end)), "{source:?}");
+        assert!(
+            error.message.contains(fragment),
+            "{source:?}: {}",
+            error.message
+        );
+    }
+}
+
+#[test]
 fn structural_errors_have_stable_codes() {
     let cases = [
         (")", "E0003"),

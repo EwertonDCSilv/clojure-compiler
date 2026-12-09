@@ -183,6 +183,9 @@ tags.
 
 ### Fixed
 
+- Printed reader forms (`clojure-native read`) name `\backspace` and `\formfeed`
+  for U+0008 and U+000C. NUL used to print as `\backspace` and now prints as
+  itself, so the output reads back to the same character (#19).
 - NaN and the infinities print as `##NaN`, `##Inf` and `##-Inf`, as on the
   JVM, instead of the C library's `-nan`/`inf` (#471).
 
@@ -274,6 +277,10 @@ tags.
 
 ### Added
 
+- Octal character literals `\oNNN`: one to three octal digits up to `\o377`, as in
+  Clojure 1.12.5. More than three digits, a non-octal digit, or a larger value is
+  E0016 over the whole token; a lone `\o` is still the character `o`.
+  `a.literals.octal_character_{normal,boundary,error}` are active (#19).
 - The reader rejects the unreadable printed-object form `#<` with the dedicated
   diagnostic E0029, spanning only the `#<` prefix and never reading the object text,
   also inside collections and `#_`; `a.reader_macros.unreadable_{boundary,error}` are
