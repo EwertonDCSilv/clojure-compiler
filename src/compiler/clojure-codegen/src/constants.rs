@@ -24,6 +24,26 @@ pub(crate) const VNODE_SLOTS: i32 = 24; // Obj(16) followed by the 8-byte edit t
                                         // ABI: fixnum range must match FIXNUM_MIN/MAX in runtime/00_types.c.
 pub(crate) const FIX_MIN: i64 = -(1 << 62);
 pub(crate) const FIX_MAX: i64 = (1 << 62) - 1;
+/// Largest Unicode code point; character literals never exceed it.
+const MAX_CODE_POINT: i64 = 0x10FFFF;
+
+/// The tagged immediate of the character with code point `cp`, or `None`
+/// outside `0..=0x10FFFF` (#481).
+///
+/// ABI: matches `MK_CHAR(cp)` in runtime/00_types.c, `(cp << 3) | 4`.
+pub(crate) fn char_immediate(cp: i64) -> Option<i64> {
+    (0..=MAX_CODE_POINT).contains(&cp).then_some((cp << 3) | 4)
+}
+
+/// The immediate of `(char n)` when its single argument is a literal code point,
+/// which is how the analyzer lowers a `\c` literal; `None` sends the call to the
+/// runtime's `cljn_char` (#481).
+pub(crate) fn char_literal(args: &[Ast]) -> Option<i64> {
+    match args {
+        [Ast::Int(cp)] => char_immediate(*cp),
+        _ => None,
+    }
+}
 
 /// The kind of a named literal that shares a constant-cache slot (#472).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

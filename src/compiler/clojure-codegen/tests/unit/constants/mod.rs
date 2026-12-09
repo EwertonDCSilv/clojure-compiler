@@ -24,3 +24,21 @@ fn a_full_cache_reserves_no_slot() {
     assert_eq!(sites.fresh(), None);
     assert_eq!(sites.named(NamedKind::Keyword, "late"), None);
 }
+
+#[test]
+fn char_immediate_matches_the_runtime_tagging() {
+    // MK_CHAR(cp) in runtime/00_types.c: (cp << 3) | 4.
+    assert_eq!(char_immediate(97), Some((97 << 3) | 4));
+    assert_eq!(char_immediate(0), Some(4));
+    assert_eq!(char_immediate(0x10FFFF), Some((0x10FFFF << 3) | 4));
+    assert_eq!(char_immediate(0x110000), None);
+    assert_eq!(char_immediate(-1), None);
+}
+
+#[test]
+fn char_literal_folds_only_a_single_literal_code_point() {
+    assert_eq!(char_literal(&[Ast::Int(47)]), Some((47 << 3) | 4));
+    assert_eq!(char_literal(&[Ast::Local(0)]), None);
+    assert_eq!(char_literal(&[Ast::Int(0x110000)]), None);
+    assert_eq!(char_literal(&[]), None);
+}

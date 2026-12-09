@@ -1066,6 +1066,10 @@ tags.
   compiler on all three suites (cracking, Cormen/CLRS, exercism).
 
 ### Performance
+- A character literal such as `\/` compiles to its immediate value instead of
+  a call to `cljn_char` (#481). `(char n)` with a dynamic argument still calls
+  the runtime. In the Protobuf server, references to `cljn_char` drop from 68
+  to 4.
 - The HTTP server makes 4 system calls per request under load (`accept`,
   `recv`, `send`, `close`) instead of 6 (#477). The listener is non-blocking
   and `accept` is tried before `poll`, which runs only when no connection is
