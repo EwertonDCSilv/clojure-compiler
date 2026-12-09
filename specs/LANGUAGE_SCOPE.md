@@ -24,6 +24,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | --- | :-: | :-: | :-: | --- |
 | Inteiros (`i64`) | ✅ | | | Overflow: política explícita (ver Números abaixo) |
 | Floats (`f64`) | ✅ | | | `Double` semantics |
+| Valores simbólicos `##Inf` `##-Inf` `##NaN` | ✅ | | | Read as `f64` floats and printed back the same way; other names or forms after `##` are E0030 (#18) |
 | Ratios (`22/7`) | | ✅ | | Exige aritmética racional + BigInt |
 | BigInt (`7N`) | | ✅ | | Depende de crate bignum |
 | BigDecimal (`1.5M`) | | ✅ | | idem |

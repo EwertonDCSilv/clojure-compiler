@@ -265,6 +265,45 @@ fn legacy_metadata_errors_match_caret_metadata() {
 }
 
 #[test]
+fn symbolic_values_read_as_floats() {
+    assert_eq!(read1("##Inf").node, Form::Float(f64::INFINITY));
+    assert_eq!(read1("##-Inf").node, Form::Float(f64::NEG_INFINITY));
+    assert!(matches!(read1("##NaN").node, Form::Float(x) if x.is_nan()));
+    assert_eq!(read1("##-Inf").span, Span::new(0, 0, 6));
+    // `##` reads one complete form, so trivia and metadata may precede the name.
+    assert_eq!(read1("## Inf").node, Form::Float(f64::INFINITY));
+    assert_eq!(read1("##^:a Inf").node, Form::Float(f64::INFINITY));
+    assert_eq!(dump("[##Inf ##-Inf ##NaN]"), "[##Inf ##-Inf ##NaN]");
+    assert_eq!(dump("`(f ##Inf)"), dump("`(f ~##Inf)"));
+}
+
+#[test]
+fn unknown_symbolic_values_report_e0030() {
+    let cases = [
+        ("##inf", 0..5, "valor simbólico desconhecido `##inf`"),
+        ("##Bogus", 0..7, "valor simbólico desconhecido `##Bogus`"),
+        (
+            "##foo/Inf",
+            0..9,
+            "valor simbólico desconhecido `##foo/Inf`",
+        ),
+        ("##Inf1", 0..6, "valor simbólico desconhecido `##Inf1`"),
+        ("##1", 0..3, "token inválido `##1`"),
+        ("[##[]]", 1..5, "token inválido `##[]`"),
+    ];
+    for (source, range, message) in cases {
+        let error = read_all(0, source).unwrap_err().items.remove(0);
+        assert_eq!(error.code, "E0030", "{source:?}");
+        let span = Span::new(0, range.start, range.end);
+        assert_eq!(error.span, Some(span), "{source:?}");
+        assert_eq!(error.message, message, "{source:?}");
+    }
+    // Without a following form, the usual end-of-file error applies.
+    let error = read_all(0, "##").unwrap_err().items.remove(0);
+    assert_eq!(error.code, "E0002");
+}
+
+#[test]
 fn structural_errors_have_stable_codes() {
     let cases = [
         (")", "E0003"),

@@ -159,15 +159,7 @@ impl fmt::Display for Form {
             Form::Nil => write!(f, "nil"),
             Form::Bool(b) => write!(f, "{b}"),
             Form::Int(n) => write!(f, "{n}"),
-            Form::Float(x) => {
-                // Preserve an explicit floating-point marker for integral
-                // finite values so dumps do not change the form category.
-                if x.fract() == 0.0 && x.is_finite() {
-                    write!(f, "{x:.1}")
-                } else {
-                    write!(f, "{x}")
-                }
-            }
+            Form::Float(x) => write_float(f, *x),
             Form::Char(c) => write!(f, "\\{}", char_name(*c)),
             Form::Str(s) => write!(f, "\"{}\"", escape_str(s)),
             Form::Regex(pattern) => write!(f, "#\"{pattern}\""),
@@ -206,6 +198,23 @@ fn write_seq(f: &mut fmt::Formatter<'_>, open: &str, items: &[SForm], close: &st
         write!(f, "{}", it.node)?;
     }
     write!(f, "{close}")
+}
+
+/// Writes a float so that the reader reads the same value back.
+///
+/// Non-finite values use Clojure's symbolic `##Inf`, `##-Inf`, and `##NaN`;
+/// integral finite values keep an explicit `.0` so dumps do not change the
+/// form category.
+fn write_float(f: &mut fmt::Formatter<'_>, x: f64) -> fmt::Result {
+    if x.is_nan() {
+        write!(f, "##NaN")
+    } else if x.is_infinite() {
+        write!(f, "{}", if x > 0.0 { "##Inf" } else { "##-Inf" })
+    } else if x.fract() == 0.0 {
+        write!(f, "{x:.1}")
+    } else {
+        write!(f, "{x}")
+    }
 }
 
 fn char_name(c: char) -> String {

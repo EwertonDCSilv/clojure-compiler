@@ -86,6 +86,16 @@ fn displays_collections_escapes_and_named_chars() {
 }
 
 #[test]
+fn non_finite_floats_print_as_symbolic_values() {
+    assert_eq!(Form::Float(f64::INFINITY).to_string(), "##Inf");
+    assert_eq!(Form::Float(f64::NEG_INFINITY).to_string(), "##-Inf");
+    assert_eq!(Form::Float(f64::NAN).to_string(), "##NaN");
+    assert_eq!(Form::Float(-f64::NAN).to_string(), "##NaN");
+    assert_eq!(Form::Float(2.0).to_string(), "2.0");
+    assert_eq!(Form::Float(-0.5).to_string(), "-0.5");
+}
+
+#[test]
 fn control_characters_print_with_clojure_names() {
     // Clojure names only backspace (U+0008) and formfeed (U+000C) among these;
     // NUL has no name and prints as itself after the backslash.

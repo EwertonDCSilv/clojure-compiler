@@ -277,6 +277,11 @@ tags.
 
 ### Added
 
+- The symbolic float values `##Inf`, `##-Inf` and `##NaN`. As in Clojure 1.12.5, `##`
+  reads one complete form, so whitespace or metadata may come before the name. Any other
+  name or form is the new diagnostic E0030. Printed reader forms
+  (`clojure-native read`) now write non-finite floats the same way instead of
+  `inf`/`NaN`. `a.literals.symbolic_value_{normal,boundary,error}` are active (#18).
 - The deprecated legacy metadata dispatch `#^meta form`, which Clojure 1.12.5 still
   reads, produces the same form as `^meta form`, including shorthands, chaining and
   errors. `a.metadata.legacy_metadata_{normal,boundary,error}` are active (#79).
