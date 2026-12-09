@@ -27,6 +27,7 @@ use target_lexicon::Triple;
 
 mod constants;
 mod diagnostics;
+mod function_constants;
 mod gc_frame;
 mod ir_adapter;
 mod jvm_bridge;
@@ -1463,15 +1464,7 @@ impl<'a> FnGen<'a> {
                 self.gc_push_val(v);
                 Flow::Val(v)
             }
-            Ast::FnRef(name) => {
-                let (id, arity) = self.fn_ids[name];
-                let code = self.func_addr(id);
-                let ar = self.builder.ins().iconst(types::I64, arity as i64);
-                let nfree = self.builder.ins().iconst(types::I64, 0);
-                let fnv = self.call3(self.rt.make_fn, code, ar, nfree);
-                self.gc_push_val(fnv);
-                Flow::Val(fnv)
-            }
+            Ast::FnRef(name) => Flow::Val(self.gen_fn_ref(name)),
             Ast::MakeFn {
                 lambda,
                 arity,
@@ -2112,7 +2105,7 @@ impl<'a> FnGen<'a> {
                 }
                 // `argv` points into roots for every argument, including spills.
                 for a in args {
-                    self.spill_arg(a)?; // One contiguous slot per argument.
+                    self.spill_call_arg(name, a)?; // One contiguous slot per argument.
                 }
                 let argc_v = self.builder.ins().iconst(types::I64, args.len() as i64);
                 let argv_ptr = self.inline_argv(argc_v);

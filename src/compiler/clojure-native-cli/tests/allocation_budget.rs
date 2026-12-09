@@ -109,3 +109,24 @@ fn reduce_over_a_vector_does_not_allocate_per_item() {
         "reduce over a vector grew {growth} KiB"
     );
 }
+
+#[test]
+fn capture_free_functions_passed_to_reduce_do_not_allocate() {
+    // #480: a function reference and a capture-free `fn` literal handed to
+    // `reduce` are built once; each `Fn` object used to cost one allocation
+    // per evaluation, about 400,000 objects here.
+    let growth = growth_kib(
+        "reduce-function-constant",
+        "(def pair [1 2])\n\
+         (defn add [a x] (+ a x))\n\
+         (defn spin [n]\n  \
+           (loop [i 0 acc 0]\n    \
+             (if (< i n)\n      \
+               (recur (inc i) (+ acc (reduce add 0 pair) (reduce (fn [a x] (+ a x)) 0 pair)))\n      \
+               acc)))",
+    );
+    assert!(
+        growth < BUDGET_KIB,
+        "function values passed to reduce grew {growth} KiB"
+    );
+}

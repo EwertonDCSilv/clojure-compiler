@@ -1073,6 +1073,15 @@ tags.
   compiler on all three suites (cracking, Cormen/CLRS, exercism).
 
 ### Performance
+- A function reference used as a value, such as `add` in `(reduce add 0 v)`,
+  and a capture-free `fn` literal passed directly to `reduce`, `reduce-kv`,
+  `mapv`, `filterv`, `some` or `every?` are built once and kept in the constant
+  cache (#480). Before this change, every evaluation allocated a new `Fn`
+  object. A function reference now keeps one identity, so `(identical? f f)` is
+  true, as on the JVM. A `fn` literal anywhere else, or one with captures, still
+  builds a new object at each evaluation. One known limit: `reduce` passes its
+  function to the `reduce` method of a user `IReduceInit` object, which could
+  keep it.
 - `reduce` folds a persistent vector, and the entry vector of a map, by index
   with `nth` instead of walking `first`/`rest`, which built one cons per item
   (#484). With and without an initial value, `reduced` and the JVM results are
