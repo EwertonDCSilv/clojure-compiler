@@ -277,6 +277,9 @@ tags.
 
 ### Added
 
+- The deprecated legacy metadata dispatch `#^meta form`, which Clojure 1.12.5 still
+  reads, produces the same form as `^meta form`, including shorthands, chaining and
+  errors. `a.metadata.legacy_metadata_{normal,boundary,error}` are active (#79).
 - Octal character literals `\oNNN`: one to three octal digits up to `\o377`, as in
   Clojure 1.12.5. More than three digits, a non-octal digit, or a larger value is
   E0016 over the whole token; a lone `\o` is still the character `o`.

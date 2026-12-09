@@ -36,6 +36,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | Mapas `{ }` | ✅ | | | |
 | Sets `#{ }` | ✅ | | | |
 | Metadata `^{...}` `^:kw` `^Sym` | ✅ | | | Sem *type hints Java* (ver Compat) |
+| Metadata legada `#^` (deprecated) | ✅ | | | Read exactly like `^`, for Clojure 1.12.5 compatibility; new code should use `^` (#79) |
 | Quote `'` | ✅ | | | native constant data and symbols since #214 |
 | Syntax-quote `` ` `` | ✅ | | | com resolução de símbolo p/ ns |
 | Unquote `~` / splicing `~@` | ✅ | | | |

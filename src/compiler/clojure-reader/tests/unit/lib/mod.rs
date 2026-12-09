@@ -223,6 +223,48 @@ fn invalid_octal_characters_report_e0016_over_the_whole_token() {
 }
 
 #[test]
+fn legacy_metadata_reads_like_caret_metadata() {
+    let cases = [
+        ("#^String x", "^String x"),
+        ("#^{:a 1} x", "^{:a 1} x"),
+        ("#^:private x", "^:private x"),
+        ("#^\"doc\" x", "^\"doc\" x"),
+        ("#^[long] f", "^[long] f"),
+        // Chaining, mixed forms, whitespace, and nesting inside collections.
+        ("#^:a #^:b x", "^:a ^:b x"),
+        ("#^:a ^:b x", "^:a ^:b x"),
+        ("#^ String \n x", "^String x"),
+        ("[#^String x]", "[^String x]"),
+    ];
+    for (legacy, caret) in cases {
+        assert_eq!(dump(legacy), dump(caret), "{legacy:?}");
+    }
+    // The form's span starts at `#`.
+    assert_eq!(read1("#^:a x").span, Span::new(0, 0, 6));
+}
+
+#[test]
+fn legacy_metadata_errors_match_caret_metadata() {
+    // A missing metadata value or target fails where the next form should start.
+    let cases = [
+        ("#^", "E0002", 2..2),
+        ("#^:a", "E0002", 4..4),
+        ("[#^:a]", "E0003", 5..6),
+    ];
+    for (source, code, range) in cases {
+        let error = read_all(0, source).unwrap_err().items.remove(0);
+        let caret = read_all(0, &source.replacen("#^", "^", 1))
+            .unwrap_err()
+            .items
+            .remove(0);
+        assert_eq!(error.code, caret.code, "{source:?}");
+        assert_eq!(error.code, code, "{source:?}");
+        let span = Span::new(0, range.start, range.end);
+        assert_eq!(error.span, Some(span), "{source:?}");
+    }
+}
+
+#[test]
 fn structural_errors_have_stable_codes() {
     let cases = [
         (")", "E0003"),

@@ -360,6 +360,8 @@ impl<'a> Reader<'a> {
                 self.span_from(start),
             )),
             Some('<') => Err(self.unreadable_form(start)),
+            // Deprecated `#^meta form`, still read by Clojure 1.12.5 exactly like `^`.
+            Some('^') => self.read_meta(start),
             other => {
                 let msg = match other {
                     Some(c) => format!("macro de leitura desconhecida `#{c}`"),
