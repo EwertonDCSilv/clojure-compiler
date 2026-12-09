@@ -10,15 +10,15 @@ tags.
 
 ### Changed
 
-- Republish the Protobuf HTTP benchmark with compiler `f578481` (#484, #577 and
+- Republish the Protobuf HTTP benchmark with compiler `96e3845` (#484, #577 and
   #480 on top of `3f6cc34`), measured on 2026-12-09 in five paired rounds at 32
   connections plus the 1/8/128 sweep. Native throughput rose from 41,243 to
-  47,667 req/s (JVM 33,532 in this run), CPU per request fell from 22.8 to
-  20.5 µs (JVM 48.9 µs) and peak anonymous memory fell from 4.9 to 4.4 MiB. The
-  JVM also measured faster than in the previous run, so part of the native gain
-  is the quieter machine; the paired throughput ratio rose from 1.35 to 1.42. The
-  native P99, 1.87 ms, is below the JVM's 2.47 ms in every round. The HTTP
-  README, charts, page data and the project-page HTTP note are updated.
+  47,105 req/s (JVM 34,090 in this run), CPU per request fell from 22.8 to
+  20.7 µs (JVM 48.7 µs) and peak anonymous memory fell from 4.9 to 4.4 MiB. The
+  JVM also measured faster than in the previous run, so most of the native
+  timing gain is the quieter machine; the paired throughput ratio rose from 1.35
+  to 1.38. The native P99, 2.05 ms, is below the JVM's 2.49 ms in every round.
+  The HTTP README, charts, page data and the project-page HTTP note are updated.
 - Republish the Protobuf HTTP benchmark with compiler `3f6cc34` (#475–#477,
   #481), measured on 2026-12-09 in five paired rounds at 32 connections plus the
   1/8/128 sweep. Native throughput rose from 35,551 to 41,243 req/s (JVM

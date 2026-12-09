@@ -18,7 +18,7 @@ after the load.
 > open (#335, #336, #343). Do not extrapolate the numbers to production
 > cost or to other workloads.
 
-## Run of 2026-12-09 (compiler f578481, PRs #580, #582 and #480)
+## Run of 2026-12-09 (compiler 96e3845, PRs #580, #582 and #480)
 
 The compiler is the `feature/480-cache-capture-free-functions` branch, stacked on
 #484 and #577, whose pull requests are still open. The run includes the
@@ -51,54 +51,57 @@ capture-free function values are cached as constants (#480).
 
 | Metric | Native | JVM (512 MiB heap) |
 | --- | ---: | ---: |
-| Throughput (req/s) | 47,667 [47,349–47,756] | 33,532 [33,124–34,645] |
-| P50 / P90 latency (ms) | 0.56 / 0.75 | 0.69 / 1.10 |
-| P99 latency (ms) | 1.87 [1.85–2.11] | 2.47 [2.36–2.71] |
-| CPU per request (µs, cgroup `cpu.stat`) | 20.5 [20.4–20.6] | 48.9 [48.5–48.9] |
-| Cores used | 0.98 | 1.63 |
-| Peak anonymous memory (MiB, cgroup) | 4.4 | 164.2 |
-| Peak cgroup memory (MiB) | 7.5 | 168.6 |
-| Idle RSS (MiB) | 4.6 | 117.4 |
+| Throughput (req/s) | 47,105 [46,750–47,420] | 34,090 [32,151–34,244] |
+| P50 / P90 latency (ms) | 0.56 / 0.76 | 0.68 / 1.12 |
+| P99 latency (ms) | 2.05 [1.89–2.13] | 2.49 [2.15–2.56] |
+| CPU per request (µs, cgroup `cpu.stat`) | 20.7 [20.6–20.8] | 48.7 [48.1–49.2] |
+| Cores used | 0.98 | 1.64 |
+| Peak anonymous memory (MiB, cgroup) | 4.4 | 166.4 |
+| Peak cgroup memory (MiB) | 7.6 | 171.0 |
+| Idle RSS (MiB) | 4.6 | 117.3 |
 | Threads | 1 | 22 |
-| Startup to `/health` / first Protobuf (ms) | 32 / 37 | 748 / 755 |
+| Startup to `/health` / first Protobuf (ms) | 32 / 38 | 715 / 722 |
 
 Paired per-round ratios (median [min–max], n=5):
 
-- throughput: Native/JVM 1.42 [1.37–1.43];
-- CPU per request: JVM/Native 2.38 [2.36–2.39];
-- peak anonymous memory: JVM/Native 37.16 [36.81–41.51];
-- P99: JVM/Native 1.29 [1.17–1.46], so the native P99 is lower in every round.
+- throughput: Native/JVM 1.38 [1.37–1.47];
+- CPU per request: JVM/Native 2.34 [2.32–2.38];
+- peak anonymous memory: JVM/Native 37.73 [37.00–46.80];
+- P99: JVM/Native 1.23 [1.01–1.35], so the native P99 is lower in every round,
+  by a margin as small as 1% in one of them.
 
 ### Concurrency sweep (1 round, 20 s)
 
 | Connections | Native req/s | JVM req/s | Native P99 (ms) | JVM P99 (ms) | Native CPU µs/req | JVM CPU µs/req |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 15,153 | 13,203 | 0.86 | 0.99 | 30.4 | 66.3 |
-| 8 | 47,198 | 22,092 | 1.15 | 1.19 | 20.5 | 53.9 |
-| 32 | 47,667 | 33,532 | 1.87 | 2.47 | 20.5 | 48.9 |
-| 128 | 46,856 | 35,300 | 4.58 | 7.03 | 20.9 | 49.2 |
+| 1 | 14,912 | 13,203 | 0.90 | 0.82 | 30.8 | 66.1 |
+| 8 | 46,839 | 22,608 | 1.09 | 1.16 | 20.7 | 54.0 |
+| 32 | 47,105 | 34,090 | 2.05 | 2.49 | 20.7 | 48.7 |
+| 128 | 47,006 | 34,777 | 4.60 | 7.16 | 20.9 | 49.2 |
 
 The 32-connection row repeats the paired medians. Native memory stays at 4.4 MiB
 peak anonymous at every concurrency.
 
 ## Reading
 
-- **Efficiency:** the native server spends about 58% less CPU per request,
-  uses about 37× less memory and answers its first request about 20× sooner.
+- **Efficiency:** the native server spends about 57% less CPU per request,
+  uses about 38× less memory and answers its first request about 19× sooner.
 - **Throughput:** the single-threaded native server leads at every measured
-  concurrency, by 42% at 32 connections and 33% at 128, while the JVM uses
+  concurrency, by 38% at 32 connections and 35% at 128, while the JVM uses
   1.6 cores.
 - **Change since the earlier 2026-12-09 run (compiler `3f6cc34`):** native
-  throughput at 32 connections rose from 41,243 to 47,667 req/s (+16%), CPU per
-  request fell from 22.8 to 20.5 µs (−10%) and peak anonymous memory fell from
+  throughput at 32 connections rose from 41,243 to 47,105 req/s (+14%), CPU per
+  request fell from 22.8 to 20.7 µs (−9%) and peak anonymous memory fell from
   4.9 to 4.4 MiB (−10%). The JVM, which did not change, also measured faster here
-  (33,532 req/s and 48.9 µs against 31,486 req/s and 53.7 µs), so part of the
-  native gain is the quieter machine: the paired throughput ratio rose from 1.35
-  to 1.42, while the CPU-per-request ratio barely moved (2.36 to 2.38). The
-  memory drop comes from #577; the per-request work fell by 2.6% in instruction
-  counts (callgrind, 32,352 to 31,500 instructions per request against master).
-- **Latency tail:** at 32 connections the native P99 (1.87 ms) is below the JVM's
-  (2.47 ms) in every paired round, and it is lower at every swept concurrency.
+  (34,090 req/s and 48.7 µs against 31,486 req/s and 53.7 µs), so most of the
+  native timing gain is the quieter machine: the paired throughput ratio rose
+  from 1.35 to 1.38 and the CPU-per-request ratio stayed level (2.36 to 2.34).
+  The memory drop comes from #577. The work per request fell by 2.6% in
+  instruction counts, which do not depend on machine load (callgrind, 32,352 to
+  31,498 instructions per request against master).
+- **Latency tail:** at 32 connections the native P99 (2.05 ms) is below the JVM's
+  (2.49 ms) in every paired round. In the one-round sweep it is also lower at 8
+  and 128 connections, and higher at 1 connection (0.90 against 0.82 ms).
   The 2026-12-05 tail of 5.14 ms came mostly from a ~4 ms collection pause about
   every 1,064 requests (#345), removed by the byte budget of #474. `wrk`'s
   latency correction still inflates closed-loop percentiles (#343).
