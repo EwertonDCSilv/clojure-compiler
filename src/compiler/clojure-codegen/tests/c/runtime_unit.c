@@ -537,6 +537,31 @@ static int test_server_reuses_request_buffer(void) {
     return 0;
 }
 
+/* #577: opening the server collects the garbage left by program startup, so it
+ * does not share the first collection cycle with the first requests; rooted
+ * values survive. GC stress is paused so the budget counters are observable. */
+static int test_server_open_collects_startup_garbage(void) {
+    int saved_stress = gc_stress;
+    gc_stress = 0;
+    int64_t base = (int64_t)cljn_gc_enter(MK_FIX(2));
+    cljn_gc_set(base, cljn_str_from("kept", 4));
+    for (int i = 0; i < 64; i++) {
+        (void)cljn_str_from("startup garbage", 15);
+    }
+    CHECK(alloc_since_gc >= 64);
+    Value server = cljn_http_server_open(MK_FIX(0));
+    cljn_gc_set(base + 1, server);
+    CHECK(alloc_since_gc == 1); /* only the server handle since the collection */
+    CHECK(alloc_bytes_since_gc < 4096);
+    Str *kept = (Str *)gc_stack[base];
+    CHECK(kept->len == 4 && memcmp(kept->data, "kept", 4) == 0);
+    CHECK(obj_type(server) == T_HTTP_SERVER);
+    cljn_http_server_close(server);
+    cljn_gc_leave(base);
+    gc_stress = saved_stress;
+    return 0;
+}
+
 /* Connect a client to `server` that sends only a request line and then closes its
  * write side, so the server reads a truncated request. */
 static int http_test_truncated_client(Value server) {
@@ -994,6 +1019,7 @@ int main(void) {
     CHECK(test_string_utf16_units() == 0);
     CHECK(test_listener_queues_more_than_sixteen_handshakes() == 0);
     CHECK(test_server_reuses_request_buffer() == 0);
+    CHECK(test_server_open_collects_startup_garbage() == 0);
     CHECK(test_server_read_error_keeps_request_buffer() == 0);
     CHECK(test_collected_keywords_release_their_text() == 0);
     CHECK(test_string_builder_appends_and_grows() == 0);

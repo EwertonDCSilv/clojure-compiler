@@ -1073,6 +1073,11 @@ tags.
   compiler on all three suites (cracking, Cormen/CLRS, exercism).
 
 ### Performance
+- `http-server-open` collects once before it allocates the server handle
+  (#577). Before this change, the garbage left by program startup shared the
+  first collection cycle with the first requests, and that cycle set the
+  process's peak heap. The collection is skipped when `CLJN_GC_OFF` is set or
+  inside a no-GC region.
 - A character literal such as `\/` compiles to its immediate value instead of
   a call to `cljn_char` (#481). `(char n)` with a dynamic argument still calls
   the runtime. In the Protobuf server, references to `cljn_char` drop from 68
