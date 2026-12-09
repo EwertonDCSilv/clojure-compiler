@@ -486,6 +486,118 @@ static int test_listener_queues_more_than_sixteen_handshakes(void) {
     return 0;
 }
 
+/* Connect a blocking client to `server` and send one complete GET request. */
+static int http_test_client(Value server) {
+    struct sockaddr_in addr;
+    memset(&addr, 0, sizeof addr);
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons((uint16_t)FIX(cljn_http_server_port(server)));
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    int fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (fd < 0 || connect(fd, (struct sockaddr *)&addr, sizeof addr) != 0) return -1;
+    static const char req[] = "GET /a HTTP/1.1\r\nHost: x\r\n\r\n";
+    if (send(fd, req, sizeof req - 1, 0) != (ssize_t)(sizeof req - 1)) return -1;
+    return fd;
+}
+
+/* Receive timeout in whole seconds configured on `fd`. */
+static long http_test_rcvtimeo(int fd) {
+    struct timeval tv = {0, 0};
+    socklen_t len = sizeof tv;
+    getsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, &len);
+    return (long)tv.tv_sec;
+}
+
+/* #477: the listener is non-blocking and carries the read timeout, which accepted
+ * sockets inherit; one request buffer serves every connection. */
+static int test_server_reuses_request_buffer(void) {
+    int64_t base = (int64_t)cljn_gc_enter(MK_FIX(1));
+    Value server = cljn_http_server_open(MK_FIX(0));
+    cljn_gc_set(base, server);
+    HttpServer *s = (HttpServer *)server;
+    CHECK((fcntl(s->listen_fd, F_GETFL) & O_NONBLOCK) != 0);
+    CHECK(http_test_rcvtimeo(s->listen_fd) == HTTP_READ_TIMEOUT_SEC);
+    char *first = NULL;
+    for (int round = 0; round < 2; round++) {
+        int client = http_test_client(server);
+        CHECK(client >= 0);
+        CHECK(obj_type(cljn_http_server_accept(server)) == T_MAP);
+        CHECK(s->req_buf != NULL);
+        CHECK(round == 0 || s->req_buf == first);
+        first = s->req_buf;
+        CHECK(http_test_rcvtimeo(s->conn_fd) == HTTP_READ_TIMEOUT_SEC);
+        CHECK((fcntl(s->conn_fd, F_GETFL) & O_NONBLOCK) == 0);
+        close(s->conn_fd);
+        s->conn_fd = -1;
+        close(client);
+    }
+    cljn_http_server_close(server);
+    CHECK(s->req_buf == NULL);
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* Connect a client to `server` that sends only a request line and then closes its
+ * write side, so the server reads a truncated request. */
+static int http_test_truncated_client(Value server) {
+    struct sockaddr_in addr;
+    memset(&addr, 0, sizeof addr);
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons((uint16_t)FIX(cljn_http_server_port(server)));
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    int fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (fd < 0 || connect(fd, (struct sockaddr *)&addr, sizeof addr) != 0) return -1;
+    static const char part[] = "GET /a HTTP/1.1\r\n";
+    if (send(fd, part, sizeof part - 1, 0) != (ssize_t)(sizeof part - 1)) return -1;
+    shutdown(fd, SHUT_WR);
+    return fd;
+}
+
+/* Run http-server-accept under a test handler; returns the thrown value, or NIL
+ * when accept returned normally. */
+static Value http_test_accept_error(Value server) {
+    Handler h;
+    h.prev = handler_top;
+    h.saved_sp = gc_sp;
+    h.saved_gc_disabled = gc_disabled;
+    if (setjmp(h.env) != 0) {
+        try_restore(&h);
+        return exception_value;
+    }
+    handler_top = &h;
+    (void)cljn_http_server_accept(server);
+    handler_top = h.prev;
+    return NIL;
+}
+
+/* #477: a read error keeps the reusable buffer, restores the GC state, and the next
+ * request still uses the same buffer. */
+static int test_server_read_error_keeps_request_buffer(void) {
+    Value base = cljn_gc_enter(2);
+    Value server = cljn_http_server_open(MK_FIX(0));
+    cljn_gc_set(base, server);
+    HttpServer *s = (HttpServer *)server;
+    int disabled = gc_disabled;
+    int truncated = http_test_truncated_client(server);
+    CHECK(truncated >= 0);
+    cljn_gc_set(base + 1, http_test_accept_error(server));
+    close(truncated);
+    CHECK(obj_type(gc_stack[base + 1]) == T_MAP);
+    CHECK(cljn_map_get(gc_stack[base + 1], cljn_kw("status", 6)) == MK_FIX(400));
+    CHECK(gc_disabled == disabled);
+    char *buf = s->req_buf;
+    CHECK(buf != NULL);
+    close(s->conn_fd);
+    int client = http_test_client(server);
+    CHECK(client >= 0);
+    CHECK(obj_type(cljn_http_server_accept(server)) == T_MAP);
+    CHECK(s->req_buf == buf);
+    close(client);
+    cljn_http_server_close(server);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* Collected keywords release their text buffer, like strings and symbols (#223).
  * Measured through glibc's allocator statistics; other libcs skip the check. */
 static int test_collected_keywords_release_their_text(void) {
@@ -881,6 +993,8 @@ int main(void) {
     CHECK(test_exception_unwind_restores_runtime_state() == 0);
     CHECK(test_string_utf16_units() == 0);
     CHECK(test_listener_queues_more_than_sixteen_handshakes() == 0);
+    CHECK(test_server_reuses_request_buffer() == 0);
+    CHECK(test_server_read_error_keeps_request_buffer() == 0);
     CHECK(test_collected_keywords_release_their_text() == 0);
     CHECK(test_string_builder_appends_and_grows() == 0);
     CHECK(test_throwing_catch_runs_finally() == 0);

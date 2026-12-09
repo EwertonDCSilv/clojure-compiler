@@ -1066,6 +1066,15 @@ tags.
   compiler on all three suites (cracking, Cormen/CLRS, exercism).
 
 ### Performance
+- The HTTP server makes 4 system calls per request under load (`accept`,
+  `recv`, `send`, `close`) instead of 6 (#477). The listener is non-blocking
+  and `accept` is tried before `poll`, which runs only when no connection is
+  pending. Accepted connections inherit the 10 s read timeout from the
+  listener, so no `setsockopt` call is made per connection. The 64 KiB request
+  buffer is allocated once per server and reused. With 32 `wrk` connections on
+  the Protobuf server, throughput rises from about 42,100 to 45,200 req/s and
+  CPU per request falls from 23.0 to 21.5 µs. Network errors now build their
+  map in a no-GC region.
 - `http-server-respond` validates the response, reserves one buffer of the
   exact size and sends it directly, without copying it into a GC string
   (#476). Response lookups use a temporary stack keyword instead of
