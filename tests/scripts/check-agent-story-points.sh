@@ -19,7 +19,7 @@ run_guard() {
     PATH="${fixture_bin}:${PATH}" \
       FAKE_GH_ROW="${row}" \
       FAKE_GH_EXIT="${FAKE_GH_EXIT:-0}" \
-      FAKE_GH_POSITION="${FAKE_GH_POSITION:-1}" \
+      FAKE_GH_ARGS_LOG="${FAKE_GH_ARGS_LOG:-}" \
       "${guard}" "$@" 2>&1
   )"
   status=$?
@@ -60,6 +60,12 @@ run_guard 1 "épicos e roll-ups não podem ser implementados" \
   $'5\tepic,area: reader\tEpic: reader work\thttps://example.invalid/106' \
   --issue 106 --branch feature/106-reader-epic
 
+# An issue without labels leaves an empty field; the title must still be read
+# as the title, so an unlabeled "Epic:" stays blocked.
+run_guard 1 "épicos e roll-ups não podem ser implementados" \
+  $'5\t\tEpic: unlabeled work\thttps://example.invalid/110' \
+  --issue 110 --branch feature/110-unlabeled-epic
+
 run_guard 0 "branch não é de feature" "" \
   --branch docs/update-guides
 
@@ -67,10 +73,20 @@ run_guard 0 "issue #101 aprovada com 3 story points" \
   $'3\tdocumentation\tAgent guard\thttps://example.invalid/101' \
   --branch feature/101-agent-story-point-guard
 
-# Regression #346: the Roadmap holds more than 200 items.
-FAKE_GH_POSITION=206 run_guard 0 "issue #109 aprovada com 2 story points" \
+# The guard asks GitHub for the one issue's project items instead of listing
+# the whole Roadmap: a 10,000-item listing exceeded the GraphQL rate limit and
+# blocked pushes, and paging it missed late items (#346).
+args_log="$(mktemp)"
+FAKE_GH_ARGS_LOG="${args_log}" run_guard 0 "issue #109 aprovada com 2 story points" \
   $'2\tarea: runtime\tLate roadmap item\thttps://example.invalid/109' \
   --issue 109 --branch feature/109-late-roadmap-item
+gh_args="$(cat "${args_log}")"
+rm -f "${args_log}"
+if [[ "${gh_args}" != "api graphql "* || "${gh_args}" != *"number=109"* \
+  || "${gh_args}" == *"item-list"* ]]; then
+  printf 'expected one direct issue query, got: %s\n' "${gh_args}" >&2
+  failures=$((failures + 1))
+fi
 
 FAKE_GH_EXIT=1 run_guard 1 "não foi possível consultar o Roadmap" "" \
   --issue 107 --branch feature/107-network-failure

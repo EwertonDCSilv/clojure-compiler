@@ -1547,6 +1547,9 @@ b1f284554e4492138b488b52a10497dc997760e3729195ad073b4efe9b1848e9  level-c-stdlib
 5eebb7f847991c7a404130ecf6e745248c1ea64b0b01b2dbe4fb591d11f7eb11  level-c-stdlib/clojure-core/format/case.toml
 621283a557e2eebde7b68b6b0bd10850957461dc0dd4bdbd6592e55352a78299  level-c-stdlib/clojure-core/format/expected.stdout
 3c15a8d62c28cdb42728f5a2c36f63b93b78d46d77870b5984ff4f33ac2205e4  level-c-stdlib/clojure-core/format/input.clj
+c70b495848ddbdf340aa2e977aae66998541570f9bd5f0d5886d2e4d61a1bd93  level-c-stdlib/clojure-core/function-value-identity/case.toml
+c9ef89de62790f2eb478c1c8e5502db3ebc83e7cba84658734934cc9f083a84c  level-c-stdlib/clojure-core/function-value-identity/expected.stdout
+2d97dbfacd10c540c5a35c5561259c30e05594017c4bb53cd3b2f0b81bd9fe89  level-c-stdlib/clojure-core/function-value-identity/input.clj
 c6a077141df651e9993b2b062485ff2af8a9c1ff6628973cbe517b6d79c064f5  level-c-stdlib/clojure-core/get-in-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/get-in-invalid-arity/expected.stderr
 0e59c564e1b016d608959ed8a797123e189d8d054f6547340f3afbc3f1d93431  level-c-stdlib/clojure-core/get-in-invalid-arity/input.clj
@@ -1848,6 +1851,9 @@ f0374009aa15c16503aca79203aa9976dec1e4d912d5b1444912a8c78f6c0d2e  level-c-stdlib
 035f10a5f5535e2a5b176d3634ef8468030908c9679a70b782f35656b667c519  level-c-stdlib/clojure-core/reduce-two-arity/case.toml
 cd482822ca3b2c38d1e5a1640bc5658ce731f799e6731fdc4cf51bec5c1d1bcf  level-c-stdlib/clojure-core/reduce-two-arity/expected.stdout
 9d8ad67e7d38c8140cbfb110c77b6e672eb1b25a3105f2ad69b364b8b6b7161b  level-c-stdlib/clojure-core/reduce-two-arity/input.clj
+c7ff697843e068b5a859d80ac3cea9f61e8fb51c0af45d28edccb861bca67188  level-c-stdlib/clojure-core/reduce-vector-edges/case.toml
+c5f29012a4cb7a4af4045ed441074af2b6205ee26683b6c3b300be5fdfcd8f7c  level-c-stdlib/clojure-core/reduce-vector-edges/expected.stdout
+d7e92072e7fe1c16654aa5bdd2c3d0ec8b9352d842a949e606ea45d5bc69ef4d  level-c-stdlib/clojure-core/reduce-vector-edges/input.clj
 7b4bf86a036fe1756b4deaf07f3280b21efb5611f51be93047d50aaa6ea2676f  level-c-stdlib/clojure-core/reduce/case.toml
 37d8ba4810b95fb3ee056f9c123d8ea15cc23fa1c966474b18318afc54fd6d70  level-c-stdlib/clojure-core/reduce/expected.stdout
 a40763e72664a414fb79834f943e3b3f82e0b7c2ce128902cc0fde1c054d4c9e  level-c-stdlib/clojure-core/reduce/input.clj

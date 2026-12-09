@@ -25,6 +25,15 @@ tags.
   repeated `:as` or `:or` was the analyzer error E0110. `b.collections.sets` now
   builds its set with `hash-set` and is classified `expected-diff` for set print order
   (ADR-0016). `a.collections.duplicate_rejection_*` are active (#27).
+- Republish the Protobuf HTTP benchmark with compiler `96e3845` (#484, #577 and
+  #480 on top of `3f6cc34`), measured on 2026-12-09 in five paired rounds at 32
+  connections plus the 1/8/128 sweep. Native throughput rose from 41,243 to
+  47,105 req/s (JVM 34,090 in this run), CPU per request fell from 22.8 to
+  20.7 µs (JVM 48.7 µs) and peak anonymous memory fell from 4.9 to 4.4 MiB. The
+  JVM also measured faster than in the previous run, so most of the native
+  timing gain is the quieter machine; the paired throughput ratio rose from 1.35
+  to 1.38. The native P99, 2.05 ms, is below the JVM's 2.49 ms in every round.
+  The HTTP README, charts, page data and the project-page HTTP note are updated.
 - Republish the Protobuf HTTP benchmark with compiler `3f6cc34` (#475–#477,
   #481), measured on 2026-12-09 in five paired rounds at 32 connections plus the
   1/8/128 sweep. Native throughput rose from 35,551 to 41,243 req/s (JVM
@@ -201,6 +210,13 @@ tags.
 - Printed reader forms (`clojure-native read`) name `\backspace` and `\formfeed`
   for U+0008 and U+000C. NUL used to print as `\backspace` and now prints as
   itself, so the output reads back to the same character (#19).
+- The agent story-point guard asks GitHub for the one issue and its project
+  items instead of listing up to 10,000 Roadmap items. The listing cost more
+  GraphQL points than the hourly budget had left, so the guard failed and
+  blocked `git push` through the pre-push hook. One query now costs one point.
+  An issue without labels no longer shifts the title into the labels field.
+  That shift let an unlabeled `Epic:` issue past the epic block and printed an
+  empty URL.
 - NaN and the infinities print as `##NaN`, `##Inf` and `##-Inf`, as on the
   JVM, instead of the C library's `-nan`/`inf` (#471).
 
@@ -1118,6 +1134,33 @@ tags.
   compiler on all three suites (cracking, Cormen/CLRS, exercism).
 
 ### Performance
+- A function reference used as a value, such as `add` in `(reduce add 0 v)`,
+  and a capture-free `fn` literal passed directly to `reduce`, `reduce-kv`,
+  `mapv`, `filterv`, `some` or `every?` are built once and kept in the constant
+  cache (#480). Before this change, every evaluation allocated a new `Fn`
+  object. A function reference now keeps one identity, so `(identical? f f)` is
+  true, as on the JVM. A `fn` literal anywhere else, or one with captures, still
+  builds a new object at each evaluation. One known limit: `reduce` passes its
+  function to the `reduce` method of a user `IReduceInit` object, which could
+  keep it. A collection now skips empty constant-cache slots without calling
+  the marker. Slot ids are reserved at compile time by every site of the
+  program, so most slots below the highest registered one stay empty, and the
+  new function slots would otherwise have made each collection slower.
+- `reduce` folds a persistent vector, and the entry vector of a map, by index
+  with `nth` instead of walking `first`/`rest`, which built one cons per item
+  (#484). With and without an initial value, `reduced` and the JVM results are
+  unchanged; seqs, sets, queues and transient vectors keep the previous path.
+  Folding a 1,000-item vector 200 times no longer grows the heap (6.3 MiB before,
+  with the collector off). `reduce` dispatches in its own body on inline
+  type-byte tests: `map?` and the internal `__cljn-persistent-vector?` and
+  `__cljn-host-object?` compile to a header check instead of a runtime call, and
+  an `if` on them branches without building a boolean. Cracking and Cormen cases
+  that reduce short collections run 1.4–6% fewer instructions.
+- `http-server-open` collects once before it allocates the server handle
+  (#577). Before this change, the garbage left by program startup shared the
+  first collection cycle with the first requests, and that cycle set the
+  process's peak heap. The collection is skipped when `CLJN_GC_OFF` is set or
+  inside a no-GC region.
 - A character literal such as `\/` compiles to its immediate value instead of
   a call to `cljn_char` (#481). `(char n)` with a dynamic argument still calls
   the runtime. In the Protobuf server, references to `cljn_char` drop from 68

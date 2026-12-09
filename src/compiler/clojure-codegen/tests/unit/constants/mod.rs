@@ -42,3 +42,54 @@ fn char_literal_folds_only_a_single_literal_code_point() {
     assert_eq!(char_literal(&[Ast::Int(0x110000)]), None);
     assert_eq!(char_literal(&[]), None);
 }
+
+#[test]
+fn type_test_tags_cover_exactly_the_inline_type_tests() {
+    use clojure_analyzer::{HostObjectOp, Prim, QueryOp};
+    assert_eq!(
+        type_test_tags(Prim::Query(QueryOp::PersistentVectorP)),
+        Some(&[T_VEC][..])
+    );
+    assert_eq!(type_test_tags(Prim::MapP), Some(&MAP_TYPES[..]));
+    assert_eq!(
+        type_test_tags(Prim::HostObject(HostObjectOp::IsHost)),
+        Some(&[T_HOST][..])
+    );
+    // Runtime-call predicates keep their calls.
+    assert_eq!(type_test_tags(Prim::VectorP), None);
+    assert_eq!(type_test_tags(Prim::HostObject(HostObjectOp::Class)), None);
+}
+
+#[test]
+fn only_callback_only_core_functions_hide_their_function_argument() {
+    for name in [
+        "clojure_core__reduce",
+        "clojure_core__reduce-kv",
+        "clojure_core__mapv",
+        "clojure_core__filterv",
+        "clojure_core__some",
+        "clojure_core__every?",
+    ] {
+        assert!(hides_function_argument(name), "{name}");
+    }
+    // `map` keeps its function in a lazy seq; user functions may return it.
+    for name in [
+        "clojure_core__map",
+        "clojure_core__comp",
+        "user__reduce",
+        "reduce",
+    ] {
+        assert!(!hides_function_argument(name), "{name}");
+    }
+}
+
+#[test]
+fn function_values_share_one_slot_per_function() {
+    let sites = ConstSites::default();
+    let add = sites.function("user__add");
+    assert_eq!(add, Some(0));
+    assert_eq!(sites.function("user__add"), add);
+    // A keyword spelled like the function is a different value.
+    assert_eq!(sites.named(NamedKind::Keyword, "user__add"), Some(1));
+    assert_eq!(sites.function("__lambda_3"), Some(2));
+}

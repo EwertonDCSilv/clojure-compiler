@@ -1,20 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Stand-in for `gh api graphql`: records its arguments in FAKE_GH_ARGS_LOG (when
+# set) and prints FAKE_GH_ROW as the jq-shaped Roadmap row for the issue.
+if [[ -n "${FAKE_GH_ARGS_LOG:-}" ]]; then
+  printf '%s\n' "$*" >>"${FAKE_GH_ARGS_LOG}"
+fi
+
 if [[ "${FAKE_GH_EXIT:-0}" != "0" ]]; then
   printf '%s\n' "simulated GitHub failure" >&2
   exit "${FAKE_GH_EXIT}"
-fi
-
-# Like `gh project item-list`, return nothing for an item beyond --limit
-# (FAKE_GH_POSITION is the item's 1-based position in the project).
-limit=30
-while (($# > 0)); do
-  if [[ "$1" == "--limit" ]]; then limit="$2"; shift; fi
-  shift
-done
-if ((${FAKE_GH_POSITION:-1} > limit)); then
-  exit 0
 fi
 
 printf '%s\n' "${FAKE_GH_ROW:-}"

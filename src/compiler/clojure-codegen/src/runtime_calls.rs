@@ -1,6 +1,7 @@
 //! Direct runtime calls for HTTP, transient, string-split, runtime-query,
 //! mutable-reference, string-builder, host-object, regex and print-hook primitives,
-//! and binary `max`/`min` (inline fixnum path in [`extremum`]).
+//! binary `max`/`min` (inline fixnum path in [`extremum`]) and inline type tests
+//! ([`type_tests`]).
 //!
 //! These primitives lower to one call into the runtime with net-zero root-stack
 //! effect (`una`/`bin`/`tern`), so their dispatch lives here instead of the main
@@ -8,6 +9,7 @@
 //! analyzer. ABI: see the matching fields of [`crate::runtime_abi::Runtime`].
 
 mod extremum;
+mod type_tests;
 
 use crate::diagnostics::single_d;
 use crate::{CValue, FnGen};
@@ -37,6 +39,9 @@ impl FnGen<'_> {
             Prim::Query(QueryOp::ClassCode) => self.una(self.rt.class_code, args),
             Prim::Query(QueryOp::ClassIsa) => self.bin(self.rt.class_isa, args),
             Prim::Query(QueryOp::Identical) => self.bin(self.rt.identical, args),
+            Prim::Query(QueryOp::PersistentVectorP) | Prim::HostObject(HostObjectOp::IsHost) => {
+                self.gen_type_test(prim, args)
+            }
             Prim::Ref(RefOp::New) => self.bin(self.rt.ref_new, args),
             Prim::Ref(RefOp::Get) => self.una(self.rt.ref_get, args),
             Prim::Ref(RefOp::Put) => self.tern(self.rt.ref_put, args),

@@ -120,6 +120,16 @@ static void maybe_gc(void) {
     if (gc_off || gc_disabled) return;
     if (gc_stress || gc_budget_spent(alloc_since_gc, alloc_bytes_since_gc)) gc_collect();
 }
+/*
+ * Collect now, whatever budget remains, at a phase boundary such as the end of
+ * program startup (#577). Skipped when the collector is off or a no-GC region is
+ * active. GC: a safepoint like any allocation; callers keep live values rooted.
+ */
+static void gc_collect_at_phase_boundary(void) {
+    if (gc_stress < 0) gc_init_env();
+    if (gc_off || gc_disabled) return;
+    gc_collect();
+}
 
 static Obj *obj_alloc(size_t size, int type) {
     /* Allocation is a safepoint unless a bounded no-GC region is active. */
@@ -265,7 +275,7 @@ static void gc_sweep(void) {
     }
 }
 
-/* Immediate-only vector literals are cached after first construction.
+/* Literals and capture-free function values are cached after first construction.
  * GC: registered constants are permanent roots. */
 #define CONST_MAX 8192
 Value cljn_const_cache[CONST_MAX];
@@ -281,8 +291,16 @@ void cljn_const_register(Value id, Value v) {
     cljn_const_cache[i] = v;
     if (i + 1 > const_hi) const_hi = i + 1;
 }
+/* Mark the registered constants. Slot ids are reserved at compile time by every
+ * site of the program, so the range is sparse: empty slots are skipped inline
+ * instead of calling gc_mark for each (#480). Marking stays in slot order. */
 static void gc_mark_consts(void) {
-    for (int64_t i = 0; i < const_hi; i++) gc_mark(cljn_const_cache[i]);
+    for (int64_t i = 0; i < const_hi; i++) {
+        Value v = cljn_const_cache[i];
+        if (v != 0) {
+            gc_mark(v);
+        }
+    }
 }
 
 /* Top-level `def` globals (ADR-0013 Gate 1). Initialized once in source order

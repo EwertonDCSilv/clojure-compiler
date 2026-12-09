@@ -423,3 +423,121 @@ fn char_literal_is_an_immediate_without_a_runtime_call() {
         baseline + 1
     );
 }
+
+#[test]
+fn persistent_vector_test_is_inline() {
+    // #484: `reduce` dispatches on `__cljn-persistent-vector?` once per call, so the
+    // test must be a type-byte check, not a runtime call, and `if` must branch on
+    // it inline.
+    let baseline = runtime_calls_for_unary_body(Ast::Int(0));
+    let test = Ast::Call {
+        callee: Callee::Prim(Prim::Query(clojure_analyzer::QueryOp::PersistentVectorP)),
+        args: vec![Ast::Local(0)],
+    };
+    assert_eq!(runtime_calls_for_unary_body(test.clone()), baseline);
+    let branch = Ast::If(Box::new(test), Box::new(Ast::Int(1)), Box::new(Ast::Int(2)));
+    assert_eq!(runtime_calls_for_unary_body(branch), baseline);
+}
+
+#[test]
+fn map_test_is_inline() {
+    // #484: `map?` is a type-byte check like `cljn_mapp`, not a runtime call.
+    let baseline = runtime_calls_for_unary_body(Ast::Int(0));
+    let test = Ast::Call {
+        callee: Callee::Prim(Prim::MapP),
+        args: vec![Ast::Local(0)],
+    };
+    assert_eq!(runtime_calls_for_unary_body(test), baseline);
+}
+
+#[test]
+fn host_object_test_is_inline() {
+    // #484: `reduce` checks for a reified IReduceInit with this type-byte test.
+    let baseline = runtime_calls_for_unary_body(Ast::Int(0));
+    let test = Ast::Call {
+        callee: Callee::Prim(Prim::HostObject(clojure_analyzer::HostObjectOp::IsHost)),
+        args: vec![Ast::Local(0)],
+    };
+    assert_eq!(runtime_calls_for_unary_body(test), baseline);
+}
+
+/// Runtime calls emitted for a program whose main body calls `callee` with
+/// `function` and two immediates; `__lambda_0` is a capture-free binary lambda.
+fn runtime_calls_for_call_with(callee: &str, function: Ast) -> u64 {
+    let binary = |name: &str, is_lambda: bool| clojure_analyzer::Function {
+        name: name.to_string(),
+        methods: vec![FnMethod {
+            params: vec!["a".into(), "b".into()],
+            rest: None,
+            body: Ast::Local(0),
+            optimization: Default::default(),
+        }],
+        local_count: 2,
+        is_lambda,
+        dispatch: Dispatch::None,
+    };
+    let ternary = clojure_analyzer::Function {
+        name: callee.to_string(),
+        methods: vec![FnMethod {
+            params: vec!["f".into(), "init".into(), "coll".into()],
+            rest: None,
+            body: Ast::Local(1),
+            optimization: Default::default(),
+        }],
+        local_count: 3,
+        is_lambda: false,
+        dispatch: Dispatch::None,
+    };
+    let program = Program {
+        functions: vec![
+            binary("__lambda_0", true),
+            binary("user__add", false),
+            ternary,
+        ],
+        main_body: vec![Ast::Call {
+            callee: Callee::Fn(callee.to_string()),
+            args: vec![function, Ast::Int(0), Ast::Nil],
+        }],
+        main_local_count: 0,
+        global_count: 0,
+    };
+    let (_, stats) = compile_object_with_options_and_stats(&program, CodegenOptions::default())
+        .expect("should compile");
+    stats.runtime_abi_calls
+}
+
+fn lambda_with(captures: Vec<Ast>) -> Ast {
+    Ast::MakeFn {
+        lambda: "__lambda_0".into(),
+        arity: 2,
+        captures,
+    }
+}
+
+#[test]
+fn function_values_become_constants_where_identity_is_unobservable() {
+    // #480: a cached function value is built once in its constant slot, so
+    // the call site gains the slot registration on its first evaluation.
+    let reduce = "clojure_core__reduce";
+    let plain = runtime_calls_for_call_with(reduce, Ast::Int(1));
+    // A function reference is always a constant (one `make_fn` + register).
+    assert_eq!(
+        runtime_calls_for_call_with("user__other", Ast::FnRef("user__add".into())),
+        runtime_calls_for_call_with("user__other", Ast::Int(1)) + 2
+    );
+    // A capture-free literal passed to `reduce` is a constant.
+    assert_eq!(
+        runtime_calls_for_call_with(reduce, lambda_with(vec![])),
+        plain + 2
+    );
+    // Rejection: passed to a user function, it still allocates per evaluation.
+    assert_eq!(
+        runtime_calls_for_call_with("user__other", lambda_with(vec![])),
+        runtime_calls_for_call_with("user__other", Ast::Int(1)) + 1
+    );
+    // Rejection: a literal with captures allocates and fills its slot.
+    assert_eq!(
+        runtime_calls_for_call_with(reduce, lambda_with(vec![Ast::Int(7)])),
+        plain + 2
+    );
+}

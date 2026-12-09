@@ -597,6 +597,9 @@ pub enum QueryOp {
     /// `(identical? x y)`: reference identity; immediates and keywords compare by
     /// value (issue #349).
     Identical,
+    /// `__cljn-persistent-vector?`: whether a value is a persistent vector, not a
+    /// transient one; `reduce` dispatches on it once per call (#484).
+    PersistentVectorP,
 }
 
 /// Operations on the runtime's mutable references (issue #280).
@@ -655,6 +658,9 @@ pub enum HostObjectOp {
     New,
     /// `__cljn-host-object-class`: the class symbol of an instance, or nil.
     Class,
+    /// `__cljn-host-object?`: whether a value is a host object; an inline
+    /// type test that `reduce` runs on every call (#484).
+    IsHost,
     /// `__cljn-host-object-slot`: one slot of an instance, by index.
     Slot,
     /// `__cljn-host-object-set!`: store a slot of a mutable instance such as an
@@ -724,7 +730,7 @@ impl HostObjectOp {
     /// The fixed number of arguments the operation takes.
     pub fn arity(self) -> usize {
         match self {
-            HostObjectOp::Class => 1,
+            HostObjectOp::Class | HostObjectOp::IsHost => 1,
             HostObjectOp::New | HostObjectOp::Slot => 2,
             HostObjectOp::Set => 3,
         }
@@ -751,7 +757,8 @@ impl QueryOp {
             | QueryOp::SortedP
             | QueryOp::SetP
             | QueryOp::TypeKey
-            | QueryOp::ClassCode => 1,
+            | QueryOp::ClassCode
+            | QueryOp::PersistentVectorP => 1,
             QueryOp::Satisfies | QueryOp::Identical | QueryOp::ClassIsa => 2,
         }
     }
