@@ -82,6 +82,95 @@ static int test_allocator_reuses_swept_small_objects(void) {
     return 0;
 }
 
+/* Build a rooted {:status s :headers h :body b} response in frame slot `slot`. */
+static Value http_test_response(Value frame, int64_t slot, int64_t status, Value headers, Value body) {
+    gc_disabled++; /* `headers`, `body` and the keys are unrooted until stored. */
+    Value m = cljn_map_alloc(3);
+    cljn_gc_set(frame + (Value)slot, m);
+    cljn_map_set(m, 0, cljn_kw("status", 6), MK_FIX(status));
+    cljn_map_set(m, 1, cljn_kw("headers", 7), headers);
+    cljn_map_set(m, 2, cljn_kw("body", 4), body);
+    gc_disabled--;
+    return m;
+}
+
+/* Render `resp` and compare it with `expected`; the size is exact (#476). */
+static int http_test_render(Value resp, const char *expected, size_t expected_len) {
+    HttpResp r;
+    http_resp_read(resp, &r);
+    size_t size = http_resp_size(&r);
+    SB b;
+    sb_init(&b);
+    http_resp_write(&r, &b);
+    CHECK(size == expected_len);
+    CHECK(b.len == expected_len);
+    CHECK(memcmp(b.p, expected, expected_len) == 0);
+    free(b.p);
+    return 0;
+}
+
+static int test_http_response_render_has_exact_size(void) {
+    Value frame = cljn_gc_enter(4);
+    gc_disabled++; /* Unrooted values below live in a no-GC region. */
+    Value headers = cljn_map_alloc(2);
+    cljn_gc_set(frame, headers);
+    cljn_map_set(headers, 0, cljn_kw("x-b", 3), cljn_str_from("2", 1));
+    cljn_map_set(headers, 1, cljn_kw("x-a", 3), cljn_str_from("1", 1));
+    Value ok = http_test_response(frame, 1, 200, headers, cljn_str_from("xyz", 3));
+    Value bytes = bytes_alloc(2);
+    static const char ok_text[] = "HTTP/1.1 200 OK\r\nx-a: 1\r\nx-b: 2\r\n"
+                                  "content-length: 3\r\nconnection: close\r\n\r\nxyz";
+    CHECK(http_test_render(ok, ok_text, sizeof ok_text - 1) == 0);
+    Value unknown = http_test_response(frame, 2, 599, NIL, NIL);
+    static const char unknown_text[] = "HTTP/1.1 599 \r\ncontent-length: 0\r\nconnection: close\r\n\r\n";
+    CHECK(http_test_render(unknown, unknown_text, sizeof unknown_text - 1) == 0);
+    ((Bytes *)bytes)->data[0] = 'h';
+    ((Bytes *)bytes)->data[1] = 'i';
+    Value raw = http_test_response(frame, 3, 404, NIL, bytes);
+    static const char raw_text[] = "HTTP/1.1 404 Not Found\r\ncontent-length: 2\r\n"
+                                   "connection: close\r\n\r\nhi";
+    CHECK(http_test_render(raw, raw_text, sizeof raw_text - 1) == 0);
+    gc_disabled--;
+    cljn_gc_leave(frame);
+    return 0;
+}
+
+/* Serializing allocates only the result string, no lookup keywords (#476). */
+static int test_http_serialize_allocates_only_its_result(void) {
+    Value frame = cljn_gc_enter(1);
+    Value resp = http_test_response(frame, 0, 204, NIL, NIL);
+    cljn_gc_force();
+    long baseline = cljn_gc_live_objects();
+    Value text = cljn_serialize_http_response(resp);
+    CHECK(obj_type(text) == T_STR);
+    CHECK(cljn_gc_live_objects() == baseline + 1);
+    cljn_gc_leave(frame);
+    return 0;
+}
+
+/* SB appends whole blocks and reserves capacity once (#475). */
+static int test_string_buffer_appends_blocks(void) {
+    static char block[3000];
+    memset(block, 'b', sizeof block);
+    SB b;
+    sb_init(&b);
+    sb_reserve(&b, 1000);
+    CHECK(b.cap >= 1000);
+    CHECK(b.len == 0);
+    sb_write(&b, block, 0);
+    CHECK(b.len == 0);
+    sb_str(&b, "head:");
+    sb_write(&b, block, sizeof block);
+    sb_putc(&b, '!');
+    CHECK(b.len == 5 + sizeof block + 1);
+    CHECK(b.cap >= b.len);
+    CHECK(memcmp(b.p, "head:", 5) == 0);
+    CHECK(b.p[5] == 'b' && b.p[5 + sizeof block - 1] == 'b');
+    CHECK(b.p[b.len - 1] == '!');
+    free(b.p);
+    return 0;
+}
+
 /* Either budget alone triggers a collection; neither does below its limit (#474). */
 static int test_gc_budget_is_spent_by_objects_or_bytes(void) {
     CHECK(!gc_budget_spent(GC_OBJECT_BUDGET - 1, GC_BYTE_BUDGET - 1));
@@ -394,6 +483,118 @@ static int test_listener_queues_more_than_sixteen_handshakes(void) {
     cljn_http_server_close(server);
     cljn_gc_leave(base);
     CHECK(accepted == CLIENTS);
+    return 0;
+}
+
+/* Connect a blocking client to `server` and send one complete GET request. */
+static int http_test_client(Value server) {
+    struct sockaddr_in addr;
+    memset(&addr, 0, sizeof addr);
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons((uint16_t)FIX(cljn_http_server_port(server)));
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    int fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (fd < 0 || connect(fd, (struct sockaddr *)&addr, sizeof addr) != 0) return -1;
+    static const char req[] = "GET /a HTTP/1.1\r\nHost: x\r\n\r\n";
+    if (send(fd, req, sizeof req - 1, 0) != (ssize_t)(sizeof req - 1)) return -1;
+    return fd;
+}
+
+/* Receive timeout in whole seconds configured on `fd`. */
+static long http_test_rcvtimeo(int fd) {
+    struct timeval tv = {0, 0};
+    socklen_t len = sizeof tv;
+    getsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, &len);
+    return (long)tv.tv_sec;
+}
+
+/* #477: the listener is non-blocking and carries the read timeout, which accepted
+ * sockets inherit; one request buffer serves every connection. */
+static int test_server_reuses_request_buffer(void) {
+    int64_t base = (int64_t)cljn_gc_enter(MK_FIX(1));
+    Value server = cljn_http_server_open(MK_FIX(0));
+    cljn_gc_set(base, server);
+    HttpServer *s = (HttpServer *)server;
+    CHECK((fcntl(s->listen_fd, F_GETFL) & O_NONBLOCK) != 0);
+    CHECK(http_test_rcvtimeo(s->listen_fd) == HTTP_READ_TIMEOUT_SEC);
+    char *first = NULL;
+    for (int round = 0; round < 2; round++) {
+        int client = http_test_client(server);
+        CHECK(client >= 0);
+        CHECK(obj_type(cljn_http_server_accept(server)) == T_MAP);
+        CHECK(s->req_buf != NULL);
+        CHECK(round == 0 || s->req_buf == first);
+        first = s->req_buf;
+        CHECK(http_test_rcvtimeo(s->conn_fd) == HTTP_READ_TIMEOUT_SEC);
+        CHECK((fcntl(s->conn_fd, F_GETFL) & O_NONBLOCK) == 0);
+        close(s->conn_fd);
+        s->conn_fd = -1;
+        close(client);
+    }
+    cljn_http_server_close(server);
+    CHECK(s->req_buf == NULL);
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* Connect a client to `server` that sends only a request line and then closes its
+ * write side, so the server reads a truncated request. */
+static int http_test_truncated_client(Value server) {
+    struct sockaddr_in addr;
+    memset(&addr, 0, sizeof addr);
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons((uint16_t)FIX(cljn_http_server_port(server)));
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    int fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (fd < 0 || connect(fd, (struct sockaddr *)&addr, sizeof addr) != 0) return -1;
+    static const char part[] = "GET /a HTTP/1.1\r\n";
+    if (send(fd, part, sizeof part - 1, 0) != (ssize_t)(sizeof part - 1)) return -1;
+    shutdown(fd, SHUT_WR);
+    return fd;
+}
+
+/* Run http-server-accept under a test handler; returns the thrown value, or NIL
+ * when accept returned normally. */
+static Value http_test_accept_error(Value server) {
+    Handler h;
+    h.prev = handler_top;
+    h.saved_sp = gc_sp;
+    h.saved_gc_disabled = gc_disabled;
+    if (setjmp(h.env) != 0) {
+        try_restore(&h);
+        return exception_value;
+    }
+    handler_top = &h;
+    (void)cljn_http_server_accept(server);
+    handler_top = h.prev;
+    return NIL;
+}
+
+/* #477: a read error keeps the reusable buffer, restores the GC state, and the next
+ * request still uses the same buffer. */
+static int test_server_read_error_keeps_request_buffer(void) {
+    Value base = cljn_gc_enter(2);
+    Value server = cljn_http_server_open(MK_FIX(0));
+    cljn_gc_set(base, server);
+    HttpServer *s = (HttpServer *)server;
+    int disabled = gc_disabled;
+    int truncated = http_test_truncated_client(server);
+    CHECK(truncated >= 0);
+    cljn_gc_set(base + 1, http_test_accept_error(server));
+    close(truncated);
+    CHECK(obj_type(gc_stack[base + 1]) == T_MAP);
+    CHECK(cljn_map_get(gc_stack[base + 1], cljn_kw("status", 6)) == MK_FIX(400));
+    CHECK(gc_disabled == disabled);
+    char *buf = s->req_buf;
+    CHECK(buf != NULL);
+    close(s->conn_fd);
+    int client = http_test_client(server);
+    CHECK(client >= 0);
+    CHECK(obj_type(cljn_http_server_accept(server)) == T_MAP);
+    CHECK(s->req_buf == buf);
+    close(client);
+    cljn_http_server_close(server);
+    cljn_gc_leave(base);
     return 0;
 }
 
@@ -780,6 +981,9 @@ int main(void) {
     CHECK(test_tagged_values_and_truthiness() == 0);
     CHECK(test_shadow_stack_frames() == 0);
     CHECK(test_allocator_reuses_swept_small_objects() == 0);
+    CHECK(test_string_buffer_appends_blocks() == 0);
+    CHECK(test_http_serialize_allocates_only_its_result() == 0);
+    CHECK(test_http_response_render_has_exact_size() == 0);
     CHECK(test_gc_budget_is_spent_by_objects_or_bytes() == 0);
     CHECK(test_large_garbage_triggers_collection_by_bytes() == 0);
     CHECK(test_gc_marks_cycles_and_reclaims_them() == 0);
@@ -789,6 +993,8 @@ int main(void) {
     CHECK(test_exception_unwind_restores_runtime_state() == 0);
     CHECK(test_string_utf16_units() == 0);
     CHECK(test_listener_queues_more_than_sixteen_handshakes() == 0);
+    CHECK(test_server_reuses_request_buffer() == 0);
+    CHECK(test_server_read_error_keeps_request_buffer() == 0);
     CHECK(test_collected_keywords_release_their_text() == 0);
     CHECK(test_string_builder_appends_and_grows() == 0);
     CHECK(test_throwing_catch_runs_finally() == 0);

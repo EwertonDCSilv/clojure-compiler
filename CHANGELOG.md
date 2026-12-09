@@ -10,6 +10,13 @@ tags.
 
 ### Changed
 
+- Republish the Protobuf HTTP benchmark with compiler `3f6cc34` (#475–#477,
+  #481), measured on 2026-12-09 in five paired rounds at 32 connections plus the
+  1/8/128 sweep. Native throughput rose from 35,551 to 41,243 req/s (JVM
+  31,486 in this run) and CPU per request fell from 27.6 to 22.8 µs (JVM
+  53.7 µs); the P99 values, 2.83 ms native and 3.05 ms JVM, are within the
+  round-to-round spread. The HTTP README, charts, page data and the
+  project-page HTTP note are updated.
 - Republish the Native × JVM benchmarks with compiler `e8f104c` (PR #469: #462,
   #470–#474), measured on 2026-12-08 in ten complete rounds (980 matching
   comparisons). Native wall-time totals: Cormen 23.41 → 11.42 s (JVM 16.64 s),
@@ -1066,6 +1073,31 @@ tags.
   compiler on all three suites (cracking, Cormen/CLRS, exercism).
 
 ### Performance
+- A character literal such as `\/` compiles to its immediate value instead of
+  a call to `cljn_char` (#481). `(char n)` with a dynamic argument still calls
+  the runtime. In the Protobuf server, references to `cljn_char` drop from 68
+  to 4.
+- The HTTP server makes 4 system calls per request under load (`accept`,
+  `recv`, `send`, `close`) instead of 6 (#477). The listener is non-blocking
+  and `accept` is tried before `poll`, which runs only when no connection is
+  pending. Accepted connections inherit the 10 s read timeout from the
+  listener, so no `setsockopt` call is made per connection. The 64 KiB request
+  buffer is allocated once per server and reused. With 32 `wrk` connections on
+  the Protobuf server, throughput rises from about 42,100 to 45,200 req/s and
+  CPU per request falls from 23.0 to 21.5 µs. Network errors now build their
+  map in a no-GC region.
+- `http-server-respond` validates the response, reserves one buffer of the
+  exact size and sends it directly, without copying it into a GC string
+  (#476). Response lookups use a temporary stack keyword instead of
+  allocating `:status`, `:body` and `:headers` per call, so
+  `serialize-http-response` allocates only its result string and the server
+  allocates nothing to answer. The output bytes are unchanged.
+- The runtime's temporary text buffer appends whole blocks with one capacity
+  check and one `memcpy`, instead of one function call per byte (#475). It
+  builds HTTP responses and the text of `str`, `pr-str`, `print` and `println`.
+  On the Protobuf server, one `GET /v2/screen` drops from about 53,000 to
+  37,000 instructions (callgrind, 1,000 requests), and serialization from
+  25,400 to 9,400.
 - The collector also runs after 4 MiB of allocation, not only after 100 000
   objects (#474, part of #345). Object sizes and the text of strings, symbols
   and keywords and byte-array data count toward the byte budget. Without small

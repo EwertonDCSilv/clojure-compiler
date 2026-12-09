@@ -44,8 +44,8 @@ pub use options::{CodegenOptions, IrExperiment, IrOptimizationMode, Optimization
 pub use stats::OptimizationStats;
 
 use constants::{
-    collect_strings, ConstSites, NamedKind, FALSEV, FIX_MAX, FIX_MIN, NIL, PV_COUNT, PV_ROOT,
-    PV_SHIFT, PV_TAIL, PV_TAILLEN, TRUEV, T_VEC, VNODE_SLOTS,
+    char_literal, collect_strings, ConstSites, NamedKind, FALSEV, FIX_MAX, FIX_MIN, NIL, PV_COUNT,
+    PV_ROOT, PV_SHIFT, PV_TAIL, PV_TAILLEN, TRUEV, T_VEC, VNODE_SLOTS,
 };
 use diagnostics::{single, single_d};
 use runtime_abi::{declare_runtime, Runtime};
@@ -2883,7 +2883,11 @@ impl<'a> FnGen<'a> {
             Prim::WriteTo => self.bin(self.rt.write_to, args),
             Prim::FlushWriter => self.una(self.rt.flush_writer, args),
             Prim::CloseableP => self.una(self.rt.closeable_p, args),
-            Prim::CharOf => self.una(self.rt.char_of, args),
+            // A literal code point (`\c` lowers to `(char n)`) is folded to its immediate.
+            Prim::CharOf => match char_literal(args) {
+                Some(imm) => Ok(self.konst(imm)),
+                None => self.una(self.rt.char_of, args),
+            },
             Prim::IntOf => self.una(self.rt.int_of, args),
             Prim::CharP => self.una(self.rt.charp, args),
             Prim::ReadChar => Ok(self.call0(self.rt.read_char)),

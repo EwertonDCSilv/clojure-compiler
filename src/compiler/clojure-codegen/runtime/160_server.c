@@ -50,8 +50,11 @@ static void http_install_signals(void) {
     signal(SIGTERM, http_stop_handler);
 }
 
-/* Build and throw a categorized network error. */
+/* Build and throw a categorized network error.
+ * GC: builds the map in a no-GC region, because its keyword arguments are
+ * unrooted between allocations; the unwind restores `gc_disabled` (#477). */
 static void net_throw(const char *kind, const char *op, int status, int err) {
+    gc_disabled++;
     Value m = cljn_map_alloc(5);
     cljn_map_set(m, 0, cljn_kw("cljn.error/domain", 17), cljn_kw("http", 4));
     cljn_map_set(m, 1, cljn_kw("kind", 4), cljn_kw(kind, (long)strlen(kind)));
@@ -61,6 +64,21 @@ static void net_throw(const char *kind, const char *op, int status, int err) {
     cljn_throw(m);
 }
 
+/*
+ * Make the listener non-blocking and give it the read timeout (#477).
+ *
+ * accept is then tried before poll, and poll runs only when no connection is
+ * pending. On Linux an accepted socket inherits SO_RCVTIMEO from the listener
+ * but not O_NONBLOCK, so each connection is blocking with the read timeout
+ * without per-connection syscalls (checked by test_server_reuses_request_buffer).
+ */
+static void http_configure_listener(int fd) {
+    fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
+    struct timeval tv;
+    tv.tv_sec = HTTP_READ_TIMEOUT_SEC;
+    tv.tv_usec = 0;
+    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+}
 /* (http-server-open port) -> handle. Binds 127.0.0.1:port (0 = ephemeral) and
  * listens with a SOMAXCONN backlog (the kernel caps it at net.core.somaxconn).
  * The server accepts one connection at a time on the serving thread, so pending
@@ -84,10 +102,12 @@ Value cljn_http_server_open(Value port_v) {
         net_throw(e == EADDRINUSE ? "address-in-use" : "bind-failed", "bind", 500, e);
     }
     if (listen(fd, SOMAXCONN) < 0) { int e = errno; close(fd); net_throw("listen-failed", "listen", 500, e); }
+    http_configure_listener(fd);
     http_install_signals();
     HttpServer *s = (HttpServer *)obj_alloc(sizeof(HttpServer), T_HTTP_SERVER);
     s->listen_fd = fd;
     s->conn_fd = -1;
+    s->req_buf = NULL;
     return (Value)s;
 }
 
@@ -136,64 +156,108 @@ static int64_t http_request_end(const char *buf, int64_t len) {
     return hend + cl;
 }
 
-/* (http-server-accept server) -> request map. Blocks (with timeouts) for one
- * connection, reads a bounded complete request, and parses it strictly. */
-Value cljn_http_server_accept(Value sv) {
-    if (obj_type(sv) != T_HTTP_SERVER) die("http-server-accept: esperava servidor");
-    HttpServer *s = (HttpServer *)sv;
-    if (g_http_stop) return NIL; /* stop requested (signal or http-server-stop) */
-    /* Poll the listener and the self-pipe so a stop wakes a blocked accept. */
+/*
+ * Wait until the listener has a pending connection (#477). Returns 1 when one
+ * is pending and 0 when the server must stop (stop request, EINTR, or only the
+ * stop pipe fired). Throws accept-timeout (408) after HTTP_ACCEPT_TIMEOUT_MS and
+ * poll-failed (500) on other poll errors.
+ */
+static int http_wait_for_connection(HttpServer *s) {
     struct pollfd pfd[2];
     pfd[0].fd = s->listen_fd;
     pfd[0].events = POLLIN;
     pfd[1].fd = g_http_stop_pipe[0];
     pfd[1].events = POLLIN;
     int pr = poll(pfd, g_http_stop_pipe[0] >= 0 ? 2 : 1, HTTP_ACCEPT_TIMEOUT_MS);
-    if (g_http_stop) return NIL;
+    if (g_http_stop) return 0;
     if (pr == 0) net_throw("accept-timeout", "accept", 408, 0);
     if (pr < 0) {
-        if (errno == EINTR) return NIL;
+        if (errno == EINTR) return 0;
         net_throw("poll-failed", "accept", 500, errno);
     }
-    if (!(pfd[0].revents & POLLIN)) return NIL; /* only the stop pipe fired */
-    int c = accept(s->listen_fd, NULL, NULL);
-    if (c < 0) net_throw("accept-failed", "accept", 500, errno);
-    s->conn_fd = c;
-    struct timeval tv;
-    tv.tv_sec = HTTP_READ_TIMEOUT_SEC;
-    tv.tv_usec = 0;
-    setsockopt(c, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+    return (pfd[0].revents & POLLIN) != 0; /* 0: only the stop pipe fired */
+}
 
-    char *buf = (char *)xalloc(HTTP_MAX_REQUEST);
+/*
+ * Accept one connection from the non-blocking listener: try accept first and
+ * poll (listener plus stop pipe) only when none is pending, so a busy server
+ * makes one syscall per connection. Returns the descriptor, or -1 to stop.
+ * Throws accept-failed (500) on accept errors other than EAGAIN/EINTR.
+ */
+static int http_accept_connection(HttpServer *s) {
+    for (;;) {
+        int c = accept(s->listen_fd, NULL, NULL);
+        if (c >= 0) return c;
+        if (errno == EINTR) return -1;
+        if (errno != EAGAIN && errno != EWOULDBLOCK) net_throw("accept-failed", "accept", 500, errno);
+        if (!http_wait_for_connection(s)) return -1;
+    }
+}
+
+/*
+ * Read one complete request from `c` into the server's reusable buffer and
+ * return its length (#477). Ownership: the buffer belongs to the server and is
+ * freed by http-server-close or the sweep. Throws request-too-large (413),
+ * incomplete (400) or read-timeout (408).
+ */
+static int64_t http_read_request(HttpServer *s, int c) {
+    if (s->req_buf == NULL) s->req_buf = (char *)xalloc(HTTP_MAX_REQUEST);
+    char *buf = s->req_buf;
     int64_t len = 0;
     for (;;) {
         int64_t need = http_request_end(buf, len);
-        if (need >= 0 && len >= need) break;         /* full request buffered */
-        if (need > HTTP_MAX_REQUEST) { free(buf); net_throw("request-too-large", "read", 413, 0); }
-        if (len >= HTTP_MAX_REQUEST) { free(buf); net_throw("request-too-large", "read", 413, 0); }
+        if (need >= 0 && len >= need) return len; /* full request buffered */
+        if (need > HTTP_MAX_REQUEST || len >= HTTP_MAX_REQUEST) net_throw("request-too-large", "read", 413, 0);
         ssize_t r = recv(c, buf + len, (size_t)(HTTP_MAX_REQUEST - len), 0);
-        if (r == 0) { free(buf); net_throw("incomplete", "read", 400, 0); } /* peer closed early */
-        if (r < 0) { free(buf); net_throw("read-timeout", "read", 408, errno); }
+        if (r == 0) net_throw("incomplete", "read", 400, 0); /* peer closed early */
+        if (r < 0) net_throw("read-timeout", "read", 408, errno);
         len += r;
     }
-    Value s_bytes = cljn_str_from(buf, (long)len); /* copies; buf freed next */
-    free(buf);
+}
+
+/* (http-server-accept server) -> request map, or nil when the server must stop.
+ * Accepts one connection (with timeouts), reads a bounded complete request into
+ * the reused buffer, and parses it strictly. Per request: accept, recv(s), and
+ * no allocation of the buffer (#477). */
+Value cljn_http_server_accept(Value sv) {
+    if (obj_type(sv) != T_HTTP_SERVER) die("http-server-accept: esperava servidor");
+    HttpServer *s = (HttpServer *)sv;
+    if (g_http_stop) return NIL; /* stop requested (signal or http-server-stop) */
+    int c = http_accept_connection(s);
+    if (c < 0) return NIL;
+    s->conn_fd = c;
+    int64_t len = http_read_request(s, c);
+    Value s_bytes = cljn_str_from(s->req_buf, (long)len); /* copies the request */
     return cljn_parse_http_request(s_bytes); /* throws categorized on malformed */
 }
 
-/* (http-server-respond server response) -> nil. Serializes, writes all bytes, and
- * closes the current connection. */
+/* Send all `len` bytes of `p` on `fd`; stops early when the peer is gone. */
+static void http_send_all(int fd, const char *p, size_t len) {
+    size_t off = 0;
+    while (off < len) {
+        ssize_t w = send(fd, p + off, len - off, MSG_NOSIGNAL);
+        if (w <= 0) {
+            return; /* peer gone; the caller still closes */
+        }
+        off += (size_t)w;
+    }
+}
+
+/* (http-server-respond server response) -> nil. Serializes into one buffer of
+ * the exact size, sends it without an intermediate GC string (#476), frees it
+ * and closes the current connection. Throws the categorized serialize error for
+ * an invalid response before any byte is sent. GC: allocates no heap object;
+ * `response` must be rooted. */
 Value cljn_http_server_respond(Value sv, Value response) {
     if (obj_type(sv) != T_HTTP_SERVER) die("http-server-respond: esperava servidor");
     HttpServer *s = (HttpServer *)sv;
-    Value bytes = cljn_serialize_http_response(response); /* throws on invalid */
-    Str *b = (Str *)bytes;
-    size_t off = 0;
-    while (off < b->len) {
-        ssize_t w = send(s->conn_fd, b->data + off, b->len - off, MSG_NOSIGNAL);
-        if (w <= 0) break; /* peer gone; still close below */
-        off += (size_t)w;
-    }
+    HttpResp r;
+    http_resp_read(response, &r); /* throws on invalid */
+    SB b;
+    sb_init(&b);
+    http_resp_write(&r, &b);
+    http_send_all(s->conn_fd, b.p, b.len);
+    free(b.p);
     if (s->conn_fd >= 0) { close(s->conn_fd); s->conn_fd = -1; }
     return NIL;
 }
@@ -217,5 +281,7 @@ Value cljn_http_server_close(Value sv) {
     HttpServer *s = (HttpServer *)sv;
     if (s->conn_fd >= 0) { close(s->conn_fd); s->conn_fd = -1; }
     if (s->listen_fd >= 0) { close(s->listen_fd); s->listen_fd = -1; }
+    free(s->req_buf);
+    s->req_buf = NULL;
     return NIL;
 }

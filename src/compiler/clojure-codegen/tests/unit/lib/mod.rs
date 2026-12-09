@@ -368,3 +368,58 @@ fn codegen_diagnostics_use_stable_code() {
     assert_eq!(one.items[0].message, "failure");
     assert_eq!(single_d("other").code, "E0120");
 }
+
+/// Runtime calls emitted for a program whose only function has one parameter
+/// and `body`.
+fn runtime_calls_for_unary_body(body: Ast) -> u64 {
+    let program = Program {
+        functions: vec![clojure_analyzer::Function {
+            name: "test/unary".to_string(),
+            methods: vec![FnMethod {
+                params: vec!["x".into()],
+                rest: None,
+                body,
+                optimization: Default::default(),
+            }],
+            local_count: 1,
+            is_lambda: false,
+            dispatch: Dispatch::None,
+        }],
+        main_body: vec![Ast::Int(0)],
+        main_local_count: 0,
+        global_count: 0,
+    };
+    let (_, stats) = compile_object_with_options_and_stats(&program, CodegenOptions::default())
+        .expect("should compile");
+    stats.runtime_abi_calls
+}
+
+fn char_of(arg: Ast) -> Ast {
+    Ast::Call {
+        callee: Callee::Prim(Prim::CharOf),
+        args: vec![arg],
+    }
+}
+
+#[test]
+fn char_literal_is_an_immediate_without_a_runtime_call() {
+    // #481: `\a` lowers to `(char 97)`; a literal code point needs no `cljn_char`.
+    let baseline = runtime_calls_for_unary_body(Ast::Int(97));
+    assert_eq!(
+        runtime_calls_for_unary_body(char_of(Ast::Int(97))),
+        baseline
+    );
+    assert_eq!(
+        runtime_calls_for_unary_body(char_of(Ast::Int(0x10FFFF))),
+        baseline
+    );
+    // A dynamic or out-of-range argument still goes through the runtime.
+    assert_eq!(
+        runtime_calls_for_unary_body(char_of(Ast::Local(0))),
+        baseline + 1
+    );
+    assert_eq!(
+        runtime_calls_for_unary_body(char_of(Ast::Int(-1))),
+        baseline + 1
+    );
+}

@@ -253,6 +253,7 @@ static void gc_sweep(void) {
                 HttpServer *hs = (HttpServer *)o;
                 if (hs->conn_fd >= 0) close(hs->conn_fd);   /* descriptor vazado */
                 if (hs->listen_fd >= 0) close(hs->listen_fd);
+                free(hs->req_buf);                          /* request buffer (#477) */
             }
             if (o->szc == 0) {
                 free(o); /* Directly allocated large object. */
