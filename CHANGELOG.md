@@ -10,6 +10,8 @@ tags.
 
 ### Changed
 
+- An integer literal with a leading zero is octal, as in Clojure 1.12.5: `052` now reads
+  as 42 instead of 52, and `08` or `09` is E0022 instead of 8 or 9 (#17).
 - Map and set literals with duplicate entries are rejected while reading, with the
   new diagnostic E0031 at the second occurrence and a note locating the first, as in
   Clojure 1.12.5. Equality follows Clojure. Metadata is ignored. `[1 2]` equals `(1 2)`,
@@ -285,6 +287,12 @@ tags.
 
 ### Added
 
+- Hexadecimal (`0x2a`), octal (`052`) and explicit radix (`2r101010` through `36rZ`)
+  integer literals, with either sign and prefix case, as in Clojure 1.12.5. In an
+  explicit radix `N` is a digit (`36rZN` is 1283); after hexadecimal or octal digits it
+  is the BigInt suffix (E0021). A radix outside 2–36 or a digit outside the radix is
+  E0022, and a value outside `i64` is E0021 instead of an approximation.
+  `a.literals.radix_integer_{normal,boundary,error,leading_zero_error}` are active (#17).
 - The reader rejects reader-eval `#=form` in every mode with the dedicated diagnostic
   E0032, spanning only the `#=` prefix: the following form is never read, resolved or
   evaluated, also inside collections, syntax-quote and `#_`. Clojure/JVM evaluates it

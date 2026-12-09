@@ -22,7 +22,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 
 | Recurso | MVP | Depois | Fora (inicial) | Observações |
 | --- | :-: | :-: | :-: | --- |
-| Inteiros (`i64`) | ✅ | | | Overflow: política explícita (ver Números abaixo) |
+| Inteiros (`i64`) | ✅ | | | Overflow: política explícita (ver Números abaixo). Hexadecimal `0x2a`, octal `052` and explicit radix `2r101010` through `36rZ` follow Clojure 1.12.5 (#17): a leading zero before 8 or 9, a radix outside 2–36 or a digit outside the radix is E0022, and a radix value outside `i64` is E0021 instead of an approximation |
 | Floats (`f64`) | ✅ | | | `Double` semantics |
 | Valores simbólicos `##Inf` `##-Inf` `##NaN` | ✅ | | | Read as `f64` floats and printed back the same way; other names or forms after `##` are E0030 (#18) |
 | Ratios (`22/7`) | | ✅ | | Exige aritmética racional + BigInt |

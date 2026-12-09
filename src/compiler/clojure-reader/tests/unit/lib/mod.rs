@@ -159,6 +159,37 @@ fn errors_have_spans() {
 }
 
 #[test]
+fn radix_integers_read_as_i64_values() {
+    assert_eq!(
+        dump("0x2a 0XFF 052 2r101010 36rZ 36rZN -0x8000000000000000 [00 +8r777]"),
+        "42\n255\n42\n42\n35\n1283\n-9223372036854775808\n[0 511]"
+    );
+    let Form::Vector(items) = read1("[1 0x2a]").node else {
+        panic!("expected a vector");
+    };
+    assert_eq!(items[1].span, Span::new(0, 3, 7));
+}
+
+#[test]
+fn invalid_radix_integers_report_over_the_whole_token() {
+    // (source, code, start, end): a leading zero before 8 or 9, a radix
+    // outside 2..=36, a digit outside the radix, a value beyond i64 and a
+    // BigInt suffix are errors over the whole token.
+    let cases = [
+        ("[1 08]", "E0022", 3, 5),
+        ("37r1", "E0022", 0, 4),
+        ("2r123", "E0022", 0, 5),
+        ("0x8000000000000000", "E0021", 0, 18),
+        ("0x2aN", "E0021", 0, 5),
+    ];
+    for (source, code, start, end) in cases {
+        let error = read_all(0, source).unwrap_err().items.remove(0);
+        assert_eq!(error.code, code, "{source}");
+        assert_eq!(error.span, Some(Span::new(0, start, end)), "{source}");
+    }
+}
+
+#[test]
 fn unsupported_are_diagnosed() {
     assert_eq!(read_all(0, "1/2").unwrap_err().items[0].code, "E0020");
     assert_eq!(read_all(0, "42N").unwrap_err().items[0].code, "E0021");

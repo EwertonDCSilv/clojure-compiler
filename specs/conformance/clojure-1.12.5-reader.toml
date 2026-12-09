@@ -96,7 +96,7 @@ dependencies = []
 decision = "Prefix and digit validation must match intPat."
 normal = ["a.literals.radix_integer_normal"]
 boundary = ["a.literals.radix_integer_boundary"]
-error = ["a.literals.radix_integer_error"]
+error = ["a.literals.radix_integer_error", "a.literals.radix_integer_leading_zero_error"]
 
 [[capability]]
 id = "literal.symbolic-value"

@@ -24,6 +24,7 @@ use duplicates::DistinctEntries;
 mod char_literal;
 mod context;
 mod duplicates;
+mod integer_literal;
 mod reader_eval;
 mod regex;
 mod source_context;
@@ -687,6 +688,9 @@ impl<'a> Reader<'a> {
                     span,
                 )
                 .with_help("ver specs/LANGUAGE_SCOPE.md — Ratio é [FUTURO]"));
+        }
+        if let Some(value) = self.radix_integer(tok, span) {
+            return value.map(Form::Int);
         }
         if tok.ends_with('N') || tok.ends_with('M') {
             return Err(self
