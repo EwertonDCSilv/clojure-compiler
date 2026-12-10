@@ -196,6 +196,10 @@ tags.
   structural documentation checks and potentially reporting success when ripgrep
   is missing or fails. Add isolated failure/normal-path regression tests to the
   regular test gate (#623).
+- Isolate publication-test Git subprocesses from hook-local repository variables,
+  preventing temporary fixtures from committing or updating refs in the caller's
+  worktree. Cover fixture creation and publisher ancestry checks with a disposable
+  foreign-repository regression (#623).
 
 - The agent story-point guard asks GitHub for the one issue and its project
   items instead of listing up to 10,000 Roadmap items. The listing cost more
