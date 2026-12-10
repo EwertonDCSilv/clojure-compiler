@@ -1,0 +1,13 @@
+name: Prepare compiler checks
+description: Install system tools and populate the locked Cargo cache before offline checks.
+runs:
+  using: composite
+  steps:
+    - name: Install system prerequisites
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends build-essential curl python3 ripgrep time unzip
+    - name: Fetch locked Cargo dependencies
+      shell: bash
+      run: cargo fetch --locked

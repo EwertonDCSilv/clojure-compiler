@@ -67,6 +67,11 @@ loads the artifact, checks source/revision labels, logs in with `GITHUB_TOKEN` i
 a temporary Docker configuration, and publishes that same image without rebuilding.
 GitHub documents [GHCR authentication and repository association](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry).
 
+The build job and existing CI jobs share
+[runner preparation](../.github/actions/prepare-runner/action.yml): system tools
+and locked Cargo dependencies are installed before offline documentation checks.
+A fresh runner does not inherit a developer's tools or populated Cargo cache.
+
 The first tags are `sha-<full-commit>` and `edge`. The publisher rejects a SHA tag
 that points to a different image, verifies the pulled image ID, reruns container
 smoke tests and only then advances `edge`. A same-SHA rebuild with changed packages

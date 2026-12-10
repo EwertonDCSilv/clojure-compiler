@@ -12,6 +12,7 @@ on:
       - scripts/*container.sh
       - tests/scripts/container_publish.py
       - .github/workflows/container.yml
+      - .github/actions/prepare-runner/**
   push:
     branches: [master]
     paths:
@@ -24,6 +25,7 @@ on:
       - scripts/*container.sh
       - tests/scripts/container_publish.py
       - .github/workflows/container.yml
+      - .github/actions/prepare-runner/**
   workflow_dispatch:
 
 permissions:
@@ -38,15 +40,17 @@ jobs:
     name: Build and test compiler image
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      RUSTUP_TOOLCHAIN: 1.97.1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - name: Install the pinned Rust toolchain
         run: rustup toolchain install 1.97.1 --profile minimal --component rustfmt,clippy
+      - uses: ./.github/actions/prepare-runner
       - name: Repository quality and runtime sanitizer gates
         env:
-          RUSTUP_TOOLCHAIN: 1.97.1
           TMPDIR: ${{ runner.temp }}/compiler-tests
         run: |
           mkdir -p "$TMPDIR"
