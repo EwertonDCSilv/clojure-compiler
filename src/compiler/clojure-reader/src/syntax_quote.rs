@@ -304,3 +304,7 @@ fn explicit_metadata(form: &SForm) -> Result<(&SForm, MetadataPairs), Diagnostic
     })?;
     Ok((base, merge_metadata(pairs, entries)))
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/syntax_quote/mod.rs"]
+mod tests;
