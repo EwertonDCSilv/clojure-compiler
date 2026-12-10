@@ -257,6 +257,41 @@ fn invalid_string_escapes_report_the_escape_span() {
 }
 
 #[test]
+fn character_literals_consume_the_whole_token() {
+    // As in CharacterReader, the token after `\\` runs to whitespace or a
+    // terminating macro, so `'`, `#`, and `%` stay inside it.
+    for source in [
+        "\\00", "\\12", "\\0009", "\\(x", "\\a#", "\\a%", "\\a'", "\\nul",
+    ] {
+        let error = read_all(0, source).unwrap_err().items.remove(0);
+        assert_eq!(error.code, "E0016", "{source:?}");
+        assert_eq!(
+            error.span,
+            Some(Span::new(0, 0, source.len() as u32)),
+            "{source:?}"
+        );
+    }
+    assert_eq!(dump("\\a;c"), "\\a");
+    assert_eq!(dump("\\a@b"), "\\a\n(clojure.core/deref b)");
+    assert_eq!(dump("[\\( \\, \\ ]"), "[\\( \\, \\space]");
+}
+
+#[test]
+fn supplementary_and_surrogate_characters_are_not_clojure_chars() {
+    let bmp_limit = read1("\\\u{ffff}");
+    assert_eq!(bmp_limit.node, Form::Char('\u{ffff}'));
+    for source in ["\\\u{1f600}", "\\u12345", "\\u004"] {
+        let error = read_all(0, source).unwrap_err().items.remove(0);
+        assert_eq!(error.code, "E0016", "{source:?}");
+        assert_eq!(
+            error.span,
+            Some(Span::new(0, 0, source.len() as u32)),
+            "{source:?}"
+        );
+    }
+}
+
+#[test]
 fn discard_at_end_of_file_reports_e0033_at_the_discard() {
     for (source, start) in [("#_", 0), ("1 #_", 2), ("#_ #_ 1", 0), ("[1] #_ ; c\n", 4)] {
         let error = read_all(3, source).unwrap_err().items.remove(0);

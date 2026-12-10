@@ -48,3 +48,31 @@ fn rejects_non_ascii_digits() {
         Err("dígito octal inválido `١`".to_string())
     );
 }
+
+#[test]
+fn whole_tokens_decode_names_units_and_single_characters() {
+    assert_eq!(decode_char_token("a"), Ok('a'));
+    assert_eq!(decode_char_token("u"), Ok('u'));
+    assert_eq!(decode_char_token("newline"), Ok('\n'));
+    assert_eq!(decode_char_token("u00e9"), Ok('é'));
+    assert_eq!(decode_char_token("o101"), Ok('A'));
+    assert_eq!(decode_char_token("\u{ffff}"), Ok('\u{ffff}'));
+}
+
+#[test]
+fn other_tokens_explain_why_they_name_no_char() {
+    let error = |token| decode_char_token(token).unwrap_err();
+    assert_eq!(error("00"), "nome de caractere desconhecido `\\00`");
+    assert_eq!(error("a#"), "nome de caractere desconhecido `\\a#`");
+    assert!(error("\u{1f600}").contains("fora do BMP"));
+    assert_eq!(
+        error("u004"),
+        "char unicode inválido `\\u004`: 3 dígitos; esperados 4"
+    );
+    assert_eq!(
+        error("uZZZZ"),
+        "char unicode inválido `\\uZZZZ`: dígito hexadecimal inválido `Z`"
+    );
+    assert!(error("uD83D").ends_with("surrogate UTF-16 não é um caractere"));
+    assert!(error("o400").starts_with("caractere octal inválido"));
+}

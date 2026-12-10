@@ -10,6 +10,12 @@ tags.
 
 ### Changed
 
+- A character literal reads its whole token, as in Clojure 1.12.5: the token
+  after `\` runs to whitespace or a terminating macro, so `\00`, `\12`, `\(x`,
+  `\a#` and `\a'` are E0016 over the token instead of a character followed by
+  another form. A character outside the Basic Multilingual Plane, such as an emoji,
+  is E0016 like on the JVM, because a Clojure char is one UTF-16 unit.
+  `a.literals.character_{tokens,token_error,supplementary_error}` are active (#72).
 - String literals accept the complete Clojure 1.12.5 escape grammar: `\b`,
   `\f`, and octal escapes of one to three digits up to `\377`, which stop at
   whitespace, a comma or a macro character like the JVM. A `\uXXXX` surrogate pair

@@ -119,13 +119,15 @@ source = "clojure.lang.LispReader CharacterReader"
 behavior = "Consumes one complete character token and applies named, Unicode, and octal rules."
 issue = 72
 dependencies = [19]
-decision = "The observable domain follows java.lang.Character for Clojure 1.12.5."
+decision = "The observable domain follows java.lang.Character for Clojure 1.12.5: one BMP unit, so supplementary characters are E0016 as on the JVM."
 normal = ["a.literals.characters", "a.literals.octal_character_normal"]
-boundary = ["a.literals.characters", "a.literals.octal_character_boundary"]
+boundary = ["a.literals.characters", "a.literals.octal_character_boundary", "a.literals.character_tokens"]
 error = [
   "a.diagnostics.empty_character",
   "a.diagnostics.unknown_character",
   "a.literals.octal_character_error",
+  "a.literals.character_token_error",
+  "a.literals.character_supplementary_error",
 ]
 
 [[capability]]

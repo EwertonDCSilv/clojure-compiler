@@ -460,65 +460,6 @@ impl<'a> Reader<'a> {
         Ok(Spanned::new(Form::Map(pairs), span))
     }
 
-    fn read_char(&mut self, start: u32) -> Result<SForm, Diagnostic> {
-        self.bump(); // '\'
-                     // A character after the slash is mandatory.
-        let first = match self.bump() {
-            Some(c) => c,
-            None => return Err(self.err("E0015", "`\\` sem caractere", self.span_from(start))),
-        };
-        // Alphabetic input may start a named character such as newline or uXXXX.
-        if first.is_alphabetic() {
-            let mut word = String::new();
-            word.push(first);
-            while let Some(c) = self.peek() {
-                if c.is_alphanumeric() {
-                    word.push(c);
-                    self.bump();
-                } else {
-                    break;
-                }
-            }
-            if word.chars().count() == 1 {
-                return Ok(Spanned::new(Form::Char(first), self.span_from(start)));
-            }
-            let ch = match word.as_str() {
-                "newline" => '\n',
-                "tab" => '\t',
-                "space" => ' ',
-                "return" => '\r',
-                "backspace" => '\u{8}',
-                "formfeed" => '\u{c}',
-                w if w.starts_with('u') && w.len() == 5 => {
-                    match u32::from_str_radix(&w[1..], 16)
-                        .ok()
-                        .and_then(char::from_u32)
-                    {
-                        Some(c) => c,
-                        None => {
-                            return Err(self.err(
-                                "E0016",
-                                format!("char unicode inválido `\\{w}`"),
-                                self.span_from(start),
-                            ))
-                        }
-                    }
-                }
-                w if w.starts_with('o') => self.octal_char(w, start)?,
-                w => {
-                    return Err(self.err(
-                        "E0016",
-                        format!("nome de caractere desconhecido `\\{w}`"),
-                        self.span_from(start),
-                    ))
-                }
-            };
-            Ok(Spanned::new(Form::Char(ch), self.span_from(start)))
-        } else {
-            Ok(Spanned::new(Form::Char(first), self.span_from(start)))
-        }
-    }
-
     fn read_keyword(&mut self, start: u32) -> Result<SForm, Diagnostic> {
         self.bump(); // ':'
         let auto = self.peek() == Some(':');
