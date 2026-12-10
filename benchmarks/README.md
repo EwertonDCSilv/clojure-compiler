@@ -416,19 +416,19 @@ make benchmarks-compare-exercism EXERCISM_COMPARE_ARGS="--scale 5"
 
 ## Consulte os resultados
 
-Snapshot medido em 2026-12-08 no compilador `e8f104c`, com medianas por caso de dez
+Snapshot medido em 2026-12-10 no compilador `39c981e`, com medianas por caso de dez
 rodadas completas:
 
 | Suíte | Parede nativo/JVM | CPU nativo/JVM | RSS mediano nativo/JVM |
 | --- | ---: | ---: | ---: |
-| Cracking | 3,92 / 22,95 s | 3,84 / 48,60 s | 4,9 / 117,9 MiB |
-| Cormen/CLRS | 11,42 / 16,64 s | 11,34 / 31,25 s | 5,7 / 271,0 MiB |
-| Exercism | 14,94 / 8,38 s | 14,90 / 12,19 s | 5,3 / 427,2 MiB |
+| Cracking | 3,80 / 22,67 s | 3,74 / 48,32 s | 1,9 / 121,4 MiB |
+| Cormen/CLRS | 11,25 / 16,35 s | 11,18 / 30,97 s | 5,7 / 270,5 MiB |
+| Exercism | 14,57 / 8,25 s | 14,55 / 12,09 s | 5,2 / 428,8 MiB |
 
 All 98 cases have matching Native/JVM checksums across ten complete rounds
-(980 comparisons). The official `make benchmark-page-refresh` publication rebuilt
+(980 comparisons). The official `make pre-release-check` publication rebuilt
 the three CSVs, Pages dataset and all 18 SVGs. Raw rounds remain under
-`target/benchmark-page-refresh.9NTp9E/`; source/compiler/input hashes and
+`target/pre-release-check/20261210T181639Z/`; source/compiler/input hashes and
 all 30 raw CSV hashes are recorded in
 [measurement provenance](results/native-jvm-metadata.json). These Native/JVM medians
 do not establish a cross-commit causal optimization gain.
