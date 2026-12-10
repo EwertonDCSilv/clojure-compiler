@@ -122,6 +122,11 @@ UndefinedBehaviorSanitizer. CI repeats the authoritative gates.
 
 ## Run checks manually
 
+The documentation gate requires ripgrep (`rg`). Missing or failed Rust/C source
+discovery stops `make docs-check` before Cargo runs, so a tool failure cannot
+silently skip structural documentation checks. `make test-ci-docs-prerequisites`
+exercises this orchestration contract without building the workspace.
+
 The offline Pedestal corpus integrity/auditor tests run as part of `make test` and
 require Python 3.9+ with its standard library only. Regenerating the resolved
 reference inventory is a separate manual JVM operation; see

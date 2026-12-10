@@ -192,6 +192,11 @@ tags.
 
 ### Fixed
 
+- Propagate Rust/C source-discovery failures from `docs-check` instead of skipping
+  structural documentation checks and potentially reporting success when ripgrep
+  is missing or fails. Add isolated failure/normal-path regression tests to the
+  regular test gate (#623).
+
 - The agent story-point guard asks GitHub for the one issue and its project
   items instead of listing up to 10,000 Roadmap items. The listing cost more
   GraphQL points than the hourly budget had left, so the guard failed and

@@ -75,6 +75,8 @@ for guard_file in \
 done
 
 echo "Checking Rust module documentation..."
+# Capture discovery status; process substitution otherwise hides tool failures.
+rust_sources="$(rg --files src/compiler -g '*.rs' | sort)"
 module_failures=0
 while IFS= read -r source; do
   if ! awk '
@@ -87,12 +89,18 @@ while IFS= read -r source; do
     echo "missing //! module documentation: $source" >&2
     module_failures=1
   fi
-done < <(rg --files src/compiler -g '*.rs' | sort)
+done <<< "$rust_sources"
 if ((module_failures != 0)); then
   exit 1
 fi
 
 echo "Checking C subsystem and ABI contracts..."
+c_sources="$(
+  {
+    printf '%s\n' src/compiler/clojure-codegen/runtime.c
+    rg --files src/compiler/clojure-codegen/runtime -g '*.c'
+  } | sort
+)"
 c_header_failures=0
 while IFS= read -r source; do
   if ! awk '
@@ -104,12 +112,7 @@ while IFS= read -r source; do
     echo "missing C subsystem header: $source" >&2
     c_header_failures=1
   fi
-done < <(
-  {
-    printf '%s\n' src/compiler/clojure-codegen/runtime.c
-    rg --files src/compiler/clojure-codegen/runtime -g '*.c'
-  } | sort
-)
+done <<< "$c_sources"
 if ((c_header_failures != 0)); then
   exit 1
 fi
