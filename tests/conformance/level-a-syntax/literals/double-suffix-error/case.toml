@@ -1,0 +1,11 @@
+id = "a.literals.double_suffix_error"
+level = "A"
+area = "syntax/literals"
+status = "active"
+class = "spec"
+target = "build-error"
+oracle = "not-applicable"
+timeout_ms = 10000
+gc_stress = false
+reason = "The N suffix only follows an integer, so a float with N is an invalid number."
+tracking = "specs/conformance/clojure-1.12.5-reader.toml"

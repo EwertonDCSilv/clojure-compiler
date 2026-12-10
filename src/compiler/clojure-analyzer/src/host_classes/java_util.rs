@@ -42,3 +42,7 @@ pub(super) static CLASSES: [HostClass; 5] = [
         "java.lang.RuntimeException",
     ),
 ];
+
+#[cfg(test)]
+#[path = "../../tests/unit/host_classes/java_util/mod.rs"]
+mod tests;

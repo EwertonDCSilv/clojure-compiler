@@ -18,5 +18,8 @@ clojure-interp.workspace = true
 clojure-analyzer.workspace = true
 clojure-codegen.workspace = true
 
+[dev-dependencies]
+tempfile = { version = "3", default-features = false }
+
 [lints.rust]
 unsafe_code = "forbid"

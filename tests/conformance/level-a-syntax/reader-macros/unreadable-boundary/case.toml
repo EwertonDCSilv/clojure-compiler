@@ -1,11 +1,11 @@
 id = "a.reader_macros.unreadable_boundary"
 level = "A"
 area = "syntax/reader-macros"
-status = "pending"
-class = "unsupported"
-target = "reader"
+status = "active"
+class = "spec"
+target = "build-error"
 oracle = "not-applicable"
 timeout_ms = 10000
 gc_stress = false
-reason = "Pending: reader support for capability reader-macro.unreadable (boundary scenario) is not yet implemented; fixture provides executable traceability."
-tracking = "specs/conformance/clojure-1.12.5-reader.toml"
+reason = "A bare `#<` at end of source is rejected with the dedicated unreadable-form diagnostic E0029."
+tracking = "specs/LANGUAGE_SCOPE.md#reader"

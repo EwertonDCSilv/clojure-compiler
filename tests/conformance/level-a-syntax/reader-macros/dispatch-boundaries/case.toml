@@ -1,0 +1,11 @@
+id = "a.reader_macros.dispatch_boundaries"
+level = "A"
+area = "syntax/reader-macros"
+status = "active"
+class = "spec"
+target = "reader"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "Each dispatch macro consumes exactly its own token: `#` inside a symbol is a constituent, and adjacent dispatch forms read separately."
+tracking = "specs/conformance/clojure-1.12.5-reader.toml"

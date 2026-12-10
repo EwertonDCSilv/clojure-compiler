@@ -10,6 +10,113 @@ tags.
 
 ### Changed
 
+- Anonymous function literals follow Clojure 1.12.5 `ArgReader` and `FnReader`.
+  Inside `#()`, a `%`-token that is not `%`, `%&` or `%N` (`%0`, `%01`, `%1.5`, `%foo`,
+  `%&x`) is the new diagnostic E0038 instead of an ordinary symbol, and `N` is limited
+  to 20, the parameter limit the JVM compiler enforces. A nested `#(` is the new
+  diagnostic E0037, also inside `#_`. A syntax-quoted placeholder now counts toward the
+  arity and becomes an auto-gensym, as on the JVM.
+  `a.reader_macros.anonymous_function_{validation,error,nested_error,placeholder_error}`
+  are active (#28).
+- Symbol and keyword tokens follow Clojure 1.12.5 `symbolPat` and `arraySymbolPat`.
+  Tokens that Clojure reports as `Invalid token`, such as `a/`, `/a`, `a:`, `a::b`,
+  `:a/` and `:a/1`, are the new diagnostic E0036 over the whole token instead of
+  being read as symbols. The array-class symbols `Class/1` to `Class/9` split at their
+  last slash. `a.literals.{token_grammar,symbol_error,keyword_token_error}` are
+  active (#26).
+- Reader metadata is normalized like Clojure 1.12.5 `MetaReader`: `^:k`, `^Sym`,
+  `^"str"` and `^[...]` read as `{:k true}`, `{:tag ...}` and `{:param-tags ...}`, and
+  chained metadata merges into one map with the outer keys winning, so
+  `^:a ^String x` is `^{:tag String, :a true} x`. Printed forms follow `print-meta`
+  (`^String x`, `^{:private true} x`, nothing for `^{}`). A descriptor that is not a
+  symbol, keyword, string, map or vector, or metadata on a value that cannot carry it
+  (`^:m 1`), is now E0027 everywhere instead of only inside syntax-quote.
+  `a.metadata.keyword` no longer needs an expected difference, and
+  `a.metadata.{metadata_boundary,metadata_error,metadata_descriptor_error,
+  metadata_target_error}` are active (#24).
+- Unclosed and mismatched set and anonymous-function diagnostics (E0004, E0005)
+  name the complete `#{` or `#(` opener instead of only `{` or `(`. Eight new
+  `a.collections.*` fixtures cover empty collections with trivia, reading that
+  stops at the closing delimiter, and unclosed, mismatched and odd collections;
+  `a.diagnostics.delimiter_boundary` is active (#78).
+- An unknown `#` dispatch reads a reader tag and its value as Clojure 1.12.5
+  `CtorReader` does, instead of failing on its second character. A symbolic tag is
+  now E0034 over the complete `#tag` (`#inst` and `#uuid` included), a tag with a
+  dot in its name is the record constructor E0035, a non-symbol tag is E0014, and a
+  missing value is E0033 over `#tag`; errors inside the value come first. `#:` keeps
+  E0014 for namespaced maps. `a.reader_macros.{dispatch_boundaries,
+  unknown_dispatch_normal,unknown_dispatch_boundary}` are active (#84).
+- A character literal reads its whole token, as in Clojure 1.12.5: the token
+  after `\` runs to whitespace or a terminating macro, so `\00`, `\12`, `\(x`,
+  `\a#` and `\a'` are E0016 over the token instead of a character followed by
+  another form. A character outside the Basic Multilingual Plane, such as an emoji,
+  is E0016 like on the JVM, because a Clojure char is one UTF-16 unit.
+  `a.literals.character_{tokens,token_error,supplementary_error}` are active (#72).
+- String literals accept the complete Clojure 1.12.5 escape grammar: `\b`,
+  `\f`, and octal escapes of one to three digits up to `\377`, which stop at
+  whitespace, a comma or a macro character like the JVM. A `\uXXXX` surrogate pair
+  becomes its supplementary code point; an isolated surrogate is E0008 because
+  native strings are UTF-8 (#73). Escape diagnostics now span the escape from its
+  backslash, and printed forms escape backspace and formfeed as `\b` and `\f`.
+  `\07` used to read as NUL followed by `7`, and `\101` was E0009.
+  `a.literals.string_{escapes_complete,octal_range_error,lone_surrogate_error}` are
+  active (#25).
+- Printed reader forms (`clojure-native read`) render doubles with the
+  `Double.toString` text of Clojure 1.12.5: the shortest round-trip digits, with
+  scientific notation outside `[1e-3, 1e7)` (`6.02E23`, `4.9E-324`, `1.0E7`)
+  instead of every digit of the plain expansion. Float tokens are matched against
+  `floatPat` before conversion, and an `N` suffix after a float (`1.5N`, `1E1N`)
+  or an `M` after a non-number is E0022 instead of the unsupported-type E0021.
+  `a.literals.{double_grammar,double_boundary,double_suffix_error}` are active (#71).
+- Every prefix that requires a following form reports E0033 over the prefix when
+  the source ends first: metadata `^` and `#^` (the span includes metadata already
+  read), syntax-quote, `~`, `~@`, `##` and a bare `#`, joining quote, deref,
+  var-quote and discard. These used to be the generic E0002 at the end of the file,
+  or E0014 for `#`. `a.diagnostics.incomplete_prefix_*` are active (#86).
+- A discard `#_` with no form before the end of the source is E0033 over the
+  `#_`, instead of the generic E0002 at the end of the file, matching quote, deref
+  and var-quote. `a.reader_macros.discard_error` is active (#76).
+- Source whitespace follows `Character.isWhitespace`, as in Clojure 1.12.5: the
+  information separators U+001C..U+001F now separate forms, and NEL (U+0085) and
+  the non-breaking spaces U+00A0, U+2007 and U+202F are symbol constituents
+  instead of separators. A `;` or `#!` comment also ends at a lone CR, so a
+  CR-terminated comment no longer swallows the rest of the source. The byte order
+  mark stays a symbol constituent. `a.trivia.whitespace_comments` and
+  `a.trivia.unicode_whitespace` are active and match the JVM oracle (#75).
+- Deref `@x` reads as `(clojure.core/deref x)`, as in Clojure 1.12.5, instead of the
+  unqualified `(deref x)`, so a local or referred `deref` can no longer capture it, and
+  `a.reader_macros.deref` now matches the JVM oracle. A quote, deref or var-quote with
+  no form before the end of the source is the new E0033 over the prefix instead of the
+  generic E0002; `a.reader_macros.{quote,deref,var_quote}` scenarios are all active (#77).
+- An integer literal with a leading zero is octal, as in Clojure 1.12.5: `052` now reads
+  as 42 instead of 52, and `08` or `09` is E0022 instead of 8 or 9 (#17).
+- Map and set literals with duplicate entries are rejected while reading, with the
+  new diagnostic E0031 at the second occurrence and a note locating the first, as in
+  Clojure 1.12.5. Equality follows Clojure. Metadata is ignored. `[1 2]` equals `(1 2)`,
+  `0.0` equals `-0.0` and `##NaN` equals `##NaN`; regex literals never match. Before, a
+  duplicate set literal was silently deduplicated, and a destructuring map that
+  repeated `:as` or `:or` was the analyzer error E0110. `b.collections.sets` now
+  builds its set with `hash-set` and is classified `expected-diff` for set print order
+  (ADR-0016). `a.collections.duplicate_rejection_*` are active (#27).
+- Every pull request now targets the `pre-release` branch, and work branches start
+  from an up-to-date `pre-release`; `master` receives work only through a promotion
+  pull request. CI also runs on pushes to `pre-release`, Dependabot opens its pull
+  requests against `pre-release`, and the changed-line coverage gate diffs against
+  `origin/pre-release` by default.
+
+- Republish the Native × JVM and Protobuf HTTP benchmarks with `pre-release`
+  compiler `39c981e`, measured on 2026-12-10 by `make pre-release-check` (verdict
+  APROVADO: no failure or regression against `e8f104c`, 980 matching comparisons).
+  Native wall-time totals: Cracking 3.92 → 3.80 s, Cormen 11.42 → 11.25 s,
+  Exercism 14.95 → 14.57 s; two Cracking protocol cases drop from about 5.9 to
+  1.9 MiB RSS, which moves that suite's median RSS from 4.9 to 1.9 MiB. HTTP
+  native throughput at 32 connections rose from 47,105 to 54,357 req/s with the
+  JVM steady (34,090 → 34,302), CPU per request fell from 20.7 to 17.9 µs and the
+  native P99 is 1.84 ms (JVM 2.40 ms). The Exercism inventory, rerun on the same
+  compiler, now builds 40/101 practice references, 10/13 concept exemplars and
+  177/493 checkout files, with no PASS → FAIL transition. README, snapshot, suite
+  reports, provenance, charts, page data and the project-page HTTP note are
+  updated.
 - Republish the Protobuf HTTP benchmark with compiler `96e3845` (#484, #577 and
   #480 on top of `3f6cc34`), measured on 2026-12-09 in five paired rounds at 32
   connections plus the 1/8/128 sweep. Native throughput rose from 41,243 to
@@ -192,6 +299,45 @@ tags.
 
 ### Fixed
 
+- The coverage ratchet passes again on `pre-release`: unit tests now cover
+  `line_col_of` for offsets inside a UTF-8 character and the metadata errors of
+  syntax-quote expansion for wrappers built after reading.
+- Diagnostics count a lone CR as a line break, like LF and CRLF, as Clojure's
+  `LineNumberingPushbackReader` does: in a CR-only source every error used to
+  point at line 1 with a growing column and print the whole file as its context
+  line. The duplicate-literal note (E0031) uses the same rule through the new
+  `clojure_span::line_col_of` (#620).
+- Placeholders of a form discarded inside `#()` count toward the function's
+  parameters, as in Clojure 1.12.5: `#(+ 1 #_ %)` takes one argument instead of
+  none, so calling it with one argument no longer fails with an arity error.
+  `a.reader_macros.discard_{complete,placeholders,malformed_error}` are active (#76).
+- Printed reader forms (`clojure-native read`) name `\backspace` and `\formfeed`
+  for U+0008 and U+000C. NUL used to print as `\backspace` and now prints as
+  itself, so the output reads back to the same character (#19).
+- Align the five general CI jobs with the image's Rust 1.97.1 toolchain and fetch
+  complete history for the coverage diff gate. Exercise the conformance executable
+  through offline process tests so its entry point participates in the existing
+  per-file coverage gate (#626).
+- Cover protocol-query lowering errors and the native stream/codec descriptor
+  contracts that the per-file coverage gate also reported as untested (#626).
+- Restore historical coverage ratchets with reader/interpreter command, value
+  formatting/equality and isolated oracle/filesystem regression tests. Native CLI
+  tests reuse the existing locked `tempfile` package as a test-only dependency (#626).
+- Accept correctly mirrored Rust unit tests from nested source modules while
+  retaining the layout guard's inline-module and missing-file checks (#626).
+- Preserve the conformance engine's historical coverage limits across its prior
+  module split: check the weighted aggregate of all seven extracted modules and
+  reject missing members instead of requiring executable lines in its facade (#626).
+
+- Propagate Rust/C source-discovery failures from `docs-check` instead of skipping
+  structural documentation checks and potentially reporting success when ripgrep
+  is missing or fails. Add isolated failure/normal-path regression tests to the
+  regular test gate (#623).
+- Isolate publication-test Git subprocesses from hook-local repository variables,
+  preventing temporary fixtures from committing or updating refs in the caller's
+  worktree. Cover fixture creation and publisher ancestry checks with a disposable
+  foreign-repository regression (#623).
+
 - The agent story-point guard asks GitHub for the one issue and its project
   items instead of listing up to 10,000 Roadmap items. The listing cost more
   GraphQL points than the hourly budget had left, so the guard failed and
@@ -293,6 +439,54 @@ tags.
 - Record Docker Hub distribution discovery (#610), including verified host build
   probes, native toolchain requirements, proposed container/release gates and six
   delivery slices. Keep the GHCR epic (#95) separate; no image is published yet.
+
+- Hexadecimal (`0x2a`), octal (`052`) and explicit radix (`2r101010` through `36rZ`)
+  integer literals, with either sign and prefix case, as in Clojure 1.12.5. In an
+  explicit radix `N` is a digit (`36rZN` is 1283); after hexadecimal or octal digits it
+  is the BigInt suffix (E0021). A radix outside 2–36 or a digit outside the radix is
+  E0022, and a value outside `i64` is E0021 instead of an approximation.
+  `a.literals.radix_integer_{normal,boundary,error,leading_zero_error}` are active (#17).
+- The reader rejects reader-eval `#=form` in every mode with the dedicated diagnostic
+  E0032, spanning only the `#=` prefix: the following form is never read, resolved or
+  evaluated, also inside collections, syntax-quote and `#_`. Clojure/JVM evaluates it
+  when `*read-eval*` is true; this security policy is a documented divergence.
+  `a.reader_macros.reader_eval_{boundary,error}` are active (#83).
+- The symbolic float values `##Inf`, `##-Inf` and `##NaN`. As in Clojure 1.12.5, `##`
+  reads one complete form, so whitespace or metadata may come before the name. Any other
+  name or form is the new diagnostic E0030. Printed reader forms
+  (`clojure-native read`) now write non-finite floats the same way instead of
+  `inf`/`NaN`. `a.literals.symbolic_value_{normal,boundary,error}` are active (#18).
+- The deprecated legacy metadata dispatch `#^meta form`, which Clojure 1.12.5 still
+  reads, produces the same form as `^meta form`, including shorthands, chaining and
+  errors. `a.metadata.legacy_metadata_{normal,boundary,error}` are active (#79).
+- Octal character literals `\oNNN`: one to three octal digits up to `\o377`, as in
+  Clojure 1.12.5. More than three digits, a non-octal digit, or a larger value is
+  E0016 over the whole token; a lone `\o` is still the character `o`.
+  `a.literals.octal_character_{normal,boundary,error}` are active (#19).
+- The reader rejects the unreadable printed-object form `#<` with the dedicated
+  diagnostic E0029, spanning only the `#<` prefix and never reading the object text,
+  also inside collections and `#_`; `a.reader_macros.unreadable_{boundary,error}` are
+  active (#82).
+- `scripts/asm-patterns.py` counts generated-code patterns in the compiled Clojure
+  functions of a native binary: `gc_sp`/`gc_stack` address materializations and
+  their spills, direct and indirect calls, `%rsp` traffic, frame sizes and tag
+  tests. It also ranks functions and prints one function's disassembly;
+  `make test-asm-patterns` runs its offline tests.
+- `make pre-release-check` (`scripts/pre-release-check.py`) runs every test stage,
+  ten Native × JVM rounds and the Protobuf HTTP benchmark. It then judges the
+  results against the production data published on `origin/master` and returns
+  `APROVADO`, `REGRESSAO`, `FALHA` or `INCONCLUSIVO`. When approved, it publishes
+  the CSVs, page data, provenance, charts and README totals tables. `--reference`
+  also accepts another Git ref or a directory with the published layout.
+
+- Add an amd64 compiler Docker image with pinned Rust/base images, an installed C
+  toolchain and offline non-root build/stdlib/GC/ownership smoke tests (#612).
+  Add a separate GHCR workflow that prepares fresh runners and publishes the
+  tested artifact from master or a pushed Git tag in master's history. It protects
+  existing SHA/version image references and verifies pull/run before promoting
+  the development `edge` tag for master builds. Git tags publish matching image
+  names without moving `edge`; deleted tags skip builds. Publication starts after
+  merge; automatic release aliases and supply-chain gates remain tracked by #95.
 
 - `extend-protocol`/`extend-type` on `java.util.Map` and `Object`, and `reify` of
   `clojure.lang.IReduceInit` (#462).

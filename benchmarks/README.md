@@ -111,6 +111,48 @@ same cases, scales, runtime version, checksums, and `OK` statuses. The raw CSV f
 remain under the reported `target/benchmark-page-refresh.*` directory so that an
 unexpected change can be audited before commit.
 
+Before promoting `pre-release` to `master`, use the pre-release check instead:
+
+```bash
+make pre-release-check
+# Indicative run: one round, no HTTP, nothing published
+make pre-release-check PRE_RELEASE_ARGS="--rounds 1 --skip-http --no-publish"
+```
+
+`scripts/pre-release-check.py` runs `make quality`, `make test-runtime-sanitize`,
+`make compatibility` and `make benchmarks`, stopping at the first failure. It then
+measures ten Native × JVM rounds and the Protobuf HTTP benchmark, one step at a time.
+The candidate medians are judged against the production data published on
+`origin/master`: the `extreme.csv` files, their provenance and the HTTP `rounds.csv`.
+`--reference` also accepts another Git ref or a directory with the same published
+layout.
+The verdict is one of:
+
+| Verdict | Exit | Meaning |
+| --- | ---: | --- |
+| `APROVADO` | 0 | no regression beyond the noise tolerances |
+| `REGRESSAO` | 1 | a case, suite total or HTTP metric is worse than production |
+| `FALHA` | 3 | a test, checksum, status or missing case failed |
+| `INCONCLUSIVO` | 4 | CPU, kernel, governor, toolchain or JVM differs from the production measurement |
+
+A change counts only when it exceeds `max(rel × production, abs)` for its metric.
+For example, a case's native wall or CPU time must change by more than 10% and
+0.02 s, and a suite total by more than 3%. The tolerances are listed in
+`NATIVE_METRICS` and `HTTP_METRICS`; `--tolerance-factor` scales them, and `0` makes
+the comparison strict. JVM drift above 10% is reported as environment noise, not as
+a compiler regression. Cases whose source differs from the measured production input
+are listed but not judged.
+
+When the verdict is `APROVADO` after ten rounds, the check publishes the CSVs,
+`data.js`, provenance, HTTP results, all SVGs and the totals tables in `README.md`,
+`README.pt-BR.md` and `docs/SNAPSHOT.md`. Prose that cites the replaced measurement
+is listed for manual review. `--force-publish` publishes a `REGRESSAO` or
+`INCONCLUSIVO` result; `--no-publish` only judges. Logs, `report.md` and
+`verdict.json` are written to `target/pre-release-check/<timestamp>/`. Use
+`--rejudge DIR` to judge or publish those measurements again without rerunning
+them. The run executes inside a `systemd-run` scope limited to 16 GiB unless
+`--no-memory-limit` is given.
+
 ### 4. Aumente a carga ou investigue o runtime
 
 ```bash
@@ -374,19 +416,19 @@ make benchmarks-compare-exercism EXERCISM_COMPARE_ARGS="--scale 5"
 
 ## Consulte os resultados
 
-Snapshot medido em 2026-12-08 no compilador `e8f104c`, com medianas por caso de dez
+Snapshot medido em 2026-12-10 no compilador `39c981e`, com medianas por caso de dez
 rodadas completas:
 
 | Suíte | Parede nativo/JVM | CPU nativo/JVM | RSS mediano nativo/JVM |
 | --- | ---: | ---: | ---: |
-| Cracking | 3,92 / 22,95 s | 3,84 / 48,60 s | 4,9 / 117,9 MiB |
-| Cormen/CLRS | 11,42 / 16,64 s | 11,34 / 31,25 s | 5,7 / 271,0 MiB |
-| Exercism | 14,94 / 8,38 s | 14,90 / 12,19 s | 5,3 / 427,2 MiB |
+| Cracking | 3,80 / 22,67 s | 3,74 / 48,32 s | 1,9 / 121,4 MiB |
+| Cormen/CLRS | 11,25 / 16,35 s | 11,18 / 30,97 s | 5,7 / 270,5 MiB |
+| Exercism | 14,57 / 8,25 s | 14,55 / 12,09 s | 5,2 / 428,8 MiB |
 
 All 98 cases have matching Native/JVM checksums across ten complete rounds
-(980 comparisons). The official `make benchmark-page-refresh` publication rebuilt
+(980 comparisons). The official `make pre-release-check` publication rebuilt
 the three CSVs, Pages dataset and all 18 SVGs. Raw rounds remain under
-`target/benchmark-page-refresh.9NTp9E/`; source/compiler/input hashes and
+`target/pre-release-check/20261210T181639Z/`; source/compiler/input hashes and
 all 30 raw CSV hashes are recorded in
 [measurement provenance](results/native-jvm-metadata.json). These Native/JVM medians
 do not establish a cross-commit causal optimization gain.

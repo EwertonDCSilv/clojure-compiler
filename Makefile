@@ -9,6 +9,7 @@ INSTALL ?= install
 CLI_PACKAGE := clojure-native-cli
 CLI_NAME := clojure-native
 CLI_BINARY := target/release/$(CLI_NAME)
+CONTAINER_IMAGE ?= clojure-compiler:local
 BENCHMARK_CHART_RENDERER := target/benchmark-tools/render-benchmark-charts
 BENCHMARK_CHART_TESTS := target/benchmark-tools/render-benchmark-charts-tests
 IR_AB_ANALYZER_TESTS := target/benchmark-tools/analyze-ir-ab-tests
@@ -47,9 +48,9 @@ EXERCISM_COMPARISON_CSV ?= $(BENCHMARK_OUTPUT_DIR)/exercism-comparison.csv
 
 .PHONY: \
 	help all ci quality docs-check pre-commit pre-push hooks-install agent-feature-guard \
-	build release check \
+	build release check container-build container-test test-container-publish test-ci-docs-prerequisites \
 	fmt fmt-check lint lint-files lint-rust lint-c lint-clojure \
-	test test-runtime test-runtime-sanitize test-jvm-bridge test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh coverage \
+	test test-runtime test-runtime-sanitize test-jvm-bridge test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-asm-patterns coverage \
 	compatibility reader-syntax-coverage compatibility-list compatibility-oracle \
 	exercism-compatibility \
 	pedestal-upstream-check pedestal-upstream-pin pedestal-upstream-pin-sources pedestal-upstream-audit test-pedestal-upstream-audit \
@@ -70,6 +71,8 @@ help:
 		"Principais alvos:" \
 		"  build                    Compila todo o workspace em modo debug" \
 		"  release                  Compila o CLI otimizado em target/release" \
+		"  container-build          Constrói a imagem Docker do compilador amd64" \
+		"  container-test           Valida a imagem sem rede e com usuário não-root" \
 		"  test                     Executa cargo test no workspace" \
 		"  quality                  Formatação, documentação, lint e testes" \
 		"  docs-check               Valida rustdoc, doctests e contratos documentais" \
@@ -87,6 +90,7 @@ help:
 		"  benchmarks-compare       Compara as três suítes com Clojure/JVM AOT" \
 		"  benchmark-page-refresh   Testa, mede Native × JVM e atualiza a página" \
 		"  http-benchmark-page-refresh Mede o servidor HTTP Native × JVM e atualiza a página" \
+		"  pre-release-check        Testa, mede, julga regressões contra o master e publica" \
 		"  protobuf-build           Compila o servidor Protobuf com speed/safe" \
 		"  protobuf-start           Inicia na porta 18091, com 1 GiB e CPUs 2,3" \
 		"  protobuf-stop            Para o serviço Protobuf" \
@@ -110,6 +114,7 @@ help:
 		"  test-jvm-bridge          Testa a ponte JVM (--jvm-interop; requer JDK)" \
 		"  test-agent-guard         Testa o guard rail de story points sem rede" \
 		"  test-benchmark-aggregation Testa a mediana das dez rodadas publicadas" \
+		"  test-pre-release-check   Testa o julgamento e a orquestração do pre-release" \
 		"  test-benchmark-charts    Testa o gerador Rust de gráficos" \
 		"  test-http-charts         Testa o gerador dos gráficos do servidor HTTP" \
 		"  test-ir-ab-analyzer      Testa o analisador estatístico do gate de IR" \
@@ -181,6 +186,18 @@ build:
 release:
 	$(CARGO) build --release -p $(CLI_PACKAGE)
 
+container-build:
+	docker build --platform linux/amd64 --provenance=false --build-arg VCS_REF=$$(git rev-parse HEAD) --tag "$(CONTAINER_IMAGE)" .
+
+container-test:
+	scripts/test-container.sh "$(CONTAINER_IMAGE)"
+
+test-container-publish:
+	python3 -m unittest discover -s tests/scripts -p container_publish.py -v
+
+test-ci-docs-prerequisites:
+	python3 -m unittest discover -s tests/scripts -p ci_docs_prerequisites.py -v
+
 check:
 	$(CARGO) check --workspace --all-targets
 
@@ -211,7 +228,7 @@ lint-c:
 lint-clojure:
 	scripts/lint-clojure.sh
 
-test: test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-pedestal-upstream-audit test-protobuf-make
+test: test-ci-docs-prerequisites test-container-publish test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-pedestal-upstream-audit test-protobuf-make test-pre-release-check test-asm-patterns
 	$(CARGO) test --workspace
 
 test-agent-guard:
@@ -219,6 +236,7 @@ test-agent-guard:
 
 test-unit-test-layout:
 	tests/scripts/check-unit-test-layout.sh
+	python3 -m unittest discover -s tests/scripts -p unit_test_layout.py -v
 
 test-runtime:
 	scripts/test-runtime-c.sh
@@ -247,6 +265,9 @@ test-cormen-build-gate:
 
 test-coverage-report:
 	tests/scripts/coverage-report.sh
+
+test-asm-patterns:
+	python3 tests/scripts/asm-patterns.py
 
 test-pedestal-upstream-audit:
 	python3 tests/scripts/pedestal-upstream-audit.py
@@ -378,6 +399,12 @@ benchmark-page-refresh:
 
 http-benchmark-page-refresh:
 	scripts/refresh-http-benchmark-page.sh
+
+pre-release-check:
+	python3 scripts/pre-release-check.py $(PRE_RELEASE_ARGS)
+
+test-pre-release-check:
+	python3 tests/scripts/pre-release-check.py
 
 # Manual Protobuf lifecycle: one port and systemd unit for load and monitoring.
 protobuf-build: release

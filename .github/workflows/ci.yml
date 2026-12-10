@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [master]
+    branches: [master, pre-release]
   pull_request:
 
 permissions:
@@ -14,9 +14,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.97.1
         with:
           components: rustfmt, clippy
+      - uses: ./.github/actions/prepare-runner
       - run: make quality
 
   coverage:
@@ -24,9 +25,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@1.97.1
         with:
           components: llvm-tools-preview
+      - uses: ./.github/actions/prepare-runner
       - uses: taiki-e/install-action@cargo-llvm-cov
       - run: make coverage
 
@@ -36,7 +40,8 @@ jobs:
     needs: quality
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.97.1
+      - uses: ./.github/actions/prepare-runner
       - run: make benchmarks-ci
 
   conformance:
@@ -45,7 +50,8 @@ jobs:
     needs: quality
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.97.1
+      - uses: ./.github/actions/prepare-runner
       - name: Verify offline without a JVM
         run: make compatibility
 
@@ -55,7 +61,8 @@ jobs:
     needs: quality
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.97.1
+      - uses: ./.github/actions/prepare-runner
       - name: Runtime C harnesses under ASan/UBSan
         run: make test-runtime-sanitize
       - name: HTTP server 1000-cycle start/serve/stop gate

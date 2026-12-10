@@ -1,0 +1,11 @@
+id = "a.collections.odd_map_discard_error"
+level = "A"
+area = "syntax/collections"
+status = "active"
+class = "spec"
+target = "build-error"
+oracle = "not-applicable"
+timeout_ms = 10000
+gc_stress = false
+reason = "A discarded form does not count as a map entry, so the map is odd."
+tracking = "specs/conformance/clojure-1.12.5-reader.toml"

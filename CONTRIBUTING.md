@@ -65,16 +65,18 @@ New features must be registered before implementation:
    [`clojure-compiler Roadmap`](https://github.com/users/EwertonDCSilv/projects/2);
 3. assign at most 8 `Story points` and run
    `make agent-feature-guard ISSUE=<issue-number>`;
-4. branch from the current `master` as
+4. branch from the current `pre-release` as
    `feature/<issue-number>-<semantic-description>`;
 5. keep commits on that branch and run the gates required by the affected subsystem;
-6. open a pull request targeting `master` that references the issue; and
+6. open a pull request targeting `pre-release` that references the issue; and
 7. merge the feature only through the pull request.
 
 Use lowercase kebab case for the semantic description, such as
 `feature/8-pedestal-syntax-support`. Update the issue and project before expanding the
 feature beyond its registered scope. Direct feature implementation or direct feature
-pushes on `master` are not accepted.
+pushes on `pre-release` or `master` are not accepted. Every pull request, including
+fixes, documentation, maintenance, and dependency updates, targets `pre-release`;
+`master` receives work only through a promotion pull request from `pre-release`.
 
 An issue without an estimate, above 8 story points, or classified as an epic/roll-up
 cannot enter implementation. Refine it first, preferably as independent sub-issues
@@ -122,6 +124,24 @@ UndefinedBehaviorSanitizer. CI repeats the authoritative gates.
 
 ## Run checks manually
 
+CI quality, coverage, conformance, benchmark and sanitizer jobs use Rust 1.97.1,
+matching the compiler image. Coverage checkout includes complete Git history so
+the changed-line gate can resolve `origin/master` and its merge base. Toolchain
+upgrades must update and validate the jobs and image together.
+
+`cargo test -p clojure-test-support --test cli` exercises the conformance executable
+offline: usage and errors, filtered listing, reader reports and report I/O errors.
+It runs in `make test` and contributes executable-entry-point coverage.
+
+The documentation gate requires ripgrep (`rg`). Missing or failed Rust/C source
+discovery stops `make docs-check` before Cargo runs, so a tool failure cannot
+silently skip structural documentation checks. `make test-ci-docs-prerequisites`
+exercises this orchestration contract without building the workspace.
+
+`make test-container-publish` also verifies that Git environment variables exported
+by hooks cannot redirect temporary fixture commits or publisher ancestry checks
+into the caller's repository.
+
 The offline Pedestal corpus integrity/auditor tests run as part of `make test` and
 require Python 3.9+ with its standard library only. Regenerating the resolved
 reference inventory is a separate manual JVM operation; see
@@ -151,6 +171,12 @@ metric fails the ratchet. New or changed executable Rust lines must reach 90% co
 non-executable lines are excluded from that calculation. Update a baseline only after
 reviewing the report and documenting the intentional coverage change in the same pull
 request.
+
+The baseline can also track explicit module groups after a structural split.
+Group percentages use summed covered/total counts, not averages of percentages;
+every listed source must appear in the report. The conformance engine retains its
+former `lib.rs` limits across the seven modules extracted in #110. Its current
+facade has no executable lines to measure.
 
 Use the ignored project directory `temp/` for local scratch work: extra worktrees,
 build logs and investigation output. It keeps large builds out of a small tmpfs

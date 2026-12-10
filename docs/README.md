@@ -14,6 +14,7 @@ GitHub Pages. O repositório se chama `clojure-compiler`; o executável produzid
 | --- | --- |
 | [Visão geral](overview.md) | capacidades entregues, runtime, qualidade e limites atuais |
 | [Uso do compilador](usage.md) | requisitos, Makefile, CLI, instalação, testes e benchmarks |
+| [Compiler container](container.md) | local amd64 image, offline smoke tests and planned GHCR publication |
 | [Arquitetura](architecture.md) | crates, pipeline AOT, modelo de valores, runtime e gates |
 | [Snapshot](SNAPSHOT.md) | HEAD auditado, mudanças incluídas e benchmark de referência |
 | [Changelog](../CHANGELOG.md) | alterações ainda não lançadas e histórico das releases |

@@ -48,7 +48,7 @@ scripts/coverage-report.sh summarize \
   --report "$report" --baseline "$baseline" --output "$summary"
 scripts/coverage-report.sh check-ratchet --report "$report" --baseline "$baseline"
 scripts/coverage-report.sh check-diff \
-  --report "$report" --base "${COVERAGE_DIFF_BASE:-origin/master}" \
+  --report "$report" --base "${COVERAGE_DIFF_BASE:-origin/pre-release}" \
   --minimum "${COVERAGE_DIFF_MIN_LINES:-90}"
 
 printf 'Coverage reports: %s and %s\n' "$summary" "$report"

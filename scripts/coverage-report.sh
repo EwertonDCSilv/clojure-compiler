@@ -21,7 +21,7 @@ shift
 report=""
 baseline=""
 output=""
-base="origin/master"
+base="origin/pre-release"
 minimum="90"
 while (($#)); do
   case "$1" in
@@ -57,6 +57,13 @@ summarize() {
         version: 1,
         crates: ($files | group_by(.crate) | map({key: .[0].crate, value: metrics(.)}) | from_entries),
         modules: ($files | map({key: .path, value: metrics([.])}) | from_entries),
+        groups: (($baseline[0].groups // {}) | to_entries | map(
+          . as $group
+          | ($files | map(select(.path as $path | $group.value.paths | index($path)))) as $members
+          | {key: $group.key, value: (metrics($members) + {
+              missing: ($group.value.paths - ($members | map(.path)))
+            })}
+        ) | from_entries),
         baseline: $baseline[0]
       }
   ' "$report" >"$output"
@@ -79,8 +86,11 @@ check_ratchet() {
         | select(($minimum[$metric] // 0) > ($current[$metric] // -1))
         | "\($kind) \($name) \($metric): \($current[$metric] // "missing")% < baseline \($minimum[$metric])%"
       ];
-    (regressions(.crates; .baseline.crates; "crate") + regressions(.modules; .baseline.modules; "module")) as $failures
-    | $failures[]
+    (regressions(.crates; .baseline.crates; "crate")
+      + regressions(.modules; .baseline.modules; "module")
+      + regressions(.groups; (.baseline.groups // {}); "group")) as $failures
+    | $failures[], (.groups | to_entries[] | .key as $name | .value.missing[]
+        | "group \($name) missing coverage: \(.)")
   ' "$summary")"
   if [[ -n "$failures" ]]; then
     printf '%s\n' "$failures" >&2
