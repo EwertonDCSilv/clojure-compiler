@@ -1,0 +1,259 @@
+#!/usr/bin/env python3
+"""Contracts for the pre-release check: judgment, reference loading and orchestration."""
+
+import importlib.util
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+sys.dont_write_bytecode = True
+
+ROOT = Path(__file__).resolve().parents[2]
+SPEC = importlib.util.spec_from_file_location("pre_release_check", ROOT / "scripts/pre-release-check.py")
+CHECK = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(CHECK)
+
+HEADER = (
+    "benchmark,scale,native_compile_wall_ms,native_wall_time_s,native_cpu_user_s,"
+    "native_cpu_system_s,native_cpu_total_s,native_cpu_percent,native_max_rss_kb,"
+    "clojure_version,clojure_compile_wall_ms,clojure_wall_time_s,clojure_cpu_user_s,"
+    "clojure_cpu_system_s,clojure_cpu_total_s,clojure_cpu_percent,clojure_max_rss_kb,"
+    "native_checksum,clojure_checksum,wall_speedup_vs_clojure,cpu_speedup_vs_clojure,"
+    "rss_ratio_clojure_over_native,status"
+)
+HTTP_HEADER = ",".join(CHECK.HTTP_FIELDS)
+
+
+def suite_row(name, wall=1.0, cpu=1.0, rss=2000, compile_ms=2400, checksum="42",
+              jvm_wall=2.0, status="OK"):
+    """One comparison CSV row with the columns the judgment reads."""
+    return (f"{name},25,{compile_ms},{wall},{cpu},0,{cpu},100%,{rss},1.12.5,490,{jvm_wall},"
+            f"1,0,{jvm_wall},200%,90000,{checksum},{checksum},,,,{status}")
+
+
+def suite_csv(*rows):
+    return "\n".join([HEADER, *rows]) + "\n"
+
+
+def http_row(config, concurrency, round_number, goodput, p99=1.0, cpu=20.0, anon=4.4):
+    values = {field: "0" for field in CHECK.HTTP_FIELDS}
+    values.update(config=config, concurrency=str(concurrency), round=str(round_number),
+                  goodput=str(goodput), p99_ms=str(p99), cpu_us_per_req=str(cpu),
+                  anon_peak_mib=str(anon), rss_idle_mib="4.5", startup_screen_ms="40",
+                  valid="True")
+    return ",".join(values[field] for field in CHECK.HTTP_FIELDS)
+
+
+def http_csv(*rows):
+    return "\n".join([HTTP_HEADER, *rows]) + "\n"
+
+
+def kinds(findings):
+    return sorted((f.kind, f.case, f.metric) for f in findings)
+
+
+class SuiteJudgment(unittest.TestCase):
+    def test_equal_measurements_have_no_finding(self):
+        rows = CHECK.parse_suite_csv(suite_csv(suite_row("a.clj"), suite_row("b.clj")))
+        self.assertEqual(CHECK.judge_suite("cormen", rows, rows, {}, 1.0), [])
+
+    def test_case_slower_beyond_tolerance_is_a_regression(self):
+        reference = CHECK.parse_suite_csv(suite_csv(suite_row("a.clj", wall=1.0)))
+        candidate = CHECK.parse_suite_csv(suite_csv(suite_row("a.clj", wall=1.2)))
+        findings = CHECK.judge_suite("cormen", reference, candidate, {}, 1.0)
+        self.assertIn(("regression", "a.clj", "native_wall_time_s"), kinds(findings))
+        self.assertIn(("regression", "TOTAL", "native_wall_time_s"), kinds(findings))
+
+    def test_noise_within_tolerance_and_timer_resolution_is_accepted(self):
+        reference = CHECK.parse_suite_csv(suite_csv(suite_row("a.clj", wall=0.0, cpu=0.0),
+                                                    suite_row("b.clj", wall=10.0, cpu=10.0)))
+        candidate = CHECK.parse_suite_csv(suite_csv(suite_row("a.clj", wall=0.01, cpu=0.01),
+                                                    suite_row("b.clj", wall=10.1, cpu=10.1)))
+        self.assertEqual(CHECK.judge_suite("cormen", reference, candidate, {}, 1.0), [])
+
+    def test_zero_tolerance_factor_is_strict(self):
+        reference = CHECK.parse_suite_csv(suite_csv(suite_row("a.clj", wall=10.0)))
+        candidate = CHECK.parse_suite_csv(suite_csv(suite_row("a.clj", wall=10.01)))
+        findings = CHECK.judge_suite("cormen", reference, candidate, {}, 0.0)
+        self.assertIn(("regression", "a.clj", "native_wall_time_s"), kinds(findings))
+
+    def test_faster_case_is_reported_as_improvement(self):
+        reference = CHECK.parse_suite_csv(suite_csv(suite_row("a.clj", rss=4000)))
+        candidate = CHECK.parse_suite_csv(suite_csv(suite_row("a.clj", rss=2000)))
+        findings = CHECK.judge_suite("cormen", reference, candidate, {}, 1.0)
+        self.assertIn(("improvement", "a.clj", "native_max_rss_kb"), kinds(findings))
+        self.assertFalse(any(f.kind == "regression" for f in findings))
+
+    def test_checksum_change_fails_unless_the_source_changed(self):
+        reference = CHECK.parse_suite_csv(suite_csv(suite_row("a.clj", checksum="1")))
+        candidate = CHECK.parse_suite_csv(suite_csv(suite_row("a.clj", checksum="2")))
+        failed = CHECK.judge_suite("cormen", reference, candidate, {}, 1.0)
+        self.assertEqual(kinds(failed), [("failure", "a.clj", "checksum")])
+        changed = CHECK.judge_suite("cormen", reference, candidate, {"a.clj"}, 1.0)
+        self.assertEqual(kinds(changed), [("changed", "a.clj", "source")])
+
+    def test_missing_failed_and_new_cases(self):
+        reference = CHECK.parse_suite_csv(suite_csv(suite_row("a.clj"), suite_row("b.clj")))
+        candidate = CHECK.parse_suite_csv(suite_csv(suite_row("b.clj", status="FAIL"),
+                                                    suite_row("c.clj")))
+        found = kinds(CHECK.judge_suite("cormen", reference, candidate, {}, 1.0))
+        self.assertIn(("failure", "a.clj", "missing"), found)
+        self.assertIn(("failure", "b.clj", "status"), found)
+        self.assertIn(("new", "c.clj", "case"), found)
+
+    def test_jvm_drift_is_an_environment_warning_not_a_regression(self):
+        reference = CHECK.parse_suite_csv(suite_csv(suite_row("a.clj", jvm_wall=2.0)))
+        candidate = CHECK.parse_suite_csv(suite_csv(suite_row("a.clj", jvm_wall=3.0)))
+        self.assertEqual(kinds(CHECK.judge_suite("cormen", reference, candidate, {}, 1.0)),
+                         [("warning", "TOTAL", "clojure_wall_time_s")])
+
+
+class HttpJudgment(unittest.TestCase):
+    def reference(self):
+        return CHECK.parse_http_csv(http_csv(
+            http_row("native", 32, 1, 47000), http_row("native", 32, 2, 47100),
+            http_row("native", 32, 3, 46900), http_row("jvm-512", 32, 1, 34000),
+            http_row("native", 8, 1, 46000)))
+
+    def test_lower_throughput_at_32_connections_is_a_regression(self):
+        candidate = CHECK.parse_http_csv(http_csv(
+            http_row("native", 32, 1, 44000), http_row("native", 32, 2, 44100),
+            http_row("native", 32, 3, 43900), http_row("jvm-512", 32, 1, 34000),
+            http_row("native", 8, 1, 46000)))
+        found = kinds(CHECK.judge_http(self.reference(), candidate, 1.0))
+        self.assertEqual(found, [("regression", "c32", "goodput")])
+
+    def test_higher_p99_in_the_sweep_beyond_its_tolerance_is_a_regression(self):
+        candidate = CHECK.parse_http_csv(http_csv(
+            http_row("native", 32, 1, 47000), http_row("native", 32, 2, 47100),
+            http_row("native", 32, 3, 46900), http_row("jvm-512", 32, 1, 34000),
+            http_row("native", 8, 1, 46000, p99=2.0)))
+        found = kinds(CHECK.judge_http(self.reference(), candidate, 1.0))
+        self.assertEqual(found, [("regression", "c8", "p99_ms")])
+
+    def test_missing_concurrency_is_a_failure(self):
+        candidate = CHECK.parse_http_csv(http_csv(http_row("native", 32, 1, 47000)))
+        found = kinds(CHECK.judge_http(self.reference(), candidate, 1.0))
+        self.assertIn(("failure", "c8", "missing"), found)
+
+
+class Verdict(unittest.TestCase):
+    def finding(self, kind):
+        return CHECK.Finding(kind, "cormen", "a.clj", "native_wall_time_s", 1.0, 2.0, "")
+
+    def test_precedence(self):
+        self.assertEqual(CHECK.decide([], [], []), "APROVADO")
+        self.assertEqual(CHECK.decide([self.finding("improvement"), self.finding("warning")],
+                                      [], []), "APROVADO")
+        self.assertEqual(CHECK.decide([self.finding("regression")], [], []), "REGRESSAO")
+        self.assertEqual(CHECK.decide([self.finding("regression")], ["cpu"], []),
+                         "INCONCLUSIVO")
+        self.assertEqual(CHECK.decide([], ["cpu"], ["quality"]), "FALHA")
+        self.assertEqual(CHECK.decide([self.finding("failure")], [], []), "FALHA")
+
+    def test_exit_codes_are_distinct(self):
+        codes = {CHECK.EXIT_CODES[v] for v in ("APROVADO", "REGRESSAO", "FALHA", "INCONCLUSIVO")}
+        self.assertEqual(len(codes), 4)
+        self.assertEqual(CHECK.EXIT_CODES["APROVADO"], 0)
+
+
+class Environment(unittest.TestCase):
+    def test_mismatches_list_the_differing_keys_only(self):
+        reference = {"cpu": "Ryzen", "kernel": "k1", "java": "21", "scale": 25, "governor": "performance"}
+        candidate = dict(reference, kernel="k2", governor="powersave")
+        self.assertEqual(CHECK.environment_mismatches(reference, candidate),
+                         ["governor: performance -> powersave", "kernel: k1 -> k2"])
+
+    def test_missing_reference_keys_are_ignored(self):
+        self.assertEqual(CHECK.environment_mismatches({"cpu": "Ryzen"}, {"cpu": "Ryzen", "java": "21"}), [])
+
+
+class Aggregation(unittest.TestCase):
+    def test_median_of_rounds_per_case(self):
+        rounds = [CHECK.parse_suite_csv(suite_csv(suite_row("a.clj", wall=w))) for w in (3.0, 1.0, 2.0)]
+        merged = CHECK.median_rounds(rounds)
+        self.assertEqual(float(merged["a.clj"]["native_wall_time_s"]), 2.0)
+
+    def test_rounds_with_different_cases_are_rejected(self):
+        rounds = [CHECK.parse_suite_csv(suite_csv(suite_row("a.clj"))),
+                  CHECK.parse_suite_csv(suite_csv(suite_row("b.clj")))]
+        with self.assertRaises(CHECK.CheckError):
+            CHECK.median_rounds(rounds)
+
+
+class TotalsTables(unittest.TestCase):
+    DATA = {"cracking": {"wall": [1.5, 20.25], "cpu": [1.4, 40.0], "memory": [4.0, 100.5]},
+            "cormen": {"wall": [11.0, 16.0], "cpu": [11.0, 31.0], "memory": [5.7, 271.0]},
+            "exercism": {"wall": [14.0, 8.0], "cpu": [14.0, 12.0], "memory": [5.3, 427.2]}}
+
+    def test_english_rows_are_rewritten(self):
+        text = "x\n| Cracking | 3.92 / 22.95 s | 3.84 / 48.60 s | 4.9 / 117.9 MiB |\ny\n"
+        updated = CHECK.update_totals_rows(text, self.DATA, decimal=".")
+        self.assertIn("| Cracking | 1.50 / 20.25 s | 1.40 / 40.00 s | 4.0 / 100.5 MiB |", updated)
+        self.assertTrue(updated.startswith("x\n") and updated.endswith("y\n"))
+
+    def test_portuguese_rows_use_decimal_comma(self):
+        text = "| Cormen/CLRS | 11,42 / 16,64 s | 11,34 / 31,25 s | 5,7 / 271,0 MiB |\n"
+        updated = CHECK.update_totals_rows(text, self.DATA, decimal=",")
+        self.assertEqual(updated, "| Cormen/CLRS | 11,00 / 16,00 s | 11,00 / 31,00 s | 5,7 / 271,0 MiB |\n")
+
+    def test_page_data_is_parsed_from_the_generated_script(self):
+        script = ("// Generated by scripts/render-benchmark-page-data.sh. Do not edit.\n"
+                  "window.benchmarkPageData = {\n" + json.dumps(self.DATA)[1:-1] + "\n};\n")
+        self.assertEqual(CHECK.parse_page_data(script), self.DATA)
+
+
+class Orchestration(unittest.TestCase):
+    """Runs the CLI against a fake `make` and a throwaway Git reference."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.log = self.root / "calls"
+        fake = self.root / "make"
+        fake.write_text(
+            "#!/usr/bin/env bash\n"
+            'printf "%s\\n" "$*" >> "$FAKE_LOG"\n'
+            'if [[ "$1" = "$FAKE_FAIL" ]]; then echo boom; exit 1; fi\n'
+            'for a in "$@"; do case "$a" in *_COMPARISON_CSV=*) cp "$FAKE_CSV" "${a#*=}";; esac; done\n')
+        fake.chmod(0o755)
+        self.fake_make = fake
+        self.csv = self.root / "case.csv"
+        self.csv.write_text(suite_csv(suite_row("a.clj")))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_cli(self, *args, fail=""):
+        env = {"PATH": "/usr/bin:/bin", "FAKE_LOG": str(self.log), "FAKE_FAIL": fail,
+               "FAKE_CSV": str(self.csv), "HOME": str(self.root)}
+        return subprocess.run(
+            [sys.executable, str(ROOT / "scripts/pre-release-check.py"), "--make", str(self.fake_make),
+             "--work-dir", str(self.root / "work"), "--no-memory-limit", *args],
+            cwd=ROOT, env=env, capture_output=True, text=True, check=False)
+
+    def test_a_failing_test_stage_stops_before_measurement(self):
+        result = self.run_cli("--rounds", "1", "--skip-http", "--no-fetch", "--no-publish",
+                              fail="compatibility")
+        self.assertEqual(result.returncode, CHECK.EXIT_CODES["FALHA"], result.stdout + result.stderr)
+        calls = self.log.read_text().splitlines()
+        self.assertEqual(calls, ["quality", "test-runtime-sanitize", "compatibility"])
+        self.assertIn("boom", result.stdout)
+        self.assertTrue((self.root / "work/verdict.json").is_file())
+
+    def test_stages_run_in_order_and_measure_every_round(self):
+        self.run_cli("--rounds", "2", "--skip-http", "--no-fetch", "--no-publish")
+        calls = self.log.read_text().splitlines()
+        self.assertEqual(calls[:5], ["quality", "test-runtime-sanitize", "compatibility",
+                                     "benchmarks", "release"])
+        compares = [c for c in calls if c.startswith("benchmarks-compare ")]
+        self.assertEqual(len(compares), 2)
+        self.assertTrue((self.root / "work/round-02/cormen.csv").is_file())
+        self.assertTrue((self.root / "work/report.md").is_file())
+
+
+if __name__ == "__main__":
+    unittest.main()

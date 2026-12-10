@@ -111,6 +111,46 @@ same cases, scales, runtime version, checksums, and `OK` statuses. The raw CSV f
 remain under the reported `target/benchmark-page-refresh.*` directory so that an
 unexpected change can be audited before commit.
 
+Before promoting `pre-release` to `master`, use the pre-release check instead:
+
+```bash
+make pre-release-check
+# Indicative run: one round, no HTTP, nothing published
+make pre-release-check PRE_RELEASE_ARGS="--rounds 1 --skip-http --no-publish"
+```
+
+`scripts/pre-release-check.py` runs `make quality`, `make test-runtime-sanitize`,
+`make compatibility` and `make benchmarks`, stopping at the first failure. It then
+measures ten Native × JVM rounds and the Protobuf HTTP benchmark, one step at a time.
+The candidate medians are judged against the production data published on
+`origin/master`: the `extreme.csv` files, their provenance and the HTTP `rounds.csv`.
+The verdict is one of:
+
+| Verdict | Exit | Meaning |
+| --- | ---: | --- |
+| `APROVADO` | 0 | no regression beyond the noise tolerances |
+| `REGRESSAO` | 1 | a case, suite total or HTTP metric is worse than production |
+| `FALHA` | 3 | a test, checksum, status or missing case failed |
+| `INCONCLUSIVO` | 4 | CPU, kernel, governor, toolchain or JVM differs from the production measurement |
+
+A change counts only when it exceeds `max(rel × production, abs)` for its metric.
+For example, a case's native wall or CPU time must change by more than 10% and
+0.02 s, and a suite total by more than 3%. The tolerances are listed in
+`NATIVE_METRICS` and `HTTP_METRICS`; `--tolerance-factor` scales them, and `0` makes
+the comparison strict. JVM drift above 10% is reported as environment noise, not as
+a compiler regression. Cases whose source differs from the measured production input
+are listed but not judged.
+
+When the verdict is `APROVADO` after ten rounds, the check publishes the CSVs,
+`data.js`, provenance, HTTP results, all SVGs and the totals tables in `README.md`,
+`README.pt-BR.md` and `docs/SNAPSHOT.md`. Prose that cites the replaced measurement
+is listed for manual review. `--force-publish` publishes a `REGRESSAO` or
+`INCONCLUSIVO` result; `--no-publish` only judges. Logs, `report.md` and
+`verdict.json` are written to `target/pre-release-check/<timestamp>/`. Use
+`--rejudge DIR` to judge or publish those measurements again without rerunning
+them. The run executes inside a `systemd-run` scope limited to 16 GiB unless
+`--no-memory-limit` is given.
+
 ### 4. Aumente a carga ou investigue o runtime
 
 ```bash
