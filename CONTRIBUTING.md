@@ -122,6 +122,15 @@ UndefinedBehaviorSanitizer. CI repeats the authoritative gates.
 
 ## Run checks manually
 
+CI quality, coverage, conformance, benchmark and sanitizer jobs use Rust 1.97.1,
+matching the compiler image. Coverage checkout includes complete Git history so
+the changed-line gate can resolve `origin/master` and its merge base. Toolchain
+upgrades must update and validate the jobs and image together.
+
+`cargo test -p clojure-test-support --test cli` exercises the conformance executable
+offline: usage and errors, filtered listing, reader reports and report I/O errors.
+It runs in `make test` and contributes executable-entry-point coverage.
+
 The documentation gate requires ripgrep (`rg`). Missing or failed Rust/C source
 discovery stops `make docs-check` before Cargo runs, so a tool failure cannot
 silently skip structural documentation checks. `make test-ci-docs-prerequisites`

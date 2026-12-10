@@ -192,6 +192,11 @@ tags.
 
 ### Fixed
 
+- Align the five general CI jobs with the image's Rust 1.97.1 toolchain and fetch
+  complete history for the coverage diff gate. Exercise the conformance executable
+  through offline process tests so its entry point participates in the existing
+  per-file coverage gate (#626).
+
 - Propagate Rust/C source-discovery failures from `docs-check` instead of skipping
   structural documentation checks and potentially reporting success when ripgrep
   is missing or fails. Add isolated failure/normal-path regression tests to the
