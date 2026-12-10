@@ -10,6 +10,12 @@ tags.
 
 ### Changed
 
+- Symbol and keyword tokens follow Clojure 1.12.5 `symbolPat` and `arraySymbolPat`.
+  Tokens that Clojure reports as `Invalid token`, such as `a/`, `/a`, `a:`, `a::b`,
+  `:a/` and `:a/1`, are the new diagnostic E0036 over the whole token instead of
+  being read as symbols. The array-class symbols `Class/1` to `Class/9` split at their
+  last slash. `a.literals.{token_grammar,symbol_error,keyword_token_error}` are
+  active (#26).
 - Reader metadata is normalized like Clojure 1.12.5 `MetaReader`: `^:k`, `^Sym`,
   `^"str"` and `^[...]` read as `{:k true}`, `{:tag ...}` and `{:param-tags ...}`, and
   chained metadata merges into one map with the outer keys winning, so

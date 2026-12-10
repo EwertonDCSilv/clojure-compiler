@@ -30,8 +30,8 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | BigDecimal (`1.5M`) | | ✅ | | idem |
 | Strings `"..."` + escapes | ✅ | | | Unicode; the Clojure 1.12.5 escapes `\t \r \n \\ \" \b \f`, octal `\0`–`\377` and `\uXXXX`, with errors spanning the escape. A surrogate pair escape becomes its code point; an isolated surrogate is E0008, unlike the JVM, because native strings are UTF-8 ([#73](https://github.com/EwertonDCSilv/clojure-compiler/issues/73)) (#25) |
 | Caracteres `\a \newline \uXXXX \oNNN` | ✅ | | | Octal `\oNNN` takes one to three digits up to `\o377`; longer, non-octal, or out-of-range forms are E0016 (#19). The token after `\` runs to whitespace or a terminating macro, so `\00` or `\a#` is E0016 over the whole token, and a character outside the BMP is E0016 because a Clojure char is one UTF-16 unit (#72) |
-| Símbolos | ✅ | | | com namespace (`foo/bar`) |
-| Keywords `:k` `:ns/k` `::k` | ✅ | | | `::k` resolve alias do ns atual |
+| Símbolos | ✅ | | | com namespace (`foo/bar`); tokens follow Clojure 1.12.5 `symbolPat`, so `a/`, `/a`, `a:` and `a::b` are E0036, `a/b/c` is namespace `a` and name `b/c`, and the array-class form `Class/1`..`Class/9` reads as a symbol whose class resolution is #81 (#26) |
+| Keywords `:k` `:ns/k` `::k` | ✅ | | | `::k` resolve alias do ns atual; `:a/`, `:a:` and `:a/1` are E0036, while `:1`, `:/` and `:a//` are valid as in Clojure 1.12.5 (#26) |
 | Listas `( )` | ✅ | | | |
 | Vetores `[ ]` | ✅ | | | |
 | Mapas `{ }` | ✅ | | | Duplicate keys are reader error E0031 under Clojure value equality, as in Clojure 1.12.5 (#27) |

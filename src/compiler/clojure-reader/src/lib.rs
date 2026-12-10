@@ -35,6 +35,7 @@ mod reader_eval;
 mod regex;
 mod source_context;
 mod string_literal;
+mod symbol_token;
 mod symbolic_value;
 mod syntax_quote;
 mod tagged_literal;
@@ -457,7 +458,8 @@ impl<'a> Reader<'a> {
                 .map_or(ReaderContext::Structural, ReaderContext::Resolved);
             Name::qualified(context.resolve_namespace(alias, span)?, name)
         } else {
-            parse_name(&tok)
+            symbol_token::keyword_name(&tok)
+                .ok_or_else(|| self.invalid_token(&format!(":{tok}"), self.span_from(start)))?
         };
         Ok(Spanned::new(Form::Keyword(name), self.span_from(start)))
     }
@@ -495,7 +497,16 @@ impl<'a> Reader<'a> {
         if matches!(kind, TokenKind::Number) {
             return self.parse_number(tok, span);
         }
-        Ok(Form::Symbol(parse_name(tok)))
+        symbol_token::symbol_name(tok)
+            .map(Form::Symbol)
+            .ok_or_else(|| self.invalid_token(tok, span))
+    }
+
+    /// Builds E0036 for the symbolic token `token` at `span`, which is neither a
+    /// symbol nor a keyword in Clojure 1.12.5.
+    fn invalid_token(&self, token: &str, span: Span) -> Diagnostic {
+        self.err("E0036", format!("token inválido `{token}`"), span)
+            .with_help("símbolos e keywords não terminam em `/` ou `:`, não começam com `/` e não contêm `::`")
     }
 
     fn parse_number(&self, tok: &str, span: Span) -> Result<Form, Diagnostic> {
@@ -566,16 +577,6 @@ fn is_terminator(c: char, kind: TokenKind) -> bool {
         ',' | '(' | ')' | '[' | ']' | '{' | '}' | '"' | ';' | '@' | '^' | '`' | '~' | '\\' => true,
         _ => trivia::is_whitespace(c),
     }
-}
-
-/// Splits `namespace/name`; a slash at either edge remains part of the name.
-fn parse_name(tok: &str) -> Name {
-    if let Some(idx) = tok.find('/') {
-        if idx > 0 && idx < tok.len() - 1 {
-            return Name::qualified(&tok[..idx], &tok[idx + 1..]);
-        }
-    }
-    Name::simple(tok)
 }
 
 /// Finds the highest `%N` and whether `%&` occurs in an anonymous function.

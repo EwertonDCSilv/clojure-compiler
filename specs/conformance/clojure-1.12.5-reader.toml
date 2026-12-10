@@ -159,7 +159,7 @@ issue = 26
 dependencies = [74]
 decision = "Token classification must not defer malformed symbol syntax to Rust parsing."
 normal = ["a.literals.symbols"]
-boundary = ["a.literals.symbols"]
+boundary = ["a.literals.symbols", "a.literals.token_grammar"]
 error = ["a.literals.symbol_error"]
 
 [[capability]]
@@ -172,8 +172,8 @@ issue = 26
 dependencies = [74]
 decision = "Keyword grammar follows symbol tokenization plus keyword-specific restrictions."
 normal = ["a.literals.keywords"]
-boundary = ["a.literals.keywords"]
-error = ["a.diagnostics.empty_keyword"]
+boundary = ["a.literals.keywords", "a.literals.token_grammar"]
+error = ["a.diagnostics.empty_keyword", "a.literals.keyword_token_error"]
 
 [[capability]]
 id = "literal.auto-resolved-keyword"
