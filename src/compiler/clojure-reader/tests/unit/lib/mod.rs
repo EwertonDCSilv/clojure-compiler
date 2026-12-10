@@ -800,3 +800,43 @@ fn qualified_keywords_and_numeric_forms() {
     assert_eq!(read1("/").node, Form::sym("/"));
     assert_eq!(read_all(0, "12oops").unwrap_err().items[0].code, "E0022");
 }
+
+#[test]
+fn collection_diagnostics_name_the_complete_opener() {
+    // (source, code, quoted opener, span start, span end)
+    let cases = [
+        ("(1 (2)", "E0004", "`(`", 0, 6),
+        ("[1 2", "E0004", "`[`", 0, 4),
+        ("{:a 1", "E0004", "`{`", 0, 5),
+        ("#{1", "E0004", "`#{`", 0, 3),
+        ("#(1", "E0004", "`#(`", 0, 3),
+        ("[1)", "E0005", "`[`", 0, 3),
+        ("{:a [1 2}", "E0005", "`[`", 4, 9),
+        ("#{1)", "E0005", "`#{`", 0, 4),
+        ("#(f]", "E0005", "`#(`", 0, 4),
+    ];
+    for (source, code, opener, start, end) in cases {
+        let error = read_all(0, source).unwrap_err().items.remove(0);
+        let span = error.span.expect("collection diagnostics carry a span");
+        assert_eq!(
+            (error.code, span.start, span.end),
+            (code, start, end),
+            "{source:?}"
+        );
+        assert!(
+            error.message.contains(opener),
+            "{source:?}: {}",
+            error.message
+        );
+    }
+}
+
+#[test]
+fn a_collection_reads_nothing_past_its_closing_delimiter() {
+    let forms = read_all(0, "[1]2(a)b{}#{}[[]]:k").unwrap();
+    let printed: Vec<String> = forms.iter().map(|form| form.node.to_string()).collect();
+    assert_eq!(printed, ["[1]", "2", "(a)", "b", "{}", "#{}", "[[]]", ":k"]);
+    let error = read_all(0, "[1]]").unwrap_err().items.remove(0);
+    let span = error.span.expect("E0003 carries a span");
+    assert_eq!((error.code, span.start, span.end), ("E0003", 3, 4));
+}

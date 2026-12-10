@@ -10,6 +10,11 @@ tags.
 
 ### Changed
 
+- Unclosed and mismatched set and anonymous-function diagnostics (E0004, E0005)
+  name the complete `#{` or `#(` opener instead of only `{` or `(`. Eight new
+  `a.collections.*` fixtures cover empty collections with trivia, reading that
+  stops at the closing delimiter, and unclosed, mismatched and odd collections;
+  `a.diagnostics.delimiter_boundary` is active (#78).
 - An unknown `#` dispatch reads a reader tag and its value as Clojure 1.12.5
   `CtorReader` does, instead of failing on its second character. A symbolic tag is
   now E0034 over the complete `#tag` (`#inst` and `#uuid` included), a tag with a

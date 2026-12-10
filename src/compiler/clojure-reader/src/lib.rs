@@ -405,6 +405,12 @@ impl<'a> Reader<'a> {
         Ok(Spanned::new(Form::List(vec![fnsym, params, body]), full))
     }
 
+    /// Reads the forms of a collection whose opener, `open` or the dispatch
+    /// `#open` that starts at `start`, is next, through its `close`.
+    ///
+    /// Nothing after `close` is read. E0004 spans the collection to the end
+    /// of the source; E0005 spans it through the wrong closing delimiter.
+    /// Both quote the complete opener, so `#{1` names `#{`.
     fn read_coll(
         &mut self,
         start: u32,
@@ -412,6 +418,7 @@ impl<'a> Reader<'a> {
         close: char,
     ) -> Result<(Vec<SForm>, Span), Diagnostic> {
         debug_assert_eq!(self.peek(), Some(open));
+        let open = &self.text[start as usize..=self.offset() as usize];
         self.bump(); // Consume the opening delimiter.
         let mut items = Vec::new();
         loop {

@@ -198,10 +198,15 @@ issue = 78
 dependencies = []
 decision = "Structural equality with the JVM is required."
 normal = ["a.collections.lists"]
-boundary = ["a.collections.nesting"]
+boundary = [
+  "a.collections.nesting",
+  "a.collections.empty_and_trivia",
+  "a.collections.delimiter_adjacency",
+]
 error = [
   "a.diagnostics.mismatched_delimiter",
   "a.diagnostics.unexpected_delimiter",
+  "a.collections.list_unclosed_error",
 ]
 
 [[capability]]
@@ -214,10 +219,11 @@ issue = 78
 dependencies = []
 decision = "Structural equality with the JVM is required."
 normal = ["a.collections.vectors"]
-boundary = ["a.collections.nesting"]
+boundary = ["a.collections.nesting", "a.collections.empty_and_trivia"]
 error = [
   "a.diagnostics.mismatched_delimiter",
   "a.diagnostics.unclosed_vector",
+  "a.collections.nested_mismatch_error",
 ]
 
 [[capability]]
@@ -230,8 +236,17 @@ issue = 78
 dependencies = [27]
 decision = "Duplicate-key rejection is tracked separately from basic map structure."
 normal = ["a.collections.maps"]
-boundary = ["a.collections.map_commas", "a.collections.nesting"]
-error = ["a.diagnostics.odd_map", "a.diagnostics.mismatched_delimiter"]
+boundary = [
+  "a.collections.map_commas",
+  "a.collections.nesting",
+  "a.collections.empty_and_trivia",
+]
+error = [
+  "a.diagnostics.odd_map",
+  "a.diagnostics.mismatched_delimiter",
+  "a.collections.map_unclosed_error",
+  "a.collections.odd_map_discard_error",
+]
 
 [[capability]]
 id = "collection.set"
@@ -243,8 +258,12 @@ issue = 78
 dependencies = [27]
 decision = "Duplicate-element rejection is tracked separately from basic set structure."
 normal = ["a.collections.sets"]
-boundary = ["a.collections.nesting"]
-error = ["a.diagnostics.mismatched_delimiter"]
+boundary = ["a.collections.nesting", "a.collections.empty_and_trivia"]
+error = [
+  "a.diagnostics.mismatched_delimiter",
+  "a.collections.set_unclosed_error",
+  "a.collections.set_mismatch_error",
+]
 
 [[capability]]
 id = "collection.duplicate-rejection"
