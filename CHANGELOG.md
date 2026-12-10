@@ -436,6 +436,10 @@ tags.
 
 ### Added
 
+- Array class symbols (`String/1`, `java.lang.String/1`, `long/2`, `a/b/1`) have
+  active conformance cases equal to Clojure 1.12.5, including metadata tags, map
+  keys and parameter hints, and `String/0` is E0036 like the JVM's invalid token
+  (#81).
 - Hexadecimal (`0x2a`), octal (`052`) and explicit radix (`2r101010` through `36rZ`)
   integer literals, with either sign and prefix case, as in Clojure 1.12.5. In an
   explicit radix `N` is a digit (`36rZN` is 1283); after hexadecimal or octal digits it
