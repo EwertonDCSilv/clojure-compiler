@@ -56,13 +56,13 @@ existing structure.
 
 Use an existing issue or a dedicated task issue whose acceptance criteria explicitly
 describe the structural outcome. For a tracked tidy issue, branch from an up-to-date
-`master` as:
+`pre-release` as:
 
 ```text
 tidy/<issue-number>-<semantic-description>
 ```
 
-Use lowercase kebab case. Keep the tidy in its own pull request targeting `master`.
+Use lowercase kebab case. Keep the tidy in its own pull request targeting `pre-release`.
 Do not place the subsequent behavior change in the tidy branch or PR.
 
 The pull-request title follows the repository convention:
@@ -79,7 +79,7 @@ The body must explain:
 - which baseline and post-change commands were run.
 
 Do not add labels unless the user explicitly requests them. Merge the tidy before
-creating the behavior branch from the updated `master`; do not silently stack a feature
+creating the behavior branch from the updated `pre-release`; do not silently stack a feature
 on an unmerged tidy PR.
 
 ## Execution workflow
@@ -93,7 +93,7 @@ on an unmerged tidy PR.
    claiming new capability.
 6. Run `make pre-commit`; run `make pre-push` before handoff or push.
 7. Open the tidy PR and stop. Start the behavior task only after the tidy is merged and
-   `master` is refreshed.
+   `pre-release` is refreshed.
 
 Documentation-only changes use `make docs-check` as the closest structural gate.
 Runtime-adjacent tidies still require sanitizer, compatibility, or benchmark gates when
