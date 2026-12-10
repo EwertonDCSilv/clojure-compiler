@@ -12,6 +12,39 @@ fn err(src: &str) -> Diagnostics {
 }
 
 #[test]
+fn satisfies_lowers_the_protocol_method_id_and_value() {
+    let program = prog("(defprotocol P (p [x])) (satisfies? P 7)");
+    let Ast::Call { callee, args } = program.main_body.last().unwrap() else {
+        panic!("expected protocol query");
+    };
+    assert!(matches!(
+        callee,
+        Callee::Prim(Prim::Query(QueryOp::Satisfies))
+    ));
+    assert!(matches!(args.as_slice(), [Ast::Int(id), Ast::Int(7)] if *id > 0));
+}
+
+/// Query shape errors stay distinct from errors while analyzing the value.
+#[test]
+fn satisfies_rejects_invalid_protocols_and_propagates_value_errors() {
+    for (query, code, message) in [
+        ("(satisfies?)", "E0100", "requer protocolo e valor"),
+        ("(satisfies? P)", "E0100", "requer protocolo e valor"),
+        ("(satisfies? 0 nil)", "E0100", "deve nomear um protocolo"),
+        (
+            "(satisfies? Missing nil)",
+            "E0100",
+            "protocolo não resolvido",
+        ),
+        ("(satisfies? P missing)", "E0101", "missing"),
+    ] {
+        let diagnostics = err(&format!("(defprotocol P (p [x])) {query}"));
+        assert_eq!(diagnostics.items[0].code, code, "{query}");
+        assert!(diagnostics.items[0].message.contains(message), "{query}");
+    }
+}
+
+#[test]
 fn analyzes_fn_and_main() {
     let p = prog("(ns h.core)\n(defn fib [n] (if (< n 2) n (+ (fib (- n 1)) (fib (- n 2)))))\n(defn -main [] (println (fib 10)))\n(-main)");
     assert_eq!(p.functions.iter().filter(|f| !f.is_lambda).count(), 2);

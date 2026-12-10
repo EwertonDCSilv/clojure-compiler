@@ -111,6 +111,7 @@ dependencies = [
  "clojure-span",
  "clojure-syntax",
  "clojure-value",
+ "tempfile",
 ]
 
 [[package]]

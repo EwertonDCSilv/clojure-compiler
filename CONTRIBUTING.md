@@ -170,6 +170,12 @@ non-executable lines are excluded from that calculation. Update a baseline only 
 reviewing the report and documenting the intentional coverage change in the same pull
 request.
 
+The baseline can also track explicit module groups after a structural split.
+Group percentages use summed covered/total counts, not averages of percentages;
+every listed source must appear in the report. The conformance engine retains its
+former `lib.rs` limits across the seven modules extracted in #110. Its current
+facade has no executable lines to measure.
+
 Use the ignored project directory `temp/` for local scratch work: extra worktrees,
 build logs and investigation output. It keeps large builds out of a small tmpfs
 `/tmp`. `make temp` creates it. `make clean-temp` deletes everything inside it and

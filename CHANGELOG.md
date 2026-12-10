@@ -196,6 +196,16 @@ tags.
   complete history for the coverage diff gate. Exercise the conformance executable
   through offline process tests so its entry point participates in the existing
   per-file coverage gate (#626).
+- Cover protocol-query lowering errors and the native stream/codec descriptor
+  contracts that the per-file coverage gate also reported as untested (#626).
+- Restore historical coverage ratchets with reader/interpreter command, value
+  formatting/equality and isolated oracle/filesystem regression tests. Native CLI
+  tests reuse the existing locked `tempfile` package as a test-only dependency (#626).
+- Accept correctly mirrored Rust unit tests from nested source modules while
+  retaining the layout guard's inline-module and missing-file checks (#626).
+- Preserve the conformance engine's historical coverage limits across its prior
+  module split: check the weighted aggregate of all seven extracted modules and
+  reject missing members instead of requiring executable lines in its facade (#626).
 
 - Propagate Rust/C source-discovery failures from `docs-check` instead of skipping
   structural documentation checks and potentially reporting success when ripgrep

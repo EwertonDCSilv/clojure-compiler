@@ -2,6 +2,9 @@
 
 use super::*;
 
+#[cfg(unix)]
+mod delivery;
+
 fn write(path: &Path, text: &str) {
     fs::create_dir_all(path.parent().expect("parent")).expect("create fixture directory");
     fs::write(path, text).expect("write fixture");

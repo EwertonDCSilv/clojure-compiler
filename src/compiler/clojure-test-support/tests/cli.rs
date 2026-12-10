@@ -136,3 +136,30 @@ fn report_destination_failure_returns_a_diagnostic() {
     assert!(String::from_utf8_lossy(&output.stderr).contains("cannot create"));
     assert_eq!(fs::read_to_string(destination).unwrap(), "occupied");
 }
+
+/// An empty filtered selection writes reports without invoking the compiler.
+#[test]
+fn verify_reports_an_empty_selection_without_compiler_work() {
+    let directory = tempfile::tempdir().unwrap();
+    let reports = directory.path().join("reports");
+    let output = run(
+        &[
+            "verify",
+            "--area",
+            "no-such-conformance-area",
+            "--jobs",
+            "1",
+            "--compiler",
+            env!("CARGO_BIN_EXE_clojure-conformance"),
+            "--report-directory",
+            reports.to_str().unwrap(),
+        ],
+        directory.path(),
+    );
+    assert!(output.status.success(), "{:?}", output);
+    let report: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(reports.join("report.json")).unwrap()).unwrap();
+    assert_eq!(report["success"], true);
+    assert_eq!(report["summary"]["total"], 0);
+    assert!(report["cases"].as_array().unwrap().is_empty());
+}
