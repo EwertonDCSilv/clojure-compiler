@@ -286,6 +286,9 @@ tags.
 
 ### Fixed
 
+- The coverage ratchet passes again on `pre-release`: unit tests now cover
+  `line_col_of` for offsets inside a UTF-8 character and the metadata errors of
+  syntax-quote expansion for wrappers built after reading.
 - Diagnostics count a lone CR as a line break, like LF and CRLF, as Clojure's
   `LineNumberingPushbackReader` does: in a CR-only source every error used to
   point at line 1 with a growing column and print the whole file as its context

@@ -95,3 +95,12 @@ fn line_col_of_matches_the_source_map_without_registering() {
         );
     }
 }
+
+#[test]
+fn line_col_of_moves_offsets_inside_a_character_back_to_its_start() {
+    let text = "a\n€b";
+    assert_eq!(line_col_of(text, 3), LineCol { line: 2, col: 1 });
+    assert_eq!(line_col_of(text, 4), LineCol { line: 2, col: 1 });
+    assert_eq!(line_col_of(text, 5), LineCol { line: 2, col: 2 });
+    assert_eq!(line_col_of(text, 99), LineCol { line: 2, col: 3 });
+}
