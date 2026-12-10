@@ -10,6 +10,13 @@ tags.
 
 ### Changed
 
+- Printed reader forms (`clojure-native read`) render doubles with the
+  `Double.toString` text of Clojure 1.12.5: the shortest round-trip digits, with
+  scientific notation outside `[1e-3, 1e7)` (`6.02E23`, `4.9E-324`, `1.0E7`)
+  instead of every digit of the plain expansion. Float tokens are matched against
+  `floatPat` before conversion, and an `N` suffix after a float (`1.5N`, `1E1N`)
+  or an `M` after a non-number is E0022 instead of the unsupported-type E0021.
+  `a.literals.{double_grammar,double_boundary,double_suffix_error}` are active (#71).
 - Every prefix that requires a following form reports E0033 over the prefix when
   the source ends first: metadata `^` and `#^` (the span includes metadata already
   read), syntax-quote, `~`, `~@`, `##` and a bare `#`, joining quote, deref,

@@ -25,6 +25,7 @@ use prefix_form::PrefixForm;
 
 mod char_literal;
 mod context;
+mod decimal_literal;
 mod discard;
 mod duplicates;
 mod integer_literal;
@@ -671,20 +672,16 @@ impl<'a> Reader<'a> {
         if let Some(value) = self.radix_integer(tok, span) {
             return value.map(Form::Int);
         }
-        if tok.ends_with('N') || tok.ends_with('M') {
-            return Err(self
-                .err(
-                    "E0021",
-                    format!("BigInt/BigDecimal não suportados no MVP: `{tok}`"),
-                    span,
-                )
-                .with_help("remova o sufixo N/M; ver specs/LANGUAGE_SCOPE.md"));
+        if let Some(error) = self.arbitrary_precision_suffix(tok, span) {
+            return Err(error);
         }
         if let Ok(n) = tok.parse::<i64>() {
             return Ok(Form::Int(n));
         }
-        if let Ok(x) = tok.parse::<f64>() {
-            return Ok(Form::Float(x));
+        if decimal_literal::is_float_literal(tok) {
+            if let Ok(x) = tok.parse::<f64>() {
+                return Ok(Form::Float(x));
+            }
         }
         Err(self.err("E0022", format!("número inválido: `{tok}`"), span))
     }

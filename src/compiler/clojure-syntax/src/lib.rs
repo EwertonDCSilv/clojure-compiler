@@ -10,6 +10,8 @@ use clojure_span::Spanned;
 use std::fmt;
 use std::sync::Arc;
 
+mod double_text;
+
 /// A source-level form paired with its UTF-8 byte range.
 pub type SForm = Spanned<Form>;
 
@@ -203,17 +205,15 @@ fn write_seq(f: &mut fmt::Formatter<'_>, open: &str, items: &[SForm], close: &st
 /// Writes a float so that the reader reads the same value back.
 ///
 /// Non-finite values use Clojure's symbolic `##Inf`, `##-Inf`, and `##NaN`;
-/// integral finite values keep an explicit `.0` so dumps do not change the
-/// form category.
+/// finite values use the `Double.toString` text, which always keeps a fraction
+/// digit, so dumps do not change the form category and match the JVM.
 fn write_float(f: &mut fmt::Formatter<'_>, x: f64) -> fmt::Result {
     if x.is_nan() {
         write!(f, "##NaN")
     } else if x.is_infinite() {
         write!(f, "{}", if x > 0.0 { "##Inf" } else { "##-Inf" })
-    } else if x.fract() == 0.0 {
-        write!(f, "{x:.1}")
     } else {
-        write!(f, "{x}")
+        f.write_str(&double_text::java_double_text(x))
     }
 }
 

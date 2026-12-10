@@ -103,3 +103,27 @@ fn control_characters_print_with_clojure_names() {
     assert_eq!(Form::Char('\u{c}').to_string(), "\\formfeed");
     assert_eq!(Form::Char('\0').to_string(), "\\\0");
 }
+
+#[test]
+fn floats_print_like_java_double_to_string() {
+    let cases = [
+        (1.0e10, "1.0E10"),
+        (4.9e-324, "4.9E-324"),
+        (1.0e-4, "1.0E-4"),
+        (0.001, "0.001"),
+        (1_234_567.0, "1234567.0"),
+        (1.0e7, "1.0E7"),
+        (9_007_199_254_740_993.0, "9.007199254740992E15"),
+        (2.225_073_858_507_201_4e-308, "2.2250738585072014E-308"),
+        (1.5e-5, "1.5E-5"),
+        (-1.0e21, "-1.0E21"),
+        (1.0e23, "1.0E23"),
+        (100.0, "100.0"),
+        (0.1, "0.1"),
+        (-0.0, "-0.0"),
+        (9_999_999.0, "9999999.0"),
+    ];
+    for (value, text) in cases {
+        assert_eq!(Form::Float(value).to_string(), text, "{value:e}");
+    }
+}

@@ -42,9 +42,9 @@ behavior = "Reads exactly the Double grammar accepted by Clojure 1.12.5."
 issue = 71
 dependencies = []
 decision = "Rust-only float spellings must not widen the accepted grammar."
-normal = ["a.literals.floats"]
+normal = ["a.literals.floats", "a.literals.double_grammar"]
 boundary = ["a.literals.double_boundary"]
-error = ["a.diagnostics.invalid_number"]
+error = ["a.diagnostics.invalid_number", "a.literals.double_suffix_error"]
 
 [[capability]]
 id = "literal.bigint"
