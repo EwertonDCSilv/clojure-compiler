@@ -299,18 +299,18 @@ make benchmarks-cracking CRACKING_ARGS="--chapter 08 --scale 10"
   deterministic Native × JVM workloads. The broader 114-solution support inventory is
   tracked separately by the conformance suite.
 
-The published Native × JVM reference uses compiler `e8f104c`, measured on
-2026-12-08 at scale 25× with per-case medians from ten complete rounds. Exercism
+The published Native × JVM reference uses compiler `39c981e`, measured on
+2026-12-10 at scale 25× with per-case medians from ten complete rounds. Exercism
 pins upstream revision `4a4c4fd`.
 
 | Suite | Native/JVM wall | Native/JVM CPU | Native/JVM median RSS |
 | --- | ---: | ---: | ---: |
-| Cracking | 3.92 / 22.95 s | 3.84 / 48.60 s | 4.9 / 117.9 MiB |
-| Cormen/CLRS | 11.42 / 16.64 s | 11.34 / 31.25 s | 5.7 / 271.0 MiB |
-| Exercism | 14.94 / 8.38 s | 14.90 / 12.19 s | 5.3 / 427.2 MiB |
+| Cracking | 3.80 / 22.67 s | 3.74 / 48.32 s | 1.9 / 121.4 MiB |
+| Cormen/CLRS | 11.25 / 16.35 s | 11.18 / 30.97 s | 5.7 / 270.5 MiB |
+| Exercism | 14.57 / 8.25 s | 14.55 / 12.09 s | 5.2 / 428.8 MiB |
 
 All 98 Native/JVM checksums match. These results were freshly measured with
-`make benchmark-page-refresh`: ten complete
+`make pre-release-check`: ten complete
 rounds, 980 validated Native/JVM comparisons, regenerated data and all 18 SVGs.
 [Measurement provenance](benchmarks/results/native-jvm-metadata.json) records input,
 compiler and raw-sample hashes.

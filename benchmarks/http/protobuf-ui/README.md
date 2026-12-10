@@ -18,10 +18,11 @@ after the load.
 > open (#335, #336, #343). Do not extrapolate the numbers to production
 > cost or to other workloads.
 
-## Run of 2026-12-09 (compiler 96e3845, PRs #580, #582 and #480)
+## Run of 2026-12-10 (compiler 39c981e, `pre-release`)
 
-The compiler is the `feature/480-cache-capture-free-functions` branch, stacked on
-#484 and #577, whose pull requests are still open. The run includes the
+The compiler is `pre-release` at `39c981e`, measured by `make pre-release-check`.
+It contains the previous run's compiler (`96e3845`, whose stacked pull requests have
+since merged) and the later `pre-release` work up to #629. The run includes the
 keyword-text release fix (#223) and the `SOMAXCONN` listen backlog (#344) on both
 sides, and the native changes of #462 and #470–#474: inline `max`/`min`, cached
 keyword and symbol literals, inline shadow-stack frames and a collector that also
@@ -51,57 +52,54 @@ capture-free function values are cached as constants (#480).
 
 | Metric | Native | JVM (512 MiB heap) |
 | --- | ---: | ---: |
-| Throughput (req/s) | 47,105 [46,750–47,420] | 34,090 [32,151–34,244] |
-| P50 / P90 latency (ms) | 0.56 / 0.76 | 0.68 / 1.12 |
-| P99 latency (ms) | 2.05 [1.89–2.13] | 2.49 [2.15–2.56] |
-| CPU per request (µs, cgroup `cpu.stat`) | 20.7 [20.6–20.8] | 48.7 [48.1–49.2] |
-| Cores used | 0.98 | 1.64 |
-| Peak anonymous memory (MiB, cgroup) | 4.4 | 166.4 |
-| Peak cgroup memory (MiB) | 7.6 | 171.0 |
-| Idle RSS (MiB) | 4.6 | 117.3 |
+| Throughput (req/s) | 54,357 [54,071–54,566] | 34,302 [33,418–35,754] |
+| P50 / P90 latency (ms) | 0.49 / 0.69 | 0.61 / 1.24 |
+| P99 latency (ms) | 1.84 [1.79–1.90] | 2.40 [2.34–2.83] |
+| CPU per request (µs, cgroup `cpu.stat`) | 17.9 [17.9–18.0] | 43.6 [43.4–44.0] |
+| Cores used | 0.97 | 1.49 |
+| Peak anonymous memory (MiB, cgroup) | 4.4 | 163.3 |
+| Peak cgroup memory (MiB) | 8.4 | 169.1 |
+| Idle RSS (MiB) | 4.6 | 114.6 |
 | Threads | 1 | 22 |
-| Startup to `/health` / first Protobuf (ms) | 32 / 38 | 715 / 722 |
+| Startup to `/health` / first Protobuf (ms) | 36 / 42 | 706 / 714 |
 
 Paired per-round ratios (median [min–max], n=5):
 
-- throughput: Native/JVM 1.38 [1.37–1.47];
-- CPU per request: JVM/Native 2.34 [2.32–2.38];
-- peak anonymous memory: JVM/Native 37.73 [37.00–46.80];
-- P99: JVM/Native 1.23 [1.01–1.35], so the native P99 is lower in every round,
-  by a margin as small as 1% in one of them.
+- throughput: Native/JVM 1.59 [1.51–1.63];
+- CPU per request: JVM/Native 2.44 [2.41–2.46];
+- peak anonymous memory: JVM/Native 37.00 [36.80–42.27];
+- P99: JVM/Native 1.31 [1.30–1.55], so the native P99 is lower in every round,
+  by at least 30%.
 
 ### Concurrency sweep (1 round, 20 s)
 
 | Connections | Native req/s | JVM req/s | Native P99 (ms) | JVM P99 (ms) | Native CPU µs/req | JVM CPU µs/req |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 14,912 | 13,203 | 0.90 | 0.82 | 30.8 | 66.1 |
-| 8 | 46,839 | 22,608 | 1.09 | 1.16 | 20.7 | 54.0 |
-| 32 | 47,105 | 34,090 | 2.05 | 2.49 | 20.7 | 48.7 |
-| 128 | 47,006 | 34,777 | 4.60 | 7.16 | 20.9 | 49.2 |
+| 1 | 18,411 | 13,769 | 0.57 | 0.46 | 28.2 | 60.7 |
+| 8 | 54,062 | 22,799 | 0.98 | 1.11 | 18.0 | 48.4 |
+| 32 | 54,357 | 34,302 | 1.84 | 2.40 | 17.9 | 43.6 |
+| 128 | 54,049 | 39,294 | 4.11 | 6.81 | 18.1 | 43.5 |
 
-The 32-connection row repeats the paired medians. Native memory stays at 4.4 MiB
+The 32-connection row repeats the paired medians. Native memory stays at 4.4–4.5 MiB
 peak anonymous at every concurrency.
 
 ## Reading
 
-- **Efficiency:** the native server spends about 57% less CPU per request,
-  uses about 38× less memory and answers its first request about 19× sooner.
+- **Efficiency:** the native server spends about 59% less CPU per request,
+  uses about 37× less memory and answers its first request about 17× sooner.
 - **Throughput:** the single-threaded native server leads at every measured
-  concurrency, by 38% at 32 connections and 35% at 128, while the JVM uses
-  1.6 cores.
-- **Change since the earlier 2026-12-09 run (compiler `3f6cc34`):** native
-  throughput at 32 connections rose from 41,243 to 47,105 req/s (+14%), CPU per
-  request fell from 22.8 to 20.7 µs (−9%) and peak anonymous memory fell from
-  4.9 to 4.4 MiB (−10%). The JVM, which did not change, also measured faster here
-  (34,090 req/s and 48.7 µs against 31,486 req/s and 53.7 µs), so most of the
-  native timing gain is the quieter machine: the paired throughput ratio rose
-  from 1.35 to 1.38 and the CPU-per-request ratio stayed level (2.36 to 2.34).
-  The memory drop comes from #577. The work per request fell by 2.6% in
-  instruction counts, which do not depend on machine load (callgrind, 32,352 to
-  31,498 instructions per request against master).
-- **Latency tail:** at 32 connections the native P99 (2.05 ms) is below the JVM's
-  (2.49 ms) in every paired round. In the one-round sweep it is also lower at 8
-  and 128 connections, and higher at 1 connection (0.90 against 0.82 ms).
+  concurrency, by 58% at 32 connections and 38% at 128, while the JVM uses
+  1.5 cores.
+- **Change since the 2026-12-09 run (compiler `96e3845`):** native throughput at
+  32 connections rose from 47,105 to 54,357 req/s (+15%) and CPU per request fell
+  from 20.7 to 17.9 µs (−14%); peak anonymous memory stayed at 4.4 MiB. The JVM
+  throughput held steady (34,090 to 34,302 req/s, +0.6%), so the throughput gain is
+  not a quieter machine: the paired throughput ratio rose from 1.38 to 1.59. The
+  JVM's CPU per request also fell (48.7 to 43.6 µs), so part of the native CPU drop
+  may be environmental; the paired CPU-per-request ratio rose from 2.34 to 2.44.
+- **Latency tail:** at 32 connections the native P99 (1.84 ms) is below the JVM's
+  (2.40 ms) in every paired round. In the one-round sweep it is also lower at 8
+  and 128 connections, and higher at 1 connection (0.57 against 0.46 ms).
   The 2026-12-05 tail of 5.14 ms came mostly from a ~4 ms collection pause about
   every 1,064 requests (#345), removed by the byte budget of #474. `wrk`'s
   latency correction still inflates closed-loop percentiles (#343).
