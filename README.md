@@ -159,6 +159,10 @@ make release
 Run `make help` to list the build, quality, test, compatibility, benchmark, and
 installation targets.
 
+The Linux amd64 [compiler image](docs/container.md) can be built and tested with
+`make container-build container-test`. It includes the native C toolchain;
+GHCR publication is planned after the image workflow is merged into `master`.
+
 ## Install on Linux
 
 ```bash

@@ -9,6 +9,7 @@ INSTALL ?= install
 CLI_PACKAGE := clojure-native-cli
 CLI_NAME := clojure-native
 CLI_BINARY := target/release/$(CLI_NAME)
+CONTAINER_IMAGE ?= clojure-compiler:local
 BENCHMARK_CHART_RENDERER := target/benchmark-tools/render-benchmark-charts
 BENCHMARK_CHART_TESTS := target/benchmark-tools/render-benchmark-charts-tests
 IR_AB_ANALYZER_TESTS := target/benchmark-tools/analyze-ir-ab-tests
@@ -47,7 +48,7 @@ EXERCISM_COMPARISON_CSV ?= $(BENCHMARK_OUTPUT_DIR)/exercism-comparison.csv
 
 .PHONY: \
 	help all ci quality docs-check pre-commit pre-push hooks-install agent-feature-guard \
-	build release check \
+	build release check container-build container-test test-container-publish \
 	fmt fmt-check lint lint-files lint-rust lint-c lint-clojure \
 	test test-runtime test-runtime-sanitize test-jvm-bridge test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh coverage \
 	compatibility reader-syntax-coverage compatibility-list compatibility-oracle \
@@ -70,6 +71,8 @@ help:
 		"Principais alvos:" \
 		"  build                    Compila todo o workspace em modo debug" \
 		"  release                  Compila o CLI otimizado em target/release" \
+		"  container-build          Constrói a imagem Docker do compilador amd64" \
+		"  container-test           Valida a imagem sem rede e com usuário não-root" \
 		"  test                     Executa cargo test no workspace" \
 		"  quality                  Formatação, documentação, lint e testes" \
 		"  docs-check               Valida rustdoc, doctests e contratos documentais" \
@@ -181,6 +184,15 @@ build:
 release:
 	$(CARGO) build --release -p $(CLI_PACKAGE)
 
+container-build:
+	docker build --platform linux/amd64 --provenance=false --build-arg VCS_REF=$$(git rev-parse HEAD) --tag "$(CONTAINER_IMAGE)" .
+
+container-test:
+	scripts/test-container.sh "$(CONTAINER_IMAGE)"
+
+test-container-publish:
+	python3 -m unittest discover -s tests/scripts -p container_publish.py -v
+
 check:
 	$(CARGO) check --workspace --all-targets
 
@@ -211,7 +223,7 @@ lint-c:
 lint-clojure:
 	scripts/lint-clojure.sh
 
-test: test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-pedestal-upstream-audit test-protobuf-make
+test: test-container-publish test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-pedestal-upstream-audit test-protobuf-make
 	$(CARGO) test --workspace
 
 test-agent-guard:

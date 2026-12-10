@@ -1,0 +1,6 @@
+# Only Cargo manifests and compiler/stdlib sources enter the build context.
+**
+!Cargo.toml
+!Cargo.lock
+!src/
+!src/**
