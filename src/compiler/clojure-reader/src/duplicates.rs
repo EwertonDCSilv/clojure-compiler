@@ -132,15 +132,11 @@ fn sorted(mut keys: Vec<String>) -> Vec<String> {
     keys
 }
 
-/// Converts a byte offset into a one-based line and character column.
+/// Converts a byte offset into a one-based line and character column, with
+/// the same LF, CR, and CRLF line rule as the diagnostics [`clojure_span::SourceMap`].
 fn line_column(text: &str, offset: u32) -> (usize, usize) {
-    let before = text.get(..offset as usize).unwrap_or(text);
-    let line = before.matches('\n').count() + 1;
-    let column = before
-        .rsplit('\n')
-        .next()
-        .map_or(0, |tail| tail.chars().count());
-    (line, column + 1)
+    let position = clojure_span::line_col_of(text, offset);
+    (position.line as usize, position.col as usize)
 }
 
 #[cfg(test)]

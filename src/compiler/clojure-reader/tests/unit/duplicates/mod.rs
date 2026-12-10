@@ -53,4 +53,6 @@ fn line_column_counts_characters_after_the_last_newline() {
     assert_eq!(line_column("ab\ncd", 4), (2, 2));
     assert_eq!(line_column("é\nλx", 5), (2, 2));
     assert_eq!(line_column("ab", 9), (1, 3));
+    assert_eq!(line_column("ab\rcd", 4), (2, 2));
+    assert_eq!(line_column("ab\r\ncd", 5), (2, 2));
 }

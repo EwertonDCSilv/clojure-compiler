@@ -244,6 +244,11 @@ tags.
 
 ### Fixed
 
+- Diagnostics count a lone CR as a line break, like LF and CRLF, as Clojure's
+  `LineNumberingPushbackReader` does: in a CR-only source every error used to
+  point at line 1 with a growing column and print the whole file as its context
+  line. The duplicate-literal note (E0031) uses the same rule through the new
+  `clojure_span::line_col_of` (#620).
 - Placeholders of a form discarded inside `#()` count toward the function's
   parameters, as in Clojure 1.12.5: `#(+ 1 #_ %)` takes one argument instead of
   none, so calling it with one argument no longer fails with an arity error.

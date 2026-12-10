@@ -63,3 +63,35 @@ fn source_map_handles_exact_line_boundaries_and_eof() {
     assert_eq!(sm.line_col(id, 4), LineCol { line: 3, col: 1 });
     assert_eq!(sm.line_text(id, 4), "");
 }
+
+#[test]
+fn cr_lf_and_crlf_each_end_one_line() {
+    let mut sm = SourceMap::new();
+    let id = sm.add("mixed.clj", "a\rb\r\nc\nd\r");
+    let lines: Vec<_> = [0, 2, 5, 7, 9]
+        .iter()
+        .map(|&at| sm.line_col(id, at))
+        .collect();
+    let expected =
+        [(1, 1), (2, 1), (3, 1), (4, 1), (5, 1)].map(|(line, col)| LineCol { line, col });
+    assert_eq!(lines, expected);
+    // The CR of a CRLF pair belongs to its line, not to a line of its own.
+    assert_eq!(sm.line_col(id, 3), LineCol { line: 2, col: 2 });
+    assert_eq!(sm.line_text(id, 2), "b");
+    assert_eq!(sm.line_text(id, 0), "a");
+    assert_eq!(sm.line_text(id, 7), "d");
+}
+
+#[test]
+fn line_col_of_matches_the_source_map_without_registering() {
+    let text = "x\r(y\r\n z)";
+    let mut sm = SourceMap::new();
+    let id = sm.add("cr.clj", text);
+    for offset in 0..=text.len() as u32 {
+        assert_eq!(
+            line_col_of(text, offset),
+            sm.line_col(id, offset),
+            "{offset}"
+        );
+    }
+}
