@@ -293,10 +293,11 @@ tags.
 - Add an amd64 compiler Docker image with pinned Rust/base images, an installed C
   toolchain and offline non-root build/stdlib/GC/ownership smoke tests (#612).
   Add a separate GHCR workflow that prepares fresh runners and publishes the
-  tested artifact from master,
-  protects SHA tags and verifies pull/run before promoting the development `edge`
-  tag. Publication starts after merge; stable releases and supply-chain gates
-  remain tracked by #95.
+  tested artifact from master or a pushed Git tag in master's history. It protects
+  existing SHA/version image references and verifies pull/run before promoting
+  the development `edge` tag for master builds. Git tags publish matching image
+  names without moving `edge`; deleted tags skip builds. Publication starts after
+  merge; automatic release aliases and supply-chain gates remain tracked by #95.
 
 - `extend-protocol`/`extend-type` on `java.util.Map` and `Object`, and `reify` of
   `clojure.lang.IReduceInit` (#462).

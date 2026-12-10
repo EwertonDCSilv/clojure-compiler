@@ -15,6 +15,7 @@ on:
       - .github/actions/prepare-runner/**
   push:
     branches: [master]
+    tags: ['**']
     paths:
       - Dockerfile
       - .dockerignore
@@ -38,6 +39,7 @@ concurrency:
 jobs:
   build:
     name: Build and test compiler image
+    if: github.event.deleted != true
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -72,8 +74,10 @@ jobs:
     needs: build
     if: >-
       github.repository == 'EwertonDCSilv/clojure-compiler' &&
-      github.ref == 'refs/heads/master' &&
-      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+      github.event.deleted != true &&
+      ((github.ref == 'refs/heads/master' &&
+        (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) ||
+       (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -83,13 +87,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: compiler-image
           path: ${{ runner.temp }}
       - name: Load the tested artifact
         run: docker image load --input "$RUNNER_TEMP/compiler-image.tar"
-      - name: Publish SHA, verify pull and promote edge
+      - name: Publish and verify the master or Git-tag image
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: scripts/publish-container.sh clojure-compiler:ci

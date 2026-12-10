@@ -121,6 +121,56 @@ class ContainerPublication(unittest.TestCase):
         self.assertEqual(result.returncode, 7, result.stderr)
         self.assertNotIn(["push", f"{REGISTRY}:edge"], calls)
 
+    def tag_revision(self, merged=True):
+        """Create an isolated commit graph with an origin/master reference."""
+        git = ["git", "-c", "user.name=Container test", "-c",
+               "user.email=container@example.invalid", "-c", "commit.gpgsign=false"]
+        subprocess.run(git + ["init", "--quiet", "--object-format=sha1"],
+                       cwd=self.root, check=True, capture_output=True)
+        subprocess.run(git + ["commit", "--allow-empty", "--quiet", "-m", "master"],
+                       cwd=self.root, check=True, capture_output=True)
+        subprocess.run(git + ["update-ref", "refs/remotes/origin/master", "HEAD"],
+                       cwd=self.root, check=True, capture_output=True)
+        if not merged:
+            subprocess.run(git + ["commit", "--allow-empty", "--quiet", "-m", "unmerged"],
+                           cwd=self.root, check=True, capture_output=True)
+        return subprocess.check_output(git + ["rev-parse", "HEAD"],
+                                       cwd=self.root, text=True).strip()
+
+    def test_pushed_git_tag_publishes_matching_image_without_moving_edge(self):
+        revision = self.tag_revision()
+        for tag in ("v1.2.3", "v1.2.3-rc.1"):
+            with self.subTest(tag=tag):
+                result, calls = self.run_publish(GITHUB_REF=f"refs/tags/{tag}",
+                                                GITHUB_SHA=revision, IMAGE_REVISION=revision)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual([c for c in calls if c[0] == "push"],
+                                 [["push", f"{REGISTRY}:{tag}"]])
+                self.assertIn(["smoke", f"{REGISTRY}:{tag}"], calls)
+
+    def test_unmerged_tag_cannot_authenticate(self):
+        revision = self.tag_revision(merged=False)
+        result, calls = self.run_publish(GITHUB_REF="refs/tags/v1.2.3",
+                                        GITHUB_SHA=revision, IMAGE_REVISION=revision)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("master", result.stderr)
+        self.assertEqual(calls, [])
+
+    def test_reserved_and_incompatible_git_tags_cannot_authenticate(self):
+        for tag in ("edge", "latest", f"sha-{SHA}", "release/1.2.3", "v1.2.3+meta", "v" * 129):
+            with self.subTest(tag=tag):
+                result, calls = self.run_publish(GITHUB_REF=f"refs/tags/{tag}")
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertEqual(calls, [])
+
+    def test_git_tag_collision_never_replaces_an_image(self):
+        revision = self.tag_revision()
+        result, calls = self.run_publish(GITHUB_REF="refs/tags/v1.2.3", REMOTE="other",
+                                        GITHUB_SHA=revision, IMAGE_REVISION=revision)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("outra imagem", result.stderr)
+        self.assertFalse(any(c[0] == "push" for c in calls))
+
 
 if __name__ == "__main__":
     unittest.main()

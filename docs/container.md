@@ -62,7 +62,7 @@ exists solely because this guide or the workflow is present on a feature branch.
 
 [The image workflow](../.github/workflows/container.yml) builds/tests PRs without
 registry write permissions, saves the tested image as a one-day Actions artifact,
-and gives `packages: write` only to the trusted master publishing job. That job
+and gives `packages: write` only to the master/tag publishing job. That job
 loads the artifact, checks source/revision labels, logs in with `GITHUB_TOKEN` in
 a temporary Docker configuration, and publishes that same image without rebuilding.
 GitHub documents [GHCR authentication and repository association](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry).
@@ -72,11 +72,34 @@ The build job and existing CI jobs share
 and locked Cargo dependencies are installed before offline documentation checks.
 A fresh runner does not inherit a developer's tools or populated Cargo cache.
 
-The first tags are `sha-<full-commit>` and `edge`. The publisher rejects a SHA tag
-that points to a different image, verifies the pulled image ID, reruns container
-smoke tests and only then advances `edge`. A same-SHA rebuild with changed packages
-is intentionally rejected; update the source/pins and publish a new revision.
-Network/authentication failures are not treated as missing tags.
+Master builds publish `sha-<full-commit>` and then advance `edge` after pull and
+smoke verification. A pushed Git tag also builds/tests an image and publishes it
+under the same name: `v1.2.3` becomes
+`ghcr.io/ewertondcsilv/clojure-compiler:v1.2.3`. Tag runs do not advance `edge` or
+create a competing SHA reference. Tag deletion skips image generation.
+
+Tag publication requires a commit reachable from `origin/master`, checked with
+the complete history before registry authentication. Protect release tags in
+repository rulesets and restrict their creation/update to authorized maintainers.
+Docker-compatible tag names contain 1–128 ASCII letters, digits, underscores,
+dots or hyphens and start with a letter, digit or underscore. `edge`, `latest`
+and the `sha-` prefix are reserved. Tags containing `/` or `+` still generate the
+build artifact, but publication fails with a name-validation diagnostic.
+
+The publisher rejects a SHA or Git-tag image reference that already points to a
+different image, verifies the pulled image ID and reruns container smoke tests.
+A rebuild with changed packages must use a new revision/tag. Network/authentication
+failures are not treated as missing tags. This publishes exact Git tag names;
+it does not interpret SemVer ranges or create `latest` automatically.
+
+For example, after the workflow has been merged and the tagged commit is in master:
+
+```bash
+git tag v1.2.3
+git push origin v1.2.3
+# After that tag's image workflow succeeds:
+docker pull ghcr.io/ewertondcsilv/clojure-compiler:v1.2.3
+```
 
 This slice exports a single-platform image without BuildKit provenance so that
 the registry manifest's config digest can be compared with the tested image ID.
@@ -97,6 +120,6 @@ GHCR packages are initially private by default; making the repository public doe
 not by itself prove anonymous package pulls work. See
 [package visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility).
 
-Stable SemVer/`latest`, SBOM/provenance attestations, signing, vulnerability policy,
+Automatic SemVer range aliases/`latest`, SBOM/provenance attestations, signing, vulnerability policy,
 retention and distribution-license inventories remain follow-ups under #95. This
 first workflow does not claim that the full epic is complete.
