@@ -1,0 +1,843 @@
+#!/usr/bin/env python3
+"""Pre-release gate: run every test and benchmark, judge them against production, publish.
+
+Production is the benchmark data published on the reference branch (`origin/master`
+by default): the three Native × JVM `extreme.csv` files, their provenance JSON and the
+Protobuf HTTP `rounds.csv`/`environment.txt`. The check runs these stages in order and
+never overlaps a measurement with a build:
+
+1. tests: `make quality`, `make test-runtime-sanitize`, `make compatibility` and
+   `make benchmarks` (native checksums); the first failure stops the run;
+2. measurement: `make release`, N rounds of `make benchmarks-compare` and the HTTP
+   benchmark through `scripts/refresh-http-benchmark-page.sh` with a private results
+   directory;
+3. judgment: per-case and per-suite comparison of the candidate medians with the
+   production medians, using the noise tolerances in `NATIVE_METRICS` and
+   `HTTP_METRICS` scaled by `--tolerance-factor`;
+4. publication, only when the verdict is APROVADO (or `--force-publish` without a
+   test or correctness failure) and exactly ten rounds were measured: published
+   CSVs, page data, provenance, charts and the totals tables in the READMEs.
+
+Make output goes to `<work-dir>/logs/`; the console shows one line per stage and the
+verdict. `report.md`, `verdict.json` and `state.json` are written to the work
+directory; `--rejudge DIR` reuses its measurements to judge (and publish) again.
+
+Exit status: 0 APROVADO, 1 REGRESSAO, 3 FALHA, 4 INCONCLUSIVO (environment differs
+from production); 2 is reserved for usage errors.
+"""
+
+import argparse
+import csv
+from dataclasses import asdict, dataclass
+import datetime
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import shutil
+import statistics
+import subprocess
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+SUITES = ("cracking", "cormen", "exercism")
+SUITE_TITLES = {"cracking": "Cracking", "cormen": "Cormen/CLRS", "exercism": "Exercism"}
+PUBLISHED_CSV = "benchmarks/{suite}/results/extreme.csv"
+METADATA_PATH = "benchmarks/results/native-jvm-metadata.json"
+PAGE_DATA_PATH = "docs/assets/benchmarks/data.js"
+HTTP_RESULTS_PATH = "benchmarks/http/protobuf-ui/results"
+TOTALS_DOCUMENTS = {"README.md": ".", "README.pt-BR.md": ",", "docs/SNAPSHOT.md": "."}
+PUBLICATION_ROUNDS = 10
+EXIT_CODES = {"APROVADO": 0, "REGRESSAO": 1, "FALHA": 3, "INCONCLUSIVO": 4}
+TEST_STAGES = (("quality", ["quality"]), ("sanitize", ["test-runtime-sanitize"]),
+               ("compatibility", ["compatibility"]), ("checksums", ["benchmarks"]))
+MEMORY_SCOPE = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryHigh=14G",
+                "-p", "MemoryMax=16G", "-p", "MemorySwapMax=2G"]
+OVERRIDE_VARIABLES = ("CLJN_GC_STRESS", "CLJN_GC_OFF", "CLJN_IR_OPT", "CLJN_IR_EXPERIMENT",
+                      "RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS", "JAVA_TOOL_OPTIONS",
+                      "JDK_JAVA_OPTIONS")
+ENVIRONMENT_KEYS = ("cpu", "kernel", "governor", "java", "clojure_version", "scale", "rustc", "cc")
+HTTP_ENVIRONMENT_KEYS = ("cpu", "kernel", "java", "wrk", "protocol", "cpus")
+SUITE_HEADER = (
+    "benchmark", "scale", "native_compile_wall_ms", "native_wall_time_s", "native_cpu_user_s",
+    "native_cpu_system_s", "native_cpu_total_s", "native_cpu_percent", "native_max_rss_kb",
+    "clojure_version", "clojure_compile_wall_ms", "clojure_wall_time_s", "clojure_cpu_user_s",
+    "clojure_cpu_system_s", "clojure_cpu_total_s", "clojure_cpu_percent", "clojure_max_rss_kb",
+    "native_checksum", "clojure_checksum", "wall_speedup_vs_clojure", "cpu_speedup_vs_clojure",
+    "rss_ratio_clojure_over_native", "status")
+MEDIAN_COLUMNS = tuple(c for c in SUITE_HEADER if c.endswith(("_ms", "_s", "_kb")))
+HTTP_FIELDS = (
+    "config", "concurrency", "round", "seconds", "requests", "goodput", "p50_ms", "p90_ms",
+    "p99_ms", "lat_max_ms", "timeouts", "non2xx", "cpu_us_per_req", "cpu_util",
+    "rss_idle_mib", "anon_peak_mib", "cg_peak_mib", "hwm_mib", "threads",
+    "startup_health_ms", "startup_screen_ms", "first_sha_ok", "after_sha_ok", "oom_kill", "valid")
+HTTP_PRIMARY_CONCURRENCY = 32
+JVM_DRIFT_LIMIT = 0.10
+
+
+class CheckError(Exception):
+    """A precondition or input contract that prevents a trustworthy judgment."""
+
+
+@dataclass(frozen=True)
+class Metric:
+    """A judged column: noise tolerance per case and for the suite aggregate.
+
+    A change counts when it exceeds `max(rel * |reference|, abs)`, both scaled by the
+    tolerance factor; `total_rel` replaces `rel` for the suite aggregate.
+    """
+    column: str
+    label: str
+    rel: float
+    abs: float
+    total_rel: float
+    aggregate: str = "sum"
+    higher_is_better: bool = False
+
+
+NATIVE_METRICS = (
+    Metric("native_wall_time_s", "parede (s)", 0.10, 0.02, 0.03),
+    Metric("native_cpu_total_s", "CPU (s)", 0.10, 0.02, 0.03),
+    Metric("native_max_rss_kb", "RSS (KiB)", 0.05, 512, 0.03, "median"),
+    Metric("native_compile_wall_ms", "compilação (ms)", 0.10, 100, 0.05),
+)
+HTTP_METRICS = (
+    Metric("goodput", "vazão (req/s)", 0.03, 0, 0, higher_is_better=True),
+    Metric("p99_ms", "P99 (ms)", 0.10, 0.05, 0),
+    Metric("cpu_us_per_req", "CPU/req (µs)", 0.05, 0.5, 0),
+    Metric("anon_peak_mib", "pico anon (MiB)", 0.05, 0.5, 0),
+    Metric("rss_idle_mib", "RSS ocioso (MiB)", 0.05, 0.5, 0),
+    Metric("startup_screen_ms", "startup (ms)", 0.20, 5, 0),
+)
+HTTP_SWEEP_METRICS = (
+    Metric("goodput", "vazão (req/s)", 0.10, 0, 0, higher_is_better=True),
+    Metric("p99_ms", "P99 (ms)", 0.25, 0.1, 0),
+)
+
+
+@dataclass(frozen=True)
+class Finding:
+    """One judgment outcome: regression, improvement, failure, new, changed or warning."""
+    kind: str
+    scope: str
+    case: str
+    metric: str
+    reference: float
+    candidate: float
+    note: str
+
+
+# --- judgment -------------------------------------------------------------------------
+
+
+def classify(metric, reference, candidate, factor, rel=None):
+    """Return "regression", "improvement" or None for one reference/candidate pair."""
+    delta = candidate - reference
+    if metric.higher_is_better:
+        delta = -delta
+    tolerance = max((metric.rel if rel is None else rel) * factor * abs(reference),
+                    metric.abs * factor)
+    if delta > tolerance:
+        return "regression"
+    if -delta > tolerance:
+        return "improvement"
+    return None
+
+
+def relative(reference, candidate):
+    """Signed relative change in percent, or 0 when the reference is zero."""
+    return 0.0 if reference == 0 else (candidate - reference) / abs(reference) * 100
+
+
+def note_for(reference, candidate):
+    return f"{relative(reference, candidate):+.1f}%"
+
+
+def parse_suite_csv(text):
+    """Map benchmark name to its row; reject an unexpected comparison schema."""
+    reader = csv.DictReader(io.StringIO(text))
+    if tuple(reader.fieldnames or ()) != SUITE_HEADER:
+        raise CheckError("schema de benchmark inesperado")
+    return {row["benchmark"]: row for row in reader}
+
+
+def comparable_cases(scope, reference, candidate, changed):
+    """Split cases into findings for structural differences and the comparable names."""
+    findings = [Finding("failure", scope, name, "missing", 0, 0, "caso ausente no candidato")
+                for name in sorted(reference.keys() - candidate.keys())]
+    findings += [Finding("new", scope, name, "case", 0, 0, "caso novo, sem referência")
+                 for name in sorted(candidate.keys() - reference.keys())]
+    comparable = []
+    for name in sorted(reference.keys() & candidate.keys()):
+        ref, cand = reference[name], candidate[name]
+        if cand["status"] != "OK":
+            findings.append(Finding("failure", scope, name, "status", 0, 0, cand["status"]))
+        elif name in changed:
+            findings.append(Finding("changed", scope, name, "source", 0, 0, "fonte alterada"))
+        elif ref["native_checksum"] != cand["native_checksum"]:
+            findings.append(Finding("failure", scope, name, "checksum", 0, 0,
+                                    f'{ref["native_checksum"]} -> {cand["native_checksum"]}'))
+        else:
+            comparable.append(name)
+    return findings, comparable
+
+
+def aggregate(rows, names, column, how):
+    values = [float(rows[name][column]) for name in names]
+    return statistics.median(values) if how == "median" else sum(values)
+
+
+def judge_metric(scope, metric, reference, candidate, names, factor):
+    """Per-case and aggregate findings for one metric over the comparable cases."""
+    findings = []
+    for name in names:
+        ref, cand = float(reference[name][metric.column]), float(candidate[name][metric.column])
+        kind = classify(metric, ref, cand, factor)
+        if kind:
+            findings.append(Finding(kind, scope, name, metric.column, ref, cand, note_for(ref, cand)))
+    ref = aggregate(reference, names, metric.column, metric.aggregate)
+    cand = aggregate(candidate, names, metric.column, metric.aggregate)
+    kind = classify(metric, ref, cand, factor, rel=metric.total_rel)
+    if kind:
+        findings.append(Finding(kind, scope, "TOTAL", metric.column, ref, cand, note_for(ref, cand)))
+    return findings
+
+
+def judge_suite(scope, reference, candidate, changed, factor):
+    """Compare one suite's candidate medians with production.
+
+    `changed` names cases whose source differs from the measured production input; they
+    are reported but not judged. JVM drift above `JVM_DRIFT_LIMIT` is a warning about
+    the machine, never a compiler regression.
+    """
+    findings, names = comparable_cases(scope, reference, candidate, changed)
+    if not names:
+        return findings
+    for metric in NATIVE_METRICS:
+        findings += judge_metric(scope, metric, reference, candidate, names, factor)
+    ref = aggregate(reference, names, "clojure_wall_time_s", "sum")
+    cand = aggregate(candidate, names, "clojure_wall_time_s", "sum")
+    if ref and abs(cand - ref) / ref > JVM_DRIFT_LIMIT:
+        findings.append(Finding("warning", scope, "TOTAL", "clojure_wall_time_s", ref, cand,
+                                f"JVM variou {note_for(ref, cand)}: ambiente ruidoso?"))
+    return findings
+
+
+def parse_http_csv(text):
+    reader = csv.DictReader(io.StringIO(text))
+    if tuple(reader.fieldnames or ()) != HTTP_FIELDS:
+        raise CheckError("schema de rounds.csv HTTP inesperado")
+    return list(reader)
+
+
+def http_medians(rows, config):
+    """Median of every numeric field per concurrency for one server configuration."""
+    groups = {}
+    for row in rows:
+        if row["config"] == config:
+            groups.setdefault(int(row["concurrency"]), []).append(row)
+    return {c: {m.column: statistics.median(float(r[m.column]) for r in group)
+                for m in HTTP_METRICS}
+            for c, group in groups.items()}
+
+
+def judge_http(reference, candidate, factor):
+    """Compare the native server with production at 32 connections and in the sweep."""
+    findings = [Finding("failure", "http", f'c{r["concurrency"]}', "valid", 0, 0,
+                        f'{r["config"]} rodada {r["round"]} inválida')
+                for r in candidate if r["valid"] != "True"]
+    ref, cand = http_medians(reference, "native"), http_medians(candidate, "native")
+    for concurrency in sorted(ref):
+        case = f"c{concurrency}"
+        if concurrency not in cand:
+            findings.append(Finding("failure", "http", case, "missing", 0, 0, "concorrência ausente"))
+            continue
+        metrics = HTTP_METRICS if concurrency == HTTP_PRIMARY_CONCURRENCY else HTTP_SWEEP_METRICS
+        for metric in metrics:
+            r, c = ref[concurrency][metric.column], cand[concurrency][metric.column]
+            kind = classify(metric, r, c, factor)
+            if kind:
+                findings.append(Finding(kind, "http", case, metric.column, r, c, note_for(r, c)))
+    findings += http_jvm_drift(reference, candidate)
+    return findings
+
+
+def http_jvm_drift(reference, candidate):
+    ref = http_medians(reference, "jvm-512").get(HTTP_PRIMARY_CONCURRENCY)
+    cand = http_medians(candidate, "jvm-512").get(HTTP_PRIMARY_CONCURRENCY)
+    if not ref or not cand or not ref["goodput"]:
+        return []
+    r, c = ref["goodput"], cand["goodput"]
+    if abs(c - r) / r <= JVM_DRIFT_LIMIT:
+        return []
+    return [Finding("warning", "http", "c32", "jvm_goodput", r, c,
+                    f"JVM variou {note_for(r, c)}: ambiente ruidoso?")]
+
+
+def environment_mismatches(reference, candidate, keys=ENVIRONMENT_KEYS, prefix=""):
+    """Differences between the production and candidate machines, as sorted text."""
+    return sorted(f"{prefix}{key}: {reference[key]} -> {candidate[key]}"
+                  for key in keys
+                  if key in reference and key in candidate
+                  and str(reference[key]) != str(candidate[key]))
+
+
+def decide(findings, mismatches, failed_stages):
+    """FALHA > INCONCLUSIVO > REGRESSAO > APROVADO."""
+    if failed_stages or any(f.kind == "failure" for f in findings):
+        return "FALHA"
+    if mismatches:
+        return "INCONCLUSIVO"
+    if any(f.kind == "regression" for f in findings):
+        return "REGRESSAO"
+    return "APROVADO"
+
+
+def median_rounds(rounds):
+    """Per-case medians of several rounds that share cases, checksums and statuses."""
+    first = rounds[0]
+    for other in rounds[1:]:
+        if other.keys() != first.keys() or any(
+                other[n]["native_checksum"] != first[n]["native_checksum"]
+                or other[n]["status"] != first[n]["status"] for n in first):
+            raise CheckError("rodadas com casos, checksums ou status divergentes")
+    merged = {}
+    for name, row in first.items():
+        merged[name] = dict(row)
+        for column in MEDIAN_COLUMNS:
+            merged[name][column] = f"{statistics.median(float(r[name][column]) for r in rounds):.6f}"
+    return merged
+
+
+# --- published page data -------------------------------------------------------------
+
+
+def parse_page_data(script):
+    """The object assigned to `window.benchmarkPageData` in the generated data.js."""
+    match = re.search(r"window\.benchmarkPageData = (\{.*\});", script, re.S)
+    if not match:
+        raise CheckError("data.js sem window.benchmarkPageData")
+    return json.loads(match.group(1))
+
+
+def totals_row(title, values, decimal):
+    wall, cpu, memory = values["wall"], values["cpu"], values["memory"]
+    row = (f"| {title} | {wall[0]:.2f} / {wall[1]:.2f} s | {cpu[0]:.2f} / {cpu[1]:.2f} s "
+           f"| {memory[0]:.1f} / {memory[1]:.1f} MiB |")
+    return row.replace(".", decimal)
+
+
+def update_totals_rows(text, data, decimal):
+    """Rewrite the Native/JVM totals rows of a README table from page data."""
+    number = r"[\d.,]+"
+    for suite, title in SUITE_TITLES.items():
+        pattern = (rf"^\| {re.escape(title)} \| {number} / {number} s \| {number} / {number} s "
+                   rf"\| {number} / {number} MiB \|$")
+        row = totals_row(title, data[suite], decimal)
+        text = re.sub(pattern, lambda _m, row=row: row, text, flags=re.M)
+    return text
+
+
+# --- process and git helpers ---------------------------------------------------------
+
+
+def git(*args, check=True):
+    result = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=False)
+    if check and result.returncode:
+        raise CheckError(f"git {' '.join(args)}: {result.stderr.strip()}")
+    return result.stdout if result.returncode == 0 else None
+
+
+def first_line(argv):
+    try:
+        result = subprocess.run(argv, capture_output=True, text=True, check=False, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    lines = (result.stdout or result.stderr).strip().splitlines()
+    return lines[0] if lines else None
+
+
+def sha256(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+class Runner:
+    """Runs make steps sequentially, logging each one and printing one status line."""
+
+    def __init__(self, work_dir, make, memory_limit):
+        self.logs = work_dir / "logs"
+        self.logs.mkdir(parents=True, exist_ok=True)
+        self.make = make
+        self.prefix = MEMORY_SCOPE if memory_limit and shutil.which("systemd-run") else []
+        self.count = 0
+        self.stages = []
+
+    def run(self, name, argv, extra_env=None):
+        """Run argv under the memory scope; return True on success."""
+        self.count += 1
+        slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+        log = self.logs / f"{self.count:02d}-{slug}.log"
+        env = dict(os.environ, **(extra_env or {}))
+        env.setdefault("CARGO_BUILD_JOBS", "6")
+        env.setdefault("RUST_TEST_THREADS", "6")
+        print(f"==> {name}", flush=True)
+        start = time.monotonic()
+        with log.open("w") as out:
+            code = subprocess.run(self.prefix + argv, cwd=ROOT, env=env, stdout=out,
+                                  stderr=subprocess.STDOUT, check=False).returncode
+        seconds = round(time.monotonic() - start)
+        self.stages.append({"name": name, "ok": code == 0, "seconds": seconds})
+        if code == 0:
+            print(f"    ok ({seconds // 60}m{seconds % 60:02d}s)", flush=True)
+            return True
+        print(f"    FALHOU (status {code}) — {log}", flush=True)
+        print("".join(log.read_text(errors="replace").splitlines(True)[-25:]), flush=True)
+        return False
+
+    def make_step(self, name, *targets):
+        return self.run(name, [self.make, *targets])
+
+
+# --- reference (production) data ------------------------------------------------------
+
+
+def read_reference(ref, path, required=True):
+    """A published file from a Git ref, or from a directory with the repository layout."""
+    directory = Path(ref)
+    if directory.is_dir():
+        file = directory / path
+        if file.is_file():
+            return file.read_text()
+        if required:
+            raise CheckError(f"{file} ausente na referência")
+        return None
+    return git("show", f"{ref}:{path}", check=required)
+
+
+def load_reference(ref):
+    """Read the production CSVs, provenance and HTTP results from the reference."""
+    suites = {suite: parse_suite_csv(read_reference(ref, PUBLISHED_CSV.format(suite=suite)))
+              for suite in SUITES}
+    metadata = json.loads(read_reference(ref, METADATA_PATH))
+    rounds = read_reference(ref, f"{HTTP_RESULTS_PATH}/rounds.csv", required=False)
+    environment = read_reference(ref, f"{HTTP_RESULTS_PATH}/environment.txt", required=False)
+    commit = "dir" if Path(ref).is_dir() else git("rev-parse", "--short", ref).strip()
+    return {"ref": ref, "commit": commit, "suites": suites,
+            "metadata": metadata, "http": parse_http_csv(rounds) if rounds else None,
+            "http_environment": parse_key_values(environment or "")}
+
+
+def parse_key_values(text):
+    pairs = (line.split(": ", 1) for line in text.splitlines() if ": " in line)
+    return {key.strip(): value.strip() for key, value in pairs}
+
+
+def changed_sources(metadata, suite, names):
+    """Cases whose current source hash differs from the measured production input."""
+    hashes = metadata.get("input_hashes") or {}
+    changed = set()
+    for name in names:
+        path = f"benchmarks/{suite}/{name}"
+        if path in hashes and (not (ROOT / path).is_file() or sha256(ROOT / path) != hashes[path]):
+            changed.add(name)
+    return changed
+
+
+# --- candidate measurement -------------------------------------------------------------
+
+
+def candidate_environment(rows):
+    """The candidate machine and toolchain, in the provenance JSON's vocabulary."""
+    governor = Path("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor")
+    sample = next(iter(rows.values()), {})
+    lscpu = first_line(["sh", "-c", "lscpu | sed -n 's/^Model name: *//p'"])
+    values = {"cpu": lscpu, "kernel": platform.platform(),
+              "governor": governor.read_text().strip() if governor.is_file() else None,
+              "java": first_line(["java", "-version"]), "rustc": first_line(["rustc", "--version"]),
+              "cc": first_line(["cc", "--version"]),
+              "clojure_version": sample.get("clojure_version"), "scale": sample.get("scale")}
+    if values["scale"] is not None:
+        values["scale"] = int(values["scale"])
+    return {key: value for key, value in values.items() if value is not None}
+
+
+def override_mismatches():
+    return sorted(f"override: {name} definido" for name in OVERRIDE_VARIABLES if os.environ.get(name))
+
+
+def round_paths(work_dir, rounds):
+    return [{suite: work_dir / f"round-{n:02d}" / f"{suite}.csv" for suite in SUITES}
+            for n in range(1, rounds + 1)]
+
+
+def measure_suites(runner, work_dir, rounds):
+    """Run every Native × JVM round; return False on the first failing round."""
+    for number, paths in enumerate(round_paths(work_dir, rounds), start=1):
+        paths["cracking"].parent.mkdir(parents=True, exist_ok=True)
+        assignments = [f"{suite.upper()}_COMPARISON_CSV={paths[suite]}" for suite in SUITES]
+        if not runner.make_step(f"benchmarks-compare round {number}/{rounds}",
+                                "benchmarks-compare", *assignments):
+            return False
+    return True
+
+
+def measure_http(runner, work_dir):
+    env = {"MAKE_BIN": runner.make, "HTTP_BENCH_RESULTS_DIR": str(work_dir / "http" / "results"),
+           "HTTP_BENCH_WORK_DIR": str(work_dir / "http" / "raw")}
+    return runner.run("http benchmark", [str(ROOT / "scripts/refresh-http-benchmark-page.sh")], env)
+
+
+def aggregate_suites(work_dir, rounds):
+    """Per-case medians: the official aggregator for ten rounds, Python medians otherwise."""
+    paths = round_paths(work_dir, rounds)
+    result = {}
+    for suite in SUITES:
+        files = [p[suite] for p in paths]
+        if rounds == PUBLICATION_ROUNDS:
+            output = work_dir / f"{suite}.csv"
+            aggregator = ROOT / "scripts/aggregate-benchmark-runs.sh"
+            subprocess.run([str(aggregator), str(output), *map(str, files)], cwd=ROOT, check=True,
+                           capture_output=True)
+            result[suite] = parse_suite_csv(output.read_text())
+        else:
+            result[suite] = median_rounds([parse_suite_csv(f.read_text()) for f in files])
+    return result
+
+
+# --- report --------------------------------------------------------------------------
+
+
+def metric_label(column):
+    for metric in NATIVE_METRICS + HTTP_METRICS:
+        if metric.column == column:
+            return metric.label
+    return column
+
+
+def finding_line(f):
+    if f.kind in ("regression", "improvement", "warning"):
+        return (f"- {f.scope} · {f.case} · {metric_label(f.metric)}: "
+                f"{f.reference:g} -> {f.candidate:g} ({f.note})")
+    return f"- {f.scope} · {f.case} · {f.metric}: {f.note}"
+
+
+def totals_table(reference, candidate, names_by_suite):
+    lines = ["| Suíte | Métrica | Prod | Candidato | Δ |", "| --- | --- | ---: | ---: | ---: |"]
+    for suite in SUITES:
+        names = names_by_suite.get(suite) or []
+        if not names:
+            continue
+        for metric in NATIVE_METRICS:
+            r = aggregate(reference[suite], names, metric.column, metric.aggregate)
+            c = aggregate(candidate[suite], names, metric.column, metric.aggregate)
+            lines.append(f"| {SUITE_TITLES[suite]} | {metric.label} | {r:.2f} | {c:.2f} "
+                         f"| {note_for(r, c)} |")
+    return lines
+
+
+def render_report(context):
+    """Markdown report with the verdict, stages, totals and every finding."""
+    findings = context["findings"]
+    lines = [f"# Pre-release check: {context['verdict']}", "",
+             f"- Candidato: `{context['candidate_commit']}` · referência (prod): "
+             f"`{context['reference_ref']}` medida em `{context['reference_commit']}`",
+             f"- Rodadas Native × JVM: {context['rounds']} · fator de tolerância: "
+             f"{context['factor']}", "", "## Etapas", ""]
+    lines += [f"- {s['name']}: {'ok' if s['ok'] else 'FALHOU'} ({s['seconds']} s)"
+              for s in context["stages"]] or ["- nenhuma"]
+    lines += ["", "## Ambiente", ""]
+    lines += [f"- {m}" for m in context["mismatches"]] or ["- igual ao de produção"]
+    lines += [f"- aviso: {w}" for w in context["warnings"]]
+    if context.get("totals"):
+        lines += ["", "## Totais por suíte (casos comparáveis)", "", *context["totals"]]
+    titles = (("failure", "Falhas"), ("regression", "Regressões"), ("warning", "Avisos"),
+              ("improvement", "Melhorias"), ("changed", "Fontes alteradas (não julgadas)"),
+              ("new", "Casos novos"))
+    for kind, title in titles:
+        selected = [f for f in findings if f.kind == kind]
+        if selected:
+            lines += ["", f"## {title} ({len(selected)})", "", *map(finding_line, selected)]
+    return "\n".join(lines) + "\n"
+
+
+def print_summary(context, work_dir):
+    """Compact console summary: verdict, counts and the first regressions or failures."""
+    counts = {k: sum(f.kind == k for f in context["findings"])
+              for k in ("failure", "regression", "improvement", "warning")}
+    print(f"\nVEREDITO: {context['verdict']} · falhas {counts['failure']} · regressões "
+          f"{counts['regression']} · melhorias {counts['improvement']} · avisos {counts['warning']}")
+    for mismatch in context["mismatches"]:
+        print(f"  ambiente: {mismatch}")
+    for warning in context["warnings"]:
+        print(f"  aviso: {warning}")
+    for line in context.get("totals", [])[2:]:
+        print("  " + line)
+    shown = [f for f in context["findings"] if f.kind in ("failure", "regression")][:12]
+    for finding in shown:
+        print("  " + finding_line(finding)[2:])
+    print(f"Relatório: {work_dir / 'report.md'}")
+
+
+# --- publication -----------------------------------------------------------------------
+
+
+def publish(work_dir, state, reference, runner):
+    """Copy the candidate results into the published paths and regenerate the page."""
+    for suite in SUITES:
+        shutil.copyfile(work_dir / f"{suite}.csv", ROOT / PUBLISHED_CSV.format(suite=suite))
+    renderer = ROOT / "scripts/render-benchmark-page-data.sh"
+    subprocess.run([str(renderer), *(str(ROOT / PUBLISHED_CSV.format(suite=s)) for s in SUITES),
+                    str(ROOT / PAGE_DATA_PATH)], cwd=ROOT, check=True, capture_output=True)
+    write_metadata(work_dir, state, reference)
+    targets = ["benchmarks-charts"]
+    if state.get("http"):
+        for name in ("rounds.csv", "environment.txt"):
+            shutil.copyfile(work_dir / "http" / "results" / name, ROOT / HTTP_RESULTS_PATH / name)
+        targets.append("benchmarks-http-charts")
+    if not runner.make_step("charts", *targets):
+        raise CheckError("falha ao gerar os gráficos")
+    data = parse_page_data((ROOT / PAGE_DATA_PATH).read_text())
+    for document, decimal in TOTALS_DOCUMENTS.items():
+        path = ROOT / document
+        if path.is_file():
+            path.write_text(update_totals_rows(path.read_text(), data, decimal))
+    return stale_mentions(reference)
+
+
+def stale_mentions(reference):
+    """Prose that still cites the replaced production commits; reviewed by hand."""
+    commits = {reference["metadata"].get("source_commit", "")[:7],
+               reference["http_environment"].get("compiler", "")[:7]} - {""}
+    if not commits:
+        return []
+    found = git("grep", "-n", "-E", "|".join(commits), "--", "*.md", ":!CHANGELOG.md",
+                check=False) or ""
+    return found.splitlines()
+
+
+def write_metadata(work_dir, state, reference):
+    """Provenance JSON for the newly published Native × JVM medians."""
+    published = {PUBLISHED_CSV.format(suite=s): sha256(ROOT / PUBLISHED_CSV.format(suite=s))
+                 for s in SUITES}
+    raw = {str(p.relative_to(work_dir)): sha256(p)
+           for paths in round_paths(work_dir, state["rounds"]) for p in paths.values()}
+    inputs = {}
+    for suite in SUITES:
+        names = [*parse_suite_csv((work_dir / f"{suite}.csv").read_text()), "expected.tsv"]
+        for name in names:
+            path = ROOT / "benchmarks" / suite / name
+            inputs[str(path.relative_to(ROOT))] = sha256(path)
+    jars = {str(p.relative_to(ROOT)): sha256(p)
+            for p in sorted((ROOT / "target/benchmark-clojure").glob("**/*.jar"))}
+    compiler = ROOT / "target/release/clojure-native"
+    metadata = {
+        "source_commit": state["source_commit"],
+        "measured_date": state["started_at"][:10],
+        "started_at_utc": state["started_at"],
+        "command": "scripts/pre-release-check.py",
+        "rounds": state["rounds"],
+        "profiles": reference["metadata"].get("profiles"),
+        "raw_directory": str(work_dir.relative_to(ROOT)) if work_dir.is_relative_to(ROOT) else str(work_dir),
+        "native_compiler_sha256": sha256(compiler) if compiler.is_file() else None,
+        "compiler_behavior_check": "Passed before measurement: " + ", ".join(
+            f"make {' '.join(t)}" for _, t in TEST_STAGES),
+        **state["environment"],
+        "affinity": state.get("affinity"),
+        "input_hashes": inputs,
+        "tracked_tree_clean_at_start": state["tree_clean"],
+        "benchmark_environment_overrides": {n: os.environ.get(n, "unset") for n in OVERRIDE_VARIABLES},
+        "jvm_artifact_sha256": jars,
+        "completed_at_utc": state["completed_at"],
+        "status": "completed and validated",
+        "raw_comparisons": sum(len(parse_suite_csv(p.read_text())) for p in
+                               (q for paths in round_paths(work_dir, state["rounds"])
+                                for q in paths.values())),
+        "raw_csv_sha256": raw,
+        "published_csv_sha256": published,
+    }
+    (ROOT / METADATA_PATH).write_text(json.dumps(metadata, indent=2, ensure_ascii=False) + "\n")
+
+
+# --- orchestration ---------------------------------------------------------------------
+
+
+def now_utc():
+    return datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat()
+
+
+def run_measurements(args, runner, work_dir):
+    """Tests then measurements; returns the persisted state of the run."""
+    state = {"rounds": args.rounds, "http": False, "tests_ran": not args.skip_tests,
+             "started_at": now_utc(),
+             "source_commit": (git("rev-parse", "HEAD", check=False) or "unknown").strip(),
+             "tree_clean": git("status", "--porcelain", "--untracked-files=no", check=False) == "",
+             "affinity": format_affinity(), "failed": [], "warnings": []}
+    stages = [] if args.skip_tests else TEST_STAGES
+    for name, targets in stages:
+        if not runner.make_step(name, *targets):
+            state["failed"].append(name)
+            return state
+    load = os.getloadavg()[0]
+    if load > 1.5:
+        state["warnings"].append(f"carga do sistema {load:.1f} antes da medição")
+    if not runner.make_step("release", "release") or not measure_suites(runner, work_dir, args.rounds):
+        state["failed"].append("benchmarks-compare")
+        return state
+    if not args.skip_http:
+        if not measure_http(runner, work_dir):
+            state["failed"].append("http")
+            return state
+        state["http"] = True
+    state["completed_at"] = now_utc()
+    return state
+
+
+def format_affinity():
+    cpus = sorted(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else []
+    return f"{cpus[0]}-{cpus[-1]}" if cpus else None
+
+
+def judge(state, reference, work_dir, factor):
+    """Findings, environment mismatches and the suite totals table of one run."""
+    candidate = aggregate_suites(work_dir, state["rounds"])
+    findings, names_by_suite = [], {}
+    for suite in SUITES:
+        changed = changed_sources(reference["metadata"], suite, reference["suites"][suite].keys())
+        findings += judge_suite(suite, reference["suites"][suite], candidate[suite], changed, factor)
+        _, names_by_suite[suite] = comparable_cases(suite, reference["suites"][suite],
+                                                    candidate[suite], changed)
+    environment = candidate_environment(candidate["cormen"])
+    state["environment"] = environment
+    mismatches = environment_mismatches(reference["metadata"], environment) + override_mismatches()
+    if state.get("http") and reference["http"] is not None:
+        http_dir = work_dir / "http" / "results"
+        findings += judge_http(reference["http"], parse_http_csv((http_dir / "rounds.csv").read_text()),
+                               factor)
+        mismatches += environment_mismatches(
+            reference["http_environment"],
+            parse_key_values((http_dir / "environment.txt").read_text()),
+            keys=HTTP_ENVIRONMENT_KEYS, prefix="http.")
+    totals = totals_table(reference["suites"], candidate, names_by_suite)
+    return findings, mismatches, totals
+
+
+def finish(context, work_dir):
+    (work_dir / "report.md").write_text(render_report(context))
+    serializable = dict(context, findings=[asdict(f) for f in context["findings"]])
+    (work_dir / "verdict.json").write_text(json.dumps(serializable, indent=2, ensure_ascii=False) + "\n")
+    print_summary(context, work_dir)
+    return EXIT_CODES[context["verdict"]]
+
+
+def base_context(args, state, reference):
+    return {"verdict": "FALHA", "candidate_commit": state["source_commit"][:7],
+            "reference_ref": reference["ref"], "reference_commit": reference["metadata"].get(
+                "source_commit", reference["commit"])[:7],
+            "rounds": state["rounds"], "factor": args.tolerance_factor,
+            "stages": state.get("stages", []), "mismatches": [], "warnings": state["warnings"],
+            "findings": [], "totals": [], "published": False}
+
+
+def publication_blocker(args, context, state):
+    """Why the run cannot be published, or None."""
+    if args.no_publish:
+        return "publicação desativada (--no-publish)"
+    if state["rounds"] != PUBLICATION_ROUNDS:
+        return f"publicação exige {PUBLICATION_ROUNDS} rodadas"
+    if not state["tests_ran"]:
+        return "publicação exige as etapas de teste"
+    if context["verdict"] == "APROVADO" or (args.force_publish and context["verdict"] != "FALHA"):
+        return None
+    return f"veredito {context['verdict']}"
+
+
+def parse_args(argv):
+    parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    parser.add_argument("--rounds", type=int, default=PUBLICATION_ROUNDS,
+                        help="rodadas Native × JVM (publicação exige 10)")
+    parser.add_argument("--reference", default="origin/master",
+                        help="ref Git ou diretório com os dados de prod")
+    parser.add_argument("--no-fetch", action="store_true", help="não atualiza a referência")
+    parser.add_argument("--work-dir", type=Path, help="diretório dos logs e resultados")
+    parser.add_argument("--rejudge", type=Path, metavar="DIR",
+                        help="julga de novo as medições de uma execução anterior")
+    parser.add_argument("--skip-tests", action="store_true", help="pula as etapas de teste")
+    parser.add_argument("--skip-http", action="store_true", help="pula o benchmark HTTP")
+    parser.add_argument("--tolerance-factor", type=float, default=1.0,
+                        help="multiplica as tolerâncias de ruído (0 = estrito)")
+    parser.add_argument("--allow-env-mismatch", action="store_true",
+                        help="julga mesmo com ambiente diferente do de prod")
+    parser.add_argument("--no-publish", action="store_true", help="não atualiza página e gráficos")
+    parser.add_argument("--force-publish", action="store_true",
+                        help="publica mesmo com regressão ou ambiente divergente")
+    parser.add_argument("--make", default=os.environ.get("MAKE_BIN", "make"))
+    parser.add_argument("--no-memory-limit", action="store_true",
+                        help="não usa systemd-run com MemoryMax=16G")
+    args = parser.parse_args(argv)
+    if args.rounds < 1:
+        parser.error("--rounds deve ser positivo")
+    return args
+
+
+def prepare(args):
+    """Work directory, runner and production data, loaded before any long stage."""
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    work_dir = (args.rejudge or args.work_dir or ROOT / "target/pre-release-check" / stamp).resolve()
+    work_dir.mkdir(parents=True, exist_ok=True)
+    runner = Runner(work_dir, args.make, not args.no_memory_limit)
+    if not args.no_fetch and not Path(args.reference).is_dir():
+        remote, _, branch = args.reference.partition("/")
+        git("fetch", "-q", remote, branch)
+    reference = load_reference(args.reference)
+    print(f"Referência (prod): {args.reference} · medição de "
+          f"{reference['metadata'].get('source_commit', '?')[:7]} · trabalho em {work_dir}", flush=True)
+    return work_dir, runner, reference
+
+
+def main(argv):
+    args = parse_args(argv)
+    try:
+        work_dir, runner, reference = prepare(args)
+    except CheckError as error:
+        print(f"erro: {error}", file=sys.stderr)
+        return EXIT_CODES["FALHA"]
+    if args.rejudge:
+        state = json.loads((work_dir / "state.json").read_text())
+    else:
+        state = run_measurements(args, runner, work_dir)
+        state["stages"] = runner.stages
+        (work_dir / "state.json").write_text(json.dumps(state, indent=2) + "\n")
+    context = base_context(args, state, reference)
+    if state["failed"]:
+        return finish(context, work_dir)
+    try:
+        findings, mismatches, totals = judge(state, reference, work_dir, args.tolerance_factor)
+    except (CheckError, subprocess.CalledProcessError) as error:
+        context["warnings"] = context["warnings"] + [f"julgamento impossível: {error}"]
+        return finish(context, work_dir)
+    if args.allow_env_mismatch:
+        context["warnings"] = context["warnings"] + [f"ignorado: {m}" for m in mismatches]
+        mismatches = []
+    context.update(findings=findings, mismatches=mismatches, totals=totals,
+                   verdict=decide(findings, mismatches, []))
+    blocker = publication_blocker(args, context, state)
+    if blocker:
+        context["warnings"] = context["warnings"] + [f"não publicado: {blocker}"]
+    else:
+        try:
+            stale = publish(work_dir, state, reference, runner)
+        except (CheckError, OSError, subprocess.CalledProcessError) as error:
+            context["warnings"] = context["warnings"] + [f"publicação falhou: {error}"]
+            context["verdict"] = "FALHA"
+            return finish(context, work_dir)
+        context["published"] = True
+        context["warnings"] = context["warnings"] + [f"revisar texto: {line}" for line in stale]
+    return finish(context, work_dir)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
