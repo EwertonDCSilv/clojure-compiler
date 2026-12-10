@@ -136,13 +136,15 @@ source = "clojure.lang.LispReader StringReader"
 behavior = "Reads multiline strings and the complete official escape grammar."
 issue = 25
 dependencies = [73]
-decision = "Isolated UTF-16 surrogate units require an explicit representation decision."
+decision = "Native strings are UTF-8: a surrogate pair escape becomes its code point, and an isolated surrogate is E0008 (expected-diff; #73 tracks UTF-16 units)."
 normal = ["a.literals.strings_escapes"]
-boundary = ["a.literals.strings_unicode"]
+boundary = ["a.literals.strings_unicode", "a.literals.string_escapes_complete"]
 error = [
   "a.diagnostics.bad_string_escape",
   "a.diagnostics.bad_unicode_escape",
   "a.diagnostics.unterminated_string",
+  "a.literals.string_octal_range_error",
+  "a.literals.string_lone_surrogate_error",
 ]
 
 [[capability]]

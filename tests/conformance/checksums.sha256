@@ -196,6 +196,15 @@ ac2ef9e3dc139138fe7da9d1ca02b12be73e98d53e757840f82cd2c6fb2f75d4  level-a-syntax
 b405d4793975b6eb5f30f4d3b4ca6bd68653c089b31e34f562db0c43ecd03d6b  level-a-syntax/literals/ratio/case.toml
 d13087aedde1fd762d59a3b2490d504ac95e0d74e8adfc2d63fa16663379bdbd  level-a-syntax/literals/ratio/expected.edn
 d13087aedde1fd762d59a3b2490d504ac95e0d74e8adfc2d63fa16663379bdbd  level-a-syntax/literals/ratio/input.clj
+8a32573a344e1f686058eb79cf7aaaa750ef93aed31980a8e38833d2032fceb1  level-a-syntax/literals/string-escapes-complete/case.toml
+422c7447e7ec79b310d84dff4aa24785d33f9b59c4e71c2f0531dc686b94dc43  level-a-syntax/literals/string-escapes-complete/expected.edn
+9e40cde0c3a1737add13f1a714a1020d19e48e4390d712a496c39524e045eef1  level-a-syntax/literals/string-escapes-complete/input.clj
+1f7ecac35b3a677481c22e91d7b4792ff052a42686915c3f9f7d5e8494aec069  level-a-syntax/literals/string-lone-surrogate-error/case.toml
+175e108923f727c99d8f73faa99460beb6af0102a792d4ca36b2dfe101c9e3b3  level-a-syntax/literals/string-lone-surrogate-error/expected.stderr
+bb6e348a14ec1d8acf17b5eb864b9b01f31600ab68080fdb0e17df00b82f1806  level-a-syntax/literals/string-lone-surrogate-error/input.clj
+7c7cd5f24fcd91b40aaad854bc7c4cc3605294d3ccbdca0e0033ca5c7a012c7e  level-a-syntax/literals/string-octal-range-error/case.toml
+8d620eca312ce4428963765497141b7ac192e29316bd7c327701edf5f0e2134b  level-a-syntax/literals/string-octal-range-error/expected.stderr
+2b1b86fecf5ffc804b001fbc0f289973b72cd75c099801fb26211ce0b090f217  level-a-syntax/literals/string-octal-range-error/input.clj
 2c0009dd5deaf88bb13b4ef8b9a17ef39f5806ff6c6533fdad381ff61b211362  level-a-syntax/literals/strings-escapes/case.toml
 b9f9874aada62fbe61aaf0ea94cf888293a0067a5e43852e935ec029b10ba795  level-a-syntax/literals/strings-escapes/expected.edn
 549b3f02ab9a77094bdd1a4025a7ce3857b1806933f42675a9224ac5edb7a160  level-a-syntax/literals/strings-escapes/input.clj

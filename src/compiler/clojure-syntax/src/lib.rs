@@ -229,6 +229,8 @@ fn char_name(c: char) -> String {
     }
 }
 
+/// Escapes the characters Clojure's string printer escapes (`char-escape-string`);
+/// other control characters print as themselves, as on the JVM.
 fn escape_str(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.chars() {
@@ -238,6 +240,8 @@ fn escape_str(s: &str) -> String {
             '\n' => out.push_str("\\n"),
             '\t' => out.push_str("\\t"),
             '\r' => out.push_str("\\r"),
+            '\u{8}' => out.push_str("\\b"),
+            '\u{c}' => out.push_str("\\f"),
             c => out.push(c),
         }
     }

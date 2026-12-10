@@ -200,6 +200,62 @@ fn arbitrary_precision_suffixes_follow_the_clojure_number_grammar() {
     }
 }
 
+/// Builds a string literal source, writing each `|` as a backslash so the
+/// escapes stay readable.
+fn string_source(body: &str) -> String {
+    format!("\"{}\"", body.replace('|', "\\"))
+}
+
+#[test]
+fn string_escapes_follow_the_clojure_string_reader() {
+    let cases: [(&str, &str); 15] = [
+        ("|b|f", "\u{8}\u{c}"),
+        ("|0", "\0"),
+        ("|7", "\u{7}"),
+        ("|07", "\u{7}"),
+        ("|101", "A"),
+        ("|377", "\u{ff}"),
+        ("|1234", "S4"),
+        ("|3777", "\u{ff}7"),
+        ("|0 x", "\0 x"),
+        ("|12(", "\n("),
+        ("|1,", "\u{1},"),
+        ("|uD83D|uDE00", "\u{1f600}"),
+        ("|u12345", "\u{1234}5"),
+        ("|u0000", "\0"),
+        ("|n|t|r|||\"", "\n\t\r\\\""),
+    ];
+    for (body, text) in cases {
+        let source = string_source(body);
+        assert_eq!(read1(&source).node, Form::Str(text.into()), "{source}");
+    }
+}
+
+#[test]
+fn invalid_string_escapes_report_the_escape_span() {
+    // (body, code, span start, span end): spans run from the backslash
+    // through the character that made the escape invalid.
+    let cases = [
+        ("|400", "E0009", 1, 5),
+        ("|8", "E0009", 1, 3),
+        ("|0a", "E0009", 1, 4),
+        ("|a", "E0009", 1, 3),
+        ("x|u004", "E0008", 2, 7),
+        ("|u004G", "E0008", 1, 7),
+        ("|uZZZZ", "E0008", 1, 4),
+        ("|uD83D", "E0008", 1, 7),
+        ("|uDE00x", "E0008", 1, 7),
+        ("|uD83Dx", "E0008", 1, 7),
+        ("|uD83D|uD83D", "E0008", 1, 7),
+    ];
+    for (body, code, start, end) in cases {
+        let source = string_source(body);
+        let error = read_all(0, &source).unwrap_err().items.remove(0);
+        assert_eq!(error.code, code, "{source}");
+        assert_eq!(error.span, Some(Span::new(0, start, end)), "{source}");
+    }
+}
+
 #[test]
 fn discard_at_end_of_file_reports_e0033_at_the_discard() {
     for (source, start) in [("#_", 0), ("1 #_", 2), ("#_ #_ 1", 0), ("[1] #_ ; c\n", 4)] {

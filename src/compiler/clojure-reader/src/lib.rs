@@ -33,6 +33,7 @@ mod prefix_form;
 mod reader_eval;
 mod regex;
 mod source_context;
+mod string_literal;
 mod symbolic_value;
 mod syntax_quote;
 mod trivia;
@@ -457,78 +458,6 @@ impl<'a> Reader<'a> {
             .map(|c| (c[0].clone(), c[1].clone()))
             .collect();
         Ok(Spanned::new(Form::Map(pairs), span))
-    }
-
-    fn read_string(&mut self, start: u32) -> Result<SForm, Diagnostic> {
-        self.bump(); // "
-        let mut s = String::new();
-        loop {
-            match self.bump() {
-                None => {
-                    return Err(self.err(
-                        "E0007",
-                        "string sem aspas de fechamento",
-                        self.span_from(start),
-                    ))
-                }
-                Some('"') => break,
-                Some('\\') => {
-                    let esc_start = self.offset();
-                    match self.bump() {
-                        Some('n') => s.push('\n'),
-                        Some('t') => s.push('\t'),
-                        Some('r') => s.push('\r'),
-                        Some('\\') => s.push('\\'),
-                        Some('"') => s.push('"'),
-                        Some('0') => s.push('\0'),
-                        Some('u') => {
-                            let mut code = 0u32;
-                            for _ in 0..4 {
-                                match self.peek().and_then(|c| c.to_digit(16)) {
-                                    Some(d) => {
-                                        code = code * 16 + d;
-                                        self.bump();
-                                    }
-                                    None => {
-                                        return Err(self.err(
-                                            "E0008",
-                                            "escape unicode inválido (esperado \\uXXXX)",
-                                            self.span_from(esc_start),
-                                        ))
-                                    }
-                                }
-                            }
-                            match char::from_u32(code) {
-                                Some(c) => s.push(c),
-                                None => {
-                                    return Err(self.err(
-                                        "E0008",
-                                        format!("code point unicode inválido: {code:#x}"),
-                                        self.span_from(esc_start),
-                                    ))
-                                }
-                            }
-                        }
-                        Some(other) => {
-                            return Err(self.err(
-                                "E0009",
-                                format!("sequência de escape desconhecida `\\{other}`"),
-                                self.span_from(esc_start),
-                            ))
-                        }
-                        None => {
-                            return Err(self.err(
-                                "E0007",
-                                "string sem aspas de fechamento",
-                                self.span_from(start),
-                            ))
-                        }
-                    }
-                }
-                Some(c) => s.push(c),
-            }
-        }
-        Ok(Spanned::new(Form::Str(s), self.span_from(start)))
     }
 
     fn read_char(&mut self, start: u32) -> Result<SForm, Diagnostic> {

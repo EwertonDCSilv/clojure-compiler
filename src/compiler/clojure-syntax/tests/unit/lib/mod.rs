@@ -127,3 +127,9 @@ fn floats_print_like_java_double_to_string() {
         assert_eq!(Form::Float(value).to_string(), text, "{value:e}");
     }
 }
+
+#[test]
+fn strings_print_backspace_and_formfeed_escapes_like_clojure() {
+    let text = Form::Str("b\u{8}f\u{c}z\u{7}\0".into()).to_string();
+    assert_eq!(text, "\"b\\bf\\fz\u{7}\0\"");
+}

@@ -28,7 +28,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | Ratios (`22/7`) | | ✅ | | Exige aritmética racional + BigInt |
 | BigInt (`7N`) | | ✅ | | Depende de crate bignum |
 | BigDecimal (`1.5M`) | | ✅ | | idem |
-| Strings `"..."` + escapes | ✅ | | | Unicode; escapes padrão |
+| Strings `"..."` + escapes | ✅ | | | Unicode; the Clojure 1.12.5 escapes `\t \r \n \\ \" \b \f`, octal `\0`–`\377` and `\uXXXX`, with errors spanning the escape. A surrogate pair escape becomes its code point; an isolated surrogate is E0008, unlike the JVM, because native strings are UTF-8 ([#73](https://github.com/EwertonDCSilv/clojure-compiler/issues/73)) (#25) |
 | Caracteres `\a \newline \uXXXX \oNNN` | ✅ | | | Octal `\oNNN` takes one to three digits up to `\o377`; longer, non-octal, or out-of-range forms are E0016 (#19) |
 | Símbolos | ✅ | | | com namespace (`foo/bar`) |
 | Keywords `:k` `:ns/k` `::k` | ✅ | | | `::k` resolve alias do ns atual |

@@ -10,6 +10,15 @@ tags.
 
 ### Changed
 
+- String literals accept the complete Clojure 1.12.5 escape grammar: `\b`,
+  `\f`, and octal escapes of one to three digits up to `\377`, which stop at
+  whitespace, a comma or a macro character like the JVM. A `\uXXXX` surrogate pair
+  becomes its supplementary code point; an isolated surrogate is E0008 because
+  native strings are UTF-8 (#73). Escape diagnostics now span the escape from its
+  backslash, and printed forms escape backspace and formfeed as `\b` and `\f`.
+  `\07` used to read as NUL followed by `7`, and `\101` was E0009.
+  `a.literals.string_{escapes_complete,octal_range_error,lone_surrogate_error}` are
+  active (#25).
 - Printed reader forms (`clojure-native read`) render doubles with the
   `Double.toString` text of Clojure 1.12.5: the shortest round-trip digits, with
   scientific notation outside `[1e-3, 1e7)` (`6.02E23`, `4.9E-324`, `1.0E7`)
