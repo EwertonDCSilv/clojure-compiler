@@ -119,18 +119,27 @@ regardless of the model, tool, or editor integration:
    refine its scope first, preferably by creating independent sub-issues with their own
    acceptance criteria, Roadmap items, and estimates of at most 8 points. Implement
    those task issues on their own branches.
-4. Create the implementation branch from an up-to-date `master` using exactly
+4. Create the implementation branch from an up-to-date `pre-release` using exactly
    `feature/<issue-number>-<semantic-description>`. Use a lowercase, hyphenated
    description of the behavior, for example `feature/8-pedestal-syntax-support`.
 5. Keep the feature scope aligned with its issue. Update the issue and project item
    before materially widening the implementation.
 6. Commit and push the implementation only on that feature branch. Never implement a
-   new feature directly on `master`.
+   new feature directly on `pre-release` or `master`.
 7. After the required gates pass, open a pull request from the feature branch to
-   `master`. The pull request must reference the issue and preserve its project
+   `pre-release`. The pull request must reference the issue and preserve its project
    tracking.
-8. Merge feature work into `master` only through that pull request. Do not bypass
-   review history with a direct feature push to `master`.
+8. Merge feature work into `pre-release` only through that pull request. Do not bypass
+   review history with a direct feature push to `pre-release` or `master`.
+
+## Pull request base branch
+
+Every pull request targets `pre-release`, including feature, tidy, fix, documentation,
+maintenance, and dependency-update pull requests. `master` receives work only through
+a promotion pull request from `pre-release` to `master`. GitHub closes issues from
+`Closes #<issue>` only when the commit reaches the default branch (`master`), so the
+issue closes when its work is promoted, not when the pull request merges into
+`pre-release`.
 
 ## AI pull requests
 
@@ -167,10 +176,10 @@ AI agents must:
 - keep a tidy behavior-preserving, limited to one structural objective, and useful
   independently of the following change;
 - use `tidy/<issue-number>-<semantic-description>` for a tracked tidy and open a
-  separate PR targeting `master`;
+  separate PR targeting `pre-release`;
 - record the same focused characterization or structural check before and after the
   edit;
-- merge the tidy before branching the behavior change from refreshed `master`;
+- merge the tidy before branching the behavior change from refreshed `pre-release`;
 - stop and reclassify the work as behavioral if diagnostics, APIs, ABI, GC behavior,
   fixtures, snapshots, checksums, benchmark expectations, or user-visible semantics
   must change.

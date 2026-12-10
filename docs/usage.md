@@ -106,6 +106,7 @@ Alvos auxiliares:
 | `make benchmarks-ci` | recorte de checksums usado na CI |
 | `make benchmarks-charts` | regenera os SVGs dos relatórios e da página do projeto |
 | `make benchmark-page-refresh` | testa, executa dez rodadas Native × JVM e publica medianas, dados e gráficos |
+| `make pre-release-check` | testa, mede Native × JVM e HTTP, julga regressões contra os dados publicados no `master` e publica se aprovado |
 | `make benchmarks-compare-cracking` | comparação JVM somente da suíte Cracking |
 | `make benchmarks-compare-cormen` | comparação JVM somente da suíte Cormen |
 | `make benchmarks-compare-exercism` | comparação JVM do subconjunto Exercism promovido |

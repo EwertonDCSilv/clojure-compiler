@@ -98,6 +98,12 @@ tags.
   repeated `:as` or `:or` was the analyzer error E0110. `b.collections.sets` now
   builds its set with `hash-set` and is classified `expected-diff` for set print order
   (ADR-0016). `a.collections.duplicate_rejection_*` are active (#27).
+- Every pull request now targets the `pre-release` branch, and work branches start
+  from an up-to-date `pre-release`; `master` receives work only through a promotion
+  pull request. CI also runs on pushes to `pre-release`, Dependabot opens its pull
+  requests against `pre-release`, and the changed-line coverage gate diffs against
+  `origin/pre-release` by default.
+
 - Republish the Protobuf HTTP benchmark with compiler `96e3845` (#484, #577 and
   #480 on top of `3f6cc34`), measured on 2026-12-09 in five paired rounds at 32
   connections plus the 1/8/128 sweep. Native throughput rose from 41,243 to
@@ -426,6 +432,18 @@ tags.
   diagnostic E0029, spanning only the `#<` prefix and never reading the object text,
   also inside collections and `#_`; `a.reader_macros.unreadable_{boundary,error}` are
   active (#82).
+- `scripts/asm-patterns.py` counts generated-code patterns in the compiled Clojure
+  functions of a native binary: `gc_sp`/`gc_stack` address materializations and
+  their spills, direct and indirect calls, `%rsp` traffic, frame sizes and tag
+  tests. It also ranks functions and prints one function's disassembly;
+  `make test-asm-patterns` runs its offline tests.
+- `make pre-release-check` (`scripts/pre-release-check.py`) runs every test stage,
+  ten Native × JVM rounds and the Protobuf HTTP benchmark. It then judges the
+  results against the production data published on `origin/master` and returns
+  `APROVADO`, `REGRESSAO`, `FALHA` or `INCONCLUSIVO`. When approved, it publishes
+  the CSVs, page data, provenance, charts and README totals tables. `--reference`
+  also accepts another Git ref or a directory with the published layout.
+
 - Add an amd64 compiler Docker image with pinned Rust/base images, an installed C
   toolchain and offline non-root build/stdlib/GC/ownership smoke tests (#612).
   Add a separate GHCR workflow that prepares fresh runners and publishes the

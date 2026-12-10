@@ -65,16 +65,18 @@ New features must be registered before implementation:
    [`clojure-compiler Roadmap`](https://github.com/users/EwertonDCSilv/projects/2);
 3. assign at most 8 `Story points` and run
    `make agent-feature-guard ISSUE=<issue-number>`;
-4. branch from the current `master` as
+4. branch from the current `pre-release` as
    `feature/<issue-number>-<semantic-description>`;
 5. keep commits on that branch and run the gates required by the affected subsystem;
-6. open a pull request targeting `master` that references the issue; and
+6. open a pull request targeting `pre-release` that references the issue; and
 7. merge the feature only through the pull request.
 
 Use lowercase kebab case for the semantic description, such as
 `feature/8-pedestal-syntax-support`. Update the issue and project before expanding the
 feature beyond its registered scope. Direct feature implementation or direct feature
-pushes on `master` are not accepted.
+pushes on `pre-release` or `master` are not accepted. Every pull request, including
+fixes, documentation, maintenance, and dependency updates, targets `pre-release`;
+`master` receives work only through a promotion pull request from `pre-release`.
 
 An issue without an estimate, above 8 story points, or classified as an epic/roll-up
 cannot enter implementation. Refine it first, preferably as independent sub-issues

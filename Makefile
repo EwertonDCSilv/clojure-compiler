@@ -50,7 +50,7 @@ EXERCISM_COMPARISON_CSV ?= $(BENCHMARK_OUTPUT_DIR)/exercism-comparison.csv
 	help all ci quality docs-check pre-commit pre-push hooks-install agent-feature-guard \
 	build release check container-build container-test test-container-publish test-ci-docs-prerequisites \
 	fmt fmt-check lint lint-files lint-rust lint-c lint-clojure \
-	test test-runtime test-runtime-sanitize test-jvm-bridge test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh coverage \
+	test test-runtime test-runtime-sanitize test-jvm-bridge test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-asm-patterns coverage \
 	compatibility reader-syntax-coverage compatibility-list compatibility-oracle \
 	exercism-compatibility \
 	pedestal-upstream-check pedestal-upstream-pin pedestal-upstream-pin-sources pedestal-upstream-audit test-pedestal-upstream-audit \
@@ -90,6 +90,7 @@ help:
 		"  benchmarks-compare       Compara as três suítes com Clojure/JVM AOT" \
 		"  benchmark-page-refresh   Testa, mede Native × JVM e atualiza a página" \
 		"  http-benchmark-page-refresh Mede o servidor HTTP Native × JVM e atualiza a página" \
+		"  pre-release-check        Testa, mede, julga regressões contra o master e publica" \
 		"  protobuf-build           Compila o servidor Protobuf com speed/safe" \
 		"  protobuf-start           Inicia na porta 18091, com 1 GiB e CPUs 2,3" \
 		"  protobuf-stop            Para o serviço Protobuf" \
@@ -113,6 +114,7 @@ help:
 		"  test-jvm-bridge          Testa a ponte JVM (--jvm-interop; requer JDK)" \
 		"  test-agent-guard         Testa o guard rail de story points sem rede" \
 		"  test-benchmark-aggregation Testa a mediana das dez rodadas publicadas" \
+		"  test-pre-release-check   Testa o julgamento e a orquestração do pre-release" \
 		"  test-benchmark-charts    Testa o gerador Rust de gráficos" \
 		"  test-http-charts         Testa o gerador dos gráficos do servidor HTTP" \
 		"  test-ir-ab-analyzer      Testa o analisador estatístico do gate de IR" \
@@ -226,7 +228,7 @@ lint-c:
 lint-clojure:
 	scripts/lint-clojure.sh
 
-test: test-ci-docs-prerequisites test-container-publish test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-pedestal-upstream-audit test-protobuf-make
+test: test-ci-docs-prerequisites test-container-publish test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-pedestal-upstream-audit test-protobuf-make test-pre-release-check test-asm-patterns
 	$(CARGO) test --workspace
 
 test-agent-guard:
@@ -262,6 +264,9 @@ test-cormen-build-gate:
 
 test-coverage-report:
 	tests/scripts/coverage-report.sh
+
+test-asm-patterns:
+	python3 tests/scripts/asm-patterns.py
 
 test-pedestal-upstream-audit:
 	python3 tests/scripts/pedestal-upstream-audit.py
@@ -393,6 +398,12 @@ benchmark-page-refresh:
 
 http-benchmark-page-refresh:
 	scripts/refresh-http-benchmark-page.sh
+
+pre-release-check:
+	python3 scripts/pre-release-check.py $(PRE_RELEASE_ARGS)
+
+test-pre-release-check:
+	python3 tests/scripts/pre-release-check.py
 
 # Manual Protobuf lifecycle: one port and systemd unit for load and monitoring.
 protobuf-build: release
