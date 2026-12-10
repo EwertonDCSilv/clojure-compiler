@@ -51,6 +51,21 @@ def http_csv(*rows):
     return "\n".join([HTTP_HEADER, *rows]) + "\n"
 
 
+EXERCISM_HEADER = ("case\trole\tstatus\terror_code\tcategory\tline\tfirst_error\tsource"
+                   "\tupstream_commit\tcompiler_commit")
+TIMESTAMP = r"^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\] "
+
+
+def exercism_row(case, status="PASS", category="", error="", upstream="u1"):
+    """One compile-all.sh report row with the columns the judgment reads."""
+    code = "E0101" if status == "FAIL" else ""
+    return f"{case}\treference\t{status}\t{code}\t{category}\t\t{error}\tsrc\t{upstream}\tc1"
+
+
+def exercism_tsv(*rows):
+    return "\n".join([EXERCISM_HEADER, *rows]) + "\n"
+
+
 def kinds(findings):
     return sorted((f.kind, f.case, f.metric) for f in findings)
 
@@ -140,6 +155,81 @@ class HttpJudgment(unittest.TestCase):
         self.assertIn(("failure", "c8", "missing"), found)
 
 
+class ExercismJudgment(unittest.TestCase):
+    def test_pass_to_fail_is_a_regression_and_fail_to_pass_an_improvement(self):
+        reference = CHECK.parse_exercism_tsv(exercism_tsv(
+            exercism_row("a"), exercism_row("b", "FAIL", "missing-core-function", "x")))
+        candidate = CHECK.parse_exercism_tsv(exercism_tsv(
+            exercism_row("a", "FAIL", "compiler-other", "boom"), exercism_row("b")))
+        findings = CHECK.judge_exercism("references", reference, candidate)
+        self.assertEqual(kinds(findings), [("improvement", "b", "status"),
+                                           ("regression", "a", "status")])
+        regression = next(f for f in findings if f.kind == "regression")
+        self.assertEqual(regression.scope, "exercism/references")
+        self.assertIn("boom", regression.note)
+
+    def test_equal_reports_have_no_finding(self):
+        rows = CHECK.parse_exercism_tsv(exercism_tsv(exercism_row("a"), exercism_row("b", "FAIL")))
+        self.assertEqual(CHECK.judge_exercism("all", rows, rows), [])
+
+    def test_missing_and_new_cases(self):
+        reference = CHECK.parse_exercism_tsv(exercism_tsv(exercism_row("a"), exercism_row("b")))
+        candidate = CHECK.parse_exercism_tsv(exercism_tsv(exercism_row("b"), exercism_row("c")))
+        self.assertEqual(kinds(CHECK.judge_exercism("all", reference, candidate)),
+                         [("failure", "a", "missing"), ("new", "c", "case")])
+
+    def test_another_upstream_checkout_is_a_warning_without_case_judgment(self):
+        reference = CHECK.parse_exercism_tsv(exercism_tsv(exercism_row("a", upstream="u1")))
+        candidate = CHECK.parse_exercism_tsv(exercism_tsv(exercism_row("a", "FAIL", upstream="u2")))
+        self.assertEqual(kinds(CHECK.judge_exercism("all", reference, candidate)),
+                         [("warning", "TOTAL", "upstream")])
+
+    def test_unexpected_schema_is_rejected(self):
+        with self.assertRaises(CHECK.CheckError):
+            CHECK.parse_exercism_tsv("case\tstatus\na\tPASS\n")
+
+    def test_summary_table_counts_and_compares_passes(self):
+        reference = {"references": CHECK.parse_exercism_tsv(exercism_tsv(exercism_row("a")))}
+        candidate = {"references": CHECK.parse_exercism_tsv(exercism_tsv(
+            exercism_row("a"), exercism_row("b"), exercism_row("c", "FAIL", "missing-arity")))}
+        table = CHECK.exercism_table(reference, candidate)
+        self.assertEqual(table[0], "| Escopo | PASS | FAIL | Total | PASS prod | Δ PASS |")
+        self.assertEqual(table[2], "| references | 2 | 1 | 3 | 1 | +1 |")
+
+    def test_blockers_are_counted_per_category(self):
+        candidate = {"all": CHECK.parse_exercism_tsv(exercism_tsv(
+            exercism_row("a", "FAIL", "missing-arity"), exercism_row("b", "FAIL", "missing-arity"),
+            exercism_row("c", "FAIL", "compiler-other"), exercism_row("d")))}
+        self.assertEqual(CHECK.exercism_blockers(candidate)[2:],
+                         ["| all | missing-arity | 2 |", "| all | compiler-other | 1 |"])
+
+
+class ConsoleOutput(unittest.TestCase):
+    def test_every_line_starts_with_a_timestamp(self):
+        lines = CHECK.Console(color=False).format("a\nb")
+        self.assertEqual(len(lines), 2)
+        for line in lines:
+            self.assertRegex(line, TIMESTAMP)
+
+    def test_status_colors_only_when_enabled(self):
+        self.assertEqual(CHECK.Console(color=False).paint("ok", "ok"), "ok")
+        self.assertEqual(CHECK.Console(color=True).paint("ok", "ok"), "\033[32mok\033[0m")
+        self.assertIn("\033[1;31m", CHECK.Console(color=True).paint("FALHOU", "failure"))
+
+    def test_color_mode_honors_flags_terminal_and_environment(self):
+        self.assertTrue(CHECK.color_enabled("always", False, {"NO_COLOR": "1"}))
+        self.assertFalse(CHECK.color_enabled("never", True, {}))
+        self.assertTrue(CHECK.color_enabled("auto", True, {}))
+        self.assertFalse(CHECK.color_enabled("auto", True, {"NO_COLOR": "1"}))
+        self.assertFalse(CHECK.color_enabled("auto", False, {}))
+        self.assertTrue(CHECK.color_enabled("auto", False, {"FORCE_COLOR": "1"}))
+
+    def test_verdict_style_follows_its_severity(self):
+        self.assertEqual(CHECK.VERDICT_STYLES["APROVADO"], "ok")
+        self.assertEqual(CHECK.VERDICT_STYLES["REGRESSAO"], "failure")
+        self.assertEqual(CHECK.VERDICT_STYLES["INCONCLUSIVO"], "warning")
+
+
 class Verdict(unittest.TestCase):
     def finding(self, kind):
         return CHECK.Finding(kind, "cormen", "a.clj", "native_wall_time_s", 1.0, 2.0, "")
@@ -221,19 +311,34 @@ class Orchestration(unittest.TestCase):
             'for a in "$@"; do case "$a" in *_COMPARISON_CSV=*) cp "$FAKE_CSV" "${a#*=}";; esac; done\n')
         fake.chmod(0o755)
         self.fake_make = fake
+        exercism = self.root / "compile-all.sh"
+        exercism.write_text(
+            "#!/usr/bin/env bash\n"
+            'while (($#)); do case "$1" in --scope) scope=$2;; --report) report=$2;; esac; shift 2; done\n'
+            'printf "%s\\n" "exercism $scope" >> "$FAKE_LOG"\n'
+            'cp "$FAKE_TSV" "$report"\n'
+            'echo "PASS  a"\n')
+        exercism.chmod(0o755)
+        self.exercism = exercism
+        self.tsv = self.root / "exercism.tsv"
+        self.tsv.write_text(exercism_tsv(exercism_row("a")))
         self.csv = self.root / "case.csv"
         self.csv.write_text(suite_csv(suite_row("a.clj")))
         self.reference = self.root / "reference"
         for path in [*(CHECK.PUBLISHED_CSV.format(suite=s) for s in CHECK.SUITES), CHECK.METADATA_PATH]:
             (self.reference / path).parent.mkdir(parents=True, exist_ok=True)
             (self.reference / path).write_text((ROOT / path).read_text())
+        for path in CHECK.EXERCISM_REPORTS.values():
+            (self.reference / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.reference / path).write_text(exercism_tsv(exercism_row("a")))
 
     def tearDown(self):
         self.tmp.cleanup()
 
     def run_cli(self, *args, fail=""):
         env = {"PATH": "/usr/bin:/bin", "FAKE_LOG": str(self.log), "FAKE_FAIL": fail,
-               "FAKE_CSV": str(self.csv), "HOME": str(self.root)}
+               "FAKE_CSV": str(self.csv), "FAKE_TSV": str(self.tsv), "HOME": str(self.root),
+               "PRE_RELEASE_EXERCISM_SCRIPT": str(self.exercism)}
         return subprocess.run(
             [sys.executable, str(ROOT / "scripts/pre-release-check.py"), "--make", str(self.fake_make),
              "--work-dir", str(self.root / "work"), "--no-memory-limit",
@@ -257,6 +362,40 @@ class Orchestration(unittest.TestCase):
         self.assertEqual(len(compares), 2)
         self.assertTrue((self.root / "work/round-02/cormen.csv").is_file())
         self.assertTrue((self.root / "work/report.md").is_file())
+
+    def test_exercism_scopes_run_after_release_and_enter_the_report(self):
+        result = self.run_cli("--rounds", "1", "--skip-http", "--no-publish")
+        calls = self.log.read_text().splitlines()
+        release = calls.index("release")
+        self.assertEqual(calls[release + 1:release + 4],
+                         ["exercism references", "exercism concepts", "exercism all"])
+        self.assertTrue(calls[release + 4].startswith("benchmarks-compare "))
+        report = (self.root / "work/report.md").read_text()
+        self.assertIn("## Compatibilidade Exercism", report)
+        self.assertIn("| references | 1 | 0 | 1 | 1 | +0 |", report)
+        self.assertIn("| a | PASS |", report)
+        self.assertIn("| references | 1 | 0 | 1 | 1 | +0 |", result.stdout)
+
+    def test_skip_exercism_omits_the_scopes(self):
+        self.run_cli("--rounds", "1", "--skip-http", "--no-publish", "--skip-exercism")
+        self.assertFalse(any(c.startswith("exercism") for c in self.log.read_text().splitlines()))
+
+    def test_console_and_stage_logs_are_timestamped_without_color_off_a_terminal(self):
+        result = self.run_cli("--rounds", "1", "--skip-http", "--no-publish", fail="compatibility")
+        self.assertNotIn("\033[", result.stdout)
+        for line in result.stdout.splitlines():
+            if line:
+                self.assertRegex(line, TIMESTAMP)
+        log = (self.root / "work/logs/03-compatibility.log").read_text().splitlines()
+        self.assertTrue(log)
+        for line in log:
+            self.assertRegex(line, TIMESTAMP)
+
+    def test_color_always_paints_the_stage_status(self):
+        result = self.run_cli("--rounds", "1", "--skip-http", "--no-publish", "--color", "always",
+                              fail="compatibility")
+        self.assertIn("\033[32mok", result.stdout)
+        self.assertIn("\033[1;31mFALHOU", result.stdout)
 
 
 if __name__ == "__main__":
