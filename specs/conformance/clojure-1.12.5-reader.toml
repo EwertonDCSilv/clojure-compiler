@@ -370,10 +370,10 @@ source = "clojure.lang.LispReader DiscardReader"
 behavior = "Consumes and discards exactly one structurally valid form."
 issue = 76
 dependencies = [86]
-decision = "Discard does not bypass structural validation or leak placeholder context."
+decision = "Discard does not bypass structural validation; placeholders of a discarded form still count toward the #() arity, as on the JVM."
 normal = ["a.reader_macros.discard"]
-boundary = ["a.trivia.nested_discard"]
-error = ["a.reader_macros.discard_error"]
+boundary = ["a.trivia.nested_discard", "a.reader_macros.discard_complete", "a.reader_macros.discard_placeholders"]
+error = ["a.reader_macros.discard_error", "a.reader_macros.discard_malformed_error"]
 
 [[capability]]
 id = "reader-macro.conditional"

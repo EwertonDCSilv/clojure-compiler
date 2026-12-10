@@ -146,6 +146,32 @@ fn discard_and_comments() {
 }
 
 #[test]
+fn discard_at_end_of_file_reports_e0033_at_the_discard() {
+    for (source, start) in [("#_", 0), ("1 #_", 2), ("#_ #_ 1", 0), ("[1] #_ ; c\n", 4)] {
+        let error = read_all(3, source).unwrap_err().items.remove(0);
+        assert_eq!(error.code, "E0033", "{source:?}");
+        assert_eq!(
+            error.span,
+            Some(Span::new(3, start, start + 2)),
+            "{source:?}"
+        );
+    }
+}
+
+#[test]
+fn discarded_placeholders_still_set_the_anonymous_function_arity() {
+    assert_eq!(dump("#(+ 1 #_ %)"), "(fn* [%1] (+ 1))");
+    assert_eq!(dump("#(+ % #_ %2)"), "(fn* [%1 %2] (+ %1))");
+    assert_eq!(dump("#(list #_ %&)"), "(fn* [& %&] (list))");
+    assert_eq!(
+        dump("#(list #_ #_ %3 [%&])"),
+        "(fn* [%1 %2 %3 & %&] (list))"
+    );
+    // A discard outside `#()` never leaks placeholders into a later function.
+    assert_eq!(dump("#_ %3 #(list %)"), "(fn* [%1] (list %1))");
+}
+
+#[test]
 fn metadata() {
     assert_eq!(dump("^:private x"), "^:private x");
     assert_eq!(dump("^{:a 1} x"), "^{:a 1} x");

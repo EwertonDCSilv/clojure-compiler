@@ -8,7 +8,8 @@
 //! wrapped form: `#'1` reads as `(var 1)`, and later stages reject it.
 //!
 //! A prefix with no form before the end of the source is E0033 over the prefix
-//! itself, instead of the generic end-of-file error E0002.
+//! itself, instead of the generic end-of-file error E0002. The discard `#_`
+//! reports the same diagnostic through [`Reader::missing_form`].
 
 use crate::Reader;
 use clojure_diagnostics::Diagnostic;
@@ -65,22 +66,28 @@ impl Reader<'_> {
         let prefix_span = self.span_from(start);
         self.skip_trivia()?;
         if self.peek().is_none() {
-            let syntax = prefix.syntax();
-            return Err(self
-                .err(
-                    "E0033",
-                    format!("`{syntax}` sem form a seguir antes do fim do arquivo"),
-                    prefix_span,
-                )
-                .with_help(format!(
-                    "`{syntax}` precisa de exatamente um form depois dele"
-                )));
+            return Err(self.missing_form(prefix.syntax(), prefix_span));
         }
         let inner = self.read_form()?;
         let operator = Spanned::new(prefix.operator(), Span::point(self.src, start));
         Ok(Spanned::new(
             Form::List(vec![operator, inner]),
             self.span_from(start),
+        ))
+    }
+
+    /// Builds E0033 for the prefix `syntax` at `prefix_span`, which reached the
+    /// end of the source without the one form it requires.
+    ///
+    /// Shared by the wrapping prefixes and the discard `#_`.
+    pub(crate) fn missing_form(&self, syntax: &str, prefix_span: Span) -> Diagnostic {
+        self.err(
+            "E0033",
+            format!("`{syntax}` sem form a seguir antes do fim do arquivo"),
+            prefix_span,
+        )
+        .with_help(format!(
+            "`{syntax}` precisa de exatamente um form depois dele"
         ))
     }
 }

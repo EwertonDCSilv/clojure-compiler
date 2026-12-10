@@ -46,7 +46,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | Tagged literals custom `#foo/bar` | | ✅ | | |
 | Anon fn `#(...)` `%` `%1` `%&` | ✅ | | | desugar p/ `fn` |
 | Regex `#"..."` | ✅ | | | Reader support in #13; native literals compile to `java.util.regex.Pattern` values in the [ADR-0022](adr/0022-native-regex-engine.md) dialect (#371), validated at build time (outside the dialect E0150, invalid E0151); quoted regex literals remain E0100 ([contract](REGEX_READER_SPEC.md)) |
-| Discard `#_` | ✅ | | | |
+| Discard `#_` | ✅ | | | Drops exactly one fully read form, so it keeps every structural check; placeholders of a discarded form still count toward the `#()` arity, and no form before the end of the source is E0033 (#76) |
 | Namespaced map `#:ns{...}` | | ✅ | | |
 | Deref `@` | ✅ | | | Reads as `(clojure.core/deref x)`, as in Clojure 1.12.5, so a local named `deref` cannot capture it; no form before the end of the source is E0033 (#77) |
 | Var-quote `#'x` | ✅ | | | necessário para macros/Vars; reads as `(var x)` without checking the form, and no form before the end of the source is E0033 (#77) |

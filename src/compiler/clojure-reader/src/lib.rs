@@ -19,11 +19,13 @@
 use clojure_diagnostics::{Diagnostic, Diagnostics};
 use clojure_span::{SourceId, Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
+use discard::DiscardedArgs;
 use duplicates::DistinctEntries;
 use prefix_form::PrefixForm;
 
 mod char_literal;
 mod context;
+mod discard;
 mod duplicates;
 mod integer_literal;
 mod prefix_form;
@@ -164,6 +166,9 @@ struct Reader<'a> {
     resolver: Option<Resolver>,
     gensyms: Option<std::collections::BTreeMap<String, Name>>,
     next_gensym: usize,
+    /// Placeholders of forms discarded inside the `#(...)` being read, or
+    /// `None` outside an anonymous function.
+    discarded_args: Option<DiscardedArgs>,
 }
 
 #[derive(Clone, Copy)]
@@ -184,6 +189,7 @@ impl<'a> Reader<'a> {
             resolver: None,
             gensyms: None,
             next_gensym: 0,
+            discarded_args: None,
         }
     }
 
@@ -236,12 +242,7 @@ impl<'a> Reader<'a> {
                 // A shebang occupies the same trivia category as a comment.
                 Some(';') => self.skip_line_comment(),
                 Some('#') if self.peek2() == Some('!') => self.skip_line_comment(),
-                Some('#') if self.peek2() == Some('_') => {
-                    // Parse the discarded form to preserve delimiter validation.
-                    self.bump();
-                    self.bump();
-                    self.read_form()?;
-                }
+                Some('#') if self.peek2() == Some('_') => self.skip_discarded_form()?,
                 _ => return Ok(()),
             }
         }
@@ -369,14 +370,18 @@ impl<'a> Reader<'a> {
     /// Desugars `#(...)` to an `fn*` form with inferred `%N` parameters.
     ///
     /// The highest positional placeholder determines fixed arity; `%&` appends
-    /// a rest binding. Bare `%` is canonicalized to `%1`.
+    /// a rest binding. Bare `%` is canonicalized to `%1`. Placeholders of
+    /// forms discarded with `#_` in the body also count, as in Clojure.
     fn read_anon_fn(&mut self, start: u32) -> Result<SForm, Diagnostic> {
-        let (body_items, span) = self.read_coll(start, '(', ')')?;
+        let enclosing = self.discarded_args.replace(DiscardedArgs::default());
+        let read = self.read_coll(start, '(', ')');
+        let discarded = std::mem::replace(&mut self.discarded_args, enclosing).unwrap_or_default();
+        let (body_items, span) = read?;
         let body = Spanned::new(Form::List(body_items), span);
 
         // Infer the highest positional placeholder and rest usage first.
-        let mut max_pos = 0u32;
-        let mut has_rest = false;
+        let mut max_pos = discarded.max_pos;
+        let mut has_rest = discarded.has_rest;
         collect_pct(&body, &mut max_pos, &mut has_rest);
 
         // Canonicalize `%` only after parameter inference.

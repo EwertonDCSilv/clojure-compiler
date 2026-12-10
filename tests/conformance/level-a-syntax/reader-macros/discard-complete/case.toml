@@ -1,0 +1,11 @@
+id = "a.reader_macros.discard_complete"
+level = "A"
+area = "syntax/reader-macros"
+status = "active"
+class = "spec"
+target = "reader"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "A discard drops exactly one form in every collection, metadata, and prefix context without residue."
+tracking = "specs/conformance/clojure-1.12.5-reader.toml"

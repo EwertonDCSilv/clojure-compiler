@@ -10,6 +10,9 @@ tags.
 
 ### Changed
 
+- A discard `#_` with no form before the end of the source is E0033 over the
+  `#_`, instead of the generic E0002 at the end of the file, matching quote, deref
+  and var-quote. `a.reader_macros.discard_error` is active (#76).
 - Source whitespace follows `Character.isWhitespace`, as in Clojure 1.12.5: the
   information separators U+001C..U+001F now separate forms, and NEL (U+0085) and
   the non-breaking spaces U+00A0, U+2007 and U+202F are symbol constituents
@@ -214,6 +217,10 @@ tags.
 
 ### Fixed
 
+- Placeholders of a form discarded inside `#()` count toward the function's
+  parameters, as in Clojure 1.12.5: `#(+ 1 #_ %)` takes one argument instead of
+  none, so calling it with one argument no longer fails with an arity error.
+  `a.reader_macros.discard_{complete,placeholders,malformed_error}` are active (#76).
 - Printed reader forms (`clojure-native read`) name `\backspace` and `\formfeed`
   for U+0008 and U+000C. NUL used to print as `\backspace` and now prints as
   itself, so the output reads back to the same character (#19).
