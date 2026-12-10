@@ -1,0 +1,11 @@
+id = "a.literals.token_grammar"
+level = "A"
+area = "syntax/literals"
+status = "active"
+class = "spec"
+target = "reader"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "Symbol and keyword tokens follow Clojure 1.12.5 symbolPat and arraySymbolPat, including slashes, colons, dots, and Unicode."
+tracking = "specs/conformance/clojure-1.12.5-reader.toml"

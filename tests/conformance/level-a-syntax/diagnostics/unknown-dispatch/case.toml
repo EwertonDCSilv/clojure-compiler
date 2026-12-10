@@ -7,5 +7,5 @@ target = "build-error"
 oracle = "not-applicable"
 timeout_ms = 10000
 gc_stress = false
-reason = "The reader must reject malformed input with a stable category."
+reason = "An unknown dispatch reads `#z` as a reader tag and reports the missing value at the end of the source, like Clojure 1.12.5."
 tracking = "src/compiler/clojure-reader/src/lib.rs"

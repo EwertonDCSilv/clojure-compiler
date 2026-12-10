@@ -1,11 +1,11 @@
 id = "a.reader_macros.reader_eval_boundary"
 level = "A"
 area = "syntax/reader-macros"
-status = "pending"
-class = "unsupported"
-target = "reader"
-oracle = "not-applicable"
+status = "active"
+class = "expected-diff"
+target = "build-error"
+oracle = "expected-diff"
 timeout_ms = 10000
 gc_stress = false
-reason = "Pending: reader support for capability reader-macro.reader-eval (boundary scenario) is not yet implemented; fixture provides executable traceability."
-tracking = "specs/conformance/clojure-1.12.5-reader.toml"
+reason = "Clojure/JVM evaluates `#=(+ 1 2)` to 3 while reading when `*read-eval*` is true (its default). The security policy rejects reader-eval in every mode: E0032 spans only `#=`, and the following form is never read or evaluated (#83)."
+tracking = "specs/LANGUAGE_SCOPE.md#reader"

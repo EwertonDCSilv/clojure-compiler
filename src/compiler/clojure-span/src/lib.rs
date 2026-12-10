@@ -148,14 +148,58 @@ struct Source {
 }
 
 /// Builds a byte-offset index in one linear pass over the source.
+///
+/// LF, CR, and CRLF each end one line, as in Clojure's
+/// `LineNumberingPushbackReader`; the CR of a CRLF pair starts no line.
 fn compute_line_starts(text: &str) -> Vec<u32> {
+    let bytes = text.as_bytes();
     let mut starts = vec![0u32];
-    for (i, b) in text.bytes().enumerate() {
-        if b == b'\n' {
+    for (i, &b) in bytes.iter().enumerate() {
+        let ends_line = b == b'\n' || (b == b'\r' && bytes.get(i + 1) != Some(&b'\n'));
+        if ends_line {
             starts.push((i + 1) as u32);
         }
     }
     starts
+}
+
+/// Resolves `offset` to a one-based line and character column in `starts`.
+///
+/// INVARIANT: `starts` is sorted and begins with zero, so the insertion point
+/// is never zero for an in-range offset.
+fn locate(text: &str, starts: &[u32], offset: u32) -> LineCol {
+    let line_idx = match starts.binary_search(&offset) {
+        Ok(i) => i,
+        Err(i) => i - 1,
+    };
+    let line_start = starts[line_idx];
+    let col = text[line_start as usize..offset as usize].chars().count() as u32 + 1;
+    LineCol {
+        line: line_idx as u32 + 1,
+        col,
+    }
+}
+
+/// Resolves a byte `offset` of `text` to a one-based line and column without
+/// registering the text in a [`SourceMap`].
+///
+/// Lines end at LF, CR, or CRLF, as in [`SourceMap::line_col`]. Offsets past
+/// the end clamp to the end of `text`; an offset inside a UTF-8 sequence
+/// counts up to the previous character boundary.
+///
+/// # Examples
+///
+/// ```
+/// use clojure_span::{line_col_of, LineCol};
+///
+/// assert_eq!(line_col_of("a\rbc", 3), LineCol { line: 2, col: 2 });
+/// ```
+pub fn line_col_of(text: &str, offset: u32) -> LineCol {
+    let mut end = (offset as usize).min(text.len());
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    locate(text, &compute_line_starts(text), end as u32)
 }
 
 /// Owns compiler source buffers and resolves their byte locations.
@@ -234,7 +278,7 @@ impl SourceMap {
 
     /// Resolves a byte offset to a one-based line and character column.
     ///
-    /// The lookup is `O(log L + C)`, where `L` is the number of lines and `C`
+    /// LF, CR, and CRLF each end one line. The lookup is `O(log L + C)`, where `L` is the number of lines and `C`
     /// is the number of Unicode scalar values from the line start to `offset`.
     ///
     /// # Panics
@@ -243,21 +287,11 @@ impl SourceMap {
     /// is not on a UTF-8 boundary.
     pub fn line_col(&self, source: SourceId, offset: u32) -> LineCol {
         let s = &self.sources[source as usize];
-        // INVARIANT: line_starts is sorted and begins with zero, so the
-        // insertion point is never zero for an in-range offset.
-        let line_idx = match s.line_starts.binary_search(&offset) {
-            Ok(i) => i,
-            Err(i) => i - 1,
-        };
-        let line_start = s.line_starts[line_idx];
-        let col = s.text[line_start as usize..offset as usize].chars().count() as u32 + 1;
-        LineCol {
-            line: line_idx as u32 + 1,
-            col,
-        }
+        locate(&s.text, &s.line_starts, offset)
     }
 
-    /// Returns the complete line containing `offset`, without its newline.
+    /// Returns the complete line containing `offset`, without its LF, CR, or
+    /// CRLF terminator.
     ///
     /// # Panics
     ///
@@ -270,7 +304,7 @@ impl SourceMap {
         };
         let start = s.line_starts[line_idx] as usize;
         let end = s.text[start..]
-            .find('\n')
+            .find(['\n', '\r'])
             .map(|n| start + n)
             .unwrap_or(s.text.len());
         &s.text[start..end]

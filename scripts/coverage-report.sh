@@ -21,7 +21,7 @@ shift
 report=""
 baseline=""
 output=""
-base="origin/master"
+base="origin/pre-release"
 minimum="90"
 while (($#)); do
   case "$1" in

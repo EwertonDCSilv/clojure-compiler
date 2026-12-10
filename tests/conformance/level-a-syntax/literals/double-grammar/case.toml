@@ -1,0 +1,11 @@
+id = "a.literals.double_grammar"
+level = "A"
+area = "syntax/literals"
+status = "active"
+class = "spec"
+target = "reader"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "Every Double spelling of floatPat reads with the JVM value and prints like Double.toString."
+tracking = "specs/conformance/clojure-1.12.5-reader.toml"

@@ -1,0 +1,11 @@
+id = "a.literals.string_lone_surrogate_error"
+level = "A"
+area = "syntax/literals"
+status = "active"
+class = "expected-diff"
+target = "build-error"
+oracle = "expected-diff"
+timeout_ms = 10000
+gc_stress = false
+reason = "Native strings are UTF-8: an isolated surrogate escape is E0008, while Clojure keeps a lone UTF-16 unit (#73)."
+tracking = "specs/conformance/clojure-1.12.5-reader.toml"

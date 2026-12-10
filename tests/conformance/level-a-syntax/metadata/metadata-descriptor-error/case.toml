@@ -1,0 +1,11 @@
+id = "a.metadata.metadata_descriptor_error"
+level = "A"
+area = "syntax/metadata"
+status = "active"
+class = "spec"
+target = "build-error"
+oracle = "not-applicable"
+timeout_ms = 10000
+gc_stress = false
+reason = "A descriptor that is not a symbol, keyword, string, map, or vector is E0027 before the target is read."
+tracking = "specs/conformance/clojure-1.12.5-reader.toml"

@@ -1,11 +1,11 @@
 id = "a.metadata.legacy_metadata_normal"
 level = "A"
 area = "syntax/metadata"
-status = "pending"
-class = "unsupported"
+status = "active"
+class = "spec"
 target = "reader"
-oracle = "not-applicable"
+oracle = "equal"
 timeout_ms = 10000
 gc_stress = false
-reason = "Pending: reader support for capability reader-macro.legacy-metadata (normal scenario) is not yet implemented; fixture provides executable traceability."
+reason = "The deprecated `#^Tag form` reads exactly like `^Tag form`."
 tracking = "specs/conformance/clojure-1.12.5-reader.toml"

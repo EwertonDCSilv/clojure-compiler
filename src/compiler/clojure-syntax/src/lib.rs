@@ -10,6 +10,8 @@ use clojure_span::Spanned;
 use std::fmt;
 use std::sync::Arc;
 
+mod double_text;
+
 /// A source-level form paired with its UTF-8 byte range.
 pub type SForm = Spanned<Form>;
 
@@ -159,15 +161,7 @@ impl fmt::Display for Form {
             Form::Nil => write!(f, "nil"),
             Form::Bool(b) => write!(f, "{b}"),
             Form::Int(n) => write!(f, "{n}"),
-            Form::Float(x) => {
-                // Preserve an explicit floating-point marker for integral
-                // finite values so dumps do not change the form category.
-                if x.fract() == 0.0 && x.is_finite() {
-                    write!(f, "{x:.1}")
-                } else {
-                    write!(f, "{x}")
-                }
-            }
+            Form::Float(x) => write_float(f, *x),
             Form::Char(c) => write!(f, "\\{}", char_name(*c)),
             Form::Str(s) => write!(f, "\"{}\"", escape_str(s)),
             Form::Regex(pattern) => write!(f, "#\"{pattern}\""),
@@ -186,7 +180,7 @@ impl fmt::Display for Form {
                 }
                 write!(f, "}}")
             }
-            Form::Meta { meta, form } => write!(f, "^{} {}", meta.node, form.node),
+            Form::Meta { meta, form } => write_meta(f, &meta.node, &form.node),
         }
     }
 }
@@ -195,6 +189,28 @@ impl fmt::Debug for Form {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt::Display::fmt(self, f)
     }
+}
+
+/// Writes `form` with its metadata as Clojure's `print-meta` does under
+/// `*print-meta*`: nothing for an empty map, `^tag` for a map whose only key
+/// is `:tag`, and `^{...}` for any other map. A descriptor that is not a map
+/// (only built outside the reader) keeps its own text.
+fn write_meta(f: &mut fmt::Formatter<'_>, meta: &Form, form: &Form) -> fmt::Result {
+    match meta {
+        Form::Map(pairs) if pairs.is_empty() => write!(f, "{form}"),
+        Form::Map(pairs) => match pairs.as_slice() {
+            [(key, tag)] if is_simple_keyword(&key.node, "tag") => {
+                write!(f, "^{} {form}", tag.node)
+            }
+            _ => write!(f, "^{meta} {form}"),
+        },
+        _ => write!(f, "^{meta} {form}"),
+    }
+}
+
+/// Whether `form` is the unqualified keyword `:name`.
+fn is_simple_keyword(form: &Form, name: &str) -> bool {
+    matches!(form, Form::Keyword(key) if key.ns.is_none() && key.name == name)
 }
 
 fn write_seq(f: &mut fmt::Formatter<'_>, open: &str, items: &[SForm], close: &str) -> fmt::Result {
@@ -208,17 +224,35 @@ fn write_seq(f: &mut fmt::Formatter<'_>, open: &str, items: &[SForm], close: &st
     write!(f, "{close}")
 }
 
+/// Writes a float so that the reader reads the same value back.
+///
+/// Non-finite values use Clojure's symbolic `##Inf`, `##-Inf`, and `##NaN`;
+/// finite values use the `Double.toString` text, which always keeps a fraction
+/// digit, so dumps do not change the form category and match the JVM.
+fn write_float(f: &mut fmt::Formatter<'_>, x: f64) -> fmt::Result {
+    if x.is_nan() {
+        write!(f, "##NaN")
+    } else if x.is_infinite() {
+        write!(f, "{}", if x > 0.0 { "##Inf" } else { "##-Inf" })
+    } else {
+        f.write_str(&double_text::java_double_text(x))
+    }
+}
+
 fn char_name(c: char) -> String {
     match c {
         '\n' => "newline".to_string(),
         '\t' => "tab".to_string(),
         ' ' => "space".to_string(),
         '\r' => "return".to_string(),
-        '\u{0}' => "backspace".to_string(),
+        '\u{8}' => "backspace".to_string(),
+        '\u{c}' => "formfeed".to_string(),
         c => c.to_string(),
     }
 }
 
+/// Escapes the characters Clojure's string printer escapes (`char-escape-string`);
+/// other control characters print as themselves, as on the JVM.
 fn escape_str(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.chars() {
@@ -228,6 +262,8 @@ fn escape_str(s: &str) -> String {
             '\n' => out.push_str("\\n"),
             '\t' => out.push_str("\\t"),
             '\r' => out.push_str("\\r"),
+            '\u{8}' => out.push_str("\\b"),
+            '\u{c}' => out.push_str("\\f"),
             c => out.push(c),
         }
     }

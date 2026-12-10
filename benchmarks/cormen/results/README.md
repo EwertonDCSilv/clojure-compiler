@@ -3,19 +3,19 @@
 [Benchmark catalog](../../README.md) · [Suite guide](../README.md) ·
 [CSV](extreme.csv) · [Measurement provenance](../../results/native-jvm-metadata.json)
 
-Measured on **2026-12-08**, compiler
-[`e8f104c`](https://github.com/EwertonDCSilv/clojure-compiler/commit/e8f104ca0921b2c6dc001f07f98d85ea8916a5b2).
+Measured on **2026-12-10**, compiler
+[`39c981e`](https://github.com/EwertonDCSilv/clojure-compiler/commit/39c981eb7ddc46ca75fd955009388e9873b50d39).
 The official publication command was:
 
 ```bash
-make benchmark-page-refresh
+make pre-release-check
 ```
 
 Ten complete rounds compare all 98 workloads: 30 belong to this suite.
 The workflow validates case identity, scale 25, Clojure 1.12.5, statuses and
 checksums across every round before publishing per-case medians. It regenerates
 `docs/assets/benchmarks/data.js` and invokes `make benchmarks-charts` for all 18 SVGs.
-Raw CSVs remain in `target/benchmark-page-refresh.9NTp9E/`; the provenance file records
+Raw CSVs remain in `target/pre-release-check/20261210T181639Z/`; the provenance file records
 all 30 raw CSV hashes, source inputs and the verified release-compiler hash.
 
 The earlier [native-only Cormen A/B](../../cormen/results/issue-196/README.md) remains
@@ -42,15 +42,15 @@ blank rather than being replaced with a fabricated minimum.
 ## Result
 
 - **30/30** workloads: OK, matching Native/JVM checksums in all ten rounds.
-- Wall time totals: Native **11.42 s**, JVM **16.64 s**.
-- CPU totals: Native **11.34 s**, JVM **31.25 s**.
-- Median per-case RSS: Native **5.7 MiB**, JVM **271.0 MiB**.
+- Wall time totals: Native **11.25 s**, JVM **16.35 s**.
+- CPU totals: Native **11.18 s**, JVM **30.97 s**.
+- Median per-case RSS: Native **5.7 MiB**, JVM **270.5 MiB**.
 - Native uses less wall time in **26** cases, less CPU in
   **30**, and less RSS in **30**.
-- Median ratios JVM/Native: wall **1.811×**,
-  CPU **3.494×**, RSS **63.008×**.
-- Compilation totals: Native **72678 ms**, JVM AOT
-  **14755 ms**.
+- Median ratios JVM/Native: wall **1.883×**,
+  CPU **3.552×**, RSS **63.465×**.
+- Compilation totals: Native **72610 ms**, JVM AOT
+  **14660 ms**.
 
 Totals above sum the per-case median values. They are not a median of whole-round
 sums, and must not be substituted for the ratios from the paired native A/B gate.
@@ -78,36 +78,36 @@ Generated with `LC_ALL=C benchmarks/render-benchmark-summary.sh`.
 
 | Caso | Tempo N/J (s) | Δ tempo | CPU N/J (s) | Δ CPU | RSS N/J (MiB) | Δ RSS |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `01-foundations-and-divide-conquer/01-binary-exponentiation.clj` | 0.03 / 0.38 | -92.1% | 0.03 / 0.78 | -96.1% | 1.9 / 139.0 | -98.6% |
-| `01-foundations-and-divide-conquer/02-horner-polynomial.clj` | 0.04 / 0.38 | -89.3% | 0.04 / 0.79 | -94.9% | 1.9 / 165.8 | -98.9% |
-| `01-foundations-and-divide-conquer/03-prefix-range-sums.clj` | 0.04 / 0.42 | -90.5% | 0.04 / 0.87 | -95.4% | 5.7 / 236.6 | -97.6% |
-| `01-foundations-and-divide-conquer/04-iterative-binary-search.clj` | 0.10 / 0.39 | -75.6% | 0.09 / 0.81 | -89.0% | 1.9 / 121.2 | -98.5% |
-| `01-foundations-and-divide-conquer/05-maximum-subarray-divide.clj` | 0.33 / 0.46 | -28.3% | 0.32 / 0.93 | -65.6% | 5.6 / 197.2 | -97.2% |
-| `02-sorting-and-order-statistics/01-insertion-sort.clj` | 0.22 / 0.53 | -58.1% | 0.22 / 0.96 | -77.2% | 5.7 / 366.4 | -98.4% |
-| `02-sorting-and-order-statistics/02-selection-sort.clj` | 0.15 / 0.46 | -67.4% | 0.15 / 0.90 | -83.3% | 5.7 / 230.4 | -97.5% |
-| `02-sorting-and-order-statistics/03-counting-sort.clj` | 0.11 / 0.52 | -78.6% | 0.11 / 0.98 | -88.8% | 5.8 / 370.8 | -98.4% |
-| `02-sorting-and-order-statistics/04-merge-sort.clj` | 0.47 / 0.58 | -19.0% | 0.47 / 1.23 | -62.2% | 5.9 / 397.0 | -98.5% |
-| `02-sorting-and-order-statistics/05-quickselect.clj` | 0.66 / 0.90 | -26.3% | 0.66 / 1.83 | -64.0% | 5.1 / 524.9 | -99.0% |
-| `03-data-structures/01-build-max-heap.clj` | 0.13 / 0.43 | -70.1% | 0.12 / 0.89 | -86.5% | 5.7 / 233.4 | -97.5% |
-| `03-data-structures/02-disjoint-set-union.clj` | 0.39 / 0.50 | -22.0% | 0.39 / 0.97 | -60.0% | 5.7 / 238.5 | -97.6% |
-| `03-data-structures/03-chained-hash-table.clj` | 0.28 / 0.58 | -51.7% | 0.28 / 1.14 | -75.4% | 5.9 / 371.8 | -98.4% |
-| `03-data-structures/04-circular-queue.clj` | 0.11 / 0.56 | -80.4% | 0.11 / 0.99 | -88.9% | 5.8 / 365.0 | -98.4% |
-| `03-data-structures/05-binary-search-tree.clj` | 0.87 / 0.46 | +89.1% | 0.87 / 0.92 | -5.4% | 5.8 / 258.6 | -97.7% |
-| `04-dynamic-programming-and-greedy/01-rod-cutting.clj` | 0.30 / 0.53 | -42.9% | 0.30 / 0.95 | -68.6% | 5.8 / 255.2 | -97.7% |
-| `04-dynamic-programming-and-greedy/02-matrix-chain-order.clj` | 0.41 / 0.57 | -28.1% | 0.41 / 1.05 | -61.0% | 5.7 / 366.9 | -98.4% |
-| `04-dynamic-programming-and-greedy/03-longest-common-subsequence.clj` | 1.24 / 0.81 | +52.5% | 1.23 / 1.34 | -8.6% | 5.8 / 464.9 | -98.8% |
-| `04-dynamic-programming-and-greedy/04-zero-one-knapsack.clj` | 0.32 / 0.70 | -54.3% | 0.32 / 1.18 | -72.9% | 5.7 / 466.8 | -98.8% |
-| `04-dynamic-programming-and-greedy/05-activity-selection.clj` | 0.03 / 0.34 | -91.2% | 0.03 / 0.73 | -95.9% | 1.9 / 113.2 | -98.3% |
-| `05-graph-algorithms/01-breadth-first-search.clj` | 0.41 / 0.49 | -16.3% | 0.40 / 0.96 | -58.5% | 5.9 / 294.0 | -98.0% |
-| `05-graph-algorithms/02-depth-first-search.clj` | 0.40 / 0.48 | -16.7% | 0.40 / 0.99 | -60.1% | 5.9 / 283.5 | -97.9% |
-| `05-graph-algorithms/03-topological-sort.clj` | 0.54 / 0.56 | -3.6% | 0.54 / 1.05 | -49.0% | 5.9 / 367.7 | -98.4% |
-| `05-graph-algorithms/04-bellman-ford.clj` | 0.23 / 0.44 | -46.6% | 0.23 / 0.88 | -73.9% | 5.8 / 177.2 | -96.7% |
-| `05-graph-algorithms/05-floyd-warshall.clj` | 0.31 / 0.48 | -36.1% | 0.31 / 0.98 | -68.4% | 5.9 / 235.4 | -97.5% |
-| `06-number-theory-and-string-matching/01-extended-euclid.clj` | 0.86 / 0.51 | +71.3% | 0.86 / 0.96 | -10.9% | 5.7 / 369.2 | -98.4% |
-| `06-number-theory-and-string-matching/02-sieve-of-eratosthenes.clj` | 1.94 / 1.81 | +7.2% | 1.93 / 2.43 | -20.6% | 5.8 / 898.7 | -99.4% |
-| `06-number-theory-and-string-matching/03-naive-string-matching.clj` | 0.25 / 0.40 | -36.7% | 0.25 / 0.82 | -69.7% | 1.9 / 118.2 | -98.4% |
-| `06-number-theory-and-string-matching/04-rabin-karp.clj` | 0.16 / 0.61 | -73.8% | 0.15 / 1.11 | -86.0% | 1.9 / 364.3 | -99.5% |
-| `06-number-theory-and-string-matching/05-knuth-morris-pratt.clj` | 0.09 / 0.39 | -76.9% | 0.09 / 0.80 | -88.8% | 5.8 / 142.6 | -95.9% |
+| `01-foundations-and-divide-conquer/01-binary-exponentiation.clj` | 0.03 / 0.36 | -91.8% | 0.03 / 0.78 | -96.1% | 1.9 / 143.7 | -98.7% |
+| `01-foundations-and-divide-conquer/02-horner-polynomial.clj` | 0.04 / 0.37 | -89.2% | 0.04 / 0.76 | -94.7% | 1.9 / 161.4 | -98.9% |
+| `01-foundations-and-divide-conquer/03-prefix-range-sums.clj` | 0.04 / 0.42 | -90.5% | 0.03 / 0.85 | -96.5% | 5.8 / 238.1 | -97.6% |
+| `01-foundations-and-divide-conquer/04-iterative-binary-search.clj` | 0.10 / 0.39 | -75.6% | 0.09 / 0.81 | -88.9% | 1.8 / 120.6 | -98.5% |
+| `01-foundations-and-divide-conquer/05-maximum-subarray-divide.clj` | 0.30 / 0.46 | -33.0% | 0.30 / 0.93 | -67.2% | 4.8 / 197.3 | -97.6% |
+| `02-sorting-and-order-statistics/01-insertion-sort.clj` | 0.22 / 0.51 | -56.9% | 0.22 / 0.97 | -77.4% | 5.7 / 367.4 | -98.4% |
+| `02-sorting-and-order-statistics/02-selection-sort.clj` | 0.15 / 0.44 | -65.9% | 0.15 / 0.89 | -83.1% | 5.7 / 238.6 | -97.6% |
+| `02-sorting-and-order-statistics/03-counting-sort.clj` | 0.11 / 0.50 | -78.0% | 0.11 / 0.94 | -88.4% | 5.8 / 365.7 | -98.4% |
+| `02-sorting-and-order-statistics/04-merge-sort.clj` | 0.47 / 0.57 | -18.4% | 0.46 / 1.21 | -62.0% | 5.8 / 396.8 | -98.5% |
+| `02-sorting-and-order-statistics/05-quickselect.clj` | 0.66 / 0.86 | -23.7% | 0.66 / 1.82 | -63.8% | 5.0 / 525.3 | -99.0% |
+| `03-data-structures/01-build-max-heap.clj` | 0.12 / 0.42 | -71.4% | 0.12 / 0.89 | -86.5% | 5.8 / 233.6 | -97.5% |
+| `03-data-structures/02-disjoint-set-union.clj` | 0.35 / 0.51 | -29.7% | 0.35 / 0.97 | -64.1% | 5.7 / 234.6 | -97.6% |
+| `03-data-structures/03-chained-hash-table.clj` | 0.28 / 0.58 | -51.7% | 0.28 / 1.12 | -75.1% | 5.8 / 371.1 | -98.4% |
+| `03-data-structures/04-circular-queue.clj` | 0.11 / 0.54 | -79.4% | 0.11 / 0.97 | -88.7% | 5.7 / 363.9 | -98.4% |
+| `03-data-structures/05-binary-search-tree.clj` | 0.87 / 0.45 | +93.3% | 0.86 / 0.90 | -4.4% | 5.8 / 259.5 | -97.8% |
+| `04-dynamic-programming-and-greedy/01-rod-cutting.clj` | 0.29 / 0.53 | -44.8% | 0.29 / 0.99 | -70.7% | 5.7 / 259.7 | -97.8% |
+| `04-dynamic-programming-and-greedy/02-matrix-chain-order.clj` | 0.41 / 0.55 | -25.5% | 0.40 / 1.06 | -62.3% | 5.8 / 371.3 | -98.4% |
+| `04-dynamic-programming-and-greedy/03-longest-common-subsequence.clj` | 1.22 / 0.78 | +56.4% | 1.22 / 1.31 | -6.9% | 5.8 / 469.0 | -98.8% |
+| `04-dynamic-programming-and-greedy/04-zero-one-knapsack.clj` | 0.32 / 0.68 | -52.6% | 0.32 / 1.16 | -72.8% | 5.7 / 472.0 | -98.8% |
+| `04-dynamic-programming-and-greedy/05-activity-selection.clj` | 0.03 / 0.35 | -91.4% | 0.03 / 0.75 | -96.0% | 1.8 / 114.9 | -98.4% |
+| `05-graph-algorithms/01-breadth-first-search.clj` | 0.40 / 0.49 | -19.2% | 0.40 / 0.96 | -58.5% | 5.8 / 287.8 | -98.0% |
+| `05-graph-algorithms/02-depth-first-search.clj` | 0.40 / 0.47 | -16.8% | 0.39 / 0.98 | -60.2% | 5.8 / 281.4 | -97.9% |
+| `05-graph-algorithms/03-topological-sort.clj` | 0.53 / 0.55 | -2.8% | 0.53 / 1.04 | -49.3% | 5.9 / 364.2 | -98.4% |
+| `05-graph-algorithms/04-bellman-ford.clj` | 0.23 / 0.44 | -48.9% | 0.23 / 0.87 | -74.1% | 5.8 / 173.0 | -96.6% |
+| `05-graph-algorithms/05-floyd-warshall.clj` | 0.29 / 0.49 | -40.8% | 0.28 / 0.97 | -70.8% | 5.7 / 237.8 | -97.6% |
+| `06-number-theory-and-string-matching/01-extended-euclid.clj` | 0.87 / 0.50 | +74.0% | 0.87 / 0.94 | -7.0% | 5.7 / 364.7 | -98.4% |
+| `06-number-theory-and-string-matching/02-sieve-of-eratosthenes.clj` | 1.93 / 1.78 | +8.1% | 1.92 / 2.38 | -19.3% | 5.7 / 931.9 | -99.4% |
+| `06-number-theory-and-string-matching/03-naive-string-matching.clj` | 0.25 / 0.38 | -34.2% | 0.25 / 0.81 | -69.1% | 1.8 / 120.9 | -98.5% |
+| `06-number-theory-and-string-matching/04-rabin-karp.clj` | 0.15 / 0.60 | -74.4% | 0.15 / 1.10 | -86.4% | 1.8 / 363.8 | -99.5% |
+| `06-number-theory-and-string-matching/05-knuth-morris-pratt.clj` | 0.09 / 0.39 | -76.6% | 0.09 / 0.81 | -88.8% | 5.9 / 147.3 | -96.0% |
 
 ## Per-chapter totals
 

@@ -1,0 +1,11 @@
+id = "a.literals.octal_character_normal"
+level = "A"
+area = "syntax/literals"
+status = "active"
+class = "spec"
+target = "reader"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "Octal character literals `\\oNNN` read one to three octal digits; the closing delimiter stays outside the token."
+tracking = "specs/conformance/clojure-1.12.5-reader.toml"

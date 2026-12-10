@@ -293,18 +293,18 @@ record methodology, hashes, dispersion, individual cases, limitations and reprod
 
 ## Published Native × JVM reference
 
-The fresh Native × JVM reference uses compiler **`e8f104c`**, measured on
-**2026-12-08**. All suites use scale 25, Clojure 1.12.5/Java 21, and per-case
+The fresh Native × JVM reference uses compiler **`39c981e`**, measured on
+**2026-12-10**. All suites use scale 25, Clojure 1.12.5/Java 21, and per-case
 medians from ten complete Native × JVM rounds.
 
 | Suite | Native/JVM wall | Native/JVM CPU | Native/JVM median RSS |
 | --- | ---: | ---: | ---: |
-| Cracking | 3.92 / 22.95 s | 3.84 / 48.60 s | 4.9 / 117.9 MiB |
-| Cormen/CLRS | 11.42 / 16.64 s | 11.34 / 31.25 s | 5.7 / 271.0 MiB |
-| Exercism | 14.94 / 8.38 s | 14.90 / 12.19 s | 5.3 / 427.2 MiB |
+| Cracking | 3.80 / 22.67 s | 3.74 / 48.32 s | 1.9 / 121.4 MiB |
+| Cormen/CLRS | 11.25 / 16.35 s | 11.18 / 30.97 s | 5.7 / 270.5 MiB |
+| Exercism | 14.57 / 8.25 s | 14.55 / 12.09 s | 5.2 / 428.8 MiB |
 
 All 98 checksums match across ten complete rounds (980 Native/JVM comparisons).
-`make benchmark-page-refresh` remeasured both runtimes and regenerated all three
+`make pre-release-check` remeasured both runtimes and regenerated all three
 CSVs, the Pages dataset and 18 SVGs. The earlier native-only A/B above remains a
 separate experiment. [Publication provenance](../benchmarks/results/native-jvm-metadata.json)
 records source/compiler/input hashes and all 30 raw CSV hashes.

@@ -1,11 +1,11 @@
 id = "a.diagnostics.incomplete_prefix_error"
 level = "A"
 area = "syntax/diagnostics"
-status = "pending"
-class = "unsupported"
+status = "active"
+class = "spec"
 target = "build-error"
 oracle = "not-applicable"
 timeout_ms = 10000
 gc_stress = false
-reason = "Pending: reader support for capability diagnostic.incomplete-prefix (error scenario) is not yet implemented; fixture provides executable traceability."
+reason = "A dispatch # with no form before the end of the source is E0033 over the prefix."
 tracking = "specs/conformance/clojure-1.12.5-reader.toml"
