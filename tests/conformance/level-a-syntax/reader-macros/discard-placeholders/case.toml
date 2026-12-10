@@ -1,0 +1,11 @@
+id = "a.reader_macros.discard_placeholders"
+level = "A"
+area = "syntax/reader-macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "Placeholders of a form discarded inside #() still set the function arity, as in Clojure 1.12.5."
+tracking = "specs/conformance/clojure-1.12.5-reader.toml"

@@ -7,7 +7,7 @@ status=0
 
 while IFS= read -r -d '' source; do
   relative="${source#"${repo_root}/"}"
-  if rg -q '^#\[cfg\(test\)\]$' "${source}" && rg -q '^#\[path = "\.\./tests/unit/.+/mod\.rs"\]$' "${source}"; then
+  if rg -q '^#\[cfg\(test\)\]$' "${source}" && rg -q '^#\[path = "(\.\./)+tests/unit/.+/mod\.rs"\]$' "${source}"; then
     path_line="$(rg '^#\[path = "' "${source}" | head -n 1)"
     path_value="${path_line#*\"}"
     path_value="${path_value%\"*}"

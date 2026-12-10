@@ -42,9 +42,9 @@ behavior = "Reads exactly the Double grammar accepted by Clojure 1.12.5."
 issue = 71
 dependencies = []
 decision = "Rust-only float spellings must not widen the accepted grammar."
-normal = ["a.literals.floats"]
+normal = ["a.literals.floats", "a.literals.double_grammar"]
 boundary = ["a.literals.double_boundary"]
-error = ["a.diagnostics.invalid_number"]
+error = ["a.diagnostics.invalid_number", "a.literals.double_suffix_error"]
 
 [[capability]]
 id = "literal.bigint"
@@ -96,7 +96,7 @@ dependencies = []
 decision = "Prefix and digit validation must match intPat."
 normal = ["a.literals.radix_integer_normal"]
 boundary = ["a.literals.radix_integer_boundary"]
-error = ["a.literals.radix_integer_error"]
+error = ["a.literals.radix_integer_error", "a.literals.radix_integer_leading_zero_error"]
 
 [[capability]]
 id = "literal.symbolic-value"
@@ -119,10 +119,16 @@ source = "clojure.lang.LispReader CharacterReader"
 behavior = "Consumes one complete character token and applies named, Unicode, and octal rules."
 issue = 72
 dependencies = [19]
-decision = "The observable domain follows java.lang.Character for Clojure 1.12.5."
-normal = ["a.literals.characters"]
-boundary = ["a.literals.characters"]
-error = ["a.diagnostics.empty_character", "a.diagnostics.unknown_character"]
+decision = "The observable domain follows java.lang.Character for Clojure 1.12.5: one BMP unit, so supplementary characters are E0016 as on the JVM."
+normal = ["a.literals.characters", "a.literals.octal_character_normal"]
+boundary = ["a.literals.characters", "a.literals.octal_character_boundary", "a.literals.character_tokens"]
+error = [
+  "a.diagnostics.empty_character",
+  "a.diagnostics.unknown_character",
+  "a.literals.octal_character_error",
+  "a.literals.character_token_error",
+  "a.literals.character_supplementary_error",
+]
 
 [[capability]]
 id = "literal.string"
@@ -132,13 +138,15 @@ source = "clojure.lang.LispReader StringReader"
 behavior = "Reads multiline strings and the complete official escape grammar."
 issue = 25
 dependencies = [73]
-decision = "Isolated UTF-16 surrogate units require an explicit representation decision."
+decision = "Native strings are UTF-8: a surrogate pair escape becomes its code point, and an isolated surrogate is E0008 (expected-diff; #73 tracks UTF-16 units)."
 normal = ["a.literals.strings_escapes"]
-boundary = ["a.literals.strings_unicode"]
+boundary = ["a.literals.strings_unicode", "a.literals.string_escapes_complete"]
 error = [
   "a.diagnostics.bad_string_escape",
   "a.diagnostics.bad_unicode_escape",
   "a.diagnostics.unterminated_string",
+  "a.literals.string_octal_range_error",
+  "a.literals.string_lone_surrogate_error",
 ]
 
 [[capability]]
@@ -151,7 +159,7 @@ issue = 26
 dependencies = [74]
 decision = "Token classification must not defer malformed symbol syntax to Rust parsing."
 normal = ["a.literals.symbols"]
-boundary = ["a.literals.symbols"]
+boundary = ["a.literals.symbols", "a.literals.token_grammar"]
 error = ["a.literals.symbol_error"]
 
 [[capability]]
@@ -164,8 +172,8 @@ issue = 26
 dependencies = [74]
 decision = "Keyword grammar follows symbol tokenization plus keyword-specific restrictions."
 normal = ["a.literals.keywords"]
-boundary = ["a.literals.keywords"]
-error = ["a.diagnostics.empty_keyword"]
+boundary = ["a.literals.keywords", "a.literals.token_grammar"]
+error = ["a.diagnostics.empty_keyword", "a.literals.keyword_token_error"]
 
 [[capability]]
 id = "literal.auto-resolved-keyword"
@@ -190,10 +198,15 @@ issue = 78
 dependencies = []
 decision = "Structural equality with the JVM is required."
 normal = ["a.collections.lists"]
-boundary = ["a.collections.nesting"]
+boundary = [
+  "a.collections.nesting",
+  "a.collections.empty_and_trivia",
+  "a.collections.delimiter_adjacency",
+]
 error = [
   "a.diagnostics.mismatched_delimiter",
   "a.diagnostics.unexpected_delimiter",
+  "a.collections.list_unclosed_error",
 ]
 
 [[capability]]
@@ -206,10 +219,11 @@ issue = 78
 dependencies = []
 decision = "Structural equality with the JVM is required."
 normal = ["a.collections.vectors"]
-boundary = ["a.collections.nesting"]
+boundary = ["a.collections.nesting", "a.collections.empty_and_trivia"]
 error = [
   "a.diagnostics.mismatched_delimiter",
   "a.diagnostics.unclosed_vector",
+  "a.collections.nested_mismatch_error",
 ]
 
 [[capability]]
@@ -222,8 +236,17 @@ issue = 78
 dependencies = [27]
 decision = "Duplicate-key rejection is tracked separately from basic map structure."
 normal = ["a.collections.maps"]
-boundary = ["a.collections.map_commas", "a.collections.nesting"]
-error = ["a.diagnostics.odd_map", "a.diagnostics.mismatched_delimiter"]
+boundary = [
+  "a.collections.map_commas",
+  "a.collections.nesting",
+  "a.collections.empty_and_trivia",
+]
+error = [
+  "a.diagnostics.odd_map",
+  "a.diagnostics.mismatched_delimiter",
+  "a.collections.map_unclosed_error",
+  "a.collections.odd_map_discard_error",
+]
 
 [[capability]]
 id = "collection.set"
@@ -235,8 +258,12 @@ issue = 78
 dependencies = [27]
 decision = "Duplicate-element rejection is tracked separately from basic set structure."
 normal = ["a.collections.sets"]
-boundary = ["a.collections.nesting"]
-error = ["a.diagnostics.mismatched_delimiter"]
+boundary = ["a.collections.nesting", "a.collections.empty_and_trivia"]
+error = [
+  "a.diagnostics.mismatched_delimiter",
+  "a.collections.set_unclosed_error",
+  "a.collections.set_mismatch_error",
+]
 
 [[capability]]
 id = "collection.duplicate-rejection"
@@ -249,7 +276,10 @@ dependencies = []
 decision = "Equality is the reader value equality used by Clojure 1.12.5."
 normal = ["a.collections.duplicate_rejection_normal"]
 boundary = ["a.collections.duplicate_rejection_boundary"]
-error = ["a.collections.duplicate_rejection_error"]
+error = [
+  "a.collections.duplicate_rejection_error",
+  "a.collections.duplicate_rejection_set_error",
+]
 
 [[capability]]
 id = "reader-macro.quote"
@@ -314,7 +344,11 @@ dependencies = [70, 80, 85]
 decision = "Location metadata and JVM-only class identity are reported separately."
 normal = ["a.metadata.keyword", "a.metadata.map", "a.metadata.symbol"]
 boundary = ["a.metadata.metadata_boundary"]
-error = ["a.metadata.metadata_error"]
+error = [
+  "a.metadata.metadata_error",
+  "a.metadata.metadata_descriptor_error",
+  "a.metadata.metadata_target_error",
+]
 
 [[capability]]
 id = "reader-macro.legacy-metadata"
@@ -352,8 +386,15 @@ issue = 28
 dependencies = [85, 86]
 decision = "Generated symbols must be deterministic within the form and collision-free."
 normal = ["a.reader_macros.anonymous_function"]
-boundary = ["a.reader_macros.anonymous_function"]
-error = ["a.reader_macros.anonymous_function_error"]
+boundary = [
+  "a.reader_macros.anonymous_function",
+  "a.reader_macros.anonymous_function_validation",
+]
+error = [
+  "a.reader_macros.anonymous_function_error",
+  "a.reader_macros.anonymous_function_nested_error",
+  "a.reader_macros.anonymous_function_placeholder_error",
+]
 
 [[capability]]
 id = "reader-macro.discard"
@@ -363,10 +404,10 @@ source = "clojure.lang.LispReader DiscardReader"
 behavior = "Consumes and discards exactly one structurally valid form."
 issue = 76
 dependencies = [86]
-decision = "Discard does not bypass structural validation or leak placeholder context."
+decision = "Discard does not bypass structural validation; placeholders of a discarded form still count toward the #() arity, as on the JVM."
 normal = ["a.reader_macros.discard"]
-boundary = ["a.trivia.nested_discard"]
-error = ["a.reader_macros.discard_error"]
+boundary = ["a.trivia.nested_discard", "a.reader_macros.discard_complete", "a.reader_macros.discard_placeholders"]
+error = ["a.reader_macros.discard_error", "a.reader_macros.discard_malformed_error"]
 
 [[capability]]
 id = "reader-macro.conditional"
@@ -455,7 +496,7 @@ behavior = "Distinguishes unknown dispatch, unknown tag, missing form, and recor
 issue = 84
 dependencies = [21, 22, 23]
 decision = "Diagnostics must consume the complete dispatch token."
-normal = ["a.reader_macros.unknown_dispatch_normal"]
+normal = ["a.reader_macros.unknown_dispatch_normal", "a.reader_macros.dispatch_boundaries"]
 boundary = ["a.reader_macros.unknown_dispatch_boundary"]
 error = ["a.diagnostics.unknown_dispatch"]
 
@@ -537,7 +578,7 @@ issue = 75
 dependencies = []
 decision = "The Unicode domain follows Character.isWhitespace; malformed trivia has no error scenario."
 normal = ["a.trivia.commas_whitespace"]
-boundary = ["a.collections.map_commas"]
+boundary = ["a.collections.map_commas", "a.trivia.unicode_whitespace"]
 error = []
 not_applicable = ["error"]
 
@@ -551,7 +592,7 @@ issue = 75
 dependencies = []
 decision = "A comment ending at EOF is valid, so an error scenario is not applicable."
 normal = ["a.trivia.comments"]
-boundary = ["a.trivia.comments"]
+boundary = ["a.trivia.whitespace_comments"]
 error = []
 not_applicable = ["error"]
 
@@ -580,7 +621,7 @@ dependencies = [85]
 decision = "There is no normal scenario for an incomplete prefix."
 normal = []
 boundary = ["a.diagnostics.unclosed_vector", "a.diagnostics.unterminated_string"]
-error = ["a.diagnostics.incomplete_prefix_error"]
+error = ["a.diagnostics.incomplete_prefix_error", "a.diagnostics.incomplete_prefix_meta_error", "a.diagnostics.incomplete_prefix_meta_target_error", "a.diagnostics.incomplete_prefix_syntax_quote_error", "a.diagnostics.incomplete_prefix_unquote_error", "a.diagnostics.incomplete_prefix_unquote_splicing_error", "a.diagnostics.incomplete_prefix_symbolic_value_error"]
 not_applicable = ["normal"]
 
 [[capability]]

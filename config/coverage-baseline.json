@@ -18,8 +18,23 @@
     "src/compiler/clojure-ir/src/passes.rs": {"lines": 66.23, "functions": 78.26, "regions": 64.08},
     "src/compiler/clojure-ir/src/print.rs": {"lines": 41.26, "functions": 75, "regions": 40},
     "src/compiler/clojure-ir/src/verify.rs": {"lines": 68.99, "functions": 93.75, "regions": 81.35},
-    "src/compiler/clojure-native-cli/src/main.rs": {"lines": 58.88, "functions": 61.76, "regions": 61.56},
-    "src/compiler/clojure-test-support/src/lib.rs": {"lines": 81.95, "functions": 66.13, "regions": 82.16}
+    "src/compiler/clojure-native-cli/src/main.rs": {"lines": 58.88, "functions": 61.76, "regions": 61.56}
+  },
+  "groups": {
+    "conformance-engine": {
+      "paths": [
+        "src/compiler/clojure-test-support/src/checksum.rs",
+        "src/compiler/clojure-test-support/src/comparison.rs",
+        "src/compiler/clojure-test-support/src/execution.rs",
+        "src/compiler/clojure-test-support/src/manifest.rs",
+        "src/compiler/clojure-test-support/src/oracle.rs",
+        "src/compiler/clojure-test-support/src/report.rs",
+        "src/compiler/clojure-test-support/src/workspace.rs"
+      ],
+      "lines": 81.95,
+      "functions": 66.13,
+      "regions": 82.16
+    }
   },
   "exclusions": []
 }

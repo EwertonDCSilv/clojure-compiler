@@ -19,11 +19,28 @@
 use clojure_diagnostics::{Diagnostic, Diagnostics};
 use clojure_span::{SourceId, Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
+use discard::DiscardedArgs;
+use duplicates::DistinctEntries;
+use prefix_form::PrefixForm;
 
+mod anon_fn_args;
+mod char_literal;
 mod context;
+mod decimal_literal;
+mod discard;
+mod duplicates;
+mod integer_literal;
+mod metadata;
+mod prefix_form;
+mod reader_eval;
 mod regex;
 mod source_context;
+mod string_literal;
+mod symbol_token;
+mod symbolic_value;
 mod syntax_quote;
+mod tagged_literal;
+mod trivia;
 
 pub use context::{ReaderContext, Resolver};
 
@@ -151,11 +168,13 @@ struct Reader<'a> {
     /// Source length in bytes, also used as the EOF offset.
     len: u32,
     pos: usize,
-    #[allow(dead_code)]
     text: &'a str,
     resolver: Option<Resolver>,
     gensyms: Option<std::collections::BTreeMap<String, Name>>,
     next_gensym: usize,
+    /// Placeholders of forms discarded inside the `#(...)` being read, or
+    /// `None` outside an anonymous function.
+    discarded_args: Option<DiscardedArgs>,
 }
 
 #[derive(Clone, Copy)]
@@ -176,6 +195,7 @@ impl<'a> Reader<'a> {
             resolver: None,
             gensyms: None,
             next_gensym: 0,
+            discarded_args: None,
         }
     }
 
@@ -222,32 +242,13 @@ impl<'a> Reader<'a> {
     fn skip_trivia(&mut self) -> Result<(), Diagnostic> {
         loop {
             match self.peek() {
-                Some(c) if c.is_whitespace() || c == ',' => {
+                Some(c) if trivia::is_separator(c) => {
                     self.bump();
                 }
-                Some(';') => {
-                    while let Some(c) = self.peek() {
-                        self.bump();
-                        if c == '\n' {
-                            break;
-                        }
-                    }
-                }
-                Some('#') if self.peek2() == Some('!') => {
-                    // A shebang occupies the same trivia category as a comment.
-                    while let Some(c) = self.peek() {
-                        self.bump();
-                        if c == '\n' {
-                            break;
-                        }
-                    }
-                }
-                Some('#') if self.peek2() == Some('_') => {
-                    // Parse the discarded form to preserve delimiter validation.
-                    self.bump();
-                    self.bump();
-                    self.read_form()?;
-                }
+                // A shebang occupies the same trivia category as a comment.
+                Some(';') => self.skip_line_comment(),
+                Some('#') if self.peek2() == Some('!') => self.skip_line_comment(),
+                Some('#') if self.peek2() == Some('_') => self.skip_discarded_form()?,
                 _ => return Ok(()),
             }
         }
@@ -282,9 +283,9 @@ impl<'a> Reader<'a> {
             '"' => self.read_string(start),
             '\\' => self.read_char(start),
             ':' => self.read_keyword(start),
-            '\'' => self.read_wrapper(start, "quote"),
-            '@' => self.read_wrapper(start, "deref"),
-            '^' => self.read_meta(start),
+            '\'' => self.read_prefix_form(start, PrefixForm::Quote),
+            '@' => self.read_prefix_form(start, PrefixForm::Deref),
+            '^' => self.read_meta(start, "^"),
             '`' => self.read_syntax_quote(start),
             '~' => self.read_unquote(start),
             '#' => self.read_dispatch(start),
@@ -292,65 +293,15 @@ impl<'a> Reader<'a> {
         }
     }
 
-    /// Desugars `'form` to `(quote form)` and `@form` to `(deref form)`.
-    fn read_wrapper(&mut self, start: u32, op: &str) -> Result<SForm, Diagnostic> {
-        self.bump(); // Consume either quote or dereference.
-        let inner = self.read_form()?;
-        let span = self.span_from(start);
-        let op_form = Spanned::new(Form::sym(op), Span::point(self.src, start));
-        Ok(Spanned::new(Form::List(vec![op_form, inner]), span))
-    }
-
-    fn read_meta(&mut self, start: u32) -> Result<SForm, Diagnostic> {
-        self.bump(); // ^
-        let meta = self.read_form()?;
-        // INVARIANT: malformed metadata fails even when unquote skips expansion.
-        if self.gensyms.is_some()
-            && !matches!(
-                meta.node,
-                Form::Symbol(_) | Form::Str(_) | Form::Keyword(_) | Form::Vector(_) | Form::Map(_)
-            )
-        {
-            return Err(self.err("E0027", "metadata inválida em syntax-quote", meta.span));
-        }
-        let form = self.read_form()?;
-        let span = self.span_from(start);
-        if self.gensyms.is_some()
-            && !matches!(
-                form.node.strip_meta(),
-                Form::Symbol(_) | Form::List(_) | Form::Vector(_) | Form::Map(_) | Form::Set(_)
-            )
-        {
-            return Err(self.err(
-                "E0027",
-                "metadata de syntax-quote requer símbolo ou coleção",
-                span,
-            ));
-        }
-        Ok(Spanned::new(
-            Form::Meta {
-                meta: Box::new(meta),
-                form: Box::new(form),
-            },
-            span,
-        ))
-    }
-
     fn read_dispatch(&mut self, start: u32) -> Result<SForm, Diagnostic> {
         self.bump(); // Consume '#'.
         match self.peek() {
             Some('{') => {
                 let (items, span) = self.read_coll(start, '{', '}')?;
+                self.reject_duplicates(DistinctEntries::SetElements, &items)?;
                 Ok(Spanned::new(Form::Set(items), span))
             }
-            Some('\'') => {
-                // #'x desugars to (var x).
-                self.bump();
-                let inner = self.read_form()?;
-                let span = self.span_from(start);
-                let op = Spanned::new(Form::sym("var"), Span::point(self.src, start));
-                Ok(Spanned::new(Form::List(vec![op, inner]), span))
-            }
+            Some('\'') => self.read_prefix_form(start, PrefixForm::VarQuote),
             Some('(') => self.read_anon_fn(start),
             Some('"') => self.read_regex(start),
             Some('?') => Err(self.err(
@@ -358,27 +309,49 @@ impl<'a> Reader<'a> {
                 "reader conditional (#?) não é suportado no MVP inicial",
                 self.span_from(start),
             )),
-            other => {
-                let msg = match other {
-                    Some(c) => format!("macro de leitura desconhecida `#{c}`"),
-                    None => "`#` seguido de fim de arquivo".to_string(),
-                };
-                Err(self.err("E0014", msg, self.span_from(start)))
-            }
+            Some('<') => Err(self.unreadable_form(start)),
+            Some('=') => Err(self.reject_reader_eval(start)),
+            Some('#') => self.read_symbolic_value(start),
+            // Deprecated `#^meta form`, still read by Clojure 1.12.5 exactly like `^`.
+            Some('^') => self.read_meta(start, "#^"),
+            Some(':') => Err(self.namespaced_map(start)),
+            Some(_) => self.read_tagged(start),
+            None => Err(self.missing_form("#", self.span_from(start))),
         }
+    }
+
+    /// Rejects the unreadable printed-object prefix `#<` with E0029.
+    ///
+    /// INVARIANT: only `#<` is consumed and spanned. The text after the prefix
+    /// is a printed host object, not Clojure syntax, so it is never read.
+    fn unreadable_form(&mut self, start: u32) -> Diagnostic {
+        self.bump(); // Consume '<'.
+        self.err(
+            "E0029",
+            "forma não legível `#<` não pode ser lida",
+            self.span_from(start),
+        )
+        .with_help("objetos impressos com `#<...>` não têm representação legível")
     }
 
     /// Desugars `#(...)` to an `fn*` form with inferred `%N` parameters.
     ///
     /// The highest positional placeholder determines fixed arity; `%&` appends
-    /// a rest binding. Bare `%` is canonicalized to `%1`.
+    /// a rest binding. Bare `%` is canonicalized to `%1`. Placeholders of
+    /// forms discarded with `#_` in the body also count, as in Clojure.
     fn read_anon_fn(&mut self, start: u32) -> Result<SForm, Diagnostic> {
-        let (body_items, span) = self.read_coll(start, '(', ')')?;
+        if self.in_anon_fn() {
+            return Err(self.nested_anon_fn(start));
+        }
+        let enclosing = self.discarded_args.replace(DiscardedArgs::default());
+        let read = self.read_coll(start, '(', ')');
+        let discarded = std::mem::replace(&mut self.discarded_args, enclosing).unwrap_or_default();
+        let (body_items, span) = read?;
         let body = Spanned::new(Form::List(body_items), span);
 
         // Infer the highest positional placeholder and rest usage first.
-        let mut max_pos = 0u32;
-        let mut has_rest = false;
+        let mut max_pos = discarded.max_pos;
+        let mut has_rest = discarded.has_rest;
         collect_pct(&body, &mut max_pos, &mut has_rest);
 
         // Canonicalize `%` only after parameter inference.
@@ -401,6 +374,12 @@ impl<'a> Reader<'a> {
         Ok(Spanned::new(Form::List(vec![fnsym, params, body]), full))
     }
 
+    /// Reads the forms of a collection whose opener, `open` or the dispatch
+    /// `#open` that starts at `start`, is next, through its `close`.
+    ///
+    /// Nothing after `close` is read. E0004 spans the collection to the end
+    /// of the source; E0005 spans it through the wrong closing delimiter.
+    /// Both quote the complete opener, so `#{1` names `#{`.
     fn read_coll(
         &mut self,
         start: u32,
@@ -408,6 +387,7 @@ impl<'a> Reader<'a> {
         close: char,
     ) -> Result<(Vec<SForm>, Span), Diagnostic> {
         debug_assert_eq!(self.peek(), Some(open));
+        let open = &self.text[start as usize..=self.offset() as usize];
         self.bump(); // Consume the opening delimiter.
         let mut items = Vec::new();
         loop {
@@ -446,141 +426,12 @@ impl<'a> Reader<'a> {
                 .err("E0006", "mapa com número ímpar de formas", span)
                 .with_help("mapas exigem pares chave/valor"));
         }
+        self.reject_duplicates(DistinctEntries::MapKeys, items.iter().step_by(2))?;
         let pairs = items
             .chunks_exact(2)
             .map(|c| (c[0].clone(), c[1].clone()))
             .collect();
         Ok(Spanned::new(Form::Map(pairs), span))
-    }
-
-    fn read_string(&mut self, start: u32) -> Result<SForm, Diagnostic> {
-        self.bump(); // "
-        let mut s = String::new();
-        loop {
-            match self.bump() {
-                None => {
-                    return Err(self.err(
-                        "E0007",
-                        "string sem aspas de fechamento",
-                        self.span_from(start),
-                    ))
-                }
-                Some('"') => break,
-                Some('\\') => {
-                    let esc_start = self.offset();
-                    match self.bump() {
-                        Some('n') => s.push('\n'),
-                        Some('t') => s.push('\t'),
-                        Some('r') => s.push('\r'),
-                        Some('\\') => s.push('\\'),
-                        Some('"') => s.push('"'),
-                        Some('0') => s.push('\0'),
-                        Some('u') => {
-                            let mut code = 0u32;
-                            for _ in 0..4 {
-                                match self.peek().and_then(|c| c.to_digit(16)) {
-                                    Some(d) => {
-                                        code = code * 16 + d;
-                                        self.bump();
-                                    }
-                                    None => {
-                                        return Err(self.err(
-                                            "E0008",
-                                            "escape unicode inválido (esperado \\uXXXX)",
-                                            self.span_from(esc_start),
-                                        ))
-                                    }
-                                }
-                            }
-                            match char::from_u32(code) {
-                                Some(c) => s.push(c),
-                                None => {
-                                    return Err(self.err(
-                                        "E0008",
-                                        format!("code point unicode inválido: {code:#x}"),
-                                        self.span_from(esc_start),
-                                    ))
-                                }
-                            }
-                        }
-                        Some(other) => {
-                            return Err(self.err(
-                                "E0009",
-                                format!("sequência de escape desconhecida `\\{other}`"),
-                                self.span_from(esc_start),
-                            ))
-                        }
-                        None => {
-                            return Err(self.err(
-                                "E0007",
-                                "string sem aspas de fechamento",
-                                self.span_from(start),
-                            ))
-                        }
-                    }
-                }
-                Some(c) => s.push(c),
-            }
-        }
-        Ok(Spanned::new(Form::Str(s), self.span_from(start)))
-    }
-
-    fn read_char(&mut self, start: u32) -> Result<SForm, Diagnostic> {
-        self.bump(); // '\'
-                     // A character after the slash is mandatory.
-        let first = match self.bump() {
-            Some(c) => c,
-            None => return Err(self.err("E0015", "`\\` sem caractere", self.span_from(start))),
-        };
-        // Alphabetic input may start a named character such as newline or uXXXX.
-        if first.is_alphabetic() {
-            let mut word = String::new();
-            word.push(first);
-            while let Some(c) = self.peek() {
-                if c.is_alphanumeric() {
-                    word.push(c);
-                    self.bump();
-                } else {
-                    break;
-                }
-            }
-            if word.chars().count() == 1 {
-                return Ok(Spanned::new(Form::Char(first), self.span_from(start)));
-            }
-            let ch = match word.as_str() {
-                "newline" => '\n',
-                "tab" => '\t',
-                "space" => ' ',
-                "return" => '\r',
-                "backspace" => '\u{8}',
-                "formfeed" => '\u{c}',
-                w if w.starts_with('u') && w.len() == 5 => {
-                    match u32::from_str_radix(&w[1..], 16)
-                        .ok()
-                        .and_then(char::from_u32)
-                    {
-                        Some(c) => c,
-                        None => {
-                            return Err(self.err(
-                                "E0016",
-                                format!("char unicode inválido `\\{w}`"),
-                                self.span_from(start),
-                            ))
-                        }
-                    }
-                }
-                w => {
-                    return Err(self.err(
-                        "E0016",
-                        format!("nome de caractere desconhecido `\\{w}`"),
-                        self.span_from(start),
-                    ))
-                }
-            };
-            Ok(Spanned::new(Form::Char(ch), self.span_from(start)))
-        } else {
-            Ok(Spanned::new(Form::Char(first), self.span_from(start)))
-        }
     }
 
     fn read_keyword(&mut self, start: u32) -> Result<SForm, Diagnostic> {
@@ -611,7 +462,8 @@ impl<'a> Reader<'a> {
                 .map_or(ReaderContext::Structural, ReaderContext::Resolved);
             Name::qualified(context.resolve_namespace(alias, span)?, name)
         } else {
-            parse_name(&tok)
+            symbol_token::keyword_name(&tok)
+                .ok_or_else(|| self.invalid_token(&format!(":{tok}"), self.span_from(start)))?
         };
         Ok(Spanned::new(Form::Keyword(name), self.span_from(start)))
     }
@@ -649,7 +501,19 @@ impl<'a> Reader<'a> {
         if matches!(kind, TokenKind::Number) {
             return self.parse_number(tok, span);
         }
-        Ok(Form::Symbol(parse_name(tok)))
+        if self.in_anon_fn() && tok.starts_with('%') && anon_fn_args::placeholder(tok).is_none() {
+            return Err(self.invalid_placeholder(tok, span));
+        }
+        symbol_token::symbol_name(tok)
+            .map(Form::Symbol)
+            .ok_or_else(|| self.invalid_token(tok, span))
+    }
+
+    /// Builds E0036 for the symbolic token `token` at `span`, which is neither a
+    /// symbol nor a keyword in Clojure 1.12.5.
+    fn invalid_token(&self, token: &str, span: Span) -> Diagnostic {
+        self.err("E0036", format!("token inválido `{token}`"), span)
+            .with_help("símbolos e keywords não terminam em `/` ou `:`, não começam com `/` e não contêm `::`")
     }
 
     fn parse_number(&self, tok: &str, span: Span) -> Result<Form, Diagnostic> {
@@ -662,20 +526,19 @@ impl<'a> Reader<'a> {
                 )
                 .with_help("ver specs/LANGUAGE_SCOPE.md — Ratio é [FUTURO]"));
         }
-        if tok.ends_with('N') || tok.ends_with('M') {
-            return Err(self
-                .err(
-                    "E0021",
-                    format!("BigInt/BigDecimal não suportados no MVP: `{tok}`"),
-                    span,
-                )
-                .with_help("remova o sufixo N/M; ver specs/LANGUAGE_SCOPE.md"));
+        if let Some(value) = self.radix_integer(tok, span) {
+            return value.map(Form::Int);
+        }
+        if let Some(error) = self.arbitrary_precision_suffix(tok, span) {
+            return Err(error);
         }
         if let Ok(n) = tok.parse::<i64>() {
             return Ok(Form::Int(n));
         }
-        if let Ok(x) = tok.parse::<f64>() {
-            return Ok(Form::Float(x));
+        if decimal_literal::is_float_literal(tok) {
+            if let Ok(x) = tok.parse::<f64>() {
+                return Ok(Form::Float(x));
+            }
         }
         Err(self.err("E0022", format!("número inválido: `{tok}`"), span))
     }
@@ -719,18 +582,8 @@ fn is_terminator(c: char, kind: TokenKind) -> bool {
     match c {
         '\'' | '#' | '%' => matches!(kind, TokenKind::Number),
         ',' | '(' | ')' | '[' | ']' | '{' | '}' | '"' | ';' | '@' | '^' | '`' | '~' | '\\' => true,
-        _ => c.is_whitespace(),
+        _ => trivia::is_whitespace(c),
     }
-}
-
-/// Splits `namespace/name`; a slash at either edge remains part of the name.
-fn parse_name(tok: &str) -> Name {
-    if let Some(idx) = tok.find('/') {
-        if idx > 0 && idx < tok.len() - 1 {
-            return Name::qualified(&tok[..idx], &tok[idx + 1..]);
-        }
-    }
-    Name::simple(tok)
 }
 
 /// Finds the highest `%N` and whether `%&` occurs in an anonymous function.
@@ -739,18 +592,11 @@ fn parse_name(tok: &str) -> Name {
 /// placeholder discovery and rewriting observe the same tree.
 fn collect_pct(f: &SForm, max_pos: &mut u32, has_rest: &mut bool) {
     match &f.node {
-        Form::Symbol(n) if n.ns.is_none() => {
-            let s = &n.name;
-            if s == "%" {
-                *max_pos = (*max_pos).max(1);
-            } else if s == "%&" {
-                *has_rest = true;
-            } else if let Some(rest) = s.strip_prefix('%') {
-                if let Ok(n) = rest.parse::<u32>() {
-                    *max_pos = (*max_pos).max(n);
-                }
-            }
-        }
+        Form::Symbol(n) if n.ns.is_none() => match anon_fn_args::placeholder(&n.name) {
+            Some(anon_fn_args::Placeholder::Positional(index)) => *max_pos = (*max_pos).max(index),
+            Some(anon_fn_args::Placeholder::Rest) => *has_rest = true,
+            None => {}
+        },
         Form::List(v) | Form::Vector(v) | Form::Set(v) => {
             for it in v {
                 collect_pct(it, max_pos, has_rest);

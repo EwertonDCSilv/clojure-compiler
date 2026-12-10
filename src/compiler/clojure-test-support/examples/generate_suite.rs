@@ -1501,7 +1501,7 @@ fn level_a_b_c_core_cases() -> Vec<Fixture> {
         reader("collections", "map-commas", "{:a,1,:b,2}\n", "{:a 1, :b 2}\n"),
         // Level A — reader macros and metadata.
         reader("reader-macros", "quote", "'(a b)\n", "(quote (a b))\n"),
-        reader("reader-macros", "deref", "@state\n", "(deref state)\n"),
+        reader("reader-macros", "deref", "@state\n", "(clojure.core/deref state)\n"),
         reader("reader-macros", "var-quote", "#'alpha\n", "(var alpha)\n"),
         reader("reader-macros", "discard", "1 #_[:ignored true] 2\n", "1\n2\n"),
         reader_without_oracle(
@@ -1534,7 +1534,7 @@ fn level_a_b_c_core_cases() -> Vec<Fixture> {
         diagnostic("unterminated-string", "\"open\n", "E0007"),
         diagnostic("bad-unicode-escape", "\"\\u12x4\"\n", "E0008"),
         diagnostic("bad-string-escape", "\"\\q\"\n", "E0009"),
-        diagnostic("unknown-dispatch", "#z\n", "E0014"),
+        diagnostic("unknown-dispatch", "#z\n", "E0033"),
         diagnostic("empty-character", "\\", "E0015"),
         diagnostic("unknown-character", "\\unknown\n", "E0016"),
         diagnostic("empty-keyword", ":\n", "E0018"),
@@ -1580,7 +1580,7 @@ fn level_a_b_c_core_cases() -> Vec<Fixture> {
         build("collections", "vectors", "(ns b.vec)\n(defn -main [] (println [1 2 3] (nth [10 20 30] 2) (assoc [1 2 3] 1 9) (conj [] 1)))\n(-main)\n", "[1 2 3] 30 [1 9 3] [1]\n"),
         build("collections", "array-map", "(ns b.map)\n(defn -main [] (let [m {:a 1 :b 2}] (println (get m :a) (:b m) (contains? m :c) (assoc m :c 3) (dissoc m :a))))\n(-main)\n", "1 2 false {:a 1, :b 2, :c 3} {:b 2}\n"),
         build("collections", "hash-map", "(ns b.hmap)\n(defn make [n] (loop [i 0 m {}] (if (< i n) (recur (inc i) (assoc m i (* i i))) m)))\n(defn -main [] (let [m (make 100)] (println (count m) (get m 99) (contains? m 50) (count (dissoc m 50)))))\n(-main)\n", "100 9801 true 99\n"),
-        build("collections", "sets", "(ns b.set)\n(defn -main [] (println #{1 2 1} (count #{}) (contains? #{1 2} 2) (conj #{1 2} 3)))\n(-main)\n", "#{1 2} 0 true #{1 2 3}\n"),
+        build("collections", "sets", "(ns b.set)\n(defn -main [] (println (hash-set 1 2 1) (count #{}) (contains? #{1 2} 2) (conj #{1 2} 3)))\n(-main)\n", "#{1 2} 0 true #{1 2 3}\n"),
         build("collections", "structural-equality", "(ns b.eq)\n(defn -main [] (println (= [1 2] [1 2]) (= {:a 1 :b 2} {:b 2 :a 1}) (= #{1 2} #{2 1}) (= nil false)))\n(-main)\n", "true true true false\n"),
         build("collections", "sequence-ops", "(ns b.seq)\n(defn -main [] (println (first [1 2]) (rest [1 2]) (empty? []) (count \"abc\") (count nil)))\n(-main)\n", "1 (2) true 3 0\n"),
         // Level B — records/protocols.

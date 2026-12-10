@@ -1,0 +1,11 @@
+id = "a.literals.character_tokens"
+level = "A"
+area = "syntax/literals"
+status = "active"
+class = "spec"
+target = "reader"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "A character token runs to whitespace or a terminating macro, so the next form starts right after it."
+tracking = "specs/conformance/clojure-1.12.5-reader.toml"

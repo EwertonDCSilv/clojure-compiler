@@ -22,33 +22,38 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 
 | Recurso | MVP | Depois | Fora (inicial) | Observações |
 | --- | :-: | :-: | :-: | --- |
-| Inteiros (`i64`) | ✅ | | | Overflow: política explícita (ver Números abaixo) |
-| Floats (`f64`) | ✅ | | | `Double` semantics |
+| Inteiros (`i64`) | ✅ | | | Overflow: política explícita (ver Números abaixo). Hexadecimal `0x2a`, octal `052` and explicit radix `2r101010` through `36rZ` follow Clojure 1.12.5 (#17): a leading zero before 8 or 9, a radix outside 2–36 or a digit outside the radix is E0022, and a radix value outside `i64` is E0021 instead of an approximation |
+| Floats (`f64`) | ✅ | | | `Double` semantics; the reader accepts exactly `floatPat` (`1.`, `1e1`, `1.e1`, signed exponents) and printed forms (`clojure-native read`) use `Double.toString` text such as `1.0E10` (#71). Runtime printing still uses C `%g` |
+| Valores simbólicos `##Inf` `##-Inf` `##NaN` | ✅ | | | Read as `f64` floats and printed back the same way; other names or forms after `##` are E0030 (#18), and no form before the end of the source is E0033 (#86) |
 | Ratios (`22/7`) | | ✅ | | Exige aritmética racional + BigInt |
 | BigInt (`7N`) | | ✅ | | Depende de crate bignum |
 | BigDecimal (`1.5M`) | | ✅ | | idem |
-| Strings `"..."` + escapes | ✅ | | | Unicode; escapes padrão |
-| Caracteres `\a \newline \uXXXX` | ✅ | | | |
-| Símbolos | ✅ | | | com namespace (`foo/bar`) |
-| Keywords `:k` `:ns/k` `::k` | ✅ | | | `::k` resolve alias do ns atual |
+| Strings `"..."` + escapes | ✅ | | | Unicode; the Clojure 1.12.5 escapes `\t \r \n \\ \" \b \f`, octal `\0`–`\377` and `\uXXXX`, with errors spanning the escape. A surrogate pair escape becomes its code point; an isolated surrogate is E0008, unlike the JVM, because native strings are UTF-8 ([#73](https://github.com/EwertonDCSilv/clojure-compiler/issues/73)) (#25) |
+| Caracteres `\a \newline \uXXXX \oNNN` | ✅ | | | Octal `\oNNN` takes one to three digits up to `\o377`; longer, non-octal, or out-of-range forms are E0016 (#19). The token after `\` runs to whitespace or a terminating macro, so `\00` or `\a#` is E0016 over the whole token, and a character outside the BMP is E0016 because a Clojure char is one UTF-16 unit (#72) |
+| Símbolos | ✅ | | | com namespace (`foo/bar`); tokens follow Clojure 1.12.5 `symbolPat`, so `a/`, `/a`, `a:` and `a::b` are E0036, `a/b/c` is namespace `a` and name `b/c`, and the array-class form `Class/1`..`Class/9` reads as a symbol whose class resolution is #81 (#26) |
+| Keywords `:k` `:ns/k` `::k` | ✅ | | | `::k` resolve alias do ns atual; `:a/`, `:a:` and `:a/1` are E0036, while `:1`, `:/` and `:a//` are valid as in Clojure 1.12.5 (#26) |
 | Listas `( )` | ✅ | | | |
 | Vetores `[ ]` | ✅ | | | |
-| Mapas `{ }` | ✅ | | | |
-| Sets `#{ }` | ✅ | | | |
-| Metadata `^{...}` `^:kw` `^Sym` | ✅ | | | Sem *type hints Java* (ver Compat) |
-| Quote `'` | ✅ | | | native constant data and symbols since #214 |
-| Syntax-quote `` ` `` | ✅ | | | com resolução de símbolo p/ ns |
-| Unquote `~` / splicing `~@` | ✅ | | | |
+| Mapas `{ }` | ✅ | | | Duplicate keys are reader error E0031 under Clojure value equality, as in Clojure 1.12.5 (#27) |
+| Sets `#{ }` | ✅ | | | Duplicate elements are reader error E0031 (#27); this ends the duplicate set-literal leniency that [ADR-0016](adr/0016-conformance-oracle-classification.md) left open |
+| Metadata `^{...}` `^:kw` `^Sym` | ✅ | | | Sem *type hints Java* (ver Compat); the reader normalizes `^:k`, `^Sym`/`^"str"` and `^[...]` to `{:k true}`, `{:tag ...}` and `{:param-tags ...}` and merges chained metadata, outer keys winning, as Clojure 1.12.5 does (#24); a descriptor of another kind or a target other than a symbol or collection is E0027; a missing metadata or target form before the end of the source is E0033 over `^` and any metadata read (#86) |
+| Metadata legada `#^` (deprecated) | ✅ | | | Read exactly like `^`, for Clojure 1.12.5 compatibility; new code should use `^` (#79) |
+| Quote `'` | ✅ | | | native constant data and symbols since #214; a quote with no form before the end of the source is E0033 (#77) |
+| Syntax-quote `` ` `` | ✅ | | | com resolução de símbolo p/ ns; no form before the end of the source is E0033 (#86) |
+| Unquote `~` / splicing `~@` | ✅ | | | No form before the end of the source is E0033 over `~` or `~@` (#86) |
 | Reader conditionals `#?` `#?@` | | ✅ | | precisa de `:features`; MVP usa feature única `:cljn` |
-| Tagged literals `#inst` `#uuid` | | ✅ | | infra de data readers pós-MVP |
+| Tagged literals `#inst` `#uuid` | | ✅ | | infra de data readers pós-MVP; today `#tag value` reads the tag and the value as Clojure 1.12.5 does and then reports E0034 over `#tag`, E0035 for a record constructor `#my.Type`, E0014 for a non-symbol tag, and E0033 when the value is missing (#84) |
 | Tagged literals custom `#foo/bar` | | ✅ | | |
-| Anon fn `#(...)` `%` `%1` `%&` | ✅ | | | desugar p/ `fn` |
+| Anon fn `#(...)` `%` `%1` `%&` | ✅ | | | desugar p/ `fn`; inside `#()` a `%`-token other than `%`, `%&` or `%1`..`%20` is E0038, and a nested `#(` is E0037; placeholders under quote and syntax-quote still count toward the arity, the syntax-quoted ones becoming auto-gensyms (#28) |
 | Regex `#"..."` | ✅ | | | Reader support in #13; native literals compile to `java.util.regex.Pattern` values in the [ADR-0022](adr/0022-native-regex-engine.md) dialect (#371), validated at build time (outside the dialect E0150, invalid E0151); quoted regex literals remain E0100 ([contract](REGEX_READER_SPEC.md)) |
-| Discard `#_` | ✅ | | | |
+| Discard `#_` | ✅ | | | Drops exactly one fully read form, so it keeps every structural check; placeholders of a discarded form still count toward the `#()` arity, and no form before the end of the source is E0033 (#76) |
 | Namespaced map `#:ns{...}` | | ✅ | | |
-| Deref `@` | ✅ | | | desugar p/ `(deref x)` |
-| Var-quote `#'x` | ✅ | | | necessário para macros/Vars |
-| Comment `;` e `#!` shebang | ✅ | | | shebang p/ scripts |
+| Deref `@` | ✅ | | | Reads as `(clojure.core/deref x)`, as in Clojure 1.12.5, so a local named `deref` cannot capture it; no form before the end of the source is E0033 (#77) |
+| Var-quote `#'x` | ✅ | | | necessário para macros/Vars; reads as `(var x)` without checking the form, and no form before the end of the source is E0033 (#77) |
+| Comment `;` e `#!` shebang | ✅ | | | shebang p/ scripts; a comment ends at CR, LF, CRLF, or the end of the source, in every collection (#75) |
+| Whitespace and commas | ✅ | | | Separators follow `Character.isWhitespace` plus the comma; NEL, the non-breaking spaces U+00A0, U+2007, U+202F, and the byte order mark are symbol constituents, as in Clojure 1.12.5 (#75) |
+| Unreadable form `#<` | | | ✅ | Always rejected with E0029 spanning only `#<`; the printed object after the prefix is never read, including inside collections and `#_` (#82) |
+| Reader-eval `#=` | | | ✅ | Always rejected with E0032 spanning only `#=`, by security policy, even where Clojure's `*read-eval*` would evaluate it; the following form is never read, resolved, or evaluated (#83) |
 
 ---
 

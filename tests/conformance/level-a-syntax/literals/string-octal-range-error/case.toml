@@ -1,0 +1,11 @@
+id = "a.literals.string_octal_range_error"
+level = "A"
+area = "syntax/literals"
+status = "active"
+class = "spec"
+target = "build-error"
+oracle = "not-applicable"
+timeout_ms = 10000
+gc_stress = false
+reason = "An octal string escape above 377 is E0009 over the escape."
+tracking = "specs/conformance/clojure-1.12.5-reader.toml"

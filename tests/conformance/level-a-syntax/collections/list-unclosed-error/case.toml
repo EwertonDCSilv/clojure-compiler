@@ -1,0 +1,11 @@
+id = "a.collections.list_unclosed_error"
+level = "A"
+area = "syntax/collections"
+status = "active"
+class = "spec"
+target = "build-error"
+oracle = "not-applicable"
+timeout_ms = 10000
+gc_stress = false
+reason = "A list reaching the end of the source reports E0004 over the whole unclosed list."
+tracking = "specs/conformance/clojure-1.12.5-reader.toml"

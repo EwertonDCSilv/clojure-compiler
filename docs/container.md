@@ -56,9 +56,12 @@ build claim. A rebuild with changed packages can have a different image ID.
 
 ## GHCR publication
 
-**Planned until the implementation PR is merged and its master workflow succeeds:**
-the image is `ghcr.io/ewertondcsilv/clojure-compiler`. Do not assume a package or tag
-exists solely because this guide or the workflow is present on a feature branch.
+The image is `ghcr.io/ewertondcsilv/clojure-compiler`. The
+[first successful master publication](https://github.com/EwertonDCSilv/clojure-compiler/actions/runs/48571263624)
+verified commit `02a05afed85250f4e153ef649e22ec95c3294bab` and published `edge`
+with digest `sha256:e00937e6ebedac20dec738411f2dde54d2d812ff757a028bb5d2682704c05952`.
+New runs must still pass the build and publication checks; an existing tag does
+not prove that a newer revision has been published.
 
 [The image workflow](../.github/workflows/container.yml) builds/tests PRs without
 registry write permissions, saves the tested image as a one-day Actions artifact,
@@ -71,6 +74,8 @@ The build job and existing CI jobs share
 [runner preparation](../.github/actions/prepare-runner/action.yml): system tools
 and locked Cargo dependencies are installed before offline documentation checks.
 A fresh runner does not inherit a developer's tools or populated Cargo cache.
+All five general CI jobs use the same Rust 1.97.1 toolchain as the image job and
+Docker builder, avoiding floating-toolchain lint and instrumentation differences.
 
 Master builds publish `sha-<full-commit>` and then advance `edge` after pull and
 smoke verification. A pushed Git tag also builds/tests an image and publishes it

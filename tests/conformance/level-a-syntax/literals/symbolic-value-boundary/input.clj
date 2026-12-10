@@ -1,1 +1,1 @@
-##-Inf
+##-Inf ## Inf [##NaN] {:max ##Inf}

@@ -1,0 +1,11 @@
+id = "a.trivia.unicode_whitespace"
+level = "A"
+area = "syntax/trivia"
+status = "active"
+class = "spec"
+target = "reader"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "Whitespace follows Character.isWhitespace: separators split tokens and non-breaking spaces are symbol constituents."
+tracking = "specs/LANGUAGE_SCOPE.md#reader"
