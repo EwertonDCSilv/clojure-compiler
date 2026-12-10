@@ -2,6 +2,34 @@
 
 use super::*;
 
+/// Reader names and escaped strings remain round-trippable in readable output.
+#[test]
+fn readable_escapes_and_debug_formatting_cover_character_boundaries() {
+    for (character, name) in [
+        ('\n', "newline"),
+        ('\r', "return"),
+        ('\t', "tab"),
+        (' ', "space"),
+    ] {
+        assert_eq!(pr_str(&Value::Char(character)), format!("\\{name}"));
+        assert_eq!(print_str(&Value::Char(character)), character.to_string());
+    }
+    let text = Value::str("\"\\\t\r\n");
+    assert_eq!(pr_str(&text), "\"\\\"\\\\\\t\\r\\n\"");
+    assert_eq!(format!("{text:?}"), pr_str(&text));
+    assert_eq!(pr_str(&Value::Float(1.25)), "1.25");
+}
+
+#[test]
+fn sequential_equality_is_symmetric_and_characters_compare_by_value() {
+    let list = Value::List(List::from_vec(vec![Value::Char('x')]));
+    let vector = Value::Vector(Rc::new(vec![Value::Char('x')]));
+    assert_eq!(list, vector);
+    assert_eq!(vector, list);
+    assert_eq!(Value::Char('x'), Value::Char('x'));
+    assert_ne!(Value::Char('x'), Value::Char('y'));
+}
+
 #[test]
 fn truthiness() {
     assert!(!Value::Nil.is_truthy());

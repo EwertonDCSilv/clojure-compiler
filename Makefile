@@ -234,6 +234,7 @@ test-agent-guard:
 
 test-unit-test-layout:
 	tests/scripts/check-unit-test-layout.sh
+	python3 -m unittest discover -s tests/scripts -p unit_test_layout.py -v
 
 test-runtime:
 	scripts/test-runtime-c.sh

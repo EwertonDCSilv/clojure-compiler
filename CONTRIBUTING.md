@@ -122,6 +122,15 @@ UndefinedBehaviorSanitizer. CI repeats the authoritative gates.
 
 ## Run checks manually
 
+CI quality, coverage, conformance, benchmark and sanitizer jobs use Rust 1.97.1,
+matching the compiler image. Coverage checkout includes complete Git history so
+the changed-line gate can resolve `origin/master` and its merge base. Toolchain
+upgrades must update and validate the jobs and image together.
+
+`cargo test -p clojure-test-support --test cli` exercises the conformance executable
+offline: usage and errors, filtered listing, reader reports and report I/O errors.
+It runs in `make test` and contributes executable-entry-point coverage.
+
 The documentation gate requires ripgrep (`rg`). Missing or failed Rust/C source
 discovery stops `make docs-check` before Cargo runs, so a tool failure cannot
 silently skip structural documentation checks. `make test-ci-docs-prerequisites`
@@ -160,6 +169,12 @@ metric fails the ratchet. New or changed executable Rust lines must reach 90% co
 non-executable lines are excluded from that calculation. Update a baseline only after
 reviewing the report and documenting the intentional coverage change in the same pull
 request.
+
+The baseline can also track explicit module groups after a structural split.
+Group percentages use summed covered/total counts, not averages of percentages;
+every listed source must appear in the report. The conformance engine retains its
+former `lib.rs` limits across the seven modules extracted in #110. Its current
+facade has no executable lines to measure.
 
 Use the ignored project directory `temp/` for local scratch work: extra worktrees,
 build logs and investigation output. It keeps large builds out of a small tmpfs
