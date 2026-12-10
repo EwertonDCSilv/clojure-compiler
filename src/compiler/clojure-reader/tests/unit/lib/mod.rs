@@ -319,7 +319,7 @@ fn discarded_placeholders_still_set_the_anonymous_function_arity() {
 
 #[test]
 fn metadata() {
-    assert_eq!(dump("^:private x"), "^:private x");
+    assert_eq!(dump("^:private x"), "^{:private true} x");
     assert_eq!(dump("^{:a 1} x"), "^{:a 1} x");
 }
 

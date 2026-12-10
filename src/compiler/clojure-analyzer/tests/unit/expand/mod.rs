@@ -63,7 +63,7 @@ fn preserves_quote_and_expands_inside_collections_and_metadata() {
     assert_eq!(expanded("[(when true 1)]"), "[(if true (do 1))]");
     assert_eq!(expanded("#{(if-not false 1 2)}"), "#{(if false 2 1)}");
     assert_eq!(expanded("{:x (when true 1)}"), "{:x (if true (do 1))}");
-    assert_eq!(expanded("^:m (when true 1)"), "^:m (if true (do 1))");
+    assert_eq!(expanded("^:m (when true 1)"), "^{:m true} (if true (do 1))");
 }
 
 #[test]

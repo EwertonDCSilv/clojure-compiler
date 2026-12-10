@@ -344,7 +344,11 @@ dependencies = [70, 80, 85]
 decision = "Location metadata and JVM-only class identity are reported separately."
 normal = ["a.metadata.keyword", "a.metadata.map", "a.metadata.symbol"]
 boundary = ["a.metadata.metadata_boundary"]
-error = ["a.metadata.metadata_error"]
+error = [
+  "a.metadata.metadata_error",
+  "a.metadata.metadata_descriptor_error",
+  "a.metadata.metadata_target_error",
+]
 
 [[capability]]
 id = "reader-macro.legacy-metadata"

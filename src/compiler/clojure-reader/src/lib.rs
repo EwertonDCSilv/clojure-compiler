@@ -29,6 +29,7 @@ mod decimal_literal;
 mod discard;
 mod duplicates;
 mod integer_literal;
+mod metadata;
 mod prefix_form;
 mod reader_eval;
 mod regex;
@@ -288,43 +289,6 @@ impl<'a> Reader<'a> {
             '#' => self.read_dispatch(start),
             _ => self.read_atom(start),
         }
-    }
-
-    /// Reads `^meta form` or the legacy `#^meta form`, spelled `syntax`, whose
-    /// last character `^` is at the current position.
-    fn read_meta(&mut self, start: u32, syntax: &str) -> Result<SForm, Diagnostic> {
-        self.bump(); // ^
-        let meta = self.read_required_form(syntax, start)?;
-        // INVARIANT: malformed metadata fails even when unquote skips expansion.
-        if self.gensyms.is_some()
-            && !matches!(
-                meta.node,
-                Form::Symbol(_) | Form::Str(_) | Form::Keyword(_) | Form::Vector(_) | Form::Map(_)
-            )
-        {
-            return Err(self.err("E0027", "metadata inválida em syntax-quote", meta.span));
-        }
-        let form = self.read_required_form(syntax, start)?;
-        let span = self.span_from(start);
-        if self.gensyms.is_some()
-            && !matches!(
-                form.node.strip_meta(),
-                Form::Symbol(_) | Form::List(_) | Form::Vector(_) | Form::Map(_) | Form::Set(_)
-            )
-        {
-            return Err(self.err(
-                "E0027",
-                "metadata de syntax-quote requer símbolo ou coleção",
-                span,
-            ));
-        }
-        Ok(Spanned::new(
-            Form::Meta {
-                meta: Box::new(meta),
-                form: Box::new(form),
-            },
-            span,
-        ))
     }
 
     fn read_dispatch(&mut self, start: u32) -> Result<SForm, Diagnostic> {

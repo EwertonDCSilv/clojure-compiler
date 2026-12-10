@@ -5,6 +5,7 @@
 //! nodes keep source ranges; generated operators use points in the same buffer.
 //! Map/set traversal follows the native form's source order.
 
+use crate::metadata::{accepts_metadata, merge_metadata, metadata_entries, MetadataPairs};
 use crate::Reader;
 use clojure_diagnostics::Diagnostic;
 use clojure_span::{Span, Spanned};
@@ -255,56 +256,33 @@ fn is_special(symbol: &Name) -> bool {
         || (symbol.ns.as_deref() == Some("clojure.core") && symbol.name == "import*")
 }
 
-type MetadataPairs = Vec<(SForm, SForm)>;
-
+/// Splits `form` into its unannotated base and the merged entries of every
+/// metadata wrapper around it, outer entries winning.
+///
+/// The reader already merges chained metadata into one wrapper; this also
+/// accepts nested wrappers built by later stages.
+///
+/// # Errors
+///
+/// E0027 when a base cannot carry metadata or a descriptor is invalid.
 fn explicit_metadata(form: &SForm) -> Result<(&SForm, MetadataPairs), Diagnostic> {
     let Form::Meta { meta, form: inner } = &form.node else {
         return Ok((form, vec![]));
     };
-    let (base, mut pairs) = explicit_metadata(inner)?;
-    if !matches!(
-        base.node,
-        Form::Symbol(_) | Form::List(_) | Form::Vector(_) | Form::Map(_) | Form::Set(_)
-    ) {
+    let (base, pairs) = explicit_metadata(inner)?;
+    if !accepts_metadata(&base.node) {
         return Err(Diagnostic::error(
             "E0027",
-            "metadata de syntax-quote requer símbolo ou coleção",
+            "metadata só pode ser aplicada a símbolos e coleções",
         )
         .with_span(form.span));
     }
-    let key = |name| {
-        Spanned::new(
-            Form::kw(name),
-            Span::point(meta.span.source, meta.span.start),
+    let entries = metadata_entries(meta).ok_or_else(|| {
+        Diagnostic::error(
+            "E0027",
+            "metadata deve ser símbolo, keyword, string, map ou vetor",
         )
-    };
-    let entries = match &meta.node {
-        Form::Map(pairs) => pairs.clone(),
-        Form::Keyword(_) => vec![(
-            *meta.clone(),
-            Spanned::new(
-                Form::Bool(true),
-                Span::point(meta.span.source, meta.span.start),
-            ),
-        )],
-        Form::Str(_) | Form::Symbol(_) => vec![(key("tag"), *meta.clone())],
-        Form::Vector(_) => vec![(key("param-tags"), *meta.clone())],
-        _ => {
-            return Err(
-                Diagnostic::error("E0027", "metadata inválida em syntax-quote")
-                    .with_span(meta.span),
-            )
-        }
-    };
-    for (key, value) in entries {
-        if let Some(index) = pairs
-            .iter()
-            .position(|(existing, _)| existing.node == key.node)
-        {
-            pairs[index] = (key, value)
-        } else {
-            pairs.push((key, value));
-        }
-    }
-    Ok((base, pairs))
+        .with_span(meta.span)
+    })?;
+    Ok((base, merge_metadata(pairs, entries)))
 }

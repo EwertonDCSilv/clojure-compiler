@@ -1,0 +1,9 @@
+^"[J" a
+^{:param-tags [long String]} b
+^{:param-tags [A], :tag String, :a true} c
+^{:a 1, :b 3} d
+^{:a true} e
+f
+^{:m true} (g)
+^{:m true} #{1}
+^{:k 1} h

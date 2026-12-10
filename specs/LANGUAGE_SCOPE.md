@@ -36,7 +36,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | Vetores `[ ]` | ✅ | | | |
 | Mapas `{ }` | ✅ | | | Duplicate keys are reader error E0031 under Clojure value equality, as in Clojure 1.12.5 (#27) |
 | Sets `#{ }` | ✅ | | | Duplicate elements are reader error E0031 (#27); this ends the duplicate set-literal leniency that [ADR-0016](adr/0016-conformance-oracle-classification.md) left open |
-| Metadata `^{...}` `^:kw` `^Sym` | ✅ | | | Sem *type hints Java* (ver Compat); a missing metadata or target form before the end of the source is E0033 over `^` and any metadata read (#86) |
+| Metadata `^{...}` `^:kw` `^Sym` | ✅ | | | Sem *type hints Java* (ver Compat); the reader normalizes `^:k`, `^Sym`/`^"str"` and `^[...]` to `{:k true}`, `{:tag ...}` and `{:param-tags ...}` and merges chained metadata, outer keys winning, as Clojure 1.12.5 does (#24); a descriptor of another kind or a target other than a symbol or collection is E0027; a missing metadata or target form before the end of the source is E0033 over `^` and any metadata read (#86) |
 | Metadata legada `#^` (deprecated) | ✅ | | | Read exactly like `^`, for Clojure 1.12.5 compatibility; new code should use `^` (#79) |
 | Quote `'` | ✅ | | | native constant data and symbols since #214; a quote with no form before the end of the source is E0033 (#77) |
 | Syntax-quote `` ` `` | ✅ | | | com resolução de símbolo p/ ns; no form before the end of the source is E0033 (#86) |

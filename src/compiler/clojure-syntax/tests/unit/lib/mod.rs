@@ -133,3 +133,35 @@ fn strings_print_backspace_and_formfeed_escapes_like_clojure() {
     let text = Form::Str("b\u{8}f\u{c}z\u{7}\0".into()).to_string();
     assert_eq!(text, "\"b\\bf\\fz\u{7}\0\"");
 }
+
+#[test]
+fn metadata_maps_print_like_clojure_print_meta() {
+    let span = clojure_span::Span::point(0, 0);
+    let sf = |node| Spanned::new(node, span);
+    let with_meta = |pairs| Form::Meta {
+        meta: Box::new(sf(Form::Map(pairs))),
+        form: Box::new(sf(Form::sym("x"))),
+    };
+    // Only `{:tag t}` uses the `^t` shorthand; an empty map prints nothing.
+    assert_eq!(
+        with_meta(vec![(sf(Form::kw("tag")), sf(Form::sym("String")))]).to_string(),
+        "^String x"
+    );
+    assert_eq!(
+        with_meta(vec![(sf(Form::kw("tag")), sf(Form::Bool(true)))]).to_string(),
+        "^true x"
+    );
+    assert_eq!(with_meta(vec![]).to_string(), "x");
+    assert_eq!(
+        with_meta(vec![(sf(Form::kw("a")), sf(Form::Bool(true)))]).to_string(),
+        "^{:a true} x"
+    );
+    assert_eq!(
+        with_meta(vec![
+            (sf(Form::kw("tag")), sf(Form::sym("String"))),
+            (sf(Form::kw("a")), sf(Form::Bool(true))),
+        ])
+        .to_string(),
+        "^{:tag String, :a true} x"
+    );
+}

@@ -180,7 +180,7 @@ impl fmt::Display for Form {
                 }
                 write!(f, "}}")
             }
-            Form::Meta { meta, form } => write!(f, "^{} {}", meta.node, form.node),
+            Form::Meta { meta, form } => write_meta(f, &meta.node, &form.node),
         }
     }
 }
@@ -189,6 +189,28 @@ impl fmt::Debug for Form {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt::Display::fmt(self, f)
     }
+}
+
+/// Writes `form` with its metadata as Clojure's `print-meta` does under
+/// `*print-meta*`: nothing for an empty map, `^tag` for a map whose only key
+/// is `:tag`, and `^{...}` for any other map. A descriptor that is not a map
+/// (only built outside the reader) keeps its own text.
+fn write_meta(f: &mut fmt::Formatter<'_>, meta: &Form, form: &Form) -> fmt::Result {
+    match meta {
+        Form::Map(pairs) if pairs.is_empty() => write!(f, "{form}"),
+        Form::Map(pairs) => match pairs.as_slice() {
+            [(key, tag)] if is_simple_keyword(&key.node, "tag") => {
+                write!(f, "^{} {form}", tag.node)
+            }
+            _ => write!(f, "^{meta} {form}"),
+        },
+        _ => write!(f, "^{meta} {form}"),
+    }
+}
+
+/// Whether `form` is the unqualified keyword `:name`.
+fn is_simple_keyword(form: &Form, name: &str) -> bool {
+    matches!(form, Form::Keyword(key) if key.ns.is_none() && key.name == name)
 }
 
 fn write_seq(f: &mut fmt::Formatter<'_>, open: &str, items: &[SForm], close: &str) -> fmt::Result {

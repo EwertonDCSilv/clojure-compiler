@@ -10,6 +10,16 @@ tags.
 
 ### Changed
 
+- Reader metadata is normalized like Clojure 1.12.5 `MetaReader`: `^:k`, `^Sym`,
+  `^"str"` and `^[...]` read as `{:k true}`, `{:tag ...}` and `{:param-tags ...}`, and
+  chained metadata merges into one map with the outer keys winning, so
+  `^:a ^String x` is `^{:tag String, :a true} x`. Printed forms follow `print-meta`
+  (`^String x`, `^{:private true} x`, nothing for `^{}`). A descriptor that is not a
+  symbol, keyword, string, map or vector, or metadata on a value that cannot carry it
+  (`^:m 1`), is now E0027 everywhere instead of only inside syntax-quote.
+  `a.metadata.keyword` no longer needs an expected difference, and
+  `a.metadata.{metadata_boundary,metadata_error,metadata_descriptor_error,
+  metadata_target_error}` are active (#24).
 - Unclosed and mismatched set and anonymous-function diagnostics (E0004, E0005)
   name the complete `#{` or `#(` opener instead of only `{` or `(`. Eight new
   `a.collections.*` fixtures cover empty collections with trivia, reading that
