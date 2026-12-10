@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 PUBLISH = Path(__file__).resolve().parents[2] / "scripts/publish-container.sh"
@@ -61,6 +62,11 @@ class ContainerPublication(unittest.TestCase):
                         GITHUB_REPOSITORY="EwertonDCSilv/clojure-compiler",
                         GITHUB_SHA=SHA, GITHUB_ACTOR="publisher")
         self.env.pop("GITHUB_STEP_SUMMARY", None)
+        # Hooks export repository-local variables that override subprocess cwd.
+        local_vars = subprocess.check_output(
+            ["git", "rev-parse", "--local-env-vars"], text=True).splitlines()
+        for name in local_vars:
+            self.env.pop(name, None)
 
     def run_publish(self, **env):
         """Run the real publisher against the fake CLI and return its effects."""
@@ -120,6 +126,78 @@ class ContainerPublication(unittest.TestCase):
         result, calls = self.run_publish(SMOKE_EXIT="7")
         self.assertEqual(result.returncode, 7, result.stderr)
         self.assertNotIn(["push", f"{REGISTRY}:edge"], calls)
+
+    def tag_revision(self, merged=True):
+        """Create an isolated commit graph with an origin/master reference."""
+        git = ["git", "-c", "user.name=Container test", "-c",
+               "user.email=container@example.invalid", "-c", "commit.gpgsign=false"]
+        subprocess.run(git + ["init", "--quiet", "--object-format=sha1"],
+                       cwd=self.root, env=self.env, check=True, capture_output=True)
+        subprocess.run(git + ["commit", "--allow-empty", "--quiet", "-m", "master"],
+                       cwd=self.root, env=self.env, check=True, capture_output=True)
+        subprocess.run(git + ["update-ref", "refs/remotes/origin/master", "HEAD"],
+                       cwd=self.root, env=self.env, check=True, capture_output=True)
+        if not merged:
+            subprocess.run(git + ["commit", "--allow-empty", "--quiet", "-m", "unmerged"],
+                           cwd=self.root, env=self.env, check=True, capture_output=True)
+        return subprocess.check_output(git + ["rev-parse", "HEAD"],
+                                       cwd=self.root, env=self.env, text=True).strip()
+
+    def test_pushed_git_tag_publishes_matching_image_without_moving_edge(self):
+        revision = self.tag_revision()
+        for tag in ("v1.2.3", "v1.2.3-rc.1"):
+            with self.subTest(tag=tag):
+                result, calls = self.run_publish(GITHUB_REF=f"refs/tags/{tag}",
+                                                GITHUB_SHA=revision, IMAGE_REVISION=revision)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual([c for c in calls if c[0] == "push"],
+                                 [["push", f"{REGISTRY}:{tag}"]])
+                self.assertIn(["smoke", f"{REGISTRY}:{tag}"], calls)
+
+    def test_git_hook_environment_cannot_redirect_fixture_or_publisher(self):
+        """Hook-local Git variables cannot redirect commits or ancestry checks."""
+        local_vars = subprocess.check_output(
+            ["git", "rev-parse", "--local-env-vars"], text=True).splitlines()
+        hook_env = {key: value for key, value in os.environ.items() if key not in local_vars}
+        foreign = self.root / "foreign"
+        foreign.mkdir()
+        hook_env.update(GIT_DIR=str(foreign / ".git"), GIT_WORK_TREE=str(foreign))
+        with patch.dict(os.environ, hook_env, clear=True):
+            fixture = ContainerPublication()
+            try:
+                fixture.setUp()
+                revision = fixture.tag_revision()
+                self.assertTrue((fixture.root / ".git").is_dir())
+                self.assertFalse((foreign / ".git").exists())
+                result, calls = fixture.run_publish(GITHUB_REF="refs/tags/v1.2.3",
+                                                    GITHUB_SHA=revision, IMAGE_REVISION=revision)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(["push", f"{REGISTRY}:v1.2.3"], calls)
+            finally:
+                fixture.doCleanups()
+
+    def test_unmerged_tag_cannot_authenticate(self):
+        revision = self.tag_revision(merged=False)
+        result, calls = self.run_publish(GITHUB_REF="refs/tags/v1.2.3",
+                                        GITHUB_SHA=revision, IMAGE_REVISION=revision)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("master", result.stderr)
+        self.assertEqual(calls, [])
+
+    def test_reserved_and_incompatible_git_tags_cannot_authenticate(self):
+        for tag in ("edge", "latest", f"sha-{SHA}", "release/1.2.3", "v1.2.3+meta", "v" * 129):
+            with self.subTest(tag=tag):
+                result, calls = self.run_publish(GITHUB_REF=f"refs/tags/{tag}")
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertEqual(calls, [])
+
+    def test_git_tag_collision_never_replaces_an_image(self):
+        revision = self.tag_revision()
+        result, calls = self.run_publish(GITHUB_REF="refs/tags/v1.2.3", REMOTE="other",
+                                        GITHUB_SHA=revision, IMAGE_REVISION=revision)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("outra imagem", result.stderr)
+        self.assertFalse(any(c[0] == "push" for c in calls))
 
 
 if __name__ == "__main__":

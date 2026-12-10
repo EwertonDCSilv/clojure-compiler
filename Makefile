@@ -48,7 +48,7 @@ EXERCISM_COMPARISON_CSV ?= $(BENCHMARK_OUTPUT_DIR)/exercism-comparison.csv
 
 .PHONY: \
 	help all ci quality docs-check pre-commit pre-push hooks-install agent-feature-guard \
-	build release check container-build container-test test-container-publish \
+	build release check container-build container-test test-container-publish test-ci-docs-prerequisites \
 	fmt fmt-check lint lint-files lint-rust lint-c lint-clojure \
 	test test-runtime test-runtime-sanitize test-jvm-bridge test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh coverage \
 	compatibility reader-syntax-coverage compatibility-list compatibility-oracle \
@@ -193,6 +193,9 @@ container-test:
 test-container-publish:
 	python3 -m unittest discover -s tests/scripts -p container_publish.py -v
 
+test-ci-docs-prerequisites:
+	python3 -m unittest discover -s tests/scripts -p ci_docs_prerequisites.py -v
+
 check:
 	$(CARGO) check --workspace --all-targets
 
@@ -223,7 +226,7 @@ lint-c:
 lint-clojure:
 	scripts/lint-clojure.sh
 
-test: test-container-publish test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-pedestal-upstream-audit test-protobuf-make
+test: test-ci-docs-prerequisites test-container-publish test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-pedestal-upstream-audit test-protobuf-make
 	$(CARGO) test --workspace
 
 test-agent-guard:

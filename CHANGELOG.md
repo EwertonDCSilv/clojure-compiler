@@ -292,6 +292,15 @@ tags.
 - Printed reader forms (`clojure-native read`) name `\backspace` and `\formfeed`
   for U+0008 and U+000C. NUL used to print as `\backspace` and now prints as
   itself, so the output reads back to the same character (#19).
+- Propagate Rust/C source-discovery failures from `docs-check` instead of skipping
+  structural documentation checks and potentially reporting success when ripgrep
+  is missing or fails. Add isolated failure/normal-path regression tests to the
+  regular test gate (#623).
+- Isolate publication-test Git subprocesses from hook-local repository variables,
+  preventing temporary fixtures from committing or updating refs in the caller's
+  worktree. Cover fixture creation and publisher ancestry checks with a disposable
+  foreign-repository regression (#623).
+
 - The agent story-point guard asks GitHub for the one issue and its project
   items instead of listing up to 10,000 Roadmap items. The listing cost more
   GraphQL points than the hourly budget had left, so the guard failed and
@@ -419,10 +428,12 @@ tags.
   active (#82).
 - Add an amd64 compiler Docker image with pinned Rust/base images, an installed C
   toolchain and offline non-root build/stdlib/GC/ownership smoke tests (#612).
-  Add a separate GHCR workflow that publishes the tested artifact from master,
-  protects SHA tags and verifies pull/run before promoting the development `edge`
-  tag. Publication starts after merge; stable releases and supply-chain gates
-  remain tracked by #95.
+  Add a separate GHCR workflow that prepares fresh runners and publishes the
+  tested artifact from master or a pushed Git tag in master's history. It protects
+  existing SHA/version image references and verifies pull/run before promoting
+  the development `edge` tag for master builds. Git tags publish matching image
+  names without moving `edge`; deleted tags skip builds. Publication starts after
+  merge; automatic release aliases and supply-chain gates remain tracked by #95.
 
 - `extend-protocol`/`extend-type` on `java.util.Map` and `Object`, and `reify` of
   `clojure.lang.IReduceInit` (#462).
