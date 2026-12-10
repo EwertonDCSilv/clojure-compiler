@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# Publish the tested image only from trusted master runs; never replace a SHA tag.
+# Publish tested master/tag images without replacing immutable image references.
 set -euo pipefail
 
 if [[ "${GITHUB_REPOSITORY:-}" != EwertonDCSilv/clojure-compiler \
-    || "${GITHUB_REF:-}" != refs/heads/master \
     || ! "${GITHUB_EVENT_NAME:-}" =~ ^(push|workflow_dispatch)$ ]]; then
-    echo 'Publicação permitida apenas em push/dispatch de master no repositório oficial.' >&2
+    echo 'Publicação permitida apenas em push/dispatch do repositório oficial.' >&2
     exit 2
 fi
 if [[ ! "${GITHUB_SHA:-}" =~ ^[0-9a-f]{40}$ ]]; then
@@ -13,9 +12,34 @@ if [[ ! "${GITHUB_SHA:-}" =~ ^[0-9a-f]{40}$ ]]; then
     exit 2
 fi
 
+git_tag=""
+case "${GITHUB_REF:-}" in
+    refs/heads/master) ;;
+    refs/tags/*)
+        git_tag="${GITHUB_REF#refs/tags/}"
+        if [[ "$GITHUB_EVENT_NAME" != push \
+            || ! "$git_tag" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ \
+            || "$git_tag" == edge || "$git_tag" == latest || "$git_tag" == sha-* ]]; then
+            echo "Tag Git inválida ou reservada para publicação Docker: $git_tag" >&2
+            exit 2
+        fi
+        if ! git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/master; then
+            echo 'A tag deve apontar para um commit do histórico de master.' >&2
+            exit 2
+        fi
+        ;;
+    *)
+        echo 'Publicação permitida apenas em master ou tags de seu histórico.' >&2
+        exit 2
+        ;;
+esac
+
 image="${1:-clojure-compiler:ci}"
 registry="ghcr.io/${GITHUB_REPOSITORY,,}"
 reference="$registry:sha-$GITHUB_SHA"
+if [[ -n "$git_tag" ]]; then
+    reference="$registry:$git_tag"
+fi
 revision="$(docker image inspect "$image" --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}')"
 [[ "$revision" == "$GITHUB_SHA" ]]
 source="$(docker image inspect "$image" --format '{{ index .Config.Labels "org.opencontainers.image.source" }}')"
@@ -33,7 +57,7 @@ if docker --config "$auth_dir" manifest inspect "$reference" \
     > "$auth_dir/manifest.json" 2> "$auth_dir/manifest.error"; then
     existing_id="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("config", {}).get("digest", ""))' "$auth_dir/manifest.json")"
     if [[ "$existing_id" != "$tested_id" ]]; then
-        echo "A tag SHA já aponta para outra imagem: $reference" >&2
+        echo "A tag já aponta para outra imagem: $reference" >&2
         exit 1
     fi
 elif grep -Eiq 'manifest unknown|no such manifest|manifest_unknown|name_unknown' "$auth_dir/manifest.error"; then
@@ -49,8 +73,10 @@ docker --config "$auth_dir" pull "$reference"
 scripts/test-container.sh "$reference"
 digest="$(docker image inspect "$reference" --format '{{json .RepoDigests}}' \
     | python3 -c 'import json,sys; prefix=sys.argv[1]+"@"; print(next(x for x in json.load(sys.stdin) if x.startswith(prefix)))' "$registry")"
-docker tag "$reference" "$registry:edge"
-docker --config "$auth_dir" push "$registry:edge"
+if [[ -z "$git_tag" ]]; then
+    docker tag "$reference" "$registry:edge"
+    docker --config "$auth_dir" push "$registry:edge"
+fi
 printf 'Imagem publicada e verificada: %s\n' "$digest"
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
     printf 'Imagem verificada: `%s`\n' "$digest" >> "$GITHUB_STEP_SUMMARY"
