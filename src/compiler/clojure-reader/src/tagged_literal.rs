@@ -70,17 +70,6 @@ impl Reader<'_> {
         Err(self.unsupported_tag(&name, &syntax, tag_span))
     }
 
-    /// Rejects the namespaced-map prefix `#:` with E0014; namespaced maps are
-    /// **Planned** (#20).
-    pub(super) fn namespaced_map(&mut self, start: u32) -> Diagnostic {
-        self.bump(); // Consume ':'.
-        self.err(
-            "E0014",
-            "mapa com namespace `#:` ainda não é suportado",
-            self.span_from(start),
-        )
-    }
-
     /// Builds E0014 for the non-symbolic tag `tag` of `#tag` at `span`.
     fn non_symbol_tag(&self, tag: &Form, span: Span) -> Diagnostic {
         self.err(

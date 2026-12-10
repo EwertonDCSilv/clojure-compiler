@@ -74,13 +74,6 @@ fn non_symbol_tag_is_rejected_before_its_value() {
 }
 
 #[test]
-fn namespaced_map_prefix_is_not_read_as_a_tag() {
-    for source in ["#:a{:b 1}", "#:", "#::{:b 1}"] {
-        assert_eq!(first_error(source), ("E0014".into(), 0, 2), "{source:?}");
-    }
-}
-
-#[test]
 fn missing_value_reports_the_tag_at_end_of_file() {
     for (source, end) in [("#foo", 4), ("#foo ;c\n", 4), ("#my.Type", 8), ("#inst", 5)] {
         assert_eq!(first_error(source), ("E0033".into(), 0, end), "{source:?}");

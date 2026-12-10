@@ -87,7 +87,7 @@ Ordinary keyword/symbol grammar outside this branch remains tracked separately.
 | --- | --- | --- |
 | Auto-resolved keywords | Strict current namespace / alias lookup | Delivered in #10 |
 | Syntax quote | Ordinary symbol/class/Var resolution, then expansion | Delivered in #11 |
-| Namespaced maps | Strict namespace lookup before key qualification | **Planned**, #20 |
+| Namespaced maps | Strict current namespace (`#::{}`) or alias (`#::a{}`) lookup before key qualification | Delivered in #20 |
 | Metadata class identities | Symbolic class lookup; no class loading | **Planned**, #24 |
 
 The context-resolver normal, syntax-quote boundary and unknown-alias A–E cases

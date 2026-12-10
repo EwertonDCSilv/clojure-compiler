@@ -436,6 +436,11 @@ tags.
 
 ### Added
 
+- Namespaced map literals: `#:ns{...}`, `#::{...}` in the current namespace and
+  `#::alias{...}` through a static alias qualify simple keyword and symbol keys,
+  strip `_/`, and keep other keys, values and nested maps, as Clojure 1.12.5 does.
+  A missing or non-simple namespace is the new diagnostic E0039 and a namespace
+  without a following `{` is E0040 (#20).
 - Array class symbols (`String/1`, `java.lang.String/1`, `long/2`, `a/b/1`) have
   active conformance cases equal to Clojure 1.12.5, including metadata tags, map
   keys and parameter hints, and `String/0` is E0036 like the JVM's invalid token

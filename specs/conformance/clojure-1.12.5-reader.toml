@@ -432,8 +432,8 @@ issue = 20
 dependencies = [10, 70]
 decision = "Alias resolution comes from the explicit reader context."
 normal = ["a.reader_macros.namespaced_map_normal"]
-boundary = ["a.reader_macros.namespaced_map_boundary"]
-error = ["a.reader_macros.namespaced_map_error"]
+boundary = ["a.reader_macros.namespaced_map_boundary", "a.reader_macros.namespaced_map_alias"]
+error = ["a.reader_macros.namespaced_map_error", "a.reader_macros.namespaced_map_missing_map_error"]
 
 [[capability]]
 id = "reader-macro.tagged-custom"

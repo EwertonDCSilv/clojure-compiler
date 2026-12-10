@@ -31,6 +31,7 @@ mod discard;
 mod duplicates;
 mod integer_literal;
 mod metadata;
+mod namespaced_map;
 mod prefix_form;
 mod reader_eval;
 mod regex;
@@ -314,7 +315,7 @@ impl<'a> Reader<'a> {
             Some('#') => self.read_symbolic_value(start),
             // Deprecated `#^meta form`, still read by Clojure 1.12.5 exactly like `^`.
             Some('^') => self.read_meta(start, "#^"),
-            Some(':') => Err(self.namespaced_map(start)),
+            Some(':') => self.read_namespaced_map(start),
             Some(_) => self.read_tagged(start),
             None => Err(self.missing_form("#", self.span_from(start))),
         }
@@ -421,7 +422,13 @@ impl<'a> Reader<'a> {
 
     fn read_map(&mut self, start: u32) -> Result<SForm, Diagnostic> {
         let (items, span) = self.read_coll(start, '{', '}')?;
-        if items.len() % 2 != 0 {
+        self.map_from_items(items, span)
+    }
+
+    /// Pairs the forms `items` of a map literal spanning `span`: E0006 for an
+    /// odd count, then the duplicate-key diagnostic.
+    fn map_from_items(&self, items: Vec<SForm>, span: Span) -> Result<SForm, Diagnostic> {
+        if !items.len().is_multiple_of(2) {
             return Err(self
                 .err("E0006", "mapa com número ímpar de formas", span)
                 .with_help("mapas exigem pares chave/valor"));
