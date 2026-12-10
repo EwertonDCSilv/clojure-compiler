@@ -33,6 +33,7 @@ mod integer_literal;
 mod metadata;
 mod namespaced_map;
 mod prefix_form;
+mod reader_conditional;
 mod reader_eval;
 mod regex;
 mod source_context;
@@ -133,7 +134,7 @@ fn read_forms(
             diags.push(d);
             break;
         }
-        if r.at_eof() {
+        if r.at_eof() && r.pending.is_empty() {
             break;
         }
         match r.read_form() {
@@ -176,6 +177,12 @@ struct Reader<'a> {
     /// Placeholders of forms discarded inside the `#(...)` being read, or
     /// `None` outside an anonymous function.
     discarded_args: Option<DiscardedArgs>,
+    /// Forms produced by reader conditionals and not yet read, last first.
+    pending: Vec<SForm>,
+    /// Depth of unselected reader-conditional branches being read.
+    suppressed: u32,
+    /// Depth of collections and conditional lists being read; zero is the top level.
+    coll_depth: u32,
 }
 
 #[derive(Clone, Copy)]
@@ -197,6 +204,9 @@ impl<'a> Reader<'a> {
             gensyms: None,
             next_gensym: 0,
             discarded_args: None,
+            pending: Vec::new(),
+            suppressed: 0,
+            coll_depth: 0,
         }
     }
 
@@ -236,12 +246,13 @@ impl<'a> Reader<'a> {
         Diagnostic::error(code, msg).with_span(span)
     }
 
-    /// Skips whitespace, commas, comments, shebang lines, and `#_` forms.
+    /// Skips whitespace, commas, comments, shebang lines, `#_` forms and
+    /// reader conditionals, stopping early once a conditional queued forms.
     ///
     /// Discard is recursive because the ignored form is parsed with the normal
     /// reader, including nested discard macros.
     fn skip_trivia(&mut self) -> Result<(), Diagnostic> {
-        loop {
+        while self.pending.is_empty() {
             match self.peek() {
                 Some(c) if trivia::is_separator(c) => {
                     self.bump();
@@ -250,13 +261,18 @@ impl<'a> Reader<'a> {
                 Some(';') => self.skip_line_comment(),
                 Some('#') if self.peek2() == Some('!') => self.skip_line_comment(),
                 Some('#') if self.peek2() == Some('_') => self.skip_discarded_form()?,
+                Some('#') if self.peek2() == Some('?') => self.read_conditional()?,
                 _ => return Ok(()),
             }
         }
+        Ok(())
     }
 
     fn read_form(&mut self) -> Result<SForm, Diagnostic> {
         self.skip_trivia()?;
+        if let Some(form) = self.pending.pop() {
+            return Ok(form);
+        }
         let start = self.offset();
         let c = match self.peek() {
             Some(c) => c,
@@ -305,11 +321,6 @@ impl<'a> Reader<'a> {
             Some('\'') => self.read_prefix_form(start, PrefixForm::VarQuote),
             Some('(') => self.read_anon_fn(start),
             Some('"') => self.read_regex(start),
-            Some('?') => Err(self.err(
-                "E0013",
-                "reader conditional (#?) não é suportado no MVP inicial",
-                self.span_from(start),
-            )),
             Some('<') => Err(self.unreadable_form(start)),
             Some('=') => Err(self.reject_reader_eval(start)),
             Some('#') => self.read_symbolic_value(start),
@@ -388,35 +399,62 @@ impl<'a> Reader<'a> {
         close: char,
     ) -> Result<(Vec<SForm>, Span), Diagnostic> {
         debug_assert_eq!(self.peek(), Some(open));
-        let open = &self.text[start as usize..=self.offset() as usize];
+        let text = self.text;
+        let open = &text[start as usize..=self.offset() as usize];
         self.bump(); // Consume the opening delimiter.
+        self.coll_depth += 1;
+        let items = self.read_coll_items(start, open, close);
+        self.coll_depth -= 1;
+        Ok((items?, self.span_from(start)))
+    }
+
+    /// Reads forms through `close`, after the opener `open` that starts at `start`.
+    fn read_coll_items(
+        &mut self,
+        start: u32,
+        open: &str,
+        close: char,
+    ) -> Result<Vec<SForm>, Diagnostic> {
         let mut items = Vec::new();
-        loop {
-            self.skip_trivia()?;
-            match self.peek() {
-                None => {
-                    return Err(self
-                        .err(
-                            "E0004",
-                            format!("`{open}` sem `{close}` correspondente"),
-                            self.span_from(start),
-                        )
-                        .with_help(format!("adicione `{close}`")));
-                }
-                Some(c) if c == close => {
-                    self.bump();
-                    return Ok((items, self.span_from(start)));
-                }
-                Some(c) if c == ')' || c == ']' || c == '}' => {
-                    self.bump();
-                    return Err(self.err(
-                        "E0005",
-                        format!("delimitador `{c}` não corresponde a `{open}`"),
-                        self.span_from(start),
-                    ));
-                }
-                _ => items.push(self.read_form()?),
+        while !self.at_coll_end(start, open, close)? {
+            items.push(self.read_form()?);
+        }
+        Ok(items)
+    }
+
+    /// Skips trivia and reports whether `close` ends the collection opened by
+    /// `open` at `start`, consuming it; forms queued by a conditional come first.
+    ///
+    /// # Errors
+    ///
+    /// E0004 at the end of the source and E0005 for another closing delimiter,
+    /// both spanning from `start`.
+    fn at_coll_end(&mut self, start: u32, open: &str, close: char) -> Result<bool, Diagnostic> {
+        self.skip_trivia()?;
+        if !self.pending.is_empty() {
+            return Ok(false);
+        }
+        match self.peek() {
+            None => Err(self
+                .err(
+                    "E0004",
+                    format!("`{open}` sem `{close}` correspondente"),
+                    self.span_from(start),
+                )
+                .with_help(format!("adicione `{close}`"))),
+            Some(c) if c == close => {
+                self.bump();
+                Ok(true)
             }
+            Some(c @ (')' | ']' | '}')) => {
+                self.bump();
+                Err(self.err(
+                    "E0005",
+                    format!("delimitador `{c}` não corresponde a `{open}`"),
+                    self.span_from(start),
+                ))
+            }
+            Some(_) => Ok(false),
         }
     }
 

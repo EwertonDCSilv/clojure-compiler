@@ -83,13 +83,6 @@ impl Reader<'_> {
         context.resolve_namespace(alias, span).map(str::to_owned)
     }
 
-    /// Consumes whitespace and commas, but not comments.
-    fn skip_separators(&mut self) {
-        while self.peek().is_some_and(is_separator) {
-            self.bump();
-        }
-    }
-
     /// Builds E0039 for a `#:` or `#::` prefix, spanning `prefix`, without a namespace.
     fn missing_namespace(&self, prefix: Span) -> Diagnostic {
         self.err("E0039", "mapa com namespace exige um namespace", prefix)

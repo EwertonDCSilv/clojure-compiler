@@ -418,9 +418,9 @@ behavior = "Selects, preserves, or suppresses conditional branches according to 
 issue = 12
 dependencies = [84, 85, 86]
 decision = "Unselected branches are consumed under suppression."
-normal = ["a.reader_macros.reader_conditional"]
-boundary = ["a.reader_macros.reader_conditional"]
-error = ["a.reader_macros.conditional_error"]
+normal = ["a.reader_macros.reader_conditional", "a.reader_macros.reader_conditional_program"]
+boundary = ["a.reader_macros.reader_conditional_splicing"]
+error = ["a.reader_macros.conditional_error", "a.reader_macros.conditional_feature_error", "a.reader_macros.conditional_splicing_error"]
 
 [[capability]]
 id = "reader-macro.namespaced-map"

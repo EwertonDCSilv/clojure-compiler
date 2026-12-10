@@ -436,6 +436,14 @@ tags.
 
 ### Added
 
+- Reader conditionals `#?(...)` and `#?@(...)`: the native features are `:cljn` and
+  `:clj`, plus `:default`, and the first matching branch in source order is
+  selected; a conditional that selects nothing reads as nothing, and `#?@` splices
+  a list or vector into the enclosing collection. Unselected branches are read
+  under suppression, so `.cljc` code with `#js` or other unknown tags reads.
+  Malformed conditionals are the new diagnostic E0041 and invalid splicing E0042,
+  replacing E0013. The JVM oracle reads with `{:read-cond :allow :features #{:cljn}}`
+  (#12).
 - Namespaced map literals: `#:ns{...}`, `#::{...}` in the current namespace and
   `#::alias{...}` through a static alias qualify simple keyword and symbol keys,
   strip `_/`, and keep other keys, values and nested maps, as Clojure 1.12.5 does.

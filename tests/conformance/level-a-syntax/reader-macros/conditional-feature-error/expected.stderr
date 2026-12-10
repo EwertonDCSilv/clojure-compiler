@@ -1,0 +1,3 @@
+E0041
+a feature `:else` é reservada em reader conditionals
+input.clj:1:4

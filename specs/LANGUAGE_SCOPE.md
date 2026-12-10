@@ -41,7 +41,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | Quote `'` | ✅ | | | native constant data and symbols since #214; a quote with no form before the end of the source is E0033 (#77) |
 | Syntax-quote `` ` `` | ✅ | | | com resolução de símbolo p/ ns; no form before the end of the source is E0033 (#86) |
 | Unquote `~` / splicing `~@` | ✅ | | | No form before the end of the source is E0033 over `~` or `~@` (#86) |
-| Reader conditionals `#?` `#?@` | | ✅ | | precisa de `:features`; MVP usa feature única `:cljn` |
+| Reader conditionals `#?` `#?@` | ✅ | | | The native features are `:cljn` and `:clj`, plus `:default`; the first matching branch in source order wins, a conditional that selects nothing reads as nothing, and `#?@` splices a list or vector into the enclosing collection. Unselected branches are read under suppression, so unknown tagged literals such as `#js` are accepted there. Malformed conditionals are E0041 and invalid splicing E0042. Unlike Clojure/JVM `load`, `.clj` sources accept them as well as `.cljc` (#12) |
 | Tagged literals `#inst` `#uuid` | | ✅ | | infra de data readers pós-MVP; today `#tag value` reads the tag and the value as Clojure 1.12.5 does and then reports E0034 over `#tag`, E0035 for a record constructor `#my.Type`, E0014 for a non-symbol tag, and E0033 when the value is missing (#84) |
 | Tagged literals custom `#foo/bar` | | ✅ | | |
 | Anon fn `#(...)` `%` `%1` `%&` | ✅ | | | desugar p/ `fn`; inside `#()` a `%`-token other than `%`, `%&` or `%1`..`%20` is E0038, and a nested `#(` is E0037; placeholders under quote and syntax-quote still count toward the arity, the syntax-quoted ones becoming auto-gensyms (#28) |
@@ -228,7 +228,7 @@ MVP:
 ## Resumo do que **não** está no MVP (para evitar ambiguidade)
 
 Interop Java fora do registro da ADR-0021 sem `build --jvm-interop` (#459), `proxy`, `gen-class`, regex fora do dialeto da ADR-0022, ratios/bignum,
-reader conditionals multi-plataforma, tagged literals, multimethods,
+tagged literals, multimethods,
 transients, chunked seqs, STM/agents/core.async, `future`/`promise`,
 `eval`/REPL/hot-reload, `monitor-*`/`locking`.
 

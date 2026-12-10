@@ -1511,7 +1511,7 @@ fn level_a_b_c_core_cases() -> Vec<Fixture> {
             "(fn* [%1 %2] (+ %1 %2))\n",
             "Implemented with deterministic argument names; JVM-generated names are intentionally not compared.",
         ),
-        reader_xfail("reader-macros", "reader-conditional", "#?(:cljn 1 :clj 2)\n", "1\n", "specs/LANGUAGE_SCOPE.md#reader"),
+        reader("reader-macros", "reader-conditional", "#?(:cljn 1 :clj 2)\n", "1\n"),
         reader_expected_diff("metadata", "keyword", "^:private value\n", "^:private value\n"),
         reader_expected_diff("metadata", "symbol", "^String value\n", "^String value\n"),
         reader("metadata", "map", "^{:doc \"x\"} value\n", "^{:doc \"x\"} value\n"),

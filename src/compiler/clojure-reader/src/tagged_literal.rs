@@ -66,7 +66,12 @@ impl Reader<'_> {
         };
         let tag_span = Span::new(self.src, start, tag.span.end);
         let syntax = format!("#{name}");
-        self.read_required_form(&syntax, start)?;
+        let value = self.read_required_form(&syntax, start)?;
+        if self.suppressed > 0 {
+            // An unselected reader-conditional branch keeps the value, as the
+            // JVM keeps a `TaggedLiteral` while `*suppress-read*` is bound.
+            return Ok(value);
+        }
         Err(self.unsupported_tag(&name, &syntax, tag_span))
     }
 
