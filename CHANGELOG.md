@@ -305,6 +305,11 @@ tags.
 
 ### Added
 
+- `scripts/asm-patterns.py` counts generated-code patterns in the compiled Clojure
+  functions of a native binary: `gc_sp`/`gc_stack` address materializations and
+  their spills, direct and indirect calls, `%rsp` traffic, frame sizes and tag
+  tests. It also ranks functions and prints one function's disassembly;
+  `make test-asm-patterns` runs its offline tests.
 - `make pre-release-check` (`scripts/pre-release-check.py`) runs every test stage,
   ten Native × JVM rounds and the Protobuf HTTP benchmark. It then judges the
   results against the production data published on `origin/master` and returns
