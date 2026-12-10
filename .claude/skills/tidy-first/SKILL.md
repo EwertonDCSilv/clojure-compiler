@@ -23,7 +23,7 @@ policy, including branch and PR conventions and stop conditions, is in
    the tidy is larger than the behavior change, needs an abstraction with no current
    consumer, or leaves the owning subsystem.
 3. **Branch.** Use an issue whose acceptance criteria describe the structural
-   outcome, and branch from an up-to-date `master` as
+   outcome, and branch from an up-to-date `pre-release` as
    `tidy/<issue-number>-<semantic-description>`.
 4. **Record the baseline.** Run the focused characterization tests or structural check
    before editing. Runtime-adjacent tidies also run the sanitizer, compatibility, or

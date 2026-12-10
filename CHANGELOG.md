@@ -10,6 +10,12 @@ tags.
 
 ### Changed
 
+- Every pull request now targets the `pre-release` branch, and work branches start
+  from an up-to-date `pre-release`; `master` receives work only through a promotion
+  pull request. CI also runs on pushes to `pre-release`, Dependabot opens its pull
+  requests against `pre-release`, and the changed-line coverage gate diffs against
+  `origin/pre-release` by default.
+
 - Republish the Protobuf HTTP benchmark with compiler `96e3845` (#484, #577 and
   #480 on top of `3f6cc34`), measured on 2026-12-09 in five paired rounds at 32
   connections plus the 1/8/128 sweep. Native throughput rose from 41,243 to
