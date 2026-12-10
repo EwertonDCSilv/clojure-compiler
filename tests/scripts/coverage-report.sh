@@ -45,3 +45,29 @@ if "$repo_root/scripts/coverage-report.sh" check-ratchet \
   exit 1
 fi
 rg -q 'crate clojure-reader lines' "$fixture_root/ratchet.stderr"
+
+cat >"$baseline" <<'EOF'
+{"version":1,"crates":{},"modules":{},"groups":{"reader":{"paths":["src/compiler/clojure-reader/src/lib.rs","src/compiler/clojure-reader/src/token.rs"],"lines":94,"functions":75,"regions":83}}}
+EOF
+if "$repo_root/scripts/coverage-report.sh" check-ratchet \
+  --report "$report" --baseline "$baseline" >"$fixture_root/group.stderr" 2>&1; then
+  echo "expected weighted group coverage to reject 93.33% below 94%" >&2
+  exit 1
+fi
+rg -q 'group reader lines: 93.33% < baseline 94%' "$fixture_root/group.stderr"
+
+jq '.groups.reader.lines = 93' "$baseline" >"$fixture_root/passing.json"
+"$repo_root/scripts/coverage-report.sh" check-ratchet \
+  --report "$report" --baseline "$fixture_root/passing.json"
+"$repo_root/scripts/coverage-report.sh" summarize \
+  --report "$report" --baseline "$fixture_root/passing.json" --output "$summary"
+jq -e '.groups.reader.lines == 93.33 and .groups.reader.functions == 83.33' "$summary" >/dev/null
+
+jq '.groups.reader.paths += ["src/compiler/clojure-reader/src/missing.rs"]' \
+  "$fixture_root/passing.json" >"$fixture_root/missing.json"
+if "$repo_root/scripts/coverage-report.sh" check-ratchet \
+  --report "$report" --baseline "$fixture_root/missing.json" >"$fixture_root/missing.stderr" 2>&1; then
+  echo "expected a missing member of a coverage group to fail" >&2
+  exit 1
+fi
+rg -q 'group reader missing coverage: src/compiler/clojure-reader/src/missing.rs' "$fixture_root/missing.stderr"

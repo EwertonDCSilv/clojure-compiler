@@ -119,3 +119,7 @@ pub(super) static CLASSES: [HostClass; 15] = [
     // `(String. bytes name)` with a charset name other than UTF-8 (#452).
     throwable_class("java.io.UnsupportedEncodingException", IO_EXCEPTION),
 ];
+
+#[cfg(test)]
+#[path = "../../tests/unit/host_classes/java_io/mod.rs"]
+mod tests;
