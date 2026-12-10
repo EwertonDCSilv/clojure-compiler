@@ -207,7 +207,7 @@ class TotalsTables(unittest.TestCase):
 
 
 class Orchestration(unittest.TestCase):
-    """Runs the CLI against a fake `make` and a throwaway Git reference."""
+    """Runs the CLI against a fake `make` and a reference directory, without Git history."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -223,6 +223,10 @@ class Orchestration(unittest.TestCase):
         self.fake_make = fake
         self.csv = self.root / "case.csv"
         self.csv.write_text(suite_csv(suite_row("a.clj")))
+        self.reference = self.root / "reference"
+        for path in [*(CHECK.PUBLISHED_CSV.format(suite=s) for s in CHECK.SUITES), CHECK.METADATA_PATH]:
+            (self.reference / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.reference / path).write_text((ROOT / path).read_text())
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -232,12 +236,12 @@ class Orchestration(unittest.TestCase):
                "FAKE_CSV": str(self.csv), "HOME": str(self.root)}
         return subprocess.run(
             [sys.executable, str(ROOT / "scripts/pre-release-check.py"), "--make", str(self.fake_make),
-             "--work-dir", str(self.root / "work"), "--no-memory-limit", *args],
+             "--work-dir", str(self.root / "work"), "--no-memory-limit",
+             "--reference", str(self.reference), *args],
             cwd=ROOT, env=env, capture_output=True, text=True, check=False)
 
     def test_a_failing_test_stage_stops_before_measurement(self):
-        result = self.run_cli("--rounds", "1", "--skip-http", "--no-fetch", "--no-publish",
-                              fail="compatibility")
+        result = self.run_cli("--rounds", "1", "--skip-http", "--no-publish", fail="compatibility")
         self.assertEqual(result.returncode, CHECK.EXIT_CODES["FALHA"], result.stdout + result.stderr)
         calls = self.log.read_text().splitlines()
         self.assertEqual(calls, ["quality", "test-runtime-sanitize", "compatibility"])
@@ -245,7 +249,7 @@ class Orchestration(unittest.TestCase):
         self.assertTrue((self.root / "work/verdict.json").is_file())
 
     def test_stages_run_in_order_and_measure_every_round(self):
-        self.run_cli("--rounds", "2", "--skip-http", "--no-fetch", "--no-publish")
+        self.run_cli("--rounds", "2", "--skip-http", "--no-publish")
         calls = self.log.read_text().splitlines()
         self.assertEqual(calls[:5], ["quality", "test-runtime-sanitize", "compatibility",
                                      "benchmarks", "release"])

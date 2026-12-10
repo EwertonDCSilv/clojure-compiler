@@ -405,16 +405,28 @@ class Runner:
 # --- reference (production) data ------------------------------------------------------
 
 
+def read_reference(ref, path, required=True):
+    """A published file from a Git ref, or from a directory with the repository layout."""
+    directory = Path(ref)
+    if directory.is_dir():
+        file = directory / path
+        if file.is_file():
+            return file.read_text()
+        if required:
+            raise CheckError(f"{file} ausente na referência")
+        return None
+    return git("show", f"{ref}:{path}", check=required)
+
+
 def load_reference(ref):
-    """Read the production CSVs, provenance and HTTP results from the reference branch."""
-    suites = {}
-    for suite in SUITES:
-        text = git("show", f"{ref}:{PUBLISHED_CSV.format(suite=suite)}")
-        suites[suite] = parse_suite_csv(text)
-    metadata = json.loads(git("show", f"{ref}:{METADATA_PATH}"))
-    rounds = git("show", f"{ref}:{HTTP_RESULTS_PATH}/rounds.csv", check=False)
-    environment = git("show", f"{ref}:{HTTP_RESULTS_PATH}/environment.txt", check=False)
-    return {"ref": ref, "commit": git("rev-parse", "--short", ref).strip(), "suites": suites,
+    """Read the production CSVs, provenance and HTTP results from the reference."""
+    suites = {suite: parse_suite_csv(read_reference(ref, PUBLISHED_CSV.format(suite=suite)))
+              for suite in SUITES}
+    metadata = json.loads(read_reference(ref, METADATA_PATH))
+    rounds = read_reference(ref, f"{HTTP_RESULTS_PATH}/rounds.csv", required=False)
+    environment = read_reference(ref, f"{HTTP_RESULTS_PATH}/environment.txt", required=False)
+    commit = "dir" if Path(ref).is_dir() else git("rev-parse", "--short", ref).strip()
+    return {"ref": ref, "commit": commit, "suites": suites,
             "metadata": metadata, "http": parse_http_csv(rounds) if rounds else None,
             "http_environment": parse_key_values(environment or "")}
 
@@ -660,8 +672,9 @@ def now_utc():
 def run_measurements(args, runner, work_dir):
     """Tests then measurements; returns the persisted state of the run."""
     state = {"rounds": args.rounds, "http": False, "tests_ran": not args.skip_tests,
-             "started_at": now_utc(), "source_commit": git("rev-parse", "HEAD").strip(),
-             "tree_clean": not git("status", "--porcelain", "--untracked-files=no").strip(),
+             "started_at": now_utc(),
+             "source_commit": (git("rev-parse", "HEAD", check=False) or "unknown").strip(),
+             "tree_clean": git("status", "--porcelain", "--untracked-files=no", check=False) == "",
              "affinity": format_affinity(), "failed": [], "warnings": []}
     stages = [] if args.skip_tests else TEST_STAGES
     for name, targets in stages:
@@ -746,7 +759,8 @@ def parse_args(argv):
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--rounds", type=int, default=PUBLICATION_ROUNDS,
                         help="rodadas Native × JVM (publicação exige 10)")
-    parser.add_argument("--reference", default="origin/master", help="branch com os dados de prod")
+    parser.add_argument("--reference", default="origin/master",
+                        help="ref Git ou diretório com os dados de prod")
     parser.add_argument("--no-fetch", action="store_true", help="não atualiza a referência")
     parser.add_argument("--work-dir", type=Path, help="diretório dos logs e resultados")
     parser.add_argument("--rejudge", type=Path, metavar="DIR",
@@ -775,7 +789,7 @@ def prepare(args):
     work_dir = (args.rejudge or args.work_dir or ROOT / "target/pre-release-check" / stamp).resolve()
     work_dir.mkdir(parents=True, exist_ok=True)
     runner = Runner(work_dir, args.make, not args.no_memory_limit)
-    if not args.no_fetch:
+    if not args.no_fetch and not Path(args.reference).is_dir():
         remote, _, branch = args.reference.partition("/")
         git("fetch", "-q", remote, branch)
     reference = load_reference(args.reference)

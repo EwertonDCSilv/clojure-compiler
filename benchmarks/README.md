@@ -124,6 +124,8 @@ make pre-release-check PRE_RELEASE_ARGS="--rounds 1 --skip-http --no-publish"
 measures ten Native × JVM rounds and the Protobuf HTTP benchmark, one step at a time.
 The candidate medians are judged against the production data published on
 `origin/master`: the `extreme.csv` files, their provenance and the HTTP `rounds.csv`.
+`--reference` also accepts another Git ref or a directory with the same published
+layout.
 The verdict is one of:
 
 | Verdict | Exit | Meaning |

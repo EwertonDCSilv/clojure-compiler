@@ -309,7 +309,8 @@ tags.
   ten Native × JVM rounds and the Protobuf HTTP benchmark. It then judges the
   results against the production data published on `origin/master` and returns
   `APROVADO`, `REGRESSAO`, `FALHA` or `INCONCLUSIVO`. When approved, it publishes
-  the CSVs, page data, provenance, charts and README totals tables.
+  the CSVs, page data, provenance, charts and README totals tables. `--reference`
+  also accepts another Git ref or a directory with the published layout.
 
 - Add an amd64 compiler Docker image with pinned Rust/base images, an installed C
   toolchain and offline non-root build/stdlib/GC/ownership smoke tests (#612).
