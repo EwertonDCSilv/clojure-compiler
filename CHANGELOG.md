@@ -10,6 +10,14 @@ tags.
 
 ### Changed
 
+- Anonymous function literals follow Clojure 1.12.5 `ArgReader` and `FnReader`.
+  Inside `#()`, a `%`-token that is not `%`, `%&` or `%N` (`%0`, `%01`, `%1.5`, `%foo`,
+  `%&x`) is the new diagnostic E0038 instead of an ordinary symbol, and `N` is limited
+  to 20, the parameter limit the JVM compiler enforces. A nested `#(` is the new
+  diagnostic E0037, also inside `#_`. A syntax-quoted placeholder now counts toward the
+  arity and becomes an auto-gensym, as on the JVM.
+  `a.reader_macros.anonymous_function_{validation,error,nested_error,placeholder_error}`
+  are active (#28).
 - Symbol and keyword tokens follow Clojure 1.12.5 `symbolPat` and `arraySymbolPat`.
   Tokens that Clojure reports as `Invalid token`, such as `a/`, `/a`, `a:`, `a::b`,
   `:a/` and `:a/1`, are the new diagnostic E0036 over the whole token instead of

@@ -44,7 +44,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | Reader conditionals `#?` `#?@` | | ✅ | | precisa de `:features`; MVP usa feature única `:cljn` |
 | Tagged literals `#inst` `#uuid` | | ✅ | | infra de data readers pós-MVP; today `#tag value` reads the tag and the value as Clojure 1.12.5 does and then reports E0034 over `#tag`, E0035 for a record constructor `#my.Type`, E0014 for a non-symbol tag, and E0033 when the value is missing (#84) |
 | Tagged literals custom `#foo/bar` | | ✅ | | |
-| Anon fn `#(...)` `%` `%1` `%&` | ✅ | | | desugar p/ `fn` |
+| Anon fn `#(...)` `%` `%1` `%&` | ✅ | | | desugar p/ `fn`; inside `#()` a `%`-token other than `%`, `%&` or `%1`..`%20` is E0038, and a nested `#(` is E0037; placeholders under quote and syntax-quote still count toward the arity, the syntax-quoted ones becoming auto-gensyms (#28) |
 | Regex `#"..."` | ✅ | | | Reader support in #13; native literals compile to `java.util.regex.Pattern` values in the [ADR-0022](adr/0022-native-regex-engine.md) dialect (#371), validated at build time (outside the dialect E0150, invalid E0151); quoted regex literals remain E0100 ([contract](REGEX_READER_SPEC.md)) |
 | Discard `#_` | ✅ | | | Drops exactly one fully read form, so it keeps every structural check; placeholders of a discarded form still count toward the `#()` arity, and no form before the end of the source is E0033 (#76) |
 | Namespaced map `#:ns{...}` | | ✅ | | |

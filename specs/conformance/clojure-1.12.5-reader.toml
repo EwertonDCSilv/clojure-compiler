@@ -386,8 +386,15 @@ issue = 28
 dependencies = [85, 86]
 decision = "Generated symbols must be deterministic within the form and collision-free."
 normal = ["a.reader_macros.anonymous_function"]
-boundary = ["a.reader_macros.anonymous_function"]
-error = ["a.reader_macros.anonymous_function_error"]
+boundary = [
+  "a.reader_macros.anonymous_function",
+  "a.reader_macros.anonymous_function_validation",
+]
+error = [
+  "a.reader_macros.anonymous_function_error",
+  "a.reader_macros.anonymous_function_nested_error",
+  "a.reader_macros.anonymous_function_placeholder_error",
+]
 
 [[capability]]
 id = "reader-macro.discard"

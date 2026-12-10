@@ -5,6 +5,7 @@
 //! nodes keep source ranges; generated operators use points in the same buffer.
 //! Map/set traversal follows the native form's source order.
 
+use crate::anon_fn_args::{placeholder, Placeholder};
 use crate::metadata::{accepts_metadata, merge_metadata, metadata_entries, MetadataPairs};
 use crate::Reader;
 use clojure_diagnostics::Diagnostic;
@@ -123,9 +124,26 @@ impl Reader<'_> {
         Ok(call(span, "seq", vec![call(span, "concat", parts)]))
     }
 
+    /// Counts `symbol` as an argument of the anonymous function being read
+    /// when it is a placeholder, and returns that placeholder.
+    fn syntax_quoted_placeholder(&mut self, symbol: &Name) -> Option<Placeholder> {
+        let args = self.discarded_args.as_mut()?;
+        let placeholder = symbol
+            .ns
+            .is_none()
+            .then(|| placeholder(&symbol.name))
+            .flatten()?;
+        args.record(placeholder);
+        Some(placeholder)
+    }
+
     fn quoted_symbol(&mut self, symbol: &Name) -> Name {
         if is_special(symbol) {
             return symbol.clone();
+        }
+        if let Some(placeholder) = self.syntax_quoted_placeholder(symbol) {
+            // A placeholder becomes the auto-gensym of its parameter name.
+            return self.quoted_symbol(&Name::simple(format!("{}#", placeholder.canonical_name())));
         }
         if symbol.ns.is_none() && symbol.name.ends_with('#') {
             if let Some(existing) = self

@@ -23,6 +23,7 @@ use discard::DiscardedArgs;
 use duplicates::DistinctEntries;
 use prefix_form::PrefixForm;
 
+mod anon_fn_args;
 mod char_literal;
 mod context;
 mod decimal_literal;
@@ -339,6 +340,9 @@ impl<'a> Reader<'a> {
     /// a rest binding. Bare `%` is canonicalized to `%1`. Placeholders of
     /// forms discarded with `#_` in the body also count, as in Clojure.
     fn read_anon_fn(&mut self, start: u32) -> Result<SForm, Diagnostic> {
+        if self.in_anon_fn() {
+            return Err(self.nested_anon_fn(start));
+        }
         let enclosing = self.discarded_args.replace(DiscardedArgs::default());
         let read = self.read_coll(start, '(', ')');
         let discarded = std::mem::replace(&mut self.discarded_args, enclosing).unwrap_or_default();
@@ -497,6 +501,9 @@ impl<'a> Reader<'a> {
         if matches!(kind, TokenKind::Number) {
             return self.parse_number(tok, span);
         }
+        if self.in_anon_fn() && tok.starts_with('%') && anon_fn_args::placeholder(tok).is_none() {
+            return Err(self.invalid_placeholder(tok, span));
+        }
         symbol_token::symbol_name(tok)
             .map(Form::Symbol)
             .ok_or_else(|| self.invalid_token(tok, span))
@@ -585,18 +592,11 @@ fn is_terminator(c: char, kind: TokenKind) -> bool {
 /// placeholder discovery and rewriting observe the same tree.
 fn collect_pct(f: &SForm, max_pos: &mut u32, has_rest: &mut bool) {
     match &f.node {
-        Form::Symbol(n) if n.ns.is_none() => {
-            let s = &n.name;
-            if s == "%" {
-                *max_pos = (*max_pos).max(1);
-            } else if s == "%&" {
-                *has_rest = true;
-            } else if let Some(rest) = s.strip_prefix('%') {
-                if let Ok(n) = rest.parse::<u32>() {
-                    *max_pos = (*max_pos).max(n);
-                }
-            }
-        }
+        Form::Symbol(n) if n.ns.is_none() => match anon_fn_args::placeholder(&n.name) {
+            Some(anon_fn_args::Placeholder::Positional(index)) => *max_pos = (*max_pos).max(index),
+            Some(anon_fn_args::Placeholder::Rest) => *has_rest = true,
+            None => {}
+        },
         Form::List(v) | Form::Vector(v) | Form::Set(v) => {
             for it in v {
                 collect_pct(it, max_pos, has_rest);
