@@ -96,8 +96,8 @@ fafba0527c3953c4b6e0e5b5739ba83612f8053bcdc9466730193cd1d590b408  level-a-syntax
 277f1f7a436efd4928b171a72118248730e463d77113b90153106daa4094a9e3  level-a-syntax/diagnostics/unknown-character/case.toml
 522cfa6800c48193e6faf34d40b603d1117c7153669bbedc2ecc5f7c8873414c  level-a-syntax/diagnostics/unknown-character/expected.stderr
 62436d592894382e3e80b93abefdff3ea8b9582bc235529a710aad7e9ece64f7  level-a-syntax/diagnostics/unknown-character/input.clj
-d13a4fc1db28e093775a6ae8f5b1d7aeb4a6cd63a75e3a566f447fd5004d7bfd  level-a-syntax/diagnostics/unknown-dispatch/case.toml
-f1af7f39aed945337e4e6223bffe7e4e23e3eaf833fdd329d44f590647956a7b  level-a-syntax/diagnostics/unknown-dispatch/expected.stderr
+296a573901e578934f67d57ad3cbcd4ffd53414f9a976e340b9726b2124e61d8  level-a-syntax/diagnostics/unknown-dispatch/case.toml
+b779c8c295d6b5c2467932d51efc2d22500b8a7d3a291278d9af9203a22147e1  level-a-syntax/diagnostics/unknown-dispatch/expected.stderr
 c73178f2343b0298be9b266ff977d732e24b194ed6a9176d8a08398d8b8905a8  level-a-syntax/diagnostics/unknown-dispatch/input.clj
 ae4207582ae2c3cab2b8d2cea52862c6fb0c0dc8aa6893ddfb151297c9a792f1  level-a-syntax/diagnostics/unquote-outside-syntax-quote/case.toml
 143acd5b616d530f12bd87a8f431e3a0aa1ded2991a5397a079fc9bcf1ae3161  level-a-syntax/diagnostics/unquote-outside-syntax-quote/expected.stderr
@@ -109,7 +109,7 @@ ad9f5465beb1f920ebd0b77a7a948aa713b8324c64ddccc33b5c74610a67b277  level-a-syntax
 c3aeb863e7d6b02f98a8027a6878418b752e7e522b85f646b88d9b572c1a92d6  level-a-syntax/lexical/macro-boundaries-boundary/expected.edn
 acfd4e63f5e9048f540381f188630a7dd7de997e93af10fdceac902da4a51274  level-a-syntax/lexical/macro-boundaries-boundary/input.clj
 926e0315830d63c9e3ba1a21812b56de4c8f40ee2209ff671bf90ebefc94eaec  level-a-syntax/lexical/macro-boundaries-error/case.toml
-c16fdd88c244ba6fd30fb822585827359192d80130d6c2677a7cfe7ebd13ae5a  level-a-syntax/lexical/macro-boundaries-error/expected.stderr
+34b5149fe76a9b8e2311baff2056e86c6b06959f6aeacd585f8543f405c46c71  level-a-syntax/lexical/macro-boundaries-error/expected.stderr
 4d1bc687a0e8640aa28dba9c45d29f6c68165196f07802c17944b3c7df15ae5b  level-a-syntax/lexical/macro-boundaries-error/input.clj
 6455b18be35fcef61221572d6e2085f8978a0e5180b1eea80bd022ed5a81db83  level-a-syntax/lexical/macro-boundaries/case.toml
 250b32a959b0aea41f79aada6f9d0cced9c3cf20156f11d0b7feef619ef4c147  level-a-syntax/lexical/macro-boundaries/expected.edn
@@ -291,6 +291,9 @@ ba5f3f97d922ed19a4879e8ddf16c1b067e15a50dd54f7a70c374b8e33376d54  level-a-syntax
 9679fb983a043895865f9fd9ae10dd83ad7e05953e95664a795a3634eb518fbf  level-a-syntax/reader-macros/discard/case.toml
 a6e2b7a040683432de03a18fd8a1939a2fdf82585b364bfc874bdd4095c4cae1  level-a-syntax/reader-macros/discard/expected.edn
 6e84d5630ca3d2a6c759efc00462d7c6a4fc1dab1aa79e54f943405afdf08562  level-a-syntax/reader-macros/discard/input.clj
+4e72563688cab05006f520fc4f287fa9334ec809fff9540a8f1c57413d57da72  level-a-syntax/reader-macros/dispatch-boundaries/case.toml
+2b985ddde5bcb79172369955f352166ba8c92fcbec8e0c3d703db69b966eb95b  level-a-syntax/reader-macros/dispatch-boundaries/expected.edn
+381b3be71b08d9bfcf814fd2ba69768fc74b15a6cbd99fbcbb4adc63b723ff22  level-a-syntax/reader-macros/dispatch-boundaries/input.clj
 44fae9f72093cf3b22e0c286ed9a0a624863375064c41e92cae0a61c5116f30c  level-a-syntax/reader-macros/namespaced-map-boundary/case.toml
 8cccf7167336c7949d4e237a3d0bc2f374dfc4c7fa53fef1dd7ba971e5b57136  level-a-syntax/reader-macros/namespaced-map-boundary/input.clj
 06d711808c38b8996216cb48caeaca4365081f32f638a1726311e817e61709c0  level-a-syntax/reader-macros/namespaced-map-error/case.toml
@@ -366,10 +369,12 @@ eafc20348b0b2adc1ed80f7c3a331e492002f05aacaf82d650519b24a47114d1  level-a-syntax
 e72a66fb7e88bf44c8023424cd7eaa781d12c3fa708a44365623a8ea85ec826e  level-a-syntax/reader-macros/tagged-uuid-error/input.clj
 e8ce4f7641da516de5f8fe1b7add52151b2452cc3a811bf2908a9ec36090a09c  level-a-syntax/reader-macros/tagged-uuid-normal/case.toml
 96858915bf813bdc81bfe2cc2ec84c71b2fe45ac129a841c461981aff8db91ba  level-a-syntax/reader-macros/tagged-uuid-normal/input.clj
-f0070fa5d0df364f465593207b3516c944abb1ca5819d2bca760af815e92e044  level-a-syntax/reader-macros/unknown-dispatch-boundary/case.toml
-26a66825c1fc56bd2ed71a51d320cd8be68af137ff91b978b66695af5666f560  level-a-syntax/reader-macros/unknown-dispatch-boundary/input.clj
-89b10bb384b1606da494cd45cbc3be91a8b89f2990303d2854ccb88f6306af6b  level-a-syntax/reader-macros/unknown-dispatch-normal/case.toml
-9f430b72724c5aa697049b77d6b466ea0f86a165c7ef75e1df131a7e80a85ea5  level-a-syntax/reader-macros/unknown-dispatch-normal/input.clj
+d47b4fe533ff4431a58cacf8c5148cf614262eb5f933ad1b1edcbe87023b0f32  level-a-syntax/reader-macros/unknown-dispatch-boundary/case.toml
+4d5bf5a0aa9222afcb1a599177c88a9e0d34d90954b149177409eb51a755c95e  level-a-syntax/reader-macros/unknown-dispatch-boundary/expected.stderr
+fef35b6d205e3d085046f478f31bd7b4fac53189507744ee1c77ac05936384bb  level-a-syntax/reader-macros/unknown-dispatch-boundary/input.clj
+ede4fd33344fdfb786cc0368d2b5a10d6e9b65b5d8ea0b6a0901a1c0c25b801f  level-a-syntax/reader-macros/unknown-dispatch-normal/case.toml
+4d5bf5a0aa9222afcb1a599177c88a9e0d34d90954b149177409eb51a755c95e  level-a-syntax/reader-macros/unknown-dispatch-normal/expected.stderr
+0d69cc1594c09caf03223950e88f6b2e772fbe66c9097f280e5657b111b6c88c  level-a-syntax/reader-macros/unknown-dispatch-normal/input.clj
 68718f8b3c859de1297a9e38d21dccd25805ac5ca494ba3ff4e5bcb7efcc0391  level-a-syntax/reader-macros/unquote-structural/case.toml
 0cef02bc23a0c4b71fa14623c4320ca533d7f8402da360d863578fb92010a61f  level-a-syntax/reader-macros/unquote-structural/expected.edn
 1d572939d2ff277b18a56dea00c7a9af53476ed1cfb330db21e2faa3e0196cb1  level-a-syntax/reader-macros/unquote-structural/input.clj

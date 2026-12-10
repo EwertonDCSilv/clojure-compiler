@@ -10,6 +10,13 @@ tags.
 
 ### Changed
 
+- An unknown `#` dispatch reads a reader tag and its value as Clojure 1.12.5
+  `CtorReader` does, instead of failing on its second character. A symbolic tag is
+  now E0034 over the complete `#tag` (`#inst` and `#uuid` included), a tag with a
+  dot in its name is the record constructor E0035, a non-symbol tag is E0014, and a
+  missing value is E0033 over `#tag`; errors inside the value come first. `#:` keeps
+  E0014 for namespaced maps. `a.reader_macros.{dispatch_boundaries,
+  unknown_dispatch_normal,unknown_dispatch_boundary}` are active (#84).
 - A character literal reads its whole token, as in Clojure 1.12.5: the token
   after `\` runs to whitespace or a terminating macro, so `\00`, `\12`, `\(x`,
   `\a#` and `\a'` are E0016 over the token instead of a character followed by

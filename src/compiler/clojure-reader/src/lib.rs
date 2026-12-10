@@ -36,6 +36,7 @@ mod source_context;
 mod string_literal;
 mod symbolic_value;
 mod syntax_quote;
+mod tagged_literal;
 mod trivia;
 
 pub use context::{ReaderContext, Resolver};
@@ -347,11 +348,8 @@ impl<'a> Reader<'a> {
             Some('#') => self.read_symbolic_value(start),
             // Deprecated `#^meta form`, still read by Clojure 1.12.5 exactly like `^`.
             Some('^') => self.read_meta(start, "#^"),
-            Some(c) => Err(self.err(
-                "E0014",
-                format!("macro de leitura desconhecida `#{c}`"),
-                self.span_from(start),
-            )),
+            Some(':') => Err(self.namespaced_map(start)),
+            Some(_) => self.read_tagged(start),
             None => Err(self.missing_form("#", self.span_from(start))),
         }
     }

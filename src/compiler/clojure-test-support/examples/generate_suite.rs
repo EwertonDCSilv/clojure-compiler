@@ -1534,7 +1534,7 @@ fn level_a_b_c_core_cases() -> Vec<Fixture> {
         diagnostic("unterminated-string", "\"open\n", "E0007"),
         diagnostic("bad-unicode-escape", "\"\\u12x4\"\n", "E0008"),
         diagnostic("bad-string-escape", "\"\\q\"\n", "E0009"),
-        diagnostic("unknown-dispatch", "#z\n", "E0014"),
+        diagnostic("unknown-dispatch", "#z\n", "E0033"),
         diagnostic("empty-character", "\\", "E0015"),
         diagnostic("unknown-character", "\\unknown\n", "E0016"),
         diagnostic("empty-keyword", ":\n", "E0018"),
