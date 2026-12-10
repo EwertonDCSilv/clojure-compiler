@@ -16,11 +16,12 @@ impl Reader<'_> {
     ///
     /// # Errors
     ///
-    /// Propagates the error of the following form, such as E0002 at end of
-    /// source, and reports E0030 for a non-symbol or an unknown name.
+    /// E0033 over `##` when the source ends before a form; otherwise
+    /// propagates the error of the following form, and reports E0030 for a
+    /// non-symbol or an unknown name.
     pub(super) fn read_symbolic_value(&mut self, start: u32) -> Result<SForm, Diagnostic> {
         self.bump(); // Consume the second '#'.
-        let form = self.read_form()?;
+        let form = self.read_required_form("##", start)?;
         let span = self.span_from(start);
         let name = match form.node.strip_meta() {
             Form::Symbol(name) => name.to_string(),

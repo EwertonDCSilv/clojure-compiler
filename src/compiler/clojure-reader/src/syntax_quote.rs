@@ -17,7 +17,7 @@ impl Reader<'_> {
         self.bump();
         let outer = self.gensyms.replace(BTreeMap::new());
         let result = (|| {
-            let input = self.read_form()?;
+            let input = self.read_required_form("`", start)?;
             let mut expanded = self.syntax_quote(&input)?;
             expanded.span = self.span_from(start);
             Ok(expanded)
@@ -34,7 +34,8 @@ impl Reader<'_> {
         if splicing {
             self.bump();
         }
-        let operand = self.read_form()?;
+        let syntax = if splicing { "~@" } else { "~" };
+        let operand = self.read_required_form(syntax, start)?;
         Ok(call(
             self.span_from(start),
             if splicing {

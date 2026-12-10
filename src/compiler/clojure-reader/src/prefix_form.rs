@@ -8,8 +8,9 @@
 //! wrapped form: `#'1` reads as `(var 1)`, and later stages reject it.
 //!
 //! A prefix with no form before the end of the source is E0033 over the prefix
-//! itself, instead of the generic end-of-file error E0002. The discard `#_`
-//! reports the same diagnostic through [`Reader::missing_form`].
+//! itself, instead of the generic end-of-file error E0002. Every other prefix
+//! that requires a form (`#_`, `^`, syntax-quote, `~`, `~@`, and `##`) reads it
+//! through [`Reader::read_required_form`] and reports the same diagnostic.
 
 use crate::Reader;
 use clojure_diagnostics::Diagnostic;
@@ -63,12 +64,7 @@ impl Reader<'_> {
         prefix: PrefixForm,
     ) -> Result<SForm, Diagnostic> {
         self.bump(); // Consume the last prefix character.
-        let prefix_span = self.span_from(start);
-        self.skip_trivia()?;
-        if self.peek().is_none() {
-            return Err(self.missing_form(prefix.syntax(), prefix_span));
-        }
-        let inner = self.read_form()?;
+        let inner = self.read_required_form(prefix.syntax(), start)?;
         let operator = Spanned::new(prefix.operator(), Span::point(self.src, start));
         Ok(Spanned::new(
             Form::List(vec![operator, inner]),
@@ -76,10 +72,32 @@ impl Reader<'_> {
         ))
     }
 
+    /// Reads the form required by the prefix `syntax`, which starts at
+    /// `prefix_start` and has been consumed.
+    ///
+    /// Trivia and discarded forms may come first. The prefix span runs from
+    /// `prefix_start` to the current position, so it includes anything the
+    /// caller read after the prefix itself, such as the metadata of `^:m`.
+    ///
+    /// # Errors
+    ///
+    /// E0033 over the prefix span when the source ends before a form;
+    /// otherwise any error of the form.
+    pub(crate) fn read_required_form(
+        &mut self,
+        syntax: &str,
+        prefix_start: u32,
+    ) -> Result<SForm, Diagnostic> {
+        let prefix_span = self.span_from(prefix_start);
+        self.skip_trivia()?;
+        if self.peek().is_none() {
+            return Err(self.missing_form(syntax, prefix_span));
+        }
+        self.read_form()
+    }
+
     /// Builds E0033 for the prefix `syntax` at `prefix_span`, which reached the
     /// end of the source without the one form it requires.
-    ///
-    /// Shared by the wrapping prefixes and the discard `#_`.
     pub(crate) fn missing_form(&self, syntax: &str, prefix_span: Span) -> Diagnostic {
         self.err(
             "E0033",

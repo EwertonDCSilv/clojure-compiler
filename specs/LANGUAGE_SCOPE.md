@@ -24,7 +24,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | --- | :-: | :-: | :-: | --- |
 | Inteiros (`i64`) | ✅ | | | Overflow: política explícita (ver Números abaixo). Hexadecimal `0x2a`, octal `052` and explicit radix `2r101010` through `36rZ` follow Clojure 1.12.5 (#17): a leading zero before 8 or 9, a radix outside 2–36 or a digit outside the radix is E0022, and a radix value outside `i64` is E0021 instead of an approximation |
 | Floats (`f64`) | ✅ | | | `Double` semantics |
-| Valores simbólicos `##Inf` `##-Inf` `##NaN` | ✅ | | | Read as `f64` floats and printed back the same way; other names or forms after `##` are E0030 (#18) |
+| Valores simbólicos `##Inf` `##-Inf` `##NaN` | ✅ | | | Read as `f64` floats and printed back the same way; other names or forms after `##` are E0030 (#18), and no form before the end of the source is E0033 (#86) |
 | Ratios (`22/7`) | | ✅ | | Exige aritmética racional + BigInt |
 | BigInt (`7N`) | | ✅ | | Depende de crate bignum |
 | BigDecimal (`1.5M`) | | ✅ | | idem |
@@ -36,11 +36,11 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | Vetores `[ ]` | ✅ | | | |
 | Mapas `{ }` | ✅ | | | Duplicate keys are reader error E0031 under Clojure value equality, as in Clojure 1.12.5 (#27) |
 | Sets `#{ }` | ✅ | | | Duplicate elements are reader error E0031 (#27); this ends the duplicate set-literal leniency that [ADR-0016](adr/0016-conformance-oracle-classification.md) left open |
-| Metadata `^{...}` `^:kw` `^Sym` | ✅ | | | Sem *type hints Java* (ver Compat) |
+| Metadata `^{...}` `^:kw` `^Sym` | ✅ | | | Sem *type hints Java* (ver Compat); a missing metadata or target form before the end of the source is E0033 over `^` and any metadata read (#86) |
 | Metadata legada `#^` (deprecated) | ✅ | | | Read exactly like `^`, for Clojure 1.12.5 compatibility; new code should use `^` (#79) |
 | Quote `'` | ✅ | | | native constant data and symbols since #214; a quote with no form before the end of the source is E0033 (#77) |
-| Syntax-quote `` ` `` | ✅ | | | com resolução de símbolo p/ ns |
-| Unquote `~` / splicing `~@` | ✅ | | | |
+| Syntax-quote `` ` `` | ✅ | | | com resolução de símbolo p/ ns; no form before the end of the source is E0033 (#86) |
+| Unquote `~` / splicing `~@` | ✅ | | | No form before the end of the source is E0033 over `~` or `~@` (#86) |
 | Reader conditionals `#?` `#?@` | | ✅ | | precisa de `:features`; MVP usa feature única `:cljn` |
 | Tagged literals `#inst` `#uuid` | | ✅ | | infra de data readers pós-MVP |
 | Tagged literals custom `#foo/bar` | | ✅ | | |

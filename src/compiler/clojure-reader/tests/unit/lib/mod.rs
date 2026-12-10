@@ -130,8 +130,8 @@ fn macro_boundaries_preserve_utf8_spans_and_eof_errors() {
     assert_eq!(forms[0].span, Span::new(9, 0, 7));
     assert_eq!(forms[1].span, Span::new(9, 8, 9));
     assert_eq!(forms[2].span, Span::new(9, 9, 13));
-    // A prefix at the end of the source is E0033 over the prefix (#77).
-    for (source, code, start) in [("1'", "E0033", 1), ("1#", "E0014", 1)] {
+    // A prefix at the end of the source is E0033 over the prefix (#77, #86).
+    for (source, code, start) in [("1'", "E0033", 1), ("1#", "E0033", 1)] {
         let error = read_all(9, source).unwrap_err().items.remove(0);
         assert_eq!(error.code, code, "{source}");
         assert_eq!(error.span, Some(Span::new(9, start, 2)));
@@ -143,6 +143,34 @@ fn discard_and_comments() {
     assert_eq!(dump("1 #_2 3"), "1\n3");
     assert_eq!(dump("; comment\n42"), "42");
     assert_eq!(dump("[1 #_2 3]"), "[1 3]");
+}
+
+#[test]
+fn metadata_quote_unquote_and_symbolic_prefixes_at_end_of_file_report_e0033() {
+    // (source, quoted prefix, span start, span end): the span covers the
+    // prefix, and for metadata also the metadata already read.
+    let cases = [
+        ("^", "^", 0, 1),
+        ("^:m", "^", 0, 3),
+        ("x ^{:a 1} ; c", "^", 2, 9),
+        ("^ #_ :m", "^", 0, 1),
+        ("`", "`", 0, 1),
+        ("` #_ 1", "`", 0, 1),
+        ("~", "~", 0, 1),
+        ("[1 ~@", "~@", 3, 5),
+        ("##", "##", 0, 2),
+        ("## ;c", "##", 0, 2),
+    ];
+    for (source, syntax, start, end) in cases {
+        let error = read_all(2, source).unwrap_err().items.remove(0);
+        assert_eq!(error.code, "E0033", "{source:?}");
+        assert!(
+            error.message.starts_with(&format!("`{syntax}` sem form")),
+            "{source:?}: {}",
+            error.message
+        );
+        assert_eq!(error.span, Some(Span::new(2, start, end)), "{source:?}");
+    }
 }
 
 #[test]
@@ -378,10 +406,12 @@ fn legacy_metadata_reads_like_caret_metadata() {
 
 #[test]
 fn legacy_metadata_errors_match_caret_metadata() {
-    // A missing metadata value or target fails where the next form should start.
+    // A missing metadata value or target at the end of the source is E0033
+    // over the prefix and any metadata already read; a closing delimiter is
+    // E0003 where the next form should start.
     let cases = [
-        ("#^", "E0002", 2..2),
-        ("#^:a", "E0002", 4..4),
+        ("#^", "E0033", 0..2),
+        ("#^:a", "E0033", 0..4),
         ("[#^:a]", "E0003", 5..6),
     ];
     for (source, code, range) in cases {
@@ -391,6 +421,9 @@ fn legacy_metadata_errors_match_caret_metadata() {
             .items
             .remove(0);
         assert_eq!(error.code, caret.code, "{source:?}");
+        if code == "E0033" {
+            assert!(error.message.starts_with("`#^` sem form"), "{source:?}");
+        }
         assert_eq!(error.code, code, "{source:?}");
         let span = Span::new(0, range.start, range.end);
         assert_eq!(error.span, Some(span), "{source:?}");
@@ -431,9 +464,10 @@ fn unknown_symbolic_values_report_e0030() {
         assert_eq!(error.span, Some(span), "{source:?}");
         assert_eq!(error.message, message, "{source:?}");
     }
-    // Without a following form, the usual end-of-file error applies.
+    // Without a following form, the end of the source is E0033 over `##`.
     let error = read_all(0, "##").unwrap_err().items.remove(0);
-    assert_eq!(error.code, "E0002");
+    assert_eq!(error.code, "E0033");
+    assert_eq!(error.span, Some(Span::new(0, 0, 2)));
 }
 
 #[test]

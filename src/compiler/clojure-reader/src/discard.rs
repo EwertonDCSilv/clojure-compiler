@@ -39,12 +39,7 @@ impl Reader<'_> {
         let start = self.offset();
         self.bump(); // `#`
         self.bump(); // `_`
-        let prefix_span = self.span_from(start);
-        self.skip_trivia()?;
-        if self.peek().is_none() {
-            return Err(self.missing_form("#_", prefix_span));
-        }
-        let discarded = self.read_form()?;
+        let discarded = self.read_required_form("#_", start)?;
         if let Some(args) = self.discarded_args.as_mut() {
             collect_pct(&discarded, &mut args.max_pos, &mut args.has_rest);
         }

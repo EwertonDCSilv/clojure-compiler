@@ -587,7 +587,7 @@ dependencies = [85]
 decision = "There is no normal scenario for an incomplete prefix."
 normal = []
 boundary = ["a.diagnostics.unclosed_vector", "a.diagnostics.unterminated_string"]
-error = ["a.diagnostics.incomplete_prefix_error"]
+error = ["a.diagnostics.incomplete_prefix_error", "a.diagnostics.incomplete_prefix_meta_error", "a.diagnostics.incomplete_prefix_meta_target_error", "a.diagnostics.incomplete_prefix_syntax_quote_error", "a.diagnostics.incomplete_prefix_unquote_error", "a.diagnostics.incomplete_prefix_unquote_splicing_error", "a.diagnostics.incomplete_prefix_symbolic_value_error"]
 not_applicable = ["normal"]
 
 [[capability]]

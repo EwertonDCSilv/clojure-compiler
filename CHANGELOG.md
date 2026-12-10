@@ -10,6 +10,11 @@ tags.
 
 ### Changed
 
+- Every prefix that requires a following form reports E0033 over the prefix when
+  the source ends first: metadata `^` and `#^` (the span includes metadata already
+  read), syntax-quote, `~`, `~@`, `##` and a bare `#`, joining quote, deref,
+  var-quote and discard. These used to be the generic E0002 at the end of the file,
+  or E0014 for `#`. `a.diagnostics.incomplete_prefix_*` are active (#86).
 - A discard `#_` with no form before the end of the source is E0033 over the
   `#_`, instead of the generic E0002 at the end of the file, matching quote, deref
   and var-quote. `a.reader_macros.discard_error` is active (#76).

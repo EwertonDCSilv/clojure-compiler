@@ -279,7 +279,7 @@ impl<'a> Reader<'a> {
             ':' => self.read_keyword(start),
             '\'' => self.read_prefix_form(start, PrefixForm::Quote),
             '@' => self.read_prefix_form(start, PrefixForm::Deref),
-            '^' => self.read_meta(start),
+            '^' => self.read_meta(start, "^"),
             '`' => self.read_syntax_quote(start),
             '~' => self.read_unquote(start),
             '#' => self.read_dispatch(start),
@@ -287,9 +287,11 @@ impl<'a> Reader<'a> {
         }
     }
 
-    fn read_meta(&mut self, start: u32) -> Result<SForm, Diagnostic> {
+    /// Reads `^meta form` or the legacy `#^meta form`, spelled `syntax`, whose
+    /// last character `^` is at the current position.
+    fn read_meta(&mut self, start: u32, syntax: &str) -> Result<SForm, Diagnostic> {
         self.bump(); // ^
-        let meta = self.read_form()?;
+        let meta = self.read_required_form(syntax, start)?;
         // INVARIANT: malformed metadata fails even when unquote skips expansion.
         if self.gensyms.is_some()
             && !matches!(
@@ -299,7 +301,7 @@ impl<'a> Reader<'a> {
         {
             return Err(self.err("E0027", "metadata inválida em syntax-quote", meta.span));
         }
-        let form = self.read_form()?;
+        let form = self.read_required_form(syntax, start)?;
         let span = self.span_from(start);
         if self.gensyms.is_some()
             && !matches!(
@@ -342,14 +344,13 @@ impl<'a> Reader<'a> {
             Some('=') => Err(self.reject_reader_eval(start)),
             Some('#') => self.read_symbolic_value(start),
             // Deprecated `#^meta form`, still read by Clojure 1.12.5 exactly like `^`.
-            Some('^') => self.read_meta(start),
-            other => {
-                let msg = match other {
-                    Some(c) => format!("macro de leitura desconhecida `#{c}`"),
-                    None => "`#` seguido de fim de arquivo".to_string(),
-                };
-                Err(self.err("E0014", msg, self.span_from(start)))
-            }
+            Some('^') => self.read_meta(start, "#^"),
+            Some(c) => Err(self.err(
+                "E0014",
+                format!("macro de leitura desconhecida `#{c}`"),
+                self.span_from(start),
+            )),
+            None => Err(self.missing_form("#", self.span_from(start))),
         }
     }
 
