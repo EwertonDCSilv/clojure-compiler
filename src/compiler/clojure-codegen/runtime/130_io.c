@@ -582,9 +582,13 @@ Value cljn_reader(Value path) {
     return (Value)r;
 }
 /* Idempotently close a Reader/Writer and mark it closed; closing releases any
-   file descriptor and gates further stream I/O. Non-streams are a no-op. */
+   file descriptor and gates further stream I/O. A Java handle runs its
+   `close` method through the bridge (#602). Other values are a no-op. */
 Value cljn_close(Value x) {
     int t = obj_type(x);
+    if (t == T_JAVA && jvm_hooks.op) {
+        return java_close(x);
+    }
     if (t == T_WRITER) {
         Writer *w = (Writer *)x;
         if (w->kind == WR_FILE && w->fp) { fclose((FILE *)w->fp); w->fp = NULL; }

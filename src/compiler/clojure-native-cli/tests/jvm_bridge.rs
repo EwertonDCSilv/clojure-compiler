@@ -321,3 +321,61 @@ fn ambiguous_overloads_are_a_deterministic_error() {
         assert_eq!(stdout(&run), OVERLOADS_EXPECTED, "CLJN_GC_STRESS={stress}");
     }
 }
+
+/// Core operations on a handle they do not support (#602): arithmetic, numeric
+/// comparison and sequence functions throw the catchable
+/// `:jvm-unsupported-operation` with the operation and the handle's class, so
+/// `finally` and `with-open` still run. The JVM throws ClassCastException or
+/// UnsupportedOperationException here, without this `ex-data`.
+const HANDLE_OPERATIONS: &str = r#"(ns app.handle-ops
+  (:import (java.math BigDecimal) (java.io IOException StringReader)))
+
+(defn failure [f]
+  (try (f) :no-error
+       (catch Exception e (let [d (ex-data e)] [(:kind d) (:op d) (:class d)]))))
+
+(let [d (BigDecimal. "1.5")
+      cleanup (atom [])
+      r (StringReader. "abc")]
+  (doseq [f [#(+ d 1) #(- 1 d) #(< 1 d) #(>= d 1) #(inc d) #(quot d 2)
+             #(first d) #(rest d) #(count d) #(nth d 0)]]
+    (println (failure f)))
+  (println (try (try (* d 2) (finally (swap! cleanup conj :finally)))
+                (catch Exception _ @cleanup)))
+  (println (failure #(with-open [x r] (+ x 1))))
+  (println (try (.read r) (catch IOException e (.getMessage e)))))
+"#;
+
+/// The native output of [`HANDLE_OPERATIONS`].
+const HANDLE_OPERATIONS_EXPECTED: &str = "\
+[:jvm-unsupported-operation + java.math.BigDecimal]\n\
+[:jvm-unsupported-operation - java.math.BigDecimal]\n\
+[:jvm-unsupported-operation < java.math.BigDecimal]\n\
+[:jvm-unsupported-operation >= java.math.BigDecimal]\n\
+[:jvm-unsupported-operation inc java.math.BigDecimal]\n\
+[:jvm-unsupported-operation quot java.math.BigDecimal]\n\
+[:jvm-unsupported-operation first java.math.BigDecimal]\n\
+[:jvm-unsupported-operation rest java.math.BigDecimal]\n\
+[:jvm-unsupported-operation count java.math.BigDecimal]\n\
+[:jvm-unsupported-operation nth java.math.BigDecimal]\n\
+[:finally]\n\
+[:jvm-unsupported-operation + java.io.StringReader]\n\
+Stream closed\n";
+
+#[test]
+#[ignore = "needs a JDK (javac and libjvm); run with make test-jvm-bridge"]
+fn unsupported_handle_operations_are_catchable() {
+    let dir = scratch("handle-ops");
+    stdout(&build(&dir, HANDLE_OPERATIONS, &["--jvm-interop"]));
+    for stress in ["0", "1"] {
+        let run = Command::new(dir.join("app"))
+            .env("CLJN_GC_STRESS", stress)
+            .output()
+            .unwrap();
+        assert_eq!(
+            stdout(&run),
+            HANDLE_OPERATIONS_EXPECTED,
+            "CLJN_GC_STRESS={stress}"
+        );
+    }
+}

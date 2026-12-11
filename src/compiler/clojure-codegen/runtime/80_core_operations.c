@@ -4,12 +4,17 @@
  * Numeric operations accept tagged fixnums, boxed doubles and immediate Bytes
  * (#461), which widen to the fixnum of the same value as Clojure widens a Byte
  * to long, and terminate with Portuguese diagnostics on type, divide-by-zero,
- * or range errors. Equality is structural
+ * or range errors. A Java handle operand instead throws the catchable
+ * :jvm-unsupported-operation (#602), checked only on the failure path.
+ * Equality is structural
  * across compatible collection representations and does not allocate.
  */
 static intptr_t need_fix(Value v, const char *op) {
     v = num_unbyte(v);
-    if (!IS_FIX(v)) { fprintf(stderr, "erro: argumento não-numérico em %s\n", op); exit(1); }
+    if (!IS_FIX(v)) {
+        java_unsupported_check(v, op);
+        fprintf(stderr, "erro: argumento não-numérico em %s\n", op); exit(1);
+    }
     return FIX(v);
 }
 /* Validate the fixnum range before retagging a raw machine integer. */
@@ -30,11 +35,13 @@ Value cljn_float_from_bits(Value bits) {
     memcpy(&d, &raw, sizeof d);
     return mk_float(d);
 }
-/* Coerce a numeric Value to double; type errors are fatal. */
+/* Coerce a numeric Value to double; type errors are fatal, except the catchable
+ * error of a Java handle (#602). */
 static double num_to_double(Value v, const char *op) {
     if (IS_FIX(v)) return (double)FIX(v);
     if (IS_BYTE(v)) return (double)BYTE_VAL(v);
     if (obj_type(v) == T_FLOAT) return ((Float *)v)->d;
+    java_unsupported_check(v, op);
     fprintf(stderr, "erro: argumento não-numérico em %s\n", op); exit(1);
 }
 /* Add: fixnum fast path; otherwise promote to double. */
@@ -409,6 +416,7 @@ Value cljn_first(Value v) {
         }
         case T_BYTES: return bytes_first(v);
     }
+    java_unsupported_check(v, "first");
     die("first: não é uma sequência"); return NIL;
 }
 /*
@@ -458,6 +466,7 @@ Value cljn_rest(Value v) {
         Value entries = map_entry_seq(v);
         return entries == EMPTY ? EMPTY : ((Cons *)entries)->tail;
     }
+    java_unsupported_check(v, "rest");
     die("rest: não é uma sequência"); return EMPTY;
 }
 /*
@@ -487,6 +496,7 @@ Value cljn_count(Value v) {
         case T_TVEC: return MK_FIX(((PVec *)v)->count);
         case T_TBOX: return cljn_count(((TBox *)v)->inner);
         case T_RECORD: return MK_FIX(((Map *)((Record *)v)->map)->n);
+        case T_JAVA: java_unsupported_check(v, "count"); break;
     }
     long n = 0;
     while (v != EMPTY && v != NIL && obj_type(v) == T_CONS) { n++; v = ((Cons *)v)->tail; }

@@ -51,6 +51,12 @@ tags.
   such as `(.print writer nil)`, is the catchable `:jvm-ambiguous-member`, with
   `:class`, `:member` and the sorted `:candidates`, before any Java runs. Before,
   the same binary could call a different overload on each run (#598).
+- With `--jvm-interop`, arithmetic, numeric comparison, `first`, `rest`, `count` and
+  `nth` on a Java handle they do not support, such as `(+ (BigDecimal. "1.5") 1)`,
+  no longer end the process with "argumento não-numérico". They throw the catchable
+  `:jvm-unsupported-operation`, with `:op` and the handle's `:class`, so `catch`,
+  `finally` and `with-open` run. `close`, and so `with-open`, now call `.close` on
+  a Java handle, which they used to skip (#602).
 
 ## [0.0.4] - 2026-12-11
 

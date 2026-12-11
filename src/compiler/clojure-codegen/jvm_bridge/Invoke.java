@@ -87,6 +87,11 @@ public final class Invoke {
             + Integer.toHexString(System.identityHashCode(x)) + " \"" + text + "\"]";
     }
 
+    /** The binary name of the class of `x`, for `:jvm-unsupported-operation`. */
+    public static String className(Object x) {
+        return x.getClass().getName();
+    }
+
     private static Object invoke(Class<?> c, Object target, String name, Object[] args)
             throws Throwable {
         boolean wantStatic = target == null;

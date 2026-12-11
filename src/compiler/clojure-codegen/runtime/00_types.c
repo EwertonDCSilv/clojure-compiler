@@ -125,13 +125,19 @@ typedef struct { Obj h; Value cls; Value slots[HOST_SLOTS]; } HostObject; /* T_H
 typedef struct { Obj h; void *ref; } JavaHandle; /* T_JAVA */
 /* Bridge entry points installed by jvm_bridge.c before main; all NULL in a
  * program without interop, which then never loads libjvm. `write` renders a
- * handle into a print buffer (an `SB *`) in print mode `mode`. */
+ * handle into a print buffer (an `SB *`) in print mode `mode`; `class_name`
+ * writes the binary name of the handle's class into one. */
 typedef struct {
     Value (*op)(Value opcode, Value subject, Value payload);
     void (*release)(void *ref);
     void (*write)(void *sb, void *ref, int mode);
+    void (*class_name)(void *sb, void *ref);
 } JvmBridgeHooks;
 static JvmBridgeHooks jvm_hooks;
+/* Core operations call this on their failure path (#602): it throws the
+ * catchable :jvm-unsupported-operation for a Java handle and returns for any
+ * other value, which keeps its fatal diagnostic. Defined in 98_host_objects.c. */
+static void java_unsupported_check(Value v, const char *op);
 /* clojure.lang.PersistentQueue (#363) is a host object whose slot 0 is the
  * persistent vector of its items, front first; the collection primitives below
  * 98_host_objects.c consult these helpers. */

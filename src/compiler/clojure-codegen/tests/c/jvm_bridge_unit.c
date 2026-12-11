@@ -56,6 +56,7 @@ static int test_hooks_installed_before_main(void) {
     CHECK(jvm_hooks.op == jb_op);
     CHECK(jvm_hooks.release == jb_release);
     CHECK(jvm_hooks.write == jb_write);
+    CHECK(jvm_hooks.class_name == jb_class_name);
     return 0;
 }
 

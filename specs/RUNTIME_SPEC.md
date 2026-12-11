@@ -303,6 +303,11 @@ continua registrando os contratos ainda não promovidos.
   time.
 - Handle tests (`catch`, guarded registered members) never start the JVM.
 - A failure to find or start the JVM is the catchable `{:kind :jvm-unavailable}`.
+- A core operation given a handle it does not support (arithmetic, numeric
+  comparison, `first`, `rest`, `count`, `nth`) throws the catchable
+  `{:kind :jvm-unsupported-operation :op "+" :class "java.math.BigDecimal"}` (#602)
+  instead of the fatal diagnostic native values keep. The type test runs only on
+  the failure path. `close`, and so `with-open`, calls the handle's `close` method.
 
 **Stop signals (ADR-0013 §6, #647).** `SIGINT` and `SIGTERM` keep their default
 action, terminating the process without running `finally`, until a handler is

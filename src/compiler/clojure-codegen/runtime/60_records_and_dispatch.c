@@ -253,7 +253,8 @@ static Value nth_builtin(Value coll, int64_t i) {
     }
     return MNODEKEY;
 }
-/* Indexed lookup with fatal errors for invalid index, bounds, or receiver. */
+/* Indexed lookup with fatal errors for invalid index, bounds, or receiver; a
+ * Java handle receiver throws the catchable :jvm-unsupported-operation (#602). */
 Value cljn_nth(Value coll, Value idx) {
     if (!IS_FIX(idx)) die("nth: índice deve ser inteiro");
     if (coll == NIL) return NIL;
@@ -262,6 +263,7 @@ Value cljn_nth(Value coll, Value idx) {
     if (r != MNODEKEY) { if (r == MNOTFOUND) die("nth: índice fora dos limites"); return r; }
     Value impl = cljn_lookup_method(CORE_NTH, cljn_type_key(coll));
     if (impl != NIL) return call_fn2(impl, coll, idx);
+    java_unsupported_check(coll, "nth");
     die("nth: receptor não indexado nem sequencial");
     return NIL;
 }
@@ -274,6 +276,7 @@ Value cljn_nth_or(Value coll, Value idx, Value nf) {
     if (r != MNODEKEY) return (r == MNOTFOUND) ? nf : r;
     Value impl = cljn_lookup_method(CORE_NTH_OR, cljn_type_key(coll));
     if (impl != NIL) return call_fn3(impl, coll, idx, nf);
+    java_unsupported_check(coll, "nth");
     die("nth: receptor não indexado nem sequencial");
     return nf;
 }

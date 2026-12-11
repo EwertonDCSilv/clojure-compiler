@@ -43,7 +43,7 @@ static struct {
     JNIEnv *env;
     jclass invoke, object, boolean, character, number, string;
     jclass long_class, integer, short_class, byte_class, double_class, float_class;
-    jmethodID construct, call, call_static, field, is_instance, print_form, take_ambiguity;
+    jmethodID construct, call, call_static, field, is_instance, print_form, take_ambiguity, class_name;
     jmethodID boolean_of, char_of, long_of, double_of;
     jmethodID boolean_value, char_value, long_value, double_value;
 } jb;
@@ -197,6 +197,7 @@ static int jb_define_invoke(void) {
     jb.is_instance = jb_invoke_method("isInstance", "(Ljava/lang/String;Ljava/lang/Object;)Z");
     jb.print_form = jb_invoke_method("printForm", "(Ljava/lang/Object;Z)Ljava/lang/String;");
     jb.take_ambiguity = jb_invoke_method("takeAmbiguity", "()[Ljava/lang/String;");
+    jb.class_name = jb_invoke_method("className", "(Ljava/lang/Object;)Ljava/lang/String;");
     return !(*e)->ExceptionCheck(e);
 }
 
@@ -578,6 +579,21 @@ static void jb_release(void *ref) {
     }
 }
 
+/* Append the result of the Invoke call just made, Java string `text`, to print
+ * buffer `sb`; `fallback` when that call threw or returned null. */
+static void jb_write_result(SB *sb, jobject text, const char *fallback) {
+    JNIEnv *e = jb.env;
+    if ((*e)->ExceptionCheck(e) || !text) {
+        (*e)->ExceptionClear(e);
+        sb_str(sb, fallback);
+        return;
+    }
+    size_t len;
+    char *bytes = jb_text((jstring)text, &len);
+    sb_write(sb, bytes, len);
+    free(bytes);
+}
+
 /* jvm_hooks.write: the `str` (toString) or `#object[...]` text of a handle into
  * print buffer `sb`. A throwing toString prints #object[?]. */
 static void jb_write(void *sb, void *ref, int mode) {
@@ -585,15 +601,17 @@ static void jb_write(void *sb, void *ref, int mode) {
     (*e)->PushLocalFrame(e, JB_LOCAL_FRAME);
     jboolean readably = (jboolean)(mode != PRINT_STR);
     jobject text = (*e)->CallStaticObjectMethod(e, jb.invoke, jb.print_form, (jobject)ref, readably);
-    if ((*e)->ExceptionCheck(e) || !text) {
-        (*e)->ExceptionClear(e);
-        sb_str((SB *)sb, "#object[?]");
-    } else {
-        size_t len;
-        char *bytes = jb_text((jstring)text, &len);
-        sb_write((SB *)sb, bytes, len);
-        free(bytes);
-    }
+    jb_write_result((SB *)sb, text, "#object[?]");
+    (*e)->PopLocalFrame(e, NULL);
+}
+
+/* jvm_hooks.class_name: the binary class name of a handle into print buffer
+ * `sb` (#602). */
+static void jb_class_name(void *sb, void *ref) {
+    JNIEnv *e = jb.env;
+    (*e)->PushLocalFrame(e, JB_LOCAL_FRAME);
+    jobject name = (*e)->CallStaticObjectMethod(e, jb.invoke, jb.class_name, (jobject)ref);
+    jb_write_result((SB *)sb, name, "?");
     (*e)->PopLocalFrame(e, NULL);
 }
 
@@ -602,4 +620,5 @@ __attribute__((constructor)) static void jb_install(void) {
     jvm_hooks.op = jb_op;
     jvm_hooks.release = jb_release;
     jvm_hooks.write = jb_write;
+    jvm_hooks.class_name = jb_class_name;
 }
