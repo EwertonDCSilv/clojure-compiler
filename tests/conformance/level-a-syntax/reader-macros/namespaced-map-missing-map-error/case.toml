@@ -1,0 +1,11 @@
+id = "a.reader_macros.namespaced_map_missing_map_error"
+level = "A"
+area = "syntax/reader-macros"
+status = "active"
+class = "spec"
+target = "build-error"
+oracle = "not-applicable"
+timeout_ms = 10000
+gc_stress = false
+reason = "A namespace not followed by { is E0040 over the literal, like Clojure 1.12.5 Namespaced map must specify a map."
+tracking = "specs/conformance/clojure-1.12.5-reader.toml"

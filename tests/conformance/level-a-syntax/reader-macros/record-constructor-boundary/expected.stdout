@@ -1,0 +1,5 @@
+(inc 1) sym true true
+nil [a b] 3 true
+6
+true true
+[7 9]

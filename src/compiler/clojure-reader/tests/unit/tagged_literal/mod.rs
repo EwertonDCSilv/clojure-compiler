@@ -50,9 +50,13 @@ fn trivia_between_dispatch_and_tag_is_allowed() {
 
 #[test]
 fn dotted_tag_is_a_record_constructor() {
-    for (source, end) in [("#my.Type [1]", 8), ("#x.Y{:a 1}", 4), ("#a/b.c 1", 6)] {
-        assert_eq!(first_error(source), ("E0035".into(), 0, end), "{source:?}");
-    }
+    let forms = read_all(0, "#my.Type [1] #x.Y{:a 1}").unwrap();
+    let printed: Vec<_> = forms.iter().map(|f| f.node.to_string()).collect();
+    assert_eq!(
+        printed,
+        ["(my/->Type (quote 1))", "(x/map->Y (quote {:a 1}))"]
+    );
+    assert_eq!(first_error("#a/b.c 1"), ("E0035".into(), 0, 6));
 }
 
 #[test]
@@ -70,13 +74,6 @@ fn non_symbol_tag_is_rejected_before_its_value() {
             ("E0014", 0, end),
             "{source:?}"
         );
-    }
-}
-
-#[test]
-fn namespaced_map_prefix_is_not_read_as_a_tag() {
-    for source in ["#:a{:b 1}", "#:", "#::{:b 1}"] {
-        assert_eq!(first_error(source), ("E0014".into(), 0, 2), "{source:?}");
     }
 }
 
@@ -101,6 +98,6 @@ fn value_errors_come_before_the_tag_error() {
 fn messages_name_the_tag_and_its_category() {
     let message = |source| read_all(0, source).unwrap_err().items.remove(0).message;
     assert!(message("#app/id 1").contains("`#app/id`"));
-    assert!(message("#my.Type [1]").contains("`#my.Type`"));
+    assert!(message("#my.Type 1").contains("`#my.Type`"));
     assert!(message("#1 2").contains("símbolo"));
 }

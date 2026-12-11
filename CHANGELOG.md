@@ -10,6 +10,13 @@ tags.
 
 ### Changed
 
+- Forms built by reader macros follow the new span contract in
+  `specs/READER_SPAN_SPEC.md`: a metadata map spans its descriptors without the
+  trivia before the target, the body of `#(...)` spans its parenthesized list without
+  `#`, and the head operator of a syntax-quote expansion and the `quote` around record
+  constructor arguments have empty spans at the start of their list. A unit test pins
+  the spans of every reader macro and checks that every level-A fixture keeps spans
+  inside the file and inside their parent forms (#85).
 - The HTTP benchmark round takes `CONNECTION_MODE=keep-alive|close` (#679). In
   `close` mode, wrk sends `Connection: close` on every request to both runtimes, so
   the per-request connection cycle stays measurable after ADR-0025. Each round
@@ -325,6 +332,17 @@ tags.
 
 ### Fixed
 
+- The runtime EDN reader behind `read-string` rejects an integer outside the fixnum
+  range as catchable `:invalid-input` instead of overflowing into a wrong value, and
+  no longer leaks a list buffer when a nested form fails. Comparing empty names no
+  longer passes NULL to `memcmp`, and the allocator no longer adds an offset to a
+  NULL slab pointer. The reader fuzzer found all four (#89).
+- `read-string` and `read` in compiled programs separate forms with the same
+  whitespace as the compiler reader (#75): the runtime EDN reader now decodes UTF-8
+  and accepts the Unicode separators of `Character.isWhitespace`, keeps NEL and the
+  non-breaking spaces inside tokens, and ends a `;` comment at a lone CR, so the same
+  text no longer reads differently at build time and at run time.
+  `c.clojure_core.read_string.unicode_trivia` is active and matches the JVM (#621).
 - `=`, `<`, `<=`, `>` and `>=` called directly with one argument, or with three or
   more, compile instead of failing with E0105. They call the comparison's variadic
   function, so each argument is evaluated once, left to right, and `(< x)` is `true`,
@@ -470,6 +488,40 @@ tags.
 
 ### Added
 
+- Reader fuzzing (#89): `make fuzz-reader` checks generated and mutated inputs for
+  panics, hangs, invalid spans and incremental-read mismatches, with reproducible
+  seeds and a versioned regression corpus, and `make fuzz-runtime-reader` runs
+  libFuzzer with ASan and UBSan on the runtime EDN reader. CI runs both with a fixed
+  budget.
+- `clojure_reader::FormReader` reads one top-level form at a time with `read_one`,
+  which returns `Ok(None)` at end of input, distinct from a `nil` form, keeps the
+  cursor right after the form it returned, and repeats its first error. `read_all`,
+  `read_all_with_context` and `read_source` now drive it, so incremental and whole
+  reads return the same forms, spans and errors (#92).
+- Record constructor literals `#pkg.Rec[...]` and `#pkg.Rec{...}` read as a call of the
+  record's `->Rec` or `map->Rec` factory, with the body quoted as data, instead of the
+  E0035 rejection; the namespace is the class package with `_` read as `-`. A body that
+  is neither a vector nor a map, or a map key that is not a keyword, is the new
+  diagnostic E0043, and a namespaced or package-less class stays E0035.
+  `a.reader_macros.record_constructor_{normal,boundary}` match the JVM, and the
+  constructor, key and arity error cases are active (#23).
+- Reader conditionals `#?(...)` and `#?@(...)`: the native features are `:cljn` and
+  `:clj`, plus `:default`, and the first matching branch in source order is
+  selected; a conditional that selects nothing reads as nothing, and `#?@` splices
+  a list or vector into the enclosing collection. Unselected branches are read
+  under suppression, so `.cljc` code with `#js` or other unknown tags reads.
+  Malformed conditionals are the new diagnostic E0041 and invalid splicing E0042,
+  replacing E0013. The JVM oracle reads with `{:read-cond :allow :features #{:cljn}}`
+  (#12).
+- Namespaced map literals: `#:ns{...}`, `#::{...}` in the current namespace and
+  `#::alias{...}` through a static alias qualify simple keyword and symbol keys,
+  strip `_/`, and keep other keys, values and nested maps, as Clojure 1.12.5 does.
+  A missing or non-simple namespace is the new diagnostic E0039 and a namespace
+  without a following `{` is E0040 (#20).
+- Array class symbols (`String/1`, `java.lang.String/1`, `long/2`, `a/b/1`) have
+  active conformance cases equal to Clojure 1.12.5, including metadata tags, map
+  keys and parameter hints, and `String/0` is E0036 like the JVM's invalid token
+  (#81).
 - The native HTTP listener can bind an address other than 127.0.0.1:
   `(http-server-open port host)` takes an IPv4 literal, and
   `cljn.pedestal.service/start!` reads `:host` (an IPv4 literal or `localhost`), so

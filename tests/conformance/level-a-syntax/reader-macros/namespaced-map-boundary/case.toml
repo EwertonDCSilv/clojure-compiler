@@ -1,11 +1,11 @@
 id = "a.reader_macros.namespaced_map_boundary"
 level = "A"
 area = "syntax/reader-macros"
-status = "pending"
-class = "unsupported"
+status = "active"
+class = "spec"
 target = "reader"
-oracle = "not-applicable"
+oracle = "equal"
 timeout_ms = 10000
 gc_stress = false
-reason = "Pending: reader support for capability reader-macro.namespaced-map (boundary scenario) is not yet implemented; fixture provides executable traceability."
+reason = "#::{...} uses the current namespace; whitespace and commas may precede the map; empty, nested and metadata-carrying forms match Clojure 1.12.5."
 tracking = "specs/conformance/clojure-1.12.5-reader.toml"

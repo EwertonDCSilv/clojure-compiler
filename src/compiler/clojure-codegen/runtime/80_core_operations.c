@@ -170,7 +170,8 @@ int cljn_equal_raw(Value a, Value b) {
     if (ta == T_KW || tb == T_KW) return 0;
     if ((ta == T_STR && tb == T_STR) || (ta == T_SYM && tb == T_SYM)) {
         Str *x = (Str *)a, *y = (Str *)b;
-        return ta == tb && x->len == y->len && memcmp(x->data, y->data, x->len) == 0;
+        /* An empty name may have NULL data, which memcmp must never receive. */
+        return ta == tb && x->len == y->len && (x->len == 0 || memcmp(x->data, y->data, x->len) == 0);
     }
     /* Floats compare by value; fixnum vs float is unequal, matching Clojure =. */
     if (ta == T_FLOAT && tb == T_FLOAT) return ((Float *)a)->d == ((Float *)b)->d;

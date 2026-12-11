@@ -71,3 +71,9 @@ jobs:
         run: cargo test --release -p clojure-native-cli --test e2e http_server_subprocess_start_serve_stop_cycles
       - name: HTTP request parser fuzz smoke
         run: make fuzz-http FUZZ_SECONDS=60
+      - name: Reader fuzz smoke (300000 cases, seed from the run number)
+        timeout-minutes: 10
+        run: make fuzz-reader FUZZ_ITERATIONS=300000 FUZZ_SEED=${{ github.run_number }}
+      - name: Runtime EDN reader fuzz smoke
+        timeout-minutes: 5
+        run: make fuzz-runtime-reader FUZZ_SECONDS=60

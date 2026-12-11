@@ -1423,6 +1423,83 @@ static int test_special_doubles_print_like_the_jvm(void) {
     return 0;
 }
 
+/* The runtime EDN reader shares the compiler reader's trivia domain (#621). */
+static int test_reader_separators_decode_utf8(void) {
+    RS ascii = { " ,\v\x1f", 4, 0 };
+    CHECK(rs_separator_len(&ascii) == 1);
+    ascii.pos = 1;
+    CHECK(rs_separator_len(&ascii) == 1);
+    ascii.pos = 3;
+    CHECK(rs_separator_len(&ascii) == 1);
+
+    RS two = { "\xc2\x85\xc2\xa0", 4, 0 }; /* NEL, NBSP */
+    CHECK(rs_separator_len(&two) == 0);
+    two.pos = 2;
+    CHECK(rs_separator_len(&two) == 0);
+
+    RS three = { "\xe3\x80\x80\xe2\x80\x87\xe1\x9a\x80", 9, 0 }; /* U+3000, U+2007, U+1680 */
+    CHECK(rs_separator_len(&three) == 3);
+    three.pos = 3;
+    CHECK(rs_separator_len(&three) == 0);
+    three.pos = 6;
+    CHECK(rs_separator_len(&three) == 3);
+
+    RS truncated = { "\xe3\x80", 2, 0 };
+    CHECK(rs_separator_len(&truncated) == 0);
+    CHECK(rs_char_len(&truncated) == 1);
+
+    RS comment = { ";c\r\xe2\x80\xa8:k", 8, 0 }; /* CR ends the comment; U+2028 separates */
+    rs_ws(&comment);
+    CHECK(comment.pos == 6);
+    CHECK(rs_at_delim(&comment) == 0);
+    rs_skip_token(&comment);
+    CHECK(comment.pos == 8);
+    CHECK(rs_at_delim(&comment) == 1);
+    return 0;
+}
+
+/* Reads `text` with the runtime EDN reader under a test handler; returns the
+ * thrown value, or NIL with the form in `*form` when the read succeeded. */
+static Value read_string_error(const char *text, Value *form) {
+    Handler h;
+    h.prev = handler_top;
+    h.saved_sp = gc_sp;
+    h.saved_gc_disabled = gc_disabled;
+    if (setjmp(h.env) != 0) {
+        try_restore(&h);
+        return exception_value;
+    }
+    handler_top = &h;
+    *form = cljn_read_string(cljn_str_from(text, (long)strlen(text)));
+    handler_top = h.prev;
+    return NIL;
+}
+
+/* #89: integers outside the fixnum range are catchable invalid input, never a
+ * wrapped value; the fixnum limits themselves still read exactly. */
+static int test_reader_integer_range_is_checked(void) {
+    Value form = NIL;
+    int disabled = gc_disabled;
+    CHECK(read_string_error("4611686018427387903", &form) == NIL);
+    CHECK(form == MK_FIX(FIXNUM_MAX));
+    CHECK(read_string_error("-4611686018427387904", &form) == NIL);
+    CHECK(form == MK_FIX(FIXNUM_MIN));
+    CHECK(read_string_error("4611686018427387904", &form) != NIL);
+    CHECK(read_string_error("-4611686018427387905", &form) != NIL);
+    CHECK(read_string_error("[1 22222222222222222222222]", &form) != NIL);
+    CHECK(gc_disabled == disabled);
+    return 0;
+}
+
+/* #89: an empty keyword or string compares without passing NULL to memcmp. */
+static int test_empty_names_compare_equal(void) {
+    Value form = NIL;
+    CHECK(read_string_error("[: :]", &form) == NIL);
+    CHECK(cljn_equal_raw(cljn_nth(form, MK_FIX(0)), cljn_nth(form, MK_FIX(1))));
+    CHECK(cljn_equal_raw(cljn_str_from("", 0), cljn_str_from("", 0)));
+    return 0;
+}
+
 int main(void) {
     CHECK(test_tagged_values_and_truthiness() == 0);
     CHECK(test_shadow_stack_frames() == 0);
@@ -1469,6 +1546,9 @@ int main(void) {
     CHECK(test_persistent_queue_conj_and_seq() == 0);
     CHECK(test_var_prints_its_qualified_name() == 0);
     CHECK(test_special_doubles_print_like_the_jvm() == 0);
+    CHECK(test_reader_separators_decode_utf8() == 0);
+    CHECK(test_reader_integer_range_is_checked() == 0);
+    CHECK(test_empty_names_compare_equal() == 0);
     puts("runtime C unit tests: ok");
     return 0;
 }

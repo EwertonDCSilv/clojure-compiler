@@ -48,6 +48,30 @@ Property testing, fuzzing, Miri, sanitizers e uma matriz multiplataforma mais am
 continuam recomendados para as fases que introduzirem novas superfícies de `unsafe`,
 concorrência e FFI.
 
+### Reader fuzzing (#89)
+
+The reader has two fuzzers with reproducible seeds:
+
+- `make fuzz-reader` runs `src/compiler/clojure-reader/tests/fuzz.rs`. Half of the
+  cases come from a grammar generator (tokens, Unicode trivia, escapes, reader macros
+  and collections nested up to 24 levels); the other half mutate a level-A
+  conformance input at character boundaries. Every input must be read without a
+  panic, within 5 seconds, with every form and diagnostic span inside the input, on
+  character boundaries and inside its parent, and with the same result through
+  `FormReader` as through `read_all`. A failure prints the case seed, which
+  reproduces it with `FUZZ_SEED=<seed> FUZZ_ITERATIONS=1`. Ordinary `cargo test`
+  runs 2000 cases from a fixed seed. The versioned regression corpus in
+  `tests/fuzz-corpus/` replays on every test run; add each input the fuzzer finds
+  there. Nesting depth beyond the generator's bound is the resource limit of #93.
+- `make fuzz-runtime-reader` runs libFuzzer with ASan and UBSan on the runtime EDN
+  reader behind `read-string`, with arbitrary bytes, including invalid UTF-8. The
+  Rust reader takes `&str`, so invalid UTF-8 is rejected earlier, where the CLI
+  loads source files. LeakSanitizer is off by default (`FUZZ_DETECT_LEAKS=1`
+  enables it), as in the HTTP parser harness.
+
+CI runs 300000 Rust cases, seeded by the workflow run number, and 60 seconds of
+libFuzzer in the sanitizer job.
+
 O runtime C possui harnesses próprios em `src/compiler/clojure-codegen/tests/c/`. O harness
 unitário inclui `runtime.c` na mesma unidade de tradução para observar invariantes
 internos sem ampliar a ABI de produção. O harness de integração é compilado e linkado
