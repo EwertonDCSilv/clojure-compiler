@@ -336,7 +336,8 @@ int cljn_truthy(Value v) { return (v != NIL && v != FALSEV) ? 1 : 0; }
 Value cljn_not(Value v) { return b2v(!cljn_truthy(v)); }
 /* Return tagged boolean indicating exact NIL identity. */
 Value cljn_nilp(Value v) { return b2v(v == NIL); }
-/* Return tagged emptiness for supported collections; unsupported values are false. */
+/* Return tagged emptiness for supported collections; unsupported values are false.
+ * A Java handle asks the object (#600). */
 Value cljn_emptyp(Value v) {
     if (v == EMPTY || v == NIL) return TRUEV;
     if (host_queue_p(v)) {
@@ -352,6 +353,7 @@ Value cljn_emptyp(Value v) {
         case T_SMAP: case T_SSET: return b2v(((Sorted *)v)->count == 0);
         case T_RECORD: return b2v(FIX(cljn_count(v)) == 0);
         case T_BYTES: return b2v(((Bytes *)v)->len == 0);
+        case T_JAVA: return java_collection(JAVA_EMPTY, v, NIL, NIL);
     }
     return FALSEV;
 }
@@ -496,7 +498,7 @@ Value cljn_count(Value v) {
         case T_TVEC: return MK_FIX(((PVec *)v)->count);
         case T_TBOX: return cljn_count(((TBox *)v)->inner);
         case T_RECORD: return MK_FIX(((Map *)((Record *)v)->map)->n);
-        case T_JAVA: java_unsupported_check(v, "count"); break;
+        case T_JAVA: return java_collection(JAVA_COUNT, v, NIL, NIL);
     }
     long n = 0;
     while (v != EMPTY && v != NIL && obj_type(v) == T_CONS) { n++; v = ((Cons *)v)->tail; }

@@ -379,3 +379,58 @@ fn unsupported_handle_operations_are_catchable() {
         );
     }
 }
+
+/// `count`, `get`, `nth`, `contains?` and `empty?` on Java collections (#600)
+/// delegate to `size`, `get`, `containsKey`/`contains` and `isEmpty`, with
+/// Clojure's `RT` rules: `get` on a `List` is nil, `nth` needs a `RandomAccess`
+/// list or an array. Its first five lines are the JVM's; a handle without the
+/// interface is `:jvm-unsupported-operation` (#602), where the JVM throws an
+/// exception without `ex-data`.
+const COLLECTIONS: &str = r#"(ns app.collections
+  (:import (java.math BigInteger) (java.util ArrayList HashMap HashSet LinkedList)))
+
+(defn failure [f]
+  (try (f) :no-error
+       (catch Exception e (let [d (ex-data e)] [(:kind d) (:op d) (:class d)]))))
+
+(let [l (doto (ArrayList.) (.add "a") (.add "b"))
+      m (doto (HashMap.) (.put "k" 1) (.put "n" nil))
+      s (doto (HashSet.) (.add "x"))
+      bytes (.toByteArray (BigInteger/valueOf 258))
+      e (ArrayList.)]
+  (println (count l) (count m) (count s) (count bytes) (count e))
+  (println (get m "k") (get m "n" :nf) (get m "z") (get m "z" :nf) (get l 0) (get l 0 :nf))
+  (println (nth l 1) (nth l 5 :nf) (nth bytes 0) (nth bytes 1))
+  (println (contains? m "k") (contains? m "z") (contains? s "x") (contains? s "y")
+           (contains? bytes 1) (contains? bytes 2))
+  (println (empty? e) (empty? l) (empty? m) (empty? (HashMap.)))
+  (doseq [f [#(count BigInteger/ONE) #(nth (LinkedList.) 0) #(contains? l 0)
+             #(empty? BigInteger/TEN)]]
+    (println (failure f))))
+"#;
+
+/// The native output of [`COLLECTIONS`].
+const COLLECTIONS_EXPECTED: &str = "2 2 1 2 0\n1 nil nil :nf nil :nf\nb :nf 1 2\n\
+true false true false true false\ntrue false false true\n\
+[:jvm-unsupported-operation count java.math.BigInteger]\n\
+[:jvm-unsupported-operation nth java.util.LinkedList]\n\
+[:jvm-unsupported-operation contains? java.util.ArrayList]\n\
+[:jvm-unsupported-operation empty? java.math.BigInteger]\n";
+
+#[test]
+#[ignore = "needs a JDK (javac and libjvm); run with make test-jvm-bridge"]
+fn core_collection_functions_reach_java_collections() {
+    let dir = scratch("collections");
+    stdout(&build(&dir, COLLECTIONS, &["--jvm-interop"]));
+    for stress in ["0", "1"] {
+        let run = Command::new(dir.join("app"))
+            .env("CLJN_GC_STRESS", stress)
+            .output()
+            .unwrap();
+        assert_eq!(
+            stdout(&run),
+            COLLECTIONS_EXPECTED,
+            "CLJN_GC_STRESS={stress}"
+        );
+    }
+}

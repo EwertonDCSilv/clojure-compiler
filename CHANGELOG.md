@@ -57,6 +57,12 @@ tags.
   `:jvm-unsupported-operation`, with `:op` and the handle's `:class`, so `catch`,
   `finally` and `with-open` run. `close`, and so `with-open`, now call `.close` on
   a Java handle, which they used to skip (#602).
+- With `--jvm-interop`, `count`, `get`, `nth`, `contains?` and `empty?` on Java
+  collections, maps and arrays ask the object, as Clojure's `RT` does, instead of
+  returning 0, nil or false: `(count array-list)` is its size and `(get hash-map
+  "k")` its value. `get` reads a `Map` (on a `List` it is nil, as on the JVM), `nth`
+  a `RandomAccess` list or an array, `contains?` a `Map` or a `Set`. A handle
+  without the interface throws `:jvm-unsupported-operation` (#600).
 
 ## [0.0.4] - 2026-12-11
 

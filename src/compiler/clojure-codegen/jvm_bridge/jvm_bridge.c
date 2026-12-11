@@ -44,6 +44,8 @@ static struct {
     jclass invoke, object, boolean, character, number, string;
     jclass long_class, integer, short_class, byte_class, double_class, float_class;
     jmethodID construct, call, call_static, field, is_instance, print_form, take_ambiguity, class_name;
+    jmethodID collection;
+    jobject unsupported, missing; /* Invoke.UNSUPPORTED and Invoke.MISSING */
     jmethodID boolean_of, char_of, long_of, double_of;
     jmethodID boolean_value, char_value, long_value, double_value;
 } jb;
@@ -173,6 +175,14 @@ static jmethodID jb_invoke_method(const char *name, const char *sig) {
     return (*jb.env)->GetStaticMethodID(jb.env, jb.invoke, name, sig);
 }
 
+/* A global reference to the static Object field `name` of Invoke, or NULL
+ * with a pending exception. */
+static jobject jb_invoke_constant(const char *name) {
+    JNIEnv *e = jb.env;
+    jfieldID f = (*e)->GetStaticFieldID(e, jb.invoke, name, "Ljava/lang/Object;");
+    return f ? (*e)->NewGlobalRef(e, (*e)->GetStaticObjectField(e, jb.invoke, f)) : NULL;
+}
+
 /* Define cljn.bridge.Invoke in the system class loader and cache its methods;
  * false on a pending exception. */
 static int jb_define_invoke(void) {
@@ -198,6 +208,10 @@ static int jb_define_invoke(void) {
     jb.print_form = jb_invoke_method("printForm", "(Ljava/lang/Object;Z)Ljava/lang/String;");
     jb.take_ambiguity = jb_invoke_method("takeAmbiguity", "()[Ljava/lang/String;");
     jb.class_name = jb_invoke_method("className", "(Ljava/lang/Object;)Ljava/lang/String;");
+    jb.collection = jb_invoke_method("collection",
+                                     "(ILjava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;");
+    jb.unsupported = jb_invoke_constant("UNSUPPORTED");
+    jb.missing = jb.unsupported ? jb_invoke_constant("MISSING") : NULL;
     return !(*e)->ExceptionCheck(e);
 }
 
@@ -572,6 +586,36 @@ static Value jb_op(Value opcode, Value subject, Value payload) {
     return out;
 }
 
+/*
+ * jvm_hooks.collection: `count`, `get`, `nth`, `contains?` or `empty?` (`op`,
+ * the JAVA_* operations of 00_types.c) of the object `ref`, through
+ * Invoke.collection (#600). Returns `not_found` for an absent key or index
+ * and MNODEKEY when the object has no matching interface. A `key` without a
+ * Java counterpart is :jvm-unsupported-value; a Java throwable is rethrown as
+ * its handle. GC: the caller roots `key` and `not_found`; allocates only the
+ * converted result.
+ */
+static Value jb_collection(int op, void *ref, Value key, Value not_found) {
+    JNIEnv *e = jb.env;
+    (*e)->PushLocalFrame(e, JB_LOCAL_FRAME);
+    JbBad bad = {0, 0, NULL};
+    jobject k = jb_to_java(key, &bad, 0);
+    if (bad.found) {
+        (*e)->ExceptionClear(e);
+        (*e)->PopLocalFrame(e, NULL);
+        jb_throw_unsupported(&bad);
+    }
+    jobject r = (*e)->CallStaticObjectMethod(e, jb.invoke, jb.collection, (jint)op, (jobject)ref, k);
+    if ((*e)->ExceptionCheck(e)) {
+        jb_rethrow_pending();
+    }
+    Value out = (*e)->IsSameObject(e, r, jb.unsupported) ? MNODEKEY
+              : (*e)->IsSameObject(e, r, jb.missing)     ? not_found
+                                                          : jb_to_native(r);
+    (*e)->PopLocalFrame(e, NULL);
+    return out;
+}
+
 /* jvm_hooks.release: drop the global reference of a swept handle. */
 static void jb_release(void *ref) {
     if (jb.env) {
@@ -621,4 +665,5 @@ __attribute__((constructor)) static void jb_install(void) {
     jvm_hooks.release = jb_release;
     jvm_hooks.write = jb_write;
     jvm_hooks.class_name = jb_class_name;
+    jvm_hooks.collection = jb_collection;
 }

@@ -209,6 +209,29 @@ static Value host_queue_conj(Value q, Value x) {
 enum { JVM_OP_CALL = 1, JVM_OP_HANDLE_P = 5, JVM_OP_HANDLE_INSTANCE_P = 6 };
 
 /*
+ * Core collection operation `op` (JAVA_COUNT … JAVA_EMPTY) on Java handle
+ * `coll` (#600): `count`, `get`, `nth`, `contains?` or `empty?` by the rules
+ * of clojure.lang.RT, through the bridge. Returns `not_found` for an absent key
+ * or index; throws :jvm-unsupported-operation when `coll` has no matching
+ * interface (#602).
+ *
+ * GC: `coll`, `key` and `not_found` stay rooted across the bridge call, which
+ * allocates the converted result. Requires the bridge hooks, as every handle.
+ */
+static Value java_collection(int op, Value coll, Value key, Value not_found) {
+    static const char *const names[] = {"count", "get", "nth", "contains?", "empty?"};
+    cljn_gc_push(coll);
+    cljn_gc_push(key);
+    cljn_gc_push(not_found);
+    Value r = jvm_hooks.collection(op, ((JavaHandle *)coll)->ref, key, not_found);
+    cljn_gc_popn(3);
+    if (r == MNODEKEY) {
+        java_unsupported_check(coll, names[op]);
+    }
+    return r;
+}
+
+/*
  * `(.close handle)` for `close` and `with-open` on a Java handle (#602); nil.
  * A Java exception from close propagates as a Java handle, as on the JVM.
  *

@@ -1606,9 +1606,62 @@ static int test_java_handle_failures_are_catchable(void) {
     return 0;
 }
 
+/* Fake jvm_hooks.collection for #600: count is 7, get misses, `contains?` is
+ * unsupported. */
+static Value fake_java_collection(int op, void *ref, Value key, Value not_found) {
+    (void)ref;
+    (void)key;
+    if (op == JAVA_COUNT) return MK_FIX(7);
+    return op == JAVA_GET ? not_found : MNODEKEY;
+}
+
+/* Run `(contains? v 1)` under a test handler; returns the thrown value. */
+static Value java_contains_error(Value v) {
+    Handler h;
+    h.prev = handler_top;
+    h.saved_sp = gc_sp;
+    h.saved_gc_disabled = gc_disabled;
+    if (setjmp(h.env) != 0) {
+        try_restore(&h);
+        return exception_value;
+    }
+    handler_top = &h;
+    (void)cljn_contains(v, MK_FIX(1));
+    handler_top = h.prev;
+    return NIL;
+}
+
+/* #600: count, get and contains? reach the bridge only for a Java handle, the
+ * not-found value comes back unchanged, and an unsupported interface throws. */
+static int test_java_collections_delegate_to_the_bridge(void) {
+    JvmBridgeHooks saved = jvm_hooks;
+    jvm_hooks.class_name = fake_java_class_name;
+    jvm_hooks.collection = fake_java_collection;
+    Value base = cljn_gc_enter(2);
+    JavaHandle *handle = (JavaHandle *)obj_alloc(sizeof(JavaHandle), T_JAVA);
+    handle->ref = NULL;
+    cljn_gc_set(base, (Value)handle);
+    Value h = (Value)handle;
+    CHECK(cljn_count(h) == MK_FIX(7));
+    CHECK(cljn_get(h, MK_FIX(1)) == NIL);
+    CHECK(cljn_get_or(h, MK_FIX(1), MK_FIX(9)) == MK_FIX(9));
+    CHECK(cljn_get_or(cljn_vec_empty(), MK_FIX(1), MK_FIX(9)) == MK_FIX(9));
+    CHECK(cljn_contains(MK_FIX(1), MK_FIX(1)) == FALSEV);
+    Value error = java_contains_error(h);
+    cljn_gc_set(base + 1, error);
+    gc_disabled++;
+    CHECK(map_text_is(error, "op", "contains?"));
+    gc_disabled--;
+    jvm_hooks = saved;
+    cljn_gc_leave(base);
+    cljn_gc_force();
+    return 0;
+}
+
 int main(void) {
     CHECK(test_tagged_values_and_truthiness() == 0);
     CHECK(test_java_handle_failures_are_catchable() == 0);
+    CHECK(test_java_collections_delegate_to_the_bridge() == 0);
     CHECK(test_shadow_stack_frames() == 0);
     CHECK(test_allocator_reuses_swept_small_objects() == 0);
     CHECK(test_string_buffer_appends_blocks() == 0);
