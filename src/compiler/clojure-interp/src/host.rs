@@ -18,6 +18,7 @@ use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, SForm};
 use clojure_value::{NativeFn, Value};
 
+/// Defines the native `name` in `it`.
 fn install(
     it: &mut Interp,
     name: &'static str,
@@ -26,6 +27,7 @@ fn install(
     it.define(name, Value::Native(NativeFn::new(name, f)));
 }
 
+/// The single argument of `name`, or an arity error.
 fn one<'a>(name: &str, args: &'a [Value]) -> Result<&'a Value, String> {
     match args {
         [value] => Ok(value),

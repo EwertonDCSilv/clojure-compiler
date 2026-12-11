@@ -1,13 +1,15 @@
-;; core.clj — parte de clojure.core escrita no próprio dialeto (bootstrap).
-;; Ver specs/STANDARD_LIBRARY_SCOPE.md (categoria C) e ADR-0005.
-;; Estas definições usam apenas primitivas em Rust + formas especiais.
-;; Versões eager/recursivas (lazy-seq é [FUTURO], Fase 6+).
+;; core.clj: the part of the bootstrap clojure.core written in the interpreted
+;; dialect. See specs/STANDARD_LIBRARY_SCOPE.md (category C) and ADR-0005.
+;; The definitions use only Rust primitives and special forms. They are eager
+;; and recursive; lazy sequences are planned (phase 6+).
 
 (ns clojure.core)
 
-(defn identity [x] x)
+(defn identity "Returns its argument." [x] x)
 
 (defn reduce
+  "Eager left fold. Without `acc`, an empty `coll` returns `(f)` and the first
+  item seeds the fold. There is no `reduced` short-circuit."
   ([f coll]
    (if (empty? coll)
      (f)
@@ -17,67 +19,103 @@
      acc
      (recur f (f acc (first coll)) (rest coll)))))
 
-(defn reverse [coll]
+(defn reverse
+  "The items of `coll` in reverse order, as a list."
+  [coll]
   (reduce (fn [acc x] (cons x acc)) (list) coll))
 
-(defn map [f coll]
+(defn map
+  "Eager, recursive single-collection map returning a list. Not lazy: the
+  stack depth grows with the input."
+  [f coll]
   (if (empty? coll)
     (list)
     (cons (f (first coll)) (map f (rest coll)))))
 
-(defn mapv [f coll]
+(defn mapv
+  "Eager single-collection map returning a vector."
+  [f coll]
   (reduce (fn [acc x] (conj acc (f x))) [] coll))
 
-(defn filter [pred coll]
+(defn filter
+  "Eager, recursive filter: a list of the items for which `pred` is truthy."
+  [pred coll]
   (cond
     (empty? coll) (list)
     (pred (first coll)) (cons (first coll) (filter pred (rest coll)))
     :else (filter pred (rest coll))))
 
-(defn remove [pred coll]
+(defn remove
+  "The items for which `pred` is falsey, as a list."
+  [pred coll]
   (filter (fn [x] (not (pred x))) coll))
 
-(defn take [n coll]
+(defn take
+  "A list of the first `n` items, or fewer when `coll` is shorter."
+  [n coll]
   (if (if (empty? coll) true (<= n 0))
     (list)
     (cons (first coll) (take (- n 1) (rest coll)))))
 
-(defn drop [n coll]
+(defn drop
+  "`coll` without its first `n` items."
+  [n coll]
   (if (if (empty? coll) true (<= n 0))
     coll
     (recur (- n 1) (rest coll))))
 
-(defn nth-count [coll]
+(defn nth-count
+  "The number of items, counted by a fold. Bootstrap helper, not in
+  clojure.core."
+  [coll]
   (reduce (fn [acc _] (+ acc 1)) 0 coll))
 
-(defn last [coll]
+(defn last
+  "The last item, or nil for an empty `coll`. Linear."
+  [coll]
   (if (empty? (rest coll))
     (first coll)
     (recur (rest coll))))
 
-(defn second [coll] (first (rest coll)))
+(defn second "The second item, or nil." [coll] (first (rest coll)))
 
-(defn every? [pred coll]
+(defn every?
+  "Whether `pred` is truthy for every item; true for an empty `coll`."
+  [pred coll]
   (cond
     (empty? coll) true
     (pred (first coll)) (recur pred (rest coll))
     :else false))
 
-(defn some [pred coll]
+(defn some
+  "The first item for which `pred` is truthy, or nil. Unlike clojure.core/some,
+  it returns the item, not the value of `pred`."
+  [pred coll]
   (cond
     (empty? coll) nil
     (pred (first coll)) (first coll)
     :else (recur pred (rest coll))))
 
-(defn constantly [x] (fn [& _] x))
+(defn constantly "A function of any arguments that returns `x`." [x] (fn [& _] x))
 
-(defn inc-by [n] (fn [x] (+ x n)))
+(defn inc-by
+  "A function adding `n` to its argument. Bootstrap helper."
+  [n]
+  (fn [x] (+ x n)))
 
-(defn sum [coll] (reduce + 0 coll))
+(defn sum "The sum of the items. Bootstrap helper." [coll] (reduce + 0 coll))
 
-(defn max-of [coll] (reduce max coll))
+(defn max-of
+  "The largest item; fails on an empty `coll`. Bootstrap helper."
+  [coll]
+  (reduce max coll))
 
-(defn min-of [coll] (reduce min coll))
+(defn min-of
+  "The smallest item; fails on an empty `coll`. Bootstrap helper."
+  [coll]
+  (reduce min coll))
 
-(defn count-if [pred coll]
+(defn count-if
+  "The number of items for which `pred` is truthy. Bootstrap helper."
+  [pred coll]
   (reduce (fn [acc x] (if (pred x) (+ acc 1) acc)) 0 coll))

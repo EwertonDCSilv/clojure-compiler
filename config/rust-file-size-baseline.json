@@ -23,9 +23,9 @@
       "reason": "D1 (ADR-0018): gc_sp Variable cache + flush_sp/sync_sp helpers added to FnGen; ensure_sp_var forced at entry-block dominance to fix a stale-gc_sp GC_STRESS regression; extraction to gc_sp module planned (#114). +149 lines are doc comments only (#711), no code growth"
     },
     "src/compiler/clojure-interp/src/lib.rs": {
-      "lines": 890,
+      "lines": 919,
       "owner": "#165",
-      "reason": "external unit-test module declaration pending interpreter extraction"
+      "reason": "external unit-test module declaration pending interpreter extraction. +29 lines are doc comments only (#713), no code growth"
     },
     "src/compiler/clojure-native-cli/tests/e2e.rs": {
       "lines": 1986,

@@ -10,6 +10,12 @@ tags.
 
 ### Changed
 
+- Every item in `clojure-interp` and `clojure-value` now has API documentation
+  (#713): the evaluator's special forms, invocation and bootstrap macros, the
+  destructuring helpers, the build-time regex parser and matcher, the primitives
+  and the `clojure.string` natives. The bootstrap `core.clj` functions gain
+  docstrings that state their eager, non-JVM behavior (for example, `some`
+  returns the item rather than the predicate's value). Behavior is unchanged.
 - Every C runtime item now has a contract comment (#712): value-encoding macros,
   object layouts, the allocator and collector phases, vector and HAMT trie helpers,
   the red-black tree, the runtime reader, writers, the printer, HTTP connection
