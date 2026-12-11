@@ -199,6 +199,8 @@ pub(crate) struct Runtime {
     pub(crate) real_path: FuncId,  // (path)->string
     pub(crate) process_cwd: FuncId, // ()->string
     pub(crate) process_environment: FuncId, // ()->map
+    pub(crate) process_stop_handler: FuncId, // ()->nil
+    pub(crate) process_stop_requested: FuncId, // ()->bool
     pub(crate) slurp_bytes: FuncId, // (path)->bytes
     pub(crate) spit_bytes: FuncId, // (path,bytes)->nil
     pub(crate) read_string: FuncId, // (string) -> parsed EDN value
@@ -268,6 +270,11 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         let mut s = m.make_signature();
         s.params.push(AbiParam::new(ptr));
         s.params.push(AbiParam::new(types::I64));
+        s.returns.push(AbiParam::new(types::I64));
+        m.declare_function(name, Linkage::Import, &s).unwrap()
+    };
+    let nullary = |m: &mut ObjectModule, name: &str| {
+        let mut s = m.make_signature();
         s.returns.push(AbiParam::new(types::I64));
         m.declare_function(name, Linkage::Import, &s).unwrap()
     };
@@ -544,18 +551,10 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         path_absolute: una(m, "cljn_path_absolute"),
         path_normalize: una(m, "cljn_path_normalize"),
         real_path: una(m, "cljn_real_path"),
-        process_cwd: {
-            let mut s = m.make_signature();
-            s.returns.push(AbiParam::new(types::I64));
-            m.declare_function("cljn_process_cwd", Linkage::Import, &s)
-                .unwrap()
-        },
-        process_environment: {
-            let mut s = m.make_signature();
-            s.returns.push(AbiParam::new(types::I64));
-            m.declare_function("cljn_process_environment", Linkage::Import, &s)
-                .unwrap()
-        },
+        process_cwd: nullary(m, "cljn_process_cwd"),
+        process_environment: nullary(m, "cljn_process_environment"),
+        process_stop_handler: nullary(m, "cljn_process_stop_handler"),
+        process_stop_requested: nullary(m, "cljn_process_stop_requested"),
         slurp_bytes: una(m, "cljn_slurp_bytes"),
         spit_bytes: bin(m, "cljn_spit_bytes"),
         read_string: una(m, "cljn_read_string"),

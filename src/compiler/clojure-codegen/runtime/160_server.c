@@ -13,8 +13,11 @@
  * GC: the handle is a leaf whose sweep closes leaked descriptors; explicit close
  * is idempotent. Read/accept use timeouts so a stuck peer cannot hang the loop.
  *
- * Planned (ADR-0013): self-pipe SIGINT/SIGTERM wakeup, keep-alive, statistics,
- * multi-request lifecycle, and the 1000-cycle subprocess leak gate.
+ * SIGINT/SIGTERM become a stop request through a self-pipe once the server opens,
+ * or once a program without a server calls process-stop-handler! (#647).
+ *
+ * Planned (ADR-0013): keep-alive, statistics, multi-request lifecycle, and the
+ * 1000-cycle subprocess leak gate.
  */
 #include <sys/socket.h>
 #include <netinet/in.h>
@@ -30,9 +33,11 @@
 /* Self-pipe stop signalling (ADR-0013 §6). The handler only sets a flag and writes
  * one byte to the pipe; it does not allocate, touch the GC, or call Clojure. A full
  * pipe cannot lose the request because the atomic flag stays set. Single server per
- * process (P1), so process-global state is sufficient. */
+ * process (P1), so process-global state is sufficient; the flag is also the
+ * process-wide stop request (#647). */
 static volatile sig_atomic_t g_http_stop = 0;
 static int g_http_stop_pipe[2] = {-1, -1};
+static int g_http_signals_installed = 0;
 static void http_stop_handler(int sig) {
     (void)sig;
     g_http_stop = 1;
@@ -42,14 +47,36 @@ static void http_stop_handler(int sig) {
         (void)r;
     }
 }
+/* Install the stop handler once. Without a pipe (descriptor exhaustion) the
+ * signals still set the flag; only the wakeup of a blocked accept is lost, and
+ * poll then returns on EINTR. */
 static void http_install_signals(void) {
-    if (g_http_stop_pipe[0] >= 0) return; /* once */
-    if (pipe(g_http_stop_pipe) != 0) return;
-    fcntl(g_http_stop_pipe[0], F_SETFL, O_NONBLOCK);
-    fcntl(g_http_stop_pipe[1], F_SETFL, O_NONBLOCK);
+    if (g_http_signals_installed) return;
+    g_http_signals_installed = 1;
+    if (pipe(g_http_stop_pipe) == 0) {
+        fcntl(g_http_stop_pipe[0], F_SETFL, O_NONBLOCK);
+        fcntl(g_http_stop_pipe[1], F_SETFL, O_NONBLOCK);
+    }
     /* ISO C signal(); the handler only flips an atomic flag and writes one byte. */
     signal(SIGINT, http_stop_handler);
     signal(SIGTERM, http_stop_handler);
+}
+
+/* (process-stop-handler!) -> nil. Installs the SIGINT/SIGTERM handler the HTTP
+ * server uses, so a program without a server, such as a consumer loop, can poll
+ * process-stop-requested? and leave through its normal path, running its
+ * `finally` forms (#647). Afterwards those signals no longer terminate the
+ * process. Idempotent; allocates nothing. */
+Value cljn_process_stop_handler(void) {
+    http_install_signals();
+    return NIL;
+}
+
+/* (process-stop-requested?) -> boolean. True once SIGINT or SIGTERM arrived after
+ * the handler was installed (by process-stop-handler! or http-server-open), or
+ * after http-server-stop. Reads the atomic flag; allocates nothing (#647). */
+Value cljn_process_stop_requested(void) {
+    return g_http_stop ? TRUEV : FALSEV;
 }
 
 /* Build and throw a categorized network error.

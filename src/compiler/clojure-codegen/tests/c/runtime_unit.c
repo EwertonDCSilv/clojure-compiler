@@ -804,6 +804,32 @@ static int test_http_response_rejects_invalid_multi_value_headers(void) {
     return 0;
 }
 
+/* Clear a stop request left by a test so later server tests can accept: reset
+ * the flag and drain the non-blocking self-pipe. */
+static void process_test_clear_stop(void) {
+    g_http_stop = 0;
+    char drain[16];
+    while (g_http_stop_pipe[0] >= 0 && read(g_http_stop_pipe[0], drain, sizeof drain) > 0) {
+    }
+}
+
+/* #647: after process-stop-handler!, SIGTERM and SIGINT set the stop request
+ * instead of terminating the process; installing twice is harmless. */
+static int test_process_stop_handler_records_signals(void) {
+    CHECK(cljn_process_stop_requested() == FALSEV);
+    CHECK(cljn_process_stop_handler() == NIL);
+    CHECK(cljn_process_stop_handler() == NIL);
+    CHECK(cljn_process_stop_requested() == FALSEV);
+    CHECK(raise(SIGTERM) == 0);
+    CHECK(cljn_process_stop_requested() == TRUEV);
+    process_test_clear_stop();
+    CHECK(raise(SIGINT) == 0);
+    CHECK(cljn_process_stop_requested() == TRUEV);
+    process_test_clear_stop();
+    CHECK(cljn_process_stop_requested() == FALSEV);
+    return 0;
+}
+
 /* Collected keywords release their text buffer, like strings and symbols (#223).
  * Measured through glibc's allocator statistics; other libcs skip the check. */
 static int test_collected_keywords_release_their_text(void) {
@@ -1206,6 +1232,7 @@ int main(void) {
     CHECK(test_server_open_host_binds_the_requested_address() == 0);
     CHECK(test_http_response_multi_value_headers() == 0);
     CHECK(test_http_response_rejects_invalid_multi_value_headers() == 0);
+    CHECK(test_process_stop_handler_records_signals() == 0);
     CHECK(test_collected_keywords_release_their_text() == 0);
     CHECK(test_string_builder_appends_and_grows() == 0);
     CHECK(test_throwing_catch_runs_finally() == 0);

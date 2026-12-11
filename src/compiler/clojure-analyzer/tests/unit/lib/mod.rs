@@ -243,3 +243,22 @@ fn http_server_open_accepts_an_optional_host() {
         assert_eq!(err(src).items[0].code, "E0105", "{src}");
     }
 }
+
+#[test]
+fn process_stop_primitives_take_no_arguments() {
+    for (src, prim) in [
+        ("(process-stop-handler!)", Prim::ProcessStopHandler),
+        ("(process-stop-requested?)", Prim::ProcessStopRequested),
+    ] {
+        assert!(
+            matches!(
+                prog(src).main_body.last(),
+                Some(Ast::Call { callee: Callee::Prim(p), args }) if *p == prim && args.is_empty()
+            ),
+            "{src}"
+        );
+    }
+    for src in ["(process-stop-handler! 1)", "(process-stop-requested? 1)"] {
+        assert_eq!(err(src).items[0].code, "E0105", "{src}");
+    }
+}

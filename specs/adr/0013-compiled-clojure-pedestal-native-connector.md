@@ -239,6 +239,12 @@ The provider uses a nonblocking self-pipe observed by `poll`.
   server thread.
 - A full self-pipe cannot lose the stop request because the atomic flag remains set.
 
+A program without a server opts in explicitly (#647). `cljn.process/stop-handler!`
+installs the same handler, and `cljn.process/stop-requested?` reads the flag, so a
+worker loop can poll it and leave through its normal path, running its `finally`
+forms. The handler is not installed automatically for every program. A program
+that never polls the flag would then ignore `SIGTERM` and wait for `SIGKILL`.
+
 Tests send signals to subprocesses; they do not install process-global handlers inside
 parallel unit tests.
 

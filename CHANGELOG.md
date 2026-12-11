@@ -454,6 +454,13 @@ tags.
   empty vector, or an element that is not a string or holds CR, LF or NUL, throws
   `{:kind :invalid-header}` (#646).
 
+- Programs without an HTTP server can stop cleanly on `SIGTERM` or `SIGINT`.
+  `(cljn.process/stop-handler!)` installs the handler the server already used, and
+  `(cljn.process/stop-requested?)` reports the request, so a worker loop such as a
+  Kafka consumer leaves through its normal path, runs its `finally` and exits
+  with status 0 instead of 143. Without the handler the signals keep terminating the
+  process, as before (#647).
+
 - Hexadecimal (`0x2a`), octal (`052`) and explicit radix (`2r101010` through `36rZ`)
   integer literals, with either sign and prefix case, as in Clojure 1.12.5. In an
   explicit radix `N` is a digit (`36rZN` is 1283); after hexadecimal or octal digits it

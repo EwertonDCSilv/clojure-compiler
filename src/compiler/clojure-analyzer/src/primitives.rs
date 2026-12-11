@@ -108,6 +108,8 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "real-path" => Prim::RealPath,
         "process-cwd" => Prim::ProcessCwd,
         "process-environment" => Prim::ProcessEnvironment,
+        "process-stop-handler!" => Prim::ProcessStopHandler,
+        "process-stop-requested?" => Prim::ProcessStopRequested,
         "slurp-bytes" => Prim::SlurpBytes,
         "spit-bytes" => Prim::SpitBytes,
         "read-string" => Prim::ReadString,
@@ -303,7 +305,7 @@ pub(crate) fn prim_value_arity(prim: Prim) -> Option<usize> {
         | Prim::RealPath
         | Prim::Vals => 1,
         Prim::ByteOutputStream => 0,
-        Prim::ProcessCwd | Prim::ProcessEnvironment => 0,
+        Prim::ProcessCwd | Prim::ProcessEnvironment | Prim::ProcessStopHandler | Prim::ProcessStopRequested => 0,
         Prim::Newline => 0,
         Prim::ReadBytes | Prim::WriteBytes | Prim::ReadBlock | Prim::SeekFile | Prim::TruncateFile | Prim::CreateSymlink => 2,
         Prim::StringWriter => 0,
@@ -440,7 +442,10 @@ pub(crate) fn check_prim_arity(prim: Prim, n: usize, span: Span) -> Result<(), D
         Prim::PositionFile | Prim::FileReaderP | Prim::FileWriterP => n == 1,
         Prim::ReadLink | Prim::NativeSymlinkP => n == 1,
         Prim::PathAbsolute | Prim::PathNormalize | Prim::RealPath => n == 1,
-        Prim::ProcessCwd | Prim::ProcessEnvironment => n == 0,
+        Prim::ProcessCwd
+        | Prim::ProcessEnvironment
+        | Prim::ProcessStopHandler
+        | Prim::ProcessStopRequested => n == 0,
         Prim::CreateSymlink => n == 2,
         Prim::SeekFile | Prim::TruncateFile => n == 2,
         Prim::ParseHttpRequest | Prim::SerializeHttpResponse => n == 1,

@@ -71,6 +71,8 @@ impl FnGen<'_> {
             Prim::HttpServerRespond => self.bin(self.rt.http_server_respond, args),
             Prim::HttpServerClose => self.una(self.rt.http_server_close, args),
             Prim::HttpServerStop => self.una(self.rt.http_server_stop, args),
+            Prim::ProcessStopHandler => Ok(self.call0(self.rt.process_stop_handler)),
+            Prim::ProcessStopRequested => Ok(self.call0(self.rt.process_stop_requested)),
             Prim::Transient => self.una(self.rt.transient, args),
             Prim::PersistentBang => self.una(self.rt.persistent_bang, args),
             Prim::ConjBang => self.bin(self.rt.conj_bang, args),
