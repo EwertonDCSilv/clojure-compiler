@@ -541,3 +541,41 @@ fn function_values_become_constants_where_identity_is_unobservable() {
         plain + 2
     );
 }
+
+fn equality(left: Ast, right: Ast) -> Ast {
+    Ast::Call {
+        callee: Callee::Prim(Prim::Eq),
+        args: vec![left, right],
+    }
+}
+
+#[test]
+fn equality_with_a_fixnum_literal_is_inline() {
+    // #652: only the same fixnum or the Byte of the same value equals a fixnum
+    // literal, so `(= x 0)` (the body of `zero?`) needs no `cljn_eq` call.
+    let baseline = runtime_calls_for_unary_body(Ast::Int(0));
+    assert_eq!(
+        runtime_calls_for_unary_body(equality(Ast::Local(0), Ast::Int(0))),
+        baseline
+    );
+    assert_eq!(
+        runtime_calls_for_unary_body(equality(Ast::Int(1), Ast::Local(0))),
+        baseline
+    );
+    assert_eq!(
+        runtime_calls_for_unary_body(equality(Ast::Local(0), Ast::Int(1 << 40))),
+        baseline
+    );
+    // Two dynamic operands keep the complete runtime slow path.
+    assert_eq!(
+        runtime_calls_for_unary_body(equality(Ast::Local(0), Ast::Local(0))),
+        baseline + 1
+    );
+    // A non-fixnum literal is not decided inline: one `cljn_eq` call beyond the
+    // calls that materialize the string itself.
+    let string = Ast::Str("0".into());
+    assert_eq!(
+        runtime_calls_for_unary_body(equality(Ast::Local(0), string.clone())),
+        runtime_calls_for_unary_body(string) + 1
+    );
+}

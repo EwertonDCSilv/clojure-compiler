@@ -2820,7 +2820,7 @@ impl<'a> FnGen<'a> {
                 self.gc_popn(pa as usize + pb as usize);
                 Ok(r)
             }
-            Prim::Eq => self.bin(self.rt.eq, args),
+            Prim::Eq => self.gen_equality(args),
             Prim::Cons => self.bin(self.rt.cons, args),
             // Unary operations.
             Prim::Inc => self.fix_una(args, 1, self.rt.inc, true),

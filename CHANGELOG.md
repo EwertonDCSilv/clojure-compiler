@@ -1290,6 +1290,11 @@ tags.
   compiler on all three suites (cracking, Cormen/CLRS, exercism).
 
 ### Performance
+- A binary `=` with a fixnum literal operand, such as `(= n 1)` and the body of
+  `zero?`, is decided inline without calling `cljn_eq`: only the same fixnum, or the
+  Byte of the same value, is equal to it (#652). Two other operands compare inline
+  when both are fixnums and otherwise keep the complete runtime equality. Results
+  for Byte, float, character, nil, string and collection operands are unchanged.
 - A function reference used as a value, such as `add` in `(reduce add 0 v)`,
   and a capture-free `fn` literal passed directly to `reduce`, `reduce-kv`,
   `mapv`, `filterv`, `some` or `every?` are built once and kept in the constant

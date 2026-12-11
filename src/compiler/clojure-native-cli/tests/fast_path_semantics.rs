@@ -1,0 +1,62 @@
+//! Semantic contracts of inline fast paths from the pre-release performance
+//! audit (#651).
+//!
+//! Each fixture exercises the fast path and the values it must hand to the
+//! complete runtime slow path. The expected output was produced by
+//! Clojure/JVM 1.12.5 from the same fixture, and every program also runs under
+//! `CLJN_GC_STRESS=1`.
+
+use std::process::Command;
+
+/// Builds `program` and asserts that it prints `expected` with and without GC
+/// stress.
+///
+/// # Panics
+///
+/// Panics when the build or a run fails, or the output differs.
+fn assert_matches_jvm(name: &str, program: &str, expected: &str) {
+    let dir = std::env::temp_dir().join(format!("cljn-fast-path-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("main.clj"), program).unwrap();
+    let built = Command::new(env!("CARGO_BIN_EXE_clojure-native"))
+        .arg("build")
+        .arg(dir.join("main.clj"))
+        .arg("-o")
+        .arg(dir.join("app"))
+        .output()
+        .unwrap();
+    assert!(
+        built.status.success(),
+        "{}",
+        String::from_utf8_lossy(&built.stderr)
+    );
+    for stress in ["0", "1"] {
+        let run = Command::new(dir.join("app"))
+            .env("CLJN_GC_STRESS", stress)
+            .output()
+            .unwrap();
+        assert!(
+            run.status.success(),
+            "stress={stress}: {}",
+            String::from_utf8_lossy(&run.stderr)
+        );
+        assert_eq!(
+            String::from_utf8(run.stdout).unwrap(),
+            expected,
+            "stress={stress}"
+        );
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn fixnum_literal_and_dynamic_equality_match_jvm() {
+    // #652: `(= x <fixnum literal>)` and `zero?` decide inline; Byte, float,
+    // character, nil, string and collection operands keep JVM results.
+    assert_matches_jvm(
+        "equality",
+        include_str!("fixtures/fast_path_semantics/equality.clj"),
+        include_str!("fixtures/fast_path_semantics/equality.expected.txt"),
+    );
+}
