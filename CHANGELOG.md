@@ -24,6 +24,11 @@ tags.
   The `:jvm-unsupported-value` error now names the operand: `:index` (its argument
   position, or `:receiver`) and `:native-type` (such as `:vector`). An explicit `nil`
   still passes as `null` (#594).
+- With `--jvm-interop`, a public interface method implemented by a non-public JDK
+  class no longer fails with `IllegalAccessException`. The bridge looks for the
+  public declaration from the receiver's class, as Clojure's `Reflector` does, so
+  `hasNext`/`next` on the iterators of `LinkedHashMap`, `HashMap` and
+  `Collections/unmodifiableList`, and Jackson's `fieldNames()`, work (#595).
 
 ## [0.0.4] - 2026-12-11
 

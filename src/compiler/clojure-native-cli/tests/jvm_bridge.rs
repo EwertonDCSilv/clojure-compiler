@@ -190,3 +190,43 @@ fn unsupported_operands_are_rejected_before_java_runs() {
         );
     }
 }
+
+/// Public interface methods on non-public JDK classes (#595): the iterators of
+/// `LinkedHashMap`, `HashMap` and `unmodifiableList`, whose `hasNext`/`next`
+/// are declared by package-private classes, and a method that is not public.
+const ITERATORS: &str = r#"(ns app.iterators (:import (java.util LinkedHashMap HashMap Collections ArrayList)))
+
+(defn walk [it]
+  (loop [out []] (if (.hasNext it) (recur (conj out (str (.next it)))) out)))
+
+(let [lm (doto (LinkedHashMap.) (.put "a" 1) (.put "b" 2))
+      hm (doto (HashMap.) (.put "k" 9))
+      ul (Collections/unmodifiableList (doto (ArrayList.) (.add "x") (.add "y")))]
+  (println (walk (.iterator (.keySet lm))) (walk (.iterator (.values lm)))
+           (walk (.iterator (.entrySet lm))))
+  (println (walk (.iterator (.keySet hm))) (walk (.iterator (.values hm)))
+           (walk (.iterator (.entrySet hm))))
+  (println (walk (.iterator ul)) (.size ul))
+  (println (try (.removeEldestEntry lm nil)
+                (catch IllegalArgumentException e (.getMessage e)))))
+"#;
+
+/// The JVM output of [`ITERATORS`] (Clojure 1.12.5, OpenJDK 21).
+const ITERATORS_EXPECTED: &str = "[a b] [1 2] [a=1 b=2]\n\
+[k] [9] [k=9]\n\
+[x y] 2\n\
+No matching method removeEldestEntry found taking 1 args for class java.util.LinkedHashMap\n";
+
+#[test]
+#[ignore = "needs a JDK (javac and libjvm); run with make test-jvm-bridge"]
+fn public_methods_of_non_public_classes_match_the_jvm() {
+    let dir = scratch("iterators");
+    stdout(&build(&dir, ITERATORS, &["--jvm-interop"]));
+    for stress in ["0", "1"] {
+        let run = Command::new(dir.join("app"))
+            .env("CLJN_GC_STRESS", stress)
+            .output()
+            .unwrap();
+        assert_eq!(stdout(&run), ITERATORS_EXPECTED, "CLJN_GC_STRESS={stress}");
+    }
+}

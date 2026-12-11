@@ -85,7 +85,7 @@ public final class Invoke {
             throw new IllegalArgumentException("No matching method " + name + " found taking "
                 + args.length + " args for class " + c.getName());
         }
-        m = publicBase(m);
+        m = publicBase(c, m);
         try {
             return m.invoke(target, coerce(m.getParameterTypes(), args));
         } catch (InvocationTargetException e) {
@@ -93,18 +93,37 @@ public final class Invoke {
         }
     }
 
-    /** `m` as declared by a public class or interface, as Reflector does. */
-    private static Method publicBase(Method m) {
+    /**
+     * `m` as declared by a public class or interface, as Reflector does. The
+     * search starts at the receiver class `c`, whose interfaces may be the only
+     * public declarations (a JDK iterator class is package-private, #595), then
+     * falls back to the declaring class. It never calls setAccessible.
+     */
+    private static Method publicBase(Class<?> c, Method m) {
         if (Modifier.isPublic(m.getDeclaringClass().getModifiers())) return m;
-        for (Class<?> c = m.getDeclaringClass(); c != null; c = c.getSuperclass()) {
+        Method found = publicAbove(c, m);
+        if (found == null) found = publicAbove(m.getDeclaringClass(), m);
+        return found != null ? found : m;
+    }
+
+    /** The public declaration of `m` in `start`, its superclasses or their interfaces. */
+    private static Method publicAbove(Class<?> start, Method m) {
+        for (Class<?> c = start; c != null; c = c.getSuperclass()) {
             Method found = publicIn(c, m);
+            if (found == null) found = publicInInterfaces(c, m);
             if (found != null) return found;
-            for (Class<?> i : c.getInterfaces()) {
-                found = publicIn(i, m);
-                if (found != null) return found;
-            }
         }
-        return m;
+        return null;
+    }
+
+    /** The public declaration of `m` in an interface of `c`, searched depth first. */
+    private static Method publicInInterfaces(Class<?> c, Method m) {
+        for (Class<?> i : c.getInterfaces()) {
+            Method found = publicIn(i, m);
+            if (found == null) found = publicInInterfaces(i, m);
+            if (found != null) return found;
+        }
+        return null;
     }
 
     private static Method publicIn(Class<?> c, Method m) {
