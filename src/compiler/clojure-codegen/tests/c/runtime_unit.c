@@ -1,4 +1,5 @@
 #include <stdint.h>
+#include <locale.h>
 #include <stdio.h>
 #ifdef __GLIBC__
 #include <malloc.h>
@@ -952,6 +953,40 @@ static int test_process_stop_handler_records_signals(void) {
     return 0;
 }
 
+/* Text of `(__cljn-str-format-float conversion precision d)` compared with `want`. */
+static int float_text_is(const char *conversion, long precision, double d, const char *want) {
+    Value frame = cljn_gc_enter(2);
+    cljn_gc_set(frame, cljn_str_from(conversion, 1));
+    cljn_gc_set(frame + 1, mk_float(d));
+    Value text = cljn_str_format_float(gc_stack[frame], MK_FIX(precision), gc_stack[frame + 1]);
+    Str *got = (Str *)text;
+    int same = got->len == strlen(want) && memcmp(got->data, want, got->len) == 0;
+    if (!same) fprintf(stderr, "format %s %.17g: \"%.*s\"\n", conversion, d, (int)got->len, got->data);
+    cljn_gc_leave(frame);
+    return same;
+}
+
+/* #649: %f/%e round half up over the shortest digits, carry across a decade,
+ * and do not follow LC_NUMERIC. */
+static int test_format_float_rounds_shortest_digits_half_up(void) {
+    CHECK(float_text_is("f", 2, 2.675, "2.68"));
+    CHECK(float_text_is("f", 2, -1.005, "-1.01"));
+    CHECK(float_text_is("f", 0, 0.5, "1"));
+    CHECK(float_text_is("f", 2, 999.995, "1000.00"));
+    CHECK(float_text_is("f", 3, 1e-10, "0.000"));
+    CHECK(float_text_is("f", 1, -0.04, "-0.0"));
+    CHECK(float_text_is("f", 20, 0.1 + 0.2, "0.30000000000000004000"));
+    CHECK(float_text_is("e", 1, 9.96, "1.0e+01"));
+    CHECK(float_text_is("e", 6, 0.0, "0.000000e+00"));
+    CHECK(float_text_is("e", 2, 1.5e-300, "1.50e-300"));
+    if (setlocale(LC_NUMERIC, "pt_BR.UTF-8")) {
+        CHECK(float_text_is("f", 2, 2.675, "2.68"));
+        CHECK(float_text_is("e", 3, 12.5, "1.250e+01"));
+        setlocale(LC_NUMERIC, "C");
+    }
+    return 0;
+}
+
 /* Collected keywords release their text buffer, like strings and symbols (#223).
  * Measured through glibc's allocator statistics; other libcs skip the check. */
 static int test_collected_keywords_release_their_text(void) {
@@ -1528,6 +1563,7 @@ int main(void) {
     CHECK(test_http_response_multi_value_headers() == 0);
     CHECK(test_http_response_rejects_invalid_multi_value_headers() == 0);
     CHECK(test_process_stop_handler_records_signals() == 0);
+    CHECK(test_format_float_rounds_shortest_digits_half_up() == 0);
     CHECK(test_collected_keywords_release_their_text() == 0);
     CHECK(test_keywords_are_interned_weakly() == 0);
     CHECK(test_keyword_table_reuses_collected_slots() == 0);

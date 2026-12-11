@@ -10,6 +10,14 @@ tags.
 
 ### Added
 
+- `format` supports the floating-point conversions `%f` and `%e` with a precision
+  (`%.2f`, `%10.3f`, `%.0e`), the `-` and `0` flags and a width. They round half up
+  over the double's shortest decimal digits, as `java.util.Formatter` does, so
+  `(format "%.2f" 2.675)` is `"2.68"`. The text does not depend on the process
+  locale. NaN and infinities print as `NaN` and `Infinity`. A non-double argument,
+  and a precision on another conversion, throw `:invalid-input`; `%g`, `%a` and
+  `%,f` stay unsupported (#649).
+
 - Both READMEs open with the project logo (`docs/assets/logo.svg`, the site's favicon
   mark) and a badge row: CI and compiler-image workflow status, latest release, the
   GHCR image, active conformance cases, minimum Rust version, Clojure 1.12.5, license

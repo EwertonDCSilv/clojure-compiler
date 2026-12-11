@@ -475,6 +475,7 @@
          __cljn-ref-new __cljn-ref-get __cljn-ref-put __cljn-ref-kind
          __cljn-sb-new __cljn-sb-append __cljn-sb-length __cljn-sb-capacity __cljn-sb?
          __cljn-host-object-set! __cljn-str-lower __cljn-str-upper __cljn-str-replace
+         __cljn-str-format-float
          getenv process-environment process-cwd
          bytes->vec bytes->string bytes-of-vec
          file-exists? directory? file? file-size file-modified delete-file list-dir
@@ -651,11 +652,24 @@
         significant (or (seq (drop-while zero? digits)) [0])]
     (apply str (map (fn [d] (subs "0123456789abcdef" d (inc d))) significant))))
 
+(defn- float-text
+  "Text of `arg` for conversion `f` or `e` with `precision` fraction digits (6
+  when nil), rounded half up over its shortest decimal digits as
+  `java.util.Formatter` does (#649); throws `:invalid-input` unless `arg` is a
+  double."
+  [conversion precision arg]
+  (if (float? arg)
+    (__cljn-str-format-float conversion (if (nil? precision) 6 precision) arg)
+    (throw (ex-info (str "format: %" conversion " requer um número de ponto flutuante")
+                    {:kind :invalid-input}))))
+
 (defn- format-arg
   "Returns the unpadded text of `arg` for conversion `conversion` (`s`, `d`, `x`,
-  `X` or `o`), with `d` comma-grouped when `grouped?`."
-  [conversion grouped? arg]
+  `X`, `o`, `f` or `e`), with `d` comma-grouped when `grouped?` and `precision`
+  fraction digits for `f` and `e`."
+  [conversion grouped? precision arg]
   (case conversion
+    ("f" "e") (float-text conversion precision arg)
     "s" (if (nil? arg) "null" (str arg))
     "d" (let [text (str (format-integer (if grouped? ",d" "d") arg))]
           (if grouped? (group-digits text) text))
@@ -683,30 +697,45 @@
   [digits]
   (reduce (fn [acc c] (+ (* acc 10) (- (int c) 48))) 0 digits))
 
+(defn- precision-end
+  "The index after the precision `.N` that starts at `i` in `fmt`, or `i` when
+  there is none; a `.` without digits throws `:invalid-input`."
+  [fmt i]
+  (if (and (< i (count fmt)) (= "." (subs fmt i (inc i))))
+    (let [end (scan-chars fmt (inc i) "0123456789")]
+      (when (= end (inc i))
+        (throw (ex-info "format: precisão sem dígitos" {:kind :invalid-input})))
+      end)
+    i))
+
 (defn- directive-at
-  "Returns `[flags width conversion length]` of the format directive at index `i`
-  (a `%`) of `fmt`: the flags text over `-`, `0` and `,`, the width or nil, the
-  one-character conversion and the directive's length."
+  "Returns `[flags width precision conversion length]` of the format directive at
+  index `i` (a `%`) of `fmt`: the flags text over `-`, `0` and `,`, the width or
+  nil, the precision after `.` or nil, the one-character conversion and the
+  directive's length."
   [fmt i]
   (let [flags-end (scan-chars fmt (inc i) "-0,")
-        width-end (scan-chars fmt flags-end "0123456789")]
-    (when (<= (count fmt) width-end)
+        width-end (scan-chars fmt flags-end "0123456789")
+        conv-at (precision-end fmt width-end)]
+    (when (<= (count fmt) conv-at)
       (throw (ex-info "format: diretiva incompleta no fim" {:kind :invalid-input})))
     [(subs fmt (inc i) flags-end)
      (when (< flags-end width-end) (decimal-value (subs fmt flags-end width-end)))
-     (subs fmt width-end (inc width-end))
-     (- (inc width-end) i)]))
+     (when (< width-end conv-at) (decimal-value (subs fmt (inc width-end) conv-at)))
+     (subs fmt conv-at (inc conv-at))
+     (- (inc conv-at) i)]))
 
 (defn- check-flags
-  "Throws `:invalid-input` when `flags` do not apply to `conversion`, as
-  `java.util.Formatter` rejects them: `-` and `0` need a width, `0` a numeric
-  conversion and `,` the `d` conversion."
-  [flags width conversion]
+  "Throws `:invalid-input` when `flags` or a precision do not apply to
+  `conversion`, as `java.util.Formatter` rejects them: `-` and `0` need a width,
+  `0` a numeric conversion, `,` the `d` conversion, and a precision `f` or `e`."
+  [flags width precision conversion]
   (let [fail (fn [] (throw (ex-info (str "format: flags inválidas %" flags conversion)
                                     {:kind :invalid-input})))]
     (when (and (nil? width) (or (format-flag? flags "-") (format-flag? flags "0"))) (fail))
     (when (and (format-flag? flags "0") (= "s" conversion)) (fail))
-    (when (and (format-flag? flags ",") (not= "d" conversion)) (fail))))
+    (when (and (format-flag? flags ",") (not= "d" conversion)) (fail))
+    (when (and (some? precision) (not (contains? #{"f" "e"} conversion))) (fail))))
 
 (defn- pad-text
   "Pads `text` to `width` (nil for none): left-justified with spaces for flag `-`,
@@ -723,34 +752,38 @@
       :else (str (fill "0") text))))
 
 (defn- format-directive
-  "The text of directive `[flags width conversion]` applied to `arg`."
-  [[flags width conversion] arg]
-  (check-flags flags width conversion)
-  (pad-text (format-arg conversion (format-flag? flags ",") arg) flags width))
+  "The text of directive `[flags width precision conversion]` applied to `arg`."
+  [[flags width precision conversion] arg]
+  (check-flags flags width precision conversion)
+  (pad-text (format-arg conversion (format-flag? flags ",") precision arg) flags width))
 
 (defn format
   "Returns `fmt` with each directive replaced by the next argument. Directives are
-  `%[flags][width]conversion` with conversions `s` (nil as `null`), `d`, `x`,
-  `X`, `o`, `%` and `n`, and flags `-` (left-justify), `0` (zero-pad) and `,`
-  (grouping, `d` only). `x`/`X`/`o` render a negative Byte in 8-bit and any
-  other negative integer in 64-bit two's complement, as the JVM formats Byte and
-  Long values (#461).
+  `%[flags][width][.precision]conversion` with conversions `s` (nil as `null`),
+  `d`, `x`, `X`, `o`, `f`, `e`, `%` and `n`, and flags `-` (left-justify), `0`
+  (zero-pad) and `,` (grouping, `d` only). `x`/`X`/`o` render a negative Byte in
+  8-bit and any other negative integer in 64-bit two's complement, as the JVM
+  formats Byte and Long values (#461). `f` and `e` take a double, with
+  `precision` fraction digits (default 6), rounded half up over its shortest
+  decimal digits as `java.util.Formatter` does (#649).
 
-  Eager. Other conversions, precision, argument indexes and flags that do not
-  apply throw `ex-info` with `:kind :invalid-input`; grouping always uses commas,
-  where the JVM follows the default locale."
+  Eager. Other conversions (`g`, `a`), precision on other conversions, argument
+  indexes and flags that do not apply throw `ex-info` with `:kind :invalid-input`.
+  Grouping and the decimal point follow an English locale, where the JVM follows
+  the default locale."
   [fmt & args]
   (loop [i 0 out "" remaining args]
     (let [at (__cljn-str-index-of fmt "%" i)]
       (if (nil? at)
         (str out (subs fmt i))
-        (let [[flags width conversion length] (directive-at fmt at)
+        (let [[flags width precision conversion length] (directive-at fmt at)
               text (str out (subs fmt i at))]
           (case conversion
             "%" (recur (+ at length) (str text "%") remaining)
             "n" (recur (+ at length) (str text "\n") remaining)
             (recur (+ at length)
-                   (str text (format-directive [flags width conversion] (first remaining)))
+                   (str text (format-directive [flags width precision conversion]
+                                               (first remaining)))
                    (rest remaining))))))))
 
 (defn empty

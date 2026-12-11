@@ -1693,6 +1693,9 @@ e593233143845310f3d4907334d4dc4ead2f62ec24aabf6373eba8c85a9eb0f1  level-c-stdlib
 3b4754a5d3226122e4102d8401cc24a3d1e6b2ff6d9ff04a1568a8b09fd3722c  level-c-stdlib/clojure-core/fnil/case.toml
 b1f284554e4492138b488b52a10497dc997760e3729195ad073b4efe9b1848e9  level-c-stdlib/clojure-core/fnil/expected.stdout
 44ac75ba1367119b77730b72ef338682e7bfc4cee78623fd4cbe977d95a9eb8d  level-c-stdlib/clojure-core/fnil/input.clj
+b7df62d32ce19855c2869c8c6f02a284a674750468eb33fed3dbef65d1630457  level-c-stdlib/clojure-core/format-floating-point/case.toml
+4286e2ebc76c8829b66401f59df85d4c0880da6863edfd12e50b28f6603b3c3f  level-c-stdlib/clojure-core/format-floating-point/expected.stdout
+e7de297f2c7ffc211cf05b8d5d70d69a8794585bd78b2047eeabae2b02a15d6a  level-c-stdlib/clojure-core/format-floating-point/input.clj
 5eebb7f847991c7a404130ecf6e745248c1ea64b0b01b2dbe4fb591d11f7eb11  level-c-stdlib/clojure-core/format/case.toml
 621283a557e2eebde7b68b6b0bd10850957461dc0dd4bdbd6592e55352a78299  level-c-stdlib/clojure-core/format/expected.stdout
 3c15a8d62c28cdb42728f5a2c36f63b93b78d46d77870b5984ff4f33ac2205e4  level-c-stdlib/clojure-core/format/input.clj

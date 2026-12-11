@@ -147,6 +147,7 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "__cljn-str-trim" => Prim::StringOp(StringOp::Trim),
         "__cljn-str-sub" => Prim::StringOp(StringOp::Sub),
         "__cljn-str-capitalize" => Prim::StringOp(StringOp::Capitalize),
+        "__cljn-str-format-float" => Prim::StringOp(StringOp::FormatFloat),
         "keyword" => Prim::Keyword,
         "fn?" => Prim::Query(QueryOp::FnP),
         "sorted?" => Prim::Query(QueryOp::SortedP),

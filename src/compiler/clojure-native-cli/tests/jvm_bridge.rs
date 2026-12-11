@@ -233,15 +233,17 @@ fn public_methods_of_non_public_classes_match_the_jvm() {
 
 /// Doubles printed and read before and after the first bridge call (#607).
 /// Starting the JVM calls `setlocale(LC_ALL, "")`; the native runtime must keep
-/// formatting doubles in the C locale.
+/// formatting doubles in the C locale, and `format` its `%f`/`%e` text (#649).
 const LOCALE: &str = r#"(ns app.locale (:import (java.util UUID)))
 (println 12.5 (str 0.1) (pr-str 2.5))
 (println (count (str (UUID/randomUUID))))
-(println 12.5 (str 0.1) (pr-str 2.5) (* 2 0.75))
+(println 12.5 (str 0.1) (pr-str 2.5) (* 2 0.75) (format "%.2f %e" 2.675 1.5))
 "#;
 
-/// The JVM output of [`LOCALE`] (Clojure 1.12.5, OpenJDK 21).
-const LOCALE_EXPECTED: &str = "12.5 0.1 2.5\n36\n12.5 0.1 2.5 1.5\n";
+/// The native output of [`LOCALE`]. Clojure 1.12.5 on OpenJDK 21 prints the
+/// same, except `format`, which follows the JVM's default locale there
+/// (`2,68 1,500000e+00`); the native `format` always uses an English locale.
+const LOCALE_EXPECTED: &str = "12.5 0.1 2.5\n36\n12.5 0.1 2.5 1.5 2.68 1.500000e+00\n";
 
 /// Whether the `pt_BR.UTF-8` locale is installed (`locale -a`).
 fn has_pt_br_locale() -> bool {
