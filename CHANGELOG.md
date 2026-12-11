@@ -442,6 +442,11 @@ tags.
 
 ### Added
 
+- `clojure_reader::FormReader` reads one top-level form at a time with `read_one`,
+  which returns `Ok(None)` at end of input, distinct from a `nil` form, keeps the
+  cursor right after the form it returned, and repeats its first error. `read_all`,
+  `read_all_with_context` and `read_source` now drive it, so incremental and whole
+  reads return the same forms, spans and errors (#92).
 - Record constructor literals `#pkg.Rec[...]` and `#pkg.Rec{...}` read as a call of the
   record's `->Rec` or `map->Rec` factory, with the body quoted as data, instead of the
   E0035 rejection; the namespace is the class package with `_` read as `-`. A body that

@@ -73,6 +73,28 @@ reuse bindings declared earlier in that source. Quoted, discarded and nested `ns
 forms do not change the context; nothing is evaluated or loaded. This is not general
 namespace/macro execution or validation of every namespace clause.
 
+## Incremental reading
+
+`FormReader` reads the same forms one top-level form at a time. `FormReader::new`,
+`with_context` and `for_source` select the structural, fixed-snapshot and source
+modes above, and `read_all`, `read_all_with_context` and `read_source` are loops over
+`read_one`, so sequential reads return exactly the forms, spans and first error of a
+whole read. The contract of `read_one` is:
+
+- `Ok(Some(form))` for a form, including `nil`;
+- `Ok(None)` at end of input after trivia only, repeated on every later call;
+- the form's error when input ends inside it (E0004 for an open collection, E0033
+  for a prefix without its form, E0007 for an open string), never end of input.
+
+The cursor (`offset`) stops right after the last character of the form returned,
+so no trailing trivia or following character is consumed; the next call skips that
+trivia. Spans stay byte ranges of the whole buffer, so line and column remain
+continuous across reads, with CR, LF and CRLF each ending one line. After an error
+the reader returns the same diagnostic again rather than resuming mid-form. The
+reader works on one complete buffer: a caller that receives input in fragments
+reads the concatenated text, and a fragment that ends inside a form reports that
+form's end-of-input error.
+
 CLI `read`/`build` and each loaded dependency file use source mode with an explicit
 `user` default with the opt-in identity profile. `:as-alias` does not request a
 dependency file. Prefix libspec reader qualification does not extend the separate dependency loader's supported grammar.

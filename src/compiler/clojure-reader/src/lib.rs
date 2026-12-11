@@ -11,10 +11,12 @@
 //! every reader macro. A leading quote or `#` still invokes its reader macro.
 //! [`read_all`] is structural; [`read_all_with_context`] fixes one immutable
 //! snapshot, while [`read_source`] follows static top-level namespace declarations.
+//! [`FormReader`] reads the same forms one at a time, with a distinct
+//! end-of-input result and a cursor that never passes the form it returned.
 //!
 //! Unsupported reader features fail with stable diagnostics rather than being
-//! accepted approximately. These include reader conditionals, ratios
-//! and arbitrary-precision numeric literals. Regex pattern validation is deferred.
+//! accepted approximately. These include ratios and arbitrary-precision numeric
+//! literals. Regex pattern validation is deferred.
 
 use clojure_diagnostics::{Diagnostic, Diagnostics};
 use clojure_span::{SourceId, Span, Spanned};
@@ -29,6 +31,7 @@ mod context;
 mod decimal_literal;
 mod discard;
 mod duplicates;
+mod form_reader;
 mod integer_literal;
 mod metadata;
 mod namespaced_map;
@@ -46,6 +49,7 @@ mod tagged_literal;
 mod trivia;
 
 pub use context::{ReaderContext, Resolver};
+pub use form_reader::FormReader;
 
 /// Reads every top-level form from `text`.
 ///
@@ -71,7 +75,7 @@ pub use context::{ReaderContext, Resolver};
 /// assert_eq!(forms[0].span.source, 7);
 /// ```
 pub fn read_all(src: SourceId, text: &str) -> Result<Vec<SForm>, Diagnostics> {
-    read_forms(src, text, ReaderContext::Structural, false)
+    read_forms(FormReader::new(src, text))
 }
 
 /// Reads forms with a fixed explicit context, without applying `ns` declarations.
@@ -89,7 +93,7 @@ pub fn read_all_with_context(
     text: &str,
     context: ReaderContext<'_>,
 ) -> Result<Vec<SForm>, Diagnostics> {
-    read_forms(src, text, context, false)
+    read_forms(FormReader::with_context(src, text, context))
 }
 
 /// Reads a source file using static namespace/alias declarations in source order.
@@ -109,59 +113,16 @@ pub fn read_source(
     text: &str,
     initial: &Resolver,
 ) -> Result<Vec<SForm>, Diagnostics> {
-    read_forms(src, text, ReaderContext::Resolved(initial), true)
+    read_forms(FormReader::for_source(src, text, initial))
 }
 
-fn read_forms(
-    src: SourceId,
-    text: &str,
-    context: ReaderContext<'_>,
-    source_mode: bool,
-) -> Result<Vec<SForm>, Diagnostics> {
-    let mut r = Reader::new(src, text);
-    if let ReaderContext::Resolved(resolver) = context {
-        r.resolver = Some(resolver.clone());
-    }
-    let mut namespaces = std::collections::BTreeMap::new();
-    if source_mode {
-        if let Some(resolver) = &r.resolver {
-            namespaces.insert(resolver.current_namespace().to_string(), resolver.clone());
-        }
-    }
+/// Reads every remaining form of `reader`, stopping at the first error.
+fn read_forms(mut reader: FormReader<'_>) -> Result<Vec<SForm>, Diagnostics> {
     let mut forms = Vec::new();
-    let mut diags = Diagnostics::new();
-    loop {
-        if let Err(d) = r.skip_trivia() {
-            diags.push(d);
-            break;
-        }
-        if r.at_eof() && r.pending.is_empty() {
-            break;
-        }
-        match r.read_form() {
-            Ok(f) => {
-                if source_mode {
-                    if let Some(resolver) = source_context::after_form(
-                        &f,
-                        r.resolver.as_ref().expect("source resolver"),
-                        &mut namespaces,
-                    ) {
-                        r.resolver = Some(resolver);
-                    }
-                }
-                forms.push(f);
-            }
-            Err(d) => {
-                diags.push(d);
-                break; // Recovery is intentionally limited to the first error.
-            }
-        }
+    while let Some(form) = reader.read_one()? {
+        forms.push(form);
     }
-    if diags.is_empty() {
-        Ok(forms)
-    } else {
-        Err(diags)
-    }
+    Ok(forms)
 }
 
 struct Reader<'a> {
