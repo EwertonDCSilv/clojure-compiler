@@ -223,6 +223,7 @@ typedef struct {
     Map *headers; /* NULL when the response has no :headers */
     int order[HTTP_MAX_RESPONSE_HEADERS];
     int nheaders;
+    int keep_alive; /* omit `connection: close`: the connection persists (ADR-0025) */
 } HttpResp;
 
 /*
@@ -300,6 +301,7 @@ static void http_resp_read(Value resp, HttpResp *r) {
     r->status = FIX(status_v);
     if (r->status < 100 || r->status > 599) http_ser_throw("invalid-status");
     r->reason = http_reason(r->status);
+    r->keep_alive = 0;
     Value body = http_get_named(resp, "body", 4);
     r->body = NULL;
     r->body_len = 0;
@@ -328,6 +330,14 @@ static size_t http_decimal_width(uint64_t x) {
 static const char HTTP_STATUS_PREFIX[] = "HTTP/1.1 ";
 static const char HTTP_LENGTH_PREFIX[] = "content-length: ";
 static const char HTTP_CLOSE_TRAILER[] = "\r\nconnection: close\r\n\r\n";
+static const char HTTP_KEEP_TRAILER[] = "\r\n\r\n";
+
+/* Header block terminator after content-length: with `connection: close` unless
+ * the connection persists. */
+static const char *http_resp_trailer(const HttpResp *r, size_t *len) {
+    *len = r->keep_alive ? sizeof HTTP_KEEP_TRAILER - 1 : sizeof HTTP_CLOSE_TRAILER - 1;
+    return r->keep_alive ? HTTP_KEEP_TRAILER : HTTP_CLOSE_TRAILER;
+}
 
 /* Exact byte size of the response `http_resp_write` produces from `r`. */
 static size_t http_resp_size(const HttpResp *r) {
@@ -337,14 +347,16 @@ static size_t http_resp_size(const HttpResp *r) {
         int k = r->order[i];
         n += ((Str *)r->headers->kv[2 * k])->len + 2 + ((Str *)r->headers->kv[2 * k + 1])->len + 2;
     }
-    n += sizeof HTTP_LENGTH_PREFIX - 1 + http_decimal_width(r->body_len) + sizeof HTTP_CLOSE_TRAILER - 1;
+    size_t trailer;
+    (void)http_resp_trailer(r, &trailer);
+    n += sizeof HTTP_LENGTH_PREFIX - 1 + http_decimal_width(r->body_len) + trailer;
     return n + r->body_len;
 }
 
 /*
  * Append the HTTP/1.1 bytes of `r` to `b` after one reservation of the exact
  * size: status line, sorted application headers, computed content-length,
- * `connection: close` and the body. Ownership: `b` stays with the caller.
+ * `connection: close` unless `r->keep_alive`, and the body. Ownership: `b` stays with the caller.
  */
 static void http_resp_write(const HttpResp *r, SB *b) {
     sb_reserve(b, http_resp_size(r));
@@ -363,7 +375,9 @@ static void http_resp_write(const HttpResp *r, SB *b) {
     }
     sb_write(b, HTTP_LENGTH_PREFIX, sizeof HTTP_LENGTH_PREFIX - 1);
     sb_num(b, (int64_t)r->body_len);
-    sb_write(b, HTTP_CLOSE_TRAILER, sizeof HTTP_CLOSE_TRAILER - 1);
+    size_t trailer;
+    const char *end = http_resp_trailer(r, &trailer);
+    sb_write(b, end, trailer);
     sb_write(b, r->body, r->body_len);
 }
 

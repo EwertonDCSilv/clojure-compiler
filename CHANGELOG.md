@@ -1306,6 +1306,14 @@ tags.
   compiler on all three suites (cracking, Cormen/CLRS, exercism).
 
 ### Performance
+- The native HTTP server keeps HTTP/1.1 connections open between requests
+  (ADR-0025, #678). One private epoll set multiplexes the listener and every client,
+  serving one request per connection per turn, so an idle or slow client never delays
+  a ready one. HTTP/1.0 requests, `Connection: close`, rejected requests and the
+  1,000th request of a connection are answered with `connection: close` and then
+  closed. Connections idle for 30 seconds are closed. `http-server-accept` no longer
+  raises `read-timeout` or socket-level `incomplete`: a stalled or vanished peer is
+  closed without stopping the service loop.
 - Keywords are interned (#478): every constructor, including `keyword`, the HTTP
   request parser and the EDN reader, returns the one live keyword for a text. `=`,
   `identical?` and array-map lookups compare keyword pointers instead of text, and

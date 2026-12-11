@@ -35,6 +35,9 @@ The order is dependency-sensitive:
 | `105_class_hierarchy.c` | JVM class parents of native values and `isa?` over class names (`cljn_class_isa`, `cljn_class_code`) |
 | `110_multimethods.c` | multimethod registration and invocation |
 | `120_test_introspection.c` | GC observations used only by tests |
+| `150_http.c` | strict HTTP/1.x request parser and response serializer |
+| `155_http_connections.c` | persistent connections of the HTTP provider: epoll set, connection table, request framing and FIFO queue (ADR-0025) |
+| `160_server.c` | loopback HTTP provider: listener, accept and respond over persistent connections, stop signals |
 
 Fragments are not independent libraries and must not define duplicate runtime state.
 When adding or moving a module, update both `runtime_all.c` and the

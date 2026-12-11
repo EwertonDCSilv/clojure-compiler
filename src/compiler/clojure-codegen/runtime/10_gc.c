@@ -57,6 +57,7 @@ static int gc_stress = -1;
 
 static void gc_collect(void);
 static void kw_intern_sweep(void); /* fwd (20_values_and_functions.c, #478) */
+static void http_conns_free(HttpConns *cs); /* fwd (155_http_connections.c, ADR-0025) */
 
 static void *xalloc(size_t n) {
     void *p = malloc(n);
@@ -303,9 +304,8 @@ static void gc_finalize(Obj *o) {
         return;
     case T_HTTP_SERVER: {
         HttpServer *hs = (HttpServer *)o;
-        if (hs->conn_fd >= 0) close(hs->conn_fd);   /* leaked descriptor */
-        if (hs->listen_fd >= 0) close(hs->listen_fd);
-        free(hs->req_buf);                          /* request buffer (#477) */
+        if (hs->listen_fd >= 0) close(hs->listen_fd); /* leaked listener */
+        http_conns_free(hs->conns); /* every connection, buffer and the epoll set (ADR-0025) */
         return;
     }
     }

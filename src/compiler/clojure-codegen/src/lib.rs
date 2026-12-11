@@ -102,6 +102,7 @@ embed_runtime_modules!(
     ("io", "../runtime/130_io.c"),
     ("reader", "../runtime/140_reader.c"),
     ("http", "../runtime/150_http.c"),
+    ("http-connections", "../runtime/155_http_connections.c"),
     ("server", "../runtime/160_server.c"),
 );
 
