@@ -646,3 +646,43 @@ fn handles_compare_by_java_equality() {
         );
     }
 }
+
+/// Classes as values (#604): an imported or qualified class name evaluates to
+/// its class name symbol, as registered classes do, and the bridge passes such
+/// a symbol to Java as its `Class` (`Enum/valueOf`, `EnumSet/noneOf`, a
+/// receiver of `.getName`). A `Class` result, and `class` of a handle, come
+/// back as the symbol, so they compare equal to the literal. The output is the
+/// JVM's.
+const CLASS_VALUES: &str = r#"(ns app.class-values
+  (:import (java.math RoundingMode) (java.util ArrayList EnumSet)))
+
+(println java.util.Date RoundingMode (.getName RoundingMode) (.getSimpleName java.util.Date))
+(println (= (class (ArrayList.)) ArrayList) (= (.getClass (ArrayList.)) java.util.ArrayList)
+         (class (ArrayList.)) (= ArrayList RoundingMode))
+(println (str (Enum/valueOf RoundingMode "HALF_UP")) (count (EnumSet/noneOf RoundingMode))
+         (count (EnumSet/allOf RoundingMode)) (.isInstance ArrayList (ArrayList.))
+         (.isEnum RoundingMode) (.getName (.getSuperclass ArrayList)))
+"#;
+
+/// The JVM output of [`CLASS_VALUES`] (Clojure 1.12.5, OpenJDK 21).
+const CLASS_VALUES_EXPECTED: &str =
+    "java.util.Date java.math.RoundingMode java.math.RoundingMode Date\n\
+true true java.util.ArrayList false\nHALF_UP 0 8 true true java.util.AbstractList\n";
+
+#[test]
+#[ignore = "needs a JDK (javac and libjvm); run with make test-jvm-bridge"]
+fn class_names_are_values_that_reach_java_as_classes() {
+    let dir = scratch("class-values");
+    stdout(&build(&dir, CLASS_VALUES, &["--jvm-interop"]));
+    for stress in ["0", "1"] {
+        let run = Command::new(dir.join("app"))
+            .env("CLJN_GC_STRESS", stress)
+            .output()
+            .unwrap();
+        assert_eq!(
+            stdout(&run),
+            CLASS_VALUES_EXPECTED,
+            "CLJN_GC_STRESS={stress}"
+        );
+    }
+}

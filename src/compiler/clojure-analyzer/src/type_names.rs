@@ -294,7 +294,19 @@ impl Analyzer<'_> {
             return None;
         }
         let full = self.imported_name(name);
-        class_value(name, &full, &|c| self.host_class(c)).map(Ast::Symbol)
+        class_value(name, &full, &|c| self.host_class(c))
+            .or_else(|| self.jvm_class_value(name, &full))
+            .map(Ast::Symbol)
+    }
+
+    /// With `--jvm-interop` (#604), the Java name of a class the registry does
+    /// not know, written `:import`ed (`full` differs from `name`) or package
+    /// qualified: the bridge passes that symbol to Java as its `Class`. An
+    /// unqualified, unimported name stays unresolved, so a typo is not taken
+    /// for a `java.lang` class.
+    fn jvm_class_value(&self, name: &str, full: &str) -> Option<String> {
+        let named = full != name || name.contains('.');
+        (self.jvm_interop && named).then(|| crate::jvm_interop::java_name(full))
     }
 
     /// Lowers `(instance? Class x)` when `Class` is a literal class name: a

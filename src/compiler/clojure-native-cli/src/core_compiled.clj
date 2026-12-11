@@ -873,9 +873,14 @@
   symbol, so `(= String (class \"s\"))` holds. Native values have no classes: the
   result is the name `type` reports, so maps give `clojure.lang.PersistentArrayMap`
   or another concrete map class, seqs `clojure.lang.ISeq`, functions
-  `clojure.lang.IFn`, and a record its name keyword rather than its JVM class."
+  `clojure.lang.IFn`, and a record its name keyword rather than its JVM class.
+  With `--jvm-interop`, a Java handle gives its Java class name symbol, the
+  value an imported class name evaluates to (#604); `type` of a handle is
+  unchanged."
   [x]
-  (type x))
+  (if (__cljn-jvm 5 x nil)
+    (__cljn-jvm 1 x ["getClass"])
+    (type x)))
 
 ;; `(instance? Class x)` with a literal class name is lowered by the analyzer
 ;; (type_names.rs, #321): records, java.lang and clojure.lang types and registered

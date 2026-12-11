@@ -202,6 +202,7 @@ class and member names are string constants, and the arguments form a vector:
   | double → `Double`; char in the BMP → `Character` | `Double`, `Float` → double; `Character` → char |
   | string → `String`; keyword → `String` of its text without the colon (`:a/b` → `"a/b"`) | `String` → string |
   | byte array → a new `byte[]` copy, whose writes are copied back after the call | `byte[]` → a new native byte array |
+  | class name symbol → its `Class` (#604) | `Class` → its class name symbol (#604) |
   | handle → its object | anything else, including a `long` outside the fixnum range → handle |
 
   Any other native value, including a char outside the BMP, is
@@ -217,6 +218,16 @@ class and member names are string constants, and the arguments form a vector:
     arithmetic on it throws `:jvm-unsupported-operation` (#602).
   - **Keyword text.** The namespace is kept, so distinct keywords stay distinct
     keys in a Java map.
+
+  **Classes as values (#604).** An `:import`ed or package-qualified class name
+  outside the registry evaluates to its class name symbol, as registered
+  classes already do (`String` is `java.lang.String`). The bridge passes a
+  symbol as the `Class` it names and returns a `Class` as its symbol, and
+  `class` of a handle is that symbol. A class therefore has one native value:
+  `(= (class h) ArrayList)`, `case` and `instance?` need no handle of
+  `java.lang.Class`, and programs without interop are unchanged. A symbol that
+  names no class is `:jvm-unsupported-value`. An unimported short name stays
+  E0101, so a typo is not taken for a `java.lang` class.
 
   Java arrays other than `byte[]` stay handles (#597): the runtime has no typed
   arrays until #527. `alength`, `aget` and `aset` read and write them in place

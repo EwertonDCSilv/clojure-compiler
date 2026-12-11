@@ -232,6 +232,16 @@ public final class Invoke {
         return Array.newInstance(first == null ? Object.class : first.getClass(), n);
     }
 
+    /** The class a native class name symbol passes to Java as (#604): by
+     *  binary or primitive name, or null when no class has that name. */
+    public static Class<?> classFor(String name) {
+        try {
+            return classNamed(name);
+        } catch (ClassNotFoundException | LinkageError e) {
+            return null;
+        }
+    }
+
     private static Class<?> classNamed(String name) throws ClassNotFoundException {
         switch (name) {
             case "boolean": return boolean.class;
@@ -324,6 +334,11 @@ public final class Invoke {
         Long n = integerKey(x);
         if (n != null) return Long.hashCode(n);
         return x.hashCode();
+    }
+
+    /** The binary name of `c`, the native symbol a Class result becomes (#604). */
+    public static String nameOf(Class<?> c) {
+        return c.getName();
     }
 
     /** The binary name of the class of `x`, for `:jvm-unsupported-operation`. */

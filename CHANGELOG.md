@@ -23,6 +23,12 @@ tags.
   become `[k v]` vectors, as `RT.seq` does. Before, they ended the process with
   "first: não é uma sequência". The items are read eagerly, so an infinite
   `Iterable` does not terminate (#599).
+- With `--jvm-interop`, an imported or package-qualified class name can be used as
+  a value, such as `(EnumSet/noneOf RoundingMode)` or `(println java.util.Date)`,
+  where it was E0101. It evaluates to its class name symbol, as registered
+  classes do; the bridge passes it to Java as its `Class`, and a `Class` result,
+  like `(class handle)`, comes back as that symbol, so
+  `(= (class (ArrayList.)) ArrayList)` holds (#604).
 - With `--jvm-interop`, `into-array`, `to-array` and `make-array` build Java
   arrays, so an explicit varargs call such as
   `(Paths/get "a" (into-array String ["b" "c"]))` works. `alength`, `aget`, `aset`
