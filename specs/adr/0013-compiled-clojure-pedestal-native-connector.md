@@ -212,7 +212,10 @@ The parser:
 - supports string bodies only after strict UTF-8 conversion; and
 - never treats incomplete input as a complete request.
 
-The provider always returns `Connection: close`. It may generate only the
+The provider always returns `Connection: close`. *Amended by
+[ADR-0025](0025-http-persistent-connections.md): HTTP/1.1 connections now persist
+unless the request asks to close, and one handle multiplexes many connections.* It
+may generate only the
 pre-application 400, 408, 413, and 431 responses required to reject malformed or
 oversized input. Application 4xx/5xx responses are produced through the Clojure
 dispatch path.

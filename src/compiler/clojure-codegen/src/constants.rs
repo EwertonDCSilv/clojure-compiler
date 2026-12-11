@@ -62,6 +62,43 @@ pub(crate) fn char_literal(args: &[Ast]) -> Option<i64> {
     }
 }
 
+/// ABI: `BYTE_TAG` in runtime/00_types.c; `MK_BYTE(n)` is
+/// `((uint8_t)n << BYTE_PAYLOAD_SHIFT) | BYTE_TAG`.
+const BYTE_TAG: i64 = 14;
+/// ABI: payload shift of `MK_BYTE` in runtime/00_types.c.
+const BYTE_PAYLOAD_SHIFT: i64 = 4;
+
+/// The tagged immediates that Clojure `=` treats as equal to a fixnum literal
+/// (#652): the fixnum itself and, inside `-128..=127`, the Byte of the same
+/// value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct FixnumLiteralEquals {
+    /// `MK_FIX(n)`.
+    pub(crate) fixnum: i64,
+    /// `MK_BYTE(n)`, or `None` when `n` is outside the Byte range.
+    pub(crate) byte: Option<i64>,
+}
+
+/// The values equal to the fixnum literal `n`, or `None` when `n` is outside
+/// the fixnum range.
+///
+/// INVARIANT: `cljn_equal_raw` returns true for a fixnum and another Value only
+/// when they are identical or the other is the Byte of the same value: floats,
+/// characters, other immediates and every heap object are unequal to a fixnum.
+/// ABI: matches `MK_FIX`, `MK_BYTE` and `cljn_equal_raw` in the C runtime.
+pub(crate) fn fixnum_literal_equals(n: i64) -> Option<FixnumLiteralEquals> {
+    if !(FIX_MIN..=FIX_MAX).contains(&n) {
+        return None;
+    }
+    let byte = i8::try_from(n)
+        .ok()
+        .map(|b| (i64::from(b as u8) << BYTE_PAYLOAD_SHIFT) | BYTE_TAG);
+    Some(FixnumLiteralEquals {
+        fixnum: (n << 1) | 1,
+        byte,
+    })
+}
+
 /// Compiled-core functions that only call their function argument (#480).
 ///
 /// INVARIANT: none of them returns, stores or passes on its function argument

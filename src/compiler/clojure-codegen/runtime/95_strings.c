@@ -198,6 +198,31 @@ static size_t str_join_surrogates(char *data, size_t len) {
     return write;
 }
 
+/*
+ * Joins a high surrogate ending `data[0..seam)` with a low surrogate starting
+ * `data[seam..len)` into the 4-byte sequence of their code point, in place, and
+ * returns the new length (#653). Both sides must already hold no adjacent pair,
+ * as every runtime string does, so the seam is the only place a pair can form.
+ * A 0xED byte is never a continuation byte, so it starts the 3-byte sequence
+ * ending at the seam. Pure. O(1) without a join, O(len - seam) with one.
+ */
+static size_t str_join_seam(char *data, size_t seam, size_t len) {
+    if (seam < 3 || len - seam < 3) {
+        return len;
+    }
+    if (!str_is_surrogate3(data + seam - 3, 0) || !str_is_surrogate3(data + seam, 1)) {
+        return len;
+    }
+    int width;
+    uint32_t high = utf8_decode(data + seam - 3, 3, &width);
+    uint32_t low = utf8_decode(data + seam, 3, &width);
+    size_t joined = seam - 3;
+    joined += (size_t)utf8_encode(0x10000 + ((high - 0xD800) << 10) + (low - 0xDC00), data + joined);
+    size_t rest = len - seam - 3;
+    memmove(data + joined, data + seam + 3, rest);
+    return joined + rest;
+}
+
 /* Byte offset of `needle` in `hay` at or after `from`, or -1. Pure. O(n*m). */
 static int64_t str_find(const Str *hay, const Str *needle, size_t from) {
     if (needle->len == 0) {

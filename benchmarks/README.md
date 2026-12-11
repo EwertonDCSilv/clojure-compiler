@@ -120,10 +120,17 @@ make pre-release-check PRE_RELEASE_ARGS="--rounds 1 --skip-http --no-publish"
 ```
 
 `scripts/pre-release-check.py` runs `make quality`, `make test-runtime-sanitize`,
-`make compatibility` and `make benchmarks`, stopping at the first failure. It then
-measures ten Native × JVM rounds and the Protobuf HTTP benchmark, one step at a time.
+`make compatibility` and `make benchmarks`, stopping at the first failure. After
+`make release` it compiles the Exercism `references`, `concepts` and `all` scopes with
+`benchmarks/exercism/compile-all.sh` (`--skip-exercism` omits them), then measures ten
+Native × JVM rounds and the Protobuf HTTP benchmark, one step at a time.
 The candidate medians are judged against the production data published on
 `origin/master`: the `extreme.csv` files, their provenance and the HTTP `rounds.csv`.
+An Exercism case that compiles in production and fails in the candidate is a
+regression; `report.md` lists the PASS/FAIL totals per scope, the most frequent
+blockers and every `references` case, and a published run also refreshes the three
+Exercism compilation reports. Every console and stage-log line starts with a local
+timestamp; `--color auto|always|never` controls the colored statuses and verdict.
 `--reference` also accepts another Git ref or a directory with the same published
 layout.
 The verdict is one of:
@@ -152,6 +159,24 @@ is listed for manual review. `--force-publish` publishes a `REGRESSAO` or
 `--rejudge DIR` to judge or publish those measurements again without rerunning
 them. The run executes inside a `systemd-run` scope limited to 16 GiB unless
 `--no-memory-limit` is given.
+
+Every round also keeps the native executables it measured, with or without
+`--no-publish` (#657). `benchmarks/cracking/run.sh`, which serves the three suites,
+retains them when `CLJN_BENCHMARK_ARTIFACT_DIR` is set: after each build and before
+the run it hashes the executable, copies it once into `<dir>/elf/<sha256>` and
+appends a row to `<dir>/manifest.tsv` with the round, suite, case, mode and scale,
+the Cranelift, IR and C runtime profiles, the C toolchain, the compiler, source and
+scaled-input SHA-256, the executable SHA-256, size and GNU build ID, and the build
+command. Identical bytes across cases and rounds are stored once. The store is
+bounded by `CLJN_BENCHMARK_ARTIFACT_MAX_MB` (2048 by default); a copy over that
+budget is not made and its row records `omitted-budget` instead of claiming the
+bytes. The pre-release check sets the directory to `<work-dir>/artifacts`, then
+fails with stage `artifacts` when a measured case has no row, a row repeats, a row
+names another compiler than `target/release/clojure-native`, or a retained copy is
+missing or no longer matches its hash. `report.md`, `state.json` and the published
+`native-jvm-metadata.json` (`measured_executables`) summarize the store and the
+manifest SHA-256. The store has no separate expiry: it stays in the ignored work
+directory until that directory is deleted.
 
 ### 4. Aumente a carga ou investigue o runtime
 
