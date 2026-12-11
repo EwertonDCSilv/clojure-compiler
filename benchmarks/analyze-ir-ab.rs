@@ -8,6 +8,7 @@ use std::env;
 use std::fs;
 use std::path::Path;
 
+/// One row of the raw A/B sample CSV.
 #[derive(Clone, Debug)]
 struct Sample {
     benchmark: String,
@@ -20,6 +21,7 @@ struct Sample {
     status: String,
 }
 
+/// Control and candidate measurements of one benchmark in one repetition.
 #[derive(Clone, Copy, Debug)]
 struct Pair {
     control_wall: f64,
@@ -31,15 +33,19 @@ struct Pair {
 }
 
 impl Pair {
+    /// Candidate wall time over control wall time.
     fn wall_ratio(self) -> f64 {
         ratio(self.candidate_wall, self.control_wall)
     }
 
+    /// Candidate CPU time over control CPU time.
     fn cpu_ratio(self) -> f64 {
         ratio(self.candidate_cpu, self.control_cpu)
     }
 }
 
+/// Median of a ratio with its median absolute deviation and 95% bootstrap
+/// interval (`low`, `high`).
 #[derive(Clone, Copy, Debug)]
 struct Estimate {
     median: f64,
@@ -48,6 +54,7 @@ struct Estimate {
     high: f64,
 }
 
+/// Entry point: prints the error and exits with status 1 on failure.
 fn main() {
     if let Err(error) = run() {
         eprintln!("análise IR A/B: {error}");
@@ -55,6 +62,13 @@ fn main() {
     }
 }
 
+/// Reads the raw samples, pairs control and candidate, and writes the Markdown
+/// report.
+///
+/// # Errors
+///
+/// Returns a Portuguese message for invalid arguments, samples or I/O, and
+/// after writing the report when the gate fails.
 fn run() -> Result<(), String> {
     let arguments = env::args().skip(1).collect::<Vec<_>>();
     if arguments.len() < 2 {
@@ -138,6 +152,11 @@ fn run() -> Result<(), String> {
     }
 }
 
+/// The non-empty value of `option`.
+///
+/// # Errors
+///
+/// Returns a message when the value is missing or empty.
 fn parse_string(value: Option<&String>, option: &str) -> Result<String, String> {
     value
         .filter(|value| !value.is_empty())
@@ -145,6 +164,11 @@ fn parse_string(value: Option<&String>, option: &str) -> Result<String, String> 
         .ok_or_else(|| format!("{option} requer um valor"))
 }
 
+/// The value of `option` as an unsigned integer.
+///
+/// # Errors
+///
+/// Returns a message when it is missing or invalid.
 fn parse_usize(value: Option<&String>, option: &str) -> Result<usize, String> {
     value
         .ok_or_else(|| format!("{option} requer um valor"))?
@@ -152,6 +176,11 @@ fn parse_usize(value: Option<&String>, option: &str) -> Result<usize, String> {
         .map_err(|_| format!("valor inválido para {option}"))
 }
 
+/// Parses the nine-column raw CSV at `path`, skipping its header.
+///
+/// # Errors
+///
+/// Returns a message naming the line of a malformed row or metric.
 fn parse_samples(path: &str) -> Result<Vec<Sample>, String> {
     let input = fs::read_to_string(path)
         .map_err(|error| format!("não foi possível ler {path}: {error}"))?;
@@ -186,6 +215,11 @@ fn parse_samples(path: &str) -> Result<Vec<Sample>, String> {
     Ok(samples)
 }
 
+/// A finite, non-negative metric.
+///
+/// # Errors
+///
+/// Returns a message naming the line otherwise.
 fn parse_f64(value: &str, path: &str, zero_based_line: usize) -> Result<f64, String> {
     let number = value
         .parse::<f64>()
@@ -200,6 +234,13 @@ fn parse_f64(value: &str, path: &str, zero_based_line: usize) -> Result<f64, Str
     }
 }
 
+/// Groups the samples into control/candidate pairs per benchmark.
+///
+/// # Errors
+///
+/// Returns a message for a sample whose status is not OK, a duplicate or
+/// missing profile, diverging checksums, or a benchmark without
+/// `expected_repetitions` pairs.
 fn pair_samples(
     samples: &[Sample],
     expected_repetitions: usize,
@@ -259,6 +300,7 @@ fn pair_samples(
     Ok(result)
 }
 
+/// `candidate / control`; 1 when both are zero, infinity when only `control` is.
 fn ratio(candidate: f64, control: f64) -> f64 {
     if control == 0.0 {
         if candidate == 0.0 {
@@ -271,6 +313,10 @@ fn ratio(candidate: f64, control: f64) -> f64 {
     }
 }
 
+/// Median, MAD and 95% interval of `values` from 10,000 bootstrap medians.
+///
+/// The resampling uses a fixed linear congruential generator seeded by `seed`, so
+/// reports are reproducible.
 fn estimate(values: &[f64], seed: u64) -> Estimate {
     let point = median(values);
     let deviations = values
@@ -300,6 +346,7 @@ fn estimate(values: &[f64], seed: u64) -> Estimate {
     }
 }
 
+/// Median of `values`; panics when empty.
 fn median(values: &[f64]) -> f64 {
     let mut sorted = values.to_vec();
     sorted.sort_by(f64::total_cmp);
@@ -310,15 +357,23 @@ fn median(values: &[f64]) -> f64 {
     }
 }
 
+/// Nearest-rank `quantile` of sorted, non-empty values.
 fn percentile(sorted: &[f64], quantile: f64) -> f64 {
     let index = ((sorted.len() - 1) as f64 * quantile).round() as usize;
     sorted[index]
 }
 
+/// Whether a ratio regresses: median above 1.01 and the whole interval above 1.
 fn confirmed_regression(estimate: Estimate) -> bool {
     estimate.median > 1.01 && estimate.low > 1.0
 }
 
+/// The ADR-0014 gate: passes only for a complete run.
+///
+/// A complete run has 30 benchmarks, at least seven repetitions and scale 25.
+/// The aggregate wall median must be at most 0.97 and the CPU median at most 1;
+/// no benchmark may exceed 1.03 or confirm a regression, and no chapter may
+/// confirm one.
 fn evaluate_gate(
     pairs: &BTreeMap<String, Vec<Pair>>,
     repetitions: usize,
@@ -385,6 +440,7 @@ fn evaluate_gate(
     true
 }
 
+/// One pair per repetition, summing every benchmark's measurements.
 fn aggregate_pairs(pairs: &BTreeMap<String, Vec<Pair>>) -> Vec<Pair> {
     let repetitions = pairs.values().next().map_or(0, Vec::len);
     (0..repetitions)
@@ -402,6 +458,7 @@ fn aggregate_pairs(pairs: &BTreeMap<String, Vec<Pair>>) -> Vec<Pair> {
         .collect()
 }
 
+/// Pairs summed per chapter (the benchmark name before `/`) and repetition.
 fn chapter_pairs(pairs: &BTreeMap<String, Vec<Pair>>) -> BTreeMap<String, Vec<Pair>> {
     let mut chapters = BTreeMap::<String, Vec<Vec<Pair>>>::new();
     for (benchmark, values) in pairs {
@@ -430,6 +487,8 @@ fn chapter_pairs(pairs: &BTreeMap<String, Vec<Pair>>) -> BTreeMap<String, Vec<Pa
         .collect()
 }
 
+/// The Markdown report: run parameters, aggregate, chapter and benchmark
+/// estimates, memory medians and the gate verdict.
 fn render_report(
     pairs: &BTreeMap<String, Vec<Pair>>,
     repetitions: usize,
@@ -536,6 +595,7 @@ fn render_report(
     output
 }
 
+/// Appends a table row with the wall and CPU estimates of `scope`.
 fn push_estimate_row(output: &mut String, scope: &str, wall: Estimate, cpu: Estimate) {
     output.push_str(&format!(
         "| {scope} | {:.4} | {:.4} | {:.4}–{:.4} | {:.4} | {:.4} | {:.4}–{:.4} |\n",
@@ -543,12 +603,14 @@ fn push_estimate_row(output: &mut String, scope: &str, wall: Estimate, cpu: Esti
     ));
 }
 
+/// Upper median of the values; panics when empty.
 fn median_u64(values: impl Iterator<Item = u64>) -> u64 {
     let mut values = values.collect::<Vec<_>>();
     values.sort_unstable();
     values[values.len() / 2]
 }
 
+/// FNV-1a hash of `text` mixed with `salt`, used as a reproducible bootstrap seed.
 fn stable_seed(text: &str, salt: u64) -> u64 {
     text.bytes()
         .fold(1_469_598_103_934_665_603_u64 ^ salt, |hash, byte| {

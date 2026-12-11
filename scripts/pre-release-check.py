@@ -185,6 +185,7 @@ class Console:
     """Prints timestamped lines and, when enabled, ANSI-colored statuses."""
 
     def __init__(self, color=False):
+        """A console that colors statuses when `color` is true."""
         self.color = color
 
     def paint(self, text, style):
@@ -199,6 +200,7 @@ class Console:
                 for line in text.split("\n")]
 
     def say(self, text="", style=None, stream=None):
+        """Print `text` as timestamped lines in `style`, to stdout or `stream`."""
         print("\n".join(self.format(text, style)), file=stream or sys.stdout, flush=True)
 
     def raw(self, text):
@@ -232,6 +234,7 @@ def relative(reference, candidate):
 
 
 def note_for(reference, candidate):
+    """Signed percentage change from `reference` to `candidate`."""
     return f"{relative(reference, candidate):+.1f}%"
 
 
@@ -265,6 +268,7 @@ def comparable_cases(scope, reference, candidate, changed):
 
 
 def aggregate(rows, names, column, how):
+    """Median or sum, per `how`, of `column` over the named rows."""
     values = [float(rows[name][column]) for name in names]
     return statistics.median(values) if how == "median" else sum(values)
 
@@ -352,6 +356,9 @@ def judge_http(reference, candidate, factor):
 
 
 def http_jvm_drift(reference, candidate):
+    """A warning when the JVM goodput at the primary concurrency moved more than
+    JVM_DRIFT_LIMIT: the environment changed, not the compiler.
+    """
     ref = http_medians(reference, "jvm-512").get(HTTP_PRIMARY_CONCURRENCY)
     cand = http_medians(candidate, "jvm-512").get(HTTP_PRIMARY_CONCURRENCY)
     if not ref or not cand or not ref["goodput"]:
@@ -410,6 +417,7 @@ def parse_exercism_tsv(text):
 
 
 def upstream_commits(rows):
+    """Sorted short upstream commits of an Exercism report."""
     return sorted({row["upstream_commit"][:12] for row in rows.values()})
 
 
@@ -442,6 +450,7 @@ def judge_exercism(scope, reference, candidate):
 
 
 def passes(rows):
+    """Number of PASS rows of an Exercism report."""
     return sum(row["status"] == "PASS" for row in rows.values())
 
 
@@ -494,6 +503,9 @@ def parse_page_data(script):
 
 
 def totals_row(title, values, decimal):
+    """README totals row of a suite: Native/JVM wall, CPU and memory, with `decimal`
+    as the decimal separator.
+    """
     wall, cpu, memory = values["wall"], values["cpu"], values["memory"]
     row = (f"| {title} | {wall[0]:.2f} / {wall[1]:.2f} s | {cpu[0]:.2f} / {cpu[1]:.2f} s "
            f"| {memory[0]:.1f} / {memory[1]:.1f} MiB |")
@@ -515,6 +527,9 @@ def update_totals_rows(text, data, decimal):
 
 
 def git(*args, check=True):
+    """Run git in the repository and return its stdout. A failure raises CheckError
+    when `check`, and returns None otherwise.
+    """
     result = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=False)
     if check and result.returncode:
         raise CheckError(f"git {' '.join(args)}: {result.stderr.strip()}")
@@ -522,6 +537,7 @@ def git(*args, check=True):
 
 
 def first_line(argv):
+    """First output line of `argv`, or None when it cannot run within 30 seconds."""
     try:
         result = subprocess.run(argv, capture_output=True, text=True, check=False, timeout=30)
     except (OSError, subprocess.TimeoutExpired):
@@ -531,6 +547,7 @@ def first_line(argv):
 
 
 def sha256(path):
+    """Hex SHA-256 of the file at `path`."""
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
@@ -549,6 +566,9 @@ class Runner:
     """Runs make steps sequentially, logging each one and printing one status line."""
 
     def __init__(self, work_dir, make, memory_limit):
+        """A runner logging under `work_dir/logs`; with `memory_limit`, commands run in
+        the memory scope when systemd-run exists.
+        """
         self.logs = work_dir / "logs"
         self.logs.mkdir(parents=True, exist_ok=True)
         self.make = make
@@ -578,6 +598,7 @@ class Runner:
         return False
 
     def make_step(self, name, *targets, extra_env=None):
+        """Run `make` with `targets` as one stage."""
         return self.run(name, [self.make, *targets], extra_env)
 
 
@@ -615,6 +636,7 @@ def load_reference(ref):
 
 
 def parse_key_values(text):
+    """The `key: value` lines of `text` as a dict."""
     pairs = (line.split(": ", 1) for line in text.splitlines() if ": " in line)
     return {key.strip(): value.strip() for key, value in pairs}
 
@@ -649,10 +671,12 @@ def candidate_environment(rows):
 
 
 def override_mismatches():
+    """One mismatch per override variable set in the environment."""
     return sorted(f"override: {name} definido" for name in OVERRIDE_VARIABLES if os.environ.get(name))
 
 
 def round_paths(work_dir, rounds):
+    """The CSV path of every suite for each round."""
     return [{suite: work_dir / f"round-{n:02d}" / f"{suite}.csv" for suite in SUITES}
             for n in range(1, rounds + 1)]
 
@@ -757,12 +781,14 @@ def retain_measured_executables(state, work_dir):
 
 
 def measure_http(runner, work_dir):
+    """Run the HTTP benchmark refresh into the work directory; True on success."""
     env = {"MAKE_BIN": runner.make, "HTTP_BENCH_RESULTS_DIR": str(work_dir / "http" / "results"),
            "HTTP_BENCH_WORK_DIR": str(work_dir / "http" / "raw")}
     return runner.run("http benchmark", [str(ROOT / "scripts/refresh-http-benchmark-page.sh")], env)
 
 
 def exercism_paths(work_dir):
+    """The report path of each Exercism scope."""
     return {scope: work_dir / "exercism" / f"{scope}.tsv" for scope in EXERCISM_REPORTS}
 
 
@@ -798,6 +824,7 @@ def aggregate_suites(work_dir, rounds):
 
 
 def metric_label(column):
+    """Display label of a metric column, or the column itself."""
     for metric in NATIVE_METRICS + HTTP_METRICS:
         if metric.column == column:
             return metric.label
@@ -805,6 +832,7 @@ def metric_label(column):
 
 
 def finding_line(f):
+    """Markdown bullet describing finding `f`."""
     if f.kind in ("regression", "improvement", "warning") and not f.scope.startswith("exercism/"):
         return (f"- {f.scope} · {f.case} · {metric_label(f.metric)}: "
                 f"{f.reference:g} -> {f.candidate:g} ({f.note})")
@@ -812,6 +840,9 @@ def finding_line(f):
 
 
 def totals_table(reference, candidate, names_by_suite):
+    """Markdown table of the aggregate metrics of each suite, production versus
+    candidate.
+    """
     lines = ["| Suíte | Métrica | Prod | Candidato | Δ |", "| --- | --- | ---: | ---: | ---: |"]
     for suite in SUITES:
         names = names_by_suite.get(suite) or []
@@ -985,6 +1016,7 @@ def write_metadata(work_dir, state, reference):
 
 
 def now_utc():
+    """Current UTC time in ISO 8601, to the second."""
     return datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat()
 
 
@@ -1028,6 +1060,7 @@ def run_measurements(args, runner, work_dir):
 
 
 def format_affinity():
+    """CPU affinity of this process as `first-last`, or None."""
     cpus = sorted(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else []
     return f"{cpus[0]}-{cpus[-1]}" if cpus else None
 
@@ -1073,6 +1106,9 @@ def judge(state, reference, work_dir, factor):
 
 
 def finish(context, work_dir):
+    """Write report.md and verdict.json, print the summary and return the verdict's
+    exit code.
+    """
     (work_dir / "report.md").write_text(render_report(context))
     serializable = dict(context, findings=[asdict(f) for f in context["findings"]])
     (work_dir / "verdict.json").write_text(json.dumps(serializable, indent=2, ensure_ascii=False) + "\n")
@@ -1081,6 +1117,7 @@ def finish(context, work_dir):
 
 
 def base_context(args, state, reference):
+    """The initial report context of a run, with a FALHA verdict until judged."""
     return {"verdict": "FALHA", "candidate_commit": state["source_commit"][:7],
             "reference_ref": reference["ref"], "reference_commit": reference["metadata"].get(
                 "source_commit", reference["commit"])[:7],
@@ -1104,6 +1141,7 @@ def publication_blocker(args, context, state):
 
 
 def parse_args(argv):
+    """Parse the command line."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--rounds", type=int, default=PUBLICATION_ROUNDS,
                         help="rodadas Native × JVM (publicação exige 10)")
@@ -1151,6 +1189,7 @@ def prepare(args):
 
 
 def main(argv):
+    """Run or rejudge the check; return the process exit code."""
     args = parse_args(argv)
     CONSOLE.color = color_enabled(args.color, sys.stdout.isatty(), os.environ)
     try:

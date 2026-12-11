@@ -12,6 +12,17 @@ use clojure_ir::{
     Representation, Terminator, UnaryOp, ValueId,
 };
 
+/// Constant-folds every pure scalar sub-expression of `ast` and returns the
+/// rewritten tree.
+///
+/// The traversal visits every variant. A sub-expression that `lower_scalar` can
+/// represent is folded with `optimize_scalar`; everything else is rebuilt
+/// unchanged around its optimized children.
+///
+/// # Errors
+///
+/// Returns `E0120` if the optimization IR fails verification, which indicates a
+/// compiler bug.
 pub(crate) fn optimize_ast(ast: Ast) -> Result<Ast, Diagnostic> {
     let rebuilt = match ast {
         Ast::VecLit(items) => Ast::VecLit(optimize_many(items)?),
@@ -102,10 +113,15 @@ pub(crate) fn optimize_ast(ast: Ast) -> Result<Ast, Diagnostic> {
     optimize_scalar(rebuilt)
 }
 
+/// Applies `optimize_ast` to each expression, stopping at the first error.
 fn optimize_many(expressions: Vec<Ast>) -> Result<Vec<Ast>, Diagnostic> {
     expressions.into_iter().map(optimize_ast).collect()
 }
 
+/// Lowers one scalar expression into a single-block IR function, runs the
+/// verified safe pipeline, and replaces the expression with a literal when the
+/// returned value folded to a constant. Otherwise the original expression is
+/// kept.
 fn optimize_scalar(ast: Ast) -> Result<Ast, Diagnostic> {
     let mut builder = FunctionBuilder::new("scalar");
     let Some(result) = lower_scalar(&ast, &mut builder) else {
@@ -138,6 +154,9 @@ fn optimize_scalar(ast: Ast) -> Result<Ast, Diagnostic> {
     })
 }
 
+/// Appends IR for a fixnum, boolean or `nil` literal, or for a supported
+/// primitive over such operands, and returns its value; `None` if any part cannot
+/// be represented.
 fn lower_scalar(ast: &Ast, builder: &mut FunctionBuilder) -> Option<ValueId> {
     match ast {
         Ast::Int(value) => Some(builder.append(
@@ -166,6 +185,9 @@ fn lower_scalar(ast: &Ast, builder: &mut FunctionBuilder) -> Option<ValueId> {
     }
 }
 
+/// Lowers `inc`, `dec`, `not` and the binary arithmetic and comparison
+/// primitives to IR unary or binary instructions with their result
+/// representation. Returns `None` for other primitives or arities.
 fn lower_primitive(
     primitive: Prim,
     arguments: &[Ast],

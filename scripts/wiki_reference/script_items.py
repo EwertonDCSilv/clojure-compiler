@@ -26,16 +26,48 @@ def scan_python_file(root: Path, path: str) -> SourceFile:
         return source
     source.header = ast.get_docstring(tree) or ""
     lines = text.splitlines()
+    tests = python_tests(tree)
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            source.items.append(python_item(node, lines))
+            source.items.append(python_item(node, lines, node in tests))
     source.items.sort(key=lambda item: item.line)
     return source
 
 
-def python_item(node, lines: list[str]) -> Item:
-    """Build an Item for a Python function or class definition."""
+TEST_FIXTURES = {"setUp", "tearDown", "setUpClass", "tearDownClass"}
+
+
+def python_tests(tree: ast.Module) -> set[ast.AST]:
+    """Return the test nodes of a module: top-level `test_*` functions, and test
+    classes (`unittest.TestCase` subclasses or classes with `test*` methods) with
+    their `test*` methods and fixtures. Other methods remain helpers."""
+    tests: set[ast.AST] = set()
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_"):
+            tests.add(node)
+        if not isinstance(node, ast.ClassDef):
+            continue
+        methods = [member for member in node.body
+                   if isinstance(member, (ast.FunctionDef, ast.AsyncFunctionDef))]
+        cases = [method for method in methods
+                 if method.name.startswith("test") or method.name in TEST_FIXTURES]
+        if cases or any(base_name(base) == "TestCase" for base in node.bases):
+            tests.add(node)
+            tests.update(cases)
+    return tests
+
+
+def base_name(base: ast.expr) -> str:
+    """Return the final name of a base class expression such as `unittest.TestCase`."""
+    if isinstance(base, ast.Attribute):
+        return base.attr
+    return base.id if isinstance(base, ast.Name) else ""
+
+
+def python_item(node, lines: list[str], is_test: bool = False) -> Item:
+    """Build an Item for a Python function or class definition; `is_test` marks a test case."""
     kind = "class" if isinstance(node, ast.ClassDef) else "py function"
+    kind = "test" if is_test else kind
     header_end = node.body[0].lineno - 1 if node.body else node.lineno
     signature = "\n".join(line.strip() for line in lines[node.lineno - 1:max(header_end, node.lineno)]
                           if not line.strip().startswith(('"""', "'''")))

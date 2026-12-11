@@ -27,6 +27,8 @@ pub(crate) struct Frame {
 }
 
 impl Frame {
+    /// An empty frame; `is_lambda` marks a closure body, whose free locals become
+    /// captures.
     pub(crate) fn new(is_lambda: bool) -> Self {
         Frame {
             locals: Vec::new(),
@@ -40,6 +42,12 @@ impl Frame {
     }
 }
 
+/// Expression analyzer for one top-level form.
+///
+/// It borrows the program tables of the first pass (`sigs`: the `(fixed,
+/// variadic)` arities of each mangled function name; `protos`: each protocol
+/// method's id and arity; `records`: the record names), keeps a stack of lexical
+/// `frames`, and collects the lifted lambdas in `functions`, numbered by `lam`.
 pub(crate) struct Analyzer<'a> {
     pub(crate) sigs: &'a HashMap<String, Vec<(usize, bool)>>,
     pub(crate) protos: &'a HashMap<String, (i64, usize)>,
@@ -71,10 +79,12 @@ pub(crate) fn arity_accepts(arities: &[(usize, bool)], n: usize) -> bool {
 }
 
 impl<'a> Analyzer<'a> {
+    /// The innermost frame.
     pub(crate) fn top(&mut self) -> &mut Frame {
         self.frames.last_mut().unwrap()
     }
 
+    /// Binds `name` to the next slot of the innermost frame and returns that slot.
     pub(crate) fn push_local(&mut self, name: String) -> u32 {
         let fr = self.top();
         let slot = fr.next_slot;
@@ -108,11 +118,14 @@ impl<'a> Analyzer<'a> {
         Some(Ast::Capture(idx))
     }
 
+    /// Resolves `name` from the innermost frame, as `resolve_from` does.
     pub(crate) fn resolve(&mut self, name: &str) -> Option<Ast> {
         let top = self.frames.len() - 1;
         self.resolve_from(top, name)
     }
 
+    /// Analyzes a body; only its last form keeps the `tail` position. An empty body
+    /// is nil and a single form is returned without a `Do` node.
     pub(crate) fn analyze_body(
         &mut self,
         body: &[SForm],
@@ -134,6 +147,10 @@ impl<'a> Analyzer<'a> {
         }
     }
 
+    /// Analyzes one form. Literals become constant nodes (a character becomes a
+    /// `char` call), symbols resolve to locals, captures or globals, collection
+    /// literals analyze their items, lists go through `analyze_list`, and a regex is
+    /// checked against the ADR-0022 dialect. `recur` is allowed only where `tail`.
     pub(crate) fn analyze(&mut self, f: &SForm, tail: bool) -> Result<Ast, Diagnostic> {
         match f.node.strip_meta() {
             Form::Nil => Ok(Ast::Nil),
@@ -249,6 +266,9 @@ impl<'a> Analyzer<'a> {
         .with_help("locais, capturas, funções de topo (como valor) e primitivas (em chamada)"))
     }
 
+    /// Analyzes a call form. A keyword head becomes `get`; special forms and the
+    /// supported macros dispatch to their analyzers; any other head resolves to a
+    /// primitive, a direct top-level call or an indirect call.
     pub(crate) fn analyze_list(
         &mut self,
         items: &[SForm],
@@ -518,10 +538,14 @@ impl<'a> Analyzer<'a> {
         .with_help("defina-a com defn, use uma primitiva, um local ou um fn"))
     }
 
+    /// Analyzes `forms` in order, none in tail position.
     pub(crate) fn analyze_seq(&mut self, forms: &[SForm]) -> Result<Vec<Ast>, Diagnostic> {
         forms.iter().map(|f| self.analyze(f, false)).collect()
     }
 
+    /// `let`/`let*` with simple-symbol bindings, since patterns were expanded
+    /// earlier. Each init is analyzed before its name gets a fresh slot; the slots
+    /// are released after the body.
     pub(crate) fn analyze_let(
         &mut self,
         args: &[SForm],
@@ -561,6 +585,8 @@ impl<'a> Analyzer<'a> {
         })
     }
 
+    /// `loop`/`loop*` as `analyze_let`. The body is a tail context for a `recur` of
+    /// the loop's arity, whatever the position of the loop itself.
     pub(crate) fn analyze_loop(
         &mut self,
         args: &[SForm],
@@ -608,6 +634,8 @@ impl<'a> Analyzer<'a> {
         })
     }
 
+    /// `recur`: E0107 outside a loop or fn, E0108 outside tail position and E0109
+    /// for an arity mismatch.
     pub(crate) fn analyze_recur(
         &mut self,
         args: &[SForm],

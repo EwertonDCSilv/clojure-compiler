@@ -9,6 +9,12 @@ use clojure_analyzer::{Ast, Callee, Prim};
 use clojure_ir::Representation;
 use std::collections::HashMap;
 
+/// Rewrites `ast` so that arithmetic and comparison primitives whose arguments
+/// are all proven `FixnumTagged` call `Callee::ProvenFixnumPrim`.
+///
+/// The rewrite recurses through every expression and extends `environment` with
+/// the representations of `let` and `loop` bindings. Codegen lowers a proven call
+/// without the type guard, but still checks overflow.
 pub(crate) fn specialize_fixnums(ast: Ast, environment: &HashMap<u32, Representation>) -> Ast {
     match ast {
         Ast::VecLit(items) => Ast::VecLit(
@@ -158,6 +164,15 @@ pub(crate) fn specialize_fixnums(ast: Ast, environment: &HashMap<u32, Representa
     }
 }
 
+/// Returns the representation `ast` is guaranteed to produce under
+/// `environment`.
+///
+/// `FixnumTagged` covers integer literals, fixnum arithmetic whose arguments are
+/// all fixnums, and primitives that always return a fixnum (`quot`, `mod`,
+/// `count`, `compare` and similar). Locals take their environment entry; `do`,
+/// `let`, `loop` and `if` follow their result expressions, ignoring an `if` branch
+/// that always diverges. Anything else is `UnknownTagged`. This is the single
+/// judgment used by fact inference and specialization.
 pub(crate) fn infer_representation(
     ast: &Ast,
     environment: &HashMap<u32, Representation>,
@@ -253,6 +268,9 @@ fn always_diverges(ast: &Ast) -> bool {
     }
 }
 
+/// Computes the representation of each `loop` slot: the join of its initializer
+/// and of the matching argument of every `recur` in `body`, iterated to a fixed
+/// point because a `recur` argument can depend on other loop slots.
 pub(crate) fn loop_representations(
     slots: &[(u32, Ast)],
     body: &Ast,
@@ -287,6 +305,10 @@ pub(crate) fn loop_representations(
     }
 }
 
+/// Joins the representation of each argument of every `recur` that targets the
+/// current loop into `recur`, and sets `seen` when one exists. It follows the
+/// tail positions of `if`, `let` and `do`; a nested `loop` is skipped because its
+/// `recur` targets the inner loop.
 fn collect_recur_representations(
     ast: &Ast,
     environment: &HashMap<u32, Representation>,
@@ -321,6 +343,9 @@ fn collect_recur_representations(
     }
 }
 
+/// Whether `primitive` has a fixnum-specialized lowering for this argument
+/// count: `inc`/`dec` with one argument, variadic `+`/`-`/`*` with at least one,
+/// and `quot`, `mod` and the comparisons with exactly two.
 fn fixnum_specializable(primitive: Prim, arguments: &[Ast]) -> bool {
     match primitive {
         Prim::Inc | Prim::Dec => arguments.len() == 1,

@@ -135,6 +135,7 @@ struct Failure {
     pos: usize,
 }
 
+/// Result of a recognizer step.
 type Parse<T> = Result<T, Failure>;
 
 /// The recursive-descent state, mirroring `RxParser`.
@@ -209,6 +210,7 @@ pub(crate) fn literal_form(source: &str, span: Span) -> Result<SForm, Diagnostic
     ])))
 }
 
+/// An `Invalid` regex error with `message`.
 fn invalid_message(message: &str) -> RegexError {
     RegexError {
         kind: RegexErrorKind::Invalid,

@@ -38,6 +38,12 @@ pub fn checksum_entries(root: &Path) -> Result<BTreeMap<String, String>, String>
     Ok(result)
 }
 
+/// Appends every regular file below `directory` to `output`, depth first in path
+/// order, so the checksum input is deterministic.
+///
+/// # Errors
+///
+/// Returns the I/O error of the first unreadable directory.
 pub(crate) fn collect_case_files(directory: &Path, output: &mut Vec<PathBuf>) -> io::Result<()> {
     let mut entries = fs::read_dir(directory)?.collect::<Result<Vec<_>, _>>()?;
     entries.sort_by_key(|entry| entry.path());
@@ -112,6 +118,14 @@ pub fn verify_checksums(root: &Path) -> Result<String, String> {
     Ok(hex_digest(text.as_bytes()))
 }
 
+/// Parses the checksum file into a map from relative path to SHA-256 digest.
+///
+/// Each non-empty line is `<sha256>  <path>`, as written by `sha256sum`.
+///
+/// # Errors
+///
+/// Returns a message naming the line of a malformed entry, an invalid
+/// digest or a repeated path.
 pub(crate) fn parse_checksums(text: &str) -> Result<BTreeMap<String, String>, String> {
     let mut entries = BTreeMap::new();
     for (line_number, line) in text.lines().enumerate() {
@@ -143,6 +157,7 @@ pub(crate) fn parse_checksums(text: &str) -> Result<BTreeMap<String, String>, St
     Ok(entries)
 }
 
+/// Lowercase hexadecimal SHA-256 of `bytes`.
 pub(crate) fn hex_digest(bytes: &[u8]) -> String {
     Sha256::digest(bytes)
         .iter()

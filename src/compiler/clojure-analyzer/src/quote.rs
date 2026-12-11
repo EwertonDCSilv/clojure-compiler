@@ -74,6 +74,7 @@ pub(crate) fn quoted(form: &SForm) -> Result<Ast, Diagnostic> {
     })
 }
 
+/// Quotes each of `items` as data.
 fn all_quoted(items: &[SForm]) -> Result<Vec<Ast>, Diagnostic> {
     items.iter().map(quoted).collect()
 }

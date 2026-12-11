@@ -15,6 +15,8 @@ fi
 
 failed=0
 
+# Whether path $1 is a byte-exact fixture or pinned external source, which
+# keeps its original whitespace.
 is_exact_fixture_or_external() {
   case "$1" in
     .lsp/* | \
@@ -35,6 +37,7 @@ is_exact_fixture_or_external() {
   esac
 }
 
+# Whether path $1 is maintained text whose whitespace is checked.
 is_maintained_text() {
   case "$1" in
     .editorconfig | .githooks/* | Makefile | \
@@ -49,6 +52,7 @@ is_maintained_text() {
   esac
 }
 
+# Prints the comma-separated numbers of the lines of $1 matching regex $2.
 report_matching_lines() {
   local path="$1"
   local pattern="$2"

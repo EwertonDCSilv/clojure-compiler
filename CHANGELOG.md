@@ -38,6 +38,39 @@ tags.
 
 ### Changed
 
+- `clojure-test-support`, the conformance suite generator, the maintenance scripts,
+  the script tests and the benchmark tools now document every item (#715): the case
+  runner, manifest validation, workspace snapshots, reader coverage, the pre-release
+  check, coverage and hygiene scripts, and the A/B analysis and chart renderers.
+  The wiki reference now classifies Python test cases and C `test_` functions as
+  tests. Behavior is unchanged.
+- Every item in the analyzer, reader, optimization IR, CLI, syntax and diagnostics
+  crates now has API documentation (#714). Covered: expression analysis and its
+  form builders, the IR passes, printer and verifier, reader internals and syntax
+  quote, and the CLI subcommands. The private `def`s of the compiled core gain
+  docstrings. Behavior is unchanged.
+- Every item in `clojure-interp` and `clojure-value` now has API documentation
+  (#713): the evaluator's special forms, invocation and bootstrap macros, the
+  destructuring helpers, the build-time regex parser and matcher, the primitives
+  and the `clojure.string` natives. The bootstrap `core.clj` functions gain
+  docstrings that state their eager, non-JVM behavior (for example, `some`
+  returns the item rather than the predicate's value). Behavior is unchanged.
+- Every C runtime item now has a contract comment (#712): value-encoding macros,
+  object layouts, the allocator and collector phases, vector and HAMT trie helpers,
+  the red-black tree, the runtime reader, writers, the printer, HTTP connection
+  state and regex parser state. The stale `HttpServer` and sorted-collection
+  ordering comments now describe the current layout and order, and the
+  `cljn_spread_args` contract sits on its function. No code changes.
+- Every item in `clojure-codegen` now carries API documentation (#711): the value
+  encoding constants, `FnGen` and its lowering methods, the representation and
+  escape-analysis passes in `ir_adapter`, and the runtime ABI declaration. The crate
+  overview gains a lowering-flow walkthrough and a module map. The documentation
+  describes current behavior and does not change code generation.
+- The wiki code reference reads C runtime comments more accurately. A type declared
+  as `typedef struct { … } Name;` takes its name from the closing line. An anonymous
+  `enum` is named after its first enumerator. A comment that trails a declaration is
+  attached to that declaration, and the trailing comment of the line above is no
+  longer misattributed to the next item.
 - Contributor instructions (`AGENTS.md`, the documentation rule and the documentation
   style guide) state that the project's GitHub wiki is written in English, like all
   technical documentation, with Portuguese diagnostics and CLI output quoted verbatim.
@@ -383,6 +416,12 @@ tags.
   new paths. Compiler specifications remain in `specs/`.
 
 ### Fixed
+
+- The keep-alive descriptor test no longer fails on a loaded CI runner (#710). Closes
+  of dropped clients can lag behind new requests, and CI recorded bursts of +15
+  descriptors that returned to the baseline. The test now requires the count to
+  settle back to the baseline within five seconds after 300 connections, which a
+  real leak never does.
 
 - `make pre-release-check` judges HTTP rounds that carry the `connection_mode` column
   of #679 again. The schema check rejected them, which aborted the whole judgment

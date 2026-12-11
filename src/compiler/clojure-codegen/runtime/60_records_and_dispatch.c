@@ -105,6 +105,7 @@ void cljn_no_method(Value method_id) {
     fprintf(stderr, "erro: protocolo não implementado para o tipo (método %ld)\n", (long)method_id);
     exit(1);
 }
+/* Mark the type key and implementation of every protocol method entry. */
 static void gc_mark_method_table(void) {
     for (MethodEntry *e = method_table; e; e = e->next) {
         gc_mark(e->key);

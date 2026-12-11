@@ -65,8 +65,10 @@ pub(super) struct Parser {
     pub(super) groups: usize,
 }
 
+/// A parse result with a Portuguese error message.
 type Parsed<T> = Result<T, String>;
 
+/// Error for a construct outside the build-time subset.
 fn unsupported(what: &str) -> String {
     format!("regex em build-time não suporta {what}")
 }
@@ -95,22 +97,26 @@ impl Parser {
         }
     }
 
+    /// The current character, not consumed.
     fn peek(&self) -> Option<char> {
         self.chars.get(self.pos).copied()
     }
 
+    /// Consumes the current character; the end of the pattern is an error.
     fn next(&mut self) -> Parsed<char> {
         let c = self.peek().ok_or("regex inválida: padrão termina cedo")?;
         self.pos += 1;
         Ok(c)
     }
 
+    /// Consumes `c` when it is next.
     fn eat(&mut self, c: char) -> bool {
         let found = self.peek() == Some(c);
         self.pos += usize::from(found);
         found
     }
 
+    /// `a|b|...`; a single branch is returned unwrapped.
     fn alternation(&mut self) -> Parsed<Node> {
         let mut branches = vec![self.sequence()?];
         while self.eat('|') {
@@ -123,6 +129,7 @@ impl Parser {
         })
     }
 
+    /// Quantified atoms up to `|`, `)` or the end.
     fn sequence(&mut self) -> Parsed<Node> {
         let mut items = Vec::new();
         while let Some(c) = self.peek() {
@@ -135,6 +142,7 @@ impl Parser {
         Ok(Node::Concat(items))
     }
 
+    /// One atom; a quantifier without an operand is an error.
     fn atom(&mut self) -> Parsed<Node> {
         match self.next()? {
             '.' => Ok(Node::Any),
@@ -148,6 +156,8 @@ impl Parser {
         }
     }
 
+    /// Group after `(`: capturing, numbered in source order, or `(?:…)`; other `(?`
+    /// forms are unsupported.
     fn group(&mut self) -> Parsed<Node> {
         let index = if self.eat('?') {
             if !self.eat(':') {
@@ -165,6 +175,7 @@ impl Parser {
         Ok(Node::Group(Box::new(inner), index))
     }
 
+    /// Escape after `\`: `\b` or `\B`, else a character or shorthand class.
     fn escape(&mut self) -> Parsed<Node> {
         let c = self.next()?;
         Ok(match c {
@@ -180,6 +191,8 @@ impl Parser {
         })
     }
 
+    /// Bracketed class after `[`, optionally negated. A leading `]` is literal; nested
+    /// classes and `&&` are unsupported.
     fn class(&mut self) -> Parsed<Node> {
         let negated = self.eat('^');
         let mut items = Vec::new();
@@ -193,6 +206,8 @@ impl Parser {
         }
     }
 
+    /// One class member starting with `first`: a shorthand class, a character, or a
+    /// range `a-z`; a `-` before `]` is literal.
     fn class_item(&mut self, first: char) -> Parsed<ClassItem> {
         let low = match self.class_char(first)? {
             Escaped::Perl(class, negated) => return Ok(ClassItem::Perl(class, negated)),
@@ -210,6 +225,7 @@ impl Parser {
         }
     }
 
+    /// A class character, decoding an escape.
     fn class_char(&mut self, c: char) -> Parsed<Escaped> {
         if c == '\\' {
             let escaped_char = self.next()?;
@@ -219,6 +235,7 @@ impl Parser {
         }
     }
 
+    /// Applies a following `*`, `+`, `?` or `{…}` to `atom`.
     fn quantified(&mut self, atom: Node) -> Parsed<Node> {
         let (min, max) = match self.peek() {
             Some('*') => (0, None),
@@ -231,6 +248,7 @@ impl Parser {
         self.finish_repeat(atom, min, max)
     }
 
+    /// `{n}`, `{n,}` or `{n,m}` with `m >= n`.
     fn counted(&mut self, atom: Node) -> Parsed<Node> {
         self.pos += 1;
         let min = self.number()?;
@@ -249,6 +267,7 @@ impl Parser {
         self.finish_repeat(atom, min, max)
     }
 
+    /// A decimal repetition bound.
     fn number(&mut self) -> Parsed<u32> {
         let start = self.pos;
         while self.peek().is_some_and(|c| c.is_ascii_digit()) {
@@ -260,6 +279,7 @@ impl Parser {
             .map_err(|_| "regex inválida: repetição `{…}` malformada".to_string())
     }
 
+    /// Builds the repetition, lazy with a trailing `?`; a possessive `+` is unsupported.
     fn finish_repeat(&mut self, atom: Node, min: u32, max: Option<u32>) -> Parsed<Node> {
         if self.eat('+') {
             return Err(unsupported("quantificadores possessivos"));
@@ -302,6 +322,7 @@ fn escaped(c: char, parser: &mut Parser) -> Parsed<Escaped> {
     })
 }
 
+/// Character of the `digits` hex digits of `\x` or `\u`; surrogates are unsupported.
 fn hex_char(parser: &mut Parser, digits: usize) -> Parsed<char> {
     let mut value = 0;
     for _ in 0..digits {

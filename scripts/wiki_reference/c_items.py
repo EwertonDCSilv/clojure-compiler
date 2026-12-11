@@ -48,14 +48,15 @@ def scan_line(lines: list[str], masked: list[str], number: int, source: SourceFi
         if macro.group(2):
             source.items.append(Item("macro", macro.group(1), number, end,
                                      "\n".join(lines[number - 1:end]),
-                                     comment_above(lines, number) or trailing_comment(line)))
+                                     declaration_comment(lines, number)))
         return end + 1
     type_match = TYPE_START.match(masked[number - 1])
     if type_match:
         end = brace_end(masked, number)
-        name = type_name(lines, end) or type_match.group(3) or "(anonymous)"
-        source.items.append(Item(type_match.group(2), name, number, end,
-                                 line.rstrip(" {"), comment_above(lines, number)))
+        name = type_name(lines, end) or type_match.group(3) or first_enumerator(line)
+        signature = line.split("{")[0].rstrip() + " { … }" + (f" {name};" if type_match.group(1) else "")
+        source.items.append(Item(type_match.group(2), name, number, end, signature,
+                                 declaration_comment(lines, number, end)))
         return end + 1
     definition = DEF_START.match(masked[number - 1])
     if definition:
@@ -81,7 +82,8 @@ def function_or_prototype(lines, masked, number, name, source) -> int:
     end = brace_end(masked, number)
     signature = "\n".join(lines[number - 1:header_end]).split("{")[0].rstrip()
     visibility = "static" if lines[number - 1].startswith("static") else "extern"
-    source.items.append(Item("c function", name, number, end, signature,
+    kind = "test" if name.startswith("test_") else "c function"
+    source.items.append(Item(kind, name, number, end, signature,
                              comment_above(lines, number), visibility))
     return end + 1
 
@@ -122,9 +124,24 @@ def continuation_end(lines: list[str], number: int) -> int:
 
 
 def type_name(lines: list[str], end: int) -> str:
-    """Read the typedef name after a closing brace, e.g. `} Name;`."""
-    match = re.match(r"\s*}\s*(\w+)", lines[end - 1])
-    return match.group(1) if match else ""
+    """Read the typedef name after the last closing brace, e.g. `} Name;`."""
+    matches = re.findall(r"}\s*(\w+)\s*;", lines[end - 1])
+    return matches[-1] if matches else ""
+
+
+def first_enumerator(line: str) -> str:
+    """Name an anonymous enum after its first enumerator, e.g. `T_STR…`."""
+    match = re.search(r"{\s*(\w+)", line)
+    return f"{match.group(1)}…" if match else "(anonymous)"
+
+
+def declaration_comment(lines: list[str], number: int, end: int | None = None) -> str:
+    """Comment for a macro or type: the block directly above, or a trailing one.
+
+    A comment above a run of declarations is attributed to the first one only;
+    the others need their own comment.
+    """
+    return comment_above(lines, number) or trailing_comment(lines[(end or number) - 1])
 
 
 def comment_above(lines: list[str], number: int) -> str:
@@ -139,6 +156,8 @@ def comment_above(lines: list[str], number: int) -> str:
             if "/*" in lines[cursor]:
                 break
             cursor -= 1
+        if cursor < 0 or not lines[cursor].strip().startswith("/*"):
+            return ""
         return clean_block("\n".join(reversed(block)))
     comments = []
     while cursor >= 0 and lines[cursor].strip().startswith("//"):

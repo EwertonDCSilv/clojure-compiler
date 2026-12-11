@@ -213,6 +213,7 @@ fn is_simple_keyword(form: &Form, name: &str) -> bool {
     matches!(form, Form::Keyword(key) if key.ns.is_none() && key.name == name)
 }
 
+/// Writes `items` separated by spaces between `open` and `close`.
 fn write_seq(f: &mut fmt::Formatter<'_>, open: &str, items: &[SForm], close: &str) -> fmt::Result {
     write!(f, "{open}")?;
     for (i, it) in items.iter().enumerate() {
@@ -239,6 +240,8 @@ fn write_float(f: &mut fmt::Formatter<'_>, x: f64) -> fmt::Result {
     }
 }
 
+/// Reader name of a character (`newline`, `tab`, `space`, `return`, `backspace`,
+/// `formfeed`), or the character itself.
 fn char_name(c: char) -> String {
     match c {
         '\n' => "newline".to_string(),

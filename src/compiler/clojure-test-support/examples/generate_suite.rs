@@ -23,14 +23,21 @@ mod clojure_walk;
 #[path = "generate_suite/reader_macros.rs"]
 mod reader_macros;
 
+/// The expected-result file a fixture writes.
 #[derive(Clone, Copy)]
 enum Expected {
+    /// `expected.edn`: the forms a reader case must produce.
     Edn(&'static str),
+    /// `expected.stdout`: the program's standard output.
     Stdout(&'static str),
+    /// `expected.stderr`: diagnostic fragments a failing build must print.
     Stderr(&'static str),
+    /// No expected file, for pending cases.
     None,
 }
 
+/// One generated conformance case: its `case.toml` fields, `input.clj`, expected
+/// file and extra fixture files.
 #[derive(Clone, Copy)]
 struct Fixture {
     level: char,
@@ -54,6 +61,7 @@ struct Fixture {
     manifest_tail: &'static str,
 }
 
+/// Source of the pending Pedestal hello-world project case.
 const PEDESTAL_HELLO_SOURCE: &str = "(ns hello
   (:require [io.pedestal.connector :as conn]
             [io.pedestal.http.http-kit :as hk]))
@@ -78,6 +86,7 @@ const PEDESTAL_HELLO_SOURCE: &str = "(ns hello
   (start))
 ";
 
+/// Project files (deps.edn and resources) of the Pedestal hello-world case.
 const PEDESTAL_PROJECT_FILES: &[(&str, &str)] = &[
     (
         "deps.edn",
@@ -98,6 +107,8 @@ const PEDESTAL_PROJECT_FILES: &[(&str, &str)] = &[
     ),
 ];
 
+/// Regenerates every fixture under tests/conformance, then rewrites the suite
+/// checksum file and prints its digest.
 fn main() {
     let repository = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
     let root = repository.join("tests/conformance");
@@ -109,6 +120,10 @@ fn main() {
     println!("checksum manifest: {digest}");
 }
 
+/// Writes one fixture below its level directory.
+///
+/// Generated files from a previous run are removed first, so a fixture never
+/// keeps a stale expected file. Panics on any I/O error.
 fn write_fixture(root: &Path, fixture: &Fixture) {
     let level_directory = match fixture.level {
         'A' => "level-a-syntax",
@@ -209,6 +224,7 @@ fn write_fixture(root: &Path, fixture: &Fixture) {
     }
 }
 
+/// A fixture with every manifest field given and no extra files.
 #[allow(clippy::too_many_arguments)]
 fn fixture(
     level: char,
@@ -250,6 +266,7 @@ fn fixture(
     }
 }
 
+/// `fixture` with extra text files, by path relative to the case.
 fn with_extra_files(
     mut fixture: Fixture,
     extra_files: &'static [(&'static str, &'static str)],
@@ -258,6 +275,7 @@ fn with_extra_files(
     fixture
 }
 
+/// `fixture` with extra binary files, by path relative to the case.
 fn with_binary_files(
     mut fixture: Fixture,
     extra_binary_files: &'static [(&'static str, &'static [u8])],
@@ -266,16 +284,20 @@ fn with_binary_files(
     fixture
 }
 
+/// `fixture` with TOML appended to its manifest, such as a `[run]` table.
 fn with_run(mut fixture: Fixture, manifest_tail: &'static str) -> Fixture {
     fixture.manifest_tail = manifest_tail;
     fixture
 }
 
+/// `fixture` that also expects `expected_stderr` from the program.
 fn with_expected_stderr(mut fixture: Fixture, expected_stderr: &'static str) -> Fixture {
     fixture.expected_stderr = Some(expected_stderr);
     fixture
 }
 
+/// An active level-A reader case whose output must equal `expected` and the JVM
+/// oracle.
 fn reader(
     area: &'static str,
     slug: &'static str,
@@ -305,6 +327,8 @@ fn reader(
     )
 }
 
+/// A level-A reader case the native reader still rejects; `desired` is the JVM
+/// result and `tracking` the issue or spec.
 fn reader_xfail(
     area: &'static str,
     slug: &'static str,
@@ -335,6 +359,8 @@ fn reader_xfail(
     )
 }
 
+/// A reader case whose native output intentionally differs from the JVM in how
+/// metadata is shown.
 fn reader_expected_diff(
     area: &'static str,
     slug: &'static str,
@@ -348,6 +374,7 @@ fn reader_expected_diff(
     value
 }
 
+/// A reader case that the JVM oracle cannot check, for the given `reason`.
 fn reader_without_oracle(
     area: &'static str,
     slug: &'static str,
@@ -361,6 +388,7 @@ fn reader_without_oracle(
     value
 }
 
+/// A level-A case the reader must reject with diagnostic `code`.
 fn diagnostic(slug: &'static str, input: &'static str, code: &'static str) -> Fixture {
     fixture(
         'A',
@@ -381,6 +409,8 @@ fn diagnostic(slug: &'static str, input: &'static str, code: &'static str) -> Fi
     )
 }
 
+/// An active level-B build-run case whose stdout must equal `expected` and the
+/// JVM oracle.
 fn build(
     area: &'static str,
     slug: &'static str,
@@ -406,6 +436,7 @@ fn build(
     )
 }
 
+/// A [`build`] case that also runs under GC stress.
 fn build_gc(
     area: &'static str,
     slug: &'static str,
@@ -417,6 +448,7 @@ fn build_gc(
     value
 }
 
+/// A [`build`] case whose output intentionally differs from the JVM, for `reason`.
 fn build_expected_diff(
     area: &'static str,
     slug: &'static str,
@@ -431,6 +463,8 @@ fn build_expected_diff(
     value
 }
 
+/// A level-B build-run case without a native execution path yet; `desired` is
+/// the JVM output and `tracking` the issue or spec.
 fn build_xfail(
     area: &'static str,
     slug: &'static str,
@@ -457,6 +491,7 @@ fn build_xfail(
     )
 }
 
+/// A [`build_xfail`] case with its own `reason`.
 #[allow(clippy::too_many_arguments)]
 fn build_xfail_reason(
     area: &'static str,
@@ -471,6 +506,7 @@ fn build_xfail_reason(
     value
 }
 
+/// A former [`build_xfail`] case promoted to active, keeping its tracking link.
 #[allow(clippy::too_many_arguments)]
 fn build_active(
     area: &'static str,
@@ -487,6 +523,7 @@ fn build_active(
     value
 }
 
+/// A [`build_xfail`] case for native I/O behavior the JVM oracle cannot check.
 fn native_build_xfail(
     area: &'static str,
     slug: &'static str,
@@ -498,6 +535,7 @@ fn native_build_xfail(
     value
 }
 
+/// A level-B case the analyzer must reject with diagnostic `code`.
 fn build_error(slug: &'static str, input: &'static str, code: &'static str) -> Fixture {
     fixture(
         'B',
@@ -518,6 +556,8 @@ fn build_error(slug: &'static str, input: &'static str, code: &'static str) -> F
     )
 }
 
+/// An active level-C `clojure.core` case whose stdout must equal `expected` and
+/// the JVM oracle.
 fn core(slug: &'static str, body: &'static str, expected: &'static str) -> Fixture {
     fixture(
         'C',
@@ -538,6 +578,8 @@ fn core(slug: &'static str, body: &'static str, expected: &'static str) -> Fixtu
     )
 }
 
+/// A level-C case calling `function` with no arguments, which must fail with the
+/// invalid-arity diagnostic E0103.
 fn core_invalid_arity(slug: &'static str, function: &'static str) -> Fixture {
     fixture(
         'C',
@@ -563,6 +605,8 @@ fn core_invalid_arity(slug: &'static str, function: &'static str) -> Fixture {
     )
 }
 
+/// A pending level-C case for a documented namespace that the compiled path
+/// cannot load yet.
 fn pending_stdlib(
     namespace_directory: &'static str,
     namespace: &'static str,
@@ -592,6 +636,7 @@ fn pending_stdlib(
     )
 }
 
+/// A pending project case at `level`, waiting for a project execution path.
 fn pending_project(
     level: char,
     slug: &'static str,
@@ -622,6 +667,7 @@ fn pending_project(
     )
 }
 
+/// The pending Pedestal hello-world API project case at level E.
 fn pedestal_hello_world_project() -> Fixture {
     with_extra_files(
         fixture(
@@ -645,6 +691,9 @@ fn pedestal_hello_world_project() -> Fixture {
     )
 }
 
+/// An active level-D or level-E build-run case, optionally under GC stress.
+///
+/// Panics for any other level.
 #[allow(clippy::too_many_arguments)]
 fn higher_level_build(
     level: char,
@@ -684,6 +733,8 @@ fn higher_level_build(
     )
 }
 
+/// A level-D or level-E build-run case that still fails, with its oracle mode
+/// and reason.
 #[allow(clippy::too_many_arguments)]
 fn higher_level_xfail(
     level: char,
@@ -719,6 +770,8 @@ fn higher_level_xfail(
     )
 }
 
+/// One I/O function and the expressions of its normal, boundary and invalid
+/// scenarios.
 #[derive(Clone, Copy)]
 struct IoApi {
     namespace: &'static str,
@@ -729,6 +782,7 @@ struct IoApi {
     invalid: &'static str,
 }
 
+/// Work directory files shared by the I/O cases.
 const IO_CASE_FILES: &[(&str, &str)] = &[
     ("work.before/input.txt", "alpha\nbeta\n"),
     ("work.before/empty.txt", ""),
@@ -736,10 +790,17 @@ const IO_CASE_FILES: &[(&str, &str)] = &[
     ("work.before/tree/nested/b.txt", "b\n"),
 ];
 
+/// The file `spit` must create in its normal scenario.
 const SPIT_NORMAL_FILES: &[(&str, &str)] = &[("work.after/created.txt", "hello\n")];
 
+/// A stdin file that is not valid UTF-8.
 const INVALID_UTF8_FILE: &[(&str, &[u8])] = &[("stdin-invalid.bin", &[0x66, 0x80, 0x6f])];
 
+/// The case of one I/O function scenario.
+///
+/// Implemented scenarios are active, the others xfail; boundary scenarios run
+/// under GC stress, and cases whose expression names a work file get the shared
+/// work directory. Cases outside clojure.core and clojure.edn run on Linux only.
 fn io_api_case(api: IoApi, scenario: &'static str, expression: &'static str) -> Fixture {
     let function_slug = sanitize(api.function);
     let namespace_slug = sanitize(api.namespace);
@@ -879,6 +940,7 @@ fn io_api_case(api: IoApi, scenario: &'static str, expression: &'static str) -> 
     value
 }
 
+/// The normal, boundary and invalid cases of every planned I/O function.
 fn io_api_cases() -> Vec<Fixture> {
     let apis = [
         // clojure.core I/O and dynamic redirection.
@@ -1443,6 +1505,7 @@ fn io_api_cases() -> Vec<Fixture> {
     cases
 }
 
+/// `value` with every non-alphanumeric ASCII character replaced by `_`.
 fn sanitize(value: &str) -> &'static str {
     leak(
         value
@@ -1458,10 +1521,13 @@ fn sanitize(value: &str) -> &'static str {
     )
 }
 
+/// Leaks `value` to get a static string; the generator is a short-lived process.
 fn leak(value: String) -> &'static str {
     Box::leak(value.into_boxed_str())
 }
 
+/// Reader, diagnostic, language-semantics and `clojure.core` cases of levels A
+/// to C.
 fn level_a_b_c_core_cases() -> Vec<Fixture> {
     vec![
         // Level A — literals.
@@ -1845,6 +1911,7 @@ fn level_a_b_c_core_cases() -> Vec<Fixture> {
     ]
 }
 
+/// Level-B cases of the executable `print`/`println` baseline.
 fn level_b_stdout_baseline_cases() -> Vec<Fixture> {
     // Level B — the currently executable stdout baseline. These cases keep
     // `print`/`println` separate from the future stream-redirection contract.
@@ -1888,6 +1955,8 @@ fn level_b_stdout_baseline_cases() -> Vec<Fixture> {
     ]
 }
 
+/// Level-B language and runtime prerequisites of safe I/O: redirection,
+/// exceptions, GC and abnormal exit.
 fn level_b_io_prerequisites_cases() -> Vec<Fixture> {
     // Level B — language/runtime prerequisites that make the higher-level I/O
     // APIs safe under redirection, exceptions, GC, and abnormal exit.
@@ -1984,6 +2053,8 @@ fn level_b_io_prerequisites_cases() -> Vec<Fixture> {
     cases
 }
 
+/// Level-B follow-up I/O cases: stdin input, including CRLF and invalid UTF-8,
+/// and child processes.
 fn level_b_io_followups_cases() -> Vec<Fixture> {
     let mut cases = Vec::new();
     let stdin_case = with_run(
@@ -2155,6 +2226,7 @@ fn level_b_io_followups_cases() -> Vec<Fixture> {
     cases
 }
 
+/// Level-D pure-library cases.
 fn level_d_cases() -> Vec<Fixture> {
     let mut cases = Vec::new();
     // Level D — executable pure-library slices.
@@ -2421,6 +2493,7 @@ fn level_d_cases() -> Vec<Fixture> {
     cases
 }
 
+/// Level-E application and ecosystem cases.
 fn level_e_cases() -> Vec<Fixture> {
     let mut cases = Vec::new();
     // Level E — self-contained native application baseline.
@@ -2606,6 +2679,7 @@ fn level_e_cases() -> Vec<Fixture> {
     cases
 }
 
+/// Every generated case, in generation order.
 fn fixtures() -> Vec<Fixture> {
     let mut cases = clojure_walk::append_to(clojure_pprint::append_to(clojure_set::append_to(
         clojure_java_io::append_to(clojure_string::append_to(reader_macros::append_to(

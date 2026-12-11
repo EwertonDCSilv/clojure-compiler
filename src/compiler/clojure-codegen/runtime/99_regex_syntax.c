@@ -38,7 +38,7 @@ enum { RXF_ICASE = 1, RXF_DOTALL = 2, RXF_MULTI = 4, RXF_COMMENTS = 8, RXF_NEGAT
  * (prefer x, then y), JMP x, SAVE (slot x), ASSERT (kind x), MARK (register x),
  * CHECK (register x; exit to y when the iteration was empty). */
 typedef struct { uint8_t op; uint8_t flags; int32_t x; int32_t y; } RxInst;
-typedef struct { uint32_t lo; uint32_t hi; } RxRange;
+typedef struct { uint32_t lo; uint32_t hi; } RxRange; /* Inclusive code-point range. */
 /* Serialized program header; `ngroups` counts group 0, `depth` is the deepest
  * nesting of MARK/CHECK loops (at most RX_MAX_NULLABLE_DEPTH). */
 typedef struct {
@@ -59,6 +59,9 @@ typedef struct { uint8_t kind; uint8_t flags; uint8_t greedy; int32_t a; int32_t
 /* Error classes: a construct outside the dialect, or an invalid pattern. */
 enum { RXE_NONE, RXE_DIALECT, RXE_INVALID };
 
+/* Parser state: the pattern bytes and cursor, the active flags, the node and
+ * class-range arenas, the group count and the first error with its message
+ * and position. */
 typedef struct {
     const uint8_t *src;
     size_t len;
@@ -150,9 +153,11 @@ static int rxp_range(RxParser *p, uint32_t lo, uint32_t hi) {
 static int rx_digit(int c) {
     return c >= '0' && c <= '9';
 }
+/* Whether `c` is an ASCII letter. */
 static int rx_alpha(int c) {
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
 }
+/* ASCII lowercase of `c`; other values are returned unchanged. */
 static int rx_lower(int c) {
     return (c >= 'A' && c <= 'Z') ? c + ('a' - 'A') : c;
 }
@@ -262,7 +267,7 @@ static int64_t rxp_octal(RxParser *p) {
 /* A parsed escape: a literal code point, a class shorthand (`cls` is one of
  * dDwWsS), an assertion (`cp` is its kind) or the start of `\Q` quoting. */
 enum { RXX_CHAR, RXX_CLASS, RXX_ASSERT, RXX_QUOTE };
-typedef struct { int kind; int64_t cp; int cls; } RxEscape;
+typedef struct { int kind; int64_t cp; int cls; } RxEscape; /* One parsed escape (RXX_*). */
 
 /* The code point of a control escape letter (`\t`, `\n`, `\r`, `\f`, `\a`, `\e`),
  * or -1 for another letter. */
