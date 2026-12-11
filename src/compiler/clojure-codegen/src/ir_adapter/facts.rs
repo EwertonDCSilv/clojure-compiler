@@ -12,14 +12,30 @@ use clojure_analyzer::{Ast, Callee, Dispatch, Program};
 use clojure_ir::Representation;
 use std::collections::{HashMap, HashSet};
 
+/// A method of a top-level function: the function name and the index of the
+/// method (arity) in `Function::methods`.
 pub(crate) type MethodId = (String, usize);
 
+/// Argument representations observed at the direct call sites of one method
+/// during a fixed-point iteration, and whether any direct call was seen.
 #[derive(Clone)]
 struct IncomingFacts {
     arguments: Vec<Representation>,
     direct_call_seen: bool,
 }
 
+/// Proves which method parameters always receive a tagged fixnum.
+///
+/// A method is eligible when its function has no dispatch, it has no rest
+/// parameter, and the function does not escape. Eligible methods start with every
+/// parameter `FixnumTagged`; others start and stay `UnknownTagged`. Each
+/// iteration joins the representations of the arguments passed at every direct
+/// call and `recur` site, using the current facts as the callers' environments,
+/// until nothing changes. An eligible method that is never called directly falls
+/// back to `UnknownTagged`.
+///
+/// Returns the facts per method and the set of eligible methods that have at
+/// least one direct call. The lattice only descends, so the loop terminates.
 pub(crate) fn infer_parameter_facts(
     program: &Program,
 ) -> (HashMap<MethodId, Vec<Representation>>, HashSet<MethodId>) {
@@ -130,6 +146,8 @@ pub(crate) fn infer_parameter_facts(
     }
 }
 
+/// Builds the slot environment of a method body from its parameter facts:
+/// parameter `i` is local slot `i`. Unknown methods yield an empty environment.
 pub(crate) fn method_environment(
     facts: &HashMap<MethodId, Vec<Representation>>,
     function: &str,
@@ -144,6 +162,8 @@ pub(crate) fn method_environment(
         .collect()
 }
 
+/// Maps `(function name, argument count)` to the method a direct call with that
+/// many arguments selects, for non-dispatching functions and fixed-arity methods.
 fn direct_method_signatures(program: &Program) -> HashMap<(String, usize), MethodId> {
     let mut signatures = HashMap::new();
     for function in &program.functions {
@@ -162,6 +182,12 @@ fn direct_method_signatures(program: &Program) -> HashMap<(String, usize), Metho
     signatures
 }
 
+/// Walks `ast` and records, for each direct call or self `recur`, the
+/// representation of every argument in `incoming`.
+///
+/// `environment` gives the representation of in-scope locals. `recur` counts as a
+/// call of `current_method` only when `method_recur_allowed` holds, that is, when
+/// it targets the method itself rather than an enclosing `loop`.
 fn collect_incoming_facts(
     ast: &Ast,
     environment: &HashMap<u32, Representation>,
@@ -407,6 +433,8 @@ fn collect_incoming_facts(
     }
 }
 
+/// Joins the representation of each argument into the matching accumulated
+/// parameter fact.
 fn join_arguments(
     accumulated: &mut [Representation],
     arguments: &[Ast],

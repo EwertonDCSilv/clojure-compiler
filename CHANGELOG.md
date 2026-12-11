@@ -10,6 +10,11 @@ tags.
 
 ### Changed
 
+- Every item in `clojure-codegen` now carries API documentation (#711): the value
+  encoding constants, `FnGen` and its lowering methods, the representation and
+  escape-analysis passes in `ir_adapter`, and the runtime ABI declaration. The crate
+  overview gains a lowering-flow walkthrough and a module map. The documentation
+  describes current behavior and does not change code generation.
 - The wiki code reference reads C runtime comments more accurately. A type declared
   as `typedef struct { … } Name;` takes its name from the closing line. An anonymous
   `enum` is named after its first enumerator. A comment that trails a declaration is

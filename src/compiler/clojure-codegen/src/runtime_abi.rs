@@ -259,6 +259,20 @@ pub(crate) struct Runtime {
     pub(crate) no_method: FuncId,       // (mid)->void
 }
 
+/// Declares every imported runtime function and data symbol in `m` and returns
+/// their ids.
+///
+/// Each declaration fixes the Cranelift signature of a `cljn_*` C function, and
+/// the `gc_stack`/`gc_sp`/constant-cache data symbols that generated code reads
+/// directly.
+///
+/// ABI: every signature must match the C definition in `runtime/`; a mismatch is
+/// not detected at link time and corrupts arguments at run time.
+///
+/// # Panics
+///
+/// Panics if the module rejects a declaration, which only happens for a
+/// duplicate name with a different signature.
 pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime {
     let bin = |m: &mut ObjectModule, name: &str| {
         let mut s = m.make_signature();
