@@ -115,6 +115,11 @@ tags.
   and 179/493 checkout files. README, snapshot, suite reports, provenance,
   charts, page data and the project-page HTTP note are updated.
 
+### Removed
+
+- The Portuguese `DECISOES_ARQUITETURAIS_DE_ALTO_RISCO.md` high-risk decision
+  survey is removed from the repository root.
+
 ## [0.0.4] - 2026-12-11
 
 ### Changed
