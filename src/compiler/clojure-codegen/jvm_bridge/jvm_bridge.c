@@ -12,12 +12,15 @@
  * - libjvm: $CLJN_JVM_LIB, else $JAVA_HOME/lib/server/libjvm.so;
  * - classpath: $CLJN_JVM_CLASSPATH, else the recorded one.
  *
- * Values: nil, booleans, fixnums, doubles, characters and strings are copied; a
- * T_JAVA handle passes its reference; any other native value is the catchable
+ * Values: nil, booleans, fixnums, bytes, doubles, characters, strings and byte
+ * arrays are copied, and a keyword passes as the string of its text without the
+ * colon (ADR-0020 §3, #596). Java's writes to a byte array argument are copied
+ * back after the call. A T_JAVA handle passes its reference; any other native
+ * value is the catchable
  * error :jvm-unsupported-value, raised before any Java code runs and naming the
- * operand's :index and :native-type (#594). A Java result other than those
- * scalars becomes a
- * new handle. A Java throwable is rethrown natively as a handle of itself.
+ * operand's :index and :native-type (#594). A Java byte[] result becomes a
+ * native byte array; a result other than those scalars, including a long
+ * outside the fixnum range, becomes a new handle. A Java throwable is rethrown natively as a handle of itself.
  * Failures to find or start the JVM throw :jvm-unavailable.
  *
  * GC: a handle owns one JNI global reference, released by the sweep
@@ -43,11 +46,12 @@ static struct {
     JNIEnv *env;
     jclass invoke, object, boolean, character, number, string;
     jclass long_class, integer, short_class, byte_class, double_class, float_class;
+    jclass byte_array; /* byte[] */
     jmethodID construct, call, call_static, field, is_instance, print_form, take_ambiguity, class_name;
     jmethodID collection, items;
     jclass map_class; /* java.util.Map */
     jobject unsupported, missing; /* Invoke.UNSUPPORTED and Invoke.MISSING */
-    jmethodID boolean_of, char_of, long_of, double_of;
+    jmethodID boolean_of, char_of, long_of, double_of, byte_of;
     jmethodID boolean_value, char_value, long_value, double_value;
 } jb;
 
@@ -155,6 +159,7 @@ static int jb_cache_classes(void) {
     jb.double_class = jb_class("java/lang/Double");
     jb.float_class = jb_class("java/lang/Float");
     jb.map_class = jb_class("java/util/Map");
+    jb.byte_array = jb_class("[B");
     return !(*jb.env)->ExceptionCheck(jb.env);
 }
 
@@ -165,6 +170,7 @@ static int jb_cache_boxing(void) {
     jb.char_of = (*e)->GetStaticMethodID(e, jb.character, "valueOf", "(C)Ljava/lang/Character;");
     jb.long_of = (*e)->GetStaticMethodID(e, jb.long_class, "valueOf", "(J)Ljava/lang/Long;");
     jb.double_of = (*e)->GetStaticMethodID(e, jb.double_class, "valueOf", "(D)Ljava/lang/Double;");
+    jb.byte_of = (*e)->GetStaticMethodID(e, jb.byte_class, "valueOf", "(B)Ljava/lang/Byte;");
     jb.boolean_value = (*e)->GetMethodID(e, jb.boolean, "booleanValue", "()Z");
     jb.char_value = (*e)->GetMethodID(e, jb.character, "charValue", "()C");
     jb.long_value = (*e)->GetMethodID(e, jb.number, "longValue", "()J");
@@ -395,9 +401,19 @@ static jobject jb_to_java(Value v, JbBad *bad, long index) {
     if (IS_CHAR(v) && CHAR_CP(v) <= 0xFFFF) {
         return (*e)->CallStaticObjectMethod(e, jb.character, jb.char_of, (jchar)CHAR_CP(v));
     }
+    if (IS_BYTE(v)) {
+        return (*e)->CallStaticObjectMethod(e, jb.byte_class, jb.byte_of, (jbyte)BYTE_VAL(v));
+    }
     switch (obj_type(v)) {
         case T_STR:
+        case T_KW: /* its text, namespace included, without the colon (#596) */
             return jb_string(v);
+        case T_BYTES: {
+            Bytes *b = (Bytes *)v;
+            jbyteArray a = (*e)->NewByteArray(e, (jsize)b->len);
+            (*e)->SetByteArrayRegion(e, a, 0, (jsize)b->len, (const jbyte *)b->data);
+            return a;
+        }
         case T_FLOAT:
             return (*e)->CallStaticObjectMethod(e, jb.double_class, jb.double_of, ((Float *)v)->d);
         case T_JAVA:
@@ -435,8 +451,9 @@ static int jb_integral(jobject o) {
         || (*e)->IsInstanceOf(e, o, jb.short_class) || (*e)->IsInstanceOf(e, o, jb.byte_class);
 }
 
-/* The native value of Java result `o`: nil, a copied scalar or string, or a new
- * handle (also for longs outside the fixnum range). GC: allocates at most once. */
+/* The native value of Java result `o`: nil, a copied scalar, string or byte
+ * array (#596), or a new handle (also for longs outside the fixnum range).
+ * GC: allocates at most once. */
 static Value jb_to_native(jobject o) {
     JNIEnv *e = jb.env;
     if (!o) {
@@ -464,6 +481,12 @@ static Value jb_to_native(jobject o) {
             return MK_FIX(n);
         }
     }
+    if ((*e)->IsInstanceOf(e, o, jb.byte_array)) {
+        jsize n = (*e)->GetArrayLength(e, (jarray)o);
+        Value bytes = bytes_alloc(n);
+        (*e)->GetByteArrayRegion(e, (jbyteArray)o, 0, n, (jbyte *)((Bytes *)bytes)->data);
+        return bytes;
+    }
     return jb_handle(o);
 }
 
@@ -476,6 +499,30 @@ static jstring jb_name(Value v) {
  * JvmOp; 5 and the non-handle case of 6 are answered by cljn_jvm itself. */
 enum { JB_NEW = 0, JB_CALL = 1, JB_STATIC = 2, JB_FIELD = 3 };
 
+/* Copy Java's writes to the byte array arguments `args` (payload items from
+ * `from`) back into their native byte arrays (#596), so APIs that fill an array
+ * argument work. A pending Java throwable is kept and rethrown afterwards: the
+ * writes Java made before throwing stay visible, as on the JVM. GC: does not
+ * allocate native values. O(arguments + bytes copied). */
+static void jb_write_back(Value payload, long from, jobjectArray args) {
+    JNIEnv *e = jb.env;
+    jthrowable pending = (*e)->ExceptionOccurred(e);
+    (*e)->ExceptionClear(e);
+    long n = FIX(cljn_count(payload));
+    for (long i = from; i < n; i++) {
+        Value v = cljn_nth(payload, MK_FIX(i));
+        if (obj_type(v) == T_BYTES) {
+            Bytes *b = (Bytes *)v;
+            jobject a = (*e)->GetObjectArrayElement(e, args, (jsize)(i - from));
+            (*e)->GetByteArrayRegion(e, (jbyteArray)a, 0, (jsize)b->len, (jbyte *)b->data);
+            (*e)->DeleteLocalRef(e, a);
+        }
+    }
+    if (pending) {
+        (*e)->Throw(e, pending);
+    }
+}
+
 /* Run member operation `opcode` (0–3) in the current local frame and return its
  * Java result. Converts the receiver and every argument first: when one has no
  * Java counterpart it records `bad` and returns NULL without running Java
@@ -487,17 +534,23 @@ static jobject jb_member(long opcode, Value subject, Value payload, JbBad *bad) 
                                            : jb_args(payload, opcode == JB_NEW ? 0 : 1, bad);
     if (bad->found) return NULL;
     jstring member = opcode == JB_NEW ? NULL : jb_name(cljn_nth(payload, MK_FIX(0)));
+    jobject result;
     switch (opcode) {
         case JB_NEW:
-            return (*e)->CallStaticObjectMethod(e, jb.invoke, jb.construct, jb_name(subject), args);
+            result = (*e)->CallStaticObjectMethod(e, jb.invoke, jb.construct, jb_name(subject), args);
+            break;
         case JB_CALL:
-            return (*e)->CallStaticObjectMethod(e, jb.invoke, jb.call, target, member, args);
+            result = (*e)->CallStaticObjectMethod(e, jb.invoke, jb.call, target, member, args);
+            break;
         case JB_STATIC:
-            return (*e)->CallStaticObjectMethod(e, jb.invoke, jb.call_static, jb_name(subject),
-                                                member, args);
+            result = (*e)->CallStaticObjectMethod(e, jb.invoke, jb.call_static, jb_name(subject),
+                                                  member, args);
+            break;
         default:
             return (*e)->CallStaticObjectMethod(e, jb.invoke, jb.field, jb_name(subject), member);
     }
+    jb_write_back(payload, opcode == JB_NEW ? 0 : 1, args);
+    return result;
 }
 
 /* `(instance? class x)` through the bridge, for opcodes 4 and 6; records `bad`

@@ -69,6 +69,16 @@ tags.
   "k")` its value. `get` reads a `Map` (on a `List` it is nil, as on the JVM), `nth`
   a `RandomAccess` list or an array, `contains?` a `Map` or a `Set`. A handle
   without the interface throws `:jvm-unsupported-operation` (#600).
+- With `--jvm-interop`, byte arrays, bytes and keywords cross the bridge, as
+  ADR-0020 §3 promised. A native byte array reaches Java as a `byte[]` copy, and
+  Java's writes to it are copied back after the call, so `(.nextBytes rng buf)`
+  fills `buf`. A Java `byte[]` result becomes a native byte array, where it used to
+  be an opaque handle with `count` 0. A keyword passes as the string of its text
+  without the colon (`:a/b` → `"a/b"`). Before, all three were
+  `:jvm-unsupported-value`. A Java `long` outside the fixnum range stays a handle,
+  as documented in ADR-0024 (#596).
+- `nth`, `get` and `contains?` read a byte array by index, as on the JVM:
+  `(nth (byte-array [1 -2]) 1)` is `-2`, where it used to end the process (#596).
 
 ## [0.0.4] - 2026-12-11
 

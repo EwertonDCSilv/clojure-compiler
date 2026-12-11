@@ -113,6 +113,12 @@ static void gc_mark_method_table(void) {
 }
 
 Value cljn_contains(Value coll, Value key);
+/* Item `i` of byte array `b` as a signed java.lang.Byte immediate (#452), or
+ * MNOTFOUND out of range, as RT reads a Java array (#596). Does not allocate. */
+static Value bytes_at(Value b, int64_t i) {
+    const Bytes *x = (const Bytes *)b;
+    return i >= 0 && i < x->len ? MK_BYTE(x->data[i]) : MNOTFOUND;
+}
 /* Generic associative lookup; returns NIL for absent keys or unsupported types. */
 Value cljn_get(Value coll, Value key) {
     switch (obj_type(coll)) {
@@ -133,6 +139,10 @@ Value cljn_get(Value coll, Value key) {
             Value c = IS_FIX(key) ? str_unit_at((Str *)coll, FIX(key)) : MNOTFOUND;
             return c == MNOTFOUND ? NIL : c;
         }
+        case T_BYTES: {
+            Value b = IS_FIX(key) ? bytes_at(coll, FIX(key)) : MNOTFOUND;
+            return b == MNOTFOUND ? NIL : b;
+        }
         case T_JAVA: return java_collection(JAVA_GET, coll, key, NIL);
         default: return NIL;
     }
@@ -149,6 +159,7 @@ static Value contains_native(Value coll, Value key) {
         case T_TBOX: return cljn_contains(((TBox *)coll)->inner, key);
         case T_TVEC: { PVec *tv = (PVec *)coll; return b2v(IS_FIX(key) && FIX(key) >= 0 && FIX(key) < tv->count); }
         case T_STR: return b2v(IS_FIX(key) && str_unit_at((Str *)coll, FIX(key)) != MNOTFOUND);
+        case T_BYTES: return b2v(IS_FIX(key) && bytes_at(coll, FIX(key)) != MNOTFOUND);
         default: return MNODEKEY;
     }
 }
@@ -261,6 +272,7 @@ static Value nth_builtin(Value coll, int64_t i) {
         case T_VEC: { PVec *v = (PVec *)coll; return (i >= 0 && i < v->count) ? pv_nth(v, i) : MNOTFOUND; }
         case T_TVEC: { PVec *tv = (PVec *)coll; return (i >= 0 && i < tv->count) ? pv_nth(tv, i) : MNOTFOUND; }
         case T_STR: return str_unit_at((Str *)coll, i);
+        case T_BYTES: return bytes_at(coll, i);
         case T_CONS: {
             if (i < 0) return MNOTFOUND;
             Value c = coll;

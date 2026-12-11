@@ -192,9 +192,32 @@ class and member names are string constants, and the arguments form a vector:
   - It loads `libjvm` with `dlopen` on the first operation.
   - A handle owns a JNI global reference, and the collector's sweep releases
     it (ADR-0020's bounded finalization).
-  - Scalars and strings are copied.
+  - Values cross as the table below shows (ADR-0020 §3, #596).
   - `str` of a handle calls `toString`. Printing follows the JVM
     `#object[...]` form.
+  | Native → Java | Java → native |
+  | --- | --- |
+  | `nil` → `null`; booleans → `Boolean` | `null` → `nil`; `Boolean` → boolean |
+  | fixnum → `Long`; byte → `Byte` | `Long`, `Integer`, `Short`, `Byte` in the fixnum range → fixnum |
+  | double → `Double`; char in the BMP → `Character` | `Double`, `Float` → double; `Character` → char |
+  | string → `String`; keyword → `String` of its text without the colon (`:a/b` → `"a/b"`) | `String` → string |
+  | byte array → a new `byte[]` copy, whose writes are copied back after the call | `byte[]` → a new native byte array |
+  | handle → its object | anything else, including a `long` outside the fixnum range → handle |
+
+  Any other native value, including a char outside the BMP, is
+  `:jvm-unsupported-value` (#594). Decisions of #596:
+  - **Byte array writes.** A copy alone would break APIs that fill their
+    argument (`SecureRandom.nextBytes`, `InputStream.read(byte[])`). After each
+    call, the bridge copies every byte array argument back, also when the call
+    threw. Java code that keeps the array and writes to it later is not
+    reflected.
+  - **Wide longs.** Until #526/#528 give the runtime 64-bit integers, a `long`
+    outside the fixnum range stays a `java.lang.Long` handle. It passes back to
+    Java exactly, and `str` prints its digits, but `number?` is false and
+    arithmetic on it throws `:jvm-unsupported-operation` (#602).
+  - **Keyword text.** The namespace is kept, so distinct keywords stay distinct
+    keys in a Java map.
+
 - **Exceptions.** The spike throws a Java exception natively as a handle of
   the throwable itself, instead of the `ex-info` of §4. This keeps its class,
   identity and members (`.getMessage`).

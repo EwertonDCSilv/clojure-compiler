@@ -473,3 +473,65 @@ fn sequence_functions_walk_java_iterables() {
         assert_eq!(stdout(&run), ITERABLES_EXPECTED, "CLJN_GC_STRESS={stress}");
     }
 }
+
+/// The conversions of ADR-0020 §3 that #459 left out (#596). Byte arrays are
+/// copied both ways, and Java's writes to a byte array argument are copied
+/// back (`nextBytes`, `Arrays/fill`); a native byte is a `Byte`. A keyword
+/// reaches Java as its text without the colon, namespace included. A Java
+/// `long` outside the fixnum range stays a `java.lang.Long` handle that
+/// round-trips exactly; arithmetic on it is catchable (#602). The first six
+/// lines are the JVM's; the last two are native-only, since the JVM passes a
+/// Keyword and its numbers are all longs.
+const CONVERSIONS: &str = r#"(ns app.conversions
+  (:import (java.math BigInteger) (java.security MessageDigest)
+           (java.util Arrays HashMap Random)))
+
+(defn sha [bs] (.digest (MessageDigest/getInstance "SHA-256") bs))
+(defn long-of [s] (.longValue (BigInteger. s)))
+
+(def edges ["9223372036854775807" "-9223372036854775808" "4611686018427387904"
+            "-4611686018427387904" "4611686018427387903"])
+
+(let [d (sha (.getBytes "abc" "UTF-8"))
+      b (byte-array 4)
+      c (byte-array 3)]
+  (println (count d) (vec (take 4 d)) (count (sha (byte-array 0))))
+  (println (Arrays/toString (byte-array [1 -1 0 127 -128])) (Arrays/toString (byte-array 0)))
+  (println (vec (Arrays/copyOf (byte-array [5 -6]) 3)) (count (Arrays/copyOf (byte-array [5]) 0)))
+  (.nextBytes (Random. 42) b)
+  (Arrays/fill c (byte 7))
+  (println (vec b) (vec c))
+  (println (map #(str (long-of %)) edges))
+  (println (map #(str (BigInteger/valueOf (long-of %))) edges)))
+
+(let [m (doto (HashMap.) (.put :a 1) (.put :ns/b 2))]
+  (println (.get m "a") (.get m "ns/b") (.get m :a) (.concat "k=" :ns/b))
+  (println (map #(number? (long-of %)) edges)
+           (try (+ (long-of (first edges)) 1) (catch Exception e (:kind (ex-data e))))))
+
+"#;
+
+/// The native output of [`CONVERSIONS`].
+const CONVERSIONS_EXPECTED: &str = "32 [-70 120 22 -65] 32\n[1, -1, 0, 127, -128] []\n\
+[5 -6 0] 0\n[53 -99 65 -70] [7 7 7]\n\
+(9223372036854775807 -9223372036854775808 4611686018427387904 -4611686018427387904 4611686018427387903)\n\
+(9223372036854775807 -9223372036854775808 4611686018427387904 -4611686018427387904 4611686018427387903)\n\
+1 2 1 k=ns/b\n(false false false true true) :jvm-unsupported-operation\n";
+
+#[test]
+#[ignore = "needs a JDK (javac and libjvm); run with make test-jvm-bridge"]
+fn bytes_keywords_and_wide_longs_cross_the_bridge() {
+    let dir = scratch("conversions");
+    stdout(&build(&dir, CONVERSIONS, &["--jvm-interop"]));
+    for stress in ["0", "1"] {
+        let run = Command::new(dir.join("app"))
+            .env("CLJN_GC_STRESS", stress)
+            .output()
+            .unwrap();
+        assert_eq!(
+            stdout(&run),
+            CONVERSIONS_EXPECTED,
+            "CLJN_GC_STRESS={stress}"
+        );
+    }
+}
