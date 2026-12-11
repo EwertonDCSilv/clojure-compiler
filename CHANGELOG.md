@@ -138,6 +138,19 @@ tags.
   `origin/pre-release` by default.
 
 - Republish the Native × JVM and Protobuf HTTP benchmarks with `pre-release`
+  compiler `f1f9100`, measured on 2026-12-11 by `make pre-release-check` (verdict
+  APROVADO after rejudging the same run with the fixed HTTP schema check: no
+  failure or regression against `39c981e`, 70 improvements, 980 matching
+  comparisons). Native wall-time totals: Cracking 3.80 → 3.25 s, Cormen 11.25 →
+  9.26 s, Exercism 14.57 → 8.96 s; native compilation is about 3% slower in each
+  suite. With persistent connections (ADR-0025), HTTP native throughput at 32
+  connections rose from 54,357 to 136,988 req/s with the JVM steady (34,302 →
+  34,303), CPU per request fell from 17.9 to 7.3 µs and the native P99 is 0.51 ms
+  (JVM 2.21 ms). The Exercism inventory, rerun on the same compiler, builds 42/101
+  practice references, 10/13 concept exemplars and 179/493 checkout files, with no
+  PASS → FAIL transition. README, snapshot, suite reports, provenance, charts, page
+  data and the project-page HTTP note are updated.
+- Republish the Native × JVM and Protobuf HTTP benchmarks with `pre-release`
   compiler `39c981e`, measured on 2026-12-10 by `make pre-release-check` (verdict
   APROVADO: no failure or regression against `e8f104c`, 980 matching comparisons).
   Native wall-time totals: Cracking 3.92 → 3.80 s, Cormen 11.42 → 11.25 s,
