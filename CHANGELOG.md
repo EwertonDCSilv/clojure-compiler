@@ -10,6 +10,13 @@ tags.
 
 ### Changed
 
+- `make pre-release-check` also compiles the Exercism `references`, `concepts` and
+  `all` scopes after `make release`: a case that compiles in production and fails
+  in the candidate is a regression, `report.md` and the console summary show the
+  PASS/FAIL table and blockers, and a published run refreshes the three Exercism
+  compilation reports (`--skip-exercism` omits the stage). Console and stage-log
+  lines start with a local timestamp, and statuses and the verdict are colored
+  (`--color auto|always|never`, honoring `NO_COLOR` and `FORCE_COLOR`).
 - Anonymous function literals follow Clojure 1.12.5 `ArgReader` and `FnReader`.
   Inside `#()`, a `%`-token that is not `%`, `%&` or `%N` (`%0`, `%01`, `%1.5`, `%foo`,
   `%&x`) is the new diagnostic E0038 instead of an ordinary symbol, and `N` is limited

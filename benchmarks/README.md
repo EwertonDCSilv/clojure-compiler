@@ -120,10 +120,17 @@ make pre-release-check PRE_RELEASE_ARGS="--rounds 1 --skip-http --no-publish"
 ```
 
 `scripts/pre-release-check.py` runs `make quality`, `make test-runtime-sanitize`,
-`make compatibility` and `make benchmarks`, stopping at the first failure. It then
-measures ten Native × JVM rounds and the Protobuf HTTP benchmark, one step at a time.
+`make compatibility` and `make benchmarks`, stopping at the first failure. After
+`make release` it compiles the Exercism `references`, `concepts` and `all` scopes with
+`benchmarks/exercism/compile-all.sh` (`--skip-exercism` omits them), then measures ten
+Native × JVM rounds and the Protobuf HTTP benchmark, one step at a time.
 The candidate medians are judged against the production data published on
 `origin/master`: the `extreme.csv` files, their provenance and the HTTP `rounds.csv`.
+An Exercism case that compiles in production and fails in the candidate is a
+regression; `report.md` lists the PASS/FAIL totals per scope, the most frequent
+blockers and every `references` case, and a published run also refreshes the three
+Exercism compilation reports. Every console and stage-log line starts with a local
+timestamp; `--color auto|always|never` controls the colored statuses and verdict.
 `--reference` also accepts another Git ref or a directory with the same published
 layout.
 The verdict is one of:
