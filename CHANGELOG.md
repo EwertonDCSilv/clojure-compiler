@@ -10,6 +10,12 @@ tags.
 
 ### Changed
 
+- `clojure-test-support`, the conformance suite generator, the maintenance scripts,
+  the script tests and the benchmark tools now document every item (#715): the case
+  runner, manifest validation, workspace snapshots, reader coverage, the pre-release
+  check, coverage and hygiene scripts, and the A/B analysis and chart renderers.
+  The wiki reference now classifies Python test cases and C `test_` functions as
+  tests. Behavior is unchanged.
 - Every item in the analyzer, reader, optimization IR, CLI, syntax and diagnostics
   crates now has API documentation (#714). Covered: expression analysis and its
   form builders, the IR passes, printer and verifier, reader internals and syntax

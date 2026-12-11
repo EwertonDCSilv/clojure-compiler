@@ -41,9 +41,11 @@ class Integrity(unittest.TestCase):
         }
 
     def digest(self):
+        """SHA-256 of the fixture source."""
         return hashlib.sha256(self.source.read_bytes()).hexdigest()
 
     def write(self):
+        """Write the fixture manifest."""
         self.lock.write_text(json.dumps(self.data))
 
     def test_valid_lock_and_source(self):
@@ -227,6 +229,7 @@ class Integrity(unittest.TestCase):
     def test_build_uses_the_corpus_as_source_root(self):
         calls = []
         def fake_run(command, **_):
+            """Record `command` instead of running it."""
             calls.append(command)
             return subprocess.CompletedProcess(command, 0, "", "")
         with patch.object(AUDIT.subprocess, "run", side_effect=fake_run):
@@ -234,6 +237,7 @@ class Integrity(unittest.TestCase):
         self.assertEqual(calls[0][-2:], ["--source-path", str(self.root)])
 
     def hygiene(self, relative, text):
+        """Write `text` at `relative` and run the file hygiene check on it."""
         path = self.root / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)

@@ -2,6 +2,7 @@
 # Produces and validates deterministic coverage reports from cargo-llvm-cov JSON.
 set -euo pipefail
 
+# Prints the usage text.
 usage() {
   printf '%s\n' \
     'use: coverage-report.sh summarize --report REPORT --baseline BASELINE --output OUTPUT' \
@@ -9,6 +10,7 @@ usage() {
     '     coverage-report.sh check-diff --report REPORT [--base GIT_REV] [--minimum PERCENT]'
 }
 
+# Prints a coverage report error and exits with status 2.
 die() {
   printf 'coverage report: %s\n' "$*" >&2
   exit 2
@@ -36,6 +38,8 @@ done
 
 [[ -f "$report" ]] || die "coverage JSON report not found: $report"
 
+# Writes to --output the line, function and region coverage of each crate,
+# module and baseline group of the llvm-cov report.
 summarize() {
   [[ -f "$baseline" ]] || die "coverage baseline not found: $baseline"
   [[ -n "$output" ]] || die '--output is required for summarize'
@@ -69,6 +73,7 @@ summarize() {
   ' "$report" >"$output"
 }
 
+# Fails when a crate, module or group falls below its baseline minimum.
 check_ratchet() {
   [[ -f "$baseline" ]] || die "coverage baseline not found: $baseline"
   local summary
@@ -98,6 +103,8 @@ check_ratchet() {
   fi
 }
 
+# Fails when less than --minimum percent of the production Rust lines changed
+# since --base are covered; passes when no such line changed.
 check_diff() {
   git rev-parse --verify --quiet "$base^{commit}" >/dev/null || die "cannot resolve diff base: $base"
   local changed

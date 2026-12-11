@@ -38,9 +38,9 @@
       "reason": "reader remains cohesive"
     },
     "src/compiler/clojure-test-support/examples/generate_suite.rs": {
-      "lines": 2687,
+      "lines": 2701,
       "owner": "#109",
-      "reason": "split into level_a_b_c_core/level_b_.../level_d/level_e functions (#111); regeneration verified byte-identical"
+      "reason": "split into level_a_b_c_core/level_b_.../level_d/level_e functions (#111); regeneration verified byte-identical; +74 lines are doc comments only (#715), no code growth"
     },
     "src/compiler/clojure-value/src/lib.rs": {
       "lines": 614,

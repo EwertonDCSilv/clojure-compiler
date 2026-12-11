@@ -10,9 +10,12 @@ use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::path::Path;
 
+/// Supported reader catalog schema version.
 const SCHEMA_VERSION: u32 = 1;
+/// Prefix of the issue link reported for a coverage gap.
 const GAP_ISSUE_BASE_URL: &str = "https://github.com/EwertonDCSilv/clojure-compiler/issues/";
 
+/// The reader capability catalog: its header and every capability.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ReaderCatalog {
@@ -23,6 +26,7 @@ struct ReaderCatalog {
     capabilities: Vec<Capability>,
 }
 
+/// One reader capability with its tracking issue and conformance scenarios.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Capability {
@@ -42,6 +46,7 @@ struct Capability {
     not_applicable: Vec<ScenarioName>,
 }
 
+/// The three scenarios every capability is measured on.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq)]
 #[serde(rename_all = "kebab-case")]
 enum ScenarioName {
@@ -51,6 +56,7 @@ enum ScenarioName {
 }
 
 impl ScenarioName {
+    /// Lowercase name used in case identifiers and reports.
     fn label(self) -> &'static str {
         match self {
             Self::Normal => "normal",
@@ -170,6 +176,16 @@ pub fn reader_coverage_summary(report: &ReaderCoverageReport) -> String {
     )
 }
 
+/// Measures the catalog against the suite.
+///
+/// Each applicable scenario names level-A cases whose statuses and oracles
+/// classify it; a scenario without cases counts as missing. Every level-A case
+/// must be cataloged.
+///
+/// # Errors
+///
+/// Returns every catalog error, sorted in one message: an unknown, repeated
+/// or non-level-A fixture, or an uncataloged level-A case.
 fn measure_reader_coverage(
     catalog: ReaderCatalog,
     cases: &[Case],
@@ -318,6 +334,8 @@ fn measure_reader_coverage(
     })
 }
 
+/// Records errors for an unsupported schema version, a Clojure version other
+/// than 1.12.5 or an empty reference.
 fn validate_catalog_header(catalog: &ReaderCatalog, errors: &mut Vec<String>) {
     if catalog.schema_version != SCHEMA_VERSION {
         errors.push(format!(
@@ -339,6 +357,8 @@ fn validate_catalog_header(catalog: &ReaderCatalog, errors: &mut Vec<String>) {
     }
 }
 
+/// Records errors for an invalid or repeated identifier, an empty field, a
+/// non-positive issue or dependency, or invalid scenario exclusions.
 fn validate_capability(
     capability: &Capability,
     ids: &mut HashSet<String>,
@@ -393,6 +413,7 @@ fn validate_capability(
     }
 }
 
+/// `numerator` as a percentage of `denominator`, 0 when it is 0.
 fn percentage(numerator: usize, denominator: usize) -> f64 {
     if denominator == 0 {
         0.0

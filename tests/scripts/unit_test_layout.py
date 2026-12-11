@@ -26,6 +26,7 @@ class UnitTestLayout(unittest.TestCase):
         self.source.write_text('#[cfg(test)]\n#[path = "../../tests/unit/nested/thing/mod.rs"]\nmod tests;\n')
 
     def check(self):
+        """Run the layout guard and return its result."""
         return subprocess.run(["bash", str(self.guard)], capture_output=True, text=True)
 
     def test_nested_mirror_is_accepted(self):

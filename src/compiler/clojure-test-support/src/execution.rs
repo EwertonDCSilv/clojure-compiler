@@ -104,17 +104,25 @@ pub struct Summary {
     pub duration_ms: u128,
 }
 
+/// Captured result of a child process run with a timeout.
 #[derive(Clone, Debug)]
 pub(crate) struct ProcessOutput {
+    /// Exit status; after a timeout, the status of the killed process.
     pub(crate) status: ExitStatus,
+    /// Complete standard output.
     pub(crate) stdout: Vec<u8>,
+    /// Complete standard error.
     pub(crate) stderr: Vec<u8>,
+    /// Whether the process was killed at the timeout.
     pub(crate) timed_out: bool,
 }
 
+/// Outcome of comparing one execution with its fixture contract.
 #[derive(Clone, Debug)]
 pub(crate) enum MatchResult {
+    /// The contract holds; the text describes what matched.
     Match(String),
+    /// The contract does not hold: the explanation and the report's error category.
     Mismatch(String, Option<String>),
 }
 
@@ -192,6 +200,12 @@ pub fn verify(options: &VerifyOptions) -> Result<VerifyReport, String> {
     Ok(report)
 }
 
+/// Runs one case and classifies the result against its status.
+///
+/// Pending cases and cases for other platforms are reported without running.
+/// An active case passes on a match; an xfail case reports an unexpected pass on
+/// a match and an expected failure otherwise. The optional IR profile and
+/// experiment are passed to every build.
 pub(crate) fn execute_case(
     case: &Case,
     compiler: &Path,
@@ -257,6 +271,8 @@ pub(crate) fn execute_case(
     }
 }
 
+/// Whether the case may run on this host: `platforms` is empty or names the
+/// current OS.
 pub(crate) fn platform_matches(platforms: &[String]) -> bool {
     platforms.is_empty()
         || platforms
@@ -264,6 +280,7 @@ pub(crate) fn platform_matches(platforms: &[String]) -> bool {
             .any(|platform| platform == std::env::consts::OS)
 }
 
+/// Dispatches the case to the runner of its target, with the manifest timeout.
 pub(crate) fn execute_target(
     case: &Case,
     compiler: &Path,
@@ -286,6 +303,8 @@ pub(crate) fn execute_target(
     }
 }
 
+/// Runs `clojure-native read input.clj` and compares its output structurally
+/// with `expected.edn`.
 pub(crate) fn execute_reader(case: &Case, compiler: &Path, timeout: Duration) -> MatchResult {
     let input = case.directory.join("input.clj");
     let mut command = Command::new(compiler);
@@ -338,6 +357,11 @@ pub(crate) fn execute_reader(case: &Case, compiler: &Path, timeout: Duration) ->
     }
 }
 
+/// Builds `input.clj`, runs the executable in a prepared work directory and
+/// checks the whole process contract.
+///
+/// The contract is the exit status, stdout, stderr and the final work directory.
+/// Build failures, timeouts and fixture errors carry their own error category.
 pub(crate) fn execute_build_run(
     case: &Case,
     compiler: &Path,
@@ -456,6 +480,15 @@ pub(crate) fn execute_build_run(
     MatchResult::Match("native process contract matches".to_string())
 }
 
+/// Compares one output stream with its expected file.
+///
+/// A `binary_name` file is compared byte for byte; otherwise `text_name` is
+/// compared as UTF-8 after newline normalization. When `required` is false, a
+/// missing text file accepts empty output.
+///
+/// # Errors
+///
+/// Returns a message describing the mismatch or the unreadable file.
 pub(crate) fn compare_stream(
     case: &Case,
     label: &str,
@@ -498,6 +531,8 @@ pub(crate) fn compare_stream(
     Ok(())
 }
 
+/// Builds `input.clj`, which must fail, and checks that the normalized compiler
+/// stderr contains every non-empty line of `expected.stderr`.
 pub(crate) fn execute_build_error(
     case: &Case,
     compiler: &Path,
@@ -574,6 +609,7 @@ pub(crate) fn execute_build_error(
     }
 }
 
+/// Runs `command` with closed stdin; see [`run_process_with_stdin`].
 pub(crate) fn run_process(
     command: &mut Command,
     timeout: Duration,
@@ -581,6 +617,15 @@ pub(crate) fn run_process(
     run_process_with_stdin(command, timeout, None)
 }
 
+/// Runs `command`, feeding `stdin` when given, and kills it at `timeout`.
+///
+/// Stdout and stderr are drained on their own threads, so a full pipe cannot
+/// block the child.
+///
+/// # Errors
+///
+/// Returns a message when the process cannot start, be waited for or be
+/// killed, or when a pipe thread panics.
 pub(crate) fn run_process_with_stdin(
     command: &mut Command,
     timeout: Duration,
@@ -659,12 +704,18 @@ pub(crate) fn run_process_with_stdin(
     })
 }
 
+/// Reads `pipe` to its end.
+///
+/// # Errors
+///
+/// Returns the read error.
 pub(crate) fn read_pipe(mut pipe: impl Read) -> io::Result<Vec<u8>> {
     let mut bytes = Vec::new();
     pipe.read_to_end(&mut bytes)?;
     Ok(bytes)
 }
 
+/// Process output as text, replacing invalid UTF-8.
 pub(crate) fn output_text(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).into_owned()
 }
@@ -677,6 +728,8 @@ pub fn normalize_newlines(text: &str) -> String {
     text.replace("\r\n", "\n").replace('\r', "\n")
 }
 
+/// Normalizes newlines, replaces the case directory with `<case>` and uses `/`
+/// as path separator, so diagnostics compare across hosts.
 pub(crate) fn normalize_text(text: &str, case: &Case) -> String {
     normalize_newlines(text)
         .replace(&case.directory.to_string_lossy().to_string(), "<case>")

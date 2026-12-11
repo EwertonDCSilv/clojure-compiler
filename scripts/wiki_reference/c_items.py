@@ -82,7 +82,8 @@ def function_or_prototype(lines, masked, number, name, source) -> int:
     end = brace_end(masked, number)
     signature = "\n".join(lines[number - 1:header_end]).split("{")[0].rstrip()
     visibility = "static" if lines[number - 1].startswith("static") else "extern"
-    source.items.append(Item("c function", name, number, end, signature,
+    kind = "test" if name.startswith("test_") else "c function"
+    source.items.append(Item(kind, name, number, end, signature,
                              comment_above(lines, number), visibility))
     return end + 1
 

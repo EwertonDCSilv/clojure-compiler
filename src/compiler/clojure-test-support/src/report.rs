@@ -21,6 +21,7 @@ pub struct VerifyReport {
     pub cases: Vec<CaseReport>,
 }
 
+/// Counts the cases by status and by result.
 pub(crate) fn summarize(cases: &[CaseReport]) -> Summary {
     let mut summary = Summary {
         total: cases.len(),
@@ -44,6 +45,12 @@ pub(crate) fn summarize(cases: &[CaseReport]) -> Summary {
     summary
 }
 
+/// Writes the report as `<stem>.json` and a readable `<stem>.txt` in
+/// `report_directory`, creating it when needed.
+///
+/// # Errors
+///
+/// Returns a message when the directory or a file cannot be written.
 pub(crate) fn write_report(
     report_directory: &Path,
     stem: &str,
