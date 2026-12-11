@@ -122,13 +122,17 @@ functions to Cranelift IR and emits one host object.
 - `loop`/`recur` becomes a branch to the target block.
 - Closures carry a code pointer, arity information, and captured `Value`s.
 - Higher-order calls use indirect-call signatures.
-- Common integer arithmetic and comparisons have guarded fast paths.
+- Common integer arithmetic and comparisons have guarded fast paths; `=` with a
+  fixnum literal operand is decided inline without a runtime call (#652).
 - General or invalid cases call checked C ABI slow paths.
 - Functions with fixed root slots or an unbalanced heap result own a shadow-stack
   frame; proven balanced zero-slot functions omit it according to
   [ADR-0017](adr/0017-selective-zero-slot-gc-frames.md).
 - Heap values live across allocation remain in root slots.
 - Immediate-only vector literals use a permanently rooted site cache.
+- Other vector literals of at most 32 items, which fit in one tail node, are
+  built by one `cljn_vec_of` call over their rooted items; longer literals
+  conjoin each item into an empty vector (#654).
 
 `CodegenOptions` independently accepts Cranelift levels `none`, `speed`, and
 `speed-and-size`, plus compiler IR modes `none` and experimental `safe`. Both dimensions

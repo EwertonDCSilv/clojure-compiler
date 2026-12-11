@@ -134,7 +134,15 @@ equivalence gate, then runs the paired rounds and the sweep with
 directories into `rounds.csv` and fails on any invalid round, in which case
 nothing is published. The raw rounds stay under `target/http-benchmark-page.*`.
 `HTTP_BENCH_ROUNDS`, `HTTP_BENCH_SECONDS`, `HTTP_BENCH_SWEEP` and
-`HTTP_BENCH_SWEEP_SECONDS` change the protocol. The refresh needs systemd user
+`HTTP_BENCH_SWEEP_SECONDS` change the protocol.
+
+`CONNECTION_MODE` selects how wrk connects (#679). With the default `keep-alive`,
+wrk reuses its connections; the JVM server always kept them open, and the native
+server does since ADR-0025 (#678). With `close`, every request carries
+`Connection: close`, so both servers pay a TCP connection per request, as the
+native server did in every run published before ADR-0025. Each round records its
+mode in `round.json`, and `collect-rounds.py` writes it to the `connection_mode`
+column; rounds recorded before the field are `keep-alive`, the wrk default. The refresh needs systemd user
 scopes (cgroup v2), `taskset`, `wrk`, `nstat`, `curl`, Java, the Clojure CLI and
 `protoc`. It runs on demand, not in CI. The chart renderer is
 [`benchmarks/render-http-charts.rs`](../../render-http-charts.rs); its tests run

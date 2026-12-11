@@ -223,29 +223,48 @@ typedef struct {
     Map *headers; /* NULL when the response has no :headers */
     int order[HTTP_MAX_RESPONSE_HEADERS];
     int nheaders;
+    int keep_alive; /* omit `connection: close`: the connection persists (ADR-0025) */
 } HttpResp;
 
 /*
- * Look up the keyword `name` in `map` without allocating: the key is a
- * temporary keyword object on the C stack, compared and hashed by its text.
- * GC: never stored and never seen by the collector; `map` must be rooted.
+ * Look up the keyword `name` in `map` without allocating. Keywords are interned
+ * (#478): when no live keyword has this text, no map holds it as a key. Does not
+ * allocate or collect; `map` must be rooted.
  */
 static Value http_get_named(Value map, const char *name, size_t len) {
-    Str key;
-    key.h.type = T_KW;
-    key.h.mark = 0;
-    key.h.szc = 0;
-    key.h.next_all = NULL;
-    key.len = len;
-    key.data = (char *)name;
-    return cljn_map_get(map, (Value)&key);
+    Value key = kw_intern_find(name, len);
+    return key ? cljn_map_get(map, key) : NIL;
 }
 
-/* Throw unless header `k` (keyword) maps to a CR/LF/NUL-free string `v`. */
+/* Header lines value `hv` yields: each element of a vector, else one (#646). */
+static int64_t http_header_lines(Value hv) {
+    return obj_type(hv) == T_VEC ? ((PVec *)hv)->count : 1;
+}
+
+/* Line `i` of value `hv`: element `i` of a vector, else `hv` itself (#646). */
+static Value http_header_line(Value hv, int64_t i) {
+    return obj_type(hv) == T_VEC ? pv_nth((PVec *)hv, i) : hv;
+}
+
+/* Throw :invalid-header unless `v` is a string free of CR, LF and NUL. */
+static void http_check_header_text(Value v) {
+    if (obj_type(v) != T_STR) http_ser_throw("invalid-header");
+    Str *vs = (Str *)v;
+    for (size_t j = 0; j < vs->len; j++) {
+        char c = vs->data[j];
+        if (c == '\r' || c == '\n' || c == 0) http_ser_throw("invalid-header");
+    }
+}
+
+/*
+ * Throw unless header `hk` (a token keyword, not content-length or
+ * transfer-encoding) maps to a valid string or to a non-empty vector of valid
+ * strings, one response line each (#646).
+ */
 static void http_check_header(Value hk, Value hv) {
-    if (obj_type(hk) != T_KW || obj_type(hv) != T_STR) http_ser_throw("invalid-header");
+    int vt = obj_type(hv);
+    if (obj_type(hk) != T_KW || (vt != T_STR && vt != T_VEC)) http_ser_throw("invalid-header");
     Str *kn = (Str *)hk;
-    Str *vs = (Str *)hv;
     if ((kn->len == 14 && memcmp(kn->data, "content-length", 14) == 0) ||
         (kn->len == 17 && memcmp(kn->data, "transfer-encoding", 17) == 0)) {
         http_ser_throw("reserved-header");
@@ -253,10 +272,9 @@ static void http_check_header(Value hk, Value hv) {
     for (size_t j = 0; j < kn->len; j++) {
         if (!http_token_char((unsigned char)kn->data[j])) http_ser_throw("invalid-header");
     }
-    for (size_t j = 0; j < vs->len; j++) {
-        char c = vs->data[j];
-        if (c == '\r' || c == '\n' || c == 0) http_ser_throw("invalid-header");
-    }
+    int64_t lines = http_header_lines(hv);
+    if (lines == 0) http_ser_throw("invalid-header");
+    for (int64_t i = 0; i < lines; i++) http_check_header_text(http_header_line(hv, i));
 }
 
 /* Lexical comparison of two header-name keywords (shorter prefix first). */
@@ -306,6 +324,7 @@ static void http_resp_read(Value resp, HttpResp *r) {
     r->status = FIX(status_v);
     if (r->status < 100 || r->status > 599) http_ser_throw("invalid-status");
     r->reason = http_reason(r->status);
+    r->keep_alive = 0;
     Value body = http_get_named(resp, "body", 4);
     r->body = NULL;
     r->body_len = 0;
@@ -334,6 +353,14 @@ static size_t http_decimal_width(uint64_t x) {
 static const char HTTP_STATUS_PREFIX[] = "HTTP/1.1 ";
 static const char HTTP_LENGTH_PREFIX[] = "content-length: ";
 static const char HTTP_CLOSE_TRAILER[] = "\r\nconnection: close\r\n\r\n";
+static const char HTTP_KEEP_TRAILER[] = "\r\n\r\n";
+
+/* Header block terminator after content-length: with `connection: close` unless
+ * the connection persists. */
+static const char *http_resp_trailer(const HttpResp *r, size_t *len) {
+    *len = r->keep_alive ? sizeof HTTP_KEEP_TRAILER - 1 : sizeof HTTP_CLOSE_TRAILER - 1;
+    return r->keep_alive ? HTTP_KEEP_TRAILER : HTTP_CLOSE_TRAILER;
+}
 
 /* Exact byte size of the response `http_resp_write` produces from `r`. */
 static size_t http_resp_size(const HttpResp *r) {
@@ -341,16 +368,23 @@ static size_t http_resp_size(const HttpResp *r) {
                strlen(r->reason) + 2;
     for (int i = 0; i < r->nheaders; i++) {
         int k = r->order[i];
-        n += ((Str *)r->headers->kv[2 * k])->len + 2 + ((Str *)r->headers->kv[2 * k + 1])->len + 2;
+        size_t name_len = ((Str *)r->headers->kv[2 * k])->len;
+        Value hv = r->headers->kv[2 * k + 1];
+        int64_t lines = http_header_lines(hv);
+        for (int64_t j = 0; j < lines; j++) n += name_len + 2 + ((Str *)http_header_line(hv, j))->len + 2;
     }
-    n += sizeof HTTP_LENGTH_PREFIX - 1 + http_decimal_width(r->body_len) + sizeof HTTP_CLOSE_TRAILER - 1;
+    size_t trailer;
+    (void)http_resp_trailer(r, &trailer);
+    n += sizeof HTTP_LENGTH_PREFIX - 1 + http_decimal_width(r->body_len) + trailer;
     return n + r->body_len;
 }
 
 /*
  * Append the HTTP/1.1 bytes of `r` to `b` after one reservation of the exact
- * size: status line, sorted application headers, computed content-length,
- * `connection: close` and the body. Ownership: `b` stays with the caller.
+ * size: status line, sorted application headers (one line per element of a
+ * vector value, in vector order), computed content-length,
+ * `connection: close` unless `r->keep_alive`, and the body. Ownership: `b`
+ * stays with the caller.
  */
 static void http_resp_write(const HttpResp *r, SB *b) {
     sb_reserve(b, http_resp_size(r));
@@ -361,22 +395,29 @@ static void http_resp_write(const HttpResp *r, SB *b) {
     sb_write(b, "\r\n", 2);
     for (int i = 0; i < r->nheaders; i++) {
         Str *kn = (Str *)r->headers->kv[2 * r->order[i]];
-        Str *vs = (Str *)r->headers->kv[2 * r->order[i] + 1];
-        sb_write(b, kn->data, kn->len);
-        sb_write(b, ": ", 2);
-        sb_write(b, vs->data, vs->len);
-        sb_write(b, "\r\n", 2);
+        Value hv = r->headers->kv[2 * r->order[i] + 1];
+        int64_t lines = http_header_lines(hv);
+        for (int64_t j = 0; j < lines; j++) {
+            Str *vs = (Str *)http_header_line(hv, j);
+            sb_write(b, kn->data, kn->len);
+            sb_write(b, ": ", 2);
+            sb_write(b, vs->data, vs->len);
+            sb_write(b, "\r\n", 2);
+        }
     }
     sb_write(b, HTTP_LENGTH_PREFIX, sizeof HTTP_LENGTH_PREFIX - 1);
     sb_num(b, (int64_t)r->body_len);
-    sb_write(b, HTTP_CLOSE_TRAILER, sizeof HTTP_CLOSE_TRAILER - 1);
+    size_t trailer;
+    const char *end = http_resp_trailer(r, &trailer);
+    sb_write(b, end, trailer);
     sb_write(b, r->body, r->body_len);
 }
 
 /* (serialize-http-response resp) -> string com os bytes da resposta HTTP/1.1.
  * Revalida status/headers/corpo, computa Content-Length e força Connection: close
  * (ADR-0013 §5). Emite os headers da aplicação em ordem lexical (determinística,
- * array-map com até 64 headers). Não confia na normalização em Clojure.
+ * array-map com até 64 headers); um valor vetor de strings vira uma linha por
+ * elemento, na ordem do vetor (#646). Não confia na normalização em Clojure.
  * GC: aloca só a string de resultado (#476); `resp` deve estar rooteado.
  * Throws: erro categorizado de :serialize para status/headers/corpo inválidos. */
 Value cljn_serialize_http_response(Value resp) {

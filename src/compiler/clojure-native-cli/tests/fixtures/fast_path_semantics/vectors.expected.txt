@@ -1,0 +1,7 @@
+[:a b 3] [:a b 3] 3 true
+[7] [7 s nil] [7 s nil :d] [7 s nil] [:z s nil] [7 s nil] true true
+32 1 2 33 9 [1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2]
+true true :hit
+33 2 [1 1 2]
+boom
+[[1 [2]] [x1 {:k [3]}]] [2 -9 47] [1 -2 7]

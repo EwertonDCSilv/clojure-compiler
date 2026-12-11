@@ -518,9 +518,7 @@ Value cljn_path_join(Value a, Value b) {
     size_t alen = sa->len;
     while (alen > 1 && sa->data[alen - 1] == '/') alen--;
     size_t total = alen + 1 + sb->len;
-    Str *s = (Str *)obj_alloc(sizeof(Str), T_STR);
-    s->len = total;
-    s->data = gc_owned_alloc(total ? total : 1);
+    Str *s = str_obj_alloc(T_STR, total);
     sa = (Str *)a; sb = (Str *)b;
     memcpy(s->data, sa->data, alen);
     s->data[alen] = '/';

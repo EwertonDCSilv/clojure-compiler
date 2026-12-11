@@ -303,6 +303,7 @@ test-benchmark-page-refresh:
 
 test-http-benchmark-page-refresh:
 	tests/scripts/refresh-http-benchmark-page.sh
+	tests/scripts/http-collect-rounds.py
 
 test-benchmark-aggregation:
 	tests/scripts/aggregate-benchmark-runs.sh
@@ -417,6 +418,7 @@ pre-release-check:
 
 test-pre-release-check:
 	python3 tests/scripts/pre-release-check.py
+	python3 tests/scripts/benchmark-artifacts.py
 
 # Manual Protobuf lifecycle: one port and systemd unit for load and monitoring.
 protobuf-build: release

@@ -261,6 +261,42 @@ static int test_vector_trie_boundaries_and_persistence(void) {
     return 0;
 }
 
+/* A short literal is one wrapper, root and tail (#654); it behaves as the
+ * vector built by conj, at the 0, 1, 3 and 32 boundaries and when extended. */
+static int test_vec_of_fills_one_tail(void) {
+    Value base = cljn_gc_enter(36);
+    for (int64_t i = 0; i < 32; i++) {
+        cljn_gc_set(base + i, MK_FIX(i * 10));
+    }
+    Value *items = &gc_stack[(size_t)base];
+    gc_disabled++;
+    size_t before = alloc_since_gc;
+    Value three = cljn_vec_of(items, 3);
+    CHECK(alloc_since_gc - before == 3);
+    gc_disabled--;
+    cljn_gc_set(base + 32, three);
+    CHECK(((PVec *)three)->count == 3 && ((PVec *)three)->tail_len == 3);
+    CHECK(FIX(pv_nth((PVec *)three, 2)) == 20);
+    CHECK(((PVec *)cljn_vec_of(items, 0))->count == 0);
+    CHECK(FIX(pv_nth((PVec *)cljn_vec_of(items, 1), 0)) == 0);
+    Value full = cljn_vec_of(items, 32);
+    cljn_gc_set(base + 33, full);
+    Value extended = cljn_vec_conj(full, MK_FIX(320));
+    cljn_gc_set(base + 34, extended);
+    cljn_gc_force();
+    CHECK(((PVec *)full)->count == 32 && FIX(pv_nth((PVec *)full, 31)) == 310);
+    CHECK(((PVec *)extended)->count == 33 && ((PVec *)extended)->tail_len == 1);
+    CHECK(FIX(pv_nth((PVec *)extended, 31)) == 310 && FIX(pv_nth((PVec *)extended, 32)) == 320);
+    Value chain = cljn_vec_empty();
+    for (int i = 0; i < 3; i++) {
+        cljn_gc_set(base + 35, chain);
+        chain = cljn_vec_conj(chain, items[i]);
+    }
+    CHECK(cljn_equal_raw(three, chain));
+    cljn_gc_leave(base);
+    return 0;
+}
+
 static int test_hamt_promotion_update_and_demotion(void) {
     Value base = cljn_gc_enter(4);
     Value map = cljn_map_alloc(0);
@@ -446,6 +482,46 @@ static int test_string_utf16_units(void) {
     return 0;
 }
 
+/* `str` of a string is that string, as `String.toString` on the JVM (#653);
+ * other values still format into a new string. */
+static int test_to_str_reuses_an_existing_string(void) {
+    Value base = cljn_gc_enter(2);
+    Value text = cljn_str_from("a\0b", 3);
+    cljn_gc_set(base, text);
+    CHECK(cljn_to_str(text) == text);
+    Value number = cljn_to_str(MK_FIX(42));
+    cljn_gc_set(base + 1, number);
+    CHECK(obj_type(number) == T_STR && ((Str *)number)->len == 2);
+    CHECK(memcmp(((Str *)number)->data, "42", 2) == 0);
+    Value empty = cljn_to_str(NIL);
+    CHECK(obj_type(empty) == T_STR && ((Str *)empty)->len == 0);
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* Concatenating canonical strings joins a high surrogate ending the left operand
+ * with a low surrogate starting the right one, and leaves every other byte,
+ * embedded NUL included, unchanged (#322, #653). */
+static int test_str_concat_joins_surrogates_at_the_seam(void) {
+    Value base = cljn_gc_enter(3);
+    Value high = cljn_str_from("a\0\xed\xa0\xbd", 5);
+    cljn_gc_set(base, high);
+    Value low = cljn_str_from("\xed\xb8\x80z", 4);
+    cljn_gc_set(base + 1, low);
+    Value joined = cljn_str_concat(high, low);
+    cljn_gc_set(base + 2, joined);
+    CHECK(((Str *)joined)->len == 7);
+    CHECK(memcmp(((Str *)joined)->data, "a\0\xf0\x9f\x98\x80z", 7) == 0);
+    Value reversed = cljn_str_concat(low, high);
+    cljn_gc_set(base + 2, reversed);
+    CHECK(((Str *)reversed)->len == 9);
+    CHECK(memcmp(((Str *)reversed)->data, "\xed\xb8\x80za\0\xed\xa0\xbd", 9) == 0);
+    Value lone = cljn_str_concat(high, high);
+    CHECK(((Str *)lone)->len == 10);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* Count connections accepted from `fd` (non-blocking) until `want` or ~300 ms. */
 static int drain_accept_queue(int fd, int want) {
     int accepted = 0;
@@ -500,39 +576,82 @@ static int http_test_client(Value server) {
     return fd;
 }
 
-/* Receive timeout in whole seconds configured on `fd`. */
-static long http_test_rcvtimeo(int fd) {
-    struct timeval tv = {0, 0};
-    socklen_t len = sizeof tv;
-    getsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, &len);
-    return (long)tv.tv_sec;
+/* Send `text` on the connected client `fd`; returns 0 when every byte left. */
+static int http_test_send(int fd, const char *text) {
+    size_t n = strlen(text);
+    return send(fd, text, n, 0) == (ssize_t)n ? 0 : -1;
 }
 
-/* #477: the listener is non-blocking and carries the read timeout, which accepted
- * sockets inherit; one request buffer serves every connection. */
-static int test_server_reuses_request_buffer(void) {
-    int64_t base = (int64_t)cljn_gc_enter(MK_FIX(1));
+/* Receive one response on `fd` into `out` (NUL-terminated) until its header
+ * block and `content-length` body have arrived or the peer closed. Returns the
+ * byte count. */
+static long http_test_recv_response(int fd, char *out, size_t cap) {
+    size_t len = 0;
+    for (;;) {
+        int64_t need = http_request_end(out, (int64_t)len);
+        if (need >= 0 && (int64_t)len >= need) break;
+        ssize_t r = recv(fd, out + len, cap - 1 - len, 0);
+        if (r <= 0) break;
+        len += (size_t)r;
+    }
+    out[len] = 0;
+    return (long)len;
+}
+
+/* Answer the current request of `server` with 200 "ok" from frame slot `slot`. */
+static void http_test_answer(Value server, Value frame, int64_t slot) {
+    Value body = cljn_str_from("ok", 2);
+    cljn_gc_set(frame + (Value)slot, body);
+    Value resp = http_test_response(frame, slot, 200, NIL, body);
+    cljn_http_server_respond(server, resp);
+}
+
+/* ADR-0025 §3: the persistence rules read the request line and Connection. */
+static int test_http_keep_alive_rules(void) {
+    static const char v11[] = "GET / HTTP/1.1\r\nHost: x\r\n\r\n";
+    static const char v10[] = "GET / HTTP/1.0\r\nHost: x\r\n\r\n";
+    static const char closing[] = "GET / HTTP/1.1\r\nCONNECTION:  Close\r\n\r\n";
+    static const char other[] = "GET / HTTP/1.1\r\nConnection: upgrade\r\n\r\n";
+    static const char body[] = "POST / HTTP/1.1\r\ncontent-length: 3\r\n\r\nabcGET";
+    CHECK(http_request_keeps_alive(v11, (int64_t)sizeof v11 - 1));
+    CHECK(!http_request_keeps_alive(v10, (int64_t)sizeof v10 - 1));
+    CHECK(!http_request_keeps_alive(closing, (int64_t)sizeof closing - 1));
+    CHECK(http_request_keeps_alive(other, (int64_t)sizeof other - 1));
+    CHECK(http_request_end(body, (int64_t)sizeof body - 1) == (int64_t)sizeof body - 1 - 3);
+    CHECK(http_request_end(v11, 10) == -1);
+    return 0;
+}
+
+/* ADR-0025: one connection serves several requests, keeping its own buffer; a
+ * keep-alive response omits `connection: close` and `Connection: close` ends it. */
+static int test_server_keeps_connections_open(void) {
+    Value base = cljn_gc_enter(3);
     Value server = cljn_http_server_open(MK_FIX(0));
     cljn_gc_set(base, server);
     HttpServer *s = (HttpServer *)server;
     CHECK((fcntl(s->listen_fd, F_GETFL) & O_NONBLOCK) != 0);
-    CHECK(http_test_rcvtimeo(s->listen_fd) == HTTP_READ_TIMEOUT_SEC);
-    char *first = NULL;
-    for (int round = 0; round < 2; round++) {
-        int client = http_test_client(server);
-        CHECK(client >= 0);
+    int client = http_test_client(server);
+    CHECK(client >= 0);
+    char reply[512];
+    for (int round = 0; round < 3; round++) {
+        if (round > 0) CHECK(http_test_send(client, "GET /b HTTP/1.1\r\nHost: x\r\n\r\n") == 0);
         CHECK(obj_type(cljn_http_server_accept(server)) == T_MAP);
-        CHECK(s->req_buf != NULL);
-        CHECK(round == 0 || s->req_buf == first);
-        first = s->req_buf;
-        CHECK(http_test_rcvtimeo(s->conn_fd) == HTTP_READ_TIMEOUT_SEC);
-        CHECK((fcntl(s->conn_fd, F_GETFL) & O_NONBLOCK) == 0);
-        close(s->conn_fd);
-        s->conn_fd = -1;
-        close(client);
+        CHECK(s->conns->count == 1 && s->conn_fd >= 0);
+        http_test_answer(server, base, 1);
+        CHECK(http_test_recv_response(client, reply, sizeof reply) > 0);
+        CHECK(strstr(reply, "HTTP/1.1 200 OK\r\n") == reply && strstr(reply, "connection") == NULL);
+        CHECK(s->conns->count == 1 && s->conn_fd == -1);
     }
+    CHECK(http_test_send(client, "GET /c HTTP/1.1\r\nConnection: close\r\n\r\n") == 0);
+    CHECK(obj_type(cljn_http_server_accept(server)) == T_MAP);
+    http_test_answer(server, base, 1);
+    CHECK(http_test_recv_response(client, reply, sizeof reply) > 0);
+    CHECK(strstr(reply, "connection: close\r\n") != NULL);
+    CHECK(s->conns->count == 0);
+    CHECK(recv(client, reply, sizeof reply, 0) == 0); /* the server closed it */
+    close(client);
     cljn_http_server_close(server);
-    CHECK(s->req_buf == NULL);
+    CHECK(s->conns == NULL && s->listen_fd == -1);
     cljn_gc_leave(base);
     return 0;
 }
@@ -615,31 +734,221 @@ static Value http_test_accept_error(Value server) {
     return NIL;
 }
 
-/* #477: a read error keeps the reusable buffer, restores the GC state, and the next
- * request still uses the same buffer. */
-static int test_server_read_error_keeps_request_buffer(void) {
+/* ADR-0025 §4: a client that closes mid-request is dropped without an error, and
+ * an idle client does not delay a ready one. */
+static int test_server_drops_truncated_and_skips_idle_clients(void) {
     Value base = cljn_gc_enter(2);
     Value server = cljn_http_server_open(MK_FIX(0));
     cljn_gc_set(base, server);
     HttpServer *s = (HttpServer *)server;
     int disabled = gc_disabled;
+    int idle = http_test_client(server); /* answered below, then left idle */
+    CHECK(idle >= 0);
+    CHECK(obj_type(cljn_http_server_accept(server)) == T_MAP);
+    http_test_answer(server, base, 1);
     int truncated = http_test_truncated_client(server);
     CHECK(truncated >= 0);
-    cljn_gc_set(base + 1, http_test_accept_error(server));
-    close(truncated);
-    CHECK(obj_type(gc_stack[base + 1]) == T_MAP);
-    CHECK(cljn_map_get(gc_stack[base + 1], cljn_kw("status", 6)) == MK_FIX(400));
-    CHECK(gc_disabled == disabled);
-    char *buf = s->req_buf;
-    CHECK(buf != NULL);
-    close(s->conn_fd);
     int client = http_test_client(server);
     CHECK(client >= 0);
-    CHECK(obj_type(cljn_http_server_accept(server)) == T_MAP);
-    CHECK(s->req_buf == buf);
+    CHECK(http_test_accept_error(server) == NIL);
+    CHECK(s->conn_fd >= 0);
+    http_test_answer(server, base, 1);
+    char reply[512];
+    CHECK(http_test_recv_response(client, reply, sizeof reply) > 0);
+    CHECK(strstr(reply, "HTTP/1.1 200 OK\r\n") == reply);
+    CHECK(gc_disabled == disabled);
+    close(truncated);
     close(client);
+    close(idle);
     cljn_http_server_close(server);
     cljn_gc_leave(base);
+    return 0;
+}
+
+/* Bound IPv4 address of `server`, in host byte order. */
+static uint32_t http_test_bound_address(Value server) {
+    struct sockaddr_in addr;
+    socklen_t len = sizeof addr;
+    memset(&addr, 0, sizeof addr);
+    getsockname(((HttpServer *)server)->listen_fd, (struct sockaddr *)&addr, &len);
+    return ntohl(addr.sin_addr.s_addr);
+}
+
+/* Run http-server-open with `host` under a test handler; returns the thrown value,
+ * or NIL after closing the server when the open succeeded. */
+static Value http_test_open_host_error(Value host) {
+    Handler h;
+    h.prev = handler_top;
+    h.saved_sp = gc_sp;
+    h.saved_gc_disabled = gc_disabled;
+    if (setjmp(h.env) != 0) {
+        try_restore(&h);
+        return exception_value;
+    }
+    handler_top = &h;
+    Value server = cljn_http_server_open_host(MK_FIX(0), host);
+    handler_top = h.prev;
+    cljn_http_server_close(server);
+    return NIL;
+}
+
+/* Kind keyword text of the categorized error `err`, or "" when it has none. */
+static const char *http_test_error_kind(Value err) {
+    if (obj_type(err) != T_MAP) return "";
+    Value kind = cljn_map_get(err, cljn_kw("kind", 4));
+    return obj_type(kind) == T_KW ? ((Str *)kind)->data : "";
+}
+
+/* #645: http-server-open with a host binds that IPv4 address; an invalid or
+ * non-string host throws :invalid-host before any socket is created. */
+static int test_server_open_host_binds_the_requested_address(void) {
+    Value base = cljn_gc_enter(3);
+    cljn_gc_set(base, cljn_str_from("0.0.0.0", 7));
+    Value any = cljn_http_server_open_host(MK_FIX(0), gc_stack[base]);
+    cljn_gc_set(base + 1, any);
+    CHECK(http_test_bound_address(any) == INADDR_ANY);
+    int client = http_test_client(any);
+    CHECK(client >= 0);
+    CHECK(obj_type(cljn_http_server_accept(any)) == T_MAP);
+    close(client);
+    cljn_http_server_close(any);
+    cljn_gc_set(base, cljn_str_from("127.0.0.1", 9));
+    Value loop = cljn_http_server_open_host(MK_FIX(0), gc_stack[base]);
+    CHECK(http_test_bound_address(loop) == INADDR_LOOPBACK);
+    cljn_http_server_close(loop);
+    static const char *invalid[] = {"", "localhost", "256.0.0.1", "0.0.0.0 ", "::1"};
+    for (size_t i = 0; i < sizeof invalid / sizeof invalid[0]; i++) {
+        cljn_gc_set(base, cljn_str_from(invalid[i], (long)strlen(invalid[i])));
+        cljn_gc_set(base + 2, http_test_open_host_error(gc_stack[base]));
+        CHECK(strncmp(http_test_error_kind(gc_stack[base + 2]), "invalid-host", 12) == 0);
+    }
+    cljn_gc_set(base + 2, http_test_open_host_error(MK_FIX(1)));
+    CHECK(strncmp(http_test_error_kind(gc_stack[base + 2]), "invalid-host", 12) == 0);
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* Run serialize-http-response on `resp` under a test handler; returns the thrown
+ * value, or NIL when serializing succeeded. */
+static Value http_test_serialize_error(Value resp) {
+    Handler h;
+    h.prev = handler_top;
+    h.saved_sp = gc_sp;
+    h.saved_gc_disabled = gc_disabled;
+    if (setjmp(h.env) != 0) {
+        try_restore(&h);
+        return exception_value;
+    }
+    handler_top = &h;
+    (void)cljn_serialize_http_response(resp);
+    handler_top = h.prev;
+    return NIL;
+}
+
+/* True when serializing {:status 200 :headers {name value}} throws `kind`.
+ * Runs inside the caller's no-GC region. */
+static int http_test_header_throws(Value frame, const char *name, Value value, const char *kind) {
+    Value headers = cljn_map_alloc(1);
+    cljn_map_set(headers, 0, cljn_kw(name, (long)strlen(name)), value);
+    Value resp = http_test_response(frame, 2, 200, headers, NIL);
+    Value err = http_test_serialize_error(resp);
+    if (obj_type(err) != T_MAP) return 0;
+    Value got = cljn_map_get(err, cljn_kw("kind", 4));
+    size_t n = strlen(kind);
+    return obj_type(got) == T_KW && ((Str *)got)->len == n && memcmp(((Str *)got)->data, kind, n) == 0;
+}
+
+/* Vector of `n` strings "c<i>", built inside the caller's no-GC region. */
+static Value http_test_cookie_vector(int n) {
+    Value v = cljn_vec_empty();
+    for (int i = 0; i < n; i++) {
+        char text[16];
+        int len = snprintf(text, sizeof text, "c%d", i);
+        v = cljn_vec_conj(v, cljn_str_from(text, len));
+    }
+    return v;
+}
+
+/* #646: a vector header value emits one `name: value` line per element, in
+ * vector order and at the name's lexical position; the size stays exact. */
+static int test_http_response_multi_value_headers(void) {
+    Value frame = cljn_gc_enter(3);
+    gc_disabled++; /* Unrooted values below live in a no-GC region. */
+    Value headers = cljn_map_alloc(2);
+    cljn_gc_set(frame, headers);
+    cljn_map_set(headers, 0, cljn_kw("x-a", 3), cljn_str_from("1", 1));
+    Value pair = cljn_vec_conj(cljn_vec_conj(cljn_vec_empty(), cljn_str_from("b=2", 3)), cljn_str_from("a=1", 3));
+    cljn_map_set(headers, 1, cljn_kw("set-cookie", 10), pair);
+    Value ok = http_test_response(frame, 1, 200, headers, cljn_str_from("x", 1));
+    static const char ok_text[] = "HTTP/1.1 200 OK\r\nset-cookie: b=2\r\nset-cookie: a=1\r\nx-a: 1\r\n"
+                                  "content-length: 1\r\nconnection: close\r\n\r\nx";
+    CHECK(http_test_render(ok, ok_text, sizeof ok_text - 1) == 0);
+    /* 40 elements reach past the vector tail into its trie. */
+    Value many = cljn_map_alloc(1);
+    cljn_map_set(many, 0, cljn_kw("set-cookie", 10), http_test_cookie_vector(40));
+    Value resp = http_test_response(frame, 1, 200, many, NIL);
+    SB want;
+    sb_init(&want);
+    sb_str(&want, "HTTP/1.1 200 OK\r\n");
+    for (int i = 0; i < 40; i++) {
+        char line[32];
+        sb_write(&want, line, (size_t)snprintf(line, sizeof line, "set-cookie: c%d\r\n", i));
+    }
+    sb_str(&want, "content-length: 0\r\nconnection: close\r\n\r\n");
+    CHECK(http_test_render(resp, want.p, want.len) == 0);
+    free(want.p);
+    gc_disabled--;
+    cljn_gc_leave(frame);
+    return 0;
+}
+
+/* #646: an empty vector, a non-string element or an element with CR, LF or NUL
+ * throws :invalid-header; a reserved name stays reserved with a vector value. */
+static int test_http_response_rejects_invalid_multi_value_headers(void) {
+    Value frame = cljn_gc_enter(3);
+    gc_disabled++; /* Unrooted values below live in a no-GC region. */
+    Value one = cljn_vec_conj(cljn_vec_empty(), cljn_str_from("a=1", 3));
+    CHECK(http_test_header_throws(frame, "set-cookie", cljn_vec_empty(), "invalid-header"));
+    CHECK(http_test_header_throws(frame, "set-cookie", cljn_vec_conj(one, MK_FIX(1)), "invalid-header"));
+    CHECK(http_test_header_throws(frame, "set-cookie", cljn_vec_conj(one, NIL), "invalid-header"));
+    static const char *bad[] = {"a\r\nb", "a\nb", "a\rb"};
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+        Value v = cljn_vec_conj(one, cljn_str_from(bad[i], (long)strlen(bad[i])));
+        CHECK(http_test_header_throws(frame, "set-cookie", v, "invalid-header"));
+    }
+    CHECK(http_test_header_throws(frame, "set-cookie", cljn_vec_conj(one, cljn_str_from("a\0b", 3)),
+                                  "invalid-header"));
+    CHECK(http_test_header_throws(frame, "content-length", one, "reserved-header"));
+    CHECK(http_test_header_throws(frame, "transfer-encoding", one, "reserved-header"));
+    CHECK(http_test_header_throws(frame, "x-a", cljn_kw("a", 1), "invalid-header"));
+    gc_disabled--;
+    cljn_gc_leave(frame);
+    return 0;
+}
+
+/* Clear a stop request left by a test so later server tests can accept: reset
+ * the flag and drain the non-blocking self-pipe. */
+static void process_test_clear_stop(void) {
+    g_http_stop = 0;
+    char drain[16];
+    while (g_http_stop_pipe[0] >= 0 && read(g_http_stop_pipe[0], drain, sizeof drain) > 0) {
+    }
+}
+
+/* #647: after process-stop-handler!, SIGTERM and SIGINT set the stop request
+ * instead of terminating the process; installing twice is harmless. */
+static int test_process_stop_handler_records_signals(void) {
+    CHECK(cljn_process_stop_requested() == FALSEV);
+    CHECK(cljn_process_stop_handler() == NIL);
+    CHECK(cljn_process_stop_handler() == NIL);
+    CHECK(cljn_process_stop_requested() == FALSEV);
+    CHECK(raise(SIGTERM) == 0);
+    CHECK(cljn_process_stop_requested() == TRUEV);
+    process_test_clear_stop();
+    CHECK(raise(SIGINT) == 0);
+    CHECK(cljn_process_stop_requested() == TRUEV);
+    process_test_clear_stop();
+    CHECK(cljn_process_stop_requested() == FALSEV);
     return 0;
 }
 
@@ -657,6 +966,97 @@ static int test_collected_keywords_release_their_text(void) {
     /* 20000 leaked buffers would hold at least 680000 bytes. */
     CHECK(after < before + 65536);
 #endif
+    return 0;
+}
+
+/* Keywords are interned (#478): one object per text, found again without
+ * allocating, and dropped from the weak table once collected. */
+static int test_keywords_are_interned_weakly(void) {
+    Value base = cljn_gc_enter(2);
+    Value a = cljn_kw("interned-a", 10);
+    cljn_gc_set(base, a);
+    CHECK(cljn_kw("interned-a", 10) == a);
+    Value text = cljn_str_from("interned-a", 10);
+    cljn_gc_set(base + 1, text);
+    CHECK(cljn_keyword(text) == a);
+    CHECK(cljn_kw("interned-b", 10) != a);
+    CHECK(kw_intern_find("interned-b", 10) != 0);
+    cljn_gc_force();
+    CHECK(kw_intern_find("interned-b", 10) == 0);
+    CHECK(kw_intern_find("interned-a", 10) == a);
+    CHECK(cljn_equal_raw(a, cljn_kw("interned-a", 10)));
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* The intern table grows with live keywords and reuses the slots of collected
+ * ones, so names that churn through it do not grow it without bound (#478). */
+static int test_keyword_table_reuses_collected_slots(void) {
+    char name[32];
+    gc_disabled++;
+    for (int i = 0; i < 3000; i++) {
+        int n = snprintf(name, sizeof name, "grow-%d", i);
+        (void)cljn_kw(name, n);
+    }
+    for (int i = 0; i < 3000; i++) {
+        int n = snprintf(name, sizeof name, "grow-%d", i);
+        CHECK(kw_intern_find(name, (size_t)n) != 0);
+    }
+    gc_disabled--;
+    cljn_gc_force();
+    size_t settled = kw_table.cap;
+    for (int round = 0; round < 20; round++) {
+        gc_disabled++;
+        for (int i = 0; i < 3000; i++) {
+            int n = snprintf(name, sizeof name, "churn-%d-%d", round, i);
+            (void)cljn_kw(name, n);
+        }
+        gc_disabled--;
+        cljn_gc_force();
+    }
+    CHECK(kw_intern_find("grow-0", 6) == 0);
+    CHECK(kw_table.cap <= settled);
+    return 0;
+}
+
+/* Short text lives inside the object (#479): up to STR_INLINE_MAX bytes need no
+ * separate buffer, longer text keeps one, and the sweep reclaims both. */
+static int test_short_text_is_stored_inline(void) {
+    static char text[STR_INLINE_MAX + 1];
+    memset(text, 'x', sizeof text);
+    CHECK(STR_INLINE_MAX == SZC_MAX - sizeof(Str));
+    Value base = cljn_gc_enter(5);
+    Value fit = cljn_str_from(text, STR_INLINE_MAX);
+    cljn_gc_set(base, fit);
+    Value big = cljn_str_from(text, STR_INLINE_MAX + 1);
+    cljn_gc_set(base + 1, big);
+    Value sym = cljn_sym("ns/name", 7);
+    cljn_gc_set(base + 2, sym);
+    Value kw = cljn_kw("inline-kw", 9);
+    cljn_gc_set(base + 3, kw);
+    Value empty = cljn_str_from("", 0);
+    cljn_gc_set(base + 4, empty);
+    CHECK(str_text_inline((Str *)fit));
+    CHECK(!str_text_inline((Str *)big));
+    CHECK(str_text_inline((Str *)sym));
+    CHECK(str_text_inline((Str *)kw));
+    CHECK(((Str *)empty)->len == 0);
+    cljn_gc_force();
+    CHECK(((Str *)fit)->len == STR_INLINE_MAX && memcmp(((Str *)fit)->data, text, STR_INLINE_MAX) == 0);
+    CHECK(((Str *)big)->len == STR_INLINE_MAX + 1 && memcmp(((Str *)big)->data, text, STR_INLINE_MAX + 1) == 0);
+    CHECK(memcmp(((Str *)sym)->data, "ns/name", 7) == 0);
+    cljn_gc_leave(base);
+    cljn_gc_force();
+    return 0;
+}
+
+/* The sweep runs a finalizer only for types that own an external resource (#479). */
+static int test_sweep_finalizes_only_owning_types(void) {
+    static const int owning[] = {T_STR, T_SYM, T_KW, T_WRITER, T_READER, T_BYTES,
+                                 T_SBUILDER, T_JAVA, T_HTTP_SERVER};
+    static const int leaves[] = {T_CONS, T_FN, T_VEC, T_MAP, T_VNODE, T_FLOAT, T_HMAP, T_REF};
+    for (size_t i = 0; i < sizeof owning / sizeof owning[0]; i++) CHECK(gc_type_needs_finalizer(owning[i]));
+    for (size_t i = 0; i < sizeof leaves / sizeof leaves[0]; i++) CHECK(!gc_type_needs_finalizer(leaves[i]));
     return 0;
 }
 
@@ -930,8 +1330,8 @@ static int test_atomic_long_slot_writes(void) {
     return 0;
 }
 
-/* identical? (#349): immediates and equal keywords are identical; distinct
- * objects with equal contents are not. */
+/* identical? (#349): immediates and equal keywords are identical, the keywords
+ * as one interned object (#478); distinct objects with equal contents are not. */
 static int test_identity_of_values(void) {
     Value base = cljn_gc_enter(4);
     CHECK(cljn_identical(MK_FIX(7), MK_FIX(7)) == TRUEV);
@@ -947,6 +1347,7 @@ static int test_identity_of_values(void) {
     cljn_gc_set(base + 2, s1);
     Value s2 = cljn_str_from("s", 1);
     cljn_gc_set(base + 3, s2);
+    CHECK(k1 == k2);
     CHECK(cljn_identical(k1, k2) == TRUEV);
     CHECK(cljn_identical(s1, s2) == FALSEV);
     CHECK(cljn_identical(s1, s1) == TRUEV);
@@ -1110,16 +1511,28 @@ int main(void) {
     CHECK(test_large_garbage_triggers_collection_by_bytes() == 0);
     CHECK(test_gc_marks_cycles_and_reclaims_them() == 0);
     CHECK(test_vector_trie_boundaries_and_persistence() == 0);
+    CHECK(test_vec_of_fills_one_tail() == 0);
     CHECK(test_hamt_promotion_update_and_demotion() == 0);
     CHECK(test_sorted_map_llrb_invariants() == 0);
     CHECK(test_exception_unwind_restores_runtime_state() == 0);
     CHECK(test_string_utf16_units() == 0);
+    CHECK(test_to_str_reuses_an_existing_string() == 0);
+    CHECK(test_str_concat_joins_surrogates_at_the_seam() == 0);
     CHECK(test_listener_queues_more_than_sixteen_handshakes() == 0);
-    CHECK(test_server_reuses_request_buffer() == 0);
+    CHECK(test_http_keep_alive_rules() == 0);
+    CHECK(test_server_keeps_connections_open() == 0);
     CHECK(test_server_open_collects_startup_garbage() == 0);
     CHECK(test_const_cache_keeps_sparse_registered_constants() == 0);
-    CHECK(test_server_read_error_keeps_request_buffer() == 0);
+    CHECK(test_server_drops_truncated_and_skips_idle_clients() == 0);
+    CHECK(test_server_open_host_binds_the_requested_address() == 0);
+    CHECK(test_http_response_multi_value_headers() == 0);
+    CHECK(test_http_response_rejects_invalid_multi_value_headers() == 0);
+    CHECK(test_process_stop_handler_records_signals() == 0);
     CHECK(test_collected_keywords_release_their_text() == 0);
+    CHECK(test_keywords_are_interned_weakly() == 0);
+    CHECK(test_keyword_table_reuses_collected_slots() == 0);
+    CHECK(test_short_text_is_stored_inline() == 0);
+    CHECK(test_sweep_finalizes_only_owning_types() == 0);
     CHECK(test_string_builder_appends_and_grows() == 0);
     CHECK(test_throwing_catch_runs_finally() == 0);
     CHECK(test_host_objects_keep_slots_and_print() == 0);

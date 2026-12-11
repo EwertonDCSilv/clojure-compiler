@@ -17,6 +17,32 @@ tags.
   constructor arguments have empty spans at the start of their list. A unit test pins
   the spans of every reader macro and checks that every level-A fixture keeps spans
   inside the file and inside their parent forms (#85).
+- The HTTP benchmark round takes `CONNECTION_MODE=keep-alive|close` (#679). In
+  `close` mode, wrk sends `Connection: close` on every request to both runtimes, so
+  the per-request connection cycle stays measurable after ADR-0025. Each round
+  records its mode, and `collect-rounds.py` adds a `connection_mode` column, with
+  `keep-alive` for rounds recorded before the field. A collector test now runs in
+  `make test-http-benchmark-page-refresh`.
+- Propose ADR-0025: persistent HTTP/1.1 connections in the native provider through a
+  private epoll set per server, without waiting for the general reactor of #59 (#485).
+  It amends ADR-0013 §5 and §19.2 of the Pedestal connector spec; the slices are
+  #678 (provider) and #679 (benchmark mode).
+- `make pre-release-check` keeps the native executables each round measured (#657).
+  `benchmarks/cracking/run.sh`, shared by the three suites, retains them when
+  `CLJN_BENCHMARK_ARTIFACT_DIR` is set: each executable is hashed after its build and
+  before it runs, stored once by SHA-256 under `elf/`, and described in
+  `manifest.tsv` with its round, case, scale, profiles, toolchain and input hashes.
+  `CLJN_BENCHMARK_ARTIFACT_MAX_MB` (default 2048) bounds the store, and a copy over
+  the budget is recorded as `omitted-budget`. The check fails with stage `artifacts`
+  when a measured case lacks a row or its copy is missing or corrupt, and reports the
+  store in `report.md` and the published provenance (`measured_executables`).
+- `make pre-release-check` also compiles the Exercism `references`, `concepts` and
+  `all` scopes after `make release`: a case that compiles in production and fails
+  in the candidate is a regression, `report.md` and the console summary show the
+  PASS/FAIL table and blockers, and a published run refreshes the three Exercism
+  compilation reports (`--skip-exercism` omits the stage). Console and stage-log
+  lines start with a local timestamp, and statuses and the verdict are colored
+  (`--color auto|always|never`, honoring `NO_COLOR` and `FORCE_COLOR`).
 - Anonymous function literals follow Clojure 1.12.5 `ArgReader` and `FnReader`.
   Inside `#()`, a `%`-token that is not `%`, `%&` or `%N` (`%0`, `%01`, `%1.5`, `%foo`,
   `%&x`) is the new diagnostic E0038 instead of an ordinary symbol, and `N` is limited
@@ -317,6 +343,14 @@ tags.
   non-breaking spaces inside tokens, and ends a `;` comment at a lone CR, so the same
   text no longer reads differently at build time and at run time.
   `c.clojure_core.read_string.unicode_trivia` is active and matches the JVM (#621).
+- `=`, `<`, `<=`, `>` and `>=` called directly with one argument, or with three or
+  more, compile instead of failing with E0105. They call the comparison's variadic
+  function, so each argument is evaluated once, left to right, and `(< x)` is `true`,
+  as on the JVM; two arguments keep the inline primitive, and no argument keeps
+  E0105. `c.clojure_core.variadic_comparison_calls` is active (#644).
+- The runtime C HTTP fuzz harness roots the response maps it builds; under
+  `CLJN_GC_STRESS=1` an unrooted map could be collected and its memory reused by the
+  next keyword, which storing short text inside the object (#479) exposed.
 - The coverage ratchet passes again on `pre-release`: unit tests now cover
   `line_col_of` for offsets inside a UTF-8 character and the metadata errors of
   syntax-quote expansion for wrappers built after reading.
@@ -488,6 +522,26 @@ tags.
   active conformance cases equal to Clojure 1.12.5, including metadata tags, map
   keys and parameter hints, and `String/0` is E0036 like the JVM's invalid token
   (#81).
+- The native HTTP listener can bind an address other than 127.0.0.1:
+  `(http-server-open port host)` takes an IPv4 literal, and
+  `cljn.pedestal.service/start!` reads `:host` (an IPv4 literal or `localhost`), so
+  `"0.0.0.0"` serves from inside a container without a proxy. An invalid host, or a
+  name or IPv6 address, throws `{:kind :invalid-host}` before any socket is created;
+  without a host the listener keeps binding 127.0.0.1 (#645).
+
+- A response header may carry several values: a vector of strings, such as
+  `{:set-cookie ["sid=1" "theme=dark"]}`, emits one `name: value` line per element,
+  in vector order, from `serialize-http-response` and the native HTTP server. An
+  empty vector, or an element that is not a string or holds CR, LF or NUL, throws
+  `{:kind :invalid-header}` (#646).
+
+- Programs without an HTTP server can stop cleanly on `SIGTERM` or `SIGINT`.
+  `(cljn.process/stop-handler!)` installs the handler the server already used, and
+  `(cljn.process/stop-requested?)` reports the request, so a worker loop such as a
+  Kafka consumer leaves through its normal path, runs its `finally` and exits
+  with status 0 instead of 143. Without the handler the signals keep terminating the
+  process, as before (#647).
+
 - Hexadecimal (`0x2a`), octal (`052`) and explicit radix (`2r101010` through `36rZ`)
   integer literals, with either sign and prefix case, as in Clojure 1.12.5. In an
   explicit radix `N` is a digit (`36rZN` is 1283); after hexadecimal or octal digits it
@@ -1335,6 +1389,42 @@ tags.
   compiler on all three suites (cracking, Cormen/CLRS, exercism).
 
 ### Performance
+- The native HTTP server keeps HTTP/1.1 connections open between requests
+  (ADR-0025, #678). One private epoll set multiplexes the listener and every client,
+  serving one request per connection per turn, so an idle or slow client never delays
+  a ready one. HTTP/1.0 requests, `Connection: close`, rejected requests and the
+  1,000th request of a connection are answered with `connection: close` and then
+  closed. Connections idle for 30 seconds are closed. `http-server-accept` no longer
+  raises `read-timeout` or socket-level `incomplete`: a stalled or vanished peer is
+  closed without stopping the service loop. `tests/http_keep_alive.rs` covers
+  persistence, fairness, the closing rules, the request limit and descriptor release.
+- Keywords are interned (#478): every constructor, including `keyword`, the HTTP
+  request parser and the EDN reader, returns the one live keyword for a text. `=`,
+  `identical?` and array-map lookups compare keyword pointers instead of text, and
+  the keyword hash is stored when the keyword is interned. The intern table is weak:
+  collected keywords leave it, so keyword names received at run time do not grow
+  memory without bound. A parsed HTTP request no longer allocates its `:method`,
+  `:path`, `:headers`, `:body` and header-name keywords once they exist.
+- Strings, symbols and keywords of up to 480 bytes keep their text inside the object
+  instead of in a separate `malloc` buffer, and the sweep finalizes only the types
+  that own an external resource, instead of testing every dead object against each
+  of them (#479).
+- A vector literal with dynamic items and at most 32 of them, such as `[g y x]`, is
+  built by one call to the new runtime entry `cljn_vec_of`, which allocates the
+  wrapper, root and tail once, instead of an empty vector plus one persistent `conj`
+  copy per item (#654). A three-item literal now allocates 3 objects instead of 9.
+  Evaluation order, exceptions, persistence and longer literals are unchanged.
+- `(str s)` of a string returns `s` instead of copying it, as `String.toString` does
+  on the JVM, so `(identical? s (str s))` is now true (#653). A multi-argument `str`
+  no longer copies its string arguments before concatenating them, and concatenation
+  checks only the seam between two strings for a surrogate pair to join, instead of
+  scanning the whole result. Text, including isolated surrogates and embedded NUL,
+  is unchanged.
+- A binary `=` with a fixnum literal operand, such as `(= n 1)` and the body of
+  `zero?`, is decided inline without calling `cljn_eq`: only the same fixnum, or the
+  Byte of the same value, is equal to it (#652). Two other operands compare inline
+  when both are fixnums and otherwise keep the complete runtime equality. Results
+  for Byte, float, character, nil, string and collection operands are unchanged.
 - A function reference used as a value, such as `add` in `(reduce add 0 v)`,
   and a capture-free `fn` literal passed directly to `reduce`, `reduce-kv`,
   `mapv`, `filterv`, `some` or `every?` are built once and kept in the constant

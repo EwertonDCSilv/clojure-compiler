@@ -1,0 +1,24 @@
+== idle 1796963064.459475156
+current 2826240
+peak 3932160
+swap 0
+anon 2641920
+file 4096
+kernel 233472
+sock 0
+shmem 4096
+low 0
+high 0
+max 0
+oom 0
+oom_kill 0
+oom_group_kill 0
+VmHWM:	    4732 kB
+VmRSS:	    4732 kB
+Threads:	1
+Rss:                4732 kB
+Pss:                3163 kB
+Pss_Dirty:          3156 kB
+Pss_Anon:           2580 kB
+Pss_File:              7 kB
+Pss_Shmem:           576 kB

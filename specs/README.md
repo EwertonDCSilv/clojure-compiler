@@ -207,6 +207,10 @@ fundamental deve criar uma nova ADR que substitua explicitamente a anterior.
   dependency report and no JVM for fully native programs; lowers every Java member
   of a non-registry class to five generic bridge operations; refines ADR-0019 item 6
   and restates ADR-0020's bridge.
+- [0025](adr/0025-http-persistent-connections.md) — **Proposed**: persistent HTTP/1.1
+  connections in the native provider through a private epoll set, with FIFO fairness,
+  an idle timeout and a per-connection request limit; the `accept`/`respond` API does
+  not change; amends ADR-0013 §3 and §5 (#485, #678, #679).
 
 ## Resumo das decisões
 

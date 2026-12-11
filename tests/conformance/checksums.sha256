@@ -2126,6 +2126,9 @@ def6c2672066f5f86847f690f19e243321b9e80a82f242aaae401dfba0de1c9e  level-c-stdlib
 5c75ec088c7d8937754a4c13e32de268e9d7b21c848362976e1c6d0fb0c97fa5  level-c-stdlib/clojure-core/update/case.toml
 54c033acf93ffcc89e53fc483eed7682f15b9c1230f9f758765e2b4fb4d49423  level-c-stdlib/clojure-core/update/expected.stdout
 c9a01c43f93327f5876dd9614e7f59f24bb47d880eefa61748aa77f7e41b52a1  level-c-stdlib/clojure-core/update/input.clj
+a2503a8e74483cbde9f3db118c3b1cef80fd4682c264cf92edf76b19c889912b  level-c-stdlib/clojure-core/variadic-comparison-calls/case.toml
+b4d3d1ef0479ebfe2ae9f85b81bb9e1b356224588d1c74a980756889d733ffc3  level-c-stdlib/clojure-core/variadic-comparison-calls/expected.stdout
+35bc3b0499821f6d1382c13d78f78ff58e88eb7fe7a4bac7db3e1691e6606b71  level-c-stdlib/clojure-core/variadic-comparison-calls/input.clj
 966d0df4a18794a7e677371a96e7004ae5cabbac3e3234b94a348052ae044881  level-c-stdlib/clojure-core/variadic-prims-as-values/case.toml
 9851039a29a8be0b7762aad736aa6ecf912e797dc94f791c04bac37d54ee4b0e  level-c-stdlib/clojure-core/variadic-prims-as-values/expected.stdout
 aac7a0e16f7603fbb83b199b6533d827dcba7d23d1ae49ef13f93b3d07e2b0c1  level-c-stdlib/clojure-core/variadic-prims-as-values/input.clj

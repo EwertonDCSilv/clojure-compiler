@@ -56,6 +56,8 @@ static size_t alloc_bytes_since_gc = 0;
 static int gc_stress = -1;
 
 static void gc_collect(void);
+static void kw_intern_sweep(void); /* fwd (20_values_and_functions.c, #478) */
+static void http_conns_free(HttpConns *cs); /* fwd (155_http_connections.c, ADR-0025) */
 
 static void *xalloc(size_t n) {
     void *p = malloc(n);
@@ -161,6 +163,31 @@ static Obj *obj_alloc(size_t size, int type) {
     return o;
 }
 
+/* Longest text stored inside its Str object (#479): the object then still fits
+ * the largest small size class, so short text costs no malloc and no free. */
+#define STR_INLINE_MAX (SZC_MAX - sizeof(Str))
+/* Whether `s` keeps its text inside the object rather than in an owned buffer. */
+static int str_text_inline(const Str *s) { return s->data == (const char *)(s + 1); }
+/*
+ * Allocate a T_STR, T_SYM or T_KW object with room for `len` bytes of text,
+ * which the caller fills. Text up to STR_INLINE_MAX bytes lives in the object;
+ * longer text gets an owned buffer charged to the byte budget. Fatal on OOM.
+ * GC: a safepoint like obj_alloc; the text is uninitialized and the object is
+ * unrooted on return.
+ */
+static Str *str_obj_alloc(int type, size_t len) {
+    Str *s;
+    if (len <= STR_INLINE_MAX) {
+        s = (Str *)obj_alloc(sizeof(Str) + len, type);
+        s->data = (char *)(s + 1);
+    } else {
+        s = (Str *)obj_alloc(sizeof(Str), type);
+        s->data = gc_owned_alloc(len);
+    }
+    s->len = len;
+    return s;
+}
+
 static void gc_mark(Value v) {
     while (IS_PTR(v) && v != 0) {
         Obj *o = (Obj *)v;
@@ -238,6 +265,54 @@ static void gc_mark(Value v) {
     }
 }
 
+/* Types whose dead objects own a resource outside the heap (#479). The sweep
+ * consults this table once per dead object and skips gc_finalize for the rest. */
+static const uint8_t gc_finalizer_types[T_TYPE_END] = {
+    [T_STR] = 1, [T_SYM] = 1, [T_KW] = 1, [T_WRITER] = 1, [T_READER] = 1, [T_BYTES] = 1,
+    [T_SBUILDER] = 1, [T_JAVA] = 1, [T_HTTP_SERVER] = 1,
+};
+/* Whether a dead object of `type` needs gc_finalize before reuse. Pure. */
+static int gc_type_needs_finalizer(int type) {
+    return type >= 0 && type < T_TYPE_END && gc_finalizer_types[type];
+}
+/*
+ * Release what a dead object owns outside the heap: an out-of-line text buffer,
+ * a writer buffer or FILE*, a byte array, a JNI reference or server descriptors.
+ * Ownership: called once by gc_sweep, before the object returns to a free list.
+ */
+static void gc_finalize(Obj *o) {
+    switch (o->type) {
+    case T_STR: case T_SYM: case T_KW: {
+        /* Text that does not fit inline has its own buffer (#223, #479). */
+        Str *s = (Str *)o;
+        if (!str_text_inline(s)) free(s->data);
+        return;
+    }
+    case T_WRITER: {
+        Writer *w = (Writer *)o;
+        free(w->buf);
+        if (w->kind == WR_FILE && w->fp) fclose((FILE *)w->fp);
+        return;
+    }
+    case T_READER: {
+        Reader *r = (Reader *)o;
+        if (r->kind == RD_FILE && r->fp) fclose((FILE *)r->fp);
+        return;
+    }
+    case T_BYTES: free(((Bytes *)o)->data); return;
+    case T_SBUILDER: free(((StrBuilder *)o)->buf); return;
+    case T_JAVA:
+        if (jvm_hooks.release) jvm_hooks.release(((JavaHandle *)o)->ref);
+        return;
+    case T_HTTP_SERVER: {
+        HttpServer *hs = (HttpServer *)o;
+        if (hs->listen_fd >= 0) close(hs->listen_fd); /* leaked listener */
+        http_conns_free(hs->conns); /* every connection, buffer and the epoll set (ADR-0025) */
+        return;
+    }
+    }
+}
+
 static void gc_sweep(void) {
     Obj **pp = &all_objs;
     while (*pp) {
@@ -247,26 +322,7 @@ static void gc_sweep(void) {
             pp = &o->next_all;
         } else {
             *pp = o->next_all;
-            /* Strings, symbols and keywords own their text buffer (#223). */
-            if (o->type == T_STR || o->type == T_SYM || o->type == T_KW) free(((Str *)o)->data);
-            if (o->type == T_WRITER) {
-                Writer *w = (Writer *)o;
-                free(w->buf);
-                if (w->kind == WR_FILE && w->fp) fclose((FILE *)w->fp);
-            }
-            if (o->type == T_READER) {
-                Reader *r = (Reader *)o;
-                if (r->kind == RD_FILE && r->fp) fclose((FILE *)r->fp);
-            }
-            if (o->type == T_BYTES) free(((Bytes *)o)->data);
-            if (o->type == T_SBUILDER) free(((StrBuilder *)o)->buf);
-            if (o->type == T_JAVA && jvm_hooks.release) jvm_hooks.release(((JavaHandle *)o)->ref);
-            if (o->type == T_HTTP_SERVER) {
-                HttpServer *hs = (HttpServer *)o;
-                if (hs->conn_fd >= 0) close(hs->conn_fd);   /* descriptor vazado */
-                if (hs->listen_fd >= 0) close(hs->listen_fd);
-                free(hs->req_buf);                          /* request buffer (#477) */
-            }
+            if (gc_type_needs_finalizer(o->type)) gc_finalize(o);
             if (o->szc == 0) {
                 free(o); /* Directly allocated large object. */
             } else {
@@ -344,6 +400,7 @@ static void gc_collect(void) {
     gc_mark_dynvars();      /* Built-in dynamic Vars. */
     gc_mark_print_hook();   /* Installed print-method hook (#391). */
     gc_mark_globals();      /* Top-level def globals (ADR-0013). */
+    kw_intern_sweep();      /* Drop dead keywords from the weak table (#478). */
     gc_sweep();
     alloc_since_gc = 0;
     alloc_bytes_since_gc = 0;

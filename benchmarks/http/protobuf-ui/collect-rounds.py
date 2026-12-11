@@ -7,7 +7,9 @@ Each `<runtime>/c<connections>-r<round>/` directory holds `round.json`, the wrk
 report (`http.txt`), cgroup `cpu.stat` before/after the window and memory
 snapshots. A round is valid when the scope saw no OOM kill, no `memory.max`
 event and no swap, ran exactly one server process and served the reference
-payload before and after the load. Exits with status 1 when the directory has
+payload before and after the load. `connection_mode` is the client mode
+(`keep-alive` or `close`, #679); rounds recorded before the field used wrk's
+default keep-alive requests. Exits with status 1 when the directory has
 no rounds or any round is invalid, so a refresh never publishes a bad run.
 """
 import csv
@@ -19,9 +21,9 @@ from pathlib import Path
 UNIT_MS = {"us": 1e-3, "ms": 1.0, "s": 1e3, "m": 60e3}
 MIB = 1 / 1048576
 FIELDS = [
-    "config", "concurrency", "round", "seconds", "requests", "goodput", "p50_ms", "p90_ms",
-    "p99_ms", "lat_max_ms", "timeouts", "non2xx", "cpu_us_per_req", "cpu_util",
-    "rss_idle_mib", "anon_peak_mib", "cg_peak_mib", "hwm_mib", "threads",
+    "config", "connection_mode", "concurrency", "round", "seconds", "requests", "goodput",
+    "p50_ms", "p90_ms", "p99_ms", "lat_max_ms", "timeouts", "non2xx", "cpu_us_per_req",
+    "cpu_util", "rss_idle_mib", "anon_peak_mib", "cg_peak_mib", "hwm_mib", "threads",
     "startup_health_ms", "startup_screen_ms", "first_sha_ok", "after_sha_ok", "oom_kill", "valid",
 ]
 
@@ -81,6 +83,7 @@ def round_row(directory):
     good = http["requests"] - http["non2xx"]
     reasons = invalid_reasons(meta, swap_max)
     return {
+        "connection_mode": "keep-alive",
         **meta, **http,
         "goodput": good / http["duration_s"],
         "cpu_us_per_req": cpu / good if good else None,
@@ -105,7 +108,7 @@ def main(results_dir, output_csv):
     if not rows:
         print(f"nenhuma rodada em {results_dir}", file=sys.stderr)
         return 1
-    rows.sort(key=lambda row: (row["concurrency"], row["config"], row["round"]))
+    rows.sort(key=lambda row: (row["connection_mode"], row["concurrency"], row["config"], row["round"]))
     with open(output_csv, "w", newline="") as handle:
         writer = csv.writer(handle)
         writer.writerow(FIELDS)

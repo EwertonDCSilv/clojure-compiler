@@ -464,6 +464,9 @@ impl<'a> Analyzer<'a> {
                     let form = crate::prim_values::conj_call_form(args, span);
                     return self.analyze(&form, false);
                 }
+                if let Some(call) = self.comparison_call(prim, args, span)? {
+                    return Ok(call);
+                }
                 check_prim_arity(prim, args.len(), span)?;
                 let a = self.analyze_seq(args)?;
                 return Ok(Ast::Call {

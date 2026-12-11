@@ -93,3 +93,47 @@ fn function_values_share_one_slot_per_function() {
     assert_eq!(sites.named(NamedKind::Keyword, "user__add"), Some(1));
     assert_eq!(sites.function("__lambda_3"), Some(2));
 }
+
+#[test]
+fn fixnum_literal_equals_its_fixnum_and_its_byte() {
+    assert_eq!(
+        fixnum_literal_equals(0),
+        Some(FixnumLiteralEquals {
+            fixnum: 1,
+            byte: Some(14)
+        })
+    );
+    // MK_BYTE(-1) keeps the low payload byte 0xFF.
+    assert_eq!(
+        fixnum_literal_equals(-1),
+        Some(FixnumLiteralEquals {
+            fixnum: -1,
+            byte: Some(0xFF0 | 14)
+        })
+    );
+    assert_eq!(
+        fixnum_literal_equals(127).unwrap().byte,
+        Some((127 << 4) | 14)
+    );
+    assert_eq!(
+        fixnum_literal_equals(-128).unwrap().byte,
+        Some((0x80 << 4) | 14)
+    );
+}
+
+#[test]
+fn fixnum_literal_outside_the_byte_range_has_no_byte() {
+    assert_eq!(fixnum_literal_equals(128).unwrap().byte, None);
+    assert_eq!(fixnum_literal_equals(-129).unwrap().byte, None);
+    assert_eq!(
+        fixnum_literal_equals(FIX_MAX).unwrap().fixnum,
+        (FIX_MAX << 1) | 1
+    );
+}
+
+#[test]
+fn integer_outside_the_fixnum_range_is_not_a_literal() {
+    assert_eq!(fixnum_literal_equals(FIX_MAX + 1), None);
+    assert_eq!(fixnum_literal_equals(FIX_MIN - 1), None);
+    assert_eq!(fixnum_literal_equals(i64::MIN), None);
+}

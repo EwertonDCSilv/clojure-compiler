@@ -212,7 +212,10 @@ The parser:
 - supports string bodies only after strict UTF-8 conversion; and
 - never treats incomplete input as a complete request.
 
-The provider always returns `Connection: close`. It may generate only the
+The provider always returns `Connection: close`. *Amended by
+[ADR-0025](0025-http-persistent-connections.md): HTTP/1.1 connections now persist
+unless the request asks to close, and one handle multiplexes many connections.* It
+may generate only the
 pre-application 400, 408, 413, and 431 responses required to reject malformed or
 oversized input. Application 4xx/5xx responses are produced through the Clojure
 dispatch path.
@@ -221,7 +224,8 @@ The response serializer repeats security-critical validation even after Clojure
 normalization: status range, header-token syntax, CR/LF rejection, forbidden
 `Transfer-Encoding`, computed `Content-Length`, and partial-write completion. It emits
 application headers in lowercase lexical order so byte-level fixtures remain
-deterministic; HTTP clients must still treat their order as insignificant.
+deterministic; HTTP clients must still treat their order as insignificant. A header
+whose value is a vector of strings emits one line per element, in vector order (#646).
 
 Moving to a vendored parser, Rust provider, keep-alive, TLS, or HTTP/2 requires a new ADR
 with fuzzing and binary-size evidence.
@@ -237,6 +241,12 @@ The provider uses a nonblocking self-pipe observed by `poll`.
 - `SIGINT` and `SIGTERM` wake the service loop, which performs normal shutdown on the
   server thread.
 - A full self-pipe cannot lose the stop request because the atomic flag remains set.
+
+A program without a server opts in explicitly (#647). `cljn.process/stop-handler!`
+installs the same handler, and `cljn.process/stop-requested?` reads the flag, so a
+worker loop can poll it and leave through its normal path, running its `finally`
+forms. The handler is not installed automatically for every program. A program
+that never polls the flag would then ignore `SIGTERM` and wait for `SIGKILL`.
 
 Tests send signals to subprocesses; they do not install process-global handlers inside
 parallel unit tests.
