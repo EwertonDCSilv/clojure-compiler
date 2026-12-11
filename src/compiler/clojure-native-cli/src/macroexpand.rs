@@ -243,6 +243,7 @@ impl GroupExpander<'_> {
         clojure_analyzer::expand_threading(&name.name, args, span, &mut self.threading_locals)
     }
 
+    /// Expands each of `items` at `depth`.
     fn expand_all(&mut self, items: Vec<SForm>, depth: usize) -> Result<Vec<SForm>, Diagnostic> {
         items
             .into_iter()
@@ -250,6 +251,7 @@ impl GroupExpander<'_> {
             .collect()
     }
 
+    /// Expands the keys and values of map entries at `depth`.
     fn expand_pairs(
         &mut self,
         pairs: Vec<(SForm, SForm)>,

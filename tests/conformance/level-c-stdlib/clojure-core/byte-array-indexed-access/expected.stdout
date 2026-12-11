@@ -1,0 +1,4 @@
+1 -2 -128 :none :none :none
+127 nil :none nil :none
+true true false false false
+(1 -2 127 -128) java.lang.Byte

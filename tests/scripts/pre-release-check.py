@@ -36,10 +36,12 @@ def suite_row(name, wall=1.0, cpu=1.0, rss=2000, compile_ms=2400, checksum="42",
 
 
 def suite_csv(*rows):
+    """Suite comparison CSV text with `rows`."""
     return "\n".join([HEADER, *rows]) + "\n"
 
 
 def http_row(config, concurrency, round_number, goodput, p99=1.0, cpu=20.0, anon=4.4):
+    """One HTTP rounds CSV row with the given measurements."""
     values = {field: "0" for field in CHECK.HTTP_FIELDS}
     values.update(config=config, concurrency=str(concurrency), round=str(round_number),
                   goodput=str(goodput), p99_ms=str(p99), cpu_us_per_req=str(cpu),
@@ -49,6 +51,7 @@ def http_row(config, concurrency, round_number, goodput, p99=1.0, cpu=20.0, anon
 
 
 def http_csv(*rows):
+    """HTTP rounds CSV text with `rows`."""
     return "\n".join([HTTP_HEADER, *rows]) + "\n"
 
 
@@ -64,10 +67,12 @@ def exercism_row(case, status="PASS", category="", error="", upstream="u1"):
 
 
 def exercism_tsv(*rows):
+    """Exercism report TSV text with `rows`."""
     return "\n".join([EXERCISM_HEADER, *rows]) + "\n"
 
 
 def kinds(findings):
+    """Sorted (kind, case, metric) triples of `findings`."""
     return sorted((f.kind, f.case, f.metric) for f in findings)
 
 
@@ -129,6 +134,7 @@ class SuiteJudgment(unittest.TestCase):
 
 class HttpJudgment(unittest.TestCase):
     def reference(self):
+        """The production HTTP rounds used as the reference."""
         return CHECK.parse_http_csv(http_csv(
             http_row("native", 32, 1, 47000), http_row("native", 32, 2, 47100),
             http_row("native", 32, 3, 46900), http_row("jvm-512", 32, 1, 34000),
@@ -243,6 +249,7 @@ class ConsoleOutput(unittest.TestCase):
 
 class Verdict(unittest.TestCase):
     def finding(self, kind):
+        """A finding of `kind`."""
         return CHECK.Finding(kind, "cormen", "a.clj", "native_wall_time_s", 1.0, 2.0, "")
 
     def test_precedence(self):
@@ -332,11 +339,13 @@ class MeasuredExecutables(unittest.TestCase):
         self.tmp.cleanup()
 
     def write(self, *rows, columns=None):
+        """Write the artifact manifest with `rows`."""
         columns = columns or CHECK.ARTIFACT_COLUMNS
         lines = ["\t".join(columns), *("\t".join(row[c] for c in columns) for row in rows)]
         (self.store / "manifest.tsv").write_text("\n".join(lines) + "\n")
 
     def verify(self):
+        """Verify the fixture artifact store."""
         return CHECK.verify_artifacts(self.store, self.measured, "c" * 64)
 
     def test_complete_manifest_summarizes_the_retained_bytes(self):
@@ -434,6 +443,7 @@ class Orchestration(unittest.TestCase):
         self.tmp.cleanup()
 
     def run_cli(self, *args, fail="", artifacts=True):
+        """Run pre-release-check.py with a fake make in the fixture environment."""
         env = {"PATH": "/usr/bin:/bin", "FAKE_LOG": str(self.log), "FAKE_FAIL": fail,
                "FAKE_CSV": str(self.csv), "FAKE_TSV": str(self.tsv), "HOME": str(self.root),
                "PRE_RELEASE_EXERCISM_SCRIPT": str(self.exercism), "FAKE_ELF": str(self.elf),

@@ -23,6 +23,12 @@ pub fn structurally_equal(expected: &str, actual: &str) -> Result<bool, String> 
         .all(|(left, right)| canonical_form(&left.node) == canonical_form(&right.node)))
 }
 
+/// Reads every form of `text` with the native reader; `name` labels the source
+/// in diagnostics.
+///
+/// # Errors
+///
+/// Returns the rendered reader diagnostics when `text` is not valid.
 pub(crate) fn parse_forms(name: &str, text: &str) -> Result<Vec<clojure_syntax::SForm>, String> {
     let mut sources = SourceMap::new();
     let id = sources.add(name, text);
@@ -34,6 +40,10 @@ pub(crate) fn parse_forms(name: &str, text: &str) -> Result<Vec<clojure_syntax::
     })
 }
 
+/// Canonical text of a form, ignoring source positions.
+///
+/// Set elements and map entries are sorted, so two forms are structurally equal
+/// exactly when their canonical texts are equal.
 pub(crate) fn canonical_form(form: &Form) -> String {
     match form {
         Form::List(items) => canonical_sequence("list", items),
@@ -69,6 +79,7 @@ pub(crate) fn canonical_form(form: &Form) -> String {
     }
 }
 
+/// Canonical text of an ordered collection: `kind[item|item|...]`.
 pub(crate) fn canonical_sequence(kind: &str, items: &[clojure_syntax::SForm]) -> String {
     format!(
         "{kind}[{}]",

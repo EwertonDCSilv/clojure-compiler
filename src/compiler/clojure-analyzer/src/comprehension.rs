@@ -107,6 +107,7 @@ struct Builder<'g, 'a, 'b> {
 }
 
 impl Builder<'_, '_, '_> {
+    /// Unqualified symbol at the comprehension's span.
     fn sym(&self, name: &str) -> SForm {
         Spanned::new(Form::sym(name), self.span)
     }
@@ -119,6 +120,7 @@ impl Builder<'_, '_, '_> {
         )
     }
 
+    /// List form at the comprehension's span.
     fn list(&self, items: Vec<SForm>) -> SForm {
         Spanned::new(Form::List(items), self.span)
     }

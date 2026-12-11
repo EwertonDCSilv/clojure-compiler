@@ -34,10 +34,12 @@ NATIVE_STDLIB = {
 
 
 def digest(data):
+    """Hex SHA-256 of `data`."""
     return hashlib.sha256(data).hexdigest()
 
 
 def safe_path(root, relative):
+    """`root / relative`; raise ValueError for an absolute path or one that leaves `root`."""
     path = Path(relative)
     if path.is_absolute() or ".." in path.parts or not (root / path).resolve().is_relative_to(root.resolve()):
         raise ValueError(f"unsafe path: {relative}")
@@ -351,6 +353,9 @@ def measure(compiler, phase, source, output, source_root=None, boundaries=None):
 
 
 def audit(lock_path, compiler):
+    """Read and build every pinned entry with `compiler`; return the observations
+    and the namespace boundaries.
+    """
     lock = verify(lock_path)
     edges = boundaries(lock)
     observations = []
@@ -372,6 +377,7 @@ def audit(lock_path, compiler):
 
 
 def main():
+    """Command-line entry point: check, pin, pin-sources, audit or summary."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=["check", "pin", "pin-sources", "audit", "summary"])
     parser.add_argument("--lock", type=Path, default=CORPUS / "manifest.json")
@@ -400,6 +406,7 @@ def main():
         if args.check:
             baseline = json.loads((args.lock.parent / "native-baseline.json").read_text())
             def outcomes(value):
+                """The comparable phase, status, code, diagnostic and gaps of each observation."""
                 return [(o["namespace"], [(s["phase"], s["status"], s["code"], s["diagnostic"],
                                            json.dumps(s.get("gaps"), sort_keys=True)) for s in o["steps"]])
                         for o in value["observations"]]

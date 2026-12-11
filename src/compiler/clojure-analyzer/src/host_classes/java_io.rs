@@ -64,9 +64,13 @@ const FILE: HostClass = HostClass {
     constructor_family: None,
 };
 
+/// Root of the registered byte input streams.
 const INPUT_STREAM: &str = "java.io.InputStream";
+/// Root of the registered byte output streams.
 const OUTPUT_STREAM: &str = "java.io.OutputStream";
+/// Root of the registered character readers.
 const READER: &str = "java.io.Reader";
+/// `java.io.IOException`, named by the classes below.
 const IO_EXCEPTION: &str = "java.io.IOException";
 
 /// The `java.io` classes of the registry, roots before subclasses.

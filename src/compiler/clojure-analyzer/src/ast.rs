@@ -574,6 +574,8 @@ pub enum StringOp {
     Sub,
     /// `__cljn-str-capitalize`: ASCII capitalization (issue #229).
     Capitalize,
+    /// `__cljn-str-format-float`: `%f`/`%e` text of a double (issue #649).
+    FormatFloat,
 }
 
 /// Runtime type queries and the `gensym` counter (issue #290).
@@ -774,7 +776,7 @@ impl StringOp {
         match self {
             StringOp::Upper | StringOp::Lower | StringOp::Capitalize => 1,
             StringOp::StartsWith | StringOp::EndsWith | StringOp::Trim => 2,
-            StringOp::IndexOf | StringOp::Replace | StringOp::Sub => 3,
+            StringOp::IndexOf | StringOp::Replace | StringOp::Sub | StringOp::FormatFloat => 3,
         }
     }
 }

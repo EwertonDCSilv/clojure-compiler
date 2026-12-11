@@ -5,6 +5,7 @@ use crate::ast::*;
 use clojure_diagnostics::Diagnostic;
 use clojure_span::Span;
 
+/// The primitive that implements the `clojure.core` function `name`, if any.
 pub(crate) fn prim_of(name: &str) -> Option<Prim> {
     Some(match name {
         "+" => Prim::Add,
@@ -44,7 +45,6 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "vector" => Prim::Vector,
         "hash-map" => Prim::HashMap,
         "hash-set" => Prim::HashSet,
-        "set" => Prim::HashSet,
         "sorted-map" => Prim::SortedMap,
         "sorted-set" => Prim::SortedSet,
         "compare" => Prim::Compare,
@@ -148,6 +148,7 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "__cljn-str-trim" => Prim::StringOp(StringOp::Trim),
         "__cljn-str-sub" => Prim::StringOp(StringOp::Sub),
         "__cljn-str-capitalize" => Prim::StringOp(StringOp::Capitalize),
+        "__cljn-str-format-float" => Prim::StringOp(StringOp::FormatFloat),
         "keyword" => Prim::Keyword,
         "fn?" => Prim::Query(QueryOp::FnP),
         "sorted?" => Prim::Query(QueryOp::SortedP),
@@ -369,6 +370,7 @@ pub(crate) fn prim_value_arity(prim: Prim) -> Option<usize> {
     })
 }
 
+/// E0105 unless `prim` accepts `n` arguments.
 pub(crate) fn check_prim_arity(prim: Prim, n: usize, span: Span) -> Result<(), Diagnostic> {
     let ok = match prim {
         Prim::Sub | Prim::Add | Prim::Mul => n >= 1,
@@ -498,6 +500,8 @@ pub(crate) fn check_prim_arity(prim: Prim, n: usize, span: Span) -> Result<(), D
     }
 }
 
+/// E0100 for a construct outside the compilable subset, with a help line that
+/// points to the scope specifications.
 pub(crate) fn unsupported(msg: impl Into<String>, span: Span) -> Diagnostic {
     Diagnostic::error("E0100", msg)
         .with_span(span)

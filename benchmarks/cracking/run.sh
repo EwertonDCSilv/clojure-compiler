@@ -20,6 +20,7 @@ keep_binaries=0
 scale=1
 csv_path=""
 
+# Prints the Portuguese usage text.
 usage() {
   printf '%s\n' \
     "Uso: benchmarks/cracking/run.sh [opções]" \
@@ -173,6 +174,8 @@ while IFS=$'\t' read -r path checksum; do
 done < "$script_dir/expected.tsv"
 
 output_dir="$(mktemp -d)"
+# Removes the temporary build directory on exit when it is under /tmp, or
+# keeps it and prints its path under --keep-binaries.
 cleanup() {
   if ((keep_binaries)); then
     printf 'Binários preservados em %s\n' "$output_dir" >&2
@@ -209,6 +212,7 @@ if [[ -n "$csv_path" ]]; then
   exec 3>>"$csv_path"
 fi
 
+# Prints CSV row $1, and also writes it to descriptor 3 when --csv is set.
 emit_row() {
   printf '%s\n' "$1"
   if [[ -n "$csv_path" ]]; then

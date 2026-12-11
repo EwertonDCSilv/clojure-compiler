@@ -7,9 +7,16 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
 // ABI: tagged constants must match runtime/00_types.c.
+/// Tagged `nil` immediate.
+///
+/// ABI: `NIL` in runtime/00_types.c; low bits `010` mark a non-pointer immediate.
 pub(crate) const NIL: i64 = 2;
+/// Tagged `false` immediate. ABI: `FALSEV` in runtime/00_types.c.
 pub(crate) const FALSEV: i64 = 6;
+/// Tagged `true` immediate. ABI: `TRUEV` in runtime/00_types.c.
 pub(crate) const TRUEV: i64 = 10;
+/// Object type tag of a persistent vector (`PVec`), read from the object header by
+/// inline `vector?` tests and vector fast paths. ABI: `T_VEC` in runtime/00_types.c.
 pub(crate) const T_VEC: i64 = 5;
 /// ABI: map type tags `T_MAP`, `T_HMAP` and `T_SMAP` in runtime/00_types.c, the
 /// types `cljn_mapp` accepts.
@@ -30,16 +37,31 @@ pub(crate) fn type_test_tags(prim: Prim) -> Option<&'static [i64]> {
 }
 /// ABI: shadow-stack capacity in slots; matches `GC_STACK_CAP` in runtime/10_gc.c.
 pub(crate) const GC_STACK_CAP: i64 = 1 << 22;
-pub(crate) const CONST_CACHE_MAX: usize = 8192; // ABI: matches CONST_MAX in runtime/10_gc.c.
-                                                // ABI: PVec/VNode offsets assume a 16-byte Obj and match runtime/00_types.c.
+/// Number of slots in the runtime constant cache `cljn_const_cache`, which keeps
+/// keyword and symbol literals built once per program. Literal sites beyond this
+/// limit are built on every evaluation. ABI: `CONST_MAX` in runtime/10_gc.c.
+pub(crate) const CONST_CACHE_MAX: usize = 8192;
+/// Byte offset of `PVec.count`, the element count, read by inline `count` and
+/// indexing fast paths.
+///
+/// ABI: the `PV_*` and `VNODE_SLOTS` offsets assume the 16-byte `Obj` header and
+/// match the `PVec` and `VNode` layouts in runtime/00_types.c.
 pub(crate) const PV_COUNT: i32 = 16;
+/// Byte offset of `PVec.shift`, the bit shift of the trie root level.
 pub(crate) const PV_SHIFT: i32 = 24;
+/// Byte offset of `PVec.root`, the root `VNode` of the 32-way trie.
 pub(crate) const PV_ROOT: i32 = 32;
+/// Byte offset of `PVec.tail`, the node holding the last up to 32 elements.
 pub(crate) const PV_TAIL: i32 = 40;
+/// Byte offset of `PVec.tail_len`, the number of live elements in the tail.
 pub(crate) const PV_TAILLEN: i32 = 48;
-pub(crate) const VNODE_SLOTS: i32 = 24; // Obj(16) followed by the 8-byte edit token.
-                                        // ABI: fixnum range must match FIXNUM_MIN/MAX in runtime/00_types.c.
+/// Byte offset of `VNode.slots`: the 16-byte object header followed by the 8-byte
+/// `edit` ownership token.
+pub(crate) const VNODE_SLOTS: i32 = 24;
+/// Smallest fixnum payload, `-2^62`. Inline arithmetic falls back to the runtime
+/// when a result leaves `FIX_MIN..=FIX_MAX`. ABI: `FIXNUM_MIN` in runtime/00_types.c.
 pub(crate) const FIX_MIN: i64 = -(1 << 62);
+/// Largest fixnum payload, `2^62 - 1`. ABI: `FIXNUM_MAX` in runtime/00_types.c.
 pub(crate) const FIX_MAX: i64 = (1 << 62) - 1;
 /// Largest Unicode code point; character literals never exceed it.
 const MAX_CODE_POINT: i64 = 0x10FFFF;
@@ -179,6 +201,11 @@ impl ConstSites {
     }
 }
 
+/// Appends every string, keyword and symbol literal reachable from `ast` to `out`,
+/// in traversal order and with duplicates.
+///
+/// The caller deduplicates the list and emits each text once as object data, so
+/// generated code can build these values from static UTF-8 bytes.
 pub(crate) fn collect_strings(ast: &Ast, out: &mut Vec<String>) {
     match ast {
         Ast::Str(s) => out.push(s.clone()),

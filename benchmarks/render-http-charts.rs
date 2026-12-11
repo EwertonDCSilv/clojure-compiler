@@ -81,6 +81,7 @@ struct BarChart<'a> {
     points: &'a [(u32, f64, f64)],
 }
 
+/// Entry point: prints the error and exits with status 1 on failure.
 fn main() {
     if let Err(error) = run() {
         eprintln!("{error}");

@@ -1,4 +1,10 @@
 //! Pure policy for selecting and emitting generated shadow-stack frames.
+//!
+//! A generated function opens a frame on the runtime shadow stack (`gc_stack`)
+//! to hold the roots of its heap-capable locals. These functions decide whether
+//! a frame is needed at all (ADR-0017 elides zero-slot frames) and whether its
+//! slots are cleared inline or through `cljn_gc_enter` (#473). They depend only
+//! on slot counts, so unit tests cover the policy without generating code.
 
 /// Returns whether generated code must establish a GC frame.
 ///

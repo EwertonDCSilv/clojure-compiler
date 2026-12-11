@@ -246,6 +246,41 @@ static void host_repeat_infinite(const char *operation) {
     cljn_throw(m);
 }
 
+/*
+ * Throw `{:kind :jvm-unsupported-operation :message m :op op :class c}` when `v`
+ * is a Java handle (#602), where `c` is the binary name of its class; return
+ * for any other value. Core operations call it only on their failure path,
+ * after every supported type, so the fast paths pay nothing.
+ *
+ * GC: reads the class name before allocating; the map is built with
+ * collection disabled. `v` is not used once the map exists.
+ */
+static void java_unsupported_check(Value v, const char *op) {
+    if (obj_type(v) != T_JAVA || !jvm_hooks.class_name) {
+        return;
+    }
+    SB name;
+    sb_init(&name);
+    jvm_hooks.class_name(&name, ((JavaHandle *)v)->ref);
+    SB message;
+    sb_init(&message);
+    sb_str(&message, "operação ");
+    sb_str(&message, op);
+    sb_str(&message, " não suportada em ");
+    sb_write(&message, name.p, name.len);
+    maybe_gc();
+    gc_disabled++;
+    Value m = cljn_map_alloc(4);
+    cljn_map_set(m, 0, cljn_kw("kind", 4), cljn_kw("jvm-unsupported-operation", 25));
+    cljn_map_set(m, 1, cljn_kw("message", 7), cljn_str_from(message.p, (long)message.len));
+    cljn_map_set(m, 2, cljn_kw("op", 2), cljn_str_from(op, (long)strlen(op)));
+    cljn_map_set(m, 3, cljn_kw("class", 5), cljn_str_from(name.p, (long)name.len));
+    gc_disabled--;
+    free(name.p);
+    free(message.p);
+    cljn_throw(m);
+}
+
 /* Whether `v` is an embedded resource: a java.net.URL host object whose slot 0
  * is its resource name and slot 1 its UTF-8 content string (#409), built by the
  * compiled core's `__cljn-resource`. Does not allocate. */
@@ -282,7 +317,67 @@ static Value host_queue_conj(Value q, Value x) {
 
 /* Opcodes of `__cljn-jvm` that the analyzer emits (clojure-analyzer
  * jvm_interop.rs). ABI: keep in sync with JvmOp. */
-enum { JVM_OP_HANDLE_P = 5, JVM_OP_HANDLE_INSTANCE_P = 6 };
+enum { JVM_OP_CALL = 1, JVM_OP_HANDLE_P = 5, JVM_OP_HANDLE_INSTANCE_P = 6 };
+
+/*
+ * Core collection operation `op` (JAVA_COUNT … JAVA_EMPTY) on Java handle
+ * `coll` (#600): `count`, `get`, `nth`, `contains?` or `empty?` by the rules
+ * of clojure.lang.RT, through the bridge. Returns `not_found` for an absent key
+ * or index; throws :jvm-unsupported-operation when `coll` has no matching
+ * interface (#602).
+ *
+ * GC: `coll`, `key` and `not_found` stay rooted across the bridge call, which
+ * allocates the converted result. Requires the bridge hooks, as every handle.
+ */
+static Value java_collection(int op, Value coll, Value key, Value not_found) {
+    static const char *const names[] = {"count", "get", "nth", "contains?", "empty?"};
+    cljn_gc_push(coll);
+    cljn_gc_push(key);
+    cljn_gc_push(not_found);
+    Value r = jvm_hooks.collection(op, ((JavaHandle *)coll)->ref, key, not_found);
+    cljn_gc_popn(3);
+    if (r == MNODEKEY) {
+        java_unsupported_check(coll, names[op]);
+    }
+    return r;
+}
+
+/*
+ * The first `limit` items (all when negative) of Java handle `coll` as a
+ * native list, EMPTY when it has none (#599): the elements of an Iterable, or
+ * `[k v]` vectors of a Map's entries, as RT.seq walks them. The list is eager:
+ * it holds every requested item. An object that is neither throws
+ * :jvm-unsupported-operation naming `op` (#602).
+ *
+ * GC: `coll` stays rooted across the bridge call, which allocates the list.
+ */
+static Value java_items(Value coll, long limit, const char *op) {
+    cljn_gc_push(coll);
+    Value items = jvm_hooks.items(((JavaHandle *)coll)->ref, limit);
+    cljn_gc_popn(1);
+    if (items == MNODEKEY) {
+        java_unsupported_check(coll, op);
+    }
+    return items;
+}
+
+/*
+ * `(.close handle)` for `close` and `with-open` on a Java handle (#602); nil.
+ * A Java exception from close propagates as a Java handle, as on the JVM.
+ *
+ * GC: allocates the member payload; `handle` and the payload stay rooted on
+ * the shadow stack across the bridge call. Requires the bridge hooks.
+ */
+static Value java_close(Value handle) {
+    cljn_gc_push(handle);
+    Value payload = cljn_str_from("close", 5);
+    cljn_gc_push(payload);
+    payload = cljn_cons(payload, EMPTY);
+    gc_stack[gc_sp - 1] = payload;
+    jvm_hooks.op(MK_FIX(JVM_OP_CALL), handle, payload);
+    cljn_gc_popn(2);
+    return NIL;
+}
 
 /*
  * `(__cljn-jvm opcode subject payload)`: one generic JVM-bridge operation.

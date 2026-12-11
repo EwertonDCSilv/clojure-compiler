@@ -122,6 +122,7 @@ fn split(form: &SForm) -> Option<(SForm, SForm)> {
     Some((record, Spanned::new(Form::List(extension), span)))
 }
 
+/// Unqualified symbol at `span`.
 fn sym(text: &str, span: Span) -> SForm {
     Spanned::new(Form::sym(text), span)
 }

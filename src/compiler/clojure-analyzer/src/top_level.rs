@@ -45,6 +45,10 @@ pub fn analyze_with(forms: &[SForm], options: &AnalyzeOptions) -> Result<Program
     analyze_expanded(&expanded, options)
 }
 
+/// Analyzes a macro-expanded program. Inline record and protocol-interface forms
+/// are expanded first and a var table is added when needed. A first pass collects
+/// namespaces, signatures, protocols, records, multimethods and globals; the
+/// second analyzes each form. Every error is collected as a diagnostic.
 pub(crate) fn analyze_expanded(
     forms: &[SForm],
     options: &AnalyzeOptions,
@@ -343,6 +347,7 @@ pub(crate) fn analyze_expanded(
     })
 }
 
+/// One `defn` arity: its fixed parameter names, its rest parameter and its body.
 pub(crate) type MethodDecl = (Vec<String>, Option<String>, Vec<SForm>);
 
 /// The implementations of one `extend-type`: each method name with its arities.

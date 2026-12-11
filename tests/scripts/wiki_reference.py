@@ -13,7 +13,7 @@ from clj_items import scan_clj_file  # noqa: E402
 from generate import build_folders, owning_folder  # noqa: E402
 from pages import page_name, render_docs  # noqa: E402
 from rust_items import scan_rust_file  # noqa: E402
-from script_items import scan_shell_file  # noqa: E402
+from script_items import scan_python_file, scan_shell_file  # noqa: E402
 import xref  # noqa: E402
 
 
@@ -83,6 +83,24 @@ class RustAndShellFallback(SourceFixture):
         self.assertEqual(script.header, "Script header.")
         self.assertEqual([(item.name, item.docs, item.end_line) for item in script.items],
                          [("say", "Prints.", 7)])
+
+
+class TestClassification(SourceFixture):
+    """Python and C test cases are tests, not undocumented functions; helpers stay functions."""
+
+    def test_python_test_cases_and_c_test_functions(self):
+        python = self.write("t.py", '"""Doc."""\nimport unittest\n\n\ndef helper():\n    """Helps."""\n\n\n'
+                                    "class Checks(unittest.TestCase):\n    def setUp(self):\n        pass\n\n"
+                                    "    def reference(self):\n        pass\n\n"
+                                    "    def test_one(self):\n        pass\n\n\ndef test_free():\n    pass\n\n\n"
+                                    "class More(Checks):\n    def test_two(self):\n        pass\n")
+        kinds = [(item.kind, item.name) for item in scan_python_file(self.root, python).items]
+        self.assertEqual(kinds, [("py function", "helper"), ("test", "Checks"), ("test", "setUp"),
+                                 ("py function", "reference"), ("test", "test_one"),
+                                 ("test", "test_free"), ("test", "More"), ("test", "test_two")])
+        c = self.write("unit.c", "static void test_alloc(void) {\n}\nstatic int helper(void) { return 0; }\n")
+        self.assertEqual([(item.kind, item.name) for item in scan_c_file(self.root, c).items],
+                         [("test", "test_alloc"), ("c function", "helper")])
 
 
 class CrossReferenceRules(SourceFixture):

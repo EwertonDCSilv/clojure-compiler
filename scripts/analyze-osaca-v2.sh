@@ -70,6 +70,7 @@ COMMON_CALLEES=(
   pv_nth
 )
 
+# Prints the Portuguese usage text.
 usage() {
   cat <<EOF
 Uso:
@@ -142,28 +143,35 @@ Exemplo em duas etapas:
 EOF
 }
 
+# Prints `ERRO:` and the message on stderr, then exits with status 1.
 die() {
   echo "ERRO: $*" >&2
   exit 1
 }
 
+# Prints `AVISO:` and the message on stderr.
 warn() {
   echo "AVISO: $*" >&2
 }
 
+# Prints a blank line and a `==>` section header.
 info() {
   echo
   echo "==> $*"
 }
 
+# Exits through `die` when command $1 is not on PATH.
 require_command() {
   command -v "$1" >/dev/null 2>&1 || die "Comando não encontrado: $1"
 }
 
+# Prints $1 with each run of characters outside [A-Za-z0-9._-] replaced by `_`.
 sanitize_name() {
   printf '%s' "$1" | sed -E 's/[^A-Za-z0-9._-]+/_/g'
 }
 
+# Turns objdump listing $1 into plain AT&T assembly in $2 for OSACA: drops
+# symbol headers, addresses, symbolic targets, comments and blank lines.
 cleanup_objdump_to_att() {
   local input="$1"
   local output="$2"
@@ -177,6 +185,7 @@ cleanup_objdump_to_att() {
     "$input" > "$output"
 }
 
+# Disassembles symbol $1 of $BIN in AT&T syntax into $2.
 extract_function() {
   local symbol="$1"
   local raw_output="$2"
@@ -190,6 +199,7 @@ extract_function() {
     "$BIN" > "$raw_output"
 }
 
+# Disassembles $BIN from address $1 to $2 in AT&T syntax into $3.
 extract_addresses() {
   local start="$1"
   local stop="$2"
@@ -205,6 +215,8 @@ extract_addresses() {
     "$BIN" > "$raw_output"
 }
 
+# Disassembles each known runtime helper defined in $BIN into directory $1,
+# as raw and cleaned listings, and lists the missing ones.
 extract_common_callees() {
   local dir="$1"
 
