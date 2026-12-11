@@ -23,6 +23,13 @@ tags.
   become `[k v]` vectors, as `RT.seq` does. Before, they ended the process with
   "first: não é uma sequência". The items are read eagerly, so an infinite
   `Iterable` does not terminate (#599).
+- With `--jvm-interop`, `into-array`, `to-array` and `make-array` build Java
+  arrays, so an explicit varargs call such as
+  `(Paths/get "a" (into-array String ["b" "c"]))` works. `alength`, `aget`, `aset`
+  and the sequence functions read and write a Java array handle in place, of any
+  component type: `(alength (.toCharArray "abc"))` is 3. Without the bridge the
+  three builders throw the catchable `:unsupported`, as `make-array` already
+  did (#597).
 
 - Both READMEs open with the project logo (`docs/assets/logo.svg`, the site's favicon
   mark) and a badge row: CI and compiler-image workflow status, latest release, the

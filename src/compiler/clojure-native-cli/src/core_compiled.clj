@@ -470,7 +470,7 @@
 ;; `__cljn-str-sub`, `__cljn-gensym-next` and `__cljn-sb-*` are internal
 ;; primitives (runtime fragments 95, 60, 97 and 98). Primitives resolve before vars
 ;; in call position; the declaration only informs linters.
-(declare __cljn-str-sub __cljn-str-index-of __cljn-gensym-next __cljn-type-key
+(declare __cljn-jvm __cljn-str-sub __cljn-str-index-of __cljn-gensym-next __cljn-type-key
          __cljn-class-code __cljn-class-isa?
          __cljn-ref-new __cljn-ref-get __cljn-ref-put __cljn-ref-kind
          __cljn-sb-new __cljn-sb-append __cljn-sb-length __cljn-sb-capacity __cljn-sb?
@@ -2095,13 +2095,35 @@
         (swap! var-table assoc sym v)
         v)))
 
+(defn- java-array-call
+  "Calls static method `member` of Java class `cls` with the items of `args`
+  through the JVM bridge, for the functions that build Java arrays (#597).
+  Without `--jvm-interop` it throws the `:unsupported` `ex-info` of function
+  `fname`, with `data`, since compiled programs have no native Java arrays."
+  [fname data cls member args]
+  (try (__cljn-jvm 2 cls (into [member] args))
+       (catch Exception e
+         (if (= :jvm-interop-disabled (:kind (ex-data e)))
+           (throw (ex-info (str fname " não é suportado em código nativo: não há arrays Java")
+                           (assoc data :kind :unsupported)))
+           (throw e)))))
+
+(defn- java-array-type
+  "The array component class `c` as the bridge takes it: a Java Class handle as
+  is, otherwise its name, as `String` evaluates to the symbol `java.lang.String`."
+  [c]
+  (if (__cljn-jvm 5 c nil) c (str c)))
+
 (defn make-array
-  "Always throws: compiled programs have no Java arrays. The `ex-info` carries
-  `:kind :unsupported`; the JVM returns an array of `n` default values of class
-  `c`."
+  "Returns a new Java array of `n` default items (nil, 0 or false) of class `c`,
+  such as `String` or a Class handle, with `--jvm-interop` (#597). The array is
+  a handle that `aget`, `aset`, `alength` and the sequence functions read in
+  place. Without the bridge it throws `:unsupported`, with `:class` and
+  `:length`: compiled programs have no native Java arrays. Only one dimension
+  is supported."
   [c n]
-  (throw (ex-info "make-array não é suportado em código nativo: não há arrays Java"
-                  {:kind :unsupported :class c :length n})))
+  (java-array-call "make-array" {:class c :length n}
+                   "cljn.bridge.Invoke" "newArray" [(java-array-type c) n]))
 
 (defn- var-setter
   "The setter of Var `v`; a non-Var throws `:unsupported-host-call`, and a Var
@@ -2621,32 +2643,76 @@
 
 (defn aget
   "Returns item `i` of byte array `array` as a signed java.lang.Byte. An index
-  outside the array throws ArrayIndexOutOfBoundsException; any other array type
-  throws `:unsupported-host-call`, as byte arrays are the only native arrays.
-  O(1)."
+  outside the array throws ArrayIndexOutOfBoundsException. A Java array handle,
+  of any component type, is read in place through the bridge (#597); any other
+  value throws `:unsupported-host-call`. O(1)."
   [array i]
-  (if (and (bytes? array) (integer? i))
-    (do (byte-index! array i)
-        (unchecked-byte (bget array i)))
-    (host-unsupported "aget" array)))
+  (cond
+    (and (bytes? array) (integer? i)) (do (byte-index! array i)
+                                          (unchecked-byte (bget array i)))
+    (__cljn-jvm 5 array nil) (__cljn-jvm 2 "java.lang.reflect.Array" ["get" array i])
+    :else (host-unsupported "aget" array)))
 
 (defn aset
   "Stores Byte `v` at index `i` of byte array `array` in place and returns `v`.
   An index outside the array throws ArrayIndexOutOfBoundsException. As the JVM's
   reflective call, a non-Byte value (such as a long) throws, here
-  `:unsupported-host-call`; so does any other array type. O(1)."
+  `:unsupported-host-call`. A Java array handle is written in place through the
+  bridge, a number coerced to a primitive component as on the JVM (#597); any
+  other value throws `:unsupported-host-call`. O(1)."
   [array i v]
-  (if (and (bytes? array) (integer? i) (__cljn-byte? v))
-    (do (byte-index! array i)
-        (__cljn-bset! array i (byte-octet v))
-        v)
-    (host-unsupported "aset" array)))
+  (cond
+    (and (bytes? array) (integer? i) (__cljn-byte? v)) (do (byte-index! array i)
+                                                           (__cljn-bset! array i (byte-octet v))
+                                                           v)
+    (__cljn-jvm 5 array nil) (do (__cljn-jvm 2 "cljn.bridge.Invoke" ["arraySet" array i v])
+                                 v)
+    :else (host-unsupported "aset" array)))
 
 (defn alength
-  "Returns the number of items of byte array `array`; any other value throws
-  `:unsupported-host-call`. O(1)."
+  "Returns the number of items of byte array `array` or of a Java array handle
+  (#597); any other value throws `:unsupported-host-call`. O(1)."
   [array]
-  (if (bytes? array) (count array) (host-unsupported "alength" array)))
+  (cond
+    (bytes? array) (count array)
+    (__cljn-jvm 5 array nil) (__cljn-jvm 2 "java.lang.reflect.Array" ["getLength" array])
+    :else (host-unsupported "alength" array)))
+
+(defn- fill-java-array
+  "Stores the items of `coll` in Java array handle `array` from index 0 and
+  returns `array`. Eager; one bridge call per item."
+  [array coll]
+  (loop [i 0 s (seq coll)]
+    (if s
+      (do (aset array i (first s))
+          (recur (inc i) (next s)))
+      array)))
+
+(defn into-array
+  "Returns a new Java array holding the items of `aseq`, with `--jvm-interop`
+  (#597). Its component is class `c`, such as `String`, or else the class of
+  the first item (Object when it is nil), as on the JVM; an item of another
+  class throws IllegalArgumentException. Items are copied as bridge arguments, so
+  a keyword is its text; a native collection item is `:jvm-unsupported-value`.
+  The array is a handle, usable as a varargs argument. Without the bridge it
+  throws `:unsupported`. Eager, one bridge call per item."
+  ([aseq]
+   (fill-java-array (java-array-call "into-array" {} "cljn.bridge.Invoke" "newArrayLike"
+                                     [(first aseq) (count aseq)])
+                    aseq))
+  ([c aseq]
+   (fill-java-array (java-array-call "into-array" {:class c} "cljn.bridge.Invoke" "newArray"
+                                     [(java-array-type c) (count aseq)])
+                    aseq)))
+
+(defn to-array
+  "Returns a new Java Object[] holding the items of `coll`, with `--jvm-interop`
+  (#597); see `into-array` for the copies made. Without the bridge it throws
+  `:unsupported`. Eager, one bridge call per item."
+  [coll]
+  (fill-java-array (java-array-call "to-array" {} "cljn.bridge.Invoke" "newArray"
+                                    ["java.lang.Object" (count coll)])
+                   coll))
 
 (defn- decode-utf-8
   "The string of byte array `bs` decoded as UTF-8, malformed input replaced by

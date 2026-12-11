@@ -535,3 +535,63 @@ fn bytes_keywords_and_wide_longs_cross_the_bridge() {
         );
     }
 }
+
+/// Java arrays (#597): `alength`, `aget`, `aset` and the sequence functions on
+/// array handles, primitive and of objects; `into-array`, `to-array` and
+/// `make-array` build typed Java arrays, so an explicit varargs call works.
+/// Arrays stay handles: `aset` writes the Java array itself. The output is the
+/// JVM's.
+const ARRAYS: &str = r#"(ns app.arrays
+  (:import (java.nio.file Paths) (java.util Arrays)))
+
+(let [chars (.toCharArray "abc")
+      strs (into-array String ["b" "c"])
+      longs (into-array [1 2 3])
+      objs (to-array [1 "x" nil])
+      empty (make-array String 2)]
+  (println (alength chars) (aget chars 1) (vec chars) (seq strs) (count longs) (nth longs 2))
+  (aset strs 0 "z")
+  (aset empty 1 "q")
+  (println (vec strs) (Arrays/toString objs) (Arrays/toString longs) (vec empty) (alength empty))
+  (println (str (Paths/get "a" (into-array String ["b" "c"])))
+           (Arrays/toString (into-array ["p" "q"])) (seq (to-array [])) (alength (to-array [])))
+  (println (reduce + longs) (map int chars) (aset longs 1 7) (vec longs)))
+"#;
+
+/// The JVM output of [`ARRAYS`] (Clojure 1.12.5, OpenJDK 21).
+const ARRAYS_EXPECTED: &str = "3 b [a b c] (b c) 3 3\n[z c] [1, x, null] [1, 2, 3] [nil q] 2\n\
+a/b/c [p, q] nil 0\n6 (97 98 99) 7 [1 7 3]\n";
+
+#[test]
+#[ignore = "needs a JDK (javac and libjvm); run with make test-jvm-bridge"]
+fn java_arrays_are_built_and_indexed() {
+    let dir = scratch("arrays");
+    stdout(&build(&dir, ARRAYS, &["--jvm-interop"]));
+    for stress in ["0", "1"] {
+        let run = Command::new(dir.join("app"))
+            .env("CLJN_GC_STRESS", stress)
+            .output()
+            .unwrap();
+        assert_eq!(stdout(&run), ARRAYS_EXPECTED, "CLJN_GC_STRESS={stress}");
+    }
+}
+
+/// Without `--jvm-interop` there are no Java arrays (#597): `into-array`,
+/// `to-array` and `make-array` throw the catchable `:unsupported`, naming the
+/// function, and never start a JVM.
+#[test]
+fn java_array_builders_without_the_bridge_are_unsupported() {
+    let dir = scratch("arrays-native");
+    let source = "(defn kind [f] (try (f) (catch Exception e [(:kind (ex-data e)) (ex-message e)])))\n\
+                  (println (kind #(into-array [\"a\"])))\n\
+                  (println (kind #(to-array [])))\n\
+                  (println (map first [(kind #(make-array String 1)) (kind #(into-array String []))]))\n";
+    stdout(&build(&dir, source, &[]));
+    let run = Command::new(dir.join("app")).output().unwrap();
+    assert_eq!(
+        stdout(&run),
+        "[:unsupported into-array não é suportado em código nativo: não há arrays Java]\n\
+         [:unsupported to-array não é suportado em código nativo: não há arrays Java]\n\
+         (:unsupported :unsupported)\n"
+    );
+}

@@ -175,8 +175,8 @@ public final class Invoke {
     /**
      * The first `limit` items of `coll` (all when `limit` is negative), for
      * the sequence functions (#599): the elements of an Iterable in iteration
-     * order, or the keys and values of a Map's entries, alternating. Null when
-     * `coll` is neither.
+     * order or of an array (#597), or the keys and values of a Map's entries,
+     * alternating. Null when `coll` is none of them.
      */
     public static Object[] items(Object coll, int limit) {
         int max = limit < 0 ? Integer.MAX_VALUE : limit;
@@ -190,12 +190,58 @@ public final class Invoke {
             }
             return out.toArray();
         }
+        if (coll.getClass().isArray()) {
+            int n = Math.min(max, Array.getLength(coll));
+            for (int i = 0; i < n; i++) out.add(Array.get(coll, i));
+            return out.toArray();
+        }
         if (!(coll instanceof Iterable)) return null;
         Iterator<?> it = ((Iterable<?>) coll).iterator();
         for (int n = 0; n < max && it.hasNext(); n++) {
             out.add(it.next());
         }
         return out.toArray();
+    }
+
+    /**
+     * `aset` on a Java array (#597): stores `v` at index `i` of `a`, coerced to
+     * a primitive component type as Reflector.boxArg does (a Long into an
+     * int[]). Array.set throws IllegalArgumentException for a non-array or a
+     * mismatched element, and ArrayIndexOutOfBoundsException out of range.
+     */
+    public static void arraySet(Object a, int i, Object v) {
+        Class<?> c = a.getClass().getComponentType();
+        Array.set(a, i, c != null && c.isPrimitive() ? coerceOne(c, v) : v);
+    }
+
+    /**
+     * `make-array`, `into-array` with a type and `to-array` (#597): a new array
+     * of `n` items whose component is the Class `type`, or the class named by
+     * the String `type`: a binary name or a primitive name such as "int".
+     */
+    public static Object newArray(Object type, int n) throws ClassNotFoundException {
+        Class<?> c = type instanceof Class ? (Class<?>) type : classNamed((String) type);
+        return Array.newInstance(c, n);
+    }
+
+    /** `(into-array items)` (#597): a new array of `n` items of the class of
+     *  `first`, the first item, or of Object when it is nil, as RT.seqToTypedArray. */
+    public static Object newArrayLike(Object first, int n) {
+        return Array.newInstance(first == null ? Object.class : first.getClass(), n);
+    }
+
+    private static Class<?> classNamed(String name) throws ClassNotFoundException {
+        switch (name) {
+            case "boolean": return boolean.class;
+            case "byte": return byte.class;
+            case "char": return char.class;
+            case "short": return short.class;
+            case "int": return int.class;
+            case "long": return long.class;
+            case "float": return float.class;
+            case "double": return double.class;
+            default: return Class.forName(name);
+        }
     }
 
     /** The binary name of the class of `x`, for `:jvm-unsupported-operation`. */

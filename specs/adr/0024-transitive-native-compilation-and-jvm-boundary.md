@@ -218,6 +218,14 @@ class and member names are string constants, and the arguments form a vector:
   - **Keyword text.** The namespace is kept, so distinct keywords stay distinct
     keys in a Java map.
 
+  Java arrays other than `byte[]` stay handles (#597): the runtime has no typed
+  arrays until #527. `alength`, `aget` and `aset` read and write them in place
+  through `java.lang.reflect.Array`, so Java and native code see the same
+  array, and the sequence functions read their items. `into-array`, `to-array`
+  and `make-array` build them through the bridge, which also gives an explicit
+  varargs argument, such as `(Paths/get "a" (into-array String ["b" "c"]))`.
+  Without the bridge these three throw `:unsupported`.
+
 - **Exceptions.** The spike throws a Java exception natively as a handle of
   the throwable itself, instead of the `ex-info` of §4. This keeps its class,
   identity and members (`.getMessage`).
