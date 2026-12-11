@@ -482,10 +482,10 @@ source = "clojure.lang.LispReader CtorReader"
 behavior = "Reads symbolic type and record constructor forms with vector or map bodies."
 issue = 23
 dependencies = [70, 83, 84]
-decision = "Dynamic classpath loading remains outside reader structure."
+decision = "Native records are not JVM classes: the literal lowers to the record's ->Rec or map->Rec factory with quoted arguments, so it builds a record only where it is evaluated. Dynamic classpath loading remains outside reader structure."
 normal = ["a.reader_macros.record_constructor_normal"]
 boundary = ["a.reader_macros.record_constructor_boundary"]
-error = ["a.reader_macros.record_constructor_error"]
+error = ["a.reader_macros.record_constructor_error", "a.reader_macros.record_constructor_key_error", "a.reader_macros.record_constructor_arity_error"]
 
 [[capability]]
 id = "reader-macro.unknown-dispatch"

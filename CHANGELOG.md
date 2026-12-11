@@ -442,6 +442,13 @@ tags.
 
 ### Added
 
+- Record constructor literals `#pkg.Rec[...]` and `#pkg.Rec{...}` read as a call of the
+  record's `->Rec` or `map->Rec` factory, with the body quoted as data, instead of the
+  E0035 rejection; the namespace is the class package with `_` read as `-`. A body that
+  is neither a vector nor a map, or a map key that is not a keyword, is the new
+  diagnostic E0043, and a namespaced or package-less class stays E0035.
+  `a.reader_macros.record_constructor_{normal,boundary}` match the JVM, and the
+  constructor, key and arity error cases are active (#23).
 - Reader conditionals `#?(...)` and `#?@(...)`: the native features are `:cljn` and
   `:clj`, plus `:default`, and the first matching branch in source order is
   selected; a conditional that selects nothing reads as nothing, and `#?@` splices

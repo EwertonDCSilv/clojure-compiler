@@ -35,6 +35,7 @@ mod namespaced_map;
 mod prefix_form;
 mod reader_conditional;
 mod reader_eval;
+mod record_literal;
 mod regex;
 mod source_context;
 mod string_literal;

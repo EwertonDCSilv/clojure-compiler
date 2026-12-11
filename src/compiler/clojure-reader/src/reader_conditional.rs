@@ -7,8 +7,8 @@
 //! whose feature matches is selected. After it, the remaining forms are read and
 //! dropped without further checks, as on the JVM. Every unselected form is still
 //! read completely, but under suppression: a tagged literal or record constructor
-//! reads as its value instead of failing (E0034/E0035), and its `#()` placeholders
-//! still count toward the anonymous function's arity.
+//! reads as its value instead of failing (E0034) or being lowered, and its `#()`
+//! placeholders still count toward the anonymous function's arity.
 //!
 //! The enclosing reader treats a conditional as trivia that may queue forms in
 //! `Reader::pending`: one that selects nothing reads as nothing, `#?` queues the
