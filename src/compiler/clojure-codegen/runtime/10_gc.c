@@ -98,7 +98,9 @@ static int gc_disabled = 0;
 static Obj *freelist[NSZC];
 static char *slab_ptr = NULL, *slab_end = NULL;
 static void *slab_bump(size_t n) {
-    if (slab_ptr + n > slab_end) {
+    /* Compare the remaining room, not `slab_ptr + n`: before the first slab both
+     * pointers are NULL, and adding an offset to NULL is undefined behavior. */
+    if (n > (size_t)(slab_end - slab_ptr)) {
         size_t chunk = 1u << 20; /* 1 MiB */
         if (n > chunk) chunk = n;
         slab_ptr = (char *)xalloc(chunk);

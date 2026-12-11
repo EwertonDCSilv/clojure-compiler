@@ -2,7 +2,7 @@
 /*
  * Runtime EDN reader used by read-string.
  *
- * Recursive descent produces native Values for nil, booleans, integers,
+ * Recursive descent produces native Values for nil, booleans, fixnum integers,
  * strings, keywords, characters, vectors, maps, sets, and lists. Symbols,
  * floats, ratios, and other reader macros are unsupported and terminate through
  * the fatal diagnostic path.
@@ -116,6 +116,24 @@ static void rs_ws(RS *r) {
     }
 }
 
+/* Stores the decimal value of the `len` ASCII digits at `digits` in `*out` and
+ * returns 1, or returns 0 when the value exceeds `limit`. The runtime has only
+ * fixnums, so a literal outside FIXNUM_MIN..FIXNUM_MAX is invalid input rather
+ * than a BigInt as on the JVM. INVARIANT: the check runs before each multiply,
+ * so the accumulator never overflows int64_t. */
+static int rs_digits_value(const char *digits, int64_t len, int64_t limit, int64_t *out) {
+    int64_t value = 0;
+    for (int64_t i = 0; i < len; i++) {
+        int64_t digit = digits[i] - '0';
+        if (value > (limit - digit) / 10) {
+            return 0;
+        }
+        value = value * 10 + digit;
+    }
+    *out = value;
+    return 1;
+}
+
 static Value rs_number(RS *r) {
     int64_t start = r->pos;
     if (rs_peek(r) == '-' || rs_peek(r) == '+') r->pos++;
@@ -125,10 +143,13 @@ static Value rs_number(RS *r) {
         if (c == '.' || c == 'e' || c == 'E' || c == '/' || c == 'M' || c == 'N')
             rs_fail();
     }
-    int64_t i = start, n = 0, neg = 0;
+    int64_t i = start, neg = 0;
     if (r->p[i] == '-') { neg = 1; i++; } else if (r->p[i] == '+') i++;
-    for (; i < r->pos; i++) n = n * 10 + (r->p[i] - '0');
-    return MK_FIX(neg ? -n : n);
+    int64_t magnitude;
+    if (!rs_digits_value(r->p + i, r->pos - i, FIXNUM_MAX + neg, &magnitude)) {
+        rs_fail();
+    }
+    return MK_FIX(neg ? -magnitude : magnitude);
 }
 
 static Value rs_string(RS *r) {
@@ -233,22 +254,30 @@ static Value rs_map(RS *r) {
         m = cljn_assoc(m, k, val);
     }
 }
+/* Reads a list. Items are consed in reverse onto GC-managed cells and then
+ * reversed, so a nested rs_fail that unwinds past this frame leaves no malloc'd
+ * buffer behind.
+ * GC: the caller holds the no-GC region, so the partial cells stay valid. */
 static Value rs_list(RS *r) {
     r->pos++; /* ( */
-    size_t cap = 8, n = 0;
-    Value *arr = (Value *)xalloc(cap * sizeof(Value));
+    Value reversed = EMPTY;
     for (;;) {
         rs_ws(r);
         int c = rs_peek(r);
-        if (c == ')') { r->pos++; break; }
-        if (c == -1) { free(arr); rs_fail(); }
-        if (n == cap) { cap *= 2; arr = (Value *)xrealloc(arr, cap * sizeof(Value)); }
-        arr[n++] = rs_form(r);
+        if (c == ')') {
+            r->pos++;
+            break;
+        }
+        if (c == -1) {
+            rs_fail();
+        }
+        reversed = cljn_cons(rs_form(r), reversed);
     }
-    Value lst = EMPTY;
-    for (int64_t i = (int64_t)n - 1; i >= 0; i--) lst = cljn_cons(arr[i], lst);
-    free(arr);
-    return lst;
+    Value list = EMPTY;
+    for (Value cell = reversed; cell != EMPTY; cell = ((Cons *)cell)->tail) {
+        list = cljn_cons(((Cons *)cell)->head, list);
+    }
+    return list;
 }
 
 static Value rs_form(RS *r) {

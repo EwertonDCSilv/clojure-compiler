@@ -1057,6 +1057,48 @@ static int test_reader_separators_decode_utf8(void) {
     return 0;
 }
 
+/* Reads `text` with the runtime EDN reader under a test handler; returns the
+ * thrown value, or NIL with the form in `*form` when the read succeeded. */
+static Value read_string_error(const char *text, Value *form) {
+    Handler h;
+    h.prev = handler_top;
+    h.saved_sp = gc_sp;
+    h.saved_gc_disabled = gc_disabled;
+    if (setjmp(h.env) != 0) {
+        try_restore(&h);
+        return exception_value;
+    }
+    handler_top = &h;
+    *form = cljn_read_string(cljn_str_from(text, (long)strlen(text)));
+    handler_top = h.prev;
+    return NIL;
+}
+
+/* #89: integers outside the fixnum range are catchable invalid input, never a
+ * wrapped value; the fixnum limits themselves still read exactly. */
+static int test_reader_integer_range_is_checked(void) {
+    Value form = NIL;
+    int disabled = gc_disabled;
+    CHECK(read_string_error("4611686018427387903", &form) == NIL);
+    CHECK(form == MK_FIX(FIXNUM_MAX));
+    CHECK(read_string_error("-4611686018427387904", &form) == NIL);
+    CHECK(form == MK_FIX(FIXNUM_MIN));
+    CHECK(read_string_error("4611686018427387904", &form) != NIL);
+    CHECK(read_string_error("-4611686018427387905", &form) != NIL);
+    CHECK(read_string_error("[1 22222222222222222222222]", &form) != NIL);
+    CHECK(gc_disabled == disabled);
+    return 0;
+}
+
+/* #89: an empty keyword or string compares without passing NULL to memcmp. */
+static int test_empty_names_compare_equal(void) {
+    Value form = NIL;
+    CHECK(read_string_error("[: :]", &form) == NIL);
+    CHECK(cljn_equal_raw(cljn_nth(form, MK_FIX(0)), cljn_nth(form, MK_FIX(1))));
+    CHECK(cljn_equal_raw(cljn_str_from("", 0), cljn_str_from("", 0)));
+    return 0;
+}
+
 int main(void) {
     CHECK(test_tagged_values_and_truthiness() == 0);
     CHECK(test_shadow_stack_frames() == 0);
@@ -1092,6 +1134,8 @@ int main(void) {
     CHECK(test_var_prints_its_qualified_name() == 0);
     CHECK(test_special_doubles_print_like_the_jvm() == 0);
     CHECK(test_reader_separators_decode_utf8() == 0);
+    CHECK(test_reader_integer_range_is_checked() == 0);
+    CHECK(test_empty_names_compare_equal() == 0);
     puts("runtime C unit tests: ok");
     return 0;
 }

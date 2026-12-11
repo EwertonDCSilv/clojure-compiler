@@ -306,6 +306,11 @@ tags.
 
 ### Fixed
 
+- The runtime EDN reader behind `read-string` rejects an integer outside the fixnum
+  range as catchable `:invalid-input` instead of overflowing into a wrong value, and
+  no longer leaks a list buffer when a nested form fails. Comparing empty names no
+  longer passes NULL to `memcmp`, and the allocator no longer adds an offset to a
+  NULL slab pointer. The reader fuzzer found all four (#89).
 - `read-string` and `read` in compiled programs separate forms with the same
   whitespace as the compiler reader (#75): the runtime EDN reader now decodes UTF-8
   and accepts the Unicode separators of `Character.isWhitespace`, keeps NEL and the
@@ -449,6 +454,11 @@ tags.
 
 ### Added
 
+- Reader fuzzing (#89): `make fuzz-reader` checks generated and mutated inputs for
+  panics, hangs, invalid spans and incremental-read mismatches, with reproducible
+  seeds and a versioned regression corpus, and `make fuzz-runtime-reader` runs
+  libFuzzer with ASan and UBSan on the runtime EDN reader. CI runs both with a fixed
+  budget.
 - `clojure_reader::FormReader` reads one top-level form at a time with `read_one`,
   which returns `Ok(None)` at end of input, distinct from a `nil` form, keeps the
   cursor right after the form it returned, and repeats its first error. `read_all`,
