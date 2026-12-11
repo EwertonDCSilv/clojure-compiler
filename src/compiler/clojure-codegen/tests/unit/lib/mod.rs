@@ -579,3 +579,16 @@ fn equality_with_a_fixnum_literal_is_inline() {
         runtime_calls_for_unary_body(string) + 1
     );
 }
+
+#[test]
+fn dynamic_vector_literal_up_to_one_tail_is_built_by_one_call() {
+    // #654: up to 32 items fill one tail node, so the literal is one
+    // `cljn_vec_of` call instead of `cljn_vec_empty` plus one `conj` per item.
+    let baseline = runtime_calls_for_unary_body(Ast::Int(0));
+    let dynamic = |count: usize| Ast::VecLit(vec![Ast::Local(0); count]);
+    assert_eq!(runtime_calls_for_unary_body(dynamic(1)), baseline + 1);
+    assert_eq!(runtime_calls_for_unary_body(dynamic(3)), baseline + 1);
+    assert_eq!(runtime_calls_for_unary_body(dynamic(32)), baseline + 1);
+    // 33 items no longer fit in the tail: the persistent `conj` chain remains.
+    assert_eq!(runtime_calls_for_unary_body(dynamic(33)), baseline + 34);
+}

@@ -1290,6 +1290,11 @@ tags.
   compiler on all three suites (cracking, Cormen/CLRS, exercism).
 
 ### Performance
+- A vector literal with dynamic items and at most 32 of them, such as `[g y x]`, is
+  built by one call to the new runtime entry `cljn_vec_of`, which allocates the
+  wrapper, root and tail once, instead of an empty vector plus one persistent `conj`
+  copy per item (#654). A three-item literal now allocates 3 objects instead of 9.
+  Evaluation order, exceptions, persistence and longer literals are unchanged.
 - `(str s)` of a string returns `s` instead of copying it, as `String.toString` does
   on the JVM, so `(identical? s (str s))` is now true (#653). A multi-argument `str`
   no longer copies its string arguments before concatenating them, and concatenation

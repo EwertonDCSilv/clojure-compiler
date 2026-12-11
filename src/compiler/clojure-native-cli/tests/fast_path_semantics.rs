@@ -71,3 +71,14 @@ fn str_reuses_strings_and_keeps_jvm_text() {
         include_str!("fixtures/fast_path_semantics/strings.expected.txt"),
     );
 }
+
+#[test]
+fn short_vector_literals_keep_order_effects_and_persistence() {
+    // #654: literals of up to 32 items are built in one call; evaluation order,
+    // a throwing item, aliasing and the 32/33-item tail boundary keep JVM results.
+    assert_matches_jvm(
+        "vectors",
+        include_str!("fixtures/fast_path_semantics/vectors.clj"),
+        include_str!("fixtures/fast_path_semantics/vectors.expected.txt"),
+    );
+}
