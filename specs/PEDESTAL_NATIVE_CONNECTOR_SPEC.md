@@ -893,6 +893,12 @@ O primeiro corte pode escolher uma destas opções:
 A decisão inicial recomendada é **MVP-A**, reduzindo estado e superfície de segurança.
 Keep-alive deve ser um marco posterior com benchmarks próprios.
 
+Current state: the provider implements persistent HTTP/1.1 connections according to
+[ADR-0025](adr/0025-http-persistent-connections.md) (#678). It multiplexes them through
+a private epoll set, with a limit of requests per connection and an idle timeout. It
+answers HTTP/1.0 and `Connection: close` requests with `connection: close` and then
+closes the connection.
+
 ### 19.3 Parser
 
 O P1 usa um parser C próprio, incremental, estrito e limitado, versionado no subsistema

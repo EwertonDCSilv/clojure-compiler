@@ -10,6 +10,10 @@ tags.
 
 ### Changed
 
+- Propose ADR-0025: persistent HTTP/1.1 connections in the native provider through a
+  private epoll set per server, without waiting for the general reactor of #59 (#485).
+  It amends ADR-0013 §5 and §19.2 of the Pedestal connector spec; the slices are
+  #678 (provider) and #679 (benchmark mode).
 - `make pre-release-check` keeps the native executables each round measured (#657).
   `benchmarks/cracking/run.sh`, shared by the three suites, retains them when
   `CLJN_BENCHMARK_ARTIFACT_DIR` is set: each executable is hashed after its build and
