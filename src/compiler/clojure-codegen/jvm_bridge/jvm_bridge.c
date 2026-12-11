@@ -14,7 +14,9 @@
  *
  * Values: nil, booleans, fixnums, doubles, characters and strings are copied; a
  * T_JAVA handle passes its reference; any other native value is the catchable
- * error :jvm-unsupported-value. A Java result other than those scalars becomes a
+ * error :jvm-unsupported-value, raised before any Java code runs and naming the
+ * operand's :index and :native-type (#594). A Java result other than those
+ * scalars becomes a
  * new handle. A Java throwable is rethrown natively as a handle of itself.
  * Failures to find or start the JVM throw :jvm-unavailable.
  *
@@ -284,9 +286,77 @@ static char *jb_text(jstring s, size_t *len) {
     return out;
 }
 
-/* A local Java reference for native `v`; sets `*bad` for a value without a
- * Java counterpart. */
-static jobject jb_to_java(Value v, int *bad) {
+/* Operand position of the receiver in JbBad.index. */
+#define JB_RECEIVER (-1)
+
+/* The first bridge operand without a Java counterpart (#594): its position
+ * (JB_RECEIVER, or the 0-based argument index) and its native type name. */
+typedef struct {
+    int found;
+    long index;
+    const char *native_type;
+} JbBad;
+
+/* Native type name of a value without a Java counterpart, as reported in
+ * :native-type. Does not allocate. */
+static const char *jb_native_type(Value v) {
+    if (v == EMPTY) return "list";
+    if (IS_CHAR(v)) return "char";
+    switch (obj_type(v)) {
+        case T_CONS: return "seq";
+        case T_FN: return "fn";
+        case T_KW: return "keyword";
+        case T_SYM: return "symbol";
+        case T_VEC: return "vector";
+        case T_MAP: case T_HMAP: case T_SMAP: return "map";
+        case T_SET: case T_HSET: case T_SSET: return "set";
+        case T_RECORD: return "record";
+        case T_TVEC: case T_TBOX: return "transient";
+        case T_BYTES: return "bytes";
+        case T_REF: return "ref";
+        case T_SBUILDER: return "string-builder";
+        case T_HOST: return "host-object";
+        case T_READER: return "reader";
+        case T_WRITER: return "writer";
+        default: return "value";
+    }
+}
+
+/* Record operand `index` holding `v` as unsupported unless one already is. */
+static void jb_mark_bad(JbBad *bad, long index, Value v) {
+    if (bad->found) return;
+    bad->found = 1;
+    bad->index = index;
+    bad->native_type = jb_native_type(v);
+}
+
+/* Throw {:kind :jvm-unsupported-value :message m :index i :native-type t} for
+ * `bad`; the receiver's :index is :receiver. Allocates; never returns. */
+static void jb_throw_unsupported(const JbBad *bad) {
+    char message[128];
+    if (bad->index == JB_RECEIVER) {
+        snprintf(message, sizeof message, "receptor sem equivalente Java na ponte (%s)",
+                 bad->native_type);
+    } else {
+        snprintf(message, sizeof message, "argumento %ld sem equivalente Java na ponte (%s)",
+                 bad->index, bad->native_type);
+    }
+    maybe_gc();
+    gc_disabled++;
+    Value m = cljn_map_alloc(4);
+    cljn_map_set(m, 0, cljn_kw("kind", 4), cljn_kw("jvm-unsupported-value", 21));
+    cljn_map_set(m, 1, cljn_kw("message", 7), cljn_str_from(message, (long)strlen(message)));
+    cljn_map_set(m, 2, cljn_kw("index", 5),
+                 bad->index == JB_RECEIVER ? cljn_kw("receiver", 8) : MK_FIX(bad->index));
+    cljn_map_set(m, 3, cljn_kw("native-type", 11),
+                 cljn_kw(bad->native_type, (long)strlen(bad->native_type)));
+    gc_disabled--;
+    cljn_throw(m);
+}
+
+/* A local Java reference for native `v`, operand `index`; records `bad` for a
+ * value without a Java counterpart. */
+static jobject jb_to_java(Value v, JbBad *bad, long index) {
     JNIEnv *e = jb.env;
     if (v == NIL) {
         return NULL;
@@ -308,18 +378,19 @@ static jobject jb_to_java(Value v, int *bad) {
         case T_JAVA:
             return (*e)->NewLocalRef(e, (jobject)((JavaHandle *)v)->ref);
         default:
-            *bad = 1;
+            jb_mark_bad(bad, index, v);
             return NULL;
     }
 }
 
-/* Object[] of payload items from index `from`; sets `*bad` on an item without a
- * Java counterpart. GC: reads `payload` without allocating native values. */
-static jobjectArray jb_args(Value payload, long from, int *bad) {
+/* Object[] of payload items from index `from`; records `bad` on the first item
+ * without a Java counterpart, numbered from 0 at `from`, and stops there.
+ * GC: reads `payload` without allocating native values. */
+static jobjectArray jb_args(Value payload, long from, JbBad *bad) {
     long n = FIX(cljn_count(payload));
     jobjectArray out = (*jb.env)->NewObjectArray(jb.env, (jsize)(n - from), jb.object, NULL);
-    for (long i = from; i < n && !*bad; i++) {
-        jobject item = jb_to_java(cljn_nth(payload, MK_FIX(i)), bad);
+    for (long i = from; i < n && !bad->found; i++) {
+        jobject item = jb_to_java(cljn_nth(payload, MK_FIX(i)), bad, i - from);
         (*jb.env)->SetObjectArrayElement(jb.env, out, (jsize)(i - from), item);
     }
     return out;
@@ -381,30 +452,34 @@ static jstring jb_name(Value v) {
 enum { JB_NEW = 0, JB_CALL = 1, JB_STATIC = 2, JB_FIELD = 3 };
 
 /* Run member operation `opcode` (0–3) in the current local frame and return its
- * Java result. */
-static jobject jb_member(long opcode, Value subject, Value payload, int *bad) {
+ * Java result. Converts the receiver and every argument first: when one has no
+ * Java counterpart it records `bad` and returns NULL without running Java
+ * (#594). */
+static jobject jb_member(long opcode, Value subject, Value payload, JbBad *bad) {
     JNIEnv *e = jb.env;
+    jobject target = opcode == JB_CALL ? jb_to_java(subject, bad, JB_RECEIVER) : NULL;
+    jobjectArray args = opcode == JB_FIELD ? NULL
+                                           : jb_args(payload, opcode == JB_NEW ? 0 : 1, bad);
+    if (bad->found) return NULL;
     jstring member = opcode == JB_NEW ? NULL : jb_name(cljn_nth(payload, MK_FIX(0)));
     switch (opcode) {
         case JB_NEW:
-            return (*e)->CallStaticObjectMethod(e, jb.invoke, jb.construct, jb_name(subject),
-                                                jb_args(payload, 0, bad));
-        case JB_CALL: {
-            jobject target = jb_to_java(subject, bad);
-            return (*e)->CallStaticObjectMethod(e, jb.invoke, jb.call, target, member,
-                                                jb_args(payload, 1, bad));
-        }
+            return (*e)->CallStaticObjectMethod(e, jb.invoke, jb.construct, jb_name(subject), args);
+        case JB_CALL:
+            return (*e)->CallStaticObjectMethod(e, jb.invoke, jb.call, target, member, args);
         case JB_STATIC:
             return (*e)->CallStaticObjectMethod(e, jb.invoke, jb.call_static, jb_name(subject),
-                                                member, jb_args(payload, 1, bad));
+                                                member, args);
         default:
             return (*e)->CallStaticObjectMethod(e, jb.invoke, jb.field, jb_name(subject), member);
     }
 }
 
-/* `(instance? class x)` through the bridge, for opcodes 4 and 6. */
-static int jb_instance(Value subject, Value payload, int *bad) {
-    jobject x = jb_to_java(cljn_nth(payload, MK_FIX(0)), bad);
+/* `(instance? class x)` through the bridge, for opcodes 4 and 6; records `bad`
+ * without calling Java when `x` has no Java counterpart. */
+static int jb_instance(Value subject, Value payload, JbBad *bad) {
+    jobject x = jb_to_java(cljn_nth(payload, MK_FIX(0)), bad, 0);
+    if (bad->found) return 0;
     return (*jb.env)->CallStaticBooleanMethod(jb.env, jb.invoke, jb.is_instance, jb_name(subject), x)
         ? 1 : 0;
 }
@@ -422,23 +497,25 @@ static void jb_rethrow_pending(void) {
 /*
  * jvm_hooks.op: bridge operation `opcode` (0–4, or 6 on a handle) for
  * cljn_jvm. Starts the JVM on first use. Throws a Java throwable as its handle,
- * :jvm-unsupported-value for an argument without a Java counterpart, and
+ * :jvm-unsupported-value, before any Java runs, for an operand without a Java
+ * counterpart (with its :index and :native-type, #594), and
  * :jvm-unavailable when the JVM cannot start. GC: see the fragment header.
  */
 static Value jb_op(Value opcode, Value subject, Value payload) {
     jb_start();
     JNIEnv *e = jb.env;
     (*e)->PushLocalFrame(e, JB_LOCAL_FRAME);
-    int bad = 0;
+    JbBad bad = {0, 0, NULL};
     long op = FIX(opcode);
     int instance = op > JB_FIELD ? jb_instance(subject, payload, &bad) : 0;
     jobject result = op > JB_FIELD ? NULL : jb_member(op, subject, payload, &bad);
+    if (bad.found) {
+        (*e)->ExceptionClear(e);
+        (*e)->PopLocalFrame(e, NULL);
+        jb_throw_unsupported(&bad);
+    }
     if ((*e)->ExceptionCheck(e)) {
         jb_rethrow_pending();
-    }
-    if (bad) {
-        (*e)->PopLocalFrame(e, NULL);
-        jb_throw("jvm-unsupported-value", "valor nativo sem equivalente Java na ponte");
     }
     Value out = op > JB_FIELD ? (instance ? TRUEV : FALSEV) : jb_to_native(result);
     (*e)->PopLocalFrame(e, NULL);

@@ -360,7 +360,11 @@ Findings and open questions:
 2. Java exceptions are handles (see Exceptions above). `ex-message`,
    `ex-data`, `type` and `class` of a handle are not defined yet.
 3. Collections are not converted. A native collection argument is the
-   catchable error `:jvm-unsupported-value`.
+   catchable error `:jvm-unsupported-value`. The bridge converts the receiver
+   and every argument before it calls Java, so no Java code runs when one has
+   no counterpart. The error names the first such operand: `:index` is its
+   0-based argument position, or `:receiver`, and `:native-type` is a keyword
+   such as `:vector`, `:map` or `:fn` (#594).
 4. The JVM runs with `-Xrs` and default heap options. Heap limits and
    build-time JVM options need a contract.
 5. The bridge class is compiled with `javac` at build time and defined from

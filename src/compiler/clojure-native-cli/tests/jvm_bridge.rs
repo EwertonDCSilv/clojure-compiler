@@ -144,3 +144,49 @@ fn missing_jvm_is_a_catchable_error() {
         .unwrap();
     assert_eq!(stdout(&run), ":jvm-unavailable\n:still-running\n");
 }
+
+/// Operands without a Java counterpart (#594): the bridge rejects them before
+/// any Java code runs, so the list stays empty, and the error names the
+/// operand's position and native type. An explicit nil still reaches Java as
+/// null. Native-only contract: on the JVM these values are Java objects.
+const UNSUPPORTED: &str = r#"(ns app.unsupported (:import (java.util ArrayList Collections)))
+
+(defn rejected [f]
+  (try (f) :no-error
+       (catch Exception e
+         (let [d (ex-data e)] [(:kind d) (:index d) (:native-type d)]))))
+
+(let [l (ArrayList.)]
+  (println (rejected #(.add l [1 2])) (str l))
+  (println (rejected #(.add l 0 #{1})) (str l))
+  (println (rejected #(ArrayList. ["x" "y"])))
+  (println (rejected #(Collections/singletonList (fn [] 1))))
+  (println (rejected #(.equals {:a 1} l)))
+  (println (.add l nil) (str l)))
+"#;
+
+/// The native output of [`UNSUPPORTED`].
+const UNSUPPORTED_EXPECTED: &str = "[:jvm-unsupported-value 0 :vector] []\n\
+[:jvm-unsupported-value 1 :set] []\n\
+[:jvm-unsupported-value 0 :vector]\n\
+[:jvm-unsupported-value 0 :fn]\n\
+[:jvm-unsupported-value :receiver :map]\n\
+true [null]\n";
+
+#[test]
+#[ignore = "needs a JDK (javac and libjvm); run with make test-jvm-bridge"]
+fn unsupported_operands_are_rejected_before_java_runs() {
+    let dir = scratch("unsupported");
+    stdout(&build(&dir, UNSUPPORTED, &["--jvm-interop"]));
+    for stress in ["0", "1"] {
+        let run = Command::new(dir.join("app"))
+            .env("CLJN_GC_STRESS", stress)
+            .output()
+            .unwrap();
+        assert_eq!(
+            stdout(&run),
+            UNSUPPORTED_EXPECTED,
+            "CLJN_GC_STRESS={stress}"
+        );
+    }
+}

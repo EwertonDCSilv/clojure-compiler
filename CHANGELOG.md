@@ -15,6 +15,16 @@ tags.
   GHCR image, active conformance cases, minimum Rust version, Clojure 1.12.5, license
   and the project website.
 
+### Fixed
+
+- With `--jvm-interop`, a receiver or argument without a Java counterpart (a vector,
+  map, set, keyword or function, for example) no longer reaches Java as `null`. The
+  bridge rejects it before any Java code runs, so `(.add list [1 2])` leaves the list
+  unchanged, and a constructor no longer fails with a Java `NullPointerException`.
+  The `:jvm-unsupported-value` error now names the operand: `:index` (its argument
+  position, or `:receiver`) and `:native-type` (such as `:vector`). An explicit `nil`
+  still passes as `null` (#594).
+
 ## [0.0.4] - 2026-12-11
 
 ### Changed
