@@ -253,10 +253,14 @@ static void write_object_form(SB *b, const HostObject *x, int mode) {
     }
 }
 
+/* Append the text of the instant at epoch milliseconds `millis` (#90). */
+static void write_instant(SB *b, int64_t millis, int mode); /* fwd: 98_host_objects.c */
+
 /* Render host object `x` (#325) in print mode `mode`. A Var (#366)
  * prints as #'ns/name; a PersistentQueue (#363) as its class, as the JVM's
  * toString does without the hash; a Pattern (ADR-0022) as #"source", or its
- * source for str. */
+ * source for str; an instant (#90) and a UUID (#91) as their #inst and #uuid
+ * literals, or Date.toString and the UUID text for str. */
 static void write_host_object(SB *b, const HostObject *x, int mode) {
     if (print_class_is(x->cls, "clojure.lang.Var")) {
         sb_str(b, "#'"); /* a Var (#366) prints #'ns/name for str and print */
@@ -273,6 +277,10 @@ static void write_host_object(SB *b, const HostObject *x, int mode) {
         sb_str(b, mode == PRINT_STR ? "" : "#\"");
         write_val(b, x->slots[0], 1);
         sb_str(b, mode == PRINT_STR ? "" : "\"");
+        return;
+    }
+    if (print_class_is(x->cls, "java.util.Date")) {
+        write_instant(b, FIX(x->slots[0]), mode); /* #90 */
         return;
     }
     if (print_class_is(x->cls, "java.util.UUID")) {

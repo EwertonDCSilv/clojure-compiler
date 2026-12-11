@@ -1524,6 +1524,46 @@ static int test_uuid_host_objects_compare_by_text(void) {
     return 0;
 }
 
+/* A java.util.Date host object (#90) whose slot 0 is the fixnum `millis`. */
+static Value instant_from(Value base, int64_t millis) {
+    cljn_gc_set(base, cljn_sym("java.util.Date", 14));
+    cljn_gc_set(base + 1, cljn_conj(cljn_vec_empty(), MK_FIX(millis)));
+    return cljn_host_object_new(gc_stack[base], gc_stack[base + 1]);
+}
+
+/* Instants (#90) compare and hash by their milliseconds and print them in the
+ * hybrid Julian/Gregorian calendar of java.util.Date, in UTC. */
+static int test_instants_compare_and_print_by_millis(void) {
+    Value base = cljn_gc_enter(5);
+    cljn_gc_set(base + 2, instant_from(base, 1767323045678LL));
+    cljn_gc_set(base + 3, instant_from(base, 1767323045678LL));
+    cljn_gc_set(base + 4, instant_from(base, 1767323045679LL));
+    Value a = gc_stack[base + 2], b = gc_stack[base + 3], c = gc_stack[base + 4];
+    CHECK(a != b && cljn_equal_raw(a, b) && cljn_hash(a) == cljn_hash(b));
+    CHECK(!cljn_equal_raw(a, c) && !cljn_equal_raw(a, MK_FIX(1767323045678LL)));
+    CHECK(printed_as(a, PRINT_READABLE, "#inst \"2026-01-02T03:04:05.678-00:00\""));
+    CHECK(printed_as(a, PRINT_RAW, "#inst \"2026-01-02T03:04:05.678-00:00\""));
+    CHECK(printed_as(a, PRINT_STR, "Fri Jan 02 03:04:05 UTC 2026"));
+    static const struct { int64_t millis; const char *text; } cases[] = {
+        {-1, "#inst \"1969-12-31T23:59:59.999-00:00\""},
+        {-12219292800000LL, "#inst \"1582-10-15T00:00:00.000-00:00\""},
+        {-12219379200000LL, "#inst \"1582-10-04T00:00:00.000-00:00\""},
+        {-14825980800000LL, "#inst \"1500-02-28T00:00:00.000-00:00\""},
+        {-62135769600000LL, "#inst \"0001-01-01T00:00:00.000-00:00\""},
+        {-62167392000000LL, "#inst \"0001-01-01T00:00:00.000-00:00\""},
+        {1709164800000LL, "#inst \"2024-02-29T00:00:00.000-00:00\""},
+        {253402300799999LL, "#inst \"9999-12-31T23:59:59.999-00:00\""},
+    };
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        cljn_gc_set(base + 4, instant_from(base, cases[i].millis));
+        CHECK(printed_as(gc_stack[base + 4], PRINT_READABLE, cases[i].text));
+    }
+    cljn_gc_set(base + 4, instant_from(base, -14825980800000LL));
+    CHECK(printed_as(gc_stack[base + 4], PRINT_STR, "Fri Feb 28 00:00:00 UTC 1500"));
+    cljn_gc_leave(base);
+    return 0;
+}
+
 int main(void) {
     CHECK(test_tagged_values_and_truthiness() == 0);
     CHECK(test_shadow_stack_frames() == 0);
@@ -1574,6 +1614,7 @@ int main(void) {
     CHECK(test_reader_integer_range_is_checked() == 0);
     CHECK(test_empty_names_compare_equal() == 0);
     CHECK(test_uuid_host_objects_compare_by_text() == 0);
+    CHECK(test_instants_compare_and_print_by_millis() == 0);
     puts("runtime C unit tests: ok");
     return 0;
 }

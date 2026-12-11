@@ -3,7 +3,8 @@
 //! [`read_all`] tokenizes one source buffer and returns [`SForm`] values whose
 //! [`Span`] offsets refer to that exact buffer. The reader recognizes numeric,
 //! string, character, symbol, keyword, collection, metadata, quote, dereference,
-//! var-quote, discard, opaque regex literals, anonymous functions and syntax quote.
+//! var-quote, discard, opaque regex literals, anonymous functions, syntax quote,
+//! and the record constructor, `#uuid` and `#inst` tagged literals.
 //! Syntax quote expands
 //! constructor forms; user macros are not evaluated. Auto-keywords and quoted
 //! names use an explicit namespace/alias context.
@@ -32,6 +33,8 @@ mod decimal_literal;
 mod discard;
 mod duplicates;
 mod form_reader;
+mod inst_literal;
+mod instant_calendar;
 mod integer_literal;
 mod metadata;
 mod namespaced_map;

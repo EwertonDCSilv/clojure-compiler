@@ -29,7 +29,6 @@ fn unknown_tag_is_reported_over_the_complete_tag() {
         ("#foo 1", 0, 4),
         ("#app/id 1", 0, 7),
         ("#a.b/c 1", 0, 6),
-        ("#inst \"2026-01-01\"", 0, 5),
         ("[1 #foo [2]]", 3, 7),
     ];
     for (source, start, end) in cases {

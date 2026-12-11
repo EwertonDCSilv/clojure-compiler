@@ -9,11 +9,11 @@
 //!
 //! The tag decides what the JVM would do with the value. A dot in the name
 //! component (`#my.Type [1]`, `#a/b.c 1`) is a record constructor, lowered by
-//! [`crate::record_literal`] (#23), and `#uuid` a UUID, lowered by
-//! [`crate::uuid_literal`] (#91). Any other tag, including the default `#inst`,
-//! needs a reader function this compiler does not provide yet, E0034 over the
-//! complete `#tag`, never a fragment of it. `#inst` (#90) and custom tagged
-//! literals (#22) are **Planned**; see
+//! [`crate::record_literal`] (#23); `#uuid` is a UUID, lowered by
+//! [`crate::uuid_literal`] (#91), and `#inst` an instant, lowered by
+//! [`crate::inst_literal`] (#90). Any other tag needs a reader function this
+//! compiler does not provide yet, E0034 over the complete `#tag`, never a
+//! fragment of it. Custom tagged literals (#22) are **Planned**; see
 //! `specs/conformance/clojure-1.12.5-reader.toml`.
 //!
 //! `#:` is never a tag: it starts a namespaced map (#20).
@@ -55,7 +55,8 @@ pub(crate) fn tag_kind(tag: &Name) -> TagKind {
 
 impl Reader<'_> {
     /// Reads the tag and value of `#tag value`, which starts at `start`, and
-    /// lowers a record constructor or a UUID, or rejects any other tag.
+    /// lowers a record constructor, a UUID or an instant, or rejects any other
+    /// tag.
     ///
     /// The caller has consumed `#` and peeked a character that is not another
     /// dispatch macro.
@@ -65,7 +66,8 @@ impl Reader<'_> {
     /// E0014 for a tag that is not a symbol, E0033 when the source ends before
     /// the value, any error of the value itself, the errors of
     /// [`Reader::record_literal`] for a record constructor, those of
-    /// [`Reader::uuid_literal`] for `#uuid`, and E0034 for any other tag.
+    /// [`Reader::uuid_literal`] for `#uuid`, those of [`Reader::inst_literal`]
+    /// for `#inst`, and E0034 for any other tag.
     pub(super) fn read_tagged(&mut self, start: u32) -> Result<SForm, Diagnostic> {
         let tag = self.read_required_form("#", start)?;
         let Form::Symbol(name) = tag.node else {
@@ -82,7 +84,8 @@ impl Reader<'_> {
         match tag_kind(&name) {
             TagKind::Record => self.record_literal(&name, value, tag_span),
             TagKind::Uuid => self.uuid_literal(value, tag_span),
-            kind => Err(self.unsupported_tag(kind, &syntax, tag_span)),
+            TagKind::Inst => self.inst_literal(value, tag_span),
+            TagKind::Custom => Err(self.unsupported_tag(&syntax, tag_span)),
         }
     }
 
@@ -96,19 +99,15 @@ impl Reader<'_> {
         .with_help("um tagged literal tem a forma `#tag valor`, com um símbolo como tag")
     }
 
-    /// Builds E0034 for a tag of `kind` without a reader function, quoted as
+    /// Builds E0034 for a custom tag without a reader function, quoted as
     /// `syntax`, whose complete `#tag` spans `tag_span`.
-    fn unsupported_tag(&self, kind: TagKind, syntax: &str, tag_span: Span) -> Diagnostic {
-        let help = match kind {
-            TagKind::Inst => "`#inst` ainda não é suportado pelo compilador nativo",
-            _ => "tagged literals customizados ainda não são suportados",
-        };
+    fn unsupported_tag(&self, syntax: &str, tag_span: Span) -> Diagnostic {
         self.err(
             "E0034",
             format!("nenhuma função de leitura para a tag `{syntax}`"),
             tag_span,
         )
-        .with_help(help)
+        .with_help("tagged literals customizados ainda não são suportados")
     }
 }
 
