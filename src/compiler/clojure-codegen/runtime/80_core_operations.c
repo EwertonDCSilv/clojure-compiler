@@ -235,6 +235,11 @@ int cljn_equal_raw(Value a, Value b) {
         Record *x = (Record *)a, *y = (Record *)b;
         return cljn_equal_raw(x->type_name, y->type_name) && cljn_equal_raw(x->map, y->map);
     }
+    /* UUIDs (#91) and instants (#90) are values: equal when their slot 0
+     * (canonical text, epoch milliseconds) is equal. */
+    if (host_same_value_class(a, b)) {
+        return cljn_equal_raw(((HostObject *)a)->slots[0], ((HostObject *)b)->slots[0]);
+    }
     /* A Java handle compares through `equals`, with Clojure's numeric
      * categories (#601); every native pair has returned above. */
     if (ta == T_JAVA || tb == T_JAVA) return (int)jvm_hooks.relate(JAVA_EQUIV, a, b);

@@ -644,6 +644,30 @@ tags.
 
 ### Added
 
+- Instant literals (#90): `#inst "2026-01-02T03:04:05.678Z"` reads a native
+  `java.util.Date` host object. The reader matches the `clojure.instant` grammar
+  `yyyy[-MM[-dd[Thh[:mm[:ss[.fraction]]]]]][Z|±hh:mm]`, applies its field checks in
+  order (a second of 60 only at minute 59), and computes the epoch milliseconds with the
+  hybrid Julian/Gregorian calendar of `GregorianCalendar`, so dates before 1582-10-15
+  and in the cutover gap give the JVM values. The literal lowers to
+  `(clojure.core/__cljn-inst-literal <millis>)`. An instant prints as
+  `#inst "...-00:00"` in UTC, `str` gives `Date.toString` in UTC, it compares and hashes
+  by its milliseconds, and the new `inst?` and `inst-ms` recognize it. A non-string
+  value or an invalid timestamp is the new reader error E0045 over the value. Unlike
+  Clojure/JVM, a quoted `#inst` stays the call form and the default time zone is always
+  UTC. Fixtures `a.reader_macros.tagged_inst_{normal,boundary}` are active with the JVM
+  oracle `equal`; `a.reader_macros.tagged_inst_error` is active.
+- UUID literals (#91): `#uuid "550e8400-e29b-41d4-a716-446655440000"` reads a native
+  `java.util.UUID` host object. The reader applies the lenient JDK 21 `UUID.fromString`
+  grammar (five hexadecimal groups with an optional `+`, at most 36 characters, wide
+  groups truncated to their low bits) and lowers the literal to
+  `(clojure.core/__cljn-uuid-literal "<canonical text>")`. A UUID prints as
+  `#uuid "..."` in canonical lower case, `str` gives its text, it compares and hashes by
+  value, so it works as a map key and set member, and the new `uuid?` recognizes it.
+  A non-string value or an invalid text is the new reader error E0044 over the value.
+  Unlike Clojure/JVM, a quoted `#uuid` stays the call form and only ASCII hexadecimal
+  digits are accepted. Fixtures `a.reader_macros.tagged_uuid_{normal,boundary}` are
+  active with the JVM oracle `equal`; `a.reader_macros.tagged_uuid_error` is active.
 - Wiki code reference (#686): `make wiki-reference WIKI_DIR=<wiki clone>` runs
   `scripts/wiki_reference/generate.py`, which writes one GitHub wiki page per folder
   and per code file. Every function, method, type, macro and test is listed with its

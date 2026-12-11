@@ -1,11 +1,11 @@
 id = "a.reader_macros.tagged_uuid_boundary"
 level = "A"
 area = "syntax/reader-macros"
-status = "pending"
-class = "unsupported"
-target = "reader"
-oracle = "not-applicable"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
 timeout_ms = 10000
-gc_stress = false
-reason = "Pending: reader support for capability reader-macro.tagged-uuid (boundary scenario) is not yet implemented; fixture provides executable traceability."
+gc_stress = true
+reason = "Zero, all-ones, upper-case, short, signed and over-wide groups follow the lenient JDK 21 UUID.fromString grammar and print in canonical form."
 tracking = "specs/conformance/clojure-1.12.5-reader.toml"

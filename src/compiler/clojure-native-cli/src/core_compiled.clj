@@ -525,6 +525,20 @@
   [x]
   (= 'clojure.lang.Var (__cljn-host-object-class x)))
 
+(defn __cljn-uuid-literal
+  "Returns a java.util.UUID host object whose slot 0 is `canonical`, the
+  lower-case 8-4-4-4-12 hexadecimal text the reader produces from a `#uuid`
+  literal (#91). The runtime compares, hashes and prints UUIDs by that text;
+  unlike Clojure/JVM, the text is not validated here, because only the reader
+  calls this function."
+  [canonical]
+  (__cljn-host-object 'java.util.UUID [canonical]))
+
+(defn uuid?
+  "Returns true when `x` is a java.util.UUID, as a `#uuid` literal reads (#91)."
+  [x]
+  (= 'java.util.UUID (__cljn-host-object-class x)))
+
 (defn deref
   "Returns the value of atom, volatile or delay `r`, forcing a pending delay once,
   the current value of Var `r`, including a `binding` of a dynamic Var, or the
@@ -1251,6 +1265,34 @@
     (unchecked-byte x)
     (throw (host-throwable 'java.lang.IllegalArgumentException
                            (str "Value out of range for byte: " x) nil nil))))
+
+(defn __cljn-inst-literal
+  "Returns a java.util.Date host object whose slot 0 is `millis`, the
+  milliseconds since the Unix epoch the reader computes from an `#inst`
+  literal (#90). The runtime compares and hashes instants by `millis` and
+  prints them in UTC; unlike Clojure/JVM, `millis` is not validated here,
+  because only the reader calls this function."
+  [millis]
+  (__cljn-host-object 'java.util.Date [millis]))
+
+(defn inst?
+  "Returns true when `x` is an instant, a java.util.Date as an `#inst` literal
+  reads (#90). java.time.Instant has no native representation."
+  [x]
+  (= 'java.util.Date (__cljn-host-object-class x)))
+
+(defn inst-ms
+  "Returns the milliseconds since the Unix epoch of instant `inst` (#90). Any
+  other value throws IllegalArgumentException, as the JVM's Inst protocol does
+  for a class without an implementation."
+  [inst]
+  (if (inst? inst)
+    (__cljn-host-object-slot inst 0)
+    (throw (host-throwable 'java.lang.IllegalArgumentException
+                           (str "No implementation of method: :inst-ms* of protocol: "
+                                "#'clojure.core/Inst found for class: "
+                                (if (nil? inst) "nil" (class inst)))
+                           nil nil))))
 
 (defn __cljn-host-new-throwable-0
   "`(Class.)` for Throwable class symbol `cls`: no message and no cause."

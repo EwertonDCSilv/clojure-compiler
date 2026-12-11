@@ -5,8 +5,11 @@
  * clojure.lang.PersistentQueue (#363), whose slot 0 holds its items as a
  * persistent vector, front first, so `conj` appends and the sequence primitives
  * read the vector, clojure.lang.Repeat (#415), the infinite `(repeat x)` whose
- * slot 0 is `x`, and java.net.URL (#409), an embedded resource whose slots are
- * its name and content, which `slurp` returns.
+ * slot 0 is `x`, java.net.URL (#409), an embedded resource whose slots are
+ * its name and content, which `slurp` returns, java.util.UUID (#91), whose
+ * slot 0 is the canonical lower-case text a `#uuid` literal reads as, and
+ * java.util.Date (#90), whose slot 0 is the fixnum milliseconds since the Unix
+ * epoch of an `#inst` literal.
  *
  * A T_HOST object holds its fully qualified class name symbol and HOST_SLOTS
  * Values. The compiled core assigns the slots per class (Throwable: message,
@@ -14,7 +17,8 @@
  * value) and dispatches host members on the class symbol, which is also the
  * object's type key, so `type` returns it. Only mutable classes such as AtomicLong
  * write slots after construction (single-threaded runtime: no atomicity is
- * needed). Objects compare by identity.
+ * needed). Objects compare by identity, except UUIDs and instants, which
+ * compare and hash by slot 0.
  *
  * GC: the class symbol and every slot are edges (gc_mark); only the constructor
  * allocates. The collector is non-moving and non-generational, so a slot write
@@ -110,6 +114,113 @@ static int host_class_p(Value v, const char *name) {
 /* Whether `v` is a PersistentQueue host object. Does not allocate. */
 static int host_queue_p(Value v) {
     return host_class_p(v, HOST_QUEUE_CLASS);
+}
+
+/* Name of the UUID class (#91), compared by text. */
+#define HOST_UUID_CLASS "java.util.UUID"
+
+/* Whether `v` is a java.util.UUID host object, whose slot 0 is its canonical
+ * lower-case text, as `#uuid` literals build it. Does not allocate. */
+static int host_uuid_p(Value v) {
+    return host_class_p(v, HOST_UUID_CLASS);
+}
+
+/* Name of the instant class (#90), compared by text. */
+#define HOST_INST_CLASS "java.util.Date"
+
+/* Whether `v` is a java.util.Date host object, whose slot 0 is its fixnum
+ * milliseconds since the Unix epoch, as `#inst` literals build it. Does not
+ * allocate. */
+static int host_inst_p(Value v) {
+    return host_class_p(v, HOST_INST_CLASS);
+}
+
+/* Whether `v` is a host object of a value class (UUID or Date), which compares
+ * and hashes by slot 0 instead of identity. Does not allocate. */
+static int host_value_class_p(Value v) {
+    return host_uuid_p(v) || host_inst_p(v);
+}
+
+/* Whether `a` and `b` are host objects of the same value class. Does not
+ * allocate. */
+static int host_same_value_class(Value a, Value b) {
+    return host_value_class_p(a) && host_value_class_p(b) && host_uuid_p(a) == host_uuid_p(b);
+}
+
+/* Fixed dates (day 1 = proleptic Gregorian 0001-01-01) of the Unix epoch and
+ * of 1582-10-15, the first Gregorian day of java.util.GregorianCalendar. */
+#define INST_UNIX_EPOCH_FIXED 719163
+#define INST_GREGORIAN_CUTOVER_FIXED 577736
+#define INST_DAY_MILLIS 86400000LL
+
+/* A civil date with an astronomical year (year 0 is 1 BC). */
+typedef struct {
+    int64_t year, month, day;
+} InstDate;
+
+/* The Gregorian date `shifted` days after 0000-03-01 (H. Hinnant's
+ * civil_from_days, with 400-year cycles of 146097 days). */
+static InstDate inst_gregorian_date(int64_t shifted) {
+    int64_t era = (shifted >= 0 ? shifted : shifted - 146096) / 146097;
+    int64_t doe = shifted - era * 146097;
+    int64_t yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    int64_t doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    int64_t mp = (5 * doy + 2) / 153;
+    InstDate date = {0, mp < 10 ? mp + 3 : mp - 9, doy - (153 * mp + 2) / 5 + 1};
+    date.year = yoe + era * 400 + (date.month <= 2);
+    return date;
+}
+
+/* The Julian date `shifted` days after Julian 0000-03-01: the same algorithm
+ * with 4-year cycles of 1461 days and no century rule. */
+static InstDate inst_julian_date(int64_t shifted) {
+    int64_t era = (shifted >= 0 ? shifted : shifted - 1460) / 1461;
+    int64_t doe = shifted - era * 1461;
+    int64_t yoe = (doe - doe / 1460) / 365;
+    int64_t doy = doe - 365 * yoe;
+    int64_t mp = (5 * doy + 2) / 153;
+    InstDate date = {0, mp < 10 ? mp + 3 : mp - 9, doy - (153 * mp + 2) / 5 + 1};
+    date.year = yoe + era * 4 + (date.month <= 2);
+    return date;
+}
+
+/* The date of fixed date `fixed` in the hybrid calendar of java.util.Date:
+ * Gregorian from the 1582-10-15 cutover on, Julian before it. Gregorian
+ * 0000-03-01 is fixed date -305 and Julian 0000-03-01 is fixed date -307. */
+static InstDate inst_date_of(int64_t fixed) {
+    if (fixed >= INST_GREGORIAN_CUTOVER_FIXED) {
+        return inst_gregorian_date(fixed + 305);
+    }
+    return inst_julian_date(fixed + 307);
+}
+
+/* Append the text of an instant at epoch milliseconds `millis` in UTC: the
+ * `#inst "yyyy-MM-ddTHH:mm:ss.SSS-00:00"` literal for pr and print, and the
+ * `java.util.Date.toString` form `EEE MMM dd HH:mm:ss UTC yyyy` for str, whose
+ * zone is always UTC natively. The year is the year of the era, as
+ * SimpleDateFormat prints it, so year 0 prints as 0001. Does not allocate
+ * beyond the growth of `b`. */
+static void write_instant(SB *b, int64_t millis, int mode) {
+    static const char *const weekdays[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+    static const char *const months[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                                         "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+    int64_t days = (millis >= 0 ? millis : millis - (INST_DAY_MILLIS - 1)) / INST_DAY_MILLIS;
+    int64_t ms = millis - days * INST_DAY_MILLIS;
+    int64_t fixed = days + INST_UNIX_EPOCH_FIXED;
+    InstDate date = inst_date_of(fixed);
+    long long year = (long long)(date.year > 0 ? date.year : 1 - date.year);
+    int hour = (int)(ms / 3600000), minute = (int)(ms / 60000 % 60), second = (int)(ms / 1000 % 60);
+    char text[64];
+    if (mode == PRINT_STR) {
+        /* Fixed date 1 is a Monday; the week does not depend on the calendar. */
+        int weekday = (int)(((fixed % 7) + 7) % 7);
+        snprintf(text, sizeof text, "%s %s %02d %02d:%02d:%02d UTC %lld", weekdays[weekday],
+                 months[date.month - 1], (int)date.day, hour, minute, second, year);
+    } else {
+        snprintf(text, sizeof text, "#inst \"%04lld-%02d-%02dT%02d:%02d:%02d.%03d-00:00\"", year,
+                 (int)date.month, (int)date.day, hour, minute, second, (int)(ms % 1000));
+    }
+    sb_str(b, text);
 }
 
 /* Name of the infinite repeat's class (#415), compared by text. */
