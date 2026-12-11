@@ -232,7 +232,10 @@ fn oracle_reports_launcher_failures_before_running_cases() {
         "#!/bin/sh\necho launcher-failed >&2\nexit 7\n",
     );
     let error = run_oracle(&options).unwrap_err();
-    assert!(error.contains("cannot start the Clojure/JVM oracle"), "{error}");
+    assert!(
+        error.contains("cannot start the Clojure/JVM oracle"),
+        "{error}"
+    );
     assert!(error.contains("launcher-failed"));
 }
 
