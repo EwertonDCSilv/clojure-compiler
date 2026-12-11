@@ -62,6 +62,9 @@ impl FnGen<'_> {
             Prim::Jvm => self.tern(self.rt.jvm, args),
             Prim::ParseHttpRequest => self.una(self.rt.parse_http_request, args),
             Prim::SerializeHttpResponse => self.una(self.rt.serialize_http_response, args),
+            Prim::HttpServerOpen if args.len() == 2 => {
+                self.bin(self.rt.http_server_open_host, args)
+            }
             Prim::HttpServerOpen => self.una(self.rt.http_server_open, args),
             Prim::HttpServerPort => self.una(self.rt.http_server_port, args),
             Prim::HttpServerAccept => self.una(self.rt.http_server_accept, args),

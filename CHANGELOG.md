@@ -441,6 +441,13 @@ tags.
 
 ### Added
 
+- The native HTTP listener can bind an address other than 127.0.0.1:
+  `(http-server-open port host)` takes an IPv4 literal, and
+  `cljn.pedestal.service/start!` reads `:host` (an IPv4 literal or `localhost`), so
+  `"0.0.0.0"` serves from inside a container without a proxy. An invalid host, or a
+  name or IPv6 address, throws `{:kind :invalid-host}` before any socket is created;
+  without a host the listener keeps binding 127.0.0.1 (#645).
+
 - Hexadecimal (`0x2a`), octal (`052`) and explicit radix (`2r101010` through `36rZ`)
   integer literals, with either sign and prefix case, as in Clojure 1.12.5. In an
   explicit radix `N` is a digit (`36rZN` is 1283); after hexadecimal or octal digits it

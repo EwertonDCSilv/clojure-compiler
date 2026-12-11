@@ -444,8 +444,9 @@ pub(crate) fn check_prim_arity(prim: Prim, n: usize, span: Span) -> Result<(), D
         Prim::CreateSymlink => n == 2,
         Prim::SeekFile | Prim::TruncateFile => n == 2,
         Prim::ParseHttpRequest | Prim::SerializeHttpResponse => n == 1,
-        Prim::HttpServerOpen
-        | Prim::HttpServerPort
+        // (http-server-open port) or (http-server-open port host) (#645).
+        Prim::HttpServerOpen => n == 1 || n == 2,
+        Prim::HttpServerPort
         | Prim::HttpServerAccept
         | Prim::HttpServerClose
         | Prim::HttpServerStop => n == 1,

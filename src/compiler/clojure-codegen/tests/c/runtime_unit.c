@@ -643,6 +643,69 @@ static int test_server_read_error_keeps_request_buffer(void) {
     return 0;
 }
 
+/* Bound IPv4 address of `server`, in host byte order. */
+static uint32_t http_test_bound_address(Value server) {
+    struct sockaddr_in addr;
+    socklen_t len = sizeof addr;
+    memset(&addr, 0, sizeof addr);
+    getsockname(((HttpServer *)server)->listen_fd, (struct sockaddr *)&addr, &len);
+    return ntohl(addr.sin_addr.s_addr);
+}
+
+/* Run http-server-open with `host` under a test handler; returns the thrown value,
+ * or NIL after closing the server when the open succeeded. */
+static Value http_test_open_host_error(Value host) {
+    Handler h;
+    h.prev = handler_top;
+    h.saved_sp = gc_sp;
+    h.saved_gc_disabled = gc_disabled;
+    if (setjmp(h.env) != 0) {
+        try_restore(&h);
+        return exception_value;
+    }
+    handler_top = &h;
+    Value server = cljn_http_server_open_host(MK_FIX(0), host);
+    handler_top = h.prev;
+    cljn_http_server_close(server);
+    return NIL;
+}
+
+/* Kind keyword text of the categorized error `err`, or "" when it has none. */
+static const char *http_test_error_kind(Value err) {
+    if (obj_type(err) != T_MAP) return "";
+    Value kind = cljn_map_get(err, cljn_kw("kind", 4));
+    return obj_type(kind) == T_KW ? ((Str *)kind)->data : "";
+}
+
+/* #645: http-server-open with a host binds that IPv4 address; an invalid or
+ * non-string host throws :invalid-host before any socket is created. */
+static int test_server_open_host_binds_the_requested_address(void) {
+    Value base = cljn_gc_enter(3);
+    cljn_gc_set(base, cljn_str_from("0.0.0.0", 7));
+    Value any = cljn_http_server_open_host(MK_FIX(0), gc_stack[base]);
+    cljn_gc_set(base + 1, any);
+    CHECK(http_test_bound_address(any) == INADDR_ANY);
+    int client = http_test_client(any);
+    CHECK(client >= 0);
+    CHECK(obj_type(cljn_http_server_accept(any)) == T_MAP);
+    close(client);
+    cljn_http_server_close(any);
+    cljn_gc_set(base, cljn_str_from("127.0.0.1", 9));
+    Value loop = cljn_http_server_open_host(MK_FIX(0), gc_stack[base]);
+    CHECK(http_test_bound_address(loop) == INADDR_LOOPBACK);
+    cljn_http_server_close(loop);
+    static const char *invalid[] = {"", "localhost", "256.0.0.1", "0.0.0.0 ", "::1"};
+    for (size_t i = 0; i < sizeof invalid / sizeof invalid[0]; i++) {
+        cljn_gc_set(base, cljn_str_from(invalid[i], (long)strlen(invalid[i])));
+        cljn_gc_set(base + 2, http_test_open_host_error(gc_stack[base]));
+        CHECK(strncmp(http_test_error_kind(gc_stack[base + 2]), "invalid-host", 12) == 0);
+    }
+    cljn_gc_set(base + 2, http_test_open_host_error(MK_FIX(1)));
+    CHECK(strncmp(http_test_error_kind(gc_stack[base + 2]), "invalid-host", 12) == 0);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* Collected keywords release their text buffer, like strings and symbols (#223).
  * Measured through glibc's allocator statistics; other libcs skip the check. */
 static int test_collected_keywords_release_their_text(void) {
@@ -1042,6 +1105,7 @@ int main(void) {
     CHECK(test_server_open_collects_startup_garbage() == 0);
     CHECK(test_const_cache_keeps_sparse_registered_constants() == 0);
     CHECK(test_server_read_error_keeps_request_buffer() == 0);
+    CHECK(test_server_open_host_binds_the_requested_address() == 0);
     CHECK(test_collected_keywords_release_their_text() == 0);
     CHECK(test_string_builder_appends_and_grows() == 0);
     CHECK(test_throwing_catch_runs_finally() == 0);

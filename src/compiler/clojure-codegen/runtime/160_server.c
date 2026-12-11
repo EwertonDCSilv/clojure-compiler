@@ -5,8 +5,9 @@
  * A narrow synchronous socket provider that the Clojure service loop drives; the
  * C side never retains or invokes a Clojure closure. open/port/accept/respond/
  * close manage the listener and one connection; the bounded request read reuses
- * the strict parser (150_http.c). Bind is 127.0.0.1 only in this slice; port 0
- * yields an ephemeral port readable through getsockname.
+ * the strict parser (150_http.c). The listener binds 127.0.0.1 unless the caller
+ * names an IPv4 address (#645); port 0 yields an ephemeral port readable through
+ * getsockname.
  *
  * ABI: no descriptor, sockaddr, or FILE* becomes a Clojure integer or collection.
  * GC: the handle is a leaf whose sweep closes leaked descriptors; explicit close
@@ -17,6 +18,7 @@
  */
 #include <sys/socket.h>
 #include <netinet/in.h>
+#include <arpa/inet.h>
 #include <poll.h>
 #include <sys/time.h>
 #include <signal.h>
@@ -79,18 +81,41 @@ static void http_configure_listener(int fd) {
     tv.tv_usec = 0;
     setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
 }
-/* (http-server-open port) -> handle. Binds 127.0.0.1:port (0 = ephemeral) and
- * listens with a SOMAXCONN backlog (the kernel caps it at net.core.somaxconn).
- * The server accepts one connection at a time on the serving thread, so pending
+/* Port number of `port_v`; dies unless it is a fixnum in 0..65535. */
+static uint16_t http_port_of(Value port_v) {
+    if (!IS_FIX(port_v)) die("http-server-open: porta deve ser inteiro");
+    long port = FIX(port_v);
+    if (port < 0 || port > 65535) die("http-server-open: porta fora de faixa");
+    return (uint16_t)port;
+}
+
+/* IPv4 address of the dotted-quad string `host_v` (#645), in network byte order.
+ * Throws :invalid-host for a non-string, an empty or over-long text, or any text
+ * that inet_pton rejects (names such as "localhost" and IPv6 are not resolved).
+ * GC: allocates only to build the thrown error. */
+static uint32_t http_host_address(Value host_v) {
+    char text[INET_ADDRSTRLEN];
+    struct in_addr addr;
+    if (obj_type(host_v) != T_STR) net_throw("invalid-host", "open", 500, 0);
+    Str *host = (Str *)host_v;
+    if (host->len == 0 || host->len >= sizeof text) net_throw("invalid-host", "open", 500, 0);
+    memcpy(text, host->data, (size_t)host->len);
+    text[host->len] = '\0';
+    if (strlen(text) != (size_t)host->len || inet_pton(AF_INET, text, &addr) != 1) {
+        net_throw("invalid-host", "open", 500, 0);
+    }
+    return addr.s_addr;
+}
+
+/* Bind `address` (network byte order) and `port`, listen with a SOMAXCONN backlog
+ * (the kernel caps it at net.core.somaxconn) and return the server handle. The
+ * server accepts one connection at a time on the serving thread, so pending
  * handshakes wait in this queue; a short queue made Linux drop the final ACK and
  * stall clients for a TCP retransmission (#344).
  * GC: collects once before allocating the handle, so the garbage of program
  * startup does not share the first budget cycle with the first requests and
  * inflate the peak heap (#577); callers keep live values rooted. */
-Value cljn_http_server_open(Value port_v) {
-    if (!IS_FIX(port_v)) die("http-server-open: porta deve ser inteiro");
-    long port = FIX(port_v);
-    if (port < 0 || port > 65535) die("http-server-open: porta fora de faixa");
+static Value http_server_listen(uint32_t address, uint16_t port) {
     int fd = socket(AF_INET, SOCK_STREAM, 0);
     if (fd < 0) net_throw("socket-failed", "open", 500, errno);
     int one = 1;
@@ -98,8 +123,8 @@ Value cljn_http_server_open(Value port_v) {
     struct sockaddr_in addr;
     memset(&addr, 0, sizeof addr);
     addr.sin_family = AF_INET;
-    addr.sin_port = htons((uint16_t)port);
-    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    addr.sin_port = htons(port);
+    addr.sin_addr.s_addr = address;
     if (bind(fd, (struct sockaddr *)&addr, sizeof addr) < 0) {
         int e = errno; close(fd);
         net_throw(e == EADDRINUSE ? "address-in-use" : "bind-failed", "bind", 500, e);
@@ -113,6 +138,21 @@ Value cljn_http_server_open(Value port_v) {
     s->conn_fd = -1;
     s->req_buf = NULL;
     return (Value)s;
+}
+
+/* (http-server-open port) -> handle. Binds 127.0.0.1:port (0 = ephemeral); see
+ * http_server_listen for the backlog and GC contract. */
+Value cljn_http_server_open(Value port_v) {
+    return http_server_listen(htonl(INADDR_LOOPBACK), http_port_of(port_v));
+}
+
+/* (http-server-open port host) -> handle (#645). Binds the IPv4 address `host`
+ * ("0.0.0.0" for every interface, as a container needs); an invalid host throws
+ * {:cljn.error/domain :http :kind :invalid-host} before any socket is created.
+ * GC: as cljn_http_server_open; `host_v` must be rooted by the caller. */
+Value cljn_http_server_open_host(Value port_v, Value host_v) {
+    uint16_t port = http_port_of(port_v);
+    return http_server_listen(http_host_address(host_v), port);
 }
 
 /* (http-server-port server) -> the bound port (after ephemeral assignment). */

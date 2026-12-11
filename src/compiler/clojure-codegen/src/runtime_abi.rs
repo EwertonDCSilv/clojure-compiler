@@ -233,6 +233,7 @@ pub(crate) struct Runtime {
     pub(crate) parse_http_request: FuncId, // (string)->mapa de requisição (ADR-0013 Gate 4)
     pub(crate) serialize_http_response: FuncId, // (mapa)->string de resposta HTTP
     pub(crate) http_server_open: FuncId, // (port)->servidor
+    pub(crate) http_server_open_host: FuncId, // (port,host)->servidor (#645)
     pub(crate) http_server_port: FuncId, // (server)->fixnum
     pub(crate) http_server_accept: FuncId, // (server)->requisição
     pub(crate) http_server_respond: FuncId, // (server,resp)->nil
@@ -588,6 +589,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         parse_http_request: una(m, "cljn_parse_http_request"),
         serialize_http_response: una(m, "cljn_serialize_http_response"),
         http_server_open: una(m, "cljn_http_server_open"),
+        http_server_open_host: bin(m, "cljn_http_server_open_host"),
         http_server_port: una(m, "cljn_http_server_port"),
         http_server_accept: una(m, "cljn_http_server_accept"),
         http_server_respond: bin(m, "cljn_http_server_respond"),

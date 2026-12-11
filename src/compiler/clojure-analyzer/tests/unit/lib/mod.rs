@@ -222,3 +222,24 @@ fn comparison_calls_keep_the_primitive_and_reject_no_arguments() {
         assert_eq!(diagnostics.items[0].code, "E0105", "{src}");
     }
 }
+
+/// `http-server-open` takes a port and an optional IPv4 host (#645).
+#[test]
+fn http_server_open_accepts_an_optional_host() {
+    for (src, argc) in [
+        ("(http-server-open 0)", 1),
+        ("(http-server-open 0 \"0.0.0.0\")", 2),
+    ] {
+        assert!(
+            matches!(
+                prog(src).main_body.last(),
+                Some(Ast::Call { callee: Callee::Prim(Prim::HttpServerOpen), args })
+                    if args.len() == argc
+            ),
+            "{src}"
+        );
+    }
+    for src in ["(http-server-open)", "(http-server-open 0 \"h\" 1)"] {
+        assert_eq!(err(src).items[0].code, "E0105", "{src}");
+    }
+}
