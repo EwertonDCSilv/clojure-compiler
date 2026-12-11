@@ -8,7 +8,16 @@ tags.
 
 ## [Unreleased]
 
+### Fixed
+
+- Avoid intermittent `Text file busy` errors when parallel tests launch temporary
+  executable fixtures.
+
 ### Added
+
+- Record Docker Hub distribution discovery (#610), including verified host build
+  probes, native toolchain requirements, proposed container/release gates and six
+  delivery slices. Keep the GHCR epic (#95) separate; no image is published yet.
 
 - `pre-release-check` accepts `--check-jobs` for concurrent validation and
   `--benchmark-cpus` for CPU-pinned diagnostic benchmark suites (#723).
