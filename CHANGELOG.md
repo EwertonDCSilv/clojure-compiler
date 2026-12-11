@@ -14,7 +14,9 @@ tags.
   stats note read 0.0.4, the snapshot link points to `f1f9100` (2026-12-11), and the
   conformance counters show 776 cases with 711 active. A new feature card, translated
   into the page's seven languages, presents the GHCR compiler image
-  `ghcr.io/ewertondcsilv/clojure-compiler` (`edge` on master, one image per release tag).
+  `ghcr.io/ewertondcsilv/clojure-compiler` (`edge` on master, one image per release tag)
+  with a Docker icon. It shares a row with "Modules and in-memory HTTP" at equal width,
+  both with an icon and centered content; at tablet width it spans the row.
 - Forms built by reader macros follow the new span contract in
   `specs/READER_SPAN_SPEC.md`: a metadata map spans its descriptors without the
   trivia before the target, the body of `#(...)` spans its parenthesized list without
