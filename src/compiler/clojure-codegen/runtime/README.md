@@ -16,7 +16,7 @@ The order is dependency-sensitive:
 | --- | --- |
 | `00_types.c` | headers, tagged values, object layouts and forward declarations |
 | `10_gc.c` | shadow stack, slab allocator, tracing and sweeping |
-| `20_values_and_functions.c` | strings, cons cells, functions, calls and keywords |
+| `20_values_and_functions.c` | strings, cons cells, functions, calls and the weak keyword intern table |
 | `30_vector.c` | persistent vector trie |
 | `40_hash_collections.c` | sets, hashing, HAMT and maps |
 | `50_sorted_collections.c` | persistent LLRB maps and sets |

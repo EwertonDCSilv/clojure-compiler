@@ -226,19 +226,13 @@ typedef struct {
 } HttpResp;
 
 /*
- * Look up the keyword `name` in `map` without allocating: the key is a
- * temporary keyword object on the C stack, compared and hashed by its text.
- * GC: never stored and never seen by the collector; `map` must be rooted.
+ * Look up the keyword `name` in `map` without allocating. Keywords are interned
+ * (#478): when no live keyword has this text, no map holds it as a key. Does not
+ * allocate or collect; `map` must be rooted.
  */
 static Value http_get_named(Value map, const char *name, size_t len) {
-    Str key;
-    key.h.type = T_KW;
-    key.h.mark = 0;
-    key.h.szc = 0;
-    key.h.next_all = NULL;
-    key.len = len;
-    key.data = (char *)name;
-    return cljn_map_get(map, (Value)&key);
+    Value key = kw_intern_find(name, len);
+    return key ? cljn_map_get(map, key) : NIL;
 }
 
 /* Throw unless header `k` (keyword) maps to a CR/LF/NUL-free string `v`. */

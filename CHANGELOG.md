@@ -315,6 +315,9 @@ tags.
 
 ### Fixed
 
+- The runtime C HTTP fuzz harness roots the response maps it builds; under
+  `CLJN_GC_STRESS=1` an unrooted map could be collected and its memory reused by the
+  next keyword, which storing short text inside the object (#479) exposed.
 - The coverage ratchet passes again on `pre-release`: unit tests now cover
   `line_col_of` for offsets inside a UTF-8 character and the metadata errors of
   syntax-quote expansion for wrappers built after reading.
@@ -1299,6 +1302,17 @@ tags.
   compiler on all three suites (cracking, Cormen/CLRS, exercism).
 
 ### Performance
+- Keywords are interned (#478): every constructor, including `keyword`, the HTTP
+  request parser and the EDN reader, returns the one live keyword for a text. `=`,
+  `identical?` and array-map lookups compare keyword pointers instead of text, and
+  the keyword hash is stored when the keyword is interned. The intern table is weak:
+  collected keywords leave it, so keyword names received at run time do not grow
+  memory without bound. A parsed HTTP request no longer allocates its `:method`,
+  `:path`, `:headers`, `:body` and header-name keywords once they exist.
+- Strings, symbols and keywords of up to 480 bytes keep their text inside the object
+  instead of in a separate `malloc` buffer, and the sweep finalizes only the types
+  that own an external resource, instead of testing every dead object against each
+  of them (#479).
 - A vector literal with dynamic items and at most 32 of them, such as `[g y x]`, is
   built by one call to the new runtime entry `cljn_vec_of`, which allocates the
   wrapper, root and tail once, instead of an empty vector plus one persistent `conj`

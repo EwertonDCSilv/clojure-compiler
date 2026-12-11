@@ -82,3 +82,15 @@ fn short_vector_literals_keep_order_effects_and_persistence() {
         include_str!("fixtures/fast_path_semantics/vectors.expected.txt"),
     );
 }
+
+#[test]
+fn interned_keywords_and_inline_text_keep_jvm_identity() {
+    // #478/#479: keywords built at run time (`keyword`, EDN, churn under GC) are
+    // identical to literals and find map, set and sorted-map entries; text on
+    // both sides of the inline limit keeps its length and equality.
+    assert_matches_jvm(
+        "keywords",
+        include_str!("fixtures/fast_path_semantics/keywords.clj"),
+        include_str!("fixtures/fast_path_semantics/keywords.expected.txt"),
+    );
+}
