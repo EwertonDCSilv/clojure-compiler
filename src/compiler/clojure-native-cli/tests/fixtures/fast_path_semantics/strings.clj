@@ -1,0 +1,16 @@
+(ns fast-path.strings)
+(defn greet [name] (str "One for " name ", one for me."))
+(defn -main []
+  (let [s (str "abc" 1)
+        high (str (char 0xD83D))
+        low (str (char 0xDE00))]
+    (println (identical? s (str s)) (identical? s (str s "")) (= s (str s "")))
+    (println (pr-str (str)) (pr-str (str nil)) (pr-str (str nil "a" nil)) (str 1 2.5 \c :k 'sym))
+    (println (str [1 "a" \b] {:k "v"} '(1 2) #{3}))
+    (println (greet "Alice") (greet nil) (greet 42) (count (greet "Ä")))
+    (println (count (str high low)) (= (str high low) "😀") (count (str low high)))
+    (println (count (str "x" high)) (count (str high)) (count (str (str "a" high) (str low "b"))))
+    (println (= (str "a" high low "b") "a😀b") (count (str high high low low)))
+    (println (count (str "a\u0000b" "c")) (= (str "a\u0000b" "c") "a\u0000bc"))
+    (println (str "λé" "😀" "x") (count (str "λé" "😀")))))
+(-main)

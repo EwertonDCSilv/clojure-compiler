@@ -35,8 +35,14 @@ usage() {
     "  --csv PATH          Também grava o resultado CSV em PATH" \
     "  --keep-binaries     Preserva os executáveis temporários" \
     "  --list              Lista os benchmarks selecionados" \
-    "  -h, --help          Mostra esta ajuda"
+    "  -h, --help          Mostra esta ajuda" \
+    "" \
+    "Com CLJN_BENCHMARK_ARTIFACT_DIR, preserva cada executável medido e o descreve" \
+    "em manifest.tsv (veja artifacts.sh)."
 }
+
+# shellcheck source=benchmarks/cracking/artifacts.sh
+source "$default_script_dir/artifacts.sh"
 
 while (($# > 0)); do
   case "$1" in
@@ -191,6 +197,12 @@ if [[ "$ir_experiment" != "none" ]]; then
   mode="$mode-experiment-$ir_experiment"
 fi
 
+if [[ -n "$artifact_dir" ]] && ! artifact_init "$compiler" "$(basename "$script_dir")" "$mode" \
+  "$scale" "$opt_level" "$ir_opt" "$ir_experiment"; then
+  printf 'Não foi possível preparar os artefatos em %s\n' "$artifact_dir" >&2
+  exit 1
+fi
+
 if [[ -n "$csv_path" ]]; then
   mkdir -p "$(dirname "$csv_path")"
   : > "$csv_path"
@@ -249,6 +261,14 @@ for source in "${sources[@]}"; do
     continue
   fi
   compile_end="$(date +%s%N)"
+
+  if [[ -n "$artifact_dir" ]] && ! artifact_capture "$relative" "$executable" "$source" \
+    "$build_source" "$(basename "$compiler")" "${build_args[@]}"; then
+    row="$(printf '%s,%s,%s,0,,,,,,,,%s,ARTIFACT_FAIL' "$relative" "$mode" "$scale" "$wanted")"
+    emit_row "$row"
+    failures=$((failures + 1))
+    continue
+  fi
 
   metrics_file="$output_dir/${safe_name%.clj}.metrics"
   stdout_file="$output_dir/${safe_name%.clj}.stdout"

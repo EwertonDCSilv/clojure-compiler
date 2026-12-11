@@ -51,7 +51,7 @@ EXERCISM_COMPARISON_CSV ?= $(BENCHMARK_OUTPUT_DIR)/exercism-comparison.csv
 	build release check container-build container-test test-container-publish test-ci-docs-prerequisites \
 	fmt fmt-check lint lint-files lint-rust lint-c lint-clojure \
 	test test-runtime test-runtime-sanitize test-jvm-bridge test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-asm-patterns coverage \
-	compatibility reader-syntax-coverage compatibility-list compatibility-oracle \
+	compatibility reader-syntax-coverage compatibility-list compatibility-oracle fuzz-reader fuzz-runtime-reader \
 	exercism-compatibility \
 	pedestal-upstream-check pedestal-upstream-pin pedestal-upstream-pin-sources pedestal-upstream-audit test-pedestal-upstream-audit \
 	benchmarks benchmarks-cracking benchmarks-cormen benchmarks-cormen-ir benchmarks-exercism benchmarks-list \
@@ -83,6 +83,8 @@ help:
 		"  coverage                 Executa os gates de cobertura" \
 		"  compatibility            Verifica a matriz de compatibilidade A–E" \
 		"  reader-syntax-coverage   Mede suporte do Reader Clojure 1.12.5" \
+		"  fuzz-reader              Fuzzing do reader (FUZZ_ITERATIONS, FUZZ_SEED)" \
+		"  fuzz-runtime-reader      libFuzzer + ASan/UBSan no leitor do runtime (FUZZ_SECONDS)" \
 		"  benchmarks               Executa as suítes Cracking, Cormen e Exercism" \
 		"  benchmarks-cormen-ir     Executa o gate A/B da IR opcional no Cormen" \
 		"  benchmarks-charts        Atualiza os gráficos SVG dos resultados" \
@@ -250,6 +252,16 @@ test-jvm-bridge:
 fuzz-http:
 	scripts/fuzz-http.sh $(FUZZ_SECONDS)
 
+FUZZ_ITERATIONS ?= 200000
+FUZZ_SEED ?= 0xc10e5eed89
+
+fuzz-reader:
+	CLJN_READER_FUZZ_ITERATIONS=$(FUZZ_ITERATIONS) CLJN_READER_FUZZ_SEED=$(FUZZ_SEED) \
+		$(CARGO) test --release -p clojure-reader --test fuzz
+
+fuzz-runtime-reader:
+	scripts/fuzz-runtime-reader.sh $(FUZZ_SECONDS)
+
 $(IR_AB_ANALYZER_TESTS): benchmarks/analyze-ir-ab.rs
 	mkdir -p "$(dir $@)"
 	$(RUSTC) --edition=2021 -D warnings --test "$<" -o "$@"
@@ -291,6 +303,7 @@ test-benchmark-page-refresh:
 
 test-http-benchmark-page-refresh:
 	tests/scripts/refresh-http-benchmark-page.sh
+	tests/scripts/http-collect-rounds.py
 
 test-benchmark-aggregation:
 	tests/scripts/aggregate-benchmark-runs.sh
@@ -405,6 +418,7 @@ pre-release-check:
 
 test-pre-release-check:
 	python3 tests/scripts/pre-release-check.py
+	python3 tests/scripts/benchmark-artifacts.py
 
 # Manual Protobuf lifecycle: one port and systemd unit for load and monitoring.
 protobuf-build: release

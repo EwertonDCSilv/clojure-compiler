@@ -609,9 +609,12 @@ aplicação.
 ### 14.2 Validação
 
 - `:status` é fixnum entre 100 e 599;
-- `:headers` é map de string para string;
+- `:headers` mapeia cada nome para uma string ou para um vetor não vazio de strings;
+  cada elemento do vetor vira uma linha `nome: valor`, na ordem do vetor, como em
+  vários `set-cookie` (#646); vetor vazio ou elemento que não é string gera
+  `:invalid-header`;
 - nomes de headers devem ser tokens HTTP válidos;
-- valores não podem conter CR ou LF;
+- valores não podem conter CR, LF ou NUL;
 - `:body` é nil, string ou `Bytes`;
 - chaves desconhecidas são preservadas no contexto, mas ignoradas pelo serializer;
 - ausência de `:status` torna a resposta inválida;
@@ -892,6 +895,12 @@ O primeiro corte pode escolher uma destas opções:
 
 A decisão inicial recomendada é **MVP-A**, reduzindo estado e superfície de segurança.
 Keep-alive deve ser um marco posterior com benchmarks próprios.
+
+Current state: the provider implements persistent HTTP/1.1 connections according to
+[ADR-0025](adr/0025-http-persistent-connections.md) (#678). It multiplexes them through
+a private epoll set, with a limit of requests per connection and an idle timeout. It
+answers HTTP/1.0 and `Connection: close` requests with `connection: close` and then
+closes the connection.
 
 ### 19.3 Parser
 

@@ -1,0 +1,6 @@
+{"config": "native", "round": 1, "concurrency": 32, "seconds": 30,
+ "unit": "http-bench-native-c32-r1-217938", "memory_max": "1G", "server_processes": 1,
+ "startup_health_ms": 38, "startup_screen_ms": 43,
+ "window_ns": 30104160410, "first_sha_ok": true,
+ "after_sha_ok": true,
+ "events_max": 0, "oom_kill": 0}

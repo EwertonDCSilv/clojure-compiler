@@ -1,0 +1,11 @@
+id = "a.reader_macros.namespaced_map_alias"
+level = "A"
+area = "syntax/reader-macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "#::alias{...} resolves a static :as-alias without loading the namespace, and the result is an ordinary map at run time."
+tracking = "specs/conformance/clojure-1.12.5-reader.toml"

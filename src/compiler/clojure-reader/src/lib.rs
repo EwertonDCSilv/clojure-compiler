@@ -11,10 +11,12 @@
 //! every reader macro. A leading quote or `#` still invokes its reader macro.
 //! [`read_all`] is structural; [`read_all_with_context`] fixes one immutable
 //! snapshot, while [`read_source`] follows static top-level namespace declarations.
+//! [`FormReader`] reads the same forms one at a time, with a distinct
+//! end-of-input result and a cursor that never passes the form it returned.
 //!
 //! Unsupported reader features fail with stable diagnostics rather than being
-//! accepted approximately. These include reader conditionals, ratios
-//! and arbitrary-precision numeric literals. Regex pattern validation is deferred.
+//! accepted approximately. These include ratios and arbitrary-precision numeric
+//! literals. Regex pattern validation is deferred.
 
 use clojure_diagnostics::{Diagnostic, Diagnostics};
 use clojure_span::{SourceId, Span, Spanned};
@@ -29,10 +31,14 @@ mod context;
 mod decimal_literal;
 mod discard;
 mod duplicates;
+mod form_reader;
 mod integer_literal;
 mod metadata;
+mod namespaced_map;
 mod prefix_form;
+mod reader_conditional;
 mod reader_eval;
+mod record_literal;
 mod regex;
 mod source_context;
 mod string_literal;
@@ -43,6 +49,7 @@ mod tagged_literal;
 mod trivia;
 
 pub use context::{ReaderContext, Resolver};
+pub use form_reader::FormReader;
 
 /// Reads every top-level form from `text`.
 ///
@@ -68,7 +75,7 @@ pub use context::{ReaderContext, Resolver};
 /// assert_eq!(forms[0].span.source, 7);
 /// ```
 pub fn read_all(src: SourceId, text: &str) -> Result<Vec<SForm>, Diagnostics> {
-    read_forms(src, text, ReaderContext::Structural, false)
+    read_forms(FormReader::new(src, text))
 }
 
 /// Reads forms with a fixed explicit context, without applying `ns` declarations.
@@ -86,7 +93,7 @@ pub fn read_all_with_context(
     text: &str,
     context: ReaderContext<'_>,
 ) -> Result<Vec<SForm>, Diagnostics> {
-    read_forms(src, text, context, false)
+    read_forms(FormReader::with_context(src, text, context))
 }
 
 /// Reads a source file using static namespace/alias declarations in source order.
@@ -106,59 +113,16 @@ pub fn read_source(
     text: &str,
     initial: &Resolver,
 ) -> Result<Vec<SForm>, Diagnostics> {
-    read_forms(src, text, ReaderContext::Resolved(initial), true)
+    read_forms(FormReader::for_source(src, text, initial))
 }
 
-fn read_forms(
-    src: SourceId,
-    text: &str,
-    context: ReaderContext<'_>,
-    source_mode: bool,
-) -> Result<Vec<SForm>, Diagnostics> {
-    let mut r = Reader::new(src, text);
-    if let ReaderContext::Resolved(resolver) = context {
-        r.resolver = Some(resolver.clone());
-    }
-    let mut namespaces = std::collections::BTreeMap::new();
-    if source_mode {
-        if let Some(resolver) = &r.resolver {
-            namespaces.insert(resolver.current_namespace().to_string(), resolver.clone());
-        }
-    }
+/// Reads every remaining form of `reader`, stopping at the first error.
+fn read_forms(mut reader: FormReader<'_>) -> Result<Vec<SForm>, Diagnostics> {
     let mut forms = Vec::new();
-    let mut diags = Diagnostics::new();
-    loop {
-        if let Err(d) = r.skip_trivia() {
-            diags.push(d);
-            break;
-        }
-        if r.at_eof() {
-            break;
-        }
-        match r.read_form() {
-            Ok(f) => {
-                if source_mode {
-                    if let Some(resolver) = source_context::after_form(
-                        &f,
-                        r.resolver.as_ref().expect("source resolver"),
-                        &mut namespaces,
-                    ) {
-                        r.resolver = Some(resolver);
-                    }
-                }
-                forms.push(f);
-            }
-            Err(d) => {
-                diags.push(d);
-                break; // Recovery is intentionally limited to the first error.
-            }
-        }
+    while let Some(form) = reader.read_one()? {
+        forms.push(form);
     }
-    if diags.is_empty() {
-        Ok(forms)
-    } else {
-        Err(diags)
-    }
+    Ok(forms)
 }
 
 struct Reader<'a> {
@@ -175,6 +139,12 @@ struct Reader<'a> {
     /// Placeholders of forms discarded inside the `#(...)` being read, or
     /// `None` outside an anonymous function.
     discarded_args: Option<DiscardedArgs>,
+    /// Forms produced by reader conditionals and not yet read, last first.
+    pending: Vec<SForm>,
+    /// Depth of unselected reader-conditional branches being read.
+    suppressed: u32,
+    /// Depth of collections and conditional lists being read; zero is the top level.
+    coll_depth: u32,
 }
 
 #[derive(Clone, Copy)]
@@ -196,6 +166,9 @@ impl<'a> Reader<'a> {
             gensyms: None,
             next_gensym: 0,
             discarded_args: None,
+            pending: Vec::new(),
+            suppressed: 0,
+            coll_depth: 0,
         }
     }
 
@@ -235,12 +208,13 @@ impl<'a> Reader<'a> {
         Diagnostic::error(code, msg).with_span(span)
     }
 
-    /// Skips whitespace, commas, comments, shebang lines, and `#_` forms.
+    /// Skips whitespace, commas, comments, shebang lines, `#_` forms and
+    /// reader conditionals, stopping early once a conditional queued forms.
     ///
     /// Discard is recursive because the ignored form is parsed with the normal
     /// reader, including nested discard macros.
     fn skip_trivia(&mut self) -> Result<(), Diagnostic> {
-        loop {
+        while self.pending.is_empty() {
             match self.peek() {
                 Some(c) if trivia::is_separator(c) => {
                     self.bump();
@@ -249,13 +223,18 @@ impl<'a> Reader<'a> {
                 Some(';') => self.skip_line_comment(),
                 Some('#') if self.peek2() == Some('!') => self.skip_line_comment(),
                 Some('#') if self.peek2() == Some('_') => self.skip_discarded_form()?,
+                Some('#') if self.peek2() == Some('?') => self.read_conditional()?,
                 _ => return Ok(()),
             }
         }
+        Ok(())
     }
 
     fn read_form(&mut self) -> Result<SForm, Diagnostic> {
         self.skip_trivia()?;
+        if let Some(form) = self.pending.pop() {
+            return Ok(form);
+        }
         let start = self.offset();
         let c = match self.peek() {
             Some(c) => c,
@@ -304,17 +283,12 @@ impl<'a> Reader<'a> {
             Some('\'') => self.read_prefix_form(start, PrefixForm::VarQuote),
             Some('(') => self.read_anon_fn(start),
             Some('"') => self.read_regex(start),
-            Some('?') => Err(self.err(
-                "E0013",
-                "reader conditional (#?) não é suportado no MVP inicial",
-                self.span_from(start),
-            )),
             Some('<') => Err(self.unreadable_form(start)),
             Some('=') => Err(self.reject_reader_eval(start)),
             Some('#') => self.read_symbolic_value(start),
             // Deprecated `#^meta form`, still read by Clojure 1.12.5 exactly like `^`.
             Some('^') => self.read_meta(start, "#^"),
-            Some(':') => Err(self.namespaced_map(start)),
+            Some(':') => self.read_namespaced_map(start),
             Some(_) => self.read_tagged(start),
             None => Err(self.missing_form("#", self.span_from(start))),
         }
@@ -347,7 +321,11 @@ impl<'a> Reader<'a> {
         let read = self.read_coll(start, '(', ')');
         let discarded = std::mem::replace(&mut self.discarded_args, enclosing).unwrap_or_default();
         let (body_items, span) = read?;
-        let body = Spanned::new(Form::List(body_items), span);
+        // The body is the parenthesized list after `#`, a one-byte dispatch.
+        let body = Spanned::new(
+            Form::List(body_items),
+            Span::new(self.src, start + 1, span.end),
+        );
 
         // Infer the highest positional placeholder and rest usage first.
         let mut max_pos = discarded.max_pos;
@@ -387,41 +365,74 @@ impl<'a> Reader<'a> {
         close: char,
     ) -> Result<(Vec<SForm>, Span), Diagnostic> {
         debug_assert_eq!(self.peek(), Some(open));
-        let open = &self.text[start as usize..=self.offset() as usize];
+        let text = self.text;
+        let open = &text[start as usize..=self.offset() as usize];
         self.bump(); // Consume the opening delimiter.
+        self.coll_depth += 1;
+        let items = self.read_coll_items(start, open, close);
+        self.coll_depth -= 1;
+        Ok((items?, self.span_from(start)))
+    }
+
+    /// Reads forms through `close`, after the opener `open` that starts at `start`.
+    fn read_coll_items(
+        &mut self,
+        start: u32,
+        open: &str,
+        close: char,
+    ) -> Result<Vec<SForm>, Diagnostic> {
         let mut items = Vec::new();
-        loop {
-            self.skip_trivia()?;
-            match self.peek() {
-                None => {
-                    return Err(self
-                        .err(
-                            "E0004",
-                            format!("`{open}` sem `{close}` correspondente"),
-                            self.span_from(start),
-                        )
-                        .with_help(format!("adicione `{close}`")));
-                }
-                Some(c) if c == close => {
-                    self.bump();
-                    return Ok((items, self.span_from(start)));
-                }
-                Some(c) if c == ')' || c == ']' || c == '}' => {
-                    self.bump();
-                    return Err(self.err(
-                        "E0005",
-                        format!("delimitador `{c}` não corresponde a `{open}`"),
-                        self.span_from(start),
-                    ));
-                }
-                _ => items.push(self.read_form()?),
+        while !self.at_coll_end(start, open, close)? {
+            items.push(self.read_form()?);
+        }
+        Ok(items)
+    }
+
+    /// Skips trivia and reports whether `close` ends the collection opened by
+    /// `open` at `start`, consuming it; forms queued by a conditional come first.
+    ///
+    /// # Errors
+    ///
+    /// E0004 at the end of the source and E0005 for another closing delimiter,
+    /// both spanning from `start`.
+    fn at_coll_end(&mut self, start: u32, open: &str, close: char) -> Result<bool, Diagnostic> {
+        self.skip_trivia()?;
+        if !self.pending.is_empty() {
+            return Ok(false);
+        }
+        match self.peek() {
+            None => Err(self
+                .err(
+                    "E0004",
+                    format!("`{open}` sem `{close}` correspondente"),
+                    self.span_from(start),
+                )
+                .with_help(format!("adicione `{close}`"))),
+            Some(c) if c == close => {
+                self.bump();
+                Ok(true)
             }
+            Some(c @ (')' | ']' | '}')) => {
+                self.bump();
+                Err(self.err(
+                    "E0005",
+                    format!("delimitador `{c}` não corresponde a `{open}`"),
+                    self.span_from(start),
+                ))
+            }
+            Some(_) => Ok(false),
         }
     }
 
     fn read_map(&mut self, start: u32) -> Result<SForm, Diagnostic> {
         let (items, span) = self.read_coll(start, '{', '}')?;
-        if items.len() % 2 != 0 {
+        self.map_from_items(items, span)
+    }
+
+    /// Pairs the forms `items` of a map literal spanning `span`: E0006 for an
+    /// odd count, then the duplicate-key diagnostic.
+    fn map_from_items(&self, items: Vec<SForm>, span: Span) -> Result<SForm, Diagnostic> {
+        if !items.len().is_multiple_of(2) {
             return Err(self
                 .err("E0006", "mapa com número ímpar de formas", span)
                 .with_help("mapas exigem pares chave/valor"));
@@ -642,3 +653,7 @@ fn rewrite_pct(f: SForm) -> SForm {
 #[cfg(test)]
 #[path = "../tests/unit/lib/mod.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../tests/unit/span_contract/mod.rs"]
+mod span_contract;

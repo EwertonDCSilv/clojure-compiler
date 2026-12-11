@@ -1,4 +1,22 @@
-# clojure-compiler
+<p align="center">
+  <img src="docs/assets/logo.svg" alt="clojure-native" width="112">
+</p>
+
+<h1 align="center">clojure-compiler</h1>
+
+<p align="center"><strong>Native Clojure compilation. No JVM.</strong></p>
+
+<p align="center">
+  <a href="https://github.com/EwertonDCSilv/clojure-compiler/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/EwertonDCSilv/clojure-compiler/actions/workflows/ci.yml/badge.svg?branch=master"></a>
+  <a href="https://github.com/EwertonDCSilv/clojure-compiler/actions/workflows/container.yml"><img alt="Compiler image" src="https://github.com/EwertonDCSilv/clojure-compiler/actions/workflows/container.yml/badge.svg?branch=master"></a>
+  <a href="https://github.com/EwertonDCSilv/clojure-compiler/releases"><img alt="Release" src="https://img.shields.io/github/v/release/EwertonDCSilv/clojure-compiler?include_prereleases&sort=semver&label=release&color=b8f34b&labelColor=0b1612"></a>
+  <a href="https://github.com/EwertonDCSilv/clojure-compiler/pkgs/container/clojure-compiler"><img alt="GHCR" src="https://img.shields.io/badge/ghcr.io-clojure--compiler-2496ED?logo=docker&logoColor=white&labelColor=0b1612"></a>
+  <a href="tests/conformance"><img alt="Conformance" src="https://img.shields.io/badge/conformance-711%20active-b8f34b?labelColor=0b1612"></a>
+  <a href="Cargo.toml"><img alt="Rust" src="https://img.shields.io/badge/rust-1.74%2B-orange?logo=rust&labelColor=0b1612"></a>
+  <a href="https://clojure.org/releases/downloads"><img alt="Clojure" src="https://img.shields.io/badge/Clojure-1.12.5-5881D8?logo=clojure&logoColor=white&labelColor=0b1612"></a>
+  <a href="Cargo.toml"><img alt="License" src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue?labelColor=0b1612"></a>
+  <a href="https://ewertondcsilv.github.io/clojure-compiler/"><img alt="Website" src="https://img.shields.io/badge/website-github.io-0b1612?logo=github&labelColor=0b1612"></a>
+</p>
 
 [English](README.md) · [Português (Brasil)](README.pt-BR.md)
 
@@ -299,15 +317,15 @@ make benchmarks-cracking CRACKING_ARGS="--chapter 08 --scale 10"
   deterministic Native × JVM workloads. The broader 114-solution support inventory is
   tracked separately by the conformance suite.
 
-The published Native × JVM reference uses compiler `39c981e`, measured on
-2026-12-10 at scale 25× with per-case medians from ten complete rounds. Exercism
+The published Native × JVM reference uses compiler `f1f9100`, measured on
+2026-12-11 at scale 25× with per-case medians from ten complete rounds. Exercism
 pins upstream revision `4a4c4fd`.
 
 | Suite | Native/JVM wall | Native/JVM CPU | Native/JVM median RSS |
 | --- | ---: | ---: | ---: |
-| Cracking | 3.80 / 22.67 s | 3.74 / 48.32 s | 1.9 / 121.4 MiB |
-| Cormen/CLRS | 11.25 / 16.35 s | 11.18 / 30.97 s | 5.7 / 270.5 MiB |
-| Exercism | 14.57 / 8.25 s | 14.55 / 12.09 s | 5.2 / 428.8 MiB |
+| Cracking | 3.25 / 22.04 s | 3.19 / 46.88 s | 1.9 / 118.4 MiB |
+| Cormen/CLRS | 9.26 / 15.97 s | 9.18 / 30.16 s | 5.7 / 274.0 MiB |
+| Exercism | 8.96 / 8.12 s | 8.96 / 11.80 s | 5.2 / 430.8 MiB |
 
 All 98 Native/JVM checksums match. These results were freshly measured with
 `make pre-release-check`: ten complete

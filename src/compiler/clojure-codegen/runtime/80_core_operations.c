@@ -166,9 +166,12 @@ int cljn_equal_raw(Value a, Value b) {
     /* A Byte equals the Long of the same value, as Clojure = compares integers. */
     if (IS_BYTE(a) || IS_BYTE(b)) return num_unbyte(a) == num_unbyte(b);
     int ta = obj_type(a), tb = obj_type(b);
-    if ((ta == T_STR && tb == T_STR) || (ta == T_KW && tb == T_KW) || (ta == T_SYM && tb == T_SYM)) {
+    /* Keywords are interned (#478): a keyword equals only itself. */
+    if (ta == T_KW || tb == T_KW) return 0;
+    if ((ta == T_STR && tb == T_STR) || (ta == T_SYM && tb == T_SYM)) {
         Str *x = (Str *)a, *y = (Str *)b;
-        return ta == tb && x->len == y->len && memcmp(x->data, y->data, x->len) == 0;
+        /* An empty name may have NULL data, which memcmp must never receive. */
+        return ta == tb && x->len == y->len && (x->len == 0 || memcmp(x->data, y->data, x->len) == 0);
     }
     /* Floats compare by value; fixnum vs float is unequal, matching Clojure =. */
     if (ta == T_FLOAT && tb == T_FLOAT) return ((Float *)a)->d == ((Float *)b)->d;
@@ -225,21 +228,13 @@ int cljn_equal_raw(Value a, Value b) {
 Value cljn_eq(Value a, Value b) { return b2v(cljn_equal_raw(a,b)); }
 /*
  * `(identical? a b)`: tagged true when `a` and `b` are the same object. Immediates
- * (fixnums, characters, nil, booleans) are identical when equal. Keywords are
- * identical when equal, as the JVM interns them while native keywords are not
- * interned. Symbols and strings compare by reference, as uninterned JVM values do.
+ * (fixnums, characters, nil, booleans) are identical when equal, and keywords are
+ * interned (#478), so equal keywords are one object, as on the JVM. Symbols and
+ * strings compare by reference, as uninterned JVM values do.
  * Pure; does not allocate. ABI: counterpart `identical` in
  * clojure-codegen/src/runtime_abi.rs (issue #349).
  */
-Value cljn_identical(Value a, Value b) {
-    if (a == b) {
-        return TRUEV;
-    }
-    if (obj_type(a) == T_KW && obj_type(b) == T_KW) {
-        return cljn_eq(a, b);
-    }
-    return FALSEV;
-}
+Value cljn_identical(Value a, Value b) { return b2v(a == b); }
 
 /* Convert a fixnum to a character, or return a character unchanged. */
 Value cljn_char(Value x) {

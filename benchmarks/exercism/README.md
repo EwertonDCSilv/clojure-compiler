@@ -87,18 +87,18 @@ Current compatibility inventory:
 
 | Corpus | Total | Pass/active | Fail/xfail |
 | --- | ---: | ---: | ---: |
-| Practice reference solutions | 101 | 40 | 61 |
+| Practice reference solutions | 101 | 42 | 59 |
 | Concept compiler inventory | 13 | 10 | 3 |
-| **Complete official solutions** | **114** | **50** | **64** |
-| Whole-checkout files | 493 | 177 | 316 |
+| **Complete official solutions** | **114** | **52** | **62** |
+| Whole-checkout files | 493 | 179 | 314 |
 
 These counts describe compiler coverage, not benchmark results. A failure category is
 only the first blocker; resolving it may expose another unsupported construct.
 The stricter executable conformance state is 9 active and 4 `xfail` (after #372,
 `log-levels` runs with regex `split`): `cars-assemble` builds, but its current
 driver still exposes an unsupported numeric behavior. The inventory table above
-is the last `make exercism-compatibility` refresh, run on compiler `39c981e`
-(2026-12-10).
+is the last `make exercism-compatibility` refresh, run on compiler `f1f9100`
+(2026-12-11).
 
 The checkout defaults to `~/github/exercism-clojure` and can be changed through
 `EXERCISM_CLOJURE_CHECKOUT` or `--checkout`.

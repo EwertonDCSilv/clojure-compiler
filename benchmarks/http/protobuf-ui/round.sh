@@ -14,6 +14,8 @@
 #   JVM_CLASSPATH     classpath with Clojure and examples/protobuffer/jvm (`jvm-512`)
 #   REFERENCE_SHA256  expected SHA-256 of the /v2/screen body (required)
 #   SERVER_CPUS=2,3  WRK_CPUS=4,5,10,11  MEMORY_MAX=1G  WARMUP_SECONDS=10
+#   CONNECTION_MODE=keep-alive (wrk reuses its connections) or close (every
+#                     request carries `Connection: close`, ADR-0025 §7, #679)
 # Exit status: 0 after a measured round (validity is decided by the collector),
 # 2 for usage errors, 3 when the port is busy, 4 when the server never answers.
 set -uo pipefail
@@ -29,6 +31,12 @@ wrk_cpus=${WRK_CPUS:-4,5,10,11}
 memory_max=${MEMORY_MAX:-1G}
 warmup=${WARMUP_SECONDS:-10}
 reference_sha=${REFERENCE_SHA256:?REFERENCE_SHA256 é obrigatório}
+connection_mode=${CONNECTION_MODE:-keep-alive}
+case "${connection_mode}" in
+  keep-alive) wrk_headers=() ;;
+  close) wrk_headers=(-H "Connection: close") ;;
+  *) printf 'CONNECTION_MODE desconhecido: %s\n' "${connection_mode}" >&2; exit 2 ;;
+esac
 
 case "${runtime}" in
   native)
@@ -100,7 +108,7 @@ snapshot() {
 
 snapshot idle
 taskset -c "${wrk_cpus}" wrk -t$((connections < 2 ? connections : 2)) -c"${connections}" \
-  -d"${warmup}s" "${url}" >"${out}/warmup.txt" 2>&1
+  -d"${warmup}s" "${wrk_headers[@]}" "${url}" >"${out}/warmup.txt" 2>&1
 snapshot after-warmup
 
 # One-second memory series during the measured window.
@@ -113,7 +121,7 @@ nstat -n >/dev/null 2>&1
 cat "${cgroup}/cpu.stat" >"${out}/cpu-stat-before.txt"
 window_start=$(date +%s%N)
 taskset -c "${wrk_cpus}" wrk -t$((connections < 4 ? connections : 4)) -c"${connections}" \
-  -d"${seconds}s" --latency "${url}" >"${out}/http.txt" 2>&1
+  -d"${seconds}s" --latency "${wrk_headers[@]}" "${url}" >"${out}/http.txt" 2>&1
 window_end=$(date +%s%N)
 cat "${cgroup}/cpu.stat" >"${out}/cpu-stat-after.txt"
 nstat -z 2>/dev/null | grep -E 'TcpExtListenOverflows|TcpExtListenDrops|TcpRetransSegs' >"${out}/tcp-delta.txt"
@@ -129,6 +137,7 @@ oom_kill=$(awk '$1 == "oom_kill" { print $2 }' "${cgroup}/memory.events")
 
 cat >"${out}/round.json" <<EOF
 {"config": "${runtime}", "round": ${round}, "concurrency": ${connections}, "seconds": ${seconds},
+ "connection_mode": "${connection_mode}",
  "unit": "${unit}", "memory_max": "${memory_max}", "server_processes": ${processes},
  "startup_health_ms": ${health_ms}, "startup_screen_ms": ${screen_ms},
  "window_ns": $((window_end - window_start)), "first_sha_ok": $(sha_ok "${out}/first-screen.bin"),

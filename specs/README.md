@@ -209,6 +209,10 @@ fundamental deve criar uma nova ADR que substitua explicitamente a anterior.
   dependency report and no JVM for fully native programs; lowers every Java member
   of a non-registry class to five generic bridge operations; refines ADR-0019 item 6
   and restates ADR-0020's bridge.
+- [0025](adr/0025-http-persistent-connections.md) — **Proposed**: persistent HTTP/1.1
+  connections in the native provider through a private epoll set, with FIFO fairness,
+  an idle timeout and a per-connection request limit; the `accept`/`respond` API does
+  not change; amends ADR-0013 §3 and §5 (#485, #678, #679).
 
 ## Resumo das decisões
 
@@ -236,6 +240,9 @@ fundamental deve criar uma nova ADR que substitua explicitamente a anterior.
 
 Estas specs são vivas. A classificação executável da compatibilidade é sempre baseada
 no código e nas fixtures atuais, não em itens aspiracionais.
+
+The [reader span contract](READER_SPAN_SPEC.md) (#85) fixes the byte ranges of forms
+that reader macros build.
 
 The [explicit reader context API](READER_CONTEXT_SPEC.md) (#70) supplies immutable
 namespace/alias/Var/class snapshots. Auto-keywords consume it in #10 through

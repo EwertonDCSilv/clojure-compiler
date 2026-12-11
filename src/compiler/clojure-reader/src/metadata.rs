@@ -86,6 +86,20 @@ fn split_metadata(target: SForm) -> (SForm, MetadataPairs) {
     }
 }
 
+/// Span of the metadata map built from the descriptor at `descriptor` and the
+/// `inherited` entries of metadata read on the target before it.
+///
+/// INVARIANT: the map runs from the descriptor's first character to the last
+/// character of the last descriptor it merges, so it never covers the trivia
+/// before the target and always contains the spans of its entries.
+fn metadata_span(descriptor: Span, inherited: &MetadataPairs) -> Span {
+    let end = inherited
+        .iter()
+        .flat_map(|(key, value)| [key.span.end, value.span.end])
+        .fold(descriptor.end, u32::max);
+    Span::new(descriptor.source, descriptor.start, end)
+}
+
 impl Reader<'_> {
     /// Reads `^meta form`, spelled `syntax`, which starts at `start`, and
     /// attaches the normalized metadata to `form`.
@@ -118,7 +132,7 @@ impl Reader<'_> {
                     "números, strings, keywords, caracteres, nil e regex não aceitam metadata",
                 ));
         }
-        let map_span = Span::new(self.src, meta.span.start, target.span.start);
+        let map_span = metadata_span(meta.span, &inherited);
         let map = Spanned::new(Form::Map(merge_metadata(inherited, entries)), map_span);
         Ok(Spanned::new(
             Form::Meta {

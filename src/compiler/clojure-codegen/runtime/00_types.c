@@ -61,15 +61,20 @@ enum { T_STR = 1, T_CONS = 2, T_FN = 3, T_KW = 4, T_VEC = 5, T_MAP = 6, T_SET = 
        T_VNODE = 9, T_HMAP = 10, T_MNODE = 11, T_MCOLL = 12, T_HSET = 13,
        T_TNODE = 14, T_SMAP = 15, T_SSET = 16, T_TVEC = 17, T_TBOX = 18, T_EDIT = 19,
        T_WRITER = 20, T_READER = 21, T_BYTES = 22, T_FLOAT = 23, T_HTTP_SERVER = 24,
-       T_SYM = 25, T_REF = 26, T_SBUILDER = 27, T_HOST = 28, T_JAVA = 29 };
+       T_SYM = 25, T_REF = 26, T_SBUILDER = 27, T_HOST = 28, T_JAVA = 29,
+       T_TYPE_END /* one past the last tag; sizes per-type tables */ };
 
 typedef struct Obj {
     uint8_t type;
     uint8_t mark;
     uint16_t szc;         /* classe de tamanho (para reciclar no free-list) */
+    uint32_t hash;        /* T_KW: hash do texto, guardado no interning (#478); demais tipos não usam */
     struct Obj *next_all; /* lista global de objetos, para o sweep */
 } Obj;
-typedef struct { Obj h; size_t len; char *data; } Str; /* também usado p/ T_KW e T_SYM */
+/* Text object for T_STR, T_SYM and T_KW. `data` points just past the header
+ * when the text is at most STR_INLINE_MAX bytes (#479); otherwise it is an owned
+ * buffer that the sweep frees. INVARIANT: `data` never changes after creation. */
+typedef struct { Obj h; size_t len; char *data; } Str;
 typedef struct { Obj h; Value head; Value tail; } Cons;
 /* First-class function: entry address, canonical arity, and captured Values. */
 typedef struct { Obj h; void *code; int64_t arity; int64_t nfree; Value freev[]; } Fn;
@@ -142,7 +147,11 @@ Value cljn_throw(Value v); /* 100_exceptions.c */
 /* HTTP server handle (ADR-0013 Gate 4): owns the listener and one connection
  * descriptor. GC leaf; the sweep closes any still-open descriptor (leak safety).
  * No Clojure closure or OS address escapes into a Value. */
-typedef struct { Obj h; int listen_fd; int conn_fd; char *req_buf; } HttpServer; /* T_HTTP_SERVER; req_buf owned, reused per request (#477) */
+/* Loopback HTTP server (T_HTTP_SERVER): listener, the descriptor of the request
+ * being answered (-1 between requests) and the owned connection table of
+ * persistent connections (ADR-0025). GC leaf; the sweep closes and frees all. */
+typedef struct HttpConns HttpConns;
+typedef struct { Obj h; int listen_fd; int conn_fd; HttpConns *conns; } HttpServer;
 typedef struct { Obj h; Value inner; } TBox; /* T_TBOX (mapa/set transiente) */
 /* T_REF: atom (kind 0), volatile (1), pending delay holding its thunk (2) or
  * realized delay holding its value (3) (issue #280). `value` is a GC edge. */

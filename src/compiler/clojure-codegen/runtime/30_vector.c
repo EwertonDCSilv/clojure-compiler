@@ -75,6 +75,28 @@ Value cljn_vec_empty(void) {
     gc_disabled--;
     return (Value)v;
 }
+/*
+ * Build a persistent vector holding `items[0..n)` in order, for 0 <= n <=
+ * VWIDTH (#654): one wrapper, an empty root and a single tail node, instead of
+ * an empty vector followed by one persistent conj copy per item.
+ *
+ * Accepts: `items` points to `n` Values rooted by the caller (generated code
+ * passes its spilled shadow-stack slots, which never move); any other `n` is an
+ * internal error and fatal. GC: cljn_vec_empty performs the only safepoint, and
+ * the items are copied into its fresh, unshared tail afterwards without
+ * allocating. Returns a new vector the caller must root. Complexity: O(n).
+ * ABI: counterpart `vec_of` in clojure-codegen/src/runtime_abi.rs.
+ */
+Value cljn_vec_of(const Value *items, int64_t n) {
+    if (n < 0 || n > VWIDTH) {
+        die("vec_of: quantidade de itens fora da cauda do vetor");
+    }
+    PVec *v = (PVec *)cljn_vec_empty();
+    memcpy(((VNode *)v->tail)->slots, items, (size_t)n * sizeof(Value));
+    v->count = n;
+    v->tail_len = n;
+    return (Value)v;
+}
 static int64_t pv_tailoff(PVec *v) { return v->count - v->tail_len; }
 static Value pv_nth(PVec *v, int64_t i) {
     if (i >= pv_tailoff(v)) return ((VNode *)v->tail)->slots[i - pv_tailoff(v)];

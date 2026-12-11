@@ -105,6 +105,10 @@
       "features.integrationTitle": "Módulos e HTTP em memória",
       "features.integrationBody":
         "Namespaces multi-arquivo com :require e :refer, I/O nativo de arquivos e streams e servidor HTTP com roteamento e interceptors síncronos.",
+      "features.dockerTag": "Distribuição",
+      "features.dockerTitle": "Imagem Docker no GitHub",
+      "features.dockerBodyHtml":
+        "O compilador pronto para uso em <code>ghcr.io/ewertondcsilv/clojure-compiler</code>: CLI, GCC e runtime embutidos, testado no CI e publicado como <code>edge</code> a cada merge no master e com o nome de cada tag de release. Linux amd64; dispensa Rust e o checkout do código.",
       "benchmarks.kicker": "Desempenho verificável",
       "benchmarks.title": "Nativo e JVM, caso a caso.",
       "benchmarks.lead":
@@ -174,7 +178,7 @@
       "http.altLatency": "Latência P99 do nativo e da JVM com 1, 8, 32 e 128 conexões",
       "http.captionLatency": "Latência P99 por número de conexões simultâneas.",
       "http.note":
-        "O nativo usa uma thread e cerca de 59% menos CPU por requisição; a JVM usa 1,5 núcleo. O nativo lidera a vazão em todas as concorrências medidas, 58% acima da JVM com 32 conexões. Com 32 conexões, o P99 do nativo (1,8 ms) fica abaixo do da JVM (2,4 ms) em todas as rodadas. Resultados parciais: uma máquina (Ryzen 5 8600G), loopback, carga fechada com wrk e um único workload; não são uma promessa de custo em produção.",
+        "O nativo usa uma thread e cerca de 82% menos CPU por requisição; a JVM usa 1,4 núcleo. O nativo lidera a vazão em todas as concorrências medidas, 299% acima da JVM com 32 conexões. Com 32 conexões, o P99 do nativo (0,5 ms) fica abaixo do da JVM (2,2 ms) em todas as rodadas. Resultados parciais: uma máquina (Ryzen 5 8600G), loopback, carga fechada com wrk e um único workload; não são uma promessa de custo em produção.",
       "http.openReport": "Abrir resultados e metodologia",
       "benchmarks.chartTitle": "{suite} · {metric}",
       "benchmarks.legendLabel": "Legenda do gráfico",
@@ -187,7 +191,7 @@
       "honesty.label": "Experimental por design",
       "honesty.bodyHtml":
         "<strong>Este projeto ainda não é um substituto para Clojure/JVM.</strong> Interop Java, regex, bignums, sequências lazy, concorrência e resolução geral de dependências continuam fora do caminho nativo. Fontes multi-arquivo e macros do usuário já são compiladas estaticamente.",
-      "honesty.status": "v0.0.2 · em evolução",
+      "honesty.status": "v0.0.4 · em evolução",
       "start.kicker": "Comece em minutos",
       "start.title": "Do clone ao binário nativo.",
       "start.lead":
@@ -209,7 +213,7 @@
       "stats.behaviors": "comportamentos implementados",
       "stats.benchmarks": "benchmarks de algoritmos",
       "stats.jvm": "no runtime do binário",
-      "stats.note": "números documentados no repositório · versão 0.0.2",
+      "stats.note": "números documentados no repositório · versão 0.0.4",
       "cta.title": "Explore. Compile. Contribua.",
       "cta.body":
         "O código, as especificações, os benchmarks e as decisões arquiteturais estão abertos. Veja o estado atual e ajude a construir o próximo passo.",
@@ -313,6 +317,10 @@
       "features.integrationTitle": "Módulos y HTTP en memoria",
       "features.integrationBody":
         "Namespaces multiarchivo con :require y :refer, E/S nativa de archivos y streams y servidor HTTP con enrutamiento e interceptors síncronos.",
+      "features.dockerTag": "Distribución",
+      "features.dockerTitle": "Imagen Docker en GitHub",
+      "features.dockerBodyHtml":
+        "El compilador listo para usar en <code>ghcr.io/ewertondcsilv/clojure-compiler</code>: CLI, GCC y runtime incluidos, probado en CI y publicado como <code>edge</code> en cada merge a master y con el nombre de cada tag de release. Linux amd64; sin Rust ni checkout del código.",
       "benchmarks.kicker": "Rendimiento verificable",
       "benchmarks.title": "Nativo y JVM, caso por caso.",
       "benchmarks.lead":
@@ -383,7 +391,7 @@
         "Latencia P99 del nativo y de la JVM con 1, 8, 32 y 128 conexiones",
       "http.captionLatency": "Latencia P99 según el número de conexiones simultáneas.",
       "http.note":
-        "El nativo usa un hilo y cerca de un 59% menos de CPU por solicitud; la JVM usa 1,5 núcleos. El nativo lidera el rendimiento en todas las concurrencias medidas, un 58% por encima de la JVM con 32 conexiones. Con 32 conexiones, el P99 del nativo (1,8 ms) queda por debajo del de la JVM (2,4 ms) en todas las rondas. Resultados parciales: una máquina (Ryzen 5 8600G), loopback, carga cerrada con wrk y una sola carga de trabajo; no son una promesa de costo en producción.",
+        "El nativo usa un hilo y cerca de un 82% menos de CPU por solicitud; la JVM usa 1,4 núcleos. El nativo lidera el rendimiento en todas las concurrencias medidas, un 299% por encima de la JVM con 32 conexiones. Con 32 conexiones, el P99 del nativo (0,5 ms) queda por debajo del de la JVM (2,2 ms) en todas las rondas. Resultados parciales: una máquina (Ryzen 5 8600G), loopback, carga cerrada con wrk y una sola carga de trabajo; no son una promesa de costo en producción.",
       "http.openReport": "Abrir resultados y metodología",
       "benchmarks.chartTitle": "{suite} · {metric}",
       "benchmarks.legendLabel": "Leyenda del gráfico",
@@ -396,7 +404,7 @@
       "honesty.label": "Experimental por diseño",
       "honesty.bodyHtml":
         "<strong>Este proyecto aún no sustituye a Clojure/JVM.</strong> La interoperabilidad Java, regex, bignums, secuencias lazy, concurrencia y la resolución general de dependencias siguen fuera de la ruta nativa. Las fuentes multiarchivo y las macros de usuario ya se compilan de forma estática.",
-      "honesty.status": "v0.0.2 · en evolución",
+      "honesty.status": "v0.0.4 · en evolución",
       "start.kicker": "Empieza en minutos",
       "start.title": "Del clon al binario nativo.",
       "start.lead":
@@ -418,7 +426,7 @@
       "stats.behaviors": "comportamientos implementados",
       "stats.benchmarks": "benchmarks de algoritmos",
       "stats.jvm": "en el runtime del binario",
-      "stats.note": "cifras documentadas en el repositorio · versión 0.0.2",
+      "stats.note": "cifras documentadas en el repositorio · versión 0.0.4",
       "cta.title": "Explora. Compila. Contribuye.",
       "cta.body":
         "El código, las especificaciones, los benchmarks y las decisiones de arquitectura son abiertos. Consulta el estado actual y ayuda a construir el siguiente paso.",
@@ -522,6 +530,10 @@
       "features.integrationTitle": "Modules and in-memory HTTP",
       "features.integrationBody":
         "Multi-file namespaces with :require and :refer, native file and stream I/O, and an HTTP server with routing and synchronous interceptors.",
+      "features.dockerTag": "Distribution",
+      "features.dockerTitle": "Docker image on GitHub",
+      "features.dockerBodyHtml":
+        "The ready-to-use compiler at <code>ghcr.io/ewertondcsilv/clojure-compiler</code>: CLI, GCC and embedded runtime, tested in CI and published as <code>edge</code> on every master merge and under each release tag. Linux amd64; no Rust toolchain or source checkout needed.",
       "benchmarks.kicker": "Verifiable performance",
       "benchmarks.title": "Native and JVM, case by case.",
       "benchmarks.lead":
@@ -591,7 +603,7 @@
       "http.altLatency": "P99 latency of native and JVM at 1, 8, 32 and 128 connections",
       "http.captionLatency": "P99 latency by number of concurrent connections.",
       "http.note":
-        "The native server uses one thread and about 59% less CPU per request; the JVM uses 1.5 cores. Native leads throughput at every measured concurrency, 58% above the JVM at 32 connections. At 32 connections the native P99 (1.8 ms) is below the JVM's (2.4 ms) in every round. Partial results: one machine (Ryzen 5 8600G), loopback, closed-loop load with wrk and a single workload; they are not a promise of production cost.",
+        "The native server uses one thread and about 82% less CPU per request; the JVM uses 1.4 cores. Native leads throughput at every measured concurrency, 299% above the JVM at 32 connections. At 32 connections the native P99 (0.5 ms) is below the JVM's (2.2 ms) in every round. Partial results: one machine (Ryzen 5 8600G), loopback, closed-loop load with wrk and a single workload; they are not a promise of production cost.",
       "http.openReport": "Open results and methodology",
       "benchmarks.chartTitle": "{suite} · {metric}",
       "benchmarks.legendLabel": "Chart legend",
@@ -604,7 +616,7 @@
       "honesty.label": "Experimental by design",
       "honesty.bodyHtml":
         "<strong>This project is not yet a replacement for Clojure/JVM.</strong> Java interop, regex, bignums, lazy sequences, concurrency, and general dependency resolution remain outside the native path. Multi-file sources and user macros already compile statically.",
-      "honesty.status": "v0.0.2 · evolving",
+      "honesty.status": "v0.0.4 · evolving",
       "start.kicker": "Start in minutes",
       "start.title": "From clone to native binary.",
       "start.lead":
@@ -626,7 +638,7 @@
       "stats.behaviors": "implemented behaviors",
       "stats.benchmarks": "algorithm benchmarks",
       "stats.jvm": "in the binary runtime",
-      "stats.note": "numbers documented in the repository · version 0.0.2",
+      "stats.note": "numbers documented in the repository · version 0.0.4",
       "cta.title": "Explore. Compile. Contribute.",
       "cta.body":
         "The code, specifications, benchmarks, and architecture decisions are open. See the current status and help build the next step.",
@@ -730,6 +742,10 @@
       "features.integrationTitle": "Modules et HTTP en mémoire",
       "features.integrationBody":
         "Namespaces multi-fichiers avec :require et :refer, E/S natives de fichiers et de flux et serveur HTTP avec routage et interceptors synchrones.",
+      "features.dockerTag": "Distribution",
+      "features.dockerTitle": "Image Docker sur GitHub",
+      "features.dockerBodyHtml":
+        "Le compilateur prêt à l’emploi sur <code>ghcr.io/ewertondcsilv/clojure-compiler</code> : CLI, GCC et runtime intégrés, testé en CI et publié en <code>edge</code> à chaque fusion sur master et sous le nom de chaque tag de release. Linux amd64 ; ni Rust ni checkout du code nécessaires.",
       "benchmarks.kicker": "Performance vérifiable",
       "benchmarks.title": "Natif et JVM, cas par cas.",
       "benchmarks.lead":
@@ -799,7 +815,7 @@
       "http.altLatency": "Latence P99 du natif et de la JVM à 1, 8, 32 et 128 connexions",
       "http.captionLatency": "Latence P99 selon le nombre de connexions simultanées.",
       "http.note":
-        "Le natif utilise un seul thread et environ 59 % de CPU en moins par requête ; la JVM utilise 1,5 cœur. Le natif mène en débit à toutes les concurrences mesurées, 58 % au-dessus de la JVM à 32 connexions. À 32 connexions, le P99 natif (1,8 ms) reste inférieur à celui de la JVM (2,4 ms) à chaque manche. Résultats partiels : une machine (Ryzen 5 8600G), loopback, charge fermée avec wrk et une seule charge de travail ; ce n’est pas une promesse de coût en production.",
+        "Le natif utilise un seul thread et environ 82 % de CPU en moins par requête ; la JVM utilise 1,4 cœur. Le natif mène en débit à toutes les concurrences mesurées, 299 % au-dessus de la JVM à 32 connexions. À 32 connexions, le P99 natif (0,5 ms) reste inférieur à celui de la JVM (2,2 ms) à chaque manche. Résultats partiels : une machine (Ryzen 5 8600G), loopback, charge fermée avec wrk et une seule charge de travail ; ce n’est pas une promesse de coût en production.",
       "http.openReport": "Ouvrir les résultats et la méthodologie",
       "benchmarks.chartTitle": "{suite} · {metric}",
       "benchmarks.legendLabel": "Légende du graphique",
@@ -812,7 +828,7 @@
       "honesty.label": "Expérimental par conception",
       "honesty.bodyHtml":
         "<strong>Ce projet ne remplace pas encore Clojure/JVM.</strong> L'interop Java, les regex, les bignums, les séquences lazy, la concurrence et la résolution générale des dépendances restent hors de la voie native. Les sources multi-fichiers et les macros utilisateur sont déjà compilées statiquement.",
-      "honesty.status": "v0.0.2 · en évolution",
+      "honesty.status": "v0.0.4 · en évolution",
       "start.kicker": "Démarrez en quelques minutes",
       "start.title": "Du clone au binaire natif.",
       "start.lead":
@@ -834,7 +850,7 @@
       "stats.behaviors": "comportements implémentés",
       "stats.benchmarks": "benchmarks d'algorithmes",
       "stats.jvm": "dans le runtime du binaire",
-      "stats.note": "chiffres documentés dans le dépôt · version 0.0.2",
+      "stats.note": "chiffres documentés dans le dépôt · version 0.0.4",
       "cta.title": "Explorez. Compilez. Contribuez.",
       "cta.body":
         "Le code, les spécifications, les benchmarks et les décisions d'architecture sont ouverts. Consultez l'état actuel et contribuez à la prochaine étape.",
@@ -938,6 +954,10 @@
       "features.integrationTitle": "Модули и HTTP в памяти",
       "features.integrationBody":
         "Многофайловые пространства имён с :require и :refer, нативный ввод-вывод файлов и потоков и HTTP-сервер с маршрутизацией и синхронными interceptors.",
+      "features.dockerTag": "Дистрибуция",
+      "features.dockerTitle": "Docker-образ на GitHub",
+      "features.dockerBodyHtml":
+        "Готовый к работе компилятор в <code>ghcr.io/ewertondcsilv/clojure-compiler</code>: CLI, GCC и встроенный runtime, протестирован в CI и публикуется как <code>edge</code> при каждом слиянии в master и под именем каждого тега релиза. Linux amd64; Rust и исходный код не нужны.",
       "benchmarks.kicker": "Проверяемая производительность",
       "benchmarks.title": "Нативный код и JVM — тест за тестом.",
       "benchmarks.lead":
@@ -1010,7 +1030,7 @@
       "http.captionLatency":
         "Задержка P99 в зависимости от числа одновременных соединений.",
       "http.note":
-        "Нативный сервер работает в одном потоке и тратит примерно на 59% меньше CPU на запрос; JVM использует 1,5 ядра. Нативный сервер лидирует по пропускной способности при всех измеренных уровнях параллелизма, на 58% выше JVM при 32 соединениях. При 32 соединениях нативный P99 (1,8 мс) ниже P99 JVM (2,4 мс) в каждом раунде. Предварительные результаты: одна машина (Ryzen 5 8600G), loopback, замкнутая нагрузка wrk и одна рабочая нагрузка; это не обещание стоимости в продакшене.",
+        "Нативный сервер работает в одном потоке и тратит примерно на 82% меньше CPU на запрос; JVM использует 1,4 ядра. Нативный сервер лидирует по пропускной способности при всех измеренных уровнях параллелизма, на 299% выше JVM при 32 соединениях. При 32 соединениях нативный P99 (0,5 мс) ниже P99 JVM (2,2 мс) в каждом раунде. Предварительные результаты: одна машина (Ryzen 5 8600G), loopback, замкнутая нагрузка wrk и одна рабочая нагрузка; это не обещание стоимости в продакшене.",
       "http.openReport": "Открыть результаты и методику",
       "benchmarks.chartTitle": "{suite} · {metric}",
       "benchmarks.legendLabel": "Легенда графика",
@@ -1023,7 +1043,7 @@
       "honesty.label": "Экспериментальный по замыслу",
       "honesty.bodyHtml":
         "<strong>Проект пока не заменяет Clojure/JVM.</strong> Java interop, регулярные выражения, bignums, ленивые последовательности, многопоточность и общая система разрешения зависимостей остаются за пределами нативного пути. Многофайловые исходники и пользовательские макросы уже компилируются статически.",
-      "honesty.status": "v0.0.2 · развивается",
+      "honesty.status": "v0.0.4 · развивается",
       "start.kicker": "Начните за несколько минут",
       "start.title": "От клонирования до нативного бинарного файла.",
       "start.lead":
@@ -1045,7 +1065,7 @@
       "stats.behaviors": "реализованных поведений",
       "stats.benchmarks": "алгоритмических бенчмарков",
       "stats.jvm": "в runtime бинарного файла",
-      "stats.note": "цифры задокументированы в репозитории · версия 0.0.2",
+      "stats.note": "цифры задокументированы в репозитории · версия 0.0.4",
       "cta.title": "Изучайте. Компилируйте. Участвуйте.",
       "cta.body":
         "Код, спецификации, бенчмарки и архитектурные решения открыты. Ознакомьтесь с текущим состоянием и помогите сделать следующий шаг.",
@@ -1149,6 +1169,10 @@
       "features.integrationTitle": "Moduły i HTTP w pamięci",
       "features.integrationBody":
         "Wieloplikowe przestrzenie nazw z :require i :refer, natywne I/O na plikach i strumieniach oraz serwer HTTP z routingiem i synchronicznymi interceptorami.",
+      "features.dockerTag": "Dystrybucja",
+      "features.dockerTitle": "Obraz Docker na GitHubie",
+      "features.dockerBodyHtml":
+        "Gotowy do użycia kompilator w <code>ghcr.io/ewertondcsilv/clojure-compiler</code>: CLI, GCC i wbudowany runtime, testowany w CI i publikowany jako <code>edge</code> przy każdym scaleniu do master oraz pod nazwą każdego tagu wydania. Linux amd64; bez Rusta i kodu źródłowego.",
       "benchmarks.kicker": "Weryfikowalna wydajność",
       "benchmarks.title": "Natywnie i na JVM, przypadek po przypadku.",
       "benchmarks.lead":
@@ -1219,7 +1243,7 @@
         "Opóźnienie P99 wersji natywnej i JVM przy 1, 8, 32 i 128 połączeniach",
       "http.captionLatency": "Opóźnienie P99 w zależności od liczby jednoczesnych połączeń.",
       "http.note":
-        "Serwer natywny używa jednego wątku i zużywa około 59% mniej CPU na żądanie; JVM wykorzystuje 1,5 rdzenia. Wersja natywna prowadzi pod względem przepustowości przy każdej zmierzonej liczbie połączeń, o 58% przed JVM przy 32 połączeniach. Przy 32 połączeniach P99 wersji natywnej (1,8 ms) jest niższe niż JVM (2,4 ms) w każdej rundzie. Wyniki częściowe: jeden komputer (Ryzen 5 8600G), interfejs loopback, obciążenie w pętli zamkniętej generowane przez wrk i jeden rodzaj obciążenia; nie stanowią obietnicy kosztów w środowisku produkcyjnym.",
+        "Serwer natywny używa jednego wątku i zużywa około 82% mniej CPU na żądanie; JVM wykorzystuje 1,4 rdzenia. Wersja natywna prowadzi pod względem przepustowości przy każdej zmierzonej liczbie połączeń, o 299% przed JVM przy 32 połączeniach. Przy 32 połączeniach P99 wersji natywnej (0,5 ms) jest niższe niż JVM (2,2 ms) w każdej rundzie. Wyniki częściowe: jeden komputer (Ryzen 5 8600G), interfejs loopback, obciążenie w pętli zamkniętej generowane przez wrk i jeden rodzaj obciążenia; nie stanowią obietnicy kosztów w środowisku produkcyjnym.",
       "http.openReport": "Otwórz wyniki i metodologię",
       "benchmarks.chartTitle": "{suite} · {metric}",
       "benchmarks.legendLabel": "Legenda wykresu",
@@ -1232,7 +1256,7 @@
       "honesty.label": "Eksperymentalny z założenia",
       "honesty.bodyHtml":
         "<strong>Ten projekt nie zastępuje jeszcze Clojure/JVM.</strong> Interop z Javą, wyrażenia regularne, bignumy, leniwe sekwencje, współbieżność i ogólne rozwiązywanie zależności pozostają poza ścieżką natywną. Źródła wieloplikowe i makra użytkownika już kompilują się statycznie.",
-      "honesty.status": "v0.0.2 · w rozwoju",
+      "honesty.status": "v0.0.4 · w rozwoju",
       "start.kicker": "Zacznij w kilka minut",
       "start.title": "Od klonu do natywnego pliku binarnego.",
       "start.lead":
@@ -1254,7 +1278,7 @@
       "stats.behaviors": "zaimplementowanych zachowań",
       "stats.benchmarks": "benchmarków algorytmicznych",
       "stats.jvm": "w runtime pliku binarnego",
-      "stats.note": "liczby udokumentowane w repozytorium · wersja 0.0.2",
+      "stats.note": "liczby udokumentowane w repozytorium · wersja 0.0.4",
       "cta.title": "Odkrywaj. Kompiluj. Współtwórz.",
       "cta.body":
         "Kod, specyfikacje, benchmarki i decyzje architektoniczne są otwarte. Sprawdź aktualny stan i pomóż zbudować kolejny krok.",
@@ -1353,6 +1377,10 @@
       "features.integrationTitle": "模块与内存 HTTP",
       "features.integrationBody":
         "支持带 :require 和 :refer 的多文件命名空间、原生文件与流 I/O，以及带路由和同步 interceptors 的 HTTP 服务器。",
+      "features.dockerTag": "分发",
+      "features.dockerTitle": "GitHub 上的 Docker 镜像",
+      "features.dockerBodyHtml":
+        "开箱即用的编译器位于 <code>ghcr.io/ewertondcsilv/clojure-compiler</code>：包含 CLI、GCC 和内嵌运行时，经 CI 测试，每次合并到 master 时以 <code>edge</code> 发布，每个发布标签以标签名发布。Linux amd64；无需 Rust 或源码检出。",
       "benchmarks.kicker": "可验证的性能",
       "benchmarks.title": "原生与 JVM，逐项对比。",
       "benchmarks.lead":
@@ -1412,7 +1440,7 @@
       "http.altLatency": "原生与 JVM 在 1、8、32 和 128 个连接下的 P99 延迟",
       "http.captionLatency": "不同并发连接数下的 P99 延迟。",
       "http.note":
-        "原生服务器使用单线程，每个请求的 CPU 少约 59%；JVM 使用 1.5 个核心。原生服务器在所有测量的并发级别下吞吐量领先，32 个连接时比 JVM 高 58%。在 32 个连接下，原生 P99（1.8 毫秒）在每一轮都低于 JVM（2.4 毫秒）。阶段性结果：单台机器（Ryzen 5 8600G）、回环网络、wrk 闭环负载、单一工作负载；不代表生产环境成本。",
+        "原生服务器使用单线程，每个请求的 CPU 少约 82%；JVM 使用 1.4 个核心。原生服务器在所有测量的并发级别下吞吐量领先，32 个连接时比 JVM 高 299%。在 32 个连接下，原生 P99（0.5 毫秒）在每一轮都低于 JVM（2.2 毫秒）。阶段性结果：单台机器（Ryzen 5 8600G）、回环网络、wrk 闭环负载、单一工作负载；不代表生产环境成本。",
       "http.openReport": "打开结果与方法",
       "benchmarks.chartTitle": "{suite} · {metric}",
       "benchmarks.legendLabel": "图表图例",
@@ -1425,7 +1453,7 @@
       "honesty.label": "有意保持实验性",
       "honesty.bodyHtml":
         "<strong>本项目目前还不能替代 Clojure/JVM。</strong> Java interop、正则表达式、bignums、惰性序列、并发和通用依赖解析仍不在原生路径范围内。多文件源码和用户宏已经可以静态编译。",
-      "honesty.status": "v0.0.2 · 持续演进",
+      "honesty.status": "v0.0.4 · 持续演进",
       "start.kicker": "几分钟即可开始",
       "start.title": "从克隆到原生二进制文件。",
       "start.lead": "以 release 模式构建 CLI，将任何兼容示例转换为适用于宿主平台的独立可执行文件。",
@@ -1445,7 +1473,7 @@
       "stats.behaviors": "已实现行为",
       "stats.benchmarks": "算法基准测试",
       "stats.jvm": "二进制 runtime 中",
-      "stats.note": "数据记录于仓库 · 版本 0.0.2",
+      "stats.note": "数据记录于仓库 · 版本 0.0.4",
       "cta.title": "探索。编译。贡献。",
       "cta.body": "代码、规范、基准测试和架构决策全部开放。查看当前状态，一起构建下一步。",
       "cta.button": "在 GitHub 上打开",

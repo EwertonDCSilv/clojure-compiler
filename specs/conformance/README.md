@@ -18,7 +18,9 @@ pattern validation explicitly. Issue #11 delivers syntax quote and resolver cons
 general native template execution remains separate.
 Issue #10 adds two auto-keyword cases and promotes four existing cases, including
 context/alias evidence. Its eligible cases match the pinned JVM oracle. Reader-mode
-oracle execution binds an explicit `user` namespace with source evaluation disabled.
+oracle execution binds an explicit `user` namespace with source evaluation disabled,
+and reads with `{:read-cond :allow :features #{:cljn}}`, so a reader conditional
+selects among the native features `:cljn` and `:clj` as the native reader does (#12).
 Issue #74 adds two lexical cases and promotes two pending scenarios; its three
 eligible reader/build-run cases match the JVM. Issue #196 adds native protocol-extension contracts and normal/GC-stress execution
 of the unchanged upstream Pedestal `service.protocols` source.

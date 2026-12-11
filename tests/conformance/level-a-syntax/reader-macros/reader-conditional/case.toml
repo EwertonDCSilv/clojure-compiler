@@ -1,11 +1,11 @@
 id = "a.reader_macros.reader_conditional"
 level = "A"
 area = "syntax/reader-macros"
-status = "xfail"
-class = "unsupported"
+status = "active"
+class = "spec"
 target = "reader"
-oracle = "not-applicable"
+oracle = "equal"
 timeout_ms = 10000
 gc_stress = false
-reason = "The syntax is known but the current reader rejects it."
-tracking = "specs/LANGUAGE_SCOPE.md#reader"
+reason = "#? selects the first branch whose feature is :cljn, :clj or :default; a conditional that selects nothing reads as nothing, and unselected branches read under suppression, as Clojure 1.12.5 with {:read-cond :allow :features #{:cljn}}."
+tracking = "specs/conformance/clojure-1.12.5-reader.toml"

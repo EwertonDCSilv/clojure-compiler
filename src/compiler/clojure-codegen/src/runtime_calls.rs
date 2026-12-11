@@ -1,6 +1,7 @@
 //! Direct runtime calls for HTTP, transient, string-split, runtime-query,
 //! mutable-reference, string-builder, host-object, regex and print-hook primitives,
-//! binary `max`/`min` (inline fixnum path in [`extremum`]) and inline type tests
+//! binary `=` and `max`/`min` (inline fixnum paths in [`equality`] and
+//! [`extremum`]) and inline type tests
 //! ([`type_tests`]).
 //!
 //! These primitives lower to one call into the runtime with net-zero root-stack
@@ -8,6 +9,7 @@
 //! primitive `match` in `lib.rs` (tidy for #290). Arities were validated by the
 //! analyzer. ABI: see the matching fields of [`crate::runtime_abi::Runtime`].
 
+mod equality;
 mod extremum;
 mod type_tests;
 
@@ -62,12 +64,17 @@ impl FnGen<'_> {
             Prim::Jvm => self.tern(self.rt.jvm, args),
             Prim::ParseHttpRequest => self.una(self.rt.parse_http_request, args),
             Prim::SerializeHttpResponse => self.una(self.rt.serialize_http_response, args),
+            Prim::HttpServerOpen if args.len() == 2 => {
+                self.bin(self.rt.http_server_open_host, args)
+            }
             Prim::HttpServerOpen => self.una(self.rt.http_server_open, args),
             Prim::HttpServerPort => self.una(self.rt.http_server_port, args),
             Prim::HttpServerAccept => self.una(self.rt.http_server_accept, args),
             Prim::HttpServerRespond => self.bin(self.rt.http_server_respond, args),
             Prim::HttpServerClose => self.una(self.rt.http_server_close, args),
             Prim::HttpServerStop => self.una(self.rt.http_server_stop, args),
+            Prim::ProcessStopHandler => Ok(self.call0(self.rt.process_stop_handler)),
+            Prim::ProcessStopRequested => Ok(self.call0(self.rt.process_stop_requested)),
             Prim::Transient => self.una(self.rt.transient, args),
             Prim::PersistentBang => self.una(self.rt.persistent_bang, args),
             Prim::ConjBang => self.bin(self.rt.conj_bang, args),

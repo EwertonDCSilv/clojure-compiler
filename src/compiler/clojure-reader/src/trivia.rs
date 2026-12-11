@@ -45,6 +45,13 @@ fn ends_line_comment(c: char) -> bool {
 }
 
 impl Reader<'_> {
+    /// Consumes whitespace and commas, but not comments.
+    pub(crate) fn skip_separators(&mut self) {
+        while self.peek().is_some_and(is_separator) {
+            self.bump();
+        }
+    }
+
     /// Consumes a line comment through its CR or LF terminator, or to EOF.
     ///
     /// The caller has positioned the reader at the comment's opening `;` or `#!`.
