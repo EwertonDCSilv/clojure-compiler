@@ -15,7 +15,10 @@ behavior = "Reads nil and the two Boolean literals as dedicated values."
 issue = 9
 dependencies = []
 decision = "Other spellings are symbols, so an invalid-token error is not applicable."
-normal = ["a.literals.booleans_nil"]
+normal = [
+  "a.literals.booleans_nil",
+  "a.official_reader.literals",
+]
 boundary = ["a.literals.booleans_nil"]
 error = []
 not_applicable = ["error"]
@@ -29,8 +32,14 @@ behavior = "Reads signed decimal integers and preserves the official range behav
 issue = 9
 dependencies = []
 decision = "Exact JVM equality is required."
-normal = ["a.literals.integers"]
-boundary = ["a.literals.integer_limits"]
+normal = [
+  "a.literals.integers",
+  "a.official_reader.numbers",
+]
+boundary = [
+  "a.literals.integer_limits",
+  "a.official_reader.numbers_long_range",
+]
 error = ["a.diagnostics.invalid_number"]
 
 [[capability]]
@@ -42,7 +51,11 @@ behavior = "Reads exactly the Double grammar accepted by Clojure 1.12.5."
 issue = 71
 dependencies = []
 decision = "Rust-only float spellings must not widen the accepted grammar."
-normal = ["a.literals.floats", "a.literals.double_grammar"]
+normal = [
+  "a.literals.floats",
+  "a.literals.double_grammar",
+  "a.official_reader.numbers_double",
+]
 boundary = ["a.literals.double_boundary"]
 error = ["a.diagnostics.invalid_number", "a.literals.double_suffix_error"]
 
@@ -55,7 +68,10 @@ behavior = "Promotes integers outside the native fixed-width range and accepts t
 issue = 14
 dependencies = []
 decision = "Approximation through a floating-point or truncated integer is forbidden."
-normal = ["a.literals.bigint"]
+normal = [
+  "a.literals.bigint",
+  "a.official_reader.numbers_bigint",
+]
 boundary = ["a.literals.bigint"]
 error = ["a.literals.bigint_error"]
 
@@ -68,7 +84,10 @@ behavior = "Reads arbitrary-precision decimal values with the M suffix."
 issue = 15
 dependencies = []
 decision = "A dedicated exact representation is required."
-normal = ["a.literals.bigdecimal_normal"]
+normal = [
+  "a.literals.bigdecimal_normal",
+  "a.official_reader.numbers_bigdecimal",
+]
 boundary = ["a.literals.bigdecimal_boundary"]
 error = ["a.literals.bigdecimal_error"]
 
@@ -81,7 +100,10 @@ behavior = "Reads normalized exact ratios and rejects a signed denominator."
 issue = 16
 dependencies = []
 decision = "The denominator grammar is unsigned."
-normal = ["a.literals.ratio"]
+normal = [
+  "a.literals.ratio",
+  "a.official_reader.numbers_ratio",
+]
 boundary = ["a.literals.ratio"]
 error = ["a.literals.ratio_error"]
 
@@ -109,7 +131,11 @@ dependencies = []
 decision = "Only the documented symbolic names are accepted."
 normal = ["a.literals.symbolic_value_normal"]
 boundary = ["a.literals.symbolic_value_boundary"]
-error = ["a.literals.symbolic_value_error"]
+error = [
+  "a.literals.symbolic_value_error",
+  "a.official_reader.invalid_symbol_value_774",
+  "a.official_reader.invalid_symbol_value_776",
+]
 
 [[capability]]
 id = "literal.character"
@@ -120,7 +146,11 @@ behavior = "Consumes one complete character token and applies named, Unicode, an
 issue = 72
 dependencies = [19]
 decision = "The observable domain follows java.lang.Character for Clojure 1.12.5: one BMP unit, so supplementary characters are E0016 as on the JVM."
-normal = ["a.literals.characters", "a.literals.octal_character_normal"]
+normal = [
+  "a.literals.characters",
+  "a.literals.octal_character_normal",
+  "a.official_reader.characters",
+]
 boundary = ["a.literals.characters", "a.literals.octal_character_boundary", "a.literals.character_tokens"]
 error = [
   "a.diagnostics.empty_character",
@@ -128,6 +158,22 @@ error = [
   "a.literals.octal_character_error",
   "a.literals.character_token_error",
   "a.literals.character_supplementary_error",
+  "a.official_reader.t_characters_312",
+  "a.official_reader.t_characters_313",
+  "a.official_reader.t_characters_314",
+  "a.official_reader.t_characters_316",
+  "a.official_reader.t_characters_317",
+  "a.official_reader.t_characters_318",
+  "a.official_reader.t_characters_319",
+  "a.official_reader.t_characters_320",
+  "a.official_reader.t_characters_322",
+  "a.official_reader.t_characters_323",
+  "a.official_reader.t_characters_324",
+  "a.official_reader.t_characters_325",
+  "a.official_reader.t_characters_326",
+  "a.official_reader.t_characters_327",
+  "a.official_reader.t_characters_328",
+  "a.official_reader.t_characters_329",
 ]
 
 [[capability]]
@@ -139,7 +185,10 @@ behavior = "Reads multiline strings and the complete official escape grammar."
 issue = 25
 dependencies = [73]
 decision = "Native strings are UTF-8: a surrogate pair escape becomes its code point, and an isolated surrogate is E0008 (expected-diff; #73 tracks UTF-16 units)."
-normal = ["a.literals.strings_escapes"]
+normal = [
+  "a.literals.strings_escapes",
+  "a.official_reader.strings",
+]
 boundary = ["a.literals.strings_unicode", "a.literals.string_escapes_complete"]
 error = [
   "a.diagnostics.bad_string_escape",
@@ -147,6 +196,21 @@ error = [
   "a.diagnostics.unterminated_string",
   "a.literals.string_octal_range_error",
   "a.literals.string_lone_surrogate_error",
+  "a.official_reader.strings_surrogates",
+  "a.official_reader.strings_106",
+  "a.official_reader.strings_107",
+  "a.official_reader.strings_109",
+  "a.official_reader.strings_110",
+  "a.official_reader.strings_111",
+  "a.official_reader.strings_112",
+  "a.official_reader.strings_113",
+  "a.official_reader.strings_114",
+  "a.official_reader.strings_116",
+  "a.official_reader.strings_117",
+  "a.official_reader.strings_118",
+  "a.official_reader.strings_119",
+  "a.official_reader.strings_120",
+  "a.official_reader.strings_121",
 ]
 
 [[capability]]
@@ -158,7 +222,10 @@ behavior = "Reads symbols with the same namespace, slash, dot, and macro-boundar
 issue = 26
 dependencies = [74]
 decision = "Token classification must not defer malformed symbol syntax to Rust parsing."
-normal = ["a.literals.symbols"]
+normal = [
+  "a.literals.symbols",
+  "a.official_reader.symbols",
+]
 boundary = ["a.literals.symbols", "a.literals.token_grammar"]
 error = ["a.literals.symbol_error"]
 
@@ -171,9 +238,18 @@ behavior = "Reads simple and namespace-qualified keywords."
 issue = 26
 dependencies = [74]
 decision = "Keyword grammar follows symbol tokenization plus keyword-specific restrictions."
-normal = ["a.literals.keywords"]
+normal = [
+  "a.literals.keywords",
+  "a.official_reader.keywords",
+]
 boundary = ["a.literals.keywords", "a.literals.token_grammar"]
-error = ["a.diagnostics.empty_keyword", "a.literals.keyword_token_error"]
+error = [
+  "a.diagnostics.empty_keyword",
+  "a.literals.keyword_token_error",
+  "a.official_reader.reading_keywords_360",
+  "a.official_reader.reading_keywords_361",
+  "a.official_reader.reading_keywords_362",
+]
 
 [[capability]]
 id = "literal.auto-resolved-keyword"
@@ -330,7 +406,12 @@ issue = 11
 dependencies = [70, 74, 85, 86]
 decision = "Unquote outside syntax-quote is read structurally; later phases may reject it."
 normal = ["a.reader_macros.syntax_quote", "a.reader_macros.unquote_structural"]
-boundary = ["a.reader_macros.syntax_quote_boundary", "a.reader_macros.syntax_quote_gensym", "a.reader_macros.syntax_quote_source_order"]
+boundary = [
+  "a.reader_macros.syntax_quote_boundary",
+  "a.reader_macros.syntax_quote_gensym",
+  "a.reader_macros.syntax_quote_source_order",
+  "a.official_reader.syntax_quote",
+]
 error = ["a.diagnostics.unquote_outside_syntax_quote", "a.diagnostics.syntax_quote_splice", "a.diagnostics.syntax_quote_metadata"]
 
 [[capability]]
@@ -342,7 +423,12 @@ behavior = "Normalizes metadata shorthands, merges metadata, and validates targe
 issue = 24
 dependencies = [70, 80, 85]
 decision = "Location metadata and JVM-only class identity are reported separately."
-normal = ["a.metadata.keyword", "a.metadata.map", "a.metadata.symbol"]
+normal = [
+  "a.metadata.keyword",
+  "a.metadata.map",
+  "a.metadata.symbol",
+  "a.official_reader.metadata",
+]
 boundary = ["a.metadata.metadata_boundary"]
 error = [
   "a.metadata.metadata_error",
@@ -394,6 +480,12 @@ error = [
   "a.reader_macros.anonymous_function_error",
   "a.reader_macros.anonymous_function_nested_error",
   "a.reader_macros.anonymous_function_placeholder_error",
+  "a.official_reader.t_anonymous_function_literal_468",
+  "a.official_reader.t_anonymous_function_literal_469",
+  "a.official_reader.t_anonymous_function_literal_470",
+  "a.official_reader.t_anonymous_function_literal_471",
+  "a.official_reader.t_anonymous_function_literal_472",
+  "a.official_reader.t_anonymous_function_literal_475",
 ]
 
 [[capability]]
@@ -431,9 +523,22 @@ behavior = "Applies explicit or resolved namespaces to eligible map keys."
 issue = 20
 dependencies = [10, 70]
 decision = "Alias resolution comes from the explicit reader context."
-normal = ["a.reader_macros.namespaced_map_normal"]
+normal = [
+  "a.reader_macros.namespaced_map_normal",
+  "a.official_reader.namespaced_maps",
+]
 boundary = ["a.reader_macros.namespaced_map_boundary", "a.reader_macros.namespaced_map_alias"]
-error = ["a.reader_macros.namespaced_map_error", "a.reader_macros.namespaced_map_missing_map_error"]
+error = [
+  "a.reader_macros.namespaced_map_error",
+  "a.reader_macros.namespaced_map_missing_map_error",
+  "a.official_reader.namespaced_map_errors_760",
+  "a.official_reader.namespaced_map_errors_761",
+  "a.official_reader.namespaced_map_errors_762",
+  "a.official_reader.namespaced_map_errors_763",
+  "a.official_reader.namespaced_map_errors_764",
+  "a.official_reader.namespaced_map_errors_765",
+  "a.official_reader.namespaced_map_errors_766",
+]
 
 [[capability]]
 id = "reader-macro.tagged-custom"
@@ -446,7 +551,12 @@ dependencies = [70, 84]
 decision = "Registry precedence and preserve mode must be explicit and deterministic."
 normal = ["a.reader_macros.tagged_custom_normal"]
 boundary = ["a.reader_macros.tagged_custom_boundary"]
-error = ["a.reader_macros.tagged_custom_error"]
+error = [
+  "a.reader_macros.tagged_custom_error",
+  "a.official_reader.unknown_tag_612",
+  "a.official_reader.unknown_tag_613",
+  "a.official_reader.unknown_tag_614",
+]
 
 [[capability]]
 id = "reader-macro.tagged-inst"
@@ -457,7 +567,10 @@ behavior = "Reads the native instant tagged literal grammar."
 issue = 90
 dependencies = [21, 22]
 decision = "The reader matches the clojure.instant timestamp grammar and field checks and computes the epoch milliseconds with the hybrid Julian/Gregorian calendar of GregorianCalendar, then lowers the literal to a compiled-core call that builds a java.util.Date host object; it compares and hashes by its milliseconds and prints in UTC. A quoted #inst stays the call form, and str uses UTC instead of the default time zone."
-normal = ["a.reader_macros.tagged_inst_normal"]
+normal = [
+  "a.reader_macros.tagged_inst_normal",
+  "a.official_reader.instants",
+]
 boundary = ["a.reader_macros.tagged_inst_boundary"]
 error = ["a.reader_macros.tagged_inst_error"]
 
@@ -470,7 +583,10 @@ behavior = "Reads the native UUID tagged literal grammar."
 issue = 91
 dependencies = [21, 22]
 decision = "The reader validates the text with the lenient JDK 21 UUID.fromString grammar and lowers the literal to a compiled-core call that builds a java.util.UUID host object holding the canonical lower-case text; it compares, hashes and prints by value. A quoted #uuid stays the call form, and only ASCII hexadecimal digits are accepted."
-normal = ["a.reader_macros.tagged_uuid_normal"]
+normal = [
+  "a.reader_macros.tagged_uuid_normal",
+  "a.official_reader.uuid",
+]
 boundary = ["a.reader_macros.tagged_uuid_boundary"]
 error = ["a.reader_macros.tagged_uuid_error"]
 
@@ -551,7 +667,10 @@ issue = 80
 dependencies = [24, 85]
 decision = "An expected difference must be explicit until exact parity is implemented."
 normal = ["a.metadata.location_normal"]
-boundary = ["a.metadata.location_boundary"]
+boundary = [
+  "a.metadata.location_boundary",
+  "a.official_reader.explicit_line_column",
+]
 error = []
 not_applicable = ["error"]
 

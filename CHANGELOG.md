@@ -10,6 +10,9 @@ tags.
 
 ### Fixed
 
+- `build-error` conformance cases can quote reader escapes such as `\o` in
+  `expected.stderr`. The runner rewrites `\` to `/` in compiler stderr, and it now
+  applies the same rewrite to each expected fragment before matching it.
 - Avoid intermittent `Text file busy` errors when parallel tests launch temporary
   executable fixtures.
 
@@ -28,6 +31,18 @@ tags.
   tag `clojure-1.12.5`, commit `3bc2b3e9`) are pinned byte for byte under
   `tests/upstream/clojure/1.12.5/`, with the EPL 1.0 text and a manifest whose hashes
   a unit test checks (#88).
+- The pinned reader tests are ported to 74 conformance cases (#88):
+  - 69 level-A `official-reader` cases: 51 rejection cases, 11 active positive cases
+    (one of them the declared `expected-diff` for lone surrogate escapes) and 7 `xfail`;
+  - 5 level-B `xfail` cases for assertions whose subject is not the reader.
+
+  The JVM oracle agrees on all of them. The port exposed gaps that are now tracked:
+  #733 to #738. Its cases are cataloged honestly, so three scenarios that the reader
+  catalog reported as complete become `xfail` until those issues land: the
+  integer-decimal boundary (#733), the syntax-quote boundary (#734) and the metadata
+  normal scenario (#735). Complete capabilities go from 40 to 37, and strict JVM parity
+  from 78.29% to 76.74%. The conformance README lists the deftests that are not ported
+  and why.
 
 - Record Docker Hub distribution discovery (#610), including verified host build
   probes, native toolchain requirements, proposed container/release gates and six

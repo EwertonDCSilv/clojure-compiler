@@ -1,0 +1,11 @@
+id = "a.official_reader.namespaced_map_errors_761"
+level = "A"
+area = "syntax/official-reader"
+status = "active"
+class = "official"
+target = "build-error"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "Ported from reader.cljc deftest `namespaced-map-errors` (Clojure 1.12.5, line 761): the reader rejects `#:s{1}`, and so does the JVM."
+tracking = "tests/upstream/clojure/1.12.5/test/clojure/test_clojure/reader.cljc"
