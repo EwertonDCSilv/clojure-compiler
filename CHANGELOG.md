@@ -10,6 +10,16 @@ tags.
 
 ### Changed
 
+- The HTTP benchmark round takes `CONNECTION_MODE=keep-alive|close` (#679). In
+  `close` mode, wrk sends `Connection: close` on every request to both runtimes, so
+  the per-request connection cycle stays measurable after ADR-0025. Each round
+  records its mode, and `collect-rounds.py` adds a `connection_mode` column, with
+  `keep-alive` for rounds recorded before the field. A collector test now runs in
+  `make test-http-benchmark-page-refresh`.
+- Propose ADR-0025: persistent HTTP/1.1 connections in the native provider through a
+  private epoll set per server, without waiting for the general reactor of #59 (#485).
+  It amends ADR-0013 §5 and §19.2 of the Pedestal connector spec; the slices are
+  #678 (provider) and #679 (benchmark mode).
 - `make pre-release-check` keeps the native executables each round measured (#657).
   `benchmarks/cracking/run.sh`, shared by the three suites, retains them when
   `CLJN_BENCHMARK_ARTIFACT_DIR` is set: each executable is hashed after its build and
@@ -1302,6 +1312,15 @@ tags.
   compiler on all three suites (cracking, Cormen/CLRS, exercism).
 
 ### Performance
+- The native HTTP server keeps HTTP/1.1 connections open between requests
+  (ADR-0025, #678). One private epoll set multiplexes the listener and every client,
+  serving one request per connection per turn, so an idle or slow client never delays
+  a ready one. HTTP/1.0 requests, `Connection: close`, rejected requests and the
+  1,000th request of a connection are answered with `connection: close` and then
+  closed. Connections idle for 30 seconds are closed. `http-server-accept` no longer
+  raises `read-timeout` or socket-level `incomplete`: a stalled or vanished peer is
+  closed without stopping the service loop. `tests/http_keep_alive.rs` covers
+  persistence, fairness, the closing rules, the request limit and descriptor release.
 - Keywords are interned (#478): every constructor, including `keyword`, the HTTP
   request parser and the EDN reader, returns the one live keyword for a text. `=`,
   `identical?` and array-map lookups compare keyword pointers instead of text, and

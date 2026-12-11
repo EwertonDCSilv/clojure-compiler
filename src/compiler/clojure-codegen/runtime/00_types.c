@@ -147,7 +147,11 @@ Value cljn_throw(Value v); /* 100_exceptions.c */
 /* HTTP server handle (ADR-0013 Gate 4): owns the listener and one connection
  * descriptor. GC leaf; the sweep closes any still-open descriptor (leak safety).
  * No Clojure closure or OS address escapes into a Value. */
-typedef struct { Obj h; int listen_fd; int conn_fd; char *req_buf; } HttpServer; /* T_HTTP_SERVER; req_buf owned, reused per request (#477) */
+/* Loopback HTTP server (T_HTTP_SERVER): listener, the descriptor of the request
+ * being answered (-1 between requests) and the owned connection table of
+ * persistent connections (ADR-0025). GC leaf; the sweep closes and frees all. */
+typedef struct HttpConns HttpConns;
+typedef struct { Obj h; int listen_fd; int conn_fd; HttpConns *conns; } HttpServer;
 typedef struct { Obj h; Value inner; } TBox; /* T_TBOX (mapa/set transiente) */
 /* T_REF: atom (kind 0), volatile (1), pending delay holding its thunk (2) or
  * realized delay holding its value (3) (issue #280). `value` is a GC edge. */

@@ -576,39 +576,82 @@ static int http_test_client(Value server) {
     return fd;
 }
 
-/* Receive timeout in whole seconds configured on `fd`. */
-static long http_test_rcvtimeo(int fd) {
-    struct timeval tv = {0, 0};
-    socklen_t len = sizeof tv;
-    getsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, &len);
-    return (long)tv.tv_sec;
+/* Send `text` on the connected client `fd`; returns 0 when every byte left. */
+static int http_test_send(int fd, const char *text) {
+    size_t n = strlen(text);
+    return send(fd, text, n, 0) == (ssize_t)n ? 0 : -1;
 }
 
-/* #477: the listener is non-blocking and carries the read timeout, which accepted
- * sockets inherit; one request buffer serves every connection. */
-static int test_server_reuses_request_buffer(void) {
-    int64_t base = (int64_t)cljn_gc_enter(MK_FIX(1));
+/* Receive one response on `fd` into `out` (NUL-terminated) until its header
+ * block and `content-length` body have arrived or the peer closed. Returns the
+ * byte count. */
+static long http_test_recv_response(int fd, char *out, size_t cap) {
+    size_t len = 0;
+    for (;;) {
+        int64_t need = http_request_end(out, (int64_t)len);
+        if (need >= 0 && (int64_t)len >= need) break;
+        ssize_t r = recv(fd, out + len, cap - 1 - len, 0);
+        if (r <= 0) break;
+        len += (size_t)r;
+    }
+    out[len] = 0;
+    return (long)len;
+}
+
+/* Answer the current request of `server` with 200 "ok" from frame slot `slot`. */
+static void http_test_answer(Value server, Value frame, int64_t slot) {
+    Value body = cljn_str_from("ok", 2);
+    cljn_gc_set(frame + (Value)slot, body);
+    Value resp = http_test_response(frame, slot, 200, NIL, body);
+    cljn_http_server_respond(server, resp);
+}
+
+/* ADR-0025 §3: the persistence rules read the request line and Connection. */
+static int test_http_keep_alive_rules(void) {
+    static const char v11[] = "GET / HTTP/1.1\r\nHost: x\r\n\r\n";
+    static const char v10[] = "GET / HTTP/1.0\r\nHost: x\r\n\r\n";
+    static const char closing[] = "GET / HTTP/1.1\r\nCONNECTION:  Close\r\n\r\n";
+    static const char other[] = "GET / HTTP/1.1\r\nConnection: upgrade\r\n\r\n";
+    static const char body[] = "POST / HTTP/1.1\r\ncontent-length: 3\r\n\r\nabcGET";
+    CHECK(http_request_keeps_alive(v11, (int64_t)sizeof v11 - 1));
+    CHECK(!http_request_keeps_alive(v10, (int64_t)sizeof v10 - 1));
+    CHECK(!http_request_keeps_alive(closing, (int64_t)sizeof closing - 1));
+    CHECK(http_request_keeps_alive(other, (int64_t)sizeof other - 1));
+    CHECK(http_request_end(body, (int64_t)sizeof body - 1) == (int64_t)sizeof body - 1 - 3);
+    CHECK(http_request_end(v11, 10) == -1);
+    return 0;
+}
+
+/* ADR-0025: one connection serves several requests, keeping its own buffer; a
+ * keep-alive response omits `connection: close` and `Connection: close` ends it. */
+static int test_server_keeps_connections_open(void) {
+    Value base = cljn_gc_enter(3);
     Value server = cljn_http_server_open(MK_FIX(0));
     cljn_gc_set(base, server);
     HttpServer *s = (HttpServer *)server;
     CHECK((fcntl(s->listen_fd, F_GETFL) & O_NONBLOCK) != 0);
-    CHECK(http_test_rcvtimeo(s->listen_fd) == HTTP_READ_TIMEOUT_SEC);
-    char *first = NULL;
-    for (int round = 0; round < 2; round++) {
-        int client = http_test_client(server);
-        CHECK(client >= 0);
+    int client = http_test_client(server);
+    CHECK(client >= 0);
+    char reply[512];
+    for (int round = 0; round < 3; round++) {
+        if (round > 0) CHECK(http_test_send(client, "GET /b HTTP/1.1\r\nHost: x\r\n\r\n") == 0);
         CHECK(obj_type(cljn_http_server_accept(server)) == T_MAP);
-        CHECK(s->req_buf != NULL);
-        CHECK(round == 0 || s->req_buf == first);
-        first = s->req_buf;
-        CHECK(http_test_rcvtimeo(s->conn_fd) == HTTP_READ_TIMEOUT_SEC);
-        CHECK((fcntl(s->conn_fd, F_GETFL) & O_NONBLOCK) == 0);
-        close(s->conn_fd);
-        s->conn_fd = -1;
-        close(client);
+        CHECK(s->conns->count == 1 && s->conn_fd >= 0);
+        http_test_answer(server, base, 1);
+        CHECK(http_test_recv_response(client, reply, sizeof reply) > 0);
+        CHECK(strstr(reply, "HTTP/1.1 200 OK\r\n") == reply && strstr(reply, "connection") == NULL);
+        CHECK(s->conns->count == 1 && s->conn_fd == -1);
     }
+    CHECK(http_test_send(client, "GET /c HTTP/1.1\r\nConnection: close\r\n\r\n") == 0);
+    CHECK(obj_type(cljn_http_server_accept(server)) == T_MAP);
+    http_test_answer(server, base, 1);
+    CHECK(http_test_recv_response(client, reply, sizeof reply) > 0);
+    CHECK(strstr(reply, "connection: close\r\n") != NULL);
+    CHECK(s->conns->count == 0);
+    CHECK(recv(client, reply, sizeof reply, 0) == 0); /* the server closed it */
+    close(client);
     cljn_http_server_close(server);
-    CHECK(s->req_buf == NULL);
+    CHECK(s->conns == NULL && s->listen_fd == -1);
     cljn_gc_leave(base);
     return 0;
 }
@@ -691,29 +734,32 @@ static Value http_test_accept_error(Value server) {
     return NIL;
 }
 
-/* #477: a read error keeps the reusable buffer, restores the GC state, and the next
- * request still uses the same buffer. */
-static int test_server_read_error_keeps_request_buffer(void) {
+/* ADR-0025 §4: a client that closes mid-request is dropped without an error, and
+ * an idle client does not delay a ready one. */
+static int test_server_drops_truncated_and_skips_idle_clients(void) {
     Value base = cljn_gc_enter(2);
     Value server = cljn_http_server_open(MK_FIX(0));
     cljn_gc_set(base, server);
     HttpServer *s = (HttpServer *)server;
     int disabled = gc_disabled;
+    int idle = http_test_client(server); /* answered below, then left idle */
+    CHECK(idle >= 0);
+    CHECK(obj_type(cljn_http_server_accept(server)) == T_MAP);
+    http_test_answer(server, base, 1);
     int truncated = http_test_truncated_client(server);
     CHECK(truncated >= 0);
-    cljn_gc_set(base + 1, http_test_accept_error(server));
-    close(truncated);
-    CHECK(obj_type(gc_stack[base + 1]) == T_MAP);
-    CHECK(cljn_map_get(gc_stack[base + 1], cljn_kw("status", 6)) == MK_FIX(400));
-    CHECK(gc_disabled == disabled);
-    char *buf = s->req_buf;
-    CHECK(buf != NULL);
-    close(s->conn_fd);
     int client = http_test_client(server);
     CHECK(client >= 0);
-    CHECK(obj_type(cljn_http_server_accept(server)) == T_MAP);
-    CHECK(s->req_buf == buf);
+    CHECK(http_test_accept_error(server) == NIL);
+    CHECK(s->conn_fd >= 0);
+    http_test_answer(server, base, 1);
+    char reply[512];
+    CHECK(http_test_recv_response(client, reply, sizeof reply) > 0);
+    CHECK(strstr(reply, "HTTP/1.1 200 OK\r\n") == reply);
+    CHECK(gc_disabled == disabled);
+    close(truncated);
     close(client);
+    close(idle);
     cljn_http_server_close(server);
     cljn_gc_leave(base);
     return 0;
@@ -1209,10 +1255,11 @@ int main(void) {
     CHECK(test_to_str_reuses_an_existing_string() == 0);
     CHECK(test_str_concat_joins_surrogates_at_the_seam() == 0);
     CHECK(test_listener_queues_more_than_sixteen_handshakes() == 0);
-    CHECK(test_server_reuses_request_buffer() == 0);
+    CHECK(test_http_keep_alive_rules() == 0);
+    CHECK(test_server_keeps_connections_open() == 0);
     CHECK(test_server_open_collects_startup_garbage() == 0);
     CHECK(test_const_cache_keeps_sparse_registered_constants() == 0);
-    CHECK(test_server_read_error_keeps_request_buffer() == 0);
+    CHECK(test_server_drops_truncated_and_skips_idle_clients() == 0);
     CHECK(test_collected_keywords_release_their_text() == 0);
     CHECK(test_keywords_are_interned_weakly() == 0);
     CHECK(test_keyword_table_reuses_collected_slots() == 0);
