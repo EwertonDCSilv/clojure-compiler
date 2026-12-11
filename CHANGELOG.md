@@ -8,6 +8,11 @@ tags.
 
 ## [Unreleased]
 
+### Fixed
+
+- Avoid intermittent `Text file busy` errors when parallel tests launch temporary
+  executable fixtures.
+
 ### Added
 
 - Both READMEs open with the project logo (`docs/assets/logo.svg`, the site's favicon
