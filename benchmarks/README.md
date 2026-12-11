@@ -124,6 +124,24 @@ make pre-release-check PRE_RELEASE_ARGS="--rounds 1 --skip-http --no-publish"
 `make release` it compiles the Exercism `references`, `concepts` and `all` scopes with
 `benchmarks/exercism/compile-all.sh` (`--skip-exercism` omits them), then measures ten
 Native × JVM rounds and the Protobuf HTTP benchmark, one step at a time.
+Use bounded validation jobs while keeping the official measurements serial:
+
+```bash
+make pre-release-check PRE_RELEASE_ARGS="--check-jobs 3"
+```
+
+For a diagnostic run, assign distinct physical cores to algorithm suites. Use
+`lscpu -e=CPU,CORE,SOCKET` to choose CPU IDs and avoid sibling threads.
+
+```bash
+make pre-release-check PRE_RELEASE_ARGS="--check-jobs 3 --benchmark-cpus 2,3 --rounds 1 --no-publish"
+```
+
+Each CPU runs one suite per batch, with Native and JVM measured in sequence.
+The HTTP benchmark runs after all algorithm suites finish and retains its own
+CPU settings. Shared cache, memory bandwidth and CPU frequency can affect these
+runs. CPU-pinned runs record the selected CPUs and cannot publish results.
+
 The candidate medians are judged against the production data published on
 `origin/master`: the `extreme.csv` files, their provenance and the HTTP `rounds.csv`.
 An Exercism case that compiles in production and fails in the candidate is a
