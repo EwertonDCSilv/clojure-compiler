@@ -4,6 +4,7 @@ use super::*;
 
 #[cfg(unix)]
 mod delivery;
+mod upstream_pin;
 
 /// Writes `text` to `path`, creating its parents.
 fn write(path: &Path, text: &str) {

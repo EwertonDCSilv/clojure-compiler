@@ -192,15 +192,20 @@ CLOJURE_CLASSPATH=/path/to/clojure-1.12.5.jar:/path/to/spec.alpha.jar:/path/to/c
   make compatibility-oracle
 ```
 
-The runner checks the reported Clojure version before executing cases. Updating
-expectations is a separate, explicit operation:
+The runner checks the reported Clojure version before executing cases. Reader cases
+compare the forms the JVM reads, build-run cases the program output, and build-error
+cases the rejection itself: the JVM must fail to load `input.clj` in the phase the
+native diagnostic names, a read failure for an `E00xx` reader code and a compile
+failure for any other code ([ADR-0016](../adr/0016-conformance-oracle-classification.md),
+#88). Updating expectations is a separate, explicit operation:
 
 ```bash
 CLOJURE_CLASSPATH=... scripts/conformance.sh oracle --bless
 ```
 
-`--bless` updates only `oracle = "equal"` cases and refreshes checksums. Declared
-differences are never overwritten from the JVM.
+`--bless` updates only `oracle = "equal"` reader and build-run cases and refreshes
+checksums; it only checks build-error cases. Declared differences are never
+overwritten from the JVM.
 
 ## Acceptance gate
 

@@ -15,6 +15,20 @@ tags.
 
 ### Added
 
+- Negative JVM oracle for build errors (#88): `clojure-conformance oracle` now runs
+  `build-error` cases through the new `reject` mode of `tests/conformance/oracle/runner.clj`.
+  The JVM must reject the input in the phase the native diagnostic names: a read
+  failure for an `E00xx` reader code and a compile failure otherwise (ADR-0016
+  amendment). After the JVM agreed, 74 active level-A build-error cases moved from
+  `oracle = "not-applicable"` to `equal`. `regex-native-execution` and
+  `record-constructor-arity-error` became declared `expected-diff` cases, because the
+  JVM accepts the first and rejects the second while reading. Strict JVM parity
+  evidence of the reader catalog rises from 48.84% to 78.29% of the scenarios.
+- The official Clojure 1.12.5 reader tests (`test/clojure/test_clojure/reader.cljc`,
+  tag `clojure-1.12.5`, commit `3bc2b3e9`) are pinned byte for byte under
+  `tests/upstream/clojure/1.12.5/`, with the EPL 1.0 text and a manifest whose hashes
+  a unit test checks (#88).
+
 - Record Docker Hub distribution discovery (#610), including verified host build
   probes, native toolchain requirements, proposed container/release gates and six
   delivery slices. Keep the GHCR epic (#95) separate; no image is published yet.
