@@ -332,6 +332,10 @@ tags.
 
 ### Fixed
 
+- `make pre-release-check` judges HTTP rounds that carry the `connection_mode` column
+  of #679 again. The schema check rejected them, which aborted the whole judgment
+  with `FALHA` and no findings; only `keep-alive` rows, the production protocol, are
+  judged.
 - The runtime EDN reader behind `read-string` rejects an integer outside the fixnum
   range as catchable `:invalid-input` instead of overflowing into a wrong value, and
   no longer leaks a list buffer when a nested form fails. Comparing empty names no
