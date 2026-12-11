@@ -8,6 +8,34 @@ tags.
 
 ## [Unreleased]
 
+### Added
+
+- Both READMEs open with the project logo (`docs/assets/logo.svg`, the site's favicon
+  mark) and a badge row: CI and compiler-image workflow status, latest release, the
+  GHCR image, active conformance cases, minimum Rust version, Clojure 1.12.5, license
+  and the project website.
+
+### Fixed
+
+- With `--jvm-interop`, a receiver or argument without a Java counterpart (a vector,
+  map, set, keyword or function, for example) no longer reaches Java as `null`. The
+  bridge rejects it before any Java code runs, so `(.add list [1 2])` leaves the list
+  unchanged, and a constructor no longer fails with a Java `NullPointerException`.
+  The `:jvm-unsupported-value` error now names the operand: `:index` (its argument
+  position, or `:receiver`) and `:native-type` (such as `:vector`). An explicit `nil`
+  still passes as `null` (#594).
+- With `--jvm-interop`, a public interface method implemented by a non-public JDK
+  class no longer fails with `IllegalAccessException`. The bridge looks for the
+  public declaration from the receiver's class, as Clojure's `Reflector` does, so
+  `hasNext`/`next` on the iterators of `LinkedHashMap`, `HashMap` and
+  `Collections/unmodifiableList`, and Jackson's `fieldNames()`, work (#595).
+- With `--jvm-interop`, doubles no longer print with the process locale after the
+  first bridge call: under `LC_NUMERIC=pt_BR.UTF-8`, `12.5` printed as `12,5.0` once
+  the JVM had started, because the JVM sets the C locale from the environment. The
+  bridge restores the C numeric locale right after starting the JVM (#607).
+
+## [0.0.4] - 2026-12-11
+
 ### Changed
 
 - Contributor instructions (`AGENTS.md`, the documentation rule and the documentation
@@ -1982,6 +2010,8 @@ tags.
 - Add bilingual project documentation, architecture specifications, and the initial
   architectural decision records.
 
-[Unreleased]: https://github.com/EwertonDCSilv/clojure-compiler/compare/v0.0.2...HEAD
+[Unreleased]: https://github.com/EwertonDCSilv/clojure-compiler/compare/v0.0.4...HEAD
+[0.0.4]: https://github.com/EwertonDCSilv/clojure-compiler/compare/v0.0.3...v0.0.4
+[0.0.3]: https://github.com/EwertonDCSilv/clojure-compiler/compare/v0.0.2...v0.0.3
 [0.0.2]: https://github.com/EwertonDCSilv/clojure-compiler/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/EwertonDCSilv/clojure-compiler/releases/tag/v0.0.1

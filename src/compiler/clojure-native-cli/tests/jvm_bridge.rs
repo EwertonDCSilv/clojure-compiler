@@ -144,3 +144,135 @@ fn missing_jvm_is_a_catchable_error() {
         .unwrap();
     assert_eq!(stdout(&run), ":jvm-unavailable\n:still-running\n");
 }
+
+/// Operands without a Java counterpart (#594): the bridge rejects them before
+/// any Java code runs, so the list stays empty, and the error names the
+/// operand's position and native type. An explicit nil still reaches Java as
+/// null. Native-only contract: on the JVM these values are Java objects.
+const UNSUPPORTED: &str = r#"(ns app.unsupported (:import (java.util ArrayList Collections)))
+
+(defn rejected [f]
+  (try (f) :no-error
+       (catch Exception e
+         (let [d (ex-data e)] [(:kind d) (:index d) (:native-type d)]))))
+
+(let [l (ArrayList.)]
+  (println (rejected #(.add l [1 2])) (str l))
+  (println (rejected #(.add l 0 #{1})) (str l))
+  (println (rejected #(ArrayList. ["x" "y"])))
+  (println (rejected #(Collections/singletonList (fn [] 1))))
+  (println (rejected #(.equals {:a 1} l)))
+  (println (.add l nil) (str l)))
+"#;
+
+/// The native output of [`UNSUPPORTED`].
+const UNSUPPORTED_EXPECTED: &str = "[:jvm-unsupported-value 0 :vector] []\n\
+[:jvm-unsupported-value 1 :set] []\n\
+[:jvm-unsupported-value 0 :vector]\n\
+[:jvm-unsupported-value 0 :fn]\n\
+[:jvm-unsupported-value :receiver :map]\n\
+true [null]\n";
+
+#[test]
+#[ignore = "needs a JDK (javac and libjvm); run with make test-jvm-bridge"]
+fn unsupported_operands_are_rejected_before_java_runs() {
+    let dir = scratch("unsupported");
+    stdout(&build(&dir, UNSUPPORTED, &["--jvm-interop"]));
+    for stress in ["0", "1"] {
+        let run = Command::new(dir.join("app"))
+            .env("CLJN_GC_STRESS", stress)
+            .output()
+            .unwrap();
+        assert_eq!(
+            stdout(&run),
+            UNSUPPORTED_EXPECTED,
+            "CLJN_GC_STRESS={stress}"
+        );
+    }
+}
+
+/// Public interface methods on non-public JDK classes (#595): the iterators of
+/// `LinkedHashMap`, `HashMap` and `unmodifiableList`, whose `hasNext`/`next`
+/// are declared by package-private classes, and a method that is not public.
+const ITERATORS: &str = r#"(ns app.iterators (:import (java.util LinkedHashMap HashMap Collections ArrayList)))
+
+(defn walk [it]
+  (loop [out []] (if (.hasNext it) (recur (conj out (str (.next it)))) out)))
+
+(let [lm (doto (LinkedHashMap.) (.put "a" 1) (.put "b" 2))
+      hm (doto (HashMap.) (.put "k" 9))
+      ul (Collections/unmodifiableList (doto (ArrayList.) (.add "x") (.add "y")))]
+  (println (walk (.iterator (.keySet lm))) (walk (.iterator (.values lm)))
+           (walk (.iterator (.entrySet lm))))
+  (println (walk (.iterator (.keySet hm))) (walk (.iterator (.values hm)))
+           (walk (.iterator (.entrySet hm))))
+  (println (walk (.iterator ul)) (.size ul))
+  (println (try (.removeEldestEntry lm nil)
+                (catch IllegalArgumentException e (.getMessage e)))))
+"#;
+
+/// The JVM output of [`ITERATORS`] (Clojure 1.12.5, OpenJDK 21).
+const ITERATORS_EXPECTED: &str = "[a b] [1 2] [a=1 b=2]\n\
+[k] [9] [k=9]\n\
+[x y] 2\n\
+No matching method removeEldestEntry found taking 1 args for class java.util.LinkedHashMap\n";
+
+#[test]
+#[ignore = "needs a JDK (javac and libjvm); run with make test-jvm-bridge"]
+fn public_methods_of_non_public_classes_match_the_jvm() {
+    let dir = scratch("iterators");
+    stdout(&build(&dir, ITERATORS, &["--jvm-interop"]));
+    for stress in ["0", "1"] {
+        let run = Command::new(dir.join("app"))
+            .env("CLJN_GC_STRESS", stress)
+            .output()
+            .unwrap();
+        assert_eq!(stdout(&run), ITERATORS_EXPECTED, "CLJN_GC_STRESS={stress}");
+    }
+}
+
+/// Doubles printed and read before and after the first bridge call (#607).
+/// Starting the JVM calls `setlocale(LC_ALL, "")`; the native runtime must keep
+/// formatting doubles in the C locale.
+const LOCALE: &str = r#"(ns app.locale (:import (java.util UUID)))
+(println 12.5 (str 0.1) (pr-str 2.5))
+(println (count (str (UUID/randomUUID))))
+(println 12.5 (str 0.1) (pr-str 2.5) (* 2 0.75))
+"#;
+
+/// The JVM output of [`LOCALE`] (Clojure 1.12.5, OpenJDK 21).
+const LOCALE_EXPECTED: &str = "12.5 0.1 2.5\n36\n12.5 0.1 2.5 1.5\n";
+
+/// Whether the `pt_BR.UTF-8` locale is installed (`locale -a`).
+fn has_pt_br_locale() -> bool {
+    Command::new("locale")
+        .arg("-a")
+        .output()
+        .map(|o| {
+            String::from_utf8_lossy(&o.stdout)
+                .lines()
+                .any(|l| l.eq_ignore_ascii_case("pt_BR.utf8"))
+        })
+        .unwrap_or(false)
+}
+
+#[test]
+#[ignore = "needs a JDK (javac and libjvm); run with make test-jvm-bridge"]
+fn doubles_ignore_the_locale_the_jvm_sets() {
+    if !has_pt_br_locale() {
+        eprintln!("pulado: locale pt_BR.UTF-8 não instalado");
+        return;
+    }
+    let dir = scratch("locale");
+    stdout(&build(&dir, LOCALE, &["--jvm-interop"]));
+    for stress in ["0", "1"] {
+        let run = Command::new(dir.join("app"))
+            .env_remove("LC_ALL")
+            .env_remove("LANG")
+            .env("LC_NUMERIC", "pt_BR.UTF-8")
+            .env("CLJN_GC_STRESS", stress)
+            .output()
+            .unwrap();
+        assert_eq!(stdout(&run), LOCALE_EXPECTED, "CLJN_GC_STRESS={stress}");
+    }
+}
