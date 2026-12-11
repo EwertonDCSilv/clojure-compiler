@@ -84,6 +84,7 @@ HTTP_FIELDS = (
     "p99_ms", "lat_max_ms", "timeouts", "non2xx", "cpu_us_per_req", "cpu_util",
     "rss_idle_mib", "anon_peak_mib", "cg_peak_mib", "hwm_mib", "threads",
     "startup_health_ms", "startup_screen_ms", "first_sha_ok", "after_sha_ok", "oom_kill", "valid")
+HTTP_MODE_FIELD, HTTP_JUDGED_MODE = "connection_mode", "keep-alive"
 EXERCISM_REPORTS = {
     "references": "benchmarks/exercism/results/compilation.tsv",
     "concepts": "tests/conformance/level-d-pure-libraries/external/exercism/compilation.tsv",
@@ -305,10 +306,17 @@ def judge_suite(scope, reference, candidate, changed, factor):
 
 
 def parse_http_csv(text):
+    """Keep-alive rows of a Protobuf HTTP `rounds.csv`; reject an unexpected schema.
+
+    Rounds recorded since #679 carry a `connection_mode` column; production measures
+    with wrk's default keep-alive, so `close` rows are not judged. A file without the
+    column predates #679 and is all keep-alive.
+    """
     reader = csv.DictReader(io.StringIO(text))
-    if tuple(reader.fieldnames or ()) != HTTP_FIELDS:
+    fields = tuple(f for f in (reader.fieldnames or ()) if f != HTTP_MODE_FIELD)
+    if fields != HTTP_FIELDS:
         raise CheckError("schema de rounds.csv HTTP inesperado")
-    return list(reader)
+    return [r for r in reader if r.get(HTTP_MODE_FIELD, HTTP_JUDGED_MODE) == HTTP_JUDGED_MODE]
 
 
 def http_medians(rows, config):

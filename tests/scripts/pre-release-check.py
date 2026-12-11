@@ -150,6 +150,16 @@ class HttpJudgment(unittest.TestCase):
         found = kinds(CHECK.judge_http(self.reference(), candidate, 1.0))
         self.assertEqual(found, [("regression", "c8", "p99_ms")])
 
+    def test_rounds_with_a_connection_mode_judge_only_keep_alive(self):
+        header = HTTP_HEADER.replace("config,", "config,connection_mode,", 1)
+        rows = [r.replace("native,", f"native,{mode},", 1)
+                for r, mode in ((http_row("native", 32, 1, 47000), "keep-alive"),
+                                (http_row("native", 32, 2, 10000), "close"),
+                                (http_row("native", 8, 1, 46000), "keep-alive"))]
+        candidate = CHECK.parse_http_csv("\n".join([header, *rows]) + "\n")
+        self.assertEqual([r["goodput"] for r in candidate], ["47000", "46000"])
+        self.assertEqual(kinds(CHECK.judge_http(self.reference(), candidate, 1.0)), [])
+
     def test_missing_concurrency_is_a_failure(self):
         candidate = CHECK.parse_http_csv(http_csv(http_row("native", 32, 1, 47000)))
         found = kinds(CHECK.judge_http(self.reference(), candidate, 1.0))

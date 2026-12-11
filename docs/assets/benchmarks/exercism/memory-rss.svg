@@ -14,7 +14,7 @@
   <rect width="1500" height="442" rx="16" fill="#0f172a"/>
   <text x="24" y="42" class="title">Exercism · n=8 · RSS</text>
   <text x="24" y="70" class="subtitle">MiB · log₂</text>
-  <text x="24" y="101" class="summary">P50 CLJN 5.2 MiB · JVM 428.8 MiB · W CLJN/JVM/= 8/0/0</text>
+  <text x="24" y="101" class="summary">P50 CLJN 5.2 MiB · JVM 430.8 MiB · W CLJN/JVM/= 8/0/0</text>
   <circle cx="31" cy="129" r="6" fill="#38bdf8"/>
 <text x="46" y="134" class="subtitle">CLJN</text>
 <path d="M 116 122 L 123 129 L 116 136 L 109 129 Z" fill="#c084fc"/>
@@ -49,58 +49,58 @@
   <rect x="12" y="196" width="1476" height="24" fill="#111c2e"/>
   <line x1="12" y1="196" x2="1488" y2="196" stroke="#1e293b"/>
   <text x="24" y="208.0" class="label" dominant-baseline="middle">01-practice/01-accumulate.clj</text>
-  <line x1="783.4" y1="208.0" x2="1161.6" y2="208.0" stroke="#64748b" stroke-width="2" opacity="0.75"/>
-  <circle cx="783.4" cy="208.0" r="5" fill="#38bdf8"><title>01-practice/01-accumulate.clj: CLJN 5.9 MiB</title></circle>
-  <path d="M 1161.6 202.0 L 1167.6 208.0 L 1161.6 214.0 L 1155.6 208.0 Z" fill="#c084fc"><title>01-practice/01-accumulate.clj: JVM 464.6 MiB</title></path>
-  <text x="1310" y="208.0" class="value" dominant-baseline="middle">CLJN 78.9×</text>
+  <line x1="782.3" y1="208.0" x2="1162.4" y2="208.0" stroke="#64748b" stroke-width="2" opacity="0.75"/>
+  <circle cx="782.3" cy="208.0" r="5" fill="#38bdf8"><title>01-practice/01-accumulate.clj: CLJN 5.8 MiB</title></circle>
+  <path d="M 1162.4 202.0 L 1168.4 208.0 L 1162.4 214.0 L 1156.4 208.0 Z" fill="#c084fc"><title>01-practice/01-accumulate.clj: JVM 468.8 MiB</title></path>
+  <text x="1310" y="208.0" class="value" dominant-baseline="middle">CLJN 80.7×</text>
   <rect x="12" y="220" width="1476" height="24" fill="#111c2e"/>
   <line x1="12" y1="220" x2="1488" y2="220" stroke="#1e293b"/>
   <text x="24" y="232.0" class="label" dominant-baseline="middle">01-practice/02-binary-search.clj</text>
-  <line x1="681.4" y1="232.0" x2="1101.2" y2="232.0" stroke="#64748b" stroke-width="2" opacity="0.75"/>
-  <circle cx="681.4" cy="232.0" r="5" fill="#38bdf8"><title>01-practice/02-binary-search.clj: CLJN 1.8 MiB</title></circle>
-  <path d="M 1101.2 226.0 L 1107.2 232.0 L 1101.2 238.0 L 1095.2 232.0 Z" fill="#c084fc"><title>01-practice/02-binary-search.clj: JVM 231.3 MiB</title></path>
-  <text x="1310" y="232.0" class="value" dominant-baseline="middle">CLJN 127.7×</text>
+  <line x1="678.1" y1="232.0" x2="1103.9" y2="232.0" stroke="#64748b" stroke-width="2" opacity="0.75"/>
+  <circle cx="678.1" cy="232.0" r="5" fill="#38bdf8"><title>01-practice/02-binary-search.clj: CLJN 1.7 MiB</title></circle>
+  <path d="M 1103.9 226.0 L 1109.9 232.0 L 1103.9 238.0 L 1097.9 232.0 Z" fill="#c084fc"><title>01-practice/02-binary-search.clj: JVM 238.6 MiB</title></path>
+  <text x="1310" y="232.0" class="value" dominant-baseline="middle">CLJN 136.9×</text>
   <rect x="12" y="244" width="1476" height="24" fill="#111c2e"/>
   <line x1="12" y1="244" x2="1488" y2="244" stroke="#1e293b"/>
   <text x="24" y="256.0" class="label" dominant-baseline="middle">01-practice/03-hello-world.clj</text>
-  <line x1="803.4" y1="256.0" x2="1030.6" y2="256.0" stroke="#64748b" stroke-width="2" opacity="0.75"/>
-  <circle cx="803.4" cy="256.0" r="5" fill="#38bdf8"><title>01-practice/03-hello-world.clj: CLJN 7.4 MiB</title></circle>
-  <path d="M 1030.6 250.0 L 1036.6 256.0 L 1030.6 262.0 L 1024.6 256.0 Z" fill="#c084fc"><title>01-practice/03-hello-world.clj: JVM 102.3 MiB</title></path>
-  <text x="1310" y="256.0" class="value" dominant-baseline="middle">CLJN 13.8×</text>
+  <line x1="780.1" y1="256.0" x2="1029.1" y2="256.0" stroke="#64748b" stroke-width="2" opacity="0.75"/>
+  <circle cx="780.1" cy="256.0" r="5" fill="#38bdf8"><title>01-practice/03-hello-world.clj: CLJN 5.7 MiB</title></circle>
+  <path d="M 1029.1 250.0 L 1035.1 256.0 L 1029.1 262.0 L 1023.1 256.0 Z" fill="#c084fc"><title>01-practice/03-hello-world.clj: JVM 100.6 MiB</title></path>
+  <text x="1310" y="256.0" class="value" dominant-baseline="middle">CLJN 17.8×</text>
   <rect x="12" y="268" width="1476" height="24" fill="#111c2e"/>
   <line x1="12" y1="268" x2="1488" y2="268" stroke="#1e293b"/>
   <text x="24" y="280.0" class="label" dominant-baseline="middle">01-practice/04-knapsack.clj</text>
-  <line x1="765.1" y1="280.0" x2="1147.1" y2="280.0" stroke="#64748b" stroke-width="2" opacity="0.75"/>
-  <circle cx="765.1" cy="280.0" r="5" fill="#38bdf8"><title>01-practice/04-knapsack.clj: CLJN 4.8 MiB</title></circle>
-  <path d="M 1147.1 274.0 L 1153.1 280.0 L 1147.1 286.0 L 1141.1 280.0 Z" fill="#c084fc"><title>01-practice/04-knapsack.clj: JVM 393.1 MiB</title></path>
-  <text x="1310" y="280.0" class="value" dominant-baseline="middle">CLJN 82.5×</text>
+  <line x1="765.2" y1="280.0" x2="1147.1" y2="280.0" stroke="#64748b" stroke-width="2" opacity="0.75"/>
+  <circle cx="765.2" cy="280.0" r="5" fill="#38bdf8"><title>01-practice/04-knapsack.clj: CLJN 4.8 MiB</title></circle>
+  <path d="M 1147.1 274.0 L 1153.1 280.0 L 1147.1 286.0 L 1141.1 280.0 Z" fill="#c084fc"><title>01-practice/04-knapsack.clj: JVM 392.8 MiB</title></path>
+  <text x="1310" y="280.0" class="value" dominant-baseline="middle">CLJN 82.3×</text>
   <rect x="12" y="292" width="1476" height="24" fill="#111c2e"/>
   <line x1="12" y1="292" x2="1488" y2="292" stroke="#1e293b"/>
   <text x="24" y="304.0" class="label" dominant-baseline="middle">01-practice/05-prime-factors.clj</text>
-  <line x1="780.1" y1="304.0" x2="1222.4" y2="304.0" stroke="#64748b" stroke-width="2" opacity="0.75"/>
+  <line x1="780.1" y1="304.0" x2="1230.3" y2="304.0" stroke="#64748b" stroke-width="2" opacity="0.75"/>
   <circle cx="780.1" cy="304.0" r="5" fill="#38bdf8"><title>01-practice/05-prime-factors.clj: CLJN 5.7 MiB</title></circle>
-  <path d="M 1222.4 298.0 L 1228.4 304.0 L 1222.4 310.0 L 1216.4 304.0 Z" fill="#c084fc"><title>01-practice/05-prime-factors.clj: JVM 938.1 MiB</title></path>
-  <text x="1310" y="304.0" class="value" dominant-baseline="middle">CLJN 165.6×</text>
+  <path d="M 1230.3 298.0 L 1236.3 304.0 L 1230.3 310.0 L 1224.3 304.0 Z" fill="#c084fc"><title>01-practice/05-prime-factors.clj: JVM 1028.0 MiB</title></path>
+  <text x="1310" y="304.0" class="value" dominant-baseline="middle">CLJN 181.6×</text>
   <rect x="12" y="316" width="1476" height="24" fill="#111c2e"/>
   <line x1="12" y1="316" x2="1488" y2="316" stroke="#1e293b"/>
   <text x="24" y="328.0" class="label" dominant-baseline="middle">01-practice/06-square-root.clj</text>
-  <line x1="680.4" y1="328.0" x2="1039.7" y2="328.0" stroke="#64748b" stroke-width="2" opacity="0.75"/>
-  <circle cx="680.4" cy="328.0" r="5" fill="#38bdf8"><title>01-practice/06-square-root.clj: CLJN 1.8 MiB</title></circle>
-  <path d="M 1039.7 322.0 L 1045.7 328.0 L 1039.7 334.0 L 1033.7 328.0 Z" fill="#c084fc"><title>01-practice/06-square-root.clj: JVM 113.7 MiB</title></path>
-  <text x="1310" y="328.0" class="value" dominant-baseline="middle">CLJN 63.5×</text>
+  <line x1="686.6" y1="328.0" x2="1042.8" y2="328.0" stroke="#64748b" stroke-width="2" opacity="0.75"/>
+  <circle cx="686.6" cy="328.0" r="5" fill="#38bdf8"><title>01-practice/06-square-root.clj: CLJN 1.9 MiB</title></circle>
+  <path d="M 1042.8 322.0 L 1048.8 328.0 L 1042.8 334.0 L 1036.8 328.0 Z" fill="#c084fc"><title>01-practice/06-square-root.clj: JVM 117.8 MiB</title></path>
+  <text x="1310" y="328.0" class="value" dominant-baseline="middle">CLJN 61.3×</text>
   <rect x="12" y="340" width="1476" height="24" fill="#111c2e"/>
   <line x1="12" y1="340" x2="1488" y2="340" stroke="#1e293b"/>
   <text x="24" y="352.0" class="label" dominant-baseline="middle">01-practice/07-two-fer.clj</text>
-  <line x1="807.9" y1="352.0" x2="1162.9" y2="352.0" stroke="#64748b" stroke-width="2" opacity="0.75"/>
-  <circle cx="807.9" cy="352.0" r="5" fill="#38bdf8"><title>01-practice/07-two-fer.clj: CLJN 7.8 MiB</title></circle>
-  <path d="M 1162.9 346.0 L 1168.9 352.0 L 1162.9 358.0 L 1156.9 352.0 Z" fill="#c084fc"><title>01-practice/07-two-fer.clj: JVM 471.7 MiB</title></path>
-  <text x="1310" y="352.0" class="value" dominant-baseline="middle">CLJN 60.4×</text>
+  <line x1="781.9" y1="352.0" x2="1163.2" y2="352.0" stroke="#64748b" stroke-width="2" opacity="0.75"/>
+  <circle cx="781.9" cy="352.0" r="5" fill="#38bdf8"><title>01-practice/07-two-fer.clj: CLJN 5.8 MiB</title></circle>
+  <path d="M 1163.2 346.0 L 1169.2 352.0 L 1163.2 358.0 L 1157.2 352.0 Z" fill="#c084fc"><title>01-practice/07-two-fer.clj: JVM 473.1 MiB</title></path>
+  <text x="1310" y="352.0" class="value" dominant-baseline="middle">CLJN 81.8×</text>
   <rect x="12" y="364" width="1476" height="24" fill="#0f172a"/>
   <line x1="12" y1="364" x2="1488" y2="364" stroke="#1e293b"/>
   <text x="24" y="376.0" class="label" dominant-baseline="middle">02-concept/01-annalyns-infiltration.clj</text>
-  <line x1="681.0" y1="376.0" x2="1183.5" y2="376.0" stroke="#64748b" stroke-width="2" opacity="0.75"/>
-  <circle cx="681.0" cy="376.0" r="5" fill="#38bdf8"><title>02-concept/01-annalyns-infiltration.clj: CLJN 1.8 MiB</title></circle>
-  <path d="M 1183.5 370.0 L 1189.5 376.0 L 1183.5 382.0 L 1177.5 376.0 Z" fill="#c084fc"><title>02-concept/01-annalyns-infiltration.clj: JVM 598.4 MiB</title></path>
-  <text x="1310" y="376.0" class="value" dominant-baseline="middle">CLJN 332.0×</text>
+  <line x1="676.4" y1="376.0" x2="1200.6" y2="376.0" stroke="#64748b" stroke-width="2" opacity="0.75"/>
+  <circle cx="676.4" cy="376.0" r="5" fill="#38bdf8"><title>02-concept/01-annalyns-infiltration.clj: CLJN 1.7 MiB</title></circle>
+  <path d="M 1200.6 370.0 L 1206.6 376.0 L 1200.6 382.0 L 1194.6 376.0 Z" fill="#c084fc"><title>02-concept/01-annalyns-infiltration.clj: JVM 729.2 MiB</title></path>
+  <text x="1310" y="376.0" class="value" dominant-baseline="middle">CLJN 426.7×</text>
   <text x="24" y="422" class="footer">log₂ · ratio = JVM / CLJN</text>
 </svg>
