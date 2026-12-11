@@ -59,6 +59,7 @@ static int test_hooks_installed_before_main(void) {
     CHECK(jvm_hooks.class_name == jb_class_name);
     CHECK(jvm_hooks.collection == jb_collection);
     CHECK(jvm_hooks.items == jb_items);
+    CHECK(jvm_hooks.relate == jb_relate);
     return 0;
 }
 

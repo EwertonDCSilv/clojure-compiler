@@ -595,3 +595,54 @@ fn java_array_builders_without_the_bridge_are_unsupported() {
          (:unsupported :unsupported)\n"
     );
 }
+
+/// Equality, hashing, identity and ordering of handles (#601): `=` follows
+/// `equals`, with Clojure's numeric categories (a `BigInteger` 5 equals 5, a
+/// `BigDecimal` ignores its scale); `identical?` is the same Java object; hash
+/// keys and set items match `=`; `compare` follows `Comparable`, and a
+/// non-comparable object throws ClassCastException. The output is the JVM's.
+const HANDLE_EQUALITY: &str = r#"(ns app.handle-equality
+  (:import (java.math BigDecimal BigInteger RoundingMode) (java.util List UUID)))
+
+(def u "123e4567-e89b-12d3-a456-426614174000")
+(def five 5) ; `=` against a fixnum literal compares immediates natively
+
+(println (= (List/of "a") (List/of "a")) (= (List/of "a") (List/of "b"))
+         (= RoundingMode/HALF_UP RoundingMode/HALF_UP)
+         (identical? RoundingMode/HALF_UP RoundingMode/HALF_UP)
+         (identical? (UUID/fromString u) (UUID/fromString u))
+         (= (List/of "a") "a") (not= (UUID/fromString u) (UUID/fromString u)))
+(println (count (into #{} [(UUID/fromString u) (UUID/fromString u)]))
+         (get {(List/of "a") :v} (List/of "a"))
+         (count (into #{} [(BigInteger. "5") (BigInteger. "5") 5]))
+         (contains? #{(BigDecimal. "1.5")} (BigDecimal. "1.50")))
+(println (= (BigInteger. "5") five) (= five (BigInteger. "5")) (= (BigInteger. "5") 5.0)
+         (= (BigDecimal. "1.0") (BigDecimal. "1.00")) (= (BigDecimal. "1") 1)
+         (= (BigInteger. "9223372036854775807") (.longValue (BigInteger. "9223372036854775807"))))
+(println (compare (BigInteger. "5") (BigInteger. "7")) (compare (BigInteger. "9") 3)
+         (compare 3 (BigInteger. "9")) (compare (BigDecimal. "2.50") (BigDecimal. "2.5"))
+         (map str (sort [(BigInteger. "3") (BigInteger. "1") (BigInteger. "2")]))
+         (try (compare (List/of "a") (List/of "b")) (catch ClassCastException _ :not-comparable)))
+"#;
+
+/// The JVM output of [`HANDLE_EQUALITY`] (Clojure 1.12.5, OpenJDK 21).
+const HANDLE_EQUALITY_EXPECTED: &str = "true false true true false false false\n1 :v 1 true\n\
+true true false true false true\n-1 1 -1 0 (1 2 3) :not-comparable\n";
+
+#[test]
+#[ignore = "needs a JDK (javac and libjvm); run with make test-jvm-bridge"]
+fn handles_compare_by_java_equality() {
+    let dir = scratch("handle-equality");
+    stdout(&build(&dir, HANDLE_EQUALITY, &["--jvm-interop"]));
+    for stress in ["0", "1"] {
+        let run = Command::new(dir.join("app"))
+            .env("CLJN_GC_STRESS", stress)
+            .output()
+            .unwrap();
+        assert_eq!(
+            stdout(&run),
+            HANDLE_EQUALITY_EXPECTED,
+            "CLJN_GC_STRESS={stress}"
+        );
+    }
+}

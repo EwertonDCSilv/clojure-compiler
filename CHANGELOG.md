@@ -84,6 +84,14 @@ tags.
   without the colon (`:a/b` → `"a/b"`). Before, all three were
   `:jvm-unsupported-value`. A Java `long` outside the fixnum range stays a handle,
   as documented in ADR-0024 (#596).
+- With `--jvm-interop`, `=`, `identical?`, hashing and `compare` treat handles as
+  Java values, where they used to compare native references, which differ for
+  every result even of the same object. `=` uses `equals` with Clojure's numeric
+  categories, so `(= (List/of "a") (List/of "a"))` is true, a `BigInteger` 5
+  equals 5 and `1.0M` equals `1.00M`. `identical?` is the same Java object. A
+  handle works as a hash-map key or set item, and `compare` uses `Comparable`;
+  a non-comparable object throws ClassCastException. Against a fixnum literal,
+  `=` still compares native integers only: `(= big-integer 5)` is false (#601).
 - `nth`, `get` and `contains?` read a byte array by index, as on the JVM:
   `(nth (byte-array [1 -2]) 1)` is `-2`, where it used to end the process (#596).
 

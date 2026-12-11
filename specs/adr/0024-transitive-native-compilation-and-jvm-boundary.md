@@ -396,7 +396,10 @@ Findings and open questions:
    every call. Caching the JNI method ID should remove most of the per-call
    cost.
 2. Java exceptions are handles (see Exceptions above). `ex-message`,
-   `ex-data`, `type` and `class` of a handle are not defined yet.
+   `ex-data`, `type` and `class` of a handle are not defined yet. Every Java
+   result is a new handle, so `=`, `identical?`, hashing and `compare` ask the
+   JVM (`equals`, `IsSameObject`, a consistent hash, `Comparable`) with
+   Clojure's numeric categories (#601).
 3. Collections are not converted. A native collection argument is the
    catchable error `:jvm-unsupported-value`. The bridge converts the receiver
    and every argument before it calls Java, so no Java code runs when one has

@@ -165,7 +165,8 @@ static int64_t seq_len(Value coll, int t) {
  * Return raw structural equality for two Values.
  *
  * Lists and vectors compare sequentially; map and set representations compare
- * across implementations without insertion order. Complexity is O(n) for
+ * across implementations without insertion order. A Java handle asks the JVM
+ * (#601), which may throw what its `equals` throws. Complexity is O(n) for
  * ordinary finite acyclic values and may recurse through nested collections.
  */
 int cljn_equal_raw(Value a, Value b) {
@@ -229,6 +230,9 @@ int cljn_equal_raw(Value a, Value b) {
         Record *x = (Record *)a, *y = (Record *)b;
         return cljn_equal_raw(x->type_name, y->type_name) && cljn_equal_raw(x->map, y->map);
     }
+    /* A Java handle compares through `equals`, with Clojure's numeric
+     * categories (#601); every native pair has returned above. */
+    if (ta == T_JAVA || tb == T_JAVA) return (int)jvm_hooks.relate(JAVA_EQUIV, a, b);
     return 0;
 }
 /* Return tagged boolean structural equality; see cljn_equal_raw. */
@@ -237,11 +241,15 @@ Value cljn_eq(Value a, Value b) { return b2v(cljn_equal_raw(a,b)); }
  * `(identical? a b)`: tagged true when `a` and `b` are the same object. Immediates
  * (fixnums, characters, nil, booleans) are identical when equal, and keywords are
  * interned (#478), so equal keywords are one object, as on the JVM. Symbols and
- * strings compare by reference, as uninterned JVM values do.
+ * strings compare by reference, as uninterned JVM values do. Two handles are
+ * identical when they hold the same Java object (#601).
  * Pure; does not allocate. ABI: counterpart `identical` in
  * clojure-codegen/src/runtime_abi.rs (issue #349).
  */
-Value cljn_identical(Value a, Value b) { return b2v(a == b); }
+Value cljn_identical(Value a, Value b) {
+    if (a == b) return TRUEV;
+    return b2v(obj_type(a) == T_JAVA && obj_type(b) == T_JAVA && jvm_hooks.relate(JAVA_SAME, a, b));
+}
 
 /* Convert a fixnum to a character, or return a character unchanged. */
 Value cljn_char(Value x) {

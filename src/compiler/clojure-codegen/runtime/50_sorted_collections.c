@@ -22,6 +22,7 @@ static int compare_class(Value v) {
         case T_KW: return 2;
         case T_SYM: return 3;
         case T_VEC: return 4;
+        case T_JAVA: return 6; /* ordered by the JVM (#601) */
         default: return 5;
     }
 }
@@ -51,6 +52,9 @@ static int compare_raw(Value a, Value b) {
     /* Ordering class: fixnum, string, keyword, symbol, then remaining Values. */
     int ca = compare_class(a);
     int cb = compare_class(b);
+    if (ca == 6 || cb == 6) {
+        return (int)jvm_hooks.relate(JAVA_COMPARE, a, b); /* Comparable (#601) */
+    }
     if (ca != cb) return ca < cb ? -1 : 1;
     if (ca >= 1 && ca <= 3) { Str *x = (Str *)a, *y = (Str *)b; return cmp_bytes(x->data, x->len, y->data, y->len); }
     if (ca == 4) {

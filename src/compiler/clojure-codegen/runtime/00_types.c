@@ -130,7 +130,8 @@ typedef struct { Obj h; void *ref; } JavaHandle; /* T_JAVA */
  * JAVA_* core operation on a handle: its result, `not_found` for an absent key
  * or index, or MNODEKEY when the object has no matching interface. `items`
  * lists the first `limit` items of an Iterable or Map handle (all when
- * negative), or answers MNODEKEY for any other object. */
+ * negative), or answers MNODEKEY for any other object. `relate` answers a
+ * JAVA_EQUIV/SAME/HASH/COMPARE relation of two values, at least one a handle. */
 typedef struct {
     Value (*op)(Value opcode, Value subject, Value payload);
     void (*release)(void *ref);
@@ -138,6 +139,7 @@ typedef struct {
     void (*class_name)(void *sb, void *ref);
     Value (*collection)(int op, void *ref, Value key, Value not_found);
     Value (*items)(void *ref, long limit);
+    int64_t (*relate)(int op, Value a, Value b);
 } JvmBridgeHooks;
 static JvmBridgeHooks jvm_hooks;
 /* Core operations call this on their failure path (#602): it throws the
@@ -151,6 +153,10 @@ static Value java_collection(int op, Value coll, Value key, Value not_found);
 /* The items of an Iterable or Map handle as a native list (#599), defined in
  * 98_host_objects.c. */
 static Value java_items(Value coll, long limit, const char *op);
+/* Relations of jvm_hooks.relate (#601): `=`, `identical?`, the hash of the
+ * first operand, and `compare`. Equality, hashing and ordering call it only
+ * where a Java handle reaches their generic path. */
+enum { JAVA_EQUIV = 0, JAVA_SAME = 1, JAVA_HASH = 2, JAVA_COMPARE = 3 };
 /* clojure.lang.PersistentQueue (#363) is a host object whose slot 0 is the
  * persistent vector of its items, front first; the collection primitives below
  * 98_host_objects.c consult these helpers. */

@@ -48,7 +48,7 @@ static struct {
     jclass long_class, integer, short_class, byte_class, double_class, float_class;
     jclass byte_array; /* byte[] */
     jmethodID construct, call, call_static, field, is_instance, print_form, take_ambiguity, class_name;
-    jmethodID collection, items;
+    jmethodID collection, items, equiv, compare, integer_key, hasheq;
     jclass map_class; /* java.util.Map */
     jobject unsupported, missing; /* Invoke.UNSUPPORTED and Invoke.MISSING */
     jmethodID boolean_of, char_of, long_of, double_of, byte_of;
@@ -219,6 +219,10 @@ static int jb_define_invoke(void) {
     jb.collection = jb_invoke_method("collection",
                                      "(ILjava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;");
     jb.items = jb_invoke_method("items", "(Ljava/lang/Object;I)[Ljava/lang/Object;");
+    jb.equiv = jb_invoke_method("equiv", "(Ljava/lang/Object;Ljava/lang/Object;)Z");
+    jb.compare = jb_invoke_method("compare", "(Ljava/lang/Object;Ljava/lang/Object;)I");
+    jb.integer_key = jb_invoke_method("integerKey", "(Ljava/lang/Object;)Ljava/lang/Long;");
+    jb.hasheq = jb_invoke_method("hasheq", "(Ljava/lang/Object;)I");
     jb.unsupported = jb_invoke_constant("UNSUPPORTED");
     jb.missing = jb.unsupported ? jb_invoke_constant("MISSING") : NULL;
     return !(*e)->ExceptionCheck(e);
@@ -723,6 +727,57 @@ static Value jb_items(void *ref, long limit) {
     return out;
 }
 
+/* The hash of Java object `x` consistent with Invoke.equiv (#601): an integer
+ * that fits a fixnum hashes as that native fixnum, so a BigInteger 5 and the
+ * native 5 share a bucket; anything else through Invoke.hasheq. */
+static int64_t jb_hash(jobject x) {
+    JNIEnv *e = jb.env;
+    jobject key = (*e)->CallStaticObjectMethod(e, jb.invoke, jb.integer_key, x);
+    if (key && !(*e)->ExceptionCheck(e)) {
+        jlong n = (*e)->CallLongMethod(e, key, jb.long_value);
+        if (n >= FIXNUM_MIN && n <= FIXNUM_MAX) {
+            return cljn_hash(MK_FIX(n));
+        }
+    }
+    return (uint32_t)(*e)->CallStaticIntMethod(e, jb.invoke, jb.hasheq, x);
+}
+
+/*
+ * jvm_hooks.relate: relation `op` (the JAVA_EQUIV … JAVA_COMPARE of 00_types.c)
+ * of `a` and `b`, at least one a handle, through Invoke (#601): `=` (1 or 0),
+ * `identical?` (IsSameObject), the hash of `a`, or `compare`. A native operand
+ * without a Java counterpart is never equal, and is :jvm-unsupported-value for
+ * `compare`; a Java throwable, such as the ClassCastException of a
+ * non-Comparable object, is rethrown as its handle. GC: allocates a native
+ * value only to throw.
+ */
+static int64_t jb_relate(int op, Value a, Value b) {
+    JNIEnv *e = jb.env;
+    (*e)->PushLocalFrame(e, JB_LOCAL_FRAME);
+    JbBad bad = {0, 0, NULL};
+    jobject x = jb_to_java(a, &bad, 0);
+    jobject y = op == JAVA_HASH ? NULL : jb_to_java(b, &bad, 1);
+    if (bad.found) {
+        (*e)->PopLocalFrame(e, NULL);
+        if (op == JAVA_COMPARE) {
+            jb_throw_unsupported(&bad);
+        }
+        return 0;
+    }
+    int64_t r;
+    switch (op) {
+        case JAVA_EQUIV: r = (*e)->CallStaticBooleanMethod(e, jb.invoke, jb.equiv, x, y); break;
+        case JAVA_SAME: r = (*e)->IsSameObject(e, x, y); break;
+        case JAVA_HASH: r = jb_hash(x); break;
+        default: r = (*e)->CallStaticIntMethod(e, jb.invoke, jb.compare, x, y); break;
+    }
+    if ((*e)->ExceptionCheck(e)) {
+        jb_rethrow_pending();
+    }
+    (*e)->PopLocalFrame(e, NULL);
+    return r;
+}
+
 /* jvm_hooks.release: drop the global reference of a swept handle. */
 static void jb_release(void *ref) {
     if (jb.env) {
@@ -774,4 +829,5 @@ __attribute__((constructor)) static void jb_install(void) {
     jvm_hooks.class_name = jb_class_name;
     jvm_hooks.collection = jb_collection;
     jvm_hooks.items = jb_items;
+    jvm_hooks.relate = jb_relate;
 }
