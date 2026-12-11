@@ -736,6 +736,47 @@ static int test_collected_keywords_release_their_text(void) {
     return 0;
 }
 
+/* Short text lives inside the object (#479): up to STR_INLINE_MAX bytes need no
+ * separate buffer, longer text keeps one, and the sweep reclaims both. */
+static int test_short_text_is_stored_inline(void) {
+    static char text[STR_INLINE_MAX + 1];
+    memset(text, 'x', sizeof text);
+    CHECK(STR_INLINE_MAX == SZC_MAX - sizeof(Str));
+    Value base = cljn_gc_enter(5);
+    Value fit = cljn_str_from(text, STR_INLINE_MAX);
+    cljn_gc_set(base, fit);
+    Value big = cljn_str_from(text, STR_INLINE_MAX + 1);
+    cljn_gc_set(base + 1, big);
+    Value sym = cljn_sym("ns/name", 7);
+    cljn_gc_set(base + 2, sym);
+    Value kw = cljn_kw("inline-kw", 9);
+    cljn_gc_set(base + 3, kw);
+    Value empty = cljn_str_from("", 0);
+    cljn_gc_set(base + 4, empty);
+    CHECK(str_text_inline((Str *)fit));
+    CHECK(!str_text_inline((Str *)big));
+    CHECK(str_text_inline((Str *)sym));
+    CHECK(str_text_inline((Str *)kw));
+    CHECK(((Str *)empty)->len == 0);
+    cljn_gc_force();
+    CHECK(((Str *)fit)->len == STR_INLINE_MAX && memcmp(((Str *)fit)->data, text, STR_INLINE_MAX) == 0);
+    CHECK(((Str *)big)->len == STR_INLINE_MAX + 1 && memcmp(((Str *)big)->data, text, STR_INLINE_MAX + 1) == 0);
+    CHECK(memcmp(((Str *)sym)->data, "ns/name", 7) == 0);
+    cljn_gc_leave(base);
+    cljn_gc_force();
+    return 0;
+}
+
+/* The sweep runs a finalizer only for types that own an external resource (#479). */
+static int test_sweep_finalizes_only_owning_types(void) {
+    static const int owning[] = {T_STR, T_SYM, T_KW, T_WRITER, T_READER, T_BYTES,
+                                 T_SBUILDER, T_JAVA, T_HTTP_SERVER};
+    static const int leaves[] = {T_CONS, T_FN, T_VEC, T_MAP, T_VNODE, T_FLOAT, T_HMAP, T_REF};
+    for (size_t i = 0; i < sizeof owning / sizeof owning[0]; i++) CHECK(gc_type_needs_finalizer(owning[i]));
+    for (size_t i = 0; i < sizeof leaves / sizeof leaves[0]; i++) CHECK(!gc_type_needs_finalizer(leaves[i]));
+    return 0;
+}
+
 /* java.lang.StringBuilder (#324): UTF-16 length, the JVM capacity rule, a surrogate
  * pair joined across appends, str/toString copies, and buffers freed by the sweep. */
 static int test_string_builder_appends_and_grows(void) {
@@ -1122,6 +1163,8 @@ int main(void) {
     CHECK(test_const_cache_keeps_sparse_registered_constants() == 0);
     CHECK(test_server_read_error_keeps_request_buffer() == 0);
     CHECK(test_collected_keywords_release_their_text() == 0);
+    CHECK(test_short_text_is_stored_inline() == 0);
+    CHECK(test_sweep_finalizes_only_owning_types() == 0);
     CHECK(test_string_builder_appends_and_grows() == 0);
     CHECK(test_throwing_catch_runs_finally() == 0);
     CHECK(test_host_objects_keep_slots_and_print() == 0);

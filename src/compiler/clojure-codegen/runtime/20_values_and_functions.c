@@ -9,9 +9,7 @@ static size_t str_join_surrogates(char *data, size_t len); /* fwd (95_strings.c,
 static size_t str_join_seam(char *data, size_t seam, size_t len); /* fwd (95_strings.c, #653) */
 /* Allocate and copy `len` raw UTF-8 bytes into a runtime string. O(len). */
 Value cljn_str_from(const char *p, long len) {
-    Str *s = (Str *)obj_alloc(sizeof(Str), T_STR);
-    s->len = (size_t)len;
-    s->data = (len > 0) ? gc_owned_alloc((size_t)len) : NULL;
+    Str *s = str_obj_alloc(T_STR, (size_t)len);
     if (len > 0) memcpy(s->data, p, (size_t)len);
     /* INVARIANT: no adjacent surrogate halves survive (WTF-8 join, #322). */
     if (len > 0) s->len = str_join_surrogates(s->data, s->len);
@@ -255,9 +253,7 @@ Value cljn_vec_empty(void); /* fwd */
  */
 static Value sym_from_parts(const char *ns, size_t ns_len, const char *name, size_t name_len) {
     size_t len = ns_len + (ns_len > 0 ? 1 : 0) + name_len;
-    Str *s = (Str *)obj_alloc(sizeof(Str), T_SYM);
-    s->len = len;
-    s->data = (len > 0) ? gc_owned_alloc(len) : NULL;
+    Str *s = str_obj_alloc(T_SYM, len);
     if (ns_len > 0) {
         memcpy(s->data, ns, ns_len);
         s->data[ns_len] = '/';
@@ -275,11 +271,10 @@ static Value sym_from_parts(const char *ns, size_t ns_len, const char *name, siz
  */
 Value cljn_sym(const char *p, long len) { return sym_from_parts(NULL, 0, p, (size_t)len); }
 /* Allocate and copy `len` raw UTF-8 bytes into a keyword object. O(len).
- * Ownership: the keyword owns its text buffer; gc_sweep frees it with the object (#223). */
+ * Ownership: text up to STR_INLINE_MAX bytes lives in the keyword, longer text in
+ * a buffer that gc_sweep frees with it (#223, #479). */
 Value cljn_kw(const char *p, long len) {
-    Str *s = (Str *)obj_alloc(sizeof(Str), T_KW);
-    s->len = (size_t)len;
-    s->data = (len > 0) ? gc_owned_alloc((size_t)len) : NULL;
+    Str *s = str_obj_alloc(T_KW, (size_t)len);
     if (len > 0) memcpy(s->data, p, (size_t)len);
     return (Value)s;
 }

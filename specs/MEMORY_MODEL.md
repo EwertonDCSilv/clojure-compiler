@@ -68,7 +68,10 @@ Por que essas propriedades:
   arquivos) usam fechamento explícito / `with-open`-like, **não** finalizers. Finalizers
   fracos ⇒ `[FUTURO]` se necessário. Exception (ADR-0020's bounded finalization,
   #459): the sweep releases the JNI global reference of an unreachable Java handle
-  (`T_JAVA`); it runs no Java code and needs no ordering.
+  (`T_JAVA`); it runs no Java code and needs no ordering. The sweep consults a per-type
+  table and finalizes only types that own something outside the heap: out-of-line text,
+  writer, reader and string-builder buffers, byte arrays, Java handles and server
+  descriptors (#479).
 - **Weak references:** `[FUTURO]` (necessárias para caches de dispatch/intern que não
   devem reter). No MVP, caches são limpáveis ou de tamanho limitado.
 - **Thread safety:** N/A no MVP (single-thread). Modelo multi-thread (safepoints, handshake
@@ -118,7 +121,8 @@ descrito acima:
   listas (não recursa) para não estourar a pilha em listas longas.
 - **Gatilho**: uma alocação coleta quando, desde a coleta anterior, foram alocados
   100 000 objetos **ou** 4 MiB (#474). Os bytes contam o tamanho do objeto e o texto
-  de strings, símbolos e keywords e os dados de byte arrays; buffers de writers e
+  de strings, símbolos e keywords (dentro do objeto até 480 bytes, #479) e os dados
+  de byte arrays; buffers de writers e
   string builders não contam. O limite de objetos controla a frequência com lixo
   pequeno; o de bytes limita o pico de memória com objetos grandes.
   `CLJN_GC_STRESS=1` coleta a cada alocação

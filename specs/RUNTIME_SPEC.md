@@ -65,9 +65,16 @@ Literais de keyword e de símbolo (`:a`, `:ns/a`, `'a`, chaves keyword de mapas
 literais) usam o mesmo cache (#472). Há um slot por tipo e texto no programa
 inteiro: a primeira avaliação constrói o objeto com `cljn_kw`/`cljn_sym` e o
 registra, e as seguintes só leem o slot, sem alocar. Por isso, duas avaliações do
-mesmo literal de keyword devolvem o mesmo objeto, como as keywords internadas do
-JVM. Keywords e símbolos criados em tempo de execução (`keyword`, `symbol`) não
-passam pelo cache.
+mesmo literal de keyword devolvem o mesmo objeto. Keywords e símbolos criados em
+tempo de execução (`keyword`, `symbol`) não passam pelo cache.
+
+### Texto de strings, símbolos e keywords
+
+Strings, symbols and keywords keep their text inside the object when it has at most
+`STR_INLINE_MAX` bytes (480: the largest small size class, 512 bytes, minus the
+32-byte header), #479. Longer text lives in its own buffer, which the sweep frees. The
+`Str` layout does not change: `data` points just past the header or to the buffer, and
+never changes after creation.
 
 O GC percorre as entradas registradas como roots permanentes antes do sweep. O cache
 não é finalizer nem weak reference e não se aplica a literais com elementos dinâmicos.

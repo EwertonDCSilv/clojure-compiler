@@ -575,8 +575,7 @@ Value cljn_str_concat(Value a, Value b) {
     Str *x=(Str*)a,*y=(Str*)b;
     size_t total = x->len + y->len;
     /* GC: a and b are rooted by generated code across obj_alloc. */
-    Str *s=(Str*)obj_alloc(sizeof(Str),T_STR);
-    s->len=total; s->data=gc_owned_alloc(total?total:1);
+    Str *s=str_obj_alloc(T_STR,total);
     x=(Str*)a; y=(Str*)b;
     memcpy(s->data,x->data,x->len);
     memcpy(s->data+x->len,y->data,y->len);
