@@ -94,6 +94,7 @@ Value cljn_dec(Value a) {
     return mk_float(num_to_double(a,"dec") - 1.0);
 }
 
+/* TRUEV or FALSEV for the C truth value `b`. */
 static Value b2v(int b) { return b ? TRUEV : FALSEV; }
 /* Return tagged boolean `a < b`; fixnum fast path, otherwise as doubles. */
 Value cljn_lt(Value a, Value b) { if (IS_FIX(a)&&IS_FIX(b)) return b2v(FIX(a)<FIX(b)); return b2v(num_to_double(a,"<")<num_to_double(b,"<")); }
@@ -140,13 +141,17 @@ Value cljn_min2(Value a, Value b) {
     return cljn_lt(a, b) == TRUEV ? a : b;
 }
 
+/* Whether type tag `t` is a list or vector, the collections that compare
+ * sequentially. */
 static int is_seq(int t) { return t == T_CONS || t == T_VEC; }
+/* Element `i` of a list or vector of type `t`; `i` must be in range. */
 static Value seq_nth(Value coll, int t, int64_t i) {
     if (t == T_VEC) return pv_nth((PVec *)coll, i);
     Value c = coll;
     while (i-- > 0) c = ((Cons *)c)->tail;
     return ((Cons *)c)->head;
 }
+/* Length of a vector, or of a list counted up to its first non-cons tail. */
 static int64_t seq_len(Value coll, int t) {
     if (t == T_VEC) return ((PVec *)coll)->count;
     int64_t n = 0;

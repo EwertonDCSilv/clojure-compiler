@@ -10,6 +10,12 @@ tags.
 
 ### Changed
 
+- Every C runtime item now has a contract comment (#712): value-encoding macros,
+  object layouts, the allocator and collector phases, vector and HAMT trie helpers,
+  the red-black tree, the runtime reader, writers, the printer, HTTP connection
+  state and regex parser state. The stale `HttpServer` and sorted-collection
+  ordering comments now describe the current layout and order, and the
+  `cljn_spread_args` contract sits on its function. No code changes.
 - Every item in `clojure-codegen` now carries API documentation (#711): the value
   encoding constants, `FnGen` and its lowering methods, the representation and
   escape-analysis passes in `ir_adapter`, and the runtime ABI declaration. The crate

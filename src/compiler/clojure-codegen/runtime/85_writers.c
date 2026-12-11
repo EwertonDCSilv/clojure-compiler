@@ -12,10 +12,13 @@
 /* ABI: built-in dynamic Var IDs shared with the analyzer. */
 enum { VAR_OUT = 0, VAR_ERR = 1, VAR_FLUSH = 2, VAR_IN = 3, VAR_ARGS = 4, NDYNVAR = 5 };
 static Value dyn_vars[NDYNVAR];
+/* Mark the values of the built-in dynamic Vars. */
 static void gc_mark_dynvars(void) {
     for (int i = 0; i < NDYNVAR; i++) gc_mark(dyn_vars[i]);
 }
 
+/* Allocate an open Writer of kind `kind` with no buffer and no FILE*, as used
+ * for the standard streams. GC: a safepoint. */
 static Value mk_std_writer(int kind) {
     Writer *w = (Writer *)obj_alloc(sizeof(Writer), T_WRITER);
     w->kind = kind;
@@ -46,6 +49,7 @@ static int utf8_encode(uint32_t cp, char *out) {
     out[3] = (char)(0x80 | (cp & 0x3F));
     return 4;
 }
+/* Length of the UTF-8 sequence announced by lead byte `c`. */
 static int utf8_len(unsigned char c) {
     if (c < 0x80) return 1;
     if ((c >> 5) == 0x6) return 2;
@@ -53,6 +57,9 @@ static int utf8_len(unsigned char c) {
     if ((c >> 3) == 0x1E) return 4;
     return 1; /* Invalid or continuation byte advances as one byte. */
 }
+/* Decode the code point at `p` and store its byte length in `*nout`. A sequence
+ * longer than `avail` bytes, or a stray byte, decodes as that single byte.
+ * Continuation bytes and overlong forms are not validated. */
 static uint32_t utf8_decode(const char *p, int64_t avail, int *nout) {
     unsigned char c0 = (unsigned char)p[0];
     int n = utf8_len(c0);
@@ -66,6 +73,8 @@ static uint32_t utf8_decode(const char *p, int64_t avail, int *nout) {
     return cp;
 }
 
+/* Allocate an open Reader of kind `kind` over `src`, with no FILE* and no
+ * pushback. GC: a safepoint; the caller roots `src`. */
 static Value mk_reader(int kind, Value src) {
     Reader *r = (Reader *)obj_alloc(sizeof(Reader), T_READER);
     r->kind = kind;

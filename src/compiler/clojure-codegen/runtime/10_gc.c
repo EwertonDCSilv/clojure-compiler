@@ -59,11 +59,14 @@ static void gc_collect(void);
 static void kw_intern_sweep(void); /* fwd (20_values_and_functions.c, #478) */
 static void http_conns_free(HttpConns *cs); /* fwd (155_http_connections.c, ADR-0025) */
 
+/* `malloc` that terminates the process with "erro: sem memória" on failure. The
+ * caller owns the block; nothing is charged to the GC budget. */
 static void *xalloc(size_t n) {
     void *p = malloc(n);
     if (!p) { fprintf(stderr, "erro: sem memória\n"); exit(1); }
     return p;
 }
+/* `realloc` with the fatal out-of-memory policy of xalloc. */
 static void *xrealloc(void *old, size_t n) {
     void *p = realloc(old, n);
     if (!p) { fprintf(stderr, "erro: sem memória\n"); exit(1); }
@@ -83,7 +86,10 @@ static void *gc_owned_alloc(size_t n) {
 static int gc_budget_spent(size_t objects, size_t bytes) {
     return objects >= GC_OBJECT_BUDGET || bytes >= GC_BYTE_BUDGET;
 }
+/* Print "erro: <m>" to stderr and exit with status 1: the fatal path for runtime
+ * errors that are not catchable Clojure exceptions. */
 static void die(const char *m) { fprintf(stderr, "erro: %s\n", m); exit(1); }
+/* T_* tag of heap object `v`, or 0 for an immediate or the null Value. Pure. */
 static int obj_type(Value v) { return (IS_PTR(v) && v != 0) ? ((Obj *)v)->type : 0; }
 
 static int gc_off = -1;
@@ -99,6 +105,10 @@ static int gc_disabled = 0;
 #define NSZC (SZC_MAX / SZC_GRAN + 1)
 static Obj *freelist[NSZC];
 static char *slab_ptr = NULL, *slab_end = NULL;
+/* Bump-allocate `n` bytes from the current slab, starting a new 1 MiB slab (or a
+ * larger one for a bigger `n`) when the rest does not fit; the rest of the old
+ * slab is abandoned. Slabs are never freed: the sweep recycles their objects
+ * through the size-class free lists. */
 static void *slab_bump(size_t n) {
     /* Compare the remaining room, not `slab_ptr + n`: before the first slab both
      * pointers are NULL, and adding an offset to NULL is undefined behavior. */
@@ -113,12 +123,19 @@ static void *slab_bump(size_t n) {
     return p;
 }
 
+/* Read the collector switches once: CLJN_GC_STRESS collects at every safepoint and
+ * CLJN_GC_OFF disables collection. A variable enables its switch when it is
+ * non-empty and does not start with `0`. */
 static void gc_init_env(void) {
     const char *e = getenv("CLJN_GC_STRESS");
     gc_stress = (e && e[0] && e[0] != '0') ? 1 : 0;
     const char *o = getenv("CLJN_GC_OFF");
     gc_off = (o && o[0] && o[0] != '0') ? 1 : 0;
 }
+/* Explicit safepoint taken by compound operations before they enter a no-GC
+ * region: collects in stress mode or when a budget is spent, unless collection
+ * is off or a no-GC region is already active.
+ * GC: every live Value must be rooted by the caller. */
 static void maybe_gc(void) {
     if (gc_stress < 0) gc_init_env();
     if (gc_off || gc_disabled) return;
@@ -135,6 +152,12 @@ static void gc_collect_at_phase_boundary(void) {
     gc_collect();
 }
 
+/* Allocate a `size`-byte object of type `type`, initializing only its header.
+ * Sizes up to SZC_MAX are rounded to a 16-byte size class and served from its
+ * free list or the slab; larger objects use malloc. Counts toward the object
+ * and byte budgets. Fatal on OOM.
+ * GC: a safepoint unless a no-GC region is active, so every live Value must be
+ * rooted by the caller; the new object is unrooted on return. */
 static Obj *obj_alloc(size_t size, int type) {
     /* Allocation is a safepoint unless a bounded no-GC region is active. */
     if (gc_stress < 0) gc_init_env();
@@ -188,6 +211,9 @@ static Str *str_obj_alloc(int type, size_t len) {
     return s;
 }
 
+/* Mark `v` and every object reachable from it. Children are marked recursively,
+ * except that a list tail is followed in a loop so that long lists do not
+ * deepen the C stack. Immediates and the null Value are ignored. */
 static void gc_mark(Value v) {
     while (IS_PTR(v) && v != 0) {
         Obj *o = (Obj *)v;
@@ -313,6 +339,10 @@ static void gc_finalize(Obj *o) {
     }
 }
 
+/* Unlink every unmarked object from the all-objects list, finalize it when its
+ * type owns external resources, and recycle it: a size-class object returns to
+ * its free list, a direct allocation is freed. Survivors have their mark
+ * cleared for the next collection. */
 static void gc_sweep(void) {
     Obj **pp = &all_objs;
     while (*pp) {
@@ -382,6 +412,7 @@ Value cljn_global_set(Value idx, Value v) {
 }
 /* Read global slot `idx` (raw index). */
 Value cljn_global_get(Value idx) { return cljn_globals[(int64_t)idx]; }
+/* Mark the top-level `def` globals initialized so far. */
 static void gc_mark_globals(void) {
     for (int64_t i = 0; i < globals_hi; i++) gc_mark(cljn_globals[i]);
 }
@@ -391,6 +422,10 @@ static void gc_mark_exceptions(void);   /* fwd */
 static void gc_mark_multi(void);        /* fwd */
 static void gc_mark_dynvars(void);      /* fwd */
 static void gc_mark_print_hook(void);   /* fwd */
+/* Stop-the-world mark and sweep. Roots: the shadow stack `gc_stack[0..gc_sp)`,
+ * the protocol method table, the exception in flight, multimethods, cached
+ * constants, built-in dynamic Vars, the print hook and the globals. Dead
+ * keywords leave the intern table before the sweep; both budgets restart. */
 static void gc_collect(void) {
     for (int64_t i = 0; i < gc_sp; i++) gc_mark(gc_stack[i]);
     gc_mark_method_table(); /* Permanent protocol keys and implementations. */

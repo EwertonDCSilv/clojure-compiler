@@ -190,6 +190,7 @@ static const char *http_reason(int64_t s) {
         default: return "";
     }
 }
+/* Append the decimal digits of `x` to `b`. */
 static void sb_num(SB *b, int64_t x) {
     char t[24];
     int n = snprintf(t, sizeof t, "%ld", (long)x);
