@@ -516,6 +516,17 @@ tags.
 
 ### Added
 
+- UUID literals (#91): `#uuid "550e8400-e29b-41d4-a716-446655440000"` reads a native
+  `java.util.UUID` host object. The reader applies the lenient JDK 21 `UUID.fromString`
+  grammar (five hexadecimal groups with an optional `+`, at most 36 characters, wide
+  groups truncated to their low bits) and lowers the literal to
+  `(clojure.core/__cljn-uuid-literal "<canonical text>")`. A UUID prints as
+  `#uuid "..."` in canonical lower case, `str` gives its text, it compares and hashes by
+  value, so it works as a map key and set member, and the new `uuid?` recognizes it.
+  A non-string value or an invalid text is the new reader error E0044 over the value.
+  Unlike Clojure/JVM, a quoted `#uuid` stays the call form and only ASCII hexadecimal
+  digits are accepted. Fixtures `a.reader_macros.tagged_uuid_{normal,boundary}` are
+  active with the JVM oracle `equal`; `a.reader_macros.tagged_uuid_error` is active.
 - Wiki code reference (#686): `make wiki-reference WIKI_DIR=<wiki clone>` runs
   `scripts/wiki_reference/generate.py`, which writes one GitHub wiki page per folder
   and per code file. Every function, method, type, macro and test is listed with its

@@ -47,6 +47,7 @@ mod symbolic_value;
 mod syntax_quote;
 mod tagged_literal;
 mod trivia;
+mod uuid_literal;
 
 pub use context::{ReaderContext, Resolver};
 pub use form_reader::FormReader;

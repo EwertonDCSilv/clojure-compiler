@@ -5,8 +5,9 @@
  * clojure.lang.PersistentQueue (#363), whose slot 0 holds its items as a
  * persistent vector, front first, so `conj` appends and the sequence primitives
  * read the vector, clojure.lang.Repeat (#415), the infinite `(repeat x)` whose
- * slot 0 is `x`, and java.net.URL (#409), an embedded resource whose slots are
- * its name and content, which `slurp` returns.
+ * slot 0 is `x`, java.net.URL (#409), an embedded resource whose slots are
+ * its name and content, which `slurp` returns, and java.util.UUID (#91), whose
+ * slot 0 is the canonical lower-case text a `#uuid` literal reads as.
  *
  * A T_HOST object holds its fully qualified class name symbol and HOST_SLOTS
  * Values. The compiled core assigns the slots per class (Throwable: message,
@@ -14,7 +15,8 @@
  * value) and dispatches host members on the class symbol, which is also the
  * object's type key, so `type` returns it. Only mutable classes such as AtomicLong
  * write slots after construction (single-threaded runtime: no atomicity is
- * needed). Objects compare by identity.
+ * needed). Objects compare by identity, except UUIDs, which compare, hash and
+ * print by their text.
  *
  * GC: the class symbol and every slot are edges (gc_mark); only the constructor
  * allocates. The collector is non-moving and non-generational, so a slot write
@@ -110,6 +112,15 @@ static int host_class_p(Value v, const char *name) {
 /* Whether `v` is a PersistentQueue host object. Does not allocate. */
 static int host_queue_p(Value v) {
     return host_class_p(v, HOST_QUEUE_CLASS);
+}
+
+/* Name of the UUID class (#91), compared by text. */
+#define HOST_UUID_CLASS "java.util.UUID"
+
+/* Whether `v` is a java.util.UUID host object, whose slot 0 is its canonical
+ * lower-case text, as `#uuid` literals build it. Does not allocate. */
+static int host_uuid_p(Value v) {
+    return host_class_p(v, HOST_UUID_CLASS);
 }
 
 /* Name of the infinite repeat's class (#415), compared by text. */

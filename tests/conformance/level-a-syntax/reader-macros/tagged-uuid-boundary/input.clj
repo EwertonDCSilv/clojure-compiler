@@ -1,1 +1,11 @@
-#uuid "00000000-0000-0000-0000-000000000000"
+(ns reader-macros.tagged-uuid-boundary)
+
+(prn #uuid "00000000-0000-0000-0000-000000000000")
+(prn #uuid "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF")
+(prn #uuid "1-2-3-4-5")
+(prn #uuid "+1-2-3-4-5")
+(prn #uuid "123456789-12345-1-1-1234567890123")
+(prn # uuid ,"0-0-0-0-0")
+(println (= #uuid "1-2-3-4-5" #uuid "00000001-0002-0003-0004-000000000005"))
+(println (count (set [#uuid "a-b-c-d-e" #uuid "A-B-C-D-E" #uuid "0000000a-000b-000c-000d-00000000000e"])))
+(println (str #uuid "1-1-1-1-1"))

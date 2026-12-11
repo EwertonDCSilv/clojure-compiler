@@ -222,6 +222,10 @@ int cljn_equal_raw(Value a, Value b) {
         Record *x = (Record *)a, *y = (Record *)b;
         return cljn_equal_raw(x->type_name, y->type_name) && cljn_equal_raw(x->map, y->map);
     }
+    /* UUIDs (#91) are values: equal when their canonical texts are equal. */
+    if (host_uuid_p(a) && host_uuid_p(b)) {
+        return cljn_equal_raw(((HostObject *)a)->slots[0], ((HostObject *)b)->slots[0]);
+    }
     return 0;
 }
 /* Return tagged boolean structural equality; see cljn_equal_raw. */

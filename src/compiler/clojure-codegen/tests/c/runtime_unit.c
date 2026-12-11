@@ -1500,6 +1500,30 @@ static int test_empty_names_compare_equal(void) {
     return 0;
 }
 
+/* UUIDs (#91): java.util.UUID host objects compare, hash and print by the
+ * canonical text in slot 0; other host objects keep identity equality. */
+static int test_uuid_host_objects_compare_by_text(void) {
+    Value base = cljn_gc_enter(6);
+    const char *text[] = {"550e8400-e29b-41d4-a716-446655440000"};
+    const char *other_text[] = {"550e8400-e29b-41d4-a716-446655440001"};
+    cljn_gc_set(base + 3, host_object_from(base, "java.util.UUID", text, 1));
+    cljn_gc_set(base + 4, host_object_from(base, "java.util.UUID", text, 1));
+    cljn_gc_set(base + 5, host_object_from(base, "java.util.UUID", other_text, 1));
+    Value a = gc_stack[base + 3], b = gc_stack[base + 4], c = gc_stack[base + 5];
+    CHECK(a != b && cljn_equal_raw(a, b) && cljn_hash(a) == cljn_hash(b));
+    CHECK(!cljn_equal_raw(a, c));
+    CHECK(!cljn_equal_raw(a, ((HostObject *)a)->slots[0]));
+    CHECK(printed_as(a, PRINT_STR, text[0]));
+    CHECK(printed_as(a, PRINT_READABLE, "#uuid \"550e8400-e29b-41d4-a716-446655440000\""));
+    CHECK(printed_as(a, PRINT_RAW, "#uuid \"550e8400-e29b-41d4-a716-446655440000\""));
+    cljn_gc_set(base + 4, host_object_from(base, "java.lang.Thread", text, 1));
+    cljn_gc_set(base + 5, host_object_from(base, "java.lang.Thread", text, 1));
+    CHECK(!cljn_equal_raw(gc_stack[base + 4], gc_stack[base + 5]));
+    CHECK(!cljn_equal_raw(a, gc_stack[base + 4]));
+    cljn_gc_leave(base);
+    return 0;
+}
+
 int main(void) {
     CHECK(test_tagged_values_and_truthiness() == 0);
     CHECK(test_shadow_stack_frames() == 0);
@@ -1549,6 +1573,7 @@ int main(void) {
     CHECK(test_reader_separators_decode_utf8() == 0);
     CHECK(test_reader_integer_range_is_checked() == 0);
     CHECK(test_empty_names_compare_equal() == 0);
+    CHECK(test_uuid_host_objects_compare_by_text() == 0);
     puts("runtime C unit tests: ok");
     return 0;
 }

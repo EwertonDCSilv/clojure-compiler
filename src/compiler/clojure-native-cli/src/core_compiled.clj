@@ -524,6 +524,20 @@
   [x]
   (= 'clojure.lang.Var (__cljn-host-object-class x)))
 
+(defn __cljn-uuid-literal
+  "Returns a java.util.UUID host object whose slot 0 is `canonical`, the
+  lower-case 8-4-4-4-12 hexadecimal text the reader produces from a `#uuid`
+  literal (#91). The runtime compares, hashes and prints UUIDs by that text;
+  unlike Clojure/JVM, the text is not validated here, because only the reader
+  calls this function."
+  [canonical]
+  (__cljn-host-object 'java.util.UUID [canonical]))
+
+(defn uuid?
+  "Returns true when `x` is a java.util.UUID, as a `#uuid` literal reads (#91)."
+  [x]
+  (= 'java.util.UUID (__cljn-host-object-class x)))
+
 (defn deref
   "Returns the value of atom, volatile or delay `r`, forcing a pending delay once,
   the current value of Var `r`, including a `binding` of a dynamic Var, or the

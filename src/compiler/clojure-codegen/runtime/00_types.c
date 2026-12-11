@@ -136,6 +136,10 @@ static JvmBridgeHooks jvm_hooks;
  * persistent vector of its items, front first; the collection primitives below
  * 98_host_objects.c consult these helpers. */
 static int host_queue_p(Value v);
+/* java.util.UUID (#91) is a host object whose slot 0 is its canonical
+ * lower-case text; equality, hashing and printing below 98_host_objects.c
+ * consult this helper. */
+static int host_uuid_p(Value v);
 static Value host_queue_items(Value q);
 static Value host_queue_conj(Value q, Value x);
 /* The infinite one-argument repeat (#415) is a clojure.lang.Repeat host object

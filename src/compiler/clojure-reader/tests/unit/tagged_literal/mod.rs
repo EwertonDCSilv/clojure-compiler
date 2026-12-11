@@ -15,8 +15,9 @@ fn classifies_tags_by_their_name_component() {
     assert_eq!(tag_kind(&Name::simple("app")), TagKind::Custom);
     assert_eq!(tag_kind(&Name::qualified("app", "id")), TagKind::Custom);
     assert_eq!(tag_kind(&Name::qualified("a.b", "c")), TagKind::Custom);
-    assert_eq!(tag_kind(&Name::simple("inst")), TagKind::DefaultReader);
-    assert_eq!(tag_kind(&Name::simple("uuid")), TagKind::DefaultReader);
+    assert_eq!(tag_kind(&Name::simple("inst")), TagKind::Inst);
+    assert_eq!(tag_kind(&Name::simple("uuid")), TagKind::Uuid);
+    assert_eq!(tag_kind(&Name::qualified("x", "uuid")), TagKind::Custom);
     assert_eq!(tag_kind(&Name::qualified("x", "inst")), TagKind::Custom);
     assert_eq!(tag_kind(&Name::simple("my.Type")), TagKind::Record);
     assert_eq!(tag_kind(&Name::qualified("a", "b.c")), TagKind::Record);
@@ -29,7 +30,6 @@ fn unknown_tag_is_reported_over_the_complete_tag() {
         ("#app/id 1", 0, 7),
         ("#a.b/c 1", 0, 6),
         ("#inst \"2026-01-01\"", 0, 5),
-        ("#uuid \"x\"", 0, 5),
         ("[1 #foo [2]]", 3, 7),
     ];
     for (source, start, end) in cases {

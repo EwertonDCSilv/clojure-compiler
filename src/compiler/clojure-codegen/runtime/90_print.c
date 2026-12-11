@@ -275,6 +275,13 @@ static void write_host_object(SB *b, const HostObject *x, int mode) {
         sb_str(b, mode == PRINT_STR ? "" : "\"");
         return;
     }
+    if (print_class_is(x->cls, "java.util.UUID")) {
+        /* A UUID (#91): str gives the text; pr and print the #uuid literal. */
+        sb_str(b, mode == PRINT_STR ? "" : "#uuid \"");
+        write_val(b, x->slots[0], 1);
+        sb_str(b, mode == PRINT_STR ? "" : "\"");
+        return;
+    }
     if (print_class_is(x->cls, "clojure.lang.Repeat")) {
         /* An infinite repeat (#415) never finishes printing on the JVM. The
          * throw leaks the temporary buffer `b`, as a throwing print-method does. */

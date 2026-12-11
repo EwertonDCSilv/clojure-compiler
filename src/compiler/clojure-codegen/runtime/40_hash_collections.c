@@ -93,7 +93,8 @@ static uint32_t hash_bytes(const char *p, size_t n) {
 /*
  * Return the 32-bit structural hash used by HAMT navigation.
  *
- * Composite keys currently share a fallback hash; equality resolves collisions.
+ * Composite keys and host objects other than UUIDs currently share a fallback
+ * hash; equality resolves collisions.
  */
 uint32_t cljn_hash(Value v) {
     v = num_unbyte(v); /* a Byte hashes as the equal Long (#461) */
@@ -111,6 +112,9 @@ uint32_t cljn_hash(Value v) {
         case T_STR: { Str *s = (Str *)v; return hash_bytes(s->data, s->len); }
         case T_KW:  return ((Obj *)v)->hash ^ 0x9e3779b9u; /* cached at interning (#478) */
         case T_SYM: { Str *s = (Str *)v; return hash_bytes(s->data, s->len) ^ 0x7f4a7c15u; }
+        case T_HOST:
+            /* A UUID (#91) hashes by its canonical text, as it compares. */
+            return host_uuid_p(v) ? cljn_hash(((HostObject *)v)->slots[0]) ^ 0x5bd1e995u : 7;
         default: return 7;
     }
 }
