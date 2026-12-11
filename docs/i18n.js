@@ -105,6 +105,10 @@
       "features.integrationTitle": "Módulos e HTTP em memória",
       "features.integrationBody":
         "Namespaces multi-arquivo com :require e :refer, I/O nativo de arquivos e streams e servidor HTTP com roteamento e interceptors síncronos.",
+      "features.dockerTag": "Distribuição",
+      "features.dockerTitle": "Imagem Docker no GitHub",
+      "features.dockerBodyHtml":
+        "O compilador pronto para uso em <code>ghcr.io/ewertondcsilv/clojure-compiler</code>: CLI, GCC e runtime embutidos, testado no CI e publicado como <code>edge</code> a cada merge no master e com o nome de cada tag de release. Linux amd64; dispensa Rust e o checkout do código.",
       "benchmarks.kicker": "Desempenho verificável",
       "benchmarks.title": "Nativo e JVM, caso a caso.",
       "benchmarks.lead":
@@ -187,7 +191,7 @@
       "honesty.label": "Experimental por design",
       "honesty.bodyHtml":
         "<strong>Este projeto ainda não é um substituto para Clojure/JVM.</strong> Interop Java, regex, bignums, sequências lazy, concorrência e resolução geral de dependências continuam fora do caminho nativo. Fontes multi-arquivo e macros do usuário já são compiladas estaticamente.",
-      "honesty.status": "v0.0.2 · em evolução",
+      "honesty.status": "v0.0.4 · em evolução",
       "start.kicker": "Comece em minutos",
       "start.title": "Do clone ao binário nativo.",
       "start.lead":
@@ -209,7 +213,7 @@
       "stats.behaviors": "comportamentos implementados",
       "stats.benchmarks": "benchmarks de algoritmos",
       "stats.jvm": "no runtime do binário",
-      "stats.note": "números documentados no repositório · versão 0.0.2",
+      "stats.note": "números documentados no repositório · versão 0.0.4",
       "cta.title": "Explore. Compile. Contribua.",
       "cta.body":
         "O código, as especificações, os benchmarks e as decisões arquiteturais estão abertos. Veja o estado atual e ajude a construir o próximo passo.",
@@ -313,6 +317,10 @@
       "features.integrationTitle": "Módulos y HTTP en memoria",
       "features.integrationBody":
         "Namespaces multiarchivo con :require y :refer, E/S nativa de archivos y streams y servidor HTTP con enrutamiento e interceptors síncronos.",
+      "features.dockerTag": "Distribución",
+      "features.dockerTitle": "Imagen Docker en GitHub",
+      "features.dockerBodyHtml":
+        "El compilador listo para usar en <code>ghcr.io/ewertondcsilv/clojure-compiler</code>: CLI, GCC y runtime incluidos, probado en CI y publicado como <code>edge</code> en cada merge a master y con el nombre de cada tag de release. Linux amd64; sin Rust ni checkout del código.",
       "benchmarks.kicker": "Rendimiento verificable",
       "benchmarks.title": "Nativo y JVM, caso por caso.",
       "benchmarks.lead":
@@ -396,7 +404,7 @@
       "honesty.label": "Experimental por diseño",
       "honesty.bodyHtml":
         "<strong>Este proyecto aún no sustituye a Clojure/JVM.</strong> La interoperabilidad Java, regex, bignums, secuencias lazy, concurrencia y la resolución general de dependencias siguen fuera de la ruta nativa. Las fuentes multiarchivo y las macros de usuario ya se compilan de forma estática.",
-      "honesty.status": "v0.0.2 · en evolución",
+      "honesty.status": "v0.0.4 · en evolución",
       "start.kicker": "Empieza en minutos",
       "start.title": "Del clon al binario nativo.",
       "start.lead":
@@ -418,7 +426,7 @@
       "stats.behaviors": "comportamientos implementados",
       "stats.benchmarks": "benchmarks de algoritmos",
       "stats.jvm": "en el runtime del binario",
-      "stats.note": "cifras documentadas en el repositorio · versión 0.0.2",
+      "stats.note": "cifras documentadas en el repositorio · versión 0.0.4",
       "cta.title": "Explora. Compila. Contribuye.",
       "cta.body":
         "El código, las especificaciones, los benchmarks y las decisiones de arquitectura son abiertos. Consulta el estado actual y ayuda a construir el siguiente paso.",
@@ -522,6 +530,10 @@
       "features.integrationTitle": "Modules and in-memory HTTP",
       "features.integrationBody":
         "Multi-file namespaces with :require and :refer, native file and stream I/O, and an HTTP server with routing and synchronous interceptors.",
+      "features.dockerTag": "Distribution",
+      "features.dockerTitle": "Docker image on GitHub",
+      "features.dockerBodyHtml":
+        "The ready-to-use compiler at <code>ghcr.io/ewertondcsilv/clojure-compiler</code>: CLI, GCC and embedded runtime, tested in CI and published as <code>edge</code> on every master merge and under each release tag. Linux amd64; no Rust toolchain or source checkout needed.",
       "benchmarks.kicker": "Verifiable performance",
       "benchmarks.title": "Native and JVM, case by case.",
       "benchmarks.lead":
@@ -604,7 +616,7 @@
       "honesty.label": "Experimental by design",
       "honesty.bodyHtml":
         "<strong>This project is not yet a replacement for Clojure/JVM.</strong> Java interop, regex, bignums, lazy sequences, concurrency, and general dependency resolution remain outside the native path. Multi-file sources and user macros already compile statically.",
-      "honesty.status": "v0.0.2 · evolving",
+      "honesty.status": "v0.0.4 · evolving",
       "start.kicker": "Start in minutes",
       "start.title": "From clone to native binary.",
       "start.lead":
@@ -626,7 +638,7 @@
       "stats.behaviors": "implemented behaviors",
       "stats.benchmarks": "algorithm benchmarks",
       "stats.jvm": "in the binary runtime",
-      "stats.note": "numbers documented in the repository · version 0.0.2",
+      "stats.note": "numbers documented in the repository · version 0.0.4",
       "cta.title": "Explore. Compile. Contribute.",
       "cta.body":
         "The code, specifications, benchmarks, and architecture decisions are open. See the current status and help build the next step.",
@@ -730,6 +742,10 @@
       "features.integrationTitle": "Modules et HTTP en mémoire",
       "features.integrationBody":
         "Namespaces multi-fichiers avec :require et :refer, E/S natives de fichiers et de flux et serveur HTTP avec routage et interceptors synchrones.",
+      "features.dockerTag": "Distribution",
+      "features.dockerTitle": "Image Docker sur GitHub",
+      "features.dockerBodyHtml":
+        "Le compilateur prêt à l’emploi sur <code>ghcr.io/ewertondcsilv/clojure-compiler</code> : CLI, GCC et runtime intégrés, testé en CI et publié en <code>edge</code> à chaque fusion sur master et sous le nom de chaque tag de release. Linux amd64 ; ni Rust ni checkout du code nécessaires.",
       "benchmarks.kicker": "Performance vérifiable",
       "benchmarks.title": "Natif et JVM, cas par cas.",
       "benchmarks.lead":
@@ -812,7 +828,7 @@
       "honesty.label": "Expérimental par conception",
       "honesty.bodyHtml":
         "<strong>Ce projet ne remplace pas encore Clojure/JVM.</strong> L'interop Java, les regex, les bignums, les séquences lazy, la concurrence et la résolution générale des dépendances restent hors de la voie native. Les sources multi-fichiers et les macros utilisateur sont déjà compilées statiquement.",
-      "honesty.status": "v0.0.2 · en évolution",
+      "honesty.status": "v0.0.4 · en évolution",
       "start.kicker": "Démarrez en quelques minutes",
       "start.title": "Du clone au binaire natif.",
       "start.lead":
@@ -834,7 +850,7 @@
       "stats.behaviors": "comportements implémentés",
       "stats.benchmarks": "benchmarks d'algorithmes",
       "stats.jvm": "dans le runtime du binaire",
-      "stats.note": "chiffres documentés dans le dépôt · version 0.0.2",
+      "stats.note": "chiffres documentés dans le dépôt · version 0.0.4",
       "cta.title": "Explorez. Compilez. Contribuez.",
       "cta.body":
         "Le code, les spécifications, les benchmarks et les décisions d'architecture sont ouverts. Consultez l'état actuel et contribuez à la prochaine étape.",
@@ -938,6 +954,10 @@
       "features.integrationTitle": "Модули и HTTP в памяти",
       "features.integrationBody":
         "Многофайловые пространства имён с :require и :refer, нативный ввод-вывод файлов и потоков и HTTP-сервер с маршрутизацией и синхронными interceptors.",
+      "features.dockerTag": "Дистрибуция",
+      "features.dockerTitle": "Docker-образ на GitHub",
+      "features.dockerBodyHtml":
+        "Готовый к работе компилятор в <code>ghcr.io/ewertondcsilv/clojure-compiler</code>: CLI, GCC и встроенный runtime, протестирован в CI и публикуется как <code>edge</code> при каждом слиянии в master и под именем каждого тега релиза. Linux amd64; Rust и исходный код не нужны.",
       "benchmarks.kicker": "Проверяемая производительность",
       "benchmarks.title": "Нативный код и JVM — тест за тестом.",
       "benchmarks.lead":
@@ -1023,7 +1043,7 @@
       "honesty.label": "Экспериментальный по замыслу",
       "honesty.bodyHtml":
         "<strong>Проект пока не заменяет Clojure/JVM.</strong> Java interop, регулярные выражения, bignums, ленивые последовательности, многопоточность и общая система разрешения зависимостей остаются за пределами нативного пути. Многофайловые исходники и пользовательские макросы уже компилируются статически.",
-      "honesty.status": "v0.0.2 · развивается",
+      "honesty.status": "v0.0.4 · развивается",
       "start.kicker": "Начните за несколько минут",
       "start.title": "От клонирования до нативного бинарного файла.",
       "start.lead":
@@ -1045,7 +1065,7 @@
       "stats.behaviors": "реализованных поведений",
       "stats.benchmarks": "алгоритмических бенчмарков",
       "stats.jvm": "в runtime бинарного файла",
-      "stats.note": "цифры задокументированы в репозитории · версия 0.0.2",
+      "stats.note": "цифры задокументированы в репозитории · версия 0.0.4",
       "cta.title": "Изучайте. Компилируйте. Участвуйте.",
       "cta.body":
         "Код, спецификации, бенчмарки и архитектурные решения открыты. Ознакомьтесь с текущим состоянием и помогите сделать следующий шаг.",
@@ -1149,6 +1169,10 @@
       "features.integrationTitle": "Moduły i HTTP w pamięci",
       "features.integrationBody":
         "Wieloplikowe przestrzenie nazw z :require i :refer, natywne I/O na plikach i strumieniach oraz serwer HTTP z routingiem i synchronicznymi interceptorami.",
+      "features.dockerTag": "Dystrybucja",
+      "features.dockerTitle": "Obraz Docker na GitHubie",
+      "features.dockerBodyHtml":
+        "Gotowy do użycia kompilator w <code>ghcr.io/ewertondcsilv/clojure-compiler</code>: CLI, GCC i wbudowany runtime, testowany w CI i publikowany jako <code>edge</code> przy każdym scaleniu do master oraz pod nazwą każdego tagu wydania. Linux amd64; bez Rusta i kodu źródłowego.",
       "benchmarks.kicker": "Weryfikowalna wydajność",
       "benchmarks.title": "Natywnie i na JVM, przypadek po przypadku.",
       "benchmarks.lead":
@@ -1232,7 +1256,7 @@
       "honesty.label": "Eksperymentalny z założenia",
       "honesty.bodyHtml":
         "<strong>Ten projekt nie zastępuje jeszcze Clojure/JVM.</strong> Interop z Javą, wyrażenia regularne, bignumy, leniwe sekwencje, współbieżność i ogólne rozwiązywanie zależności pozostają poza ścieżką natywną. Źródła wieloplikowe i makra użytkownika już kompilują się statycznie.",
-      "honesty.status": "v0.0.2 · w rozwoju",
+      "honesty.status": "v0.0.4 · w rozwoju",
       "start.kicker": "Zacznij w kilka minut",
       "start.title": "Od klonu do natywnego pliku binarnego.",
       "start.lead":
@@ -1254,7 +1278,7 @@
       "stats.behaviors": "zaimplementowanych zachowań",
       "stats.benchmarks": "benchmarków algorytmicznych",
       "stats.jvm": "w runtime pliku binarnego",
-      "stats.note": "liczby udokumentowane w repozytorium · wersja 0.0.2",
+      "stats.note": "liczby udokumentowane w repozytorium · wersja 0.0.4",
       "cta.title": "Odkrywaj. Kompiluj. Współtwórz.",
       "cta.body":
         "Kod, specyfikacje, benchmarki i decyzje architektoniczne są otwarte. Sprawdź aktualny stan i pomóż zbudować kolejny krok.",
@@ -1353,6 +1377,10 @@
       "features.integrationTitle": "模块与内存 HTTP",
       "features.integrationBody":
         "支持带 :require 和 :refer 的多文件命名空间、原生文件与流 I/O，以及带路由和同步 interceptors 的 HTTP 服务器。",
+      "features.dockerTag": "分发",
+      "features.dockerTitle": "GitHub 上的 Docker 镜像",
+      "features.dockerBodyHtml":
+        "开箱即用的编译器位于 <code>ghcr.io/ewertondcsilv/clojure-compiler</code>：包含 CLI、GCC 和内嵌运行时，经 CI 测试，每次合并到 master 时以 <code>edge</code> 发布，每个发布标签以标签名发布。Linux amd64；无需 Rust 或源码检出。",
       "benchmarks.kicker": "可验证的性能",
       "benchmarks.title": "原生与 JVM，逐项对比。",
       "benchmarks.lead":
@@ -1425,7 +1453,7 @@
       "honesty.label": "有意保持实验性",
       "honesty.bodyHtml":
         "<strong>本项目目前还不能替代 Clojure/JVM。</strong> Java interop、正则表达式、bignums、惰性序列、并发和通用依赖解析仍不在原生路径范围内。多文件源码和用户宏已经可以静态编译。",
-      "honesty.status": "v0.0.2 · 持续演进",
+      "honesty.status": "v0.0.4 · 持续演进",
       "start.kicker": "几分钟即可开始",
       "start.title": "从克隆到原生二进制文件。",
       "start.lead": "以 release 模式构建 CLI，将任何兼容示例转换为适用于宿主平台的独立可执行文件。",
@@ -1445,7 +1473,7 @@
       "stats.behaviors": "已实现行为",
       "stats.benchmarks": "算法基准测试",
       "stats.jvm": "二进制 runtime 中",
-      "stats.note": "数据记录于仓库 · 版本 0.0.2",
+      "stats.note": "数据记录于仓库 · 版本 0.0.4",
       "cta.title": "探索。编译。贡献。",
       "cta.body": "代码、规范、基准测试和架构决策全部开放。查看当前状态，一起构建下一步。",
       "cta.button": "在 GitHub 上打开",

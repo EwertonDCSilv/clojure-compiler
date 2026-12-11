@@ -2375,8 +2375,8 @@
         "@type": "SoftwareSourceCode",
         "name": "clojure-native",
         "description": "Compilador nativo experimental de Clojure sem JVM.",
-        "version": "0.0.2+424ba20",
-        "dateModified": "2026-07-28",
+        "version": "0.0.4",
+        "dateModified": "2026-12-11",
         "codeRepository": "https://github.com/EwertonDCSilv/clojure-compiler",
         "license": [
           "https://opensource.org/license/mit",
@@ -2542,13 +2542,13 @@
             </div>
             <a
               class="snapshot-link"
-              href="https://github.com/EwertonDCSilv/clojure-compiler/commit/424ba20e88fd91a641675e4d9d9bf111c63fc164"
+              href="https://github.com/EwertonDCSilv/clojure-compiler/commit/f1f9100d5a3b0958a032e6527d0171a21821877e"
               target="_blank"
               rel="noreferrer"
             >
               <span>HEAD</span>
-              <code>424ba20</code>
-              <time datetime="2026-07-28">2026-07-28</time>
+              <code>f1f9100</code>
+              <time datetime="2026-12-11">2026-12-11</time>
             </a>
           </div>
 
@@ -2771,6 +2771,18 @@
                 e streams e servidor HTTP com roteamento e interceptors síncronos.
               </p>
             </article>
+
+            <article class="feature-card large reveal">
+              <span class="card-tag" data-i18n="features.dockerTag">Distribuição</span>
+              <h3 data-i18n="features.dockerTitle">Imagem Docker no GitHub</h3>
+              <p data-i18n-html="features.dockerBodyHtml">
+                O compilador pronto para uso em
+                <code>ghcr.io/ewertondcsilv/clojure-compiler</code>: CLI, GCC e runtime
+                embutidos, testado no CI e publicado como <code>edge</code> a cada merge
+                no master e com o nome de cada tag de release. Linux amd64; dispensa
+                Rust e o checkout do código.
+              </p>
+            </article>
           </div>
 
           <aside class="honesty reveal">
@@ -2783,7 +2795,7 @@
                 multi-arquivo e macros do usuário já são compiladas estaticamente.
               </p>
             </div>
-            <span class="honesty-status" data-i18n="honesty.status">v0.0.2 · em evolução</span>
+            <span class="honesty-status" data-i18n="honesty.status">v0.0.4 · em evolução</span>
           </aside>
         </div>
       </section>
@@ -3244,11 +3256,11 @@
 
           <div class="stats-grid reveal">
             <div class="stat">
-              <span class="stat-value">677</span>
+              <span class="stat-value">776</span>
               <span class="stat-label" data-i18n="stats.cases">casos na matriz A–E</span>
             </div>
             <div class="stat">
-              <span class="stat-value">565<sup data-i18n="stats.active">ATIVOS</sup></span>
+              <span class="stat-value">711<sup data-i18n="stats.active">ATIVOS</sup></span>
               <span class="stat-label" data-i18n="stats.behaviors">comportamentos implementados</span>
             </div>
             <div class="stat">
@@ -3261,7 +3273,7 @@
             </div>
           </div>
           <p class="metric-note" data-i18n="stats.note">
-            números documentados no repositório · versão 0.0.2
+            números documentados no repositório · versão 0.0.4
           </p>
         </div>
       </section>
