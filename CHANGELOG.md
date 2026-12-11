@@ -10,6 +10,11 @@ tags.
 
 ### Changed
 
+- The wiki code reference reads C runtime comments more accurately. A type declared
+  as `typedef struct { … } Name;` takes its name from the closing line. An anonymous
+  `enum` is named after its first enumerator. A comment that trails a declaration is
+  attached to that declaration, and the trailing comment of the line above is no
+  longer misattributed to the next item.
 - Contributor instructions (`AGENTS.md`, the documentation rule and the documentation
   style guide) state that the project's GitHub wiki is written in English, like all
   technical documentation, with Portuguese diagnostics and CLI output quoted verbatim.
