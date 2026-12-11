@@ -232,6 +232,25 @@ static Value java_collection(int op, Value coll, Value key, Value not_found) {
 }
 
 /*
+ * The first `limit` items (all when negative) of Java handle `coll` as a
+ * native list, EMPTY when it has none (#599): the elements of an Iterable, or
+ * `[k v]` vectors of a Map's entries, as RT.seq walks them. The list is eager:
+ * it holds every requested item. An object that is neither throws
+ * :jvm-unsupported-operation naming `op` (#602).
+ *
+ * GC: `coll` stays rooted across the bridge call, which allocates the list.
+ */
+static Value java_items(Value coll, long limit, const char *op) {
+    cljn_gc_push(coll);
+    Value items = jvm_hooks.items(((JavaHandle *)coll)->ref, limit);
+    cljn_gc_popn(1);
+    if (items == MNODEKEY) {
+        java_unsupported_check(coll, op);
+    }
+    return items;
+}
+
+/*
  * `(.close handle)` for `close` and `with-open` on a Java handle (#602); nil.
  * A Java exception from close propagates as a Java handle, as on the JVM.
  *

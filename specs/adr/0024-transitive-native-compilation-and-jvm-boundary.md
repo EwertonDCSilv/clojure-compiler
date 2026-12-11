@@ -376,7 +376,9 @@ Findings and open questions:
    the catchable `:jvm-unsupported-operation` with `:op` and the handle's
    `:class` (#602). `count`, `get`, `nth`, `contains?` and `empty?` read a
    handle through its `Collection`, `Map` or array interface, by the
-   `clojure.lang.RT` rules (#600).
+   `clojure.lang.RT` rules (#600). `first` and `rest`, and so every sequence
+   function, walk an `Iterable` or `Map` handle eagerly, a `Map` as `[k v]`
+   vectors (#599).
 4. The JVM runs with `-Xrs` and default heap options. Heap limits and
    build-time JVM options need a contract.
 5. The bridge class is compiled with `javac` at build time and defined from

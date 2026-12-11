@@ -434,3 +434,42 @@ fn core_collection_functions_reach_java_collections() {
         );
     }
 }
+
+/// `seq`, `first`, `rest`, `next`, `reduce`, `into`, `doseq`, `vec` and `map`
+/// over a Java `Iterable` or `Map` (#599): an `ArrayList`, a `HashMap` (its
+/// entries become `[k v]` vectors), its `keySet` and a `Path`, an `Iterable`
+/// that is not a `Collection`. The output is the JVM's.
+const ITERABLES: &str = r#"(ns app.iterables
+  (:import (java.net URI) (java.nio.file Paths) (java.util ArrayList HashMap)))
+
+(let [l (doto (ArrayList.) (.add "a") (.add "b") (.add "c"))
+      m (doto (HashMap.) (.put "a" 1) (.put "b" 2))
+      p (Paths/get (URI. "file:///usr/lib/jvm"))
+      e (ArrayList.)]
+  (println (seq l) (first l) (rest l) (next l) (vec l))
+  (println (map (juxt key val) m) (key (first m)) (val (first m)) (into {} m) (into [] (.keySet m)))
+  (println (reduce str l) (reduce (fn [acc [_ v]] (+ acc v)) 0 m) (map #(str % "!") l))
+  (doseq [x l] (print x))
+  (println)
+  (println (map str p) (count (seq p)) (str (first p)) (str (second p)))
+  (println (seq e) (empty? e) (empty? p) (vec e) (next (doto (ArrayList.) (.add 1)))))
+"#;
+
+/// The JVM output of [`ITERABLES`] (Clojure 1.12.5, OpenJDK 21).
+const ITERABLES_EXPECTED: &str =
+    "(a b c) a (b c) (b c) [a b c]\n([a 1] [b 2]) a 1 {a 1, b 2} [a b]\n\
+abc 3 (a! b! c!)\nabc\n(usr lib jvm) 3 usr lib\nnil true false [] nil\n";
+
+#[test]
+#[ignore = "needs a JDK (javac and libjvm); run with make test-jvm-bridge"]
+fn sequence_functions_walk_java_iterables() {
+    let dir = scratch("iterables");
+    stdout(&build(&dir, ITERABLES, &["--jvm-interop"]));
+    for stress in ["0", "1"] {
+        let run = Command::new(dir.join("app"))
+            .env("CLJN_GC_STRESS", stress)
+            .output()
+            .unwrap();
+        assert_eq!(stdout(&run), ITERABLES_EXPECTED, "CLJN_GC_STRESS={stress}");
+    }
+}

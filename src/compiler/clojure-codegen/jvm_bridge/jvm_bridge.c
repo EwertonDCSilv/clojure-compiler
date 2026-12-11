@@ -44,7 +44,8 @@ static struct {
     jclass invoke, object, boolean, character, number, string;
     jclass long_class, integer, short_class, byte_class, double_class, float_class;
     jmethodID construct, call, call_static, field, is_instance, print_form, take_ambiguity, class_name;
-    jmethodID collection;
+    jmethodID collection, items;
+    jclass map_class; /* java.util.Map */
     jobject unsupported, missing; /* Invoke.UNSUPPORTED and Invoke.MISSING */
     jmethodID boolean_of, char_of, long_of, double_of;
     jmethodID boolean_value, char_value, long_value, double_value;
@@ -153,6 +154,7 @@ static int jb_cache_classes(void) {
     jb.byte_class = jb_class("java/lang/Byte");
     jb.double_class = jb_class("java/lang/Double");
     jb.float_class = jb_class("java/lang/Float");
+    jb.map_class = jb_class("java/util/Map");
     return !(*jb.env)->ExceptionCheck(jb.env);
 }
 
@@ -210,6 +212,7 @@ static int jb_define_invoke(void) {
     jb.class_name = jb_invoke_method("className", "(Ljava/lang/Object;)Ljava/lang/String;");
     jb.collection = jb_invoke_method("collection",
                                      "(ILjava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;");
+    jb.items = jb_invoke_method("items", "(Ljava/lang/Object;I)[Ljava/lang/Object;");
     jb.unsupported = jb_invoke_constant("UNSUPPORTED");
     jb.missing = jb.unsupported ? jb_invoke_constant("MISSING") : NULL;
     return !(*e)->ExceptionCheck(e);
@@ -616,6 +619,57 @@ static Value jb_collection(int op, void *ref, Value key, Value not_found) {
     return out;
 }
 
+/* The native value of element `i` of Java array `a`, in its own local frame. */
+static Value jb_element(jobjectArray a, jsize i) {
+    JNIEnv *e = jb.env;
+    (*e)->PushLocalFrame(e, JB_LOCAL_FRAME);
+    Value v = jb_to_native((*e)->GetObjectArrayElement(e, a, i));
+    (*e)->PopLocalFrame(e, NULL);
+    return v;
+}
+
+/* A native list of the elements of `a`, or of `[k v]` vectors of its
+ * alternating keys and values when `pairs`. GC: the list and each converted
+ * element stay rooted while the next allocates. O(length of a). */
+static Value jb_list_from(jobjectArray a, int pairs) {
+    jsize step = pairs ? 2 : 1;
+    cljn_gc_push(EMPTY);
+    for (jsize i = (*jb.env)->GetArrayLength(jb.env, a) - step; i >= 0; i -= step) {
+        cljn_gc_push(jb_element(a, i));
+        if (pairs) {
+            Value v = jb_element(a, i + 1);
+            gc_stack[gc_sp - 1] = cljn_vec_pair(gc_stack[gc_sp - 1], v);
+        }
+        Value list = cljn_cons(gc_stack[gc_sp - 1], gc_stack[gc_sp - 2]);
+        cljn_gc_popn(1);
+        gc_stack[gc_sp - 1] = list;
+    }
+    Value list = gc_stack[gc_sp - 1];
+    cljn_gc_popn(1);
+    return list;
+}
+
+/*
+ * jvm_hooks.items: a native list of the first `limit` items (all when
+ * negative) of the object `ref` (#599), through Invoke.items: the elements of
+ * an Iterable, or `[k v]` vectors of a Map's entries. MNODEKEY when the object
+ * is neither. A Java throwable is rethrown as its handle. GC: allocates the
+ * list and the converted items.
+ */
+static Value jb_items(void *ref, long limit) {
+    JNIEnv *e = jb.env;
+    (*e)->PushLocalFrame(e, JB_LOCAL_FRAME);
+    jobjectArray items = (jobjectArray)(*e)->CallStaticObjectMethod(e, jb.invoke, jb.items,
+                                                                    (jobject)ref, (jint)limit);
+    if ((*e)->ExceptionCheck(e)) {
+        jb_rethrow_pending();
+    }
+    Value out = items ? jb_list_from(items, (*e)->IsInstanceOf(e, (jobject)ref, jb.map_class))
+                      : MNODEKEY;
+    (*e)->PopLocalFrame(e, NULL);
+    return out;
+}
+
 /* jvm_hooks.release: drop the global reference of a swept handle. */
 static void jb_release(void *ref) {
     if (jb.env) {
@@ -666,4 +720,5 @@ __attribute__((constructor)) static void jb_install(void) {
     jvm_hooks.write = jb_write;
     jvm_hooks.class_name = jb_class_name;
     jvm_hooks.collection = jb_collection;
+    jvm_hooks.items = jb_items;
 }

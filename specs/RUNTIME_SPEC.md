@@ -314,6 +314,10 @@ continua registrando os contratos ainda não promovidos.
   `String` or array by index; `nth` of a `CharSequence`, array, `RandomAccess` list
   or `Map.Entry`; `containsKey` or `contains` of a `Map` or `Set`. A key without a
   Java counterpart is `:jvm-unsupported-value`.
+- `first` and `rest` of an `Iterable` or `Map` handle call `Invoke.items` (#599):
+  `first` reads one item, `rest` copies every remaining item into a native list.
+  A `Map` yields `[k v]` vectors of its entries. Every sequence function built on
+  them follows; the read is eager, unlike the JVM's chunked `RT.seq`.
 
 **Stop signals (ADR-0013 §6, #647).** `SIGINT` and `SIGTERM` keep their default
 action, terminating the process without running `finally`, until a handler is

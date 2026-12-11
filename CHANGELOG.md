@@ -17,6 +17,12 @@ tags.
   locale. NaN and infinities print as `NaN` and `Infinity`. A non-double argument,
   and a precision on another conversion, throw `:invalid-input`; `%g`, `%a` and
   `%,f` stay unsupported (#649).
+- With `--jvm-interop`, `seq`, `first`, `rest`, `next` and the functions built on
+  them (`reduce`, `into`, `doseq`, `vec`, `map`) walk a Java `Iterable`, such as an
+  `ArrayList`, a `keySet` or a `java.nio.file.Path`, and a Java `Map`, whose entries
+  become `[k v]` vectors, as `RT.seq` does. Before, they ended the process with
+  "first: não é uma sequência". The items are read eagerly, so an infinite
+  `Iterable` does not terminate (#599).
 
 - Both READMEs open with the project logo (`docs/assets/logo.svg`, the site's favicon
   mark) and a badge row: CI and compiler-image workflow status, latest release, the

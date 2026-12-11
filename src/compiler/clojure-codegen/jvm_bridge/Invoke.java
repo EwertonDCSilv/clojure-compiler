@@ -22,6 +22,7 @@ import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.RandomAccess;
@@ -113,6 +114,9 @@ public final class Invoke {
             case COUNT: return size(coll);
             case EMPTY: {
                 Object n = size(coll);
+                if (n == UNSUPPORTED && coll instanceof Iterable) {
+                    return !((Iterable<?>) coll).iterator().hasNext();
+                }
                 return n == UNSUPPORTED ? n : (Object) ((Integer) n == 0);
             }
             case GET: return get(coll, key);
@@ -166,6 +170,32 @@ public final class Invoke {
             return n >= 0 && n < (Integer) size(c);
         }
         return UNSUPPORTED;
+    }
+
+    /**
+     * The first `limit` items of `coll` (all when `limit` is negative), for
+     * the sequence functions (#599): the elements of an Iterable in iteration
+     * order, or the keys and values of a Map's entries, alternating. Null when
+     * `coll` is neither.
+     */
+    public static Object[] items(Object coll, int limit) {
+        int max = limit < 0 ? Integer.MAX_VALUE : limit;
+        ArrayList<Object> out = new ArrayList<>();
+        if (coll instanceof Map) {
+            Iterator<? extends Map.Entry<?, ?>> it = ((Map<?, ?>) coll).entrySet().iterator();
+            for (int n = 0; n < max && it.hasNext(); n++) {
+                Map.Entry<?, ?> e = it.next();
+                out.add(e.getKey());
+                out.add(e.getValue());
+            }
+            return out.toArray();
+        }
+        if (!(coll instanceof Iterable)) return null;
+        Iterator<?> it = ((Iterable<?>) coll).iterator();
+        for (int n = 0; n < max && it.hasNext(); n++) {
+            out.add(it.next());
+        }
+        return out.toArray();
     }
 
     /** The binary name of the class of `x`, for `:jvm-unsupported-operation`. */

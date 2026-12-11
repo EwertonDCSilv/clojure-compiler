@@ -384,7 +384,9 @@ static Value bytes_rest(Value v) {
  *
  * A string yields its first UTF-16 unit (#216, #322); a map or record its first `[k v]`
  * entry in `keys` order (#316); a byte array its first signed Byte (#452). Hash-set order follows its internal traversal.
- * Invalid receivers are fatal. May allocate while materializing a hash, sorted,
+ * A Java Iterable or Map handle yields its first element or `[k v]` entry
+ * through the bridge (#599); another handle throws :jvm-unsupported-operation.
+ * Other invalid receivers are fatal. May allocate while materializing a hash, sorted,
  * map or record view; `v` must be rooted by the caller. An infinite repeat
  * (#415) yields its value.
  */
@@ -417,8 +419,11 @@ Value cljn_first(Value v) {
             return entries == EMPTY ? NIL : ((Cons *)entries)->head;
         }
         case T_BYTES: return bytes_first(v);
+        case T_JAVA: {
+            Value items = java_items(v, 1, "first"); /* Iterable or Map (#599) */
+            return items == EMPTY ? NIL : ((Cons *)items)->head;
+        }
     }
-    java_unsupported_check(v, "first");
     die("first: não é uma sequência"); return NIL;
 }
 /*
@@ -427,7 +432,8 @@ Value cljn_first(Value v) {
  * Vectors, sets, strings (UTF-16 units, #216/#322), maps and records (`[k v]` entries,
  * #316) and byte arrays (signed Bytes, #452) are eagerly materialized as lists and therefore allocate O(n) cells;
  * `v` must be rooted by the caller. An infinite repeat (#415) is its own rest.
- * Invalid receivers terminate through the fatal path.
+ * A Java Iterable or Map handle is materialized the same way, through the
+ * bridge (#599). Other invalid receivers terminate through the fatal path.
  */
 Value cljn_rest(Value v) {
     if (v == EMPTY || v == NIL) return EMPTY;
@@ -468,7 +474,10 @@ Value cljn_rest(Value v) {
         Value entries = map_entry_seq(v);
         return entries == EMPTY ? EMPTY : ((Cons *)entries)->tail;
     }
-    java_unsupported_check(v, "rest");
+    if (obj_type(v) == T_JAVA) {
+        Value items = java_items(v, -1, "rest"); /* Iterable or Map (#599) */
+        return items == EMPTY ? EMPTY : ((Cons *)items)->tail;
+    }
     die("rest: não é uma sequência"); return EMPTY;
 }
 /*

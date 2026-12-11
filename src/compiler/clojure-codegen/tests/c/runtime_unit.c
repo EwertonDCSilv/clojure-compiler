@@ -1658,10 +1658,43 @@ static int test_java_collections_delegate_to_the_bridge(void) {
     return 0;
 }
 
+/* Fake jvm_hooks.items for #599: a handle whose ref is non-NULL iterates
+ * 1, 2, 3 (`limit` of them when not negative); the others are not Iterable. */
+static Value fake_java_items(void *ref, long limit) {
+    if (!ref) return MNODEKEY;
+    Value list = EMPTY;
+    long n = limit < 0 || limit > 3 ? 3 : limit;
+    gc_disabled++; /* fixnums need no rooting; the list is built without GC */
+    for (long i = n; i >= 1; i--) list = cljn_cons(MK_FIX(i), list);
+    gc_disabled--;
+    return list;
+}
+
+/* #599: first and rest of an Iterable handle read its items through the
+ * bridge; first asks for one item only. */
+static int test_java_iterables_are_sequences(void) {
+    JvmBridgeHooks saved = jvm_hooks;
+    jvm_hooks.items = fake_java_items;
+    Value base = cljn_gc_enter(2);
+    JavaHandle *handle = (JavaHandle *)obj_alloc(sizeof(JavaHandle), T_JAVA);
+    handle->ref = &saved;
+    cljn_gc_set(base, (Value)handle);
+    CHECK(cljn_first((Value)handle) == MK_FIX(1));
+    Value rest = cljn_rest((Value)handle);
+    cljn_gc_set(base + 1, rest);
+    CHECK(cljn_count(rest) == MK_FIX(2) && cljn_first(rest) == MK_FIX(2));
+    handle->ref = NULL;
+    jvm_hooks = saved;
+    cljn_gc_leave(base);
+    cljn_gc_force();
+    return 0;
+}
+
 int main(void) {
     CHECK(test_tagged_values_and_truthiness() == 0);
     CHECK(test_java_handle_failures_are_catchable() == 0);
     CHECK(test_java_collections_delegate_to_the_bridge() == 0);
+    CHECK(test_java_iterables_are_sequences() == 0);
     CHECK(test_shadow_stack_frames() == 0);
     CHECK(test_allocator_reuses_swept_small_objects() == 0);
     CHECK(test_string_buffer_appends_blocks() == 0);
