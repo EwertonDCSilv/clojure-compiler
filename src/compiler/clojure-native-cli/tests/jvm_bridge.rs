@@ -473,3 +473,176 @@ fn sequence_functions_walk_java_iterables() {
         assert_eq!(stdout(&run), ITERABLES_EXPECTED, "CLJN_GC_STRESS={stress}");
     }
 }
+
+/// The conversions of ADR-0020 §3 that #459 left out (#596). Byte arrays are
+/// copied both ways, and Java's writes to a byte array argument are copied
+/// back (`nextBytes`, `Arrays/fill`); a native byte is a `Byte`. A keyword
+/// reaches Java as its text without the colon, namespace included. A Java
+/// `long` outside the fixnum range stays a `java.lang.Long` handle that
+/// round-trips exactly; arithmetic on it is catchable (#602). The first six
+/// lines are the JVM's; the last two are native-only, since the JVM passes a
+/// Keyword and its numbers are all longs.
+const CONVERSIONS: &str = r#"(ns app.conversions
+  (:import (java.math BigInteger) (java.security MessageDigest)
+           (java.util Arrays HashMap Random)))
+
+(defn sha [bs] (.digest (MessageDigest/getInstance "SHA-256") bs))
+(defn long-of [s] (.longValue (BigInteger. s)))
+
+(def edges ["9223372036854775807" "-9223372036854775808" "4611686018427387904"
+            "-4611686018427387904" "4611686018427387903"])
+
+(let [d (sha (.getBytes "abc" "UTF-8"))
+      b (byte-array 4)
+      c (byte-array 3)]
+  (println (count d) (vec (take 4 d)) (count (sha (byte-array 0))))
+  (println (Arrays/toString (byte-array [1 -1 0 127 -128])) (Arrays/toString (byte-array 0)))
+  (println (vec (Arrays/copyOf (byte-array [5 -6]) 3)) (count (Arrays/copyOf (byte-array [5]) 0)))
+  (.nextBytes (Random. 42) b)
+  (Arrays/fill c (byte 7))
+  (println (vec b) (vec c))
+  (println (map #(str (long-of %)) edges))
+  (println (map #(str (BigInteger/valueOf (long-of %))) edges)))
+
+(let [m (doto (HashMap.) (.put :a 1) (.put :ns/b 2))]
+  (println (.get m "a") (.get m "ns/b") (.get m :a) (.concat "k=" :ns/b))
+  (println (map #(number? (long-of %)) edges)
+           (try (+ (long-of (first edges)) 1) (catch Exception e (:kind (ex-data e))))))
+
+"#;
+
+/// The native output of [`CONVERSIONS`].
+const CONVERSIONS_EXPECTED: &str = "32 [-70 120 22 -65] 32\n[1, -1, 0, 127, -128] []\n\
+[5 -6 0] 0\n[53 -99 65 -70] [7 7 7]\n\
+(9223372036854775807 -9223372036854775808 4611686018427387904 -4611686018427387904 4611686018427387903)\n\
+(9223372036854775807 -9223372036854775808 4611686018427387904 -4611686018427387904 4611686018427387903)\n\
+1 2 1 k=ns/b\n(false false false true true) :jvm-unsupported-operation\n";
+
+#[test]
+#[ignore = "needs a JDK (javac and libjvm); run with make test-jvm-bridge"]
+fn bytes_keywords_and_wide_longs_cross_the_bridge() {
+    let dir = scratch("conversions");
+    stdout(&build(&dir, CONVERSIONS, &["--jvm-interop"]));
+    for stress in ["0", "1"] {
+        let run = Command::new(dir.join("app"))
+            .env("CLJN_GC_STRESS", stress)
+            .output()
+            .unwrap();
+        assert_eq!(
+            stdout(&run),
+            CONVERSIONS_EXPECTED,
+            "CLJN_GC_STRESS={stress}"
+        );
+    }
+}
+
+/// Java arrays (#597): `alength`, `aget`, `aset` and the sequence functions on
+/// array handles, primitive and of objects; `into-array`, `to-array` and
+/// `make-array` build typed Java arrays, so an explicit varargs call works.
+/// Arrays stay handles: `aset` writes the Java array itself. The output is the
+/// JVM's.
+const ARRAYS: &str = r#"(ns app.arrays
+  (:import (java.nio.file Paths) (java.util Arrays)))
+
+(let [chars (.toCharArray "abc")
+      strs (into-array String ["b" "c"])
+      longs (into-array [1 2 3])
+      objs (to-array [1 "x" nil])
+      empty (make-array String 2)]
+  (println (alength chars) (aget chars 1) (vec chars) (seq strs) (count longs) (nth longs 2))
+  (aset strs 0 "z")
+  (aset empty 1 "q")
+  (println (vec strs) (Arrays/toString objs) (Arrays/toString longs) (vec empty) (alength empty))
+  (println (str (Paths/get "a" (into-array String ["b" "c"])))
+           (Arrays/toString (into-array ["p" "q"])) (seq (to-array [])) (alength (to-array [])))
+  (println (reduce + longs) (map int chars) (aset longs 1 7) (vec longs)))
+"#;
+
+/// The JVM output of [`ARRAYS`] (Clojure 1.12.5, OpenJDK 21).
+const ARRAYS_EXPECTED: &str = "3 b [a b c] (b c) 3 3\n[z c] [1, x, null] [1, 2, 3] [nil q] 2\n\
+a/b/c [p, q] nil 0\n6 (97 98 99) 7 [1 7 3]\n";
+
+#[test]
+#[ignore = "needs a JDK (javac and libjvm); run with make test-jvm-bridge"]
+fn java_arrays_are_built_and_indexed() {
+    let dir = scratch("arrays");
+    stdout(&build(&dir, ARRAYS, &["--jvm-interop"]));
+    for stress in ["0", "1"] {
+        let run = Command::new(dir.join("app"))
+            .env("CLJN_GC_STRESS", stress)
+            .output()
+            .unwrap();
+        assert_eq!(stdout(&run), ARRAYS_EXPECTED, "CLJN_GC_STRESS={stress}");
+    }
+}
+
+/// Without `--jvm-interop` there are no Java arrays (#597): `into-array`,
+/// `to-array` and `make-array` throw the catchable `:unsupported`, naming the
+/// function, and never start a JVM.
+#[test]
+fn java_array_builders_without_the_bridge_are_unsupported() {
+    let dir = scratch("arrays-native");
+    let source = "(defn kind [f] (try (f) (catch Exception e [(:kind (ex-data e)) (ex-message e)])))\n\
+                  (println (kind #(into-array [\"a\"])))\n\
+                  (println (kind #(to-array [])))\n\
+                  (println (map first [(kind #(make-array String 1)) (kind #(into-array String []))]))\n";
+    stdout(&build(&dir, source, &[]));
+    let run = Command::new(dir.join("app")).output().unwrap();
+    assert_eq!(
+        stdout(&run),
+        "[:unsupported into-array não é suportado em código nativo: não há arrays Java]\n\
+         [:unsupported to-array não é suportado em código nativo: não há arrays Java]\n\
+         (:unsupported :unsupported)\n"
+    );
+}
+
+/// Equality, hashing, identity and ordering of handles (#601): `=` follows
+/// `equals`, with Clojure's numeric categories (a `BigInteger` 5 equals 5, a
+/// `BigDecimal` ignores its scale); `identical?` is the same Java object; hash
+/// keys and set items match `=`; `compare` follows `Comparable`, and a
+/// non-comparable object throws ClassCastException. The output is the JVM's.
+const HANDLE_EQUALITY: &str = r#"(ns app.handle-equality
+  (:import (java.math BigDecimal BigInteger RoundingMode) (java.util List UUID)))
+
+(def u "123e4567-e89b-12d3-a456-426614174000")
+(def five 5) ; `=` against a fixnum literal compares immediates natively
+
+(println (= (List/of "a") (List/of "a")) (= (List/of "a") (List/of "b"))
+         (= RoundingMode/HALF_UP RoundingMode/HALF_UP)
+         (identical? RoundingMode/HALF_UP RoundingMode/HALF_UP)
+         (identical? (UUID/fromString u) (UUID/fromString u))
+         (= (List/of "a") "a") (not= (UUID/fromString u) (UUID/fromString u)))
+(println (count (into #{} [(UUID/fromString u) (UUID/fromString u)]))
+         (get {(List/of "a") :v} (List/of "a"))
+         (count (into #{} [(BigInteger. "5") (BigInteger. "5") 5]))
+         (contains? #{(BigDecimal. "1.5")} (BigDecimal. "1.50")))
+(println (= (BigInteger. "5") five) (= five (BigInteger. "5")) (= (BigInteger. "5") 5.0)
+         (= (BigDecimal. "1.0") (BigDecimal. "1.00")) (= (BigDecimal. "1") 1)
+         (= (BigInteger. "9223372036854775807") (.longValue (BigInteger. "9223372036854775807"))))
+(println (compare (BigInteger. "5") (BigInteger. "7")) (compare (BigInteger. "9") 3)
+         (compare 3 (BigInteger. "9")) (compare (BigDecimal. "2.50") (BigDecimal. "2.5"))
+         (map str (sort [(BigInteger. "3") (BigInteger. "1") (BigInteger. "2")]))
+         (try (compare (List/of "a") (List/of "b")) (catch ClassCastException _ :not-comparable)))
+"#;
+
+/// The JVM output of [`HANDLE_EQUALITY`] (Clojure 1.12.5, OpenJDK 21).
+const HANDLE_EQUALITY_EXPECTED: &str = "true false true true false false false\n1 :v 1 true\n\
+true true false true false true\n-1 1 -1 0 (1 2 3) :not-comparable\n";
+
+#[test]
+#[ignore = "needs a JDK (javac and libjvm); run with make test-jvm-bridge"]
+fn handles_compare_by_java_equality() {
+    let dir = scratch("handle-equality");
+    stdout(&build(&dir, HANDLE_EQUALITY, &["--jvm-interop"]));
+    for stress in ["0", "1"] {
+        let run = Command::new(dir.join("app"))
+            .env("CLJN_GC_STRESS", stress)
+            .output()
+            .unwrap();
+        assert_eq!(
+            stdout(&run),
+            HANDLE_EQUALITY_EXPECTED,
+            "CLJN_GC_STRESS={stress}"
+        );
+    }
+}

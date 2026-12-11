@@ -19,6 +19,8 @@ import java.lang.reflect.Executable;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -175,8 +177,8 @@ public final class Invoke {
     /**
      * The first `limit` items of `coll` (all when `limit` is negative), for
      * the sequence functions (#599): the elements of an Iterable in iteration
-     * order, or the keys and values of a Map's entries, alternating. Null when
-     * `coll` is neither.
+     * order or of an array (#597), or the keys and values of a Map's entries,
+     * alternating. Null when `coll` is none of them.
      */
     public static Object[] items(Object coll, int limit) {
         int max = limit < 0 ? Integer.MAX_VALUE : limit;
@@ -190,12 +192,138 @@ public final class Invoke {
             }
             return out.toArray();
         }
+        if (coll.getClass().isArray()) {
+            int n = Math.min(max, Array.getLength(coll));
+            for (int i = 0; i < n; i++) out.add(Array.get(coll, i));
+            return out.toArray();
+        }
         if (!(coll instanceof Iterable)) return null;
         Iterator<?> it = ((Iterable<?>) coll).iterator();
         for (int n = 0; n < max && it.hasNext(); n++) {
             out.add(it.next());
         }
         return out.toArray();
+    }
+
+    /**
+     * `aset` on a Java array (#597): stores `v` at index `i` of `a`, coerced to
+     * a primitive component type as Reflector.boxArg does (a Long into an
+     * int[]). Array.set throws IllegalArgumentException for a non-array or a
+     * mismatched element, and ArrayIndexOutOfBoundsException out of range.
+     */
+    public static void arraySet(Object a, int i, Object v) {
+        Class<?> c = a.getClass().getComponentType();
+        Array.set(a, i, c != null && c.isPrimitive() ? coerceOne(c, v) : v);
+    }
+
+    /**
+     * `make-array`, `into-array` with a type and `to-array` (#597): a new array
+     * of `n` items whose component is the Class `type`, or the class named by
+     * the String `type`: a binary name or a primitive name such as "int".
+     */
+    public static Object newArray(Object type, int n) throws ClassNotFoundException {
+        Class<?> c = type instanceof Class ? (Class<?>) type : classNamed((String) type);
+        return Array.newInstance(c, n);
+    }
+
+    /** `(into-array items)` (#597): a new array of `n` items of the class of
+     *  `first`, the first item, or of Object when it is nil, as RT.seqToTypedArray. */
+    public static Object newArrayLike(Object first, int n) {
+        return Array.newInstance(first == null ? Object.class : first.getClass(), n);
+    }
+
+    private static Class<?> classNamed(String name) throws ClassNotFoundException {
+        switch (name) {
+            case "boolean": return boolean.class;
+            case "byte": return byte.class;
+            case "char": return char.class;
+            case "short": return short.class;
+            case "int": return int.class;
+            case "long": return long.class;
+            case "float": return float.class;
+            case "double": return double.class;
+            default: return Class.forName(name);
+        }
+    }
+
+    /** Numeric categories of clojure.lang.Numbers: numbers of different
+     *  categories are never `=`. */
+    private static final int INTEGER = 0, FLOATING = 1, DECIMAL = 2, OTHER = 3;
+
+    private static int category(Number n) {
+        if (n instanceof Long || n instanceof Integer || n instanceof Short || n instanceof Byte
+                || n instanceof BigInteger) return INTEGER;
+        if (n instanceof Double || n instanceof Float) return FLOATING;
+        return n instanceof BigDecimal ? DECIMAL : OTHER;
+    }
+
+    private static BigInteger integer(Number n) {
+        return n instanceof BigInteger ? (BigInteger) n : BigInteger.valueOf(n.longValue());
+    }
+
+    private static BigDecimal decimal(Number n) {
+        if (n instanceof BigDecimal) return (BigDecimal) n;
+        return n instanceof BigInteger ? new BigDecimal((BigInteger) n) : BigDecimal.valueOf(n.longValue());
+    }
+
+    private static int compareNumbers(Number a, Number b) {
+        int ca = category(a), cb = category(b);
+        if (ca == FLOATING || cb == FLOATING) {
+            double x = a.doubleValue(), y = b.doubleValue();
+            return x < y ? -1 : x > y ? 1 : 0;
+        }
+        if (ca == DECIMAL || cb == DECIMAL) return decimal(a).compareTo(decimal(b));
+        return integer(a).compareTo(integer(b));
+    }
+
+    /**
+     * `=` of two Java objects, or of one and a copied native value (#601), as
+     * clojure.lang.Util.equiv: numbers of one category compare by value, so a
+     * BigInteger 5 equals a Long 5 and a BigDecimal ignores its scale; numbers
+     * of different categories differ; other objects use equals.
+     */
+    public static boolean equiv(Object a, Object b) {
+        if (a instanceof Number && b instanceof Number) {
+            int c = category((Number) a);
+            if (c == OTHER || category((Number) b) == OTHER) return a.equals(b);
+            return c == category((Number) b) && compareNumbers((Number) a, (Number) b) == 0;
+        }
+        return a == null ? b == null : a.equals(b);
+    }
+
+    /**
+     * `compare` (#601), as clojure.lang.Util.compare: nil first, numbers by
+     * value across categories, other objects by Comparable.compareTo. A
+     * non-Comparable `a` throws ClassCastException, as on the JVM.
+     */
+    @SuppressWarnings("unchecked")
+    public static int compare(Object a, Object b) {
+        if (a == b) return 0;
+        if (a == null) return -1;
+        if (b == null) return 1;
+        if (a instanceof Number && b instanceof Number) return compareNumbers((Number) a, (Number) b);
+        return ((Comparable<Object>) a).compareTo(b);
+    }
+
+    /** The value of an integer-category number that fits a long, which the
+     *  runtime hashes as the equal native integer when it fits a fixnum; null
+     *  for anything else (#601). */
+    public static Long integerKey(Object x) {
+        if (!(x instanceof Number) || category((Number) x) != INTEGER) return null;
+        BigInteger b = integer((Number) x);
+        return b.bitLength() < 64 ? b.longValue() : null;
+    }
+
+    /** A hash of `x` consistent with {@link #equiv}: integers by value, a
+     *  BigDecimal without its trailing zeros, anything else by hashCode. */
+    public static int hasheq(Object x) {
+        if (x instanceof BigDecimal) {
+            BigDecimal d = (BigDecimal) x;
+            return d.signum() == 0 ? 0 : d.stripTrailingZeros().hashCode();
+        }
+        Long n = integerKey(x);
+        if (n != null) return Long.hashCode(n);
+        return x.hashCode();
     }
 
     /** The binary name of the class of `x`, for `:jvm-unsupported-operation`. */

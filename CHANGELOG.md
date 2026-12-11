@@ -23,6 +23,13 @@ tags.
   become `[k v]` vectors, as `RT.seq` does. Before, they ended the process with
   "first: não é uma sequência". The items are read eagerly, so an infinite
   `Iterable` does not terminate (#599).
+- With `--jvm-interop`, `into-array`, `to-array` and `make-array` build Java
+  arrays, so an explicit varargs call such as
+  `(Paths/get "a" (into-array String ["b" "c"]))` works. `alength`, `aget`, `aset`
+  and the sequence functions read and write a Java array handle in place, of any
+  component type: `(alength (.toCharArray "abc"))` is 3. Without the bridge the
+  three builders throw the catchable `:unsupported`, as `make-array` already
+  did (#597).
 
 - Both READMEs open with the project logo (`docs/assets/logo.svg`, the site's favicon
   mark) and a badge row: CI and compiler-image workflow status, latest release, the
@@ -69,6 +76,24 @@ tags.
   "k")` its value. `get` reads a `Map` (on a `List` it is nil, as on the JVM), `nth`
   a `RandomAccess` list or an array, `contains?` a `Map` or a `Set`. A handle
   without the interface throws `:jvm-unsupported-operation` (#600).
+- With `--jvm-interop`, byte arrays, bytes and keywords cross the bridge, as
+  ADR-0020 §3 promised. A native byte array reaches Java as a `byte[]` copy, and
+  Java's writes to it are copied back after the call, so `(.nextBytes rng buf)`
+  fills `buf`. A Java `byte[]` result becomes a native byte array, where it used to
+  be an opaque handle with `count` 0. A keyword passes as the string of its text
+  without the colon (`:a/b` → `"a/b"`). Before, all three were
+  `:jvm-unsupported-value`. A Java `long` outside the fixnum range stays a handle,
+  as documented in ADR-0024 (#596).
+- With `--jvm-interop`, `=`, `identical?`, hashing and `compare` treat handles as
+  Java values, where they used to compare native references, which differ for
+  every result even of the same object. `=` uses `equals` with Clojure's numeric
+  categories, so `(= (List/of "a") (List/of "a"))` is true, a `BigInteger` 5
+  equals 5 and `1.0M` equals `1.00M`. `identical?` is the same Java object. A
+  handle works as a hash-map key or set item, and `compare` uses `Comparable`;
+  a non-comparable object throws ClassCastException. Against a fixnum literal,
+  `=` still compares native integers only: `(= big-integer 5)` is false (#601).
+- `nth`, `get` and `contains?` read a byte array by index, as on the JVM:
+  `(nth (byte-array [1 -2]) 1)` is `-2`, where it used to end the process (#596).
 
 ## [0.0.4] - 2026-12-11
 

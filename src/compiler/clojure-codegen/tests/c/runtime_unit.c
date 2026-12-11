@@ -1690,11 +1690,47 @@ static int test_java_iterables_are_sequences(void) {
     return 0;
 }
 
+/* Fake jvm_hooks.relate for #601: counts its calls; everything is equal and
+ * identical, hashes to 42 and orders first. */
+static int fake_java_relations;
+static int64_t fake_java_relate(int op, Value a, Value b) {
+    (void)a;
+    (void)b;
+    fake_java_relations++;
+    return op == JAVA_HASH ? 42 : op == JAVA_COMPARE ? -1 : 1;
+}
+
+/* #601: =, identical?, hashing and compare consult the bridge when a handle is
+ * involved, and never for two native values. */
+static int test_java_relations_reach_the_bridge_only_for_handles(void) {
+    JvmBridgeHooks saved = jvm_hooks;
+    jvm_hooks.relate = fake_java_relate;
+    Value base = cljn_gc_enter(2);
+    for (int i = 0; i < 2; i++) {
+        JavaHandle *handle = (JavaHandle *)obj_alloc(sizeof(JavaHandle), T_JAVA);
+        handle->ref = NULL;
+        cljn_gc_set(base + i, (Value)handle);
+    }
+    Value a = gc_stack[base], b = gc_stack[base + 1];
+    CHECK(cljn_equal_raw(MK_FIX(1), MK_FIX(2)) == 0 && cljn_identical(MK_FIX(1), MK_FIX(2)) == FALSEV);
+    CHECK(cljn_hash(MK_FIX(1)) != 42 && compare_raw(MK_FIX(1), MK_FIX(2)) == -1);
+    CHECK(fake_java_relations == 0);
+    CHECK(cljn_equal_raw(a, b) == 1 && cljn_equal_raw(MK_FIX(5), a) == 1);
+    CHECK(cljn_identical(a, b) == TRUEV && cljn_identical(a, MK_FIX(5)) == FALSEV);
+    CHECK(cljn_hash(a) == 42 && compare_raw(MK_FIX(9), a) == -1);
+    CHECK(fake_java_relations == 5);
+    jvm_hooks = saved;
+    cljn_gc_leave(base);
+    cljn_gc_force();
+    return 0;
+}
+
 int main(void) {
     CHECK(test_tagged_values_and_truthiness() == 0);
     CHECK(test_java_handle_failures_are_catchable() == 0);
     CHECK(test_java_collections_delegate_to_the_bridge() == 0);
     CHECK(test_java_iterables_are_sequences() == 0);
+    CHECK(test_java_relations_reach_the_bridge_only_for_handles() == 0);
     CHECK(test_shadow_stack_frames() == 0);
     CHECK(test_allocator_reuses_swept_small_objects() == 0);
     CHECK(test_string_buffer_appends_blocks() == 0);

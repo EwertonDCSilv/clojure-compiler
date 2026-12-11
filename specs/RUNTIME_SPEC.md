@@ -318,6 +318,12 @@ continua registrando os contratos ainda não promovidos.
   `first` reads one item, `rest` copies every remaining item into a native list.
   A `Map` yields `[k v]` vectors of its entries. Every sequence function built on
   them follows; the read is eager, unlike the JVM's chunked `RT.seq`.
+- `=`, `identical?`, `cljn_hash` and `compare` reach `jvm_hooks.relate` only when
+  a handle meets their generic path (#601): `Invoke.equiv` (`equals`, with the
+  numeric categories of `clojure.lang.Numbers`), `IsSameObject`, a hash
+  consistent with `equiv` (an integer in the fixnum range hashes as that fixnum)
+  and `Invoke.compare`. The codegen lowers `=` against a fixnum literal to an
+  immediate comparison, which a handle never matches.
 
 **Stop signals (ADR-0013 §6, #647).** `SIGINT` and `SIGTERM` keep their default
 action, terminating the process without running `finally`, until a handler is

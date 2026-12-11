@@ -97,6 +97,7 @@ static uint32_t hash_bytes(const char *p, size_t n) {
  * Return the 32-bit structural hash used by HAMT navigation.
  *
  * Composite keys currently share a fallback hash; equality resolves collisions.
+ * A Java handle hashes through the JVM, consistently with its `=` (#601).
  */
 uint32_t cljn_hash(Value v) {
     v = num_unbyte(v); /* a Byte hashes as the equal Long (#461) */
@@ -114,6 +115,7 @@ uint32_t cljn_hash(Value v) {
         case T_STR: { Str *s = (Str *)v; return hash_bytes(s->data, s->len); }
         case T_KW:  return ((Obj *)v)->hash ^ 0x9e3779b9u; /* cached at interning (#478) */
         case T_SYM: { Str *s = (Str *)v; return hash_bytes(s->data, s->len) ^ 0x7f4a7c15u; }
+        case T_JAVA: return (uint32_t)jvm_hooks.relate(JAVA_HASH, v, NIL); /* hashCode (#601) */
         default: return 7;
     }
 }
