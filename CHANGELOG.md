@@ -1302,6 +1302,13 @@ tags.
   compiler on all three suites (cracking, Cormen/CLRS, exercism).
 
 ### Performance
+- Keywords are interned (#478): every constructor, including `keyword`, the HTTP
+  request parser and the EDN reader, returns the one live keyword for a text. `=`,
+  `identical?` and array-map lookups compare keyword pointers instead of text, and
+  the keyword hash is stored when the keyword is interned. The intern table is weak:
+  collected keywords leave it, so keyword names received at run time do not grow
+  memory without bound. A parsed HTTP request no longer allocates its `:method`,
+  `:path`, `:headers`, `:body` and header-name keywords once they exist.
 - Strings, symbols and keywords of up to 480 bytes keep their text inside the object
   instead of in a separate `malloc` buffer, and the sweep finalizes only the types
   that own an external resource, instead of testing every dead object against each

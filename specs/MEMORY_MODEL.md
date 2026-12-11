@@ -72,8 +72,10 @@ Por que essas propriedades:
   table and finalizes only types that own something outside the heap: out-of-line text,
   writer, reader and string-builder buffers, byte arrays, Java handles and server
   descriptors (#479).
-- **Weak references:** `[FUTURO]` (necessárias para caches de dispatch/intern que não
-  devem reter). No MVP, caches são limpáveis ou de tamanho limitado.
+- **Weak references:** `[FUTURO]` em geral (necessárias para caches de dispatch que não
+  devem reter). No MVP, caches são limpáveis ou de tamanho limitado. Exception: the
+  keyword intern table (#478) is weak; each collection tombstones the entries of
+  unmarked keywords between mark and sweep (see RUNTIME_SPEC, *Keywords internadas*).
 - **Thread safety:** N/A no MVP (single-thread). Modelo multi-thread (safepoints, handshake
   de coleção) é `[FUTURO]`.
 - **Pausas:** stop-the-world; medir no benchmark de GC pause (PERF). Objetivo MVP: pausas

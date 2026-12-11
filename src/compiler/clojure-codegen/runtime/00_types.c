@@ -68,6 +68,7 @@ typedef struct Obj {
     uint8_t type;
     uint8_t mark;
     uint16_t szc;         /* classe de tamanho (para reciclar no free-list) */
+    uint32_t hash;        /* T_KW: hash do texto, guardado no interning (#478); demais tipos não usam */
     struct Obj *next_all; /* lista global de objetos, para o sweep */
 } Obj;
 /* Text object for T_STR, T_SYM and T_KW. `data` points just past the header

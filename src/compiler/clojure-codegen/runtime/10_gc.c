@@ -56,6 +56,7 @@ static size_t alloc_bytes_since_gc = 0;
 static int gc_stress = -1;
 
 static void gc_collect(void);
+static void kw_intern_sweep(void); /* fwd (20_values_and_functions.c, #478) */
 
 static void *xalloc(size_t n) {
     void *p = malloc(n);
@@ -397,6 +398,7 @@ static void gc_collect(void) {
     gc_mark_dynvars();      /* Built-in dynamic Vars. */
     gc_mark_print_hook();   /* Installed print-method hook (#391). */
     gc_mark_globals();      /* Top-level def globals (ADR-0013). */
+    kw_intern_sweep();      /* Drop dead keywords from the weak table (#478). */
     gc_sweep();
     alloc_since_gc = 0;
     alloc_bytes_since_gc = 0;

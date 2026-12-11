@@ -270,11 +270,101 @@ static Value sym_from_parts(const char *ns, size_t ns_len, const char *name, siz
  * GC: `p` points to static object data, so no Value input needs rooting.
  */
 Value cljn_sym(const char *p, long len) { return sym_from_parts(NULL, 0, p, (size_t)len); }
-/* Allocate and copy `len` raw UTF-8 bytes into a keyword object. O(len).
- * Ownership: text up to STR_INLINE_MAX bytes lives in the keyword, longer text in
- * a buffer that gc_sweep frees with it (#223, #479). */
+/*
+ * Weak keyword intern table (#478): open addressing with linear probing over the
+ * live keyword objects, one per text, like the JVM's interned keywords.
+ *
+ * INVARIANT: every live T_KW object is in the table and no two share a text, so
+ * two keywords are equal exactly when they are the same object. At least half
+ * of the slots are NULL, so every probe terminates.
+ * GC: entries are not roots. gc_collect calls kw_intern_sweep between mark and
+ * sweep, which turns unmarked entries into tombstones before their objects die.
+ */
+#define KW_TOMBSTONE ((Str *)1)
+#define KW_TABLE_MIN 256
+typedef struct {
+    Str **slots;
+    size_t cap;  /* power of two, or 0 before the first keyword */
+    size_t live; /* keyword entries */
+    size_t used; /* keyword entries plus tombstones */
+} KwTable;
+static KwTable kw_table;
+static uint32_t hash_bytes(const char *p, size_t n); /* fwd (40_hash_collections.c) */
+
+/* The live keyword whose text is `p[0..len)`, or 0 when none exists. Does not
+ * allocate, so it serves lookups that must not create keywords. O(len) expected. */
+static Value kw_intern_find(const char *p, size_t len) {
+    if (kw_table.cap == 0) return 0;
+    uint32_t h = hash_bytes(p, len);
+    size_t mask = kw_table.cap - 1;
+    for (size_t i = h & mask;; i = (i + 1) & mask) {
+        Str *k = kw_table.slots[i];
+        if (k == NULL) return 0;
+        if (k != KW_TOMBSTONE && k->h.hash == h && k->len == len && memcmp(k->data, p, len) == 0) {
+            return (Value)k;
+        }
+    }
+}
+/* Put `k`, whose text is absent, in the first NULL or tombstone slot of its probe. */
+static void kw_table_place(Str **slots, size_t cap, Str *k) {
+    size_t mask = cap - 1;
+    size_t i = k->h.hash & mask;
+    while (slots[i] != NULL && slots[i] != KW_TOMBSTONE) i = (i + 1) & mask;
+    slots[i] = k;
+}
+/* Rebuild the table at a capacity sized for the live keywords plus room to grow,
+ * dropping tombstones. The capacity can shrink after keywords die. Fatal on OOM. */
+static void kw_table_rebuild(void) {
+    size_t cap = KW_TABLE_MIN;
+    while (cap < (kw_table.live + 1) * 4) cap <<= 1;
+    Str **slots = calloc(cap, sizeof(Str *));
+    if (!slots) die("sem memória");
+    for (size_t i = 0; i < kw_table.cap; i++) {
+        Str *k = kw_table.slots[i];
+        if (k != NULL && k != KW_TOMBSTONE) kw_table_place(slots, cap, k);
+    }
+    free(kw_table.slots);
+    kw_table.slots = slots;
+    kw_table.cap = cap;
+    kw_table.used = kw_table.live;
+}
+/* Add the new keyword `k`, whose text is absent from the table. Does not collect. */
+static void kw_intern_insert(Str *k) {
+    if ((kw_table.used + 1) * 2 > kw_table.cap) kw_table_rebuild();
+    size_t mask = kw_table.cap - 1;
+    size_t i = k->h.hash & mask;
+    while (kw_table.slots[i] != NULL && kw_table.slots[i] != KW_TOMBSTONE) i = (i + 1) & mask;
+    if (kw_table.slots[i] == NULL) kw_table.used++;
+    kw_table.slots[i] = k;
+    kw_table.live++;
+}
+/* Tombstone the entries of keywords left unmarked by the current collection.
+ * GC: called by gc_collect after marking and before gc_sweep frees them. O(cap). */
+static void kw_intern_sweep(void) {
+    for (size_t i = 0; i < kw_table.cap; i++) {
+        Str *k = kw_table.slots[i];
+        if (k != NULL && k != KW_TOMBSTONE && !k->h.mark) {
+            kw_table.slots[i] = KW_TOMBSTONE;
+            kw_table.live--;
+        }
+    }
+}
+/*
+ * Return the keyword whose text is the `len` raw UTF-8 bytes at `p`, creating
+ * and interning it on first use (#478). Expected O(len).
+ *
+ * ABI: counterpart `kw` in clojure-codegen/src/runtime_abi.rs (ptr, len).
+ * GC: may collect before copying, so `p` must be static data or text of a rooted
+ * object. Ownership: text up to STR_INLINE_MAX bytes lives in the keyword, longer
+ * text in a buffer that gc_sweep frees with it (#223, #479).
+ */
 Value cljn_kw(const char *p, long len) {
-    Str *s = str_obj_alloc(T_KW, (size_t)len);
-    if (len > 0) memcpy(s->data, p, (size_t)len);
+    size_t n = (size_t)len;
+    Value found = kw_intern_find(p, n);
+    if (found) return found;
+    Str *s = str_obj_alloc(T_KW, n);
+    if (n > 0) memcpy(s->data, p, n);
+    s->h.hash = hash_bytes(s->data, n);
+    kw_intern_insert(s);
     return (Value)s;
 }
