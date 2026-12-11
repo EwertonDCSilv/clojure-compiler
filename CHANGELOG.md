@@ -10,6 +10,10 @@ tags.
 
 ### Fixed
 
+- CI installs Rust 1.97.1 again: a Dependabot update had pinned
+  `dtolnay/rust-toolchain@1.120.0`, a Rust version that does not exist, so every
+  CI job failed before building. Dependabot now ignores that action, whose tags
+  name Rust versions.
 - Avoid intermittent `Text file busy` errors when parallel tests launch temporary
   executable fixtures.
 
