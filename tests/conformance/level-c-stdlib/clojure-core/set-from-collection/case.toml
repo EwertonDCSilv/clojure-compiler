@@ -1,0 +1,12 @@
+id = "c.clojure_core.set_from_collection"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "set returns a set of the items of its collection argument (nil, string, vector, list, lazy seq, map entries; a set argument is returned without metadata), in call position and as a value, while hash-set keeps its arguments as items, as on the JVM."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/609"
+namespace = "clojure.core"

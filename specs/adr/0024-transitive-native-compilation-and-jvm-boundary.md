@@ -156,8 +156,15 @@ class and member names are string constants, and the arguments form a vector:
   - match each parameter to the runtime class of its argument, widening and
     narrowing boxed numbers as Clojure does (for example, a `long` argument
     for an `int` parameter);
-  - prefer the most specific candidate;
-  - an ambiguous or missing match is the catchable error of §4.
+  - prefer the most specific candidate, found independently of the
+    `getMethods()` order;
+  - when none is the most specific, take the one exact for every argument (a
+    `Long` for `long`), as `Compiler.getMatchingParams` prefers;
+  - otherwise the call is ambiguous: the catchable
+    `{:kind :jvm-ambiguous-member :class c :member m :candidates [...]}`, with the
+    sorted signatures of the candidates no other subsumes, raised before any
+    member runs (#598). Clojure's compiler rejects the same call with "More than
+    one matching method found"; `Reflector` would pick by method order.
 
   Each lowered call site caches the selected JNI method ID, keyed by the
   receiver class and the argument classes.

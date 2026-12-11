@@ -43,7 +43,7 @@ static struct {
     JNIEnv *env;
     jclass invoke, object, boolean, character, number, string;
     jclass long_class, integer, short_class, byte_class, double_class, float_class;
-    jmethodID construct, call, call_static, field, is_instance, print_form;
+    jmethodID construct, call, call_static, field, is_instance, print_form, take_ambiguity;
     jmethodID boolean_of, char_of, long_of, double_of;
     jmethodID boolean_value, char_value, long_value, double_value;
 } jb;
@@ -196,6 +196,7 @@ static int jb_define_invoke(void) {
     jb.field = jb_invoke_method("field", "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Object;");
     jb.is_instance = jb_invoke_method("isInstance", "(Ljava/lang/String;Ljava/lang/Object;)Z");
     jb.print_form = jb_invoke_method("printForm", "(Ljava/lang/Object;Z)Ljava/lang/String;");
+    jb.take_ambiguity = jb_invoke_method("takeAmbiguity", "()[Ljava/lang/String;");
     return !(*e)->ExceptionCheck(e);
 }
 
@@ -490,12 +491,54 @@ static int jb_instance(Value subject, Value payload, JbBad *bad) {
         ? 1 : 0;
 }
 
-/* Rethrow the pending Java throwable as its handle, after popping the frame. */
+/* Native string of element `i` of Java string array `a`. Allocates once. */
+static Value jb_string_at(jobjectArray a, jsize i) {
+    jstring s = (jstring)(*jb.env)->GetObjectArrayElement(jb.env, a, i);
+    size_t len;
+    char *text = jb_text(s, &len);
+    Value out = cljn_str_from(text, (long)len);
+    free(text);
+    (*jb.env)->DeleteLocalRef(jb.env, s);
+    return out;
+}
+
+/*
+ * The native error of an ambiguous overload (#598) from Invoke's record `a`:
+ * class name, member, then the sorted candidate signatures. Builds
+ * {:kind :jvm-ambiguous-member :message m :class c :member m :candidates [...]}.
+ * GC: allocates in a no-GC region; the caller throws the result at once.
+ */
+static Value jb_ambiguity_error(jobjectArray a) {
+    jsize n = (*jb.env)->GetArrayLength(jb.env, a);
+    maybe_gc();
+    gc_disabled++;
+    Value cls = jb_string_at(a, 0);
+    Value member = jb_string_at(a, 1);
+    Value candidates = cljn_vec_empty();
+    for (jsize i = 2; i < n; i++) candidates = cljn_vec_conj(candidates, jb_string_at(a, i));
+    char message[512];
+    snprintf(message, sizeof message, "sobrecarga ambígua de %.*s em %.*s",
+             (int)((Str *)member)->len, ((Str *)member)->data, (int)((Str *)cls)->len,
+             ((Str *)cls)->data);
+    Value m = cljn_map_alloc(5);
+    cljn_map_set(m, 0, cljn_kw("kind", 4), cljn_kw("jvm-ambiguous-member", 20));
+    cljn_map_set(m, 1, cljn_kw("message", 7), cljn_str_from(message, (long)strlen(message)));
+    cljn_map_set(m, 2, cljn_kw("class", 5), cls);
+    cljn_map_set(m, 3, cljn_kw("member", 6), member);
+    cljn_map_set(m, 4, cljn_kw("candidates", 10), candidates);
+    gc_disabled--;
+    return m;
+}
+
+/* Rethrow the pending Java throwable as its handle, or the native ambiguity
+ * error when Invoke recorded one (#598), after popping the frame. */
 static void jb_rethrow_pending(void) {
     JNIEnv *e = jb.env;
     jthrowable thrown = (*e)->ExceptionOccurred(e);
     (*e)->ExceptionClear(e);
-    Value h = jb_handle(thrown);
+    jobjectArray ambiguity =
+        (jobjectArray)(*e)->CallStaticObjectMethod(e, jb.invoke, jb.take_ambiguity);
+    Value h = ambiguity ? jb_ambiguity_error(ambiguity) : jb_handle(thrown);
     (*e)->PopLocalFrame(e, NULL);
     cljn_throw(h);
 }

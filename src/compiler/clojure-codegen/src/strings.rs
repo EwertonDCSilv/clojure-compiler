@@ -29,6 +29,7 @@ impl FnGen<'_> {
             StringOp::Trim => self.bin(self.rt.str_trim, args),
             StringOp::Sub => self.tern(self.rt.str_sub, args),
             StringOp::Capitalize => self.una(self.rt.str_capitalize, args),
+            StringOp::FormatFloat => self.tern(self.rt.str_float_text, args),
         }
     }
 }

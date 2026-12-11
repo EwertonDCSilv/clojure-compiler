@@ -10,6 +10,14 @@ tags.
 
 ### Added
 
+- `format` supports the floating-point conversions `%f` and `%e` with a precision
+  (`%.2f`, `%10.3f`, `%.0e`), the `-` and `0` flags and a width. They round half up
+  over the double's shortest decimal digits, as `java.util.Formatter` does, so
+  `(format "%.2f" 2.675)` is `"2.68"`. The text does not depend on the process
+  locale. NaN and infinities print as `NaN` and `Infinity`. A non-double argument,
+  and a precision on another conversion, throw `:invalid-input`; `%g`, `%a` and
+  `%,f` stay unsupported (#649).
+
 - Both READMEs open with the project logo (`docs/assets/logo.svg`, the site's favicon
   mark) and a badge row: CI and compiler-image workflow status, latest release, the
   GHCR image, active conformance cases, minimum Rust version, Clojure 1.12.5, license
@@ -33,6 +41,16 @@ tags.
   first bridge call: under `LC_NUMERIC=pt_BR.UTF-8`, `12.5` printed as `12,5.0` once
   the JVM had started, because the JVM sets the C locale from the environment. The
   bridge restores the C numeric locale right after starting the JVM (#607).
+- `(set coll)` returns a set of the items of `coll`, as on the JVM, instead of a
+  one-item set holding the collection: `(set [1 2 2])` is `#{1 2}`, not `#{[1 2 2]}`,
+  and `(set nil)` is `#{}`. A set argument comes back without its metadata, so a
+  sorted set stays sorted. `hash-set` is unchanged (#609).
+- With `--jvm-interop`, overload selection no longer depends on the order of
+  `Class.getMethods()`. A call with one most specific overload keeps it. An
+  `int`/`long` tie takes the exact `long` overload. A tie without an exact overload,
+  such as `(.print writer nil)`, is the catchable `:jvm-ambiguous-member`, with
+  `:class`, `:member` and the sorted `:candidates`, before any Java runs. Before,
+  the same binary could call a different overload on each run (#598).
 
 ## [0.0.4] - 2026-12-11
 

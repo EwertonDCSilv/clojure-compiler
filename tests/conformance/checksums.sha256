@@ -1693,6 +1693,9 @@ e593233143845310f3d4907334d4dc4ead2f62ec24aabf6373eba8c85a9eb0f1  level-c-stdlib
 3b4754a5d3226122e4102d8401cc24a3d1e6b2ff6d9ff04a1568a8b09fd3722c  level-c-stdlib/clojure-core/fnil/case.toml
 b1f284554e4492138b488b52a10497dc997760e3729195ad073b4efe9b1848e9  level-c-stdlib/clojure-core/fnil/expected.stdout
 44ac75ba1367119b77730b72ef338682e7bfc4cee78623fd4cbe977d95a9eb8d  level-c-stdlib/clojure-core/fnil/input.clj
+b7df62d32ce19855c2869c8c6f02a284a674750468eb33fed3dbef65d1630457  level-c-stdlib/clojure-core/format-floating-point/case.toml
+4286e2ebc76c8829b66401f59df85d4c0880da6863edfd12e50b28f6603b3c3f  level-c-stdlib/clojure-core/format-floating-point/expected.stdout
+e7de297f2c7ffc211cf05b8d5d70d69a8794585bd78b2047eeabae2b02a15d6a  level-c-stdlib/clojure-core/format-floating-point/input.clj
 5eebb7f847991c7a404130ecf6e745248c1ea64b0b01b2dbe4fb591d11f7eb11  level-c-stdlib/clojure-core/format/case.toml
 621283a557e2eebde7b68b6b0bd10850957461dc0dd4bdbd6592e55352a78299  level-c-stdlib/clojure-core/format/expected.stdout
 3c15a8d62c28cdb42728f5a2c36f63b93b78d46d77870b5984ff4f33ac2205e4  level-c-stdlib/clojure-core/format/input.clj
@@ -2066,6 +2069,9 @@ de49eb780cff5f1a24f2f35751c0c248bf3f08b5bcb6ae5be21c151adbd4d1d9  level-c-stdlib
 82d1cbfe1373c4dbb1739d860827cf854f7b49ea42e1c0dcb62e0e5e9d540698  level-c-stdlib/clojure-core/sequential-q/case.toml
 70b34992a889b6f2bf9ddf76afc67798758b09d19dcbcf8123e04e34994e4edb  level-c-stdlib/clojure-core/sequential-q/expected.stdout
 fb1a493bd962a17548f35710c2609df744b7c16ac0046300f081737f936d8f64  level-c-stdlib/clojure-core/sequential-q/input.clj
+7251a2c8debfbcd1393d99c929f425aa1c8d76957d2942718846271c0e287706  level-c-stdlib/clojure-core/set-from-collection/case.toml
+2e9bf4adeb74bde7ca4eaad88ff0ee05e13f6881c1ce01039fbb9f77c9d962e0  level-c-stdlib/clojure-core/set-from-collection/expected.stdout
+51dfe1aba3cfa8e7d9ad24f84fa134c9c687cf4e464070c2ff0d770abbd265a0  level-c-stdlib/clojure-core/set-from-collection/input.clj
 19678935e833f3e7a77ca017fba6497ced5de89cda425577bf5bafb6b618882a  level-c-stdlib/clojure-core/some-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/some-invalid-arity/expected.stderr
 82597728bc5622283ef797db811c4a0ffba3f6c35f589942acdeb217d11b2076  level-c-stdlib/clojure-core/some-invalid-arity/input.clj

@@ -79,6 +79,7 @@ pub(crate) struct Runtime {
     pub(crate) str_trim: FuncId,        // (s,mode)->string
     pub(crate) str_sub: FuncId,         // (s,start,end)->string (issue #229)
     pub(crate) str_capitalize: FuncId,  // (s)->string (issue #229)
+    pub(crate) str_float_text: FuncId,  // (conversion,precision,x)->string (issue #649)
     pub(crate) keyword: FuncId,         // (x)->keyword|nil (cljn_keyword)
     pub(crate) keyword2: FuncId,        // (ns,name)->keyword (cljn_keyword2)
     // ABI: runtime queries match runtime/60_records_and_dispatch.c (issue #290).
@@ -427,6 +428,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         str_trim: bin(m, "cljn_str_trim"),
         str_sub: ternary(m, "cljn_str_sub"),
         str_capitalize: una(m, "cljn_str_capitalize"),
+        str_float_text: ternary(m, "cljn_str_format_float"),
         keyword: una(m, "cljn_keyword"),
         keyword2: bin(m, "cljn_keyword2"),
         fnp: una(m, "cljn_fnp"),

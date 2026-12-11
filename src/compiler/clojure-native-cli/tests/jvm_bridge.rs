@@ -233,15 +233,17 @@ fn public_methods_of_non_public_classes_match_the_jvm() {
 
 /// Doubles printed and read before and after the first bridge call (#607).
 /// Starting the JVM calls `setlocale(LC_ALL, "")`; the native runtime must keep
-/// formatting doubles in the C locale.
+/// formatting doubles in the C locale, and `format` its `%f`/`%e` text (#649).
 const LOCALE: &str = r#"(ns app.locale (:import (java.util UUID)))
 (println 12.5 (str 0.1) (pr-str 2.5))
 (println (count (str (UUID/randomUUID))))
-(println 12.5 (str 0.1) (pr-str 2.5) (* 2 0.75))
+(println 12.5 (str 0.1) (pr-str 2.5) (* 2 0.75) (format "%.2f %e" 2.675 1.5))
 "#;
 
-/// The JVM output of [`LOCALE`] (Clojure 1.12.5, OpenJDK 21).
-const LOCALE_EXPECTED: &str = "12.5 0.1 2.5\n36\n12.5 0.1 2.5 1.5\n";
+/// The native output of [`LOCALE`]. Clojure 1.12.5 on OpenJDK 21 prints the
+/// same, except `format`, which follows the JVM's default locale there
+/// (`2,68 1,500000e+00`); the native `format` always uses an English locale.
+const LOCALE_EXPECTED: &str = "12.5 0.1 2.5\n36\n12.5 0.1 2.5 1.5 2.68 1.500000e+00\n";
 
 /// Whether the `pt_BR.UTF-8` locale is installed (`locale -a`).
 fn has_pt_br_locale() -> bool {
@@ -274,5 +276,48 @@ fn doubles_ignore_the_locale_the_jvm_sets() {
             .output()
             .unwrap();
         assert_eq!(stdout(&run), LOCALE_EXPECTED, "CLJN_GC_STRESS={stress}");
+    }
+}
+
+/// Overload selection (#598). Calls with one most specific overload keep their
+/// method; an int/long tie takes the exact `long` overload, as Clojure's compiler
+/// does; a tie without an exact overload, such as `print` or the `PrintWriter`
+/// constructor with nil, is the catchable `:jvm-ambiguous-member`, before any
+/// Java runs. The JVM compiler rejects `(.print pw nil)` with "More than one
+/// matching method found: print".
+const OVERLOADS: &str = r#"(ns app.overloads (:import (java.io PrintWriter StringWriter)))
+
+(defn ambiguity [f]
+  (try (f) :no-error
+       (catch Exception e
+         (let [d (ex-data e)] [(:kind d) (:class d) (:member d) (:candidates d)]))))
+
+(let [sw (StringWriter.) pw (PrintWriter. sw)]
+  (.print pw 1) (.print pw 2.5) (.print pw "s") (.print pw \c) (.print pw true)
+  (.println pw 7) (.flush pw)
+  (println (pr-str (str sw)) (StrictMath/abs -3) (StrictMath/abs -1.5) (StrictMath/max 2 7))
+  (println (ambiguity #(.print pw nil)))
+  (println (ambiguity #(PrintWriter. nil)))
+  (.flush pw)
+  (println (pr-str (str sw))))
+"#;
+
+/// The native output of [`OVERLOADS`]: its first line is the JVM's.
+const OVERLOADS_EXPECTED: &str = "\"12.5sctrue7\\n\" 3 1.5 7\n\
+[:jvm-ambiguous-member java.io.PrintWriter print [print(char[]) print(java.lang.String)]]\n\
+[:jvm-ambiguous-member java.io.PrintWriter new [new(java.io.File) new(java.io.OutputStream) new(java.io.Writer) new(java.lang.String)]]\n\
+\"12.5sctrue7\\n\"\n";
+
+#[test]
+#[ignore = "needs a JDK (javac and libjvm); run with make test-jvm-bridge"]
+fn ambiguous_overloads_are_a_deterministic_error() {
+    let dir = scratch("overloads");
+    stdout(&build(&dir, OVERLOADS, &["--jvm-interop"]));
+    for stress in ["0", "1"] {
+        let run = Command::new(dir.join("app"))
+            .env("CLJN_GC_STRESS", stress)
+            .output()
+            .unwrap();
+        assert_eq!(stdout(&run), OVERLOADS_EXPECTED, "CLJN_GC_STRESS={stress}");
     }
 }
