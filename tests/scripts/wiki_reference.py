@@ -14,6 +14,7 @@ from generate import build_folders, owning_folder  # noqa: E402
 from pages import page_name, render_docs  # noqa: E402
 from rust_items import scan_rust_file  # noqa: E402
 from script_items import scan_shell_file  # noqa: E402
+import xref  # noqa: E402
 
 
 class SourceFixture(unittest.TestCase):
@@ -82,6 +83,35 @@ class RustAndShellFallback(SourceFixture):
         self.assertEqual(script.header, "Script header.")
         self.assertEqual([(item.name, item.docs, item.end_line) for item in script.items],
                          [("say", "Prints.", 7)])
+
+
+class CrossReferenceRules(SourceFixture):
+    """Callers are recorded only where the reference is lexically and structurally valid."""
+
+    def test_calls_respect_syntax_visibility_and_crates(self):
+        self.write("src/compiler/clojure-a/Cargo.toml", "[package]\nname = \"clojure-a\"\n")
+        self.write("src/compiler/clojure-b/Cargo.toml",
+                   "[package]\nname = \"clojure-b\"\n[dependencies]\nclojure-a.workspace = true\n")
+        a = self.write("src/compiler/clojure-a/src/lib.rs",
+                       "pub fn shared_api() {}\nfn hidden() {}\n")
+        b = self.write("src/compiler/clojure-b/src/lib.rs",
+                       "fn user() {\n    shared_api();\n    hidden();\n    let shared_api = 1;\n}\n")
+        sources = {a: scan_rust_file(self.root, a), b: scan_rust_file(self.root, b)}
+        refs = xref.build(self.root, sources)
+        api = sources[a].items[0]
+        hidden = sources[a].items[1]
+        self.assertEqual([(ref.path, ref.item, ref.line) for ref in refs.callers[xref.key(a, api)]],
+                         [(b, "user", 2)])
+        self.assertEqual(refs.callers.get(xref.key(a, hidden), []), [])
+
+    def test_crate_without_dependency_is_not_linked(self):
+        self.write("src/compiler/clojure-a/Cargo.toml", "[package]\nname = \"clojure-a\"\n")
+        self.write("src/compiler/clojure-c/Cargo.toml", "[package]\nname = \"clojure-c\"\n")
+        a = self.write("src/compiler/clojure-a/src/lib.rs", "pub fn shared_api() {}\n")
+        c = self.write("src/compiler/clojure-c/src/lib.rs", "fn other() {\n    shared_api();\n}\n")
+        sources = {a: scan_rust_file(self.root, a), c: scan_rust_file(self.root, c)}
+        refs = xref.build(self.root, sources)
+        self.assertEqual(refs.callers.get(xref.key(a, sources[a].items[0]), []), [])
 
 
 class Pages(unittest.TestCase):

@@ -29,6 +29,7 @@ from model import SourceFile, first_sentence  # noqa: E402
 from pages import Folder, file_page, folder_page, folder_stats, page_name  # noqa: E402
 from rust_items import rustdoc_items, scan_rust_file  # noqa: E402
 from script_items import scan_python_file, scan_shell_file  # noqa: E402
+import xref  # noqa: E402
 
 CODE_EXTENSIONS = {".rs": "Rust", ".c": "C", ".h": "C", ".clj": "Clojure", ".py": "Python",
                    ".sh": "Shell"}
@@ -267,6 +268,7 @@ def main() -> None:
     sources = extract(root, files, args.target_dir or root / "target" / "wiki-reference")
     describe_folders(root, folders, sources)
     counts, summaries = file_summaries(root, files)
+    xrefs = xref.build(root, sources)
     pages = {"Code-Reference": index_page(folders, sources, commit), "_Sidebar": sidebar(folders)}
     for path, folder in folders.items():
         if path:
@@ -275,7 +277,7 @@ def main() -> None:
         name = page_name(path)
         if name in pages:
             raise SystemExit(f"page name collision: {name} ({path})")
-        pages[name] = file_page(source, commit, owning_folder(path))
+        pages[name] = file_page(source, commit, owning_folder(path), xrefs)
     args.out.mkdir(parents=True, exist_ok=True)
     remove_stale(args.out)
     write_pages(args.out, pages)

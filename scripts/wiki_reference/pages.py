@@ -11,6 +11,7 @@ import re
 from dataclasses import dataclass, field
 
 from model import Item, SourceFile, first_sentence
+from xref import CrossReferences, Ref, key
 
 REPO_URL = "https://github.com/EwertonDCSilv/clojure-compiler"
 FENCE_LANG = {"Rust": "rust", "C": "c", "Clojure": "clojure", "Python": "python", "Shell": "bash"}
@@ -98,7 +99,7 @@ def audit_line(commit: str) -> str:
             f"`scripts/wiki_reference`. Do not edit in the wiki; regenerate instead.")
 
 
-def file_page(source: SourceFile, commit: str, folder: str) -> str:
+def file_page(source: SourceFile, commit: str, folder: str, xrefs: CrossReferences) -> str:
     """Render the reference page of one source file."""
     functions, documented = source.function_stats()
     parts = [f"# `{source.path}`", "", audit_line(commit), "",
@@ -108,6 +109,7 @@ def file_page(source: SourceFile, commit: str, folder: str) -> str:
              f"**Functions:** {functions} ({documented} documented)", "", "## Overview", ""]
     header = render_docs(source.header, source.language)
     parts.append(header or "*This file has no file-level documentation comment.*")
+    parts += at_a_glance(source, xrefs)
     if source.items:
         parts += ["", "## Contents", "", "| Line | Kind | Name | Summary |", "| ---: | --- | --- | --- |"]
         for item in source.items:
@@ -116,7 +118,7 @@ def file_page(source: SourceFile, commit: str, folder: str) -> str:
                          f"| `{qualified(item)}` | {summary} |")
         parts += ["", "## Items", ""]
         for item in source.items:
-            parts += item_section(item, source, commit)
+            parts += item_section(item, source, commit, xrefs)
     return "\n".join(parts).rstrip() + "\n"
 
 
@@ -138,7 +140,7 @@ def qualified(item: Item) -> str:
     return name
 
 
-def item_section(item: Item, source: SourceFile, commit: str) -> list[str]:
+def item_section(item: Item, source: SourceFile, commit: str, xrefs: CrossReferences) -> list[str]:
     """Render the detailed section of one item."""
     meta = [f"**{item.kind}**"]
     if item.visibility:
@@ -151,6 +153,7 @@ def item_section(item: Item, source: SourceFile, commit: str) -> list[str]:
         lines += [f"```{FENCE_LANG.get(source.language, '')}", item.signature.strip(), "```", ""]
     docs = render_docs(item.docs, source.language)
     lines += [docs or f"*{undocumented_label(item).strip('*')}.*", ""]
+    lines += relations(item, source, commit, xrefs)
     if item.members:
         lines += ["| Member | Description |", "| --- | --- |"]
         for member in item.members:
@@ -217,3 +220,80 @@ def file_row(path: str, sources: dict[str, SourceFile], line_counts: dict[str, i
                 f"| {summary} |")
     summary = summaries.get(path, "data or configuration")
     return f"| [{name}]({blob(commit, path)}) | {line_counts.get(path, '')} | — | {summary} |"
+
+
+MAX_REFS = 12
+
+
+def at_a_glance(source: SourceFile, xrefs: CrossReferences) -> list[str]:
+    """Summarize what a file defines, who uses it and what it depends on."""
+    kinds: dict[str, int] = {}
+    for item in source.items:
+        kinds[item.kind] = kinds.get(item.kind, 0) + 1
+    if not kinds:
+        return []
+    lines = ["", "## At a glance", "",
+             "- **Defines:** " + ", ".join(f"{count} {kind}" for kind, count in sorted(kinds.items()))]
+    entry_points = [qualified(item) for item in source.items if is_entry_point(item)]
+    if entry_points:
+        shown = ", ".join(f"`{name}`" for name in entry_points[:15])
+        more = f" and {len(entry_points) - 15} more" if len(entry_points) > 15 else ""
+        lines.append(f"- **Entry points** (public or exported): {shown}{more}")
+    users = xrefs.file_users(source)
+    tests = {path: count for path, count in users.items() if is_test_path(path)}
+    others = {path: count for path, count in users.items() if path not in tests}
+    lines += file_list("Used by", others)
+    lines += file_list("Depends on", xrefs.file_dependencies(source))
+    lines += file_list("Exercised by tests in", tests)
+    return lines
+
+
+def is_entry_point(item: Item) -> bool:
+    """Whether an item is part of the file's outward-facing surface."""
+    if item.kind in ("test", "trait impl method"):
+        return False
+    return item.visibility in ("pub", "extern", "public") and item.is_function
+
+
+def is_test_path(path: str) -> bool:
+    """Whether a path belongs to a test tree."""
+    return "/tests/" in path or path.startswith("tests/")
+
+
+def file_list(label: str, counts: dict[str, int]) -> list[str]:
+    """Render a ranked list of related files with reference counts."""
+    if not counts:
+        return []
+    ranked = sorted(counts.items(), key=lambda entry: (-entry[1], entry[0]))
+    shown = ", ".join(f"[{path.rsplit('/', 1)[-1]}]({page_name(path)}) ({count})"
+                      for path, count in ranked[:MAX_REFS])
+    more = f" and {len(ranked) - MAX_REFS} more files" if len(ranked) > MAX_REFS else ""
+    return [f"- **{label}:** {shown}{more}"]
+
+
+def relations(item: Item, source: SourceFile, commit: str, xrefs: CrossReferences) -> list[str]:
+    """Render callers, callees and tests of one item."""
+    callers = xrefs.callers.get(key(source.path, item), [])
+    tests = [ref for ref in callers if is_test_path(ref.path) or ref.kind == "test"]
+    users = [ref for ref in callers if ref not in tests]
+    lines = []
+    if users:
+        lines.append(f"**Used by** ({len(users)}): " + ref_links(users, commit))
+    callees = sorted({(ref.path, ref.item, ref.line) for ref in xrefs.callees.get(key(source.path, item), [])})
+    if callees:
+        shown = ", ".join(f"[`{name}`]({page_name(path)})" for path, name, _ in callees[:20])
+        more = f" and {len(callees) - 20} more" if len(callees) > 20 else ""
+        lines.append(f"**Calls** ({len(callees)}): {shown}{more}")
+    if tests:
+        lines.append(f"**Exercised by tests** ({len(tests)}): " + ref_links(tests, commit))
+    return [line + "  " for line in lines] + ([""] if lines else [])
+
+
+def ref_links(refs: list[Ref], commit: str) -> str:
+    """Render reference sites as `item` in file (line) links."""
+    ordered = sorted(refs, key=lambda ref: (ref.path, ref.line))
+    shown = ", ".join(f"`{ref.item}` in [{ref.path.rsplit('/', 1)[-1]}]({page_name(ref.path)}) "
+                      f"([L{ref.line}]({blob(commit, ref.path, ref.line)}))"
+                      for ref in ordered[:MAX_REFS])
+    more = f" and {len(ordered) - MAX_REFS} more" if len(ordered) > MAX_REFS else ""
+    return shown + more

@@ -523,7 +523,12 @@ tags.
   come from rustdoc JSON (enabled on stable with `RUSTC_BOOTSTRAP=1`, built in
   `target/wiki-reference`), and C, Clojure, Python and shell definitions from lexical
   scanners. Missing doc comments are marked *undocumented* rather than filled in by the
-  wiki. `make test-wiki-reference`, part of `make test`, covers the extractors.
+  wiki. Each file page also shows an "At a glance" summary (definitions, public entry
+  points, the files that use it, its dependencies, and its test files). Each item lists
+  its callers, callees and the tests that exercise it. References are lexical but
+  scoped: only uniquely named items, call syntax for functions, item visibility,
+  `Cargo.toml` crate dependencies and Clojure `ns` requires. `make test-wiki-reference`,
+  part of `make test`, covers the extractors and these reference rules.
 - Reader fuzzing (#89): `make fuzz-reader` checks generated and mutated inputs for
   panics, hangs, invalid spans and incremental-read mismatches, with reproducible
   seeds and a versioned regression corpus, and `make fuzz-runtime-reader` runs
