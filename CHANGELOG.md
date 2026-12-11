@@ -98,6 +98,20 @@ tags.
 - `nth`, `get` and `contains?` read a byte array by index, as on the JVM:
   `(nth (byte-array [1 -2]) 1)` is `-2`, where it used to end the process (#596).
 
+### Changed
+
+- Republish the Native × JVM and Protobuf HTTP benchmarks with `pre-release`
+  compiler `74b43d6`, measured on 2026-12-11 by `make pre-release-check` (verdict
+  APROVADO: no failure or regression against `f1f9100`, 980 matching
+  comparisons). Native wall-time totals move within tolerance: Cracking 3.25 →
+  3.30 s, Cormen 9.26 → 9.36 s, Exercism 8.96 → 9.08 s; native compilation is
+  about 5% slower in each suite. HTTP native throughput at 32 connections is
+  136,445 req/s (was 136,988) against 35,061 on the JVM (was 34,303), with the
+  native P99 at 0.51 ms (JVM 2.19 ms). The Exercism inventory, rerun on the same
+  compiler, is unchanged at 42/101 practice references, 10/13 concept exemplars
+  and 179/493 checkout files. README, snapshot, suite reports, provenance,
+  charts, page data and the project-page HTTP note are updated.
+
 ## [0.0.4] - 2026-12-11
 
 ### Changed

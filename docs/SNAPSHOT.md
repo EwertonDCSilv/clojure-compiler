@@ -293,15 +293,15 @@ record methodology, hashes, dispersion, individual cases, limitations and reprod
 
 ## Published Native × JVM reference
 
-The fresh Native × JVM reference uses compiler **`f1f9100`**, measured on
+The fresh Native × JVM reference uses compiler **`74b43d6`**, measured on
 **2026-12-11**. All suites use scale 25, Clojure 1.12.5/Java 21, and per-case
 medians from ten complete Native × JVM rounds.
 
 | Suite | Native/JVM wall | Native/JVM CPU | Native/JVM median RSS |
 | --- | ---: | ---: | ---: |
-| Cracking | 3.25 / 22.04 s | 3.19 / 46.88 s | 1.9 / 118.4 MiB |
-| Cormen/CLRS | 9.26 / 15.97 s | 9.18 / 30.16 s | 5.7 / 274.0 MiB |
-| Exercism | 8.96 / 8.12 s | 8.96 / 11.80 s | 5.2 / 430.8 MiB |
+| Cracking | 3.30 / 22.39 s | 3.22 / 47.79 s | 1.9 / 120.1 MiB |
+| Cormen/CLRS | 9.36 / 16.20 s | 9.26 / 30.45 s | 5.7 / 273.0 MiB |
+| Exercism | 9.08 / 8.16 s | 9.06 / 11.88 s | 5.3 / 428.9 MiB |
 
 All 98 checksums match across ten complete rounds (980 Native/JVM comparisons).
 `make pre-release-check` remeasured both runtimes and regenerated all three

@@ -97,7 +97,7 @@ only the first blocker; resolving it may expose another unsupported construct.
 The stricter executable conformance state is 9 active and 4 `xfail` (after #372,
 `log-levels` runs with regex `split`): `cars-assemble` builds, but its current
 driver still exposes an unsupported numeric behavior. The inventory table above
-is the last `make exercism-compatibility` refresh, run on compiler `f1f9100`
+is the last `make exercism-compatibility` refresh, run on compiler `74b43d6`
 (2026-12-11).
 
 The checkout defaults to `~/github/exercism-clojure` and can be changed through
