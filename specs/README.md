@@ -122,6 +122,8 @@ Ordem sugerida:
 
 Documentos operacionais:
 
+- [CONTAINER_DISTRIBUTION_DISCOVERY.md](CONTAINER_DISTRIBUTION_DISCOVERY.md) —
+  **Planned** compiler image contract, Docker Hub #610 discovery and shared GHCR boundaries.
 - [../docs/README.md](../docs/README.md) — índice dos guias correntes.
 - [ROADMAP_PEDESTAL.md](ROADMAP_PEDESTAL.md) — original Pedestal to native HTTP.
 - [start_spec.md](start_spec.md) — enunciado original do projeto, citado como

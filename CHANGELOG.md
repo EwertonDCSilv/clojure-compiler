@@ -526,6 +526,10 @@ tags.
 
 ### Added
 
+- Record Docker Hub distribution discovery (#610), including verified host build
+  probes, native toolchain requirements, proposed container/release gates and six
+  delivery slices. Keep the GHCR epic (#95) separate; no image is published yet.
+
 - Reader fuzzing (#89): `make fuzz-reader` checks generated and mutated inputs for
   panics, hangs, invalid spans and incremental-read mismatches, with reproducible
   seeds and a versioned regression corpus, and `make fuzz-runtime-reader` runs
