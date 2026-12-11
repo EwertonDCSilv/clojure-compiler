@@ -10,6 +10,10 @@ tags.
 
 ### Changed
 
+- Contributor instructions (`AGENTS.md`, the documentation rule and the documentation
+  style guide) state that the project's GitHub wiki is written in English, like all
+  technical documentation, with Portuguese diagnostics and CLI output quoted verbatim.
+  The detailed internals wiki is planned in epic #685.
 - The project page presents release 0.0.4: the version badge, structured-data version and
   stats note read 0.0.4, the snapshot link points to `f1f9100` (2026-12-11), and the
   conformance counters show 776 cases with 711 active. A new feature card, translated
