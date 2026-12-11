@@ -356,6 +356,12 @@ tags.
 
 ### Fixed
 
+- The keep-alive descriptor test no longer fails on a loaded CI runner (#710). Closes
+  of dropped clients can lag behind new requests, and CI recorded bursts of +15
+  descriptors that returned to the baseline. The test now requires the count to
+  settle back to the baseline within five seconds after 300 connections, which a
+  real leak never does.
+
 - `make pre-release-check` judges HTTP rounds that carry the `connection_mode` column
   of #679 again. The schema check rejected them, which aborted the whole judgment
   with `FALHA` and no findings; only `keep-alive` rows, the production protocol, are
