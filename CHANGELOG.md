@@ -10,6 +10,13 @@ tags.
 
 ### Changed
 
+- Forms built by reader macros follow the new span contract in
+  `specs/READER_SPAN_SPEC.md`: a metadata map spans its descriptors without the
+  trivia before the target, the body of `#(...)` spans its parenthesized list without
+  `#`, and the head operator of a syntax-quote expansion and the `quote` around record
+  constructor arguments have empty spans at the start of their list. A unit test pins
+  the spans of every reader macro and checks that every level-A fixture keeps spans
+  inside the file and inside their parent forms (#85).
 - Anonymous function literals follow Clojure 1.12.5 `ArgReader` and `FnReader`.
   Inside `#()`, a `%`-token that is not `%`, `%&` or `%N` (`%0`, `%01`, `%1.5`, `%foo`,
   `%&x`) is the new diagnostic E0038 instead of an ordinary symbol, and `N` is limited

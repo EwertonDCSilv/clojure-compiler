@@ -20,9 +20,8 @@ impl Reader<'_> {
         let outer = self.gensyms.replace(BTreeMap::new());
         let result = (|| {
             let input = self.read_required_form("`", start)?;
-            let mut expanded = self.syntax_quote(&input)?;
-            expanded.span = self.span_from(start);
-            Ok(expanded)
+            let expanded = self.syntax_quote(&input)?;
+            Ok(anchored(expanded, self.span_from(start)))
         })();
         // INVARIANT: restore the outer scope on both parse and expansion errors.
         self.gensyms = outer;
@@ -90,14 +89,17 @@ impl Reader<'_> {
                     vec![core_symbol("hash-map", span), sequence],
                 ))
             }
-            Form::Meta { .. } => {
+            Form::Meta {
+                meta: descriptor, ..
+            } => {
+                let meta_span = descriptor.span;
                 let (base, metadata) = explicit_metadata(form)?;
                 let expanded = self.syntax_quote(base)?;
                 let meaningful = metadata.iter().any(|(key,_)| !matches!(&key.node, Form::Keyword(k) if k.ns.is_none() && matches!(k.name.as_str(), "line"|"column")));
                 if !meaningful {
                     return Ok(expanded);
                 }
-                let meta = Spanned::new(Form::Map(metadata), span);
+                let meta = Spanned::new(Form::Map(metadata), meta_span);
                 let metadata = self.syntax_quote(&meta)?;
                 Ok(call(span, "with-meta", vec![expanded, metadata]))
             }
@@ -195,6 +197,24 @@ impl Reader<'_> {
             .cloned()
             .unwrap_or_else(|| Name::qualified(resolver.current_namespace(), &symbol.name))
     }
+}
+
+/// Gives the expansion of a whole template the span `span` of `` `form ``.
+///
+/// INVARIANT: a synthetic operator heading the expansion, such as `seq`,
+/// `quote`, `apply` or `with-meta`, has an empty span at the start of its list;
+/// it moves with the list to the backtick. Literal results keep no operator.
+fn anchored(mut expanded: SForm, span: Span) -> SForm {
+    if let Form::List(items) = &mut expanded.node {
+        if let Some(head) = items
+            .first_mut()
+            .filter(|head| head.span.start == head.span.end)
+        {
+            head.span = Span::point(span.source, span.start);
+        }
+    }
+    expanded.span = span;
+    expanded
 }
 
 fn core_symbol(name: &str, span: Span) -> SForm {

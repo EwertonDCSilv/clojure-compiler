@@ -50,10 +50,11 @@ pub(crate) fn factory_name(class: &str, body: Body) -> Option<Name> {
     ))
 }
 
-/// Wraps `form` as `(quote form)` over the form's own span.
+/// Wraps `form` as `(quote form)` over the form's own span, with the synthetic
+/// `quote` empty at its start.
 fn quoted(form: SForm) -> SForm {
     let span = form.span;
-    let quote = SForm::new(Form::sym("quote"), span);
+    let quote = SForm::new(Form::sym("quote"), Span::point(span.source, span.start));
     SForm::new(Form::List(vec![quote, form]), span)
 }
 

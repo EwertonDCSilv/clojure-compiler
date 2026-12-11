@@ -321,7 +321,11 @@ impl<'a> Reader<'a> {
         let read = self.read_coll(start, '(', ')');
         let discarded = std::mem::replace(&mut self.discarded_args, enclosing).unwrap_or_default();
         let (body_items, span) = read?;
-        let body = Spanned::new(Form::List(body_items), span);
+        // The body is the parenthesized list after `#`, a one-byte dispatch.
+        let body = Spanned::new(
+            Form::List(body_items),
+            Span::new(self.src, start + 1, span.end),
+        );
 
         // Infer the highest positional placeholder and rest usage first.
         let mut max_pos = discarded.max_pos;
@@ -649,3 +653,7 @@ fn rewrite_pct(f: SForm) -> SForm {
 #[cfg(test)]
 #[path = "../tests/unit/lib/mod.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../tests/unit/span_contract/mod.rs"]
+mod span_contract;
