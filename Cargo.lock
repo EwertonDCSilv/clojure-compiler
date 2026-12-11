@@ -69,7 +69,7 @@ dependencies = [
  "clojure-ir",
  "cranelift-codegen 0.134.2",
  "cranelift-frontend",
- "cranelift-module",
+ "cranelift-module 0.134.2",
  "cranelift-object",
  "target-lexicon",
 ]
@@ -411,15 +411,27 @@ dependencies = [
 ]
 
 [[package]]
-name = "cranelift-object"
-version = "0.134.2"
+name = "cranelift-module"
+version = "0.138.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ef16bb4647b1f9b8ca0e8f0a8354165310551943af44d42aa9ec3307f172c7de"
+checksum = "d3f5e66aed4ff50e3ef5ab0fe573645d77bf6b8b4dd45c008707f9d51218b7fa"
 dependencies = [
  "anyhow",
- "cranelift-codegen 0.134.2",
- "cranelift-control 0.134.2",
- "cranelift-module",
+ "cranelift-codegen 0.138.1",
+ "cranelift-control 0.138.1",
+ "hashbrown 0.17.1",
+]
+
+[[package]]
+name = "cranelift-object"
+version = "0.138.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2c6861f6dd1743c9ea4f2521b23b8b0e143c5301f7b1d1847808f8b91971c9d8"
+dependencies = [
+ "anyhow",
+ "cranelift-codegen 0.138.1",
+ "cranelift-control 0.138.1",
+ "cranelift-module 0.138.1",
  "gimli",
  "log",
  "object",
@@ -591,9 +603,9 @@ checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 
 [[package]]
 name = "object"
-version = "0.39.1"
+version = "0.40.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2e5a6c098c7a3b6547378093f5cc30bc54fd361ce711e05293a5cc589562739b"
+checksum = "dd229a0361b9d0d4396176e02d65897f487eebeab7caa6d443855ee152ca0b9c"
 dependencies = [
  "crc32fast",
  "hashbrown 0.17.1",
