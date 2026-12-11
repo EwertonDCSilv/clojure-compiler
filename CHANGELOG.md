@@ -516,6 +516,14 @@ tags.
 
 ### Added
 
+- Wiki code reference (#686): `make wiki-reference WIKI_DIR=<wiki clone>` runs
+  `scripts/wiki_reference/generate.py`, which writes one GitHub wiki page per folder
+  and per code file. Every function, method, type, macro and test is listed with its
+  signature, visibility, a permalink to its lines and its source doc comment. Rust items
+  come from rustdoc JSON (enabled on stable with `RUSTC_BOOTSTRAP=1`, built in
+  `target/wiki-reference`), and C, Clojure, Python and shell definitions from lexical
+  scanners. Missing doc comments are marked *undocumented* rather than filled in by the
+  wiki. `make test-wiki-reference`, part of `make test`, covers the extractors.
 - Reader fuzzing (#89): `make fuzz-reader` checks generated and mutated inputs for
   panics, hangs, invalid spans and incremental-read mismatches, with reproducible
   seeds and a versioned regression corpus, and `make fuzz-runtime-reader` runs

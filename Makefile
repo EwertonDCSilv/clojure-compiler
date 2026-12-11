@@ -48,6 +48,7 @@ EXERCISM_COMPARISON_CSV ?= $(BENCHMARK_OUTPUT_DIR)/exercism-comparison.csv
 
 .PHONY: \
 	help all ci quality docs-check pre-commit pre-push hooks-install agent-feature-guard \
+	wiki-reference test-wiki-reference \
 	build release check container-build container-test test-container-publish test-ci-docs-prerequisites \
 	fmt fmt-check lint lint-files lint-rust lint-c lint-clojure \
 	test test-runtime test-runtime-sanitize test-jvm-bridge test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-asm-patterns coverage \
@@ -76,6 +77,7 @@ help:
 		"  test                     Executa cargo test no workspace" \
 		"  quality                  Formatação, documentação, lint e testes" \
 		"  docs-check               Valida rustdoc, doctests e contratos documentais" \
+		"  wiki-reference           Gera a referência de código da wiki em WIKI_DIR" \
 		"  pre-commit               Executa higiene, formato e lints locais" \
 		"  pre-push                 Executa quality e sanitizers do runtime C" \
 		"  hooks-install            Ativa os hooks Git versionados neste checkout" \
@@ -200,6 +202,13 @@ test-container-publish:
 test-ci-docs-prerequisites:
 	python3 -m unittest discover -s tests/scripts -p ci_docs_prerequisites.py -v
 
+test-wiki-reference:
+	python3 -m unittest discover -s tests/scripts -p wiki_reference.py -v
+
+wiki-reference:
+	@test -n "$(WIKI_DIR)" || { echo "defina WIKI_DIR=<clone de clojure-compiler.wiki>" >&2; exit 2; }
+	python3 scripts/wiki_reference/generate.py --source . --out "$(WIKI_DIR)"
+
 check:
 	$(CARGO) check --workspace --all-targets
 
@@ -230,7 +239,7 @@ lint-c:
 lint-clojure:
 	scripts/lint-clojure.sh
 
-test: test-ci-docs-prerequisites test-container-publish test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-pedestal-upstream-audit test-protobuf-make test-pre-release-check test-asm-patterns
+test: test-ci-docs-prerequisites test-wiki-reference test-container-publish test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-pedestal-upstream-audit test-protobuf-make test-pre-release-check test-asm-patterns
 	$(CARGO) test --workspace
 
 test-agent-guard:
