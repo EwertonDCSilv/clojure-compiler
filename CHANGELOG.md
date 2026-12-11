@@ -10,6 +10,12 @@ tags.
 
 ### Changed
 
+- The HTTP benchmark round takes `CONNECTION_MODE=keep-alive|close` (#679). In
+  `close` mode, wrk sends `Connection: close` on every request to both runtimes, so
+  the per-request connection cycle stays measurable after ADR-0025. Each round
+  records its mode, and `collect-rounds.py` adds a `connection_mode` column, with
+  `keep-alive` for rounds recorded before the field. A collector test now runs in
+  `make test-http-benchmark-page-refresh`.
 - Propose ADR-0025: persistent HTTP/1.1 connections in the native provider through a
   private epoll set per server, without waiting for the general reactor of #59 (#485).
   It amends ADR-0013 §5 and §19.2 of the Pedestal connector spec; the slices are
