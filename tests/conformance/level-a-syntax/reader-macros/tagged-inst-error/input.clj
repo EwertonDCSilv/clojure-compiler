@@ -1,1 +1,1 @@
-#inst "not-a-date"
+(def t #inst "2026-02-29T00:00:00Z")

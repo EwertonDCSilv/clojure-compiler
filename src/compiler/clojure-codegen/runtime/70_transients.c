@@ -35,6 +35,8 @@ Value cljn_transient(Value coll) {
     b->inner = coll;
     return (Value)b;
 }
+/* Terminate with "erro: <op>: transiente já persistido" when `tv` was already
+ * made persistent, which clears its edit token. */
 static void tv_check(TVec *tv, const char *op) {
     if (tv->edit == NIL) { fprintf(stderr, "erro: %s: transiente já persistido\n", op); exit(1); }
 }

@@ -42,10 +42,12 @@ struct EscapeDigits {
     max_len: usize,
 }
 
+/// Octal escape `\ooo`: at most three digits.
 const OCTAL: EscapeDigits = EscapeDigits {
     radix: 8,
     max_len: 3,
 };
+/// Unicode escape `\uXXXX`: hex digits, at most four.
 const UNICODE: EscapeDigits = EscapeDigits {
     radix: 16,
     max_len: 4,

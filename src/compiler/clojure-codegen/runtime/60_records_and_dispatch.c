@@ -105,6 +105,7 @@ void cljn_no_method(Value method_id) {
     fprintf(stderr, "erro: protocolo não implementado para o tipo (método %ld)\n", (long)method_id);
     exit(1);
 }
+/* Mark the type key and implementation of every protocol method entry. */
 static void gc_mark_method_table(void) {
     for (MethodEntry *e = method_table; e; e = e->next) {
         gc_mark(e->key);
@@ -113,6 +114,12 @@ static void gc_mark_method_table(void) {
 }
 
 Value cljn_contains(Value coll, Value key);
+/* Item `i` of byte array `b` as a signed java.lang.Byte immediate (#452), or
+ * MNOTFOUND out of range, as RT reads a Java array (#596). Does not allocate. */
+static Value bytes_at(Value b, int64_t i) {
+    const Bytes *x = (const Bytes *)b;
+    return i >= 0 && i < x->len ? MK_BYTE(x->data[i]) : MNOTFOUND;
+}
 /* Generic associative lookup; returns NIL for absent keys or unsupported types. */
 Value cljn_get(Value coll, Value key) {
     switch (obj_type(coll)) {
@@ -133,11 +140,17 @@ Value cljn_get(Value coll, Value key) {
             Value c = IS_FIX(key) ? str_unit_at((Str *)coll, FIX(key)) : MNOTFOUND;
             return c == MNOTFOUND ? NIL : c;
         }
+        case T_BYTES: {
+            Value b = IS_FIX(key) ? bytes_at(coll, FIX(key)) : MNOTFOUND;
+            return b == MNOTFOUND ? NIL : b;
+        }
+        case T_JAVA: return java_collection(JAVA_GET, coll, key, NIL);
         default: return NIL;
     }
 }
-/* Return tagged boolean key/index membership across supported collections. */
-Value cljn_contains(Value coll, Value key) {
+/* Tagged key/index membership of a native collection, or MNODEKEY for a
+ * receiver without native support. Does not allocate. */
+static Value contains_native(Value coll, Value key) {
     switch (obj_type(coll)) {
         case T_RECORD: return cljn_map_contains(((Record *)coll)->map, key);
         case T_MAP: case T_HMAP: return cljn_map_contains(coll, key);
@@ -147,23 +160,39 @@ Value cljn_contains(Value coll, Value key) {
         case T_TBOX: return cljn_contains(((TBox *)coll)->inner, key);
         case T_TVEC: { PVec *tv = (PVec *)coll; return b2v(IS_FIX(key) && FIX(key) >= 0 && FIX(key) < tv->count); }
         case T_STR: return b2v(IS_FIX(key) && str_unit_at((Str *)coll, FIX(key)) != MNOTFOUND);
-        default: return FALSEV;
+        case T_BYTES: return b2v(IS_FIX(key) && bytes_at(coll, FIX(key)) != MNOTFOUND);
+        default: return MNODEKEY;
     }
+}
+/* Return tagged boolean key/index membership across supported collections; a
+ * Java handle asks the object (#600), other values are false. */
+Value cljn_contains(Value coll, Value key) {
+    Value present = contains_native(coll, key);
+    if (present != MNODEKEY) {
+        return present;
+    }
+    return obj_type(coll) == T_JAVA ? java_collection(JAVA_CONTAINS, coll, key, NIL) : FALSEV;
 }
 /*
  * Associative lookup returning `nf` when `key` is absent: `(get coll key nf)`.
  *
  * Accepts every receiver of cljn_get/cljn_contains; nil and unsupported values
  * return `nf`. A present key whose value is nil or false returns that value.
- * Does not allocate, so inputs need no extra rooting; never throws.
+ * A Java handle asks the object, as RT.getFrom does (#600): that path roots
+ * its inputs and may allocate the result or throw. Native receivers do not
+ * allocate and never throw.
  * ABI: counterpart `p_get_or` in clojure-codegen/src/runtime_abi.rs (ternary).
  * Complexity: two lookups of the receiver's cljn_get cost.
  */
 Value cljn_get_or(Value coll, Value key, Value nf) {
-    if (!cljn_truthy(cljn_contains(coll, key))) {
-        return nf;
+    Value present = contains_native(coll, key);
+    if (present == TRUEV) {
+        return cljn_get(coll, key);
     }
-    return cljn_get(coll, key);
+    if (present == MNODEKEY && obj_type(coll) == T_JAVA) {
+        return java_collection(JAVA_GET, coll, key, nf);
+    }
+    return nf;
 }
 Value cljn_conj_bang(Value t, Value x);          /* fwd (70_transients.c) */
 Value cljn_assoc_bang(Value t, Value k, Value v); /* fwd */
@@ -244,6 +273,7 @@ static Value nth_builtin(Value coll, int64_t i) {
         case T_VEC: { PVec *v = (PVec *)coll; return (i >= 0 && i < v->count) ? pv_nth(v, i) : MNOTFOUND; }
         case T_TVEC: { PVec *tv = (PVec *)coll; return (i >= 0 && i < tv->count) ? pv_nth(tv, i) : MNOTFOUND; }
         case T_STR: return str_unit_at((Str *)coll, i);
+        case T_BYTES: return bytes_at(coll, i);
         case T_CONS: {
             if (i < 0) return MNOTFOUND;
             Value c = coll;
@@ -253,12 +283,15 @@ static Value nth_builtin(Value coll, int64_t i) {
     }
     return MNODEKEY;
 }
-/* Indexed lookup with fatal errors for invalid index, bounds, or receiver. */
+/* Indexed lookup with fatal errors for invalid index, bounds, or receiver. A
+ * Java handle is indexed by the bridge (#600); one without an indexed interface
+ * throws the catchable :jvm-unsupported-operation (#602). */
 Value cljn_nth(Value coll, Value idx) {
     if (!IS_FIX(idx)) die("nth: índice deve ser inteiro");
     if (coll == NIL) return NIL;
     int64_t i = FIX(idx);
     Value r = nth_builtin(coll, i);
+    if (r == MNODEKEY && obj_type(coll) == T_JAVA) r = java_collection(JAVA_NTH, coll, idx, MNOTFOUND);
     if (r != MNODEKEY) { if (r == MNOTFOUND) die("nth: índice fora dos limites"); return r; }
     Value impl = cljn_lookup_method(CORE_NTH, cljn_type_key(coll));
     if (impl != NIL) return call_fn2(impl, coll, idx);
@@ -271,6 +304,7 @@ Value cljn_nth_or(Value coll, Value idx, Value nf) {
     if (coll == NIL) return nf;
     int64_t i = FIX(idx);
     Value r = nth_builtin(coll, i);
+    if (r == MNODEKEY && obj_type(coll) == T_JAVA) return java_collection(JAVA_NTH, coll, idx, nf);
     if (r != MNODEKEY) return (r == MNOTFOUND) ? nf : r;
     Value impl = cljn_lookup_method(CORE_NTH_OR, cljn_type_key(coll));
     if (impl != NIL) return call_fn3(impl, coll, idx, nf);

@@ -295,10 +295,35 @@ continua registrando os contratos ainda não promovidos.
   `$CLJN_JVM_LIB` or `$JAVA_HOME/lib/server/libjvm.so`.
 - It runs the JVM with `-Xrs` and the classpath from `$CLJN_JVM_CLASSPATH`, else the
   one `--jvm-classpath` recorded in the binary.
+- Starting the JVM sets the process locale from the environment. The fragment then
+  restores `LC_NUMERIC` to `"C"`, so native doubles keep printing as `12.5` under
+  any locale (#607). The runtime's only locale-sensitive conversion is that `%g`
+  formatting of doubles.
 - It defines the JDK-only class `cljn.bridge.Invoke` from bytes embedded at build
   time.
 - Handle tests (`catch`, guarded registered members) never start the JVM.
 - A failure to find or start the JVM is the catchable `{:kind :jvm-unavailable}`.
+- A core operation given a handle it does not support (arithmetic, numeric
+  comparison, `first`, `rest`, `count`, `nth`) throws the catchable
+  `{:kind :jvm-unsupported-operation :op "+" :class "java.math.BigDecimal"}` (#602)
+  instead of the fatal diagnostic native values keep. The type test runs only on
+  the failure path. `close`, and so `with-open`, calls the handle's `close` method.
+- `count`, `get`, `nth`, `contains?` and `empty?` on a handle call
+  `Invoke.collection`, with the `clojure.lang.RT` rules (#600): `size`/`isEmpty`
+  of a `Collection`, `Map`, `CharSequence` or array; `get` of a `Map`, or of a
+  `String` or array by index; `nth` of a `CharSequence`, array, `RandomAccess` list
+  or `Map.Entry`; `containsKey` or `contains` of a `Map` or `Set`. A key without a
+  Java counterpart is `:jvm-unsupported-value`.
+- `first` and `rest` of an `Iterable` or `Map` handle call `Invoke.items` (#599):
+  `first` reads one item, `rest` copies every remaining item into a native list.
+  A `Map` yields `[k v]` vectors of its entries. Every sequence function built on
+  them follows; the read is eager, unlike the JVM's chunked `RT.seq`.
+- `=`, `identical?`, `cljn_hash` and `compare` reach `jvm_hooks.relate` only when
+  a handle meets their generic path (#601): `Invoke.equiv` (`equals`, with the
+  numeric categories of `clojure.lang.Numbers`), `IsSameObject`, a hash
+  consistent with `equiv` (an integer in the fixnum range hashes as that fixnum)
+  and `Invoke.compare`. The codegen lowers `=` against a fixnum literal to an
+  immediate comparison, which a handle never matches.
 
 **Stop signals (ADR-0013 §6, #647).** `SIGINT` and `SIGTERM` keep their default
 action, terminating the process without running `finally`, until a handler is

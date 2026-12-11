@@ -40,6 +40,8 @@
 static volatile sig_atomic_t g_http_stop = 0;
 static int g_http_stop_pipe[2] = {-1, -1};
 static int g_http_signals_installed = 0;
+/* SIGINT and SIGTERM handler: sets the stop flag and wakes a blocked wait through
+ * the self-pipe. Async-signal-safe: it only stores the flag and calls write(2). */
 static void http_stop_handler(int sig) {
     (void)sig;
     g_http_stop = 1;

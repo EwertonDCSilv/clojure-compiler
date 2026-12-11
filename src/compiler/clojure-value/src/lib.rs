@@ -334,6 +334,9 @@ pub fn print_str(v: &Value) -> String {
     s
 }
 
+/// Appends the printed form of `v`; `readable` selects `pr` quoting of strings and
+/// characters. A double without a fraction prints with `.0`; NaN and the
+/// infinities print as Rust formats them, not as `##NaN`.
 fn write_value(out: &mut String, v: &Value, readable: bool) {
     use std::fmt::Write as _;
     match v {
@@ -436,6 +439,8 @@ fn write_value(out: &mut String, v: &Value, readable: bool) {
     }
 }
 
+/// Reader name of a character for `pr`: newline, tab, space, return, or the
+/// character itself.
 fn char_name(c: char) -> String {
     match c {
         '\n' => "newline".into(),

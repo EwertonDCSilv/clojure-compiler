@@ -19,6 +19,7 @@ csv_path="$script_dir/results/extreme.csv"
 clojure_version="1.12.5"
 clojure_classpath=""
 
+# Prints the Portuguese usage text.
 usage() {
   printf '%s\n' \
     "Uso: benchmarks/cracking/compare-clojure.sh [opções]" \
@@ -108,6 +109,8 @@ if ! command -v java >/dev/null 2>&1; then
   exit 1
 fi
 
+# Downloads URL $1 to $2 unless it exists, through a partial file renamed on
+# success; exits when curl is missing or the download fails.
 download_jar() {
   local url="$1"
   local destination="$2"
@@ -161,6 +164,7 @@ fi
 clojure_version="$detected_clojure_version"
 
 output_dir="$(mktemp -d)"
+# Removes the temporary output directory on exit, only under /tmp.
 cleanup() {
   if [[ "$output_dir" == /tmp/* ]]; then
     rm -rf -- "$output_dir"
@@ -191,11 +195,13 @@ mkdir -p "$(dirname "$csv_path")"
 : >"$csv_path"
 exec 3>>"$csv_path"
 
+# Prints CSV row $1 to stdout and to the CSV file on descriptor 3.
 emit_row() {
   printf '%s\n' "$1"
   printf '%s\n' "$1" >&3
 }
 
+# Prints $1 / $2 with three decimals, or nothing when $2 is not positive.
 ratio() {
   awk -v numerator="$1" -v denominator="$2" \
     'BEGIN {

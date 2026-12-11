@@ -20,6 +20,7 @@ use project::{implicit_builtin_requires, load_deps, parse_requires};
 /// Compilable `clojure.core` subset prepended to every native build.
 const CORE_COMPILED: &str = include_str!("core_compiled.clj");
 
+/// Runs the subcommand; no argument or `--help` prints the usage.
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
@@ -39,6 +40,7 @@ fn main() -> ExitCode {
     }
 }
 
+/// Prints the Portuguese usage text.
 fn print_usage() {
     println!(
         "clojure-native {} — implementação nativa de Clojure (em desenvolvimento)\n\n\
@@ -64,6 +66,7 @@ fn print_usage() {
     );
 }
 
+/// Reads `path`, reporting a failure on stderr.
 fn read_file(path: &str) -> Result<String, ExitCode> {
     std::fs::read_to_string(path).map_err(|e| {
         eprintln!("erro ao ler {path}: {e}");
@@ -71,6 +74,7 @@ fn read_file(path: &str) -> Result<String, ExitCode> {
     })
 }
 
+/// `read <file>`: prints each form of the file on its own line.
 fn cmd_read(args: &[String]) -> ExitCode {
     let Some(path) = args.first() else {
         eprintln!("uso: clojure-native read <arquivo.clj>");
@@ -100,6 +104,8 @@ fn cmd_read(args: &[String]) -> ExitCode {
     }
 }
 
+/// `eval <expr>`: evaluates the joined arguments with the interpreter and prints
+/// the captured output, then the value.
 fn cmd_eval(args: &[String]) -> ExitCode {
     if args.is_empty() {
         eprintln!("uso: clojure-native eval <expr>");
@@ -129,6 +135,7 @@ fn cmd_eval(args: &[String]) -> ExitCode {
     }
 }
 
+/// `run <file> [--main]`: interprets the file, then calls `-main` with `--main`.
 fn cmd_run(args: &[String]) -> ExitCode {
     let Some(path) = args.first() else {
         eprintln!("uso: clojure-native run <arquivo.clj>");
@@ -190,6 +197,9 @@ fn core_forms(
     Ok(forms)
 }
 
+/// `build <file>`: parses the flags; reads the compiled core, resources,
+/// required namespaces and the entry; expands user macros; analyzes; emits the
+/// object; and links it with the C runtime.
 fn cmd_build(args: &[String]) -> ExitCode {
     let (args, jvm) = match jvm_link::take_options(args) {
         Ok(split) => split,
@@ -453,6 +463,7 @@ fn cmd_build(args: &[String]) -> ExitCode {
     }
 }
 
+/// Prints an interpreter error with its source range.
 fn report(e: &clojure_interp::EvalError) {
     match e.span {
         Some(s) => eprintln!("erro: {} [{}:{}..{}]", e.msg, s.source, s.start, s.end),

@@ -4,7 +4,7 @@
 [CSV](extreme.csv) · [Measurement provenance](../../results/native-jvm-metadata.json)
 
 Measured on **2026-12-11**, compiler
-[`f1f9100`](https://github.com/EwertonDCSilv/clojure-compiler/commit/f1f9100d5a3b0958a032e6527d0171a21821877e).
+[`74b43d6`](https://github.com/EwertonDCSilv/clojure-compiler/commit/74b43d656b525b93b469ccb4da711357da7d4774).
 The official publication command was:
 
 ```bash
@@ -15,7 +15,7 @@ Ten complete rounds compare all 98 workloads: 8 belong to this suite.
 The workflow validates case identity, scale 25, Clojure 1.12.5, statuses and
 checksums across every round before publishing per-case medians. It regenerates
 `docs/assets/benchmarks/data.js` and invokes `make benchmarks-charts` for all 18 SVGs.
-Raw CSVs remain in `target/pre-release-check/20261211T053253Z/`; the provenance file records
+Raw CSVs remain in `target/pre-release-check/20261211T201033Z/`; the provenance file records
 all 30 raw CSV hashes, source inputs and the verified release-compiler hash.
 
 The earlier [native-only Cormen A/B](../../cormen/results/issue-196/README.md) remains
@@ -47,15 +47,15 @@ blank rather than being replaced with a fabricated minimum.
 ## Result
 
 - **8/8** workloads: OK, matching Native/JVM checksums in all ten rounds.
-- Wall time totals: Native **8.96 s**, JVM **8.12 s**.
-- CPU totals: Native **8.96 s**, JVM **11.80 s**.
-- Median per-case RSS: Native **5.2 MiB**, JVM **430.8 MiB**.
+- Wall time totals: Native **9.08 s**, JVM **8.16 s**.
+- CPU totals: Native **9.06 s**, JVM **11.88 s**.
+- Median per-case RSS: Native **5.3 MiB**, JVM **428.9 MiB**.
 - Native uses less wall time in **5** cases, less CPU in
   **6**, and less RSS in **8**.
-- Median ratios JVM/Native: wall **1.604×**,
-  CPU **2.669×**, RSS **82.066×**.
-- Compilation totals: Native **20010 ms**, JVM AOT
-  **3758 ms**.
+- Median ratios JVM/Native: wall **1.605×**,
+  CPU **2.687×**, RSS **80.822×**.
+- Compilation totals: Native **20986 ms**, JVM AOT
+  **3785 ms**.
 
 Totals above sum the per-case median values. They are not a median of whole-round
 sums, and must not be substituted for the ratios from the paired native A/B gate.
@@ -63,7 +63,7 @@ sums, and must not be substituted for the ratios from the paired native A/B gate
 ## Separate compatibility inventory
 
 The compatibility matrices below come from `make exercism-compatibility`, rerun on
-compiler `f1f9100` in the same `make pre-release-check` run as this performance publication.
+compiler `74b43d6` in the same `make pre-release-check` run as this performance publication.
 
 - 101 public reference implementations compiled.
 - 42 passed `clojure-native build`.
@@ -101,11 +101,11 @@ Generated with `LC_ALL=C benchmarks/render-benchmark-summary.sh`.
 
 | Caso | Tempo N/J (s) | Δ tempo | CPU N/J (s) | Δ CPU | RSS N/J (MiB) | Δ RSS |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `01-practice/01-accumulate.clj` | 0.41 / 0.68 | -39.7% | 0.41 / 1.16 | -64.5% | 5.8 / 468.8 | -98.8% |
-| `01-practice/02-binary-search.clj` | 0.21 / 0.43 | -51.2% | 0.21 / 0.85 | -75.3% | 1.7 / 238.6 | -99.3% |
-| `01-practice/03-hello-world.clj` | 0.33 / 0.32 | +3.1% | 0.33 / 0.68 | -51.1% | 5.7 / 100.6 | -94.4% |
-| `01-practice/04-knapsack.clj` | 0.57 / 1.09 | -47.7% | 0.57 / 1.63 | -65.0% | 4.8 / 392.8 | -98.8% |
-| `01-practice/05-prime-factors.clj` | 4.74 / 3.24 | +46.3% | 4.74 / 3.81 | +24.4% | 5.7 / 1028.0 | -99.4% |
-| `01-practice/06-square-root.clj` | 0.17 / 0.34 | -50.0% | 0.17 / 0.72 | -76.4% | 1.9 / 117.8 | -98.4% |
-| `01-practice/07-two-fer.clj` | 0.50 / 0.78 | -35.5% | 0.50 / 1.26 | -60.3% | 5.8 / 473.1 | -98.8% |
-| `02-concept/01-annalyns-infiltration.clj` | 2.03 / 1.24 | +63.7% | 2.03 / 1.71 | +19.1% | 1.7 / 729.2 | -99.8% |
+| `01-practice/01-accumulate.clj` | 0.41 / 0.69 | -39.4% | 0.41 / 1.16 | -64.7% | 5.8 / 466.6 | -98.8% |
+| `01-practice/02-binary-search.clj` | 0.21 / 0.45 | -52.8% | 0.21 / 0.85 | -75.4% | 1.9 / 231.4 | -99.2% |
+| `01-practice/03-hello-world.clj` | 0.34 / 0.32 | +7.9% | 0.34 / 0.68 | -50.0% | 5.8 / 96.4 | -94.0% |
+| `01-practice/04-knapsack.clj` | 0.54 / 1.08 | -50.2% | 0.54 / 1.68 | -67.8% | 4.9 / 391.1 | -98.8% |
+| `01-practice/05-prime-factors.clj` | 4.77 / 3.25 | +46.8% | 4.76 / 3.78 | +25.9% | 5.7 / 996.3 | -99.4% |
+| `01-practice/06-square-root.clj` | 0.18 / 0.35 | -49.3% | 0.18 / 0.75 | -76.0% | 1.8 / 120.1 | -98.5% |
+| `01-practice/07-two-fer.clj` | 0.50 / 0.78 | -35.9% | 0.49 / 1.26 | -60.7% | 5.8 / 469.6 | -98.8% |
+| `02-concept/01-annalyns-infiltration.clj` | 2.13 / 1.25 | +70.4% | 2.13 / 1.72 | +24.2% | 1.7 / 595.4 | -99.7% |

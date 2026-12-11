@@ -5,6 +5,7 @@ use crate::{CaseClass, CaseManifest, RunConfig, Target};
 use std::path::PathBuf;
 use tempfile::TempDir;
 
+/// A level-A reader case with the given identifier, status and oracle.
 fn case(id: &str, status: CaseStatus, oracle: Oracle) -> Case {
     Case {
         manifest: CaseManifest {
@@ -127,6 +128,7 @@ fn excluded_scenario_is_not_part_of_the_denominator() {
     assert_eq!(report.capabilities.complete, 1);
 }
 
+/// Fails to compile if the signature of `measure_reader_coverage` changes.
 #[allow(dead_code)]
 fn compile_time_schema_contract() {
     let _: fn(ReaderCatalog, &[Case]) -> Result<ReaderCoverageReport, String> =

@@ -202,6 +202,12 @@ pub fn run_oracle(options: &OracleOptions) -> Result<VerifyReport, String> {
     Ok(report)
 }
 
+/// Checks that the oracle classpath runs Clojure/JVM 1.12.5.
+///
+/// # Errors
+///
+/// Returns a message when Java cannot run within ten seconds or reports
+/// another version.
 pub(crate) fn verify_oracle_version(options: &OracleOptions) -> Result<(), String> {
     let mut command = Command::new(&options.java);
     command
@@ -231,6 +237,15 @@ pub(crate) fn verify_oracle_version(options: &OracleOptions) -> Result<(), Strin
     Ok(())
 }
 
+/// Compares the oracle's stdout with the case's expected file, or rewrites that
+/// file in bless mode.
+///
+/// Binary files compare bytes, reader cases compare forms structurally, and
+/// other cases compare text after newline normalization.
+///
+/// # Errors
+///
+/// Returns a message when the expected file cannot be read or written.
 pub(crate) fn oracle_result(
     mode: OracleMode,
     case: &Case,

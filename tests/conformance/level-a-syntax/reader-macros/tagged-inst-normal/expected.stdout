@@ -1,0 +1,11 @@
+#inst "2026-01-02T03:04:05.678-00:00"
+#inst "2026-01-02T03:04:05.678-00:00"
+1767323045678 true false false
+true
+false
+:found
+true
+[#inst "2026-01-02T03:04:05.678-00:00" {:at #inst "2026-01-02T03:04:05.678-00:00"}]
+#inst "2026-01-02T03:04:05.678-00:00"
+No implementation of method: :inst-ms* of protocol: #'clojure.core/Inst found for class: java.lang.Long
+No implementation of method: :inst-ms* of protocol: #'clojure.core/Inst found for class: nil

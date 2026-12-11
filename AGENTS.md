@@ -42,6 +42,7 @@ before following its workflow; skill discovery does not replace mandatory rules.
 | [compiler-documentation](.claude/skills/compiler-documentation/SKILL.md) | Writing or reviewing technical contracts and docstrings |
 | [compiler-performance](.claude/skills/compiler-performance/SKILL.md) | Evaluating optimizations or generated-code performance |
 | [dependency-updates](.claude/skills/dependency-updates/SKILL.md) | Updating dependencies, toolchain pins, or external corpus versions |
+| [issue-triage](.claude/skills/issue-triage/SKILL.md) | Creating or organizing GitHub issues |
 | [tidy-first](.claude/skills/tidy-first/SKILL.md) | Classifying a change and delivering a behavior-preserving refactor first |
 
 ## General working rules
@@ -101,6 +102,12 @@ Before editing code, tests, fixtures, or technical documentation, read:
 If implementation and a document disagree, verify the executable behavior. Correct
 stale documentation in the same change, but do not silently claim planned behavior as
 implemented.
+
+## Issue hierarchy
+
+Before creating any GitHub issue, identify its owning epic and follow the
+[issue-triage skill](.claude/skills/issue-triage/SKILL.md). Every new issue must
+be a native GitHub sub-issue within the hierarchy of an existing epic.
 
 ## Feature delivery workflow
 
@@ -197,6 +204,9 @@ bypass the feature guard, TDD, issue scope, changelog, or validation requirement
   adding a second self-referential entry.
 - Write technical documentation, docstrings, and source comments in concise English.
   Keep compiler diagnostics, CLI messages, and user-visible snapshots in Portuguese.
+- Write the project's GitHub wiki in English, as technical documentation. Quote
+  Portuguese diagnostics and CLI output verbatim. Issues and pull requests may stay
+  in Portuguese.
 - Follow `.claude/skills/compiler-documentation/references/DOCUMENTATION_STYLE.md` whenever adding or changing a crate, module,
   public API, internal invariant, native ABI function, or compiled-core function.
 - Document current behavior only. Mark future behavior as **Planned** and link its spec

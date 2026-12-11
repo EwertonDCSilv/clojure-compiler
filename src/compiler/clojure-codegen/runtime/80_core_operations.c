@@ -4,12 +4,17 @@
  * Numeric operations accept tagged fixnums, boxed doubles and immediate Bytes
  * (#461), which widen to the fixnum of the same value as Clojure widens a Byte
  * to long, and terminate with Portuguese diagnostics on type, divide-by-zero,
- * or range errors. Equality is structural
+ * or range errors. A Java handle operand instead throws the catchable
+ * :jvm-unsupported-operation (#602), checked only on the failure path.
+ * Equality is structural
  * across compatible collection representations and does not allocate.
  */
 static intptr_t need_fix(Value v, const char *op) {
     v = num_unbyte(v);
-    if (!IS_FIX(v)) { fprintf(stderr, "erro: argumento não-numérico em %s\n", op); exit(1); }
+    if (!IS_FIX(v)) {
+        java_unsupported_check(v, op);
+        fprintf(stderr, "erro: argumento não-numérico em %s\n", op); exit(1);
+    }
     return FIX(v);
 }
 /* Validate the fixnum range before retagging a raw machine integer. */
@@ -30,11 +35,13 @@ Value cljn_float_from_bits(Value bits) {
     memcpy(&d, &raw, sizeof d);
     return mk_float(d);
 }
-/* Coerce a numeric Value to double; type errors are fatal. */
+/* Coerce a numeric Value to double; type errors are fatal, except the catchable
+ * error of a Java handle (#602). */
 static double num_to_double(Value v, const char *op) {
     if (IS_FIX(v)) return (double)FIX(v);
     if (IS_BYTE(v)) return (double)BYTE_VAL(v);
     if (obj_type(v) == T_FLOAT) return ((Float *)v)->d;
+    java_unsupported_check(v, op);
     fprintf(stderr, "erro: argumento não-numérico em %s\n", op); exit(1);
 }
 /* Add: fixnum fast path; otherwise promote to double. */
@@ -94,6 +101,7 @@ Value cljn_dec(Value a) {
     return mk_float(num_to_double(a,"dec") - 1.0);
 }
 
+/* TRUEV or FALSEV for the C truth value `b`. */
 static Value b2v(int b) { return b ? TRUEV : FALSEV; }
 /* Return tagged boolean `a < b`; fixnum fast path, otherwise as doubles. */
 Value cljn_lt(Value a, Value b) { if (IS_FIX(a)&&IS_FIX(b)) return b2v(FIX(a)<FIX(b)); return b2v(num_to_double(a,"<")<num_to_double(b,"<")); }
@@ -140,13 +148,17 @@ Value cljn_min2(Value a, Value b) {
     return cljn_lt(a, b) == TRUEV ? a : b;
 }
 
+/* Whether type tag `t` is a list or vector, the collections that compare
+ * sequentially. */
 static int is_seq(int t) { return t == T_CONS || t == T_VEC; }
+/* Element `i` of a list or vector of type `t`; `i` must be in range. */
 static Value seq_nth(Value coll, int t, int64_t i) {
     if (t == T_VEC) return pv_nth((PVec *)coll, i);
     Value c = coll;
     while (i-- > 0) c = ((Cons *)c)->tail;
     return ((Cons *)c)->head;
 }
+/* Length of a vector, or of a list counted up to its first non-cons tail. */
 static int64_t seq_len(Value coll, int t) {
     if (t == T_VEC) return ((PVec *)coll)->count;
     int64_t n = 0;
@@ -158,7 +170,8 @@ static int64_t seq_len(Value coll, int t) {
  * Return raw structural equality for two Values.
  *
  * Lists and vectors compare sequentially; map and set representations compare
- * across implementations without insertion order. Complexity is O(n) for
+ * across implementations without insertion order. A Java handle asks the JVM
+ * (#601), which may throw what its `equals` throws. Complexity is O(n) for
  * ordinary finite acyclic values and may recurse through nested collections.
  */
 int cljn_equal_raw(Value a, Value b) {
@@ -222,6 +235,14 @@ int cljn_equal_raw(Value a, Value b) {
         Record *x = (Record *)a, *y = (Record *)b;
         return cljn_equal_raw(x->type_name, y->type_name) && cljn_equal_raw(x->map, y->map);
     }
+    /* UUIDs (#91) and instants (#90) are values: equal when their slot 0
+     * (canonical text, epoch milliseconds) is equal. */
+    if (host_same_value_class(a, b)) {
+        return cljn_equal_raw(((HostObject *)a)->slots[0], ((HostObject *)b)->slots[0]);
+    }
+    /* A Java handle compares through `equals`, with Clojure's numeric
+     * categories (#601); every native pair has returned above. */
+    if (ta == T_JAVA || tb == T_JAVA) return (int)jvm_hooks.relate(JAVA_EQUIV, a, b);
     return 0;
 }
 /* Return tagged boolean structural equality; see cljn_equal_raw. */
@@ -230,11 +251,15 @@ Value cljn_eq(Value a, Value b) { return b2v(cljn_equal_raw(a,b)); }
  * `(identical? a b)`: tagged true when `a` and `b` are the same object. Immediates
  * (fixnums, characters, nil, booleans) are identical when equal, and keywords are
  * interned (#478), so equal keywords are one object, as on the JVM. Symbols and
- * strings compare by reference, as uninterned JVM values do.
+ * strings compare by reference, as uninterned JVM values do. Two handles are
+ * identical when they hold the same Java object (#601).
  * Pure; does not allocate. ABI: counterpart `identical` in
  * clojure-codegen/src/runtime_abi.rs (issue #349).
  */
-Value cljn_identical(Value a, Value b) { return b2v(a == b); }
+Value cljn_identical(Value a, Value b) {
+    if (a == b) return TRUEV;
+    return b2v(obj_type(a) == T_JAVA && obj_type(b) == T_JAVA && jvm_hooks.relate(JAVA_SAME, a, b));
+}
 
 /* Convert a fixnum to a character, or return a character unchanged. */
 Value cljn_char(Value x) {
@@ -329,7 +354,8 @@ int cljn_truthy(Value v) { return (v != NIL && v != FALSEV) ? 1 : 0; }
 Value cljn_not(Value v) { return b2v(!cljn_truthy(v)); }
 /* Return tagged boolean indicating exact NIL identity. */
 Value cljn_nilp(Value v) { return b2v(v == NIL); }
-/* Return tagged emptiness for supported collections; unsupported values are false. */
+/* Return tagged emptiness for supported collections; unsupported values are false.
+ * A Java handle asks the object (#600). */
 Value cljn_emptyp(Value v) {
     if (v == EMPTY || v == NIL) return TRUEV;
     if (host_queue_p(v)) {
@@ -345,6 +371,7 @@ Value cljn_emptyp(Value v) {
         case T_SMAP: case T_SSET: return b2v(((Sorted *)v)->count == 0);
         case T_RECORD: return b2v(FIX(cljn_count(v)) == 0);
         case T_BYTES: return b2v(((Bytes *)v)->len == 0);
+        case T_JAVA: return java_collection(JAVA_EMPTY, v, NIL, NIL);
     }
     return FALSEV;
 }
@@ -375,7 +402,9 @@ static Value bytes_rest(Value v) {
  *
  * A string yields its first UTF-16 unit (#216, #322); a map or record its first `[k v]`
  * entry in `keys` order (#316); a byte array its first signed Byte (#452). Hash-set order follows its internal traversal.
- * Invalid receivers are fatal. May allocate while materializing a hash, sorted,
+ * A Java Iterable or Map handle yields its first element or `[k v]` entry
+ * through the bridge (#599); another handle throws :jvm-unsupported-operation.
+ * Other invalid receivers are fatal. May allocate while materializing a hash, sorted,
  * map or record view; `v` must be rooted by the caller. An infinite repeat
  * (#415) yields its value.
  */
@@ -408,6 +437,10 @@ Value cljn_first(Value v) {
             return entries == EMPTY ? NIL : ((Cons *)entries)->head;
         }
         case T_BYTES: return bytes_first(v);
+        case T_JAVA: {
+            Value items = java_items(v, 1, "first"); /* Iterable or Map (#599) */
+            return items == EMPTY ? NIL : ((Cons *)items)->head;
+        }
     }
     die("first: não é uma sequência"); return NIL;
 }
@@ -417,7 +450,8 @@ Value cljn_first(Value v) {
  * Vectors, sets, strings (UTF-16 units, #216/#322), maps and records (`[k v]` entries,
  * #316) and byte arrays (signed Bytes, #452) are eagerly materialized as lists and therefore allocate O(n) cells;
  * `v` must be rooted by the caller. An infinite repeat (#415) is its own rest.
- * Invalid receivers terminate through the fatal path.
+ * A Java Iterable or Map handle is materialized the same way, through the
+ * bridge (#599). Other invalid receivers terminate through the fatal path.
  */
 Value cljn_rest(Value v) {
     if (v == EMPTY || v == NIL) return EMPTY;
@@ -458,6 +492,10 @@ Value cljn_rest(Value v) {
         Value entries = map_entry_seq(v);
         return entries == EMPTY ? EMPTY : ((Cons *)entries)->tail;
     }
+    if (obj_type(v) == T_JAVA) {
+        Value items = java_items(v, -1, "rest"); /* Iterable or Map (#599) */
+        return items == EMPTY ? EMPTY : ((Cons *)items)->tail;
+    }
     die("rest: não é uma sequência"); return EMPTY;
 }
 /*
@@ -487,6 +525,7 @@ Value cljn_count(Value v) {
         case T_TVEC: return MK_FIX(((PVec *)v)->count);
         case T_TBOX: return cljn_count(((TBox *)v)->inner);
         case T_RECORD: return MK_FIX(((Map *)((Record *)v)->map)->n);
+        case T_JAVA: return java_collection(JAVA_COUNT, v, NIL, NIL);
     }
     long n = 0;
     while (v != EMPTY && v != NIL && obj_type(v) == T_CONS) { n++; v = ((Cons *)v)->tail; }

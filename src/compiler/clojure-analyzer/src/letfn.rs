@@ -79,10 +79,12 @@ struct Builder {
 }
 
 impl Builder {
+    /// Unqualified symbol at the expansion span.
     fn sym(&self, text: &str) -> SForm {
         Spanned::new(Form::sym(text), self.span)
     }
 
+    /// `clojure.core`-qualified symbol, which user locals cannot shadow.
     fn core(&self, text: &str) -> SForm {
         Spanned::new(
             Form::Symbol(Name::qualified("clojure.core", text)),
@@ -90,10 +92,12 @@ impl Builder {
         )
     }
 
+    /// List form at the expansion span.
     fn list(&self, items: Vec<SForm>) -> SForm {
         Spanned::new(Form::List(items), self.span)
     }
 
+    /// Vector form at the expansion span.
     fn vector(&self, items: Vec<SForm>) -> SForm {
         Spanned::new(Form::Vector(items), self.span)
     }

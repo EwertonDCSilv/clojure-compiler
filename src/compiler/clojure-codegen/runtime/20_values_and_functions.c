@@ -193,10 +193,10 @@ Value cljn_collect_rest(Value argc, Value argv, Value nfixed) {
     cljn_gc_popn(1);
     return acc;
 }
-/* Push `coll` elements after fixed arguments and return total raw argc.
- * GC: `coll` is rooted by the caller; pushed elements become argument roots. */
 static int64_t hnode_push_keys(Value node); /* fwd (spread sobre T_HSET) */
 static int64_t tn_push_spread(Value node, int entries); /* fwd (spread sobre sorted) */
+/* Push `coll` elements after fixed arguments and return total raw argc.
+ * GC: `coll` is rooted by the caller; pushed elements become argument roots. */
 Value cljn_spread_args(Value fixed_argc, Value coll) {
     int64_t extra = 0;
     int t = obj_type(coll);
@@ -282,6 +282,8 @@ Value cljn_sym(const char *p, long len) { return sym_from_parts(NULL, 0, p, (siz
  */
 #define KW_TOMBSTONE ((Str *)1)
 #define KW_TABLE_MIN 256
+/* Open-addressing keyword table with linear probing. A slot is NULL (empty),
+ * KW_TOMBSTONE (removed) or a live keyword object. */
 typedef struct {
     Str **slots;
     size_t cap;  /* power of two, or 0 before the first keyword */

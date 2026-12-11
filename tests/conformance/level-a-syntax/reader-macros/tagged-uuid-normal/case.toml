@@ -1,11 +1,11 @@
 id = "a.reader_macros.tagged_uuid_normal"
 level = "A"
 area = "syntax/reader-macros"
-status = "pending"
-class = "unsupported"
-target = "reader"
-oracle = "not-applicable"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
 timeout_ms = 10000
-gc_stress = false
-reason = "Pending: reader support for capability reader-macro.tagged-uuid (normal scenario) is not yet implemented; fixture provides executable traceability."
+gc_stress = true
+reason = "#uuid reads a native java.util.UUID host object that prints as #uuid \"...\", compares by value and works as a map key and set member, like Clojure 1.12.5."
 tracking = "specs/conformance/clojure-1.12.5-reader.toml"

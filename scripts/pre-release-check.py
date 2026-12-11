@@ -4,7 +4,7 @@
 Production is the benchmark data published on the reference branch (`origin/master`
 by default): the three Native × JVM `extreme.csv` files, their provenance JSON and the
 Protobuf HTTP `rounds.csv`/`environment.txt`. The check runs these stages in order and
-never overlaps a measurement with a build:
+separates correctness checks from comparative measurements. The default is serial:
 
 1. tests: `make quality`, `make test-runtime-sanitize`, `make compatibility` and
    `make benchmarks` (native checksums); the first failure stops the run;
@@ -30,12 +30,16 @@ statuses and the verdict (`auto` colors a terminal unless `NO_COLOR` is set;
 `state.json` are written to the work directory; `--rejudge DIR` reuses its
 measurements to judge (and publish) again.
 
+Options --check-jobs and --benchmark-cpus enable independent validation jobs and
+CPU-pinned diagnostic suites, respectively. Pinned measurements cannot be published.
+
 Exit status: 0 APROVADO, 1 REGRESSAO, 3 FALHA, 4 INCONCLUSIVO (environment differs
 from production); 2 is reserved for usage errors.
 """
 
 import argparse
 import collections
+from concurrent.futures import ThreadPoolExecutor
 import csv
 from dataclasses import asdict, dataclass
 import datetime
@@ -51,6 +55,7 @@ import statistics
 import subprocess
 import sys
 import time
+from threading import Lock
 
 ROOT = Path(__file__).resolve().parents[1]
 SUITES = ("cracking", "cormen", "exercism")
@@ -185,6 +190,7 @@ class Console:
     """Prints timestamped lines and, when enabled, ANSI-colored statuses."""
 
     def __init__(self, color=False):
+        """A console that colors statuses when `color` is true."""
         self.color = color
 
     def paint(self, text, style):
@@ -199,6 +205,7 @@ class Console:
                 for line in text.split("\n")]
 
     def say(self, text="", style=None, stream=None):
+        """Print `text` as timestamped lines in `style`, to stdout or `stream`."""
         print("\n".join(self.format(text, style)), file=stream or sys.stdout, flush=True)
 
     def raw(self, text):
@@ -232,6 +239,7 @@ def relative(reference, candidate):
 
 
 def note_for(reference, candidate):
+    """Signed percentage change from `reference` to `candidate`."""
     return f"{relative(reference, candidate):+.1f}%"
 
 
@@ -265,6 +273,7 @@ def comparable_cases(scope, reference, candidate, changed):
 
 
 def aggregate(rows, names, column, how):
+    """Median or sum, per `how`, of `column` over the named rows."""
     values = [float(rows[name][column]) for name in names]
     return statistics.median(values) if how == "median" else sum(values)
 
@@ -352,6 +361,9 @@ def judge_http(reference, candidate, factor):
 
 
 def http_jvm_drift(reference, candidate):
+    """A warning when the JVM goodput at the primary concurrency moved more than
+    JVM_DRIFT_LIMIT: the environment changed, not the compiler.
+    """
     ref = http_medians(reference, "jvm-512").get(HTTP_PRIMARY_CONCURRENCY)
     cand = http_medians(candidate, "jvm-512").get(HTTP_PRIMARY_CONCURRENCY)
     if not ref or not cand or not ref["goodput"]:
@@ -410,6 +422,7 @@ def parse_exercism_tsv(text):
 
 
 def upstream_commits(rows):
+    """Sorted short upstream commits of an Exercism report."""
     return sorted({row["upstream_commit"][:12] for row in rows.values()})
 
 
@@ -442,6 +455,7 @@ def judge_exercism(scope, reference, candidate):
 
 
 def passes(rows):
+    """Number of PASS rows of an Exercism report."""
     return sum(row["status"] == "PASS" for row in rows.values())
 
 
@@ -494,6 +508,9 @@ def parse_page_data(script):
 
 
 def totals_row(title, values, decimal):
+    """README totals row of a suite: Native/JVM wall, CPU and memory, with `decimal`
+    as the decimal separator.
+    """
     wall, cpu, memory = values["wall"], values["cpu"], values["memory"]
     row = (f"| {title} | {wall[0]:.2f} / {wall[1]:.2f} s | {cpu[0]:.2f} / {cpu[1]:.2f} s "
            f"| {memory[0]:.1f} / {memory[1]:.1f} MiB |")
@@ -515,6 +532,9 @@ def update_totals_rows(text, data, decimal):
 
 
 def git(*args, check=True):
+    """Run git in the repository and return its stdout. A failure raises CheckError
+    when `check`, and returns None otherwise.
+    """
     result = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=False)
     if check and result.returncode:
         raise CheckError(f"git {' '.join(args)}: {result.stderr.strip()}")
@@ -522,6 +542,7 @@ def git(*args, check=True):
 
 
 def first_line(argv):
+    """First output line of `argv`, or None when it cannot run within 30 seconds."""
     try:
         result = subprocess.run(argv, capture_output=True, text=True, check=False, timeout=30)
     except (OSError, subprocess.TimeoutExpired):
@@ -531,6 +552,7 @@ def first_line(argv):
 
 
 def sha256(path):
+    """Hex SHA-256 of the file at `path`."""
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
@@ -546,21 +568,27 @@ def run_logged(argv, env, out):
 
 
 class Runner:
-    """Runs make steps sequentially, logging each one and printing one status line."""
+    """Runs commands with separate logs and records their results."""
 
     def __init__(self, work_dir, make, memory_limit):
+        """A runner logging under `work_dir/logs`; with `memory_limit`, commands run in
+        the memory scope when systemd-run exists.
+        """
         self.logs = work_dir / "logs"
         self.logs.mkdir(parents=True, exist_ok=True)
         self.make = make
         self.prefix = MEMORY_SCOPE if memory_limit and shutil.which("systemd-run") else []
+        self.lock = Lock()
         self.count = 0
         self.stages = []
 
     def run(self, name, argv, extra_env=None):
         """Run argv under the memory scope; return True on success."""
-        self.count += 1
+        with self.lock:
+            self.count += 1
+            number = self.count
         slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
-        log = self.logs / f"{self.count:02d}-{slug}.log"
+        log = self.logs / f"{number:02d}-{slug}.log"
         env = dict(os.environ, **(extra_env or {}))
         env.setdefault("CARGO_BUILD_JOBS", "6")
         env.setdefault("RUST_TEST_THREADS", "6")
@@ -578,7 +606,23 @@ class Runner:
         return False
 
     def make_step(self, name, *targets, extra_env=None):
+        """Run `make` with `targets` as one stage."""
         return self.run(name, [self.make, *targets], extra_env)
+
+
+def run_group(runner, steps, jobs):
+    """Run independent commands with bounded concurrency and return the names that failed."""
+    def run(step):
+        name, argv, env = step
+        return None if runner.run(name, argv, env) else name
+
+    if jobs == 1:
+        for step in steps:
+            if failure := run(step):
+                return [failure]
+        return []
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        return [failure for failure in pool.map(run, steps) if failure]
 
 
 # --- reference (production) data ------------------------------------------------------
@@ -615,6 +659,7 @@ def load_reference(ref):
 
 
 def parse_key_values(text):
+    """The `key: value` lines of `text` as a dict."""
     pairs = (line.split(": ", 1) for line in text.splitlines() if ": " in line)
     return {key.strip(): value.strip() for key, value in pairs}
 
@@ -649,15 +694,17 @@ def candidate_environment(rows):
 
 
 def override_mismatches():
+    """One mismatch per override variable set in the environment."""
     return sorted(f"override: {name} definido" for name in OVERRIDE_VARIABLES if os.environ.get(name))
 
 
 def round_paths(work_dir, rounds):
+    """The CSV path of every suite for each round."""
     return [{suite: work_dir / f"round-{n:02d}" / f"{suite}.csv" for suite in SUITES}
             for n in range(1, rounds + 1)]
 
 
-def measure_suites(runner, work_dir, rounds):
+def measure_suites(runner, work_dir, rounds, cpus=()):
     """Run every Native × JVM round; return False on the first failing round.
 
     Each round retains its measured executables under `work_dir/artifacts` (#657).
@@ -667,10 +714,28 @@ def measure_suites(runner, work_dir, rounds):
         assignments = [f"{suite.upper()}_COMPARISON_CSV={paths[suite]}" for suite in SUITES]
         retention = {"CLJN_BENCHMARK_ARTIFACT_DIR": str(work_dir / ARTIFACT_DIR),
                      "CLJN_BENCHMARK_ARTIFACT_ROUND": f"round-{number:02d}"}
+        if cpus:
+            retention["CLJN_BENCHMARK_ARTIFACT_LOCK"] = "1"
+            if measure_pinned_round(runner, assignments, retention, cpus):
+                return False
+            continue
         if not runner.make_step(f"benchmarks-compare round {number}/{rounds}",
                                 "benchmarks-compare", *assignments, extra_env=retention):
             return False
     return True
+
+
+def measure_pinned_round(runner, assignments, retention, cpus):
+    """Run each batch with one suite per core, reusing the completed release build."""
+    for offset in range(0, len(SUITES), len(cpus)):
+        batch = zip(cpus, SUITES[offset:offset + len(cpus)], assignments[offset:])
+        steps = [(f"{retention['CLJN_BENCHMARK_ARTIFACT_ROUND']} {suite} CPU {cpu}",
+                  ["taskset", "-c", str(cpu), runner.make, "-o", "release",
+                   f"benchmarks-compare-{suite}", assignment], retention)
+                 for cpu, suite, assignment in batch]
+        if failures := run_group(runner, steps, len(steps)):
+            return failures
+    return []
 
 
 def measured_cases(work_dir, rounds):
@@ -757,24 +822,24 @@ def retain_measured_executables(state, work_dir):
 
 
 def measure_http(runner, work_dir):
+    """Run the HTTP benchmark refresh into the work directory; True on success."""
     env = {"MAKE_BIN": runner.make, "HTTP_BENCH_RESULTS_DIR": str(work_dir / "http" / "results"),
            "HTTP_BENCH_WORK_DIR": str(work_dir / "http" / "raw")}
     return runner.run("http benchmark", [str(ROOT / "scripts/refresh-http-benchmark-page.sh")], env)
 
 
 def exercism_paths(work_dir):
+    """The report path of each Exercism scope."""
     return {scope: work_dir / "exercism" / f"{scope}.tsv" for scope in EXERCISM_REPORTS}
 
 
-def measure_exercism(runner, work_dir):
-    """Compile every Exercism scope into a private report; False on the first failure."""
+def exercism_steps(work_dir):
+    """Yield commands writing separate reports for each Exercism scope."""
     script = os.environ.get("PRE_RELEASE_EXERCISM_SCRIPT",
                             str(ROOT / "benchmarks/exercism/compile-all.sh"))
     for scope, path in exercism_paths(work_dir).items():
         path.parent.mkdir(parents=True, exist_ok=True)
-        if not runner.run(f"exercism {scope}", [script, "--scope", scope, "--report", str(path)]):
-            return False
-    return True
+        yield f"exercism {scope}", [script, "--scope", scope, "--report", str(path)], {}
 
 
 def aggregate_suites(work_dir, rounds):
@@ -798,6 +863,7 @@ def aggregate_suites(work_dir, rounds):
 
 
 def metric_label(column):
+    """Display label of a metric column, or the column itself."""
     for metric in NATIVE_METRICS + HTTP_METRICS:
         if metric.column == column:
             return metric.label
@@ -805,6 +871,7 @@ def metric_label(column):
 
 
 def finding_line(f):
+    """Markdown bullet describing finding `f`."""
     if f.kind in ("regression", "improvement", "warning") and not f.scope.startswith("exercism/"):
         return (f"- {f.scope} · {f.case} · {metric_label(f.metric)}: "
                 f"{f.reference:g} -> {f.candidate:g} ({f.note})")
@@ -812,6 +879,9 @@ def finding_line(f):
 
 
 def totals_table(reference, candidate, names_by_suite):
+    """Markdown table of the aggregate metrics of each suite, production versus
+    candidate.
+    """
     lines = ["| Suíte | Métrica | Prod | Candidato | Δ |", "| --- | --- | ---: | ---: | ---: |"]
     for suite in SUITES:
         names = names_by_suite.get(suite) or []
@@ -985,7 +1055,29 @@ def write_metadata(work_dir, state, reference):
 
 
 def now_utc():
+    """Current UTC time in ISO 8601, to the second."""
     return datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat()
+
+
+def run_parallel_checks(args, runner, work_dir):
+    """Join all correctness jobs before allowing the benchmark phase to start."""
+    budget = max(1, len(os.sched_getaffinity(0)) // args.check_jobs)
+    env = {key: str(min(int(os.environ.get(key, "6")), budget))
+           for key in ("CARGO_BUILD_JOBS", "RUST_TEST_THREADS")}
+    stages = TEST_STAGES[:-1] if not args.skip_tests else ()
+    steps = [(name, [runner.make, *targets], env) for name, targets in stages]
+    if failures := run_group(runner, steps, args.check_jobs):
+        return failures
+    if not runner.make_step("release", "release", extra_env=env):
+        return ["release"]
+
+    steps = []
+    if not args.skip_tests:
+        steps.extend((f"checksums {suite}", [runner.make, "-o", "release", f"benchmarks-{suite}"], env)
+                     for suite in SUITES)
+    if not args.skip_exercism:
+        steps.extend(exercism_steps(work_dir))
+    return run_group(runner, steps, args.check_jobs)
 
 
 def run_measurements(args, runner, work_dir):
@@ -996,23 +1088,33 @@ def run_measurements(args, runner, work_dir):
              "source_commit": (git("rev-parse", "HEAD", check=False) or "unknown").strip(),
              "tree_clean": git("status", "--porcelain", "--untracked-files=no", check=False) == "",
              "affinity": format_affinity(), "failed": [], "warnings": []}
-    stages = [] if args.skip_tests else TEST_STAGES
-    for name, targets in stages:
-        if not runner.make_step(name, *targets):
-            state["failed"].append(name)
+    state["benchmark_cpus"] = args.benchmark_cpus or []
+    state["check_jobs"] = args.check_jobs
+    if args.benchmark_cpus:
+        state["warnings"].append(f"medições diagnósticas nas CPUs {args.benchmark_cpus}")
+    if args.check_jobs > 1:
+        state["failed"].extend(run_parallel_checks(args, runner, work_dir))
+        if state["failed"]:
             return state
-    if not runner.make_step("release", "release"):
-        state["failed"].append("release")
-        return state
-    if not args.skip_exercism:
-        if not measure_exercism(runner, work_dir):
-            state["failed"].append("exercism")
+        state["exercism"] = not args.skip_exercism
+    else:
+        stages = [] if args.skip_tests else TEST_STAGES
+        for name, targets in stages:
+            if not runner.make_step(name, *targets):
+                state["failed"].append(name)
+                return state
+        if not runner.make_step("release", "release"):
+            state["failed"].append("release")
             return state
-        state["exercism"] = True
+        if not args.skip_exercism:
+            if run_group(runner, exercism_steps(work_dir), 1):
+                state["failed"].append("exercism")
+                return state
+            state["exercism"] = True
     load = os.getloadavg()[0]
     if load > 1.5:
         state["warnings"].append(f"carga do sistema {load:.1f} antes da medição")
-    if not measure_suites(runner, work_dir, args.rounds):
+    if not measure_suites(runner, work_dir, args.rounds, args.benchmark_cpus):
         state["failed"].append("benchmarks-compare")
         return state
     if not retain_measured_executables(state, work_dir):
@@ -1028,6 +1130,7 @@ def run_measurements(args, runner, work_dir):
 
 
 def format_affinity():
+    """CPU affinity of this process as `first-last`, or None."""
     cpus = sorted(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else []
     return f"{cpus[0]}-{cpus[-1]}" if cpus else None
 
@@ -1073,6 +1176,9 @@ def judge(state, reference, work_dir, factor):
 
 
 def finish(context, work_dir):
+    """Write report.md and verdict.json, print the summary and return the verdict's
+    exit code.
+    """
     (work_dir / "report.md").write_text(render_report(context))
     serializable = dict(context, findings=[asdict(f) for f in context["findings"]])
     (work_dir / "verdict.json").write_text(json.dumps(serializable, indent=2, ensure_ascii=False) + "\n")
@@ -1081,6 +1187,7 @@ def finish(context, work_dir):
 
 
 def base_context(args, state, reference):
+    """The initial report context of a run, with a FALHA verdict until judged."""
     return {"verdict": "FALHA", "candidate_commit": state["source_commit"][:7],
             "reference_ref": reference["ref"], "reference_commit": reference["metadata"].get(
                 "source_commit", reference["commit"])[:7],
@@ -1092,6 +1199,8 @@ def base_context(args, state, reference):
 
 def publication_blocker(args, context, state):
     """Why the run cannot be published, or None."""
+    if state.get("benchmark_cpus"):
+        return "publicação exige o perfil serial de benchmark"
     if args.no_publish:
         return "publicação desativada (--no-publish)"
     if state["rounds"] != PUBLICATION_ROUNDS:
@@ -1104,6 +1213,7 @@ def publication_blocker(args, context, state):
 
 
 def parse_args(argv):
+    """Parse the command line."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--rounds", type=int, default=PUBLICATION_ROUNDS,
                         help="rodadas Native × JVM (publicação exige 10)")
@@ -1113,6 +1223,8 @@ def parse_args(argv):
     parser.add_argument("--work-dir", type=Path, help="diretório dos logs e resultados")
     parser.add_argument("--rejudge", type=Path, metavar="DIR",
                         help="julga de novo as medições de uma execução anterior")
+    parser.add_argument("--check-jobs", type=int, default=1, help="etapas de validação simultâneas")
+    parser.add_argument("--benchmark-cpus", default="", help="CPUs para suítes paralelas (ex.: 2,3)")
     parser.add_argument("--skip-tests", action="store_true", help="pula as etapas de teste")
     parser.add_argument("--skip-http", action="store_true", help="pula o benchmark HTTP")
     parser.add_argument("--skip-exercism", action="store_true",
@@ -1132,7 +1244,23 @@ def parse_args(argv):
     args = parser.parse_args(argv)
     if args.rounds < 1:
         parser.error("--rounds deve ser positivo")
+    if args.check_jobs < 1:
+        parser.error("--check-jobs deve ser positivo")
+    if args.benchmark_cpus:
+        args.benchmark_cpus = parse_benchmark_cpus(parser, args.benchmark_cpus)
     return args
+
+
+def parse_benchmark_cpus(parser, value):
+    """Validate the CPU list against the CPUs allowed for this process."""
+    if not re.fullmatch(r"[0-9]+(?:,[0-9]+){0,2}", value):
+        parser.error("--benchmark-cpus aceita de uma a três CPUs separadas por vírgula")
+    cpus = [int(cpu) for cpu in value.split(",")]
+    if len(set(cpus)) != len(cpus) or not set(cpus) <= os.sched_getaffinity(0):
+        parser.error("--benchmark-cpus exige CPUs distintas e disponíveis")
+    if not shutil.which("taskset") or not shutil.which("flock"):
+        parser.error("--benchmark-cpus exige taskset e flock")
+    return cpus
 
 
 def prepare(args):
@@ -1151,6 +1279,7 @@ def prepare(args):
 
 
 def main(argv):
+    """Run or rejudge the check; return the process exit code."""
     args = parse_args(argv)
     CONSOLE.color = color_enabled(args.color, sys.stdout.isatty(), os.environ)
     try:

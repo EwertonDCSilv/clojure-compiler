@@ -5,13 +5,23 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+/// One path of a work directory snapshot.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum SnapshotEntry {
+    /// A directory.
     Directory,
+    /// A regular file and its bytes.
     File(Vec<u8>),
+    /// A symbolic link and its target.
     Symlink(PathBuf),
 }
 
+/// Creates the program's work directory from `work.before` and the manifest's
+/// symlink fixtures.
+///
+/// # Errors
+///
+/// Returns a message when a fixture is invalid or cannot be copied.
 pub(crate) fn prepare_work_directory(case: &Case, destination: &Path) -> Result<(), String> {
     fs::create_dir_all(destination)
         .map_err(|error| format!("cannot create {}: {error}", destination.display()))?;
@@ -28,6 +38,12 @@ pub(crate) fn prepare_work_directory(case: &Case, destination: &Path) -> Result<
     Ok(())
 }
 
+/// Copies the directories, files and symlinks below `source` into `destination`.
+///
+/// # Errors
+///
+/// Returns a message for an unreadable entry, an unsupported file type or a
+/// failed copy.
 pub(crate) fn copy_directory_contents(source: &Path, destination: &Path) -> Result<(), String> {
     let mut entries = fs::read_dir(source)
         .map_err(|error| format!("cannot read {}: {error}", source.display()))?
@@ -66,6 +82,11 @@ pub(crate) fn copy_directory_contents(source: &Path, destination: &Path) -> Resu
     Ok(())
 }
 
+/// Creates a manifest symlink inside `root`, with its parent directories.
+///
+/// # Errors
+///
+/// Returns a message for an unsafe path or a failed creation.
 pub(crate) fn create_fixture_symlink(root: &Path, fixture: &SymlinkFixture) -> Result<(), String> {
     let link = safe_join(root, &fixture.path)?;
     let target = PathBuf::from(&fixture.target);
@@ -74,12 +95,22 @@ pub(crate) fn create_fixture_symlink(root: &Path, fixture: &SymlinkFixture) -> R
     create_symlink(&target, &link)
 }
 
+/// Creates the symbolic link `link` pointing to `target`.
+///
+/// # Errors
+///
+/// Returns a message naming `link` on failure.
 #[cfg(unix)]
 pub(crate) fn create_symlink(target: &Path, link: &Path) -> Result<(), String> {
     std::os::unix::fs::symlink(target, link)
         .map_err(|error| format!("cannot create symlink {}: {error}", link.display()))
 }
 
+/// Fails: symlink fixtures need a Unix host.
+///
+/// # Errors
+///
+/// Always returns a message naming `link`.
 #[cfg(not(unix))]
 pub(crate) fn create_symlink(_target: &Path, link: &Path) -> Result<(), String> {
     Err(format!(
@@ -88,6 +119,12 @@ pub(crate) fn create_symlink(_target: &Path, link: &Path) -> Result<(), String> 
     ))
 }
 
+/// Compares the final work directory with `work.after` plus the expected
+/// symlinks; passes when the case declares neither.
+///
+/// # Errors
+///
+/// Returns a message listing the differing paths or contents.
 pub(crate) fn compare_work_directory(case: &Case, actual_root: &Path) -> Result<(), String> {
     let expected_root = case.directory.join("work.after");
     if !expected_root.exists() && case.manifest.run.expected_symlinks.is_empty() {
@@ -124,12 +161,22 @@ pub(crate) fn compare_work_directory(case: &Case, actual_root: &Path) -> Result<
     Ok(())
 }
 
+/// Snapshot of every entry below `root`, keyed by relative path.
+///
+/// # Errors
+///
+/// Returns a message for an unreadable entry.
 pub(crate) fn snapshot_directory(root: &Path) -> Result<BTreeMap<PathBuf, SnapshotEntry>, String> {
     let mut snapshot = BTreeMap::new();
     collect_snapshot(root, root, &mut snapshot)?;
     Ok(snapshot)
 }
 
+/// Adds the entries below `directory` to `snapshot`, keyed relative to `root`.
+///
+/// # Errors
+///
+/// Returns a message for an unreadable entry or an unsupported file type.
 pub(crate) fn collect_snapshot(
     root: &Path,
     directory: &Path,

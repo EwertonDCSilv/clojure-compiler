@@ -15,15 +15,161 @@ tags.
 
 ### Added
 
+- Record Docker Hub distribution discovery (#610), including verified host build
+  probes, native toolchain requirements, proposed container/release gates and six
+  delivery slices. Keep the GHCR epic (#95) separate; no image is published yet.
+
+- `pre-release-check` accepts `--check-jobs` for concurrent validation and
+  `--benchmark-cpus` for CPU-pinned diagnostic benchmark suites (#723).
+
+- `format` supports the floating-point conversions `%f` and `%e` with a precision
+  (`%.2f`, `%10.3f`, `%.0e`), the `-` and `0` flags and a width. They round half up
+  over the double's shortest decimal digits, as `java.util.Formatter` does, so
+  `(format "%.2f" 2.675)` is `"2.68"`. The text does not depend on the process
+  locale. NaN and infinities print as `NaN` and `Infinity`. A non-double argument,
+  and a precision on another conversion, throw `:invalid-input`; `%g`, `%a` and
+  `%,f` stay unsupported (#649).
+- With `--jvm-interop`, `seq`, `first`, `rest`, `next` and the functions built on
+  them (`reduce`, `into`, `doseq`, `vec`, `map`) walk a Java `Iterable`, such as an
+  `ArrayList`, a `keySet` or a `java.nio.file.Path`, and a Java `Map`, whose entries
+  become `[k v]` vectors, as `RT.seq` does. Before, they ended the process with
+  "first: não é uma sequência". The items are read eagerly, so an infinite
+  `Iterable` does not terminate (#599).
+- With `--jvm-interop`, `into-array`, `to-array` and `make-array` build Java
+  arrays, so an explicit varargs call such as
+  `(Paths/get "a" (into-array String ["b" "c"]))` works. `alength`, `aget`, `aset`
+  and the sequence functions read and write a Java array handle in place, of any
+  component type: `(alength (.toCharArray "abc"))` is 3. Without the bridge the
+  three builders throw the catchable `:unsupported`, as `make-array` already
+  did (#597).
+
 - Both READMEs open with the project logo (`docs/assets/logo.svg`, the site's favicon
   mark) and a badge row: CI and compiler-image workflow status, latest release, the
   GHCR image, active conformance cases, minimum Rust version, Clojure 1.12.5, license
   and the project website.
 
+### Fixed
+
+- With `--jvm-interop`, a receiver or argument without a Java counterpart (a vector,
+  map, set, keyword or function, for example) no longer reaches Java as `null`. The
+  bridge rejects it before any Java code runs, so `(.add list [1 2])` leaves the list
+  unchanged, and a constructor no longer fails with a Java `NullPointerException`.
+  The `:jvm-unsupported-value` error now names the operand: `:index` (its argument
+  position, or `:receiver`) and `:native-type` (such as `:vector`). An explicit `nil`
+  still passes as `null` (#594).
+- With `--jvm-interop`, a public interface method implemented by a non-public JDK
+  class no longer fails with `IllegalAccessException`. The bridge looks for the
+  public declaration from the receiver's class, as Clojure's `Reflector` does, so
+  `hasNext`/`next` on the iterators of `LinkedHashMap`, `HashMap` and
+  `Collections/unmodifiableList`, and Jackson's `fieldNames()`, work (#595).
+- With `--jvm-interop`, doubles no longer print with the process locale after the
+  first bridge call: under `LC_NUMERIC=pt_BR.UTF-8`, `12.5` printed as `12,5.0` once
+  the JVM had started, because the JVM sets the C locale from the environment. The
+  bridge restores the C numeric locale right after starting the JVM (#607).
+- `(set coll)` returns a set of the items of `coll`, as on the JVM, instead of a
+  one-item set holding the collection: `(set [1 2 2])` is `#{1 2}`, not `#{[1 2 2]}`,
+  and `(set nil)` is `#{}`. A set argument comes back without its metadata, so a
+  sorted set stays sorted. `hash-set` is unchanged (#609).
+- With `--jvm-interop`, overload selection no longer depends on the order of
+  `Class.getMethods()`. A call with one most specific overload keeps it. An
+  `int`/`long` tie takes the exact `long` overload. A tie without an exact overload,
+  such as `(.print writer nil)`, is the catchable `:jvm-ambiguous-member`, with
+  `:class`, `:member` and the sorted `:candidates`, before any Java runs. Before,
+  the same binary could call a different overload on each run (#598).
+- With `--jvm-interop`, arithmetic, numeric comparison, `first`, `rest`, `count` and
+  `nth` on a Java handle they do not support, such as `(+ (BigDecimal. "1.5") 1)`,
+  no longer end the process with "argumento não-numérico". They throw the catchable
+  `:jvm-unsupported-operation`, with `:op` and the handle's `:class`, so `catch`,
+  `finally` and `with-open` run. `close`, and so `with-open`, now call `.close` on
+  a Java handle, which they used to skip (#602).
+- With `--jvm-interop`, `count`, `get`, `nth`, `contains?` and `empty?` on Java
+  collections, maps and arrays ask the object, as Clojure's `RT` does, instead of
+  returning 0, nil or false: `(count array-list)` is its size and `(get hash-map
+  "k")` its value. `get` reads a `Map` (on a `List` it is nil, as on the JVM), `nth`
+  a `RandomAccess` list or an array, `contains?` a `Map` or a `Set`. A handle
+  without the interface throws `:jvm-unsupported-operation` (#600).
+- With `--jvm-interop`, byte arrays, bytes and keywords cross the bridge, as
+  ADR-0020 §3 promised. A native byte array reaches Java as a `byte[]` copy, and
+  Java's writes to it are copied back after the call, so `(.nextBytes rng buf)`
+  fills `buf`. A Java `byte[]` result becomes a native byte array, where it used to
+  be an opaque handle with `count` 0. A keyword passes as the string of its text
+  without the colon (`:a/b` → `"a/b"`). Before, all three were
+  `:jvm-unsupported-value`. A Java `long` outside the fixnum range stays a handle,
+  as documented in ADR-0024 (#596).
+- With `--jvm-interop`, `=`, `identical?`, hashing and `compare` treat handles as
+  Java values, where they used to compare native references, which differ for
+  every result even of the same object. `=` uses `equals` with Clojure's numeric
+  categories, so `(= (List/of "a") (List/of "a"))` is true, a `BigInteger` 5
+  equals 5 and `1.0M` equals `1.00M`. `identical?` is the same Java object. A
+  handle works as a hash-map key or set item, and `compare` uses `Comparable`;
+  a non-comparable object throws ClassCastException. Against a fixnum literal,
+  `=` still compares native integers only: `(= big-integer 5)` is false (#601).
+- `nth`, `get` and `contains?` read a byte array by index, as on the JVM:
+  `(nth (byte-array [1 -2]) 1)` is `-2`, where it used to end the process (#596).
+
+### Changed
+
+- Agent instructions require new GitHub issues to belong to an existing epic via
+  the native sub-issue hierarchy.
+
+- Republish the Native × JVM and Protobuf HTTP benchmarks with `pre-release`
+  compiler `74b43d6`, measured on 2026-12-11 by `make pre-release-check` (verdict
+  APROVADO: no failure or regression against `f1f9100`, 980 matching
+  comparisons). Native wall-time totals move within tolerance: Cracking 3.25 →
+  3.30 s, Cormen 9.26 → 9.36 s, Exercism 8.96 → 9.08 s; native compilation is
+  about 5% slower in each suite. HTTP native throughput at 32 connections is
+  136,445 req/s (was 136,988) against 35,061 on the JVM (was 34,303), with the
+  native P99 at 0.51 ms (JVM 2.19 ms). The Exercism inventory, rerun on the same
+  compiler, is unchanged at 42/101 practice references, 10/13 concept exemplars
+  and 179/493 checkout files. README, snapshot, suite reports, provenance,
+  charts, page data and the project-page HTTP note are updated.
+
+### Removed
+
+- The Portuguese `DECISOES_ARQUITETURAIS_DE_ALTO_RISCO.md` high-risk decision
+  survey is removed from the repository root.
+
 ## [0.0.4] - 2026-12-11
 
 ### Changed
 
+- `clojure-test-support`, the conformance suite generator, the maintenance scripts,
+  the script tests and the benchmark tools now document every item (#715): the case
+  runner, manifest validation, workspace snapshots, reader coverage, the pre-release
+  check, coverage and hygiene scripts, and the A/B analysis and chart renderers.
+  The wiki reference now classifies Python test cases and C `test_` functions as
+  tests. Behavior is unchanged.
+- Every item in the analyzer, reader, optimization IR, CLI, syntax and diagnostics
+  crates now has API documentation (#714). Covered: expression analysis and its
+  form builders, the IR passes, printer and verifier, reader internals and syntax
+  quote, and the CLI subcommands. The private `def`s of the compiled core gain
+  docstrings. Behavior is unchanged.
+- Every item in `clojure-interp` and `clojure-value` now has API documentation
+  (#713): the evaluator's special forms, invocation and bootstrap macros, the
+  destructuring helpers, the build-time regex parser and matcher, the primitives
+  and the `clojure.string` natives. The bootstrap `core.clj` functions gain
+  docstrings that state their eager, non-JVM behavior (for example, `some`
+  returns the item rather than the predicate's value). Behavior is unchanged.
+- Every C runtime item now has a contract comment (#712): value-encoding macros,
+  object layouts, the allocator and collector phases, vector and HAMT trie helpers,
+  the red-black tree, the runtime reader, writers, the printer, HTTP connection
+  state and regex parser state. The stale `HttpServer` and sorted-collection
+  ordering comments now describe the current layout and order, and the
+  `cljn_spread_args` contract sits on its function. No code changes.
+- Every item in `clojure-codegen` now carries API documentation (#711): the value
+  encoding constants, `FnGen` and its lowering methods, the representation and
+  escape-analysis passes in `ir_adapter`, and the runtime ABI declaration. The crate
+  overview gains a lowering-flow walkthrough and a module map. The documentation
+  describes current behavior and does not change code generation.
+- The wiki code reference reads C runtime comments more accurately. A type declared
+  as `typedef struct { … } Name;` takes its name from the closing line. An anonymous
+  `enum` is named after its first enumerator. A comment that trails a declaration is
+  attached to that declaration, and the trailing comment of the line above is no
+  longer misattributed to the next item.
+- Contributor instructions (`AGENTS.md`, the documentation rule and the documentation
+  style guide) state that the project's GitHub wiki is written in English, like all
+  technical documentation, with Portuguese diagnostics and CLI output quoted verbatim.
+  The detailed internals wiki is planned in epic #685.
 - The project page presents release 0.0.4: the version badge, structured-data version and
   stats note read 0.0.4, the snapshot link points to `f1f9100` (2026-12-11), and the
   conformance counters show 776 cases with 711 active. A new feature card, translated
@@ -366,6 +512,12 @@ tags.
 
 ### Fixed
 
+- The keep-alive descriptor test no longer fails on a loaded CI runner (#710). Closes
+  of dropped clients can lag behind new requests, and CI recorded bursts of +15
+  descriptors that returned to the baseline. The test now requires the count to
+  settle back to the baseline within five seconds after 300 connections, which a
+  real leak never does.
+
 - `make pre-release-check` judges HTTP rounds that carry the `connection_mode` column
   of #679 again. The schema check rejected them, which aborted the whole judgment
   with `FALHA` and no findings; only `keep-alive` rows, the production protocol, are
@@ -526,10 +678,43 @@ tags.
 
 ### Added
 
-- Record Docker Hub distribution discovery (#610), including verified host build
-  probes, native toolchain requirements, proposed container/release gates and six
-  delivery slices. Keep the GHCR epic (#95) separate; no image is published yet.
-
+- Instant literals (#90): `#inst "2026-01-02T03:04:05.678Z"` reads a native
+  `java.util.Date` host object. The reader matches the `clojure.instant` grammar
+  `yyyy[-MM[-dd[Thh[:mm[:ss[.fraction]]]]]][Z|±hh:mm]`, applies its field checks in
+  order (a second of 60 only at minute 59), and computes the epoch milliseconds with the
+  hybrid Julian/Gregorian calendar of `GregorianCalendar`, so dates before 1582-10-15
+  and in the cutover gap give the JVM values. The literal lowers to
+  `(clojure.core/__cljn-inst-literal <millis>)`. An instant prints as
+  `#inst "...-00:00"` in UTC, `str` gives `Date.toString` in UTC, it compares and hashes
+  by its milliseconds, and the new `inst?` and `inst-ms` recognize it. A non-string
+  value or an invalid timestamp is the new reader error E0045 over the value. Unlike
+  Clojure/JVM, a quoted `#inst` stays the call form and the default time zone is always
+  UTC. Fixtures `a.reader_macros.tagged_inst_{normal,boundary}` are active with the JVM
+  oracle `equal`; `a.reader_macros.tagged_inst_error` is active.
+- UUID literals (#91): `#uuid "550e8400-e29b-41d4-a716-446655440000"` reads a native
+  `java.util.UUID` host object. The reader applies the lenient JDK 21 `UUID.fromString`
+  grammar (five hexadecimal groups with an optional `+`, at most 36 characters, wide
+  groups truncated to their low bits) and lowers the literal to
+  `(clojure.core/__cljn-uuid-literal "<canonical text>")`. A UUID prints as
+  `#uuid "..."` in canonical lower case, `str` gives its text, it compares and hashes by
+  value, so it works as a map key and set member, and the new `uuid?` recognizes it.
+  A non-string value or an invalid text is the new reader error E0044 over the value.
+  Unlike Clojure/JVM, a quoted `#uuid` stays the call form and only ASCII hexadecimal
+  digits are accepted. Fixtures `a.reader_macros.tagged_uuid_{normal,boundary}` are
+  active with the JVM oracle `equal`; `a.reader_macros.tagged_uuid_error` is active.
+- Wiki code reference (#686): `make wiki-reference WIKI_DIR=<wiki clone>` runs
+  `scripts/wiki_reference/generate.py`, which writes one GitHub wiki page per folder
+  and per code file. Every function, method, type, macro and test is listed with its
+  signature, visibility, a permalink to its lines and its source doc comment. Rust items
+  come from rustdoc JSON (enabled on stable with `RUSTC_BOOTSTRAP=1`, built in
+  `target/wiki-reference`), and C, Clojure, Python and shell definitions from lexical
+  scanners. Missing doc comments are marked *undocumented* rather than filled in by the
+  wiki. Each file page also shows an "At a glance" summary (definitions, public entry
+  points, the files that use it, its dependencies, and its test files). Each item lists
+  its callers, callees and the tests that exercise it. References are lexical but
+  scoped: only uniquely named items, call syntax for functions, item visibility,
+  `Cargo.toml` crate dependencies and Clojure `ns` requires. `make test-wiki-reference`,
+  part of `make test`, covers the extractors and these reference rules.
 - Reader fuzzing (#89): `make fuzz-reader` checks generated and mutated inputs for
   panics, hangs, invalid spans and incremental-read mismatches, with reproducible
   seeds and a versioned regression corpus, and `make fuzz-runtime-reader` runs

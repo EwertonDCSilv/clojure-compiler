@@ -16,6 +16,7 @@ Value cljn_set_alloc(Value n) {
     for (int64_t i = 0; i < k; i++) s->items[i] = NIL;
     return (Value)s;
 }
+/* Whether flat set `s` holds an element equal to `x`. O(n); does not allocate. */
 static int set_member(Vec *s, Value x) {
     for (int64_t i = 0; i < s->len; i++) if (cljn_equal_raw(s->items[i], x)) return 1;
     return 0;
@@ -25,6 +26,8 @@ void cljn_set_add(Value set, Value x) { /* construção */
     Vec *s = (Vec *)set;
     if (!set_member(s, x)) s->items[s->len++] = x;
 }
+/* Add `x` to the HAMT `root` of a hash set of `count` elements, stored as both
+ * key and value; returns the new root and sets `*out_count`. */
 static Value hset_node_assoc(Value root, int64_t count, Value x, int64_t *out_count) {
     int added;
     Value nr = node_assoc(root, 0, cljn_hash(x), x, x, &added);
@@ -93,7 +96,9 @@ static uint32_t hash_bytes(const char *p, size_t n) {
 /*
  * Return the 32-bit structural hash used by HAMT navigation.
  *
- * Composite keys currently share a fallback hash; equality resolves collisions.
+ * Composite keys and host objects other than UUIDs and instants share a fallback
+ * hash; equality resolves collisions.
+ * A Java handle hashes through the JVM, consistently with its `=` (#601).
  */
 uint32_t cljn_hash(Value v) {
     v = num_unbyte(v); /* a Byte hashes as the equal Long (#461) */
@@ -111,12 +116,19 @@ uint32_t cljn_hash(Value v) {
         case T_STR: { Str *s = (Str *)v; return hash_bytes(s->data, s->len); }
         case T_KW:  return ((Obj *)v)->hash ^ 0x9e3779b9u; /* cached at interning (#478) */
         case T_SYM: { Str *s = (Str *)v; return hash_bytes(s->data, s->len) ^ 0x7f4a7c15u; }
+        case T_HOST:
+            /* A UUID (#91) or instant (#90) hashes by slot 0, as it compares. */
+            return host_value_class_p(v) ? cljn_hash(((HostObject *)v)->slots[0]) ^ 0x5bd1e995u : 7;
+        case T_JAVA: return (uint32_t)jvm_hooks.relate(JAVA_HASH, v, NIL); /* hashCode (#601) */
         default: return 7;
     }
 }
 
 /* HAMT node lookup descends five hash bits per level. */
 static MNode *mnode_alloc(int slots) { return (MNode *)obj_alloc(sizeof(MNode) + (size_t)slots * sizeof(Value), T_MNODE); }
+/* Value of `key` in the HAMT subtree `node` at hash level `shift`, or MNOTFOUND.
+ * Descends through MNODEKEY slots and scans collision nodes linearly. Does not
+ * allocate. */
 static Value node_get(Value node, uint32_t shift, uint32_t hash, Value key) {
     if (obj_type(node) == T_MCOLL) {
         MColl *c = (MColl *)node;
@@ -132,6 +144,9 @@ static Value node_get(Value node, uint32_t shift, uint32_t hash, Value key) {
     if (cljn_equal_raw(k, key)) return nd->arr[2 * idx + 1];
     return MNOTFOUND;
 }
+/* Smallest subtree holding two distinct keys: bitmap nodes while their hash
+ * fragments at `shift` coincide, and a two-pair collision node once all 32 hash
+ * bits are equal. */
 static Value merge_two(uint32_t shift, uint32_t h1, Value k1, Value v1, uint32_t h2, Value k2, Value v2) {
     if (shift >= 32) {
         MColl *c = (MColl *)obj_alloc(sizeof(MColl) + 4 * sizeof(Value), T_MCOLL);
@@ -152,6 +167,9 @@ static Value merge_two(uint32_t shift, uint32_t h1, Value k1, Value v1, uint32_t
     else         { nn->arr[0]=k2; nn->arr[1]=v2; nn->arr[2]=k1; nn->arr[3]=v1; }
     return (Value)nn;
 }
+/* Path-copy the HAMT subtree `node` at hash level `shift` with `key` mapped to
+ * `val`. Sets `*added` to 1 for a new key and 0 when a value was replaced; a
+ * collision node is copied with the pair replaced or appended. */
 static Value node_assoc(Value node, uint32_t shift, uint32_t hash, Value key, Value val, int *added) {
     if (obj_type(node) == T_MCOLL) {
         MColl *c = (MColl *)node;
@@ -317,6 +335,9 @@ static int64_t map_index(Map *m, Value k) {
     for (int64_t i = 0; i < m->n; i++) if (cljn_equal_raw(m->kv[2 * i], k)) return i;
     return -1;
 }
+/* Promote flat map `o` plus the new pair (`k`, `v`) to a T_HMAP, inserting the
+ * existing pairs in order and the new one last. GC: the inputs are rooted by
+ * the caller; the map under construction stays at the shadow-stack top. */
 static Value hmap_from_arraymap(Map *o, Value k, Value v) {
     /* Promote array-map plus (k,v) to HAMT; inputs are caller-rooted. */
     MNode *root = mnode_alloc(0); root->bitmap = 0;

@@ -106,16 +106,20 @@ fn method_arities_ok(forms: &[SForm]) -> bool {
     })
 }
 
+/// Core-macro expander; `g` numbers its generated symbols.
 struct Expander {
     g: u64,
 }
 
 impl Expander {
+    /// Fresh `__cljn_<prefix>_<n>` symbol name.
     fn gensym(&mut self, prefix: &str) -> String {
         self.g += 1;
         format!("__cljn_{prefix}_{}", self.g)
     }
 
+    /// Expands `f` and its subforms until no supported macro remains; quoted forms
+    /// are left intact.
     fn expand(&mut self, f: SForm) -> SForm {
         match &f.node {
             Form::List(items) if !items.is_empty() => {

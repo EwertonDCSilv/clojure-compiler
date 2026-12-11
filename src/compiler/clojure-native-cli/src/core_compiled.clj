@@ -470,11 +470,12 @@
 ;; `__cljn-str-sub`, `__cljn-gensym-next` and `__cljn-sb-*` are internal
 ;; primitives (runtime fragments 95, 60, 97 and 98). Primitives resolve before vars
 ;; in call position; the declaration only informs linters.
-(declare __cljn-str-sub __cljn-str-index-of __cljn-gensym-next __cljn-type-key
+(declare __cljn-jvm __cljn-str-sub __cljn-str-index-of __cljn-gensym-next __cljn-type-key
          __cljn-class-code __cljn-class-isa?
          __cljn-ref-new __cljn-ref-get __cljn-ref-put __cljn-ref-kind
          __cljn-sb-new __cljn-sb-append __cljn-sb-length __cljn-sb-capacity __cljn-sb?
          __cljn-host-object-set! __cljn-str-lower __cljn-str-upper __cljn-str-replace
+         __cljn-str-format-float
          getenv process-environment process-cwd
          bytes->vec bytes->string bytes-of-vec
          file-exists? directory? file? file-size file-modified delete-file list-dir
@@ -523,6 +524,20 @@
   "Returns true when `x` is a Var object, as `(var x)` and `#'x` return (#366)."
   [x]
   (= 'clojure.lang.Var (__cljn-host-object-class x)))
+
+(defn __cljn-uuid-literal
+  "Returns a java.util.UUID host object whose slot 0 is `canonical`, the
+  lower-case 8-4-4-4-12 hexadecimal text the reader produces from a `#uuid`
+  literal (#91). The runtime compares, hashes and prints UUIDs by that text;
+  unlike Clojure/JVM, the text is not validated here, because only the reader
+  calls this function."
+  [canonical]
+  (__cljn-host-object 'java.util.UUID [canonical]))
+
+(defn uuid?
+  "Returns true when `x` is a java.util.UUID, as a `#uuid` literal reads (#91)."
+  [x]
+  (= 'java.util.UUID (__cljn-host-object-class x)))
 
 (defn deref
   "Returns the value of atom, volatile or delay `r`, forcing a pending delay once,
@@ -651,11 +666,24 @@
         significant (or (seq (drop-while zero? digits)) [0])]
     (apply str (map (fn [d] (subs "0123456789abcdef" d (inc d))) significant))))
 
+(defn- float-text
+  "Text of `arg` for conversion `f` or `e` with `precision` fraction digits (6
+  when nil), rounded half up over its shortest decimal digits as
+  `java.util.Formatter` does (#649); throws `:invalid-input` unless `arg` is a
+  double."
+  [conversion precision arg]
+  (if (float? arg)
+    (__cljn-str-format-float conversion (if (nil? precision) 6 precision) arg)
+    (throw (ex-info (str "format: %" conversion " requer um número de ponto flutuante")
+                    {:kind :invalid-input}))))
+
 (defn- format-arg
   "Returns the unpadded text of `arg` for conversion `conversion` (`s`, `d`, `x`,
-  `X` or `o`), with `d` comma-grouped when `grouped?`."
-  [conversion grouped? arg]
+  `X`, `o`, `f` or `e`), with `d` comma-grouped when `grouped?` and `precision`
+  fraction digits for `f` and `e`."
+  [conversion grouped? precision arg]
   (case conversion
+    ("f" "e") (float-text conversion precision arg)
     "s" (if (nil? arg) "null" (str arg))
     "d" (let [text (str (format-integer (if grouped? ",d" "d") arg))]
           (if grouped? (group-digits text) text))
@@ -683,30 +711,45 @@
   [digits]
   (reduce (fn [acc c] (+ (* acc 10) (- (int c) 48))) 0 digits))
 
+(defn- precision-end
+  "The index after the precision `.N` that starts at `i` in `fmt`, or `i` when
+  there is none; a `.` without digits throws `:invalid-input`."
+  [fmt i]
+  (if (and (< i (count fmt)) (= "." (subs fmt i (inc i))))
+    (let [end (scan-chars fmt (inc i) "0123456789")]
+      (when (= end (inc i))
+        (throw (ex-info "format: precisão sem dígitos" {:kind :invalid-input})))
+      end)
+    i))
+
 (defn- directive-at
-  "Returns `[flags width conversion length]` of the format directive at index `i`
-  (a `%`) of `fmt`: the flags text over `-`, `0` and `,`, the width or nil, the
-  one-character conversion and the directive's length."
+  "Returns `[flags width precision conversion length]` of the format directive at
+  index `i` (a `%`) of `fmt`: the flags text over `-`, `0` and `,`, the width or
+  nil, the precision after `.` or nil, the one-character conversion and the
+  directive's length."
   [fmt i]
   (let [flags-end (scan-chars fmt (inc i) "-0,")
-        width-end (scan-chars fmt flags-end "0123456789")]
-    (when (<= (count fmt) width-end)
+        width-end (scan-chars fmt flags-end "0123456789")
+        conv-at (precision-end fmt width-end)]
+    (when (<= (count fmt) conv-at)
       (throw (ex-info "format: diretiva incompleta no fim" {:kind :invalid-input})))
     [(subs fmt (inc i) flags-end)
      (when (< flags-end width-end) (decimal-value (subs fmt flags-end width-end)))
-     (subs fmt width-end (inc width-end))
-     (- (inc width-end) i)]))
+     (when (< width-end conv-at) (decimal-value (subs fmt (inc width-end) conv-at)))
+     (subs fmt conv-at (inc conv-at))
+     (- (inc conv-at) i)]))
 
 (defn- check-flags
-  "Throws `:invalid-input` when `flags` do not apply to `conversion`, as
-  `java.util.Formatter` rejects them: `-` and `0` need a width, `0` a numeric
-  conversion and `,` the `d` conversion."
-  [flags width conversion]
+  "Throws `:invalid-input` when `flags` or a precision do not apply to
+  `conversion`, as `java.util.Formatter` rejects them: `-` and `0` need a width,
+  `0` a numeric conversion, `,` the `d` conversion, and a precision `f` or `e`."
+  [flags width precision conversion]
   (let [fail (fn [] (throw (ex-info (str "format: flags inválidas %" flags conversion)
                                     {:kind :invalid-input})))]
     (when (and (nil? width) (or (format-flag? flags "-") (format-flag? flags "0"))) (fail))
     (when (and (format-flag? flags "0") (= "s" conversion)) (fail))
-    (when (and (format-flag? flags ",") (not= "d" conversion)) (fail))))
+    (when (and (format-flag? flags ",") (not= "d" conversion)) (fail))
+    (when (and (some? precision) (not (contains? #{"f" "e"} conversion))) (fail))))
 
 (defn- pad-text
   "Pads `text` to `width` (nil for none): left-justified with spaces for flag `-`,
@@ -723,34 +766,38 @@
       :else (str (fill "0") text))))
 
 (defn- format-directive
-  "The text of directive `[flags width conversion]` applied to `arg`."
-  [[flags width conversion] arg]
-  (check-flags flags width conversion)
-  (pad-text (format-arg conversion (format-flag? flags ",") arg) flags width))
+  "The text of directive `[flags width precision conversion]` applied to `arg`."
+  [[flags width precision conversion] arg]
+  (check-flags flags width precision conversion)
+  (pad-text (format-arg conversion (format-flag? flags ",") precision arg) flags width))
 
 (defn format
   "Returns `fmt` with each directive replaced by the next argument. Directives are
-  `%[flags][width]conversion` with conversions `s` (nil as `null`), `d`, `x`,
-  `X`, `o`, `%` and `n`, and flags `-` (left-justify), `0` (zero-pad) and `,`
-  (grouping, `d` only). `x`/`X`/`o` render a negative Byte in 8-bit and any
-  other negative integer in 64-bit two's complement, as the JVM formats Byte and
-  Long values (#461).
+  `%[flags][width][.precision]conversion` with conversions `s` (nil as `null`),
+  `d`, `x`, `X`, `o`, `f`, `e`, `%` and `n`, and flags `-` (left-justify), `0`
+  (zero-pad) and `,` (grouping, `d` only). `x`/`X`/`o` render a negative Byte in
+  8-bit and any other negative integer in 64-bit two's complement, as the JVM
+  formats Byte and Long values (#461). `f` and `e` take a double, with
+  `precision` fraction digits (default 6), rounded half up over its shortest
+  decimal digits as `java.util.Formatter` does (#649).
 
-  Eager. Other conversions, precision, argument indexes and flags that do not
-  apply throw `ex-info` with `:kind :invalid-input`; grouping always uses commas,
-  where the JVM follows the default locale."
+  Eager. Other conversions (`g`, `a`), precision on other conversions, argument
+  indexes and flags that do not apply throw `ex-info` with `:kind :invalid-input`.
+  Grouping and the decimal point follow an English locale, where the JVM follows
+  the default locale."
   [fmt & args]
   (loop [i 0 out "" remaining args]
     (let [at (__cljn-str-index-of fmt "%" i)]
       (if (nil? at)
         (str out (subs fmt i))
-        (let [[flags width conversion length] (directive-at fmt at)
+        (let [[flags width precision conversion length] (directive-at fmt at)
               text (str out (subs fmt i at))]
           (case conversion
             "%" (recur (+ at length) (str text "%") remaining)
             "n" (recur (+ at length) (str text "\n") remaining)
             (recur (+ at length)
-                   (str text (format-directive [flags width conversion] (first remaining)))
+                   (str text (format-directive [flags width precision conversion]
+                                               (first remaining)))
                    (rest remaining))))))))
 
 (defn empty
@@ -1100,6 +1147,8 @@
     :else (= (__cljn-str-lower s) (__cljn-str-lower other))))
 
 (def ^:private compiler-char-map
+  "The munged name text of each character that is not valid in a JVM name, as
+  Clojure 1.12.5's `Compiler/CHAR_MAP`."
   {\- "_", \: "_COLON_", \+ "_PLUS_", \> "_GT_", \< "_LT_", \= "_EQ_",
    \~ "_TILDE_", \! "_BANG_", \@ "_CIRCA_", \# "_SHARP_", \' "_SINGLEQUOTE_",
    \" "_DOUBLEQUOTE_", \% "_PERCENT_", \^ "_CARET_", \& "_AMPERSAND_",
@@ -1216,6 +1265,34 @@
     (unchecked-byte x)
     (throw (host-throwable 'java.lang.IllegalArgumentException
                            (str "Value out of range for byte: " x) nil nil))))
+
+(defn __cljn-inst-literal
+  "Returns a java.util.Date host object whose slot 0 is `millis`, the
+  milliseconds since the Unix epoch the reader computes from an `#inst`
+  literal (#90). The runtime compares and hashes instants by `millis` and
+  prints them in UTC; unlike Clojure/JVM, `millis` is not validated here,
+  because only the reader calls this function."
+  [millis]
+  (__cljn-host-object 'java.util.Date [millis]))
+
+(defn inst?
+  "Returns true when `x` is an instant, a java.util.Date as an `#inst` literal
+  reads (#90). java.time.Instant has no native representation."
+  [x]
+  (= 'java.util.Date (__cljn-host-object-class x)))
+
+(defn inst-ms
+  "Returns the milliseconds since the Unix epoch of instant `inst` (#90). Any
+  other value throws IllegalArgumentException, as the JVM's Inst protocol does
+  for a class without an implementation."
+  [inst]
+  (if (inst? inst)
+    (__cljn-host-object-slot inst 0)
+    (throw (host-throwable 'java.lang.IllegalArgumentException
+                           (str "No implementation of method: :inst-ms* of protocol: "
+                                "#'clojure.core/Inst found for class: "
+                                (if (nil? inst) "nil" (class inst)))
+                           nil nil))))
 
 (defn __cljn-host-new-throwable-0
   "`(Class.)` for Throwable class symbol `cls`: no message and no cause."
@@ -1520,7 +1597,9 @@
 
 ;; The only native Charset (#452): a `sun.nio.cs.UTF_8` host object whose slot 0
 ;; is its canonical name, shared as the JVM shares its instance.
-(def ^:private utf-8-charset (__cljn-host-object 'sun.nio.cs.UTF_8 ["UTF-8"]))
+(def ^:private utf-8-charset
+  "The shared UTF-8 Charset host object."
+  (__cljn-host-object 'sun.nio.cs.UTF_8 ["UTF-8"]))
 
 (defn- utf-8-charset?
   "Whether `charset` is UTF-8: a name accepted by `utf-8-name?` or the Charset
@@ -1553,6 +1632,7 @@
     (host-unsupported member charset)))
 
 (def ^:private url-hex-digits
+  "Uppercase hex digits of URLEncoder's `%XX` escapes."
   [\0 \1 \2 \3 \4 \5 \6 \7 \8 \9 \A \B \C \D \E \F])
 
 (defn- url-unreserved?
@@ -1642,7 +1722,9 @@
         (throw (url-decoder-error "Illegal hex characters in escape (%) pattern - negative value")))
       v)))
 
-(def ^:private utf8-replacement [239 191 189])
+(def ^:private utf8-replacement
+  "UTF-8 bytes of U+FFFD, which URLDecoder substitutes for a malformed sequence."
+  [239 191 189])
 
 (defn- utf8-continuation?
   "Whether byte `b` (nil at the end of input) is a UTF-8 continuation byte."
@@ -1828,6 +1910,7 @@
 ;; INVARIANT: this rooted global is the sole Thread object; every currentThread
 ;; call returns it, and its slots hold the display text and the name.
 (def ^:private main-thread
+  "The Thread object returned by `Thread/currentThread`."
   (__cljn-host-object 'java.lang.Thread ["Thread[#1,main,5,main]" "main"]))
 
 (defn- thread?
@@ -1856,7 +1939,9 @@
 ;; --resource-path` to its UTF-8 content (#409). It is empty until the build's
 ;; generated `__cljn-resources-init!` form runs, which precedes every
 ;; dependency and the entry namespace, and it never changes afterwards.
-(def ^:private embedded-resources (atom {}))
+(def ^:private embedded-resources
+  "Atom of the resources embedded by `--resource-path`, name to content."
+  (atom {}))
 
 (defn __cljn-resources-init!
   "Installs the map of embedded resource names to contents `resources`; called
@@ -1986,6 +2071,7 @@
 ;; INVARIANT: this rooted global is the only empty queue built here; pop of a
 ;; one-item queue builds a new empty queue, as `=` on queues is not provided.
 (def ^:private empty-queue
+  "The empty PersistentQueue, `PersistentQueue/EMPTY`."
   (__cljn-host-object 'clojure.lang.PersistentQueue [[]]))
 
 (defn __cljn-host-PersistentQueue-EMPTY
@@ -2049,7 +2135,9 @@
 ;; INVARIANT: var-table holds the one Var of each qualified name, so `(var x)`
 ;; is identical each time and Var map keys compare by identity; it only grows,
 ;; bounded by the program's `var` forms.
-(def ^:private var-table (atom {}))
+(def ^:private var-table
+  "Atom of the interned Vars, qualified symbol to Var."
+  (atom {}))
 
 (defn __cljn-var
   "Returns the interned Var of qualified symbol `sym`, creating it on first use
@@ -2062,13 +2150,35 @@
         (swap! var-table assoc sym v)
         v)))
 
+(defn- java-array-call
+  "Calls static method `member` of Java class `cls` with the items of `args`
+  through the JVM bridge, for the functions that build Java arrays (#597).
+  Without `--jvm-interop` it throws the `:unsupported` `ex-info` of function
+  `fname`, with `data`, since compiled programs have no native Java arrays."
+  [fname data cls member args]
+  (try (__cljn-jvm 2 cls (into [member] args))
+       (catch Exception e
+         (if (= :jvm-interop-disabled (:kind (ex-data e)))
+           (throw (ex-info (str fname " não é suportado em código nativo: não há arrays Java")
+                           (assoc data :kind :unsupported)))
+           (throw e)))))
+
+(defn- java-array-type
+  "The array component class `c` as the bridge takes it: a Java Class handle as
+  is, otherwise its name, as `String` evaluates to the symbol `java.lang.String`."
+  [c]
+  (if (__cljn-jvm 5 c nil) c (str c)))
+
 (defn make-array
-  "Always throws: compiled programs have no Java arrays. The `ex-info` carries
-  `:kind :unsupported`; the JVM returns an array of `n` default values of class
-  `c`."
+  "Returns a new Java array of `n` default items (nil, 0 or false) of class `c`,
+  such as `String` or a Class handle, with `--jvm-interop` (#597). The array is
+  a handle that `aget`, `aset`, `alength` and the sequence functions read in
+  place. Without the bridge it throws `:unsupported`, with `:class` and
+  `:length`: compiled programs have no native Java arrays. Only one dimension
+  is supported."
   [c n]
-  (throw (ex-info "make-array não é suportado em código nativo: não há arrays Java"
-                  {:kind :unsupported :class c :length n})))
+  (java-array-call "make-array" {:class c :length n}
+                   "cljn.bridge.Invoke" "newArray" [(java-array-type c) n]))
 
 (defn- var-setter
   "The setter of Var `v`; a non-Var throws `:unsupported-host-call`, and a Var
@@ -2125,7 +2235,9 @@
 ;; CLJN_LOG_LEVEL environment variable (trace, debug, info, warn, error or off;
 ;; default info), as there are no system properties or simplelogger.properties.
 
-(def ^:private slf4j-level-names ["TRACE" "DEBUG" "INFO" "WARN" "ERROR"])
+(def ^:private slf4j-level-names
+  "Printed slf4j level names, indexed by rank."
+  ["TRACE" "DEBUG" "INFO" "WARN" "ERROR"])
 
 (defn- slf4j-rank
   "The rank of level name `text` (trace 0 to error 4, off 5), ignoring case;
@@ -2142,11 +2254,15 @@
 
 ;; INVARIANT: read once, at the first level check, like slf4j-simple's
 ;; configuration at initialization.
-(def ^:private slf4j-threshold (delay (slf4j-rank (getenv "CLJN_LOG_LEVEL"))))
+(def ^:private slf4j-threshold
+  "Delayed rank of the lowest level that is logged, from CLJN_LOG_LEVEL."
+  (delay (slf4j-rank (getenv "CLJN_LOG_LEVEL"))))
 
 ;; INVARIANT: one Logger per name, so getLogger of an equal name is identical, as
 ;; slf4j's logger cache; it grows with the distinct names requested.
-(def ^:private slf4j-loggers (atom {}))
+(def ^:private slf4j-loggers
+  "Atom of the Loggers created so far, name to Logger."
+  (atom {}))
 
 (defn- slf4j-logger-name
   "The logger name of `x`: a string, or the name of a class value."
@@ -2275,7 +2391,9 @@
 
 ;; INVARIANT: the one MDC adapter, a no-op like slf4j-simple's NOPMDCAdapter;
 ;; io.pedestal.log only writes to it.
-(def ^:private slf4j-mdc (__cljn-host-object 'org.slf4j.spi.MDCAdapter []))
+(def ^:private slf4j-mdc
+  "The no-op MDC adapter."
+  (__cljn-host-object 'org.slf4j.spi.MDCAdapter []))
 
 (defn __cljn-host-MDC-getMDCAdapter-0
   "`(MDC/getMDCAdapter)`: the no-op MDC adapter, always the same object."
@@ -2588,32 +2706,76 @@
 
 (defn aget
   "Returns item `i` of byte array `array` as a signed java.lang.Byte. An index
-  outside the array throws ArrayIndexOutOfBoundsException; any other array type
-  throws `:unsupported-host-call`, as byte arrays are the only native arrays.
-  O(1)."
+  outside the array throws ArrayIndexOutOfBoundsException. A Java array handle,
+  of any component type, is read in place through the bridge (#597); any other
+  value throws `:unsupported-host-call`. O(1)."
   [array i]
-  (if (and (bytes? array) (integer? i))
-    (do (byte-index! array i)
-        (unchecked-byte (bget array i)))
-    (host-unsupported "aget" array)))
+  (cond
+    (and (bytes? array) (integer? i)) (do (byte-index! array i)
+                                          (unchecked-byte (bget array i)))
+    (__cljn-jvm 5 array nil) (__cljn-jvm 2 "java.lang.reflect.Array" ["get" array i])
+    :else (host-unsupported "aget" array)))
 
 (defn aset
   "Stores Byte `v` at index `i` of byte array `array` in place and returns `v`.
   An index outside the array throws ArrayIndexOutOfBoundsException. As the JVM's
   reflective call, a non-Byte value (such as a long) throws, here
-  `:unsupported-host-call`; so does any other array type. O(1)."
+  `:unsupported-host-call`. A Java array handle is written in place through the
+  bridge, a number coerced to a primitive component as on the JVM (#597); any
+  other value throws `:unsupported-host-call`. O(1)."
   [array i v]
-  (if (and (bytes? array) (integer? i) (__cljn-byte? v))
-    (do (byte-index! array i)
-        (__cljn-bset! array i (byte-octet v))
-        v)
-    (host-unsupported "aset" array)))
+  (cond
+    (and (bytes? array) (integer? i) (__cljn-byte? v)) (do (byte-index! array i)
+                                                           (__cljn-bset! array i (byte-octet v))
+                                                           v)
+    (__cljn-jvm 5 array nil) (do (__cljn-jvm 2 "cljn.bridge.Invoke" ["arraySet" array i v])
+                                 v)
+    :else (host-unsupported "aset" array)))
 
 (defn alength
-  "Returns the number of items of byte array `array`; any other value throws
-  `:unsupported-host-call`. O(1)."
+  "Returns the number of items of byte array `array` or of a Java array handle
+  (#597); any other value throws `:unsupported-host-call`. O(1)."
   [array]
-  (if (bytes? array) (count array) (host-unsupported "alength" array)))
+  (cond
+    (bytes? array) (count array)
+    (__cljn-jvm 5 array nil) (__cljn-jvm 2 "java.lang.reflect.Array" ["getLength" array])
+    :else (host-unsupported "alength" array)))
+
+(defn- fill-java-array
+  "Stores the items of `coll` in Java array handle `array` from index 0 and
+  returns `array`. Eager; one bridge call per item."
+  [array coll]
+  (loop [i 0 s (seq coll)]
+    (if s
+      (do (aset array i (first s))
+          (recur (inc i) (next s)))
+      array)))
+
+(defn into-array
+  "Returns a new Java array holding the items of `aseq`, with `--jvm-interop`
+  (#597). Its component is class `c`, such as `String`, or else the class of
+  the first item (Object when it is nil), as on the JVM; an item of another
+  class throws IllegalArgumentException. Items are copied as bridge arguments, so
+  a keyword is its text; a native collection item is `:jvm-unsupported-value`.
+  The array is a handle, usable as a varargs argument. Without the bridge it
+  throws `:unsupported`. Eager, one bridge call per item."
+  ([aseq]
+   (fill-java-array (java-array-call "into-array" {} "cljn.bridge.Invoke" "newArrayLike"
+                                     [(first aseq) (count aseq)])
+                    aseq))
+  ([c aseq]
+   (fill-java-array (java-array-call "into-array" {:class c} "cljn.bridge.Invoke" "newArray"
+                                     [(java-array-type c) (count aseq)])
+                    aseq)))
+
+(defn to-array
+  "Returns a new Java Object[] holding the items of `coll`, with `--jvm-interop`
+  (#597); see `into-array` for the copies made. Without the bridge it throws
+  `:unsupported`. Eager, one bridge call per item."
+  [coll]
+  (fill-java-array (java-array-call "to-array" {} "cljn.bridge.Invoke" "newArray"
+                                    ["java.lang.Object" (count coll)])
+                   coll))
 
 (defn- decode-utf-8
   "The string of byte array `bs` decoded as UTF-8, malformed input replaced by
@@ -3347,7 +3509,10 @@
   "Returns a seq of `coll`, or nil when it is empty or nil.
 
   Supports lists, vectors, sets, strings (their UTF-16 units, #216/#322) and maps and
-  records (their `[k v]` entries, #316); the result is eager."
+  records (their `[k v]` entries, #316); the result is eager. With `--jvm-interop`, a
+  Java `Iterable` yields its elements and a Java `Map` its entries as `[k v]` vectors
+  (#599), read eagerly, where the JVM reads them in chunks: an infinite `Iterable`
+  does not terminate."
   [coll]
   (if (empty? coll)
     nil
@@ -3367,6 +3532,12 @@
 (defn vec
   "Returns a vector with the items of `coll`, or an empty vector for nil."
   [coll] (into [] coll))
+
+(defn set
+  "Returns a set with the distinct items of `coll`: a set argument itself without
+  its metadata (a sorted set stays sorted), otherwise an eager hash set, empty for
+  nil. A map yields its entries and a string its characters."
+  [coll] (if (set? coll) (with-meta coll nil) (into #{} coll)))
 
 (defn- compare-with
   "Applies comparator `c` as the JVM `AFunction.compare` does.
@@ -3523,6 +3694,7 @@
 ;; program's lifetime, so `#"x"` is identical each time it is evaluated, as on
 ;; the JVM.
 (def ^:private regex-literals
+  "Atom of the Pattern of each evaluated regex literal, by literal site."
   (atom {}))
 
 (defn- pattern?

@@ -31,6 +31,7 @@ chmod +x "$out"
 
 
 def sha256(path):
+    """Hex SHA-256 of the file at `path`."""
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
@@ -54,6 +55,9 @@ class Retention(unittest.TestCase):
         self.tmp.cleanup()
 
     def run_suite(self, round_label="round-01", max_mb=None, retain=True, *extra):
+        """Run the cracking runner over the fixture suite, retaining artifacts unless
+        `retain` is false, and assert that it succeeds.
+        """
         env = {"PATH": os.environ["PATH"], "HOME": str(self.root), "TMPDIR": "/tmp",
                "CLJN_BENCHMARK_SUITE_DIR": str(self.suite), "RAN_DIR": str(self.ran)}
         if retain:
@@ -68,6 +72,7 @@ class Retention(unittest.TestCase):
         return result
 
     def manifest(self):
+        """The rows of the artifact manifest."""
         with (self.store / "manifest.tsv").open(newline="") as handle:
             return list(csv.DictReader(handle, delimiter="\t"))
 

@@ -5,8 +5,11 @@
  * clojure.lang.PersistentQueue (#363), whose slot 0 holds its items as a
  * persistent vector, front first, so `conj` appends and the sequence primitives
  * read the vector, clojure.lang.Repeat (#415), the infinite `(repeat x)` whose
- * slot 0 is `x`, and java.net.URL (#409), an embedded resource whose slots are
- * its name and content, which `slurp` returns.
+ * slot 0 is `x`, java.net.URL (#409), an embedded resource whose slots are
+ * its name and content, which `slurp` returns, java.util.UUID (#91), whose
+ * slot 0 is the canonical lower-case text a `#uuid` literal reads as, and
+ * java.util.Date (#90), whose slot 0 is the fixnum milliseconds since the Unix
+ * epoch of an `#inst` literal.
  *
  * A T_HOST object holds its fully qualified class name symbol and HOST_SLOTS
  * Values. The compiled core assigns the slots per class (Throwable: message,
@@ -14,7 +17,8 @@
  * value) and dispatches host members on the class symbol, which is also the
  * object's type key, so `type` returns it. Only mutable classes such as AtomicLong
  * write slots after construction (single-threaded runtime: no atomicity is
- * needed). Objects compare by identity.
+ * needed). Objects compare by identity, except UUIDs and instants, which
+ * compare and hash by slot 0.
  *
  * GC: the class symbol and every slot are edges (gc_mark); only the constructor
  * allocates. The collector is non-moving and non-generational, so a slot write
@@ -112,6 +116,113 @@ static int host_queue_p(Value v) {
     return host_class_p(v, HOST_QUEUE_CLASS);
 }
 
+/* Name of the UUID class (#91), compared by text. */
+#define HOST_UUID_CLASS "java.util.UUID"
+
+/* Whether `v` is a java.util.UUID host object, whose slot 0 is its canonical
+ * lower-case text, as `#uuid` literals build it. Does not allocate. */
+static int host_uuid_p(Value v) {
+    return host_class_p(v, HOST_UUID_CLASS);
+}
+
+/* Name of the instant class (#90), compared by text. */
+#define HOST_INST_CLASS "java.util.Date"
+
+/* Whether `v` is a java.util.Date host object, whose slot 0 is its fixnum
+ * milliseconds since the Unix epoch, as `#inst` literals build it. Does not
+ * allocate. */
+static int host_inst_p(Value v) {
+    return host_class_p(v, HOST_INST_CLASS);
+}
+
+/* Whether `v` is a host object of a value class (UUID or Date), which compares
+ * and hashes by slot 0 instead of identity. Does not allocate. */
+static int host_value_class_p(Value v) {
+    return host_uuid_p(v) || host_inst_p(v);
+}
+
+/* Whether `a` and `b` are host objects of the same value class. Does not
+ * allocate. */
+static int host_same_value_class(Value a, Value b) {
+    return host_value_class_p(a) && host_value_class_p(b) && host_uuid_p(a) == host_uuid_p(b);
+}
+
+/* Fixed dates (day 1 = proleptic Gregorian 0001-01-01) of the Unix epoch and
+ * of 1582-10-15, the first Gregorian day of java.util.GregorianCalendar. */
+#define INST_UNIX_EPOCH_FIXED 719163
+#define INST_GREGORIAN_CUTOVER_FIXED 577736
+#define INST_DAY_MILLIS 86400000LL
+
+/* A civil date with an astronomical year (year 0 is 1 BC). */
+typedef struct {
+    int64_t year, month, day;
+} InstDate;
+
+/* The Gregorian date `shifted` days after 0000-03-01 (H. Hinnant's
+ * civil_from_days, with 400-year cycles of 146097 days). */
+static InstDate inst_gregorian_date(int64_t shifted) {
+    int64_t era = (shifted >= 0 ? shifted : shifted - 146096) / 146097;
+    int64_t doe = shifted - era * 146097;
+    int64_t yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    int64_t doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    int64_t mp = (5 * doy + 2) / 153;
+    InstDate date = {0, mp < 10 ? mp + 3 : mp - 9, doy - (153 * mp + 2) / 5 + 1};
+    date.year = yoe + era * 400 + (date.month <= 2);
+    return date;
+}
+
+/* The Julian date `shifted` days after Julian 0000-03-01: the same algorithm
+ * with 4-year cycles of 1461 days and no century rule. */
+static InstDate inst_julian_date(int64_t shifted) {
+    int64_t era = (shifted >= 0 ? shifted : shifted - 1460) / 1461;
+    int64_t doe = shifted - era * 1461;
+    int64_t yoe = (doe - doe / 1460) / 365;
+    int64_t doy = doe - 365 * yoe;
+    int64_t mp = (5 * doy + 2) / 153;
+    InstDate date = {0, mp < 10 ? mp + 3 : mp - 9, doy - (153 * mp + 2) / 5 + 1};
+    date.year = yoe + era * 4 + (date.month <= 2);
+    return date;
+}
+
+/* The date of fixed date `fixed` in the hybrid calendar of java.util.Date:
+ * Gregorian from the 1582-10-15 cutover on, Julian before it. Gregorian
+ * 0000-03-01 is fixed date -305 and Julian 0000-03-01 is fixed date -307. */
+static InstDate inst_date_of(int64_t fixed) {
+    if (fixed >= INST_GREGORIAN_CUTOVER_FIXED) {
+        return inst_gregorian_date(fixed + 305);
+    }
+    return inst_julian_date(fixed + 307);
+}
+
+/* Append the text of an instant at epoch milliseconds `millis` in UTC: the
+ * `#inst "yyyy-MM-ddTHH:mm:ss.SSS-00:00"` literal for pr and print, and the
+ * `java.util.Date.toString` form `EEE MMM dd HH:mm:ss UTC yyyy` for str, whose
+ * zone is always UTC natively. The year is the year of the era, as
+ * SimpleDateFormat prints it, so year 0 prints as 0001. Does not allocate
+ * beyond the growth of `b`. */
+static void write_instant(SB *b, int64_t millis, int mode) {
+    static const char *const weekdays[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+    static const char *const months[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                                         "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+    int64_t days = (millis >= 0 ? millis : millis - (INST_DAY_MILLIS - 1)) / INST_DAY_MILLIS;
+    int64_t ms = millis - days * INST_DAY_MILLIS;
+    int64_t fixed = days + INST_UNIX_EPOCH_FIXED;
+    InstDate date = inst_date_of(fixed);
+    long long year = (long long)(date.year > 0 ? date.year : 1 - date.year);
+    int hour = (int)(ms / 3600000), minute = (int)(ms / 60000 % 60), second = (int)(ms / 1000 % 60);
+    char text[64];
+    if (mode == PRINT_STR) {
+        /* Fixed date 1 is a Monday; the week does not depend on the calendar. */
+        int weekday = (int)(((fixed % 7) + 7) % 7);
+        snprintf(text, sizeof text, "%s %s %02d %02d:%02d:%02d UTC %lld", weekdays[weekday],
+                 months[date.month - 1], (int)date.day, hour, minute, second, year);
+    } else {
+        snprintf(text, sizeof text, "#inst \"%04lld-%02d-%02dT%02d:%02d:%02d.%03d-00:00\"", year,
+                 (int)date.month, (int)date.day, hour, minute, second, (int)(ms % 1000));
+    }
+    sb_str(b, text);
+}
+
 /* Name of the infinite repeat's class (#415), compared by text. */
 #define HOST_REPEAT_CLASS "clojure.lang.Repeat"
 
@@ -132,6 +243,41 @@ static void host_repeat_infinite(const char *operation) {
     cljn_map_set(m, 0, cljn_kw("kind", 4), cljn_kw("infinite-sequence", 17));
     cljn_map_set(m, 1, cljn_kw("operation", 9), cljn_kw(operation, (long)strlen(operation)));
     gc_disabled--;
+    cljn_throw(m);
+}
+
+/*
+ * Throw `{:kind :jvm-unsupported-operation :message m :op op :class c}` when `v`
+ * is a Java handle (#602), where `c` is the binary name of its class; return
+ * for any other value. Core operations call it only on their failure path,
+ * after every supported type, so the fast paths pay nothing.
+ *
+ * GC: reads the class name before allocating; the map is built with
+ * collection disabled. `v` is not used once the map exists.
+ */
+static void java_unsupported_check(Value v, const char *op) {
+    if (obj_type(v) != T_JAVA || !jvm_hooks.class_name) {
+        return;
+    }
+    SB name;
+    sb_init(&name);
+    jvm_hooks.class_name(&name, ((JavaHandle *)v)->ref);
+    SB message;
+    sb_init(&message);
+    sb_str(&message, "operação ");
+    sb_str(&message, op);
+    sb_str(&message, " não suportada em ");
+    sb_write(&message, name.p, name.len);
+    maybe_gc();
+    gc_disabled++;
+    Value m = cljn_map_alloc(4);
+    cljn_map_set(m, 0, cljn_kw("kind", 4), cljn_kw("jvm-unsupported-operation", 25));
+    cljn_map_set(m, 1, cljn_kw("message", 7), cljn_str_from(message.p, (long)message.len));
+    cljn_map_set(m, 2, cljn_kw("op", 2), cljn_str_from(op, (long)strlen(op)));
+    cljn_map_set(m, 3, cljn_kw("class", 5), cljn_str_from(name.p, (long)name.len));
+    gc_disabled--;
+    free(name.p);
+    free(message.p);
     cljn_throw(m);
 }
 
@@ -171,7 +317,67 @@ static Value host_queue_conj(Value q, Value x) {
 
 /* Opcodes of `__cljn-jvm` that the analyzer emits (clojure-analyzer
  * jvm_interop.rs). ABI: keep in sync with JvmOp. */
-enum { JVM_OP_HANDLE_P = 5, JVM_OP_HANDLE_INSTANCE_P = 6 };
+enum { JVM_OP_CALL = 1, JVM_OP_HANDLE_P = 5, JVM_OP_HANDLE_INSTANCE_P = 6 };
+
+/*
+ * Core collection operation `op` (JAVA_COUNT … JAVA_EMPTY) on Java handle
+ * `coll` (#600): `count`, `get`, `nth`, `contains?` or `empty?` by the rules
+ * of clojure.lang.RT, through the bridge. Returns `not_found` for an absent key
+ * or index; throws :jvm-unsupported-operation when `coll` has no matching
+ * interface (#602).
+ *
+ * GC: `coll`, `key` and `not_found` stay rooted across the bridge call, which
+ * allocates the converted result. Requires the bridge hooks, as every handle.
+ */
+static Value java_collection(int op, Value coll, Value key, Value not_found) {
+    static const char *const names[] = {"count", "get", "nth", "contains?", "empty?"};
+    cljn_gc_push(coll);
+    cljn_gc_push(key);
+    cljn_gc_push(not_found);
+    Value r = jvm_hooks.collection(op, ((JavaHandle *)coll)->ref, key, not_found);
+    cljn_gc_popn(3);
+    if (r == MNODEKEY) {
+        java_unsupported_check(coll, names[op]);
+    }
+    return r;
+}
+
+/*
+ * The first `limit` items (all when negative) of Java handle `coll` as a
+ * native list, EMPTY when it has none (#599): the elements of an Iterable, or
+ * `[k v]` vectors of a Map's entries, as RT.seq walks them. The list is eager:
+ * it holds every requested item. An object that is neither throws
+ * :jvm-unsupported-operation naming `op` (#602).
+ *
+ * GC: `coll` stays rooted across the bridge call, which allocates the list.
+ */
+static Value java_items(Value coll, long limit, const char *op) {
+    cljn_gc_push(coll);
+    Value items = jvm_hooks.items(((JavaHandle *)coll)->ref, limit);
+    cljn_gc_popn(1);
+    if (items == MNODEKEY) {
+        java_unsupported_check(coll, op);
+    }
+    return items;
+}
+
+/*
+ * `(.close handle)` for `close` and `with-open` on a Java handle (#602); nil.
+ * A Java exception from close propagates as a Java handle, as on the JVM.
+ *
+ * GC: allocates the member payload; `handle` and the payload stay rooted on
+ * the shadow stack across the bridge call. Requires the bridge hooks.
+ */
+static Value java_close(Value handle) {
+    cljn_gc_push(handle);
+    Value payload = cljn_str_from("close", 5);
+    cljn_gc_push(payload);
+    payload = cljn_cons(payload, EMPTY);
+    gc_stack[gc_sp - 1] = payload;
+    jvm_hooks.op(MK_FIX(JVM_OP_CALL), handle, payload);
+    cljn_gc_popn(2);
+    return NIL;
+}
 
 /*
  * `(__cljn-jvm opcode subject payload)`: one generic JVM-bridge operation.

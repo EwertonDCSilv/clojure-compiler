@@ -1,4 +1,5 @@
 #include <stdint.h>
+#include <locale.h>
 #include <stdio.h>
 #ifdef __GLIBC__
 #include <malloc.h>
@@ -952,6 +953,40 @@ static int test_process_stop_handler_records_signals(void) {
     return 0;
 }
 
+/* Text of `(__cljn-str-format-float conversion precision d)` compared with `want`. */
+static int float_text_is(const char *conversion, long precision, double d, const char *want) {
+    Value frame = cljn_gc_enter(2);
+    cljn_gc_set(frame, cljn_str_from(conversion, 1));
+    cljn_gc_set(frame + 1, mk_float(d));
+    Value text = cljn_str_format_float(gc_stack[frame], MK_FIX(precision), gc_stack[frame + 1]);
+    Str *got = (Str *)text;
+    int same = got->len == strlen(want) && memcmp(got->data, want, got->len) == 0;
+    if (!same) fprintf(stderr, "format %s %.17g: \"%.*s\"\n", conversion, d, (int)got->len, got->data);
+    cljn_gc_leave(frame);
+    return same;
+}
+
+/* #649: %f/%e round half up over the shortest digits, carry across a decade,
+ * and do not follow LC_NUMERIC. */
+static int test_format_float_rounds_shortest_digits_half_up(void) {
+    CHECK(float_text_is("f", 2, 2.675, "2.68"));
+    CHECK(float_text_is("f", 2, -1.005, "-1.01"));
+    CHECK(float_text_is("f", 0, 0.5, "1"));
+    CHECK(float_text_is("f", 2, 999.995, "1000.00"));
+    CHECK(float_text_is("f", 3, 1e-10, "0.000"));
+    CHECK(float_text_is("f", 1, -0.04, "-0.0"));
+    CHECK(float_text_is("f", 20, 0.1 + 0.2, "0.30000000000000004000"));
+    CHECK(float_text_is("e", 1, 9.96, "1.0e+01"));
+    CHECK(float_text_is("e", 6, 0.0, "0.000000e+00"));
+    CHECK(float_text_is("e", 2, 1.5e-300, "1.50e-300"));
+    if (setlocale(LC_NUMERIC, "pt_BR.UTF-8")) {
+        CHECK(float_text_is("f", 2, 2.675, "2.68"));
+        CHECK(float_text_is("e", 3, 12.5, "1.250e+01"));
+        setlocale(LC_NUMERIC, "C");
+    }
+    return 0;
+}
+
 /* Collected keywords release their text buffer, like strings and symbols (#223).
  * Measured through glibc's allocator statistics; other libcs skip the check. */
 static int test_collected_keywords_release_their_text(void) {
@@ -1500,8 +1535,266 @@ static int test_empty_names_compare_equal(void) {
     return 0;
 }
 
+/* UUIDs (#91): java.util.UUID host objects compare, hash and print by the
+ * canonical text in slot 0; other host objects keep identity equality. */
+static int test_uuid_host_objects_compare_by_text(void) {
+    Value base = cljn_gc_enter(6);
+    const char *text[] = {"550e8400-e29b-41d4-a716-446655440000"};
+    const char *other_text[] = {"550e8400-e29b-41d4-a716-446655440001"};
+    cljn_gc_set(base + 3, host_object_from(base, "java.util.UUID", text, 1));
+    cljn_gc_set(base + 4, host_object_from(base, "java.util.UUID", text, 1));
+    cljn_gc_set(base + 5, host_object_from(base, "java.util.UUID", other_text, 1));
+    Value a = gc_stack[base + 3], b = gc_stack[base + 4], c = gc_stack[base + 5];
+    CHECK(a != b && cljn_equal_raw(a, b) && cljn_hash(a) == cljn_hash(b));
+    CHECK(!cljn_equal_raw(a, c));
+    CHECK(!cljn_equal_raw(a, ((HostObject *)a)->slots[0]));
+    CHECK(printed_as(a, PRINT_STR, text[0]));
+    CHECK(printed_as(a, PRINT_READABLE, "#uuid \"550e8400-e29b-41d4-a716-446655440000\""));
+    CHECK(printed_as(a, PRINT_RAW, "#uuid \"550e8400-e29b-41d4-a716-446655440000\""));
+    cljn_gc_set(base + 4, host_object_from(base, "java.lang.Thread", text, 1));
+    cljn_gc_set(base + 5, host_object_from(base, "java.lang.Thread", text, 1));
+    CHECK(!cljn_equal_raw(gc_stack[base + 4], gc_stack[base + 5]));
+    CHECK(!cljn_equal_raw(a, gc_stack[base + 4]));
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* A java.util.Date host object (#90) whose slot 0 is the fixnum `millis`. */
+static Value instant_from(Value base, int64_t millis) {
+    cljn_gc_set(base, cljn_sym("java.util.Date", 14));
+    cljn_gc_set(base + 1, cljn_conj(cljn_vec_empty(), MK_FIX(millis)));
+    return cljn_host_object_new(gc_stack[base], gc_stack[base + 1]);
+}
+
+/* Instants (#90) compare and hash by their milliseconds and print them in the
+ * hybrid Julian/Gregorian calendar of java.util.Date, in UTC. */
+static int test_instants_compare_and_print_by_millis(void) {
+    Value base = cljn_gc_enter(5);
+    cljn_gc_set(base + 2, instant_from(base, 1767323045678LL));
+    cljn_gc_set(base + 3, instant_from(base, 1767323045678LL));
+    cljn_gc_set(base + 4, instant_from(base, 1767323045679LL));
+    Value a = gc_stack[base + 2], b = gc_stack[base + 3], c = gc_stack[base + 4];
+    CHECK(a != b && cljn_equal_raw(a, b) && cljn_hash(a) == cljn_hash(b));
+    CHECK(!cljn_equal_raw(a, c) && !cljn_equal_raw(a, MK_FIX(1767323045678LL)));
+    CHECK(printed_as(a, PRINT_READABLE, "#inst \"2026-01-02T03:04:05.678-00:00\""));
+    CHECK(printed_as(a, PRINT_RAW, "#inst \"2026-01-02T03:04:05.678-00:00\""));
+    CHECK(printed_as(a, PRINT_STR, "Fri Jan 02 03:04:05 UTC 2026"));
+    static const struct { int64_t millis; const char *text; } cases[] = {
+        {-1, "#inst \"1969-12-31T23:59:59.999-00:00\""},
+        {-12219292800000LL, "#inst \"1582-10-15T00:00:00.000-00:00\""},
+        {-12219379200000LL, "#inst \"1582-10-04T00:00:00.000-00:00\""},
+        {-14825980800000LL, "#inst \"1500-02-28T00:00:00.000-00:00\""},
+        {-62135769600000LL, "#inst \"0001-01-01T00:00:00.000-00:00\""},
+        {-62167392000000LL, "#inst \"0001-01-01T00:00:00.000-00:00\""},
+        {1709164800000LL, "#inst \"2024-02-29T00:00:00.000-00:00\""},
+        {253402300799999LL, "#inst \"9999-12-31T23:59:59.999-00:00\""},
+    };
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        cljn_gc_set(base + 4, instant_from(base, cases[i].millis));
+        CHECK(printed_as(gc_stack[base + 4], PRINT_READABLE, cases[i].text));
+    }
+    cljn_gc_set(base + 4, instant_from(base, -14825980800000LL));
+    CHECK(printed_as(gc_stack[base + 4], PRINT_STR, "Fri Feb 28 00:00:00 UTC 1500"));
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* Fake bridge hooks for #602: every handle is a BigDecimal, and `op` counts
+ * `.close` calls (opcode 1 with member "close"). */
+static int fake_java_closes;
+static void fake_java_class_name(void *sb, void *ref) {
+    (void)ref;
+    sb_str((SB *)sb, "java.math.BigDecimal");
+}
+static Value fake_java_op(Value opcode, Value subject, Value payload) {
+    (void)subject;
+    Value member = cljn_first(payload);
+    if (FIX(opcode) == 1 && obj_type(member) == T_STR && ((Str *)member)->len == 5
+        && memcmp(((Str *)member)->data, "close", 5) == 0) {
+        fake_java_closes++;
+    }
+    return NIL;
+}
+
+/* Run `(+ v 1)` under a test handler; returns the thrown value. */
+static Value java_add_error(Value v) {
+    Handler h;
+    h.prev = handler_top;
+    h.saved_sp = gc_sp;
+    h.saved_gc_disabled = gc_disabled;
+    if (setjmp(h.env) != 0) {
+        try_restore(&h);
+        return exception_value;
+    }
+    handler_top = &h;
+    (void)cljn_add(v, MK_FIX(1));
+    handler_top = h.prev;
+    return NIL;
+}
+
+/* Whether string entry `key` of map `m` is `text`. Does not allocate. */
+static int map_text_is(Value m, const char *key, const char *text) {
+    Value v = cljn_get(m, cljn_kw(key, (long)strlen(key)));
+    return obj_type(v) == T_STR && ((Str *)v)->len == strlen(text)
+        && memcmp(((Str *)v)->data, text, strlen(text)) == 0;
+}
+
+/* #602: a failing core operation on a Java handle throws the catchable
+ * :jvm-unsupported-operation with the operation and class, and `close` runs
+ * the handle's close method through the bridge. Other values are untouched. */
+static int test_java_handle_failures_are_catchable(void) {
+    JvmBridgeHooks saved = jvm_hooks;
+    jvm_hooks.op = fake_java_op;
+    jvm_hooks.class_name = fake_java_class_name;
+    Value base = cljn_gc_enter(2);
+    JavaHandle *handle = (JavaHandle *)obj_alloc(sizeof(JavaHandle), T_JAVA);
+    handle->ref = NULL;
+    cljn_gc_set(base, (Value)handle);
+    int disabled = gc_disabled;
+    java_unsupported_check(MK_FIX(1), "+");
+    java_unsupported_check(cljn_vec_empty(), "+");
+    Value error = java_add_error((Value)handle);
+    cljn_gc_set(base + 1, error);
+    CHECK(gc_disabled == disabled);
+    gc_disabled++;
+    CHECK(cljn_get(error, cljn_kw("kind", 4)) == cljn_kw("jvm-unsupported-operation", 25));
+    CHECK(map_text_is(error, "op", "+"));
+    CHECK(map_text_is(error, "class", "java.math.BigDecimal"));
+    CHECK(map_text_is(error, "message", "operação + não suportada em java.math.BigDecimal"));
+    gc_disabled--;
+    CHECK(cljn_close((Value)handle) == NIL && fake_java_closes == 1);
+    CHECK(cljn_close(MK_FIX(1)) == NIL && fake_java_closes == 1);
+    jvm_hooks = saved;
+    cljn_gc_leave(base);
+    cljn_gc_force();
+    return 0;
+}
+
+/* Fake jvm_hooks.collection for #600: count is 7, get misses, `contains?` is
+ * unsupported. */
+static Value fake_java_collection(int op, void *ref, Value key, Value not_found) {
+    (void)ref;
+    (void)key;
+    if (op == JAVA_COUNT) return MK_FIX(7);
+    return op == JAVA_GET ? not_found : MNODEKEY;
+}
+
+/* Run `(contains? v 1)` under a test handler; returns the thrown value. */
+static Value java_contains_error(Value v) {
+    Handler h;
+    h.prev = handler_top;
+    h.saved_sp = gc_sp;
+    h.saved_gc_disabled = gc_disabled;
+    if (setjmp(h.env) != 0) {
+        try_restore(&h);
+        return exception_value;
+    }
+    handler_top = &h;
+    (void)cljn_contains(v, MK_FIX(1));
+    handler_top = h.prev;
+    return NIL;
+}
+
+/* #600: count, get and contains? reach the bridge only for a Java handle, the
+ * not-found value comes back unchanged, and an unsupported interface throws. */
+static int test_java_collections_delegate_to_the_bridge(void) {
+    JvmBridgeHooks saved = jvm_hooks;
+    jvm_hooks.class_name = fake_java_class_name;
+    jvm_hooks.collection = fake_java_collection;
+    Value base = cljn_gc_enter(2);
+    JavaHandle *handle = (JavaHandle *)obj_alloc(sizeof(JavaHandle), T_JAVA);
+    handle->ref = NULL;
+    cljn_gc_set(base, (Value)handle);
+    Value h = (Value)handle;
+    CHECK(cljn_count(h) == MK_FIX(7));
+    CHECK(cljn_get(h, MK_FIX(1)) == NIL);
+    CHECK(cljn_get_or(h, MK_FIX(1), MK_FIX(9)) == MK_FIX(9));
+    CHECK(cljn_get_or(cljn_vec_empty(), MK_FIX(1), MK_FIX(9)) == MK_FIX(9));
+    CHECK(cljn_contains(MK_FIX(1), MK_FIX(1)) == FALSEV);
+    Value error = java_contains_error(h);
+    cljn_gc_set(base + 1, error);
+    gc_disabled++;
+    CHECK(map_text_is(error, "op", "contains?"));
+    gc_disabled--;
+    jvm_hooks = saved;
+    cljn_gc_leave(base);
+    cljn_gc_force();
+    return 0;
+}
+
+/* Fake jvm_hooks.items for #599: a handle whose ref is non-NULL iterates
+ * 1, 2, 3 (`limit` of them when not negative); the others are not Iterable. */
+static Value fake_java_items(void *ref, long limit) {
+    if (!ref) return MNODEKEY;
+    Value list = EMPTY;
+    long n = limit < 0 || limit > 3 ? 3 : limit;
+    gc_disabled++; /* fixnums need no rooting; the list is built without GC */
+    for (long i = n; i >= 1; i--) list = cljn_cons(MK_FIX(i), list);
+    gc_disabled--;
+    return list;
+}
+
+/* #599: first and rest of an Iterable handle read its items through the
+ * bridge; first asks for one item only. */
+static int test_java_iterables_are_sequences(void) {
+    JvmBridgeHooks saved = jvm_hooks;
+    jvm_hooks.items = fake_java_items;
+    Value base = cljn_gc_enter(2);
+    JavaHandle *handle = (JavaHandle *)obj_alloc(sizeof(JavaHandle), T_JAVA);
+    handle->ref = &saved;
+    cljn_gc_set(base, (Value)handle);
+    CHECK(cljn_first((Value)handle) == MK_FIX(1));
+    Value rest = cljn_rest((Value)handle);
+    cljn_gc_set(base + 1, rest);
+    CHECK(cljn_count(rest) == MK_FIX(2) && cljn_first(rest) == MK_FIX(2));
+    handle->ref = NULL;
+    jvm_hooks = saved;
+    cljn_gc_leave(base);
+    cljn_gc_force();
+    return 0;
+}
+
+/* Fake jvm_hooks.relate for #601: counts its calls; everything is equal and
+ * identical, hashes to 42 and orders first. */
+static int fake_java_relations;
+static int64_t fake_java_relate(int op, Value a, Value b) {
+    (void)a;
+    (void)b;
+    fake_java_relations++;
+    return op == JAVA_HASH ? 42 : op == JAVA_COMPARE ? -1 : 1;
+}
+
+/* #601: =, identical?, hashing and compare consult the bridge when a handle is
+ * involved, and never for two native values. */
+static int test_java_relations_reach_the_bridge_only_for_handles(void) {
+    JvmBridgeHooks saved = jvm_hooks;
+    jvm_hooks.relate = fake_java_relate;
+    Value base = cljn_gc_enter(2);
+    for (int i = 0; i < 2; i++) {
+        JavaHandle *handle = (JavaHandle *)obj_alloc(sizeof(JavaHandle), T_JAVA);
+        handle->ref = NULL;
+        cljn_gc_set(base + i, (Value)handle);
+    }
+    Value a = gc_stack[base], b = gc_stack[base + 1];
+    CHECK(cljn_equal_raw(MK_FIX(1), MK_FIX(2)) == 0 && cljn_identical(MK_FIX(1), MK_FIX(2)) == FALSEV);
+    CHECK(cljn_hash(MK_FIX(1)) != 42 && compare_raw(MK_FIX(1), MK_FIX(2)) == -1);
+    CHECK(fake_java_relations == 0);
+    CHECK(cljn_equal_raw(a, b) == 1 && cljn_equal_raw(MK_FIX(5), a) == 1);
+    CHECK(cljn_identical(a, b) == TRUEV && cljn_identical(a, MK_FIX(5)) == FALSEV);
+    CHECK(cljn_hash(a) == 42 && compare_raw(MK_FIX(9), a) == -1);
+    CHECK(fake_java_relations == 5);
+    jvm_hooks = saved;
+    cljn_gc_leave(base);
+    cljn_gc_force();
+    return 0;
+}
+
 int main(void) {
     CHECK(test_tagged_values_and_truthiness() == 0);
+    CHECK(test_java_handle_failures_are_catchable() == 0);
+    CHECK(test_java_collections_delegate_to_the_bridge() == 0);
+    CHECK(test_java_iterables_are_sequences() == 0);
+    CHECK(test_java_relations_reach_the_bridge_only_for_handles() == 0);
     CHECK(test_shadow_stack_frames() == 0);
     CHECK(test_allocator_reuses_swept_small_objects() == 0);
     CHECK(test_string_buffer_appends_blocks() == 0);
@@ -1528,6 +1821,7 @@ int main(void) {
     CHECK(test_http_response_multi_value_headers() == 0);
     CHECK(test_http_response_rejects_invalid_multi_value_headers() == 0);
     CHECK(test_process_stop_handler_records_signals() == 0);
+    CHECK(test_format_float_rounds_shortest_digits_half_up() == 0);
     CHECK(test_collected_keywords_release_their_text() == 0);
     CHECK(test_keywords_are_interned_weakly() == 0);
     CHECK(test_keyword_table_reuses_collected_slots() == 0);
@@ -1549,6 +1843,8 @@ int main(void) {
     CHECK(test_reader_separators_decode_utf8() == 0);
     CHECK(test_reader_integer_range_is_checked() == 0);
     CHECK(test_empty_names_compare_equal() == 0);
+    CHECK(test_uuid_host_objects_compare_by_text() == 0);
+    CHECK(test_instants_compare_and_print_by_millis() == 0);
     puts("runtime C unit tests: ok");
     return 0;
 }

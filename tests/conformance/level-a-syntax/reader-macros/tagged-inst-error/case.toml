@@ -1,11 +1,11 @@
 id = "a.reader_macros.tagged_inst_error"
 level = "A"
 area = "syntax/reader-macros"
-status = "pending"
-class = "unsupported"
+status = "active"
+class = "spec"
 target = "build-error"
 oracle = "not-applicable"
 timeout_ms = 10000
 gc_stress = false
-reason = "Pending: reader support for capability reader-macro.tagged-inst (error scenario) is not yet implemented; fixture provides executable traceability."
+reason = "An #inst timestamp with a field out of range is E0045 over the value."
 tracking = "specs/conformance/clojure-1.12.5-reader.toml"

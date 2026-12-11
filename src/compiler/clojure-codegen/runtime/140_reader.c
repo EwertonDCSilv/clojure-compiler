@@ -15,6 +15,8 @@
  * individually rooted. Allocation is bounded by the already-resident input.
  */
 
+/* Reader cursor over the UTF-8 text `p[0..len)` of the source Str; `pos` is the
+ * byte offset of the next character. */
 typedef struct { const char *p; int64_t len; int64_t pos; } RS;
 
 static Value rs_form(RS *r); /* fwd */
@@ -29,6 +31,7 @@ static void rs_fail(void) {
     cljn_throw(m);
 }
 
+/* Byte at the cursor as 0..255, or -1 at end of input; does not advance. */
 static int rs_peek(RS *r) { return r->pos < r->len ? (unsigned char)r->p[r->pos] : -1; }
 
 /* True when code point `cp` is whitespace for Character.isWhitespace on the
@@ -134,6 +137,9 @@ static int rs_digits_value(const char *digits, int64_t len, int64_t limit, int64
     return 1;
 }
 
+/* Read an optionally signed decimal integer as a fixnum. Floating-point, ratio,
+ * BigInt and BigDecimal syntax (`.`, `e`, `/`, `M` or `N` after the digits) and
+ * values outside the fixnum range fail with `:invalid-input`. */
 static Value rs_number(RS *r) {
     int64_t start = r->pos;
     if (rs_peek(r) == '-' || rs_peek(r) == '+') r->pos++;
@@ -152,6 +158,10 @@ static Value rs_number(RS *r) {
     return MK_FIX(neg ? -magnitude : magnitude);
 }
 
+/* Read a string literal from its opening quote. The escapes `\n`, `\t`, `\r`,
+ * `\"` and `\\` are decoded; any other escaped character, including `u`, stands
+ * for itself, where the JVM reader decodes or rejects it. An unterminated string
+ * fails with `:invalid-input`. */
 static Value rs_string(RS *r) {
     r->pos++; /* " */
     size_t cap = 16, len = 0;
@@ -178,6 +188,8 @@ static Value rs_string(RS *r) {
     return NIL;
 }
 
+/* Read a keyword from its colon: the rest of the token, namespace included,
+ * names the interned keyword. `::` keywords are not auto-resolved. */
 static Value rs_keyword(RS *r) {
     r->pos++; /* : */
     int64_t start = r->pos;
@@ -185,6 +197,9 @@ static Value rs_keyword(RS *r) {
     return cljn_kw(r->p + start, r->pos - start);
 }
 
+/* Read a character literal from its backslash: one UTF-8 character, `\u`
+ * followed by hex digits, or the names space, newline, tab, return, formfeed
+ * and backspace. Anything else fails with `:invalid-input`. */
 static Value rs_char(RS *r) {
     r->pos++; /* backslash */
     if (r->pos >= r->len) rs_fail();
@@ -217,6 +232,7 @@ static Value rs_char(RS *r) {
     return NIL;
 }
 
+/* Read a vector from `[` by conjoining each form; end of input fails. */
 static Value rs_vector(RS *r) {
     r->pos++; /* [ */
     Value v = cljn_vec_empty();
@@ -228,6 +244,8 @@ static Value rs_vector(RS *r) {
         v = cljn_conj(v, rs_form(r));
     }
 }
+/* Read a set from the `{` of `#{`. Duplicate elements collapse, where the JVM
+ * reader rejects them. */
 static Value rs_set(RS *r) {
     r->pos++; /* { (o '#' já foi consumido) */
     Value s = cljn_set_alloc(0);
@@ -239,6 +257,8 @@ static Value rs_set(RS *r) {
         s = cljn_conj(s, rs_form(r));
     }
 }
+/* Read a map from `{`. A key without a value fails; a duplicate key keeps the
+ * last value, where the JVM reader rejects it. */
 static Value rs_map(RS *r) {
     r->pos++; /* { */
     Value m = cljn_map_alloc(0);
@@ -280,6 +300,9 @@ static Value rs_list(RS *r) {
     return list;
 }
 
+/* Read one form after any whitespace: a list, vector, map, set, string, keyword,
+ * character, integer, `nil`, `true` or `false`. Symbols, other dispatch macros
+ * and end of input fail with `:invalid-input`. */
 static Value rs_form(RS *r) {
     rs_ws(r);
     int c = rs_peek(r);

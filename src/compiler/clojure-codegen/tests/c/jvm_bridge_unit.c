@@ -56,12 +56,36 @@ static int test_hooks_installed_before_main(void) {
     CHECK(jvm_hooks.op == jb_op);
     CHECK(jvm_hooks.release == jb_release);
     CHECK(jvm_hooks.write == jb_write);
+    CHECK(jvm_hooks.class_name == jb_class_name);
+    CHECK(jvm_hooks.collection == jb_collection);
+    CHECK(jvm_hooks.items == jb_items);
+    CHECK(jvm_hooks.relate == jb_relate);
+    return 0;
+}
+
+/* #594: :native-type names the value without a Java counterpart, and only the
+ * first unsupported operand is recorded. */
+static int test_unsupported_operands_are_named(void) {
+    Value frame = cljn_gc_enter(1);
+    gc_disabled++; /* Unrooted values below live in a no-GC region. */
+    CHECK(strcmp(jb_native_type(cljn_vec_empty()), "vector") == 0);
+    CHECK(strcmp(jb_native_type(cljn_kw("a", 1)), "keyword") == 0);
+    CHECK(strcmp(jb_native_type(cljn_map_alloc(0)), "map") == 0);
+    CHECK(strcmp(jb_native_type(EMPTY), "list") == 0);
+    CHECK(strcmp(jb_native_type(MK_CHAR(0x1F600)), "char") == 0);
+    JbBad bad = {0, 0, NULL};
+    jb_mark_bad(&bad, 1, cljn_kw("a", 1));
+    jb_mark_bad(&bad, JB_RECEIVER, cljn_vec_empty());
+    CHECK(bad.found && bad.index == 1 && strcmp(bad.native_type, "keyword") == 0);
+    gc_disabled--;
+    cljn_gc_leave(frame);
     return 0;
 }
 
 int main(void) {
     CHECK(test_utf16_conversions() == 0);
     CHECK(test_hooks_installed_before_main() == 0);
+    CHECK(test_unsupported_operands_are_named() == 0);
     puts("JVM bridge C unit: ok");
     return 0;
 }

@@ -2,17 +2,20 @@
 
 use super::*;
 
+/// Evaluates `src` over the bootstrap core and returns the last value.
 fn eval_str(src: &str) -> Value {
     let mut it = Interp::with_core().expect("core deve carregar");
     it.eval_source("test", src).expect("deve avaliar")
 }
 
+/// Evaluates `src` over the bootstrap core and returns the captured output.
 fn eval_out(src: &str) -> String {
     let mut it = Interp::with_core().expect("core deve carregar");
     it.eval_source("test", src).expect("deve avaliar");
     it.take_output()
 }
 
+/// Evaluates `src` over the bootstrap core and returns its expected failure.
 fn eval_err(src: &str) -> EvalError {
     let mut it = Interp::with_core().expect("core deve carregar");
     it.eval_source("test", src).expect_err("deveria falhar")

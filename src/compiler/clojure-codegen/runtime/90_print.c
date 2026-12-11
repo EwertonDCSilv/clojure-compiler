@@ -7,6 +7,7 @@
  * Ownership: every temporary SB buffer is freed by its caller.
  */
 typedef struct { char *p; size_t len, cap; } SB;
+/* Start an empty buffer with a 32-byte owned allocation. */
 static void sb_init(SB *b) { b->cap = 32; b->len = 0; b->p = xalloc(b->cap); }
 /*
  * Ensure room for `extra` more bytes, growing the buffer at most once (#475).
@@ -29,6 +30,7 @@ static void sb_reserve(SB *b, size_t extra) {
     b->p = xrealloc(b->p, cap);
     b->cap = cap;
 }
+/* Append one byte. */
 static inline void sb_putc(SB *b, char c) {
     if (b->len == b->cap) {
         sb_reserve(b, 1);
@@ -44,6 +46,7 @@ static void sb_write(SB *b, const char *s, size_t n) {
     memcpy(b->p + b->len, s, n);
     b->len += n;
 }
+/* Append the NUL-terminated string `s`. */
 static void sb_str(SB *b, const char *s) { sb_write(b, s, strlen(s)); }
 
 /* Formatting styles of the printer (#350). A nested value is printed in
@@ -54,6 +57,8 @@ enum print_mode {
     PRINT_READABLE = 2, /* pr/prn/pr-str: quoted strings and named chars */
 };
 static void write_val(SB *b, Value v, int mode);
+/* Append the entries of HAMT subtree `node` as `k v` pairs separated by `, `;
+ * `*first` records across recursive calls whether a separator is due. */
 static void sb_write_hmap(SB *b, Value node, int mode, int *first) {
     if (obj_type(node) == T_MCOLL) {
         MColl *c = (MColl *)node;
@@ -80,6 +85,8 @@ static void sb_write_hmap(SB *b, Value node, int mode, int *first) {
         }
     }
 }
+/* Append the elements of HAMT subtree `node` separated by spaces; `*first` as
+ * in sb_write_hmap. */
 static void sb_write_hset(SB *b, Value node, int mode, int *first) {
     if (obj_type(node) == T_MCOLL) {
         MColl *c = (MColl *)node;
@@ -127,6 +134,7 @@ static void write_string_builder(SB *b, const StrBuilder *x, int mode) {
 }
 /* Host object slots (#325), as assigned by the compiled core. */
 enum { THROWABLE_MESSAGE = 0, THROWABLE_CAUSE = 1, THROWABLE_DATA = 2 };
+/* Slots of a java.lang.StackTraceElement host object. */
 enum { FRAME_CLASS = 0, FRAME_METHOD = 1, FRAME_FILE = 2, FRAME_LINE = 3 };
 /* Bound on the cause chain walked by print, against cycles. */
 enum { THROWABLE_CHAIN_MAX = 64 };
@@ -253,10 +261,14 @@ static void write_object_form(SB *b, const HostObject *x, int mode) {
     }
 }
 
+/* Append the text of the instant at epoch milliseconds `millis` (#90). */
+static void write_instant(SB *b, int64_t millis, int mode); /* fwd: 98_host_objects.c */
+
 /* Render host object `x` (#325) in print mode `mode`. A Var (#366)
  * prints as #'ns/name; a PersistentQueue (#363) as its class, as the JVM's
  * toString does without the hash; a Pattern (ADR-0022) as #"source", or its
- * source for str. */
+ * source for str; an instant (#90) and a UUID (#91) as their #inst and #uuid
+ * literals, or Date.toString and the UUID text for str. */
 static void write_host_object(SB *b, const HostObject *x, int mode) {
     if (print_class_is(x->cls, "clojure.lang.Var")) {
         sb_str(b, "#'"); /* a Var (#366) prints #'ns/name for str and print */
@@ -271,6 +283,17 @@ static void write_host_object(SB *b, const HostObject *x, int mode) {
     if (print_class_is(x->cls, "java.util.regex.Pattern")) {
         /* ADR-0022: str gives the source; pr and print the #"source" literal. */
         sb_str(b, mode == PRINT_STR ? "" : "#\"");
+        write_val(b, x->slots[0], 1);
+        sb_str(b, mode == PRINT_STR ? "" : "\"");
+        return;
+    }
+    if (print_class_is(x->cls, "java.util.Date")) {
+        write_instant(b, FIX(x->slots[0]), mode); /* #90 */
+        return;
+    }
+    if (print_class_is(x->cls, "java.util.UUID")) {
+        /* A UUID (#91): str gives the text; pr and print the #uuid literal. */
+        sb_str(b, mode == PRINT_STR ? "" : "#uuid \"");
         write_val(b, x->slots[0], 1);
         sb_str(b, mode == PRINT_STR ? "" : "\"");
         return;
@@ -385,6 +408,7 @@ static int print_hook_mode = 0;
 static Value call_fn1(Value f, Value a); /* fwd: 100_exceptions.c */
 static void write_native(SB *b, Value v, int mode);
 
+/* Mark the installed print-method hook, if any. */
 static void gc_mark_print_hook(void) {
     if (print_hook) gc_mark(print_hook);
 }
@@ -405,6 +429,9 @@ static void write_hooked(SB *b, Value v, int mode) {
     sb_write(b, s->data, s->len);
 }
 
+/* Append the printed form of `v` in `mode`. Records and host objects go through
+ * the installed print-method hook, which runs Clojure code and may allocate;
+ * every other value is formatted natively. */
 static void write_val(SB *b, Value v, int mode) {
     if (print_hooked(v)) { write_hooked(b, v, mode); return; }
     write_native(b, v, mode);

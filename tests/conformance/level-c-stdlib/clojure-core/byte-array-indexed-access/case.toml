@@ -1,0 +1,12 @@
+id = "c.clojure_core.byte_array_indexed_access"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "nth, get and contains? read a byte array by index, items as signed bytes and an out-of-range index as not found, as clojure.lang.RT does for Java arrays; a Java byte[] crossing the JVM bridge becomes such a byte array."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/596"
+namespace = "clojure.core"

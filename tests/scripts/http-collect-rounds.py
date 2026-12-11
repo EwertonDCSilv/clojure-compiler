@@ -40,6 +40,7 @@ def collect(results, output):
 
 
 def main():
+    """Check that collect-rounds orders rounds by connection mode and keeps them valid."""
     with tempfile.TemporaryDirectory() as work:
         results = Path(work) / "rounds"
         write_round(results, 1, None)

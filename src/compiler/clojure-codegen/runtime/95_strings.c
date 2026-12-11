@@ -1,6 +1,7 @@
 /*
  * String search, replacement, ASCII case mapping, trimming (issue #230),
- * substrings and capitalization (issue #229).
+ * substrings and capitalization (issue #229), and the `%f`/`%e` text of a
+ * double for `format` (issue #649).
  *
  * These entries back the regex-free native `clojure.string` namespace and the
  * view of strings as sequences of UTF-16 units (issues #216, #322). Strings are
@@ -481,4 +482,138 @@ Value cljn_str_capitalize(Value s) {
     Value result = cljn_str_from(buffer, (long)text->len);
     free(buffer);
     return result;
+}
+
+/* Largest number of significant digits a double needs to round-trip. */
+#define FLOAT_MAX_DIGITS 17
+
+/*
+ * Shortest decimal digits of finite, nonzero `d` (#649): the fewest significant
+ * digits whose correctly rounded value is `d` again, without sign or leading
+ * zero, into `digits`; the decimal exponent of the first digit goes to `*exp10`.
+ * Reads snprintf's %e text without assuming its radix character and checks the
+ * round trip with strtod on that same text, so LC_NUMERIC does not matter.
+ * Returns the digit count. Does not allocate.
+ */
+static int float_shortest_digits(double d, char digits[FLOAT_MAX_DIGITS + 1], int *exp10) {
+    char text[48];
+    int p = 1;
+    snprintf(text, sizeof text, "%.*e", p - 1, d);
+    while (p < FLOAT_MAX_DIGITS && strtod(text, NULL) != d) {
+        p++;
+        snprintf(text, sizeof text, "%.*e", p - 1, d);
+    }
+    int n = 0;
+    const char *c = text;
+    for (; *c && *c != 'e' && *c != 'E'; c++) {
+        if (*c >= '0' && *c <= '9') digits[n++] = *c;
+    }
+    digits[n] = 0;
+    *exp10 = atoi(c + 1);
+    return n;
+}
+
+/*
+ * The first `keep` digits of `ds` (n digits) rounded half up on digit `keep`,
+ * zero-padded past `n`, into `out` (room for keep + 2 bytes); a carry out of the
+ * first digit prepends '1'. A `keep` of 0 yields "1" or "", and a negative one
+ * "". Returns the length written. Does not allocate.
+ */
+static size_t float_round_digits(const char *ds, int n, long keep, char *out) {
+    if (keep <= 0) {
+        int up = keep == 0 && ds[0] >= '5';
+        if (up) out[0] = '1';
+        return (size_t)up;
+    }
+    for (long i = 0; i < keep; i++) out[i] = i < n ? ds[i] : '0';
+    if (keep < n && ds[keep] >= '5') {
+        long i = keep - 1;
+        while (i >= 0 && out[i] == '9') out[i--] = '0';
+        if (i >= 0) {
+            out[i]++;
+        } else {
+            memmove(out + 1, out, (size_t)keep);
+            out[0] = '1';
+            return (size_t)keep + 1;
+        }
+    }
+    return (size_t)keep;
+}
+
+/* Append `%.<precision>f` of the digits `ds`/`exp10` to `b`. */
+static void float_fixed_text(SB *b, const char *ds, int n, int exp10, long precision) {
+    long keep = (long)exp10 + 1 + precision;
+    char *digits = (char *)xalloc((size_t)(keep > 0 ? keep : 0) + (size_t)precision + 3);
+    size_t len = float_round_digits(ds, n, keep, digits);
+    size_t want = (size_t)precision + 1;
+    if (len < want) { /* left-pad to one integer digit plus the fraction */
+        memmove(digits + (want - len), digits, len);
+        memset(digits, '0', want - len);
+        len = want;
+    }
+    sb_write(b, digits, len - (size_t)precision);
+    if (precision > 0) {
+        sb_putc(b, '.');
+        sb_write(b, digits + len - (size_t)precision, (size_t)precision);
+    }
+    free(digits);
+}
+
+/* Append `%.<precision>e` of the digits `ds`/`exp10` to `b`. */
+static void float_scientific_text(SB *b, const char *ds, int n, int exp10, long precision) {
+    char *digits = (char *)xalloc((size_t)precision + 3);
+    size_t len = float_round_digits(ds, n, precision + 1, digits);
+    if (len > (size_t)precision + 1) { /* 9.99 -> 10.0: one more decade */
+        exp10++;
+        len--;
+    }
+    sb_putc(b, digits[0]);
+    if (precision > 0) {
+        sb_putc(b, '.');
+        sb_write(b, digits + 1, len - 1);
+    }
+    char exponent[16];
+    int width = snprintf(exponent, sizeof exponent, "e%c%02d", exp10 < 0 ? '-' : '+',
+                         exp10 < 0 ? -exp10 : exp10);
+    sb_write(b, exponent, (size_t)width);
+    free(digits);
+}
+
+/*
+ * `(__cljn-str-format-float conversion precision x)`: the text of double `x` for
+ * `format`'s "f" or "e" conversion with `precision` fraction digits (#649), as
+ * java.util.Formatter renders it in an English locale: half-up rounding over the
+ * shortest decimal digits of `x`, zeros past them, "-" for any negative value
+ * including -0.0, and "NaN", "Infinity" or "-Infinity". Independent of the
+ * process locale. Other inputs are fatal: the compiled `format` checks them.
+ * Allocates the result once. ABI: counterpart `str_float_text`.
+ */
+Value cljn_str_format_float(Value conversion, Value precision, Value x) {
+    Str *conv = str_require(conversion, "format: conversão inválida");
+    if (obj_type(x) != T_FLOAT || !IS_FIX(precision) || FIX(precision) < 0 || conv->len != 1) {
+        die("format: argumento de ponto flutuante inválido");
+    }
+    double d = ((Float *)x)->d;
+    if (d != d) return cljn_str_from("NaN", 3);
+    uint64_t bits;
+    memcpy(&bits, &d, sizeof bits);
+    int negative = (int)(bits >> 63);
+    if (d > 1.7976931348623157e308 || d < -1.7976931348623157e308) {
+        return negative ? cljn_str_from("-Infinity", 9) : cljn_str_from("Infinity", 8);
+    }
+    char ds[FLOAT_MAX_DIGITS + 1] = "0";
+    int n = 1;
+    int exp10 = 0;
+    if (d != 0) n = float_shortest_digits(negative ? -d : d, ds, &exp10);
+    SB b;
+    sb_init(&b);
+    if (negative) sb_putc(&b, '-');
+    if (conv->data[0] == 'e') {
+        float_scientific_text(&b, ds, n, exp10, (long)FIX(precision));
+    } else {
+        float_fixed_text(&b, ds, n, exp10, (long)FIX(precision));
+    }
+    Value out = cljn_str_from(b.p, (long)b.len);
+    free(b.p);
+    return out;
 }

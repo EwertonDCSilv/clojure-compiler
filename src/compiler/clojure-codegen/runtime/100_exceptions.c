@@ -8,28 +8,39 @@
  *
  * ABI: body, catch, and finally are closures using (self, argc, argv).
  */
+
+/* Entry point of a compiled function: (self, argc, argv). */
 typedef Value (*FnCode)(Value, int64_t, Value *);
+/* Call closure `f` with no arguments; `argv` is the unused shadow-stack top. */
 static Value call_fn0(Value f) {
     return ((FnCode)((Fn *)f)->code)(f, 0, &gc_stack[gc_sp]);
 }
+/* Call closure `f` with `a`, pushed on the shadow stack for the duration of the
+ * call so that `argv` points at rooted storage. */
 static Value call_fn1(Value f, Value a) {
     gc_stack[gc_sp++] = a; /* arg no topo; argv aponta pra ele (rooteado) */
     Value r = ((FnCode)((Fn *)f)->code)(f, 1, &gc_stack[gc_sp - 1]);
     gc_sp--;
     return r;
 }
+/* Call closure `f` with `a` and `b`, rooted on the shadow stack as in call_fn1. */
 static Value call_fn2(Value f, Value a, Value b) {
     gc_stack[gc_sp] = a; gc_stack[gc_sp + 1] = b; gc_sp += 2;
     Value r = ((FnCode)((Fn *)f)->code)(f, 2, &gc_stack[gc_sp - 2]);
     gc_sp -= 2;
     return r;
 }
+/* Call closure `f` with `a`, `b` and `c`, rooted on the shadow stack as in
+ * call_fn1. */
 static Value call_fn3(Value f, Value a, Value b, Value c) {
     gc_stack[gc_sp] = a; gc_stack[gc_sp + 1] = b; gc_stack[gc_sp + 2] = c; gc_sp += 3;
     Value r = ((FnCode)((Fn *)f)->code)(f, 3, &gc_stack[gc_sp - 3]);
     gc_sp -= 3;
     return r;
 }
+/* One active cljn_try frame, linked to the enclosing one. `env` is the longjmp
+ * target of cljn_throw; `saved_sp` and `saved_gc_disabled` restore the
+ * shadow-stack depth and the no-GC nesting when an exception unwinds to it. */
 typedef struct Handler {
     jmp_buf env;
     struct Handler *prev;
@@ -134,4 +145,5 @@ Value cljn_try(Value body, Value catch, Value finally) {
     }
     return result;
 }
+/* Mark the most recently thrown exception value. */
 static void gc_mark_exceptions(void) { gc_mark(exception_value); }

@@ -404,6 +404,7 @@ const WRITER: HostClass = HostClass {
     constructor_family: None,
 };
 
+/// `java.util.regex.Pattern`: `compile`, `quote` and the `pattern` method.
 const PATTERN: HostClass = HostClass {
     name: "java.util.regex.Pattern",
     constructors: &[],
@@ -431,7 +432,9 @@ const fn marker_class(name: &'static str, superclass: Option<&'static str>) -> H
 /// the only instances, so the interfaces form one chain, channel → `ReadPort` →
 /// `WritePort`, which makes `instance?` true for both, as on the JVM.
 const ASYNC_WRITE_PORT: &str = "clojure.core.async.impl.protocols.WritePort";
+/// The read-port interface, between channels and `WritePort`.
 const ASYNC_READ_PORT: &str = "clojure.core.async.impl.protocols.ReadPort";
+/// The class of every core.async channel.
 const ASYNC_CHANNEL: &str = "clojure.core.async.impl.channels.ManyToManyChannel";
 
 /// Every registered class outside `java.io`, `java.nio` and the `java.util`

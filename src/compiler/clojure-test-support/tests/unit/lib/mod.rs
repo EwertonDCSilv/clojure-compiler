@@ -5,15 +5,18 @@ use super::*;
 #[cfg(unix)]
 mod delivery;
 
+/// Writes `text` to `path`, creating its parents.
 fn write(path: &Path, text: &str) {
     fs::create_dir_all(path.parent().expect("parent")).expect("create fixture directory");
     fs::write(path, text).expect("write fixture");
 }
 
+/// A level-A manifest with a fixed identifier.
 fn manifest(status: &str, target: &str) -> String {
     manifest_with_id("a.test.case", status, target)
 }
 
+/// A minimal level-A manifest with the given identifier, status and target.
 fn manifest_with_id(id: &str, status: &str, target: &str) -> String {
     format!(
         "id = \"{id}\"\n\
@@ -30,6 +33,8 @@ fn manifest_with_id(id: &str, status: &str, target: &str) -> String {
     )
 }
 
+/// Creates case `name` under level-a-syntax/literals, with its manifest, input
+/// and optional expected file.
 fn create_case(
     root: &Path,
     name: &str,
@@ -50,6 +55,7 @@ fn create_case(
     }
 }
 
+/// Writes `source` to `path` as an executable script, used as a fake compiler.
 #[cfg(unix)]
 fn executable(path: &Path, source: &str) {
     use std::os::unix::fs::PermissionsExt;
@@ -747,6 +753,7 @@ fn manual_oracle_checks_version_and_can_bless() {
     assert!(error.contains("must be Clojure/JVM 1.12.5"));
 }
 
+/// A case report with the given status and result.
 fn report(status: CaseStatus, result: ResultKind) -> CaseReport {
     CaseReport {
         id: "test".into(),
