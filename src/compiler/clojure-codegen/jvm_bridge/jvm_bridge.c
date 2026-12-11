@@ -28,6 +28,7 @@
  * thread that created the JVM uses `jb.env`.
  */
 #include <dlfcn.h>
+#include <locale.h>
 #include <jni.h>
 
 /* JNI local references one operation may hold at once. */
@@ -256,6 +257,11 @@ static void jb_start(void) {
         snprintf(option, sizeof option, "-Djava.class.path=%s", classpath);
     }
     JNIEnv *env = jb_create_vm(create, option);
+    /* libjava calls setlocale(LC_ALL, ""), which would make the runtime print
+     * doubles with the process LC_NUMERIC ("12,5.0" under pt_BR). The runtime
+     * never sets a locale, so restore the C numeric conventions it assumes;
+     * Java keeps the Locale it read at startup (#607). */
+    setlocale(LC_NUMERIC, "C");
     jb.env = env;
     if (!jb_define_invoke() || !jb_cache_classes() || !jb_cache_boxing()) {
         (*env)->ExceptionDescribe(env);

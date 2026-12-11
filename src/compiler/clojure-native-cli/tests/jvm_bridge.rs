@@ -230,3 +230,49 @@ fn public_methods_of_non_public_classes_match_the_jvm() {
         assert_eq!(stdout(&run), ITERATORS_EXPECTED, "CLJN_GC_STRESS={stress}");
     }
 }
+
+/// Doubles printed and read before and after the first bridge call (#607).
+/// Starting the JVM calls `setlocale(LC_ALL, "")`; the native runtime must keep
+/// formatting doubles in the C locale.
+const LOCALE: &str = r#"(ns app.locale (:import (java.util UUID)))
+(println 12.5 (str 0.1) (pr-str 2.5))
+(println (count (str (UUID/randomUUID))))
+(println 12.5 (str 0.1) (pr-str 2.5) (* 2 0.75))
+"#;
+
+/// The JVM output of [`LOCALE`] (Clojure 1.12.5, OpenJDK 21).
+const LOCALE_EXPECTED: &str = "12.5 0.1 2.5\n36\n12.5 0.1 2.5 1.5\n";
+
+/// Whether the `pt_BR.UTF-8` locale is installed (`locale -a`).
+fn has_pt_br_locale() -> bool {
+    Command::new("locale")
+        .arg("-a")
+        .output()
+        .map(|o| {
+            String::from_utf8_lossy(&o.stdout)
+                .lines()
+                .any(|l| l.eq_ignore_ascii_case("pt_BR.utf8"))
+        })
+        .unwrap_or(false)
+}
+
+#[test]
+#[ignore = "needs a JDK (javac and libjvm); run with make test-jvm-bridge"]
+fn doubles_ignore_the_locale_the_jvm_sets() {
+    if !has_pt_br_locale() {
+        eprintln!("pulado: locale pt_BR.UTF-8 não instalado");
+        return;
+    }
+    let dir = scratch("locale");
+    stdout(&build(&dir, LOCALE, &["--jvm-interop"]));
+    for stress in ["0", "1"] {
+        let run = Command::new(dir.join("app"))
+            .env_remove("LC_ALL")
+            .env_remove("LANG")
+            .env("LC_NUMERIC", "pt_BR.UTF-8")
+            .env("CLJN_GC_STRESS", stress)
+            .output()
+            .unwrap();
+        assert_eq!(stdout(&run), LOCALE_EXPECTED, "CLJN_GC_STRESS={stress}");
+    }
+}

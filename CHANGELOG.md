@@ -29,6 +29,10 @@ tags.
   public declaration from the receiver's class, as Clojure's `Reflector` does, so
   `hasNext`/`next` on the iterators of `LinkedHashMap`, `HashMap` and
   `Collections/unmodifiableList`, and Jackson's `fieldNames()`, work (#595).
+- With `--jvm-interop`, doubles no longer print with the process locale after the
+  first bridge call: under `LC_NUMERIC=pt_BR.UTF-8`, `12.5` printed as `12,5.0` once
+  the JVM had started, because the JVM sets the C locale from the environment. The
+  bridge restores the C numeric locale right after starting the JVM (#607).
 
 ## [0.0.4] - 2026-12-11
 
