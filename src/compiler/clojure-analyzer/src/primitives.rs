@@ -44,7 +44,6 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "vector" => Prim::Vector,
         "hash-map" => Prim::HashMap,
         "hash-set" => Prim::HashSet,
-        "set" => Prim::HashSet,
         "sorted-map" => Prim::SortedMap,
         "sorted-set" => Prim::SortedSet,
         "compare" => Prim::Compare,

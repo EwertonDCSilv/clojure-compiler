@@ -3368,6 +3368,12 @@
   "Returns a vector with the items of `coll`, or an empty vector for nil."
   [coll] (into [] coll))
 
+(defn set
+  "Returns a set with the distinct items of `coll`: a set argument itself without
+  its metadata (a sorted set stays sorted), otherwise an eager hash set, empty for
+  nil. A map yields its entries and a string its characters."
+  [coll] (if (set? coll) (with-meta coll nil) (into #{} coll)))
+
 (defn- compare-with
   "Applies comparator `c` as the JVM `AFunction.compare` does.
 

@@ -33,6 +33,10 @@ tags.
   first bridge call: under `LC_NUMERIC=pt_BR.UTF-8`, `12.5` printed as `12,5.0` once
   the JVM had started, because the JVM sets the C locale from the environment. The
   bridge restores the C numeric locale right after starting the JVM (#607).
+- `(set coll)` returns a set of the items of `coll`, as on the JVM, instead of a
+  one-item set holding the collection: `(set [1 2 2])` is `#{1 2}`, not `#{[1 2 2]}`,
+  and `(set nil)` is `#{}`. A set argument comes back without its metadata, so a
+  sorted set stays sorted. `hash-set` is unchanged (#609).
 
 ## [0.0.4] - 2026-12-11
 
