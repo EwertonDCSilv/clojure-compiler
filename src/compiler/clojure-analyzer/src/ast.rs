@@ -352,6 +352,10 @@ pub enum Prim {
     ProcessCwd,
     /// Snapshot of the process environment as a map.
     ProcessEnvironment,
+    /// Install the SIGINT/SIGTERM stop-request handler (#647).
+    ProcessStopHandler,
+    /// Whether a stop signal or `http-server-stop` was received (#647).
+    ProcessStopRequested,
     /// Read a file as bytes.
     SlurpBytes,
     /// Write bytes to a file.

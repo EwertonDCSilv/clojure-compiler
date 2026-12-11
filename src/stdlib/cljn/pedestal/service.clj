@@ -43,14 +43,27 @@
     (do (http-server-close (get running :server)) running)
     (recur running)))
 
-(defn start!
-  "Abre o listener na porta de `opts` (`:port`, 0 = efêmera) e devolve o `connector`
-  em execução com o handle do servidor. Com `:join? true`, entra em serve! e só
-  retorna no shutdown; com `:join? false` (padrão), devolve imediatamente e o
-  chamador deve invocar serve!/serve-one! (§3)."
-  [connector opts]
+(defn- open-listener
+  "Opens the listener for `opts`: `:port` (0 or absent = ephemeral) and `:host`,
+  an IPv4 literal or \"localhost\" (§11.1). Without `:host` the listener binds
+  127.0.0.1; \"0.0.0.0\" binds every interface, as a container needs (#645). An
+  invalid host throws `{:kind :invalid-host}`; names are not resolved."
+  [opts]
   (let [port (get opts :port)
-        srv (http-server-open (if (nil? port) 0 port))
+        port (if (nil? port) 0 port)
+        host (get opts :host)]
+    (cond
+      (nil? host) (http-server-open port)
+      (= "localhost" host) (http-server-open port "127.0.0.1")
+      :else (http-server-open port host))))
+
+(defn start!
+  "Abre o listener de `opts` (`:port`, 0 = efêmera; `:host`, padrão 127.0.0.1) e
+  devolve o `connector` em execução com o handle do servidor. Com `:join? true`,
+  entra em serve! e só retorna no shutdown; com `:join? false` (padrão), devolve
+  imediatamente e o chamador deve invocar serve!/serve-one! (§3)."
+  [connector opts]
+  (let [srv (open-listener opts)
         running (assoc connector :server srv)]
     (if (get opts :join?)
       (serve! running)

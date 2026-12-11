@@ -325,6 +325,11 @@ tags.
 
 ### Fixed
 
+- `=`, `<`, `<=`, `>` and `>=` called directly with one argument, or with three or
+  more, compile instead of failing with E0105. They call the comparison's variadic
+  function, so each argument is evaluated once, left to right, and `(< x)` is `true`,
+  as on the JVM; two arguments keep the inline primitive, and no argument keeps
+  E0105. `c.clojure_core.variadic_comparison_calls` is active (#644).
 - The runtime C HTTP fuzz harness roots the response maps it builds; under
   `CLJN_GC_STRESS=1` an unrooted map could be collected and its memory reused by the
   next keyword, which storing short text inside the object (#479) exposed.
@@ -464,6 +469,26 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- The native HTTP listener can bind an address other than 127.0.0.1:
+  `(http-server-open port host)` takes an IPv4 literal, and
+  `cljn.pedestal.service/start!` reads `:host` (an IPv4 literal or `localhost`), so
+  `"0.0.0.0"` serves from inside a container without a proxy. An invalid host, or a
+  name or IPv6 address, throws `{:kind :invalid-host}` before any socket is created;
+  without a host the listener keeps binding 127.0.0.1 (#645).
+
+- A response header may carry several values: a vector of strings, such as
+  `{:set-cookie ["sid=1" "theme=dark"]}`, emits one `name: value` line per element,
+  in vector order, from `serialize-http-response` and the native HTTP server. An
+  empty vector, or an element that is not a string or holds CR, LF or NUL, throws
+  `{:kind :invalid-header}` (#646).
+
+- Programs without an HTTP server can stop cleanly on `SIGTERM` or `SIGINT`.
+  `(cljn.process/stop-handler!)` installs the handler the server already used, and
+  `(cljn.process/stop-requested?)` reports the request, so a worker loop such as a
+  Kafka consumer leaves through its normal path, runs its `finally` and exits
+  with status 0 instead of 143. Without the handler the signals keep terminating the
+  process, as before (#647).
 
 - Hexadecimal (`0x2a`), octal (`052`) and explicit radix (`2r101010` through `36rZ`)
   integer literals, with either sign and prefix case, as in Clojure 1.12.5. In an

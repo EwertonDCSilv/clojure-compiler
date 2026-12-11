@@ -300,6 +300,21 @@ continua registrando os contratos ainda não promovidos.
 - Handle tests (`catch`, guarded registered members) never start the JVM.
 - A failure to find or start the JVM is the catchable `{:kind :jvm-unavailable}`.
 
+**Stop signals (ADR-0013 §6, #647).** `SIGINT` and `SIGTERM` keep their default
+action, terminating the process without running `finally`, until a handler is
+installed:
+
+- `http-server-open` installs it for the service loop;
+- `(cljn.process/stop-handler!)` installs it in a program without a server, such as
+  a consumer loop.
+
+The handler only sets an atomic flag and writes one byte to the self-pipe.
+`(cljn.process/stop-requested?)` reports the flag. A loop that polls it between
+iterations leaves through its normal path, so its `finally` and `with-open`
+cleanup run and the process exits with its normal status. `http-server-stop`
+sets the same flag. There are no shutdown hooks: the embedded JVM runs with `-Xrs`.
+A signal that arrives during a blocking call is seen only when the call returns.
+
 ## Estado futuro
 
 O modelo arquitetural preserva espaço para:
