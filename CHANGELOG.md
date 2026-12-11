@@ -10,6 +10,15 @@ tags.
 
 ### Changed
 
+- `make pre-release-check` keeps the native executables each round measured (#657).
+  `benchmarks/cracking/run.sh`, shared by the three suites, retains them when
+  `CLJN_BENCHMARK_ARTIFACT_DIR` is set: each executable is hashed after its build and
+  before it runs, stored once by SHA-256 under `elf/`, and described in
+  `manifest.tsv` with its round, case, scale, profiles, toolchain and input hashes.
+  `CLJN_BENCHMARK_ARTIFACT_MAX_MB` (default 2048) bounds the store, and a copy over
+  the budget is recorded as `omitted-budget`. The check fails with stage `artifacts`
+  when a measured case lacks a row or its copy is missing or corrupt, and reports the
+  store in `report.md` and the published provenance (`measured_executables`).
 - `make pre-release-check` also compiles the Exercism `references`, `concepts` and
   `all` scopes after `make release`: a case that compiles in production and fails
   in the candidate is a regression, `report.md` and the console summary show the
