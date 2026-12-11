@@ -10,6 +10,9 @@ tags.
 
 ### Added
 
+- `pre-release-check` accepts `--check-jobs` for concurrent validation and
+  `--benchmark-cpus` for CPU-pinned diagnostic benchmark suites (#723).
+
 - `format` supports the floating-point conversions `%f` and `%e` with a precision
   (`%.2f`, `%10.3f`, `%.0e`), the `-` and `0` flags and a width. They round half up
   over the double's shortest decimal digits, as `java.util.Formatter` does, so

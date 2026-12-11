@@ -4,7 +4,7 @@
 Production is the benchmark data published on the reference branch (`origin/master`
 by default): the three Native × JVM `extreme.csv` files, their provenance JSON and the
 Protobuf HTTP `rounds.csv`/`environment.txt`. The check runs these stages in order and
-never overlaps a measurement with a build:
+separates correctness checks from comparative measurements. The default is serial:
 
 1. tests: `make quality`, `make test-runtime-sanitize`, `make compatibility` and
    `make benchmarks` (native checksums); the first failure stops the run;
@@ -30,12 +30,16 @@ statuses and the verdict (`auto` colors a terminal unless `NO_COLOR` is set;
 `state.json` are written to the work directory; `--rejudge DIR` reuses its
 measurements to judge (and publish) again.
 
+Options --check-jobs and --benchmark-cpus enable independent validation jobs and
+CPU-pinned diagnostic suites, respectively. Pinned measurements cannot be published.
+
 Exit status: 0 APROVADO, 1 REGRESSAO, 3 FALHA, 4 INCONCLUSIVO (environment differs
 from production); 2 is reserved for usage errors.
 """
 
 import argparse
 import collections
+from concurrent.futures import ThreadPoolExecutor
 import csv
 from dataclasses import asdict, dataclass
 import datetime
@@ -51,6 +55,7 @@ import statistics
 import subprocess
 import sys
 import time
+from threading import Lock
 
 ROOT = Path(__file__).resolve().parents[1]
 SUITES = ("cracking", "cormen", "exercism")
@@ -563,7 +568,7 @@ def run_logged(argv, env, out):
 
 
 class Runner:
-    """Runs make steps sequentially, logging each one and printing one status line."""
+    """Runs commands with separate logs and records their results."""
 
     def __init__(self, work_dir, make, memory_limit):
         """A runner logging under `work_dir/logs`; with `memory_limit`, commands run in
@@ -573,14 +578,17 @@ class Runner:
         self.logs.mkdir(parents=True, exist_ok=True)
         self.make = make
         self.prefix = MEMORY_SCOPE if memory_limit and shutil.which("systemd-run") else []
+        self.lock = Lock()
         self.count = 0
         self.stages = []
 
     def run(self, name, argv, extra_env=None):
         """Run argv under the memory scope; return True on success."""
-        self.count += 1
+        with self.lock:
+            self.count += 1
+            number = self.count
         slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
-        log = self.logs / f"{self.count:02d}-{slug}.log"
+        log = self.logs / f"{number:02d}-{slug}.log"
         env = dict(os.environ, **(extra_env or {}))
         env.setdefault("CARGO_BUILD_JOBS", "6")
         env.setdefault("RUST_TEST_THREADS", "6")
@@ -600,6 +608,21 @@ class Runner:
     def make_step(self, name, *targets, extra_env=None):
         """Run `make` with `targets` as one stage."""
         return self.run(name, [self.make, *targets], extra_env)
+
+
+def run_group(runner, steps, jobs):
+    """Run independent commands with bounded concurrency and return the names that failed."""
+    def run(step):
+        name, argv, env = step
+        return None if runner.run(name, argv, env) else name
+
+    if jobs == 1:
+        for step in steps:
+            if failure := run(step):
+                return [failure]
+        return []
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        return [failure for failure in pool.map(run, steps) if failure]
 
 
 # --- reference (production) data ------------------------------------------------------
@@ -681,7 +704,7 @@ def round_paths(work_dir, rounds):
             for n in range(1, rounds + 1)]
 
 
-def measure_suites(runner, work_dir, rounds):
+def measure_suites(runner, work_dir, rounds, cpus=()):
     """Run every Native × JVM round; return False on the first failing round.
 
     Each round retains its measured executables under `work_dir/artifacts` (#657).
@@ -691,10 +714,28 @@ def measure_suites(runner, work_dir, rounds):
         assignments = [f"{suite.upper()}_COMPARISON_CSV={paths[suite]}" for suite in SUITES]
         retention = {"CLJN_BENCHMARK_ARTIFACT_DIR": str(work_dir / ARTIFACT_DIR),
                      "CLJN_BENCHMARK_ARTIFACT_ROUND": f"round-{number:02d}"}
+        if cpus:
+            retention["CLJN_BENCHMARK_ARTIFACT_LOCK"] = "1"
+            if measure_pinned_round(runner, assignments, retention, cpus):
+                return False
+            continue
         if not runner.make_step(f"benchmarks-compare round {number}/{rounds}",
                                 "benchmarks-compare", *assignments, extra_env=retention):
             return False
     return True
+
+
+def measure_pinned_round(runner, assignments, retention, cpus):
+    """Run each batch with one suite per core, reusing the completed release build."""
+    for offset in range(0, len(SUITES), len(cpus)):
+        batch = zip(cpus, SUITES[offset:offset + len(cpus)], assignments[offset:])
+        steps = [(f"{retention['CLJN_BENCHMARK_ARTIFACT_ROUND']} {suite} CPU {cpu}",
+                  ["taskset", "-c", str(cpu), runner.make, "-o", "release",
+                   f"benchmarks-compare-{suite}", assignment], retention)
+                 for cpu, suite, assignment in batch]
+        if failures := run_group(runner, steps, len(steps)):
+            return failures
+    return []
 
 
 def measured_cases(work_dir, rounds):
@@ -792,15 +833,13 @@ def exercism_paths(work_dir):
     return {scope: work_dir / "exercism" / f"{scope}.tsv" for scope in EXERCISM_REPORTS}
 
 
-def measure_exercism(runner, work_dir):
-    """Compile every Exercism scope into a private report; False on the first failure."""
+def exercism_steps(work_dir):
+    """Yield commands writing separate reports for each Exercism scope."""
     script = os.environ.get("PRE_RELEASE_EXERCISM_SCRIPT",
                             str(ROOT / "benchmarks/exercism/compile-all.sh"))
     for scope, path in exercism_paths(work_dir).items():
         path.parent.mkdir(parents=True, exist_ok=True)
-        if not runner.run(f"exercism {scope}", [script, "--scope", scope, "--report", str(path)]):
-            return False
-    return True
+        yield f"exercism {scope}", [script, "--scope", scope, "--report", str(path)], {}
 
 
 def aggregate_suites(work_dir, rounds):
@@ -1020,6 +1059,27 @@ def now_utc():
     return datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat()
 
 
+def run_parallel_checks(args, runner, work_dir):
+    """Join all correctness jobs before allowing the benchmark phase to start."""
+    budget = max(1, len(os.sched_getaffinity(0)) // args.check_jobs)
+    env = {key: str(min(int(os.environ.get(key, "6")), budget))
+           for key in ("CARGO_BUILD_JOBS", "RUST_TEST_THREADS")}
+    stages = TEST_STAGES[:-1] if not args.skip_tests else ()
+    steps = [(name, [runner.make, *targets], env) for name, targets in stages]
+    if failures := run_group(runner, steps, args.check_jobs):
+        return failures
+    if not runner.make_step("release", "release", extra_env=env):
+        return ["release"]
+
+    steps = []
+    if not args.skip_tests:
+        steps.extend((f"checksums {suite}", [runner.make, "-o", "release", f"benchmarks-{suite}"], env)
+                     for suite in SUITES)
+    if not args.skip_exercism:
+        steps.extend(exercism_steps(work_dir))
+    return run_group(runner, steps, args.check_jobs)
+
+
 def run_measurements(args, runner, work_dir):
     """Tests then measurements; returns the persisted state of the run."""
     state = {"rounds": args.rounds, "http": False, "exercism": False,
@@ -1028,23 +1088,33 @@ def run_measurements(args, runner, work_dir):
              "source_commit": (git("rev-parse", "HEAD", check=False) or "unknown").strip(),
              "tree_clean": git("status", "--porcelain", "--untracked-files=no", check=False) == "",
              "affinity": format_affinity(), "failed": [], "warnings": []}
-    stages = [] if args.skip_tests else TEST_STAGES
-    for name, targets in stages:
-        if not runner.make_step(name, *targets):
-            state["failed"].append(name)
+    state["benchmark_cpus"] = args.benchmark_cpus or []
+    state["check_jobs"] = args.check_jobs
+    if args.benchmark_cpus:
+        state["warnings"].append(f"medições diagnósticas nas CPUs {args.benchmark_cpus}")
+    if args.check_jobs > 1:
+        state["failed"].extend(run_parallel_checks(args, runner, work_dir))
+        if state["failed"]:
             return state
-    if not runner.make_step("release", "release"):
-        state["failed"].append("release")
-        return state
-    if not args.skip_exercism:
-        if not measure_exercism(runner, work_dir):
-            state["failed"].append("exercism")
+        state["exercism"] = not args.skip_exercism
+    else:
+        stages = [] if args.skip_tests else TEST_STAGES
+        for name, targets in stages:
+            if not runner.make_step(name, *targets):
+                state["failed"].append(name)
+                return state
+        if not runner.make_step("release", "release"):
+            state["failed"].append("release")
             return state
-        state["exercism"] = True
+        if not args.skip_exercism:
+            if run_group(runner, exercism_steps(work_dir), 1):
+                state["failed"].append("exercism")
+                return state
+            state["exercism"] = True
     load = os.getloadavg()[0]
     if load > 1.5:
         state["warnings"].append(f"carga do sistema {load:.1f} antes da medição")
-    if not measure_suites(runner, work_dir, args.rounds):
+    if not measure_suites(runner, work_dir, args.rounds, args.benchmark_cpus):
         state["failed"].append("benchmarks-compare")
         return state
     if not retain_measured_executables(state, work_dir):
@@ -1129,6 +1199,8 @@ def base_context(args, state, reference):
 
 def publication_blocker(args, context, state):
     """Why the run cannot be published, or None."""
+    if state.get("benchmark_cpus"):
+        return "publicação exige o perfil serial de benchmark"
     if args.no_publish:
         return "publicação desativada (--no-publish)"
     if state["rounds"] != PUBLICATION_ROUNDS:
@@ -1151,6 +1223,8 @@ def parse_args(argv):
     parser.add_argument("--work-dir", type=Path, help="diretório dos logs e resultados")
     parser.add_argument("--rejudge", type=Path, metavar="DIR",
                         help="julga de novo as medições de uma execução anterior")
+    parser.add_argument("--check-jobs", type=int, default=1, help="etapas de validação simultâneas")
+    parser.add_argument("--benchmark-cpus", default="", help="CPUs para suítes paralelas (ex.: 2,3)")
     parser.add_argument("--skip-tests", action="store_true", help="pula as etapas de teste")
     parser.add_argument("--skip-http", action="store_true", help="pula o benchmark HTTP")
     parser.add_argument("--skip-exercism", action="store_true",
@@ -1170,7 +1244,23 @@ def parse_args(argv):
     args = parser.parse_args(argv)
     if args.rounds < 1:
         parser.error("--rounds deve ser positivo")
+    if args.check_jobs < 1:
+        parser.error("--check-jobs deve ser positivo")
+    if args.benchmark_cpus:
+        args.benchmark_cpus = parse_benchmark_cpus(parser, args.benchmark_cpus)
     return args
+
+
+def parse_benchmark_cpus(parser, value):
+    """Validate the CPU list against the CPUs allowed for this process."""
+    if not re.fullmatch(r"[0-9]+(?:,[0-9]+){0,2}", value):
+        parser.error("--benchmark-cpus aceita de uma a três CPUs separadas por vírgula")
+    cpus = [int(cpu) for cpu in value.split(",")]
+    if len(set(cpus)) != len(cpus) or not set(cpus) <= os.sched_getaffinity(0):
+        parser.error("--benchmark-cpus exige CPUs distintas e disponíveis")
+    if not shutil.which("taskset") or not shutil.which("flock"):
+        parser.error("--benchmark-cpus exige taskset e flock")
+    return cpus
 
 
 def prepare(args):

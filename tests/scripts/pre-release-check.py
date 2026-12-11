@@ -4,6 +4,7 @@
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -464,6 +465,30 @@ class Orchestration(unittest.TestCase):
         self.assertEqual(calls, ["quality", "test-runtime-sanitize", "compatibility"])
         self.assertIn("boom", result.stdout)
         self.assertTrue((self.root / "work/verdict.json").is_file())
+
+    def test_parallel_checks_failure_blocks_measurement(self):
+        result = self.run_cli("--check-jobs", "3", "--rounds", "1", "--skip-http",
+                              "--no-publish", fail="compatibility")
+        self.assertEqual(result.returncode, CHECK.EXIT_CODES["FALHA"], result.stderr)
+        calls = self.log.read_text().splitlines()
+        self.assertIn("compatibility", calls)
+        self.assertFalse(any(call.startswith("benchmarks-compare") for call in calls))
+
+    def test_pinned_round_retains_every_suite_and_blocks_publication(self):
+        cpus = sorted(os.sched_getaffinity(0))[:2]
+        result = self.run_cli("--benchmark-cpus", ",".join(map(str, cpus)),
+                              "--check-jobs", "3", "--rounds", "1", "--skip-http",
+                              "--force-publish")
+        state = json.loads((self.root / "work/state.json").read_text())
+        self.assertEqual(state["failed"], [], result.stdout + result.stderr)
+        self.assertEqual(state["benchmark_cpus"], cpus)
+        self.assertEqual(state["artifacts"]["rows"], len(CHECK.SUITES))
+        self.assertIn("publicação exige o perfil serial", result.stdout)
+        calls = self.log.read_text().splitlines()
+        first_measurement = next(i for i, call in enumerate(calls)
+                                 if call.startswith("-o release benchmarks-compare-"))
+        self.assertIn("-o release benchmarks-cormen", calls[:first_measurement])
+        self.assertIn("exercism all", calls[:first_measurement])
 
     def test_stages_run_in_order_and_measure_every_round(self):
         self.run_cli("--rounds", "2", "--skip-http", "--no-publish")
