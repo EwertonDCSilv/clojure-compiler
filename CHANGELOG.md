@@ -1319,7 +1319,8 @@ tags.
   1,000th request of a connection are answered with `connection: close` and then
   closed. Connections idle for 30 seconds are closed. `http-server-accept` no longer
   raises `read-timeout` or socket-level `incomplete`: a stalled or vanished peer is
-  closed without stopping the service loop.
+  closed without stopping the service loop. `tests/http_keep_alive.rs` covers
+  persistence, fairness, the closing rules, the request limit and descriptor release.
 - Keywords are interned (#478): every constructor, including `keyword`, the HTTP
   request parser and the EDN reader, returns the one live keyword for a text. `=`,
   `identical?` and array-map lookups compare keyword pointers instead of text, and
