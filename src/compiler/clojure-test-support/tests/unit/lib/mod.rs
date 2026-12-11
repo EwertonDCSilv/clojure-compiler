@@ -59,7 +59,16 @@ fn create_case(
 #[cfg(unix)]
 fn executable(path: &Path, source: &str) {
     use std::os::unix::fs::PermissionsExt;
-    write(path, source);
+    fs::create_dir_all(path.parent().expect("parent")).expect("create fixture directory");
+    // Keep writable fixture descriptors out of this process: concurrent forks
+    // could otherwise inherit one and temporarily prevent the script from executing.
+    let status = std::process::Command::new("sh")
+        .args(["-c", "printf '%s' \"$1\" > \"$2\"", "sh"])
+        .arg(source)
+        .arg(path)
+        .status()
+        .expect("write fixture");
+    assert!(status.success(), "write fixture failed: {status}");
     let mut permissions = fs::metadata(path).expect("metadata").permissions();
     permissions.set_mode(0o755);
     fs::set_permissions(path, permissions).expect("executable permissions");
