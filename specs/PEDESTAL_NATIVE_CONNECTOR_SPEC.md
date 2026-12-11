@@ -609,9 +609,12 @@ aplicação.
 ### 14.2 Validação
 
 - `:status` é fixnum entre 100 e 599;
-- `:headers` é map de string para string;
+- `:headers` mapeia cada nome para uma string ou para um vetor não vazio de strings;
+  cada elemento do vetor vira uma linha `nome: valor`, na ordem do vetor, como em
+  vários `set-cookie` (#646); vetor vazio ou elemento que não é string gera
+  `:invalid-header`;
 - nomes de headers devem ser tokens HTTP válidos;
-- valores não podem conter CR ou LF;
+- valores não podem conter CR, LF ou NUL;
 - `:body` é nil, string ou `Bytes`;
 - chaves desconhecidas são preservadas no contexto, mas ignoradas pelo serializer;
 - ausência de `:status` torna a resposta inválida;

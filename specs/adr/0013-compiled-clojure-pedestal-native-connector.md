@@ -221,7 +221,8 @@ The response serializer repeats security-critical validation even after Clojure
 normalization: status range, header-token syntax, CR/LF rejection, forbidden
 `Transfer-Encoding`, computed `Content-Length`, and partial-write completion. It emits
 application headers in lowercase lexical order so byte-level fixtures remain
-deterministic; HTTP clients must still treat their order as insignificant.
+deterministic; HTTP clients must still treat their order as insignificant. A header
+whose value is a vector of strings emits one line per element, in vector order (#646).
 
 Moving to a vendored parser, Rust provider, keep-alive, TLS, or HTTP/2 requires a new ADR
 with fuzzing and binary-size evidence.

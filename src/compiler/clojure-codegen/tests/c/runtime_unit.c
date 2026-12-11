@@ -706,6 +706,104 @@ static int test_server_open_host_binds_the_requested_address(void) {
     return 0;
 }
 
+/* Run serialize-http-response on `resp` under a test handler; returns the thrown
+ * value, or NIL when serializing succeeded. */
+static Value http_test_serialize_error(Value resp) {
+    Handler h;
+    h.prev = handler_top;
+    h.saved_sp = gc_sp;
+    h.saved_gc_disabled = gc_disabled;
+    if (setjmp(h.env) != 0) {
+        try_restore(&h);
+        return exception_value;
+    }
+    handler_top = &h;
+    (void)cljn_serialize_http_response(resp);
+    handler_top = h.prev;
+    return NIL;
+}
+
+/* True when serializing {:status 200 :headers {name value}} throws `kind`.
+ * Runs inside the caller's no-GC region. */
+static int http_test_header_throws(Value frame, const char *name, Value value, const char *kind) {
+    Value headers = cljn_map_alloc(1);
+    cljn_map_set(headers, 0, cljn_kw(name, (long)strlen(name)), value);
+    Value resp = http_test_response(frame, 2, 200, headers, NIL);
+    Value err = http_test_serialize_error(resp);
+    if (obj_type(err) != T_MAP) return 0;
+    Value got = cljn_map_get(err, cljn_kw("kind", 4));
+    size_t n = strlen(kind);
+    return obj_type(got) == T_KW && ((Str *)got)->len == n && memcmp(((Str *)got)->data, kind, n) == 0;
+}
+
+/* Vector of `n` strings "c<i>", built inside the caller's no-GC region. */
+static Value http_test_cookie_vector(int n) {
+    Value v = cljn_vec_empty();
+    for (int i = 0; i < n; i++) {
+        char text[16];
+        int len = snprintf(text, sizeof text, "c%d", i);
+        v = cljn_vec_conj(v, cljn_str_from(text, len));
+    }
+    return v;
+}
+
+/* #646: a vector header value emits one `name: value` line per element, in
+ * vector order and at the name's lexical position; the size stays exact. */
+static int test_http_response_multi_value_headers(void) {
+    Value frame = cljn_gc_enter(3);
+    gc_disabled++; /* Unrooted values below live in a no-GC region. */
+    Value headers = cljn_map_alloc(2);
+    cljn_gc_set(frame, headers);
+    cljn_map_set(headers, 0, cljn_kw("x-a", 3), cljn_str_from("1", 1));
+    Value pair = cljn_vec_conj(cljn_vec_conj(cljn_vec_empty(), cljn_str_from("b=2", 3)), cljn_str_from("a=1", 3));
+    cljn_map_set(headers, 1, cljn_kw("set-cookie", 10), pair);
+    Value ok = http_test_response(frame, 1, 200, headers, cljn_str_from("x", 1));
+    static const char ok_text[] = "HTTP/1.1 200 OK\r\nset-cookie: b=2\r\nset-cookie: a=1\r\nx-a: 1\r\n"
+                                  "content-length: 1\r\nconnection: close\r\n\r\nx";
+    CHECK(http_test_render(ok, ok_text, sizeof ok_text - 1) == 0);
+    /* 40 elements reach past the vector tail into its trie. */
+    Value many = cljn_map_alloc(1);
+    cljn_map_set(many, 0, cljn_kw("set-cookie", 10), http_test_cookie_vector(40));
+    Value resp = http_test_response(frame, 1, 200, many, NIL);
+    SB want;
+    sb_init(&want);
+    sb_str(&want, "HTTP/1.1 200 OK\r\n");
+    for (int i = 0; i < 40; i++) {
+        char line[32];
+        sb_write(&want, line, (size_t)snprintf(line, sizeof line, "set-cookie: c%d\r\n", i));
+    }
+    sb_str(&want, "content-length: 0\r\nconnection: close\r\n\r\n");
+    CHECK(http_test_render(resp, want.p, want.len) == 0);
+    free(want.p);
+    gc_disabled--;
+    cljn_gc_leave(frame);
+    return 0;
+}
+
+/* #646: an empty vector, a non-string element or an element with CR, LF or NUL
+ * throws :invalid-header; a reserved name stays reserved with a vector value. */
+static int test_http_response_rejects_invalid_multi_value_headers(void) {
+    Value frame = cljn_gc_enter(3);
+    gc_disabled++; /* Unrooted values below live in a no-GC region. */
+    Value one = cljn_vec_conj(cljn_vec_empty(), cljn_str_from("a=1", 3));
+    CHECK(http_test_header_throws(frame, "set-cookie", cljn_vec_empty(), "invalid-header"));
+    CHECK(http_test_header_throws(frame, "set-cookie", cljn_vec_conj(one, MK_FIX(1)), "invalid-header"));
+    CHECK(http_test_header_throws(frame, "set-cookie", cljn_vec_conj(one, NIL), "invalid-header"));
+    static const char *bad[] = {"a\r\nb", "a\nb", "a\rb"};
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+        Value v = cljn_vec_conj(one, cljn_str_from(bad[i], (long)strlen(bad[i])));
+        CHECK(http_test_header_throws(frame, "set-cookie", v, "invalid-header"));
+    }
+    CHECK(http_test_header_throws(frame, "set-cookie", cljn_vec_conj(one, cljn_str_from("a\0b", 3)),
+                                  "invalid-header"));
+    CHECK(http_test_header_throws(frame, "content-length", one, "reserved-header"));
+    CHECK(http_test_header_throws(frame, "transfer-encoding", one, "reserved-header"));
+    CHECK(http_test_header_throws(frame, "x-a", cljn_kw("a", 1), "invalid-header"));
+    gc_disabled--;
+    cljn_gc_leave(frame);
+    return 0;
+}
+
 /* Collected keywords release their text buffer, like strings and symbols (#223).
  * Measured through glibc's allocator statistics; other libcs skip the check. */
 static int test_collected_keywords_release_their_text(void) {
@@ -1106,6 +1204,8 @@ int main(void) {
     CHECK(test_const_cache_keeps_sparse_registered_constants() == 0);
     CHECK(test_server_read_error_keeps_request_buffer() == 0);
     CHECK(test_server_open_host_binds_the_requested_address() == 0);
+    CHECK(test_http_response_multi_value_headers() == 0);
+    CHECK(test_http_response_rejects_invalid_multi_value_headers() == 0);
     CHECK(test_collected_keywords_release_their_text() == 0);
     CHECK(test_string_builder_appends_and_grows() == 0);
     CHECK(test_throwing_catch_runs_finally() == 0);

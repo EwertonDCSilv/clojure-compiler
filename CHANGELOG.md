@@ -448,6 +448,12 @@ tags.
   name or IPv6 address, throws `{:kind :invalid-host}` before any socket is created;
   without a host the listener keeps binding 127.0.0.1 (#645).
 
+- A response header may carry several values: a vector of strings, such as
+  `{:set-cookie ["sid=1" "theme=dark"]}`, emits one `name: value` line per element,
+  in vector order, from `serialize-http-response` and the native HTTP server. An
+  empty vector, or an element that is not a string or holds CR, LF or NUL, throws
+  `{:kind :invalid-header}` (#646).
+
 - Hexadecimal (`0x2a`), octal (`052`) and explicit radix (`2r101010` through `36rZ`)
   integer literals, with either sign and prefix case, as in Clojure 1.12.5. In an
   explicit radix `N` is a digit (`36rZN` is 1283); after hexadecimal or octal digits it
