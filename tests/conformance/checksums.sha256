@@ -1979,6 +1979,9 @@ f51a5c19bb0c76287291f44afe3cc84561d3ca259baffde8da0cc53115a79a5e  level-c-stdlib
 62d7ff5e9925d7da3e2281f8b70fd7ea1935a37573077424131e8a989e1b49eb  level-c-stdlib/clojure-core/reader/read_string/normal/case.toml
 a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74  level-c-stdlib/clojure-core/reader/read_string/normal/expected.stdout
 202d790c46477a2487624b48997a01ad935cbb4efefa3fbbdd2c56b1093b5219  level-c-stdlib/clojure-core/reader/read_string/normal/input.clj
+4491fee20ba027e25e061fd33465fce4b78f11ce9f9fb9eb0fe3a608e06b585c  level-c-stdlib/clojure-core/reader/read_string/unicode-trivia/case.toml
+b229f6ce9cb7e248a13eef43ceabc96617b76614db32e7dbc20fdada95f1df1e  level-c-stdlib/clojure-core/reader/read_string/unicode-trivia/expected.stdout
+1033e74cf050eb12a7b3c574cfb4e0642dee2420bc97c1aaaef7c7b5cc3c6c80  level-c-stdlib/clojure-core/reader/read_string/unicode-trivia/input.clj
 d1f7edf4cadfd2fa6d5115ce0e52a29abe83b68141f02703831a2e1054c0abde  level-c-stdlib/clojure-core/reduce-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/reduce-invalid-arity/expected.stderr
 cbc598b633de47374243db427465244520b996beaa1bde010f2225b5e44aa1d5  level-c-stdlib/clojure-core/reduce-invalid-arity/input.clj

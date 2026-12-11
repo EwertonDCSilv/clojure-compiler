@@ -7,6 +7,10 @@
  * floats, ratios, and other reader macros are unsupported and terminate through
  * the fatal diagnostic path.
  *
+ * Trivia matches the compiler reader: separators are the comma and the UTF-8
+ * decoded Character.isWhitespace domain, and a `;` comment ends at CR, LF, or end
+ * of input.
+ *
  * GC: parsing runs in a bounded no-GC region because partial structures are not
  * individually rooted. Allocation is bounded by the already-resident input.
  */
@@ -26,17 +30,89 @@ static void rs_fail(void) {
 }
 
 static int rs_peek(RS *r) { return r->pos < r->len ? (unsigned char)r->p[r->pos] : -1; }
-static int rs_is_delim(int c) {
-    return c == -1 || c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == ',' ||
-           c == '[' || c == ']' || c == '{' || c == '}' || c == '(' || c == ')' ||
-           c == '"' || c == ';';
+
+/* True when code point `cp` is whitespace for Character.isWhitespace on the
+ * JDK 21 tables: U+0009..U+000D, U+001C..U+0020, U+1680, U+2000..U+2006,
+ * U+2008..U+200A, U+2028, U+2029, U+205F, and U+3000. NEL (U+0085) and the
+ * non-breaking spaces U+00A0, U+2007, and U+202F are token constituents.
+ * INVARIANT: mirrors clojure-reader `trivia::is_whitespace`, so compiled and
+ * runtime reads split source text identically. */
+static int rs_is_whitespace(uint32_t cp) {
+    if (cp >= 0x09 && cp <= 0x0D) {
+        return 1;
+    }
+    if (cp >= 0x1C && cp <= 0x20) {
+        return 1;
+    }
+    if (cp >= 0x2000 && cp <= 0x200A) {
+        return cp != 0x2007;
+    }
+    return cp == 0x1680 || cp == 0x2028 || cp == 0x2029 || cp == 0x205F || cp == 0x3000;
 }
-static void rs_ws(RS *r) {
+
+/* Byte length of the UTF-8 character at the cursor, or 0 at end of input.
+ * An invalid or truncated sequence counts as one byte. */
+static int rs_char_len(const RS *r) {
+    if (r->pos >= r->len) {
+        return 0;
+    }
+    int n;
+    utf8_decode(r->p + r->pos, r->len - r->pos, &n);
+    return n;
+}
+
+/* Byte length of the separator (whitespace or comma) at the cursor, or 0 when
+ * the cursor is at end of input or on any other character. */
+static int rs_separator_len(const RS *r) {
+    if (r->pos >= r->len) {
+        return 0;
+    }
+    int n;
+    uint32_t cp = utf8_decode(r->p + r->pos, r->len - r->pos, &n);
+    return (cp == ',' || rs_is_whitespace(cp)) ? n : 0;
+}
+
+/* True when the cursor ends a token: end of input, a separator, a collection
+ * bracket, a string quote, or a comment. */
+static int rs_at_delim(const RS *r) {
+    int c = r->pos < r->len ? (unsigned char)r->p[r->pos] : -1;
+    if (c == -1 || c == '[' || c == ']' || c == '{' || c == '}' || c == '(' ||
+        c == ')' || c == '"' || c == ';') {
+        return 1;
+    }
+    return rs_separator_len(r) > 0;
+}
+
+/* Advances the cursor over whole UTF-8 characters up to the next delimiter. */
+static void rs_skip_token(RS *r) {
+    while (!rs_at_delim(r)) {
+        r->pos += rs_char_len(r);
+    }
+}
+
+/* Consumes a line comment through its CR or LF terminator, or to end of input,
+ * as LispReader$CommentReader does. The cursor starts on the `;`. */
+static void rs_skip_comment(RS *r) {
     while (r->pos < r->len) {
-        char c = r->p[r->pos];
-        if (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == ',') { r->pos++; continue; }
-        if (c == ';') { while (r->pos < r->len && r->p[r->pos] != '\n') r->pos++; continue; }
-        break;
+        char c = r->p[r->pos++];
+        if (c == '\n' || c == '\r') {
+            return;
+        }
+    }
+}
+
+/* Consumes separators and line comments before the next form. */
+static void rs_ws(RS *r) {
+    for (;;) {
+        int n = rs_separator_len(r);
+        if (n > 0) {
+            r->pos += n;
+            continue;
+        }
+        if (rs_peek(r) != ';') {
+            return;
+        }
+        rs_skip_comment(r);
     }
 }
 
@@ -84,7 +160,7 @@ static Value rs_string(RS *r) {
 static Value rs_keyword(RS *r) {
     r->pos++; /* : */
     int64_t start = r->pos;
-    while (r->pos < r->len && !rs_is_delim((unsigned char)r->p[r->pos])) r->pos++;
+    rs_skip_token(r);
     return cljn_kw(r->p + start, r->pos - start);
 }
 
@@ -92,8 +168,8 @@ static Value rs_char(RS *r) {
     r->pos++; /* backslash */
     if (r->pos >= r->len) rs_fail();
     int64_t start = r->pos;
-    r->pos++; /* Always consume the first token byte. */
-    while (r->pos < r->len && !rs_is_delim((unsigned char)r->p[r->pos])) r->pos++;
+    r->pos += rs_char_len(r); /* Always consume the first token character. */
+    rs_skip_token(r);
     int64_t tl = r->pos - start;
     const char *t = r->p + start;
     if (tl == 1) return MK_CHAR((unsigned char)t[0]);
@@ -196,7 +272,7 @@ static Value rs_form(RS *r) {
     if (c >= '0' && c <= '9') return rs_number(r);
     /* Only nil/true/false are accepted as non-numeric bare tokens. */
     int64_t start = r->pos;
-    while (r->pos < r->len && !rs_is_delim((unsigned char)r->p[r->pos])) r->pos++;
+    rs_skip_token(r);
     int64_t tl = r->pos - start;
     const char *t = r->p + start;
     if (tl == 3 && !memcmp(t, "nil", 3)) return NIL;

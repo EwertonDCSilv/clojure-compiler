@@ -299,6 +299,12 @@ tags.
 
 ### Fixed
 
+- `read-string` and `read` in compiled programs separate forms with the same
+  whitespace as the compiler reader (#75): the runtime EDN reader now decodes UTF-8
+  and accepts the Unicode separators of `Character.isWhitespace`, keeps NEL and the
+  non-breaking spaces inside tokens, and ends a `;` comment at a lone CR, so the same
+  text no longer reads differently at build time and at run time.
+  `c.clojure_core.read_string.unicode_trivia` is active and matches the JVM (#621).
 - The coverage ratchet passes again on `pre-release`: unit tests now cover
   `line_col_of` for offsets inside a UTF-8 character and the metadata errors of
   syntax-quote expansion for wrappers built after reading.
