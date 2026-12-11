@@ -1535,8 +1535,166 @@ static int test_empty_names_compare_equal(void) {
     return 0;
 }
 
+/* Fake bridge hooks for #602: every handle is a BigDecimal, and `op` counts
+ * `.close` calls (opcode 1 with member "close"). */
+static int fake_java_closes;
+static void fake_java_class_name(void *sb, void *ref) {
+    (void)ref;
+    sb_str((SB *)sb, "java.math.BigDecimal");
+}
+static Value fake_java_op(Value opcode, Value subject, Value payload) {
+    (void)subject;
+    Value member = cljn_first(payload);
+    if (FIX(opcode) == 1 && obj_type(member) == T_STR && ((Str *)member)->len == 5
+        && memcmp(((Str *)member)->data, "close", 5) == 0) {
+        fake_java_closes++;
+    }
+    return NIL;
+}
+
+/* Run `(+ v 1)` under a test handler; returns the thrown value. */
+static Value java_add_error(Value v) {
+    Handler h;
+    h.prev = handler_top;
+    h.saved_sp = gc_sp;
+    h.saved_gc_disabled = gc_disabled;
+    if (setjmp(h.env) != 0) {
+        try_restore(&h);
+        return exception_value;
+    }
+    handler_top = &h;
+    (void)cljn_add(v, MK_FIX(1));
+    handler_top = h.prev;
+    return NIL;
+}
+
+/* Whether string entry `key` of map `m` is `text`. Does not allocate. */
+static int map_text_is(Value m, const char *key, const char *text) {
+    Value v = cljn_get(m, cljn_kw(key, (long)strlen(key)));
+    return obj_type(v) == T_STR && ((Str *)v)->len == strlen(text)
+        && memcmp(((Str *)v)->data, text, strlen(text)) == 0;
+}
+
+/* #602: a failing core operation on a Java handle throws the catchable
+ * :jvm-unsupported-operation with the operation and class, and `close` runs
+ * the handle's close method through the bridge. Other values are untouched. */
+static int test_java_handle_failures_are_catchable(void) {
+    JvmBridgeHooks saved = jvm_hooks;
+    jvm_hooks.op = fake_java_op;
+    jvm_hooks.class_name = fake_java_class_name;
+    Value base = cljn_gc_enter(2);
+    JavaHandle *handle = (JavaHandle *)obj_alloc(sizeof(JavaHandle), T_JAVA);
+    handle->ref = NULL;
+    cljn_gc_set(base, (Value)handle);
+    int disabled = gc_disabled;
+    java_unsupported_check(MK_FIX(1), "+");
+    java_unsupported_check(cljn_vec_empty(), "+");
+    Value error = java_add_error((Value)handle);
+    cljn_gc_set(base + 1, error);
+    CHECK(gc_disabled == disabled);
+    gc_disabled++;
+    CHECK(cljn_get(error, cljn_kw("kind", 4)) == cljn_kw("jvm-unsupported-operation", 25));
+    CHECK(map_text_is(error, "op", "+"));
+    CHECK(map_text_is(error, "class", "java.math.BigDecimal"));
+    CHECK(map_text_is(error, "message", "operação + não suportada em java.math.BigDecimal"));
+    gc_disabled--;
+    CHECK(cljn_close((Value)handle) == NIL && fake_java_closes == 1);
+    CHECK(cljn_close(MK_FIX(1)) == NIL && fake_java_closes == 1);
+    jvm_hooks = saved;
+    cljn_gc_leave(base);
+    cljn_gc_force();
+    return 0;
+}
+
+/* Fake jvm_hooks.collection for #600: count is 7, get misses, `contains?` is
+ * unsupported. */
+static Value fake_java_collection(int op, void *ref, Value key, Value not_found) {
+    (void)ref;
+    (void)key;
+    if (op == JAVA_COUNT) return MK_FIX(7);
+    return op == JAVA_GET ? not_found : MNODEKEY;
+}
+
+/* Run `(contains? v 1)` under a test handler; returns the thrown value. */
+static Value java_contains_error(Value v) {
+    Handler h;
+    h.prev = handler_top;
+    h.saved_sp = gc_sp;
+    h.saved_gc_disabled = gc_disabled;
+    if (setjmp(h.env) != 0) {
+        try_restore(&h);
+        return exception_value;
+    }
+    handler_top = &h;
+    (void)cljn_contains(v, MK_FIX(1));
+    handler_top = h.prev;
+    return NIL;
+}
+
+/* #600: count, get and contains? reach the bridge only for a Java handle, the
+ * not-found value comes back unchanged, and an unsupported interface throws. */
+static int test_java_collections_delegate_to_the_bridge(void) {
+    JvmBridgeHooks saved = jvm_hooks;
+    jvm_hooks.class_name = fake_java_class_name;
+    jvm_hooks.collection = fake_java_collection;
+    Value base = cljn_gc_enter(2);
+    JavaHandle *handle = (JavaHandle *)obj_alloc(sizeof(JavaHandle), T_JAVA);
+    handle->ref = NULL;
+    cljn_gc_set(base, (Value)handle);
+    Value h = (Value)handle;
+    CHECK(cljn_count(h) == MK_FIX(7));
+    CHECK(cljn_get(h, MK_FIX(1)) == NIL);
+    CHECK(cljn_get_or(h, MK_FIX(1), MK_FIX(9)) == MK_FIX(9));
+    CHECK(cljn_get_or(cljn_vec_empty(), MK_FIX(1), MK_FIX(9)) == MK_FIX(9));
+    CHECK(cljn_contains(MK_FIX(1), MK_FIX(1)) == FALSEV);
+    Value error = java_contains_error(h);
+    cljn_gc_set(base + 1, error);
+    gc_disabled++;
+    CHECK(map_text_is(error, "op", "contains?"));
+    gc_disabled--;
+    jvm_hooks = saved;
+    cljn_gc_leave(base);
+    cljn_gc_force();
+    return 0;
+}
+
+/* Fake jvm_hooks.items for #599: a handle whose ref is non-NULL iterates
+ * 1, 2, 3 (`limit` of them when not negative); the others are not Iterable. */
+static Value fake_java_items(void *ref, long limit) {
+    if (!ref) return MNODEKEY;
+    Value list = EMPTY;
+    long n = limit < 0 || limit > 3 ? 3 : limit;
+    gc_disabled++; /* fixnums need no rooting; the list is built without GC */
+    for (long i = n; i >= 1; i--) list = cljn_cons(MK_FIX(i), list);
+    gc_disabled--;
+    return list;
+}
+
+/* #599: first and rest of an Iterable handle read its items through the
+ * bridge; first asks for one item only. */
+static int test_java_iterables_are_sequences(void) {
+    JvmBridgeHooks saved = jvm_hooks;
+    jvm_hooks.items = fake_java_items;
+    Value base = cljn_gc_enter(2);
+    JavaHandle *handle = (JavaHandle *)obj_alloc(sizeof(JavaHandle), T_JAVA);
+    handle->ref = &saved;
+    cljn_gc_set(base, (Value)handle);
+    CHECK(cljn_first((Value)handle) == MK_FIX(1));
+    Value rest = cljn_rest((Value)handle);
+    cljn_gc_set(base + 1, rest);
+    CHECK(cljn_count(rest) == MK_FIX(2) && cljn_first(rest) == MK_FIX(2));
+    handle->ref = NULL;
+    jvm_hooks = saved;
+    cljn_gc_leave(base);
+    cljn_gc_force();
+    return 0;
+}
+
 int main(void) {
     CHECK(test_tagged_values_and_truthiness() == 0);
+    CHECK(test_java_handle_failures_are_catchable() == 0);
+    CHECK(test_java_collections_delegate_to_the_bridge() == 0);
+    CHECK(test_java_iterables_are_sequences() == 0);
     CHECK(test_shadow_stack_frames() == 0);
     CHECK(test_allocator_reuses_swept_small_objects() == 0);
     CHECK(test_string_buffer_appends_blocks() == 0);

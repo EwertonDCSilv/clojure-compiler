@@ -321,3 +321,155 @@ fn ambiguous_overloads_are_a_deterministic_error() {
         assert_eq!(stdout(&run), OVERLOADS_EXPECTED, "CLJN_GC_STRESS={stress}");
     }
 }
+
+/// Core operations on a handle they do not support (#602): arithmetic, numeric
+/// comparison and sequence functions throw the catchable
+/// `:jvm-unsupported-operation` with the operation and the handle's class, so
+/// `finally` and `with-open` still run. The JVM throws ClassCastException or
+/// UnsupportedOperationException here, without this `ex-data`.
+const HANDLE_OPERATIONS: &str = r#"(ns app.handle-ops
+  (:import (java.math BigDecimal) (java.io IOException StringReader)))
+
+(defn failure [f]
+  (try (f) :no-error
+       (catch Exception e (let [d (ex-data e)] [(:kind d) (:op d) (:class d)]))))
+
+(let [d (BigDecimal. "1.5")
+      cleanup (atom [])
+      r (StringReader. "abc")]
+  (doseq [f [#(+ d 1) #(- 1 d) #(< 1 d) #(>= d 1) #(inc d) #(quot d 2)
+             #(first d) #(rest d) #(count d) #(nth d 0)]]
+    (println (failure f)))
+  (println (try (try (* d 2) (finally (swap! cleanup conj :finally)))
+                (catch Exception _ @cleanup)))
+  (println (failure #(with-open [x r] (+ x 1))))
+  (println (try (.read r) (catch IOException e (.getMessage e)))))
+"#;
+
+/// The native output of [`HANDLE_OPERATIONS`].
+const HANDLE_OPERATIONS_EXPECTED: &str = "\
+[:jvm-unsupported-operation + java.math.BigDecimal]\n\
+[:jvm-unsupported-operation - java.math.BigDecimal]\n\
+[:jvm-unsupported-operation < java.math.BigDecimal]\n\
+[:jvm-unsupported-operation >= java.math.BigDecimal]\n\
+[:jvm-unsupported-operation inc java.math.BigDecimal]\n\
+[:jvm-unsupported-operation quot java.math.BigDecimal]\n\
+[:jvm-unsupported-operation first java.math.BigDecimal]\n\
+[:jvm-unsupported-operation rest java.math.BigDecimal]\n\
+[:jvm-unsupported-operation count java.math.BigDecimal]\n\
+[:jvm-unsupported-operation nth java.math.BigDecimal]\n\
+[:finally]\n\
+[:jvm-unsupported-operation + java.io.StringReader]\n\
+Stream closed\n";
+
+#[test]
+#[ignore = "needs a JDK (javac and libjvm); run with make test-jvm-bridge"]
+fn unsupported_handle_operations_are_catchable() {
+    let dir = scratch("handle-ops");
+    stdout(&build(&dir, HANDLE_OPERATIONS, &["--jvm-interop"]));
+    for stress in ["0", "1"] {
+        let run = Command::new(dir.join("app"))
+            .env("CLJN_GC_STRESS", stress)
+            .output()
+            .unwrap();
+        assert_eq!(
+            stdout(&run),
+            HANDLE_OPERATIONS_EXPECTED,
+            "CLJN_GC_STRESS={stress}"
+        );
+    }
+}
+
+/// `count`, `get`, `nth`, `contains?` and `empty?` on Java collections (#600)
+/// delegate to `size`, `get`, `containsKey`/`contains` and `isEmpty`, with
+/// Clojure's `RT` rules: `get` on a `List` is nil, `nth` needs a `RandomAccess`
+/// list or an array. Its first five lines are the JVM's; a handle without the
+/// interface is `:jvm-unsupported-operation` (#602), where the JVM throws an
+/// exception without `ex-data`.
+const COLLECTIONS: &str = r#"(ns app.collections
+  (:import (java.math BigInteger) (java.util ArrayList HashMap HashSet LinkedList)))
+
+(defn failure [f]
+  (try (f) :no-error
+       (catch Exception e (let [d (ex-data e)] [(:kind d) (:op d) (:class d)]))))
+
+(let [l (doto (ArrayList.) (.add "a") (.add "b"))
+      m (doto (HashMap.) (.put "k" 1) (.put "n" nil))
+      s (doto (HashSet.) (.add "x"))
+      bytes (.toByteArray (BigInteger/valueOf 258))
+      e (ArrayList.)]
+  (println (count l) (count m) (count s) (count bytes) (count e))
+  (println (get m "k") (get m "n" :nf) (get m "z") (get m "z" :nf) (get l 0) (get l 0 :nf))
+  (println (nth l 1) (nth l 5 :nf) (nth bytes 0) (nth bytes 1))
+  (println (contains? m "k") (contains? m "z") (contains? s "x") (contains? s "y")
+           (contains? bytes 1) (contains? bytes 2))
+  (println (empty? e) (empty? l) (empty? m) (empty? (HashMap.)))
+  (doseq [f [#(count BigInteger/ONE) #(nth (LinkedList.) 0) #(contains? l 0)
+             #(empty? BigInteger/TEN)]]
+    (println (failure f))))
+"#;
+
+/// The native output of [`COLLECTIONS`].
+const COLLECTIONS_EXPECTED: &str = "2 2 1 2 0\n1 nil nil :nf nil :nf\nb :nf 1 2\n\
+true false true false true false\ntrue false false true\n\
+[:jvm-unsupported-operation count java.math.BigInteger]\n\
+[:jvm-unsupported-operation nth java.util.LinkedList]\n\
+[:jvm-unsupported-operation contains? java.util.ArrayList]\n\
+[:jvm-unsupported-operation empty? java.math.BigInteger]\n";
+
+#[test]
+#[ignore = "needs a JDK (javac and libjvm); run with make test-jvm-bridge"]
+fn core_collection_functions_reach_java_collections() {
+    let dir = scratch("collections");
+    stdout(&build(&dir, COLLECTIONS, &["--jvm-interop"]));
+    for stress in ["0", "1"] {
+        let run = Command::new(dir.join("app"))
+            .env("CLJN_GC_STRESS", stress)
+            .output()
+            .unwrap();
+        assert_eq!(
+            stdout(&run),
+            COLLECTIONS_EXPECTED,
+            "CLJN_GC_STRESS={stress}"
+        );
+    }
+}
+
+/// `seq`, `first`, `rest`, `next`, `reduce`, `into`, `doseq`, `vec` and `map`
+/// over a Java `Iterable` or `Map` (#599): an `ArrayList`, a `HashMap` (its
+/// entries become `[k v]` vectors), its `keySet` and a `Path`, an `Iterable`
+/// that is not a `Collection`. The output is the JVM's.
+const ITERABLES: &str = r#"(ns app.iterables
+  (:import (java.net URI) (java.nio.file Paths) (java.util ArrayList HashMap)))
+
+(let [l (doto (ArrayList.) (.add "a") (.add "b") (.add "c"))
+      m (doto (HashMap.) (.put "a" 1) (.put "b" 2))
+      p (Paths/get (URI. "file:///usr/lib/jvm"))
+      e (ArrayList.)]
+  (println (seq l) (first l) (rest l) (next l) (vec l))
+  (println (map (juxt key val) m) (key (first m)) (val (first m)) (into {} m) (into [] (.keySet m)))
+  (println (reduce str l) (reduce (fn [acc [_ v]] (+ acc v)) 0 m) (map #(str % "!") l))
+  (doseq [x l] (print x))
+  (println)
+  (println (map str p) (count (seq p)) (str (first p)) (str (second p)))
+  (println (seq e) (empty? e) (empty? p) (vec e) (next (doto (ArrayList.) (.add 1)))))
+"#;
+
+/// The JVM output of [`ITERABLES`] (Clojure 1.12.5, OpenJDK 21).
+const ITERABLES_EXPECTED: &str =
+    "(a b c) a (b c) (b c) [a b c]\n([a 1] [b 2]) a 1 {a 1, b 2} [a b]\n\
+abc 3 (a! b! c!)\nabc\n(usr lib jvm) 3 usr lib\nnil true false [] nil\n";
+
+#[test]
+#[ignore = "needs a JDK (javac and libjvm); run with make test-jvm-bridge"]
+fn sequence_functions_walk_java_iterables() {
+    let dir = scratch("iterables");
+    stdout(&build(&dir, ITERABLES, &["--jvm-interop"]));
+    for stress in ["0", "1"] {
+        let run = Command::new(dir.join("app"))
+            .env("CLJN_GC_STRESS", stress)
+            .output()
+            .unwrap();
+        assert_eq!(stdout(&run), ITERABLES_EXPECTED, "CLJN_GC_STRESS={stress}");
+    }
+}

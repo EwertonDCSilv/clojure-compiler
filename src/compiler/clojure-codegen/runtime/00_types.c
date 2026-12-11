@@ -132,13 +132,32 @@ typedef struct { Obj h; Value cls; Value slots[HOST_SLOTS]; } HostObject; /* T_H
 typedef struct { Obj h; void *ref; } JavaHandle; /* T_JAVA */
 /* Bridge entry points installed by jvm_bridge.c before main; all NULL in a
  * program without interop, which then never loads libjvm. `write` renders a
- * handle into a print buffer (an `SB *`) in print mode `mode`. */
+ * handle into a print buffer (an `SB *`) in print mode `mode`; `class_name`
+ * writes the binary name of the handle's class into one. `collection` runs a
+ * JAVA_* core operation on a handle: its result, `not_found` for an absent key
+ * or index, or MNODEKEY when the object has no matching interface. `items`
+ * lists the first `limit` items of an Iterable or Map handle (all when
+ * negative), or answers MNODEKEY for any other object. */
 typedef struct {
     Value (*op)(Value opcode, Value subject, Value payload);
     void (*release)(void *ref);
     void (*write)(void *sb, void *ref, int mode);
+    void (*class_name)(void *sb, void *ref);
+    Value (*collection)(int op, void *ref, Value key, Value not_found);
+    Value (*items)(void *ref, long limit);
 } JvmBridgeHooks;
 static JvmBridgeHooks jvm_hooks;
+/* Core operations call this on their failure path (#602): it throws the
+ * catchable :jvm-unsupported-operation for a Java handle and returns for any
+ * other value, which keeps its fatal diagnostic. Defined in 98_host_objects.c. */
+static void java_unsupported_check(Value v, const char *op);
+/* Core collection operations on a Java handle (#600), defined in
+ * 98_host_objects.c. ABI: the operation codes of Invoke.collection. */
+enum { JAVA_COUNT = 0, JAVA_GET = 1, JAVA_NTH = 2, JAVA_CONTAINS = 3, JAVA_EMPTY = 4 };
+static Value java_collection(int op, Value coll, Value key, Value not_found);
+/* The items of an Iterable or Map handle as a native list (#599), defined in
+ * 98_host_objects.c. */
+static Value java_items(Value coll, long limit, const char *op);
 /* clojure.lang.PersistentQueue (#363) is a host object whose slot 0 is the
  * persistent vector of its items, front first; the collection primitives below
  * 98_host_objects.c consult these helpers. */

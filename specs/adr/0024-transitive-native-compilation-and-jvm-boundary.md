@@ -371,7 +371,14 @@ Findings and open questions:
    and every argument before it calls Java, so no Java code runs when one has
    no counterpart. The error names the first such operand: `:index` is its
    0-based argument position, or `:receiver`, and `:native-type` is a keyword
-   such as `:vector`, `:map` or `:fn` (#594).
+   such as `:vector`, `:map` or `:fn` (#594). In the other direction, a core
+   operation that does not support a handle, such as `(+ big-decimal 1)`, throws
+   the catchable `:jvm-unsupported-operation` with `:op` and the handle's
+   `:class` (#602). `count`, `get`, `nth`, `contains?` and `empty?` read a
+   handle through its `Collection`, `Map` or array interface, by the
+   `clojure.lang.RT` rules (#600). `first` and `rest`, and so every sequence
+   function, walk an `Iterable` or `Map` handle eagerly, a `Map` as `[k v]`
+   vectors (#599).
 4. The JVM runs with `-Xrs` and default heap options. Heap limits and
    build-time JVM options need a contract.
 5. The bridge class is compiled with `javac` at build time and defined from

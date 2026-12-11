@@ -303,6 +303,21 @@ continua registrando os contratos ainda não promovidos.
   time.
 - Handle tests (`catch`, guarded registered members) never start the JVM.
 - A failure to find or start the JVM is the catchable `{:kind :jvm-unavailable}`.
+- A core operation given a handle it does not support (arithmetic, numeric
+  comparison, `first`, `rest`, `count`, `nth`) throws the catchable
+  `{:kind :jvm-unsupported-operation :op "+" :class "java.math.BigDecimal"}` (#602)
+  instead of the fatal diagnostic native values keep. The type test runs only on
+  the failure path. `close`, and so `with-open`, calls the handle's `close` method.
+- `count`, `get`, `nth`, `contains?` and `empty?` on a handle call
+  `Invoke.collection`, with the `clojure.lang.RT` rules (#600): `size`/`isEmpty`
+  of a `Collection`, `Map`, `CharSequence` or array; `get` of a `Map`, or of a
+  `String` or array by index; `nth` of a `CharSequence`, array, `RandomAccess` list
+  or `Map.Entry`; `containsKey` or `contains` of a `Map` or `Set`. A key without a
+  Java counterpart is `:jvm-unsupported-value`.
+- `first` and `rest` of an `Iterable` or `Map` handle call `Invoke.items` (#599):
+  `first` reads one item, `rest` copies every remaining item into a native list.
+  A `Map` yields `[k v]` vectors of its entries. Every sequence function built on
+  them follows; the read is eager, unlike the JVM's chunked `RT.seq`.
 
 **Stop signals (ADR-0013 §6, #647).** `SIGINT` and `SIGTERM` keep their default
 action, terminating the process without running `finally`, until a handler is

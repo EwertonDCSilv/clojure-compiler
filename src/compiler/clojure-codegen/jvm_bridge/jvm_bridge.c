@@ -43,7 +43,10 @@ static struct {
     JNIEnv *env;
     jclass invoke, object, boolean, character, number, string;
     jclass long_class, integer, short_class, byte_class, double_class, float_class;
-    jmethodID construct, call, call_static, field, is_instance, print_form, take_ambiguity;
+    jmethodID construct, call, call_static, field, is_instance, print_form, take_ambiguity, class_name;
+    jmethodID collection, items;
+    jclass map_class; /* java.util.Map */
+    jobject unsupported, missing; /* Invoke.UNSUPPORTED and Invoke.MISSING */
     jmethodID boolean_of, char_of, long_of, double_of;
     jmethodID boolean_value, char_value, long_value, double_value;
 } jb;
@@ -151,6 +154,7 @@ static int jb_cache_classes(void) {
     jb.byte_class = jb_class("java/lang/Byte");
     jb.double_class = jb_class("java/lang/Double");
     jb.float_class = jb_class("java/lang/Float");
+    jb.map_class = jb_class("java/util/Map");
     return !(*jb.env)->ExceptionCheck(jb.env);
 }
 
@@ -171,6 +175,14 @@ static int jb_cache_boxing(void) {
 /* The static method `name` of cljn.bridge.Invoke with JNI signature `sig`. */
 static jmethodID jb_invoke_method(const char *name, const char *sig) {
     return (*jb.env)->GetStaticMethodID(jb.env, jb.invoke, name, sig);
+}
+
+/* A global reference to the static Object field `name` of Invoke, or NULL
+ * with a pending exception. */
+static jobject jb_invoke_constant(const char *name) {
+    JNIEnv *e = jb.env;
+    jfieldID f = (*e)->GetStaticFieldID(e, jb.invoke, name, "Ljava/lang/Object;");
+    return f ? (*e)->NewGlobalRef(e, (*e)->GetStaticObjectField(e, jb.invoke, f)) : NULL;
 }
 
 /* Define cljn.bridge.Invoke in the system class loader and cache its methods;
@@ -197,6 +209,12 @@ static int jb_define_invoke(void) {
     jb.is_instance = jb_invoke_method("isInstance", "(Ljava/lang/String;Ljava/lang/Object;)Z");
     jb.print_form = jb_invoke_method("printForm", "(Ljava/lang/Object;Z)Ljava/lang/String;");
     jb.take_ambiguity = jb_invoke_method("takeAmbiguity", "()[Ljava/lang/String;");
+    jb.class_name = jb_invoke_method("className", "(Ljava/lang/Object;)Ljava/lang/String;");
+    jb.collection = jb_invoke_method("collection",
+                                     "(ILjava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;");
+    jb.items = jb_invoke_method("items", "(Ljava/lang/Object;I)[Ljava/lang/Object;");
+    jb.unsupported = jb_invoke_constant("UNSUPPORTED");
+    jb.missing = jb.unsupported ? jb_invoke_constant("MISSING") : NULL;
     return !(*e)->ExceptionCheck(e);
 }
 
@@ -571,11 +589,107 @@ static Value jb_op(Value opcode, Value subject, Value payload) {
     return out;
 }
 
+/*
+ * jvm_hooks.collection: `count`, `get`, `nth`, `contains?` or `empty?` (`op`,
+ * the JAVA_* operations of 00_types.c) of the object `ref`, through
+ * Invoke.collection (#600). Returns `not_found` for an absent key or index
+ * and MNODEKEY when the object has no matching interface. A `key` without a
+ * Java counterpart is :jvm-unsupported-value; a Java throwable is rethrown as
+ * its handle. GC: the caller roots `key` and `not_found`; allocates only the
+ * converted result.
+ */
+static Value jb_collection(int op, void *ref, Value key, Value not_found) {
+    JNIEnv *e = jb.env;
+    (*e)->PushLocalFrame(e, JB_LOCAL_FRAME);
+    JbBad bad = {0, 0, NULL};
+    jobject k = jb_to_java(key, &bad, 0);
+    if (bad.found) {
+        (*e)->ExceptionClear(e);
+        (*e)->PopLocalFrame(e, NULL);
+        jb_throw_unsupported(&bad);
+    }
+    jobject r = (*e)->CallStaticObjectMethod(e, jb.invoke, jb.collection, (jint)op, (jobject)ref, k);
+    if ((*e)->ExceptionCheck(e)) {
+        jb_rethrow_pending();
+    }
+    Value out = (*e)->IsSameObject(e, r, jb.unsupported) ? MNODEKEY
+              : (*e)->IsSameObject(e, r, jb.missing)     ? not_found
+                                                          : jb_to_native(r);
+    (*e)->PopLocalFrame(e, NULL);
+    return out;
+}
+
+/* The native value of element `i` of Java array `a`, in its own local frame. */
+static Value jb_element(jobjectArray a, jsize i) {
+    JNIEnv *e = jb.env;
+    (*e)->PushLocalFrame(e, JB_LOCAL_FRAME);
+    Value v = jb_to_native((*e)->GetObjectArrayElement(e, a, i));
+    (*e)->PopLocalFrame(e, NULL);
+    return v;
+}
+
+/* A native list of the elements of `a`, or of `[k v]` vectors of its
+ * alternating keys and values when `pairs`. GC: the list and each converted
+ * element stay rooted while the next allocates. O(length of a). */
+static Value jb_list_from(jobjectArray a, int pairs) {
+    jsize step = pairs ? 2 : 1;
+    cljn_gc_push(EMPTY);
+    for (jsize i = (*jb.env)->GetArrayLength(jb.env, a) - step; i >= 0; i -= step) {
+        cljn_gc_push(jb_element(a, i));
+        if (pairs) {
+            Value v = jb_element(a, i + 1);
+            gc_stack[gc_sp - 1] = cljn_vec_pair(gc_stack[gc_sp - 1], v);
+        }
+        Value list = cljn_cons(gc_stack[gc_sp - 1], gc_stack[gc_sp - 2]);
+        cljn_gc_popn(1);
+        gc_stack[gc_sp - 1] = list;
+    }
+    Value list = gc_stack[gc_sp - 1];
+    cljn_gc_popn(1);
+    return list;
+}
+
+/*
+ * jvm_hooks.items: a native list of the first `limit` items (all when
+ * negative) of the object `ref` (#599), through Invoke.items: the elements of
+ * an Iterable, or `[k v]` vectors of a Map's entries. MNODEKEY when the object
+ * is neither. A Java throwable is rethrown as its handle. GC: allocates the
+ * list and the converted items.
+ */
+static Value jb_items(void *ref, long limit) {
+    JNIEnv *e = jb.env;
+    (*e)->PushLocalFrame(e, JB_LOCAL_FRAME);
+    jobjectArray items = (jobjectArray)(*e)->CallStaticObjectMethod(e, jb.invoke, jb.items,
+                                                                    (jobject)ref, (jint)limit);
+    if ((*e)->ExceptionCheck(e)) {
+        jb_rethrow_pending();
+    }
+    Value out = items ? jb_list_from(items, (*e)->IsInstanceOf(e, (jobject)ref, jb.map_class))
+                      : MNODEKEY;
+    (*e)->PopLocalFrame(e, NULL);
+    return out;
+}
+
 /* jvm_hooks.release: drop the global reference of a swept handle. */
 static void jb_release(void *ref) {
     if (jb.env) {
         (*jb.env)->DeleteGlobalRef(jb.env, (jobject)ref);
     }
+}
+
+/* Append the result of the Invoke call just made, Java string `text`, to print
+ * buffer `sb`; `fallback` when that call threw or returned null. */
+static void jb_write_result(SB *sb, jobject text, const char *fallback) {
+    JNIEnv *e = jb.env;
+    if ((*e)->ExceptionCheck(e) || !text) {
+        (*e)->ExceptionClear(e);
+        sb_str(sb, fallback);
+        return;
+    }
+    size_t len;
+    char *bytes = jb_text((jstring)text, &len);
+    sb_write(sb, bytes, len);
+    free(bytes);
 }
 
 /* jvm_hooks.write: the `str` (toString) or `#object[...]` text of a handle into
@@ -585,15 +699,17 @@ static void jb_write(void *sb, void *ref, int mode) {
     (*e)->PushLocalFrame(e, JB_LOCAL_FRAME);
     jboolean readably = (jboolean)(mode != PRINT_STR);
     jobject text = (*e)->CallStaticObjectMethod(e, jb.invoke, jb.print_form, (jobject)ref, readably);
-    if ((*e)->ExceptionCheck(e) || !text) {
-        (*e)->ExceptionClear(e);
-        sb_str((SB *)sb, "#object[?]");
-    } else {
-        size_t len;
-        char *bytes = jb_text((jstring)text, &len);
-        sb_write((SB *)sb, bytes, len);
-        free(bytes);
-    }
+    jb_write_result((SB *)sb, text, "#object[?]");
+    (*e)->PopLocalFrame(e, NULL);
+}
+
+/* jvm_hooks.class_name: the binary class name of a handle into print buffer
+ * `sb` (#602). */
+static void jb_class_name(void *sb, void *ref) {
+    JNIEnv *e = jb.env;
+    (*e)->PushLocalFrame(e, JB_LOCAL_FRAME);
+    jobject name = (*e)->CallStaticObjectMethod(e, jb.invoke, jb.class_name, (jobject)ref);
+    jb_write_result((SB *)sb, name, "?");
     (*e)->PopLocalFrame(e, NULL);
 }
 
@@ -602,4 +718,7 @@ __attribute__((constructor)) static void jb_install(void) {
     jvm_hooks.op = jb_op;
     jvm_hooks.release = jb_release;
     jvm_hooks.write = jb_write;
+    jvm_hooks.class_name = jb_class_name;
+    jvm_hooks.collection = jb_collection;
+    jvm_hooks.items = jb_items;
 }

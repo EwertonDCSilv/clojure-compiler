@@ -13,6 +13,7 @@
 // (ADR-0020 §3, #598). The choice does not depend on getMethods() order.
 package cljn.bridge;
 
+import java.lang.reflect.Array;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Executable;
 import java.lang.reflect.InvocationTargetException;
@@ -20,7 +21,12 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
+import java.util.RandomAccess;
+import java.util.Set;
 
 public final class Invoke {
     private Invoke() {}
@@ -85,6 +91,116 @@ public final class Invoke {
         if (!readably) return text;
         return "#object[" + x.getClass().getName() + " 0x"
             + Integer.toHexString(System.identityHashCode(x)) + " \"" + text + "\"]";
+    }
+
+    /** Results of {@link #collection}: `coll` has no matching interface, or
+     *  `key` is absent. The bridge compares them by identity. */
+    public static final Object UNSUPPORTED = new Object();
+    public static final Object MISSING = new Object();
+
+    /** Operations of {@link #collection}. ABI: java_collection in the runtime. */
+    private static final int COUNT = 0, GET = 1, NTH = 2, CONTAINS = 3, EMPTY = 4;
+
+    /**
+     * `count`, `get`, `nth`, `contains?` or `empty?` (`op`) of `coll` with key
+     * or index `key`, by the rules of clojure.lang.RT (#600): `get` reads only a
+     * Map, or a String or array by index; `nth` needs a CharSequence, an array,
+     * a RandomAccess list or a Map.Entry; `contains?` a Map, a Set, or a String
+     * or array by index. Returns MISSING for an absent key or index and
+     * UNSUPPORTED when `coll` has no matching interface.
+     */
+    public static Object collection(int op, Object coll, Object key) {
+        switch (op) {
+            case COUNT: return size(coll);
+            case EMPTY: {
+                Object n = size(coll);
+                if (n == UNSUPPORTED && coll instanceof Iterable) {
+                    return !((Iterable<?>) coll).iterator().hasNext();
+                }
+                return n == UNSUPPORTED ? n : (Object) ((Integer) n == 0);
+            }
+            case GET: return get(coll, key);
+            case NTH: return nth(coll, key);
+            default: return contains(coll, key);
+        }
+    }
+
+    private static Object size(Object c) {
+        if (c instanceof Collection) return ((Collection<?>) c).size();
+        if (c instanceof Map) return ((Map<?, ?>) c).size();
+        if (c instanceof CharSequence) return ((CharSequence) c).length();
+        if (c.getClass().isArray()) return Array.getLength(c);
+        return UNSUPPORTED;
+    }
+
+    /** Whether `key` indexes a String or an array, as RT.getFrom and RT.contains test. */
+    private static boolean indexed(Object c, Object key) {
+        return key instanceof Number && (c instanceof String || c.getClass().isArray());
+    }
+
+    private static Object get(Object c, Object key) {
+        if (c instanceof Map) {
+            Map<?, ?> m = (Map<?, ?>) c;
+            return m.containsKey(key) ? m.get(key) : MISSING;
+        }
+        return indexed(c, key) ? nth(c, key) : MISSING;
+    }
+
+    private static Object nth(Object c, Object key) {
+        int n = ((Number) key).intValue();
+        Object count = c instanceof Map.Entry ? (Object) 2 : size(c);
+        if (!(c instanceof CharSequence || c.getClass().isArray() || c instanceof RandomAccess
+                || c instanceof Map.Entry) || count == UNSUPPORTED) {
+            return UNSUPPORTED;
+        }
+        if (n < 0 || n >= (Integer) count) return MISSING;
+        if (c instanceof CharSequence) return ((CharSequence) c).charAt(n);
+        if (c instanceof Map.Entry) {
+            Map.Entry<?, ?> e = (Map.Entry<?, ?>) c;
+            return n == 0 ? e.getKey() : e.getValue();
+        }
+        return c instanceof List ? ((List<?>) c).get(n) : Array.get(c, n);
+    }
+
+    private static Object contains(Object c, Object key) {
+        if (c instanceof Map) return ((Map<?, ?>) c).containsKey(key);
+        if (c instanceof Set) return ((Set<?>) c).contains(key);
+        if (indexed(c, key)) {
+            int n = ((Number) key).intValue();
+            return n >= 0 && n < (Integer) size(c);
+        }
+        return UNSUPPORTED;
+    }
+
+    /**
+     * The first `limit` items of `coll` (all when `limit` is negative), for
+     * the sequence functions (#599): the elements of an Iterable in iteration
+     * order, or the keys and values of a Map's entries, alternating. Null when
+     * `coll` is neither.
+     */
+    public static Object[] items(Object coll, int limit) {
+        int max = limit < 0 ? Integer.MAX_VALUE : limit;
+        ArrayList<Object> out = new ArrayList<>();
+        if (coll instanceof Map) {
+            Iterator<? extends Map.Entry<?, ?>> it = ((Map<?, ?>) coll).entrySet().iterator();
+            for (int n = 0; n < max && it.hasNext(); n++) {
+                Map.Entry<?, ?> e = it.next();
+                out.add(e.getKey());
+                out.add(e.getValue());
+            }
+            return out.toArray();
+        }
+        if (!(coll instanceof Iterable)) return null;
+        Iterator<?> it = ((Iterable<?>) coll).iterator();
+        for (int n = 0; n < max && it.hasNext(); n++) {
+            out.add(it.next());
+        }
+        return out.toArray();
+    }
+
+    /** The binary name of the class of `x`, for `:jvm-unsupported-operation`. */
+    public static String className(Object x) {
+        return x.getClass().getName();
     }
 
     private static Object invoke(Class<?> c, Object target, String name, Object[] args)

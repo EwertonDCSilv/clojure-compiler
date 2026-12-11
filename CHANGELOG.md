@@ -17,6 +17,12 @@ tags.
   locale. NaN and infinities print as `NaN` and `Infinity`. A non-double argument,
   and a precision on another conversion, throw `:invalid-input`; `%g`, `%a` and
   `%,f` stay unsupported (#649).
+- With `--jvm-interop`, `seq`, `first`, `rest`, `next` and the functions built on
+  them (`reduce`, `into`, `doseq`, `vec`, `map`) walk a Java `Iterable`, such as an
+  `ArrayList`, a `keySet` or a `java.nio.file.Path`, and a Java `Map`, whose entries
+  become `[k v]` vectors, as `RT.seq` does. Before, they ended the process with
+  "first: não é uma sequência". The items are read eagerly, so an infinite
+  `Iterable` does not terminate (#599).
 
 - Both READMEs open with the project logo (`docs/assets/logo.svg`, the site's favicon
   mark) and a badge row: CI and compiler-image workflow status, latest release, the
@@ -51,6 +57,18 @@ tags.
   such as `(.print writer nil)`, is the catchable `:jvm-ambiguous-member`, with
   `:class`, `:member` and the sorted `:candidates`, before any Java runs. Before,
   the same binary could call a different overload on each run (#598).
+- With `--jvm-interop`, arithmetic, numeric comparison, `first`, `rest`, `count` and
+  `nth` on a Java handle they do not support, such as `(+ (BigDecimal. "1.5") 1)`,
+  no longer end the process with "argumento não-numérico". They throw the catchable
+  `:jvm-unsupported-operation`, with `:op` and the handle's `:class`, so `catch`,
+  `finally` and `with-open` run. `close`, and so `with-open`, now call `.close` on
+  a Java handle, which they used to skip (#602).
+- With `--jvm-interop`, `count`, `get`, `nth`, `contains?` and `empty?` on Java
+  collections, maps and arrays ask the object, as Clojure's `RT` does, instead of
+  returning 0, nil or false: `(count array-list)` is its size and `(get hash-map
+  "k")` its value. `get` reads a `Map` (on a `List` it is nil, as on the JVM), `nth`
+  a `RandomAccess` list or an array, `contains?` a `Map` or a `Set`. A handle
+  without the interface throws `:jvm-unsupported-operation` (#600).
 
 ## [0.0.4] - 2026-12-11
 

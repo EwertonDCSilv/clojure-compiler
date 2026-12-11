@@ -3401,7 +3401,10 @@
   "Returns a seq of `coll`, or nil when it is empty or nil.
 
   Supports lists, vectors, sets, strings (their UTF-16 units, #216/#322) and maps and
-  records (their `[k v]` entries, #316); the result is eager."
+  records (their `[k v]` entries, #316); the result is eager. With `--jvm-interop`, a
+  Java `Iterable` yields its elements and a Java `Map` its entries as `[k v]` vectors
+  (#599), read eagerly, where the JVM reads them in chunks: an infinite `Iterable`
+  does not terminate."
   [coll]
   (if (empty? coll)
     nil
