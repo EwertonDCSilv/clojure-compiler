@@ -1,4 +1,22 @@
-# clojure-compiler
+<p align="center">
+  <img src="docs/assets/logo.svg" alt="clojure-native" width="112">
+</p>
+
+<h1 align="center">clojure-compiler</h1>
+
+<p align="center"><strong>Clojure compilado em código nativo. Sem JVM.</strong></p>
+
+<p align="center">
+  <a href="https://github.com/EwertonDCSilv/clojure-compiler/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/EwertonDCSilv/clojure-compiler/actions/workflows/ci.yml/badge.svg?branch=master"></a>
+  <a href="https://github.com/EwertonDCSilv/clojure-compiler/actions/workflows/container.yml"><img alt="Imagem do compilador" src="https://github.com/EwertonDCSilv/clojure-compiler/actions/workflows/container.yml/badge.svg?branch=master"></a>
+  <a href="https://github.com/EwertonDCSilv/clojure-compiler/releases"><img alt="Release" src="https://img.shields.io/github/v/release/EwertonDCSilv/clojure-compiler?include_prereleases&sort=semver&label=release&color=b8f34b&labelColor=0b1612"></a>
+  <a href="https://github.com/EwertonDCSilv/clojure-compiler/pkgs/container/clojure-compiler"><img alt="GHCR" src="https://img.shields.io/badge/ghcr.io-clojure--compiler-2496ED?logo=docker&logoColor=white&labelColor=0b1612"></a>
+  <a href="tests/conformance"><img alt="Conformidade" src="https://img.shields.io/badge/conformidade-711%20ativos-b8f34b?labelColor=0b1612"></a>
+  <a href="Cargo.toml"><img alt="Rust" src="https://img.shields.io/badge/rust-1.74%2B-orange?logo=rust&labelColor=0b1612"></a>
+  <a href="https://clojure.org/releases/downloads"><img alt="Clojure" src="https://img.shields.io/badge/Clojure-1.12.5-5881D8?logo=clojure&logoColor=white&labelColor=0b1612"></a>
+  <a href="Cargo.toml"><img alt="Licença" src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue?labelColor=0b1612"></a>
+  <a href="https://ewertondcsilv.github.io/clojure-compiler/"><img alt="Site" src="https://img.shields.io/badge/site-github.io-0b1612?logo=github&labelColor=0b1612"></a>
+</p>
 
 [English](README.md) · [Português (Brasil)](README.pt-BR.md)
 

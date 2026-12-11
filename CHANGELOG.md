@@ -8,6 +8,13 @@ tags.
 
 ## [Unreleased]
 
+### Added
+
+- Both READMEs open with the project logo (`docs/assets/logo.svg`, the site's favicon
+  mark) and a badge row: CI and compiler-image workflow status, latest release, the
+  GHCR image, active conformance cases, minimum Rust version, Clojure 1.12.5, license
+  and the project website.
+
 ## [0.0.4] - 2026-12-11
 
 ### Changed
