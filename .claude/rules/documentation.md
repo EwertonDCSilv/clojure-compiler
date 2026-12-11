@@ -18,6 +18,8 @@ title and chapter/section. Distinguish the source principle from local implement
 
 - Write technical documentation, comments, and docstrings in concise English.
   Preserve Portuguese diagnostics, CLI messages, and user-visible snapshots.
+- Write GitHub wiki pages in English too, quoting Portuguese diagnostics and CLI
+  output verbatim.
 - Verify claims against current code and active fixtures. Mark future behavior as
   **Planned** and link its specification; accepted designs and issue closure are not
   implementation evidence.

@@ -197,6 +197,9 @@ bypass the feature guard, TDD, issue scope, changelog, or validation requirement
   adding a second self-referential entry.
 - Write technical documentation, docstrings, and source comments in concise English.
   Keep compiler diagnostics, CLI messages, and user-visible snapshots in Portuguese.
+- Write the project's GitHub wiki in English, as technical documentation. Quote
+  Portuguese diagnostics and CLI output verbatim. Issues and pull requests may stay
+  in Portuguese.
 - Follow `.claude/skills/compiler-documentation/references/DOCUMENTATION_STYLE.md` whenever adding or changing a crate, module,
   public API, internal invariant, native ABI function, or compiled-core function.
 - Document current behavior only. Mark future behavior as **Planned** and link its spec
