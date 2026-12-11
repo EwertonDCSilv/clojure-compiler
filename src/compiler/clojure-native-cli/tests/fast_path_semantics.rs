@@ -60,3 +60,14 @@ fn fixnum_literal_and_dynamic_equality_match_jvm() {
         include_str!("fixtures/fast_path_semantics/equality.expected.txt"),
     );
 }
+
+#[test]
+fn str_reuses_strings_and_keeps_jvm_text() {
+    // #653: `(str s)` returns `s`; concatenation still joins surrogate halves
+    // at the seam and formats every other value as before.
+    assert_matches_jvm(
+        "strings",
+        include_str!("fixtures/fast_path_semantics/strings.clj"),
+        include_str!("fixtures/fast_path_semantics/strings.expected.txt"),
+    );
+}

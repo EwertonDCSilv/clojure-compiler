@@ -1290,6 +1290,12 @@ tags.
   compiler on all three suites (cracking, Cormen/CLRS, exercism).
 
 ### Performance
+- `(str s)` of a string returns `s` instead of copying it, as `String.toString` does
+  on the JVM, so `(identical? s (str s))` is now true (#653). A multi-argument `str`
+  no longer copies its string arguments before concatenating them, and concatenation
+  checks only the seam between two strings for a surrogate pair to join, instead of
+  scanning the whole result. Text, including isolated surrogates and embedded NUL,
+  is unchanged.
 - A binary `=` with a fixnum literal operand, such as `(= n 1)` and the body of
   `zero?`, is decided inline without calling `cljn_eq`: only the same fixnum, or the
   Byte of the same value, is equal to it (#652). Two other operands compare inline

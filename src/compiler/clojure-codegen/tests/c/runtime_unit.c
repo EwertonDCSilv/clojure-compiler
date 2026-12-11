@@ -446,6 +446,46 @@ static int test_string_utf16_units(void) {
     return 0;
 }
 
+/* `str` of a string is that string, as `String.toString` on the JVM (#653);
+ * other values still format into a new string. */
+static int test_to_str_reuses_an_existing_string(void) {
+    Value base = cljn_gc_enter(2);
+    Value text = cljn_str_from("a\0b", 3);
+    cljn_gc_set(base, text);
+    CHECK(cljn_to_str(text) == text);
+    Value number = cljn_to_str(MK_FIX(42));
+    cljn_gc_set(base + 1, number);
+    CHECK(obj_type(number) == T_STR && ((Str *)number)->len == 2);
+    CHECK(memcmp(((Str *)number)->data, "42", 2) == 0);
+    Value empty = cljn_to_str(NIL);
+    CHECK(obj_type(empty) == T_STR && ((Str *)empty)->len == 0);
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* Concatenating canonical strings joins a high surrogate ending the left operand
+ * with a low surrogate starting the right one, and leaves every other byte,
+ * embedded NUL included, unchanged (#322, #653). */
+static int test_str_concat_joins_surrogates_at_the_seam(void) {
+    Value base = cljn_gc_enter(3);
+    Value high = cljn_str_from("a\0\xed\xa0\xbd", 5);
+    cljn_gc_set(base, high);
+    Value low = cljn_str_from("\xed\xb8\x80z", 4);
+    cljn_gc_set(base + 1, low);
+    Value joined = cljn_str_concat(high, low);
+    cljn_gc_set(base + 2, joined);
+    CHECK(((Str *)joined)->len == 7);
+    CHECK(memcmp(((Str *)joined)->data, "a\0\xf0\x9f\x98\x80z", 7) == 0);
+    Value reversed = cljn_str_concat(low, high);
+    cljn_gc_set(base + 2, reversed);
+    CHECK(((Str *)reversed)->len == 9);
+    CHECK(memcmp(((Str *)reversed)->data, "\xed\xb8\x80za\0\xed\xa0\xbd", 9) == 0);
+    Value lone = cljn_str_concat(high, high);
+    CHECK(((Str *)lone)->len == 10);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* Count connections accepted from `fd` (non-blocking) until `want` or ~300 ms. */
 static int drain_accept_queue(int fd, int want) {
     int accepted = 0;
@@ -1037,6 +1077,8 @@ int main(void) {
     CHECK(test_sorted_map_llrb_invariants() == 0);
     CHECK(test_exception_unwind_restores_runtime_state() == 0);
     CHECK(test_string_utf16_units() == 0);
+    CHECK(test_to_str_reuses_an_existing_string() == 0);
+    CHECK(test_str_concat_joins_surrogates_at_the_seam() == 0);
     CHECK(test_listener_queues_more_than_sixteen_handshakes() == 0);
     CHECK(test_server_reuses_request_buffer() == 0);
     CHECK(test_server_open_collects_startup_garbage() == 0);
