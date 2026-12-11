@@ -100,6 +100,9 @@ tags.
 
 ### Changed
 
+- Agent instructions require new GitHub issues to belong to an existing epic via
+  the native sub-issue hierarchy.
+
 - Republish the Native × JVM and Protobuf HTTP benchmarks with `pre-release`
   compiler `74b43d6`, measured on 2026-12-11 by `make pre-release-check` (verdict
   APROVADO: no failure or regression against `f1f9100`, 980 matching
