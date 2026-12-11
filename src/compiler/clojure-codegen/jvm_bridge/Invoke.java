@@ -7,7 +7,10 @@
 // rules clojure.lang.Reflector applies to reflective calls: filter by arity, a
 // single candidate is used as is, otherwise the most specific candidate whose
 // parameters accept the runtime argument classes wins (Compiler.subsumes), and
-// arguments are coerced as Reflector.boxArg does.
+// arguments are coerced as Reflector.boxArg does. When no candidate is the most
+// specific, the one exact for every argument wins, as Compiler.getMatchingParams
+// prefers; otherwise the call is ambiguous and fails before any member runs
+// (ADR-0020 §3, #598). The choice does not depend on getMethods() order.
 package cljn.bridge;
 
 import java.lang.reflect.Constructor;
@@ -16,10 +19,24 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 public final class Invoke {
     private Invoke() {}
+
+    /**
+     * Class name, member and sorted candidate signatures of the last ambiguous
+     * call, or null. The bridge is single-threaded (ADR-0023).
+     */
+    private static String[] ambiguity;
+
+    /** The ambiguity recorded by the last failed call, cleared; null when none. */
+    public static String[] takeAmbiguity() {
+        String[] recorded = ambiguity;
+        ambiguity = null;
+        return recorded;
+    }
 
     /** `(Foo. args...)`: a new instance of class `cls`. */
     public static Object construct(String cls, Object[] args) throws Throwable {
@@ -28,7 +45,7 @@ public final class Invoke {
         for (Constructor<?> k : c.getConstructors()) {
             if (k.getParameterCount() == args.length) candidates.add(k);
         }
-        Constructor<?> k = (Constructor<?>) select(candidates, args);
+        Constructor<?> k = (Constructor<?>) select(candidates, args, c, "new");
         if (k == null) {
             throw new IllegalArgumentException("No matching ctor found for " + c);
         }
@@ -80,7 +97,7 @@ public final class Invoke {
                 candidates.add(m);
             }
         }
-        Method m = (Method) select(candidates, args);
+        Method m = (Method) select(candidates, args, c, name);
         if (m == null) {
             throw new IllegalArgumentException("No matching method " + name + " found taking "
                 + args.length + " args for class " + c.getName());
@@ -135,17 +152,120 @@ public final class Invoke {
         }
     }
 
-    private static Executable select(List<Executable> candidates, Object[] args) {
+    /**
+     * The candidate to call, or null when none accepts `args`. Throws, after
+     * recording the ambiguity, when no congruent candidate is the most specific
+     * and none is exact for every argument.
+     */
+    private static Executable select(List<Executable> candidates, Object[] args,
+                                     Class<?> owner, String member) {
         if (candidates.size() == 1) return candidates.get(0);
-        Executable found = null;
+        List<Executable> congruent = new ArrayList<>();
         for (Executable e : candidates) {
-            Class<?>[] params = e.getParameterTypes();
-            if (congruent(params, args)
-                    && (found == null || subsumes(params, found.getParameterTypes()))) {
-                found = e;
+            if (congruent(e.getParameterTypes(), args)) congruent.add(e);
+        }
+        Executable best = mostSpecific(congruent);
+        if (best != null || congruent.isEmpty()) return best;
+        Executable exact = exactFor(congruent, args);
+        if (exact != null) return exact;
+        throw ambiguous(owner, member, congruent);
+    }
+
+    /**
+     * The congruent candidate whose parameters subsume every other's, or null.
+     * Among identical parameter lists (bridge methods) the narrower return wins.
+     */
+    private static Executable mostSpecific(List<Executable> congruent) {
+        Executable best = null;
+        for (Executable e : congruent) {
+            if (best == null || subsumes(e.getParameterTypes(), best.getParameterTypes())
+                    || sameParams(e, best) && narrowerReturn(e, best)) {
+                best = e;
             }
         }
+        for (Executable e : congruent) {
+            if (!sameParams(e, best) && !subsumes(best.getParameterTypes(), e.getParameterTypes())) {
+                return null;
+            }
+        }
+        return best;
+    }
+
+    /** The only candidate exact for every argument (a Long for long), or null. */
+    private static Executable exactFor(List<Executable> congruent, Object[] args) {
+        Executable found = null;
+        for (Executable e : congruent) {
+            if (!exact(e.getParameterTypes(), args)) continue;
+            if (found != null && !sameParams(e, found)) return null;
+            if (found == null || narrowerReturn(e, found)) found = e;
+        }
         return found;
+    }
+
+    private static boolean exact(Class<?>[] params, Object[] args) {
+        for (int i = 0; i < params.length; i++) {
+            if (args[i] == null || box(params[i]) != args[i].getClass()) return false;
+        }
+        return true;
+    }
+
+    private static Class<?> box(Class<?> c) {
+        if (!c.isPrimitive()) return c;
+        if (c == long.class) return Long.class;
+        if (c == int.class) return Integer.class;
+        if (c == double.class) return Double.class;
+        if (c == float.class) return Float.class;
+        if (c == boolean.class) return Boolean.class;
+        if (c == char.class) return Character.class;
+        if (c == short.class) return Short.class;
+        if (c == byte.class) return Byte.class;
+        return Void.class;
+    }
+
+    private static boolean sameParams(Executable a, Executable b) {
+        return Arrays.equals(a.getParameterTypes(), b.getParameterTypes());
+    }
+
+    private static boolean narrowerReturn(Executable a, Executable b) {
+        if (!(a instanceof Method) || !(b instanceof Method)) return false;
+        Class<?> ra = ((Method) a).getReturnType();
+        Class<?> rb = ((Method) b).getReturnType();
+        return ra != rb && rb.isAssignableFrom(ra);
+    }
+
+    /**
+     * Record and return the ambiguity of `member` of `owner`: its candidates
+     * that no other subsumes, as sorted `member(param, ...)` signatures.
+     */
+    private static IllegalArgumentException ambiguous(Class<?> owner, String member,
+                                                      List<Executable> congruent) {
+        List<String> signatures = new ArrayList<>();
+        for (Executable e : congruent) {
+            boolean dominated = false;
+            for (Executable other : congruent) {
+                if (!sameParams(e, other) && subsumes(other.getParameterTypes(), e.getParameterTypes())) {
+                    dominated = true;
+                }
+            }
+            String signature = signature(member, e.getParameterTypes());
+            if (!dominated && !signatures.contains(signature)) signatures.add(signature);
+        }
+        signatures.sort(null);
+        List<String> recorded = new ArrayList<>();
+        recorded.add(owner.getName());
+        recorded.add(member);
+        recorded.addAll(signatures);
+        ambiguity = recorded.toArray(new String[0]);
+        return new IllegalArgumentException("More than one matching method found: " + member);
+    }
+
+    private static String signature(String member, Class<?>[] params) {
+        StringBuilder out = new StringBuilder(member).append('(');
+        for (int i = 0; i < params.length; i++) {
+            if (i > 0) out.append(", ");
+            out.append(params[i].getTypeName());
+        }
+        return out.append(')').toString();
     }
 
     private static boolean congruent(Class<?>[] params, Object[] args) {

@@ -37,6 +37,12 @@ tags.
   one-item set holding the collection: `(set [1 2 2])` is `#{1 2}`, not `#{[1 2 2]}`,
   and `(set nil)` is `#{}`. A set argument comes back without its metadata, so a
   sorted set stays sorted. `hash-set` is unchanged (#609).
+- With `--jvm-interop`, overload selection no longer depends on the order of
+  `Class.getMethods()`. A call with one most specific overload keeps it. An
+  `int`/`long` tie takes the exact `long` overload. A tie without an exact overload,
+  such as `(.print writer nil)`, is the catchable `:jvm-ambiguous-member`, with
+  `:class`, `:member` and the sorted `:candidates`, before any Java runs. Before,
+  the same binary could call a different overload on each run (#598).
 
 ## [0.0.4] - 2026-12-11
 

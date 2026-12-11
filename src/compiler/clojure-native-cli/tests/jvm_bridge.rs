@@ -276,3 +276,46 @@ fn doubles_ignore_the_locale_the_jvm_sets() {
         assert_eq!(stdout(&run), LOCALE_EXPECTED, "CLJN_GC_STRESS={stress}");
     }
 }
+
+/// Overload selection (#598). Calls with one most specific overload keep their
+/// method; an int/long tie takes the exact `long` overload, as Clojure's compiler
+/// does; a tie without an exact overload, such as `print` or the `PrintWriter`
+/// constructor with nil, is the catchable `:jvm-ambiguous-member`, before any
+/// Java runs. The JVM compiler rejects `(.print pw nil)` with "More than one
+/// matching method found: print".
+const OVERLOADS: &str = r#"(ns app.overloads (:import (java.io PrintWriter StringWriter)))
+
+(defn ambiguity [f]
+  (try (f) :no-error
+       (catch Exception e
+         (let [d (ex-data e)] [(:kind d) (:class d) (:member d) (:candidates d)]))))
+
+(let [sw (StringWriter.) pw (PrintWriter. sw)]
+  (.print pw 1) (.print pw 2.5) (.print pw "s") (.print pw \c) (.print pw true)
+  (.println pw 7) (.flush pw)
+  (println (pr-str (str sw)) (StrictMath/abs -3) (StrictMath/abs -1.5) (StrictMath/max 2 7))
+  (println (ambiguity #(.print pw nil)))
+  (println (ambiguity #(PrintWriter. nil)))
+  (.flush pw)
+  (println (pr-str (str sw))))
+"#;
+
+/// The native output of [`OVERLOADS`]: its first line is the JVM's.
+const OVERLOADS_EXPECTED: &str = "\"12.5sctrue7\\n\" 3 1.5 7\n\
+[:jvm-ambiguous-member java.io.PrintWriter print [print(char[]) print(java.lang.String)]]\n\
+[:jvm-ambiguous-member java.io.PrintWriter new [new(java.io.File) new(java.io.OutputStream) new(java.io.Writer) new(java.lang.String)]]\n\
+\"12.5sctrue7\\n\"\n";
+
+#[test]
+#[ignore = "needs a JDK (javac and libjvm); run with make test-jvm-bridge"]
+fn ambiguous_overloads_are_a_deterministic_error() {
+    let dir = scratch("overloads");
+    stdout(&build(&dir, OVERLOADS, &["--jvm-interop"]));
+    for stress in ["0", "1"] {
+        let run = Command::new(dir.join("app"))
+            .env("CLJN_GC_STRESS", stress)
+            .output()
+            .unwrap();
+        assert_eq!(stdout(&run), OVERLOADS_EXPECTED, "CLJN_GC_STRESS={stress}");
+    }
+}
