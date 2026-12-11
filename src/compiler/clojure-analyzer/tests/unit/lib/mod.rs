@@ -197,3 +197,28 @@ fn a_local_max_or_a_user_max_is_not_the_primitive() {
         Ast::Call { callee: Callee::Fn(name), .. } if name == "user__min"
     ));
 }
+
+/// Comparisons keep the inline primitive with two arguments and the arity
+/// diagnostic with none (#644); the one and three-or-more argument calls are
+/// covered by the `variadic-comparison-calls` conformance case, because they
+/// need the compiled core.
+#[test]
+fn comparison_calls_keep_the_primitive_and_reject_no_arguments() {
+    for (src, prim) in [
+        ("(< 1 2)", Prim::Lt),
+        ("(<= 1 2)", Prim::Le),
+        ("(= 1 2)", Prim::Eq),
+    ] {
+        assert!(
+            matches!(
+                prog(src).main_body.last(),
+                Some(Ast::Call { callee: Callee::Prim(p), .. }) if *p == prim
+            ),
+            "{src}"
+        );
+    }
+    for src in ["(<)", "(=)", "(>=)"] {
+        let diagnostics = err(src);
+        assert_eq!(diagnostics.items[0].code, "E0105", "{src}");
+    }
+}

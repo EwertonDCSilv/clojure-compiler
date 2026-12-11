@@ -58,3 +58,17 @@ fn conj_outside_arity_two_rewrites_to_binary_calls() {
     );
     assert!(variadic_value_source(Prim::Conj).is_some_and(|s| s.contains("([] [])")));
 }
+
+#[test]
+fn only_chained_comparisons_outside_arity_two_call_the_variadic_function() {
+    for prim in [Prim::Eq, Prim::Lt, Prim::Le, Prim::Gt, Prim::Ge] {
+        for argc in [1, 3, 4, 9] {
+            assert!(calls_variadic_comparison(prim, argc), "{prim:?} {argc}");
+        }
+        assert!(!calls_variadic_comparison(prim, 0), "{prim:?} 0");
+        assert!(!calls_variadic_comparison(prim, 2), "{prim:?} 2");
+    }
+    for prim in [Prim::Compare, Prim::Max, Prim::Add, Prim::Conj] {
+        assert!(!calls_variadic_comparison(prim, 3), "{prim:?}");
+    }
+}

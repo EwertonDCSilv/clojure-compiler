@@ -299,6 +299,11 @@ tags.
 
 ### Fixed
 
+- `=`, `<`, `<=`, `>` and `>=` called directly with one argument, or with three or
+  more, compile instead of failing with E0105. They call the comparison's variadic
+  function, so each argument is evaluated once, left to right, and `(< x)` is `true`,
+  as on the JVM; two arguments keep the inline primitive, and no argument keeps
+  E0105. `c.clojure_core.variadic_comparison_calls` is active (#644).
 - The coverage ratchet passes again on `pre-release`: unit tests now cover
   `line_col_of` for offsets inside a UTF-8 character and the metadata errors of
   syntax-quote expansion for wrappers built after reading.
