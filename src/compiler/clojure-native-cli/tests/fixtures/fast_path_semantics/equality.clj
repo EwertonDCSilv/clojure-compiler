@@ -1,0 +1,20 @@
+(ns fast-path.equality)
+(defn eq0 [x] (= x 0))
+(defn eq0-left [x] (= 0 x))
+(defn eq-max [x] (= x 4611686018427387903))
+(defn eq-dynamic [a b] (= a b))
+(defn count-zeros [n]
+  (loop [i 0 zeros 0]
+    (if (= i n) zeros (recur (inc i) (if (zero? (mod i 3)) (inc zeros) zeros)))))
+(defn -main []
+  (println (map eq0 [0 1 -1 (byte 0) (byte 1) 0.0 -0.0 \0 nil false "0" [0] '(0) :a]))
+  (println (map eq0-left [0 (byte 0) 0.0 1]))
+  (println (= (byte -1) -1) (= -1 (byte -1)) (= (byte 127) 127) (= (byte -128) -128)
+           (= 128 (unchecked-byte 128)) (= -128 (unchecked-byte 128)))
+  (println (zero? 0) (zero? (byte 0)) (zero? 5) (zero? -5))
+  (println (eq-max 4611686018427387903) (eq-max 1) (eq-max 4.611686018427388E18))
+  (println (eq-dynamic 5 5) (eq-dynamic 5 6) (eq-dynamic 5 5.0) (eq-dynamic (byte 5) 5)
+           (eq-dynamic "x" (str "x")) (eq-dynamic [1 2] '(1 2)) (eq-dynamic nil false)
+           (eq-dynamic \a \a) (eq-dynamic 1.5 1.5))
+  (println (count-zeros 3000)))
+(-main)

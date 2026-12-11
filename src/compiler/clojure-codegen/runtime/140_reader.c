@@ -2,10 +2,14 @@
 /*
  * Runtime EDN reader used by read-string.
  *
- * Recursive descent produces native Values for nil, booleans, integers,
+ * Recursive descent produces native Values for nil, booleans, fixnum integers,
  * strings, keywords, characters, vectors, maps, sets, and lists. Symbols,
  * floats, ratios, and other reader macros are unsupported and terminate through
  * the fatal diagnostic path.
+ *
+ * Trivia matches the compiler reader: separators are the comma and the UTF-8
+ * decoded Character.isWhitespace domain, and a `;` comment ends at CR, LF, or end
+ * of input.
  *
  * GC: parsing runs in a bounded no-GC region because partial structures are not
  * individually rooted. Allocation is bounded by the already-resident input.
@@ -26,18 +30,108 @@ static void rs_fail(void) {
 }
 
 static int rs_peek(RS *r) { return r->pos < r->len ? (unsigned char)r->p[r->pos] : -1; }
-static int rs_is_delim(int c) {
-    return c == -1 || c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == ',' ||
-           c == '[' || c == ']' || c == '{' || c == '}' || c == '(' || c == ')' ||
-           c == '"' || c == ';';
-}
-static void rs_ws(RS *r) {
-    while (r->pos < r->len) {
-        char c = r->p[r->pos];
-        if (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == ',') { r->pos++; continue; }
-        if (c == ';') { while (r->pos < r->len && r->p[r->pos] != '\n') r->pos++; continue; }
-        break;
+
+/* True when code point `cp` is whitespace for Character.isWhitespace on the
+ * JDK 21 tables: U+0009..U+000D, U+001C..U+0020, U+1680, U+2000..U+2006,
+ * U+2008..U+200A, U+2028, U+2029, U+205F, and U+3000. NEL (U+0085) and the
+ * non-breaking spaces U+00A0, U+2007, and U+202F are token constituents.
+ * INVARIANT: mirrors clojure-reader `trivia::is_whitespace`, so compiled and
+ * runtime reads split source text identically. */
+static int rs_is_whitespace(uint32_t cp) {
+    if (cp >= 0x09 && cp <= 0x0D) {
+        return 1;
     }
+    if (cp >= 0x1C && cp <= 0x20) {
+        return 1;
+    }
+    if (cp >= 0x2000 && cp <= 0x200A) {
+        return cp != 0x2007;
+    }
+    return cp == 0x1680 || cp == 0x2028 || cp == 0x2029 || cp == 0x205F || cp == 0x3000;
+}
+
+/* Byte length of the UTF-8 character at the cursor, or 0 at end of input.
+ * An invalid or truncated sequence counts as one byte. */
+static int rs_char_len(const RS *r) {
+    if (r->pos >= r->len) {
+        return 0;
+    }
+    int n;
+    utf8_decode(r->p + r->pos, r->len - r->pos, &n);
+    return n;
+}
+
+/* Byte length of the separator (whitespace or comma) at the cursor, or 0 when
+ * the cursor is at end of input or on any other character. */
+static int rs_separator_len(const RS *r) {
+    if (r->pos >= r->len) {
+        return 0;
+    }
+    int n;
+    uint32_t cp = utf8_decode(r->p + r->pos, r->len - r->pos, &n);
+    return (cp == ',' || rs_is_whitespace(cp)) ? n : 0;
+}
+
+/* True when the cursor ends a token: end of input, a separator, a collection
+ * bracket, a string quote, or a comment. */
+static int rs_at_delim(const RS *r) {
+    int c = r->pos < r->len ? (unsigned char)r->p[r->pos] : -1;
+    if (c == -1 || c == '[' || c == ']' || c == '{' || c == '}' || c == '(' ||
+        c == ')' || c == '"' || c == ';') {
+        return 1;
+    }
+    return rs_separator_len(r) > 0;
+}
+
+/* Advances the cursor over whole UTF-8 characters up to the next delimiter. */
+static void rs_skip_token(RS *r) {
+    while (!rs_at_delim(r)) {
+        r->pos += rs_char_len(r);
+    }
+}
+
+/* Consumes a line comment through its CR or LF terminator, or to end of input,
+ * as LispReader$CommentReader does. The cursor starts on the `;`. */
+static void rs_skip_comment(RS *r) {
+    while (r->pos < r->len) {
+        char c = r->p[r->pos++];
+        if (c == '\n' || c == '\r') {
+            return;
+        }
+    }
+}
+
+/* Consumes separators and line comments before the next form. */
+static void rs_ws(RS *r) {
+    for (;;) {
+        int n = rs_separator_len(r);
+        if (n > 0) {
+            r->pos += n;
+            continue;
+        }
+        if (rs_peek(r) != ';') {
+            return;
+        }
+        rs_skip_comment(r);
+    }
+}
+
+/* Stores the decimal value of the `len` ASCII digits at `digits` in `*out` and
+ * returns 1, or returns 0 when the value exceeds `limit`. The runtime has only
+ * fixnums, so a literal outside FIXNUM_MIN..FIXNUM_MAX is invalid input rather
+ * than a BigInt as on the JVM. INVARIANT: the check runs before each multiply,
+ * so the accumulator never overflows int64_t. */
+static int rs_digits_value(const char *digits, int64_t len, int64_t limit, int64_t *out) {
+    int64_t value = 0;
+    for (int64_t i = 0; i < len; i++) {
+        int64_t digit = digits[i] - '0';
+        if (value > (limit - digit) / 10) {
+            return 0;
+        }
+        value = value * 10 + digit;
+    }
+    *out = value;
+    return 1;
 }
 
 static Value rs_number(RS *r) {
@@ -49,10 +143,13 @@ static Value rs_number(RS *r) {
         if (c == '.' || c == 'e' || c == 'E' || c == '/' || c == 'M' || c == 'N')
             rs_fail();
     }
-    int64_t i = start, n = 0, neg = 0;
+    int64_t i = start, neg = 0;
     if (r->p[i] == '-') { neg = 1; i++; } else if (r->p[i] == '+') i++;
-    for (; i < r->pos; i++) n = n * 10 + (r->p[i] - '0');
-    return MK_FIX(neg ? -n : n);
+    int64_t magnitude;
+    if (!rs_digits_value(r->p + i, r->pos - i, FIXNUM_MAX + neg, &magnitude)) {
+        rs_fail();
+    }
+    return MK_FIX(neg ? -magnitude : magnitude);
 }
 
 static Value rs_string(RS *r) {
@@ -84,7 +181,7 @@ static Value rs_string(RS *r) {
 static Value rs_keyword(RS *r) {
     r->pos++; /* : */
     int64_t start = r->pos;
-    while (r->pos < r->len && !rs_is_delim((unsigned char)r->p[r->pos])) r->pos++;
+    rs_skip_token(r);
     return cljn_kw(r->p + start, r->pos - start);
 }
 
@@ -92,8 +189,8 @@ static Value rs_char(RS *r) {
     r->pos++; /* backslash */
     if (r->pos >= r->len) rs_fail();
     int64_t start = r->pos;
-    r->pos++; /* Always consume the first token byte. */
-    while (r->pos < r->len && !rs_is_delim((unsigned char)r->p[r->pos])) r->pos++;
+    r->pos += rs_char_len(r); /* Always consume the first token character. */
+    rs_skip_token(r);
     int64_t tl = r->pos - start;
     const char *t = r->p + start;
     if (tl == 1) return MK_CHAR((unsigned char)t[0]);
@@ -157,22 +254,30 @@ static Value rs_map(RS *r) {
         m = cljn_assoc(m, k, val);
     }
 }
+/* Reads a list. Items are consed in reverse onto GC-managed cells and then
+ * reversed, so a nested rs_fail that unwinds past this frame leaves no malloc'd
+ * buffer behind.
+ * GC: the caller holds the no-GC region, so the partial cells stay valid. */
 static Value rs_list(RS *r) {
     r->pos++; /* ( */
-    size_t cap = 8, n = 0;
-    Value *arr = (Value *)xalloc(cap * sizeof(Value));
+    Value reversed = EMPTY;
     for (;;) {
         rs_ws(r);
         int c = rs_peek(r);
-        if (c == ')') { r->pos++; break; }
-        if (c == -1) { free(arr); rs_fail(); }
-        if (n == cap) { cap *= 2; arr = (Value *)xrealloc(arr, cap * sizeof(Value)); }
-        arr[n++] = rs_form(r);
+        if (c == ')') {
+            r->pos++;
+            break;
+        }
+        if (c == -1) {
+            rs_fail();
+        }
+        reversed = cljn_cons(rs_form(r), reversed);
     }
-    Value lst = EMPTY;
-    for (int64_t i = (int64_t)n - 1; i >= 0; i--) lst = cljn_cons(arr[i], lst);
-    free(arr);
-    return lst;
+    Value list = EMPTY;
+    for (Value cell = reversed; cell != EMPTY; cell = ((Cons *)cell)->tail) {
+        list = cljn_cons(((Cons *)cell)->head, list);
+    }
+    return list;
 }
 
 static Value rs_form(RS *r) {
@@ -196,7 +301,7 @@ static Value rs_form(RS *r) {
     if (c >= '0' && c <= '9') return rs_number(r);
     /* Only nil/true/false are accepted as non-numeric bare tokens. */
     int64_t start = r->pos;
-    while (r->pos < r->len && !rs_is_delim((unsigned char)r->p[r->pos])) r->pos++;
+    rs_skip_token(r);
     int64_t tl = r->pos - start;
     const char *t = r->p + start;
     if (tl == 3 && !memcmp(t, "nil", 3)) return NIL;

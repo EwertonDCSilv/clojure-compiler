@@ -120,10 +120,17 @@ make pre-release-check PRE_RELEASE_ARGS="--rounds 1 --skip-http --no-publish"
 ```
 
 `scripts/pre-release-check.py` runs `make quality`, `make test-runtime-sanitize`,
-`make compatibility` and `make benchmarks`, stopping at the first failure. It then
-measures ten Native × JVM rounds and the Protobuf HTTP benchmark, one step at a time.
+`make compatibility` and `make benchmarks`, stopping at the first failure. After
+`make release` it compiles the Exercism `references`, `concepts` and `all` scopes with
+`benchmarks/exercism/compile-all.sh` (`--skip-exercism` omits them), then measures ten
+Native × JVM rounds and the Protobuf HTTP benchmark, one step at a time.
 The candidate medians are judged against the production data published on
 `origin/master`: the `extreme.csv` files, their provenance and the HTTP `rounds.csv`.
+An Exercism case that compiles in production and fails in the candidate is a
+regression; `report.md` lists the PASS/FAIL totals per scope, the most frequent
+blockers and every `references` case, and a published run also refreshes the three
+Exercism compilation reports. Every console and stage-log line starts with a local
+timestamp; `--color auto|always|never` controls the colored statuses and verdict.
 `--reference` also accepts another Git ref or a directory with the same published
 layout.
 The verdict is one of:
@@ -152,6 +159,24 @@ is listed for manual review. `--force-publish` publishes a `REGRESSAO` or
 `--rejudge DIR` to judge or publish those measurements again without rerunning
 them. The run executes inside a `systemd-run` scope limited to 16 GiB unless
 `--no-memory-limit` is given.
+
+Every round also keeps the native executables it measured, with or without
+`--no-publish` (#657). `benchmarks/cracking/run.sh`, which serves the three suites,
+retains them when `CLJN_BENCHMARK_ARTIFACT_DIR` is set: after each build and before
+the run it hashes the executable, copies it once into `<dir>/elf/<sha256>` and
+appends a row to `<dir>/manifest.tsv` with the round, suite, case, mode and scale,
+the Cranelift, IR and C runtime profiles, the C toolchain, the compiler, source and
+scaled-input SHA-256, the executable SHA-256, size and GNU build ID, and the build
+command. Identical bytes across cases and rounds are stored once. The store is
+bounded by `CLJN_BENCHMARK_ARTIFACT_MAX_MB` (2048 by default); a copy over that
+budget is not made and its row records `omitted-budget` instead of claiming the
+bytes. The pre-release check sets the directory to `<work-dir>/artifacts`, then
+fails with stage `artifacts` when a measured case has no row, a row repeats, a row
+names another compiler than `target/release/clojure-native`, or a retained copy is
+missing or no longer matches its hash. `report.md`, `state.json` and the published
+`native-jvm-metadata.json` (`measured_executables`) summarize the store and the
+manifest SHA-256. The store has no separate expiry: it stays in the ignored work
+directory until that directory is deleted.
 
 ### 4. Aumente a carga ou investigue o runtime
 
@@ -416,19 +441,19 @@ make benchmarks-compare-exercism EXERCISM_COMPARE_ARGS="--scale 5"
 
 ## Consulte os resultados
 
-Snapshot medido em 2026-12-10 no compilador `39c981e`, com medianas por caso de dez
+Snapshot medido em 2026-12-11 no compilador `f1f9100`, com medianas por caso de dez
 rodadas completas:
 
 | Suíte | Parede nativo/JVM | CPU nativo/JVM | RSS mediano nativo/JVM |
 | --- | ---: | ---: | ---: |
-| Cracking | 3,80 / 22,67 s | 3,74 / 48,32 s | 1,9 / 121,4 MiB |
-| Cormen/CLRS | 11,25 / 16,35 s | 11,18 / 30,97 s | 5,7 / 270,5 MiB |
-| Exercism | 14,57 / 8,25 s | 14,55 / 12,09 s | 5,2 / 428,8 MiB |
+| Cracking | 3,25 / 22,04 s | 3,19 / 46,88 s | 1,9 / 118,4 MiB |
+| Cormen/CLRS | 9,26 / 15,97 s | 9,18 / 30,16 s | 5,7 / 274,0 MiB |
+| Exercism | 8,96 / 8,12 s | 8,96 / 11,80 s | 5,2 / 430,8 MiB |
 
 All 98 cases have matching Native/JVM checksums across ten complete rounds
 (980 comparisons). The official `make pre-release-check` publication rebuilt
 the three CSVs, Pages dataset and all 18 SVGs. Raw rounds remain under
-`target/pre-release-check/20261210T181639Z/`; source/compiler/input hashes and
+`target/pre-release-check/20261211T053253Z/`; source/compiler/input hashes and
 all 30 raw CSV hashes are recorded in
 [measurement provenance](results/native-jvm-metadata.json). These Native/JVM medians
 do not establish a cross-commit causal optimization gain.

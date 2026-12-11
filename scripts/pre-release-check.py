@@ -8,25 +8,34 @@ never overlaps a measurement with a build:
 
 1. tests: `make quality`, `make test-runtime-sanitize`, `make compatibility` and
    `make benchmarks` (native checksums); the first failure stops the run;
-2. measurement: `make release`, N rounds of `make benchmarks-compare` and the HTTP
-   benchmark through `scripts/refresh-http-benchmark-page.sh` with a private results
-   directory;
-3. judgment: per-case and per-suite comparison of the candidate medians with the
+2. Exercism compatibility: after `make release`, `benchmarks/exercism/compile-all.sh`
+   compiles the `references`, `concepts` and `all` scopes into private TSV reports;
+3. measurement: N rounds of `make benchmarks-compare` and the HTTP benchmark through
+   `scripts/refresh-http-benchmark-page.sh` with a private results directory; each
+   round retains its measured executables under `<work-dir>/artifacts` and the run
+   fails unless every measured case has a manifest row and an intact copy (#657);
+4. judgment: per-case and per-suite comparison of the candidate medians with the
    production medians, using the noise tolerances in `NATIVE_METRICS` and
-   `HTTP_METRICS` scaled by `--tolerance-factor`;
-4. publication, only when the verdict is APROVADO (or `--force-publish` without a
+   `HTTP_METRICS` scaled by `--tolerance-factor`; an Exercism case that compiled in
+   production and fails now is a regression;
+5. publication, only when the verdict is APROVADO (or `--force-publish` without a
    test or correctness failure) and exactly ten rounds were measured: published
-   CSVs, page data, provenance, charts and the totals tables in the READMEs.
+   CSVs, page data, provenance, charts, the totals tables in the READMEs and the
+   Exercism compilation reports.
 
-Make output goes to `<work-dir>/logs/`; the console shows one line per stage and the
-verdict. `report.md`, `verdict.json` and `state.json` are written to the work
-directory; `--rejudge DIR` reuses its measurements to judge (and publish) again.
+Stage output goes to `<work-dir>/logs/`, one timestamped line per output line; the
+console shows timestamped lines, one per stage, and the verdict. `--color` paints
+statuses and the verdict (`auto` colors a terminal unless `NO_COLOR` is set;
+`FORCE_COLOR` or `CLICOLOR_FORCE` force it). `report.md`, `verdict.json` and
+`state.json` are written to the work directory; `--rejudge DIR` reuses its
+measurements to judge (and publish) again.
 
 Exit status: 0 APROVADO, 1 REGRESSAO, 3 FALHA, 4 INCONCLUSIVO (environment differs
 from production); 2 is reserved for usage errors.
 """
 
 import argparse
+import collections
 import csv
 from dataclasses import asdict, dataclass
 import datetime
@@ -75,6 +84,28 @@ HTTP_FIELDS = (
     "p99_ms", "lat_max_ms", "timeouts", "non2xx", "cpu_us_per_req", "cpu_util",
     "rss_idle_mib", "anon_peak_mib", "cg_peak_mib", "hwm_mib", "threads",
     "startup_health_ms", "startup_screen_ms", "first_sha_ok", "after_sha_ok", "oom_kill", "valid")
+HTTP_MODE_FIELD, HTTP_JUDGED_MODE = "connection_mode", "keep-alive"
+EXERCISM_REPORTS = {
+    "references": "benchmarks/exercism/results/compilation.tsv",
+    "concepts": "tests/conformance/level-d-pure-libraries/external/exercism/compilation.tsv",
+    "all": "benchmarks/exercism/results/all-files.tsv",
+}
+EXERCISM_FIELDS = ("case", "role", "status", "error_code", "category", "line", "first_error",
+                   "source", "upstream_commit", "compiler_commit")
+EXERCISM_DETAIL_SCOPE = "references"
+EXERCISM_BLOCKERS = 5
+ANSI_STYLES = {"ok": "32", "improvement": "32", "failure": "1;31", "regression": "1;31",
+               "warning": "33", "stage": "1;36"}
+VERDICT_STYLES = {"APROVADO": "ok", "REGRESSAO": "failure", "FALHA": "failure",
+                  "INCONCLUSIVO": "warning"}
+# Measured-executable retention (#657); columns written by benchmarks/cracking/artifacts.sh.
+ARTIFACT_DIR = "artifacts"
+ARTIFACT_COLUMNS = (
+    "round", "suite", "benchmark", "mode", "scale", "opt_level", "ir_opt", "ir_experiment",
+    "runtime_c_profile", "toolchain", "compiler_sha256", "source_sha256", "build_source_sha256",
+    "elf_sha256", "elf_bytes", "build_id", "retention", "command")
+ARTIFACT_RETAINED = ("retained", "deduplicated")
+ARTIFACT_OMITTED = "omitted-budget"
 HTTP_PRIMARY_CONCURRENCY = 32
 JVM_DRIFT_LIMIT = 0.10
 
@@ -129,6 +160,53 @@ class Finding:
     reference: float
     candidate: float
     note: str
+
+
+# --- console ---------------------------------------------------------------------------
+
+
+def timestamp():
+    """Local wall-clock time that starts every console and stage-log line."""
+    return datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+
+def color_enabled(mode, is_tty, env):
+    """Whether `--color mode` paints output: `auto` follows NO_COLOR, FORCE_COLOR and the TTY."""
+    if mode != "auto":
+        return mode == "always"
+    if env.get("NO_COLOR"):
+        return False
+    if env.get("FORCE_COLOR") or env.get("CLICOLOR_FORCE"):
+        return True
+    return is_tty
+
+
+class Console:
+    """Prints timestamped lines and, when enabled, ANSI-colored statuses."""
+
+    def __init__(self, color=False):
+        self.color = color
+
+    def paint(self, text, style):
+        """`text` wrapped in the ANSI color of `style` (a key of `ANSI_STYLES`)."""
+        if not self.color or style not in ANSI_STYLES:
+            return text
+        return f"\033[{ANSI_STYLES[style]}m{text}\033[0m"
+
+    def format(self, text, style=None):
+        """One timestamped line per line of `text`; empty lines stay empty."""
+        return [f"[{timestamp()}] {self.paint(line, style)}" if line else ""
+                for line in text.split("\n")]
+
+    def say(self, text="", style=None, stream=None):
+        print("\n".join(self.format(text, style)), file=stream or sys.stdout, flush=True)
+
+    def raw(self, text):
+        """Print lines that already carry their own timestamps, such as a log tail."""
+        print(text, flush=True)
+
+
+CONSOLE = Console()
 
 
 # --- judgment -------------------------------------------------------------------------
@@ -228,10 +306,17 @@ def judge_suite(scope, reference, candidate, changed, factor):
 
 
 def parse_http_csv(text):
+    """Keep-alive rows of a Protobuf HTTP `rounds.csv`; reject an unexpected schema.
+
+    Rounds recorded since #679 carry a `connection_mode` column; production measures
+    with wrk's default keep-alive, so `close` rows are not judged. A file without the
+    column predates #679 and is all keep-alive.
+    """
     reader = csv.DictReader(io.StringIO(text))
-    if tuple(reader.fieldnames or ()) != HTTP_FIELDS:
+    fields = tuple(f for f in (reader.fieldnames or ()) if f != HTTP_MODE_FIELD)
+    if fields != HTTP_FIELDS:
         raise CheckError("schema de rounds.csv HTTP inesperado")
-    return list(reader)
+    return [r for r in reader if r.get(HTTP_MODE_FIELD, HTTP_JUDGED_MODE) == HTTP_JUDGED_MODE]
 
 
 def http_medians(rows, config):
@@ -313,6 +398,90 @@ def median_rounds(rounds):
     return merged
 
 
+# --- Exercism compatibility ------------------------------------------------------------
+
+
+def parse_exercism_tsv(text):
+    """Map case to its `compile-all.sh` report row; reject an unexpected schema."""
+    reader = csv.DictReader(io.StringIO(text), delimiter="\t", quoting=csv.QUOTE_NONE)
+    if tuple(reader.fieldnames or ()) != EXERCISM_FIELDS:
+        raise CheckError("schema de relatório Exercism inesperado")
+    return {row["case"]: row for row in reader}
+
+
+def upstream_commits(rows):
+    return sorted({row["upstream_commit"][:12] for row in rows.values()})
+
+
+def judge_exercism(scope, reference, candidate):
+    """Compare one scope's compilation statuses with production.
+
+    PASS -> FAIL is a regression and FAIL -> PASS an improvement. Reports taken from
+    different Exercism checkouts are not comparable case by case: they give a warning.
+    """
+    label = f"exercism/{scope}"
+    before, after = upstream_commits(reference), upstream_commits(candidate)
+    if before != after:
+        return [Finding("warning", label, "TOTAL", "upstream", 0, 0,
+                        f"checkout Exercism {before} -> {after}: casos não comparados")]
+    findings = [Finding("failure", label, name, "missing", 0, 0, "caso ausente no candidato")
+                for name in sorted(reference.keys() - candidate.keys())]
+    findings += [Finding("new", label, name, "case", 0, 0, "caso novo, sem referência")
+                 for name in sorted(candidate.keys() - reference.keys())]
+    for name in sorted(reference.keys() & candidate.keys()):
+        old, row = reference[name]["status"], candidate[name]
+        if old == row["status"]:
+            continue
+        if old == "PASS":
+            findings.append(Finding("regression", label, name, "status", 0, 0,
+                                    f"PASS -> {row['status']}: {row['category']}: "
+                                    f"{row['first_error']}"))
+        elif row["status"] == "PASS":
+            findings.append(Finding("improvement", label, name, "status", 0, 0, f"{old} -> PASS"))
+    return findings
+
+
+def passes(rows):
+    return sum(row["status"] == "PASS" for row in rows.values())
+
+
+def exercism_table(reference, candidate):
+    """Markdown PASS/FAIL totals per scope, with the production PASS count."""
+    lines = ["| Escopo | PASS | FAIL | Total | PASS prod | Δ PASS |",
+             "| --- | ---: | ---: | ---: | ---: | ---: |"]
+    for scope in EXERCISM_REPORTS:
+        rows = candidate.get(scope)
+        if rows is None:
+            continue
+        ok, prod = passes(rows), reference.get(scope)
+        before = "—" if prod is None else str(passes(prod))
+        delta = "—" if prod is None else f"{ok - passes(prod):+d}"
+        lines.append(f"| {scope} | {ok} | {len(rows) - ok} | {len(rows)} | {before} | {delta} |")
+    return lines
+
+
+def exercism_blockers(candidate):
+    """Markdown table of the most frequent failure categories per scope."""
+    lines = ["| Escopo | Categoria | Casos |", "| --- | --- | ---: |"]
+    for scope in EXERCISM_REPORTS:
+        counts = collections.Counter(row["category"] or "—"
+                                     for row in (candidate.get(scope) or {}).values()
+                                     if row["status"] != "PASS")
+        ranked = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+        lines += [f"| {scope} | {category} | {count} |"
+                  for category, count in ranked[:EXERCISM_BLOCKERS]]
+    return lines
+
+
+def exercism_detail(rows):
+    """Markdown table with every case of one scope: status, category and first error."""
+    lines = ["| Caso | Status | Categoria | Primeiro erro |", "| --- | --- | --- | --- |"]
+    for name, row in rows.items():
+        error = row["first_error"].replace("|", "\\|")
+        lines.append(f"| {name} | {row['status']} | {row['category']} | {error} |")
+    return lines
+
+
 # --- published page data -------------------------------------------------------------
 
 
@@ -365,6 +534,17 @@ def sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def run_logged(argv, env, out):
+    """Run argv with stdout and stderr merged into `out`, one timestamped line each."""
+    process = subprocess.Popen(argv, cwd=ROOT, env=env, stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, text=True, errors="replace")
+    for line in process.stdout:
+        text = line.rstrip("\n")
+        out.write(f"[{timestamp()}] {text}\n")
+        out.flush()
+    return process.wait()
+
+
 class Runner:
     """Runs make steps sequentially, logging each one and printing one status line."""
 
@@ -384,22 +564,21 @@ class Runner:
         env = dict(os.environ, **(extra_env or {}))
         env.setdefault("CARGO_BUILD_JOBS", "6")
         env.setdefault("RUST_TEST_THREADS", "6")
-        print(f"==> {name}", flush=True)
+        CONSOLE.say(f"{CONSOLE.paint('==>', 'stage')} {name}")
         start = time.monotonic()
         with log.open("w") as out:
-            code = subprocess.run(self.prefix + argv, cwd=ROOT, env=env, stdout=out,
-                                  stderr=subprocess.STDOUT, check=False).returncode
+            code = run_logged(self.prefix + argv, env, out)
         seconds = round(time.monotonic() - start)
         self.stages.append({"name": name, "ok": code == 0, "seconds": seconds})
         if code == 0:
-            print(f"    ok ({seconds // 60}m{seconds % 60:02d}s)", flush=True)
+            CONSOLE.say(f"    {CONSOLE.paint('ok', 'ok')} ({seconds // 60}m{seconds % 60:02d}s)")
             return True
-        print(f"    FALHOU (status {code}) — {log}", flush=True)
-        print("".join(log.read_text(errors="replace").splitlines(True)[-25:]), flush=True)
+        CONSOLE.say(f"    {CONSOLE.paint('FALHOU', 'failure')} (status {code}) — {log}")
+        CONSOLE.raw("".join(log.read_text(errors="replace").splitlines(True)[-25:]).rstrip("\n"))
         return False
 
-    def make_step(self, name, *targets):
-        return self.run(name, [self.make, *targets])
+    def make_step(self, name, *targets, extra_env=None):
+        return self.run(name, [self.make, *targets], extra_env)
 
 
 # --- reference (production) data ------------------------------------------------------
@@ -426,9 +605,13 @@ def load_reference(ref):
     rounds = read_reference(ref, f"{HTTP_RESULTS_PATH}/rounds.csv", required=False)
     environment = read_reference(ref, f"{HTTP_RESULTS_PATH}/environment.txt", required=False)
     commit = "dir" if Path(ref).is_dir() else git("rev-parse", "--short", ref).strip()
+    exercism = {scope: read_reference(ref, path, required=False)
+                for scope, path in EXERCISM_REPORTS.items()}
     return {"ref": ref, "commit": commit, "suites": suites,
             "metadata": metadata, "http": parse_http_csv(rounds) if rounds else None,
-            "http_environment": parse_key_values(environment or "")}
+            "http_environment": parse_key_values(environment or ""),
+            "exercism": {scope: parse_exercism_tsv(text)
+                         for scope, text in exercism.items() if text}}
 
 
 def parse_key_values(text):
@@ -475,13 +658,101 @@ def round_paths(work_dir, rounds):
 
 
 def measure_suites(runner, work_dir, rounds):
-    """Run every Native × JVM round; return False on the first failing round."""
+    """Run every Native × JVM round; return False on the first failing round.
+
+    Each round retains its measured executables under `work_dir/artifacts` (#657).
+    """
     for number, paths in enumerate(round_paths(work_dir, rounds), start=1):
         paths["cracking"].parent.mkdir(parents=True, exist_ok=True)
         assignments = [f"{suite.upper()}_COMPARISON_CSV={paths[suite]}" for suite in SUITES]
+        retention = {"CLJN_BENCHMARK_ARTIFACT_DIR": str(work_dir / ARTIFACT_DIR),
+                     "CLJN_BENCHMARK_ARTIFACT_ROUND": f"round-{number:02d}"}
         if not runner.make_step(f"benchmarks-compare round {number}/{rounds}",
-                                "benchmarks-compare", *assignments):
+                                "benchmarks-compare", *assignments, extra_env=retention):
             return False
+    return True
+
+
+def measured_cases(work_dir, rounds):
+    """Map (round label, suite) to the benchmark names measured in that round."""
+    return {(f"round-{number:02d}", suite): list(parse_suite_csv(path.read_text()))
+            for number, paths in enumerate(round_paths(work_dir, rounds), start=1)
+            for suite, path in paths.items()}
+
+
+def compiler_path():
+    """The measured compiler; PRE_RELEASE_COMPILER replaces it in tests."""
+    return Path(os.environ.get("PRE_RELEASE_COMPILER", ROOT / "target/release/clojure-native"))
+
+
+def read_artifact_manifest(store):
+    """Rows of `store/manifest.tsv`; CheckError when absent or of another schema."""
+    path = store / "manifest.tsv"
+    if not path.is_file():
+        raise CheckError(f"manifesto dos executáveis medidos ausente: {path}")
+    with path.open(newline="") as handle:
+        reader = csv.DictReader(handle, delimiter="\t")
+        if tuple(reader.fieldnames or ()) != ARTIFACT_COLUMNS:
+            raise CheckError(f"colunas inesperadas no manifesto {path}")
+        return list(reader)
+
+
+def check_retained_executable(store, row, verified):
+    """Raise unless the copy retained for `row` exists with its recorded hash.
+
+    `verified` maps each already checked hash to its size, so a deduplicated
+    executable is hashed once.
+    """
+    if row["retention"] == ARTIFACT_OMITTED or row["elf_sha256"] in verified:
+        return
+    case = f"{row['round']} {row['suite']} {row['benchmark']}"
+    if row["retention"] not in ARTIFACT_RETAINED:
+        raise CheckError(f"retenção desconhecida '{row['retention']}' em {case}")
+    path = store / "elf" / row["elf_sha256"]
+    if not path.is_file():
+        raise CheckError(f"executável medido ausente: {case}")
+    if sha256(path) != row["elf_sha256"]:
+        raise CheckError(f"executável medido corrompido: {case}")
+    verified[row["elf_sha256"]] = path.stat().st_size
+
+
+def verify_artifacts(store, measured, compiler_sha):
+    """Summary of the measured-executable store, or CheckError without provenance.
+
+    Every benchmark of `measured` ((round, suite) to names) needs exactly one
+    manifest row built by `compiler_sha` whose retained copy, unless omitted by the
+    storage budget, still has its recorded SHA-256.
+    """
+    rows = read_artifact_manifest(store)
+    keys = collections.Counter((r["round"], r["suite"], r["benchmark"]) for r in rows)
+    repeated = [key for key, count in keys.items() if count > 1]
+    if repeated:
+        raise CheckError(f"caso repetido no manifesto: {' '.join(repeated[0])}")
+    missing = [(rnd, suite, name) for (rnd, suite), names in measured.items()
+               for name in names if (rnd, suite, name) not in keys]
+    if missing:
+        raise CheckError(f"caso medido sem executável no manifesto: {' '.join(missing[0])}")
+    if {r["compiler_sha256"] for r in rows} - {compiler_sha}:
+        raise CheckError("manifesto registra outro compilador que o medido")
+    verified = {}
+    for row in rows:
+        check_retained_executable(store, row, verified)
+    return {"store": str(store.relative_to(ROOT)) if store.is_relative_to(ROOT) else str(store),
+            "manifest_sha256": sha256(store / "manifest.tsv"), "rows": len(rows),
+            "unique_executables": len(verified), "bytes": sum(verified.values()),
+            "omitted": sum(r["retention"] == ARTIFACT_OMITTED for r in rows)}
+
+
+def retain_measured_executables(state, work_dir):
+    """Verify the executables of every measured round into `state`; False on failure."""
+    compiler = compiler_path()
+    try:
+        state["artifacts"] = verify_artifacts(
+            work_dir / ARTIFACT_DIR, measured_cases(work_dir, state["rounds"]),
+            sha256(compiler) if compiler.is_file() else None)
+    except CheckError as error:
+        state["warnings"].append(f"executáveis medidos: {error}")
+        return False
     return True
 
 
@@ -489,6 +760,21 @@ def measure_http(runner, work_dir):
     env = {"MAKE_BIN": runner.make, "HTTP_BENCH_RESULTS_DIR": str(work_dir / "http" / "results"),
            "HTTP_BENCH_WORK_DIR": str(work_dir / "http" / "raw")}
     return runner.run("http benchmark", [str(ROOT / "scripts/refresh-http-benchmark-page.sh")], env)
+
+
+def exercism_paths(work_dir):
+    return {scope: work_dir / "exercism" / f"{scope}.tsv" for scope in EXERCISM_REPORTS}
+
+
+def measure_exercism(runner, work_dir):
+    """Compile every Exercism scope into a private report; False on the first failure."""
+    script = os.environ.get("PRE_RELEASE_EXERCISM_SCRIPT",
+                            str(ROOT / "benchmarks/exercism/compile-all.sh"))
+    for scope, path in exercism_paths(work_dir).items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if not runner.run(f"exercism {scope}", [script, "--scope", scope, "--report", str(path)]):
+            return False
+    return True
 
 
 def aggregate_suites(work_dir, rounds):
@@ -519,7 +805,7 @@ def metric_label(column):
 
 
 def finding_line(f):
-    if f.kind in ("regression", "improvement", "warning"):
+    if f.kind in ("regression", "improvement", "warning") and not f.scope.startswith("exercism/"):
         return (f"- {f.scope} · {f.case} · {metric_label(f.metric)}: "
                 f"{f.reference:g} -> {f.candidate:g} ({f.note})")
     return f"- {f.scope} · {f.case} · {f.metric}: {f.note}"
@@ -554,6 +840,8 @@ def render_report(context):
     lines += [f"- aviso: {w}" for w in context["warnings"]]
     if context.get("totals"):
         lines += ["", "## Totais por suíte (casos comparáveis)", "", *context["totals"]]
+    lines += exercism_section(context.get("exercism"))
+    lines += artifacts_section(context.get("artifacts"))
     titles = (("failure", "Falhas"), ("regression", "Regressões"), ("warning", "Avisos"),
               ("improvement", "Melhorias"), ("changed", "Fontes alteradas (não julgadas)"),
               ("new", "Casos novos"))
@@ -564,22 +852,49 @@ def render_report(context):
     return "\n".join(lines) + "\n"
 
 
+def artifacts_section(artifacts):
+    """Report lines describing the retained measured executables (#657)."""
+    if not artifacts:
+        return []
+    return ["", "## Executáveis medidos", "",
+            f"- {artifacts['rows']} casos × rodadas · {artifacts['unique_executables']} "
+            f"executáveis únicos · {artifacts['bytes'] / 2**20:.1f} MiB · "
+            f"{artifacts['omitted']} omitidos pelo orçamento",
+            f"- `{artifacts['store']}` · manifesto SHA-256 `{artifacts['manifest_sha256']}`"]
+
+
+def exercism_section(exercism):
+    """Report lines for the Exercism totals, blockers and per-case table."""
+    if not exercism:
+        return []
+    lines = ["", "## Compatibilidade Exercism", "", *exercism["table"],
+             "", "### Primeiros bloqueadores", "", *exercism["blockers"]]
+    if exercism.get("detail"):
+        lines += ["", f"### Casos ({EXERCISM_DETAIL_SCOPE})", "", *exercism["detail"]]
+    return lines
+
+
 def print_summary(context, work_dir):
     """Compact console summary: verdict, counts and the first regressions or failures."""
     counts = {k: sum(f.kind == k for f in context["findings"])
               for k in ("failure", "regression", "improvement", "warning")}
-    print(f"\nVEREDITO: {context['verdict']} · falhas {counts['failure']} · regressões "
-          f"{counts['regression']} · melhorias {counts['improvement']} · avisos {counts['warning']}")
+    verdict = CONSOLE.paint(context["verdict"], VERDICT_STYLES[context["verdict"]])
+    CONSOLE.say()
+    CONSOLE.say(f"VEREDITO: {verdict} · falhas {counts['failure']} · regressões "
+                f"{counts['regression']} · melhorias {counts['improvement']} · avisos "
+                f"{counts['warning']}")
     for mismatch in context["mismatches"]:
-        print(f"  ambiente: {mismatch}")
+        CONSOLE.say(f"  ambiente: {mismatch}", "warning")
     for warning in context["warnings"]:
-        print(f"  aviso: {warning}")
+        CONSOLE.say(f"  aviso: {warning}", "warning")
     for line in context.get("totals", [])[2:]:
-        print("  " + line)
+        CONSOLE.say("  " + line)
+    for line in (context.get("exercism") or {}).get("table", []):
+        CONSOLE.say("  " + line)
     shown = [f for f in context["findings"] if f.kind in ("failure", "regression")][:12]
     for finding in shown:
-        print("  " + finding_line(finding)[2:])
-    print(f"Relatório: {work_dir / 'report.md'}")
+        CONSOLE.say("  " + finding_line(finding)[2:], finding.kind)
+    CONSOLE.say(f"Relatório: {work_dir / 'report.md'}")
 
 
 # --- publication -----------------------------------------------------------------------
@@ -593,6 +908,9 @@ def publish(work_dir, state, reference, runner):
     subprocess.run([str(renderer), *(str(ROOT / PUBLISHED_CSV.format(suite=s)) for s in SUITES),
                     str(ROOT / PAGE_DATA_PATH)], cwd=ROOT, check=True, capture_output=True)
     write_metadata(work_dir, state, reference)
+    if state.get("exercism"):
+        for scope, path in exercism_paths(work_dir).items():
+            shutil.copyfile(path, ROOT / EXERCISM_REPORTS[scope])
     targets = ["benchmarks-charts"]
     if state.get("http"):
         for name in ("rounds.csv", "environment.txt"):
@@ -657,6 +975,7 @@ def write_metadata(work_dir, state, reference):
                                (q for paths in round_paths(work_dir, state["rounds"])
                                 for q in paths.values())),
         "raw_csv_sha256": raw,
+        "measured_executables": state.get("artifacts"),
         "published_csv_sha256": published,
     }
     (ROOT / METADATA_PATH).write_text(json.dumps(metadata, indent=2, ensure_ascii=False) + "\n")
@@ -671,7 +990,8 @@ def now_utc():
 
 def run_measurements(args, runner, work_dir):
     """Tests then measurements; returns the persisted state of the run."""
-    state = {"rounds": args.rounds, "http": False, "tests_ran": not args.skip_tests,
+    state = {"rounds": args.rounds, "http": False, "exercism": False,
+             "tests_ran": not args.skip_tests,
              "started_at": now_utc(),
              "source_commit": (git("rev-parse", "HEAD", check=False) or "unknown").strip(),
              "tree_clean": git("status", "--porcelain", "--untracked-files=no", check=False) == "",
@@ -681,11 +1001,22 @@ def run_measurements(args, runner, work_dir):
         if not runner.make_step(name, *targets):
             state["failed"].append(name)
             return state
+    if not runner.make_step("release", "release"):
+        state["failed"].append("release")
+        return state
+    if not args.skip_exercism:
+        if not measure_exercism(runner, work_dir):
+            state["failed"].append("exercism")
+            return state
+        state["exercism"] = True
     load = os.getloadavg()[0]
     if load > 1.5:
         state["warnings"].append(f"carga do sistema {load:.1f} antes da medição")
-    if not runner.make_step("release", "release") or not measure_suites(runner, work_dir, args.rounds):
+    if not measure_suites(runner, work_dir, args.rounds):
         state["failed"].append("benchmarks-compare")
+        return state
+    if not retain_measured_executables(state, work_dir):
+        state["failed"].append("artifacts")
         return state
     if not args.skip_http:
         if not measure_http(runner, work_dir):
@@ -699,6 +1030,22 @@ def run_measurements(args, runner, work_dir):
 def format_affinity():
     cpus = sorted(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else []
     return f"{cpus[0]}-{cpus[-1]}" if cpus else None
+
+
+def judge_exercism_reports(state, reference, work_dir):
+    """Exercism findings and report tables, or ([], None) when the stage did not run."""
+    if not state.get("exercism"):
+        return [], None
+    candidate = {scope: parse_exercism_tsv(path.read_text())
+                 for scope, path in exercism_paths(work_dir).items()}
+    findings = []
+    for scope, rows in candidate.items():
+        if scope in reference["exercism"]:
+            findings += judge_exercism(scope, reference["exercism"][scope], rows)
+    section = {"table": exercism_table(reference["exercism"], candidate),
+               "blockers": exercism_blockers(candidate),
+               "detail": exercism_detail(candidate.get(EXERCISM_DETAIL_SCOPE, {}))}
+    return findings, section
 
 
 def judge(state, reference, work_dir, factor):
@@ -739,7 +1086,8 @@ def base_context(args, state, reference):
                 "source_commit", reference["commit"])[:7],
             "rounds": state["rounds"], "factor": args.tolerance_factor,
             "stages": state.get("stages", []), "mismatches": [], "warnings": state["warnings"],
-            "findings": [], "totals": [], "published": False}
+            "findings": [], "totals": [], "exercism": None, "published": False,
+            "artifacts": state.get("artifacts")}
 
 
 def publication_blocker(args, context, state):
@@ -767,6 +1115,10 @@ def parse_args(argv):
                         help="julga de novo as medições de uma execução anterior")
     parser.add_argument("--skip-tests", action="store_true", help="pula as etapas de teste")
     parser.add_argument("--skip-http", action="store_true", help="pula o benchmark HTTP")
+    parser.add_argument("--skip-exercism", action="store_true",
+                        help="pula a compilação dos escopos Exercism")
+    parser.add_argument("--color", choices=("auto", "always", "never"), default="auto",
+                        help="cores nos status e no veredito (padrão: auto)")
     parser.add_argument("--tolerance-factor", type=float, default=1.0,
                         help="multiplica as tolerâncias de ruído (0 = estrito)")
     parser.add_argument("--allow-env-mismatch", action="store_true",
@@ -793,17 +1145,18 @@ def prepare(args):
         remote, _, branch = args.reference.partition("/")
         git("fetch", "-q", remote, branch)
     reference = load_reference(args.reference)
-    print(f"Referência (prod): {args.reference} · medição de "
-          f"{reference['metadata'].get('source_commit', '?')[:7]} · trabalho em {work_dir}", flush=True)
+    CONSOLE.say(f"Referência (prod): {args.reference} · medição de "
+                f"{reference['metadata'].get('source_commit', '?')[:7]} · trabalho em {work_dir}")
     return work_dir, runner, reference
 
 
 def main(argv):
     args = parse_args(argv)
+    CONSOLE.color = color_enabled(args.color, sys.stdout.isatty(), os.environ)
     try:
         work_dir, runner, reference = prepare(args)
     except CheckError as error:
-        print(f"erro: {error}", file=sys.stderr)
+        CONSOLE.say(f"erro: {error}", "failure", stream=sys.stderr)
         return EXIT_CODES["FALHA"]
     if args.rejudge:
         state = json.loads((work_dir / "state.json").read_text())
@@ -816,13 +1169,15 @@ def main(argv):
         return finish(context, work_dir)
     try:
         findings, mismatches, totals = judge(state, reference, work_dir, args.tolerance_factor)
+        exercism_findings, exercism = judge_exercism_reports(state, reference, work_dir)
     except (CheckError, subprocess.CalledProcessError) as error:
         context["warnings"] = context["warnings"] + [f"julgamento impossível: {error}"]
         return finish(context, work_dir)
     if args.allow_env_mismatch:
         context["warnings"] = context["warnings"] + [f"ignorado: {m}" for m in mismatches]
         mismatches = []
-    context.update(findings=findings, mismatches=mismatches, totals=totals,
+    findings += exercism_findings
+    context.update(findings=findings, mismatches=mismatches, totals=totals, exercism=exercism,
                    verdict=decide(findings, mismatches, []))
     blocker = publication_blocker(args, context, state)
     if blocker:

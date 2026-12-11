@@ -1,0 +1,24 @@
+== end 1796963104.586627213
+current 5976064
+peak 6959104
+swap 0
+anon 4550656
+file 4096
+kernel 1421312
+sock 0
+shmem 4096
+low 0
+high 0
+max 0
+oom 0
+oom_kill 0
+oom_group_kill 0
+VmHWM:	    6596 kB
+VmRSS:	    6596 kB
+Threads:	1
+Rss:                6596 kB
+Pss:                5027 kB
+Pss_Dirty:          5020 kB
+Pss_Anon:           4444 kB
+Pss_File:              7 kB
+Pss_Shmem:           576 kB

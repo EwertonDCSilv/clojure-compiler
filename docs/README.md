@@ -23,6 +23,7 @@ GitHub Pages. O repositório se chama `clojure-compiler`; o executável produzid
 | [IR opcional de otimização](../specs/OPTIMIZATION_IR_SPEC.md) | implementação parcial, gates e política de não regressão Cormen |
 | [Valores, roots e ABI internos](../specs/adr/0015-internal-value-root-and-abi-specialization.md) | implementação experimental isolada de unboxing, compactação de roots e chamadas diretas especializadas |
 | [Reader context](../specs/READER_CONTEXT_SPEC.md) | immutable resolution API, auto-keywords and syntax-quote integration |
+| [Reader spans](../specs/READER_SPAN_SPEC.md) | byte ranges of forms built by reader macros |
 | [Regex reader](../specs/REGEX_READER_SPEC.md) | opaque pattern data, lexical behavior and planned engine boundary |
 | [Conformidade](../specs/conformance/README.md) | contrato executável da matriz A–E |
 | [Benchmarks](../benchmarks/README.md) | 98 cargas de comparação de desempenho Native × JVM |

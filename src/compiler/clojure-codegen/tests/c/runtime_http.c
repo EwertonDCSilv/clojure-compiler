@@ -77,14 +77,23 @@ int main(void) {
         h.saved_gc_disabled = gc_disabled;
         if (setjmp(h.env) == 0) {
             handler_top = &h;
-            Value hdr = cljn_map_alloc(1);
-            cljn_map_set(hdr, 0, cljn_kw("x-test", 6),
-                         cljn_str_from(st % 3 ? "ok" : "bad\r\nInject: 1", st % 3 ? 2 : 14));
-            Value r = cljn_map_alloc(3);
-            cljn_map_set(r, 0, cljn_kw("status", 6), MK_FIX(st));
-            cljn_map_set(r, 1, cljn_kw("headers", 7), hdr);
-            cljn_map_set(r, 2, cljn_kw("body", 4), st % 2 ? NIL : cljn_str_from("body", 4));
-            volatile Value out = cljn_serialize_http_response(r);
+            /* GC: maps stay rooted across every allocation that fills them;
+             * keys and values are rooted before the map takes them. */
+            Value frame = cljn_gc_enter(4);
+            cljn_gc_set(frame, cljn_map_alloc(1));
+            cljn_gc_set(frame + 2, cljn_kw("x-test", 6));
+            cljn_gc_set(frame + 3, cljn_str_from(st % 3 ? "ok" : "bad\r\nInject: 1", st % 3 ? 2 : 14));
+            cljn_map_set(gc_stack[frame], 0, gc_stack[frame + 2], gc_stack[frame + 3]);
+            cljn_gc_set(frame + 1, cljn_map_alloc(3));
+            cljn_gc_set(frame + 2, cljn_kw("status", 6));
+            cljn_map_set(gc_stack[frame + 1], 0, gc_stack[frame + 2], MK_FIX(st));
+            cljn_gc_set(frame + 2, cljn_kw("headers", 7));
+            cljn_map_set(gc_stack[frame + 1], 1, gc_stack[frame + 2], gc_stack[frame]);
+            cljn_gc_set(frame + 3, st % 2 ? NIL : cljn_str_from("body", 4));
+            cljn_gc_set(frame + 2, cljn_kw("body", 4));
+            cljn_map_set(gc_stack[frame + 1], 2, gc_stack[frame + 2], gc_stack[frame + 3]);
+            volatile Value out = cljn_serialize_http_response(gc_stack[frame + 1]);
+            cljn_gc_leave(frame);
             (void)out;
             handler_top = h.prev;
         } else {

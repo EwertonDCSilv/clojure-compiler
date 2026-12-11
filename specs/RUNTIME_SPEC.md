@@ -65,9 +65,32 @@ Literais de keyword e de símbolo (`:a`, `:ns/a`, `'a`, chaves keyword de mapas
 literais) usam o mesmo cache (#472). Há um slot por tipo e texto no programa
 inteiro: a primeira avaliação constrói o objeto com `cljn_kw`/`cljn_sym` e o
 registra, e as seguintes só leem o slot, sem alocar. Por isso, duas avaliações do
-mesmo literal de keyword devolvem o mesmo objeto, como as keywords internadas do
-JVM. Keywords e símbolos criados em tempo de execução (`keyword`, `symbol`) não
-passam pelo cache.
+mesmo literal de keyword devolvem o mesmo objeto. Keywords e símbolos criados em
+tempo de execução (`keyword`, `symbol`) não passam pelo cache.
+
+### Keywords internadas
+
+Keywords are interned (#478), as on the JVM: `cljn_kw` returns the one live keyword
+object for a text, creating it on first use. Every constructor reaches it: literals,
+`keyword`, the HTTP parser and the EDN reader. Two keywords are therefore equal exactly
+when they are the same object. `=`, `identical?` and array-map lookups compare keyword
+pointers, and `hash` reads the text hash stored in the object header when the keyword
+was interned.
+
+The intern table is weak: it is not a root. After marking, each collection replaces the
+entries of unmarked keywords with tombstones before the sweep frees them, so keyword
+names received from the network do not grow memory without bound. The table is rebuilt
+when keyword entries and tombstones reach half its capacity, sized for the live
+keywords. Lookups that must not allocate, such as reading response fields in the HTTP
+serializer, ask the table and treat an absent text as an absent key.
+
+### Texto de strings, símbolos e keywords
+
+Strings, symbols and keywords keep their text inside the object when it has at most
+`STR_INLINE_MAX` bytes (480: the largest small size class, 512 bytes, minus the
+32-byte header), #479. Longer text lives in its own buffer, which the sweep frees. The
+`Str` layout does not change: `data` points just past the header or to the buffer, and
+never changes after creation.
 
 O GC percorre as entradas registradas como roots permanentes antes do sweep. O cache
 não é finalizer nem weak reference e não se aplica a literais com elementos dinâmicos.
@@ -193,7 +216,11 @@ character outside the BMP is one 4-byte sequence and two units; reading either
 unit yields its surrogate half as a Char, its seq yields both halves, and `subs`
 may split the pair. `cljn_str_from` and `cljn_str_concat` join an adjacent
 high/low surrogate pair into its 4-byte character, so `(apply str (seq s))`
-round-trips and equal texts have equal bytes. Writing to stdout, stderr or a file
+round-trips and equal texts have equal bytes. Because every runtime string already
+holds no adjacent pair, `cljn_str_concat` checks only the seam between its operands
+(#653). `(str s)` of a string returns `s` itself, as `String.toString` does on the
+JVM, so `(identical? s (str s))` is true; `str` of any other value, or of several
+arguments, builds a new string. Writing to stdout, stderr or a file
 writer replaces an unpaired surrogate by `?`, as the JVM's encoder does; `spit`
 and `bytes` still emit its WTF-8 bytes (a known difference). Indices convert by
 scanning in O(n); byte lengths remain available through `bytes`.
@@ -272,6 +299,21 @@ continua registrando os contratos ainda não promovidos.
   time.
 - Handle tests (`catch`, guarded registered members) never start the JVM.
 - A failure to find or start the JVM is the catchable `{:kind :jvm-unavailable}`.
+
+**Stop signals (ADR-0013 §6, #647).** `SIGINT` and `SIGTERM` keep their default
+action, terminating the process without running `finally`, until a handler is
+installed:
+
+- `http-server-open` installs it for the service loop;
+- `(cljn.process/stop-handler!)` installs it in a program without a server, such as
+  a consumer loop.
+
+The handler only sets an atomic flag and writes one byte to the self-pipe.
+`(cljn.process/stop-requested?)` reports the flag. A loop that polls it between
+iterations leaves through its normal path, so its `finally` and `with-open`
+cleanup run and the process exits with its normal status. `http-server-stop`
+sets the same flag. There are no shutdown hooks: the embedded JVM runs with `-Xrs`.
+A signal that arrives during a blocking call is seen only when the call returns.
 
 ## Estado futuro
 

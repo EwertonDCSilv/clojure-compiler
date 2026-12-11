@@ -8,15 +8,13 @@
 //! value is E0033 over `#tag`.
 //!
 //! The tag decides what the JVM would do with the value. A dot in the name
-//! component (`#my.Type [1]`, `#a/b.c 1`) is a record constructor, E0035.
-//! Any other tag, including the default `#inst` and `#uuid`, needs a reader
-//! function this compiler does not provide yet, E0034. Both diagnostics span
-//! the complete `#tag`, never a fragment of it. Tagged literals (#21, #22)
-//! and record constructors (#23) are **Planned**; see
-//! `specs/conformance/clojure-1.12.5-reader.toml`.
+//! component (`#my.Type [1]`, `#a/b.c 1`) is a record constructor, lowered by
+//! [`crate::record_literal`] (#23). Any other tag, including the default `#inst`
+//! and `#uuid`, needs a reader function this compiler does not provide yet,
+//! E0034 over the complete `#tag`, never a fragment of it. Tagged literals
+//! (#21, #22) are **Planned**; see `specs/conformance/clojure-1.12.5-reader.toml`.
 //!
-//! `#:` is never a tag: it starts a namespaced map, which is **Planned** (#20)
-//! and rejected with E0014 over `#:`.
+//! `#:` is never a tag: it starts a namespaced map (#20).
 
 use crate::Reader;
 use clojure_diagnostics::Diagnostic;
@@ -49,16 +47,17 @@ pub(crate) fn tag_kind(tag: &Name) -> TagKind {
 
 impl Reader<'_> {
     /// Reads the tag and value of `#tag value`, which starts at `start`, and
-    /// rejects the literal.
+    /// lowers a record constructor or rejects any other tag.
     ///
     /// The caller has consumed `#` and peeked a character that is not another
     /// dispatch macro.
     ///
     /// # Errors
     ///
-    /// Always fails: E0014 for a tag that is not a symbol, E0033 when the
-    /// source ends before the value, any error of the value itself, and
-    /// otherwise E0035 for a record constructor or E0034 for another tag.
+    /// E0014 for a tag that is not a symbol, E0033 when the source ends before
+    /// the value, any error of the value itself, the errors of
+    /// [`Reader::record_literal`] for a record constructor, and E0034 for any
+    /// other tag.
     pub(super) fn read_tagged(&mut self, start: u32) -> Result<SForm, Diagnostic> {
         let tag = self.read_required_form("#", start)?;
         let Form::Symbol(name) = tag.node else {
@@ -66,19 +65,16 @@ impl Reader<'_> {
         };
         let tag_span = Span::new(self.src, start, tag.span.end);
         let syntax = format!("#{name}");
-        self.read_required_form(&syntax, start)?;
-        Err(self.unsupported_tag(&name, &syntax, tag_span))
-    }
-
-    /// Rejects the namespaced-map prefix `#:` with E0014; namespaced maps are
-    /// **Planned** (#20).
-    pub(super) fn namespaced_map(&mut self, start: u32) -> Diagnostic {
-        self.bump(); // Consume ':'.
-        self.err(
-            "E0014",
-            "mapa com namespace `#:` ainda não é suportado",
-            self.span_from(start),
-        )
+        let value = self.read_required_form(&syntax, start)?;
+        if self.suppressed > 0 {
+            // An unselected reader-conditional branch keeps the value, as the
+            // JVM keeps a `TaggedLiteral` while `*suppress-read*` is bound.
+            return Ok(value);
+        }
+        match tag_kind(&name) {
+            TagKind::Record => self.record_literal(&name, value, tag_span),
+            kind => Err(self.unsupported_tag(kind, &syntax, tag_span)),
+        }
     }
 
     /// Builds E0014 for the non-symbolic tag `tag` of `#tag` at `span`.
@@ -91,32 +87,21 @@ impl Reader<'_> {
         .with_help("um tagged literal tem a forma `#tag valor`, com um símbolo como tag")
     }
 
-    /// Builds E0034 or E0035 for the tag `name`, quoted as `syntax`, whose
-    /// complete `#tag` spans `tag_span`.
-    fn unsupported_tag(&self, name: &Name, syntax: &str, tag_span: Span) -> Diagnostic {
-        match tag_kind(name) {
-            TagKind::Record => self
-                .err(
-                    "E0035",
-                    format!("construtor de record `{syntax}` não é suportado"),
-                    tag_span,
-                )
-                .with_help("chame a função construtora do record em vez da sintaxe de leitura"),
-            TagKind::DefaultReader => self
-                .err(
-                    "E0034",
-                    format!("nenhuma função de leitura para a tag `{syntax}`"),
-                    tag_span,
-                )
-                .with_help("`#inst` e `#uuid` ainda não são suportados pelo compilador nativo"),
-            TagKind::Custom => self
-                .err(
-                    "E0034",
-                    format!("nenhuma função de leitura para a tag `{syntax}`"),
-                    tag_span,
-                )
-                .with_help("tagged literals customizados ainda não são suportados"),
-        }
+    /// Builds E0034 for a tag of `kind` without a reader function, quoted as
+    /// `syntax`, whose complete `#tag` spans `tag_span`.
+    fn unsupported_tag(&self, kind: TagKind, syntax: &str, tag_span: Span) -> Diagnostic {
+        let help = match kind {
+            TagKind::DefaultReader => {
+                "`#inst` e `#uuid` ainda não são suportados pelo compilador nativo"
+            }
+            _ => "tagged literals customizados ainda não são suportados",
+        };
+        self.err(
+            "E0034",
+            format!("nenhuma função de leitura para a tag `{syntax}`"),
+            tag_span,
+        )
+        .with_help(help)
     }
 }
 

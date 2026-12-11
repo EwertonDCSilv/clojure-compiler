@@ -557,8 +557,14 @@ void cljn_print(Value v) {
 void cljn_pr(Value v) {
     print_to_out(v, PRINT_READABLE);
 }
-/* Allocate a runtime string containing str-style formatting of `v`. */
+/* The str-style text of `v`. A string is returned unchanged, as
+ * `String.toString` on the JVM, so `(identical? s (str s))` holds (#653); any
+ * other Value is formatted into a newly allocated string. GC: a non-string `v`
+ * is rooted by the caller across the allocation. ABI: `RuntimeAbi::to_str`. */
 Value cljn_to_str(Value v) {
+    if (obj_type(v) == T_STR) {
+        return v;
+    }
     SB b; sb_init(&b); write_val(&b,v,1);
     Value r = cljn_str_from(b.p, (long)b.len);
     free(b.p); return r;
@@ -569,13 +575,13 @@ Value cljn_str_concat(Value a, Value b) {
     Str *x=(Str*)a,*y=(Str*)b;
     size_t total = x->len + y->len;
     /* GC: a and b are rooted by generated code across obj_alloc. */
-    Str *s=(Str*)obj_alloc(sizeof(Str),T_STR);
-    s->len=total; s->data=gc_owned_alloc(total?total:1);
+    Str *s=str_obj_alloc(T_STR,total);
     x=(Str*)a; y=(Str*)b;
     memcpy(s->data,x->data,x->len);
     memcpy(s->data+x->len,y->data,y->len);
-    /* INVARIANT: a high half ending `a` joins a low half starting `b` (#322). */
-    s->len = str_join_surrogates(s->data, total);
+    /* INVARIANT: a high half ending `a` joins a low half starting `b` (#322);
+     * canonical operands cannot form a pair anywhere else (#653). */
+    s->len = str_join_seam(s->data, x->len, total);
     return (Value)s;
 }
 /* Split `s` on the single-byte ASCII separator char `sep` into a vector of

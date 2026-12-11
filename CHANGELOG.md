@@ -10,6 +10,46 @@ tags.
 
 ### Changed
 
+- The project page presents release 0.0.4: the version badge, structured-data version and
+  stats note read 0.0.4, the snapshot link points to `f1f9100` (2026-12-11), and the
+  conformance counters show 776 cases with 711 active. A new feature card, translated
+  into the page's seven languages, presents the GHCR compiler image
+  `ghcr.io/ewertondcsilv/clojure-compiler` (`edge` on master, one image per release tag)
+  with a Docker icon. It shares a row with "Modules and in-memory HTTP" at equal width,
+  both with an icon and centered content; at tablet width it spans the row.
+- Forms built by reader macros follow the new span contract in
+  `specs/READER_SPAN_SPEC.md`: a metadata map spans its descriptors without the
+  trivia before the target, the body of `#(...)` spans its parenthesized list without
+  `#`, and the head operator of a syntax-quote expansion and the `quote` around record
+  constructor arguments have empty spans at the start of their list. A unit test pins
+  the spans of every reader macro and checks that every level-A fixture keeps spans
+  inside the file and inside their parent forms (#85).
+- The HTTP benchmark round takes `CONNECTION_MODE=keep-alive|close` (#679). In
+  `close` mode, wrk sends `Connection: close` on every request to both runtimes, so
+  the per-request connection cycle stays measurable after ADR-0025. Each round
+  records its mode, and `collect-rounds.py` adds a `connection_mode` column, with
+  `keep-alive` for rounds recorded before the field. A collector test now runs in
+  `make test-http-benchmark-page-refresh`.
+- Propose ADR-0025: persistent HTTP/1.1 connections in the native provider through a
+  private epoll set per server, without waiting for the general reactor of #59 (#485).
+  It amends ADR-0013 §5 and §19.2 of the Pedestal connector spec; the slices are
+  #678 (provider) and #679 (benchmark mode).
+- `make pre-release-check` keeps the native executables each round measured (#657).
+  `benchmarks/cracking/run.sh`, shared by the three suites, retains them when
+  `CLJN_BENCHMARK_ARTIFACT_DIR` is set: each executable is hashed after its build and
+  before it runs, stored once by SHA-256 under `elf/`, and described in
+  `manifest.tsv` with its round, case, scale, profiles, toolchain and input hashes.
+  `CLJN_BENCHMARK_ARTIFACT_MAX_MB` (default 2048) bounds the store, and a copy over
+  the budget is recorded as `omitted-budget`. The check fails with stage `artifacts`
+  when a measured case lacks a row or its copy is missing or corrupt, and reports the
+  store in `report.md` and the published provenance (`measured_executables`).
+- `make pre-release-check` also compiles the Exercism `references`, `concepts` and
+  `all` scopes after `make release`: a case that compiles in production and fails
+  in the candidate is a regression, `report.md` and the console summary show the
+  PASS/FAIL table and blockers, and a published run refreshes the three Exercism
+  compilation reports (`--skip-exercism` omits the stage). Console and stage-log
+  lines start with a local timestamp, and statuses and the verdict are colored
+  (`--color auto|always|never`, honoring `NO_COLOR` and `FORCE_COLOR`).
 - Anonymous function literals follow Clojure 1.12.5 `ArgReader` and `FnReader`.
   Inside `#()`, a `%`-token that is not `%`, `%&` or `%N` (`%0`, `%01`, `%1.5`, `%foo`,
   `%&x`) is the new diagnostic E0038 instead of an ordinary symbol, and `N` is limited
@@ -104,6 +144,19 @@ tags.
   requests against `pre-release`, and the changed-line coverage gate diffs against
   `origin/pre-release` by default.
 
+- Republish the Native × JVM and Protobuf HTTP benchmarks with `pre-release`
+  compiler `f1f9100`, measured on 2026-12-11 by `make pre-release-check` (verdict
+  APROVADO after rejudging the same run with the fixed HTTP schema check: no
+  failure or regression against `39c981e`, 70 improvements, 980 matching
+  comparisons). Native wall-time totals: Cracking 3.80 → 3.25 s, Cormen 11.25 →
+  9.26 s, Exercism 14.57 → 8.96 s; native compilation is about 3% slower in each
+  suite. With persistent connections (ADR-0025), HTTP native throughput at 32
+  connections rose from 54,357 to 136,988 req/s with the JVM steady (34,302 →
+  34,303), CPU per request fell from 17.9 to 7.3 µs and the native P99 is 0.51 ms
+  (JVM 2.21 ms). The Exercism inventory, rerun on the same compiler, builds 42/101
+  practice references, 10/13 concept exemplars and 179/493 checkout files, with no
+  PASS → FAIL transition. README, snapshot, suite reports, provenance, charts, page
+  data and the project-page HTTP note are updated.
 - Republish the Native × JVM and Protobuf HTTP benchmarks with `pre-release`
   compiler `39c981e`, measured on 2026-12-10 by `make pre-release-check` (verdict
   APROVADO: no failure or regression against `e8f104c`, 980 matching comparisons).
@@ -299,6 +352,29 @@ tags.
 
 ### Fixed
 
+- `make pre-release-check` judges HTTP rounds that carry the `connection_mode` column
+  of #679 again. The schema check rejected them, which aborted the whole judgment
+  with `FALHA` and no findings; only `keep-alive` rows, the production protocol, are
+  judged.
+- The runtime EDN reader behind `read-string` rejects an integer outside the fixnum
+  range as catchable `:invalid-input` instead of overflowing into a wrong value, and
+  no longer leaks a list buffer when a nested form fails. Comparing empty names no
+  longer passes NULL to `memcmp`, and the allocator no longer adds an offset to a
+  NULL slab pointer. The reader fuzzer found all four (#89).
+- `read-string` and `read` in compiled programs separate forms with the same
+  whitespace as the compiler reader (#75): the runtime EDN reader now decodes UTF-8
+  and accepts the Unicode separators of `Character.isWhitespace`, keeps NEL and the
+  non-breaking spaces inside tokens, and ends a `;` comment at a lone CR, so the same
+  text no longer reads differently at build time and at run time.
+  `c.clojure_core.read_string.unicode_trivia` is active and matches the JVM (#621).
+- `=`, `<`, `<=`, `>` and `>=` called directly with one argument, or with three or
+  more, compile instead of failing with E0105. They call the comparison's variadic
+  function, so each argument is evaluated once, left to right, and `(< x)` is `true`,
+  as on the JVM; two arguments keep the inline primitive, and no argument keeps
+  E0105. `c.clojure_core.variadic_comparison_calls` is active (#644).
+- The runtime C HTTP fuzz harness roots the response maps it builds; under
+  `CLJN_GC_STRESS=1` an unrooted map could be collected and its memory reused by the
+  next keyword, which storing short text inside the object (#479) exposed.
 - The coverage ratchet passes again on `pre-release`: unit tests now cover
   `line_col_of` for offsets inside a UTF-8 character and the metadata errors of
   syntax-quote expansion for wrappers built after reading.
@@ -435,6 +511,60 @@ tags.
   interceptor chain now reaches its next reader gap, auto-resolved keywords.
 
 ### Added
+
+- Reader fuzzing (#89): `make fuzz-reader` checks generated and mutated inputs for
+  panics, hangs, invalid spans and incremental-read mismatches, with reproducible
+  seeds and a versioned regression corpus, and `make fuzz-runtime-reader` runs
+  libFuzzer with ASan and UBSan on the runtime EDN reader. CI runs both with a fixed
+  budget.
+- `clojure_reader::FormReader` reads one top-level form at a time with `read_one`,
+  which returns `Ok(None)` at end of input, distinct from a `nil` form, keeps the
+  cursor right after the form it returned, and repeats its first error. `read_all`,
+  `read_all_with_context` and `read_source` now drive it, so incremental and whole
+  reads return the same forms, spans and errors (#92).
+- Record constructor literals `#pkg.Rec[...]` and `#pkg.Rec{...}` read as a call of the
+  record's `->Rec` or `map->Rec` factory, with the body quoted as data, instead of the
+  E0035 rejection; the namespace is the class package with `_` read as `-`. A body that
+  is neither a vector nor a map, or a map key that is not a keyword, is the new
+  diagnostic E0043, and a namespaced or package-less class stays E0035.
+  `a.reader_macros.record_constructor_{normal,boundary}` match the JVM, and the
+  constructor, key and arity error cases are active (#23).
+- Reader conditionals `#?(...)` and `#?@(...)`: the native features are `:cljn` and
+  `:clj`, plus `:default`, and the first matching branch in source order is
+  selected; a conditional that selects nothing reads as nothing, and `#?@` splices
+  a list or vector into the enclosing collection. Unselected branches are read
+  under suppression, so `.cljc` code with `#js` or other unknown tags reads.
+  Malformed conditionals are the new diagnostic E0041 and invalid splicing E0042,
+  replacing E0013. The JVM oracle reads with `{:read-cond :allow :features #{:cljn}}`
+  (#12).
+- Namespaced map literals: `#:ns{...}`, `#::{...}` in the current namespace and
+  `#::alias{...}` through a static alias qualify simple keyword and symbol keys,
+  strip `_/`, and keep other keys, values and nested maps, as Clojure 1.12.5 does.
+  A missing or non-simple namespace is the new diagnostic E0039 and a namespace
+  without a following `{` is E0040 (#20).
+- Array class symbols (`String/1`, `java.lang.String/1`, `long/2`, `a/b/1`) have
+  active conformance cases equal to Clojure 1.12.5, including metadata tags, map
+  keys and parameter hints, and `String/0` is E0036 like the JVM's invalid token
+  (#81).
+- The native HTTP listener can bind an address other than 127.0.0.1:
+  `(http-server-open port host)` takes an IPv4 literal, and
+  `cljn.pedestal.service/start!` reads `:host` (an IPv4 literal or `localhost`), so
+  `"0.0.0.0"` serves from inside a container without a proxy. An invalid host, or a
+  name or IPv6 address, throws `{:kind :invalid-host}` before any socket is created;
+  without a host the listener keeps binding 127.0.0.1 (#645).
+
+- A response header may carry several values: a vector of strings, such as
+  `{:set-cookie ["sid=1" "theme=dark"]}`, emits one `name: value` line per element,
+  in vector order, from `serialize-http-response` and the native HTTP server. An
+  empty vector, or an element that is not a string or holds CR, LF or NUL, throws
+  `{:kind :invalid-header}` (#646).
+
+- Programs without an HTTP server can stop cleanly on `SIGTERM` or `SIGINT`.
+  `(cljn.process/stop-handler!)` installs the handler the server already used, and
+  `(cljn.process/stop-requested?)` reports the request, so a worker loop such as a
+  Kafka consumer leaves through its normal path, runs its `finally` and exits
+  with status 0 instead of 143. Without the handler the signals keep terminating the
+  process, as before (#647).
 
 - Hexadecimal (`0x2a`), octal (`052`) and explicit radix (`2r101010` through `36rZ`)
   integer literals, with either sign and prefix case, as in Clojure 1.12.5. In an
@@ -1283,6 +1413,42 @@ tags.
   compiler on all three suites (cracking, Cormen/CLRS, exercism).
 
 ### Performance
+- The native HTTP server keeps HTTP/1.1 connections open between requests
+  (ADR-0025, #678). One private epoll set multiplexes the listener and every client,
+  serving one request per connection per turn, so an idle or slow client never delays
+  a ready one. HTTP/1.0 requests, `Connection: close`, rejected requests and the
+  1,000th request of a connection are answered with `connection: close` and then
+  closed. Connections idle for 30 seconds are closed. `http-server-accept` no longer
+  raises `read-timeout` or socket-level `incomplete`: a stalled or vanished peer is
+  closed without stopping the service loop. `tests/http_keep_alive.rs` covers
+  persistence, fairness, the closing rules, the request limit and descriptor release.
+- Keywords are interned (#478): every constructor, including `keyword`, the HTTP
+  request parser and the EDN reader, returns the one live keyword for a text. `=`,
+  `identical?` and array-map lookups compare keyword pointers instead of text, and
+  the keyword hash is stored when the keyword is interned. The intern table is weak:
+  collected keywords leave it, so keyword names received at run time do not grow
+  memory without bound. A parsed HTTP request no longer allocates its `:method`,
+  `:path`, `:headers`, `:body` and header-name keywords once they exist.
+- Strings, symbols and keywords of up to 480 bytes keep their text inside the object
+  instead of in a separate `malloc` buffer, and the sweep finalizes only the types
+  that own an external resource, instead of testing every dead object against each
+  of them (#479).
+- A vector literal with dynamic items and at most 32 of them, such as `[g y x]`, is
+  built by one call to the new runtime entry `cljn_vec_of`, which allocates the
+  wrapper, root and tail once, instead of an empty vector plus one persistent `conj`
+  copy per item (#654). A three-item literal now allocates 3 objects instead of 9.
+  Evaluation order, exceptions, persistence and longer literals are unchanged.
+- `(str s)` of a string returns `s` instead of copying it, as `String.toString` does
+  on the JVM, so `(identical? s (str s))` is now true (#653). A multi-argument `str`
+  no longer copies its string arguments before concatenating them, and concatenation
+  checks only the seam between two strings for a surrogate pair to join, instead of
+  scanning the whole result. Text, including isolated surrogates and embedded NUL,
+  is unchanged.
+- A binary `=` with a fixnum literal operand, such as `(= n 1)` and the body of
+  `zero?`, is decided inline without calling `cljn_eq`: only the same fixnum, or the
+  Byte of the same value, is equal to it (#652). Two other operands compare inline
+  when both are fixnums and otherwise keep the complete runtime equality. Results
+  for Byte, float, character, nil, string and collection operands are unchanged.
 - A function reference used as a value, such as `add` in `(reduce add 0 v)`,
   and a capture-free `fn` literal passed directly to `reduce`, `reduce-kv`,
   `mapv`, `filterv`, `some` or `every?` are built once and kept in the constant

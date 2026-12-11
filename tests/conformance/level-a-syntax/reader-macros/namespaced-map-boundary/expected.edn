@@ -1,0 +1,6 @@
+{:user/a 1}
+{:user/b 2}
+{:x/c 3}
+{}
+{:user/k 1, :x/y {:z/w 2}}
+{p/k 1}

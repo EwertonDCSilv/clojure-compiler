@@ -1,0 +1,3 @@
+true (:not.loaded.lib/a)
+true (:nsmap.fixture/b)
+1 (:p/x :y)

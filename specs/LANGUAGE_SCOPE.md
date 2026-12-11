@@ -30,7 +30,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | BigDecimal (`1.5M`) | | ✅ | | idem |
 | Strings `"..."` + escapes | ✅ | | | Unicode; the Clojure 1.12.5 escapes `\t \r \n \\ \" \b \f`, octal `\0`–`\377` and `\uXXXX`, with errors spanning the escape. A surrogate pair escape becomes its code point; an isolated surrogate is E0008, unlike the JVM, because native strings are UTF-8 ([#73](https://github.com/EwertonDCSilv/clojure-compiler/issues/73)) (#25) |
 | Caracteres `\a \newline \uXXXX \oNNN` | ✅ | | | Octal `\oNNN` takes one to three digits up to `\o377`; longer, non-octal, or out-of-range forms are E0016 (#19). The token after `\` runs to whitespace or a terminating macro, so `\00` or `\a#` is E0016 over the whole token, and a character outside the BMP is E0016 because a Clojure char is one UTF-16 unit (#72) |
-| Símbolos | ✅ | | | com namespace (`foo/bar`); tokens follow Clojure 1.12.5 `symbolPat`, so `a/`, `/a`, `a:` and `a::b` are E0036, `a/b/c` is namespace `a` and name `b/c`, and the array-class form `Class/1`..`Class/9` reads as a symbol whose class resolution is #81 (#26) |
+| Símbolos | ✅ | | | com namespace (`foo/bar`); tokens follow Clojure 1.12.5 `symbolPat`, so `a/`, `/a`, `a:` and `a::b` are E0036, `a/b/c` is namespace `a` and name `b/c`, and the Clojure 1.12 array-class form `Class/1`..`Class/9` (`String/1`, `java.lang.String/1`, `long/2`, `a/b/1`) reads as a symbol split at its last slash, also as a metadata tag, while `Class/0`, `Class/10` and `:Class/1` are E0036 (#26, #81); resolving it to a Java array class belongs to interop |
 | Keywords `:k` `:ns/k` `::k` | ✅ | | | `::k` resolve alias do ns atual; `:a/`, `:a:` and `:a/1` are E0036, while `:1`, `:/` and `:a//` are valid as in Clojure 1.12.5 (#26) |
 | Listas `( )` | ✅ | | | |
 | Vetores `[ ]` | ✅ | | | |
@@ -41,13 +41,14 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | Quote `'` | ✅ | | | native constant data and symbols since #214; a quote with no form before the end of the source is E0033 (#77) |
 | Syntax-quote `` ` `` | ✅ | | | com resolução de símbolo p/ ns; no form before the end of the source is E0033 (#86) |
 | Unquote `~` / splicing `~@` | ✅ | | | No form before the end of the source is E0033 over `~` or `~@` (#86) |
-| Reader conditionals `#?` `#?@` | | ✅ | | precisa de `:features`; MVP usa feature única `:cljn` |
-| Tagged literals `#inst` `#uuid` | | ✅ | | infra de data readers pós-MVP; today `#tag value` reads the tag and the value as Clojure 1.12.5 does and then reports E0034 over `#tag`, E0035 for a record constructor `#my.Type`, E0014 for a non-symbol tag, and E0033 when the value is missing (#84) |
+| Reader conditionals `#?` `#?@` | ✅ | | | The native features are `:cljn` and `:clj`, plus `:default`; the first matching branch in source order wins, a conditional that selects nothing reads as nothing, and `#?@` splices a list or vector into the enclosing collection. Unselected branches are read under suppression, so unknown tagged literals such as `#js` are accepted there. Malformed conditionals are E0041 and invalid splicing E0042. Unlike Clojure/JVM `load`, `.clj` sources accept them as well as `.cljc` (#12) |
+| Tagged literals `#inst` `#uuid` | | ✅ | | infra de data readers pós-MVP; today `#tag value` reads the tag and the value as Clojure 1.12.5 does and then reports E0034 over `#tag`, E0014 for a non-symbol tag, and E0033 when the value is missing (#84) |
+| Record constructors `#pkg.Rec[...]` `#pkg.Rec{...}` | ✅ | | | read as a call of the record's `->Rec` or `map->Rec` factory in the namespace named by the package (`_` read as `-`), with the body quoted, so nothing inside is evaluated; a map body leaves missing fields `nil` and keeps extra keys. A body that is neither a vector nor a map, or a non-keyword map key, is E0043; a namespaced or package-less class is E0035; an unknown record and a wrong field count are the factory's E0101/E0103. Unlike Clojure/JVM, a quoted literal stays the call form, and `deftype` constructors wait for native `deftype` (#23) |
 | Tagged literals custom `#foo/bar` | | ✅ | | |
 | Anon fn `#(...)` `%` `%1` `%&` | ✅ | | | desugar p/ `fn`; inside `#()` a `%`-token other than `%`, `%&` or `%1`..`%20` is E0038, and a nested `#(` is E0037; placeholders under quote and syntax-quote still count toward the arity, the syntax-quoted ones becoming auto-gensyms (#28) |
 | Regex `#"..."` | ✅ | | | Reader support in #13; native literals compile to `java.util.regex.Pattern` values in the [ADR-0022](adr/0022-native-regex-engine.md) dialect (#371), validated at build time (outside the dialect E0150, invalid E0151); quoted regex literals remain E0100 ([contract](REGEX_READER_SPEC.md)) |
 | Discard `#_` | ✅ | | | Drops exactly one fully read form, so it keeps every structural check; placeholders of a discarded form still count toward the `#()` arity, and no form before the end of the source is E0033 (#76) |
-| Namespaced map `#:ns{...}` | | ✅ | | |
+| Namespaced map `#:ns{...}` | ✅ | | | `#:ns{...}`, `#::{...}` (current namespace) and `#::alias{...}` (static alias) qualify simple keyword and symbol keys, strip `_/`, and keep other keys, values and nested maps, as Clojure 1.12.5 does; a missing or non-simple namespace is E0039, a namespace without `{` is E0040, and an unknown alias is E0024 (#20). Printing a map as `#:ns{...}` (`*print-namespace-maps*`) is [#642](https://github.com/EwertonDCSilv/clojure-compiler/issues/642) |
 | Deref `@` | ✅ | | | Reads as `(clojure.core/deref x)`, as in Clojure 1.12.5, so a local named `deref` cannot capture it; no form before the end of the source is E0033 (#77) |
 | Var-quote `#'x` | ✅ | | | necessário para macros/Vars; reads as `(var x)` without checking the form, and no form before the end of the source is E0033 (#77) |
 | Comment `;` e `#!` shebang | ✅ | | | shebang p/ scripts; a comment ends at CR, LF, CRLF, or the end of the source, in every collection (#75) |
@@ -228,7 +229,7 @@ MVP:
 ## Resumo do que **não** está no MVP (para evitar ambiguidade)
 
 Interop Java fora do registro da ADR-0021 sem `build --jvm-interop` (#459), `proxy`, `gen-class`, regex fora do dialeto da ADR-0022, ratios/bignum,
-reader conditionals multi-plataforma, tagged literals, multimethods,
+tagged literals, multimethods,
 transients, chunked seqs, STM/agents/core.async, `future`/`promise`,
 `eval`/REPL/hot-reload, `monitor-*`/`locking`.
 

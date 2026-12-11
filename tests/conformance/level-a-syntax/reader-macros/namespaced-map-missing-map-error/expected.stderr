@@ -1,0 +1,3 @@
+E0040
+mapa com namespace exige `{` depois do namespace
+input.clj:1:8

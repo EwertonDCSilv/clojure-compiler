@@ -90,7 +90,7 @@ impl Reader<'_> {
     ) -> Result<SForm, Diagnostic> {
         let prefix_span = self.span_from(prefix_start);
         self.skip_trivia()?;
-        if self.peek().is_none() {
+        if self.pending.is_empty() && self.peek().is_none() {
             return Err(self.missing_form(syntax, prefix_span));
         }
         self.read_form()

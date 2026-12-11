@@ -6,7 +6,7 @@
     (with-open [reader (PushbackReader. (FileReader. path))]
       (let [eof (Object.)]
         (loop []
-          (let [form (read {:eof eof} reader)]
+          (let [form (read {:eof eof :read-cond :allow :features #{:cljn}} reader)]
             (when-not (identical? eof form)
               (binding [*print-meta* true]
                 (prn form))

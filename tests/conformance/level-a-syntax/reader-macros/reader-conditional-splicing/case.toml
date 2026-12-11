@@ -1,0 +1,11 @@
+id = "a.reader_macros.reader_conditional_splicing"
+level = "A"
+area = "syntax/reader-macros"
+status = "active"
+class = "spec"
+target = "reader"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "#?@ splices the selected list or vector into the enclosing list, vector, map or set, including nested conditionals and empty splices, as Clojure 1.12.5."
+tracking = "specs/conformance/clojure-1.12.5-reader.toml"

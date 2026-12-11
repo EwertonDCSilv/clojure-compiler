@@ -40,6 +40,15 @@ pub(crate) fn variadic_value_source(prim: Prim) -> Option<&'static str> {
     })
 }
 
+/// Whether a direct call of `prim` with `argc` arguments calls the variadic
+/// value function (#644): only the chained comparisons `=`, `<`, `<=`, `>`
+/// and `>=`, with one or three or more arguments. Two arguments stay the
+/// inline primitive, and none keeps the arity diagnostic, as on the JVM.
+fn calls_variadic_comparison(prim: Prim, argc: usize) -> bool {
+    let comparison = matches!(prim, Prim::Eq | Prim::Lt | Prim::Le | Prim::Gt | Prim::Ge);
+    comparison && argc != 0 && argc != 2
+}
+
 /// The form that `(conj args...)` stands for when `args` are not exactly a
 /// collection and one item (#381), as on the JVM: `[]` without arguments, the
 /// collection itself with one, and nested two-argument `conj` calls, left to
@@ -89,6 +98,36 @@ impl Analyzer<'_> {
             .expect("generated primitive value source reads")
             .remove(0);
         self.analyze(&respan(form, span), false)
+    }
+
+    /// Lowers a direct comparison call (`=`, `<`, `<=`, `>`, `>=`) with one or
+    /// three or more arguments to a call of the comparison's variadic value
+    /// function (#644), so each argument is evaluated once, left to right, and
+    /// the adjacent pairs are compared as on the JVM. Returns `None` for any
+    /// other primitive, for two arguments (the inline primitive) and for none
+    /// (the arity diagnostic).
+    ///
+    /// # Errors
+    ///
+    /// Propagates argument analysis failures.
+    pub(crate) fn comparison_call(
+        &mut self,
+        prim: Prim,
+        args: &[SForm],
+        span: Span,
+    ) -> Result<Option<Ast>, Diagnostic> {
+        if !calls_variadic_comparison(prim, args.len()) {
+            return Ok(None);
+        }
+        let Some(source) = variadic_value_source(prim) else {
+            return Ok(None);
+        };
+        let f = self.analyze_prim_value(source, span)?;
+        let args = self.analyze_seq(args)?;
+        Ok(Some(Ast::CallValue {
+            f: Box::new(f),
+            args,
+        }))
     }
 
     /// Returns a closure over a new lambda of `arity` parameters that calls the

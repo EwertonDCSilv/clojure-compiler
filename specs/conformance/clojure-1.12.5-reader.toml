@@ -418,9 +418,9 @@ behavior = "Selects, preserves, or suppresses conditional branches according to 
 issue = 12
 dependencies = [84, 85, 86]
 decision = "Unselected branches are consumed under suppression."
-normal = ["a.reader_macros.reader_conditional"]
-boundary = ["a.reader_macros.reader_conditional"]
-error = ["a.reader_macros.conditional_error"]
+normal = ["a.reader_macros.reader_conditional", "a.reader_macros.reader_conditional_program"]
+boundary = ["a.reader_macros.reader_conditional_splicing"]
+error = ["a.reader_macros.conditional_error", "a.reader_macros.conditional_feature_error", "a.reader_macros.conditional_splicing_error"]
 
 [[capability]]
 id = "reader-macro.namespaced-map"
@@ -432,8 +432,8 @@ issue = 20
 dependencies = [10, 70]
 decision = "Alias resolution comes from the explicit reader context."
 normal = ["a.reader_macros.namespaced_map_normal"]
-boundary = ["a.reader_macros.namespaced_map_boundary"]
-error = ["a.reader_macros.namespaced_map_error"]
+boundary = ["a.reader_macros.namespaced_map_boundary", "a.reader_macros.namespaced_map_alias"]
+error = ["a.reader_macros.namespaced_map_error", "a.reader_macros.namespaced_map_missing_map_error"]
 
 [[capability]]
 id = "reader-macro.tagged-custom"
@@ -482,10 +482,10 @@ source = "clojure.lang.LispReader CtorReader"
 behavior = "Reads symbolic type and record constructor forms with vector or map bodies."
 issue = 23
 dependencies = [70, 83, 84]
-decision = "Dynamic classpath loading remains outside reader structure."
+decision = "Native records are not JVM classes: the literal lowers to the record's ->Rec or map->Rec factory with quoted arguments, so it builds a record only where it is evaluated. Dynamic classpath loading remains outside reader structure."
 normal = ["a.reader_macros.record_constructor_normal"]
 boundary = ["a.reader_macros.record_constructor_boundary"]
-error = ["a.reader_macros.record_constructor_error"]
+error = ["a.reader_macros.record_constructor_error", "a.reader_macros.record_constructor_key_error", "a.reader_macros.record_constructor_arity_error"]
 
 [[capability]]
 id = "reader-macro.unknown-dispatch"

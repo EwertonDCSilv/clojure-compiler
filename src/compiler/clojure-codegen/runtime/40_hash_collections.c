@@ -109,7 +109,7 @@ uint32_t cljn_hash(Value v) {
     if (v == EMPTY) return 3;
     switch (obj_type(v)) {
         case T_STR: { Str *s = (Str *)v; return hash_bytes(s->data, s->len); }
-        case T_KW:  { Str *s = (Str *)v; return hash_bytes(s->data, s->len) ^ 0x9e3779b9u; }
+        case T_KW:  return ((Obj *)v)->hash ^ 0x9e3779b9u; /* cached at interning (#478) */
         case T_SYM: { Str *s = (Str *)v; return hash_bytes(s->data, s->len) ^ 0x7f4a7c15u; }
         default: return 7;
     }
@@ -307,7 +307,13 @@ void cljn_map_set(Value map, Value i, Value k, Value v) {
     m->kv[2 * idx] = k;
     m->kv[2 * idx + 1] = v;
 }
+/* Index of the pair whose key equals `k` in array-map `m`, or -1. An interned
+ * keyword (#478) is found by pointer alone. Pure; O(n). */
 static int64_t map_index(Map *m, Value k) {
+    if (obj_type(k) == T_KW) {
+        for (int64_t i = 0; i < m->n; i++) if (m->kv[2 * i] == k) return i;
+        return -1;
+    }
     for (int64_t i = 0; i < m->n; i++) if (cljn_equal_raw(m->kv[2 * i], k)) return i;
     return -1;
 }
