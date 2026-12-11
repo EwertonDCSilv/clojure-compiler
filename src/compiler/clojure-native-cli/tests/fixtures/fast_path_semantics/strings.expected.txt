@@ -1,0 +1,9 @@
+true false true
+"" "" "a" 12.5c:ksym
+[1 "a" \b]{:k "v"}(1 2)#{3}
+One for Alice, one for me. One for , one for me. One for 42, one for me. 22
+2 true 2
+2 1 4
+true 4
+4 true
+λé😀x 4

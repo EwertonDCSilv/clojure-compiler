@@ -6,6 +6,7 @@
  * GC: generated callers root heap-capable arguments before allocating helpers.
  */
 static size_t str_join_surrogates(char *data, size_t len); /* fwd (95_strings.c, #322) */
+static size_t str_join_seam(char *data, size_t seam, size_t len); /* fwd (95_strings.c, #653) */
 /* Allocate and copy `len` raw UTF-8 bytes into a runtime string. O(len). */
 Value cljn_str_from(const char *p, long len) {
     Str *s = (Str *)obj_alloc(sizeof(Str), T_STR);

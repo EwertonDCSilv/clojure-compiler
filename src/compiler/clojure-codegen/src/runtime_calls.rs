@@ -1,6 +1,7 @@
 //! Direct runtime calls for HTTP, transient, string-split, runtime-query,
 //! mutable-reference, string-builder, host-object, regex and print-hook primitives,
-//! binary `max`/`min` (inline fixnum path in [`extremum`]) and inline type tests
+//! binary `=` and `max`/`min` (inline fixnum paths in [`equality`] and
+//! [`extremum`]) and inline type tests
 //! ([`type_tests`]).
 //!
 //! These primitives lower to one call into the runtime with net-zero root-stack
@@ -8,6 +9,7 @@
 //! primitive `match` in `lib.rs` (tidy for #290). Arities were validated by the
 //! analyzer. ABI: see the matching fields of [`crate::runtime_abi::Runtime`].
 
+mod equality;
 mod extremum;
 mod type_tests;
 

@@ -1,4 +1,4 @@
-//! Allocation budgets of hot operations (#470, #471, #472, #484).
+//! Allocation budgets of hot operations (#470, #471, #472, #484, #653).
 //!
 //! Each test compiles a program that runs one operation in a loop with the
 //! collector disabled (`CLJN_GC_OFF=1`) and prints the growth of the process
@@ -89,6 +89,18 @@ fn keyword_and_symbol_literals_do_not_allocate() {
         growth < BUDGET_KIB,
         "keyword/symbol literals grew {growth} KiB"
     );
+}
+
+#[test]
+fn str_of_a_string_does_not_allocate() {
+    // #653: `(str s)` of a string returns `s`, as `String.toString` does.
+    let growth = growth_kib(
+        "str-string",
+        "(defn spin [n]\n  \
+           (loop [i 0 s (str \"text\" n)]\n    \
+             (if (< i n) (recur (inc i) (str s)) (count s))))",
+    );
+    assert!(growth < BUDGET_KIB, "(str s) grew {growth} KiB");
 }
 
 #[test]

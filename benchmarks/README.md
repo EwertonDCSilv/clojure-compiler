@@ -160,6 +160,24 @@ is listed for manual review. `--force-publish` publishes a `REGRESSAO` or
 them. The run executes inside a `systemd-run` scope limited to 16 GiB unless
 `--no-memory-limit` is given.
 
+Every round also keeps the native executables it measured, with or without
+`--no-publish` (#657). `benchmarks/cracking/run.sh`, which serves the three suites,
+retains them when `CLJN_BENCHMARK_ARTIFACT_DIR` is set: after each build and before
+the run it hashes the executable, copies it once into `<dir>/elf/<sha256>` and
+appends a row to `<dir>/manifest.tsv` with the round, suite, case, mode and scale,
+the Cranelift, IR and C runtime profiles, the C toolchain, the compiler, source and
+scaled-input SHA-256, the executable SHA-256, size and GNU build ID, and the build
+command. Identical bytes across cases and rounds are stored once. The store is
+bounded by `CLJN_BENCHMARK_ARTIFACT_MAX_MB` (2048 by default); a copy over that
+budget is not made and its row records `omitted-budget` instead of claiming the
+bytes. The pre-release check sets the directory to `<work-dir>/artifacts`, then
+fails with stage `artifacts` when a measured case has no row, a row repeats, a row
+names another compiler than `target/release/clojure-native`, or a retained copy is
+missing or no longer matches its hash. `report.md`, `state.json` and the published
+`native-jvm-metadata.json` (`measured_executables`) summarize the store and the
+manifest SHA-256. The store has no separate expiry: it stays in the ignored work
+directory until that directory is deleted.
+
 ### 4. Aumente a carga ou investigue o runtime
 
 ```bash

@@ -39,6 +39,7 @@ mod stats;
 mod strings;
 mod symbols;
 mod value;
+mod vector_literal;
 
 pub use jvm_bridge::{JVM_BRIDGE_C, JVM_BRIDGE_JAVA};
 pub use options::{CodegenOptions, IrExperiment, IrOptimizationMode, OptimizationLevel};
@@ -1536,6 +1537,9 @@ impl<'a> FnGen<'a> {
         Ok(self.builder.block_params(merge)[0])
     }
     fn gen_vec_build(&mut self, items: &[Ast]) -> Result<CValue, Diagnostic> {
+        if items.len() <= vector_literal::VEC_TAIL_WIDTH {
+            return self.gen_vec_of(items);
+        }
         let mut vals = Vec::with_capacity(items.len());
         for it in items {
             vals.push(self.spill_arg(it)?); // n temps (imediatos derramados)
@@ -2820,7 +2824,7 @@ impl<'a> FnGen<'a> {
                 self.gc_popn(pa as usize + pb as usize);
                 Ok(r)
             }
-            Prim::Eq => self.bin(self.rt.eq, args),
+            Prim::Eq => self.gen_equality(args),
             Prim::Cons => self.bin(self.rt.cons, args),
             // Unary operations.
             Prim::Inc => self.fix_una(args, 1, self.rt.inc, true),

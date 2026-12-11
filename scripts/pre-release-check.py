@@ -11,7 +11,9 @@ never overlaps a measurement with a build:
 2. Exercism compatibility: after `make release`, `benchmarks/exercism/compile-all.sh`
    compiles the `references`, `concepts` and `all` scopes into private TSV reports;
 3. measurement: N rounds of `make benchmarks-compare` and the HTTP benchmark through
-   `scripts/refresh-http-benchmark-page.sh` with a private results directory;
+   `scripts/refresh-http-benchmark-page.sh` with a private results directory; each
+   round retains its measured executables under `<work-dir>/artifacts` and the run
+   fails unless every measured case has a manifest row and an intact copy (#657);
 4. judgment: per-case and per-suite comparison of the candidate medians with the
    production medians, using the noise tolerances in `NATIVE_METRICS` and
    `HTTP_METRICS` scaled by `--tolerance-factor`; an Exercism case that compiled in
@@ -95,6 +97,14 @@ ANSI_STYLES = {"ok": "32", "improvement": "32", "failure": "1;31", "regression":
                "warning": "33", "stage": "1;36"}
 VERDICT_STYLES = {"APROVADO": "ok", "REGRESSAO": "failure", "FALHA": "failure",
                   "INCONCLUSIVO": "warning"}
+# Measured-executable retention (#657); columns written by benchmarks/cracking/artifacts.sh.
+ARTIFACT_DIR = "artifacts"
+ARTIFACT_COLUMNS = (
+    "round", "suite", "benchmark", "mode", "scale", "opt_level", "ir_opt", "ir_experiment",
+    "runtime_c_profile", "toolchain", "compiler_sha256", "source_sha256", "build_source_sha256",
+    "elf_sha256", "elf_bytes", "build_id", "retention", "command")
+ARTIFACT_RETAINED = ("retained", "deduplicated")
+ARTIFACT_OMITTED = "omitted-budget"
 HTTP_PRIMARY_CONCURRENCY = 32
 JVM_DRIFT_LIMIT = 0.10
 
@@ -559,8 +569,8 @@ class Runner:
         CONSOLE.raw("".join(log.read_text(errors="replace").splitlines(True)[-25:]).rstrip("\n"))
         return False
 
-    def make_step(self, name, *targets):
-        return self.run(name, [self.make, *targets])
+    def make_step(self, name, *targets, extra_env=None):
+        return self.run(name, [self.make, *targets], extra_env)
 
 
 # --- reference (production) data ------------------------------------------------------
@@ -640,13 +650,101 @@ def round_paths(work_dir, rounds):
 
 
 def measure_suites(runner, work_dir, rounds):
-    """Run every Native × JVM round; return False on the first failing round."""
+    """Run every Native × JVM round; return False on the first failing round.
+
+    Each round retains its measured executables under `work_dir/artifacts` (#657).
+    """
     for number, paths in enumerate(round_paths(work_dir, rounds), start=1):
         paths["cracking"].parent.mkdir(parents=True, exist_ok=True)
         assignments = [f"{suite.upper()}_COMPARISON_CSV={paths[suite]}" for suite in SUITES]
+        retention = {"CLJN_BENCHMARK_ARTIFACT_DIR": str(work_dir / ARTIFACT_DIR),
+                     "CLJN_BENCHMARK_ARTIFACT_ROUND": f"round-{number:02d}"}
         if not runner.make_step(f"benchmarks-compare round {number}/{rounds}",
-                                "benchmarks-compare", *assignments):
+                                "benchmarks-compare", *assignments, extra_env=retention):
             return False
+    return True
+
+
+def measured_cases(work_dir, rounds):
+    """Map (round label, suite) to the benchmark names measured in that round."""
+    return {(f"round-{number:02d}", suite): list(parse_suite_csv(path.read_text()))
+            for number, paths in enumerate(round_paths(work_dir, rounds), start=1)
+            for suite, path in paths.items()}
+
+
+def compiler_path():
+    """The measured compiler; PRE_RELEASE_COMPILER replaces it in tests."""
+    return Path(os.environ.get("PRE_RELEASE_COMPILER", ROOT / "target/release/clojure-native"))
+
+
+def read_artifact_manifest(store):
+    """Rows of `store/manifest.tsv`; CheckError when absent or of another schema."""
+    path = store / "manifest.tsv"
+    if not path.is_file():
+        raise CheckError(f"manifesto dos executáveis medidos ausente: {path}")
+    with path.open(newline="") as handle:
+        reader = csv.DictReader(handle, delimiter="\t")
+        if tuple(reader.fieldnames or ()) != ARTIFACT_COLUMNS:
+            raise CheckError(f"colunas inesperadas no manifesto {path}")
+        return list(reader)
+
+
+def check_retained_executable(store, row, verified):
+    """Raise unless the copy retained for `row` exists with its recorded hash.
+
+    `verified` maps each already checked hash to its size, so a deduplicated
+    executable is hashed once.
+    """
+    if row["retention"] == ARTIFACT_OMITTED or row["elf_sha256"] in verified:
+        return
+    case = f"{row['round']} {row['suite']} {row['benchmark']}"
+    if row["retention"] not in ARTIFACT_RETAINED:
+        raise CheckError(f"retenção desconhecida '{row['retention']}' em {case}")
+    path = store / "elf" / row["elf_sha256"]
+    if not path.is_file():
+        raise CheckError(f"executável medido ausente: {case}")
+    if sha256(path) != row["elf_sha256"]:
+        raise CheckError(f"executável medido corrompido: {case}")
+    verified[row["elf_sha256"]] = path.stat().st_size
+
+
+def verify_artifacts(store, measured, compiler_sha):
+    """Summary of the measured-executable store, or CheckError without provenance.
+
+    Every benchmark of `measured` ((round, suite) to names) needs exactly one
+    manifest row built by `compiler_sha` whose retained copy, unless omitted by the
+    storage budget, still has its recorded SHA-256.
+    """
+    rows = read_artifact_manifest(store)
+    keys = collections.Counter((r["round"], r["suite"], r["benchmark"]) for r in rows)
+    repeated = [key for key, count in keys.items() if count > 1]
+    if repeated:
+        raise CheckError(f"caso repetido no manifesto: {' '.join(repeated[0])}")
+    missing = [(rnd, suite, name) for (rnd, suite), names in measured.items()
+               for name in names if (rnd, suite, name) not in keys]
+    if missing:
+        raise CheckError(f"caso medido sem executável no manifesto: {' '.join(missing[0])}")
+    if {r["compiler_sha256"] for r in rows} - {compiler_sha}:
+        raise CheckError("manifesto registra outro compilador que o medido")
+    verified = {}
+    for row in rows:
+        check_retained_executable(store, row, verified)
+    return {"store": str(store.relative_to(ROOT)) if store.is_relative_to(ROOT) else str(store),
+            "manifest_sha256": sha256(store / "manifest.tsv"), "rows": len(rows),
+            "unique_executables": len(verified), "bytes": sum(verified.values()),
+            "omitted": sum(r["retention"] == ARTIFACT_OMITTED for r in rows)}
+
+
+def retain_measured_executables(state, work_dir):
+    """Verify the executables of every measured round into `state`; False on failure."""
+    compiler = compiler_path()
+    try:
+        state["artifacts"] = verify_artifacts(
+            work_dir / ARTIFACT_DIR, measured_cases(work_dir, state["rounds"]),
+            sha256(compiler) if compiler.is_file() else None)
+    except CheckError as error:
+        state["warnings"].append(f"executáveis medidos: {error}")
+        return False
     return True
 
 
@@ -735,6 +833,7 @@ def render_report(context):
     if context.get("totals"):
         lines += ["", "## Totais por suíte (casos comparáveis)", "", *context["totals"]]
     lines += exercism_section(context.get("exercism"))
+    lines += artifacts_section(context.get("artifacts"))
     titles = (("failure", "Falhas"), ("regression", "Regressões"), ("warning", "Avisos"),
               ("improvement", "Melhorias"), ("changed", "Fontes alteradas (não julgadas)"),
               ("new", "Casos novos"))
@@ -743,6 +842,17 @@ def render_report(context):
         if selected:
             lines += ["", f"## {title} ({len(selected)})", "", *map(finding_line, selected)]
     return "\n".join(lines) + "\n"
+
+
+def artifacts_section(artifacts):
+    """Report lines describing the retained measured executables (#657)."""
+    if not artifacts:
+        return []
+    return ["", "## Executáveis medidos", "",
+            f"- {artifacts['rows']} casos × rodadas · {artifacts['unique_executables']} "
+            f"executáveis únicos · {artifacts['bytes'] / 2**20:.1f} MiB · "
+            f"{artifacts['omitted']} omitidos pelo orçamento",
+            f"- `{artifacts['store']}` · manifesto SHA-256 `{artifacts['manifest_sha256']}`"]
 
 
 def exercism_section(exercism):
@@ -857,6 +967,7 @@ def write_metadata(work_dir, state, reference):
                                (q for paths in round_paths(work_dir, state["rounds"])
                                 for q in paths.values())),
         "raw_csv_sha256": raw,
+        "measured_executables": state.get("artifacts"),
         "published_csv_sha256": published,
     }
     (ROOT / METADATA_PATH).write_text(json.dumps(metadata, indent=2, ensure_ascii=False) + "\n")
@@ -895,6 +1006,9 @@ def run_measurements(args, runner, work_dir):
         state["warnings"].append(f"carga do sistema {load:.1f} antes da medição")
     if not measure_suites(runner, work_dir, args.rounds):
         state["failed"].append("benchmarks-compare")
+        return state
+    if not retain_measured_executables(state, work_dir):
+        state["failed"].append("artifacts")
         return state
     if not args.skip_http:
         if not measure_http(runner, work_dir):
@@ -964,7 +1078,8 @@ def base_context(args, state, reference):
                 "source_commit", reference["commit"])[:7],
             "rounds": state["rounds"], "factor": args.tolerance_factor,
             "stages": state.get("stages", []), "mismatches": [], "warnings": state["warnings"],
-            "findings": [], "totals": [], "exercism": None, "published": False}
+            "findings": [], "totals": [], "exercism": None, "published": False,
+            "artifacts": state.get("artifacts")}
 
 
 def publication_blocker(args, context, state):

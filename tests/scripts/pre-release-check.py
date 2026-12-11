@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Contracts for the pre-release check: judgment, reference loading and orchestration."""
 
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -296,6 +297,84 @@ class TotalsTables(unittest.TestCase):
         self.assertEqual(CHECK.parse_page_data(script), self.DATA)
 
 
+def artifact_row(benchmark, digest, round_label="round-01", suite="cracking",
+                 retention="retained", compiler="c" * 64):
+    """One measured-executable manifest row with every column of the runner."""
+    values = {column: "x" for column in CHECK.ARTIFACT_COLUMNS}
+    values.update(round=round_label, suite=suite, benchmark=benchmark, elf_sha256=digest,
+                  retention=retention, compiler_sha256=compiler)
+    return values
+
+
+class MeasuredExecutables(unittest.TestCase):
+    """The retained ELFs must prove which bytes produced every measured case (#657)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.store = Path(self.tmp.name)
+        (self.store / "elf").mkdir()
+        self.elf = b"\x7fELF measured"
+        self.digest = hashlib.sha256(self.elf).hexdigest()
+        (self.store / "elf" / self.digest).write_bytes(self.elf)
+        self.measured = {("round-01", "cracking"): ["a.clj", "b.clj"]}
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, *rows, columns=None):
+        columns = columns or CHECK.ARTIFACT_COLUMNS
+        lines = ["\t".join(columns), *("\t".join(row[c] for c in columns) for row in rows)]
+        (self.store / "manifest.tsv").write_text("\n".join(lines) + "\n")
+
+    def verify(self):
+        return CHECK.verify_artifacts(self.store, self.measured, "c" * 64)
+
+    def test_complete_manifest_summarizes_the_retained_bytes(self):
+        self.write(artifact_row("a.clj", self.digest),
+                   artifact_row("b.clj", self.digest, retention="deduplicated"))
+        summary = self.verify()
+        self.assertEqual((summary["rows"], summary["unique_executables"], summary["bytes"],
+                          summary["omitted"]), (2, 1, len(self.elf), 0))
+        self.assertEqual(summary["manifest_sha256"],
+                         hashlib.sha256((self.store / "manifest.tsv").read_bytes()).hexdigest())
+
+    def test_a_measured_case_without_a_row_is_rejected(self):
+        self.write(artifact_row("a.clj", self.digest))
+        with self.assertRaisesRegex(CHECK.CheckError, "b.clj"):
+            self.verify()
+
+    def test_a_missing_or_corrupt_executable_is_rejected(self):
+        self.write(artifact_row("a.clj", self.digest), artifact_row("b.clj", "f" * 64))
+        with self.assertRaisesRegex(CHECK.CheckError, "ausente"):
+            self.verify()
+        (self.store / "elf" / self.digest).write_bytes(b"outro")
+        self.write(artifact_row("a.clj", self.digest), artifact_row("b.clj", self.digest))
+        with self.assertRaisesRegex(CHECK.CheckError, "corrompido"):
+            self.verify()
+
+    def test_mismatched_metadata_is_rejected(self):
+        self.write(artifact_row("a.clj", self.digest),
+                   artifact_row("b.clj", self.digest, compiler="d" * 64))
+        with self.assertRaisesRegex(CHECK.CheckError, "compilador"):
+            self.verify()
+        self.write(artifact_row("a.clj", self.digest), artifact_row("a.clj", self.digest),
+                   artifact_row("b.clj", self.digest))
+        with self.assertRaisesRegex(CHECK.CheckError, "repetid"):
+            self.verify()
+        self.write(artifact_row("a.clj", self.digest), artifact_row("b.clj", self.digest),
+                   columns=CHECK.ARTIFACT_COLUMNS[:-1])
+        with self.assertRaisesRegex(CHECK.CheckError, "colunas"):
+            self.verify()
+        (self.store / "manifest.tsv").unlink()
+        with self.assertRaisesRegex(CHECK.CheckError, "manifesto"):
+            self.verify()
+
+    def test_budget_omissions_are_counted_not_rejected(self):
+        self.write(artifact_row("a.clj", self.digest),
+                   artifact_row("b.clj", "e" * 64, retention="omitted-budget"))
+        self.assertEqual(self.verify()["omitted"], 1)
+
+
 class Orchestration(unittest.TestCase):
     """Runs the CLI against a fake `make` and a reference directory, without Git history."""
 
@@ -308,7 +387,12 @@ class Orchestration(unittest.TestCase):
             "#!/usr/bin/env bash\n"
             'printf "%s\\n" "$*" >> "$FAKE_LOG"\n'
             'if [[ "$1" = "$FAKE_FAIL" ]]; then echo boom; exit 1; fi\n'
-            'for a in "$@"; do case "$a" in *_COMPARISON_CSV=*) cp "$FAKE_CSV" "${a#*=}";; esac; done\n')
+            'for a in "$@"; do case "$a" in *_COMPARISON_CSV=*) cp "$FAKE_CSV" "${a#*=}"\n'
+            '  if [[ -n "${CLJN_BENCHMARK_ARTIFACT_DIR:-}" && -z "${FAKE_NO_ARTIFACTS:-}" ]]; then\n'
+            '    suite=${a%%_COMPARISON_CSV=*}; source "$FAKE_ARTIFACTS_LIB"\n'
+            '    artifact_init "$PRE_RELEASE_COMPILER" "${suite,,}" extreme 25 "" none none\n'
+            '    artifact_capture a.clj "$FAKE_ELF" "$FAKE_ELF" "$FAKE_ELF" clojure-native build\n'
+            '  fi;; esac; done\n')
         fake.chmod(0o755)
         self.fake_make = fake
         exercism = self.root / "compile-all.sh"
@@ -322,6 +406,10 @@ class Orchestration(unittest.TestCase):
         self.exercism = exercism
         self.tsv = self.root / "exercism.tsv"
         self.tsv.write_text(exercism_tsv(exercism_row("a")))
+        self.elf = self.root / "app"
+        self.elf.write_text("#!/bin/sh\necho 42\n")
+        self.compiler = self.root / "clojure-native"
+        self.compiler.write_text("#!/bin/sh\n")
         self.csv = self.root / "case.csv"
         self.csv.write_text(suite_csv(suite_row("a.clj")))
         self.reference = self.root / "reference"
@@ -335,10 +423,14 @@ class Orchestration(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def run_cli(self, *args, fail=""):
+    def run_cli(self, *args, fail="", artifacts=True):
         env = {"PATH": "/usr/bin:/bin", "FAKE_LOG": str(self.log), "FAKE_FAIL": fail,
                "FAKE_CSV": str(self.csv), "FAKE_TSV": str(self.tsv), "HOME": str(self.root),
-               "PRE_RELEASE_EXERCISM_SCRIPT": str(self.exercism)}
+               "PRE_RELEASE_EXERCISM_SCRIPT": str(self.exercism), "FAKE_ELF": str(self.elf),
+               "FAKE_ARTIFACTS_LIB": str(ROOT / "benchmarks/cracking/artifacts.sh"),
+               "PRE_RELEASE_COMPILER": str(self.compiler)}
+        if not artifacts:
+            env["FAKE_NO_ARTIFACTS"] = "1"
         return subprocess.run(
             [sys.executable, str(ROOT / "scripts/pre-release-check.py"), "--make", str(self.fake_make),
              "--work-dir", str(self.root / "work"), "--no-memory-limit",
@@ -362,6 +454,25 @@ class Orchestration(unittest.TestCase):
         self.assertEqual(len(compares), 2)
         self.assertTrue((self.root / "work/round-02/cormen.csv").is_file())
         self.assertTrue((self.root / "work/report.md").is_file())
+
+    def test_every_round_retains_its_measured_executables(self):
+        self.run_cli("--rounds", "2", "--skip-http", "--no-publish", "--skip-exercism")
+        manifest = (self.root / "work/artifacts/manifest.tsv").read_text().splitlines()
+        rounds = sorted({line.split("\t")[0] for line in manifest[1:]})
+        self.assertEqual((len(manifest) - 1, rounds), (6, ["round-01", "round-02"]))
+        state = json.loads((self.root / "work/state.json").read_text())
+        self.assertEqual(state["failed"], [])
+        self.assertEqual((state["artifacts"]["rows"], state["artifacts"]["unique_executables"]),
+                         (6, 1))
+        self.assertIn("## Executáveis medidos", (self.root / "work/report.md").read_text())
+
+    def test_a_round_without_retained_executables_fails(self):
+        result = self.run_cli("--rounds", "1", "--skip-http", "--no-publish", "--skip-exercism",
+                              artifacts=False)
+        self.assertEqual(result.returncode, CHECK.EXIT_CODES["FALHA"], result.stdout)
+        state = json.loads((self.root / "work/state.json").read_text())
+        self.assertEqual(state["failed"], ["artifacts"])
+        self.assertIn("manifesto", result.stdout)
 
     def test_exercism_scopes_run_after_release_and_enter_the_report(self):
         result = self.run_cli("--rounds", "1", "--skip-http", "--no-publish")

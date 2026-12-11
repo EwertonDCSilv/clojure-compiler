@@ -261,6 +261,42 @@ static int test_vector_trie_boundaries_and_persistence(void) {
     return 0;
 }
 
+/* A short literal is one wrapper, root and tail (#654); it behaves as the
+ * vector built by conj, at the 0, 1, 3 and 32 boundaries and when extended. */
+static int test_vec_of_fills_one_tail(void) {
+    Value base = cljn_gc_enter(36);
+    for (int64_t i = 0; i < 32; i++) {
+        cljn_gc_set(base + i, MK_FIX(i * 10));
+    }
+    Value *items = &gc_stack[(size_t)base];
+    gc_disabled++;
+    size_t before = alloc_since_gc;
+    Value three = cljn_vec_of(items, 3);
+    CHECK(alloc_since_gc - before == 3);
+    gc_disabled--;
+    cljn_gc_set(base + 32, three);
+    CHECK(((PVec *)three)->count == 3 && ((PVec *)three)->tail_len == 3);
+    CHECK(FIX(pv_nth((PVec *)three, 2)) == 20);
+    CHECK(((PVec *)cljn_vec_of(items, 0))->count == 0);
+    CHECK(FIX(pv_nth((PVec *)cljn_vec_of(items, 1), 0)) == 0);
+    Value full = cljn_vec_of(items, 32);
+    cljn_gc_set(base + 33, full);
+    Value extended = cljn_vec_conj(full, MK_FIX(320));
+    cljn_gc_set(base + 34, extended);
+    cljn_gc_force();
+    CHECK(((PVec *)full)->count == 32 && FIX(pv_nth((PVec *)full, 31)) == 310);
+    CHECK(((PVec *)extended)->count == 33 && ((PVec *)extended)->tail_len == 1);
+    CHECK(FIX(pv_nth((PVec *)extended, 31)) == 310 && FIX(pv_nth((PVec *)extended, 32)) == 320);
+    Value chain = cljn_vec_empty();
+    for (int i = 0; i < 3; i++) {
+        cljn_gc_set(base + 35, chain);
+        chain = cljn_vec_conj(chain, items[i]);
+    }
+    CHECK(cljn_equal_raw(three, chain));
+    cljn_gc_leave(base);
+    return 0;
+}
+
 static int test_hamt_promotion_update_and_demotion(void) {
     Value base = cljn_gc_enter(4);
     Value map = cljn_map_alloc(0);
@@ -442,6 +478,46 @@ static int test_string_utf16_units(void) {
     cljn_gc_set(base + 2, pair);
     Value emoji = cljn_str_from("\xf0\x9f\x98\x80", 4);
     CHECK(((Str *)pair)->len == 4 && cljn_equal_raw(pair, emoji));
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* `str` of a string is that string, as `String.toString` on the JVM (#653);
+ * other values still format into a new string. */
+static int test_to_str_reuses_an_existing_string(void) {
+    Value base = cljn_gc_enter(2);
+    Value text = cljn_str_from("a\0b", 3);
+    cljn_gc_set(base, text);
+    CHECK(cljn_to_str(text) == text);
+    Value number = cljn_to_str(MK_FIX(42));
+    cljn_gc_set(base + 1, number);
+    CHECK(obj_type(number) == T_STR && ((Str *)number)->len == 2);
+    CHECK(memcmp(((Str *)number)->data, "42", 2) == 0);
+    Value empty = cljn_to_str(NIL);
+    CHECK(obj_type(empty) == T_STR && ((Str *)empty)->len == 0);
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* Concatenating canonical strings joins a high surrogate ending the left operand
+ * with a low surrogate starting the right one, and leaves every other byte,
+ * embedded NUL included, unchanged (#322, #653). */
+static int test_str_concat_joins_surrogates_at_the_seam(void) {
+    Value base = cljn_gc_enter(3);
+    Value high = cljn_str_from("a\0\xed\xa0\xbd", 5);
+    cljn_gc_set(base, high);
+    Value low = cljn_str_from("\xed\xb8\x80z", 4);
+    cljn_gc_set(base + 1, low);
+    Value joined = cljn_str_concat(high, low);
+    cljn_gc_set(base + 2, joined);
+    CHECK(((Str *)joined)->len == 7);
+    CHECK(memcmp(((Str *)joined)->data, "a\0\xf0\x9f\x98\x80z", 7) == 0);
+    Value reversed = cljn_str_concat(low, high);
+    cljn_gc_set(base + 2, reversed);
+    CHECK(((Str *)reversed)->len == 9);
+    CHECK(memcmp(((Str *)reversed)->data, "\xed\xb8\x80za\0\xed\xa0\xbd", 9) == 0);
+    Value lone = cljn_str_concat(high, high);
+    CHECK(((Str *)lone)->len == 10);
     cljn_gc_leave(base);
     return 0;
 }
@@ -1033,10 +1109,13 @@ int main(void) {
     CHECK(test_large_garbage_triggers_collection_by_bytes() == 0);
     CHECK(test_gc_marks_cycles_and_reclaims_them() == 0);
     CHECK(test_vector_trie_boundaries_and_persistence() == 0);
+    CHECK(test_vec_of_fills_one_tail() == 0);
     CHECK(test_hamt_promotion_update_and_demotion() == 0);
     CHECK(test_sorted_map_llrb_invariants() == 0);
     CHECK(test_exception_unwind_restores_runtime_state() == 0);
     CHECK(test_string_utf16_units() == 0);
+    CHECK(test_to_str_reuses_an_existing_string() == 0);
+    CHECK(test_str_concat_joins_surrogates_at_the_seam() == 0);
     CHECK(test_listener_queues_more_than_sixteen_handshakes() == 0);
     CHECK(test_server_reuses_request_buffer() == 0);
     CHECK(test_server_open_collects_startup_garbage() == 0);

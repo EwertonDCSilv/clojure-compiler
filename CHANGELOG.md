@@ -10,6 +10,15 @@ tags.
 
 ### Changed
 
+- `make pre-release-check` keeps the native executables each round measured (#657).
+  `benchmarks/cracking/run.sh`, shared by the three suites, retains them when
+  `CLJN_BENCHMARK_ARTIFACT_DIR` is set: each executable is hashed after its build and
+  before it runs, stored once by SHA-256 under `elf/`, and described in
+  `manifest.tsv` with its round, case, scale, profiles, toolchain and input hashes.
+  `CLJN_BENCHMARK_ARTIFACT_MAX_MB` (default 2048) bounds the store, and a copy over
+  the budget is recorded as `omitted-budget`. The check fails with stage `artifacts`
+  when a measured case lacks a row or its copy is missing or corrupt, and reports the
+  store in `report.md` and the published provenance (`measured_executables`).
 - `make pre-release-check` also compiles the Exercism `references`, `concepts` and
   `all` scopes after `make release`: a case that compiles in production and fails
   in the candidate is a regression, `report.md` and the console summary show the
@@ -1290,6 +1299,22 @@ tags.
   compiler on all three suites (cracking, Cormen/CLRS, exercism).
 
 ### Performance
+- A vector literal with dynamic items and at most 32 of them, such as `[g y x]`, is
+  built by one call to the new runtime entry `cljn_vec_of`, which allocates the
+  wrapper, root and tail once, instead of an empty vector plus one persistent `conj`
+  copy per item (#654). A three-item literal now allocates 3 objects instead of 9.
+  Evaluation order, exceptions, persistence and longer literals are unchanged.
+- `(str s)` of a string returns `s` instead of copying it, as `String.toString` does
+  on the JVM, so `(identical? s (str s))` is now true (#653). A multi-argument `str`
+  no longer copies its string arguments before concatenating them, and concatenation
+  checks only the seam between two strings for a surrogate pair to join, instead of
+  scanning the whole result. Text, including isolated surrogates and embedded NUL,
+  is unchanged.
+- A binary `=` with a fixnum literal operand, such as `(= n 1)` and the body of
+  `zero?`, is decided inline without calling `cljn_eq`: only the same fixnum, or the
+  Byte of the same value, is equal to it (#652). Two other operands compare inline
+  when both are fixnums and otherwise keep the complete runtime equality. Results
+  for Byte, float, character, nil, string and collection operands are unchanged.
 - A function reference used as a value, such as `add` in `(reduce add 0 v)`,
   and a capture-free `fn` literal passed directly to `reduce`, `reduce-kv`,
   `mapv`, `filterv`, `some` or `every?` are built once and kept in the constant
