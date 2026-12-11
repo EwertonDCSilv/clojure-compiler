@@ -18,15 +18,19 @@ use clojure_syntax::{Form, Name, SForm};
 struct At(Span);
 
 impl At {
+    /// `node` at this span.
     fn form(&self, node: Form) -> SForm {
         Spanned::new(node, self.0)
     }
+    /// Unqualified symbol at this span.
     fn sym(&self, name: &str) -> SForm {
         self.form(Form::sym(name))
     }
+    /// Symbol in the core.async namespace.
     fn async_sym(&self, name: &str) -> SForm {
         self.form(Form::Symbol(Name::qualified(ASYNC_NS, name)))
     }
+    /// List form at this span.
     fn list(&self, items: Vec<SForm>) -> SForm {
         self.form(Form::List(items))
     }
@@ -185,6 +189,7 @@ impl Rewriter<'_> {
         self.values_from(items, lp, Vec::new(), finish)
     }
 
+    /// Continues `values` from `items`; `done` holds the operands already placed.
     fn values_from(
         &mut self,
         items: &[SForm],

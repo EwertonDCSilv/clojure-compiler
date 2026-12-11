@@ -48,6 +48,10 @@ impl Reader<'_> {
         ))
     }
 
+    /// Expands one syntax-quoted form. Symbols are resolved and quoted; collections
+    /// become `seq`/`concat` calls (through `apply vector`, `hash-set` or `hash-map`);
+    /// meaningful metadata becomes `with-meta`; `~x` yields `x`. A splice outside a
+    /// collection is E0026.
     fn syntax_quote(&mut self, form: &SForm) -> Result<SForm, Diagnostic> {
         if let Some((splicing, operand)) = unquote(form) {
             return if splicing {
@@ -108,6 +112,8 @@ impl Reader<'_> {
         }
     }
 
+    /// `(seq (concat ...))` of the items: `~x` becomes `(list x)`, `~@x` is inserted
+    /// as is, and any other item is syntax-quoted inside `(list ...)`.
     fn quoted_sequence(&mut self, items: &[SForm], span: Span) -> Result<SForm, Diagnostic> {
         let mut parts = Vec::with_capacity(items.len());
         for item in items {
@@ -139,6 +145,9 @@ impl Reader<'_> {
         Some(placeholder)
     }
 
+    /// Resolves a symbol for syntax quote. Special forms stay; `x#` becomes the
+    /// scope's auto-gensym; classes, aliases and referred vars resolve through the
+    /// context; other unqualified symbols take the current namespace.
     fn quoted_symbol(&mut self, symbol: &Name) -> Name {
         if is_special(symbol) {
             return symbol.clone();
@@ -217,6 +226,7 @@ fn anchored(mut expanded: SForm, span: Span) -> SForm {
     expanded
 }
 
+/// `clojure.core`-qualified symbol at the start of `span`.
 fn core_symbol(name: &str, span: Span) -> SForm {
     Spanned::new(
         Form::Symbol(Name::qualified("clojure.core", name)),
@@ -224,12 +234,14 @@ fn core_symbol(name: &str, span: Span) -> SForm {
     )
 }
 
+/// `(clojure.core/name args...)`.
 fn call(span: Span, name: &str, args: Vec<SForm>) -> SForm {
     let mut items = vec![core_symbol(name, span)];
     items.extend(args);
     Spanned::new(Form::List(items), span)
 }
 
+/// `(quote form)`.
 fn quoted(form: SForm) -> SForm {
     let span = form.span;
     Spanned::new(
@@ -241,6 +253,8 @@ fn quoted(form: SForm) -> SForm {
     )
 }
 
+/// Whether `form` is `~x` (false) or `~@x` (true), with its operand; a missing
+/// operand is nil.
 fn unquote(form: &SForm) -> Option<(bool, SForm)> {
     let Form::List(items) = form.node.strip_meta() else {
         return None;
@@ -264,6 +278,7 @@ fn unquote(form: &SForm) -> Option<(bool, SForm)> {
     ))
 }
 
+/// Whether `symbol` names a special form, which syntax quote leaves unqualified.
 fn is_special(symbol: &Name) -> bool {
     (symbol.ns.is_none()
         && matches!(

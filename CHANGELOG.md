@@ -10,6 +10,11 @@ tags.
 
 ### Changed
 
+- Every item in the analyzer, reader, optimization IR, CLI, syntax and diagnostics
+  crates now has API documentation (#714). Covered: expression analysis and its
+  form builders, the IR passes, printer and verifier, reader internals and syntax
+  quote, and the CLI subcommands. The private `def`s of the compiled core gain
+  docstrings. Behavior is unchanged.
 - Every item in `clojure-interp` and `clojure-value` now has API documentation
   (#713): the evaluator's special forms, invocation and bootstrap macros, the
   destructuring helpers, the build-time regex parser and matcher, the primitives

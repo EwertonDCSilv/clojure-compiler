@@ -125,6 +125,9 @@ fn read_forms(mut reader: FormReader<'_>) -> Result<Vec<SForm>, Diagnostics> {
     Ok(forms)
 }
 
+/// Reader state over one source text: its characters with byte offsets, the
+/// cursor, the namespace resolver used by syntax quote, the auto-gensym scope,
+/// and the bookkeeping of anonymous functions and reader conditionals.
 struct Reader<'a> {
     src: SourceId,
     /// `(byte offset, scalar value)` pairs preserve exact UTF-8 spans.
@@ -147,6 +150,7 @@ struct Reader<'a> {
     coll_depth: u32,
 }
 
+/// Class of a token, which selects its terminator characters.
 #[derive(Clone, Copy)]
 enum TokenKind {
     Symbolic,
@@ -154,6 +158,7 @@ enum TokenKind {
 }
 
 impl<'a> Reader<'a> {
+    /// A reader at the start of `text`, without a resolver.
     fn new(src: SourceId, text: &'a str) -> Self {
         let chars: Vec<(u32, char)> = text.char_indices().map(|(i, c)| (i as u32, c)).collect();
         Reader {
@@ -172,14 +177,17 @@ impl<'a> Reader<'a> {
         }
     }
 
+    /// Whether every character was consumed.
     fn at_eof(&self) -> bool {
         self.pos >= self.chars.len()
     }
 
+    /// The current character, not consumed.
     fn peek(&self) -> Option<char> {
         self.chars.get(self.pos).map(|&(_, c)| c)
     }
 
+    /// The character after the current one.
     fn peek2(&self) -> Option<char> {
         self.chars.get(self.pos + 1).map(|&(_, c)| c)
     }
@@ -192,6 +200,7 @@ impl<'a> Reader<'a> {
             .unwrap_or(self.len)
     }
 
+    /// Consumes and returns the current character.
     fn bump(&mut self) -> Option<char> {
         let c = self.peek();
         if c.is_some() {
@@ -200,10 +209,12 @@ impl<'a> Reader<'a> {
         c
     }
 
+    /// Span from `start` to the cursor.
     fn span_from(&self, start: u32) -> Span {
         Span::new(self.src, start, self.offset())
     }
 
+    /// Error diagnostic `code` at `span`.
     fn err(&self, code: &'static str, msg: impl Into<String>, span: Span) -> Diagnostic {
         Diagnostic::error(code, msg).with_span(span)
     }
@@ -230,6 +241,8 @@ impl<'a> Reader<'a> {
         Ok(())
     }
 
+    /// Reads one form after trivia, or a form queued by a reader conditional, by
+    /// its first character. End of input is E0002; a stray closing delimiter E0003.
     fn read_form(&mut self) -> Result<SForm, Diagnostic> {
         self.skip_trivia()?;
         if let Some(form) = self.pending.pop() {
@@ -272,6 +285,8 @@ impl<'a> Reader<'a> {
         }
     }
 
+    /// Reads a `#` form: set, var quote, anonymous function, regex, symbolic value,
+    /// metadata, namespaced map or tagged literal; `#<` and `#=` are rejected.
     fn read_dispatch(&mut self, start: u32) -> Result<SForm, Diagnostic> {
         self.bump(); // Consume '#'.
         match self.peek() {
@@ -424,6 +439,7 @@ impl<'a> Reader<'a> {
         }
     }
 
+    /// Reads a map literal; see `map_from_items`.
     fn read_map(&mut self, start: u32) -> Result<SForm, Diagnostic> {
         let (items, span) = self.read_coll(start, '{', '}')?;
         self.map_from_items(items, span)
@@ -445,6 +461,8 @@ impl<'a> Reader<'a> {
         Ok(Spanned::new(Form::Map(pairs), span))
     }
 
+    /// Reads a keyword; `::name` and `::alias/name` resolve through the namespace
+    /// context. An empty keyword is E0018.
     fn read_keyword(&mut self, start: u32) -> Result<SForm, Diagnostic> {
         self.bump(); // ':'
         let auto = self.peek() == Some(':');
@@ -500,6 +518,8 @@ impl<'a> Reader<'a> {
         Ok(Spanned::new(form, span))
     }
 
+    /// Classifies a token as nil, a boolean, a number or a symbol; an invalid `%`
+    /// placeholder or symbol token is an error.
     fn classify_token(&self, tok: &str, span: Span, kind: TokenKind) -> Result<Form, Diagnostic> {
         match tok {
             "nil" => return Ok(Form::Nil),
@@ -527,6 +547,8 @@ impl<'a> Reader<'a> {
             .with_help("símbolos e keywords não terminam em `/` ou `:`, não começam com `/` e não contêm `::`")
     }
 
+    /// Parses radix and decimal integers and floats. Ratios (E0020), arbitrary
+    /// precision literals and other tokens (E0022) are errors.
     fn parse_number(&self, tok: &str, span: Span) -> Result<Form, Diagnostic> {
         if tok.contains('/') {
             return Err(self
@@ -554,6 +576,7 @@ impl<'a> Reader<'a> {
         Err(self.err("E0022", format!("número inválido: `{tok}`"), span))
     }
 
+    /// Consumes characters up to a terminator of `kind`.
     fn read_token_str(&mut self, kind: TokenKind) -> String {
         let mut s = String::new();
         while let Some(c) = self.peek() {

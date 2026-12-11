@@ -32,10 +32,12 @@ pub(crate) struct NamespaceRefers {
     pub(crate) imports: HashMap<String, String>,
 }
 
+/// Whether `form` is the unqualified keyword `name`.
 fn keyword_is(form: &SForm, name: &str) -> bool {
     matches!(form.node.strip_meta(), Form::Keyword(k) if k.ns.is_none() && k.name == name)
 }
 
+/// Text of a symbol form, namespace included.
 fn symbol_text(form: &SForm) -> Option<String> {
     match form.node.strip_meta() {
         Form::Symbol(s) => Some(s.to_string()),

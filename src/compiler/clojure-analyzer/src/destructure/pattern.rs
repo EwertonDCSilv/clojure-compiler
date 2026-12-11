@@ -50,6 +50,7 @@ pub(super) struct Emitter<'g, 'a> {
 }
 
 impl<'g, 'a> Emitter<'g, 'a> {
+    /// An emitter with no bindings yet, drawing fresh names from `gensym`.
     pub(super) fn new(gensym: &'g mut Gensym<'a>) -> Self {
         Self {
             gensym,
@@ -225,10 +226,12 @@ fn as_operand<'f>(marker: &SForm, operand: Option<&'f SForm>) -> Result<&'f SFor
     }
 }
 
+/// Whether `form` is a vector.
 pub(super) fn is_vector(form: &SForm) -> bool {
     matches!(form.node.strip_meta(), Form::Vector(_))
 }
 
+/// Whether `form` is a symbol.
 pub(super) fn is_symbol(form: &SForm) -> bool {
     matches!(form.node.strip_meta(), Form::Symbol(_))
 }
@@ -238,10 +241,12 @@ pub(super) fn is_local_name(form: &SForm) -> bool {
     matches!(form.node.strip_meta(), Form::Symbol(n) if n.ns.is_none() && n.name != "&")
 }
 
+/// Whether `form` is the `&` marker.
 pub(super) fn is_amp(form: &SForm) -> bool {
     matches!(form.node.strip_meta(), Form::Symbol(n) if n.ns.is_none() && n.name == "&")
 }
 
+/// Whether `form` is the unqualified keyword `name`.
 pub(super) fn is_keyword(form: &SForm, name: &str) -> bool {
     matches!(form.node.strip_meta(), Form::Keyword(n) if n.ns.is_none() && n.name == name)
 }
@@ -281,23 +286,28 @@ fn map_coercion(raw: &SForm, span: Span) -> SForm {
     ])
 }
 
+/// E0110 `destructuring:` diagnostic at `at`.
 pub(super) fn malformed(at: &SForm, detail: impl Display) -> Diagnostic {
     Diagnostic::error("E0110", format!("destructuring: {detail}")).with_span(at.span)
 }
 
+/// Unqualified symbol at `span`.
 pub(super) fn symbol(name: &str, span: Span) -> SForm {
     Spanned::new(Form::sym(name), span)
 }
 
+/// List form at `span`.
 pub(super) fn list(items: Vec<SForm>, span: Span) -> SForm {
     Spanned::new(Form::List(items), span)
 }
 
+/// List of `head` followed by `body`.
 pub(super) fn with_body(mut head: Vec<SForm>, body: &[SForm], span: Span) -> SForm {
     head.extend(body.iter().cloned());
     list(head, span)
 }
 
+/// `(nth whole index nil)`: a positional read that is nil past the end.
 fn nth(whole: &SForm, index: i64, span: Span) -> SForm {
     let items = vec![
         symbol("nth", span),

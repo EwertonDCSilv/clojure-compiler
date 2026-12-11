@@ -164,6 +164,7 @@ struct Rewriter<'a> {
 }
 
 impl Rewriter<'_> {
+    /// Fresh `__cljn_go_<prefix>_<n>` name.
     fn fresh(&mut self, prefix: &str) -> String {
         *self.counter += 1;
         format!("__cljn_go_{prefix}_{}", self.counter)
@@ -219,6 +220,7 @@ impl Rewriter<'_> {
         }
     }
 
+    /// Rewrites each of `items`.
     fn walk_all(&mut self, items: &[SForm]) -> Result<Vec<SForm>, Diagnostic> {
         items.iter().map(|item| self.walk(item)).collect()
     }

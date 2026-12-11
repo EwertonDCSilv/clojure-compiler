@@ -240,6 +240,7 @@ impl Builder<'_, '_> {
         }
     }
 
+    /// String literal at the expansion span.
     fn string(&self, text: &str) -> SForm {
         Spanned::new(Form::Str(text.into()), self.span)
     }
@@ -253,27 +254,33 @@ impl Builder<'_, '_> {
         self.list(vec![self.sym("throw"), info])
     }
 
+    /// `(let [local value] body)`.
     fn let_one(&self, local: SForm, value: SForm, body: SForm) -> SForm {
         self.list(vec![self.sym("let"), self.vector(vec![local, value]), body])
     }
 
+    /// A fresh generated local named after `prefix`.
     fn local(&mut self, prefix: &str) -> SForm {
         let name = (self.gensym)(prefix);
         self.sym(&name)
     }
 
+    /// Unqualified symbol at the expansion span.
     fn sym(&self, name: &str) -> SForm {
         Spanned::new(Form::sym(name), self.span)
     }
 
+    /// `nil` at the expansion span.
     fn nil(&self) -> SForm {
         Spanned::new(Form::Nil, self.span)
     }
 
+    /// List form at the expansion span.
     fn list(&self, items: Vec<SForm>) -> SForm {
         Spanned::new(Form::List(items), self.span)
     }
 
+    /// Vector form at the expansion span.
     fn vector(&self, items: Vec<SForm>) -> SForm {
         Spanned::new(Form::Vector(items), self.span)
     }

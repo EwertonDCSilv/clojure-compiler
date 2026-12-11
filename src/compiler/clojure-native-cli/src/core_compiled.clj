@@ -1100,6 +1100,8 @@
     :else (= (__cljn-str-lower s) (__cljn-str-lower other))))
 
 (def ^:private compiler-char-map
+  "The munged name text of each character that is not valid in a JVM name, as
+  Clojure 1.12.5's `Compiler/CHAR_MAP`."
   {\- "_", \: "_COLON_", \+ "_PLUS_", \> "_GT_", \< "_LT_", \= "_EQ_",
    \~ "_TILDE_", \! "_BANG_", \@ "_CIRCA_", \# "_SHARP_", \' "_SINGLEQUOTE_",
    \" "_DOUBLEQUOTE_", \% "_PERCENT_", \^ "_CARET_", \& "_AMPERSAND_",
@@ -1520,7 +1522,9 @@
 
 ;; The only native Charset (#452): a `sun.nio.cs.UTF_8` host object whose slot 0
 ;; is its canonical name, shared as the JVM shares its instance.
-(def ^:private utf-8-charset (__cljn-host-object 'sun.nio.cs.UTF_8 ["UTF-8"]))
+(def ^:private utf-8-charset
+  "The shared UTF-8 Charset host object."
+  (__cljn-host-object 'sun.nio.cs.UTF_8 ["UTF-8"]))
 
 (defn- utf-8-charset?
   "Whether `charset` is UTF-8: a name accepted by `utf-8-name?` or the Charset
@@ -1553,6 +1557,7 @@
     (host-unsupported member charset)))
 
 (def ^:private url-hex-digits
+  "Uppercase hex digits of URLEncoder's `%XX` escapes."
   [\0 \1 \2 \3 \4 \5 \6 \7 \8 \9 \A \B \C \D \E \F])
 
 (defn- url-unreserved?
@@ -1642,7 +1647,9 @@
         (throw (url-decoder-error "Illegal hex characters in escape (%) pattern - negative value")))
       v)))
 
-(def ^:private utf8-replacement [239 191 189])
+(def ^:private utf8-replacement
+  "UTF-8 bytes of U+FFFD, which URLDecoder substitutes for a malformed sequence."
+  [239 191 189])
 
 (defn- utf8-continuation?
   "Whether byte `b` (nil at the end of input) is a UTF-8 continuation byte."
@@ -1828,6 +1835,7 @@
 ;; INVARIANT: this rooted global is the sole Thread object; every currentThread
 ;; call returns it, and its slots hold the display text and the name.
 (def ^:private main-thread
+  "The Thread object returned by `Thread/currentThread`."
   (__cljn-host-object 'java.lang.Thread ["Thread[#1,main,5,main]" "main"]))
 
 (defn- thread?
@@ -1856,7 +1864,9 @@
 ;; --resource-path` to its UTF-8 content (#409). It is empty until the build's
 ;; generated `__cljn-resources-init!` form runs, which precedes every
 ;; dependency and the entry namespace, and it never changes afterwards.
-(def ^:private embedded-resources (atom {}))
+(def ^:private embedded-resources
+  "Atom of the resources embedded by `--resource-path`, name to content."
+  (atom {}))
 
 (defn __cljn-resources-init!
   "Installs the map of embedded resource names to contents `resources`; called
@@ -1986,6 +1996,7 @@
 ;; INVARIANT: this rooted global is the only empty queue built here; pop of a
 ;; one-item queue builds a new empty queue, as `=` on queues is not provided.
 (def ^:private empty-queue
+  "The empty PersistentQueue, `PersistentQueue/EMPTY`."
   (__cljn-host-object 'clojure.lang.PersistentQueue [[]]))
 
 (defn __cljn-host-PersistentQueue-EMPTY
@@ -2049,7 +2060,9 @@
 ;; INVARIANT: var-table holds the one Var of each qualified name, so `(var x)`
 ;; is identical each time and Var map keys compare by identity; it only grows,
 ;; bounded by the program's `var` forms.
-(def ^:private var-table (atom {}))
+(def ^:private var-table
+  "Atom of the interned Vars, qualified symbol to Var."
+  (atom {}))
 
 (defn __cljn-var
   "Returns the interned Var of qualified symbol `sym`, creating it on first use
@@ -2125,7 +2138,9 @@
 ;; CLJN_LOG_LEVEL environment variable (trace, debug, info, warn, error or off;
 ;; default info), as there are no system properties or simplelogger.properties.
 
-(def ^:private slf4j-level-names ["TRACE" "DEBUG" "INFO" "WARN" "ERROR"])
+(def ^:private slf4j-level-names
+  "Printed slf4j level names, indexed by rank."
+  ["TRACE" "DEBUG" "INFO" "WARN" "ERROR"])
 
 (defn- slf4j-rank
   "The rank of level name `text` (trace 0 to error 4, off 5), ignoring case;
@@ -2142,11 +2157,15 @@
 
 ;; INVARIANT: read once, at the first level check, like slf4j-simple's
 ;; configuration at initialization.
-(def ^:private slf4j-threshold (delay (slf4j-rank (getenv "CLJN_LOG_LEVEL"))))
+(def ^:private slf4j-threshold
+  "Delayed rank of the lowest level that is logged, from CLJN_LOG_LEVEL."
+  (delay (slf4j-rank (getenv "CLJN_LOG_LEVEL"))))
 
 ;; INVARIANT: one Logger per name, so getLogger of an equal name is identical, as
 ;; slf4j's logger cache; it grows with the distinct names requested.
-(def ^:private slf4j-loggers (atom {}))
+(def ^:private slf4j-loggers
+  "Atom of the Loggers created so far, name to Logger."
+  (atom {}))
 
 (defn- slf4j-logger-name
   "The logger name of `x`: a string, or the name of a class value."
@@ -2275,7 +2294,9 @@
 
 ;; INVARIANT: the one MDC adapter, a no-op like slf4j-simple's NOPMDCAdapter;
 ;; io.pedestal.log only writes to it.
-(def ^:private slf4j-mdc (__cljn-host-object 'org.slf4j.spi.MDCAdapter []))
+(def ^:private slf4j-mdc
+  "The no-op MDC adapter."
+  (__cljn-host-object 'org.slf4j.spi.MDCAdapter []))
 
 (defn __cljn-host-MDC-getMDCAdapter-0
   "`(MDC/getMDCAdapter)`: the no-op MDC adapter, always the same object."
@@ -3523,6 +3544,7 @@
 ;; program's lifetime, so `#"x"` is identical each time it is evaluated, as on
 ;; the JVM.
 (def ^:private regex-literals
+  "Atom of the Pattern of each evaluated regex literal, by literal site."
   (atom {}))
 
 (defn- pattern?

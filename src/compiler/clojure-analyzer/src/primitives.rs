@@ -5,6 +5,7 @@ use crate::ast::*;
 use clojure_diagnostics::Diagnostic;
 use clojure_span::Span;
 
+/// The primitive that implements the `clojure.core` function `name`, if any.
 pub(crate) fn prim_of(name: &str) -> Option<Prim> {
     Some(match name {
         "+" => Prim::Add,
@@ -369,6 +370,7 @@ pub(crate) fn prim_value_arity(prim: Prim) -> Option<usize> {
     })
 }
 
+/// E0105 unless `prim` accepts `n` arguments.
 pub(crate) fn check_prim_arity(prim: Prim, n: usize, span: Span) -> Result<(), Diagnostic> {
     let ok = match prim {
         Prim::Sub | Prim::Add | Prim::Mul => n >= 1,
@@ -498,6 +500,8 @@ pub(crate) fn check_prim_arity(prim: Prim, n: usize, span: Span) -> Result<(), D
     }
 }
 
+/// E0100 for a construct outside the compilable subset, with a help line that
+/// points to the scope specifications.
 pub(crate) fn unsupported(msg: impl Into<String>, span: Span) -> Diagnostic {
     Diagnostic::error("E0100", msg)
         .with_span(span)

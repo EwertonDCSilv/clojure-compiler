@@ -128,6 +128,7 @@ pub(super) fn head_is(form: &SForm, names: &[&str]) -> bool {
     )
 }
 
+/// Whether a list is a `quote` form.
 pub(super) fn head_is_quote(items: &[SForm]) -> bool {
     matches!(
         items.first().map(|head| head.node.strip_meta()),
@@ -146,10 +147,12 @@ pub(super) fn definition_name(form: &SForm) -> String {
     }
 }
 
+/// Whether `form` is a vector.
 fn is_vector(form: &SForm) -> bool {
     matches!(form.node.strip_meta(), Form::Vector(_))
 }
 
+/// Unqualified symbol at the span of `at`.
 pub(super) fn symbol(name: &str, at: &SForm) -> SForm {
     Spanned::new(Form::sym(name), at.span)
 }
