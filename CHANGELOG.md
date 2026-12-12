@@ -26,6 +26,13 @@ tags.
 
 ### Added
 
+- `deftype` with inline protocol implementations (#433), in the shape of Ring's
+  `MemoryStore`: instances are host objects of class `munged.ns.Name`, equal only to
+  themselves and not maps; methods read the fields as locals; `(Name. args)`,
+  `(ns.Name. args)` and `->Name` construct them; and a top-level
+  `(ns-unmap *ns* '->Name)` drops the factory at build time. Field metadata, options
+  and Java interfaces are reported as `E0100`. `ring.middleware.session.memory` still
+  needs `UUID/randomUUID` (#747).
 - The `reify*` special form (#730) for the subset `reify` supports:
   `(reify* [clojure.lang.IReduceInit] (reduce [this f init] ...))`, the shape the JVM
   `reify` macro emits, shares the `reify` lowering. Another interface vector or method
