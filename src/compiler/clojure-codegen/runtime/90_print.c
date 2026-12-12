@@ -57,36 +57,132 @@ enum print_mode {
     PRINT_READABLE = 2, /* pr/prn/pr-str: quoted strings and named chars */
 };
 static void write_val(SB *b, Value v, int mode);
-/* Append the entries of HAMT subtree `node` as `k v` pairs separated by `, `;
- * `*first` records across recursive calls whether a separator is due. */
-static void sb_write_hmap(SB *b, Value node, int mode, int *first) {
+/* -- Map entries and namespace maps (#642) -------------------------------- */
+
+/* Visitor over one map entry; a nonzero result stops the traversal. */
+typedef int (*MapVisit)(void *ctx, Value k, Value v);
+
+/* Visit the entries of HAMT subtree `node` in print order; returns 1 when `f`
+ * stopped the traversal. Does not allocate. */
+static int map_visit_hamt(Value node, MapVisit f, void *ctx) {
     if (obj_type(node) == T_MCOLL) {
         MColl *c = (MColl *)node;
         for (int64_t i = 0; i < c->n; i++) {
-            if (!*first) sb_str(b, ", ");
-            *first = 0;
-            write_val(b, c->pairs[2 * i], mode);
-            sb_putc(b, ' ');
-            write_val(b, c->pairs[2 * i + 1], mode);
+            if (f(ctx, c->pairs[2 * i], c->pairs[2 * i + 1])) return 1;
         }
-        return;
+        return 0;
     }
     MNode *nd = (MNode *)node;
     int cnt = __builtin_popcount(nd->bitmap);
     for (int idx = 0; idx < cnt; idx++) {
         Value k = nd->arr[2 * idx];
-        if (k == MNODEKEY) { sb_write_hmap(b, nd->arr[2 * idx + 1], mode, first); }
-        else {
-            if (!*first) sb_str(b, ", ");
-            *first = 0;
-            write_val(b, k, mode);
-            sb_putc(b, ' ');
-            write_val(b, nd->arr[2 * idx + 1], mode);
+        int stop = k == MNODEKEY ? map_visit_hamt(nd->arr[2 * idx + 1], f, ctx)
+                                 : f(ctx, k, nd->arr[2 * idx + 1]);
+        if (stop) return 1;
+    }
+    return 0;
+}
+
+/* Visit the entries of sorted-map subtree `node` in ascending key order. */
+static int map_visit_tree(Value node, MapVisit f, void *ctx) {
+    if (node == NIL) return 0;
+    TNode *h = (TNode *)node;
+    if (map_visit_tree(h->left, f, ctx)) return 1;
+    if (f(ctx, h->key, h->val)) return 1;
+    return map_visit_tree(h->right, f, ctx);
+}
+
+/* Visit the entries of map `m` (T_MAP, T_HMAP or T_SMAP) in print order;
+ * returns 1 when `f` stopped the traversal. Does not allocate. O(n). */
+static int map_visit(Value m, MapVisit f, void *ctx) {
+    switch (obj_type(m)) {
+        case T_MAP: {
+            Map *x = (Map *)m;
+            for (int64_t i = 0; i < x->n; i++) {
+                if (f(ctx, x->kv[2 * i], x->kv[2 * i + 1])) return 1;
+            }
+            return 0;
         }
+        case T_HMAP: return map_visit_hamt(((HMap *)m)->root, f, ctx);
+        default: return map_visit_tree(((Sorted *)m)->root, f, ctx);
     }
 }
-/* Append the elements of HAMT subtree `node` separated by spaces; `*first` as
- * in sb_write_hmap. */
+
+/* The namespace that every key of a map shares, collected by lift_visit_key:
+ * `ns` is the first qualified key and `slash` the length of its namespace. */
+typedef struct { const Str *ns; size_t slash; } NsLift;
+
+/* Record key `k` in the NsLift `ctx`; stops (returns 1) at a key that is not a
+ * namespaced keyword or symbol, or whose namespace differs, as `lift-ns` does. */
+static int lift_visit_key(void *ctx, Value k, Value v) {
+    (void)v;
+    NsLift *l = (NsLift *)ctx;
+    if (!is_named(k)) return 1;
+    const Str *s = (const Str *)k;
+    size_t slash = named_slash(s);
+    if (slash >= s->len) return 1;
+    if (l->ns == NULL) {
+        l->ns = s;
+        l->slash = slash;
+        return 0;
+    }
+    return slash != l->slash || memcmp(s->data, l->ns->data, slash) != 0;
+}
+
+/* When *print-namespace-maps* is true and every key of non-empty map `m` is a
+ * keyword or symbol of one namespace, store that namespace's key in `*ns` and
+ * return the byte length of its `ns/` prefix; otherwise return 0. As Clojure
+ * 1.12.5 `lift-ns`, the entries keep the map's own order. Does not allocate. */
+static size_t map_lift_prefix(Value m, const Str **ns) {
+    Value on = dynvar_get(VAR_PRINT_NS_MAPS);
+    if (on == NIL || on == FALSEV) return 0;
+    NsLift l = {NULL, 0};
+    if (map_visit(m, lift_visit_key, &l) || l.ns == NULL) return 0;
+    *ns = l.ns;
+    return l.slash + 1;
+}
+
+/* Output state of one map's entries: `strip` is the shared `ns/` prefix length
+ * removed from every key (0 keeps keys whole); `first` is 1 before any entry. */
+typedef struct { SB *b; int mode; size_t strip; int first; } MapOut;
+
+/* Append entry `k v` of the MapOut `ctx`, after a `, ` separator when due.
+ * A stripped key is a keyword or symbol printed without its namespace. */
+static int map_out_entry(void *ctx, Value k, Value v) {
+    MapOut *o = (MapOut *)ctx;
+    if (!o->first) sb_str(o->b, ", ");
+    o->first = 0;
+    if (o->strip == 0) {
+        write_val(o->b, k, o->mode);
+    } else {
+        const Str *s = (const Str *)k;
+        if (obj_type(k) == T_KW) sb_putc(o->b, ':');
+        sb_write(o->b, s->data + o->strip, s->len - o->strip);
+    }
+    sb_putc(o->b, ' ');
+    write_val(o->b, v, o->mode);
+    return 0;
+}
+
+/* Append map `m` as `{k v, ...}`, or as `#:ns{...}` when `lift` is set and
+ * map_lift_prefix finds a shared namespace (#642). A record body passes
+ * `lift` 0: the JVM prints records through print-map, which never lifts.
+ * GC: values may run print-method hooks that collect; `m` must be rooted by the
+ * caller, which also keeps alive the key that `ns` points into. */
+static void write_map(SB *b, Value m, int mode, int lift) {
+    MapOut o = {b, mode, 0, 1};
+    const Str *ns = NULL;
+    if (lift) o.strip = map_lift_prefix(m, &ns);
+    if (o.strip) {
+        sb_str(b, "#:");
+        sb_write(b, ns->data, o.strip - 1);
+    }
+    sb_putc(b, '{');
+    map_visit(m, map_out_entry, &o);
+    sb_putc(b, '}');
+}
+/* Append the elements of HAMT subtree `node` separated by spaces; `*first`
+ * records across recursive calls whether a separator is due. */
 static void sb_write_hset(SB *b, Value node, int mode, int *first) {
     if (obj_type(node) == T_MCOLL) {
         MColl *c = (MColl *)node;
@@ -109,16 +205,15 @@ static void sb_write_hset(SB *b, Value node, int mode, int *first) {
         }
     }
 }
-/* In-order traversal prints sorted collections in ascending order. */
-static void sb_write_tree(SB *b, Value node, int is_map, int mode, int *first) {
+/* In-order traversal prints a sorted set in ascending order. */
+static void sb_write_tree(SB *b, Value node, int mode, int *first) {
     if (node == NIL) return;
     TNode *h = (TNode *)node;
-    sb_write_tree(b, h->left, is_map, mode, first);
-    if (!*first) sb_str(b, is_map ? ", " : " ");
+    sb_write_tree(b, h->left, mode, first);
+    if (!*first) sb_putc(b, ' ');
     *first = 0;
     write_val(b, h->key, mode);
-    if (is_map) { sb_putc(b, ' '); write_val(b, h->val, mode); }
-    sb_write_tree(b, h->right, is_map, mode, first);
+    sb_write_tree(b, h->right, mode, first);
 }
 /* Render a StringBuilder (#324): `str` yields its content; print shows a JVM-like
  * #object without the identity hash, which has no native counterpart. Appends to
@@ -268,7 +363,8 @@ static void write_instant(SB *b, int64_t millis, int mode); /* fwd: 98_host_obje
  * prints as #'ns/name; a PersistentQueue (#363) as its class, as the JVM's
  * toString does without the hash; a Pattern (ADR-0022) as #"source", or its
  * source for str; an instant (#90) and a UUID (#91) as their #inst and #uuid
- * literals, or Date.toString and the UUID text for str. */
+ * literals, or Date.toString and the UUID text for str; a tagged literal
+ * (#752) as `#tag form`, or its class name for str. */
 static void write_host_object(SB *b, const HostObject *x, int mode) {
     if (print_class_is(x->cls, "clojure.lang.Var")) {
         sb_str(b, "#'"); /* a Var (#366) prints #'ns/name for str and print */
@@ -289,6 +385,20 @@ static void write_host_object(SB *b, const HostObject *x, int mode) {
     }
     if (print_class_is(x->cls, "java.util.Date")) {
         write_instant(b, FIX(x->slots[0]), mode); /* #90 */
+        return;
+    }
+    if (print_class_is(x->cls, "clojure.lang.TaggedLiteral")) {
+        /* A tagged literal (#752): str gives the class name, as the JVM's
+         * Object.toString does without the identity hash; pr and print give
+         * `#tag form`. */
+        if (mode == PRINT_STR) {
+            sb_str(b, "clojure.lang.TaggedLiteral");
+            return;
+        }
+        sb_putc(b, '#');
+        write_val(b, x->slots[0], mode);
+        sb_putc(b, ' ');
+        write_val(b, x->slots[1], mode);
         return;
     }
     if (print_class_is(x->cls, "java.util.UUID")) {
@@ -494,19 +604,11 @@ static void write_native(SB *b, Value v, int mode) {
         case T_HSET: {
             sb_str(b,"#{"); int first=1; sb_write_hset(b, ((HMap*)v)->root, inner, &first); sb_putc(b,'}'); return;
         }
-        case T_MAP: {
-            Map *m=(Map*)v; sb_putc(b,'{');
-            for (int64_t i=0;i<m->n;i++){ if(i) sb_str(b,", "); write_val(b,m->kv[2*i],inner); sb_putc(b,' '); write_val(b,m->kv[2*i+1],inner); }
-            sb_putc(b,'}'); return;
-        }
-        case T_HMAP: {
-            sb_putc(b,'{'); int first=1; sb_write_hmap(b, ((HMap*)v)->root, inner, &first); sb_putc(b,'}'); return;
-        }
+        case T_MAP:
+        case T_HMAP:
+        case T_SMAP: write_map(b, v, inner, 1); return;
         case T_SSET: {
-            sb_str(b,"#{"); int first=1; sb_write_tree(b, ((Sorted*)v)->root, 0, inner, &first); sb_putc(b,'}'); return;
-        }
-        case T_SMAP: {
-            sb_putc(b,'{'); int first=1; sb_write_tree(b, ((Sorted*)v)->root, 1, inner, &first); sb_putc(b,'}'); return;
+            sb_str(b,"#{"); int first=1; sb_write_tree(b, ((Sorted*)v)->root, inner, &first); sb_putc(b,'}'); return;
         }
         case T_BYTES: { char t[32]; int n=snprintf(t,sizeof t,"#bytes[%ld]",(long)((Bytes*)v)->len); sb_write(b,t,(size_t)n); return; }
         case T_FLOAT: {
@@ -528,7 +630,7 @@ static void write_native(SB *b, Value v, int mode) {
             Record *r = (Record *)v;
             sb_putc(b, '#');
             if (obj_type(r->type_name) == T_KW) { Str *n = (Str *)r->type_name; sb_write(b, n->data, n->len); }
-            write_val(b, r->map, inner);
+            write_map(b, r->map, inner, 0);
             return;
         }
         default: sb_str(b,"#<obj>");

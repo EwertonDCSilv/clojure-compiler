@@ -62,7 +62,8 @@ The reader has two fuzzers with reproducible seeds:
   reproduces it with `FUZZ_SEED=<seed> FUZZ_ITERATIONS=1`. Ordinary `cargo test`
   runs 2000 cases from a fixed seed. The versioned regression corpus in
   `tests/fuzz-corpus/` replays on every test run; add each input the fuzzer finds
-  there. Nesting depth beyond the generator's bound is the resource limit of #93.
+  there. Nesting depth beyond the generator's bound is covered by the
+  [reader resource limits](READER_LIMITS_SPEC.md) tests (#93).
 - `make fuzz-runtime-reader` runs libFuzzer with ASan and UBSan on the runtime EDN
   reader behind `read-string`, with arbitrary bytes, including invalid UTF-8. The
   Rust reader takes `&str`, so invalid UTF-8 is rejected earlier, where the CLI

@@ -244,6 +244,9 @@ no código e nas fixtures atuais, não em itens aspiracionais.
 The [reader span contract](READER_SPAN_SPEC.md) (#85) fixes the byte ranges of forms
 that reader macros build.
 
+The [reader resource limits](READER_LIMITS_SPEC.md) (#93) bound form nesting in the
+compiler and runtime readers and explain why sizes are not limited.
+
 The [explicit reader context API](READER_CONTEXT_SPEC.md) (#70) supplies immutable
 namespace/alias/Var/class snapshots. Auto-keywords consume it in #10 through
 fixed-context/source APIs; further syntax integration is planned under #11/#20/#24.

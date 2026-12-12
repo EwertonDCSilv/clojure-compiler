@@ -1440,6 +1440,83 @@ static int test_var_prints_its_qualified_name(void) {
     return 0;
 }
 
+/* A two-pair array map in GC slot `slot`, keys made from `k1` and `k2`: a text
+ * starting with ':' is a keyword, any other a symbol. Returns the map. */
+static Value ns_test_map2(Value slot, const char *k1, Value v1, const char *k2, Value v2) {
+    cljn_gc_set(slot, cljn_map_alloc(2));
+    const char *keys[2] = {k1, k2};
+    Value vals[2] = {v1, v2};
+    for (int i = 0; i < 2; i++) {
+        const char *k = keys[i];
+        Value key = k[0] == ':' ? cljn_kw(k + 1, (long)strlen(k + 1)) : cljn_sym(k, (long)strlen(k));
+        cljn_map_set(gc_stack[slot], i, key, vals[i]);
+    }
+    return gc_stack[slot];
+}
+
+/* *print-namespace-maps* (#642): true by default, as clojure.main binds it, a
+ * map whose keys are all keywords or symbols of one namespace prints as
+ * `#:ns{...}` with the keys stripped, in every print mode; any other map, and
+ * every map once the Var is false, prints as before. */
+static int test_namespace_maps_lift_a_shared_namespace(void) {
+    Value base = cljn_gc_enter(3);
+    CHECK(dynvar_get(VAR_PRINT_NS_MAPS) == TRUEV);
+    Value m = ns_test_map2(base, ":a.b/x", MK_FIX(1), ":a.b/y", MK_FIX(2));
+    CHECK(printed_as(m, PRINT_READABLE, "#:a.b{:x 1, :y 2}"));
+    CHECK(printed_as(m, PRINT_RAW, "#:a.b{:x 1, :y 2}"));
+    CHECK(printed_as(m, PRINT_STR, "#:a.b{:x 1, :y 2}"));
+    cljn_gc_set(base + 1, cljn_str_from("s", 1));
+    m = ns_test_map2(base, ":a.b/x", gc_stack[base + 1], "a.b/y", MK_FIX(2));
+    CHECK(printed_as(m, PRINT_READABLE, "#:a.b{:x \"s\", y 2}"));
+    CHECK(printed_as(ns_test_map2(base, ":a/x", MK_FIX(1), ":b/y", MK_FIX(2)), 0, "{:a/x 1, :b/y 2}"));
+    CHECK(printed_as(ns_test_map2(base, ":a/x", MK_FIX(1), ":y", MK_FIX(2)), 0, "{:a/x 1, :y 2}"));
+    CHECK(printed_as(ns_test_map2(base, "/", MK_FIX(1), ":a//", MK_FIX(2)), 0, "{/ 1, :a// 2}"));
+    CHECK(printed_as(cljn_map_alloc(0), 0, "{}"));
+    m = ns_test_map2(base, ":a/x", MK_FIX(1), ":a/y", MK_FIX(2));
+    dyn_vars[VAR_PRINT_NS_MAPS] = FALSEV;
+    CHECK(printed_as(m, PRINT_READABLE, "{:a/x 1, :a/y 2}"));
+    dyn_vars[VAR_PRINT_NS_MAPS] = NIL;
+    CHECK(printed_as(m, PRINT_READABLE, "{:a/x 1, :a/y 2}"));
+    dyn_vars[VAR_PRINT_NS_MAPS] = TRUEV;
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* #642: nested, sorted and hash maps lift too; a record body does not, as the
+ * JVM prints records through print-map, but maps inside it do. */
+static int test_namespace_maps_nest_but_skip_record_bodies(void) {
+    Value base = cljn_gc_enter(4);
+    Value inner = ns_test_map2(base, ":b/y", MK_FIX(1), ":b/z", MK_FIX(2));
+    Value outer = ns_test_map2(base + 1, ":a/x", inner, ":a/w", NIL);
+    CHECK(printed_as(outer, 0, "#:a{:x #:b{:y 1, :z 2}, :w nil}"));
+    cljn_gc_set(base + 2, cljn_kw("user.R", 6));
+    cljn_gc_set(base + 3, cljn_make_record(gc_stack[base + 2], inner));
+    CHECK(printed_as(gc_stack[base + 3], 0, "#user.R{:b/y 1, :b/z 2}"));
+    cljn_gc_set(base + 3, cljn_make_record(gc_stack[base + 2], outer));
+    CHECK(printed_as(gc_stack[base + 3], 0, "#user.R{:a/x #:b{:y 1, :z 2}, :a/w nil}"));
+    cljn_gc_set(base + 2, cljn_sorted_map_empty());
+    cljn_gc_set(base + 3, cljn_kw("n/b", 3)); /* GC: assoc collects before inserting */
+    cljn_gc_set(base + 2, cljn_sorted_assoc(gc_stack[base + 2], gc_stack[base + 3], MK_FIX(1)));
+    cljn_gc_set(base + 3, cljn_kw("n/a", 3));
+    cljn_gc_set(base + 2, cljn_sorted_assoc(gc_stack[base + 2], gc_stack[base + 3], MK_FIX(2)));
+    CHECK(printed_as(gc_stack[base + 2], 0, "#:n{:a 2, :b 1}"));
+    cljn_gc_set(base + 2, cljn_map_alloc(0));
+    for (int i = 0; i < 10; i++) {
+        char name[8];
+        int n = snprintf(name, sizeof name, "n/k%d", i);
+        cljn_gc_set(base + 3, cljn_kw(name, n));
+        cljn_gc_set(base + 2, cljn_map_assoc(gc_stack[base + 2], gc_stack[base + 3], MK_FIX(i)));
+    }
+    CHECK(obj_type(gc_stack[base + 2]) == T_HMAP);
+    SB b;
+    sb_init(&b);
+    write_val(&b, gc_stack[base + 2], PRINT_READABLE);
+    CHECK(b.len > 4 && memcmp(b.p, "#:n{:k", 6) == 0 && memchr(b.p + 4, '/', b.len - 4) == NULL);
+    free(b.p);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* NaN and the infinities print as the JVM printer does (#471). */
 static int test_special_doubles_print_like_the_jvm(void) {
     double inf = 1e308 * 10.0;
@@ -1460,30 +1537,30 @@ static int test_special_doubles_print_like_the_jvm(void) {
 
 /* The runtime EDN reader shares the compiler reader's trivia domain (#621). */
 static int test_reader_separators_decode_utf8(void) {
-    RS ascii = { " ,\v\x1f", 4, 0 };
+    RS ascii = { " ,\v\x1f", 4, 0, 0, NIL };
     CHECK(rs_separator_len(&ascii) == 1);
     ascii.pos = 1;
     CHECK(rs_separator_len(&ascii) == 1);
     ascii.pos = 3;
     CHECK(rs_separator_len(&ascii) == 1);
 
-    RS two = { "\xc2\x85\xc2\xa0", 4, 0 }; /* NEL, NBSP */
+    RS two = { "\xc2\x85\xc2\xa0", 4, 0, 0, NIL }; /* NEL, NBSP */
     CHECK(rs_separator_len(&two) == 0);
     two.pos = 2;
     CHECK(rs_separator_len(&two) == 0);
 
-    RS three = { "\xe3\x80\x80\xe2\x80\x87\xe1\x9a\x80", 9, 0 }; /* U+3000, U+2007, U+1680 */
+    RS three = { "\xe3\x80\x80\xe2\x80\x87\xe1\x9a\x80", 9, 0, 0, NIL }; /* U+3000, U+2007, U+1680 */
     CHECK(rs_separator_len(&three) == 3);
     three.pos = 3;
     CHECK(rs_separator_len(&three) == 0);
     three.pos = 6;
     CHECK(rs_separator_len(&three) == 3);
 
-    RS truncated = { "\xe3\x80", 2, 0 };
+    RS truncated = { "\xe3\x80", 2, 0, 0, NIL };
     CHECK(rs_separator_len(&truncated) == 0);
     CHECK(rs_char_len(&truncated) == 1);
 
-    RS comment = { ";c\r\xe2\x80\xa8:k", 8, 0 }; /* CR ends the comment; U+2028 separates */
+    RS comment = { ";c\r\xe2\x80\xa8:k", 8, 0, 0, NIL }; /* CR ends the comment; U+2028 separates */
     rs_ws(&comment);
     CHECK(comment.pos == 6);
     CHECK(rs_at_delim(&comment) == 0);
@@ -1526,6 +1603,67 @@ static int test_reader_integer_range_is_checked(void) {
     return 0;
 }
 
+/* #642: read-string reads back the `#:ns{...}` maps pr-str prints. Simple
+ * keyword keys take the namespace, `:_/k` drops it and qualified keys keep
+ * theirs; `#::`, a qualified or missing namespace and a body that is not a map
+ * are :invalid-input. Printed with *print-namespace-maps* false to show keys. */
+static int test_reader_namespaced_maps(void) {
+    Value form = NIL;
+    int disabled = gc_disabled;
+    dyn_vars[VAR_PRINT_NS_MAPS] = FALSEV;
+    CHECK(read_string_error("#:a{:x 1, :_/y 2 :b/z #:c {:w 3}}", &form) == NIL);
+    CHECK(printed_as(form, PRINT_READABLE, "{:a/x 1, :y 2, :b/z {:c/w 3}}"));
+    CHECK(read_string_error("[#:a.b{} #:a.b{:x 1}]", &form) == NIL);
+    CHECK(printed_as(form, PRINT_READABLE, "[{} {:a.b/x 1}]"));
+    dyn_vars[VAR_PRINT_NS_MAPS] = TRUEV;
+    CHECK(read_string_error("#:a{:x 1 \"s\" 2}", &form) == NIL);
+    CHECK(printed_as(form, PRINT_READABLE, "{:a/x 1, \"s\" 2}"));
+    const char *bad[] = {"#::{:x 1}", "#:a/b{:x 1}", "#:{:x 1}", "#:a", "#:a [1]", "#:a{:x}"};
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+        CHECK(read_string_error(bad[i], &form) != NIL);
+    }
+    CHECK(gc_disabled == disabled);
+    return 0;
+}
+
+/* `depth` copies of `open` followed by `depth` copies of `close`, in a buffer
+ * the caller frees. */
+static char *nested_text(const char *open, const char *close, size_t depth) {
+    size_t no = strlen(open), nc = strlen(close);
+    char *text = xalloc(depth * (no + nc) + 1);
+    for (size_t i = 0; i < depth; i++) {
+        memcpy(text + i * no, open, no);
+        memcpy(text + depth * no + i * nc, close, nc);
+    }
+    text[depth * (no + nc)] = '\0';
+    return text;
+}
+
+/* #93: read-string reads collections nested up to RS_MAX_DEPTH levels; one
+ * level more, or adversarial depth, is :invalid-input instead of a stack
+ * overflow, and the no-GC region is left balanced. */
+static int test_reader_nesting_is_bounded(void) {
+    Value form = NIL;
+    int disabled = gc_disabled;
+    char *text = nested_text("[", "]", RS_MAX_DEPTH);
+    CHECK(read_string_error(text, &form) == NIL && obj_type(form) == T_VEC);
+    free(text);
+    text = nested_text("(", ")", RS_MAX_DEPTH + 1);
+    CHECK(read_string_error(text, &form) != NIL);
+    free(text);
+    text = nested_text("{:k ", "}", RS_MAX_DEPTH + 1);
+    CHECK(read_string_error(text, &form) != NIL);
+    free(text);
+    text = nested_text("#:a{:k ", "}", 1000000);
+    CHECK(read_string_error(text, &form) != NIL);
+    free(text);
+    text = nested_text("#{", "}", 1000000);
+    CHECK(read_string_error(text, &form) != NIL);
+    free(text);
+    CHECK(gc_disabled == disabled);
+    return 0;
+}
+
 /* #89: an empty keyword or string compares without passing NULL to memcmp. */
 static int test_empty_names_compare_equal(void) {
     Value form = NIL;
@@ -1555,6 +1693,107 @@ static int test_uuid_host_objects_compare_by_text(void) {
     cljn_gc_set(base + 5, host_object_from(base, "java.lang.Thread", text, 1));
     CHECK(!cljn_equal_raw(gc_stack[base + 4], gc_stack[base + 5]));
     CHECK(!cljn_equal_raw(a, gc_stack[base + 4]));
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* A clojure.lang.TaggedLiteral host object (#752) of tag symbol `tag` and the
+ * rooted form `form`. Roots every intermediate in its own frame. */
+static Value tagged_literal_from(const char *tag, Value form) {
+    Value base = cljn_gc_enter(3);
+    cljn_gc_set(base, cljn_sym("clojure.lang.TaggedLiteral", 26));
+    cljn_gc_set(base + 1, cljn_sym(tag, (long)strlen(tag)));
+    cljn_gc_set(base + 2, cljn_conj(cljn_vec_empty(), gc_stack[base + 1]));
+    cljn_gc_set(base + 2, cljn_conj(gc_stack[base + 2], form));
+    Value literal = cljn_host_object_new(gc_stack[base], gc_stack[base + 2]);
+    cljn_gc_leave(base);
+    return literal;
+}
+
+/* #752: tagged literals compare and hash by tag and form, print as `#tag form`
+ * (the class name for str, without the JVM identity hash), and look up only
+ * :tag and :form. */
+static int test_tagged_literals_are_values(void) {
+    Value base = cljn_gc_enter(6);
+    cljn_gc_set(base + 1, cljn_str_from("x", 1));
+    cljn_gc_set(base + 2, cljn_conj(cljn_vec_empty(), MK_FIX(1)));
+    cljn_gc_set(base + 2, cljn_conj(gc_stack[base + 2], gc_stack[base + 1]));
+    cljn_gc_set(base + 3, tagged_literal_from("a/b", gc_stack[base + 2]));
+    cljn_gc_set(base + 4, tagged_literal_from("a/b", gc_stack[base + 2]));
+    cljn_gc_set(base + 5, tagged_literal_from("a/c", gc_stack[base + 2]));
+    Value a = gc_stack[base + 3], b = gc_stack[base + 4], c = gc_stack[base + 5];
+    CHECK(a != b && cljn_equal_raw(a, b) && cljn_hash(a) == cljn_hash(b));
+    CHECK(!cljn_equal_raw(a, c) && !cljn_equal_raw(a, gc_stack[base + 2]));
+    CHECK(printed_as(a, PRINT_READABLE, "#a/b [1 \"x\"]"));
+    CHECK(printed_as(a, PRINT_RAW, "#a/b [1 x]"));
+    CHECK(printed_as(a, PRINT_STR, "clojure.lang.TaggedLiteral"));
+    Value tag = ((HostObject *)a)->slots[0];
+    CHECK(cljn_get(a, cljn_kw("tag", 3)) == tag);
+    CHECK(cljn_get(a, cljn_kw("form", 4)) == gc_stack[base + 2]);
+    CHECK(cljn_get(a, cljn_kw("nope", 4)) == NIL);
+    CHECK(cljn_get_or(a, cljn_kw("tag", 3), MK_FIX(7)) == tag);
+    CHECK(cljn_get_or(a, cljn_kw("nope", 4), MK_FIX(7)) == MK_FIX(7));
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* Tag callback of the reader tests: `[tag value]`. */
+static Value tag_pair_code(Value self, int64_t argc, Value *argv) {
+    (void)self;
+    (void)argc;
+    return cljn_conj(cljn_conj(cljn_vec_empty(), argv[0]), argv[1]);
+}
+
+/* Tag callback that throws the keyword :boom. */
+static Value tag_throw_code(Value self, int64_t argc, Value *argv) {
+    (void)self;
+    (void)argc;
+    (void)argv;
+    return cljn_throw(cljn_kw("boom", 4));
+}
+
+/* Read `text` with `cljn_read_string_tagged` and tag callback `tagfn` into
+ * `*form`; returns the thrown value, or NIL on success. */
+static Value read_tagged_error(const char *text, Value tagfn, Value *form) {
+    Handler h;
+    h.prev = handler_top;
+    h.saved_sp = gc_sp;
+    h.saved_gc_disabled = gc_disabled;
+    if (setjmp(h.env) != 0) {
+        try_restore(&h);
+        return exception_value;
+    }
+    handler_top = &h;
+    *form = cljn_read_string_tagged(cljn_str_from(text, (long)strlen(text)), tagfn);
+    handler_top = h.prev;
+    return NIL;
+}
+
+/* #752: `#tag value` calls the tag callback with the tag symbol and the value
+ * read so far, innermost first, and uses its result as the form; without a
+ * callback, or with a malformed tag, it is `:invalid-input`. A throwing callback
+ * propagates its own value. */
+static int test_reader_calls_the_tag_callback(void) {
+    Value base = cljn_gc_enter(2);
+    cljn_gc_set(base, cljn_make_fn((Value)(intptr_t)&tag_pair_code, 2, 0));
+    cljn_gc_set(base + 1, cljn_make_fn((Value)(intptr_t)&tag_throw_code, 2, 0));
+    Value pair = gc_stack[base], thrower = gc_stack[base + 1];
+    Value form = NIL;
+    int disabled = gc_disabled;
+    CHECK(read_tagged_error("[#a/b {:x 1} #c 2]", pair, &form) == NIL);
+    CHECK(printed_as(form, PRINT_READABLE, "[[a/b {:x 1}] [c 2]]"));
+    CHECK(read_tagged_error("#a/b [1 #c/d  ,2]", pair, &form) == NIL);
+    CHECK(printed_as(form, PRINT_READABLE, "[a/b [1 [c/d 2]]]"));
+    CHECK(read_tagged_error("#:a{:k #t 1}", pair, &form) == NIL);
+    CHECK(printed_as(form, PRINT_READABLE, "#:a{:k [t 1]}"));
+    const char *invalid[] = {"#a/b", "#1 2", "#-1 2", "#_ 1", "#nil 1", "#a/ 1", "#/a 1", "# a 1", "##Inf"};
+    for (size_t i = 0; i < sizeof invalid / sizeof invalid[0]; i++) {
+        Value thrown = read_tagged_error(invalid[i], pair, &form);
+        CHECK(thrown != NIL && obj_type(thrown) == T_MAP);
+    }
+    CHECK(read_string_error("#a/b 1", &form) != NIL);
+    CHECK(read_tagged_error("[#a/b 1]", thrower, &form) == cljn_kw("boom", 4));
+    CHECK(gc_disabled == disabled);
     cljn_gc_leave(base);
     return 0;
 }
@@ -1840,10 +2079,16 @@ int main(void) {
     CHECK(test_persistent_queue_conj_and_seq() == 0);
     CHECK(test_var_prints_its_qualified_name() == 0);
     CHECK(test_special_doubles_print_like_the_jvm() == 0);
+    CHECK(test_namespace_maps_lift_a_shared_namespace() == 0);
+    CHECK(test_namespace_maps_nest_but_skip_record_bodies() == 0);
     CHECK(test_reader_separators_decode_utf8() == 0);
     CHECK(test_reader_integer_range_is_checked() == 0);
+    CHECK(test_reader_namespaced_maps() == 0);
+    CHECK(test_reader_nesting_is_bounded() == 0);
     CHECK(test_empty_names_compare_equal() == 0);
     CHECK(test_uuid_host_objects_compare_by_text() == 0);
+    CHECK(test_tagged_literals_are_values() == 0);
+    CHECK(test_reader_calls_the_tag_callback() == 0);
     CHECK(test_instants_compare_and_print_by_millis() == 0);
     puts("runtime C unit tests: ok");
     return 0;

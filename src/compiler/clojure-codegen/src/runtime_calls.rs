@@ -1,8 +1,7 @@
-//! Direct runtime calls for HTTP, transient, string-split, runtime-query,
-//! mutable-reference, string-builder, host-object, regex and print-hook primitives,
-//! binary `=` and `max`/`min` (inline fixnum paths in [`equality`] and
-//! [`extremum`]) and inline type tests
-//! ([`type_tests`]).
+//! Direct runtime calls for HTTP, transient, string-split, tagged EDN reads,
+//! runtime-query, mutable-reference, string-builder, host-object, regex and
+//! print-hook primitives, binary `=` and `max`/`min` (inline fixnum paths in
+//! [`equality`] and [`extremum`]) and inline type tests ([`type_tests`]).
 //!
 //! These primitives lower to one call into the runtime with net-zero root-stack
 //! effect (`una`/`bin`/`tern`), so their dispatch lives here instead of the main
@@ -61,6 +60,8 @@ impl FnGen<'_> {
             Prim::PrintMethod(PrintOp::SetHook) => self.una(self.rt.print_set_hook, args),
             Prim::PrintMethod(PrintOp::Native) => self.bin(self.rt.print_native, args),
             Prim::StrSplit => self.bin(self.rt.str_split, args),
+            Prim::ReadStringTagged => self.bin(self.rt.read_string_tagged, args),
+            Prim::ReadFromTagged => self.bin(self.rt.read_from_tagged, args),
             Prim::Jvm => self.tern(self.rt.jvm, args),
             Prim::ParseHttpRequest => self.una(self.rt.parse_http_request, args),
             Prim::SerializeHttpResponse => self.una(self.rt.serialize_http_response, args),
