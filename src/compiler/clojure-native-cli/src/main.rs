@@ -5,11 +5,16 @@
 //! as one program, analyzes it, emits a Cranelift object, and links it with the
 //! embedded C runtime. Temporary object and runtime-source files are removed
 //! after the host C compiler exits. User-facing diagnostics remain Portuguese.
+//!
+//! Every command runs on a [`command_thread`] with a 1 GiB stack, so the
+//! recursive reader, interpreter, analyzer and code generator handle every form
+//! within the reader's nesting limit (#93) instead of overflowing the stack.
 
 use clojure_interp::Interp;
 use clojure_span::SourceMap;
 use std::process::ExitCode;
 
+mod command_thread;
 mod jvm_link;
 mod macroexpand;
 mod project;
@@ -20,9 +25,14 @@ use project::{implicit_builtin_requires, load_deps, parse_requires};
 /// Compilable `clojure.core` subset prepended to every native build.
 const CORE_COMPILED: &str = include_str!("core_compiled.clj");
 
-/// Runs the subcommand; no argument or `--help` prints the usage.
+/// Runs the subcommand on a thread with a stack sized for deep forms.
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    command_thread::run(move || run_command(&args))
+}
+
+/// Runs the subcommand in `args`; no argument or `--help` prints the usage.
+fn run_command(args: &[String]) -> ExitCode {
     match args.first().map(String::as_str) {
         Some("read") => cmd_read(&args[1..]),
         Some("eval") => cmd_eval(&args[1..]),

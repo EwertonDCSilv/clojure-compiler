@@ -27,6 +27,13 @@ tags.
   name Rust versions.
 - Avoid intermittent `Text file busy` errors when parallel tests launch temporary
   executable fixtures.
+- Adversarial nesting no longer crashes the compiler or a compiled program with a
+  stack overflow (#93). A form nested more than 2048 levels deep is reader error
+  `E0046 aninhamento acima do limite de 2048 níveis do reader`, and in the runtime
+  `read-string` it is `{:kind :invalid-input}`. The CLI runs each command on a
+  thread with a 1 GiB stack, so forms within the limit, including syntax-quote,
+  build and run. Sizes and form counts stay unlimited because reading is linear;
+  see [reader resource limits](specs/READER_LIMITS_SPEC.md).
 
 ### Added
 
