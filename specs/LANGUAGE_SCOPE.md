@@ -194,6 +194,9 @@ contrato de implementação, streams, arquivos e reader em runtime está em
 MVP:
 
 - Inteiro literal → `i64` ("fixnum"). **Sem** promoção automática para `BigInt`.
+  An integer literal must fit the 63-bit fixnum, `[-2^62, 2^62 - 1]`; a literal
+  outside that range, quoted or not, is build error E0114 rather than a changed
+  value (#733).
 - Overflow: operações `+ - *` **checam overflow** e lançam `ArithmeticException`
   nativo (equivalente ao `+'` seria o não-checado; MVP mapeia `+` para checado, como
   `[JVM]` faz por padrão desde Clojure 1.3). `unchecked-*` fica `[FUTURO]`.

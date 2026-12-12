@@ -7,6 +7,7 @@ use crate::ast::*;
 use crate::catch_clauses::{catch_handler, split_try};
 use crate::core_names::is_core;
 use crate::destructure;
+use crate::int_literal::int_literal;
 use crate::primitives::*;
 use crate::regex_dialect;
 use crate::top_level::*;
@@ -155,7 +156,7 @@ impl<'a> Analyzer<'a> {
         match f.node.strip_meta() {
             Form::Nil => Ok(Ast::Nil),
             Form::Bool(b) => Ok(Ast::Bool(*b)),
-            Form::Int(n) => Ok(Ast::Int(*n)),
+            Form::Int(n) => int_literal(*n, f.span),
             Form::Float(x) => Ok(Ast::Float(*x)),
             Form::Str(s) => Ok(Ast::Str(s.clone())),
             Form::Char(c) => Ok(Ast::Call {

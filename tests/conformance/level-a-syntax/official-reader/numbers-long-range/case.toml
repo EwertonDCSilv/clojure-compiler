@@ -7,5 +7,5 @@ target = "build-run"
 oracle = "equal"
 timeout_ms = 10000
 gc_stress = false
-reason = "Ported from reader.cljc deftest `Numbers` (Clojure 1.12.5, lines 140-141). Expected failure until #733: a literal outside the 63-bit fixnum range changes value silently."
+reason = "Ported from reader.cljc deftest `Numbers` (Clojure 1.12.5, lines 140-141). Expected failure until #14: full 64-bit longs are not supported, and since #733 a literal outside the 63-bit fixnum range is rejected with E0114 instead of changing value."
 tracking = "tests/upstream/clojure/1.12.5/test/clojure/test_clojure/reader.cljc"

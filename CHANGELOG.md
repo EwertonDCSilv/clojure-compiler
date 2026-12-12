@@ -10,6 +10,11 @@ tags.
 
 ### Fixed
 
+- An integer literal outside the 63-bit fixnum range, `[-2^62, 2^62 - 1]`, is now
+  build error `E0114`, in code and in quoted data, instead of compiling to a different
+  value (`4611686018427387904` used to print `-4611686018427387904`) (#733). The JVM
+  reads such literals as longs, so the new conformance case is a declared
+  `expected-diff`; full longs and BigInt remain planned in #14.
 - The empty list literal `()` evaluates to the empty list, like `'()`, instead of
   failing with `E0100 lista vazia não é compilável` (#734). The official
   `t-Syntax-quote` reader case becomes active.

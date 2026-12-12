@@ -201,6 +201,9 @@ dc969e6b3f8a9bc67476a684a6ae8b5a84da0bd8cec3df210cd4fa027e894716  level-a-syntax
 becf539dce10e0702dd7bf13d3f475a00b46bd8be181b214ea83ec89a10191b2  level-a-syntax/literals/floats/case.toml
 faf94a6f34f9887cb4b44cb658203093d5e51397f5f3deacda5220eab3b78c7d  level-a-syntax/literals/floats/expected.edn
 a108e353a9156d6a65c1622abae8eb6099a912f48d6cc40a0f8b75ff04e5b141  level-a-syntax/literals/floats/input.clj
+ffc44c8dc639984d89bd745bc291012d5d567e945af94b7af7fe2147503d8e45  level-a-syntax/literals/integer-fixnum-range-error/case.toml
+6ddfce7414197a94fcba24bb77a6cfc7901fda618385322597315eda0cd18238  level-a-syntax/literals/integer-fixnum-range-error/expected.stderr
+d25f2f8d192cd933fb1c7deaecf67a38bc78fc9809ee1c9f3cff0a8f61952b22  level-a-syntax/literals/integer-fixnum-range-error/input.clj
 02c43014555f715bd636bb3f091465160dc3995be040b7e44c27d162aa9e33cb  level-a-syntax/literals/integer-limits/case.toml
 c69ea108c3e11cbde083193ed6088d4cbb72ee46f5818e245e7e2f3e9f56d2f1  level-a-syntax/literals/integer-limits/expected.edn
 139e125f71209f9e846b8c2a19c1994a970edc8187316fb9d579c740e939e749  level-a-syntax/literals/integer-limits/input.clj
@@ -363,7 +366,7 @@ e9e48b4b9fab5077a77727e69e8f79c7108559072a1e72279f6fa047ba8d8b9d  level-a-syntax
 e08fe42f8a5e1566c3fa3aac7bab396f247967d94562e8c9c64e30009e140460  level-a-syntax/official-reader/numbers-double/case.toml
 420059416f11c7f01caa82c5f8a8a50221bae2e99c2b80988df80bf4f10bc3b0  level-a-syntax/official-reader/numbers-double/expected.stdout
 aa24f21f2e7049768667cbac8aa60a4ca2d9a10d888f8d6cf744969bc046b9d6  level-a-syntax/official-reader/numbers-double/input.clj
-0c43fc82f5cfe09f07076e0157b867b1eee3cd0283a49ab5d919bdeb8986b05d  level-a-syntax/official-reader/numbers-long-range/case.toml
+5065b8030150471e9f1dbab5258071e0be6811080b833585f34efce9d13ba2a3  level-a-syntax/official-reader/numbers-long-range/case.toml
 52b31eef6042a451c5cf76d351d9b4fb4956fe0357c0d7c9e30140a8d44b43b4  level-a-syntax/official-reader/numbers-long-range/expected.stdout
 1cdb45fdb81eba6da5e229c80098390a127b7c814242723a5eff161d87f5eb48  level-a-syntax/official-reader/numbers-long-range/input.clj
 ac008fe261ade51537bd7b3e3797a1b0855090c3be9dc28c8d953d54ea78d270  level-a-syntax/official-reader/numbers-ratio/case.toml
