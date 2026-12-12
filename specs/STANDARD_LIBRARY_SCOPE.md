@@ -54,7 +54,8 @@ O arquivo de bootstrap define 30 funções:
 
 Compiled core also supports `complement` for variadic predicate negation and
 eager `take-nth` for finite collections. `take-nth` accepts a positive integer
-step and a collection (#748).
+step and a collection (#748). Eager `mapcat` accepts one or more collections
+and stops at the shortest (#750).
 
 Active function-level conformance cases define supported arities, normal behavior,
 boundaries and errors; they do not imply complete JVM API parity.

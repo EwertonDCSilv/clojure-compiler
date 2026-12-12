@@ -20,3 +20,7 @@
          (take-nth 1 [1 2])
          (take-nth 9 '(1 2))
          (take-nth 2 nil))
+(println (mapcat list [:a :b :unused] [1 2])
+         (mapcat (fn [x y z] (when x [x y z])) [nil :b] [1 2] [true false])
+         (mapcat list [] [1])
+         (mapcat list [1] nil [2]))

@@ -3346,11 +3346,14 @@
   ([a b & more] (reduce (fn [acc c] (concat acc c)) (concat a b) more)))
 
 (defn mapcat
-  "Eagerly concatenates the collections returned by applying `f` to `coll`.
-
-  The result starts as a list and this subset accepts one input collection."
-  [f coll]
-  (reduce (fn [acc x] (concat acc (f x))) (list) coll))
+  "Eagerly concatenates the collections returned by applying `f` to corresponding
+  items from one or more collections. Stops at the shortest input, with an
+  empty list when any input is empty. The JVM result is lazy; this subset has
+  no transducer arity."
+  ([f coll]
+   (reduce (fn [acc x] (concat acc (f x))) (list) coll))
+  ([f c1 c2 & colls]
+   (reduce concat (list) (apply map f c1 c2 colls))))
 
 (defn count-if
   "Eagerly counts items in `coll` for which `pred` is truthy."

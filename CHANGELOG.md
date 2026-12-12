@@ -37,6 +37,9 @@ tags.
 
 ### Added
 
+- Compiled `mapcat` accepts multiple input collections and stops at the shortest
+  one (#750).
+
 - Top-level `defonce` initializes a namespace binding once, in source order.
   A preceding `def`, `defn`, or `defonce` suppresses the initializer (#749).
 
