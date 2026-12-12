@@ -1,0 +1,88 @@
+//! Unit tests for deftypes.rs.
+
+use super::*;
+
+/// The lowered forms of `source`, printed, and the type table.
+fn lowered(source: &str) -> (Vec<String>, HashMap<String, String>) {
+    let forms = clojure_reader::read_all(0, source).expect("reader");
+    let (out, types) = lower(&forms);
+    (out.iter().map(|f| f.node.to_string()).collect(), types)
+}
+
+#[test]
+fn a_deftype_becomes_a_constructor_a_factory_and_an_extend_type() {
+    let (forms, types) =
+        lowered("(ns my-app.store) (deftype Box [v] P (get-v [this] v) (add [_ n] (+ v n)))");
+    assert_eq!(
+        forms[1..],
+        [
+            "(defn __cljn-new-Box [v] \
+             (clojure.core/__cljn-host-object (quote my_app.store.Box) [[v]]))",
+            "(defn ->Box [v] (__cljn-new-Box v))",
+            "(extend-type my_app.store.Box P \
+             (get-v [__cljn_rec_p0] (let [v (clojure.core/nth \
+             (clojure.core/__cljn-host-object-slot __cljn_rec_p0 0) 0) \
+             this __cljn_rec_p0] v)) \
+             (add [__cljn_rec_p0 __cljn_rec_p1] (let [v (clojure.core/nth \
+             (clojure.core/__cljn-host-object-slot __cljn_rec_p0 0) 0) \
+             _ __cljn_rec_p0 n __cljn_rec_p1] (+ v n))))",
+        ]
+    );
+    assert_eq!(
+        types.get("Box").map(String::as_str),
+        Some("my_app.store.Box")
+    );
+}
+
+#[test]
+fn dot_constructors_call_the_internal_constructor() {
+    let (forms, _) =
+        lowered("(ns a) (deftype T [x y]) (defn mk [] [(T. 1 2) (a.T. 3 4) '(T. 5 6) (U. 7)])");
+    assert_eq!(
+        forms.last().unwrap(),
+        "(defn mk [] [(a/__cljn-new-T 1 2) (a/__cljn-new-T 3 4) (quote (T. 5 6)) (U. 7)])"
+    );
+}
+
+#[test]
+fn ns_unmap_of_the_factory_drops_the_factory() {
+    let (forms, _) = lowered("(ns s) (deftype M [m]) (ns-unmap *ns* '->M) (defn f [] (M. 1))");
+    assert_eq!(
+        forms[1..],
+        [
+            "(defn __cljn-new-M [m] (clojure.core/__cljn-host-object (quote s.M) [[m]]))",
+            "(defn f [] (s/__cljn-new-M 1))",
+        ]
+    );
+}
+
+#[test]
+fn unsupported_deftypes_and_other_unmaps_are_left_alone() {
+    for source in [
+        "(deftype T)",
+        "(deftype a/T [x])",
+        "(deftype T [x] :load-ns true)",
+        "(deftype T [^:volatile-mutable x])",
+        "(deftype T [x] P (m))",
+        "(ns-unmap *ns* 'other)",
+    ] {
+        let (forms, types) = lowered(source);
+        let unchanged: Vec<String> = clojure_reader::read_all(0, source)
+            .expect("reader")
+            .iter()
+            .map(|f| f.node.to_string())
+            .collect();
+        assert_eq!(forms, unchanged, "{source}");
+        assert!(types.is_empty(), "{source}");
+    }
+}
+
+#[test]
+fn a_method_can_construct_its_own_type() {
+    let (forms, _) = lowered("(ns a) (deftype T [x] P (grow [_] (T. (inc x))))");
+    assert!(
+        forms[3].contains("(a/__cljn-new-T (inc x))"),
+        "{}",
+        forms[3]
+    );
+}

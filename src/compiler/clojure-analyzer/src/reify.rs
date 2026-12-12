@@ -14,8 +14,12 @@
 //!       [(fn [f init] (let* [this (clojure.core/deref cell)] body...))])))
 //! ```
 //!
+//! The special form `(reify* [clojure.lang.IReduceInit] (reduce [this f init]
+//! body...))`, which the JVM `reify` macro emits, has the same lowering
+//! (issue #730).
+//!
 //! Any other interface, method or arity stays unexpanded; the analyzer then
-//! reports the unsupported `reify` by its interface.
+//! reports the unsupported `reify` or `reify*` by its interface.
 
 use crate::destructure::Gensym;
 use crate::named_fn::mentions;
@@ -65,18 +69,42 @@ pub(crate) fn unsupported_message(args: &[SForm]) -> String {
     )
 }
 
-/// Rewrites `(reify clojure.lang.IReduceInit (reduce [this f init] body...))`,
-/// or returns `None` for another head, interface or shape.
+/// The diagnostic of a `reify*` that [`expand`] does not support, naming its
+/// interface vector.
+pub(crate) fn star_unsupported_message(args: &[SForm]) -> String {
+    let interfaces = args
+        .first()
+        .map_or_else(|| "(nenhuma)".to_string(), |f| f.node.to_string());
+    format!(
+        "reify* não suportado para {interfaces}: só [clojure.lang.IReduceInit] com \
+         (reduce [this f init] ...)"
+    )
+}
+
+/// The interface and the single method of a `reify` or `reify*` call, or `None`
+/// for another head or shape.
+fn interface_and_method<'a>(head: &str, args: &'a [SForm]) -> Option<(&'a SForm, &'a SForm)> {
+    match (head, args) {
+        ("reify", [interface, method]) => Some((interface, method)),
+        ("reify*", [interfaces, method]) => match interfaces.node.strip_meta() {
+            Form::Vector(items) if items.len() == 1 => Some((&items[0], method)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// Rewrites `(reify clojure.lang.IReduceInit (reduce [this f init] body...))` or
+/// `(reify* [clojure.lang.IReduceInit] (reduce [this f init] body...))`, or
+/// returns `None` for another head, interface or shape.
 pub(crate) fn expand(
     head: &str,
     args: &[SForm],
     span: Span,
     gensym: &mut Gensym<'_>,
 ) -> Option<SForm> {
-    let [interface, method] = args else {
-        return None;
-    };
-    if head != "reify" || !is_reduce_init(interface) {
+    let (interface, method) = interface_and_method(head, args)?;
+    if !is_reduce_init(interface) {
         return None;
     }
     let (this, params, body) = reduce_method(method)?;

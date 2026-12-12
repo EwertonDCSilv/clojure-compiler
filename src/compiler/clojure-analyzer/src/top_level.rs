@@ -59,7 +59,9 @@ pub(crate) fn analyze_expanded(
     // resolve/find-ns get a synthesized var table (#266, #281).
     // Protocol-interface targets expand before the inline split erases which
     // records implement a protocol inline (#416).
-    let interfaces = crate::protocol_interfaces::expand_interface_targets(forms);
+    // `deftype` lowers first, to host-object constructors and extend-type (#433).
+    let (lowered, deftypes) = crate::deftypes::lower(forms);
+    let interfaces = crate::protocol_interfaces::expand_interface_targets(&lowered);
     let split = crate::records::with_map_factories(crate::records::split_inline_impls(&interfaces));
     let extra = crate::reflection::table_forms(&split);
     let with_table: Vec<SForm> = split.into_iter().chain(extra).collect();
@@ -140,6 +142,7 @@ pub(crate) fn analyze_expanded(
         protos: &protos,
         protocols: &protocols,
         records: &records,
+        deftypes: &deftypes,
         record_fields: &record_fields,
         globals: &globals,
         aliases: &aliases,
@@ -233,7 +236,7 @@ pub(crate) fn analyze_expanded(
                         mid
                     }
                 };
-                let Some(key) = key_for(&typename, an.records) else {
+                let Some(key) = key_for(&typename, an.records, an.deftypes) else {
                     diags.push(unsupported(
                         format!("tipo desconhecido em extend-type: {typename}"),
                         f.span,
@@ -690,14 +693,44 @@ pub(crate) fn core_capability_mid(mname: &str) -> Option<i64> {
 /// ABI: record types use keywords, built-in types use fixnums and host-object
 /// classes their class name symbol, matching `cljn_type_key` in
 /// `runtime/60_records_and_dispatch.c`.
-pub(crate) fn key_for(typename: &str, records: &std::collections::HashSet<String>) -> Option<Ast> {
+pub(crate) fn key_for(
+    typename: &str,
+    records: &std::collections::HashSet<String>,
+    deftypes: &HashMap<String, String>,
+) -> Option<Ast> {
     if let Some(record) = crate::type_names::record_name(typename, records) {
         return Some(Ast::Keyword(record.to_string()));
+    }
+    if let Some(class) = deftype_class(typename, deftypes) {
+        return Some(Ast::Symbol(class.to_string()));
     }
     if let Some(code) = crate::type_names::dispatch_code(typename) {
         return Some(Ast::Int(code));
     }
     crate::type_names::host_object_key(typename).map(|class| Ast::Symbol(class.to_string()))
+}
+
+impl Analyzer<'_> {
+    /// The value of the record or `deftype` that the unqualified `name` names:
+    /// the record's keyword or the type's class symbol, as `type` returns them.
+    pub(crate) fn type_value(&self, name: &str) -> Option<Ast> {
+        if self.records.contains(name) {
+            return Some(Ast::Keyword(name.to_string()));
+        }
+        deftype_class(name, self.deftypes).map(|class| Ast::Symbol(class.to_string()))
+    }
+}
+
+/// The class of the `deftype` that `typename` names, by its short name or its
+/// class name (#433).
+pub(crate) fn deftype_class<'t>(
+    typename: &str,
+    deftypes: &'t HashMap<String, String>,
+) -> Option<&'t str> {
+    deftypes
+        .get(typename)
+        .or_else(|| deftypes.values().find(|class| *class == typename))
+        .map(String::as_str)
 }
 
 /// Parses either `[params] body...` or multi-arity method lists.
