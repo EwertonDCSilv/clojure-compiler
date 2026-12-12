@@ -9,7 +9,8 @@
  * its name and content, which `slurp` returns, java.util.UUID (#91), whose
  * slot 0 is the canonical lower-case text a `#uuid` literal reads as, and
  * java.util.Date (#90), whose slot 0 is the fixnum milliseconds since the Unix
- * epoch of an `#inst` literal.
+ * epoch of an `#inst` literal. `cljn_random_uuid` draws random UUID text from
+ * the operating system (#747).
  *
  * A T_HOST object holds its fully qualified class name symbol and HOST_SLOTS
  * Values. The compiled core assigns the slots per class (Throwable: message,
@@ -25,6 +26,8 @@
  * needs no barrier. ABI: counterparts in clojure-codegen/src/runtime_abi.rs
  * (`host_object_*` fields).
  */
+
+#include <sys/random.h>
 
 /* Abort unless `v` is a host object; generated callers guarantee the type. */
 static HostObject *host_object_require(Value v) {
@@ -145,6 +148,55 @@ static int host_value_class_p(Value v) {
  * allocate. */
 static int host_same_value_class(Value a, Value b) {
     return host_value_class_p(a) && host_value_class_p(b) && host_uuid_p(a) == host_uuid_p(b);
+}
+
+/* Length of the canonical 8-4-4-4-12 UUID text, without the terminator. */
+#define UUID_TEXT_LEN 36
+
+/*
+ * Write into `out` the canonical lower-case text of the version-4 UUID whose
+ * random bits are `bytes` (#747): byte 6 takes version nibble 4 and byte 8 the
+ * IETF variant bits 10, as java.util.UUID/randomUUID sets them. `out` holds
+ * UUID_TEXT_LEN characters and a terminating NUL. Pure; does not allocate.
+ */
+static void uuid_v4_format(const uint8_t bytes[16], char out[UUID_TEXT_LEN + 1]) {
+    static const char hex[] = "0123456789abcdef";
+    char *p = out;
+    for (int i = 0; i < 16; i++) {
+        uint8_t b = bytes[i];
+        if (i == 6) {
+            b = (uint8_t)((b & 0x0f) | 0x40);
+        } else if (i == 8) {
+            b = (uint8_t)((b & 0x3f) | 0x80);
+        }
+        if (i == 4 || i == 6 || i == 8 || i == 10) {
+            *p++ = '-';
+        }
+        *p++ = hex[b >> 4];
+        *p++ = hex[b & 0x0f];
+    }
+    *p = '\0';
+}
+
+/*
+ * `(__cljn-random-uuid)`: the canonical text of a fresh version-4 UUID (#747),
+ * whose 122 random bits come from the operating system's CSPRNG through
+ * getentropy(3), like the JVM's SecureRandom. The compiled core wraps the text
+ * in a java.util.UUID host object.
+ *
+ * Errors: fatal (`die`) when the system cannot supply entropy, which on Linux
+ * happens only without the getrandom syscall; nothing is returned in that case.
+ * GC: allocates only the result string. ABI: runtime_abi.rs `random_uuid`
+ * (nullary).
+ */
+Value cljn_random_uuid(void) {
+    uint8_t bytes[16];
+    char text[UUID_TEXT_LEN + 1];
+    if (getentropy(bytes, sizeof bytes) != 0) {
+        die("java.util.UUID/randomUUID: o sistema não forneceu bytes aleatórios");
+    }
+    uuid_v4_format(bytes, text);
+    return cljn_str_from(text, UUID_TEXT_LEN);
 }
 
 /* Fixed dates (day 1 = proleptic Gregorian 0001-01-01) of the Unix epoch and

@@ -20,3 +20,17 @@ fn base64_encoder_descriptor_matches_the_registered_slotless_view() {
     assert_eq!(class.superclass, None);
     assert_eq!(class.constructor_family, None);
 }
+
+/// `java.util.UUID` registers only the nullary `randomUUID` static (#747), so
+/// other members such as `fromString` stay build-time errors.
+#[test]
+fn uuid_registers_only_the_random_uuid_static() {
+    let uuid = CLASSES
+        .iter()
+        .find(|entry| entry.name == "java.util.UUID")
+        .unwrap();
+    assert_eq!(uuid.statics, &[("randomUUID", 0)]);
+    assert!(uuid.constructors.is_empty());
+    assert!(uuid.methods.is_empty());
+    assert_eq!(uuid.short_name(), "UUID");
+}

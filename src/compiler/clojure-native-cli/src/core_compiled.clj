@@ -467,10 +467,11 @@
   [x]
   (not (nil? x)))
 
-;; `__cljn-str-sub`, `__cljn-gensym-next` and `__cljn-sb-*` are internal
+;; `__cljn-str-sub`, `__cljn-gensym-next`, `__cljn-random-uuid` and `__cljn-sb-*` are internal
 ;; primitives (runtime fragments 95, 60, 97 and 98). Primitives resolve before vars
 ;; in call position; the declaration only informs linters.
-(declare __cljn-jvm __cljn-str-sub __cljn-str-index-of __cljn-gensym-next __cljn-type-key
+(declare __cljn-jvm __cljn-str-sub __cljn-str-index-of __cljn-gensym-next __cljn-random-uuid
+         __cljn-type-key
          __cljn-class-code __cljn-class-isa?
          __cljn-ref-new __cljn-ref-get __cljn-ref-put __cljn-ref-kind
          __cljn-sb-new __cljn-sb-append __cljn-sb-length __cljn-sb-capacity __cljn-sb?
@@ -533,6 +534,14 @@
   calls this function."
   [canonical]
   (__cljn-host-object 'java.util.UUID [canonical]))
+
+(defn __cljn-host-UUID-randomUUID-0
+  "`(UUID/randomUUID)`: a fresh java.util.UUID of version 4 and the IETF variant
+  (#747), whose 122 random bits come from the operating system, as the JVM's
+  SecureRandom draws them. Eager; terminates the process when the system cannot
+  supply entropy, where the JVM would block or throw."
+  []
+  (__cljn-uuid-literal (__cljn-random-uuid)))
 
 (defn uuid?
   "Returns true when `x` is a java.util.UUID, as a `#uuid` literal reads (#91)."

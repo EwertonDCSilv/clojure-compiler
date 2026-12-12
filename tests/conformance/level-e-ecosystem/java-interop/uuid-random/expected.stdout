@@ -1,0 +1,6 @@
+{:uuid? true, :length 36, :dashes [\- \- \- \-], :version \4, :variant true, :lower-hex true}
+{:uuid? true, :length 36, :dashes [\- \- \- \-], :version \4, :variant true, :lower-hex true}
+true
+true
+false
+64

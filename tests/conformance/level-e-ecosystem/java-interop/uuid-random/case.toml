@@ -1,0 +1,11 @@
+id = "e.java_interop.uuid_random"
+level = "E"
+area = "ecosystem/java-interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "java.util.UUID/randomUUID draws 16 bytes from the operating system and returns a version-4, IETF-variant UUID (#747); the case prints only its properties (uuid?, canonical 36-character lower-case text, version and variant digits, distinct values) because the value is random."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/747"

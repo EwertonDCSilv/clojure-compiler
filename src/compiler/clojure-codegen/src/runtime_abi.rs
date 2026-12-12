@@ -89,6 +89,8 @@ pub(crate) struct Runtime {
     pub(crate) satisfies: FuncId,   // (method_id,x)->bool (cljn_satisfies)
     pub(crate) identical: FuncId,   // (x,y)->bool (cljn_identical, #349)
     pub(crate) gensym_next: FuncId, // ()->fixnum (cljn_gensym_next)
+    // ABI: runtime/98_host_objects.c `cljn_random_uuid` (#747).
+    pub(crate) random_uuid: FuncId, // ()->string (cljn_random_uuid)
     // ABI: string builders match runtime/97_string_builder.c (#324).
     pub(crate) sb_new: FuncId,       // (capacity)->builder (cljn_sb_new)
     pub(crate) sb_append: FuncId,    // (builder,string)->builder (cljn_sb_append)
@@ -462,6 +464,12 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
             let mut s = m.make_signature();
             s.returns.push(AbiParam::new(types::I64));
             m.declare_function("cljn_gensym_next", Linkage::Import, &s)
+                .unwrap()
+        },
+        random_uuid: {
+            let mut s = m.make_signature();
+            s.returns.push(AbiParam::new(types::I64));
+            m.declare_function("cljn_random_uuid", Linkage::Import, &s)
                 .unwrap()
         },
         symbol: una(m, "cljn_symbol"),

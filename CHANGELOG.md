@@ -26,6 +26,11 @@ tags.
 
 ### Added
 
+- `java.util.UUID/randomUUID` (#747) returns a version-4, IETF-variant UUID whose
+  random bits come from the operating system (`getentropy`), so
+  `ring.middleware.session.memory` builds natively. The UUID compares, hashes and
+  prints like a `#uuid` literal. If the system supplies no entropy, the process
+  stops with a fatal error instead of throwing.
 - The `deftype*` special form (#731):
   `(deftype* ns/Name class [fields] :implements [interfaces] methods...)`, the shape
   the JVM `deftype` macro emits, shares the `deftype` lowering. It keeps the class it
@@ -37,8 +42,7 @@ tags.
   themselves and not maps; methods read the fields as locals; `(Name. args)`,
   `(ns.Name. args)` and `->Name` construct them; and a top-level
   `(ns-unmap *ns* '->Name)` drops the factory at build time. Field metadata, options
-  and Java interfaces are reported as `E0100`. `ring.middleware.session.memory` still
-  needs `UUID/randomUUID` (#747).
+  and Java interfaces are reported as `E0100`.
 - The `reify*` special form (#730) for the subset `reify` supports:
   `(reify* [clojure.lang.IReduceInit] (reduce [this f init] ...))`, the shape the JVM
   `reify` macro emits, shares the `reify` lowering. Another interface vector or method

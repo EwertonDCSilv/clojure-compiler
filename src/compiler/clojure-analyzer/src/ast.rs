@@ -591,6 +591,9 @@ pub enum QueryOp {
     Satisfies,
     /// `__cljn-gensym-next`: the next number of the program-wide gensym counter.
     GensymNext,
+    /// `__cljn-random-uuid`: the canonical text of a fresh random version-4
+    /// UUID (#747).
+    RandomUuid,
     /// `__cljn-type-key`: the runtime dispatch key of a value, the record name
     /// keyword for records and a fixnum for built-in types (issue #313).
     TypeKey,
@@ -758,7 +761,7 @@ impl QueryOp {
     /// The fixed number of arguments the operation takes.
     pub fn arity(self) -> usize {
         match self {
-            QueryOp::GensymNext => 0,
+            QueryOp::GensymNext | QueryOp::RandomUuid => 0,
             QueryOp::FnP
             | QueryOp::SortedP
             | QueryOp::SetP

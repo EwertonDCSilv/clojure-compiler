@@ -1,12 +1,15 @@
 //! `java.util` classes of ring.util.codec (#452, #453): the `Base64` basic
-//! encoder and decoder and `StringTokenizer`.
+//! encoder and decoder and `StringTokenizer`, and `UUID/randomUUID` of
+//! ring.middleware.session.memory (#747).
 //!
 //! `Base64/getEncoder` and `Base64/getDecoder` return `java.util.Base64$Encoder`
 //! and `java.util.Base64$Decoder` host objects without slots; `.encode` and
 //! `.decode` convert byte arrays with the basic alphabet and padding only (no
 //! URL-safe or MIME variants). A `StringTokenizer` is a host object with slots
 //! `[string delimiters position]` advanced by `.nextToken`. The compiled core
-//! implements every member (`__cljn-host-*`).
+//! implements every member (`__cljn-host-*`). A `UUID` is the host object of
+//! `#uuid` literals (#91); `randomUUID` fills its slot 0 with version-4 text
+//! from the runtime's OS entropy source.
 
 use super::{static_class, throwable_class, HostClass};
 
@@ -24,10 +27,11 @@ const fn method_class(name: &'static str, methods: &'static [(&'static str, usiz
 }
 
 /// The `java.util` codec classes of the registry, roots before subclasses.
-pub(super) static CLASSES: [HostClass; 5] = [
+pub(super) static CLASSES: [HostClass; 6] = [
     static_class("java.util.Base64", &[("getEncoder", 0), ("getDecoder", 0)]),
     method_class("java.util.Base64$Encoder", &[("encode", 1)]),
     method_class("java.util.Base64$Decoder", &[("decode", 1)]),
+    static_class("java.util.UUID", &[("randomUUID", 0)]),
     HostClass {
         name: "java.util.StringTokenizer",
         constructors: &[2],

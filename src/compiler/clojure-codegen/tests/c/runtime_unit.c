@@ -1559,6 +1559,39 @@ static int test_uuid_host_objects_compare_by_text(void) {
     return 0;
 }
 
+/* The version-4 formatter (#747) forces the version nibble to 4 and the
+ * variant bits to 10 and spells every byte as two lower-case hex digits. */
+static int test_uuid_v4_format_sets_version_and_variant(void) {
+    const uint8_t zeros[16] = {0};
+    const uint8_t ones[16] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+                              0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+    const uint8_t mixed[16] = {0x55, 0x0e, 0x84, 0x00, 0xe2, 0x9b, 0x01, 0xd4,
+                               0x27, 0x16, 0x44, 0x66, 0x55, 0x44, 0x00, 0x00};
+    char text[UUID_TEXT_LEN + 1];
+    uuid_v4_format(zeros, text);
+    CHECK(strcmp(text, "00000000-0000-4000-8000-000000000000") == 0);
+    uuid_v4_format(ones, text);
+    CHECK(strcmp(text, "ffffffff-ffff-4fff-bfff-ffffffffffff") == 0);
+    uuid_v4_format(mixed, text);
+    CHECK(strcmp(text, "550e8400-e29b-41d4-a716-446655440000") == 0);
+    return 0;
+}
+
+/* `cljn_random_uuid` (#747) returns fresh canonical version-4 text. */
+static int test_random_uuid_is_canonical_and_fresh(void) {
+    Value base = cljn_gc_enter(2);
+    cljn_gc_set(base, cljn_random_uuid());
+    cljn_gc_set(base + 1, cljn_random_uuid());
+    Str *a = (Str *)gc_stack[base];
+    CHECK(obj_type(gc_stack[base]) == T_STR && a->len == UUID_TEXT_LEN);
+    CHECK(a->data[8] == '-' && a->data[13] == '-' && a->data[18] == '-' && a->data[23] == '-');
+    CHECK(a->data[14] == '4');
+    CHECK(strchr("89ab", a->data[19]) != NULL);
+    CHECK(!cljn_equal_raw(gc_stack[base], gc_stack[base + 1]));
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* A java.util.Date host object (#90) whose slot 0 is the fixnum `millis`. */
 static Value instant_from(Value base, int64_t millis) {
     cljn_gc_set(base, cljn_sym("java.util.Date", 14));
@@ -1845,6 +1878,8 @@ int main(void) {
     CHECK(test_empty_names_compare_equal() == 0);
     CHECK(test_uuid_host_objects_compare_by_text() == 0);
     CHECK(test_instants_compare_and_print_by_millis() == 0);
+    CHECK(test_uuid_v4_format_sets_version_and_variant() == 0);
+    CHECK(test_random_uuid_is_canonical_and_fresh() == 0);
     puts("runtime C unit tests: ok");
     return 0;
 }
