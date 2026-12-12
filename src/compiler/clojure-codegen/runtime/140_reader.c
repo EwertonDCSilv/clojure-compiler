@@ -7,6 +7,8 @@
  * (#642), sets, and lists. Symbols, floats, ratios, and other reader macros are
  * unsupported and throw {:kind :invalid-input}.
  *
+ * A form nested more than RS_MAX_DEPTH levels deep is :invalid-input (#93).
+ *
  * Trivia matches the compiler reader: separators are the comma and the UTF-8
  * decoded Character.isWhitespace domain, and a `;` comment ends at CR, LF, or end
  * of input.
@@ -15,9 +17,14 @@
  * individually rooted. Allocation is bounded by the already-resident input.
  */
 
+/* Deepest form level read-string accepts, as the compiler reader's
+ * MAX_NESTING_DEPTH (#93); the top-level form is level 1. */
+#define RS_MAX_DEPTH 2048
+
 /* Reader cursor over the UTF-8 text `p[0..len)` of the source Str; `pos` is the
- * byte offset of the next character. */
-typedef struct { const char *p; int64_t len; int64_t pos; } RS;
+ * byte offset of the next character and `depth` the level of the form being
+ * read, zero between top-level forms. */
+typedef struct { const char *p; int64_t len; int64_t pos; int depth; } RS;
 
 static Value rs_form(RS *r); /* fwd */
 
@@ -353,7 +360,7 @@ static Value rs_namespaced_map(RS *r) {
 /* Read one form after any whitespace: a list, vector, map, namespaced map, set,
  * string, keyword, character, integer, `nil`, `true` or `false`. Symbols, other
  * dispatch macros and end of input fail with `:invalid-input`. */
-static Value rs_form(RS *r) {
+static Value rs_form_at_level(RS *r) {
     rs_ws(r);
     int c = rs_peek(r);
     if (c == -1) rs_fail();
@@ -385,12 +392,25 @@ static Value rs_form(RS *r) {
     return NIL;
 }
 
+/* Read one form one level down. A level past RS_MAX_DEPTH fails with
+ * `:invalid-input` (#93), so adversarial nesting cannot exhaust the C stack;
+ * the recursion is otherwise bounded only by the input. */
+static Value rs_form(RS *r) {
+    if (r->depth >= RS_MAX_DEPTH) {
+        rs_fail();
+    }
+    r->depth++;
+    Value v = rs_form_at_level(r);
+    r->depth--;
+    return v;
+}
+
 /* Parse and return the first supported EDN value in runtime string `sv`.
  * Parse errors throw {:kind :invalid-input} (catchable by read-string callers). */
 Value cljn_read_string(Value sv) {
     if (obj_type(sv) != T_STR) die("read-string: esperava string");
     Str *s = (Str *)sv;
-    RS r = { s->data, (int64_t)s->len, 0 };
+    RS r = { s->data, (int64_t)s->len, 0, 0 };
     gc_disabled++;
     Value v = rs_form(&r);
     gc_disabled--;
@@ -403,7 +423,7 @@ Value cljn_read_from(Value rv) {
     Reader *rd = (Reader *)rv;
     if (rd->kind != RD_STRING || obj_type(rd->src) != T_STR) rs_fail();
     Str *s = (Str *)rd->src;
-    RS r = { s->data, (int64_t)s->len, rd->pos };
+    RS r = { s->data, (int64_t)s->len, rd->pos, 0 };
     gc_disabled++;
     Value v = rs_form(&r);
     gc_disabled--;
@@ -417,7 +437,7 @@ Value cljn_reader_eof(Value rv) {
     Reader *rd = (Reader *)rv;
     if (rd->kind != RD_STRING || obj_type(rd->src) != T_STR) return b2v(1);
     Str *s = (Str *)rd->src;
-    RS r = { s->data, (int64_t)s->len, rd->pos };
+    RS r = { s->data, (int64_t)s->len, rd->pos, 0 };
     rs_ws(&r);
     rd->pos = r.pos;
     return b2v(r.pos >= r.len);

@@ -1537,30 +1537,30 @@ static int test_special_doubles_print_like_the_jvm(void) {
 
 /* The runtime EDN reader shares the compiler reader's trivia domain (#621). */
 static int test_reader_separators_decode_utf8(void) {
-    RS ascii = { " ,\v\x1f", 4, 0 };
+    RS ascii = { " ,\v\x1f", 4, 0, 0 };
     CHECK(rs_separator_len(&ascii) == 1);
     ascii.pos = 1;
     CHECK(rs_separator_len(&ascii) == 1);
     ascii.pos = 3;
     CHECK(rs_separator_len(&ascii) == 1);
 
-    RS two = { "\xc2\x85\xc2\xa0", 4, 0 }; /* NEL, NBSP */
+    RS two = { "\xc2\x85\xc2\xa0", 4, 0, 0 }; /* NEL, NBSP */
     CHECK(rs_separator_len(&two) == 0);
     two.pos = 2;
     CHECK(rs_separator_len(&two) == 0);
 
-    RS three = { "\xe3\x80\x80\xe2\x80\x87\xe1\x9a\x80", 9, 0 }; /* U+3000, U+2007, U+1680 */
+    RS three = { "\xe3\x80\x80\xe2\x80\x87\xe1\x9a\x80", 9, 0, 0 }; /* U+3000, U+2007, U+1680 */
     CHECK(rs_separator_len(&three) == 3);
     three.pos = 3;
     CHECK(rs_separator_len(&three) == 0);
     three.pos = 6;
     CHECK(rs_separator_len(&three) == 3);
 
-    RS truncated = { "\xe3\x80", 2, 0 };
+    RS truncated = { "\xe3\x80", 2, 0, 0 };
     CHECK(rs_separator_len(&truncated) == 0);
     CHECK(rs_char_len(&truncated) == 1);
 
-    RS comment = { ";c\r\xe2\x80\xa8:k", 8, 0 }; /* CR ends the comment; U+2028 separates */
+    RS comment = { ";c\r\xe2\x80\xa8:k", 8, 0, 0 }; /* CR ends the comment; U+2028 separates */
     rs_ws(&comment);
     CHECK(comment.pos == 6);
     CHECK(rs_at_delim(&comment) == 0);
@@ -1622,6 +1622,44 @@ static int test_reader_namespaced_maps(void) {
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
         CHECK(read_string_error(bad[i], &form) != NIL);
     }
+    CHECK(gc_disabled == disabled);
+    return 0;
+}
+
+/* `depth` copies of `open` followed by `depth` copies of `close`, in a buffer
+ * the caller frees. */
+static char *nested_text(const char *open, const char *close, size_t depth) {
+    size_t no = strlen(open), nc = strlen(close);
+    char *text = xalloc(depth * (no + nc) + 1);
+    for (size_t i = 0; i < depth; i++) {
+        memcpy(text + i * no, open, no);
+        memcpy(text + depth * no + i * nc, close, nc);
+    }
+    text[depth * (no + nc)] = '\0';
+    return text;
+}
+
+/* #93: read-string reads collections nested up to RS_MAX_DEPTH levels; one
+ * level more, or adversarial depth, is :invalid-input instead of a stack
+ * overflow, and the no-GC region is left balanced. */
+static int test_reader_nesting_is_bounded(void) {
+    Value form = NIL;
+    int disabled = gc_disabled;
+    char *text = nested_text("[", "]", RS_MAX_DEPTH);
+    CHECK(read_string_error(text, &form) == NIL && obj_type(form) == T_VEC);
+    free(text);
+    text = nested_text("(", ")", RS_MAX_DEPTH + 1);
+    CHECK(read_string_error(text, &form) != NIL);
+    free(text);
+    text = nested_text("{:k ", "}", RS_MAX_DEPTH + 1);
+    CHECK(read_string_error(text, &form) != NIL);
+    free(text);
+    text = nested_text("#:a{:k ", "}", 1000000);
+    CHECK(read_string_error(text, &form) != NIL);
+    free(text);
+    text = nested_text("#{", "}", 1000000);
+    CHECK(read_string_error(text, &form) != NIL);
+    free(text);
     CHECK(gc_disabled == disabled);
     return 0;
 }
@@ -1945,6 +1983,7 @@ int main(void) {
     CHECK(test_reader_separators_decode_utf8() == 0);
     CHECK(test_reader_integer_range_is_checked() == 0);
     CHECK(test_reader_namespaced_maps() == 0);
+    CHECK(test_reader_nesting_is_bounded() == 0);
     CHECK(test_empty_names_compare_equal() == 0);
     CHECK(test_uuid_host_objects_compare_by_text() == 0);
     CHECK(test_instants_compare_and_print_by_millis() == 0);
