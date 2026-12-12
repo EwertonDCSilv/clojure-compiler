@@ -18,7 +18,7 @@
 //! Reading stops at the first error: the reader keeps that diagnostic and
 //! returns it again on every later call instead of resuming mid-form.
 
-use crate::{source_context, Reader, ReaderContext, Resolver};
+use crate::{source_context, DataReaders, Reader, ReaderContext, Resolver};
 use clojure_diagnostics::Diagnostic;
 use clojure_span::SourceId;
 use clojure_syntax::SForm;
@@ -76,6 +76,13 @@ impl<'a> FormReader<'a> {
         let current = initial.current_namespace().to_string();
         form_reader.namespaces = Some(BTreeMap::from([(current, initial.clone())]));
         form_reader
+    }
+
+    /// Resolves custom tagged literals through `readers` instead of rejecting
+    /// them with E0034 (#753).
+    pub fn with_data_readers(mut self, readers: &'a mut dyn DataReaders) -> Self {
+        self.reader.data_readers = Some(readers);
+        self
     }
 
     /// Reads the next top-level form, or `None` at end of input.

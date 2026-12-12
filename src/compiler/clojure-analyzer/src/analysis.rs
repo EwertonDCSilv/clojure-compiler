@@ -7,6 +7,7 @@ use crate::ast::*;
 use crate::catch_clauses::{catch_handler, split_try};
 use crate::core_names::is_core;
 use crate::destructure;
+use crate::int_literal::int_literal;
 use crate::primitives::*;
 use crate::regex_dialect;
 use crate::top_level::*;
@@ -54,6 +55,8 @@ pub(crate) struct Analyzer<'a> {
     /// Protocol name -> first method id, for `satisfies?` (issue #290).
     pub(crate) protocols: &'a HashMap<String, i64>,
     pub(crate) records: &'a std::collections::HashSet<String>,
+    /// `deftype` short name -> class name, its dispatch key (issue #433).
+    pub(crate) deftypes: &'a HashMap<String, String>,
     /// Field names declared by any `defrecord`, for `(.field r)` reads (#391).
     pub(crate) record_fields: &'a std::collections::HashSet<String>,
     /// Mangled top-level `def` name -> permanent-root index (ADR-0013 Gate 1).
@@ -155,7 +158,7 @@ impl<'a> Analyzer<'a> {
         match f.node.strip_meta() {
             Form::Nil => Ok(Ast::Nil),
             Form::Bool(b) => Ok(Ast::Bool(*b)),
-            Form::Int(n) => Ok(Ast::Int(*n)),
+            Form::Int(n) => int_literal(*n, f.span),
             Form::Float(x) => Ok(Ast::Float(*x)),
             Form::Str(s) => Ok(Ast::Str(s.clone())),
             Form::Char(c) => Ok(Ast::Call {
@@ -221,9 +224,10 @@ impl<'a> Analyzer<'a> {
             }
             return Ok(Ast::FnRef(sym));
         }
-        // A record name as a value is its dispatch key, the value `type` returns (#313).
-        if ns.is_none() && self.records.contains(name) {
-            return Ok(Ast::Keyword(name.to_string()));
+        // A record or `deftype` name as a value is its dispatch key, as `type` returns
+        // it (#313, #433).
+        if let Some(key) = ns.is_none().then(|| self.type_value(name)).flatten() {
+            return Ok(key);
         }
         if let Some(field) = ns
             .as_deref()
@@ -266,9 +270,10 @@ impl<'a> Analyzer<'a> {
         .with_help("locais, capturas, funções de topo (como valor) e primitivas (em chamada)"))
     }
 
-    /// Analyzes a call form. A keyword head becomes `get`; special forms and the
-    /// supported macros dispatch to their analyzers; any other head resolves to a
-    /// primitive, a direct top-level call or an indirect call.
+    /// Analyzes a list form. `()` evaluates to the empty list. A keyword head
+    /// becomes `get`; special forms and the supported macros dispatch to their
+    /// analyzers; any other head resolves to a primitive, a direct top-level call
+    /// or an indirect call.
     pub(crate) fn analyze_list(
         &mut self,
         items: &[SForm],
@@ -276,7 +281,11 @@ impl<'a> Analyzer<'a> {
         tail: bool,
     ) -> Result<Ast, Diagnostic> {
         let Some((head, args)) = items.split_first() else {
-            return Err(unsupported("lista vazia não é compilável", span));
+            // `()` is self-evaluating: it builds the empty list, as `'()` does.
+            return Ok(Ast::Call {
+                callee: Callee::Prim(Prim::List),
+                args: Vec::new(),
+            });
         };
 
         // `(:kw coll)` → (get coll :kw); supports namespaced keywords too.
@@ -326,8 +335,17 @@ impl<'a> Analyzer<'a> {
             "loop" | "loop*" => self.analyze_loop(args, span, tail),
             "recur" => self.analyze_recur(args, span, tail),
             "fn" | "fn*" => self.analyze_fn(args, span),
+            // INVARIANT: the expander rewrites every well-formed `letfn*`.
+            "letfn*" => Err(crate::letfn::star_error(args, span)),
+            // INVARIANT: the expander rewrites every well-formed `case*`.
+            "case*" => Err(crate::case_star::error(args, span)),
             // A supported `reify` was already expanded (#462).
             "reify" => Err(unsupported(crate::reify::unsupported_message(args), span)),
+            "reify*" => Err(unsupported(
+                crate::reify::star_unsupported_message(args),
+                span,
+            )),
+            "deftype" | "deftype*" => Err(crate::deftypes::unsupported(&op.name, span)),
             "try" => self.analyze_try(args, span),
             "with-out-str" => {
                 // `with-out-str` turns its body into a thunk rebound through *out*.

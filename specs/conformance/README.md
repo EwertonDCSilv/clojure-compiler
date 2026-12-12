@@ -29,6 +29,42 @@ redirection, `slurp`/`spit`, `read-string`, string-backed streams, and the first
 compiled `cljn.io` path/filesystem wrappers have active coverage; the remaining
 `xfail` cases keep the full proposed I/O gate from being reported as delivered.
 
+The official Clojure 1.12.5 reader tests are pinned under
+[`tests/upstream/clojure/1.12.5/`](../../tests/upstream/clojure/1.12.5/README.md) and
+ported assertion by assertion (#88). Each case reads its assertion from a source file
+instead of calling `read-string`, so the native reader is what is exercised:
+
+- `level-a-syntax/official-reader/` holds 69 cases. 51 negative cases (`<deftest>-<line>`)
+  come from `Strings`, `t-Characters`, `reading-keywords`, `t-Anonymous-function-literal`,
+  `unknown-tag`, `namespaced-map-errors` and `invalid-symbol-value`. All 51 are active, and
+  the JVM rejects each input in the phase the native diagnostic names. 18 positive cases
+  cover `Symbols`, `Literals`, `Strings`, `Numbers`, `t-Characters`, `t-Keywords`,
+  `t-Metadata`, `t-Syntax-quote`, `Instants`, `UUID`, `namespaced-maps` and
+  `t-Explicit-line-column-numbers`.
+  - Active: 11 positive cases, all equal to the JVM, including the syntax-quoted
+    empty list (#734).
+  - `xfail`: 64-bit longs and bigint (#14; since #733 an out-of-range literal is
+    rejected with E0114), bigdecimal (#15), ratio (#16), quoted metadata (#735,
+    which needs runtime value metadata from #529) and explicit line/column
+    metadata (#80).
+  - `strings-surrogates` is a declared `expected-diff`: the JVM keeps a lone UTF-16
+    surrogate escape in a string, while native UTF-8 strings reject it (#73).
+- `level-b-semantics/official-reader/` holds the 5 assertions whose subject is not the
+  reader. They cover empty-sequence equality (#736), division by a core function value
+  (#737), the symbolic `##Inf`/`##NaN` values and the `Date`/`UUID` classes (#738). All
+  5 are `xfail`.
+- Not ported:
+  - `t-nil`, `t-Booleans`, `t-Lists`, `t-Vectors`, `t-Maps`, `t-Sets`, `t-Quote`,
+    `t-Character`, `t-Comment`, `t-Deref`, `t-Regex`, `t-Var-quote` and `t-read` have
+    no assertions.
+  - `t-line-column-numbers`, `set-line-number`, `eof-option`, `test-read+string`,
+    `preserve-read-cond-test` and `reader-conditionals` test the runtime `read`
+    API: `LineNumberingPushbackReader`, reader options and `read+string`.
+  - `namespaced-map-edn` tests `clojure.edn`.
+  - The two `defspec` round trips need `clojure.test.generative`.
+  - The `Numbers` assertions that call `.equals`, `class` or `Double/isNaN` belong to
+    the level-B class cases.
+
 The 13 official Exercism concept exemplars are included at Level D as an external
 language/stdlib corpus: 2 are active and 11 are `xfail`. They verify observable support
 and promotion state; they do not measure execution performance. Native × JVM timing,
@@ -192,15 +228,20 @@ CLOJURE_CLASSPATH=/path/to/clojure-1.12.5.jar:/path/to/spec.alpha.jar:/path/to/c
   make compatibility-oracle
 ```
 
-The runner checks the reported Clojure version before executing cases. Updating
-expectations is a separate, explicit operation:
+The runner checks the reported Clojure version before executing cases. Reader cases
+compare the forms the JVM reads, build-run cases the program output, and build-error
+cases the rejection itself: the JVM must fail to load `input.clj` in the phase the
+native diagnostic names, a read failure for an `E00xx` reader code and a compile
+failure for any other code ([ADR-0016](../adr/0016-conformance-oracle-classification.md),
+#88). Updating expectations is a separate, explicit operation:
 
 ```bash
 CLOJURE_CLASSPATH=... scripts/conformance.sh oracle --bless
 ```
 
-`--bless` updates only `oracle = "equal"` cases and refreshes checksums. Declared
-differences are never overwritten from the JVM.
+`--bless` updates only `oracle = "equal"` reader and build-run cases and refreshes
+checksums; it only checks build-error cases. Declared differences are never
+overwritten from the JVM.
 
 ## Acceptance gate
 

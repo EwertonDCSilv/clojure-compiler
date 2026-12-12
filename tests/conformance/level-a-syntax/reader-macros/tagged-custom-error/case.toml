@@ -1,11 +1,11 @@
 id = "a.reader_macros.tagged_custom_error"
 level = "A"
 area = "syntax/reader-macros"
-status = "pending"
-class = "unsupported"
+status = "active"
+class = "spec"
 target = "build-error"
-oracle = "not-applicable"
-timeout_ms = 10000
+oracle = "equal"
+timeout_ms = 15000
 gc_stress = false
-reason = "Pending: reader support for capability reader-macro.tagged-custom (error scenario) is not yet implemented; fixture provides executable traceability."
-tracking = "specs/conformance/clojure-1.12.5-reader.toml"
+reason = "A registered tag whose data reader namespace was never required is E0047, where the JVM reader calls an unbound Var."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/753"

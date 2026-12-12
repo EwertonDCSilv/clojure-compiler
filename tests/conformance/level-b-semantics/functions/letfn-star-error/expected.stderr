@@ -1,0 +1,3 @@
+E0115
+letfn*: o valor de `f` deve ser uma forma (fn ...)
+input.clj:3:17

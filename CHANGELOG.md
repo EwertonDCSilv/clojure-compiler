@@ -10,10 +10,112 @@ tags.
 
 ### Fixed
 
+- Restore the reader coverage gate with tests for nesting-limit diagnostics after
+  line comments, including end of input and multibyte form spans.
+- An integer literal outside the 63-bit fixnum range, `[-2^62, 2^62 - 1]`, is now
+  build error `E0114`, in code and in quoted data, instead of compiling to a different
+  value (`4611686018427387904` used to print `-4611686018427387904`) (#733). The JVM
+  reads such literals as longs, so the new conformance case is a declared
+  `expected-diff`; full longs and BigInt remain planned in #14.
+- The empty list literal `()` evaluates to the empty list, like `'()`, instead of
+  failing with `E0100 lista vazia não é compilável` (#734). The official
+  `t-Syntax-quote` reader case becomes active.
+- `build-error` conformance cases can quote reader escapes such as `\o` in
+  `expected.stderr`. The runner rewrites `\` to `/` in compiler stderr, and it now
+  applies the same rewrite to each expected fragment before matching it.
+- CI installs Rust 1.97.1 again: a Dependabot update had pinned
+  `dtolnay/rust-toolchain@1.120.0`, a Rust version that does not exist, so every
+  CI job failed before building. Dependabot now ignores that action, whose tags
+  name Rust versions.
 - Avoid intermittent `Text file busy` errors when parallel tests launch temporary
   executable fixtures.
+- Adversarial nesting no longer crashes the compiler or a compiled program with a
+  stack overflow (#93). A form nested more than 2048 levels deep is reader error
+  `E0046 aninhamento acima do limite de 2048 níveis do reader`, and in the runtime
+  `read-string` it is `{:kind :invalid-input}`. The CLI runs each command on a
+  thread with a 1 GiB stack, so forms within the limit, including syntax-quote,
+  build and run. Sizes and form counts stay unlimited because reading is linear;
+  see [reader resource limits](specs/READER_LIMITS_SPEC.md).
 
 ### Added
+
+- The `deftype*` special form (#731):
+  `(deftype* ns/Name class [fields] :implements [interfaces] methods...)`, the shape
+  the JVM `deftype` macro emits, shares the `deftype` lowering. It keeps the class it
+  names and, as on the JVM, defines no `->Name` factory. Options other than
+  `:implements` and field metadata are `E0100 deftype* não suportado` instead of
+  `E0101 função não resolvida: deftype*`.
+- `deftype` with inline protocol implementations (#433), in the shape of Ring's
+  `MemoryStore`: instances are host objects of class `munged.ns.Name`, equal only to
+  themselves and not maps; methods read the fields as locals; `(Name. args)`,
+  `(ns.Name. args)` and `->Name` construct them; and a top-level
+  `(ns-unmap *ns* '->Name)` drops the factory at build time. Field metadata, options
+  and Java interfaces are reported as `E0100`. `ring.middleware.session.memory` still
+  needs `UUID/randomUUID` (#747).
+- The `reify*` special form (#730) for the subset `reify` supports:
+  `(reify* [clojure.lang.IReduceInit] (reduce [this f init] ...))`, the shape the JVM
+  `reify` macro emits, shares the `reify` lowering. Another interface vector or method
+  is `E0100 reify* não suportado para [...]` instead of
+  `E0101 função não resolvida: reify*`.
+- Data readers for compiled code (#753): `build` reads `data_readers.clj` and
+  `data_readers.cljc` at the root of every source path, and a custom tagged
+  literal calls its Var while the file is read, so `quote`, syntax quote and
+  collections see the returned form, as on the JVM. The Var's namespace must be
+  required first; a failing or nil data reader is `E0047`, and a malformed or
+  conflicting `data_readers` file is `E0136`. The three
+  `a.reader_macros.tagged_custom_*` cases become active (reader catalog: 39 of
+  46 capabilities complete, strict JVM parity 79.07%).
+- Runtime tagged literals (#752): `clojure.edn/read-string` and `clojure.edn/read`
+  call the `:readers` function of a tag, or the `:default` function of the tag and
+  value, while they read, and throw RuntimeException `No reader function for tag
+  ...` for an unknown tag. `tagged-literal` and `tagged-literal?` build and
+  recognize a `clojure.lang.TaggedLiteral` value that compares by tag and form and
+  prints as `#tag form`. `#inst` and `#uuid` still need a `:readers` entry at run
+  time (#756). The `c.clojure_edn.read_string.boundary` case becomes active.
+- `*print-namespace-maps*` (#642): a built-in dynamic Var, true by default as
+  `clojure.main` binds it. `print`, `pr` and `str` now write a map whose keys are all
+  keywords or symbols of one namespace as `#:ns{...}`, as Clojure 1.12.5 does
+  (`{:a.b/x 1}` prints `#:a.b{:x 1}`), nested maps included and record bodies
+  excluded; `(binding [*print-namespace-maps* false] ...)` keeps `{:a.b/x 1}`. The
+  runtime `read-string` and `clojure.edn/read-string` read `#:ns{...}` back, so
+  `pr-str` output stays readable. New conformance case
+  `c.clojure_core.print_namespace_maps`, equal to the JVM oracle.
+- The `case*` special form (#729), in the exact shape the JVM `case` macro emits:
+  `:int`, `:hash-equiv` and `:hash-identity` tests, both switch types, and hash
+  collision buckets listed in `skip-check`. It lowers to an equality chain over the
+  local, so the JVM hash keys are not needed. A malformed `case*` is `E0116` at the
+  offending operand instead of `E0101 função não resolvida: case*`.
+- The `letfn*` special form (#728): `(letfn* [name (fn name? ...) ...] body...)`, the
+  shape the JVM `letfn` macro emits, shares the `letfn` lowering, including mutual
+  recursion, multiple arities, closures, `fn*` values and a function name that
+  differs from its binding. A malformed `letfn*` is `E0115` at the offending binding
+  instead of `E0101 função não resolvida: letfn*`.
+- Negative JVM oracle for build errors (#88): `clojure-conformance oracle` now runs
+  `build-error` cases through the new `reject` mode of `tests/conformance/oracle/runner.clj`.
+  The JVM must reject the input in the phase the native diagnostic names: a read
+  failure for an `E00xx` reader code and a compile failure otherwise (ADR-0016
+  amendment). After the JVM agreed, 74 active level-A build-error cases moved from
+  `oracle = "not-applicable"` to `equal`. `regex-native-execution` and
+  `record-constructor-arity-error` became declared `expected-diff` cases, because the
+  JVM accepts the first and rejects the second while reading. Strict JVM parity
+  evidence of the reader catalog rises from 48.84% to 78.29% of the scenarios.
+- The official Clojure 1.12.5 reader tests (`test/clojure/test_clojure/reader.cljc`,
+  tag `clojure-1.12.5`, commit `3bc2b3e9`) are pinned byte for byte under
+  `tests/upstream/clojure/1.12.5/`, with the EPL 1.0 text and a manifest whose hashes
+  a unit test checks (#88).
+- The pinned reader tests are ported to 74 conformance cases (#88):
+  - 69 level-A `official-reader` cases: 51 rejection cases, 11 active positive cases
+    (one of them the declared `expected-diff` for lone surrogate escapes) and 7 `xfail`;
+  - 5 level-B `xfail` cases for assertions whose subject is not the reader.
+
+  The JVM oracle agrees on all of them. The port exposed gaps that are now tracked:
+  #733 to #738. Its cases are cataloged honestly, so three scenarios that the reader
+  catalog reported as complete became `xfail`: the integer-decimal boundary (64-bit
+  longs, #14), the syntax-quote boundary (restored by the `()` fix, #734) and the
+  metadata normal scenario (#735, which needs runtime value metadata from #529).
+  Complete capabilities went from 40 to 37 with the port and back to 38 with #734;
+  strict JVM parity went from 78.29% to 76.74%. The conformance README lists the
+  deftests that are not ported and why.
 
 - Record Docker Hub distribution discovery (#610), including verified host build
   probes, native toolchain requirements, proposed container/release gates and six

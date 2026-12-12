@@ -1,0 +1,24 @@
+{
+  "files": [
+    {
+      "license": "EPL-1.0",
+      "path": "epl-v10.html",
+      "role": "license",
+      "sha256": "d0d35c5fb45696fcaa98858f6c1f1cf0d41400302f4adb966eb9a54fa9b9a226",
+      "upstream_path": "epl-v10.html"
+    },
+    {
+      "license": "EPL-1.0",
+      "path": "test/clojure/test_clojure/reader.cljc",
+      "role": "official-reader-tests",
+      "sha256": "23e145640b874758b6bb46027a4a68ee04566642b7f1e62bf8020a5ec7c3eec2",
+      "upstream_path": "test/clojure/test_clojure/reader.cljc"
+    }
+  ],
+  "repository": "https://github.com/clojure/clojure",
+  "schema_version": 1,
+  "tag": "clojure-1.12.5",
+  "tag_commit": "3bc2b3e91fdff462620d84bbdfd40379d9c562e5",
+  "tag_object": "4df793f9ff3bf1d56048be0d90866ac78f5504e3",
+  "tracking": "https://github.com/EwertonDCSilv/clojure-compiler/issues/88"
+}

@@ -15,6 +15,11 @@
 //! [`FormReader`] reads the same forms one at a time, with a distinct
 //! end-of-input result and a cursor that never passes the form it returned.
 //!
+//! A form nested more than [`MAX_NESTING_DEPTH`] levels deep is E0046.
+//! Custom tagged literals are E0034 unless the caller supplies
+//! [`DataReaders`] through [`read_source_with`] or
+//! [`FormReader::with_data_readers`].
+//!
 //! Unsupported reader features fail with stable diagnostics rather than being
 //! accepted approximately. These include ratios and arbitrary-precision numeric
 //! literals. Regex pattern validation is deferred.
@@ -29,6 +34,7 @@ use prefix_form::PrefixForm;
 mod anon_fn_args;
 mod char_literal;
 mod context;
+mod data_readers;
 mod decimal_literal;
 mod discard;
 mod duplicates;
@@ -38,6 +44,7 @@ mod instant_calendar;
 mod integer_literal;
 mod metadata;
 mod namespaced_map;
+mod nesting;
 mod prefix_form;
 mod reader_conditional;
 mod reader_eval;
@@ -53,7 +60,9 @@ mod trivia;
 mod uuid_literal;
 
 pub use context::{ReaderContext, Resolver};
+pub use data_readers::DataReaders;
 pub use form_reader::FormReader;
+pub use nesting::MAX_NESTING_DEPTH;
 
 /// Reads every top-level form from `text`.
 ///
@@ -120,6 +129,22 @@ pub fn read_source(
     read_forms(FormReader::for_source(src, text, initial))
 }
 
+/// Reads a source file as [`read_source`] does, resolving custom tagged
+/// literals through `readers` (#753).
+///
+/// # Errors
+///
+/// Returns the errors of [`read_source`], E0034 for a tag `readers` does not
+/// know, and any diagnostic a data reader returns.
+pub fn read_source_with(
+    src: SourceId,
+    text: &str,
+    initial: &Resolver,
+    readers: &mut dyn DataReaders,
+) -> Result<Vec<SForm>, Diagnostics> {
+    read_forms(FormReader::for_source(src, text, initial).with_data_readers(readers))
+}
+
 /// Reads every remaining form of `reader`, stopping at the first error.
 fn read_forms(mut reader: FormReader<'_>) -> Result<Vec<SForm>, Diagnostics> {
     let mut forms = Vec::new();
@@ -152,6 +177,11 @@ struct Reader<'a> {
     suppressed: u32,
     /// Depth of collections and conditional lists being read; zero is the top level.
     coll_depth: u32,
+    /// Level of the form being read, bounded by [`nesting::MAX_NESTING_DEPTH`];
+    /// zero between top-level forms.
+    nesting: u32,
+    /// Resolver of custom tagged literals, if the caller supplied one (#753).
+    data_readers: Option<&'a mut dyn DataReaders>,
 }
 
 /// Class of a token, which selects its terminator characters.
@@ -178,6 +208,8 @@ impl<'a> Reader<'a> {
             pending: Vec::new(),
             suppressed: 0,
             coll_depth: 0,
+            nesting: 0,
+            data_readers: None,
         }
     }
 
@@ -225,6 +257,7 @@ impl<'a> Reader<'a> {
 
     /// Skips whitespace, commas, comments, shebang lines, `#_` forms and
     /// reader conditionals, stopping early once a conditional queued forms.
+    /// Each `#_` and `#?` takes a nesting level (#93).
     ///
     /// Discard is recursive because the ignored form is parsed with the normal
     /// reader, including nested discard macros.
@@ -237,17 +270,23 @@ impl<'a> Reader<'a> {
                 // A shebang occupies the same trivia category as a comment.
                 Some(';') => self.skip_line_comment(),
                 Some('#') if self.peek2() == Some('!') => self.skip_line_comment(),
-                Some('#') if self.peek2() == Some('_') => self.skip_discarded_form()?,
-                Some('#') if self.peek2() == Some('?') => self.read_conditional()?,
+                Some('#') if self.peek2() == Some('_') => self.nested(Self::skip_discarded_form)?,
+                Some('#') if self.peek2() == Some('?') => self.nested(Self::read_conditional)?,
                 _ => return Ok(()),
             }
         }
         Ok(())
     }
 
+    /// Reads one form one nesting level down: a form more than
+    /// [`nesting::MAX_NESTING_DEPTH`] levels deep is E0046 (#93).
+    fn read_form(&mut self) -> Result<SForm, Diagnostic> {
+        self.nested(Self::read_form_at_level)
+    }
+
     /// Reads one form after trivia, or a form queued by a reader conditional, by
     /// its first character. End of input is E0002; a stray closing delimiter E0003.
-    fn read_form(&mut self) -> Result<SForm, Diagnostic> {
+    fn read_form_at_level(&mut self) -> Result<SForm, Diagnostic> {
         self.skip_trivia()?;
         if let Some(form) = self.pending.pop() {
             return Ok(form);

@@ -1,0 +1,12 @@
+id = "c.clojure_core.print_namespace_maps"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "*print-namespace-maps* is true, as clojure.main binds it: print, pr and str write a map whose keys are all keywords or symbols of one namespace as #:ns{...} in the map's own order, nested maps included and record bodies excluded; binding it to false restores {:ns/k ...}; read-string and clojure.edn/read-string read the lifted form back."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/642"
+namespace = "clojure.core"

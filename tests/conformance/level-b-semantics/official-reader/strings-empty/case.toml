@@ -1,0 +1,11 @@
+id = "b.official_reader.strings_empty"
+level = "B"
+area = "semantics/official-reader"
+status = "xfail"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "Ported from reader.cljc deftest `Strings` (Clojure 1.12.5, lines 82). Expected failure until #736: = between an empty sequence and an empty vector is false."
+tracking = "tests/upstream/clojure/1.12.5/test/clojure/test_clojure/reader.cljc"

@@ -1253,6 +1253,25 @@
   [cls message cause data]
   (__cljn-host-object cls [message cause data]))
 
+(defn tagged-literal
+  "Returns a clojure.lang.TaggedLiteral of symbol `tag` and `form` (#752), the
+  value `clojure.edn/read-string` gives `#tag form` with `{:default
+  tagged-literal}`. It compares and hashes by tag and form, prints as `#tag
+  form`, and `(:tag t)` and `(:form t)` read it back; other keys look up nil.
+  A tag that is not a symbol throws IllegalArgumentException, where the JVM
+  throws ClassCastException."
+  [tag form]
+  (if (symbol? tag)
+    (__cljn-host-object 'clojure.lang.TaggedLiteral [tag form])
+    (throw (host-throwable 'java.lang.IllegalArgumentException
+                           (str "tagged-literal: tag must be a symbol: " tag) nil nil))))
+
+(defn tagged-literal?
+  "Returns true when `x` is a clojure.lang.TaggedLiteral built by
+  `tagged-literal` (#752)."
+  [x]
+  (= 'clojure.lang.TaggedLiteral (__cljn-host-object-class x)))
+
 (defn byte
   "Coerces number `x` to a java.lang.Byte (#461): an immediate native value that
   arithmetic widens to a Long and that `=` and hashed collections treat as the

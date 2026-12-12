@@ -195,60 +195,136 @@ fn resolve_ns_path(ns: &str, roots: &[std::path::PathBuf]) -> Option<std::path::
     roots.iter().map(|r| r.join(&rel)).find(|p| p.is_file())
 }
 
+/// Where `build` finds sources: the source-path roots, in resolution order,
+/// and the data readers of their `data_readers` files (#753).
+pub(crate) struct Project {
+    /// Source-path roots; the entry file's directory is the last one.
+    pub(crate) roots: Vec<std::path::PathBuf>,
+    /// Tag-to-Var map of the roots' `data_readers` files.
+    pub(crate) readers: crate::data_readers::Registry,
+}
+
+/// Progress of dependency loading: namespaces already loaded, the chain being
+/// loaded (for cycle detection), and the files that use a data reader tag and
+/// must be read again once loading ends.
+#[derive(Default)]
+pub(crate) struct LoadState {
+    /// Namespaces whose forms are already in the program.
+    pub(crate) loaded: std::collections::HashSet<String>,
+    /// Namespaces being loaded, outermost first.
+    stack: Vec<String>,
+    /// Sources read with a data reader tag, in load order.
+    pub(crate) tagged: Vec<clojure_span::SourceId>,
+}
+
 /// Loads `requires` and their transitive dependencies into `out`, in dependency
-/// (post-order) order, before any dependent. Detects cycles and missing files.
+/// (post-order) order, before any dependent. Detects cycles and missing files,
+/// and records in `state` each file that uses a tag of `project.readers`.
 ///
 /// Resolution is offline and deterministic: no Maven, JAR, Git, or network access.
 pub(crate) fn load_deps(
     requires: &[String],
-    roots: &[std::path::PathBuf],
+    project: &Project,
     sm: &mut SourceMap,
-    loaded: &mut std::collections::HashSet<String>,
-    stack: &mut Vec<String>,
+    state: &mut LoadState,
     out: &mut Vec<clojure_syntax::SForm>,
 ) -> Result<(), String> {
     for ns in requires {
-        if loaded.contains(ns) {
+        if state.loaded.contains(ns) {
             continue;
         }
-        if stack.contains(ns) {
+        if state.stack.contains(ns) {
             return Err(format!(
                 "ciclo de dependência de namespace: {} -> {ns}",
-                stack.join(" -> ")
+                state.stack.join(" -> ")
             ));
         }
-        // Built-in compiler-owned sources resolve before the local source path.
-        let (source_name, text) = if let Some(src) = builtin_source(ns) {
-            (
-                ns.replace('.', "/").replace('-', "_") + ".clj",
-                src.to_string(),
-            )
-        } else {
-            let Some(path) = resolve_ns_path(ns, roots) else {
-                return Err(format!("namespace não encontrado no source-path: {ns}"));
-            };
-            let text = std::fs::read_to_string(&path)
-                .map_err(|e| format!("erro ao ler {}: {e}", path.display()))?;
-            (path.display().to_string(), text)
-        };
+        let (source_name, text) = namespace_source(ns, &project.roots)?;
         let sid = sm.add(source_name, text.clone());
-        let forms = clojure_reader::read_source(
-            sid,
-            &text,
-            &clojure_reader::Resolver::new("user").with_clojure_core(),
-        )
-        .map_err(|d| d.render(sm))?;
+        let (forms, tagged) =
+            crate::data_readers::read_project_source(sid, &text, &project.readers)
+                .map_err(|d| d.render(sm))?;
         let mut sub = parse_requires(&forms);
         sub.extend(implicit_builtin_requires(&forms));
         // A built-in module may reference its own qualified names (for example a
         // `cljn.io` helper naming `cljn.io/IOException`); dropping the self-edge
         // keeps the auto-load scan from reporting a spurious dependency cycle.
         sub.retain(|dep| dep != ns);
-        stack.push(ns.clone());
-        load_deps(&sub, roots, sm, loaded, stack, out)?;
-        stack.pop();
+        state.stack.push(ns.clone());
+        load_deps(&sub, project, sm, state, out)?;
+        state.stack.pop();
+        if tagged {
+            state.tagged.push(sid);
+        }
         out.extend(forms);
-        loaded.insert(ns.clone());
+        state.loaded.insert(ns.clone());
     }
     Ok(())
+}
+
+/// What [`load_entry`] tells the build about the loaded program.
+pub(crate) struct LoadedEntry {
+    /// Every namespace loaded for the entry.
+    pub(crate) loaded: std::collections::HashSet<String>,
+    /// Span of the entry's last form, where the exit forms are attributed.
+    pub(crate) exit_span: Option<clojure_span::Span>,
+}
+
+/// Reads entry source `entry` (already in `sm`), loads its dependencies from
+/// `roots` into `forms` before it, appends the entry's forms, and re-reads the
+/// files that use a data reader tag (#753), with interpreters drawing names
+/// from `gensym`.
+///
+/// # Errors
+///
+/// The rendered E0136 of a malformed `data_readers` file, any reader or
+/// data reader diagnostic, and the messages of [`load_deps`].
+pub(crate) fn load_entry(
+    entry: clojure_span::SourceId,
+    roots: Vec<std::path::PathBuf>,
+    sm: &mut SourceMap,
+    forms: &mut Vec<clojure_syntax::SForm>,
+    gensym: &clojure_interp::GensymCounter,
+) -> Result<LoadedEntry, String> {
+    let readers = crate::data_readers::Registry::load(&roots, sm).map_err(|d| d.render(sm))?;
+    let project = Project { roots, readers };
+    let text = sm.text(entry).to_string();
+    let (entry_forms, tagged) =
+        crate::data_readers::read_project_source(entry, &text, &project.readers)
+            .map_err(|d| d.render(sm))?;
+    let mut requires = parse_requires(&entry_forms);
+    requires.extend(implicit_builtin_requires(&entry_forms));
+    let mut state = LoadState::default();
+    load_deps(&requires, &project, sm, &mut state, forms)?;
+    if tagged {
+        state.tagged.push(entry);
+    }
+    let exit_span = entry_forms.last().map(|form| form.span);
+    forms.extend(entry_forms);
+    let program = std::mem::take(forms);
+    *forms =
+        crate::data_readers::resolve_tags(program, &state.tagged, &project.readers, sm, gensym)
+            .map_err(|d| d.render(sm))?;
+    Ok(LoadedEntry {
+        loaded: state.loaded,
+        exit_span,
+    })
+}
+
+/// The source name and text of namespace `ns`: a built-in compiler-owned
+/// source, which resolves before the local source path, or the file under
+/// `roots`.
+fn namespace_source(ns: &str, roots: &[std::path::PathBuf]) -> Result<(String, String), String> {
+    if let Some(src) = builtin_source(ns) {
+        return Ok((
+            ns.replace('.', "/").replace('-', "_") + ".clj",
+            src.to_string(),
+        ));
+    }
+    let Some(path) = resolve_ns_path(ns, roots) else {
+        return Err(format!("namespace não encontrado no source-path: {ns}"));
+    };
+    let text = std::fs::read_to_string(&path)
+        .map_err(|e| format!("erro ao ler {}: {e}", path.display()))?;
+    Ok((path.display().to_string(), text))
 }

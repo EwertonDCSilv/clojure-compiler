@@ -1,0 +1,13 @@
+(ns user)
+
+(println (= :abc (keyword "abc")))
+(println (= :abc (keyword 'abc)))
+(println (= :*+!-_? (keyword "*+!-_?")))
+(println (= :abc:def:ghi (keyword "abc:def:ghi")))
+(println (= :abc/def (keyword "abc" "def")))
+(println (= :abc/def (keyword 'abc/def)))
+(println (= :abc.def/ghi (keyword "abc.def" "ghi")))
+(println (= :abc/def.ghi (keyword "abc" "def.ghi")))
+(println (= :abc:def/ghi:jkl.mno (keyword "abc:def" "ghi:jkl.mno")))
+(println (instance? clojure.lang.Keyword :alphabet))
+(println (= :foo :foo) (= :foo/bar :foo/bar) (= :user/foo ::foo))

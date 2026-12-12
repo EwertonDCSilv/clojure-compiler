@@ -63,11 +63,14 @@ type Registry = HashMap<String, NamespaceMacros>;
 /// [`MAX_EXPANSION_DEPTH`]; E0132 when a macro returns a function; E0134 when a
 /// macro is called before its `defmacro`; and E0135 when another namespace calls
 /// a private macro.
-pub(crate) fn expand_user_macros(forms: Vec<SForm>) -> Result<Vec<SForm>, Diagnostic> {
+pub(crate) fn expand_user_macros(
+    forms: Vec<SForm>,
+    gensym: &GensymCounter,
+) -> Result<Vec<SForm>, Diagnostic> {
     let mut registry = Registry::new();
-    // One counter per build: expansions from different namespaces nest, so
-    // generated names must not repeat across their interpreters (#247).
-    let gensym = GensymCounter::default();
+    // One counter per build, shared with the data readers (#753): expansions
+    // from different namespaces nest, so generated names must not repeat
+    // across their interpreters (#247).
     let mut output = Vec::with_capacity(forms.len());
     let mut group = Vec::new();
     let mut namespace = String::from("user");
@@ -81,14 +84,14 @@ pub(crate) fn expand_user_macros(forms: Vec<SForm>) -> Result<Vec<SForm>, Diagno
                 &namespace,
                 finished,
                 &mut registry,
-                &gensym,
+                gensym,
             )?);
             namespace = declared.unwrap_or_else(|| String::from("user"));
             source = Some(form.span.source);
         }
         group.push(form);
     }
-    output.extend(expand_namespace(&namespace, group, &mut registry, &gensym)?);
+    output.extend(expand_namespace(&namespace, group, &mut registry, gensym)?);
     Ok(output)
 }
 

@@ -262,3 +262,66 @@ fn process_stop_primitives_take_no_arguments() {
         assert_eq!(err(src).items[0].code, "E0105", "{src}");
     }
 }
+
+/// `()` evaluates to the empty list, like `'()` (#734).
+#[test]
+fn the_empty_list_literal_evaluates_to_the_empty_list() {
+    for source in ["()", "^:m ()"] {
+        let program = prog(source);
+        assert!(
+            matches!(
+                program.main_body.last(),
+                Some(Ast::Call { callee: Callee::Prim(Prim::List), args }) if args.is_empty()
+            ),
+            "{source}"
+        );
+    }
+}
+
+/// Integer literals must fit the 63-bit fixnum, in code and in quoted data (#733).
+#[test]
+fn integer_literals_outside_the_fixnum_range_are_rejected() {
+    for source in [
+        "4611686018427387903",
+        "-4611686018427387904",
+        "'(4611686018427387903)",
+    ] {
+        prog(source);
+    }
+    for (source, start, end) in [
+        ("4611686018427387904", 0, 19),
+        ("-4611686018427387905", 0, 20),
+        ("9223372036854775807", 0, 19),
+        ("(inc -9223372036854775808)", 5, 25),
+        ("'[1 (4611686018427387904)]", 5, 24),
+    ] {
+        let diagnostics = err(source);
+        let diagnostic = &diagnostics.items[0];
+        assert_eq!(diagnostic.code, "E0114", "{source}");
+        assert!(
+            diagnostic.message.contains("fora da faixa fixnum"),
+            "{source}: {}",
+            diagnostic.message
+        );
+        let span = diagnostic.span.expect("span");
+        assert_eq!((span.start, span.end), (start, end), "{source}");
+    }
+}
+
+/// `letfn*` analyzes like `letfn`; a malformed one is E0115, not E0101 (#728).
+#[test]
+fn letfn_star_is_a_special_form() {
+    prog("(letfn* [f (fn g [n] n)] (f 3))");
+    let diagnostics = err("(letfn* [f 1] (f))");
+    assert_eq!(diagnostics.items[0].code, "E0115");
+}
+
+/// An unsupported `deftype*` is E0100 naming the form, not E0101 (#731).
+#[test]
+fn an_unsupported_deftype_star_is_e0100() {
+    let diagnostics = err("(deftype* a/T a.T [x] :implements [clojure.lang.IType] :load-ns true)");
+    assert_eq!(diagnostics.items[0].code, "E0100");
+    assert!(diagnostics.items[0]
+        .message
+        .starts_with("deftype* não suportado"));
+}

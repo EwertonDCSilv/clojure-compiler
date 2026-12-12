@@ -8,6 +8,7 @@
 //! and regex literals are rejected until a native regex value exists.
 
 use crate::ast::{Ast, Callee, Prim};
+use crate::int_literal::int_literal;
 use crate::primitives::unsupported;
 use crate::top_level::keyword_text;
 use clojure_diagnostics::Diagnostic;
@@ -43,7 +44,7 @@ pub(crate) fn quoted(form: &SForm) -> Result<Ast, Diagnostic> {
     Ok(match form.node.strip_meta() {
         Form::Nil => Ast::Nil,
         Form::Bool(b) => Ast::Bool(*b),
-        Form::Int(n) => Ast::Int(*n),
+        Form::Int(n) => int_literal(*n, form.span)?,
         Form::Float(x) => Ast::Float(*x),
         Form::Str(s) => Ast::Str(s.clone()),
         Form::Char(c) => Ast::Call {

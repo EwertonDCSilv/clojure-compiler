@@ -4,6 +4,7 @@ use super::*;
 
 #[cfg(unix)]
 mod delivery;
+mod upstream_pin;
 
 /// Writes `text` to `path`, creating its parents.
 fn write(path: &Path, text: &str) {
@@ -838,4 +839,21 @@ chmod +x "$output"
     })
     .expect("verify source-root fixture");
     assert!(report.success, "{:?}", report.cases);
+}
+
+#[test]
+fn diagnostic_fragments_match_reader_escapes_after_path_normalization() {
+    let actual = "error[E0009]: sequência de escape desconhecida `/o`\n  --> input.clj:1:2\n";
+    let expected = "E0009\nsequência de escape desconhecida `\\o`\ninput.clj:1:2\n";
+    assert!(missing_diagnostic_fragments(expected, actual).is_empty());
+}
+
+#[test]
+fn diagnostic_fragments_report_each_absent_line_verbatim() {
+    let actual = "error[E0009]: escape `/o`\n";
+    let expected = "E0009\n\n  escape `\\u`  \ninput.clj:9:9\n";
+    assert_eq!(
+        missing_diagnostic_fragments(expected, actual),
+        vec!["escape `\\u`", "input.clj:9:9"]
+    );
 }

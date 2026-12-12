@@ -1,0 +1,11 @@
+id = "a.collections.empty_list_evaluation"
+level = "A"
+area = "syntax/collections"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "The empty list literal `()` evaluates to the empty list in value, binding, collection and return positions (#734)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/734"

@@ -1,0 +1,11 @@
+id = "b.official_reader.numbers_symbolic"
+level = "B"
+area = "semantics/official-reader"
+status = "xfail"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "Ported from reader.cljc deftest `Numbers` (Clojure 1.12.5, lines 216-218). Expected failure until #738: Double/POSITIVE_INFINITY, Double/NEGATIVE_INFINITY and .isNaN are not provided."
+tracking = "tests/upstream/clojure/1.12.5/test/clojure/test_clojure/reader.cljc"

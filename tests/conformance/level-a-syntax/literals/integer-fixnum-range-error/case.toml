@@ -1,0 +1,11 @@
+id = "a.literals.integer_fixnum_range_error"
+level = "A"
+area = "syntax/literals"
+status = "active"
+class = "expected-diff"
+target = "build-error"
+oracle = "expected-diff"
+timeout_ms = 10000
+gc_stress = false
+reason = "An integer literal outside the 63-bit fixnum range is rejected with E0114, here inside a syntax-quoted map, while both bounds compile (#733). The JVM reads it as a long; native 64-bit longs and BigInt are planned in #14."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/733"
