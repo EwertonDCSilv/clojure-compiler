@@ -30,6 +30,16 @@ tags.
 
 ### Added
 
+- The `case*` special form (#729), in the exact shape the JVM `case` macro emits:
+  `:int`, `:hash-equiv` and `:hash-identity` tests, both switch types, and hash
+  collision buckets listed in `skip-check`. It lowers to an equality chain over the
+  local, so the JVM hash keys are not needed. A malformed `case*` is `E0116` at the
+  offending operand instead of `E0101 função não resolvida: case*`.
+- The `letfn*` special form (#728): `(letfn* [name (fn name? ...) ...] body...)`, the
+  shape the JVM `letfn` macro emits, shares the `letfn` lowering, including mutual
+  recursion, multiple arities, closures, `fn*` values and a function name that
+  differs from its binding. A malformed `letfn*` is `E0115` at the offending binding
+  instead of `E0101 função não resolvida: letfn*`.
 - Negative JVM oracle for build errors (#88): `clojure-conformance oracle` now runs
   `build-error` cases through the new `reject` mode of `tests/conformance/oracle/runner.clj`.
   The JVM must reject the input in the phase the native diagnostic names: a read

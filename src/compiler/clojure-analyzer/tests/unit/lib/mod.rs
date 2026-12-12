@@ -307,3 +307,11 @@ fn integer_literals_outside_the_fixnum_range_are_rejected() {
         assert_eq!((span.start, span.end), (start, end), "{source}");
     }
 }
+
+/// `letfn*` analyzes like `letfn`; a malformed one is E0115, not E0101 (#728).
+#[test]
+fn letfn_star_is_a_special_form() {
+    prog("(letfn* [f (fn g [n] n)] (f 3))");
+    let diagnostics = err("(letfn* [f 1] (f))");
+    assert_eq!(diagnostics.items[0].code, "E0115");
+}

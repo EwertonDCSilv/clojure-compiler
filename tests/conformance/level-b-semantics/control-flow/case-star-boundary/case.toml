@@ -1,0 +1,11 @@
+id = "b.control_flow.case_star_boundary"
+level = "B"
+area = "semantics/control-flow"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "case* with a hash-collision bucket in skip-check (a condp over the colliding constants), symbol constants, nil/false/double/character tests under :sparse and grouped integer tests with a default expression."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/729"

@@ -17,10 +17,18 @@
 //! Each method binds only the names it mentions and its parameters do not
 //! shadow; `recur` still targets the method, because the `let*` wraps its whole
 //! body after an optional condition map. Names no function mentions get no cell.
-//! A malformed `letfn` stays unexpanded and is reported by the analyzer.
+//!
+//! The special form `(letfn* [name (fn name? ...) ...] body...)`, which the JVM
+//! `letfn` macro emits, goes through the same lowering (issue #728). A function
+//! name equal to its binding is dropped, because the cell already provides it; a
+//! different name stays on the `fn` and refers to the function itself.
+//!
+//! A malformed `letfn` stays unexpanded and is reported by the analyzer; a
+//! malformed `letfn*` is reported as E0115 by [`star_error`].
 
 use crate::destructure::Gensym;
 use crate::named_fn::mentions;
+use clojure_diagnostics::Diagnostic;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 
@@ -34,6 +42,8 @@ struct FnSpec<'a> {
     methods: Vec<&'a [SForm]>,
     /// Whether the methods were written without their own lists, `(f [x] ...)`.
     single: bool,
+    /// The `letfn*` function's own name, kept when it differs from the binding.
+    self_name: Option<&'a SForm>,
 }
 
 /// Parses `(name [params] body...)` or `(name ([params] body...)...)`, or `None`.
@@ -42,19 +52,68 @@ fn parse_spec(spec: &SForm) -> Option<FnSpec<'_>> {
         return None;
     };
     let (name, tail) = items.split_first()?;
-    let Form::Symbol(sym) = name.node.strip_meta() else {
+    let text = binding_name(name)?;
+    let (methods, single) = parse_methods(tail)?;
+    Some(FnSpec {
+        name,
+        text,
+        methods,
+        single,
+        self_name: None,
+    })
+}
+
+/// Parses one `letfn*` pair `name (fn name? methods...)`, or `None`.
+fn parse_star_pair<'a>(name: &'a SForm, value: &'a SForm) -> Option<FnSpec<'a>> {
+    let text = binding_name(name)?;
+    let tail = fn_tail(value)?;
+    let (own_name, tail) = match tail.first().map(|f| f.node.strip_meta()) {
+        Some(Form::Symbol(own)) => (Some((&tail[0], own.name.as_str())), &tail[1..]),
+        _ => (None, tail),
+    };
+    let (methods, single) = parse_methods(tail)?;
+    let self_name = own_name
+        .filter(|(_, own)| *own != text)
+        .map(|(form, _)| form);
+    Some(FnSpec {
+        name,
+        text,
+        methods,
+        single,
+        self_name,
+    })
+}
+
+/// The unqualified name of a binding symbol, or `None`.
+fn binding_name(name: &SForm) -> Option<&str> {
+    match name.node.strip_meta() {
+        Form::Symbol(sym) if sym.ns.is_none() => Some(&sym.name),
+        _ => None,
+    }
+}
+
+/// The operands of a `(fn ...)`, `(fn* ...)` or `(clojure.core/fn ...)` form.
+fn fn_tail(value: &SForm) -> Option<&[SForm]> {
+    let Form::List(items) = value.node.strip_meta() else {
         return None;
     };
-    if sym.ns.is_some() || tail.is_empty() {
-        return None;
+    let (head, tail) = items.split_first()?;
+    match head.node.strip_meta() {
+        Form::Symbol(sym)
+            if matches!(sym.name.as_str(), "fn" | "fn*")
+                && matches!(sym.ns.as_deref(), None | Some("clojure.core")) =>
+        {
+            Some(tail)
+        }
+        _ => None,
     }
-    if matches!(tail[0].node.strip_meta(), Form::Vector(_)) {
-        return Some(FnSpec {
-            name,
-            text: &sym.name,
-            methods: vec![tail],
-            single: true,
-        });
+}
+
+/// Splits `[params] body...` or `([params] body...)...` into methods; the flag
+/// says whether the single-method form was used. `None` when empty or malformed.
+fn parse_methods(tail: &[SForm]) -> Option<(Vec<&[SForm]>, bool)> {
+    if matches!(tail.first()?.node.strip_meta(), Form::Vector(_)) {
+        return Some((vec![tail], true));
     }
     let methods = tail
         .iter()
@@ -65,12 +124,7 @@ fn parse_spec(spec: &SForm) -> Option<FnSpec<'_>> {
             _ => None,
         })
         .collect::<Option<Vec<_>>>()?;
-    Some(FnSpec {
-        name,
-        text: &sym.name,
-        methods,
-        single: false,
-    })
+    Some((methods, false))
 }
 
 /// Form builders sharing the span of the `letfn` call.
@@ -132,6 +186,7 @@ fn wrap_method(b: &Builder, method: &[SForm], cells: &[(&FnSpec<'_>, SForm)]) ->
 /// The anonymous `fn` of `spec`, its methods reading celled names.
 fn function(b: &Builder, spec: &FnSpec<'_>, cells: &[(&FnSpec<'_>, SForm)]) -> SForm {
     let mut items = vec![b.sym("fn")];
+    items.extend(spec.self_name.cloned());
     if spec.single {
         items.extend(wrap_method(b, spec.methods[0], cells));
     } else {
@@ -152,26 +207,35 @@ fn is_referenced(specs: &[FnSpec<'_>], name: &str) -> bool {
         .any(|m| m.iter().any(|f| mentions(f, name)))
 }
 
-/// Rewrites `(letfn [fnspecs...] body...)`, or returns `None` for another head
-/// or a malformed call.
+/// Rewrites `(letfn [fnspecs...] body...)` or `(letfn* [name fn ...] body...)`,
+/// or returns `None` for another head or a malformed call.
 pub(crate) fn expand(
     head: &str,
     args: &[SForm],
     span: Span,
     gensym: &mut Gensym<'_>,
 ) -> Option<SForm> {
-    if head != "letfn" {
-        return None;
-    }
     let (bindings, body) = args.split_first()?;
     let Form::Vector(forms) = bindings.node.strip_meta() else {
         return None;
     };
-    let specs = forms.iter().map(parse_spec).collect::<Option<Vec<_>>>()?;
+    let specs = match head {
+        "letfn" => forms.iter().map(parse_spec).collect::<Option<Vec<_>>>()?,
+        "letfn*" if forms.len() % 2 == 0 => forms
+            .chunks_exact(2)
+            .map(|pair| parse_star_pair(&pair[0], &pair[1]))
+            .collect::<Option<Vec<_>>>()?,
+        _ => return None,
+    };
+    Some(lower(&specs, body, span, gensym))
+}
+
+/// The `let*` that fills a cell for each referenced function before `body`.
+fn lower(specs: &[FnSpec<'_>], body: &[SForm], span: Span, gensym: &mut Gensym<'_>) -> SForm {
     let b = Builder { span };
     let cells: Vec<(&FnSpec<'_>, SForm)> = specs
         .iter()
-        .filter(|s| is_referenced(&specs, s.text))
+        .filter(|s| is_referenced(specs, s.text))
         .map(|s| (s, b.sym(&gensym("cell"))))
         .collect();
     let mut locals = Vec::new();
@@ -179,7 +243,7 @@ pub(crate) fn expand(
         locals.push(cell.clone());
         locals.push(b.list(vec![b.core("atom"), Spanned::new(Form::Nil, span)]));
     }
-    for spec in &specs {
+    for spec in specs {
         locals.push(spec.name.clone());
         locals.push(function(&b, spec, &cells));
     }
@@ -188,7 +252,34 @@ pub(crate) fn expand(
         out.push(b.list(vec![b.core("reset!"), cell.clone(), spec.name.clone()]));
     }
     out.extend(body.iter().cloned());
-    Some(b.list(out))
+    b.list(out)
+}
+
+/// E0115 for a `letfn*` call that [`expand`] left unexpanded, at the first
+/// offending form: the bindings, an odd vector, a name, or a value that is not
+/// a `fn` form.
+pub(crate) fn star_error(args: &[SForm], span: Span) -> Diagnostic {
+    let error = |message: String, at: Span| Diagnostic::error("E0115", message).with_span(at);
+    let Some(bindings) = args.first() else {
+        return error("letfn* requer vetor de bindings".into(), span);
+    };
+    let Form::Vector(forms) = bindings.node.strip_meta() else {
+        return error("letfn* requer vetor de bindings".into(), bindings.span);
+    };
+    if forms.len() % 2 != 0 {
+        return error("letfn*: bindings em pares".into(), bindings.span);
+    }
+    for pair in forms.chunks_exact(2) {
+        let Some(text) = binding_name(&pair[0]) else {
+            let message = "letfn*: o nome deve ser um símbolo sem namespace";
+            return error(message.into(), pair[0].span);
+        };
+        if parse_star_pair(&pair[0], &pair[1]).is_none() {
+            let message = format!("letfn*: o valor de `{text}` deve ser uma forma (fn ...)");
+            return error(message, pair[1].span);
+        }
+    }
+    error("letfn* malformado".into(), span)
 }
 
 #[cfg(test)]
