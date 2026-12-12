@@ -12,3 +12,7 @@ updates:
     target-branch: pre-release
     schedule:
       interval: weekly
+    ignore:
+      # The action's tag names the Rust version it installs, not an action
+      # release; CI stays on the toolchain that the Dockerfile and docs pin.
+      - dependency-name: dtolnay/rust-toolchain
