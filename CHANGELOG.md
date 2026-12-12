@@ -30,6 +30,9 @@ tags.
 
 ### Added
 
+- The build-time interpreter supports eager `(repeatedly n f)` and binary
+  `interleave` for sequence construction in macros (#745).
+
 - The offline build loader resolves local `.cljc` dependencies (#744). Each
   source root is searched in order and prefers `.clj` over `.cljc`.
 

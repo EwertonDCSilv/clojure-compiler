@@ -218,3 +218,23 @@ fn print_variants_and_core_sequence_functions() {
     assert_eq!(eval_str("(every? pos? [1 2 3])"), Value::Bool(true));
     assert_eq!(eval_str("(some even? [1 3 4 5])"), Value::Int(4));
 }
+
+#[test]
+fn finite_repeatedly_evaluates_each_call_in_order() {
+    assert_eq!(
+        eval_out("(println (repeatedly 3 (fn [] (print :call) :value)))"),
+        ":call:call:call(:value :value :value)\n"
+    );
+    assert_eq!(
+        eval_out("(println (repeatedly -1 (fn [] (print :unexpected))))"),
+        "()\n"
+    );
+}
+
+#[test]
+fn binary_interleave_stops_at_the_shorter_input() {
+    assert_eq!(
+        eval_out("(println (interleave [1 2 3] [:a :b]) (interleave [] [:a]))"),
+        "(1 :a 2 :b) ()\n"
+    );
+}

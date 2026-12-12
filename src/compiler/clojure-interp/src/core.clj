@@ -57,6 +57,26 @@
     (list)
     (cons (first coll) (take (- n 1) (rest coll)))))
 
+(defn repeatedly
+  "Calls `f` with no arguments `n` times and returns the results in order.
+  This bootstrap arity builds a list eagerly. Nonpositive counts return an
+  empty list without calling `f`. The unbounded JVM arity is unavailable."
+  [n f]
+  (loop [remaining n items (list)]
+    (if (<= remaining 0)
+      (reverse items)
+      (recur (- remaining 1) (cons (f) items)))))
+
+(defn interleave
+  "Eagerly returns a list alternating items from two collections, starting with
+  `left` and stopping at the shorter collection. This bootstrap function
+  accepts exactly two inputs."
+  [left right]
+  (loop [xs left ys right items (list)]
+    (if (or (empty? xs) (empty? ys))
+      (reverse items)
+      (recur (rest xs) (rest ys) (cons (first ys) (cons (first xs) items))))))
+
 (defn drop
   "`coll` without its first `n` items."
   [n coll]
