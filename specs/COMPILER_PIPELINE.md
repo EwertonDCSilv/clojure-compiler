@@ -100,6 +100,10 @@ another namespace inside a macro body.
 - lowers the first top-level `defonce` to a global definition and skips its
   initializer if an earlier `def`, `defn`, or `defonce` initialized the same
   namespace binding. This applies to static source initialization (#749).
+- consumes top-level `(set! *warn-on-reflection* true)` and the corresponding
+  `false` directive before code generation (#754). The native build does not
+  issue the JVM compiler's reflection warnings. Other assignments are outside
+  this directive's scope.
 - validates fixed, multiple, and variadic arities;
 - validates `recur` target, tail position, and arity;
 - distinguishes primitives, direct calls, and indirect calls. Local and namespace

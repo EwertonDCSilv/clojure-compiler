@@ -55,13 +55,13 @@ pub(crate) fn analyze_expanded(
 ) -> Result<Program, Diagnostics> {
     let mut diags = Diagnostics::new();
     // Inline record methods become extend-type forms (#303) and records get their
-    // map factories (#313); programs using
-    // resolve/find-ns get a synthesized var table (#266, #281).
+    // map factories (#313); resolve/find-ns use a synthesized var table (#266, #281).
     // Protocol-interface targets expand before the inline split erases which
     // records implement a protocol inline (#416).
     let interfaces = crate::protocol_interfaces::expand_interface_targets(forms);
     let mut split =
         crate::records::with_map_factories(crate::records::split_inline_impls(&interfaces));
+    crate::compiler_control::strip_reflection_controls(&mut split, &mut diags);
     crate::defonce::normalize(&mut split, &mut diags);
     let extra = crate::reflection::table_forms(&split);
     let with_table: Vec<SForm> = split.into_iter().chain(extra).collect();

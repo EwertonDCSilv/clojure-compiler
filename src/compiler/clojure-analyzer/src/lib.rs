@@ -28,6 +28,7 @@ mod ast;
 mod binding;
 mod case_star;
 mod catch_clauses;
+mod compiler_control;
 mod comprehension;
 mod conditional;
 mod core_names;

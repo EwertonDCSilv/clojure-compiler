@@ -37,6 +37,9 @@ tags.
 
 ### Added
 
+- Native builds accept top-level boolean `(set! *warn-on-reflection* ...)`
+  directives without emitting code or JVM compiler reflection warnings (#754).
+
 - Compiled `mapcat` accepts multiple input collections and stops at the shortest
   one (#750).
 
