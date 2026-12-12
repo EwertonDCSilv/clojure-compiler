@@ -33,6 +33,9 @@ tags.
 
 ### Added
 
+- Compiled core provides variadic predicate negation with `complement` and
+  eager sampling of finite collections with `take-nth` (#748).
+
 - The build-time interpreter supports eager `(repeatedly n f)` and binary
   `interleave` for sequence construction in macros (#745).
 

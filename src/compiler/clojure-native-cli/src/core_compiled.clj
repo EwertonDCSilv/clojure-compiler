@@ -349,6 +349,19 @@
       (recur (next s) (conj acc (first s)))
       (seq-of acc))))
 
+(defn take-nth
+  "Returns a seq of every `n`th item of finite `coll`, starting with its first
+  item. Eager (the JVM's is lazy); nil or empty input yields `()`.
+  Supports two arguments. A step other than a positive integer throws
+  `ex-info` with `:kind :invalid-input`."
+  [n coll]
+  (when-not (and (int? n) (pos? n))
+    (throw (ex-info "take-nth: o passo deve ser um inteiro positivo" {:kind :invalid-input})))
+  (loop [remaining (seq coll) items []]
+    (if remaining
+      (recur (seq (drop n remaining)) (conj items (first remaining)))
+      (seq-of items))))
+
 (defn split-with
   "Returns `[(take-while pred coll) (drop-while pred coll)]`. Eager (the JVM's
   halves are lazy); each half is a seq, `()` when empty."
@@ -3677,6 +3690,13 @@
   "Returns `f` with `args` supplied before the arguments of each later call."
   ([f] f)
   ([f & args] (fn [& more] (apply f (concat args more)))))
+
+(defn complement
+  "Returns a variadic function that calls `f` once with its arguments and
+  negates the result using Clojure truthiness. Constructing the function does
+  not call `f`. Errors from `f` propagate to its caller."
+  [f]
+  (fn [& args] (not (apply f args))))
 
 ;; -- Regular expressions (ADR-0022, #371, #372) -------------------------------
 ;; A java.util.regex.Pattern is a host object whose slots are [source program]:

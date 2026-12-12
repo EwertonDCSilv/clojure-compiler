@@ -52,6 +52,10 @@ O arquivo de bootstrap define 30 funções:
 | Runtime reader | `read` |
 | Regex (ADR-0022, #371/#372) | `re-pattern`, `re-matches`, `re-find` (pattern and string; no Matcher arity), `re-seq` (eager); `#"…"` literals and run-time patterns as `java.util.regex.Pattern` values in a closed dialect, checked at build time (E0150/E0151) or throwing PatternSyntaxException; `Pattern/compile` (1 arity), `Pattern/quote`, `.pattern`; `re-matcher`, `re-groups` and Matcher objects are outside |
 
+Compiled core also supports `complement` for variadic predicate negation and
+eager `take-nth` for finite collections. `take-nth` accepts a positive integer
+step and a collection (#748).
+
 Active function-level conformance cases define supported arities, normal behavior,
 boundaries and errors; they do not imply complete JVM API parity.
 
