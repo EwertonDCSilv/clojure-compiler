@@ -88,6 +88,7 @@ namespaces it requires, through an alias, the full name (as syntax quote emits),
 namespace. Calls before a `defmacro` report E0134 and calls to another namespace's
 private macro report E0135. The bootstrap interpreter provides eager finite
 `(repeatedly n f)` and two-collection `interleave` to build lists in macros (#745).
+Macros can construct qualified operators with `(symbol "ns" "name")`.
 **Planned:** a non-nil `&env` and helper functions of
 another namespace inside a macro body.
 

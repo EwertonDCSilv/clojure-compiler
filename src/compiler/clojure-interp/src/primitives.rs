@@ -9,6 +9,9 @@ use crate::Interp;
 use clojure_value::{pr_str, print_str, List, NativeFn, Value};
 use std::rc::Rc;
 
+#[path = "primitives/symbols.rs"]
+mod symbols;
+
 /// Internal numeric classification for mixed integer/float arithmetic.
 #[derive(Clone, Copy)]
 enum Num {
@@ -383,11 +386,7 @@ pub(crate) fn install(it: &mut Interp) {
         Value::Keyword(n) => Ok(Value::Keyword(n.clone())),
         _ => Err("keyword requer string".into()),
     });
-    install_fn(it, "symbol", |a| match one(a)? {
-        Value::Str(s) => Ok(Value::symbol(clojure_syntax::Name::simple(s.as_ref()))),
-        Value::Symbol(n) => Ok(Value::Symbol(n.clone())),
-        _ => Err("symbol requer string".into()),
-    });
+    install_fn(it, "symbol", symbols::symbol);
 
     // -- Range ------------------------------------------------------------
     install_fn(it, "range", range);

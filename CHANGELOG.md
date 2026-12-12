@@ -10,6 +10,9 @@ tags.
 
 ### Fixed
 
+- Preserve symbol namespaces in the build-time interpreter, including
+  `(symbol "namespace" "name")` calls used to construct macro operators.
+
 - Resolve unqualified calls to local and namespace bindings before core primitives.
   This lets a library refer its own `read-char` protocol and `read-line` function.
   Bundled I/O wrappers explicitly qualify the primitives they delegate to.

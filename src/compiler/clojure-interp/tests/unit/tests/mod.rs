@@ -238,3 +238,19 @@ fn binary_interleave_stops_at_the_shorter_input() {
         "(1 :a 2 :b) ()\n"
     );
 }
+
+#[test]
+fn bootstrap_symbol_preserves_namespace_and_name() {
+    assert_eq!(
+        eval_str(r#"(symbol "clojure.core" "inc")"#),
+        eval_str("'clojure.core/inc")
+    );
+    assert_eq!(
+        eval_str(r#"(symbol "clojure.core/inc")"#),
+        eval_str("'clojure.core/inc")
+    );
+    assert_eq!(eval_str(r#"(symbol nil "inc")"#), eval_str("'inc"));
+    assert!(eval_err(r#"(symbol "ns" "name" "extra")"#)
+        .msg
+        .contains("1 ou 2"));
+}
