@@ -13,6 +13,10 @@ tags.
 - `build-error` conformance cases can quote reader escapes such as `\o` in
   `expected.stderr`. The runner rewrites `\` to `/` in compiler stderr, and it now
   applies the same rewrite to each expected fragment before matching it.
+- CI installs Rust 1.97.1 again: a Dependabot update had pinned
+  `dtolnay/rust-toolchain@1.120.0`, a Rust version that does not exist, so every
+  CI job failed before building. Dependabot now ignores that action, whose tags
+  name Rust versions.
 - Avoid intermittent `Text file busy` errors when parallel tests launch temporary
   executable fixtures.
 
