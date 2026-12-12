@@ -58,6 +58,22 @@ distinguishes timeouts, signals and launch errors. Printed forms are kept as
 evidence for later structural normalization. The JVM reader uses the existing
 conformance oracle, which disables reader eval.
 
+## Compare reader forms
+
+The test-support comparator consumes the runner's JSON Lines report and keeps
+the replay object in each verdict.
+
+```bash
+cargo run --offline -p clojure-test-support --bin clojure-fuzz-reader-report \
+  < target/fuzz-reader.jsonl > target/fuzz-comparison.jsonl
+```
+
+The comparator uses the existing conformance normalizer. Map and set order are
+ignored. List and vector categories, sequence order, and metadata remain
+significant. It returns 0 when every case is structurally equivalent, 1 for
+a mismatch or case failure, and 2 for an invalid report. A reader failure
+keeps its runner status; unreadable or empty reader output is a normalization
+error. Keep the original report for the reader streams and diagnostics.
+
 The grammars describe reader forms. Executable programs with contextual arity
-and scope rules, structural normalization, shrinking, and production coverage
-are separate phases.
+and scope rules, shrinking, and production coverage are separate phases.

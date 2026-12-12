@@ -10,6 +10,9 @@ tags.
 
 ### Fixed
 
+- Structural form comparison length-prefixes collection children so symbol
+  text cannot imitate a boundary and hide a reader mismatch (#770).
+
 - Restore the reader coverage gate with tests for nesting-limit diagnostics after
   line comments, including end of input and multibyte form spans.
 - An integer literal outside the 63-bit fixnum range, `[-2^62, 2^62 - 1]`, is now
@@ -38,6 +41,10 @@ tags.
   see [reader resource limits](specs/READER_LIMITS_SPEC.md).
 
 ### Added
+
+- The fuzz reader report can be compared structurally with the existing
+  conformance normalizer while preserving case replay parameters and
+  distinguishing reader failures from differences in forms (#770).
 
 - The deterministic fuzzing corpus can run through Native and the pinned JVM
   reader with isolated inputs, bounded parallelism, and replayable JSON reports
