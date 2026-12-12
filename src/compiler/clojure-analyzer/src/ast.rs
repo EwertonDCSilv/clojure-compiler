@@ -364,6 +364,11 @@ pub enum Prim {
     ReadString,
     /// Read one form from a string reader, advancing its position.
     ReadFrom,
+    /// `clojure.edn/read-string` with a tag callback of the tag symbol and the
+    /// value (#752).
+    ReadStringTagged,
+    /// `clojure.edn/read` with a tag callback, advancing the reader (#752).
+    ReadFromTagged,
     /// Predicate: a string reader has only whitespace left.
     ReaderEof,
     /// Open a file-backed writer.

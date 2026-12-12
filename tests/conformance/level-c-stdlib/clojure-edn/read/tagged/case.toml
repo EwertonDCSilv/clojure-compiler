@@ -1,0 +1,12 @@
+id = "c.clojure_edn.read.tagged"
+level = "C"
+area = "stdlib/clojure-edn"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "not-applicable"
+timeout_ms = 10000
+gc_stress = false
+reason = "clojure.edn/read applies :readers and :default as read-string does and advances the reader past each tagged form. The JVM oracle cannot evaluate the native cljn.io reader namespace; verified natively and excluded from the JVM oracle (ADR-0016)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/752"
+namespace = "clojure.edn"

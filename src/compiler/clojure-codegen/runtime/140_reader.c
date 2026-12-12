@@ -7,6 +7,14 @@
  * (#642), sets, and lists. Symbols, floats, ratios, and other reader macros are
  * unsupported and throw {:kind :invalid-input}.
  *
+ * A tagged literal `#tag value` (#752) reads its symbolic tag and its value and
+ * passes both to the reader's tag callback, whose result is the form; the
+ * callback runs before the enclosing collection takes the form, as the JVM
+ * calls a data reader. `clojure.edn` builds the callback from `:readers` and
+ * `:default`. Without a callback (`read-string`, `read-from`), or with a tag
+ * that is not a symbol, the literal is :invalid-input; `#inst` and `#uuid` get
+ * no built-in reader here.
+ *
  * A form nested more than RS_MAX_DEPTH levels deep is :invalid-input (#93).
  *
  * Trivia matches the compiler reader: separators are the comma and the UTF-8
@@ -14,7 +22,10 @@
  * of input.
  *
  * GC: parsing runs in a bounded no-GC region because partial structures are not
- * individually rooted. Allocation is bounded by the already-resident input.
+ * individually rooted. Allocation is bounded by the already-resident input,
+ * except for what a tag callback allocates; the callback also runs with
+ * collection deferred, and a throw out of it restores the region through the
+ * catching handler.
  */
 
 /* Deepest form level read-string accepts, as the compiler reader's
@@ -22,9 +33,16 @@
 #define RS_MAX_DEPTH 2048
 
 /* Reader cursor over the UTF-8 text `p[0..len)` of the source Str; `pos` is the
- * byte offset of the next character and `depth` the level of the form being
- * read, zero between top-level forms. */
-typedef struct { const char *p; int64_t len; int64_t pos; int depth; } RS;
+ * byte offset of the next character, `depth` the level of the form being read,
+ * zero between top-level forms, and `tagfn` the tag callback, a function of the
+ * tag symbol and the value (#752), or NIL when tagged literals are invalid. */
+typedef struct { const char *p; int64_t len; int64_t pos; int depth; Value tagfn; } RS;
+
+/* A cursor at byte `pos` of Str `s` with tag callback `tagfn`. */
+static RS rs_at(const Str *s, int64_t pos, Value tagfn) {
+    RS r = { .p = s->data, .len = (int64_t)s->len, .pos = pos, .depth = 0, .tagfn = tagfn };
+    return r;
+}
 
 static Value rs_form(RS *r); /* fwd */
 
@@ -357,6 +375,48 @@ static Value rs_namespaced_map(RS *r) {
     return rs_map(r, &ns);
 }
 
+/* Whether byte `c` after `#` starts a reader tag (#752): an ASCII letter, a
+ * non-ASCII character, or a symbol punctuation character that no EDN dispatch
+ * macro uses. `_` (discard), `#` (`##Inf`), `:` (namespaced map), `{`, digits
+ * and the other dispatch characters are excluded. Pure. */
+static int rs_tag_start(int c) {
+    if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c >= 0x80) {
+        return 1;
+    }
+    return c != -1 && strchr("*+!-.$&%>|", c) != NULL;
+}
+
+/* Whether the `len` bytes at `t` spell a symbol usable as a tag: not a number
+ * (`-1`), not `nil`, `true` or `false`, and with a non-empty namespace and name
+ * around any `/`. Pure. */
+static int rs_tag_symbol_ok(const char *t, int64_t len) {
+    if (len >= 2 && (t[0] == '-' || t[0] == '+') && t[1] >= '0' && t[1] <= '9') {
+        return 0;
+    }
+    if ((len == 3 && !memcmp(t, "nil", 3)) || (len == 4 && !memcmp(t, "true", 4)) ||
+        (len == 5 && !memcmp(t, "false", 5))) {
+        return 0;
+    }
+    const char *slash = memchr(t, '/', (size_t)len);
+    return slash == NULL || (slash > t && slash < t + len - 1);
+}
+
+/* Read `#tag value` from the first character of the tag (#752) and return the
+ * tag callback's result for the tag symbol and the value. A missing callback or
+ * value, or a tag that is not a symbol, fails with `:invalid-input`; a throw out
+ * of the callback propagates unchanged. The callback receives both Values
+ * rooted on the shadow stack (call_fn2). */
+static Value rs_tagged(RS *r) {
+    int64_t start = r->pos;
+    rs_skip_token(r);
+    if (!rs_tag_symbol_ok(r->p + start, r->pos - start) || r->tagfn == NIL) {
+        rs_fail();
+    }
+    Value tag = cljn_sym(r->p + start, (long)(r->pos - start));
+    Value value = rs_form(r);
+    return call_fn2(r->tagfn, tag, value);
+}
+
 /* Read one form after any whitespace: a list, vector, map, namespaced map, set,
  * string, keyword, character, integer, `nil`, `true` or `false`. Symbols, other
  * dispatch macros and end of input fail with `:invalid-input`. */
@@ -371,6 +431,7 @@ static Value rs_form_at_level(RS *r) {
         r->pos++;
         if (rs_peek(r) == '{') return rs_set(r);
         if (rs_peek(r) == ':') return rs_namespaced_map(r);
+        if (rs_tag_start(rs_peek(r))) return rs_tagged(r);
         rs_fail();
     }
     if (c == '"') return rs_string(r);
@@ -405,30 +466,70 @@ static Value rs_form(RS *r) {
     return v;
 }
 
-/* Parse and return the first supported EDN value in runtime string `sv`.
- * Parse errors throw {:kind :invalid-input} (catchable by read-string callers). */
-Value cljn_read_string(Value sv) {
-    if (obj_type(sv) != T_STR) die("read-string: esperava string");
-    Str *s = (Str *)sv;
-    RS r = { s->data, (int64_t)s->len, 0, 0 };
+/* Read one form of `r` in a no-GC region. Parse errors throw
+ * {:kind :invalid-input}; a throw unwinds the region through its handler. */
+static Value rs_read_one(RS *r) {
     gc_disabled++;
-    Value v = rs_form(&r);
+    Value v = rs_form(r);
     gc_disabled--;
     return v;
 }
 
-/* Read one form from an open string reader, advancing its position. Parse errors
- * throw {:kind :invalid-input}. Only string readers are supported. */
-Value cljn_read_from(Value rv) {
+/* The first form of runtime string `sv` read with tag callback `tagfn`. Fatal
+ * unless `sv` is a string and `tagfn` NIL or a function. */
+static Value rs_read_string(Value sv, Value tagfn) {
+    if (obj_type(sv) != T_STR) die("read-string: esperava string");
+    if (tagfn != NIL && obj_type(tagfn) != T_FN) die("read-string: callback de tag inválido");
+    RS r = rs_at((Str *)sv, 0, tagfn);
+    return rs_read_one(&r);
+}
+
+/* One form of string reader `rv`, read with tag callback `tagfn`, advancing the
+ * reader past it. Fails with :invalid-input for any other reader. */
+static Value rs_read_from(Value rv, Value tagfn) {
     Reader *rd = (Reader *)rv;
     if (rd->kind != RD_STRING || obj_type(rd->src) != T_STR) rs_fail();
-    Str *s = (Str *)rd->src;
-    RS r = { s->data, (int64_t)s->len, rd->pos, 0 };
-    gc_disabled++;
-    Value v = rs_form(&r);
-    gc_disabled--;
+    if (tagfn != NIL && obj_type(tagfn) != T_FN) die("read-from: callback de tag inválido");
+    RS r = rs_at((Str *)rd->src, rd->pos, tagfn);
+    Value v = rs_read_one(&r);
     rd->pos = r.pos;
     return v;
+}
+
+/* Parse and return the first supported EDN value in runtime string `sv`.
+ * Parse errors, tagged literals included, throw {:kind :invalid-input}
+ * (catchable by read-string callers).
+ * ABI: counterpart `read_string` in clojure-codegen/src/runtime_abi.rs (unary). */
+Value cljn_read_string(Value sv) {
+    return rs_read_string(sv, NIL);
+}
+
+/* `clojure.edn/read-string` with tags (#752): the first EDN value of runtime
+ * string `sv`, where each `#tag value` becomes `(tagfn tag value)`. `tagfn` is
+ * a function of two arguments. Parse errors throw {:kind :invalid-input}; a
+ * throw out of `tagfn` propagates. GC: `tagfn` runs inside the reader's no-GC
+ * region, so its allocations are collected only after the read.
+ * ABI: counterpart `read_string_tagged` in clojure-codegen/src/runtime_abi.rs
+ * (binary). */
+Value cljn_read_string_tagged(Value sv, Value tagfn) {
+    return rs_read_string(sv, tagfn);
+}
+
+/* Read one form from an open string reader, advancing its position. Parse errors,
+ * tagged literals included, throw {:kind :invalid-input}. Only string readers
+ * are supported.
+ * ABI: counterpart `read_from` in clojure-codegen/src/runtime_abi.rs (unary). */
+Value cljn_read_from(Value rv) {
+    return rs_read_from(rv, NIL);
+}
+
+/* `clojure.edn/read` with tags (#752): one form of string reader `rv`, read as
+ * cljn_read_string_tagged reads, advancing the reader past it. A throw out of
+ * `tagfn` leaves the reader where it was.
+ * ABI: counterpart `read_from_tagged` in clojure-codegen/src/runtime_abi.rs
+ * (binary). */
+Value cljn_read_from_tagged(Value rv, Value tagfn) {
+    return rs_read_from(rv, tagfn);
 }
 
 /* True when a string reader has only whitespace remaining; consumes that
@@ -436,8 +537,7 @@ Value cljn_read_from(Value rv) {
 Value cljn_reader_eof(Value rv) {
     Reader *rd = (Reader *)rv;
     if (rd->kind != RD_STRING || obj_type(rd->src) != T_STR) return b2v(1);
-    Str *s = (Str *)rd->src;
-    RS r = { s->data, (int64_t)s->len, rd->pos, 0 };
+    RS r = rs_at((Str *)rd->src, rd->pos, NIL);
     rs_ws(&r);
     rd->pos = r.pos;
     return b2v(r.pos >= r.len);

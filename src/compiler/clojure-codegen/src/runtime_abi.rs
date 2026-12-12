@@ -208,6 +208,8 @@ pub(crate) struct Runtime {
     pub(crate) spit_bytes: FuncId, // (path,bytes)->nil
     pub(crate) read_string: FuncId, // (string) -> parsed EDN value
     pub(crate) read_from: FuncId, // (reader) -> parsed form
+    pub(crate) read_string_tagged: FuncId, // (string, tag fn) -> parsed EDN value (#752)
+    pub(crate) read_from_tagged: FuncId, // (reader, tag fn) -> parsed form (#752)
     pub(crate) reader_eof: FuncId, // (reader) -> bool
     pub(crate) set_args: FuncId,  // (raw argc, raw argv) -> void
     pub(crate) writer_open: FuncId, // (path) -> file writer.
@@ -583,6 +585,8 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         spit_bytes: bin(m, "cljn_spit_bytes"),
         read_string: una(m, "cljn_read_string"),
         read_from: una(m, "cljn_read_from"),
+        read_string_tagged: bin(m, "cljn_read_string_tagged"),
+        read_from_tagged: bin(m, "cljn_read_from_tagged"),
         reader_eof: una(m, "cljn_reader_eof"),
         set_args: bin_void(m, "cljn_set_args"),
         writer_open: una(m, "cljn_writer"),
