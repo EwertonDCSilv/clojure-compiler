@@ -1440,6 +1440,83 @@ static int test_var_prints_its_qualified_name(void) {
     return 0;
 }
 
+/* A two-pair array map in GC slot `slot`, keys made from `k1` and `k2`: a text
+ * starting with ':' is a keyword, any other a symbol. Returns the map. */
+static Value ns_test_map2(Value slot, const char *k1, Value v1, const char *k2, Value v2) {
+    cljn_gc_set(slot, cljn_map_alloc(2));
+    const char *keys[2] = {k1, k2};
+    Value vals[2] = {v1, v2};
+    for (int i = 0; i < 2; i++) {
+        const char *k = keys[i];
+        Value key = k[0] == ':' ? cljn_kw(k + 1, (long)strlen(k + 1)) : cljn_sym(k, (long)strlen(k));
+        cljn_map_set(gc_stack[slot], i, key, vals[i]);
+    }
+    return gc_stack[slot];
+}
+
+/* *print-namespace-maps* (#642): true by default, as clojure.main binds it, a
+ * map whose keys are all keywords or symbols of one namespace prints as
+ * `#:ns{...}` with the keys stripped, in every print mode; any other map, and
+ * every map once the Var is false, prints as before. */
+static int test_namespace_maps_lift_a_shared_namespace(void) {
+    Value base = cljn_gc_enter(3);
+    CHECK(dynvar_get(VAR_PRINT_NS_MAPS) == TRUEV);
+    Value m = ns_test_map2(base, ":a.b/x", MK_FIX(1), ":a.b/y", MK_FIX(2));
+    CHECK(printed_as(m, PRINT_READABLE, "#:a.b{:x 1, :y 2}"));
+    CHECK(printed_as(m, PRINT_RAW, "#:a.b{:x 1, :y 2}"));
+    CHECK(printed_as(m, PRINT_STR, "#:a.b{:x 1, :y 2}"));
+    cljn_gc_set(base + 1, cljn_str_from("s", 1));
+    m = ns_test_map2(base, ":a.b/x", gc_stack[base + 1], "a.b/y", MK_FIX(2));
+    CHECK(printed_as(m, PRINT_READABLE, "#:a.b{:x \"s\", y 2}"));
+    CHECK(printed_as(ns_test_map2(base, ":a/x", MK_FIX(1), ":b/y", MK_FIX(2)), 0, "{:a/x 1, :b/y 2}"));
+    CHECK(printed_as(ns_test_map2(base, ":a/x", MK_FIX(1), ":y", MK_FIX(2)), 0, "{:a/x 1, :y 2}"));
+    CHECK(printed_as(ns_test_map2(base, "/", MK_FIX(1), ":a//", MK_FIX(2)), 0, "{/ 1, :a// 2}"));
+    CHECK(printed_as(cljn_map_alloc(0), 0, "{}"));
+    m = ns_test_map2(base, ":a/x", MK_FIX(1), ":a/y", MK_FIX(2));
+    dyn_vars[VAR_PRINT_NS_MAPS] = FALSEV;
+    CHECK(printed_as(m, PRINT_READABLE, "{:a/x 1, :a/y 2}"));
+    dyn_vars[VAR_PRINT_NS_MAPS] = NIL;
+    CHECK(printed_as(m, PRINT_READABLE, "{:a/x 1, :a/y 2}"));
+    dyn_vars[VAR_PRINT_NS_MAPS] = TRUEV;
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* #642: nested, sorted and hash maps lift too; a record body does not, as the
+ * JVM prints records through print-map, but maps inside it do. */
+static int test_namespace_maps_nest_but_skip_record_bodies(void) {
+    Value base = cljn_gc_enter(4);
+    Value inner = ns_test_map2(base, ":b/y", MK_FIX(1), ":b/z", MK_FIX(2));
+    Value outer = ns_test_map2(base + 1, ":a/x", inner, ":a/w", NIL);
+    CHECK(printed_as(outer, 0, "#:a{:x #:b{:y 1, :z 2}, :w nil}"));
+    cljn_gc_set(base + 2, cljn_kw("user.R", 6));
+    cljn_gc_set(base + 3, cljn_make_record(gc_stack[base + 2], inner));
+    CHECK(printed_as(gc_stack[base + 3], 0, "#user.R{:b/y 1, :b/z 2}"));
+    cljn_gc_set(base + 3, cljn_make_record(gc_stack[base + 2], outer));
+    CHECK(printed_as(gc_stack[base + 3], 0, "#user.R{:a/x #:b{:y 1, :z 2}, :a/w nil}"));
+    cljn_gc_set(base + 2, cljn_sorted_map_empty());
+    cljn_gc_set(base + 3, cljn_kw("n/b", 3)); /* GC: assoc collects before inserting */
+    cljn_gc_set(base + 2, cljn_sorted_assoc(gc_stack[base + 2], gc_stack[base + 3], MK_FIX(1)));
+    cljn_gc_set(base + 3, cljn_kw("n/a", 3));
+    cljn_gc_set(base + 2, cljn_sorted_assoc(gc_stack[base + 2], gc_stack[base + 3], MK_FIX(2)));
+    CHECK(printed_as(gc_stack[base + 2], 0, "#:n{:a 2, :b 1}"));
+    cljn_gc_set(base + 2, cljn_map_alloc(0));
+    for (int i = 0; i < 10; i++) {
+        char name[8];
+        int n = snprintf(name, sizeof name, "n/k%d", i);
+        cljn_gc_set(base + 3, cljn_kw(name, n));
+        cljn_gc_set(base + 2, cljn_map_assoc(gc_stack[base + 2], gc_stack[base + 3], MK_FIX(i)));
+    }
+    CHECK(obj_type(gc_stack[base + 2]) == T_HMAP);
+    SB b;
+    sb_init(&b);
+    write_val(&b, gc_stack[base + 2], PRINT_READABLE);
+    CHECK(b.len > 4 && memcmp(b.p, "#:n{:k", 6) == 0 && memchr(b.p + 4, '/', b.len - 4) == NULL);
+    free(b.p);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* NaN and the infinities print as the JVM printer does (#471). */
 static int test_special_doubles_print_like_the_jvm(void) {
     double inf = 1e308 * 10.0;
@@ -1522,6 +1599,29 @@ static int test_reader_integer_range_is_checked(void) {
     CHECK(read_string_error("4611686018427387904", &form) != NIL);
     CHECK(read_string_error("-4611686018427387905", &form) != NIL);
     CHECK(read_string_error("[1 22222222222222222222222]", &form) != NIL);
+    CHECK(gc_disabled == disabled);
+    return 0;
+}
+
+/* #642: read-string reads back the `#:ns{...}` maps pr-str prints. Simple
+ * keyword keys take the namespace, `:_/k` drops it and qualified keys keep
+ * theirs; `#::`, a qualified or missing namespace and a body that is not a map
+ * are :invalid-input. Printed with *print-namespace-maps* false to show keys. */
+static int test_reader_namespaced_maps(void) {
+    Value form = NIL;
+    int disabled = gc_disabled;
+    dyn_vars[VAR_PRINT_NS_MAPS] = FALSEV;
+    CHECK(read_string_error("#:a{:x 1, :_/y 2 :b/z #:c {:w 3}}", &form) == NIL);
+    CHECK(printed_as(form, PRINT_READABLE, "{:a/x 1, :y 2, :b/z {:c/w 3}}"));
+    CHECK(read_string_error("[#:a.b{} #:a.b{:x 1}]", &form) == NIL);
+    CHECK(printed_as(form, PRINT_READABLE, "[{} {:a.b/x 1}]"));
+    dyn_vars[VAR_PRINT_NS_MAPS] = TRUEV;
+    CHECK(read_string_error("#:a{:x 1 \"s\" 2}", &form) == NIL);
+    CHECK(printed_as(form, PRINT_READABLE, "{:a/x 1, \"s\" 2}"));
+    const char *bad[] = {"#::{:x 1}", "#:a/b{:x 1}", "#:{:x 1}", "#:a", "#:a [1]", "#:a{:x}"};
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+        CHECK(read_string_error(bad[i], &form) != NIL);
+    }
     CHECK(gc_disabled == disabled);
     return 0;
 }
@@ -1840,8 +1940,11 @@ int main(void) {
     CHECK(test_persistent_queue_conj_and_seq() == 0);
     CHECK(test_var_prints_its_qualified_name() == 0);
     CHECK(test_special_doubles_print_like_the_jvm() == 0);
+    CHECK(test_namespace_maps_lift_a_shared_namespace() == 0);
+    CHECK(test_namespace_maps_nest_but_skip_record_bodies() == 0);
     CHECK(test_reader_separators_decode_utf8() == 0);
     CHECK(test_reader_integer_range_is_checked() == 0);
+    CHECK(test_reader_namespaced_maps() == 0);
     CHECK(test_empty_names_compare_equal() == 0);
     CHECK(test_uuid_host_objects_compare_by_text() == 0);
     CHECK(test_instants_compare_and_print_by_millis() == 0);

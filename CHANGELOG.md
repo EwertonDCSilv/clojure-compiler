@@ -26,6 +26,14 @@ tags.
 
 ### Added
 
+- `*print-namespace-maps*` (#642): a built-in dynamic Var, true by default as
+  `clojure.main` binds it. `print`, `pr` and `str` now write a map whose keys are all
+  keywords or symbols of one namespace as `#:ns{...}`, as Clojure 1.12.5 does
+  (`{:a.b/x 1}` prints `#:a.b{:x 1}`), nested maps included and record bodies
+  excluded; `(binding [*print-namespace-maps* false] ...)` keeps `{:a.b/x 1}`. The
+  runtime `read-string` and `clojure.edn/read-string` read `#:ns{...}` back, so
+  `pr-str` output stays readable. New conformance case
+  `c.clojure_core.print_namespace_maps`, equal to the JVM oracle.
 - Negative JVM oracle for build errors (#88): `clojure-conformance oracle` now runs
   `build-error` cases through the new `reject` mode of `tests/conformance/oracle/runner.clj`.
   The JVM must reject the input in the phase the native diagnostic names: a read
