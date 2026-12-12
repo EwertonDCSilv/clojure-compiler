@@ -48,7 +48,8 @@ tags.
   #733 to #738. Its cases are cataloged honestly, so three scenarios that the reader
   catalog reported as complete become `xfail` until those issues land: the
   integer-decimal boundary (#733), the syntax-quote boundary (#734) and the metadata
-  normal scenario (#735). Complete capabilities go from 40 to 37, and strict JVM parity
+  normal scenario (#735, which also
+  needs runtime value metadata from #529). Complete capabilities go from 40 to 37, and strict JVM parity
   from 78.29% to 76.74%. The conformance README lists the deftests that are not ported
   and why.
 

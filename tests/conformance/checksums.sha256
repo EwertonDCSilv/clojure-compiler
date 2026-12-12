@@ -330,7 +330,7 @@ c1a72e5344acbca71bcf0aa6e460349aa764fe83ed2587ae22214a6f3e29638e  level-a-syntax
 46ab833db61dc4c9ec1e3ac7946b5e90c6654119165f87167508e8d8dfaa41af  level-a-syntax/official-reader/literals/case.toml
 36768a89e8faf166700f48bc8df99361609e43956dd7d2bffebde9439ea5033c  level-a-syntax/official-reader/literals/expected.stdout
 1e9cb5ec7b27d5ff9a36578b6e16e59851a70f98b0ee06961e0fcdb006824204  level-a-syntax/official-reader/literals/input.clj
-f7e8055305073e6e517281847e5063ccabb72b2846ce9c8f8bda8b9124debe8d  level-a-syntax/official-reader/metadata/case.toml
+737475510f384f29163020b05601d5ea06d24c93001cdbada161081f61a82aa0  level-a-syntax/official-reader/metadata/case.toml
 a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74  level-a-syntax/official-reader/metadata/expected.stdout
 d7c1dce30dc96309579aabf02790d5b36d8ebbb34e91c7b02e6c24880dcaa87c  level-a-syntax/official-reader/metadata/input.clj
 24d0f54309027d729dfb1613feeae2d1545d54c43796a1469ffdd278fc64845a  level-a-syntax/official-reader/namespaced-map-errors-760/case.toml
