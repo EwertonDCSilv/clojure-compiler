@@ -48,6 +48,20 @@ fn a_form_past_the_limit_is_e0046_at_its_start() {
 }
 
 #[test]
+fn nesting_limit_span_skips_line_comments() {
+    for (text, width) in [(", ; first\r\n ; second\n λ", 2), ("; comment", 0)] {
+        let end = text.len() as u32;
+        let mut reader = Reader::new(7, text);
+        reader.nesting = MAX_NESTING_DEPTH;
+        let diagnostic = reader.enter_nesting().unwrap_err();
+        assert_eq!(diagnostic.code, "E0046");
+        assert_eq!(diagnostic.span, Some(Span::new(7, end - width, end)));
+        assert_eq!(reader.offset(), 0);
+        assert_eq!(reader.nesting, MAX_NESTING_DEPTH);
+    }
+}
+
+#[test]
 fn every_nesting_reader_macro_counts() {
     let limit = MAX_NESTING_DEPTH as usize;
     let past = limit + 1;
