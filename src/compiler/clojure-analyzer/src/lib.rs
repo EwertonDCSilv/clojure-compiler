@@ -26,6 +26,7 @@ pub use threading::{expand_threading, THREADING_MACROS};
 mod analysis;
 mod ast;
 mod binding;
+mod case_star;
 mod catch_clauses;
 mod comprehension;
 mod conditional;

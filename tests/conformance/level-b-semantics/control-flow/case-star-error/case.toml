@@ -1,0 +1,11 @@
+id = "b.control_flow.case_star_error"
+level = "B"
+area = "semantics/control-flow"
+status = "active"
+class = "spec"
+target = "build-error"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "A case* whose test-type is not :int, :hash-equiv or :hash-identity is rejected while compiling: E0116 at the operand, as the JVM fails compiling the case*."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/729"

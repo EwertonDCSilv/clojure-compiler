@@ -77,7 +77,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | `try`/`catch`/`finally` | ✅ | | | vários `catch` pela hierarquia Throwable registrada (ADR-0021, #325) |
 | `new` / `.` / `..` interop | ✅ | | | só membros do registro da ADR-0021 (`String`, #323; `StringBuilder`, #324); demais: E0140/E0141, or the generic JVM bridge under `build --jvm-interop` (ADR-0024, #459). `(.method ^ns.Protocol x args)` with a hint naming a program protocol that declares the method calls that protocol method (#393); `(.field r)` reads a field declared by a program record unless a registered host method has that name (#391) |
 | `monitor-enter`/`monitor-exit` | | | ✅ | sem modelo de lock de objeto no MVP |
-| `case*` | ✅ | | | `case` como forma otimizada (const dispatch) |
+| `case*` | ✅ | | | The JVM `case` expansion `(case* local shift mask default imap switch-type test-type skip-check?)` lowers to an equality chain over the local; hash keys, `shift`, `mask` and the switch type are not used, and a `skip-check` bucket contributes its `condp` pairs. A malformed one is E0116 (#729). The `case` macro itself still expands directly, without `case*` |
 | `deftype*`/`reify*` | | ✅ | | base p/ protocols/records |
 
 ---

@@ -334,6 +334,8 @@ impl<'a> Analyzer<'a> {
             "fn" | "fn*" => self.analyze_fn(args, span),
             // INVARIANT: the expander rewrites every well-formed `letfn*`.
             "letfn*" => Err(crate::letfn::star_error(args, span)),
+            // INVARIANT: the expander rewrites every well-formed `case*`.
+            "case*" => Err(crate::case_star::error(args, span)),
             // A supported `reify` was already expanded (#462).
             "reify" => Err(unsupported(crate::reify::unsupported_message(args), span)),
             "try" => self.analyze_try(args, span),
