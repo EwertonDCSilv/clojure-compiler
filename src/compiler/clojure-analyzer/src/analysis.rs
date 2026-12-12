@@ -338,6 +338,10 @@ impl<'a> Analyzer<'a> {
             "case*" => Err(crate::case_star::error(args, span)),
             // A supported `reify` was already expanded (#462).
             "reify" => Err(unsupported(crate::reify::unsupported_message(args), span)),
+            "reify*" => Err(unsupported(
+                crate::reify::star_unsupported_message(args),
+                span,
+            )),
             "try" => self.analyze_try(args, span),
             "with-out-str" => {
                 // `with-out-str` turns its body into a thunk rebound through *out*.

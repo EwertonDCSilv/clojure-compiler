@@ -26,6 +26,11 @@ tags.
 
 ### Added
 
+- The `reify*` special form (#730) for the subset `reify` supports:
+  `(reify* [clojure.lang.IReduceInit] (reduce [this f init] ...))`, the shape the JVM
+  `reify` macro emits, shares the `reify` lowering. Another interface vector or method
+  is `E0100 reify* não suportado para [...]` instead of
+  `E0101 função não resolvida: reify*`.
 - The `case*` special form (#729), in the exact shape the JVM `case` macro emits:
   `:int`, `:hash-equiv` and `:hash-identity` tests, both switch types, and hash
   collision buckets listed in `skip-check`. It lowers to an equality chain over the
