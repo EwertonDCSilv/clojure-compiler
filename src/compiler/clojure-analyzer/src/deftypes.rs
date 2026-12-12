@@ -24,8 +24,8 @@
 //! factory, as on the JVM, and its interfaces are not checked, so a method that
 //! no protocol declares is reported by `extend-type`.
 //!
-//! A `deftype` or `deftype*` with other options, mutable fields (any field
-//! metadata) or a malformed method stays unexpanded and the analyzer reports it.
+//! A `deftype` or `deftype*` with other options, unsupported field
+//! metadata or a malformed method stays unexpanded and the analyzer reports it.
 
 mod constructors;
 
@@ -158,7 +158,7 @@ fn parse_deftype<'a>(rest: &'a [SForm], ns: &str, span: Span) -> Option<TypeDecl
         name: name.name.clone(),
         class: format!("{}.{}", ns.replace('-', "_"), name.name),
         factory: true,
-        fields: plain_fields(fields)?,
+        fields: supported_fields(fields)?,
         specs,
         span,
     })
@@ -185,20 +185,23 @@ fn parse_star(rest: &[SForm], span: Span) -> Option<TypeDecl<'_>> {
         name: tag.name.clone(),
         class: class.name.clone(),
         factory: false,
-        fields: plain_fields(fields)?,
+        fields: supported_fields(fields)?,
         specs: methods,
         span,
     })
 }
 
-/// The field symbols of a vector without metadata, or `None`.
-fn plain_fields(fields: &SForm) -> Option<&[SForm]> {
+/// Field symbols, allowing the unhinted unsynchronized-mutable marker.
+fn supported_fields(fields: &SForm) -> Option<&[SForm]> {
     let Form::Vector(fields) = &fields.node else {
         return None;
     };
     fields
         .iter()
-        .all(|f| matches!(&f.node, Form::Symbol(n) if n.ns.is_none()))
+        .all(|f| {
+            (matches!(f.node, Form::Symbol(_)) || crate::mutable_fields::is_mutable(f))
+                && matches!(f.node.strip_meta(), Form::Symbol(n) if n.ns.is_none())
+        })
         .then_some(fields.as_slice())
 }
 
@@ -265,11 +268,32 @@ fn is_factory_unmap(form: &SForm, ns: &str, unmapped: &HashSet<(String, String)>
 /// implementations of `decl`.
 fn lower_one(decl: &TypeDecl<'_>, with_factory: bool) -> Vec<SForm> {
     let b = Builder { span: decl.span };
-    let fields = decl.fields.to_vec();
+    let fields: Vec<_> = decl
+        .fields
+        .iter()
+        .map(|field| Spanned::new(field.node.strip_meta().clone(), field.span))
+        .collect();
+    // GC: the constructor's field vector retains each mutable reference cell.
+    let values = decl
+        .fields
+        .iter()
+        .zip(&fields)
+        .map(|(field, plain)| {
+            if crate::mutable_fields::is_mutable(field) {
+                b.list(vec![
+                    b.core("__cljn-ref-new"),
+                    b.int(crate::mutable_fields::FIELD_REF_KIND),
+                    plain.clone(),
+                ])
+            } else {
+                plain.clone()
+            }
+        })
+        .collect();
     let object = b.list(vec![
         b.core("__cljn-host-object"),
         b.list(vec![b.sym("quote"), b.sym(&decl.class)]),
-        b.vector(vec![b.vector(fields.clone())]),
+        b.vector(vec![b.vector(values)]),
     ]);
     let mut out = vec![b.defn(&decl.constructor(), fields.clone(), object)];
     if with_factory {
@@ -295,10 +319,15 @@ fn implementations(decl: &TypeDecl<'_>, b: &Builder) -> SForm {
         b.list(vec![b.core("nth"), fields, b.int(index as i64)])
     };
     let mut items = vec![b.sym("extend-type"), b.sym(&decl.class)];
+    let fields: Vec<_> = decl
+        .fields
+        .iter()
+        .map(crate::mutable_fields::method_binding)
+        .collect();
     for spec in decl.specs {
         match spec.node.strip_meta() {
             Form::List(method) => items.push(
-                method_with_fields(method, decl.fields, decl.span, &read)
+                method_with_fields(method, &fields, decl.span, &read)
                     .unwrap_or_else(|| spec.clone()),
             ),
             _ => items.push(spec.clone()),
@@ -310,7 +339,7 @@ fn implementations(decl: &TypeDecl<'_>, b: &Builder) -> SForm {
 /// E0100 for a `deftype` or `deftype*` (`head`) that [`lower`] left unexpanded.
 pub(crate) fn unsupported(head: &str, span: Span) -> clojure_diagnostics::Diagnostic {
     crate::primitives::unsupported(
-        format!("{head} não suportado: só campos sem metadata e protocolos com métodos inline"),
+        format!("{head} não suportado: só campos simples ou ^:unsynchronized-mutable e protocolos com métodos inline"),
         span,
     )
 }

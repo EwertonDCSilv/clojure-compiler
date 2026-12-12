@@ -43,6 +43,7 @@ mod interop;
 mod jvm_interop;
 mod letfn;
 mod loops;
+mod mutable_fields;
 mod named_fn;
 mod optimizations;
 mod prim_values;

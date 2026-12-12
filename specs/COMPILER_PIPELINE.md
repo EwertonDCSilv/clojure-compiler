@@ -116,6 +116,10 @@ another namespace inside a macro body.
   `false` directive before code generation (#754). The native build does not
   issue the JVM compiler's reflection warnings. Other assignments are outside
   this directive's scope.
+- represents mutable deftype fields as traced reference cells retained by the
+  instance. Method reads load the cell on demand, and `set!` updates it in place.
+  Source closures capture a snapshot of the field value. Compiler-generated
+  exception thunks keep the cell so `finally` can observe a write (#761).
 - validates fixed, multiple, and variadic arities;
 - validates `recur` target, tail position, and arity;
 - distinguishes primitives, direct calls, and indirect calls. Local and namespace

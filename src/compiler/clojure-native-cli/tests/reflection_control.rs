@@ -49,7 +49,7 @@ fn malformed_directives_and_runtime_assignments_are_distinguished() {
         ("(set! *warn-on-reflection*)", "E0100"),
         ("(set! *warn-on-reflection* true false)", "E0100"),
         ("(set! other/*warn-on-reflection* true)", "E0101"),
-        ("(let [field 0] (set! field 1))", "E0101"),
+        ("(let [field 0] (set! field 1))", "E0100"),
         ("(do (set! *warn-on-reflection* true))", "E0101"),
     ] {
         let dir = tempfile::tempdir().unwrap();

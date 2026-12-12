@@ -18,13 +18,15 @@ use std::collections::HashMap;
 
 /// Lexical frame for one function or lambda analysis.
 pub(crate) struct Frame {
-    pub(crate) locals: Vec<(String, u32)>,
+    pub(crate) locals: Vec<crate::mutable_fields::LocalBinding>,
     pub(crate) next_slot: u32,
     pub(crate) max_slots: u32,
     pub(crate) recur_arity: Vec<usize>,
     pub(crate) is_lambda: bool,
     pub(crate) captures: Vec<Ast>,
-    pub(crate) capture_names: Vec<String>,
+    pub(crate) capture_names: Vec<(String, bool)>,
+    /// Whether this synthetic thunk preserves writable field captures.
+    pub(crate) capture_field_cells: bool,
 }
 
 impl Frame {
@@ -39,6 +41,7 @@ impl Frame {
             is_lambda,
             captures: Vec::new(),
             capture_names: Vec::new(),
+            capture_field_cells: false,
         }
     }
 }
@@ -85,46 +88,6 @@ impl<'a> Analyzer<'a> {
     /// The innermost frame.
     pub(crate) fn top(&mut self) -> &mut Frame {
         self.frames.last_mut().unwrap()
-    }
-
-    /// Binds `name` to the next slot of the innermost frame and returns that slot.
-    pub(crate) fn push_local(&mut self, name: String) -> u32 {
-        let fr = self.top();
-        let slot = fr.next_slot;
-        fr.next_slot += 1;
-        fr.max_slots = fr.max_slots.max(fr.next_slot);
-        fr.locals.push((name, slot));
-        slot
-    }
-
-    /// Resolves `name` in frame `i` as a local, capture, or missing value.
-    ///
-    /// Crossing lambda boundaries records transitive captures in deterministic
-    /// first-use order.
-    pub(crate) fn resolve_from(&mut self, i: usize, name: &str) -> Option<Ast> {
-        if let Some((_, slot)) = self.frames[i].locals.iter().rev().find(|(n, _)| n == name) {
-            return Some(Ast::Local(*slot));
-        }
-        if self.frames[i].is_lambda {
-            if let Some(idx) = self.frames[i].capture_names.iter().position(|n| n == name) {
-                return Some(Ast::Capture(idx as u32));
-            }
-        }
-        // Only a lambda captures values from its enclosing frame.
-        if i == 0 || !self.frames[i].is_lambda {
-            return None;
-        }
-        let parent_ast = self.resolve_from(i - 1, name)?;
-        let idx = self.frames[i].captures.len() as u32;
-        self.frames[i].captures.push(parent_ast);
-        self.frames[i].capture_names.push(name.to_string());
-        Some(Ast::Capture(idx))
-    }
-
-    /// Resolves `name` from the innermost frame, as `resolve_from` does.
-    pub(crate) fn resolve(&mut self, name: &str) -> Option<Ast> {
-        let top = self.frames.len() - 1;
-        self.resolve_from(top, name)
     }
 
     /// Analyzes a body; only its last form keeps the `tail` position. An empty body
@@ -356,6 +319,7 @@ impl<'a> Analyzer<'a> {
                 })
             }
             "binding" => self.analyze_binding(args, span),
+            "set!" => self.analyze_set_field(args, span),
             "with-open" => self.analyze_with_open(args, span),
             "with-in-str" => {
                 // `with-in-str` binds *in* to a Reader over the supplied string.
@@ -590,7 +554,7 @@ impl<'a> Analyzer<'a> {
                 _ => return Err(destructure::binding_error("let*", &pair[0])),
             };
             let val = self.analyze(&pair[1], false)?;
-            let slot = self.push_local(name);
+            let slot = self.push_let_binding(name, &pair[0]);
             slots.push((slot, val));
         }
         let body = self.analyze_body(&args[1..], span, tail)?;
@@ -690,7 +654,17 @@ impl<'a> Analyzer<'a> {
         is_lambda: bool,
         span: Span,
     ) -> Result<(Vec<FnMethod>, u32, Vec<Ast>), Diagnostic> {
-        self.frames.push(Frame::new(is_lambda));
+        self.analyze_methods_in_frame(decls, Frame::new(is_lambda), span)
+    }
+
+    /// Analyzes arities with the capture policy selected by the caller.
+    fn analyze_methods_in_frame(
+        &mut self,
+        decls: &[MethodDecl],
+        frame: Frame,
+        span: Span,
+    ) -> Result<(Vec<FnMethod>, u32, Vec<Ast>), Diagnostic> {
+        self.frames.push(frame);
         let mut methods = Vec::new();
         let mut variadic_seen = false;
         for (params, rest, body_forms) in decls {
@@ -736,7 +710,7 @@ impl<'a> Analyzer<'a> {
 
     /// Creates a single fixed-arity lambda and its explicit capture expression.
     ///
-    /// This common path is used by source `fn` and synthesized `try` thunks.
+    /// A synthesized thunk preserves writable field bindings from its caller.
     pub(crate) fn make_lambda(
         &mut self,
         params: Vec<String>,
@@ -745,7 +719,9 @@ impl<'a> Analyzer<'a> {
     ) -> Result<Ast, Diagnostic> {
         let arity = params.len();
         let decls = vec![(params, None, body)];
-        let (methods, lc, captures) = self.analyze_methods(&decls, true, span)?;
+        let mut frame = Frame::new(true);
+        frame.capture_field_cells = true;
+        let (methods, lc, captures) = self.analyze_methods_in_frame(&decls, frame, span)?;
         let name = format!("__lambda_{}", self.lam);
         self.lam += 1;
         self.functions.push(Function {

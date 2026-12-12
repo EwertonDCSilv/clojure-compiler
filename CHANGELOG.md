@@ -44,6 +44,9 @@ tags.
 
 ### Added
 
+- `deftype` and `deftype*` support unhinted `^:unsynchronized-mutable`
+  fields and lexical `set!` inside protocol methods (#761).
+
 - Native builds accept top-level boolean `(set! *warn-on-reflection* ...)`
   directives without emitting code or JVM compiler reflection warnings (#754).
 
@@ -66,14 +69,14 @@ tags.
   `(deftype* ns/Name class [fields] :implements [interfaces] methods...)`, the shape
   the JVM `deftype` macro emits, shares the `deftype` lowering. It keeps the class it
   names and, as on the JVM, defines no `->Name` factory. Options other than
-  `:implements` and field metadata are `E0100 deftype* não suportado` instead of
+  `:implements` and unsupported field metadata are `E0100 deftype* não suportado` instead of
   `E0101 função não resolvida: deftype*`.
 - `deftype` with inline protocol implementations (#433), in the shape of Ring's
   `MemoryStore`: instances are host objects of class `munged.ns.Name`, equal only to
   themselves and not maps; methods read the fields as locals; `(Name. args)`,
   `(ns.Name. args)` and `->Name` construct them; and a top-level
-  `(ns-unmap *ns* '->Name)` drops the factory at build time. Field metadata, options
-  and Java interfaces are reported as `E0100`. `ring.middleware.session.memory` still
+  `(ns-unmap *ns* '->Name)` drops the factory at build time. Unsupported field
+  metadata, options and Java interfaces are reported as `E0100`. `ring.middleware.session.memory` still
   needs `UUID/randomUUID` (#747).
 - The `reify*` special form (#730) for the subset `reify` supports:
   `(reify* [clojure.lang.IReduceInit] (reduce [this f init] ...))`, the shape the JVM
