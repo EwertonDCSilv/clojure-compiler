@@ -345,7 +345,7 @@ impl<'a> Analyzer<'a> {
                 crate::reify::star_unsupported_message(args),
                 span,
             )),
-            "deftype" => Err(crate::deftypes::unsupported(span)),
+            "deftype" | "deftype*" => Err(crate::deftypes::unsupported(&op.name, span)),
             "try" => self.analyze_try(args, span),
             "with-out-str" => {
                 // `with-out-str` turns its body into a thunk rebound through *out*.

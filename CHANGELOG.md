@@ -37,6 +37,12 @@ tags.
 
 ### Added
 
+- The `deftype*` special form (#731):
+  `(deftype* ns/Name class [fields] :implements [interfaces] methods...)`, the shape
+  the JVM `deftype` macro emits, shares the `deftype` lowering. It keeps the class it
+  names and, as on the JVM, defines no `->Name` factory. Options other than
+  `:implements` and field metadata are `E0100 deftype* não suportado` instead of
+  `E0101 função não resolvida: deftype*`.
 - `deftype` with inline protocol implementations (#433), in the shape of Ring's
   `MemoryStore`: instances are host objects of class `munged.ns.Name`, equal only to
   themselves and not maps; methods read the fields as locals; `(Name. args)`,
