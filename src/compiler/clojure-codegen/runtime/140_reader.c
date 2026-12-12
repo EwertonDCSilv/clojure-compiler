@@ -3,9 +3,9 @@
  * Runtime EDN reader used by read-string.
  *
  * Recursive descent produces native Values for nil, booleans, fixnum integers,
- * strings, keywords, characters, vectors, maps, sets, and lists. Symbols,
- * floats, ratios, and other reader macros are unsupported and terminate through
- * the fatal diagnostic path.
+ * strings, keywords, characters, vectors, maps, namespaced maps `#:ns{...}`
+ * (#642), sets, and lists. Symbols, floats, ratios, and other reader macros are
+ * unsupported and throw {:kind :invalid-input}.
  *
  * Trivia matches the compiler reader: separators are the comma and the UTF-8
  * decoded Character.isWhitespace domain, and a `;` comment ends at CR, LF, or end
@@ -257,9 +257,39 @@ static Value rs_set(RS *r) {
         s = cljn_conj(s, rs_form(r));
     }
 }
-/* Read a map from `{`. A key without a value fails; a duplicate key keeps the
- * last value, where the JVM reader rejects it. */
-static Value rs_map(RS *r) {
+/* The namespace token of a `#:ns{...}` map: `len` bytes at `p`. */
+typedef struct { const char *p; int64_t len; } RsNs;
+
+/* Key `k` of a map body read under namespace `ns` (NULL for a plain map), as
+ * the JVM reader qualifies it: a simple keyword takes `ns`, `:_/name` becomes
+ * `:name`, and qualified keywords and other keys stay unchanged.
+ * GC: runs inside the caller's no-GC region; the temporary name is freed. */
+static Value rs_ns_key(Value k, const RsNs *ns) {
+    if (ns == NULL || obj_type(k) != T_KW) {
+        return k;
+    }
+    const Str *s = (const Str *)k;
+    size_t slash = named_slash(s);
+    if (slash == 1 && s->data[0] == '_') {
+        return cljn_kw(s->data + 2, (long)(s->len - 2));
+    }
+    if (slash < s->len) {
+        return k;
+    }
+    size_t n = (size_t)ns->len + 1 + s->len;
+    char *name = xalloc(n);
+    memcpy(name, ns->p, (size_t)ns->len);
+    name[ns->len] = '/';
+    memcpy(name + ns->len + 1, s->data, s->len);
+    Value qualified = cljn_kw(name, (long)n);
+    free(name);
+    return qualified;
+}
+
+/* Read a map from `{`, qualifying its keys under `ns` (NULL for a plain map).
+ * A key without a value fails; a duplicate key keeps the last value, where the
+ * JVM reader rejects it. */
+static Value rs_map(RS *r, const RsNs *ns) {
     r->pos++; /* { */
     Value m = cljn_map_alloc(0);
     for (;;) {
@@ -267,7 +297,7 @@ static Value rs_map(RS *r) {
         int c = rs_peek(r);
         if (c == '}') { r->pos++; return m; }
         if (c == -1) rs_fail();
-        Value k = rs_form(r);
+        Value k = rs_ns_key(rs_form(r), ns);
         rs_ws(r);
         if (rs_peek(r) == '}' || rs_peek(r) == -1) rs_fail();
         Value val = rs_form(r);
@@ -300,19 +330,40 @@ static Value rs_list(RS *r) {
     return list;
 }
 
-/* Read one form after any whitespace: a list, vector, map, set, string, keyword,
- * character, integer, `nil`, `true` or `false`. Symbols, other dispatch macros
- * and end of input fail with `:invalid-input`. */
+/* Read a namespaced map from the `:` of `#:ns{...}` (#642). The namespace is a
+ * simple token that does not start with a digit or `:`; whitespace may precede
+ * the `{`. `#::` auto-resolution has no current namespace at run time and,
+ * as in clojure.edn, fails with `:invalid-input`, like any other malformed map. */
+static Value rs_namespaced_map(RS *r) {
+    r->pos++; /* : */
+    int64_t start = r->pos;
+    rs_skip_token(r);
+    RsNs ns = {r->p + start, r->pos - start};
+    if (ns.len == 0 || ns.p[0] == ':' || (ns.p[0] >= '0' && ns.p[0] <= '9') ||
+        memchr(ns.p, '/', (size_t)ns.len) != NULL) {
+        rs_fail();
+    }
+    rs_ws(r);
+    if (rs_peek(r) != '{') {
+        rs_fail();
+    }
+    return rs_map(r, &ns);
+}
+
+/* Read one form after any whitespace: a list, vector, map, namespaced map, set,
+ * string, keyword, character, integer, `nil`, `true` or `false`. Symbols, other
+ * dispatch macros and end of input fail with `:invalid-input`. */
 static Value rs_form(RS *r) {
     rs_ws(r);
     int c = rs_peek(r);
     if (c == -1) rs_fail();
     if (c == '[') return rs_vector(r);
     if (c == '(') return rs_list(r);
-    if (c == '{') return rs_map(r);
+    if (c == '{') return rs_map(r, NULL);
     if (c == '#') {
         r->pos++;
         if (rs_peek(r) == '{') return rs_set(r);
+        if (rs_peek(r) == ':') return rs_namespaced_map(r);
         rs_fail();
     }
     if (c == '"') return rs_string(r);

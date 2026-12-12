@@ -472,6 +472,7 @@ pub(crate) fn dyn_var_id(name: &str) -> Option<i64> {
         "*flush-on-newline*" => Some(2),
         "*in*" => Some(3),
         "*command-line-args*" => Some(4),
+        "*print-namespace-maps*" => Some(5),
         _ => None,
     }
 }
@@ -780,3 +781,7 @@ impl StringOp {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/ast/mod.rs"]
+mod tests;
