@@ -154,6 +154,17 @@ O reader EDN rejeita forms exclusivas de código, símbolos inválidos e `#=`. E
 form por chamada, preservando o restante do stream. Erros incluem localização em
 linha, coluna e offset de byte nos dados da exceção.
 
+Native state (#752): `:readers` and `:default` are implemented as above. The
+runtime reader calls the function while it reads, innermost tag first, before
+the enclosing collection takes the result. A tag without either throws
+RuntimeException `No reader function for tag <tag>`, and an exception from the
+function propagates unchanged. `#inst` and `#uuid` have no built-in runtime
+reader: without a `:readers` entry they are `{:kind :invalid-input}`
+(built-in readers are **Planned** in
+[#756](https://github.com/EwertonDCSilv/clojure-compiler/issues/756)). Duplicate
+set elements and map keys still collapse where the JVM rejects them. Errors
+carry no source location yet.
+
 ## Native `clojure.java.io` bridge (#232)
 
 `clojure-native build` embeds `src/stdlib/clojure/java/io.clj` and its native

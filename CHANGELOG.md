@@ -34,6 +34,13 @@ tags.
   name Rust versions.
 - Avoid intermittent `Text file busy` errors when parallel tests launch temporary
   executable fixtures.
+- Adversarial nesting no longer crashes the compiler or a compiled program with a
+  stack overflow (#93). A form nested more than 2048 levels deep is reader error
+  `E0046 aninhamento acima do limite de 2048 níveis do reader`, and in the runtime
+  `read-string` it is `{:kind :invalid-input}`. The CLI runs each command on a
+  thread with a 1 GiB stack, so forms within the limit, including syntax-quote,
+  build and run. Sizes and form counts stay unlimited because reading is linear;
+  see [reader resource limits](specs/READER_LIMITS_SPEC.md).
 
 ### Added
 
@@ -55,11 +62,39 @@ tags.
 - The offline build loader resolves local `.cljc` dependencies (#744). Each
   source root is searched in order and prefers `.clj` over `.cljc`.
 
+- The `deftype*` special form (#731):
+  `(deftype* ns/Name class [fields] :implements [interfaces] methods...)`, the shape
+  the JVM `deftype` macro emits, shares the `deftype` lowering. It keeps the class it
+  names and, as on the JVM, defines no `->Name` factory. Options other than
+  `:implements` and field metadata are `E0100 deftype* não suportado` instead of
+  `E0101 função não resolvida: deftype*`.
+- `deftype` with inline protocol implementations (#433), in the shape of Ring's
+  `MemoryStore`: instances are host objects of class `munged.ns.Name`, equal only to
+  themselves and not maps; methods read the fields as locals; `(Name. args)`,
+  `(ns.Name. args)` and `->Name` construct them; and a top-level
+  `(ns-unmap *ns* '->Name)` drops the factory at build time. Field metadata, options
+  and Java interfaces are reported as `E0100`. `ring.middleware.session.memory` still
+  needs `UUID/randomUUID` (#747).
 - The `reify*` special form (#730) for the subset `reify` supports:
   `(reify* [clojure.lang.IReduceInit] (reduce [this f init] ...))`, the shape the JVM
   `reify` macro emits, shares the `reify` lowering. Another interface vector or method
   is `E0100 reify* não suportado para [...]` instead of
   `E0101 função não resolvida: reify*`.
+- Data readers for compiled code (#753): `build` reads `data_readers.clj` and
+  `data_readers.cljc` at the root of every source path, and a custom tagged
+  literal calls its Var while the file is read, so `quote`, syntax quote and
+  collections see the returned form, as on the JVM. The Var's namespace must be
+  required first; a failing or nil data reader is `E0047`, and a malformed or
+  conflicting `data_readers` file is `E0136`. The three
+  `a.reader_macros.tagged_custom_*` cases become active (reader catalog: 39 of
+  46 capabilities complete, strict JVM parity 79.07%).
+- Runtime tagged literals (#752): `clojure.edn/read-string` and `clojure.edn/read`
+  call the `:readers` function of a tag, or the `:default` function of the tag and
+  value, while they read, and throw RuntimeException `No reader function for tag
+  ...` for an unknown tag. `tagged-literal` and `tagged-literal?` build and
+  recognize a `clojure.lang.TaggedLiteral` value that compares by tag and form and
+  prints as `#tag form`. `#inst` and `#uuid` still need a `:readers` entry at run
+  time (#756). The `c.clojure_edn.read_string.boundary` case becomes active.
 - `*print-namespace-maps*` (#642): a built-in dynamic Var, true by default as
   `clojure.main` binds it. `print`, `pr` and `str` now write a map whose keys are all
   keywords or symbols of one namespace as `#:ns{...}`, as Clojure 1.12.5 does

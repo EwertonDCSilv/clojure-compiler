@@ -1,6 +1,6 @@
 //! Unit tests for main.rs.
 
-use super::implicit_builtin_requires;
+use super::project::implicit_builtin_requires;
 
 fn read(source: &str) -> Vec<clojure_syntax::SForm> {
     clojure_reader::read_all(0, source).expect("test source should parse")

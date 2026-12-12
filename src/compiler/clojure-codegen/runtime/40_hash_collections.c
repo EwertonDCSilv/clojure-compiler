@@ -116,9 +116,16 @@ uint32_t cljn_hash(Value v) {
         case T_STR: { Str *s = (Str *)v; return hash_bytes(s->data, s->len); }
         case T_KW:  return ((Obj *)v)->hash ^ 0x9e3779b9u; /* cached at interning (#478) */
         case T_SYM: { Str *s = (Str *)v; return hash_bytes(s->data, s->len) ^ 0x7f4a7c15u; }
-        case T_HOST:
-            /* A UUID (#91) or instant (#90) hashes by slot 0, as it compares. */
-            return host_value_class_p(v) ? cljn_hash(((HostObject *)v)->slots[0]) ^ 0x5bd1e995u : 7;
+        case T_HOST: {
+            /* A UUID (#91), instant (#90) or tagged literal (#752) hashes by
+             * slots 0 and 1, as it compares; a nil slot 1 adds nothing. */
+            if (!host_value_class_p(v)) {
+                return 7;
+            }
+            const HostObject *o = (const HostObject *)v;
+            uint32_t h = cljn_hash(o->slots[0]) ^ 0x5bd1e995u;
+            return o->slots[1] == NIL ? h : h * 31u + cljn_hash(o->slots[1]);
+        }
         case T_JAVA: return (uint32_t)jvm_hooks.relate(JAVA_HASH, v, NIL); /* hashCode (#601) */
         default: return 7;
     }

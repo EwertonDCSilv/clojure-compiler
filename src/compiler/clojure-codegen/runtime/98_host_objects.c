@@ -9,7 +9,8 @@
  * its name and content, which `slurp` returns, java.util.UUID (#91), whose
  * slot 0 is the canonical lower-case text a `#uuid` literal reads as, and
  * java.util.Date (#90), whose slot 0 is the fixnum milliseconds since the Unix
- * epoch of an `#inst` literal.
+ * epoch of an `#inst` literal, and clojure.lang.TaggedLiteral (#752), whose
+ * slots are the tag symbol and the form, as `tagged-literal` builds it.
  *
  * A T_HOST object holds its fully qualified class name symbol and HOST_SLOTS
  * Values. The compiled core assigns the slots per class (Throwable: message,
@@ -17,8 +18,8 @@
  * value) and dispatches host members on the class symbol, which is also the
  * object's type key, so `type` returns it. Only mutable classes such as AtomicLong
  * write slots after construction (single-threaded runtime: no atomicity is
- * needed). Objects compare by identity, except UUIDs and instants, which
- * compare and hash by slot 0.
+ * needed). Objects compare by identity, except UUIDs, instants and tagged
+ * literals, which compare and hash by slots 0 and 1.
  *
  * GC: the class symbol and every slot are edges (gc_mark); only the constructor
  * allocates. The collector is non-moving and non-generational, so a slot write
@@ -135,16 +136,51 @@ static int host_inst_p(Value v) {
     return host_class_p(v, HOST_INST_CLASS);
 }
 
-/* Whether `v` is a host object of a value class (UUID or Date), which compares
- * and hashes by slot 0 instead of identity. Does not allocate. */
+/* Name of the tagged literal class (#752), compared by text. */
+#define HOST_TAGGED_CLASS "clojure.lang.TaggedLiteral"
+
+/* Whether `v` is a clojure.lang.TaggedLiteral host object, whose slots are its
+ * tag symbol and its form. Does not allocate. */
+static int host_tagged_p(Value v) {
+    return host_class_p(v, HOST_TAGGED_CLASS);
+}
+
+/* Whether `key` is the simple keyword spelled by the NUL-terminated `name`.
+ * Does not allocate. */
+static int host_keyword_is(Value key, const char *name) {
+    if (obj_type(key) != T_KW) {
+        return 0;
+    }
+    const Str *s = (const Str *)key;
+    return s->len == strlen(name) && memcmp(s->data, name, s->len) == 0;
+}
+
+/* `(get v key nf)` of a tagged literal (#752): its tag for `:tag`, its form for
+ * `:form`, and `nf` for any other key, as clojure.lang.TaggedLiteral.valAt
+ * does; `nf` for any other value. Does not allocate. */
+static Value host_tagged_get(Value v, Value key, Value nf) {
+    if (!host_tagged_p(v)) {
+        return nf;
+    }
+    const HostObject *o = (const HostObject *)v;
+    if (host_keyword_is(key, "tag")) {
+        return o->slots[0];
+    }
+    return host_keyword_is(key, "form") ? o->slots[1] : nf;
+}
+
+/* Whether `v` is a host object of a value class (UUID, Date or TaggedLiteral),
+ * which compares and hashes by slots 0 and 1 instead of identity. Does not
+ * allocate. */
 static int host_value_class_p(Value v) {
-    return host_uuid_p(v) || host_inst_p(v);
+    return host_uuid_p(v) || host_inst_p(v) || host_tagged_p(v);
 }
 
 /* Whether `a` and `b` are host objects of the same value class. Does not
  * allocate. */
 static int host_same_value_class(Value a, Value b) {
-    return host_value_class_p(a) && host_value_class_p(b) && host_uuid_p(a) == host_uuid_p(b);
+    return host_value_class_p(a) && host_value_class_p(b) &&
+           cljn_equal_raw(((HostObject *)a)->cls, ((HostObject *)b)->cls);
 }
 
 /* Fixed dates (day 1 = proleptic Gregorian 0001-01-01) of the Unix epoch and

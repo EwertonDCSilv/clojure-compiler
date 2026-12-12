@@ -363,7 +363,8 @@ static void write_instant(SB *b, int64_t millis, int mode); /* fwd: 98_host_obje
  * prints as #'ns/name; a PersistentQueue (#363) as its class, as the JVM's
  * toString does without the hash; a Pattern (ADR-0022) as #"source", or its
  * source for str; an instant (#90) and a UUID (#91) as their #inst and #uuid
- * literals, or Date.toString and the UUID text for str. */
+ * literals, or Date.toString and the UUID text for str; a tagged literal
+ * (#752) as `#tag form`, or its class name for str. */
 static void write_host_object(SB *b, const HostObject *x, int mode) {
     if (print_class_is(x->cls, "clojure.lang.Var")) {
         sb_str(b, "#'"); /* a Var (#366) prints #'ns/name for str and print */
@@ -384,6 +385,20 @@ static void write_host_object(SB *b, const HostObject *x, int mode) {
     }
     if (print_class_is(x->cls, "java.util.Date")) {
         write_instant(b, FIX(x->slots[0]), mode); /* #90 */
+        return;
+    }
+    if (print_class_is(x->cls, "clojure.lang.TaggedLiteral")) {
+        /* A tagged literal (#752): str gives the class name, as the JVM's
+         * Object.toString does without the identity hash; pr and print give
+         * `#tag form`. */
+        if (mode == PRINT_STR) {
+            sb_str(b, "clojure.lang.TaggedLiteral");
+            return;
+        }
+        sb_putc(b, '#');
+        write_val(b, x->slots[0], mode);
+        sb_putc(b, ' ');
+        write_val(b, x->slots[1], mode);
         return;
     }
     if (print_class_is(x->cls, "java.util.UUID")) {

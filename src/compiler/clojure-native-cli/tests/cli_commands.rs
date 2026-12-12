@@ -71,3 +71,57 @@ fn invalid_dispatch_and_missing_arguments_fail_with_usage() {
     }
     assert!(run(&["--help"], root.path()).status.success());
 }
+
+/// `depth` copies of `open`, then `inner`, then `depth` copies of `close`.
+fn nested(open: &str, inner: &str, close: &str, depth: usize) -> String {
+    format!("{}{inner}{}", open.repeat(depth), close.repeat(depth))
+}
+
+/// #93: adversarial depth is reader error E0046 with exit status 1, not a stack
+/// overflow, in every command; `run` reports reader errors without the code.
+#[test]
+fn adversarial_nesting_is_a_diagnostic_not_a_crash() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::write(root.path().join("deep.clj"), nested("[", "", "]", 100_000)).unwrap();
+    for args in [
+        ["read", "deep.clj"],
+        ["run", "deep.clj"],
+        ["build", "deep.clj"],
+    ] {
+        let output = run(&args, root.path());
+        assert_eq!(output.status.code(), Some(1), "{args:?}: {output:?}");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("aninhamento acima do limite de 2048 níveis"),
+            "{args:?}"
+        );
+        assert_eq!(
+            args[0] != "run",
+            stderr.contains("error[E0046]"),
+            "{args:?}"
+        );
+    }
+}
+
+/// #93: every form within the reader's nesting limit compiles, including a
+/// syntax quote, whose expansion is several times deeper than its source.
+#[test]
+fn forms_within_the_nesting_limit_build_and_run() {
+    let root = tempfile::tempdir().unwrap();
+    let quoted = nested("[:a ", "", "]", 1500);
+    let code = nested("(inc ", "0", ")", 1500);
+    let source = format!("(println (count (str `{quoted})) {code})\n");
+    std::fs::write(root.path().join("within.clj"), source).unwrap();
+    let output = run(&["build", "within.clj", "-o", "within"], root.path());
+    assert!(output.status.success(), "{output:?}");
+    let program = Command::new(root.path().join("within"))
+        .output()
+        .expect("run program");
+    assert_eq!(String::from_utf8_lossy(&program.stdout), "7499 1500\n");
+    let output = run(&["run", "within.clj"], root.path());
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "7499 1500\n",
+        "{output:?}"
+    );
+}

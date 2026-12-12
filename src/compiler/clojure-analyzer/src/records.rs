@@ -114,7 +114,14 @@ fn split(form: &SForm) -> Option<(SForm, SForm)> {
     let mut extension = vec![sym("extend-type", span), name.clone()];
     for item in &items[3..] {
         match item.node.strip_meta() {
-            Form::List(method) => extension.push(method_with_fields(method, field_names, span)?),
+            Form::List(method) => {
+                extension.push(method_with_fields(
+                    method,
+                    field_names,
+                    span,
+                    &record_field,
+                )?);
+            }
             _ => extension.push(item.clone()),
         }
     }
@@ -127,8 +134,24 @@ fn sym(text: &str, span: Span) -> SForm {
     Spanned::new(Form::sym(text), span)
 }
 
-/// `(m [this args] body)` → `(m [p0 p1] (let [field (get p0 :field) ... this p0 args p1] body))`.
-fn method_with_fields(method: &[SForm], fields: &[SForm], span: Span) -> Option<SForm> {
+/// Reads record field `name` of `this` as `(clojure.core/get this :name)`.
+fn record_field(_index: usize, name: &Name, this: &SForm, span: Span) -> SForm {
+    let key = Spanned::new(Form::Keyword(Name::simple(name.name.clone())), span);
+    let get = Spanned::new(Form::Symbol(Name::qualified("clojure.core", "get")), span);
+    Spanned::new(Form::List(vec![get, this.clone(), key]), span)
+}
+
+/// Builds the read of field `index`, named `name`, of the object `this`.
+pub(crate) type FieldReader = dyn Fn(usize, &Name, &SForm, Span) -> SForm;
+
+/// `(m [this args] body)` → `(m [p0 p1] (let [field (read p0) ... this p0 args p1]
+/// body))`, where `read` builds each field read.
+pub(crate) fn method_with_fields(
+    method: &[SForm],
+    fields: &[SForm],
+    span: Span,
+    read: &FieldReader,
+) -> Option<SForm> {
     let (name, rest) = method.split_first()?;
     let (params, body) = rest.split_first()?;
     let Form::Vector(params) = params.node.strip_meta() else {
@@ -139,14 +162,11 @@ fn method_with_fields(method: &[SForm], fields: &[SForm], span: Span) -> Option<
         .map(|i| sym(&format!("__cljn_rec_p{i}"), span))
         .collect();
     let mut bindings = Vec::new();
-    for field in fields {
+    for (index, field) in fields.iter().enumerate() {
         let Form::Symbol(field_name) = field.node.strip_meta() else {
             return None;
         };
-        let key = Spanned::new(Form::Keyword(Name::simple(field_name.name.clone())), span);
-        let get = Spanned::new(Form::Symbol(Name::qualified("clojure.core", "get")), span);
-        let read = Spanned::new(Form::List(vec![get, fresh[0].clone(), key]), span);
-        bindings.extend([field.clone(), read]);
+        bindings.extend([field.clone(), read(index, field_name, &fresh[0], span)]);
     }
     for (param, local) in params.iter().zip(&fresh) {
         bindings.extend([param.clone(), local.clone()]);
