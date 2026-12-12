@@ -168,11 +168,14 @@ enum { JAVA_EQUIV = 0, JAVA_SAME = 1, JAVA_HASH = 2, JAVA_COMPARE = 3 };
  * persistent vector of its items, front first; the collection primitives below
  * 98_host_objects.c consult these helpers. */
 static int host_queue_p(Value v);
-/* java.util.UUID (#91) and java.util.Date (#90) are value classes: host
- * objects whose slot 0 (canonical text, epoch milliseconds) decides equality
- * and hashing below 98_host_objects.c. */
+/* java.util.UUID (#91), java.util.Date (#90) and clojure.lang.TaggedLiteral
+ * (#752) are value classes: host objects whose slots 0 and 1 (canonical text,
+ * epoch milliseconds, or tag and form; slot 1 is nil for the first two) decide
+ * equality and hashing below 98_host_objects.c. */
 static int host_value_class_p(Value v);
 static int host_same_value_class(Value a, Value b);
+/* `(get v key nf)` of a tagged literal (#752), or `nf` for any other value. */
+static Value host_tagged_get(Value v, Value key, Value nf);
 static Value host_queue_items(Value q);
 static Value host_queue_conj(Value q, Value x);
 /* The infinite one-argument repeat (#415) is a clojure.lang.Repeat host object

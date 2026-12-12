@@ -1,0 +1,10 @@
+[:got {:x 1}]
+[[a/c 1] [a/d (2)] [e "s"]]
+[2 :dflt]
+[nil]
+{:k 1}
+#a/b [1 #c/d 2]
+[:my "2020"]
+No reader function for tag a/b
+No reader function for tag c/d
+["boom" {:v 1}]

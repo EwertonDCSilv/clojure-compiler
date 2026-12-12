@@ -1537,30 +1537,30 @@ static int test_special_doubles_print_like_the_jvm(void) {
 
 /* The runtime EDN reader shares the compiler reader's trivia domain (#621). */
 static int test_reader_separators_decode_utf8(void) {
-    RS ascii = { " ,\v\x1f", 4, 0, 0 };
+    RS ascii = { " ,\v\x1f", 4, 0, 0, NIL };
     CHECK(rs_separator_len(&ascii) == 1);
     ascii.pos = 1;
     CHECK(rs_separator_len(&ascii) == 1);
     ascii.pos = 3;
     CHECK(rs_separator_len(&ascii) == 1);
 
-    RS two = { "\xc2\x85\xc2\xa0", 4, 0, 0 }; /* NEL, NBSP */
+    RS two = { "\xc2\x85\xc2\xa0", 4, 0, 0, NIL }; /* NEL, NBSP */
     CHECK(rs_separator_len(&two) == 0);
     two.pos = 2;
     CHECK(rs_separator_len(&two) == 0);
 
-    RS three = { "\xe3\x80\x80\xe2\x80\x87\xe1\x9a\x80", 9, 0, 0 }; /* U+3000, U+2007, U+1680 */
+    RS three = { "\xe3\x80\x80\xe2\x80\x87\xe1\x9a\x80", 9, 0, 0, NIL }; /* U+3000, U+2007, U+1680 */
     CHECK(rs_separator_len(&three) == 3);
     three.pos = 3;
     CHECK(rs_separator_len(&three) == 0);
     three.pos = 6;
     CHECK(rs_separator_len(&three) == 3);
 
-    RS truncated = { "\xe3\x80", 2, 0, 0 };
+    RS truncated = { "\xe3\x80", 2, 0, 0, NIL };
     CHECK(rs_separator_len(&truncated) == 0);
     CHECK(rs_char_len(&truncated) == 1);
 
-    RS comment = { ";c\r\xe2\x80\xa8:k", 8, 0, 0 }; /* CR ends the comment; U+2028 separates */
+    RS comment = { ";c\r\xe2\x80\xa8:k", 8, 0, 0, NIL }; /* CR ends the comment; U+2028 separates */
     rs_ws(&comment);
     CHECK(comment.pos == 6);
     CHECK(rs_at_delim(&comment) == 0);
@@ -1693,6 +1693,107 @@ static int test_uuid_host_objects_compare_by_text(void) {
     cljn_gc_set(base + 5, host_object_from(base, "java.lang.Thread", text, 1));
     CHECK(!cljn_equal_raw(gc_stack[base + 4], gc_stack[base + 5]));
     CHECK(!cljn_equal_raw(a, gc_stack[base + 4]));
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* A clojure.lang.TaggedLiteral host object (#752) of tag symbol `tag` and the
+ * rooted form `form`. Roots every intermediate in its own frame. */
+static Value tagged_literal_from(const char *tag, Value form) {
+    Value base = cljn_gc_enter(3);
+    cljn_gc_set(base, cljn_sym("clojure.lang.TaggedLiteral", 26));
+    cljn_gc_set(base + 1, cljn_sym(tag, (long)strlen(tag)));
+    cljn_gc_set(base + 2, cljn_conj(cljn_vec_empty(), gc_stack[base + 1]));
+    cljn_gc_set(base + 2, cljn_conj(gc_stack[base + 2], form));
+    Value literal = cljn_host_object_new(gc_stack[base], gc_stack[base + 2]);
+    cljn_gc_leave(base);
+    return literal;
+}
+
+/* #752: tagged literals compare and hash by tag and form, print as `#tag form`
+ * (the class name for str, without the JVM identity hash), and look up only
+ * :tag and :form. */
+static int test_tagged_literals_are_values(void) {
+    Value base = cljn_gc_enter(6);
+    cljn_gc_set(base + 1, cljn_str_from("x", 1));
+    cljn_gc_set(base + 2, cljn_conj(cljn_vec_empty(), MK_FIX(1)));
+    cljn_gc_set(base + 2, cljn_conj(gc_stack[base + 2], gc_stack[base + 1]));
+    cljn_gc_set(base + 3, tagged_literal_from("a/b", gc_stack[base + 2]));
+    cljn_gc_set(base + 4, tagged_literal_from("a/b", gc_stack[base + 2]));
+    cljn_gc_set(base + 5, tagged_literal_from("a/c", gc_stack[base + 2]));
+    Value a = gc_stack[base + 3], b = gc_stack[base + 4], c = gc_stack[base + 5];
+    CHECK(a != b && cljn_equal_raw(a, b) && cljn_hash(a) == cljn_hash(b));
+    CHECK(!cljn_equal_raw(a, c) && !cljn_equal_raw(a, gc_stack[base + 2]));
+    CHECK(printed_as(a, PRINT_READABLE, "#a/b [1 \"x\"]"));
+    CHECK(printed_as(a, PRINT_RAW, "#a/b [1 x]"));
+    CHECK(printed_as(a, PRINT_STR, "clojure.lang.TaggedLiteral"));
+    Value tag = ((HostObject *)a)->slots[0];
+    CHECK(cljn_get(a, cljn_kw("tag", 3)) == tag);
+    CHECK(cljn_get(a, cljn_kw("form", 4)) == gc_stack[base + 2]);
+    CHECK(cljn_get(a, cljn_kw("nope", 4)) == NIL);
+    CHECK(cljn_get_or(a, cljn_kw("tag", 3), MK_FIX(7)) == tag);
+    CHECK(cljn_get_or(a, cljn_kw("nope", 4), MK_FIX(7)) == MK_FIX(7));
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* Tag callback of the reader tests: `[tag value]`. */
+static Value tag_pair_code(Value self, int64_t argc, Value *argv) {
+    (void)self;
+    (void)argc;
+    return cljn_conj(cljn_conj(cljn_vec_empty(), argv[0]), argv[1]);
+}
+
+/* Tag callback that throws the keyword :boom. */
+static Value tag_throw_code(Value self, int64_t argc, Value *argv) {
+    (void)self;
+    (void)argc;
+    (void)argv;
+    return cljn_throw(cljn_kw("boom", 4));
+}
+
+/* Read `text` with `cljn_read_string_tagged` and tag callback `tagfn` into
+ * `*form`; returns the thrown value, or NIL on success. */
+static Value read_tagged_error(const char *text, Value tagfn, Value *form) {
+    Handler h;
+    h.prev = handler_top;
+    h.saved_sp = gc_sp;
+    h.saved_gc_disabled = gc_disabled;
+    if (setjmp(h.env) != 0) {
+        try_restore(&h);
+        return exception_value;
+    }
+    handler_top = &h;
+    *form = cljn_read_string_tagged(cljn_str_from(text, (long)strlen(text)), tagfn);
+    handler_top = h.prev;
+    return NIL;
+}
+
+/* #752: `#tag value` calls the tag callback with the tag symbol and the value
+ * read so far, innermost first, and uses its result as the form; without a
+ * callback, or with a malformed tag, it is `:invalid-input`. A throwing callback
+ * propagates its own value. */
+static int test_reader_calls_the_tag_callback(void) {
+    Value base = cljn_gc_enter(2);
+    cljn_gc_set(base, cljn_make_fn((Value)(intptr_t)&tag_pair_code, 2, 0));
+    cljn_gc_set(base + 1, cljn_make_fn((Value)(intptr_t)&tag_throw_code, 2, 0));
+    Value pair = gc_stack[base], thrower = gc_stack[base + 1];
+    Value form = NIL;
+    int disabled = gc_disabled;
+    CHECK(read_tagged_error("[#a/b {:x 1} #c 2]", pair, &form) == NIL);
+    CHECK(printed_as(form, PRINT_READABLE, "[[a/b {:x 1}] [c 2]]"));
+    CHECK(read_tagged_error("#a/b [1 #c/d  ,2]", pair, &form) == NIL);
+    CHECK(printed_as(form, PRINT_READABLE, "[a/b [1 [c/d 2]]]"));
+    CHECK(read_tagged_error("#:a{:k #t 1}", pair, &form) == NIL);
+    CHECK(printed_as(form, PRINT_READABLE, "#:a{:k [t 1]}"));
+    const char *invalid[] = {"#a/b", "#1 2", "#-1 2", "#_ 1", "#nil 1", "#a/ 1", "#/a 1", "# a 1", "##Inf"};
+    for (size_t i = 0; i < sizeof invalid / sizeof invalid[0]; i++) {
+        Value thrown = read_tagged_error(invalid[i], pair, &form);
+        CHECK(thrown != NIL && obj_type(thrown) == T_MAP);
+    }
+    CHECK(read_string_error("#a/b 1", &form) != NIL);
+    CHECK(read_tagged_error("[#a/b 1]", thrower, &form) == cljn_kw("boom", 4));
+    CHECK(gc_disabled == disabled);
     cljn_gc_leave(base);
     return 0;
 }
@@ -1986,6 +2087,8 @@ int main(void) {
     CHECK(test_reader_nesting_is_bounded() == 0);
     CHECK(test_empty_names_compare_equal() == 0);
     CHECK(test_uuid_host_objects_compare_by_text() == 0);
+    CHECK(test_tagged_literals_are_values() == 0);
+    CHECK(test_reader_calls_the_tag_callback() == 0);
     CHECK(test_instants_compare_and_print_by_millis() == 0);
     puts("runtime C unit tests: ok");
     return 0;

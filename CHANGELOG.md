@@ -37,6 +37,13 @@ tags.
 
 ### Added
 
+- Runtime tagged literals (#752): `clojure.edn/read-string` and `clojure.edn/read`
+  call the `:readers` function of a tag, or the `:default` function of the tag and
+  value, while they read, and throw RuntimeException `No reader function for tag
+  ...` for an unknown tag. `tagged-literal` and `tagged-literal?` build and
+  recognize a `clojure.lang.TaggedLiteral` value that compares by tag and form and
+  prints as `#tag form`. `#inst` and `#uuid` still need a `:readers` entry at run
+  time (#756). The `c.clojure_edn.read_string.boundary` case becomes active.
 - `*print-namespace-maps*` (#642): a built-in dynamic Var, true by default as
   `clojure.main` binds it. `print`, `pr` and `str` now write a map whose keys are all
   keywords or symbols of one namespace as `#:ns{...}`, as Clojure 1.12.5 does
