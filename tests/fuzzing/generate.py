@@ -152,26 +152,44 @@ def generate_case(config, index):
     return Case(config, index, form)
 
 
-def main():
-    """Write one JSON Lines record per requested case."""
-    parser = argparse.ArgumentParser(description=__doc__)
+def add_case_arguments(parser, default_cases=1):
+    """Add the corpus and replay options shared by the generator and runners."""
     parser.add_argument("--seed", type=int, default=Config.seed)
     parser.add_argument("--max-depth", type=int, default=Config.max_depth)
     parser.add_argument("--max-nodes", type=int, default=Config.max_nodes)
     parser.add_argument("--max-collection-size", type=int, default=Config.max_collection_size)
     parser.add_argument("--grammar-version", type=int, choices=GRAMMARS, default=Config.grammar_version)
     selection = parser.add_mutually_exclusive_group()
-    selection.add_argument("--cases", type=int, default=1)
+    selection.add_argument("--cases", type=int, default=default_cases)
     selection.add_argument("--case", type=int)
-    args = parser.parse_args()
+
+
+
+def requested_cases(args):
+    """Validate the selection eagerly, then generate each selected index lazily."""
+    config = Config(
+        args.seed, args.max_depth, args.max_nodes, args.max_collection_size, args.grammar_version,
+    )
+    if args.case is not None:
+        return iter((generate_case(config, args.case),))
+    if not 1 <= args.cases <= (1 << 63):
+        raise ValueError("cases must be between 1 and 2^63")
+    return (generate_case(config, index) for index in range(args.cases))
+
+
+def write_record(record):
+    """Write one JSON Lines record with a fixed encoding and newline."""
+    line = json.dumps(record, sort_keys=True)
+    sys.stdout.buffer.write(line.encode("ascii") + b"\n")
+
+
+def main():
+    """Write one JSON Lines record per requested case."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    add_case_arguments(parser)
     try:
-        config = Config(args.seed, args.max_depth, args.max_nodes, args.max_collection_size, args.grammar_version)
-        if not 1 <= args.cases <= (1 << 63):
-            raise ValueError("cases must be between 1 and 2^63")
-        indexes = [args.case] if args.case is not None else range(args.cases)
-        for index in indexes:
-            line = json.dumps(generate_case(config, index).record(), sort_keys=True)
-            sys.stdout.buffer.write(line.encode("ascii") + b"\n")
+        for case in requested_cases(parser.parse_args()):
+            write_record(case.record())
     except ValueError as error:
         parser.error(str(error))
 

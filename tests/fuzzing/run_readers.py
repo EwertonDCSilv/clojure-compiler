@@ -1,0 +1,147 @@
+"""Replay generated forms through the Native and pinned Clojure/JVM readers."""
+
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict, dataclass
+from itertools import islice
+from pathlib import Path
+from typing import Optional
+
+from generate import add_case_arguments, requested_cases, write_record
+
+ORACLE_VERSION = "1.12.5"
+ORACLE = Path(__file__).resolve().parents[1] / "conformance" / "oracle" / "runner.clj"
+MAX_JOBS = 4
+JAVA_ENV_OVERRIDES = {"CLASSPATH", "JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS"}
+
+
+@dataclass(frozen=True)
+class Outcome:
+    """Observable result of running one reader on one case."""
+
+    status: str
+    exit_code: Optional[int] = None
+    stdout: str = ""
+    stderr: str = ""
+
+
+def decode(output):
+    """Keep diagnostic text even when a process outputs invalid UTF-8."""
+    return (output or b"").decode("utf-8", errors="replace")
+
+
+def execute(command, cwd, timeout_ms):
+    """Run a reader without a shell or inherited standard input."""
+    env = {name: value for name, value in os.environ.items() if name not in JAVA_ENV_OVERRIDES}
+    env.update(TZ="UTC", LC_ALL="C.UTF-8")
+    try:
+        result = subprocess.run(
+            command, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+            capture_output=True, timeout=timeout_ms / 1000, check=False,
+        )
+    except subprocess.TimeoutExpired as error:
+        return Outcome("timeout", stdout=decode(error.stdout), stderr=decode(error.stderr))
+    except OSError as error:
+        return Outcome("launch-error", stderr=str(error))
+    status = "accepted" if result.returncode == 0 else "nonzero-exit"
+    if result.returncode < 0:
+        status = "signal"
+    return Outcome(status, result.returncode, decode(result.stdout), decode(result.stderr))
+
+
+def run_reader(command, source, timeout_ms):
+    """Give each reader an isolated directory containing only its case source."""
+    with tempfile.TemporaryDirectory(prefix="cljn-reader-fuzz-") as directory:
+        path = Path(directory) / "case.clj"
+        path.write_bytes((source + "\n").encode("utf-8"))
+        return execute((*command, path.name), directory, timeout_ms)
+
+
+def classify(native, jvm):
+    """Compare acceptance only, keeping infrastructure failures distinct."""
+    states = {native.status, jvm.status}
+    for state, result in (("launch-error", "launch-error"), ("timeout", "timeout"), ("signal", "crash")):
+        if state in states:
+            return result
+    if states == {"accepted"}:
+        return "accepted-by-both"
+    if "accepted" in states:
+        return "acceptance-mismatch"
+    return "both-failed"
+
+
+def run_case(case, commands, timeout_ms):
+    """Record each engine independently and attach the complete replay record."""
+    native = run_reader(commands[0], case.source, timeout_ms)
+    jvm = run_reader(commands[1], case.source, timeout_ms)
+    return {
+        "case": case.record(),
+        "result": classify(native, jvm),
+        "native": asdict(native),
+        "jvm": asdict(jvm),
+        "oracle_version": ORACLE_VERSION,
+        "timeout_ms": timeout_ms,
+    }
+
+
+def run_corpus(cases, commands, timeout_ms, jobs):
+    """Use at most jobs workers and stream reports in the given case order."""
+    if not 1 <= jobs <= MAX_JOBS:
+        raise ValueError(f"jobs must be between 1 and {MAX_JOBS}")
+    cases = iter(cases)
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        while batch := tuple(islice(cases, jobs)):
+            yield from pool.map(lambda case: run_case(case, commands, timeout_ms), batch)
+
+
+def reader_commands(args):
+    """Resolve executables and classpath entries before changing working directories."""
+    native, java = (shutil.which(executable) for executable in (args.native, args.java))
+    if not native or not java:
+        raise ValueError("Native and Java executables must be available")
+    entries = args.clojure_classpath.split(os.pathsep)
+    if not all(entries):
+        raise ValueError("classpath cannot contain empty entries")
+    classpath = os.pathsep.join(str(Path(entry).absolute()) for entry in entries)
+    # Avoid HotSpot's shared /tmp/hsperfdata files in concurrent local runs.
+    jvm = (str(Path(java).absolute()), "-XX:-UsePerfData", "-Dfile.encoding=UTF-8", "-Djava.io.tmpdir=.",
+           "-Duser.language=en", "-Duser.country=US", "-cp", classpath, "clojure.main")
+    with tempfile.TemporaryDirectory(prefix="cljn-reader-oracle-") as directory:
+        result = execute((*jvm, "-e", "(print (clojure-version))"), directory, args.timeout_ms)
+    if result.status != "accepted" or result.stdout.strip() != ORACLE_VERSION:
+        detail = result.stderr.strip() or result.stdout.strip() or result.status
+        raise ValueError(f"expected Clojure/JVM {ORACLE_VERSION}: {detail}")
+    return (str(Path(native).absolute()), "read"), (*jvm, str(ORACLE), "reader")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    add_case_arguments(parser, default_cases=8)
+    parser.add_argument("--native", required=True)
+    parser.add_argument("--java", default="java")
+    classpath = os.environ.get("CLOJURE_CLASSPATH")
+    parser.add_argument("--clojure-classpath", default=classpath, required=not classpath)
+    parser.add_argument("--timeout-ms", type=int, default=5000)
+    parser.add_argument("--jobs", type=int, choices=range(1, MAX_JOBS + 1), default=2)
+    args = parser.parse_args()
+    if args.timeout_ms <= 0:
+        parser.error("timeout-ms must be positive")
+    try:
+        cases = requested_cases(args)
+        commands = reader_commands(args)
+    except ValueError as error:
+        parser.error(str(error))
+    failed = False
+    for report in run_corpus(cases, commands, args.timeout_ms, args.jobs):
+        write_record(report)
+        failed |= report["result"] != "accepted-by-both"
+    return int(failed)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -39,6 +39,11 @@ tags.
 
 ### Added
 
+- The deterministic fuzzing corpus can run through Native and the pinned JVM
+  reader with isolated inputs, bounded parallelism, and replayable JSON reports
+  of reader acceptance and process failures. JVM diagnostics avoid shared
+  HotSpot performance-data files (#769).
+
 - The optional version 2 of the deterministic reader grammar generates quote,
   deref, var quote, regex literals, metadata-bearing vectors, and more literal
   spellings while preserving version 1 replay (#766).

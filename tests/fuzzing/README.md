@@ -33,6 +33,31 @@ python3 tests/fuzzing/generate.py --grammar-version 2 --seed 42 --cases 256
 python3 tests/fuzzing/generate.py --grammar-version 2 --seed 42 --case 3
 ```
 
+## Run both readers
+
+Supply the Native executable, a HotSpot Java executable, and the local classpath for Clojure/JVM 1.12.5,
+including its spec jars. The runner checks the version before reading inputs.
+
+```bash
+python3 tests/fuzzing/run_readers.py --native target/debug/clojure-native \
+  --clojure-classpath "$CLOJURE_CLASSPATH" --grammar-version 2 --seed 42 \
+  --cases 32 --jobs 4 > target/fuzz-reader.jsonl
+```
+
+Omit `--clojure-classpath` to use the environment variable directly. Replace
+`--cases 32` with `--case 17` to replay that index. Use the grammar version,
+seed, and bounds from the report when replaying another run. Each process
+starts in an isolated temporary directory with UTF-8, UTC and no stdin. The
+timeout applies per subprocess and defaults to 5,000 milliseconds. Parallelism
+is limited to four workers, and records are emitted in index order.
+
+Each JSON Lines record retains each reader's stdout, stderr, and exit code,
+plus the source and all replay parameters. The runner exits 1 for an
+acceptance mismatch or any process failure, even when both readers fail. It
+distinguishes timeouts, signals and launch errors. Printed forms are kept as
+evidence for later structural normalization. The JVM reader uses the existing
+conformance oracle, which disables reader eval.
+
 The grammars describe reader forms. Executable programs with contextual arity
-and scope rules, subprocess runners, normalization, shrinking, and production
-coverage are separate phases.
+and scope rules, structural normalization, shrinking, and production coverage
+are separate phases.
