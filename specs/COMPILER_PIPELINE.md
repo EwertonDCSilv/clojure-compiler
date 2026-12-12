@@ -73,6 +73,18 @@ preserve short-circuiting and single evaluation. Vector and map binding patterns
 unexpanded and the analyzer reports E0110 through the same grammar. `:syms` and
 keyword arguments (`& {...}`) are rejected with E0100.
 
+Before macro expansion, the CLI applies data readers to custom tagged literals
+(issue #753). It reads `data_readers.clj` and `data_readers.cljc` at the root of
+every source path; a malformed file or a tag mapped to two Vars is E0136. Every
+file is read once with the registered tags kept in place. Once all files are
+loaded, each file that used a tag is read again, and each tag calls its Var in a
+bootstrap interpreter of the Var's namespace (its `ns`, `def`, `defn` and `defn-`
+forms). The result replaces the literal before `quote`, syntax quote and the
+enclosing collection see it, as on the JVM. The namespace must be loaded before
+the file, a failing or nil result is E0047, and the interpreters share the
+build's gensym counter with macro expansion. A file without registered tags is
+read once.
+
 Before that analysis, the CLI expands same-namespace user macros at build time
 (issue #212, ADR-0004): each source file and `ns` group that defines `defmacro`
 gets its own bootstrap interpreter, which evaluates the macros as functions of

@@ -15,12 +15,11 @@ use clojure_span::SourceMap;
 use std::process::ExitCode;
 
 mod command_thread;
+mod data_readers;
 mod jvm_link;
 mod macroexpand;
 mod project;
 mod resources;
-
-use project::{implicit_builtin_requires, load_deps, parse_requires};
 
 /// Compilable `clojure.core` subset prepended to every native build.
 const CORE_COMPILED: &str = include_str!("core_compiled.clj");
@@ -337,42 +336,22 @@ fn cmd_build(args: &[String]) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    // Stage 1b: the entry, its `:require`d namespaces in dependency order
+    // (ADR-0013 Gate 1) and their data reader tags (#753).
     let id = sm.add(path.clone(), text.clone());
-    let entry_forms = match clojure_reader::read_source(
-        id,
-        &text,
-        &clojure_reader::Resolver::new("user").with_clojure_core(),
-    ) {
-        Ok(f) => f,
-        Err(d) => {
-            eprintln!("{}", d.render(&sm));
+    let gensym = clojure_interp::GensymCounter::default();
+    let entry = match project::load_entry(id, source_paths, &mut sm, &mut forms, &gensym) {
+        Ok(entry) => entry,
+        Err(msg) => {
+            eprintln!("{msg}");
             return ExitCode::FAILURE;
         }
     };
-    // Stage 1b: statically resolve `:require`d namespaces from the source path,
-    // in dependency (topological) order, before the entry (ADR-0013 Gate 1).
-    let mut entry_requires = parse_requires(&entry_forms);
-    entry_requires.extend(implicit_builtin_requires(&entry_forms));
-    let mut loaded = std::collections::HashSet::new();
-    let mut stack = Vec::new();
-    if let Err(msg) = load_deps(
-        &entry_requires,
-        &source_paths,
-        &mut sm,
-        &mut loaded,
-        &mut stack,
-        &mut forms,
-    ) {
-        eprintln!("{msg}");
-        return ExitCode::FAILURE;
-    }
-    let exit_span = entry_forms.last().map(|form| form.span);
-    forms.extend(entry_forms);
-    if let Some(span) = exit_span {
-        forms.extend(project::exit_forms(&loaded, span));
+    if let Some(span) = entry.exit_span {
+        forms.extend(project::exit_forms(&entry.loaded, span));
     }
     // Stage 1c: expand same-namespace user macros at build time (ADR-0004).
-    let forms = match macroexpand::expand_user_macros(forms) {
+    let forms = match macroexpand::expand_user_macros(forms, &gensym) {
         Ok(forms) => forms,
         Err(d) => {
             eprintln!("{}", d.render(&sm));

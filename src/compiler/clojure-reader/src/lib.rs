@@ -16,6 +16,9 @@
 //! end-of-input result and a cursor that never passes the form it returned.
 //!
 //! A form nested more than [`MAX_NESTING_DEPTH`] levels deep is E0046.
+//! Custom tagged literals are E0034 unless the caller supplies
+//! [`DataReaders`] through [`read_source_with`] or
+//! [`FormReader::with_data_readers`].
 //!
 //! Unsupported reader features fail with stable diagnostics rather than being
 //! accepted approximately. These include ratios and arbitrary-precision numeric
@@ -31,6 +34,7 @@ use prefix_form::PrefixForm;
 mod anon_fn_args;
 mod char_literal;
 mod context;
+mod data_readers;
 mod decimal_literal;
 mod discard;
 mod duplicates;
@@ -56,6 +60,7 @@ mod trivia;
 mod uuid_literal;
 
 pub use context::{ReaderContext, Resolver};
+pub use data_readers::DataReaders;
 pub use form_reader::FormReader;
 pub use nesting::MAX_NESTING_DEPTH;
 
@@ -124,6 +129,22 @@ pub fn read_source(
     read_forms(FormReader::for_source(src, text, initial))
 }
 
+/// Reads a source file as [`read_source`] does, resolving custom tagged
+/// literals through `readers` (#753).
+///
+/// # Errors
+///
+/// Returns the errors of [`read_source`], E0034 for a tag `readers` does not
+/// know, and any diagnostic a data reader returns.
+pub fn read_source_with(
+    src: SourceId,
+    text: &str,
+    initial: &Resolver,
+    readers: &mut dyn DataReaders,
+) -> Result<Vec<SForm>, Diagnostics> {
+    read_forms(FormReader::for_source(src, text, initial).with_data_readers(readers))
+}
+
 /// Reads every remaining form of `reader`, stopping at the first error.
 fn read_forms(mut reader: FormReader<'_>) -> Result<Vec<SForm>, Diagnostics> {
     let mut forms = Vec::new();
@@ -159,6 +180,8 @@ struct Reader<'a> {
     /// Level of the form being read, bounded by [`nesting::MAX_NESTING_DEPTH`];
     /// zero between top-level forms.
     nesting: u32,
+    /// Resolver of custom tagged literals, if the caller supplied one (#753).
+    data_readers: Option<&'a mut dyn DataReaders>,
 }
 
 /// Class of a token, which selects its terminator characters.
@@ -186,6 +209,7 @@ impl<'a> Reader<'a> {
             suppressed: 0,
             coll_depth: 0,
             nesting: 0,
+            data_readers: None,
         }
     }
 
