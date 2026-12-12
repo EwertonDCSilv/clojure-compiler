@@ -310,3 +310,58 @@ fn text_oracle_streams_reject_invalid_utf8_in_either_direction() {
     let error = crate::oracle::oracle_result(OracleMode::Check, &case, &[255]).unwrap_err();
     assert!(error.contains("JVM stdout is not UTF-8"));
 }
+
+/// A build-error oracle fixture whose native diagnostic is `code` and whose
+/// fake JVM prints `verdict`, the `reject` mode's single output line.
+fn rejection_fixture(code: &str, verdict: &str) -> (TempDir, OracleOptions) {
+    let (temp, options) = fixture(&format!(
+        "case \"$*\" in *' reject '*) echo '{verdict}';; *) echo unexpected-mode;; esac"
+    ));
+    let case = options.root.join("level-a-syntax/literals/run");
+    write(
+        &case.join("case.toml"),
+        &manifest_with_id("a.test.run", "active", "build-error"),
+    );
+    fs::remove_file(case.join("expected.stdout")).unwrap();
+    write(
+        &case.join("expected.stderr"),
+        &format!("{code}\nmensagem\ninput.clj:1:1\n"),
+    );
+    update_checksums(&options.root).unwrap();
+    (temp, options)
+}
+
+/// A build-error case with `oracle = equal` passes only when the JVM rejects
+/// the input in the phase that matches the native diagnostic (#88).
+#[test]
+fn oracle_requires_the_jvm_to_reject_build_errors_in_the_same_phase() {
+    for (code, verdict, passes) in [
+        ("E0044", "rejected read-source", true),
+        ("E0101", "rejected compile", true),
+        ("E0044", "rejected compile", false),
+        ("E0101", "rejected read-source", false),
+        ("E0044", "rejected execution", false),
+        ("E0044", "accepted", false),
+    ] {
+        let (_temp, options) = rejection_fixture(code, verdict);
+        let report = run_oracle(&options).unwrap();
+        assert_eq!(report.success, passes, "{code} {verdict}: {report:?}");
+        assert_eq!(report.summary.passed, usize::from(passes));
+        if !passes {
+            assert!(report.cases[0].message.contains(verdict), "{report:?}");
+        }
+    }
+}
+
+/// Blessing never rewrites a build-error case; it only checks the rejection.
+#[test]
+fn oracle_bless_checks_build_errors_without_writing() {
+    let (_temp, mut options) = rejection_fixture("E0044", "rejected read-source");
+    options.mode = OracleMode::Bless;
+    let report = run_oracle(&options).unwrap();
+    assert!(report.success, "{report:?}");
+    let stderr = options
+        .root
+        .join("level-a-syntax/literals/run/expected.stderr");
+    assert!(fs::read_to_string(stderr).unwrap().starts_with("E0044\n"));
+}

@@ -1,0 +1,11 @@
+id = "a.official_reader.metadata"
+level = "A"
+area = "syntax/official-reader"
+status = "xfail"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "Ported from reader.cljc deftest `t-Metadata` (Clojure 1.12.5, lines 449). Expected failure until #735: quote drops the metadata of the quoted form."
+tracking = "tests/upstream/clojure/1.12.5/test/clojure/test_clojure/reader.cljc"

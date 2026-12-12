@@ -1,0 +1,11 @@
+id = "a.official_reader.numbers_bigint"
+level = "A"
+area = "syntax/official-reader"
+status = "xfail"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "Ported from reader.cljc deftest `Numbers` (Clojure 1.12.5, lines 156-159). Expected failure until #14: BigInt has no native representation."
+tracking = "tests/upstream/clojure/1.12.5/test/clojure/test_clojure/reader.cljc"

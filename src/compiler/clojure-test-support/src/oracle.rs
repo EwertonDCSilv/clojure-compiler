@@ -42,9 +42,11 @@ pub struct OracleOptions {
 
 /// Runs the explicit Clojure/JVM comparison or blessing workflow.
 ///
-/// Pending cases, cases with [`Oracle::NotApplicable`], and targets other than
-/// reader or build-and-run are skipped. The function verifies the oracle's
-/// Clojure version before processing fixtures.
+/// Pending cases, cases with [`Oracle::NotApplicable`], and project cases are
+/// skipped. A build-error case passes when the JVM rejects its input in the
+/// phase its native diagnostic names: a read failure for a reader diagnostic,
+/// a compile failure otherwise; nothing is blessed for it. The function
+/// verifies the oracle's Clojure version before processing fixtures.
 ///
 /// # Errors
 ///
@@ -72,7 +74,7 @@ pub fn run_oracle(options: &OracleOptions) -> Result<VerifyReport, String> {
         options.filters.matches(case)
             && case.manifest.status != CaseStatus::Pending
             && case.manifest.oracle != Oracle::NotApplicable
-            && matches!(case.manifest.target, Target::Reader | Target::BuildRun)
+            && oracle_mode_of(case.manifest.target).is_some()
     }) {
         let case_started = Instant::now();
         if !platform_matches(&case.manifest.run.platforms) {
@@ -88,11 +90,8 @@ pub fn run_oracle(options: &OracleOptions) -> Result<VerifyReport, String> {
             });
             continue;
         }
-        let oracle_mode = match case.manifest.target {
-            Target::Reader => "reader",
-            Target::BuildRun => "run",
-            _ => unreachable!(),
-        };
+        // INVARIANT: the filter above keeps only targets with an oracle mode.
+        let oracle_mode = oracle_mode_of(case.manifest.target).unwrap_or_default();
         let input = case
             .directory
             .join("input.clj")
@@ -143,6 +142,8 @@ pub fn run_oracle(options: &OracleOptions) -> Result<VerifyReport, String> {
                 "JVM oracle timed out".to_string(),
                 Some("timeout".to_string()),
             )
+        } else if case.manifest.target == Target::BuildError {
+            rejection_result(&case, &output.stdout)?
         } else if output.status.code() != Some(case.manifest.run.expected_exit) {
             let stderr = output_text(&output.stderr);
             (
@@ -305,27 +306,99 @@ pub(crate) fn oracle_result(
                 .map_err(|error| format!("JVM stdout is not UTF-8: {error}"))?,
         )
     };
-    match (case.manifest.oracle, equal) {
-        (Oracle::Equal, true) => Ok((
+    Ok(classify(case.manifest.oracle, equal))
+}
+
+/// The case result for a JVM outcome that does (`equal`) or does not match the
+/// committed expectation of a case whose oracle relationship is `oracle`.
+fn classify(oracle: Oracle, equal: bool) -> (ResultKind, String, Option<String>) {
+    match (oracle, equal) {
+        (Oracle::Equal, true) => (
             ResultKind::Pass,
             "Clojure/JVM oracle matches".to_string(),
             None,
-        )),
-        (Oracle::Equal, false) => Ok((
+        ),
+        (Oracle::Equal, false) => (
             ResultKind::Fail,
             "Clojure/JVM oracle differs from the committed expectation".to_string(),
             Some("oracle-mismatch".to_string()),
-        )),
-        (Oracle::ExpectedDiff, false) => Ok((
+        ),
+        (Oracle::ExpectedDiff, false) => (
             ResultKind::ExpectedFailure,
             "declared JVM/native difference observed".to_string(),
             None,
-        )),
-        (Oracle::ExpectedDiff, true) => Ok((
+        ),
+        (Oracle::ExpectedDiff, true) => (
             ResultKind::UnexpectedPass,
             "declared JVM/native difference disappeared".to_string(),
             None,
-        )),
+        ),
+        // INVARIANT: run_oracle never runs a not-applicable case.
         (Oracle::NotApplicable, _) => unreachable!(),
     }
+}
+
+/// The helper mode that runs a case of `target` in the JVM: `reader` reads
+/// and prints the forms, `run` loads the file, and `reject` loads it and
+/// prints where the JVM rejected it (#88). Other targets have no oracle.
+fn oracle_mode_of(target: Target) -> Option<&'static str> {
+    match target {
+        Target::Reader => Some("reader"),
+        Target::BuildRun => Some("run"),
+        Target::BuildError => Some("reject"),
+        Target::Project => None,
+    }
+}
+
+/// The verdict the `reject` helper must print for a build-error case: a
+/// reader diagnostic (`E00xx`) must be a JVM read failure and any other
+/// diagnostic a JVM compile failure, never an execution failure.
+///
+/// # Errors
+///
+/// Returns an error when `expected.stderr` cannot be read or does not start
+/// with a diagnostic code.
+fn expected_rejection(case: &Case) -> Result<&'static str, String> {
+    let path = case.directory.join("expected.stderr");
+    let text = fs::read_to_string(&path)
+        .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+    let code = text.lines().next().unwrap_or_default().trim();
+    let is_code = code.len() == 5
+        && code.starts_with('E')
+        && code[1..].bytes().all(|byte| byte.is_ascii_digit());
+    if !is_code {
+        return Err(format!(
+            "{} must start with a diagnostic code",
+            path.display()
+        ));
+    }
+    Ok(if code.starts_with("E00") {
+        "rejected read-source"
+    } else {
+        "rejected compile"
+    })
+}
+
+/// Compares the `reject` helper's verdict line in `stdout` with the phase the
+/// native diagnostic of build-error `case` requires.
+///
+/// # Errors
+///
+/// Returns an error when the expected verdict cannot be derived.
+fn rejection_result(
+    case: &Case,
+    stdout: &[u8],
+) -> Result<(ResultKind, String, Option<String>), String> {
+    let expected = expected_rejection(case)?;
+    let observed = String::from_utf8_lossy(stdout);
+    let observed = observed.trim();
+    let (result, message, category) = classify(case.manifest.oracle, observed == expected);
+    if result == ResultKind::Pass {
+        return Ok((result, message, category));
+    }
+    Ok((
+        result,
+        format!("{message}: expected `{expected}`, JVM printed `{observed}`"),
+        category,
+    ))
 }
