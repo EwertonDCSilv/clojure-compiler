@@ -18,13 +18,22 @@
 //! `(ns-unmap *ns* '->Name)`. That top-level call, as Ring writes it, is a
 //! build-time operation: the factory is not generated and the call is dropped.
 //!
-//! A `deftype` with options, mutable fields (any field metadata) or a malformed
-//! method stays unexpanded and the analyzer reports it.
+//! The special form the JVM `deftype` macro emits,
+//! `(deftype* ns/Name class [fields] :implements [interfaces] methods...)`, shares
+//! this lowering (issue #731): its class is the one written, it gets no `->Name`
+//! factory, as on the JVM, and its interfaces are not checked, so a method that
+//! no protocol declares is reported by `extend-type`.
+//!
+//! A `deftype` or `deftype*` with other options, mutable fields (any field
+//! metadata) or a malformed method stays unexpanded and the analyzer reports it.
+
+mod constructors;
 
 use crate::records::method_with_fields;
 use crate::top_level::form_ns;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
+use constructors::{constructor_table, rewrite_constructors};
 use std::collections::{HashMap, HashSet};
 
 /// One supported `deftype`.
@@ -33,6 +42,10 @@ struct TypeDecl<'a> {
     ns: String,
     /// Short type name.
     name: String,
+    /// The JVM class name, `munged.ns.Name` unless `deftype*` names another.
+    class: String,
+    /// Whether the `->Name` factory is generated (`deftype`, not `deftype*`).
+    factory: bool,
     /// The field symbols.
     fields: &'a [SForm],
     /// Protocol names and method forms after the fields.
@@ -42,11 +55,6 @@ struct TypeDecl<'a> {
 }
 
 impl TypeDecl<'_> {
-    /// The JVM class name, `munged.ns.Name`.
-    fn class(&self) -> String {
-        format!("{}.{}", self.ns.replace('-', "_"), self.name)
-    }
-
     /// The internal constructor name, unqualified.
     fn constructor(&self) -> String {
         format!("__cljn-new-{}", self.name)
@@ -75,7 +83,7 @@ pub(crate) fn lower(forms: &[SForm]) -> (Vec<SForm>, HashMap<String, String>) {
         if let Some(located) = pending.next_if(|d| std::ptr::eq(d.span_form, form)) {
             let decl = &located.decl;
             let key = (decl.ns.clone(), decl.name.clone());
-            let lowered = lower_one(decl, !unmapped.contains(&key));
+            let lowered = lower_one(decl, decl.factory && !unmapped.contains(&key));
             out.extend(
                 lowered
                     .iter()
@@ -87,7 +95,7 @@ pub(crate) fn lower(forms: &[SForm]) -> (Vec<SForm>, HashMap<String, String>) {
     }
     let types = decls
         .iter()
-        .map(|d| (d.decl.name.clone(), d.decl.class()))
+        .map(|d| (d.decl.name.clone(), d.decl.class.clone()))
         .collect();
     (out, types)
 }
@@ -115,37 +123,83 @@ fn declarations(forms: &[SForm]) -> Vec<Located<'_>> {
     out
 }
 
-/// Parses `(deftype Name [fields] specs...)` without options or field metadata.
+/// Parses a supported `(deftype Name [fields] specs...)` or
+/// `(deftype* ns/Name class [fields] :implements [interfaces] methods...)`.
 fn parse<'a>(form: &'a SForm, ns: &str) -> Option<TypeDecl<'a>> {
     let Form::List(items) = form.node.strip_meta() else {
         return None;
     };
-    let [head, name, fields, specs @ ..] = items.as_slice() else {
+    let (head, rest) = items.split_first()?;
+    match head.node.strip_meta() {
+        Form::Symbol(n) if n.ns.is_none() && n.name == "deftype" => {
+            parse_deftype(rest, ns, form.span)
+        }
+        Form::Symbol(n) if n.ns.is_none() && n.name == "deftype*" => parse_star(rest, form.span),
+        _ => None,
+    }
+}
+
+/// The operands of `(deftype Name [fields] specs...)`.
+fn parse_deftype<'a>(rest: &'a [SForm], ns: &str, span: Span) -> Option<TypeDecl<'a>> {
+    let [name, fields, specs @ ..] = rest else {
         return None;
     };
-    let is_deftype =
-        matches!(head.node.strip_meta(), Form::Symbol(n) if n.ns.is_none() && n.name == "deftype");
     let Form::Symbol(name) = name.node.strip_meta() else {
         return None;
     };
-    let Form::Vector(fields) = &fields.node else {
-        return None;
-    };
-    let plain_fields = fields
-        .iter()
-        .all(|f| matches!(&f.node, Form::Symbol(n) if n.ns.is_none()));
     let plain_specs = specs.iter().all(|s| match s.node.strip_meta() {
         Form::Symbol(_) => true,
         Form::List(method) => method.len() >= 2,
         _ => false,
     });
-    (is_deftype && name.ns.is_none() && plain_fields && plain_specs).then(|| TypeDecl {
+    (name.ns.is_none() && plain_specs).then_some(())?;
+    Some(TypeDecl {
         ns: ns.to_string(),
         name: name.name.clone(),
-        fields,
+        class: format!("{}.{}", ns.replace('-', "_"), name.name),
+        factory: true,
+        fields: plain_fields(fields)?,
         specs,
-        span: form.span,
+        span,
     })
+}
+
+/// The operands of `(deftype* ns/Name class [fields] :implements [interfaces]
+/// methods...)`.
+fn parse_star(rest: &[SForm], span: Span) -> Option<TypeDecl<'_>> {
+    let [tag, class, fields, implements, interfaces, methods @ ..] = rest else {
+        return None;
+    };
+    let (Form::Symbol(tag), Form::Symbol(class)) = (tag.node.strip_meta(), class.node.strip_meta())
+    else {
+        return None;
+    };
+    let is_implements = matches!(implements.node.strip_meta(), Form::Keyword(k) if k.ns.is_none() && k.name == "implements");
+    let interfaces_ok = matches!(interfaces.node.strip_meta(), Form::Vector(items) if items.iter().all(|i| matches!(i.node.strip_meta(), Form::Symbol(_))));
+    let methods_ok = methods
+        .iter()
+        .all(|m| matches!(m.node.strip_meta(), Form::List(items) if items.len() >= 2));
+    (is_implements && interfaces_ok && methods_ok && class.ns.is_none()).then_some(())?;
+    Some(TypeDecl {
+        ns: tag.ns.clone()?,
+        name: tag.name.clone(),
+        class: class.name.clone(),
+        factory: false,
+        fields: plain_fields(fields)?,
+        specs: methods,
+        span,
+    })
+}
+
+/// The field symbols of a vector without metadata, or `None`.
+fn plain_fields(fields: &SForm) -> Option<&[SForm]> {
+    let Form::Vector(fields) = &fields.node else {
+        return None;
+    };
+    fields
+        .iter()
+        .all(|f| matches!(&f.node, Form::Symbol(n) if n.ns.is_none()))
+        .then_some(fields.as_slice())
 }
 
 /// The `(ns, Name)` of each declared type whose `->Name` factory a top-level
@@ -207,70 +261,6 @@ fn is_factory_unmap(form: &SForm, ns: &str, unmapped: &HashSet<(String, String)>
         .is_some_and(|name| unmapped.contains(&(ns.to_string(), name.to_string())))
 }
 
-/// Each `Name.` and `class.` constructor symbol, mapped to the qualified
-/// internal constructor.
-fn constructor_table(decls: &[Located<'_>]) -> HashMap<String, Name> {
-    let mut table = HashMap::new();
-    for Located { decl, .. } in decls {
-        let target = Name::qualified(decl.ns.clone(), decl.constructor());
-        table.insert(format!("{}.", decl.name), target.clone());
-        table.insert(format!("{}.", decl.class()), target);
-    }
-    table
-}
-
-/// `form` with every constructor call in `table` rewritten, quoted data aside.
-fn rewrite_constructors(form: &SForm, table: &HashMap<String, Name>) -> SForm {
-    let span = form.span;
-    let node = match &form.node {
-        Form::List(items) if is_quote(items) => return form.clone(),
-        Form::List(items) => Form::List(rewrite_call(items, table)),
-        Form::Vector(items) => Form::Vector(rewrite_all(items, table)),
-        Form::Set(items) => Form::Set(rewrite_all(items, table)),
-        Form::Map(pairs) => Form::Map(
-            pairs
-                .iter()
-                .map(|(k, v)| {
-                    (
-                        rewrite_constructors(k, table),
-                        rewrite_constructors(v, table),
-                    )
-                })
-                .collect(),
-        ),
-        Form::Meta { meta, form: inner } => Form::Meta {
-            meta: meta.clone(),
-            form: Box::new(rewrite_constructors(inner, table)),
-        },
-        other => other.clone(),
-    };
-    Spanned::new(node, span)
-}
-
-/// The items of a call, its head replaced when it is a known constructor.
-fn rewrite_call(items: &[SForm], table: &HashMap<String, Name>) -> Vec<SForm> {
-    let mut out = rewrite_all(items, table);
-    if let Some(Form::Symbol(head)) = items.first().map(|h| &h.node) {
-        if let Some(target) = head.ns.is_none().then(|| table.get(&head.name)).flatten() {
-            out[0] = Spanned::new(Form::Symbol(target.clone()), items[0].span);
-        }
-    }
-    out
-}
-
-/// Every item of `items`, rewritten.
-fn rewrite_all(items: &[SForm], table: &HashMap<String, Name>) -> Vec<SForm> {
-    items
-        .iter()
-        .map(|item| rewrite_constructors(item, table))
-        .collect()
-}
-
-/// Whether `items` is a `(quote form)` call.
-fn is_quote(items: &[SForm]) -> bool {
-    matches!(items.first().map(|h| &h.node), Some(Form::Symbol(n)) if n.ns.is_none() && n.name == "quote")
-}
-
 /// The constructor, the factory when `with_factory`, and the protocol
 /// implementations of `decl`.
 fn lower_one(decl: &TypeDecl<'_>, with_factory: bool) -> Vec<SForm> {
@@ -278,7 +268,7 @@ fn lower_one(decl: &TypeDecl<'_>, with_factory: bool) -> Vec<SForm> {
     let fields = decl.fields.to_vec();
     let object = b.list(vec![
         b.core("__cljn-host-object"),
-        b.list(vec![b.sym("quote"), b.sym(&decl.class())]),
+        b.list(vec![b.sym("quote"), b.sym(&decl.class)]),
         b.vector(vec![b.vector(fields.clone())]),
     ]);
     let mut out = vec![b.defn(&decl.constructor(), fields.clone(), object)];
@@ -304,7 +294,7 @@ fn implementations(decl: &TypeDecl<'_>, b: &Builder) -> SForm {
         ]);
         b.list(vec![b.core("nth"), fields, b.int(index as i64)])
     };
-    let mut items = vec![b.sym("extend-type"), b.sym(&decl.class())];
+    let mut items = vec![b.sym("extend-type"), b.sym(&decl.class)];
     for spec in decl.specs {
         match spec.node.strip_meta() {
             Form::List(method) => items.push(
@@ -317,10 +307,10 @@ fn implementations(decl: &TypeDecl<'_>, b: &Builder) -> SForm {
     b.list(items)
 }
 
-/// E0100 for a `deftype` that [`lower`] left unexpanded.
-pub(crate) fn unsupported(span: Span) -> clojure_diagnostics::Diagnostic {
+/// E0100 for a `deftype` or `deftype*` (`head`) that [`lower`] left unexpanded.
+pub(crate) fn unsupported(head: &str, span: Span) -> clojure_diagnostics::Diagnostic {
     crate::primitives::unsupported(
-        "deftype não suportado: só campos sem metadata e protocolos com métodos inline",
+        format!("{head} não suportado: só campos sem metadata e protocolos com métodos inline"),
         span,
     )
 }

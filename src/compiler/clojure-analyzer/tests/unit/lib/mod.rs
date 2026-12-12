@@ -315,3 +315,13 @@ fn letfn_star_is_a_special_form() {
     let diagnostics = err("(letfn* [f 1] (f))");
     assert_eq!(diagnostics.items[0].code, "E0115");
 }
+
+/// An unsupported `deftype*` is E0100 naming the form, not E0101 (#731).
+#[test]
+fn an_unsupported_deftype_star_is_e0100() {
+    let diagnostics = err("(deftype* a/T a.T [x] :implements [clojure.lang.IType] :load-ns true)");
+    assert_eq!(diagnostics.items[0].code, "E0100");
+    assert!(diagnostics.items[0]
+        .message
+        .starts_with("deftype* não suportado"));
+}

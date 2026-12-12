@@ -86,3 +86,52 @@ fn a_method_can_construct_its_own_type() {
         forms[3]
     );
 }
+
+#[test]
+fn deftype_star_shares_the_lowering_without_a_factory() {
+    let (forms, types) = lowered(
+        "(ns a.b) (deftype* a.b/Sq a.b.Sq [n] :implements [a.b.P clojure.lang.IType] \
+         (area [_] (* n n))) (defn f [] (a.b.Sq. 2))",
+    );
+    assert_eq!(
+        forms[1..],
+        [
+            "(defn __cljn-new-Sq [n] (clojure.core/__cljn-host-object (quote a.b.Sq) [[n]]))",
+            "(extend-type a.b.Sq (area [__cljn_rec_p0] (let [n (clojure.core/nth \
+             (clojure.core/__cljn-host-object-slot __cljn_rec_p0 0) 0) \
+             _ __cljn_rec_p0] (* n n))))",
+            "(defn f [] (a.b/__cljn-new-Sq 2))",
+        ]
+    );
+    assert_eq!(types.get("Sq").map(String::as_str), Some("a.b.Sq"));
+}
+
+#[test]
+fn deftype_star_keeps_the_class_it_names() {
+    let (forms, types) = lowered("(deftype* my-ns/T my_ns.T [] :implements [clojure.lang.IType])");
+    assert_eq!(
+        forms,
+        ["(defn __cljn-new-T [] (clojure.core/__cljn-host-object (quote my_ns.T) [[]]))"]
+    );
+    assert_eq!(types.get("T").map(String::as_str), Some("my_ns.T"));
+}
+
+#[test]
+fn unsupported_deftype_stars_are_left_alone() {
+    for source in [
+        "(deftype* T a.T [x] :implements [clojure.lang.IType])",
+        "(deftype* a/T a.T [x])",
+        "(deftype* a/T a.T [x] :implements [clojure.lang.IType] :load-ns true)",
+        "(deftype* a/T a.T [^:volatile-mutable x] :implements [])",
+        "(deftype* a/T a.T [x] :implements [1])",
+    ] {
+        let (forms, types) = lowered(source);
+        let unchanged: Vec<String> = clojure_reader::read_all(0, source)
+            .expect("reader")
+            .iter()
+            .map(|f| f.node.to_string())
+            .collect();
+        assert_eq!(forms, unchanged, "{source}");
+        assert!(types.is_empty(), "{source}");
+    }
+}
