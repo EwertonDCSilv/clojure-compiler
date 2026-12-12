@@ -22,6 +22,17 @@ are four levels of collection nesting, 64 AST nodes, and eight entries per
 collection. Use `--max-depth`, `--max-nodes`, or `--max-collection-size`
 to override them. Keys and values count toward the node budget separately.
 
-The current grammar describes reader forms. Reader macros, executable programs
-with contextual arity and scope rules, subprocess runners, normalization,
-shrinking, and production coverage are separate phases.
+The default remains grammar v1. Select v2 explicitly with
+`--grammar-version 2`. Version 2 adds reader forms for quote, deref, var quote,
+regex literals, and metadata-bearing vectors, plus numeric and escape variants.
+Generated quote, deref, and var quote prefixes consume one AST node and one level of depth,
+with one required child regardless of the collection-width limit.
+
+```bash
+python3 tests/fuzzing/generate.py --grammar-version 2 --seed 42 --cases 256
+python3 tests/fuzzing/generate.py --grammar-version 2 --seed 42 --case 3
+```
+
+The grammars describe reader forms. Executable programs with contextual arity
+and scope rules, subprocess runners, normalization, shrinking, and production
+coverage are separate phases.

@@ -39,6 +39,10 @@ tags.
 
 ### Added
 
+- The optional version 2 of the deterministic reader grammar generates quote,
+  deref, var quote, regex literals, metadata-bearing vectors, and more literal
+  spellings while preserving version 1 replay (#766).
+
 - Add a versioned grammar and deterministic generator for bounded reader cases.
   Each JSON Lines record carries the seed, index, limits, and versions for replay.
   A fixture checksum verifies the emitted bytes (#765).

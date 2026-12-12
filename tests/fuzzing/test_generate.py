@@ -47,6 +47,51 @@ class GeneratorTest(unittest.TestCase):
                 form = generate.generate_case(config, index).form
                 self.assertLessEqual(self.check_form(form, config, 0), config.max_nodes)
 
+    def test_v2_prefixes_can_nest_within_the_ast_budget(self):
+        config = generate.Config(grammar_version=2, max_depth=3, max_nodes=12)
+        productions = set()
+
+        def visit(form):
+            productions.add(form.production)
+            for child in form.children:
+                visit(child)
+
+        for index in range(128):
+            case = generate.generate_case(config, index)
+            self.assertEqual(case.record()["grammar_version"], 2)
+            self.assertEqual(case.record()["generator_version"], 2)
+            self.assertLessEqual(self.check_form(case.form, config, 0), config.max_nodes)
+            visit(case.form)
+        self.assertTrue({"quote", "deref", "var-quote", "metadata-vector"} <= productions)
+
+    def test_v2_cli_replay_does_not_change_v1(self):
+        script = Path(__file__).with_name("generate.py")
+        args = [sys.executable, str(script), "--seed", "42", "--case", "3"]
+        v1 = subprocess.check_output(args)
+        self.assertEqual(subprocess.check_output([*args, "--grammar-version", "1"]), v1)
+        v2 = subprocess.check_output([*args, "--grammar-version", "2"])
+        self.assertNotEqual(v1, v2)
+        corpus = subprocess.check_output([
+            sys.executable, str(script), "--seed", "42", "--grammar-version", "2", "--cases", "8",
+        ])
+        self.assertEqual(
+            hashlib.sha256(corpus).hexdigest(),
+            "e7639b8074d13f78989a3bee01459af30b85dd787086584863af4c93c5d9ac72",
+        )
+        self.assertEqual(v2, corpus.splitlines(keepends=True)[3])
+
+    def test_fixed_arity_prefix_is_independent_of_collection_width(self):
+        config = generate.Config(
+            grammar_version=2, max_depth=1, max_nodes=2, max_collection_size=0,
+        )
+        prefixes = set()
+        for index in range(64):
+            form = generate.generate_case(config, index).form
+            if form.production in {"quote", "deref", "var-quote"}:
+                prefixes.add(form.production)
+            self.assertLessEqual(self.check_form(form, config, 0), config.max_nodes)
+        self.assertEqual(prefixes, {"quote", "deref", "var-quote"})
+
     def check_form(self, form, config, depth):
         self.assertLessEqual(depth, config.max_depth)
         if form.production == "map":
@@ -54,6 +99,10 @@ class GeneratorTest(unittest.TestCase):
             keys = form.children[::2]
             self.assertEqual(len(keys), len({key.text for key in keys}))
             self.assertLessEqual(len(keys), config.max_collection_size)
+        elif form.production in {"quote", "deref", "var-quote"}:
+            self.assertEqual(len(form.children), 1)
+            if form.production == "var-quote":
+                self.assertIn(form.children[0].text, ("symbol", "scope/name"))
         else:
             self.assertLessEqual(len(form.children), config.max_collection_size)
         if form.production == "set":

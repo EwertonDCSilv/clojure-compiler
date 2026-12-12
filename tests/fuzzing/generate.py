@@ -7,11 +7,14 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Tuple
 
-GENERATOR_VERSION = 1
 WORD_MASK = (1 << 32) - 1
 STATE_MASK = (1 << 64) - 1
-GRAMMAR_FILE = Path(__file__).with_name("grammar") / "reader-v1.json"
-GRAMMAR = json.loads(GRAMMAR_FILE.read_text(encoding="utf-8"))
+GRAMMAR_DIR = Path(__file__).with_name("grammar")
+GRAMMARS = {
+    version: json.loads((GRAMMAR_DIR / f"reader-v{version}.json").read_text(encoding="utf-8"))
+    for version in (1, 2)
+}
+GENERATOR_VERSIONS = {1: 1, 2: 2}
 
 
 class Pcg32:
@@ -49,8 +52,11 @@ class Config:
     max_depth: int = 4
     max_nodes: int = 64
     max_collection_size: int = 8
+    grammar_version: int = 1
 
     def __post_init__(self):
+        if self.grammar_version not in GRAMMARS:
+            raise ValueError("unknown grammar version")
         if not 0 <= self.seed <= STATE_MASK:
             raise ValueError("seed must be an unsigned 64-bit integer")
         if not 0 <= self.max_depth <= 32:
@@ -69,12 +75,12 @@ class Form:
     text: str = ""
     children: Tuple["Form", ...] = ()
 
-    def render(self):
+    def render(self, grammar_version=1):
         """Render the AST as a single Clojure form."""
         if self.production == "terminal":
             return self.text
-        production = GRAMMAR["collections"][self.production]
-        contents = " ".join(child.render() for child in self.children)
+        production = GRAMMARS[grammar_version]["collections"][self.production]
+        contents = " ".join(child.render(grammar_version) for child in self.children)
         return f'{production["open"]}{contents}{production["close"]}'
 
 
@@ -88,15 +94,16 @@ class Case:
 
     @property
     def source(self):
-        return self.form.render()
+        return self.form.render(self.config.grammar_version)
 
     def record(self):
         config = self.config
         limits = f"d{config.max_depth}-n{config.max_nodes}-w{config.max_collection_size}"
+        grammar_version = config.grammar_version
+        generator_version = GENERATOR_VERSIONS[grammar_version]
         return {
-            "case_id": f"g{GRAMMAR['version']}-v{GENERATOR_VERSION}-{limits}-{config.seed}-{self.index}",
-            "generator_version": GENERATOR_VERSION,
-            "grammar_version": GRAMMAR["version"],
+            "case_id": f"g{grammar_version}-v{generator_version}-{limits}-{config.seed}-{self.index}",
+            "generator_version": generator_version,
             "index": self.index,
             **asdict(config),
             "source": self.source,
@@ -105,12 +112,20 @@ class Case:
 
 def generate_form(rng, config, depth, budget):
     """Generate a form and return the number of AST nodes it consumes."""
+    grammar = GRAMMARS[config.grammar_version]
     if depth == 0 or budget == 1 or rng.below(3) == 0:
-        terminals = GRAMMAR["terminals"]
+        terminals = grammar["terminals"]
         return Form("terminal", terminals[rng.below(len(terminals))]), 1
-    productions = tuple(GRAMMAR["collections"])
+    productions = tuple(grammar["collections"])
     production = productions[rng.below(len(productions))]
-    entry = GRAMMAR["collections"][production]["entry"]
+    entry = grammar["collections"][production]["entry"]
+    if entry == "one":
+        child, used = generate_form(rng, config, depth - 1, budget - 1)
+        return Form(production, children=(child,)), used + 1
+    if entry == "symbol":
+        symbols = grammar["symbols"]
+        child = Form("terminal", symbols[rng.below(len(symbols))])
+        return Form(production, children=(child,)), 2
     minimum = 2 if entry == "key-form" else 1
     max_entries = min(config.max_collection_size, (budget - 1) // minimum)
     count = rng.below(max_entries + 1)
@@ -144,12 +159,13 @@ def main():
     parser.add_argument("--max-depth", type=int, default=Config.max_depth)
     parser.add_argument("--max-nodes", type=int, default=Config.max_nodes)
     parser.add_argument("--max-collection-size", type=int, default=Config.max_collection_size)
+    parser.add_argument("--grammar-version", type=int, choices=GRAMMARS, default=Config.grammar_version)
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--cases", type=int, default=1)
     selection.add_argument("--case", type=int)
     args = parser.parse_args()
     try:
-        config = Config(args.seed, args.max_depth, args.max_nodes, args.max_collection_size)
+        config = Config(args.seed, args.max_depth, args.max_nodes, args.max_collection_size, args.grammar_version)
         if not 1 <= args.cases <= (1 << 63):
             raise ValueError("cases must be between 1 and 2^63")
         indexes = [args.case] if args.case is not None else range(args.cases)
