@@ -96,5 +96,30 @@ edges from the root; the node bound includes the root, call heads, and binding
 vectors and names. Both default to the reader generator's depth and node
 limits. The semantic grammar is versioned independently of the reader grammars.
 
-**Planned**: automated differential program execution and shrinking. See the
+## Compare evaluated integer expressions
+
+Run the same generated case as a compiled Native program and a JVM script.
+The runner checks the pinned Clojure/JVM version and uses a 512 MiB JVM heap.
+Each case runs serially in separate temporary directories, with a timeout per
+engine and process-group cleanup on timeout.
+
+The runner requires a Linux cgroup v2 whose effective memory and swap limits
+sum to at most 4,000,000,000 bytes. The scope applies to the runner and its
+descendants, including the linker. This example uses a local systemd user
+manager, a pinned Clojure classpath, and a built Native binary.
+
+```bash
+systemd-run --user --scope -p MemoryMax=4000000000 -p MemorySwapMax=0 -- \
+  python3 tests/fuzzing/run_semantic.py --native target/debug/clojure-native \
+  --clojure-classpath "$CLOJURE_CLASSPATH" --seed 42 --cases 8 --timeout-ms 15000
+```
+
+Reports are emitted as JSON Lines in case-index order. They retain replay
+parameters, both raw process results, and the parsed integers. The runner
+returns 0 when both engines produce the expected integer for every case,
+1 for a value mismatch, invalid output, or process failure, and 2 for invalid
+configuration. Replay a case by replacing `--cases 8` with `--case INDEX`
+and using the recorded seed, depth and node limits.
+
+**Planned**: shrinking and automatic regression corpus management. See the
 [deterministic fuzzing plan](../../external_plan/deterministic-grammar-based-fuzzing.md).

@@ -3,6 +3,7 @@
 import argparse
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -36,26 +37,35 @@ def decode(output):
 
 
 def execute(command, cwd, timeout_ms):
-    """Run a reader without a shell or inherited standard input."""
+    """Run an engine in its own process group without inherited standard input."""
     env = {name: value for name, value in os.environ.items() if name not in JAVA_ENV_OVERRIDES}
     env.update(TZ="UTC", LC_ALL="C.UTF-8")
     try:
-        result = subprocess.run(
+        process = subprocess.Popen(
             command, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
-            capture_output=True, timeout=timeout_ms / 1000, check=False,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True,
         )
-    except subprocess.TimeoutExpired as error:
-        return Outcome("timeout", stdout=decode(error.stdout), stderr=decode(error.stderr))
     except OSError as error:
         return Outcome("launch-error", stderr=str(error))
-    status = "accepted" if result.returncode == 0 else "nonzero-exit"
-    if result.returncode < 0:
+    with process:
+        try:
+            stdout, stderr = process.communicate(timeout=timeout_ms / 1000)
+        except subprocess.TimeoutExpired:
+            # Native compilation can spawn a linker and a separate executable.
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            stdout, stderr = process.communicate()
+            return Outcome("timeout", stdout=decode(stdout), stderr=decode(stderr))
+    status = "accepted" if process.returncode == 0 else "nonzero-exit"
+    if process.returncode < 0:
         status = "signal"
-    return Outcome(status, result.returncode, decode(result.stdout), decode(result.stderr))
+    return Outcome(status, process.returncode, decode(stdout), decode(stderr))
 
 
 def run_reader(command, source, timeout_ms):
-    """Give each reader an isolated directory containing only its case source."""
+    """Write one case to an isolated directory and run the selected engine."""
     with tempfile.TemporaryDirectory(prefix="cljn-reader-fuzz-") as directory:
         path = Path(directory) / "case.clj"
         path.write_bytes((source + "\n").encode("utf-8"))
@@ -99,7 +109,7 @@ def run_corpus(cases, commands, timeout_ms, jobs):
             yield from pool.map(lambda case: run_case(case, commands, timeout_ms), batch)
 
 
-def reader_commands(args):
+def engine_commands(args, java_options=()):
     """Resolve executables and classpath entries before changing working directories."""
     native, java = (shutil.which(executable) for executable in (args.native, args.java))
     if not native or not java:
@@ -109,31 +119,38 @@ def reader_commands(args):
         raise ValueError("classpath cannot contain empty entries")
     classpath = os.pathsep.join(str(Path(entry).absolute()) for entry in entries)
     # Avoid HotSpot's shared /tmp/hsperfdata files in concurrent local runs.
-    jvm = (str(Path(java).absolute()), "-XX:-UsePerfData", "-Dfile.encoding=UTF-8", "-Djava.io.tmpdir=.",
+    jvm = (str(Path(java).absolute()), "-XX:-UsePerfData", *java_options,
+           "-Dfile.encoding=UTF-8", "-Djava.io.tmpdir=.",
            "-Duser.language=en", "-Duser.country=US", "-cp", classpath, "clojure.main")
     with tempfile.TemporaryDirectory(prefix="cljn-reader-oracle-") as directory:
         result = execute((*jvm, "-e", "(print (clojure-version))"), directory, args.timeout_ms)
     if result.status != "accepted" or result.stdout.strip() != ORACLE_VERSION:
         detail = result.stderr.strip() or result.stdout.strip() or result.status
         raise ValueError(f"expected Clojure/JVM {ORACLE_VERSION}: {detail}")
-    return (str(Path(native).absolute()), "read"), (*jvm, str(ORACLE), "reader")
+    return (str(Path(native).absolute()),), jvm
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    add_case_arguments(parser, default_cases=8)
+def add_engine_arguments(parser):
+    """Add the binary, pinned oracle classpath, and timeout options."""
     parser.add_argument("--native", required=True)
     parser.add_argument("--java", default="java")
     classpath = os.environ.get("CLOJURE_CLASSPATH")
     parser.add_argument("--clojure-classpath", default=classpath, required=not classpath)
     parser.add_argument("--timeout-ms", type=int, default=5000)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    add_case_arguments(parser, default_cases=8)
+    add_engine_arguments(parser)
     parser.add_argument("--jobs", type=int, choices=range(1, MAX_JOBS + 1), default=2)
     args = parser.parse_args()
     if args.timeout_ms <= 0:
         parser.error("timeout-ms must be positive")
     try:
         cases = requested_cases(args)
-        commands = reader_commands(args)
+        native, jvm = engine_commands(args)
+        commands = ((*native, "read"), (*jvm, str(ORACLE), "reader"))
     except ValueError as error:
         parser.error(str(error))
     failed = False

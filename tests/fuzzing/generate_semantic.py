@@ -123,20 +123,30 @@ def selected_indices(args):
     return range(args.cases)
 
 
-def main():
-    """Write a corpus or one replayed semantic record to stdout."""
-    parser = argparse.ArgumentParser(description=__doc__)
+def add_semantic_arguments(parser):
+    """Add the limits and replay selection shared with the semantic runner."""
     parser.add_argument("--seed", type=int, default=Config.seed)
     parser.add_argument("--max-depth", type=int, default=Config.max_depth)
     parser.add_argument("--max-nodes", type=int, default=Config.max_nodes)
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--cases", type=int, default=1)
     selection.add_argument("--case", type=int)
-    args = parser.parse_args()
+
+
+def requested_records(args):
+    """Validate the selection eagerly and generate each selected record lazily."""
+    config = Config(seed=args.seed, max_depth=args.max_depth, max_nodes=args.max_nodes)
+    indices = selected_indices(args)
+    return (generate_record(config, index) for index in indices)
+
+
+def main():
+    """Write a corpus or one replayed semantic record to stdout."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    add_semantic_arguments(parser)
     try:
-        config = Config(seed=args.seed, max_depth=args.max_depth, max_nodes=args.max_nodes)
-        for index in selected_indices(args):
-            write_record(generate_record(config, index))
+        for record in requested_records(parser.parse_args()):
+            write_record(record)
     except ValueError as error:
         parser.error(str(error))
 

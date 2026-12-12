@@ -42,6 +42,10 @@ tags.
 
 ### Added
 
+- Run semantic fuzz cases through Native compilation and pinned Clojure/JVM
+  evaluation under an aggregate 4 GB limit, retaining integer verdicts and
+  replay parameters (#775).
+
 - Add replayable semantic fuzz cases for integer expressions with lexical
   bindings, conditionals, and binary arithmetic, each with an expected value
   (#773).

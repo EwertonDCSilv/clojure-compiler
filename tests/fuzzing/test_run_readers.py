@@ -32,6 +32,22 @@ class ReaderRunnerTest(unittest.TestCase):
         self.assertEqual(run_reader(waiting, "nil", 100).status, "timeout")
         self.assertEqual(run_reader(("/missing-reader-fuzz-binary",), "nil", 100).status, "launch-error")
 
+    @unittest.skipUnless(sys.platform == "linux", "requires Linux procfs")
+    def test_timeout_terminates_native_subprocesses(self):
+        command = python_command(
+            "import subprocess, sys, time; "
+            "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(10)']); "
+            "print(child.pid, flush=True); time.sleep(10)"
+        )
+        result = run_reader(command, "nil", 750)
+        self.assertEqual(result.status, "timeout")
+        child_stat = Path(f"/proc/{int(result.stdout)}/stat")
+        try:
+            state = child_stat.read_text().rsplit(")", 1)[1].split()[0]
+        except FileNotFoundError:
+            return
+        self.assertEqual(state, "Z")
+
     def test_nonzero_exit_is_not_a_signal(self):
         result = run_reader(python_command("raise SystemExit(3)"), "nil", 1000)
         self.assertEqual(result, Outcome("nonzero-exit", 3))
