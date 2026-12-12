@@ -10,6 +10,9 @@ tags.
 
 ### Fixed
 
+- The empty list literal `()` evaluates to the empty list, like `'()`, instead of
+  failing with `E0100 lista vazia não é compilável` (#734). The official
+  `t-Syntax-quote` reader case becomes active.
 - `build-error` conformance cases can quote reader escapes such as `\o` in
   `expected.stderr`. The runner rewrites `\` to `/` in compiler stderr, and it now
   applies the same rewrite to each expected fragment before matching it.

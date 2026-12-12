@@ -262,3 +262,18 @@ fn process_stop_primitives_take_no_arguments() {
         assert_eq!(err(src).items[0].code, "E0105", "{src}");
     }
 }
+
+/// `()` evaluates to the empty list, like `'()` (#734).
+#[test]
+fn the_empty_list_literal_evaluates_to_the_empty_list() {
+    for source in ["()", "^:m ()"] {
+        let program = prog(source);
+        assert!(
+            matches!(
+                program.main_body.last(),
+                Some(Ast::Call { callee: Callee::Prim(Prim::List), args }) if args.is_empty()
+            ),
+            "{source}"
+        );
+    }
+}

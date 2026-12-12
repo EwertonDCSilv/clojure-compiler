@@ -25,6 +25,9 @@ b228ad1e3510bd5ea4fd7b4cde62542574ea01b02d12d5e88ffa74adda03ad2c  level-a-syntax
 0b2decb02a8f75c6137fa1adfde852ded53b9872cdd3f262f540e6ba92f4f843  level-a-syntax/collections/empty-and-trivia/case.toml
 0797a66253bbfe3a9ee8c3faa7db8e223fb764751339cf33e0d0bea811805d19  level-a-syntax/collections/empty-and-trivia/expected.edn
 36383ff4714ff8dbb13fdc53494d0cfb087a2c86a362579a23479ce38593548e  level-a-syntax/collections/empty-and-trivia/input.clj
+ad5c3d3e0fe3dc105a03e561b23eda0d547311eda0872c4b86787052c9357fd1  level-a-syntax/collections/empty-list-evaluation/case.toml
+0db1c661938e88d73d7dd0302f305023e3c54494db446e16464c9b1262973a1c  level-a-syntax/collections/empty-list-evaluation/expected.stdout
+47cff715a38f5b6de261c914655169f9702324711ba9b8389af987de67e99909  level-a-syntax/collections/empty-list-evaluation/input.clj
 d66cb1e4a8054b1a3a3dc884c6548b567e2b9ea1ccc88e421fc16e2f7bfba197  level-a-syntax/collections/list-unclosed-error/case.toml
 b1d96db0e04a3dd5e37d67501c38f34a676c9998fd700010bd695ff116e18dea  level-a-syntax/collections/list-unclosed-error/expected.stderr
 c3aa4d8803c96f82e93718f6b2eea3df6783203f065d66d27fc7c714e7e8e63f  level-a-syntax/collections/list-unclosed-error/input.clj
@@ -429,7 +432,7 @@ b01a1cf12da59da56baa8599b1251ac7c1cfe606ab54e044e4730844e8e6cdbb  level-a-syntax
 9a24e472d517776e0a6b25b24321dc490b0400e14157bd6ce3acd18c3652d319  level-a-syntax/official-reader/symbols/case.toml
 9c674a3e3f3d5d9cb2633c4779bc92585d1b8fe4d501d90166c09acd5f183dc4  level-a-syntax/official-reader/symbols/expected.stdout
 1da8fe4d5fddf50cd38b26f8674309a39da475bd283346b0a509314d628c1301  level-a-syntax/official-reader/symbols/input.clj
-c108363741a1f3f5ffbe9f7dce83caae563f09b7c8081b7c449e04977c15fd77  level-a-syntax/official-reader/syntax-quote/case.toml
+8b1b36f271411eab1dee5e1f093794207966b2a8b28283af0abe3a4861a2f39f  level-a-syntax/official-reader/syntax-quote/case.toml
 a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74  level-a-syntax/official-reader/syntax-quote/expected.stdout
 990e793e77a3d826e7b301595c624ee937db91e2f71d1a521425260f6262c64b  level-a-syntax/official-reader/syntax-quote/input.clj
 55c48c06cc145b4724bd510dc206d26ae23eaeb31dc8178ac3d6f9aab3cbf87e  level-a-syntax/official-reader/t-anonymous-function-literal-468/case.toml

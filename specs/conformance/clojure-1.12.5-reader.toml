@@ -278,6 +278,7 @@ boundary = [
   "a.collections.nesting",
   "a.collections.empty_and_trivia",
   "a.collections.delimiter_adjacency",
+  "a.collections.empty_list_evaluation",
 ]
 error = [
   "a.diagnostics.mismatched_delimiter",

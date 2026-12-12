@@ -266,9 +266,10 @@ impl<'a> Analyzer<'a> {
         .with_help("locais, capturas, funções de topo (como valor) e primitivas (em chamada)"))
     }
 
-    /// Analyzes a call form. A keyword head becomes `get`; special forms and the
-    /// supported macros dispatch to their analyzers; any other head resolves to a
-    /// primitive, a direct top-level call or an indirect call.
+    /// Analyzes a list form. `()` evaluates to the empty list. A keyword head
+    /// becomes `get`; special forms and the supported macros dispatch to their
+    /// analyzers; any other head resolves to a primitive, a direct top-level call
+    /// or an indirect call.
     pub(crate) fn analyze_list(
         &mut self,
         items: &[SForm],
@@ -276,7 +277,11 @@ impl<'a> Analyzer<'a> {
         tail: bool,
     ) -> Result<Ast, Diagnostic> {
         let Some((head, args)) = items.split_first() else {
-            return Err(unsupported("lista vazia não é compilável", span));
+            // `()` is self-evaluating: it builds the empty list, as `'()` does.
+            return Ok(Ast::Call {
+                callee: Callee::Prim(Prim::List),
+                args: Vec::new(),
+            });
         };
 
         // `(:kw coll)` → (get coll :kw); supports namespaced keywords too.
