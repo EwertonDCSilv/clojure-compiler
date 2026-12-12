@@ -10,6 +10,14 @@ tags.
 
 ### Fixed
 
+- An integer literal outside the 63-bit fixnum range, `[-2^62, 2^62 - 1]`, is now
+  build error `E0114`, in code and in quoted data, instead of compiling to a different
+  value (`4611686018427387904` used to print `-4611686018427387904`) (#733). The JVM
+  reads such literals as longs, so the new conformance case is a declared
+  `expected-diff`; full longs and BigInt remain planned in #14.
+- The empty list literal `()` evaluates to the empty list, like `'()`, instead of
+  failing with `E0100 lista vazia não é compilável` (#734). The official
+  `t-Syntax-quote` reader case becomes active.
 - `build-error` conformance cases can quote reader escapes such as `\o` in
   `expected.stderr`. The runner rewrites `\` to `/` in compiler stderr, and it now
   applies the same rewrite to each expected fragment before matching it.
@@ -42,11 +50,12 @@ tags.
 
   The JVM oracle agrees on all of them. The port exposed gaps that are now tracked:
   #733 to #738. Its cases are cataloged honestly, so three scenarios that the reader
-  catalog reported as complete become `xfail` until those issues land: the
-  integer-decimal boundary (#733), the syntax-quote boundary (#734) and the metadata
-  normal scenario (#735). Complete capabilities go from 40 to 37, and strict JVM parity
-  from 78.29% to 76.74%. The conformance README lists the deftests that are not ported
-  and why.
+  catalog reported as complete became `xfail`: the integer-decimal boundary (64-bit
+  longs, #14), the syntax-quote boundary (restored by the `()` fix, #734) and the
+  metadata normal scenario (#735, which needs runtime value metadata from #529).
+  Complete capabilities went from 40 to 37 with the port and back to 38 with #734;
+  strict JVM parity went from 78.29% to 76.74%. The conformance README lists the
+  deftests that are not ported and why.
 
 - Record Docker Hub distribution discovery (#610), including verified host build
   probes, native toolchain requirements, proposed container/release gates and six

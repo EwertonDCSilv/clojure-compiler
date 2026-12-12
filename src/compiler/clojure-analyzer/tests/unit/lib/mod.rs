@@ -262,3 +262,48 @@ fn process_stop_primitives_take_no_arguments() {
         assert_eq!(err(src).items[0].code, "E0105", "{src}");
     }
 }
+
+/// `()` evaluates to the empty list, like `'()` (#734).
+#[test]
+fn the_empty_list_literal_evaluates_to_the_empty_list() {
+    for source in ["()", "^:m ()"] {
+        let program = prog(source);
+        assert!(
+            matches!(
+                program.main_body.last(),
+                Some(Ast::Call { callee: Callee::Prim(Prim::List), args }) if args.is_empty()
+            ),
+            "{source}"
+        );
+    }
+}
+
+/// Integer literals must fit the 63-bit fixnum, in code and in quoted data (#733).
+#[test]
+fn integer_literals_outside_the_fixnum_range_are_rejected() {
+    for source in [
+        "4611686018427387903",
+        "-4611686018427387904",
+        "'(4611686018427387903)",
+    ] {
+        prog(source);
+    }
+    for (source, start, end) in [
+        ("4611686018427387904", 0, 19),
+        ("-4611686018427387905", 0, 20),
+        ("9223372036854775807", 0, 19),
+        ("(inc -9223372036854775808)", 5, 25),
+        ("'[1 (4611686018427387904)]", 5, 24),
+    ] {
+        let diagnostics = err(source);
+        let diagnostic = &diagnostics.items[0];
+        assert_eq!(diagnostic.code, "E0114", "{source}");
+        assert!(
+            diagnostic.message.contains("fora da faixa fixnum"),
+            "{source}: {}",
+            diagnostic.message
+        );
+        let span = diagnostic.span.expect("span");
+        assert_eq!((span.start, span.end), (start, end), "{source}");
+    }
+}

@@ -39,6 +39,7 @@ normal = [
 boundary = [
   "a.literals.integer_limits",
   "a.official_reader.numbers_long_range",
+  "a.literals.integer_fixnum_range_error",
 ]
 error = ["a.diagnostics.invalid_number"]
 
@@ -278,6 +279,7 @@ boundary = [
   "a.collections.nesting",
   "a.collections.empty_and_trivia",
   "a.collections.delimiter_adjacency",
+  "a.collections.empty_list_evaluation",
 ]
 error = [
   "a.diagnostics.mismatched_delimiter",

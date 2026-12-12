@@ -34,6 +34,7 @@ mod destructure;
 mod fn_conditions;
 mod go_blocks;
 mod host_classes;
+mod int_literal;
 mod interop;
 mod jvm_interop;
 mod letfn;

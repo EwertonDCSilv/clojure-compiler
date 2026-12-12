@@ -41,10 +41,12 @@ instead of calling `read-string`, so the native reader is what is exercised:
   cover `Symbols`, `Literals`, `Strings`, `Numbers`, `t-Characters`, `t-Keywords`,
   `t-Metadata`, `t-Syntax-quote`, `Instants`, `UUID`, `namespaced-maps` and
   `t-Explicit-line-column-numbers`.
-  - Active: 10 positive cases, all equal to the JVM.
-  - `xfail`: the fixnum range (#733), bigint (#14), bigdecimal (#15), ratio (#16),
-    quoted metadata (#735), explicit line/column metadata (#80) and the quoted empty
-    list (#734).
+  - Active: 11 positive cases, all equal to the JVM, including the syntax-quoted
+    empty list (#734).
+  - `xfail`: 64-bit longs and bigint (#14; since #733 an out-of-range literal is
+    rejected with E0114), bigdecimal (#15), ratio (#16), quoted metadata (#735,
+    which needs runtime value metadata from #529) and explicit line/column
+    metadata (#80).
   - `strings-surrogates` is a declared `expected-diff`: the JVM keeps a lone UTF-16
     surrogate escape in a string, while native UTF-8 strings reject it (#73).
 - `level-b-semantics/official-reader/` holds the 5 assertions whose subject is not the

@@ -25,6 +25,9 @@ b228ad1e3510bd5ea4fd7b4cde62542574ea01b02d12d5e88ffa74adda03ad2c  level-a-syntax
 0b2decb02a8f75c6137fa1adfde852ded53b9872cdd3f262f540e6ba92f4f843  level-a-syntax/collections/empty-and-trivia/case.toml
 0797a66253bbfe3a9ee8c3faa7db8e223fb764751339cf33e0d0bea811805d19  level-a-syntax/collections/empty-and-trivia/expected.edn
 36383ff4714ff8dbb13fdc53494d0cfb087a2c86a362579a23479ce38593548e  level-a-syntax/collections/empty-and-trivia/input.clj
+ad5c3d3e0fe3dc105a03e561b23eda0d547311eda0872c4b86787052c9357fd1  level-a-syntax/collections/empty-list-evaluation/case.toml
+0db1c661938e88d73d7dd0302f305023e3c54494db446e16464c9b1262973a1c  level-a-syntax/collections/empty-list-evaluation/expected.stdout
+47cff715a38f5b6de261c914655169f9702324711ba9b8389af987de67e99909  level-a-syntax/collections/empty-list-evaluation/input.clj
 d66cb1e4a8054b1a3a3dc884c6548b567e2b9ea1ccc88e421fc16e2f7bfba197  level-a-syntax/collections/list-unclosed-error/case.toml
 b1d96db0e04a3dd5e37d67501c38f34a676c9998fd700010bd695ff116e18dea  level-a-syntax/collections/list-unclosed-error/expected.stderr
 c3aa4d8803c96f82e93718f6b2eea3df6783203f065d66d27fc7c714e7e8e63f  level-a-syntax/collections/list-unclosed-error/input.clj
@@ -198,6 +201,9 @@ dc969e6b3f8a9bc67476a684a6ae8b5a84da0bd8cec3df210cd4fa027e894716  level-a-syntax
 becf539dce10e0702dd7bf13d3f475a00b46bd8be181b214ea83ec89a10191b2  level-a-syntax/literals/floats/case.toml
 faf94a6f34f9887cb4b44cb658203093d5e51397f5f3deacda5220eab3b78c7d  level-a-syntax/literals/floats/expected.edn
 a108e353a9156d6a65c1622abae8eb6099a912f48d6cc40a0f8b75ff04e5b141  level-a-syntax/literals/floats/input.clj
+ffc44c8dc639984d89bd745bc291012d5d567e945af94b7af7fe2147503d8e45  level-a-syntax/literals/integer-fixnum-range-error/case.toml
+6ddfce7414197a94fcba24bb77a6cfc7901fda618385322597315eda0cd18238  level-a-syntax/literals/integer-fixnum-range-error/expected.stderr
+d25f2f8d192cd933fb1c7deaecf67a38bc78fc9809ee1c9f3cff0a8f61952b22  level-a-syntax/literals/integer-fixnum-range-error/input.clj
 02c43014555f715bd636bb3f091465160dc3995be040b7e44c27d162aa9e33cb  level-a-syntax/literals/integer-limits/case.toml
 c69ea108c3e11cbde083193ed6088d4cbb72ee46f5818e245e7e2f3e9f56d2f1  level-a-syntax/literals/integer-limits/expected.edn
 139e125f71209f9e846b8c2a19c1994a970edc8187316fb9d579c740e939e749  level-a-syntax/literals/integer-limits/input.clj
@@ -324,7 +330,7 @@ c1a72e5344acbca71bcf0aa6e460349aa764fe83ed2587ae22214a6f3e29638e  level-a-syntax
 46ab833db61dc4c9ec1e3ac7946b5e90c6654119165f87167508e8d8dfaa41af  level-a-syntax/official-reader/literals/case.toml
 36768a89e8faf166700f48bc8df99361609e43956dd7d2bffebde9439ea5033c  level-a-syntax/official-reader/literals/expected.stdout
 1e9cb5ec7b27d5ff9a36578b6e16e59851a70f98b0ee06961e0fcdb006824204  level-a-syntax/official-reader/literals/input.clj
-f7e8055305073e6e517281847e5063ccabb72b2846ce9c8f8bda8b9124debe8d  level-a-syntax/official-reader/metadata/case.toml
+737475510f384f29163020b05601d5ea06d24c93001cdbada161081f61a82aa0  level-a-syntax/official-reader/metadata/case.toml
 a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74  level-a-syntax/official-reader/metadata/expected.stdout
 d7c1dce30dc96309579aabf02790d5b36d8ebbb34e91c7b02e6c24880dcaa87c  level-a-syntax/official-reader/metadata/input.clj
 24d0f54309027d729dfb1613feeae2d1545d54c43796a1469ffdd278fc64845a  level-a-syntax/official-reader/namespaced-map-errors-760/case.toml
@@ -360,7 +366,7 @@ e9e48b4b9fab5077a77727e69e8f79c7108559072a1e72279f6fa047ba8d8b9d  level-a-syntax
 e08fe42f8a5e1566c3fa3aac7bab396f247967d94562e8c9c64e30009e140460  level-a-syntax/official-reader/numbers-double/case.toml
 420059416f11c7f01caa82c5f8a8a50221bae2e99c2b80988df80bf4f10bc3b0  level-a-syntax/official-reader/numbers-double/expected.stdout
 aa24f21f2e7049768667cbac8aa60a4ca2d9a10d888f8d6cf744969bc046b9d6  level-a-syntax/official-reader/numbers-double/input.clj
-0c43fc82f5cfe09f07076e0157b867b1eee3cd0283a49ab5d919bdeb8986b05d  level-a-syntax/official-reader/numbers-long-range/case.toml
+5065b8030150471e9f1dbab5258071e0be6811080b833585f34efce9d13ba2a3  level-a-syntax/official-reader/numbers-long-range/case.toml
 52b31eef6042a451c5cf76d351d9b4fb4956fe0357c0d7c9e30140a8d44b43b4  level-a-syntax/official-reader/numbers-long-range/expected.stdout
 1cdb45fdb81eba6da5e229c80098390a127b7c814242723a5eff161d87f5eb48  level-a-syntax/official-reader/numbers-long-range/input.clj
 ac008fe261ade51537bd7b3e3797a1b0855090c3be9dc28c8d953d54ea78d270  level-a-syntax/official-reader/numbers-ratio/case.toml
@@ -429,7 +435,7 @@ b01a1cf12da59da56baa8599b1251ac7c1cfe606ab54e044e4730844e8e6cdbb  level-a-syntax
 9a24e472d517776e0a6b25b24321dc490b0400e14157bd6ce3acd18c3652d319  level-a-syntax/official-reader/symbols/case.toml
 9c674a3e3f3d5d9cb2633c4779bc92585d1b8fe4d501d90166c09acd5f183dc4  level-a-syntax/official-reader/symbols/expected.stdout
 1da8fe4d5fddf50cd38b26f8674309a39da475bd283346b0a509314d628c1301  level-a-syntax/official-reader/symbols/input.clj
-c108363741a1f3f5ffbe9f7dce83caae563f09b7c8081b7c449e04977c15fd77  level-a-syntax/official-reader/syntax-quote/case.toml
+8b1b36f271411eab1dee5e1f093794207966b2a8b28283af0abe3a4861a2f39f  level-a-syntax/official-reader/syntax-quote/case.toml
 a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74  level-a-syntax/official-reader/syntax-quote/expected.stdout
 990e793e77a3d826e7b301595c624ee937db91e2f71d1a521425260f6262c64b  level-a-syntax/official-reader/syntax-quote/input.clj
 55c48c06cc145b4724bd510dc206d26ae23eaeb31dc8178ac3d6f9aab3cbf87e  level-a-syntax/official-reader/t-anonymous-function-literal-468/case.toml
