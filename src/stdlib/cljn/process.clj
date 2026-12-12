@@ -13,7 +13,7 @@
 (defn getenv
   "Returns the value of environment variable `name`, or nil when unset."
   [name]
-  (if (string? name) (getenv name) (fail)))
+  (if (string? name) (clojure.core/getenv name) (fail)))
 
 (defn cwd
   "Returns the process working directory as a `cljn.io` path value, so it composes

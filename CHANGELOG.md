@@ -10,6 +10,10 @@ tags.
 
 ### Fixed
 
+- Resolve unqualified calls to local and namespace bindings before core primitives.
+  This lets a library refer its own `read-char` protocol and `read-line` function.
+  Bundled I/O wrappers explicitly qualify the primitives they delegate to.
+
 - An integer literal outside the 63-bit fixnum range, `[-2^62, 2^62 - 1]`, is now
   build error `E0114`, in code and in quoted data, instead of compiling to a different
   value (`4611686018427387904` used to print `-4611686018427387904`) (#733). The JVM

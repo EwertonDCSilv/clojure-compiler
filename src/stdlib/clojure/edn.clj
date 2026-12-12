@@ -16,8 +16,8 @@
   "Reads one EDN value from a string. An optional leading options map is accepted
   and ignored in this subset. Malformed or unsupported input raises
   `:invalid-input`."
-  ([s] (if (string? s) (read-string s) (fail)))
-  ([_options s] (if (string? s) (read-string s) (fail))))
+  ([s] (if (string? s) (clojure.core/read-string s) (fail)))
+  ([_options s] (if (string? s) (clojure.core/read-string s) (fail))))
 
 #_{:clj-kondo/ignore [:unresolved-symbol :type-mismatch]}
 (defn read

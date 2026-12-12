@@ -410,10 +410,9 @@ impl<'a> Analyzer<'a> {
 
     /// Resolves a top-level reference to its mangled linker symbol (ADR-0013).
     ///
-    /// Unqualified names try the current namespace's own `def`/`defn`, then a
-    /// project-global protocol/multimethod/record name, then the auto-referred
-    /// `clojure.core`. Qualified names resolve the alias (or literal namespace) to
-    /// its target and mangle there.
+    /// Unqualified names try the current namespace, project-global protocol,
+    /// multimethod and record names, explicit refers, then `clojure.core`.
+    /// Qualified names are mangled using the target namespace of any alias.
     pub(crate) fn resolve_top(&self, ns: Option<&str>, name: &str) -> Option<String> {
         if let Some(q) = ns {
             let target = self
@@ -479,9 +478,8 @@ impl<'a> Analyzer<'a> {
         }))
     }
 
-    /// Resolves a call operator: primitive, local/capture (indirect), top-level
-    /// function, or a `def` global holding a callable. `ns` is the operator's
-    /// namespace qualifier, if any.
+    /// Resolves calls to locals, namespace bindings, or core primitives.
+    /// An explicitly core-qualified primitive bypasses unqualified bindings.
     pub(crate) fn resolve_call(
         &mut self,
         ns: Option<&str>,
@@ -493,7 +491,18 @@ impl<'a> Analyzer<'a> {
             if let Some(call) = self.core_extremum_call(ns, name, args)? {
                 return Ok(call);
             }
-            if let Some(prim) = prim_of(name) {
+            if let Some(ast) = ns.is_none().then(|| self.resolve(name)).flatten() {
+                return Ok(Ast::CallValue {
+                    f: Box::new(ast),
+                    args: self.analyze_seq(args)?,
+                });
+            }
+            if let Some(prim) = prim_of(name).filter(|_| {
+                ns.is_some()
+                    || self
+                        .resolve_top(ns, name)
+                        .is_none_or(|sym| sym == mangle("clojure.core", name))
+            }) {
                 if prim == Prim::Conj && args.len() != 2 {
                     let form = crate::prim_values::conj_call_form(args, span);
                     return self.analyze(&form, false);
@@ -502,18 +511,9 @@ impl<'a> Analyzer<'a> {
                     return Ok(call);
                 }
                 check_prim_arity(prim, args.len(), span)?;
-                let a = self.analyze_seq(args)?;
                 return Ok(Ast::Call {
                     callee: Callee::Prim(prim),
-                    args: a,
-                });
-            }
-            if let Some(ast) = ns.is_none().then(|| self.resolve(name)).flatten() {
-                // A local or capture in operator position requires indirect call.
-                let a = self.analyze_seq(args)?;
-                return Ok(Ast::CallValue {
-                    f: Box::new(ast),
-                    args: a,
+                    args: self.analyze_seq(args)?,
                 });
             }
         }

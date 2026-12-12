@@ -94,7 +94,9 @@ another namespace inside a macro body.
 - resolves local slots and direct or transitive lexical captures;
 - validates fixed, multiple, and variadic arities;
 - validates `recur` target, tail position, and arity;
-- distinguishes primitives, direct calls, and indirect calls;
+- distinguishes primitives, direct calls, and indirect calls. Local and namespace
+  bindings take precedence over core primitives in unqualified calls. An explicit
+  `clojure.core/` qualifier still selects the primitive;
 - analyzes collection literals and synthesizes closures;
 - represents primitive functions when they flow as values;
 - records records, protocols, extensions, and multimethod declarations;
