@@ -21,6 +21,10 @@ tags.
 - `build-error` conformance cases can quote reader escapes such as `\o` in
   `expected.stderr`. The runner rewrites `\` to `/` in compiler stderr, and it now
   applies the same rewrite to each expected fragment before matching it.
+- CI installs Rust 1.97.1 again: a Dependabot update had pinned
+  `dtolnay/rust-toolchain@1.120.0`, a Rust version that does not exist, so every
+  CI job failed before building. Dependabot now ignores that action, whose tags
+  name Rust versions.
 - Avoid intermittent `Text file busy` errors when parallel tests launch temporary
   executable fixtures.
 
@@ -34,6 +38,16 @@ tags.
   runtime `read-string` and `clojure.edn/read-string` read `#:ns{...}` back, so
   `pr-str` output stays readable. New conformance case
   `c.clojure_core.print_namespace_maps`, equal to the JVM oracle.
+- The `case*` special form (#729), in the exact shape the JVM `case` macro emits:
+  `:int`, `:hash-equiv` and `:hash-identity` tests, both switch types, and hash
+  collision buckets listed in `skip-check`. It lowers to an equality chain over the
+  local, so the JVM hash keys are not needed. A malformed `case*` is `E0116` at the
+  offending operand instead of `E0101 função não resolvida: case*`.
+- The `letfn*` special form (#728): `(letfn* [name (fn name? ...) ...] body...)`, the
+  shape the JVM `letfn` macro emits, shares the `letfn` lowering, including mutual
+  recursion, multiple arities, closures, `fn*` values and a function name that
+  differs from its binding. A malformed `letfn*` is `E0115` at the offending binding
+  instead of `E0101 função não resolvida: letfn*`.
 - Negative JVM oracle for build errors (#88): `clojure-conformance oracle` now runs
   `build-error` cases through the new `reject` mode of `tests/conformance/oracle/runner.clj`.
   The JVM must reject the input in the phase the native diagnostic names: a read

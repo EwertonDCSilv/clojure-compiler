@@ -1,0 +1,4 @@
+[1 2 3 4 4]
+[:list :list :d :d :s :none]
+[:nil :f :dbl :ch :k :k]
+[:small :small :small :ten -7]
