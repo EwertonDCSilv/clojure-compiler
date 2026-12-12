@@ -46,12 +46,12 @@ tags.
 
   The JVM oracle agrees on all of them. The port exposed gaps that are now tracked:
   #733 to #738. Its cases are cataloged honestly, so three scenarios that the reader
-  catalog reported as complete become `xfail` until those issues land: the
-  integer-decimal boundary (#733), the syntax-quote boundary (#734) and the metadata
-  normal scenario (#735, which also
-  needs runtime value metadata from #529). Complete capabilities go from 40 to 37, and strict JVM parity
-  from 78.29% to 76.74%. The conformance README lists the deftests that are not ported
-  and why.
+  catalog reported as complete became `xfail`: the integer-decimal boundary (64-bit
+  longs, #14), the syntax-quote boundary (restored by the `()` fix, #734) and the
+  metadata normal scenario (#735, which needs runtime value metadata from #529).
+  Complete capabilities went from 40 to 37 with the port and back to 38 with #734;
+  strict JVM parity went from 78.29% to 76.74%. The conformance README lists the
+  deftests that are not ported and why.
 
 - Record Docker Hub distribution discovery (#610), including verified host build
   probes, native toolchain requirements, proposed container/release gates and six
