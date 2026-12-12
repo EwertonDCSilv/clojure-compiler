@@ -39,6 +39,10 @@ tags.
 
 ### Added
 
+- Add a versioned grammar and deterministic generator for bounded reader cases.
+  Each JSON Lines record carries the seed, index, limits, and versions for replay.
+  A fixture checksum verifies the emitted bytes (#765).
+
 - The `deftype*` special form (#731):
   `(deftype* ns/Name class [fields] :implements [interfaces] methods...)`, the shape
   the JVM `deftype` macro emits, shares the `deftype` lowering. It keeps the class it
