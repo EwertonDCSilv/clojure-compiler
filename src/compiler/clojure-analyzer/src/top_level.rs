@@ -60,7 +60,9 @@ pub(crate) fn analyze_expanded(
     // Protocol-interface targets expand before the inline split erases which
     // records implement a protocol inline (#416).
     let interfaces = crate::protocol_interfaces::expand_interface_targets(forms);
-    let split = crate::records::with_map_factories(crate::records::split_inline_impls(&interfaces));
+    let mut split =
+        crate::records::with_map_factories(crate::records::split_inline_impls(&interfaces));
+    crate::defonce::normalize(&mut split, &mut diags);
     let extra = crate::reflection::table_forms(&split);
     let with_table: Vec<SForm> = split.into_iter().chain(extra).collect();
     let forms = &with_table[..];

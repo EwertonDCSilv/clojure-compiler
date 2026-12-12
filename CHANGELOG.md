@@ -37,6 +37,9 @@ tags.
 
 ### Added
 
+- Top-level `defonce` initializes a namespace binding once, in source order.
+  A preceding `def`, `defn`, or `defonce` suppresses the initializer (#749).
+
 - Compiled core provides variadic predicate negation with `complement` and
   eager sampling of finite collections with `take-nth` (#748).
 

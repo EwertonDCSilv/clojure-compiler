@@ -97,6 +97,9 @@ another namespace inside a macro body.
 [`clojure-analyzer`](../src/compiler/clojure-analyzer/src/lib.rs):
 
 - resolves local slots and direct or transitive lexical captures;
+- lowers the first top-level `defonce` to a global definition and skips its
+  initializer if an earlier `def`, `defn`, or `defonce` initialized the same
+  namespace binding. This applies to static source initialization (#749).
 - validates fixed, multiple, and variadic arities;
 - validates `recur` target, tail position, and arity;
 - distinguishes primitives, direct calls, and indirect calls. Local and namespace
