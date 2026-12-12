@@ -26,6 +26,11 @@ tags.
 
 ### Added
 
+- The `letfn*` special form (#728): `(letfn* [name (fn name? ...) ...] body...)`, the
+  shape the JVM `letfn` macro emits, shares the `letfn` lowering, including mutual
+  recursion, multiple arities, closures, `fn*` values and a function name that
+  differs from its binding. A malformed `letfn*` is `E0115` at the offending binding
+  instead of `E0101 função não resolvida: letfn*`.
 - Negative JVM oracle for build errors (#88): `clojure-conformance oracle` now runs
   `build-error` cases through the new `reject` mode of `tests/conformance/oracle/runner.clj`.
   The JVM must reject the input in the phase the native diagnostic names: a read

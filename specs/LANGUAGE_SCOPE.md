@@ -66,7 +66,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | `if` | ✅ | | | |
 | `do` | ✅ | | | |
 | `let*` / `let` | ✅ | | | `let` = macro sobre `let*` |
-| `letfn` | ✅ | | | funções mutuamente recursivas (#465): expandido para `let*` com células `atom` preenchidas antes do corpo, como o `fn` nomeado (#308); sem `letfn*` |
+| `letfn` | ✅ | | | funções mutuamente recursivas (#465): expandido para `let*` com células `atom` preenchidas antes do corpo, como o `fn` nomeado (#308). The `letfn*` special form, with `name (fn name? ...)` pairs as the JVM macro emits them, shares that lowering; a malformed one is E0115 (#728) |
 | `fn*` / `fn` | ✅ | | | closures, multi-aridade, variádica |
 | `def` | ✅ | | | cria/atualiza Var |
 | `quote` | ✅ | | | |

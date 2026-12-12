@@ -332,6 +332,8 @@ impl<'a> Analyzer<'a> {
             "loop" | "loop*" => self.analyze_loop(args, span, tail),
             "recur" => self.analyze_recur(args, span, tail),
             "fn" | "fn*" => self.analyze_fn(args, span),
+            // INVARIANT: the expander rewrites every well-formed `letfn*`.
+            "letfn*" => Err(crate::letfn::star_error(args, span)),
             // A supported `reify` was already expanded (#462).
             "reify" => Err(unsupported(crate::reify::unsupported_message(args), span)),
             "try" => self.analyze_try(args, span),

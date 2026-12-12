@@ -15,7 +15,10 @@ fn expanded(source: &str) -> Option<String> {
         counter += 1;
         format!("{prefix}{counter}")
     };
-    expand("letfn", &items[1..], form.span, &mut gensym).map(|f| f.node.to_string())
+    let Form::Symbol(head) = &items[0].node else {
+        panic!("symbol head")
+    };
+    expand(&head.name, &items[1..], form.span, &mut gensym).map(|f| f.node.to_string())
 }
 
 #[test]
@@ -55,4 +58,100 @@ fn malformed_letfn_and_other_heads_are_left_alone() {
     assert_eq!(expanded("(letfn [(a/f [n] n)] 1)"), None);
     assert_eq!(expanded("(letfn [(f)] 1)"), None);
     assert_eq!(expanded("(letfn)"), None);
+}
+
+#[test]
+fn letfn_star_pairs_share_the_letfn_lowering() {
+    assert_eq!(
+        expanded("(letfn* [f (fn f [n] (g n)) g (fn g [n] (f n))] (f 1))"),
+        expanded("(letfn [(f [n] (g n)) (g [n] (f n))] (f 1))")
+    );
+    assert_eq!(
+        expanded("(letfn* [f (fn* ([] (f 1)) ([n] n))] (f))"),
+        expanded("(letfn [(f ([] (f 1)) ([n] n))] (f))")
+    );
+    assert_eq!(
+        expanded("(letfn* [f (clojure.core/fn [x] x)] (f 2))").unwrap(),
+        "(let* [f (fn [x] x)] (f 2))"
+    );
+    assert_eq!(expanded("(letfn* [] 1)").unwrap(), "(let* [] 1)");
+}
+
+#[test]
+fn letfn_star_keeps_a_function_name_that_differs_from_its_binding() {
+    assert_eq!(
+        expanded("(letfn* [f (fn g [n] (g n))] (f 1))").unwrap(),
+        "(let* [f (fn g [n] (g n))] (f 1))"
+    );
+}
+
+#[test]
+fn malformed_letfn_star_is_left_alone() {
+    for source in [
+        "(letfn* (f (fn [] 1)) 1)",
+        "(letfn* [f] 1)",
+        "(letfn* [1 (fn [] 1)] 1)",
+        "(letfn* [a/f (fn [] 1)] 1)",
+        "(letfn* [f 1] 1)",
+        "(letfn* [f (fn)] 1)",
+        "(letfn* [f (fn g)] 1)",
+        "(letfn* [f (my/fn [] 1)] 1)",
+        "(letfn*)",
+    ] {
+        assert_eq!(expanded(source), None, "{source}");
+    }
+}
+
+/// Reads `source`, a `letfn*` call, and returns its diagnostic code, message and
+/// span text.
+fn star_diagnostic(source: &str) -> (String, String, String) {
+    let form = clojure_reader::read_all(0, source)
+        .expect("reader")
+        .remove(0);
+    let Form::List(items) = &form.node else {
+        panic!("call")
+    };
+    let diagnostic = star_error(&items[1..], form.span);
+    let span = diagnostic.span.expect("span");
+    let text = source[span.start as usize..span.end as usize].to_string();
+    (diagnostic.code.to_string(), diagnostic.message, text)
+}
+
+#[test]
+fn malformed_letfn_star_is_e0115_at_the_offending_form() {
+    for (source, message, text) in [
+        ("(letfn*)", "letfn* requer vetor de bindings", "(letfn*)"),
+        (
+            "(letfn* (f (fn [] 1)) 1)",
+            "letfn* requer vetor de bindings",
+            "(f (fn [] 1))",
+        ),
+        ("(letfn* [f] 1)", "letfn*: bindings em pares", "[f]"),
+        (
+            "(letfn* [1 (fn [] 1)] 1)",
+            "letfn*: o nome deve ser um símbolo sem namespace",
+            "1",
+        ),
+        (
+            "(letfn* [a/f (fn [] 1)] 1)",
+            "letfn*: o nome deve ser um símbolo sem namespace",
+            "a/f",
+        ),
+        (
+            "(letfn* [f 1] 1)",
+            "letfn*: o valor de `f` deve ser uma forma (fn ...)",
+            "1",
+        ),
+        (
+            "(letfn* [f (fn g)] 1)",
+            "letfn*: o valor de `f` deve ser uma forma (fn ...)",
+            "(fn g)",
+        ),
+    ] {
+        assert_eq!(
+            star_diagnostic(source),
+            ("E0115".to_string(), message.to_string(), text.to_string()),
+            "{source}"
+        );
+    }
 }
