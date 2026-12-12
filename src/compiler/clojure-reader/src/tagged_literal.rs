@@ -11,10 +11,9 @@
 //! component (`#my.Type [1]`, `#a/b.c 1`) is a record constructor, lowered by
 //! [`crate::record_literal`] (#23); `#uuid` is a UUID, lowered by
 //! [`crate::uuid_literal`] (#91), and `#inst` an instant, lowered by
-//! [`crate::inst_literal`] (#90). Any other tag needs a reader function this
-//! compiler does not provide yet, E0034 over the complete `#tag`, never a
-//! fragment of it. Custom tagged literals (#22) are **Planned**; see
-//! `specs/conformance/clojure-1.12.5-reader.toml`.
+//! [`crate::inst_literal`] (#90). Any other tag is passed to the caller's
+//! [`crate::DataReaders`] (#753); without one, or for a tag it does not know,
+//! it is E0034 over the complete `#tag`, never a fragment of it.
 //!
 //! `#:` is never a tag: it starts a namespaced map (#20).
 
@@ -85,8 +84,31 @@ impl Reader<'_> {
             TagKind::Record => self.record_literal(&name, value, tag_span),
             TagKind::Uuid => self.uuid_literal(value, tag_span),
             TagKind::Inst => self.inst_literal(value, tag_span),
-            TagKind::Custom => Err(self.unsupported_tag(&syntax, tag_span)),
+            TagKind::Custom => self.custom_tag(&name, value, tag_span, &syntax),
         }
+    }
+
+    /// Replaces the custom literal `#tag value` with the caller's data reader
+    /// result (#753); its span runs from the `#` of `tag_span` to the end of
+    /// `value`.
+    ///
+    /// # Errors
+    ///
+    /// The data reader's own diagnostic, or E0034 over `tag_span` when no data
+    /// reader knows `tag`.
+    fn custom_tag(
+        &mut self,
+        tag: &Name,
+        value: SForm,
+        tag_span: Span,
+        syntax: &str,
+    ) -> Result<SForm, Diagnostic> {
+        let span = Span::new(self.src, tag_span.start, value.span.end);
+        let handled = match self.data_readers.as_mut() {
+            Some(readers) => readers.read_tag(tag, value, span),
+            None => None,
+        };
+        handled.unwrap_or_else(|| Err(self.unsupported_tag(syntax, tag_span)))
     }
 
     /// Builds E0014 for the non-symbolic tag `tag` of `#tag` at `span`.

@@ -37,6 +37,14 @@ tags.
 
 ### Added
 
+- Data readers for compiled code (#753): `build` reads `data_readers.clj` and
+  `data_readers.cljc` at the root of every source path, and a custom tagged
+  literal calls its Var while the file is read, so `quote`, syntax quote and
+  collections see the returned form, as on the JVM. The Var's namespace must be
+  required first; a failing or nil data reader is `E0047`, and a malformed or
+  conflicting `data_readers` file is `E0136`. The three
+  `a.reader_macros.tagged_custom_*` cases become active (reader catalog: 39 of
+  46 capabilities complete, strict JVM parity 79.07%).
 - Runtime tagged literals (#752): `clojure.edn/read-string` and `clojure.edn/read`
   call the `:readers` function of a tag, or the `:default` function of the tag and
   value, while they read, and throw RuntimeException `No reader function for tag
