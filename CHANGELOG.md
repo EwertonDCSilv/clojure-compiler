@@ -42,6 +42,10 @@ tags.
 
 ### Added
 
+- Add replayable semantic fuzz cases for integer expressions with lexical
+  bindings, conditionals, and binary arithmetic, each with an expected value
+  (#773).
+
 - The fuzz reader report can be compared structurally with the existing
   conformance normalizer while preserving case replay parameters and
   distinguishing reader failures from differences in forms (#770).

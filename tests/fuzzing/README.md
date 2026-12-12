@@ -75,5 +75,26 @@ a mismatch or case failure, and 2 for an invalid report. A reader failure
 keeps its runner status; unreadable or empty reader output is a normalization
 error. Keep the original report for the reader streams and diagnostics.
 
-The grammars describe reader forms. Executable programs with contextual arity
-and scope rules, shrinking, and production coverage are separate phases.
+## Generate integer expressions
+
+Semantic grammar v1 generates closed integer expressions with small literals,
+lexical `let` bindings, Boolean `zero?` predicates in `if`, and binary `+`
+and `-`. An initializer sees the enclosing scope. The body sees the new
+binding, including when it shadows a local. Each conditional branch returns
+an integer. The bounds and operators keep values within both runtimes' integer
+ranges.
+
+```bash
+python3 tests/fuzzing/generate_semantic.py --seed 42 --cases 8
+python3 tests/fuzzing/generate_semantic.py --seed 42 --case 3
+```
+
+Each JSON Lines record includes the semantic grammar version, seed, index,
+limits, source, and expected integer value. Cases are emitted in index order.
+Replay uses the same version, seed, index, and bounds. The depth bound counts
+edges from the root; the node bound includes the root, call heads, and binding
+vectors and names. Both default to the reader generator's depth and node
+limits. The semantic grammar is versioned independently of the reader grammars.
+
+**Planned**: automated differential program execution and shrinking. See the
+[deterministic fuzzing plan](../../external_plan/deterministic-grammar-based-fuzzing.md).
