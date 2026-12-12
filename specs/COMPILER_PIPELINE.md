@@ -46,7 +46,9 @@ namespace, alias, Var and symbolic class resolution through the library API (#70
 `read_all` remains structural; `read_all_with_context` resolves auto-keywords from a
 fixed snapshot; syntax quote consumes its symbolic bindings. Meanwhile, `read_source` follows static top-level declarations. CLI
 `read`/`build` and loaded dependency files use source mode with an explicit `user`
-default. The bootstrap interpreter and runtime form reader retain their separate
+default. The offline build loader searches local roots in order and tries
+`.clj` before `.cljc` within each root, including for transitive requires (#744).
+The bootstrap interpreter and runtime form reader retain their separate
 contracts. Further parser consumers are **Planned** under #20/#24.
 No JVM classes are loaded by this contract.
 

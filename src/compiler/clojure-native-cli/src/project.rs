@@ -189,10 +189,18 @@ pub(crate) fn implicit_builtin_requires(forms: &[clojure_syntax::SForm]) -> Vec<
 /// Resolves a namespace name to a source file within the given roots.
 ///
 /// Dots become directory separators and hyphens become underscores in each path
-/// segment, matching the Clojure file-naming convention.
+/// segment. Roots are searched in order, with `.clj` ahead of `.cljc` in each root.
 fn resolve_ns_path(ns: &str, roots: &[std::path::PathBuf]) -> Option<std::path::PathBuf> {
-    let rel = ns.replace('.', "/").replace('-', "_") + ".clj";
-    roots.iter().map(|r| r.join(&rel)).find(|p| p.is_file())
+    let rel = ns.replace('.', "/").replace('-', "_");
+    roots
+        .iter()
+        .flat_map(|root| {
+            let path = root.join(&rel);
+            ["clj", "cljc"]
+                .into_iter()
+                .map(move |extension| path.with_extension(extension))
+        })
+        .find(|path| path.is_file())
 }
 
 /// Loads `requires` and their transitive dependencies into `out`, in dependency

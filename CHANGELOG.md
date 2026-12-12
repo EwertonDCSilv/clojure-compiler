@@ -30,6 +30,9 @@ tags.
 
 ### Added
 
+- The offline build loader resolves local `.cljc` dependencies (#744). Each
+  source root is searched in order and prefers `.clj` over `.cljc`.
+
 - The `reify*` special form (#730) for the subset `reify` supports:
   `(reify* [clojure.lang.IReduceInit] (reduce [this f init] ...))`, the shape the JVM
   `reify` macro emits, shares the `reify` lowering. Another interface vector or method
