@@ -253,6 +253,12 @@ integer in Java's signed 32-bit range. Radices 2 through 36 use lowercase
 digits, and other Java int radices use decimal. `Double/POSITIVE_INFINITY`,
 `Double/NEGATIVE_INFINITY`, and `Double/NaN` are native double constants.
 
+The reader factories in #822 use native collections. `PersistentList/create`
+preserves input order, `PersistentHashSet/createWithCheck` rejects duplicate
+elements, and `RT/map` consumes alternating keys and values in a native
+Object[]. A duplicate key or missing value is rejected during construction.
+`RT/nextID` and `gensym` share a runtime counter.
+
 ## Consequences
 
 - Pinned sources that use only registered members compile unchanged; anything else

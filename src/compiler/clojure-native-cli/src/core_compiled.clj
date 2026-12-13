@@ -3061,6 +3061,48 @@
                      coll)
     (object-array coll)))
 
+(defn __cljn-host-PersistentList-create-1
+  "Copies items into a persistent list in encounter order. Eager."
+  [items]
+  (apply list items))
+
+(defn- duplicate-reader-key
+  "Reports a duplicate value or key in a checked Clojure reader collection."
+  [item]
+  (throw (host-throwable 'java.lang.IllegalArgumentException
+                         (str "Duplicate key: " item) nil nil)))
+
+(defn __cljn-host-PersistentHashSet-createWithCheck-1
+  "Eagerly builds a set and throws on any duplicate element."
+  [items]
+  (reduce (fn [result item]
+            (if (contains? result item)
+              (duplicate-reader-key item)
+              (conj result item)))
+          #{} items))
+
+(defn __cljn-host-RT-map-1
+  "Copies alternating keys and values from a native Object[] into a map.
+  Duplicate keys or an unmatched final key throw IllegalArgumentException."
+  [entries]
+  (when-not (or (nil? entries) (native-object-array? entries))
+    (host-unsupported "RT/map" entries))
+  (loop [result {} items (seq entries)]
+    (if items
+      (let [k (first items)
+            tail (next items)]
+        (when-not tail
+          (throw (host-throwable 'java.lang.IllegalArgumentException
+                                 "RT/map requer pares de chave e valor" nil nil)))
+        (when (contains? result k) (duplicate-reader-key k))
+        (recur (assoc result k (first tail)) (next tail)))
+      result)))
+
+(defn __cljn-host-RT-nextID-0
+  "Returns the next runtime ID from the same counter as gensym."
+  []
+  (__cljn-gensym-next))
+
 (defn- decode-utf-8
   "The string of byte array `bs` decoded as UTF-8, malformed input replaced by
   U+FFFD as `new String(bytes, UTF_8)` does."

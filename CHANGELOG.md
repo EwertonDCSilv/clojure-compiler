@@ -46,6 +46,9 @@ tags.
 
 ### Added
 
+- Register the persistent collection factories and RT IDs used by
+  tools.reader (#822).
+
 - Accept InputStream, byte array and Object array field hints in `deftype`
   and `deftype*` for the tools.reader reader types (#820).
 
