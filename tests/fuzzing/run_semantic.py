@@ -1,4 +1,4 @@
-"""Compile and evaluate generated integer cases under an aggregate memory limit."""
+"""Interpret generated integer cases in two engines under an aggregate memory limit."""
 
 import argparse
 from dataclasses import asdict

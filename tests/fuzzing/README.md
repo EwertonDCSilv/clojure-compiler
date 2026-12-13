@@ -106,14 +106,16 @@ the case's origin, independently of the manifest schema version.
 
 ## Compare evaluated integer expressions
 
-Run the same generated case as a compiled Native program and a JVM script.
+Run the same generated case through the Native interpreter (`clojure-native run`) and a JVM script.
+See the [transducer refinement](../../specs/TRANSDUCER_REFINEMENT.md) for a
+comparison with Native `build` and execution of the emitted binary.
 The runner checks the pinned Clojure/JVM version and uses a 512 MiB JVM heap.
 Each case runs serially in separate temporary directories, with a timeout per
 engine and process-group cleanup on timeout.
 
 The runner requires a Linux cgroup v2 whose effective memory and swap limits
 sum to at most 4,000,000,000 bytes. The scope applies to the runner and its
-descendants, including the linker. This example uses a local systemd user
+descendants, including any subprocesses. This example uses a local systemd user
 manager, a pinned Clojure classpath, and a built Native binary.
 
 ```bash
