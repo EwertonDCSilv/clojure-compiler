@@ -46,6 +46,9 @@ tags.
 
 ### Added
 
+- Add `ensure-reduced` to preserve existing reduced values and wrap other
+  values once for early reduction termination (#807).
+
 - Compile inline `Object.toString` overrides on records and dispatch them
   through `.toString` and `str`, including nullable results (#806).
 

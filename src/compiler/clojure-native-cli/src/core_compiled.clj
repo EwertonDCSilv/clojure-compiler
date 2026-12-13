@@ -138,6 +138,12 @@
   [x]
   (and (map? x) (contains? x :cljn-reduced)))
 
+(defn ensure-reduced
+  "Returns an already reduced value unchanged, or wraps x once with reduced.
+  Native uses the same marker map as reduced, where the JVM uses a Reduced box."
+  [x]
+  (if (reduced? x) x (reduced x)))
+
 (defn unreduced
   "Returns the value wrapped by `reduced`, or `x` itself when it is not reduced."
   [x]

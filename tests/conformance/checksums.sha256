@@ -1952,6 +1952,9 @@ bc8c7c8f1a3f0baee462f5afebedb4279f2b8d07a6102ed8b588d4e05856d462  level-c-stdlib
 f5fb27437f0fb49bb40c50cb91c8044fb84cca821256a5ce3ff492da6b343dc9  level-c-stdlib/clojure-core/drop/case.toml
 50bb7b7a0067d42de62dc9c6fb5db86c69ba9ea329d4df49f1e186da7f21ea65  level-c-stdlib/clojure-core/drop/expected.stdout
 60ca57a39403de56858d568a341ebc60845d88dd4fc01f5a0106637c53ddec4f  level-c-stdlib/clojure-core/drop/input.clj
+cd024498588c6dd415ad14f4e216102fd88dcf46d08b8a4159b8deb84dd641e7  level-c-stdlib/clojure-core/ensure-reduced/case.toml
+8fdda58b56c124b437d445613cf5739e9ad30141aa50594240b935c05bcff03c  level-c-stdlib/clojure-core/ensure-reduced/expected.stdout
+4a8a879171bc9ca0e2c3eba8af0fa9a98640c89b9c88bde63e86c81356ce8dc4  level-c-stdlib/clojure-core/ensure-reduced/input.clj
 498e637e66abcd156c66249be0a510abe7f5d6fa634e1af7e6b469e08a24c4cc  level-c-stdlib/clojure-core/even-q-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/even-q-invalid-arity/expected.stderr
 6cbbaa3849414cbbba09b511c967989330e08efe6e2000d0b6cdfc3ffea84494  level-c-stdlib/clojure-core/even-q-invalid-arity/input.clj
