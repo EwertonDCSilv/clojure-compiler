@@ -36,20 +36,21 @@ def decode(output):
     return (output or b"").decode("utf-8", errors="replace")
 
 
-def execute(command, cwd, timeout_ms):
+def execute(command, cwd, timeout_ms, input_bytes=None):
     """Run an engine in its own process group without inherited standard input."""
     env = {name: value for name, value in os.environ.items() if name not in JAVA_ENV_OVERRIDES}
     env.update(TZ="UTC", LC_ALL="C.UTF-8")
+    stdin = subprocess.DEVNULL if input_bytes is None else subprocess.PIPE
     try:
         process = subprocess.Popen(
-            command, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+            command, cwd=cwd, env=env, stdin=stdin,
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True,
         )
     except OSError as error:
         return Outcome("launch-error", stderr=str(error))
     with process:
         try:
-            stdout, stderr = process.communicate(timeout=timeout_ms / 1000)
+            stdout, stderr = process.communicate(input=input_bytes, timeout=timeout_ms / 1000)
         except subprocess.TimeoutExpired:
             # Native compilation can spawn a linker and a separate executable.
             try:

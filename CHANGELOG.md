@@ -42,6 +42,9 @@ tags.
 
 ### Added
 
+- Reduce reader divergences with the structural comparator and replay saved
+  reduction steps from their original grammar case (#794).
+
 - Exercise compiled protocol dispatch and transducer composition, and shrink
   and replay divergences inside fixed core profiles (#793).
 

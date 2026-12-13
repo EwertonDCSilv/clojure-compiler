@@ -98,6 +98,30 @@ a mismatch or case failure, and 2 for an invalid report. A reader failure
 keeps its runner status; unreadable or empty reader output is a normalization
 error. Keep the original report for the reader streams and diagnostics.
 
+## Reduce reader divergences
+
+Build the structural comparator and supply its binary along with the reader
+engines. The reducer retains structural mismatches or matching rejection
+diagnostics. It removes smaller AST subtrees and whole map pairs while
+preserving fixed-arity reader prefixes.
+
+```bash
+cargo build --offline -p clojure-test-support --bin clojure-fuzz-reader-report
+systemd-run --user --scope -p MemoryMax=4000000000 -p MemorySwapMax=0 -- \
+  python3 tests/fuzzing/shrink_reader.py --native target/debug/clojure-native \
+  --comparator target/debug/clojure-fuzz-reader-report --grammar-version 2 \
+  --seed 42 --case 11 > target/fuzz-reader-reduction.jsonl
+```
+
+Save a confirmed divergence's JSON Lines record with its issue reference.
+The record contains the complete generator origin and deterministic AST
+reduction steps. Pass the saved file with `--replay PATH` instead of
+`--case` to reconstruct the reduced form and compare the original signature.
+A changed signature or an initial equivalent case returns exit 1. Crashes,
+timeouts and normalization errors retain their reports for investigation.
+The sandbox launcher can run either command with read-only mounts for the
+comparator binary and saved replay inputs.
+
 ## Generate integer expressions
 
 Semantic grammar v1 generates closed integer expressions with small literals,
