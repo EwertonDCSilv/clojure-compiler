@@ -10,6 +10,9 @@ tags.
 
 ### Fixed
 
+- Resolve deftype dot constructors by namespace and imports so an unrelated
+  type cannot shadow an imported Java constructor (#823).
+
 - Preserve symbol namespaces in the build-time interpreter, including
   `(symbol "namespace" "name")` calls used to construct macro operators.
 

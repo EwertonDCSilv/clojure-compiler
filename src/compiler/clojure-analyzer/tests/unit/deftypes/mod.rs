@@ -135,3 +135,24 @@ fn unsupported_deftype_stars_are_left_alone() {
         assert!(types.is_empty(), "{source}");
     }
 }
+
+#[test]
+fn dot_constructor_lookup_prefers_local_types_and_respects_imports() {
+    let (forms, _) = lowered(
+        "(ns a) (deftype File [x]) (File. 1)
+         (ns b) (deftype File [x]) (File. 2)
+         (ns java-user (:import java.io.File)) (File. 3)
+         (ns c (:import a.File)) (File. 4) (b.File. 5)
+         (ns d) (File. 6)",
+    );
+    for expected in [
+        "(a/__cljn-new-File 1)",
+        "(b/__cljn-new-File 2)",
+        "(File. 3)",
+        "(a/__cljn-new-File 4)",
+        "(b/__cljn-new-File 5)",
+        "(File. 6)",
+    ] {
+        assert!(forms.iter().any(|form| form == expected), "{expected}");
+    }
+}

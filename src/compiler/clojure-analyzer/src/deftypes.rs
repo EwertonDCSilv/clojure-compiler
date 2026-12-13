@@ -13,8 +13,8 @@
 //! (extend-type ns.Name Proto (method [p0 p1] (let [field (nth (slot p0 0) i) ... this p0 args p1] body)))
 //! ```
 //!
-//! Every `(Name. args)` and `(ns.Name. args)` outside quoted data calls the
-//! internal constructor, so it keeps working after
+//! Local, imported, and qualified deftype dot constructors call the internal
+//! constructor outside quoted data, including after
 //! `(ns-unmap *ns* '->Name)`. That top-level call, as Ring writes it, is a
 //! build-time operation: the factory is not generated and the call is dropped.
 //!
@@ -34,10 +34,11 @@ mod closeable;
 mod constructors;
 
 use crate::records::method_with_fields;
+use crate::refers::{form_refers, NamespaceRefers};
 use crate::top_level::form_ns;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
-use constructors::{constructor_table, rewrite_constructors};
+use constructors::ConstructorTable;
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
@@ -75,28 +76,27 @@ pub(crate) fn lower(forms: &[SForm]) -> (Vec<SForm>, HashMap<String, String>) {
         return (forms.to_vec(), HashMap::new());
     }
     let unmapped = unmapped_factories(forms, &decls);
-    let constructors = constructor_table(&decls);
+    let constructors = ConstructorTable::new(&decls);
     let mut out = Vec::with_capacity(forms.len() + 2 * decls.len());
     let mut pending = decls.iter().peekable();
     let mut ns = String::from("user");
+    let mut refs = NamespaceRefers::default();
     for form in forms {
         if let Some(name) = form_ns(form) {
             ns = name;
+            refs = form_refers(form);
         } else if is_factory_unmap(form, &ns, &unmapped) {
             continue;
         }
+        let scope = constructors.scope(&ns, &refs.imports);
         if let Some(located) = pending.next_if(|d| std::ptr::eq(d.span_form, form)) {
             let decl = &located.decl;
             let key = (decl.ns.clone(), decl.name.clone());
             let lowered = lower_one(decl, decl.factory && !unmapped.contains(&key));
-            out.extend(
-                lowered
-                    .iter()
-                    .map(|f| rewrite_constructors(f, &constructors)),
-            );
+            out.extend(lowered.iter().map(|f| scope.rewrite(f)));
             continue;
         }
-        out.push(rewrite_constructors(form, &constructors));
+        out.push(scope.rewrite(form));
     }
     let types = decls
         .iter()

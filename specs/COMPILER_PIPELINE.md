@@ -119,6 +119,8 @@ another namespace inside a macro body.
   `false` directive before code generation (#754). The native build does not
   issue the JVM compiler's reflection warnings. Other assignments are outside
   this directive's scope.
+- resolves deftype dot constructors in the current namespace and its imports.
+  An imported host class stays available for normal interop lowering (#823).
 - accepts InputStream, byte array and Object array hints on deftype fields.
   They are stored as ordinary boxed references, as on the JVM (#820).
 - represents mutable deftype fields as traced reference cells retained by the

@@ -964,6 +964,9 @@ ab1d7a207f3a3a37d30e783946e0c9d3817a824a8a089f0fb841d3f6bd66976b  level-b-semant
 d5b2d16e10125c8111d629f879c52ae33648870e3f77d4c954097e111ba31330  level-b-semantics/gc/loop-garbage/case.toml
 0be508172e87a2af98f344d18610bbaaa0e6bbfcef0c7804b24457f839e129c9  level-b-semantics/gc/loop-garbage/expected.stdout
 4d44350735e75bc2934f0a4fba9a27cf76eb1d9f7de591ab80f35d2157cb8da3  level-b-semantics/gc/loop-garbage/input.clj
+27c44a2644d19c925a92c6ec398ca8b82d12f745a4f90dc0b3427c5092a42fe2  level-b-semantics/interop/deftype-constructor-scope/case.toml
+4fae45c17dc416bffac16ae18e63f194f264d99bb9d9eceb1da233bde83d26f8  level-b-semantics/interop/deftype-constructor-scope/expected.stdout
+be9fd352b357bf3d0b51f14ce16f4e8fd5281a380054f8eae68ed3e27b10faa2  level-b-semantics/interop/deftype-constructor-scope/input.clj
 25ffa0b5389d9d17fd9f8efb933c8644b5628fa70b3c08729204217492ea85f2  level-b-semantics/interop/deftype-reader-fields/case.toml
 e678167a5d741d9dbe6ceaf5ea83e404543f7e698a1689e8c6a935b5d109bfd3  level-b-semantics/interop/deftype-reader-fields/expected.stdout
 77a1dbd172f9a4f31200fd4b7053a039d541436677823109c42878bdd1a84842  level-b-semantics/interop/deftype-reader-fields/input.clj
