@@ -96,6 +96,14 @@ edges from the root; the node bound includes the root, call heads, and binding
 vectors and names. Both default to the reader generator's depth and node
 limits. The semantic grammar is versioned independently of the reader grammars.
 
+Select `--semantic-version 2` to add `(reduce + 0 [...])` and
+`(transduce (map inc) + 0 [...])`. The input vector contains zero to eight
+integer expressions from the same lexical scope. Heads, initializer, and
+vectors count against the node budget. Empty vectors are valid and return zero.
+The generator, differential runner, and shrinker share the version option.
+The default remains v1. Regression replay uses the semantic version recorded in
+the case's origin, independently of the manifest schema version.
+
 ## Compare evaluated integer expressions
 
 Run the same generated case as a compiled Native program and a JVM script.
@@ -119,12 +127,12 @@ parameters, both raw process results, and the parsed integers. The runner
 returns 0 when both engines produce the expected integer for every case,
 1 for a value mismatch, invalid output, or process failure, and 2 for invalid
 configuration. Replay a case by replacing `--cases 8` with `--case INDEX`
-and using the recorded seed, depth and node limits.
+and using the recorded semantic version, seed, depth and node limits.
 
 ## Reduce a value divergence
 
 Replay an indexed case under the same memory limit and pass the generation
-bounds recorded in its report. The shrinker first confirms the divergence,
+bounds and semantic version recorded in its report. The shrinker first confirms the divergence,
 then tries AST replacements in a fixed order. Each candidate must be a valid
 closed integer expression. A candidate is kept only when it preserves the
 divergence category and which engines disagree with the expected value.

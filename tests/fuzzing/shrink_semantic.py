@@ -6,7 +6,7 @@ import sys
 
 from generate import Config, write_record
 from generate_semantic import (
-    BINARY_OPERATIONS, add_semantic_arguments, case_record, generate_expression,
+    BINARY_OPERATIONS, add_semantic_arguments, call, case_record, generate_expression,
     selected_indices, terminal,
 )
 from run_readers import add_engine_arguments, engine_commands
@@ -16,6 +16,8 @@ from run_semantic import require_memory_limit, run_case
 OPERATIONS = dict(BINARY_OPERATIONS)
 VALUE_DIVERGENCES = {"value-mismatch", "unexpected-value"}
 ZERO = terminal("0")
+FOLD_PREFIX = [terminal("+"), ZERO]
+MAP_INC = call("map", terminal("inc"))
 BINDING_NAMES = {"x", "y"}
 
 
@@ -35,6 +37,10 @@ def evaluate(form, scope):
         return evaluate_binding(*arguments, scope)
     if head.text == "if" and len(arguments) == 3:
         return evaluate_conditional(*arguments, scope)
+    if head.text == "reduce":
+        return evaluate_fold(arguments, scope)
+    if head.text == "transduce" and arguments and arguments[0] == MAP_INC:
+        return evaluate_fold(arguments[1:], scope, increment=1)
     raise ValueError("unsupported integer expression")
 
 
@@ -59,6 +65,16 @@ def evaluate_conditional(predicate, then, otherwise, scope):
     return then_value if condition == 0 else otherwise_value
 
 
+def evaluate_fold(arguments, scope, increment=0):
+    """Validate the fixed reducer and initializer before evaluating the input vector."""
+    if len(arguments) != 3 or arguments[:2] != FOLD_PREFIX:
+        raise ValueError("expected + reducer with zero initializer")
+    vector = arguments[2]
+    if vector.production != "vector":
+        raise ValueError("expected integer vector")
+    return sum(evaluate(item, scope) + increment for item in vector.children)
+
+
 def alternatives(form):
     """Yield replacements in preorder, each removing a node or zeroing a terminal."""
     if form != ZERO:
@@ -67,6 +83,8 @@ def alternatives(form):
     for index, child in enumerate(form.children):
         before = form.children[:index]
         after = form.children[index + 1:]
+        if form.production == "vector":
+            yield replace(form, children=(*before, *after))
         for alternative in alternatives(child):
             yield replace(form, children=(*before, alternative, *after))
 
@@ -143,10 +161,11 @@ def main():
     except ValueError as error:
         parser.error(str(error))
 
-    expression = generate_expression(config, index)
+    version = args.semantic_version
+    expression = generate_expression(config, index, version)
     commands = ((*native, "run"), jvm)
     report = shrink(
-        expression.form, case_record(config, index, expression),
+        expression.form, case_record(config, index, expression, version),
         lambda case: run_case(case, commands, args.timeout_ms), args.max_attempts,
     )
     write_record(report)

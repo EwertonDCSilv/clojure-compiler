@@ -7,7 +7,10 @@ import re
 import sys
 
 from generate import Config, Form, write_record
-from generate_semantic import case_record, generate_expression, selected_indices, terminal
+from generate_semantic import (
+    DEFAULT_SEMANTIC_VERSION, SEMANTIC_VERSIONS, case_record, generate_expression,
+    selected_indices, terminal,
+)
 from run_readers import add_engine_arguments, engine_commands
 from run_semantic import require_memory_limit, run_case
 from shrink_semantic import evaluate
@@ -15,11 +18,12 @@ from shrink_semantic import evaluate
 
 DEFAULT_CORPUS = Path(__file__).with_name("regressions") / "semantic-v1.json"
 CASE_ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
-SYMBOLS = {"x", "y", "+", "-", "let", "if", "zero?"}
+V1_SYMBOLS = {"x", "y", "+", "-", "let", "if", "zero?"}
+SYMBOLS = {1: V1_SYMBOLS, 2: V1_SYMBOLS | {"reduce", "transduce", "map", "inc"}}
 ORIGIN_FIELDS = ("seed", "index", "max_depth", "max_nodes", "semantic_version")
 
 
-def decode_form(encoded):
+def decode_form(encoded, version=DEFAULT_SEMANTIC_VERSION):
     """Construct the integer grammar AST from its bounded JSON representation."""
     remaining = 4096
 
@@ -30,7 +34,7 @@ def decode_form(encoded):
             raise ValueError("expressão excede os limites da gramática")
         if type(node) is int and -9 <= node <= 9:
             return terminal(str(node))
-        if isinstance(node, str) and node in SYMBOLS:
+        if isinstance(node, str) and node in SYMBOLS[version]:
             return terminal(node)
         if isinstance(node, list):
             return Form("list", children=tuple(visit(child, depth + 1) for child in node))
@@ -50,7 +54,10 @@ def validate_origin(origin):
         (index,) = selected_indices(argparse.Namespace(case=origin["index"]))
     except ValueError as error:
         raise ValueError(f"origem inválida: {error}") from error
-    original = case_record(config, index, generate_expression(config, index))
+    version = origin["semantic_version"]
+    if version not in SEMANTIC_VERSIONS:
+        raise ValueError("versão semântica da origem não suportada")
+    original = case_record(config, index, generate_expression(config, index, version), version)
     if origin != original:
         raise ValueError("origem não corresponde ao caso reproduzido")
 
@@ -68,7 +75,7 @@ def build_case(entry):
     except ValueError as error:
         raise ValueError(f"{case_id}: {error}") from error
     try:
-        form = decode_form(entry.get("form"))
+        form = decode_form(entry.get("form"), entry["origin"]["semantic_version"])
         actual = evaluate(form, {})
     except ValueError as error:
         raise ValueError(f"{case_id}: expressão inteira inválida: {error}") from error

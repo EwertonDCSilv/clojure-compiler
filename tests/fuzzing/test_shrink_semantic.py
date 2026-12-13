@@ -70,12 +70,30 @@ class SemanticShrinkerTests(unittest.TestCase):
 
     def test_reduction_oracle_matches_generated_lexical_expressions(self):
         config = Config(seed=19, max_depth=8, max_nodes=256)
-        for index in range(128):
-            with self.subTest(index=index):
-                expression = generate_expression(config, index)
-                self.assertEqual(evaluate(expression.form, {}), expression.value)
+        for version in (1, 2):
+            for index in range(128):
+                with self.subTest(version=version, index=index):
+                    expression = generate_expression(config, index, version)
+                    self.assertEqual(evaluate(expression.form, {}), expression.value)
 
     def test_reduction_oracle_rejects_unbound_names_in_dead_branches(self):
         expression = call("if", call("zero?", terminal("0")), terminal("1"), terminal("x"))
         with self.assertRaises(ValueError):
             evaluate(expression, {})
+
+
+    def test_transducer_shrinks_to_empty_vector_and_preserves_failure(self):
+        vector = Form("vector", children=(terminal("3"), terminal("-2")))
+        form = call("transduce", call("map", terminal("inc")), terminal("+"), terminal("0"), vector)
+        case = {"source": form.render(), "expected_value": 3}
+
+        def observe(candidate):
+            expected = candidate["expected_value"]
+            wrong = candidate["source"].startswith("(transduce")
+            return {"case": candidate, "result": "value-mismatch" if wrong else "equivalent",
+                    "native_value": expected + int(wrong), "jvm_value": expected}
+
+        result = shrink(form, case, observe, 16)
+        self.assertEqual(result["status"], "reduced")
+        self.assertEqual(result["reduced_form"], ["transduce", ["map", "inc"], "+", 0, {"vector": []}])
+        self.assertEqual(result["reduced"]["case"]["expected_value"], 0)

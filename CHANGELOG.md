@@ -42,6 +42,9 @@ tags.
 
 ### Added
 
+- Add opt-in semantic fuzz grammar v2 for integer `reduce` and `transduce`,
+  with versioned replay and reduction of input vectors (#781).
+
 - Validate and replay a versioned corpus of reduced semantic fuzz cases, with
   issue provenance and replay by regression ID (#779).
 

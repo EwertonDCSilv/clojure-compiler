@@ -62,3 +62,17 @@ class RegressionCorpusTests(unittest.TestCase):
         self.save([self.entry], version=True)
         with self.assertRaisesRegex(ValueError, "versão"):
             read_cases(self.corpus)
+
+
+    def test_v2_transducer_fixture_requires_v2_origin(self):
+        form = ["transduce", ["map", "inc"], "+", 0, {"vector": [3, -2]}]
+        entry = {**self.entry, "form": form}
+        self.save([entry])
+        with self.assertRaisesRegex(ValueError, "expressão inteira"):
+            read_cases(self.corpus)
+        config = Config()
+        entry["origin"] = case_record(config, 0, generate_expression(config, 0, 2), 2)
+        self.save([entry])
+        (case,) = read_cases(self.corpus)
+        self.assertEqual(case["source"], "(transduce (map inc) + 0 [3 -2])")
+        self.assertEqual(case["expected_value"], 3)

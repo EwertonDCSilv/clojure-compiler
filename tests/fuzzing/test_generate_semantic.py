@@ -1,5 +1,6 @@
 """Executable contracts for bounded and replayable integer expressions."""
 
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -62,12 +63,31 @@ class SemanticGeneratorTests(unittest.TestCase):
 
 
     def test_nested_syntax_respects_both_limits(self):
-        for max_depth in (1, 2, 5):
-            for budget in (4, 6, 7, 17):
-                for index in range(48):
-                    with self.subTest(max_depth=max_depth, budget=budget, index=index):
-                        expression = Generator(Pcg32(17, index)).expression(max_depth, budget, {})
-                        nodes, depth = syntax_extent(expression.form)
-                        self.assertEqual(expression.nodes, nodes)
-                        self.assertLessEqual(nodes, budget)
-                        self.assertLessEqual(depth, max_depth)
+        for version in (1, 2):
+            for max_depth in (1, 2, 5):
+                for budget in (4, 5, 6, 7, 8, 17):
+                    for index in range(48):
+                        with self.subTest(version=version, depth=max_depth, budget=budget, index=index):
+                            expression = Generator(Pcg32(17, index), version).expression(
+                                max_depth, budget, {},
+                            )
+                            nodes, depth = syntax_extent(expression.form)
+                            self.assertEqual(expression.nodes, nodes)
+                            self.assertLessEqual(nodes, budget)
+                            self.assertLessEqual(depth, max_depth)
+
+    def test_v1_checksum_and_v2_replay(self):
+        original = generate("--seed", "42", "--cases", "128")
+        self.assertEqual(original.returncode, 0, original.stderr)
+        self.assertEqual(hashlib.sha256(original.stdout).hexdigest(),
+                         "b81893fca176e367a1272357db0107a1288e8e647ccc273fe0b716843b6c3ceb")
+        v2 = generate("--semantic-version", "2", "--seed", "42", "--cases", "128")
+        self.assertEqual(v2.returncode, 0, v2.stderr)
+        lines = v2.stdout.splitlines(keepends=True)
+        records = [json.loads(line) for line in lines]
+        self.assertTrue(all(record["semantic_version"] == 2 for record in records))
+        for production in ("(reduce + 0 [", "(transduce (map inc) + 0 ["):
+            self.assertTrue(any(production in record["source"] for record in records))
+        replay = generate("--semantic-version", "2", "--seed", "42", "--case", "23")
+        self.assertEqual(replay.returncode, 0, replay.stderr)
+        self.assertEqual(replay.stdout, lines[23])
