@@ -42,6 +42,9 @@ tags.
 
 ### Added
 
+- Prioritize semantic fuzz cases that add grammar coverage within a fixed
+  execution budget, with deterministic scheduling and replay (#785).
+
 - Report deterministic semantic grammar coverage by production and
   parent-child pair, with replay indexes for observed examples (#783).
 

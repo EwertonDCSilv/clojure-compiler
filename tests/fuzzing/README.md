@@ -207,4 +207,22 @@ hit. Replace `--cases` with `--case INDEX` to verify an individual example
 under the original settings. The counts describe generated ASTs, including
 branches that may never execute, and do not measure compiler or runtime coverage.
 
-**Planned**: use production coverage to prioritize which cases to run.
+## Prioritize cases by grammar coverage
+
+Use a fixed candidate pool and a separate execution budget. At each selection,
+the scheduler chooses the case that adds the most unseen parent-child pairs.
+New productions break ties, followed by the lowest index. Once the pool has
+no more new coverage, the remaining budget is filled in index order. The pool
+contains up to 4,096 cases and starts at index zero.
+
+```bash
+python3 tests/fuzzing/coverage_selection.py --semantic-version 2 --seed 42 \
+  --guided-pool 128 --cases 8
+```
+
+The schedule includes the selected indexes in execution order and compares
+distinct coverage with the equally sized prefix of the same pool. Pass
+`--guided-pool` with the same seed, version and bounds to `run_semantic.py`
+to execute that schedule. Replay an individual result with its recorded
+`--case` and omit `--guided-pool`. The budget limits engine executions;
+the schedule counts generated grammar coverage.

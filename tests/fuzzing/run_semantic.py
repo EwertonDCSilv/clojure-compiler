@@ -6,8 +6,9 @@ from pathlib import Path
 import re
 import sys
 
+from coverage_selection import guided_inputs
 from generate import write_record
-from generate_semantic import add_semantic_arguments, requested_records
+from generate_semantic import add_semantic_arguments, case_record, generate_expression, requested_records
 from run_readers import ORACLE_VERSION, add_engine_arguments, classify, engine_commands, run_reader
 
 
@@ -88,17 +89,30 @@ def run_case(case, commands, timeout_ms):
     }
 
 
+def runner_records(args):
+    """Preserve prefix and replay behavior unless a guided pool is explicit."""
+    if args.guided_pool is None:
+        return requested_records(args)
+    config, _, indices = guided_inputs(args)
+    version = args.semantic_version
+    return (
+        case_record(config, index, generate_expression(config, index, version), version)
+        for index in indices
+    )
+
+
 def main():
     """Emit verdicts in index order and return 1 for any unsuccessful case."""
     parser = argparse.ArgumentParser(description=__doc__)
     add_semantic_arguments(parser)
     add_engine_arguments(parser)
+    parser.add_argument("--guided-pool", type=int)
     args = parser.parse_args()
     if args.timeout_ms <= 0:
         parser.error("timeout-ms deve ser positivo")
     try:
-        cases = requested_records(args)
         require_memory_limit()
+        cases = runner_records(args)
         native, jvm = engine_commands(args, java_options=("-Xmx512m",))
     except ValueError as error:
         parser.error(str(error))
