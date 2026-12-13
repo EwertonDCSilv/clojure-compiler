@@ -798,9 +798,15 @@ impl<'a> Analyzer<'a> {
             i += 2;
         }
         let sf = |f: Form| SForm::new(f, span);
+        let cleanup = "__cljn-with-open-close";
+        let closer = if self.sigs.contains_key(&mangle("clojure.core", cleanup)) {
+            Form::Symbol(clojure_syntax::Name::qualified("clojure.core", cleanup))
+        } else {
+            Form::sym("close")
+        };
         let mut acc: Vec<SForm> = args[1..].to_vec();
         for (name, res) in pairs.into_iter().rev() {
-            let close_call = sf(Form::List(vec![sf(Form::sym("close")), name.clone()]));
+            let close_call = sf(Form::List(vec![sf(closer.clone()), name.clone()]));
             let finally = sf(Form::List(vec![sf(Form::sym("finally")), close_call]));
             let mut try_items = vec![sf(Form::sym("try"))];
             try_items.extend(acc);

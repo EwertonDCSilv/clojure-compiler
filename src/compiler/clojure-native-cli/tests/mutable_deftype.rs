@@ -119,3 +119,28 @@ fn hinted_internal_type_coerces_writes_and_preserves_field_on_error() {
         b"4\n-2\n:invalid-field-value -2\n:invalid-field-value -2\n"
     );
 }
+
+#[test]
+fn inline_closeable_uses_the_method_for_direct_close_and_with_open() {
+    let dir = tempfile::tempdir().unwrap();
+    let built = build(
+        dir.path(),
+        include_str!("fixtures/mutable_deftype/closeable.clj"),
+    );
+    assert!(
+        built.status.success(),
+        "{}",
+        String::from_utf8_lossy(&built.stderr)
+    );
+    for stress in ["0", "1"] {
+        let run = Command::new(dir.path().join("app"))
+            .env("CLJN_GC_STRESS", stress)
+            .output()
+            .unwrap();
+        assert!(run.status.success(), "{run:?}");
+        assert_eq!(
+            run.stdout,
+            b"true true false false\nnil 1\n1 2\n\"body\" 3\n"
+        );
+    }
+}

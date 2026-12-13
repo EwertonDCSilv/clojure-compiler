@@ -3096,9 +3096,21 @@
     (throw (host-throwable 'java.io.IOException "Push back buffer is full" nil nil))
     :else (__cljn-host-object-set! in 1 (list (mod b 256)))))
 
+(defprotocol __CljnDeftypeCloseable
+  (__cljn-deftype-close [x] "Runs the inline close implementation associated with x's deftype."))
+
+(defn __cljn-with-open-close
+  "Closes a with-open resource through its deftype implementation or the
+  existing Native handle primitive. Discards a deftype method's result."
+  [x]
+  (if (satisfies? __CljnDeftypeCloseable x)
+    (do (__cljn-deftype-close x) nil)
+    (close x)))
+
 (defn __cljn-host-close-0
   "`(.close x)`: closes a native stream or writer, or the stream under a
-  PushbackInputStream or a channel (#422); returns nil. Other receivers throw
+  PushbackInputStream or a channel (#422); also runs inline deftype Closeable
+  methods. Returns nil. Other receivers throw
   `:unsupported-host-call`."
   [x]
   (cond
@@ -3107,6 +3119,7 @@
     (or (writable-channel? x) (readable-channel? x))
     (__cljn-host-close-0 (__cljn-host-object-slot x 0))
     (closeable? x) (close x)
+    (satisfies? __CljnDeftypeCloseable x) (do (__cljn-deftype-close x) nil)
     :else (host-unsupported "close" x)))
 
 (defn __cljn-host-flush-0
@@ -3233,10 +3246,11 @@
 (defn __cljn-closeable-instance?
   "Internal: `(instance? java.io.Closeable x)` (#431): true for native streams,
   readers and writers, PushbackInputStream and PipedInputStream objects and
-  channels."
+  channels, and deftype instances with an inline Closeable method."
   [x]
   (or (closeable? x) (pushback-input? x) (piped-input? x)
-      (writable-channel? x) (readable-channel? x)))
+      (writable-channel? x) (readable-channel? x)
+      (satisfies? __CljnDeftypeCloseable x)))
 
 (defn __cljn-host-Channels-newChannel-1
   "`(Channels/newChannel stream)`: a writable channel over native byte output

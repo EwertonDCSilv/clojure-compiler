@@ -29,6 +29,7 @@
 //! A `deftype` or `deftype*` with other options, unsupported field
 //! metadata or a malformed method stays unexpanded and the analyzer reports it.
 
+mod closeable;
 mod constructors;
 
 use crate::records::method_with_fields;
@@ -36,6 +37,7 @@ use crate::top_level::form_ns;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 use constructors::{constructor_table, rewrite_constructors};
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 /// One supported `deftype`.
@@ -51,7 +53,7 @@ struct TypeDecl<'a> {
     /// The field symbols.
     fields: &'a [SForm],
     /// Protocol names and method forms after the fields.
-    specs: &'a [SForm],
+    specs: Cow<'a, [SForm]>,
     /// The whole form's span.
     span: Span,
 }
@@ -112,10 +114,12 @@ struct Located<'a> {
 fn declarations(forms: &[SForm]) -> Vec<Located<'_>> {
     let mut ns = String::from("user");
     let mut out = Vec::new();
+    let mut closeable_imported = false;
     for form in forms {
         if let Some(name) = form_ns(form) {
             ns = name;
-        } else if let Some(decl) = parse(form, &ns) {
+            closeable_imported = closeable::imported(form);
+        } else if let Some(decl) = parse(form, &ns, closeable_imported) {
             out.push(Located {
                 span_form: form,
                 decl,
@@ -127,14 +131,14 @@ fn declarations(forms: &[SForm]) -> Vec<Located<'_>> {
 
 /// Parses a supported `(deftype Name [fields] specs...)` or
 /// `(deftype* ns/Name class [fields] :implements [interfaces] methods...)`.
-fn parse<'a>(form: &'a SForm, ns: &str) -> Option<TypeDecl<'a>> {
+fn parse<'a>(form: &'a SForm, ns: &str, closeable_imported: bool) -> Option<TypeDecl<'a>> {
     let Form::List(items) = form.node.strip_meta() else {
         return None;
     };
     let (head, rest) = items.split_first()?;
     match head.node.strip_meta() {
         Form::Symbol(n) if n.ns.is_none() && n.name == "deftype" => {
-            parse_deftype(rest, ns, form.span)
+            parse_deftype(rest, ns, form.span, closeable_imported)
         }
         Form::Symbol(n) if n.ns.is_none() && n.name == "deftype*" => parse_star(rest, form.span),
         _ => None,
@@ -142,7 +146,12 @@ fn parse<'a>(form: &'a SForm, ns: &str) -> Option<TypeDecl<'a>> {
 }
 
 /// The operands of `(deftype Name [fields] specs...)`.
-fn parse_deftype<'a>(rest: &'a [SForm], ns: &str, span: Span) -> Option<TypeDecl<'a>> {
+fn parse_deftype<'a>(
+    rest: &'a [SForm],
+    ns: &str,
+    span: Span,
+    closeable_imported: bool,
+) -> Option<TypeDecl<'a>> {
     let [name, fields, specs @ ..] = rest else {
         return None;
     };
@@ -161,7 +170,7 @@ fn parse_deftype<'a>(rest: &'a [SForm], ns: &str, span: Span) -> Option<TypeDecl
         class: format!("{}.{}", ns.replace('-', "_"), name.name),
         factory: true,
         fields: supported_fields(fields)?,
-        specs,
+        specs: closeable::normalize(specs, closeable_imported)?,
         span,
     })
 }
@@ -188,7 +197,7 @@ fn parse_star(rest: &[SForm], span: Span) -> Option<TypeDecl<'_>> {
         class: class.name.clone(),
         factory: false,
         fields: supported_fields(fields)?,
-        specs: methods,
+        specs: Cow::Borrowed(methods),
         span,
     })
 }
@@ -331,7 +340,7 @@ fn implementations(decl: &TypeDecl<'_>, b: &Builder) -> SForm {
         .iter()
         .map(crate::mutable_fields::method_binding)
         .collect();
-    for spec in decl.specs {
+    for spec in decl.specs.iter() {
         match spec.node.strip_meta() {
             Form::List(method) => items.push(
                 method_with_fields(method, &fields, decl.span, &read)

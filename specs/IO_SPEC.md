@@ -249,9 +249,11 @@ classes, and `instance?` follows their JVM superclasses (`runtime/105_class_hier
   - `File/separator` and `File/separatorChar` are `/`. `clojure.java.io/as-file`
     still returns a path string (#455).
 - `instance? java.io.Closeable` is true for native streams, readers and writers,
-  PushbackInputStream and PipedInputStream objects and channels.
-- `.close` closes the native handle, or the stream under a `PushbackInputStream`.
-  `with-open` closes native handles directly. On a PushbackInputStream it leaves
+  PushbackInputStream and PipedInputStream objects, channels, and types with
+  an inline `java.io.Closeable` method (#800).
+- `.close` closes the native handle, closes the stream under a `PushbackInputStream`,
+  or calls the inline Closeable method and returns nil.
+  `with-open` calls the inline Closeable method or closes native handles directly. On a PushbackInputStream it leaves
   the underlying stream open, while the JVM closes it.
 - `java.io.IOException` and `java.io.EOFException` are registered Throwable
   classes, distinct from the native I/O error maps that `cljn.io/IOException`

@@ -46,6 +46,9 @@ tags.
 
 ### Added
 
+- Dispatch inline `deftype` Closeable methods through `.close` and
+  `with-open`, and recognize their instances (#800).
+
 - Compile String- and long-hinted `deftype` fields, including mutable reader
   positions used by tools.reader (#798).
 
