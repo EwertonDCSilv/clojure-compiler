@@ -42,6 +42,9 @@ tags.
 
 ### Added
 
+- Shrink semantic acceptance divergences and replay known rejection
+  signatures, including the unresolved transduce case (#788).
+
 - Document Native and JVM transducer compatibility probes and the planned
   implementation slices (#553).
 

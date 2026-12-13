@@ -15,6 +15,7 @@ from run_readers import ORACLE_VERSION, add_engine_arguments, classify, engine_c
 MEMORY_LIMIT = 4_000_000_000
 CGROUP_ROOT = Path("/sys/fs/cgroup")
 INTEGER = re.compile(r"[+-]?[0-9]{1,19}")
+INTERPRETER_SPAN = re.compile(r" \[\d+:\d+\.\.\d+\]$")
 
 
 def effective_limit(group, root, control):
@@ -68,6 +69,22 @@ def compare(native, jvm, native_value, jvm_value, expected):
     if native_value != expected:
         return "unexpected-value"
     return "equivalent"
+
+
+def rejection_signature(report):
+    """Identify a rejection when the other engine returns the expected integer."""
+    if report["result"] != "acceptance-mismatch":
+        return None
+    expected = report["case"]["expected_value"]
+    for rejected, accepted in (("native", "jvm"), ("jvm", "native")):
+        outcome = report[rejected]
+        if outcome["status"] != "nonzero-exit" or report[f"{accepted}_value"] != expected:
+            continue
+        lines = outcome["stderr"].strip().splitlines()
+        if lines:
+            diagnostic = INTERPRETER_SPAN.sub("", lines[0])
+            return {"engine": rejected, "diagnostic": diagnostic}
+    return None
 
 
 def run_case(case, commands, timeout_ms):

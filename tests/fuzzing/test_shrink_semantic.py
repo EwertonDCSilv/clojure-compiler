@@ -97,3 +97,26 @@ class SemanticShrinkerTests(unittest.TestCase):
         self.assertEqual(result["status"], "reduced")
         self.assertEqual(result["reduced_form"], ["transduce", ["map", "inc"], "+", 0, {"vector": []}])
         self.assertEqual(result["reduced"]["case"]["expected_value"], 0)
+
+    def test_rejection_shrink_preserves_engine_and_diagnostic(self):
+        fold = call("transduce", call("map", terminal("inc")), terminal("+"), terminal("0"),
+                    Form("vector", children=(terminal("7"),)))
+        form = call("+", terminal("2"), fold)
+        original = {"source": form.render(), "expected_value": 10}
+
+        def observe(case):
+            source = case["source"]
+            rejected = "(transduce " in source
+            return {
+                "case": case, "result": "acceptance-mismatch" if rejected else "equivalent",
+                "native": {
+                    "status": "nonzero-exit" if rejected else "accepted",
+                    "stderr": f"erro: símbolo não resolvido: transduce [0:{len(source)}..99]\n",
+                },
+                "jvm": {"status": "accepted", "stderr": ""},
+                "jvm_value": case["expected_value"], "native_value": None,
+            }
+
+        report = shrink(form, original, observe, 32)
+        self.assertEqual(report["status"], "reduced")
+        self.assertEqual(report["reduced"]["case"]["source"], "(transduce (map inc) + 0 [])")

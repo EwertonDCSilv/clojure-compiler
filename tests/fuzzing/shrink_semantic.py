@@ -1,4 +1,4 @@
-"""Reduce an indexed integer expression while preserving a value divergence."""
+"""Reduce an indexed integer expression while preserving a rejection or value divergence."""
 
 import argparse
 from dataclasses import replace
@@ -10,7 +10,7 @@ from generate_semantic import (
     selected_indices, terminal,
 )
 from run_readers import add_engine_arguments, engine_commands
-from run_semantic import require_memory_limit, run_case
+from run_semantic import rejection_signature, require_memory_limit, run_case
 
 
 OPERATIONS = dict(BINARY_OPERATIONS)
@@ -98,8 +98,11 @@ def encode_form(form):
 
 
 def signature(report):
-    """Identify a value divergence by category and engines with wrong values."""
+    """Identify a value divergence or rejection with its stable diagnostic."""
     if report["result"] not in VALUE_DIVERGENCES:
+        rejection = rejection_signature(report)
+        if rejection is not None:
+            return report["result"], rejection["engine"], rejection["diagnostic"]
         return None
     expected = report["case"]["expected_value"]
     return report["result"], report["native_value"] != expected, report["jvm_value"] != expected
@@ -135,7 +138,9 @@ def shrink(form, case, observe, max_attempts):
             current = report
             current_form = candidate
             candidates = alternatives(candidate)
+    rejection = rejection_signature(current)
     return {
+        **({"known_rejection": rejection} if rejection is not None else {}),
         "status": "unchanged" if current is original else "reduced",
         "attempts": attempts,
         "original": original,

@@ -12,7 +12,7 @@ from generate_semantic import (
     selected_indices, terminal,
 )
 from run_readers import add_engine_arguments, engine_commands
-from run_semantic import require_memory_limit, run_case
+from run_semantic import rejection_signature, require_memory_limit, run_case
 from shrink_semantic import evaluate
 
 
@@ -82,10 +82,40 @@ def build_case(entry):
     expected = entry.get("expected_value")
     if type(expected) is not int or actual != expected:
         raise ValueError(f"{case_id}: valor esperado não corresponde à expressão")
+    rejection = entry.get("known_rejection")
+    if rejection is not None:
+        validate_rejection(rejection, case_id)
     return {
+        **({"known_rejection": rejection} if rejection is not None else {}),
         "case_id": case_id, "issue": issue, "origin": entry["origin"],
         "source": form.render(), "expected_value": expected,
     }
+
+
+def validate_rejection(rejection, case_id):
+    """Reject malformed or ambiguous known-rejection records."""
+    if not isinstance(rejection, dict) or rejection.keys() != {"engine", "diagnostic"}:
+        raise ValueError(f"{case_id}: rejeição conhecida inválida")
+    engine, diagnostic = rejection["engine"], rejection["diagnostic"]
+    if engine not in ("native", "jvm") or not isinstance(diagnostic, str):
+        raise ValueError(f"{case_id}: assinatura de rejeição inválida")
+    if not diagnostic or diagnostic.strip() != diagnostic or len(diagnostic.splitlines()) != 1:
+        raise ValueError(f"{case_id}: diagnóstico de rejeição inválido")
+
+
+def assess(report):
+    """Keep known gaps visible and flag fixes or changes in their signature."""
+    expected = report["case"].get("known_rejection")
+    if expected is None:
+        return report
+    observed = report["result"]
+    if rejection_signature(report) == expected:
+        result = "known-rejection"
+    elif observed == "equivalent":
+        result = "known-rejection-resolved"
+    else:
+        result = "known-rejection-changed"
+    return {**report, "observed_result": observed, "result": result}
 
 
 def read_cases(path):
@@ -133,9 +163,9 @@ def main():
 
     failed = False
     for case in cases:
-        report = run_case(case, ((*native, "run"), jvm), args.timeout_ms)
+        report = assess(run_case(case, ((*native, "run"), jvm), args.timeout_ms))
         write_record(report)
-        failed |= report["result"] != "equivalent"
+        failed |= report["result"] not in {"equivalent", "known-rejection"}
     return int(failed)
 
 

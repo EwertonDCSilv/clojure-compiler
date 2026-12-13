@@ -131,13 +131,16 @@ returns 0 when both engines produce the expected integer for every case,
 configuration. Replay a case by replacing `--cases 8` with `--case INDEX`
 and using the recorded semantic version, seed, depth and node limits.
 
-## Reduce a value divergence
+## Reduce a semantic divergence
 
 Replay an indexed case under the same memory limit and pass the generation
 bounds and semantic version recorded in its report. The shrinker first confirms the divergence,
 then tries AST replacements in a fixed order. Each candidate must be a valid
 closed integer expression. A candidate is kept only when it preserves the
 divergence category and which engines disagree with the expected value.
+For a rejection, the other engine must return the expected value. The
+rejecting engine and first diagnostic line must match after stripping the
+interpreter's trailing source span.
 
 ```bash
 systemd-run --user --scope -p MemoryMax=4000000000 -p MemorySwapMax=0 -- \
@@ -149,8 +152,8 @@ systemd-run --user --scope -p MemoryMax=4000000000 -p MemorySwapMax=0 -- \
 The command emits one JSON Lines record containing the original observation,
 the smallest expression found, and the number of candidate executions. The
 attempt bound excludes the initial replay and invalid or duplicate terms.
-A value divergence returns 0, even when no replacement preserves it.
-An equivalent initial result or an initial process failure returns 1, and
+A supported divergence returns 0, even when no replacement preserves it.
+An equivalent initial result or an unsupported failure returns 1, and
 invalid configuration returns 2. Candidate reports contain source and expected
 value; the original report carries the generator replay parameters.
 
@@ -181,8 +184,12 @@ systemd-run --user --scope -p MemoryMax=4000000000 -p MemorySwapMax=0 -- \
 Use `--case ID` for a single regression or `--corpus PATH` to check a candidate
 manifest. The runner emits reports in manifest order. It exits 1 if either
 engine disagrees with the expected value or fails, and 2 for invalid input.
-An empty manifest succeeds without launching either engine. The checked-in
-corpus starts empty; synthetic divergence examples live in test fixtures.
+An empty manifest succeeds without launching either engine. An entry can
+copy `known_rejection` from the shrink report. Replay reports a matching
+signature as `known-rejection` with exit 0. Equivalence or a changed signature
+reports `known-rejection-resolved` or `known-rejection-changed` with exit 1,
+respectively, so the regression can be reviewed. The first checked-in entry
+tracks Native interpretation of `transduce` (#553).
 
 
 ## Measure semantic grammar coverage

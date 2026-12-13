@@ -1,4 +1,36 @@
 {
   "version": 1,
-  "cases": []
+  "cases": [
+    {
+      "id": "unresolved-transduce",
+      "issue": 553,
+      "origin": {
+        "case_id": "semantic-v2-d4-n64-42-4",
+        "expected_value": -2,
+        "index": 4,
+        "max_depth": 4,
+        "max_nodes": 64,
+        "seed": 42,
+        "semantic_version": 2,
+        "source": "(- 8 (let [y -9] (transduce (map inc) + 0 [y 9 7])))"
+      },
+      "form": [
+        "transduce",
+        [
+          "map",
+          "inc"
+        ],
+        "+",
+        0,
+        {
+          "vector": []
+        }
+      ],
+      "expected_value": 0,
+      "known_rejection": {
+        "diagnostic": "erro: símbolo não resolvido: transduce",
+        "engine": "native"
+      }
+    }
+  ]
 }

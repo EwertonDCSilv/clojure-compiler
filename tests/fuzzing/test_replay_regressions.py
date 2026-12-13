@@ -9,7 +9,7 @@ import unittest
 
 from generate import Config
 from generate_semantic import case_record, generate_expression
-from replay_regressions import read_cases
+from replay_regressions import assess, read_cases
 
 
 SCRIPT = Path(__file__).with_name("replay_regressions.py")
@@ -76,3 +76,16 @@ class RegressionCorpusTests(unittest.TestCase):
         (case,) = read_cases(self.corpus)
         self.assertEqual(case["source"], "(transduce (map inc) + 0 [3 -2])")
         self.assertEqual(case["expected_value"], 3)
+
+
+    def test_known_rejection_must_still_match_its_diagnostic(self):
+        expected = {"engine": "native", "diagnostic": "unresolved"}
+        case = {"expected_value": 3, "known_rejection": expected}
+        report = {
+            "case": case, "result": "acceptance-mismatch",
+            "native": {"status": "nonzero-exit", "stderr": "unresolved [0:1..2]"},
+            "jvm": {"status": "accepted", "stderr": ""}, "jvm_value": 3, "native_value": None,
+        }
+        self.assertEqual(assess(report)["result"], "known-rejection")
+        self.assertEqual(assess({**report, "jvm_value": 4})["result"], "known-rejection-changed")
+        self.assertEqual(assess({**report, "result": "equivalent"})["result"], "known-rejection-resolved")
