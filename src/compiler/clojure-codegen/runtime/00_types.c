@@ -183,6 +183,10 @@ static Value host_queue_conj(Value q, Value x);
  * 98_host_objects.c consult these helpers. */
 static int host_repeat_p(Value v);
 static void host_repeat_infinite(const char *operation);
+/* The LazySeq slots own either a pending thunk or its cached sequence (#812).
+ * Forcing returns the non-lazy result through 98_host_objects.c. */
+static int host_lazy_p(Value v);
+static Value host_lazy_force(Value v);
 Value cljn_throw(Value v); /* 100_exceptions.c */
 typedef struct HttpConns HttpConns; /* 155_http_connections.c */
 /* Loopback HTTP server (T_HTTP_SERVER, ADR-0013 Gate 4): listener, the descriptor

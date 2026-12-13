@@ -212,9 +212,9 @@ Value cljn_spread_args(Value fixed_argc, Value coll) {
         extra = tn_push_spread(((Sorted *)coll)->root, t == T_SMAP);
     } else {
         Value c = coll;
-        while (c != EMPTY && c != NIL && obj_type(c) == T_CONS) {
+        for (c = host_lazy_force(c); obj_type(c) == T_CONS;
+             c = host_lazy_force(((Cons *)c)->tail)) {
             cljn_gc_push(((Cons *)c)->head);
-            c = ((Cons *)c)->tail;
             extra++;
         }
     }

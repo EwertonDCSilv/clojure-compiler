@@ -9,7 +9,7 @@
 //! INVARIANT: two tagged fixnums are equal exactly when their tagged words are
 //! equal, and a Byte is never a fixnum (`BYTE_TAG` is even).
 //! GC: operands stay rooted by [`FnGen::operand`] until the result is computed;
-//! the inline paths do not allocate and `cljn_eq` does not allocate either.
+//! the inline paths do not allocate. Structural equality may realize lazy seqs.
 //! Evaluation order is unchanged: the left operand is evaluated first.
 
 use crate::constants::{fixnum_literal_equals, FixnumLiteralEquals, FALSEV, TRUEV};

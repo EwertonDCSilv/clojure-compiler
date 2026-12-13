@@ -262,6 +262,35 @@ static void write_instant(SB *b, int64_t millis, int mode) {
 /* Name of the infinite repeat's class (#415), compared by text. */
 #define HOST_REPEAT_CLASS "clojure.lang.Repeat"
 
+/* Whether v has the lazy sequence representation from __cljn-lazy-seq. */
+static int host_lazy_p(Value v) {
+    return host_class_p(v, "clojure.lang.LazySeq");
+}
+
+/* Closure call implementation in 100_exceptions.c. */
+static Value call_fn0(Value f);
+
+/* Force a lazy seq up to the first concrete seq and memoize each successful
+ * thunk call. Nil in slot 0 marks a completed thunk, including empty results.
+ * GC: the root links to every nested lazy object and its thunk during calls.
+ * A thrown value bypasses the current store; cljn_try restores the roots. */
+static Value host_lazy_force(Value v) {
+    if (!host_lazy_p(v)) return v;
+    Value root = v;
+    cljn_gc_push(root);
+    do {
+        HostObject *seq = (HostObject *)v;
+        if (seq->slots[0] != NIL) {
+            seq->slots[1] = call_fn0(seq->slots[0]);
+            seq->slots[0] = NIL;
+        }
+        v = seq->slots[1];
+    } while (host_lazy_p(v));
+    ((HostObject *)root)->slots[1] = v;
+    cljn_gc_popn(1);
+    return v;
+}
+
 /* Whether `v` is an infinite `(repeat x)` sequence (#415): a clojure.lang.Repeat
  * host object whose slot 0 is `x`; its first item is `x` and its rest is
  * itself. Does not allocate. */

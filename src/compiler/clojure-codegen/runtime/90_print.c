@@ -581,6 +581,21 @@ static int write_special_double(SB *b, double d) {
     return 0;
 }
 
+/* Print a list or lazy seq with the given mode for its items. The caller
+ * roots the input across realization and nested print hooks. */
+static void write_sequence(SB *b, Value v, int inner) {
+    sb_putc(b, '(');
+    int first = 1;
+    for (v = host_lazy_force(v); obj_type(v) == T_CONS;
+         v = host_lazy_force(((Cons *)v)->tail)) {
+        if (!first) sb_putc(b, ' ');
+        first = 0;
+        write_val(b, ((Cons *)v)->head, inner);
+    }
+    if (host_repeat_p(v)) host_repeat_infinite("print");
+    sb_putc(b, ')');
+}
+
 /* Native formatting of `v` in print mode `mode`; nested values go through
  * write_val (and the hook), readably under PRINT_STR. */
 static void write_native(SB *b, Value v, int mode) {
@@ -596,15 +611,7 @@ static void write_native(SB *b, Value v, int mode) {
         case T_STR: write_string(b, (const Str *)v, mode); return;
         case T_KW: { Str *s=(Str*)v; sb_putc(b,':'); sb_write(b,s->data,s->len); return; }
         case T_SYM: { Str *s = (Str *)v; sb_write(b, s->data, s->len); return; }
-        case T_CONS: {
-            sb_putc(b,'('); int first=1;
-            while (v != EMPTY && obj_type(v)==T_CONS) {
-                if(!first) sb_putc(b,' '); first=0;
-                write_val(b,((Cons*)v)->head,inner);
-                v=((Cons*)v)->tail;
-            }
-            sb_putc(b,')'); return;
-        }
+        case T_CONS: write_sequence(b, v, inner); return;
         case T_VEC: {
             PVec *x=(PVec*)v; sb_putc(b,'[');
             for (int64_t i=0;i<x->count;i++){ if(i) sb_putc(b,' '); write_val(b,pv_nth(x,i),inner); }
@@ -635,7 +642,10 @@ static void write_native(SB *b, Value v, int mode) {
         }
         case T_FN: sb_str(b, "#<fn>"); return;
         case T_SBUILDER: write_string_builder(b, (StrBuilder *)v, mode); return;
-        case T_HOST: write_host_object(b, (HostObject *)v, mode); return;
+        case T_HOST:
+            if (host_lazy_p(v)) write_sequence(b, v, inner);
+            else write_host_object(b, (HostObject *)v, mode);
+            return;
         case T_JAVA:
             if (jvm_hooks.write) { jvm_hooks.write(b, ((JavaHandle *)v)->ref, mode); return; }
             sb_str(b, "#object[java]");

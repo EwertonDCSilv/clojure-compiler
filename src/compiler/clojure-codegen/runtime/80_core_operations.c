@@ -148,28 +148,55 @@ Value cljn_min2(Value a, Value b) {
     return cljn_lt(a, b) == TRUEV ? a : b;
 }
 
-/* Whether type tag `t` is a list or vector, the collections that compare
- * sequentially. */
-static int is_seq(int t) { return t == T_CONS || t == T_VEC; }
-/* Element `i` of a list or vector of type `t`; `i` must be in range. */
-static Value seq_nth(Value coll, int t, int64_t i) {
-    if (t == T_VEC) return pv_nth((PVec *)coll, i);
-    Value c = coll;
-    while (i-- > 0) c = ((Cons *)c)->tail;
-    return ((Cons *)c)->head;
+/* Whether v participates in sequential equality as a vector or sequence. */
+static int is_sequential(Value v) {
+    int type = obj_type(v);
+    return type == T_CONS || type == T_VEC || host_lazy_p(v);
 }
-/* Length of a vector, or of a list counted up to its first non-cons tail. */
-static int64_t seq_len(Value coll, int t) {
-    if (t == T_VEC) return ((PVec *)coll)->count;
-    int64_t n = 0;
-    Value c = coll;
-    while (obj_type(c) == T_CONS) { n++; c = ((Cons *)c)->tail; }
-    return n;
+
+/* Walks a list or lazy seq using its tail, or a vector by index. The caller
+ * holds the original input rooted throughout traversal. */
+typedef struct { Value seq; int64_t index; } SeqCursor;
+
+/* Read a sequential item without forcing the following cell.
+ * MNOTFOUND is the end marker, distinct from a nil element. */
+static Value seq_cursor_item(SeqCursor *cursor) {
+    Value v = host_lazy_force(cursor->seq);
+    if (obj_type(v) == T_CONS) {
+        cursor->seq = ((Cons *)v)->tail;
+        return ((Cons *)v)->head;
+    }
+    if (obj_type(v) == T_VEC && cursor->index < ((PVec *)v)->count) {
+        return pv_nth((PVec *)v, cursor->index++);
+    }
+    return host_repeat_p(v) ? ((HostObject *)v)->slots[0] : MNOTFOUND;
+}
+
+/* Compare equally long sequences element by element. Roots the original
+ * operands across realization and recursive equality. Stops at a mismatch. */
+static int sequential_equal(Value a, Value b) {
+    SeqCursor left = {a, 0}, right = {b, 0};
+    cljn_gc_push(a);
+    cljn_gc_push(b);
+    int equal;
+    for (;;) {
+        Value x = seq_cursor_item(&left), y = seq_cursor_item(&right);
+        if (x == MNOTFOUND || y == MNOTFOUND) {
+            equal = x == y;
+            break;
+        }
+        if (!cljn_equal_raw(x, y)) {
+            equal = 0;
+            break;
+        }
+    }
+    cljn_gc_popn(2);
+    return equal;
 }
 /*
  * Return raw structural equality for two Values.
  *
- * Lists and vectors compare sequentially; map and set representations compare
+ * List, lazy seq and vector comparison may realize cells. Maps and sets compare
  * across implementations without insertion order. A Java handle asks the JVM
  * (#601), which may throw what its `equals` throws. Complexity is O(n) for
  * ordinary finite acyclic values and may recurse through nested collections.
@@ -188,14 +215,9 @@ int cljn_equal_raw(Value a, Value b) {
     }
     /* Floats compare by value; fixnum vs float is unequal, matching Clojure =. */
     if (ta == T_FLOAT && tb == T_FLOAT) return ((Float *)a)->d == ((Float *)b)->d;
-    /* Lists and vectors share element-wise sequential equality. */
-    if (is_seq(ta) && is_seq(tb)) {
-        int64_t la = seq_len(a, ta), lb = seq_len(b, tb);
-        if (la != lb) return 0;
-        for (int64_t i = 0; i < la; i++)
-            if (!cljn_equal_raw(seq_nth(a, ta, i), seq_nth(b, tb, i))) return 0;
-        return 1;
-    }
+    if ((is_sequential(a) && is_sequential(b)) ||
+        (a == EMPTY && host_lazy_p(b)) || (b == EMPTY && host_lazy_p(a)))
+        return sequential_equal(a, b);
     {
         int as = (ta == T_SET || ta == T_HSET || ta == T_SSET);
         int bs = (tb == T_SET || tb == T_HSET || tb == T_SSET);
@@ -315,7 +337,9 @@ Value cljn_keywordp(Value x) { return b2v(obj_type(x) == T_KW); }
  * Vectors, maps, sets, strings and nil are not seqs. Pure; does not allocate.
  * ABI: counterpart `seqp` in clojure-codegen/src/runtime_abi.rs.
  */
-Value cljn_seqp(Value x) { return b2v(x == EMPTY || obj_type(x) == T_CONS || host_repeat_p(x)); }
+Value cljn_seqp(Value x) {
+    return b2v(x == EMPTY || obj_type(x) == T_CONS || host_repeat_p(x) || host_lazy_p(x));
+}
 /* Return tagged boolean indicating whether `x` is a symbol. */
 Value cljn_symbolp(Value x) { return b2v(obj_type(x) == T_SYM); }
 /* Return tagged boolean indicating whether `x` is a persistent or transient vector. */
@@ -356,8 +380,9 @@ Value cljn_not(Value v) { return b2v(!cljn_truthy(v)); }
 /* Return tagged boolean indicating exact NIL identity. */
 Value cljn_nilp(Value v) { return b2v(v == NIL); }
 /* Return tagged emptiness for supported collections; unsupported values are false.
- * A Java handle asks the object (#600). */
+ * May realize a lazy seq or ask a Java handle (#600). The caller roots v. */
 Value cljn_emptyp(Value v) {
+    v = host_lazy_force(v);
     if (v == EMPTY || v == NIL) return TRUEV;
     if (host_queue_p(v)) {
         v = host_queue_items(v); /* a PersistentQueue reads its items (#363) */
@@ -410,6 +435,7 @@ static Value bytes_rest(Value v) {
  * (#415) yields its value.
  */
 Value cljn_first(Value v) {
+    v = host_lazy_force(v);
     if (v == EMPTY || v == NIL) return NIL;
     if (host_repeat_p(v)) {
         return ((HostObject *)v)->slots[0];
@@ -455,6 +481,7 @@ Value cljn_first(Value v) {
  * bridge (#599). Other invalid receivers terminate through the fatal path.
  */
 Value cljn_rest(Value v) {
+    v = host_lazy_force(v);
     if (v == EMPTY || v == NIL) return EMPTY;
     if (host_repeat_p(v)) {
         return v;
@@ -499,6 +526,20 @@ Value cljn_rest(Value v) {
     }
     die("rest: não é uma sequência"); return EMPTY;
 }
+/* Count list cells, realizing lazy tails on demand. The original input remains
+ * rooted by the caller. An infinite repeat tail throws the usual count error. */
+static int64_t count_seq(Value v) {
+    int64_t n = 0;
+    for (;;) {
+        v = host_lazy_force(v);
+        if (obj_type(v) != T_CONS) break;
+        n++;
+        v = ((Cons *)v)->tail;
+    }
+    if (host_repeat_p(v)) host_repeat_infinite("count");
+    return n;
+}
+
 /*
  * Return a tagged fixnum count.
  *
@@ -508,9 +549,6 @@ Value cljn_rest(Value v) {
  * the JVM never returns.
  */
 Value cljn_count(Value v) {
-    if (host_repeat_p(v)) {
-        host_repeat_infinite("count");
-    }
     if (host_queue_p(v)) {
         v = host_queue_items(v); /* a PersistentQueue reads its items (#363) */
     }
@@ -528,9 +566,7 @@ Value cljn_count(Value v) {
         case T_RECORD: return MK_FIX(((Map *)((Record *)v)->map)->n);
         case T_JAVA: return java_collection(JAVA_COUNT, v, NIL, NIL);
     }
-    long n = 0;
-    while (v != EMPTY && v != NIL && obj_type(v) == T_CONS) { n++; v = ((Cons *)v)->tail; }
-    return MK_FIX(n);
+    return MK_FIX(count_seq(v));
 }
 
 /* -- Symbol and keyword names --------------------------------------------- */

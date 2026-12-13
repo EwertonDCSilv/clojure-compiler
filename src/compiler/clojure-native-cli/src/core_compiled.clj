@@ -208,7 +208,7 @@
   consume item by item; `count`, `str` and printing throw `{:kind
   :infinite-sequence}` where the JVM never returns. `(repeat n x)` eagerly
   returns a list of `n` copies of `x`; non-positive `n` returns an empty list.
-  There are no general lazy seqs natively."
+  The one-argument form needs no realization thunk."
   ([x] (__cljn-host-object 'clojure.lang.Repeat [x]))
   ([n x]
    ;; loop/recur builds the list from its end without consuming the native stack.
@@ -557,10 +557,13 @@
 (declare future-object? future-value)
 
 (defn realized?
-  "Returns true when delay `x` has been forced, or when `x` is a future (#432),
-  whose body has always run."
+  "Returns true for a forced delay or lazy seq, or a future whose body has run.
+  Checks realization state without forcing its argument."
   [x]
-  (or (= 3 (__cljn-ref-kind x)) (future-object? x)))
+  (or (= 3 (__cljn-ref-kind x))
+      (future-object? x)
+      (and (= 'clojure.lang.LazySeq (__cljn-host-object-class x))
+           (nil? (__cljn-host-object-slot x 0)))))
 
 (defn var?
   "Returns true when `x` is a Var object, as `(var x)` and `#'x` return (#366)."
@@ -855,10 +858,10 @@
     :else nil))
 
 (defn list?
-  "Returns true when `x` is a list. Native lists and seqs share one representation,
-  so a realized seq also counts, unlike the JVM's lazy seqs."
+  "Returns true when `x` is a native list. Realized cons seqs also count.
+  Explicit lazy-seq objects stay distinct from lists after forcing."
   [x]
-  (seq? x))
+  (and (seq? x) (not (= 'clojure.lang.LazySeq (__cljn-host-object-class x)))))
 
 (defn meta
   "Returns nil: native values carry no metadata."
@@ -3676,21 +3679,36 @@
 ;; -- Sequence functions (issue #225) ------------------------------------------
 
 (defn sequential?
-  "Returns true for vectors and native seqs (lists and cons cells)."
+  "Returns true for vectors and native seqs, including lazy seqs."
   [x] (if (vector? x) true (seq? x)))
+
+(defn __cljn-lazy-seq
+  "Internal: delays the body until sequence traversal and caches its result.
+  The result is converted to a seq when necessary. A nested lazy seq remains
+  pending until the runtime reaches it."
+  [body]
+  (__cljn-host-object
+   'clojure.lang.LazySeq
+   [(fn [] (let [result (body)]
+             (if (seq? result) result (seq result))))]))
 
 (defn seq
   "Returns a seq of `coll`, or nil when it is empty or nil.
 
   Supports lists, vectors, sets, strings (their UTF-16 units, #216/#322) and maps and
-  records (their `[k v]` entries, #316); the result is eager. With `--jvm-interop`, a
+  records (their `[k v]` entries, #316). A lazy sequence realizes its first cell
+  to determine emptiness. With `--jvm-interop`, a
   Java `Iterable` yields its elements and a Java `Map` its entries as `[k v]` vectors
   (#599), read eagerly, where the JVM reads them in chunks: an infinite `Iterable`
   does not terminate."
   [coll]
   (if (empty? coll)
     nil
-    (if (seq? coll) coll (cons (first coll) (rest coll)))))
+    (cond
+      (= 'clojure.lang.LazySeq (__cljn-host-object-class coll))
+      (__cljn-host-object-slot coll 1)
+      (seq? coll) coll
+      :else (cons (first coll) (rest coll)))))
 
 (defn key
   "Returns the key of map entry `e`. Entries are `[k v]` vectors natively (there

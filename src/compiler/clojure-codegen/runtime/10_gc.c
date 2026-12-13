@@ -211,6 +211,20 @@ static Str *str_obj_alloc(int type, size_t len) {
     return s;
 }
 
+static void gc_mark(Value v);
+
+/* Follow the cached lazy tail iteratively, just like a cons tail. A pending
+ * lazy sequence instead reaches its thunk in slot 0 and has a nil tail. */
+static Value gc_mark_host_tail(HostObject *h) {
+    if (host_lazy_p((Value)h)) {
+        gc_mark(h->cls);
+        gc_mark(h->slots[0]);
+        return h->slots[1];
+    }
+    for (int i = 0; i < HOST_SLOTS; i++) gc_mark(h->slots[i]);
+    return h->cls;
+}
+
 /* Mark `v` and every object reachable from it. Children are marked recursively,
  * except that a list tail is followed in a loop so that long lists do not
  * deepen the C stack. Immediates and the null Value are ignored. */
@@ -282,9 +296,7 @@ static void gc_mark(Value v) {
             gc_mark(r->map);
             return;
         } else if (o->type == T_HOST) {
-            HostObject *h = (HostObject *)v;
-            for (int i = 0; i < HOST_SLOTS; i++) gc_mark(h->slots[i]);
-            v = h->cls; /* Iterate the class name symbol. */
+            v = gc_mark_host_tail((HostObject *)v);
         } else {
             return; /* Remaining object types are leaves. */
         }

@@ -46,6 +46,9 @@ tags.
 
 ### Added
 
+- Compile `lazy-seq` with deferred, memoized realization and incremental
+  traversal from native sequence operations (#812).
+
 - Compile the zero-argument `java.lang.Object` constructor for fresh identity
   sentinels such as those in tools.reader (#810).
 

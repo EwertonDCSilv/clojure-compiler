@@ -215,6 +215,7 @@ Value cljn_conj(Value coll, Value x) {
         case T_SSET: return cljn_sorted_set_conj(coll, x);
         case T_CONS: return cljn_cons(x, coll);
         case T_HOST:
+            if (host_lazy_p(coll)) return cljn_cons(x, coll);
             if (host_queue_p(coll)) {
                 return host_queue_conj(coll, x);
             }
@@ -271,6 +272,18 @@ Value cljn_assoc(Value coll, Value k, Value v) {
             return coll;
     }
 }
+/* Walk a list or lazy seq to the requested index, realizing only needed cells.
+ * The caller roots coll. Return MNOTFOUND when out of bounds. */
+static Value nth_seq(Value coll, int64_t i) {
+    if (i < 0) return MNOTFOUND;
+    for (;;) {
+        coll = host_lazy_force(coll);
+        if (host_repeat_p(coll)) return ((HostObject *)coll)->slots[0];
+        if (obj_type(coll) != T_CONS) return MNOTFOUND;
+        if (i-- == 0) return ((Cons *)coll)->head;
+        coll = ((Cons *)coll)->tail;
+    }
+}
 /* Built-in indexed lookup returns element, MNOTFOUND, or unsupported sentinel. */
 static Value nth_builtin(Value coll, int64_t i) {
     if (coll == EMPTY) return MNOTFOUND;
@@ -279,12 +292,8 @@ static Value nth_builtin(Value coll, int64_t i) {
         case T_TVEC: { PVec *tv = (PVec *)coll; return (i >= 0 && i < tv->count) ? pv_nth(tv, i) : MNOTFOUND; }
         case T_STR: return str_unit_at((Str *)coll, i);
         case T_BYTES: return bytes_at(coll, i);
-        case T_CONS: {
-            if (i < 0) return MNOTFOUND;
-            Value c = coll;
-            while (i-- > 0 && obj_type(c) == T_CONS) c = ((Cons *)c)->tail;
-            return (obj_type(c) == T_CONS) ? ((Cons *)c)->head : MNOTFOUND;
-        }
+        case T_CONS: return nth_seq(coll, i);
+        case T_HOST: if (host_lazy_p(coll)) return nth_seq(coll, i); break;
     }
     return MNODEKEY;
 }
