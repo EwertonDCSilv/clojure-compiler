@@ -200,9 +200,26 @@ const fn static_class(name: &'static str, statics: &'static [(&'static str, usiz
 const INTEGER: HostClass = HostClass {
     name: "java.lang.Integer",
     constructors: &[],
-    statics: &[("parseInt", 1), ("valueOf", 1), ("valueOf", 2)],
+    statics: &[
+        ("parseInt", 1),
+        ("valueOf", 1),
+        ("valueOf", 2),
+        ("toString", 1),
+        ("toString", 2),
+    ],
     fields: &[],
     methods: &[("byteValue", 0)],
+    superclass: None,
+    constructor_family: None,
+};
+
+/// Non-finite `java.lang.Double` constants used by tools.reader (#816).
+const DOUBLE: HostClass = HostClass {
+    name: "java.lang.Double",
+    constructors: &[],
+    statics: &[],
+    fields: &["POSITIVE_INFINITY", "NEGATIVE_INFINITY", "NaN"],
+    methods: &[],
     superclass: None,
     constructor_family: None,
 };
@@ -509,6 +526,7 @@ pub(crate) const REGISTRY: &[HostClass] = &[
     static_class("org.slf4j.MDC", &[("getMDCAdapter", 0)]),
     static_class("java.lang.Math", &[("floorDiv", 2)]),
     INTEGER,
+    DOUBLE,
     static_class("java.lang.Long", &[("parseLong", 1), ("valueOf", 1)]),
     static_class("java.lang.Boolean", &[("valueOf", 1)]),
     static_class(

@@ -46,6 +46,9 @@ tags.
 
 ### Added
 
+- Register integer radix formatting and Double non-finite constants used by
+  tools.reader (#816).
+
 - Compile infinite `iterate` sequences and preserve delayed traversal in
   `take`, `take-while`, and `drop-while` over incremental sequences (#814).
 

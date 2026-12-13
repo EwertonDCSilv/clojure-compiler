@@ -1661,6 +1661,54 @@
     (string? s) (parse-radix-digits s 10 lo hi)
     :else (host-unsupported member s)))
 
+(defn- java-int?
+  "Returns true for native integer values in Java's signed 32-bit int range."
+  [x]
+  (and (integer? x) (<= -2147483648 x) (<= x 2147483647)))
+
+(defn- signed-radix-text
+  "Formats a Java int with a radix from 2 to 36, using lowercase digits."
+  [n radix]
+  (let [negative? (neg? n)
+        alphabet "0123456789abcdefghijklmnopqrstuvwxyz"]
+    (loop [remaining (if negative? (- n) n)
+           suffix ""]
+      (let [digit (mod remaining radix)
+            text (str (subs alphabet digit (inc digit)) suffix)
+            prefix (quot remaining radix)]
+        (if (zero? prefix)
+          (if negative? (str "-" text) text)
+          (recur prefix text))))))
+
+(defn __cljn-host-Integer-toString-2
+  "Formats a signed Java int with radix 2 through 36, defaulting to 10 for
+  other int radices. Arguments outside the Java int range throw."
+  [n radix]
+  (if (and (java-int? n) (java-int? radix))
+    (signed-radix-text n (if (and (<= 2 radix) (<= radix 36)) radix 10))
+    (throw (host-throwable 'java.lang.IllegalArgumentException
+                           "Integer/toString requer inteiros de 32 bits" nil nil))))
+
+(defn __cljn-host-Integer-toString-1
+  "Formats a signed Java int in base 10. Out-of-range inputs throw."
+  [n]
+  (__cljn-host-Integer-toString-2 n 10))
+
+(defn __cljn-host-Double-POSITIVE_INFINITY
+  "Returns the native double value for Java's positive infinity."
+  []
+  ##Inf)
+
+(defn __cljn-host-Double-NEGATIVE_INFINITY
+  "Returns the native double value for Java's negative infinity."
+  []
+  ##-Inf)
+
+(defn __cljn-host-Double-NaN
+  "Returns the native double value for Java's NaN constant."
+  []
+  ##NaN)
+
 (defn __cljn-host-Integer-parseInt-1
   "`(Integer/parseInt s)`: decimal string `s` as an integer in the 32-bit range;
   malformed or out-of-range text throws NumberFormatException."
