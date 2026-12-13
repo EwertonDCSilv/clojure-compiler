@@ -144,5 +144,32 @@ An equivalent initial result or an initial process failure returns 1, and
 invalid configuration returns 2. Candidate reports contain source and expected
 value; the original report carries the generator replay parameters.
 
-**Planned**: automatic regression corpus management. See the
-[deterministic fuzzing plan](../../external_plan/deterministic-grammar-based-fuzzing.md).
+## Replay the regression corpus
+
+After confirming a real divergence and linking its issue, add one entry to
+`regressions/semantic-v1.json`. Use a unique lowercase hyphenated `id`,
+the corresponding GitHub `issue` number, and these fields from the shrink report.
+
+| Manifest field | Shrink report field |
+| --- | --- |
+| `origin` | `original.case` |
+| `form` | `reduced_form` |
+| `expected_value` | `reduced.case.expected_value` |
+
+The version 1 manifest stores integers and grammar symbols directly, lists as
+arrays, and binding vectors as objects with a `vector` array. The validator
+checks that the original case is reproducible, the reduced expression is closed,
+and the frozen expected value agrees with the integer grammar's oracle.
+
+```bash
+python3 tests/fuzzing/replay_regressions.py --check
+systemd-run --user --scope -p MemoryMax=4000000000 -p MemorySwapMax=0 -- \
+  python3 tests/fuzzing/replay_regressions.py --native target/debug/clojure-native \
+  --clojure-classpath "$CLOJURE_CLASSPATH" --timeout-ms 15000
+```
+
+Use `--case ID` for a single regression or `--corpus PATH` to check a candidate
+manifest. The runner emits reports in manifest order. It exits 1 if either
+engine disagrees with the expected value or fails, and 2 for invalid input.
+An empty manifest succeeds without launching either engine. The checked-in
+corpus starts empty; synthetic divergence examples live in test fixtures.

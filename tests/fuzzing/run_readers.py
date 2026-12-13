@@ -111,6 +111,8 @@ def run_corpus(cases, commands, timeout_ms, jobs):
 
 def engine_commands(args, java_options=()):
     """Resolve executables and classpath entries before changing working directories."""
+    if not args.native or not args.clojure_classpath:
+        raise ValueError("informe --native e o classpath do Clojure/JVM")
     native, java = (shutil.which(executable) for executable in (args.native, args.java))
     if not native or not java:
         raise ValueError("Native and Java executables must be available")
@@ -130,12 +132,12 @@ def engine_commands(args, java_options=()):
     return (str(Path(native).absolute()),), jvm
 
 
-def add_engine_arguments(parser):
+def add_engine_arguments(parser, required=True):
     """Add the binary, pinned oracle classpath, and timeout options."""
-    parser.add_argument("--native", required=True)
+    parser.add_argument("--native", required=required)
     parser.add_argument("--java", default="java")
     classpath = os.environ.get("CLOJURE_CLASSPATH")
-    parser.add_argument("--clojure-classpath", default=classpath, required=not classpath)
+    parser.add_argument("--clojure-classpath", default=classpath, required=required and not classpath)
     parser.add_argument("--timeout-ms", type=int, default=5000)
 
 

@@ -33,6 +33,7 @@ class SemanticShrinkerTests(unittest.TestCase):
         self.assertEqual(result, shrink(form, case, failure, 32))
         self.assertEqual(result["original"]["case"], case)
         self.assertEqual(result["reduced"]["case"], {"source": "(+ 0 0)", "expected_value": 0})
+        self.assertEqual(result["reduced_form"], ["+", 0, 0])
         self.assertEqual(result["reduced"]["native_value"], 1)
         self.assertEqual(result["status"], "reduced")
 

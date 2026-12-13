@@ -1,0 +1,64 @@
+"""Contracts for the versioned integer regression corpus."""
+
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from generate import Config
+from generate_semantic import case_record, generate_expression
+from replay_regressions import read_cases
+
+
+SCRIPT = Path(__file__).with_name("replay_regressions.py")
+
+
+class RegressionCorpusTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.corpus = Path(temporary.name) / "regressions.json"
+        config = Config()
+        original = case_record(config, 0, generate_expression(config, 0))
+        self.entry = {
+            "id": "lexical-addition", "issue": 779, "origin": original,
+            "form": ["let", {"vector": ["x", 3]}, ["+", "x", 0]],
+            "expected_value": 3,
+        }
+
+    def save(self, entries, version=1):
+        self.corpus.write_text(json.dumps({"version": version, "cases": entries}))
+
+    def test_decodes_closed_form_and_keeps_original_replay(self):
+        self.save([self.entry])
+        (case,) = read_cases(self.corpus)
+        self.assertEqual(case["source"], "(let [x 3] (+ x 0))")
+        self.assertEqual(case["expected_value"], 3)
+        self.assertEqual(case["origin"], self.entry["origin"])
+
+    def test_rejects_duplicate_ids_unbound_forms_and_oracle_drift(self):
+        for entries, reason in (
+            ([self.entry, self.entry], "duplicado"),
+            ([{**self.entry, "form": ["+", "x", 0]}], "expressão inteira"),
+            ([{**self.entry, "form": ["println", 3]}], "expressão inteira"),
+            ([{**self.entry, "expected_value": 4}], "valor esperado"),
+            ([{**self.entry, "origin": {**self.entry["origin"], "source": "0"}}], "origem"),
+        ):
+            with self.subTest(reason=reason):
+                self.save(entries)
+                with self.assertRaisesRegex(ValueError, reason):
+                    read_cases(self.corpus)
+
+    def test_offline_check_and_single_case_selection(self):
+        self.save([self.entry])
+        command = [sys.executable, str(SCRIPT), "--corpus", str(self.corpus), "--check", "--case"]
+        success = subprocess.run([*command, "lexical-addition"], capture_output=True, timeout=5)
+        self.assertEqual(success.returncode, 0, success.stderr)
+        missing = subprocess.run([*command, "missing"], capture_output=True, timeout=5)
+        self.assertEqual(missing.returncode, 2)
+        self.assertIn(b"missing", missing.stderr)
+        self.save([self.entry], version=True)
+        with self.assertRaisesRegex(ValueError, "versão"):
+            read_cases(self.corpus)

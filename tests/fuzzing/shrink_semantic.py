@@ -71,6 +71,14 @@ def alternatives(form):
             yield replace(form, children=(*before, alternative, *after))
 
 
+def encode_form(form):
+    """Serialize the reduced AST without embedding executable source in the corpus."""
+    if form.production == "terminal":
+        return int(form.text) if form.text[-1:].isdigit() else form.text
+    children = [encode_form(child) for child in form.children]
+    return {"vector": children} if form.production == "vector" else children
+
+
 def signature(report):
     """Identify a value divergence by category and engines with wrong values."""
     if report["result"] not in VALUE_DIVERGENCES:
@@ -84,9 +92,11 @@ def shrink(form, case, observe, max_attempts):
     original = observe(case)
     desired = signature(original)
     if desired is None:
-        return {"status": "not-value-divergence", "attempts": 0, "original": original, "reduced": None}
+        return {"status": "not-value-divergence", "attempts": 0, "original": original, "reduced": None,
+                "reduced_form": None}
 
     current = original
+    current_form = form
     attempts = 0
     seen = {form}
     candidates = alternatives(form)
@@ -105,12 +115,14 @@ def shrink(form, case, observe, max_attempts):
         report = observe({"source": candidate.render(), "expected_value": expected})
         if signature(report) == desired:
             current = report
+            current_form = candidate
             candidates = alternatives(candidate)
     return {
         "status": "unchanged" if current is original else "reduced",
         "attempts": attempts,
         "original": original,
         "reduced": current,
+        "reduced_form": encode_form(current_form),
     }
 
 

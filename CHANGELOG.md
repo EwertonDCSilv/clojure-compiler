@@ -42,6 +42,9 @@ tags.
 
 ### Added
 
+- Validate and replay a versioned corpus of reduced semantic fuzz cases, with
+  issue provenance and replay by regression ID (#779).
+
 - Reduce indexed semantic fuzz cases while preserving their value divergence
   category and the affected engines (#777).
 
