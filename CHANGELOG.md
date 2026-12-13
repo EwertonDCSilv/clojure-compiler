@@ -42,6 +42,9 @@ tags.
 
 ### Added
 
+- Add a Linux isolation profile for differential fuzzing with private
+  networking, read-only inputs, temporary scratch, and CPU limits (#792).
+
 - Run semantic fuzz cases through Native compilation and execution, with
   replayable closure, macro, and protocol profiles (#789).
 

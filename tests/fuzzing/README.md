@@ -58,6 +58,29 @@ distinguishes timeouts, signals and launch errors. Printed forms are kept as
 evidence for later structural normalization. The JVM reader uses the existing
 conformance oracle, which disables reader eval.
 
+## Isolate differential runs on Linux
+
+The Bubblewrap launcher gives the runner and its descendants private network,
+process and IPC namespaces. The working directory and explicit input paths
+are read-only. Both engines and the linker use fresh writable scratch under
+`/tmp`. The launcher sets UTC, UTF-8 and an inheritable per-process CPU limit.
+It validates the same 4 GB aggregate cgroup budget as the semantic runner.
+
+```bash
+systemd-run --user --scope --expand-environment=no \
+  -p MemoryMax=4000000000 -p MemorySwapMax=0 -- \
+  python3 tests/fuzzing/fuzz_sandbox.py --cpu-seconds 30 \
+  --read-only "$NATIVE" --read-only "$CLOJURE_JAR_ROOT" -- \
+  python3 tests/fuzzing/run_semantic.py --native "$NATIVE" \
+  --native-mode build --seed 42 --cases 4 --timeout-ms 20000
+```
+
+Set `CLOJURE_CLASSPATH` with absolute jar paths before launch. Use absolute
+paths for explicit mounts and place output redirections outside the sandbox.
+This profile requires working Linux namespaces, Bubblewrap and read-only system
+inputs under `/usr` and `/etc`. The engines retain their per-step wall timeouts.
+A failure to set up the sandbox fails the launch.
+
 ## Compare reader forms
 
 The test-support comparator consumes the runner's JSON Lines report and keeps
