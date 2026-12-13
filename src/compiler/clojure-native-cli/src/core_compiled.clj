@@ -1331,6 +1331,19 @@
   [cls]
   (host-throwable cls nil nil nil))
 
+(defn __cljn-deftype-long
+  "Coerces a primitive deftype field to a Native fixnum. Finite doubles
+  truncate toward zero. Values outside the fixnum range and non-numbers
+  throw ExceptionInfo instead of the JVM's cast exceptions."
+  [value]
+  (cond
+    (integer? value) (long value)
+    (and (float? value)
+         (<= -4611686018427387904.0 value)
+         (< value 4611686018427387904.0))
+    (long value)
+    :else (throw (ex-info "valor inválido para campo long" {:kind :invalid-field-value}))))
+
 (defn __cljn-host-new-throwable-1
   "`(Class. x)` for Throwable class symbol `cls`: a string or nil `x` is the
   message; a throwable `x` is the cause and its `toString` the message, as on the

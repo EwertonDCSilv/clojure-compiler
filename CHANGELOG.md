@@ -46,6 +46,9 @@ tags.
 
 ### Added
 
+- Compile String- and long-hinted `deftype` fields, including mutable reader
+  positions used by tools.reader (#798).
+
 - `deftype` and `deftype*` support unhinted `^:unsynchronized-mutable`
   fields and lexical `set!` inside protocol methods (#761).
 

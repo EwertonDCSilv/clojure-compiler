@@ -12,6 +12,7 @@ use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 
 const FIELD_MARKER: &str = "mutable-field";
+const LONG_FIELD_MARKER: &str = "mutable-long-field";
 const INTERNAL_NS: &str = "cljn.internal";
 
 /// ABI: volatile reference kind shared by the core's volatile! and vreset!.
@@ -22,19 +23,19 @@ pub(crate) struct LocalBinding {
     /// The unqualified name used for lexical lookup.
     pub(crate) name: String,
     slot: u32,
-    field: bool,
+    field: Option<FieldKind>,
 }
 
 /// Resolved storage for either an ordinary value or a shared field cell.
 struct BindingValue {
     storage: Ast,
-    field: bool,
+    field: Option<FieldKind>,
 }
 
 impl BindingValue {
     /// Reads the value represented by this lexical binding.
     fn read(self) -> Ast {
-        if self.field {
+        if self.field.is_some() {
             Ast::Call {
                 callee: Callee::Prim(Prim::Ref(RefOp::Get)),
                 args: vec![self.storage],
@@ -45,58 +46,125 @@ impl BindingValue {
     }
 }
 
-/// Whether `field` carries the supported Clojure mutability marker.
-pub(crate) fn is_mutable(field: &SForm) -> bool {
-    has_marker(field, None, "unsynchronized-mutable")
+/// Storage policy inferred from the supported field type hints.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FieldKind {
+    /// An ordinary tagged value, including fields hinted as String.
+    Value,
+    /// A signed integer in the Native fixnum range.
+    Long,
 }
 
-/// Marks the generated field binding for analysis without exposing its cell.
+impl FieldKind {
+    /// The compiled core coercion used before storing a primitive field value.
+    pub(crate) fn coercion(self) -> Option<&'static str> {
+        match self {
+            Self::Value => None,
+            Self::Long => Some("__cljn-deftype-long"),
+        }
+    }
+}
+
+/// Mutability and storage policy for one accepted deftype field declaration.
+pub(crate) struct FieldDeclaration {
+    /// Whether method bodies can assign this field.
+    pub(crate) mutable: bool,
+    /// Value representation policy for construction and assignment.
+    pub(crate) kind: FieldKind,
+}
+
+/// Validates the field symbol and recognizes the reader's normalized metadata.
+pub(crate) fn declaration(field: &SForm) -> Option<FieldDeclaration> {
+    if !matches!(field.node.strip_meta(), Form::Symbol(name) if name.ns.is_none()) {
+        return None;
+    }
+    let mut policy = FieldDeclaration {
+        mutable: false,
+        kind: FieldKind::Value,
+    };
+    let Form::Meta { meta, .. } = &field.node else {
+        return Some(policy);
+    };
+    let Form::Map(entries) = &meta.node else {
+        return None;
+    };
+    for (key, value) in entries {
+        let Form::Keyword(name) = &key.node else {
+            return None;
+        };
+        match (name.ns.as_deref(), name.name.as_str(), &value.node) {
+            (None, "unsynchronized-mutable", Form::Bool(true)) => policy.mutable = true,
+            (None, "tag", Form::Symbol(tag)) if tag.ns.is_none() => {
+                policy.kind = match tag.name.as_str() {
+                    "String" | "java.lang.String" => FieldKind::Value,
+                    "long" => FieldKind::Long,
+                    _ => return None,
+                };
+            }
+            _ => return None,
+        }
+    }
+    Some(policy)
+}
+
+/// Marks a generated writable binding with its policy without exposing its cell.
 pub(crate) fn method_binding(field: &SForm) -> SForm {
     let plain = Spanned::new(field.node.strip_meta().clone(), field.span);
-    if !is_mutable(field) {
+    let Some(policy) = declaration(field).filter(|policy| policy.mutable) else {
         return plain;
-    }
-    let marker = Spanned::new(
-        Form::Keyword(Name::qualified(INTERNAL_NS, FIELD_MARKER)),
+    };
+    let marker = match policy.kind {
+        FieldKind::Value => FIELD_MARKER,
+        FieldKind::Long => LONG_FIELD_MARKER,
+    };
+    let key = Spanned::new(
+        Form::Keyword(Name::qualified(INTERNAL_NS, marker)),
         field.span,
     );
     let enabled = Spanned::new(Form::Bool(true), field.span);
     Spanned::new(
         Form::Meta {
-            meta: Box::new(Spanned::new(Form::Map(vec![(marker, enabled)]), field.span)),
+            meta: Box::new(Spanned::new(Form::Map(vec![(key, enabled)]), field.span)),
             form: Box::new(plain),
         },
         field.span,
     )
 }
 
-fn has_marker(form: &SForm, namespace: Option<&str>, keyword: &str) -> bool {
+/// Retrieves the policy from the internal marker attached during lowering.
+fn writable_kind(form: &SForm) -> Option<FieldKind> {
     let Form::Meta { meta, .. } = &form.node else {
-        return false;
+        return None;
     };
     let Form::Map(entries) = &meta.node else {
-        return false;
+        return None;
     };
     let [(key, value)] = entries.as_slice() else {
-        return false;
+        return None;
     };
-    matches!(&key.node, Form::Keyword(name) if name.ns.as_deref() == namespace && name.name == keyword)
-        && matches!(value.node, Form::Bool(true))
+    let (Form::Keyword(name), Form::Bool(true)) = (&key.node, &value.node) else {
+        return None;
+    };
+    match (name.ns.as_deref(), name.name.as_str()) {
+        (Some(INTERNAL_NS), FIELD_MARKER) => Some(FieldKind::Value),
+        (Some(INTERNAL_NS), LONG_FIELD_MARKER) => Some(FieldKind::Long),
+        _ => None,
+    }
 }
 
 impl Analyzer<'_> {
     /// Binds an ordinary local in the innermost frame.
     pub(crate) fn push_local(&mut self, name: String) -> u32 {
-        self.push_binding(name, false)
+        self.push_binding(name, None)
     }
 
     /// Binds a let local, recognizing internal markers on lowered fields.
     pub(crate) fn push_let_binding(&mut self, name: String, binding: &SForm) -> u32 {
-        self.push_binding(name, has_marker(binding, Some(INTERNAL_NS), FIELD_MARKER))
+        self.push_binding(name, writable_kind(binding))
     }
 
     /// Allocates the next slot and records how the binding is read.
-    fn push_binding(&mut self, name: String, field: bool) -> u32 {
+    fn push_binding(&mut self, name: String, field: Option<FieldKind>) -> u32 {
         let frame = self.top();
         let slot = frame.next_slot;
         frame.next_slot += 1;
@@ -137,8 +205,12 @@ impl Analyzer<'_> {
         }
         let preserve_cells = frame.capture_field_cells;
         let parent = self.resolve_binding(index - 1, name)?;
-        let field = parent.field && preserve_cells;
-        let value = if field { parent.storage } else { parent.read() };
+        let field = parent.field.filter(|_| preserve_cells);
+        let value = if field.is_some() {
+            parent.storage
+        } else {
+            parent.read()
+        };
         let frame = &mut self.frames[index];
         let slot = frame.captures.len() as u32;
         frame.captures.push(value);
@@ -173,13 +245,18 @@ impl Analyzer<'_> {
         let Some(binding) = binding else {
             return self.resolve_call(None, "set!", args, span);
         };
-        if !binding.field {
-            return Err(unsupported(
-                "set! requer campo mutável do método",
-                target.span,
-            ));
-        }
-        let value = self.analyze(value, false)?;
+        let kind = binding
+            .field
+            .ok_or_else(|| unsupported("set! requer campo mutável do método", target.span))?;
+        let value = match kind.coercion() {
+            Some(name) => self.resolve_call(
+                Some("clojure.core"),
+                name,
+                std::slice::from_ref(value),
+                span,
+            )?,
+            None => self.analyze(value, false)?,
+        };
         Ok(Ast::Call {
             callee: Callee::Prim(Prim::Ref(RefOp::Put)),
             args: vec![binding.storage, Ast::Int(FIELD_REF_KIND), value],

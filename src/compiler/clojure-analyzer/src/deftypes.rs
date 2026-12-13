@@ -24,6 +24,8 @@
 //! factory, as on the JVM, and its interfaces are not checked, so a method that
 //! no protocol declares is reported by `extend-type`.
 //!
+//! String hints leave the field boxed. Long hints use the compiled core
+//! coercion before field initialization or assignment (#798).
 //! A `deftype` or `deftype*` with other options, unsupported field
 //! metadata or a malformed method stays unexpanded and the analyzer reports it.
 
@@ -191,17 +193,14 @@ fn parse_star(rest: &[SForm], span: Span) -> Option<TypeDecl<'_>> {
     })
 }
 
-/// Field symbols, allowing the unhinted unsynchronized-mutable marker.
+/// Field symbols with the supported type and mutability metadata.
 fn supported_fields(fields: &SForm) -> Option<&[SForm]> {
     let Form::Vector(fields) = &fields.node else {
         return None;
     };
     fields
         .iter()
-        .all(|f| {
-            (matches!(f.node, Form::Symbol(_)) || crate::mutable_fields::is_mutable(f))
-                && matches!(f.node.strip_meta(), Form::Symbol(n) if n.ns.is_none())
-        })
+        .all(|field| crate::mutable_fields::declaration(field).is_some())
         .then_some(fields.as_slice())
 }
 
@@ -273,22 +272,11 @@ fn lower_one(decl: &TypeDecl<'_>, with_factory: bool) -> Vec<SForm> {
         .iter()
         .map(|field| Spanned::new(field.node.strip_meta().clone(), field.span))
         .collect();
-    // GC: the constructor's field vector retains each mutable reference cell.
     let values = decl
         .fields
         .iter()
         .zip(&fields)
-        .map(|(field, plain)| {
-            if crate::mutable_fields::is_mutable(field) {
-                b.list(vec![
-                    b.core("__cljn-ref-new"),
-                    b.int(crate::mutable_fields::FIELD_REF_KIND),
-                    plain.clone(),
-                ])
-            } else {
-                plain.clone()
-            }
-        })
+        .map(|(field, plain)| field_value(field, plain, &b))
         .collect();
     let object = b.list(vec![
         b.core("__cljn-host-object"),
@@ -305,6 +293,25 @@ fn lower_one(decl: &TypeDecl<'_>, with_factory: bool) -> Vec<SForm> {
         out.push(implementations(decl, &b));
     }
     out
+}
+
+/// Coerces a constructor operand before storing it or allocating its cell.
+fn field_value(field: &SForm, plain: &SForm, b: &Builder) -> SForm {
+    // INVARIANT: only declarations accepted by supported_fields reach lowering.
+    let policy = crate::mutable_fields::declaration(field).expect("validated deftype field");
+    let value = match policy.kind.coercion() {
+        Some(name) => b.list(vec![b.core(name), plain.clone()]),
+        None => plain.clone(),
+    };
+    // GC: the constructor's field vector retains each mutable reference cell.
+    if policy.mutable {
+        return b.list(vec![
+            b.core("__cljn-ref-new"),
+            b.int(crate::mutable_fields::FIELD_REF_KIND),
+            value,
+        ]);
+    }
+    value
 }
 
 /// `(extend-type class specs...)`, each method binding the fields by name.
@@ -339,7 +346,7 @@ fn implementations(decl: &TypeDecl<'_>, b: &Builder) -> SForm {
 /// E0100 for a `deftype` or `deftype*` (`head`) that [`lower`] left unexpanded.
 pub(crate) fn unsupported(head: &str, span: Span) -> clojure_diagnostics::Diagnostic {
     crate::primitives::unsupported(
-        format!("{head} não suportado: só campos simples ou ^:unsynchronized-mutable e protocolos com métodos inline"),
+        format!("{head} não suportado: campos simples, ^String, ^long e ^:unsynchronized-mutable, com métodos de protocolo inline"),
         span,
     )
 }

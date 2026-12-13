@@ -24,7 +24,7 @@ pub(crate) struct Frame {
     pub(crate) recur_arity: Vec<usize>,
     pub(crate) is_lambda: bool,
     pub(crate) captures: Vec<Ast>,
-    pub(crate) capture_names: Vec<(String, bool)>,
+    pub(crate) capture_names: Vec<(String, Option<crate::mutable_fields::FieldKind>)>,
     /// Whether this synthetic thunk preserves writable field captures.
     pub(crate) capture_field_cells: bool,
 }
