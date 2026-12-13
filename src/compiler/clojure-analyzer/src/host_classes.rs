@@ -240,11 +240,10 @@ const ATOMIC_LONG: HostClass = HostClass {
     constructor_family: None,
 };
 
-/// `java.lang.Object`: `getClass` on any receiver (#358), the class name that
-/// `class` returns.
+/// `java.lang.Object`: the identity constructor (#810) and `getClass` (#358).
 const OBJECT: HostClass = HostClass {
     name: "java.lang.Object",
-    constructors: &[],
+    constructors: &[0],
     statics: &[],
     fields: &[],
     methods: &[("getClass", 0)],

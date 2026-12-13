@@ -187,6 +187,9 @@ types:
    the classes `type` reports are class values, from a parent table generated
    from Clojure 1.12.5 on JDK 21 (`runtime/105_class_hierarchy.c`); multimethods
    and a run-time `instance?` compare class names through it, as `isa?` does.
+   *Implementation note (#810):* `(Object.)` and `(new java.lang.Object)` construct
+   fresh native objects that compare by identity. Their text uses the class name
+   and omits the JVM identity hash suffix.
 6. `java.io`/`java.nio` stream views over `cljn.io`; then URL encoding and, after
    a native regex engine, `Pattern` (#327).
    *Implementation note (#413):* the `java.io` byte-stream views are registered in

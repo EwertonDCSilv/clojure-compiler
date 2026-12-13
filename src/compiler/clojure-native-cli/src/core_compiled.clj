@@ -2034,6 +2034,12 @@
 ;; are class name symbols; the runtime's single thread is a host object whose
 ;; slots hold its toString text and its name.
 
+(defn __cljn-host-new-Object-0
+  "Returns a fresh identity-bearing java.lang.Object, suitable as a sentinel.
+  Native text uses the class name without the JVM's identity hash suffix."
+  []
+  (__cljn-host-object 'java.lang.Object []))
+
 (defn __cljn-host-getClass-0
   "Eagerly returns the class name of `x`, as `class` does, for one argument.
   Native class values are names rather than JVM Class objects; nil returns nil

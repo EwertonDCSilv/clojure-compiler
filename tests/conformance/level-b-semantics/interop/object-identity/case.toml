@@ -1,0 +1,11 @@
+id = "b.interop.object_identity"
+level = "B"
+area = "semantics/interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "Plain Object instances are fresh identity keys suitable for reader sentinel values."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/810"

@@ -87,6 +87,18 @@ fn string_builder_constructors_and_methods_lower_to_core_calls() {
 }
 
 #[test]
+fn object_constructor_accepts_only_zero_arguments() {
+    assert_eq!(
+        lowered("(new java.lang.Object)"),
+        Ok("(clojure.core/__cljn-host-new-Object-0)".into())
+    );
+    assert_eq!(
+        lowered("(Object. 1)"),
+        Err("E0141 membro do host não suportado: Object. com 1 argumento(s)".into())
+    );
+}
+
+#[test]
 fn unregistered_classes_and_members_are_build_errors() {
     assert_eq!(
         lowered("(StringBuffer.)"),

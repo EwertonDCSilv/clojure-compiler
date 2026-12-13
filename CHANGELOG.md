@@ -46,6 +46,9 @@ tags.
 
 ### Added
 
+- Compile the zero-argument `java.lang.Object` constructor for fresh identity
+  sentinels such as those in tools.reader (#810).
+
 - Compile direct `defn` and `defn-` forms in top-level `let` bodies so
   namespace functions can share lexical state (#808).
 
