@@ -42,6 +42,9 @@ tags.
 
 ### Added
 
+- Run semantic fuzz cases through Native compilation and execution, with
+  replayable closure, macro, and protocol profiles (#789).
+
 - Shrink semantic acceptance divergences and replay known rejection
   signatures, including the unresolved transduce case (#788).
 

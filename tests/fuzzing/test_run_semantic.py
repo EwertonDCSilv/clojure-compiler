@@ -103,3 +103,24 @@ class SemanticRunnerTests(unittest.TestCase):
         (parent / "memory.swap.max").write_text("100000001")
         with self.assertRaisesRegex(ValueError, "4 GB"):
             require_memory_limit(self.root, membership)
+
+    def test_compiled_mode_runs_emitted_program_and_reports_build_stage(self):
+        from run_semantic import run_compiled
+
+        builder = self.executable(
+            "builder",
+            "from pathlib import Path\nimport sys\n"
+            "assert sys.argv[1:4] == ['build', 'case.clj', '-o']\n"
+            "output = Path(sys.argv[4])\n"
+            f"output.write_text('#!/bin/sh\\nprintf \\'%s\\\\n\\' {self.expected}\\n')\n"
+            "output.chmod(0o755)\n",
+        )
+        stage, build, result = run_compiled((builder,), self.case["source"], 1000)
+        self.assertEqual(stage, "execute")
+        self.assertEqual(build.status, "accepted")
+        self.assertEqual(result.stdout, f"{self.expected}\n")
+        bad_builder = self.executable("bad-builder", "raise SystemExit(3)")
+        stage, build, result = run_compiled((bad_builder,), self.case["source"], 1000)
+        self.assertEqual(stage, "build")
+        self.assertEqual(build.exit_code, 3)
+        self.assertEqual(result, build)

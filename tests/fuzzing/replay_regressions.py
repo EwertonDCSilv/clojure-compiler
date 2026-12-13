@@ -82,19 +82,30 @@ def build_case(entry):
     expected = entry.get("expected_value")
     if type(expected) is not int or actual != expected:
         raise ValueError(f"{case_id}: valor esperado não corresponde à expressão")
+    native_mode = entry.get("native_mode", "run")
+    if native_mode not in ("run", "build"):
+        raise ValueError(f"{case_id}: modo Native inválido")
     rejection = entry.get("known_rejection")
     if rejection is not None:
-        validate_rejection(rejection, case_id)
+        validate_rejection(rejection, case_id, native_mode)
     return {
         **({"known_rejection": rejection} if rejection is not None else {}),
+        **({"native_mode": native_mode} if native_mode == "build" else {}),
         "case_id": case_id, "issue": issue, "origin": entry["origin"],
         "source": form.render(), "expected_value": expected,
     }
 
 
-def validate_rejection(rejection, case_id):
+def validate_rejection(rejection, case_id, native_mode):
     """Reject malformed or ambiguous known-rejection records."""
-    if not isinstance(rejection, dict) or rejection.keys() != {"engine", "diagnostic"}:
+    if not isinstance(rejection, dict) or not {"engine", "diagnostic"} <= rejection.keys():
+        raise ValueError(f"{case_id}: rejeição conhecida inválida")
+    fields = {"engine", "diagnostic"}
+    if native_mode == "build" and rejection["engine"] == "native":
+        fields.add("stage")
+        if rejection.get("stage") not in ("build", "execute"):
+            raise ValueError(f"{case_id}: etapa da rejeição inválida")
+    if rejection.keys() != fields:
         raise ValueError(f"{case_id}: rejeição conhecida inválida")
     engine, diagnostic = rejection["engine"], rejection["diagnostic"]
     if engine not in ("native", "jvm") or not isinstance(diagnostic, str):
@@ -163,7 +174,8 @@ def main():
 
     failed = False
     for case in cases:
-        report = assess(run_case(case, ((*native, "run"), jvm), args.timeout_ms))
+        mode = case.get("native_mode", "run")
+        report = assess(run_case(case, (native, jvm), args.timeout_ms, mode))
         write_record(report)
         failed |= report["result"] not in {"equivalent", "known-rejection"}
     return int(failed)

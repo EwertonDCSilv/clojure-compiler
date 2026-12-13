@@ -1,15 +1,16 @@
-"""Interpret generated integer cases in two engines under an aggregate memory limit."""
+"""Compare generated integer cases in Native and JVM under an aggregate limit."""
 
 import argparse
 from dataclasses import asdict
 from pathlib import Path
 import re
 import sys
+import tempfile
 
 from coverage_selection import guided_inputs
 from generate import write_record
 from generate_semantic import add_semantic_arguments, case_record, generate_expression, requested_records
-from run_readers import ORACLE_VERSION, add_engine_arguments, classify, engine_commands, run_reader
+from run_readers import ORACLE_VERSION, add_engine_arguments, classify, engine_commands, execute, run_reader
 
 
 MEMORY_LIMIT = 4_000_000_000
@@ -83,18 +84,44 @@ def rejection_signature(report):
         lines = outcome["stderr"].strip().splitlines()
         if lines:
             diagnostic = INTERPRETER_SPAN.sub("", lines[0])
-            return {"engine": rejected, "diagnostic": diagnostic}
+            signature = {"engine": rejected, "diagnostic": diagnostic}
+            if rejected == "native" and "native_stage" in report:
+                signature["stage"] = report["native_stage"]
+            return signature
     return None
 
 
-def run_case(case, commands, timeout_ms):
+def run_compiled(native, source, timeout_ms):
+    """Build the case and execute its emitted binary in the same isolated directory."""
+    with tempfile.TemporaryDirectory(prefix="cljn-fuzz-build-") as directory:
+        path = Path(directory)
+        (path / "case.clj").write_bytes((source + "\n").encode("utf-8"))
+        compiled = execute((*native, "build", "case.clj", "-o", "case-native"), directory, timeout_ms)
+        if compiled.status != "accepted":
+            return "build", compiled, compiled
+        result = execute(("./case-native",), directory, timeout_ms)
+        return "execute", compiled, result
+
+
+def add_native_mode(parser):
+    """Expose the compiler as an opt-in without changing the existing interpreter mode."""
+    parser.add_argument("--native-mode", choices=("run", "build"), default="run")
+
+
+def run_case(case, commands, timeout_ms, native_mode="run"):
     """Execute each engine in its own directory and retain replay and diagnostics."""
     source = f'(println {case["source"]})'
-    native = run_reader(commands[0], source, timeout_ms)
+    evidence = {}
+    if native_mode == "build":
+        stage, compiled, native = run_compiled(commands[0], source, timeout_ms)
+        evidence = {"native_mode": native_mode, "native_stage": stage, "native_build": asdict(compiled)}
+    else:
+        native = run_reader((*commands[0], "run"), source, timeout_ms)
     jvm = run_reader(commands[1], source, timeout_ms)
     native_value = integer_value(native)
     jvm_value = integer_value(jvm)
     return {
+        **evidence,
         "case": case,
         "result": compare(native, jvm, native_value, jvm_value, case["expected_value"]),
         "native": asdict(native),
@@ -123,6 +150,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     add_semantic_arguments(parser)
     add_engine_arguments(parser)
+    add_native_mode(parser)
     parser.add_argument("--guided-pool", type=int)
     args = parser.parse_args()
     if args.timeout_ms <= 0:
@@ -133,10 +161,10 @@ def main():
         native, jvm = engine_commands(args, java_options=("-Xmx512m",))
     except ValueError as error:
         parser.error(str(error))
-    commands = ((*native, "run"), jvm)
+    commands = (native, jvm)
     failed = False
     for case in cases:
-        report = run_case(case, commands, args.timeout_ms)
+        report = run_case(case, commands, args.timeout_ms, args.native_mode)
         write_record(report)
         failed |= report["result"] != "equivalent"
     return int(failed)

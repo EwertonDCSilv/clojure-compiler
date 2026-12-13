@@ -131,6 +131,12 @@ returns 0 when both engines produce the expected integer for every case,
 configuration. Replay a case by replacing `--cases 8` with `--case INDEX`
 and using the recorded semantic version, seed, depth and node limits.
 
+Select `--native-mode build` to compile a case and execute the emitted binary
+in the same isolated directory. The report retains the build observation and
+identifies whether the Native result came from `build` or `execute`.
+The timeout applies individually to each step. Replay a compiled report with
+the same mode.
+
 ## Reduce a semantic divergence
 
 Replay an indexed case under the same memory limit and pass the generation
@@ -188,8 +194,10 @@ An empty manifest succeeds without launching either engine. An entry can
 copy `known_rejection` from the shrink report. Replay reports a matching
 signature as `known-rejection` with exit 0. Equivalence or a changed signature
 reports `known-rejection-resolved` or `known-rejection-changed` with exit 1,
-respectively, so the regression can be reviewed. The first checked-in entry
-tracks Native interpretation of `transduce` (#553).
+respectively, so the regression can be reviewed. The checked-in entries
+track Native interpretation and compilation of `transduce` (#553).
+A compiled entry sets `native_mode` to `build` and records the rejecting
+Native stage in the signature.
 
 
 ## Measure semantic grammar coverage
@@ -235,3 +243,24 @@ distinct coverage with the equally sized prefix of the same pool. Pass
 to execute that schedule. Replay an individual result with its recorded
 `--case` and omit `--guided-pool`. The budget limits engine executions;
 the schedule counts generated grammar coverage.
+
+
+## Compare compiled core profiles
+
+The core profiles wrap each generated integer expression in a capturing
+closure, a `cond` macro or a reified `IReduceInit` reducible. Each wrapper
+has an independent integer expectation and runs through compilation and
+execution before comparison with the JVM.
+
+```bash
+systemd-run --user --scope -p MemoryMax=4000000000 -p MemorySwapMax=0 -- \
+  python3 tests/fuzzing/run_core_profiles.py --native target/debug/clojure-native \
+  --clojure-classpath "$CLOJURE_CLASSPATH" --seed 42 --cases 8 --timeout-ms 20000
+```
+
+All three profiles run in order for each case. Use `--family closure`,
+`--family macro` or `--family protocol` to select a profile. Reproduce a
+record with its family, semantic version, seed, index and generation limits.
+The generation bounds govern the integer expression within the wrapper.
+Use `run_semantic.py --semantic-version 2 --native-mode build` for the
+reduce and transduce grammar.

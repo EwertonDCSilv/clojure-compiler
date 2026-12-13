@@ -10,7 +10,7 @@ from generate_semantic import (
     selected_indices, terminal,
 )
 from run_readers import add_engine_arguments, engine_commands
-from run_semantic import rejection_signature, require_memory_limit, run_case
+from run_semantic import add_native_mode, rejection_signature, require_memory_limit, run_case
 
 
 OPERATIONS = dict(BINARY_OPERATIONS)
@@ -102,7 +102,7 @@ def signature(report):
     if report["result"] not in VALUE_DIVERGENCES:
         rejection = rejection_signature(report)
         if rejection is not None:
-            return report["result"], rejection["engine"], rejection["diagnostic"]
+            return report["result"], rejection["engine"], rejection.get("stage"), rejection["diagnostic"]
         return None
     expected = report["case"]["expected_value"]
     return report["result"], report["native_value"] != expected, report["jvm_value"] != expected
@@ -154,6 +154,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     add_semantic_arguments(parser, replay_only=True)
     add_engine_arguments(parser)
+    add_native_mode(parser)
     parser.add_argument("--max-attempts", type=int, default=32)
     args = parser.parse_args()
     if args.timeout_ms <= 0 or args.max_attempts <= 0:
@@ -168,10 +169,10 @@ def main():
 
     version = args.semantic_version
     expression = generate_expression(config, index, version)
-    commands = ((*native, "run"), jvm)
+    commands = (native, jvm)
     report = shrink(
         expression.form, case_record(config, index, expression, version),
-        lambda case: run_case(case, commands, args.timeout_ms), args.max_attempts,
+        lambda case: run_case(case, commands, args.timeout_ms, args.native_mode), args.max_attempts,
     )
     write_record(report)
     return int(report["status"] == "not-value-divergence")

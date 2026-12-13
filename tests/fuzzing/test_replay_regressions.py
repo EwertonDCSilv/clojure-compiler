@@ -89,3 +89,15 @@ class RegressionCorpusTests(unittest.TestCase):
         self.assertEqual(assess(report)["result"], "known-rejection")
         self.assertEqual(assess({**report, "jvm_value": 4})["result"], "known-rejection-changed")
         self.assertEqual(assess({**report, "result": "equivalent"})["result"], "known-rejection-resolved")
+
+    def test_compiled_rejection_is_bound_to_a_phase(self):
+        signature = {"engine": "native", "stage": "build", "diagnostic": "unresolved"}
+        self.save([{**self.entry, "native_mode": "build", "known_rejection": signature}])
+        (case,) = read_cases(self.corpus)
+        report = {
+            "case": case, "result": "acceptance-mismatch", "native_stage": "build",
+            "native": {"status": "nonzero-exit", "stderr": "unresolved"},
+            "jvm": {"status": "accepted", "stderr": ""}, "jvm_value": 3, "native_value": None,
+        }
+        self.assertEqual(assess(report)["result"], "known-rejection")
+        self.assertEqual(assess({**report, "native_stage": "execute"})["result"], "known-rejection-changed")
