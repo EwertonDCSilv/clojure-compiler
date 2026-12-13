@@ -271,7 +271,10 @@ the schedule counts generated grammar coverage.
 ## Compare compiled core profiles
 
 The core profiles wrap each generated integer expression in a capturing
-closure, a `cond` macro or a reified `IReduceInit` reducible. Each wrapper
+closure, a `cond` macro, a reified `IReduceInit` reducible, a protocol dispatch,
+or a transducer composition. The dispatch profile defines and extends a
+protocol for a record. The composition profile maps `inc` and stops after
+the first element with `take`. Each wrapper
 has an independent integer expectation and runs through compilation and
 execution before comparison with the JVM.
 
@@ -281,9 +284,20 @@ systemd-run --user --scope -p MemoryMax=4000000000 -p MemorySwapMax=0 -- \
   --clojure-classpath "$CLOJURE_CLASSPATH" --seed 42 --cases 8 --timeout-ms 20000
 ```
 
-All three profiles run in order for each case. Use `--family closure`,
-`--family macro` or `--family protocol` to select a profile. Reproduce a
+All profiles run in order for each case. Select one with `--family closure`,
+`--family macro`, `--family protocol`, `--family dispatch`, or
+`--family composition`. Reproduce a
 record with its family, semantic version, seed, index and generation limits.
 The generation bounds govern the integer expression within the wrapper.
 Use `run_semantic.py --semantic-version 2 --native-mode build` for the
 reduce and transduce grammar.
+
+
+Reduce a profiled divergence with `shrink_semantic.py --native-mode build
+--family FAMILY` and the original replay settings. The shrinker reduces the
+inner expression and keeps the profile's fixed program context and divergence
+signature. The shrink report supplies `origin`, `core_profile`, and
+`profile_version` for the manifest. Copy these along with the reduced AST,
+expected profiled value and `native_mode: "build"`. Replay reconstructs the
+profile from the inner AST before validating its expected value. The
+composition fixture records the known `transduce` rejection tracked in #553.

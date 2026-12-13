@@ -42,6 +42,9 @@ tags.
 
 ### Added
 
+- Exercise compiled protocol dispatch and transducer composition, and shrink
+  and replay divergences inside fixed core profiles (#793).
+
 - Add a Linux isolation profile for differential fuzzing with private
   networking, read-only inputs, temporary scratch, and CPU limits (#792).
 

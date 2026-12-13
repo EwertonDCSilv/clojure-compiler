@@ -16,3 +16,14 @@ class CoreProfileTests(unittest.TestCase):
         self.assertIn("clojure.lang.IReduceInit", records[2]["source"])
         nonzero = {**original, "source": "2", "expected_value": 2}
         self.assertEqual(profile_record(nonzero, "macro")["expected_value"], 5)
+
+    def test_dispatch_and_composition_profiles_keep_fixed_program_context(self):
+        case = {"case_id": "seed-case", "source": "4", "expected_value": 4}
+        dispatch = profile_record(case, "dispatch")
+        self.assertIn("(defprotocol FuzzValue", dispatch["preamble"])
+        self.assertIn("(extend-type FuzzBox", dispatch["preamble"])
+        self.assertEqual(dispatch["source"], "(fuzz-value (->FuzzBox 4))")
+        self.assertEqual(dispatch["expected_value"], 4)
+        composition = profile_record(case, "composition")
+        self.assertIn("(comp (map inc) (take 1))", composition["source"])
+        self.assertEqual(composition["expected_value"], 5)

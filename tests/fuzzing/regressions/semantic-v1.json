@@ -64,6 +64,30 @@
         "engine": "native",
         "stage": "build"
       }
+    },
+    {
+      "id": "unresolved-transducer-composition",
+      "issue": 553,
+      "native_mode": "build",
+      "origin": {
+        "case_id": "semantic-v1-d4-n64-42-0",
+        "expected_value": 7,
+        "index": 0,
+        "max_depth": 4,
+        "max_nodes": 64,
+        "seed": 42,
+        "semantic_version": 1,
+        "source": "(+ 1 6)"
+      },
+      "core_profile": "composition",
+      "profile_version": 1,
+      "form": 0,
+      "expected_value": 1,
+      "known_rejection": {
+        "diagnostic": "error[E0101]: função não resolvida: transduce",
+        "engine": "native",
+        "stage": "build"
+      }
     }
   ]
 }

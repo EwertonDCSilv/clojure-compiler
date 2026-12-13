@@ -4,6 +4,7 @@ import argparse
 from dataclasses import replace
 import sys
 
+from core_profiles import FAMILIES, PROFILE_VERSION, profile_record
 from generate import Config, write_record
 from generate_semantic import (
     BINARY_OPERATIONS, add_semantic_arguments, call, case_record, generate_expression,
@@ -156,7 +157,10 @@ def main():
     add_engine_arguments(parser)
     add_native_mode(parser)
     parser.add_argument("--max-attempts", type=int, default=32)
+    parser.add_argument("--family", choices=FAMILIES)
     args = parser.parse_args()
+    if args.family and args.native_mode != "build":
+        parser.error("--family exige --native-mode build")
     if args.timeout_ms <= 0 or args.max_attempts <= 0:
         parser.error("timeout-ms e max-attempts devem ser positivos")
     try:
@@ -170,10 +174,16 @@ def main():
     version = args.semantic_version
     expression = generate_expression(config, index, version)
     commands = (native, jvm)
-    report = shrink(
-        expression.form, case_record(config, index, expression, version),
-        lambda case: run_case(case, commands, args.timeout_ms, args.native_mode), args.max_attempts,
-    )
+    origin = case_record(config, index, expression, version)
+
+    def observe(case):
+        if args.family:
+            case = profile_record(case, args.family)
+        return run_case(case, commands, args.timeout_ms, args.native_mode)
+
+    report = shrink(expression.form, origin, observe, args.max_attempts)
+    if args.family:
+        report.update(origin=origin, core_profile=args.family, profile_version=PROFILE_VERSION)
     write_record(report)
     return int(report["status"] == "not-value-divergence")
 

@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import sys
 
+from core_profiles import FAMILIES, PROFILE_VERSION, profile_record
 from generate import Config, Form, write_record
 from generate_semantic import (
     DEFAULT_SEMANTIC_VERSION, SEMANTIC_VERSIONS, case_record, generate_expression,
@@ -79,12 +80,18 @@ def build_case(entry):
         actual = evaluate(form, {})
     except ValueError as error:
         raise ValueError(f"{case_id}: expressão inteira inválida: {error}") from error
-    expected = entry.get("expected_value")
-    if type(expected) is not int or actual != expected:
-        raise ValueError(f"{case_id}: valor esperado não corresponde à expressão")
     native_mode = entry.get("native_mode", "run")
     if native_mode not in ("run", "build"):
         raise ValueError(f"{case_id}: modo Native inválido")
+    case = {"source": form.render(), "expected_value": actual}
+    if "core_profile" in entry:
+        family, version = entry["core_profile"], entry.get("profile_version")
+        if family not in FAMILIES or type(version) is not int or version != PROFILE_VERSION or native_mode != "build":
+            raise ValueError(f"{case_id}: perfil de core inválido")
+        case = profile_record(case, family)
+    expected = entry.get("expected_value")
+    if type(expected) is not int or case["expected_value"] != expected:
+        raise ValueError(f"{case_id}: valor esperado não corresponde à expressão")
     rejection = entry.get("known_rejection")
     if rejection is not None:
         validate_rejection(rejection, case_id, native_mode)
@@ -92,7 +99,7 @@ def build_case(entry):
         **({"known_rejection": rejection} if rejection is not None else {}),
         **({"native_mode": native_mode} if native_mode == "build" else {}),
         "case_id": case_id, "issue": issue, "origin": entry["origin"],
-        "source": form.render(), "expected_value": expected,
+        **case,
     }
 
 

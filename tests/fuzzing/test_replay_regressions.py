@@ -101,3 +101,16 @@ class RegressionCorpusTests(unittest.TestCase):
         }
         self.assertEqual(assess(report)["result"], "known-rejection")
         self.assertEqual(assess({**report, "native_stage": "execute"})["result"], "known-rejection-changed")
+
+    def test_profile_fixture_rebuilds_wrapper_from_inner_ast(self):
+        entry = {
+            **self.entry, "core_profile": "composition", "profile_version": 1,
+            "native_mode": "build", "form": 4, "expected_value": 5,
+        }
+        self.save([entry])
+        (case,) = read_cases(self.corpus)
+        self.assertEqual(case["source"], "(transduce (comp (map inc) (take 1)) + 0 [4 9])")
+        self.assertEqual(case["expected_value"], 5)
+        self.save([{**entry, "expected_value": 4}])
+        with self.assertRaisesRegex(ValueError, "valor esperado"):
+            read_cases(self.corpus)

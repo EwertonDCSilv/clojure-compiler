@@ -111,6 +111,8 @@ def add_native_mode(parser):
 def run_case(case, commands, timeout_ms, native_mode="run"):
     """Execute each engine in its own directory and retain replay and diagnostics."""
     source = f'(println {case["source"]})'
+    if "preamble" in case:
+        source = f'{case["preamble"]}\n{source}'
     evidence = {}
     if native_mode == "build":
         stage, compiled, native = run_compiled(commands[0], source, timeout_ms)
