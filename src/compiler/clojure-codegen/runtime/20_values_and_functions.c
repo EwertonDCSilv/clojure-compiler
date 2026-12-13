@@ -26,7 +26,8 @@ Value cljn_cons(Value h, Value t);
 static int cons_tail_needs_seq(Value t) {
     int type = obj_type(t);
     return type == T_VEC || type == T_SET || type == T_HSET || type == T_SMAP || type == T_SSET
-        || type == T_STR || type == T_MAP || type == T_HMAP || type == T_RECORD;
+        || type == T_STR || type == T_MAP || type == T_HMAP || type == T_RECORD
+        || host_object_array_p(t);
 }
 
 /*
@@ -200,8 +201,8 @@ static int64_t tn_push_spread(Value node, int entries); /* fwd (spread sobre sor
 Value cljn_spread_args(Value fixed_argc, Value coll) {
     int64_t extra = 0;
     int t = obj_type(coll);
-    if (t == T_VEC) {
-        PVec *v = (PVec *)coll;
+    if (t == T_VEC || host_object_array_p(coll)) {
+        PVec *v = (PVec *)(t == T_VEC ? coll : host_object_array_items(coll));
         for (int64_t i = 0; i < v->count; i++) { cljn_gc_push(pv_nth(v, i)); extra++; }
     } else if (t == T_SET) {
         Vec *v = (Vec *)coll;

@@ -112,6 +112,16 @@ static int host_class_p(Value v, const char *name) {
     return cls->len == strlen(name) && memcmp(cls->data, name, cls->len) == 0;
 }
 
+/* Whether v is a native java.lang.Object array rather than a JVM handle. */
+static int host_object_array_p(Value v) {
+    return host_class_p(v, "[Ljava.lang.Object;");
+}
+
+/* The private mutable storage of a checked native object array. No allocation. */
+static Value host_object_array_items(Value v) {
+    return ((HostObject *)v)->slots[0];
+}
+
 /* Whether `v` is a PersistentQueue host object. Does not allocate. */
 static int host_queue_p(Value v) {
     return host_class_p(v, HOST_QUEUE_CLASS);
@@ -402,7 +412,8 @@ static Value host_queue_conj(Value q, Value x) {
 
 /* Opcodes of `__cljn-jvm` that the analyzer emits (clojure-analyzer
  * jvm_interop.rs). ABI: keep in sync with JvmOp. */
-enum { JVM_OP_CALL = 1, JVM_OP_HANDLE_P = 5, JVM_OP_HANDLE_INSTANCE_P = 6 };
+enum { JVM_OP_CALL = 1, JVM_OP_HANDLE_P = 5, JVM_OP_HANDLE_INSTANCE_P = 6,
+       JVM_OP_ENABLED_P = 7 };
 
 /*
  * Core collection operation `op` (JAVA_COUNT … JAVA_EMPTY) on Java handle
@@ -469,13 +480,14 @@ static Value java_close(Value handle) {
  *
  * Opcode 5 (is `subject` a Java handle?) and opcode 6 on a non-handle answer
  * natively, so `catch` and guarded member calls never start the JVM for
- * native values. Every other operation goes to the bridge fragment; without it
- * the call throws `{:kind :jvm-interop-disabled}`.
+ * native values. Opcode 7 tests whether a bridge is installed. Without it,
+ * a request for a Java operation throws `{:kind :jvm-interop-disabled}`.
  *
  * GC: `subject` and `payload` are rooted by the generated caller. Allocation and
  * rooting of results belong to the bridge. ABI: runtime_abi.rs `jvm` (ternary).
  */
 Value cljn_jvm(Value opcode, Value subject, Value payload) {
+    if (FIX(opcode) == JVM_OP_ENABLED_P) return b2v(jvm_hooks.op != NULL);
     if (FIX(opcode) == JVM_OP_HANDLE_P) {
         return obj_type(subject) == T_JAVA ? TRUEV : FALSEV;
     }

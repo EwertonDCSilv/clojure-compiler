@@ -168,6 +168,9 @@ enum { JAVA_EQUIV = 0, JAVA_SAME = 1, JAVA_HASH = 2, JAVA_COMPARE = 3 };
  * persistent vector of its items, front first; the collection primitives below
  * 98_host_objects.c consult these helpers. */
 static int host_queue_p(Value v);
+/* Object[] uses a private transient vector, traced through host slot 0. */
+static int host_object_array_p(Value v);
+static Value host_object_array_items(Value v);
 /* java.util.UUID (#91), java.util.Date (#90) and clojure.lang.TaggedLiteral
  * (#752) are value classes: host objects whose slots 0 and 1 (canonical text,
  * epoch milliseconds, or tag and form; slot 1 is nil for the first two) decide

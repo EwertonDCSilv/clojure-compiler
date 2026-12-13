@@ -385,7 +385,7 @@ static void write_host_object(SB *b, const HostObject *x, int mode) {
         write_val(b, x->slots[0], 1);
         return;
     }
-    if (print_class_is(x->cls, "java.lang.Object") ||
+    if (host_object_array_p((Value)x) || print_class_is(x->cls, "java.lang.Object") ||
         print_class_is(x->cls, "clojure.lang.PersistentQueue")) {
         write_class_object(b, x->cls, mode);
         return;

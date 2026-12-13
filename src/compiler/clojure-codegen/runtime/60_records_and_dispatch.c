@@ -295,6 +295,7 @@ static Value nth_builtin(Value coll, int64_t i) {
         case T_CONS: return nth_seq(coll, i);
         case T_HOST:
             if (host_lazy_p(coll) || host_iterate_p(coll)) return nth_seq(coll, i);
+            if (host_object_array_p(coll)) return nth_builtin(host_object_array_items(coll), i);
             break;
     }
     return MNODEKEY;

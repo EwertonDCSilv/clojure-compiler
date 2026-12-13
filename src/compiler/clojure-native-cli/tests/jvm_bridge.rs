@@ -576,22 +576,21 @@ fn java_arrays_are_built_and_indexed() {
     }
 }
 
-/// Without `--jvm-interop` there are no Java arrays (#597): `into-array`,
-/// `to-array` and `make-array` throw the catchable `:unsupported`, naming the
-/// function, and never start a JVM.
+/// Without a bridge, to-array uses native Object[] and other Java-specific
+/// array builders throw catchable :unsupported.
 #[test]
-fn java_array_builders_without_the_bridge_are_unsupported() {
+fn to_array_without_the_bridge_uses_native_storage() {
     let dir = scratch("arrays-native");
     let source = "(defn kind [f] (try (f) (catch Exception e [(:kind (ex-data e)) (ex-message e)])))\n\
                   (println (kind #(into-array [\"a\"])))\n\
-                  (println (kind #(to-array [])))\n\
+                  (println (vec (to-array [:a nil])))\n\
                   (println (map first [(kind #(make-array String 1)) (kind #(into-array String []))]))\n";
     stdout(&build(&dir, source, &[]));
     let run = Command::new(dir.join("app")).output().unwrap();
     assert_eq!(
         stdout(&run),
         "[:unsupported into-array não é suportado em código nativo: não há arrays Java]\n\
-         [:unsupported to-array não é suportado em código nativo: não há arrays Java]\n\
+         [:a nil]\n\
          (:unsupported :unsupported)\n"
     );
 }

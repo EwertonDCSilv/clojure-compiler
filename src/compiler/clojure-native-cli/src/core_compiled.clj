@@ -2949,49 +2949,78 @@
         (let [items (mapv byte-octet (take n init))]
           (into items (repeat (- n (count items)) 0))))))))
 
-(defn- byte-index!
+(def ^:private native-object-array-class
+  "The JVM binary class name for Object[]."
+  (symbol "[Ljava.lang.Object;"))
+
+(defn- native-object-array?
+  "Returns true for the native Object[] representation, without JVM interop."
+  [x]
+  (= native-object-array-class (__cljn-host-object-class x)))
+
+(defn- make-object-buffer
+  "Builds the private transient storage of a size-based object array."
+  [size]
+  (when (or (neg? size) (> size 2147483647))
+    (host-unsupported "object-array" size))
+  (loop [i 0 items (transient [])]
+    (if (< i size)
+      (recur (inc i) (conj! items nil))
+      items)))
+
+(defn object-array
+  "Returns a fixed-length, mutable native Object[]. Integer input selects
+  the length and fills the array with nil; collection input copies its items
+  eagerly. A fresh array compares by identity."
+  [source]
+  (__cljn-host-object
+   native-object-array-class
+   [(if (integer? source) (make-object-buffer source) (transient (vec source)))]))
+
+(defn- array-index!
   "Throws ArrayIndexOutOfBoundsException with the JVM's message unless integer
-  `i` indexes byte array `bs`."
-  [bs i]
-  (when-not (and (<= 0 i) (< i (count bs)))
+  `i` indexes native array `array`."
+  [array i]
+  (when-not (and (<= 0 i) (< i (count array)))
     (throw (host-throwable 'java.lang.ArrayIndexOutOfBoundsException
-                           (str "Index " i " out of bounds for length " (count bs))
+                           (str "Index " i " out of bounds for length " (count array))
                            nil nil))))
 
 (defn aget
-  "Returns item `i` of byte array `array` as a signed java.lang.Byte. An index
-  outside the array throws ArrayIndexOutOfBoundsException. A Java array handle,
-  of any component type, is read in place through the bridge (#597); any other
-  value throws `:unsupported-host-call`. O(1)."
+  "Returns item `i` of a native array or a Java array handle. Byte arrays yield
+  signed Bytes. Invalid indices throw ArrayIndexOutOfBoundsException."
   [array i]
   (cond
-    (and (bytes? array) (integer? i)) (do (byte-index! array i)
+    (and (bytes? array) (integer? i)) (do (array-index! array i)
                                           (unchecked-byte (bget array i)))
+    (and (native-object-array? array) (integer? i))
+    (do (array-index! array i) (nth (__cljn-host-object-slot array 0) i))
     (__cljn-jvm 5 array nil) (__cljn-jvm 2 "java.lang.reflect.Array" ["get" array i])
     :else (host-unsupported "aget" array)))
 
 (defn aset
-  "Stores Byte `v` at index `i` of byte array `array` in place and returns `v`.
-  An index outside the array throws ArrayIndexOutOfBoundsException. As the JVM's
-  reflective call, a non-Byte value (such as a long) throws, here
-  `:unsupported-host-call`. A Java array handle is written in place through the
-  bridge, a number coerced to a primitive component as on the JVM (#597); any
-  other value throws `:unsupported-host-call`. O(1)."
+  "Stores and returns v at index i of a native array or Java array handle.
+  Native byte arrays require Bytes. Invalid indices throw
+  ArrayIndexOutOfBoundsException."
   [array i v]
   (cond
-    (and (bytes? array) (integer? i) (__cljn-byte? v)) (do (byte-index! array i)
+    (and (bytes? array) (integer? i) (__cljn-byte? v)) (do (array-index! array i)
                                                            (__cljn-bset! array i (byte-octet v))
                                                            v)
+    (and (native-object-array? array) (integer? i))
+    (do (array-index! array i)
+        (assoc! (__cljn-host-object-slot array 0) i v)
+        v)
     (__cljn-jvm 5 array nil) (do (__cljn-jvm 2 "cljn.bridge.Invoke" ["arraySet" array i v])
                                  v)
     :else (host-unsupported "aset" array)))
 
 (defn alength
-  "Returns the number of items of byte array `array` or of a Java array handle
-  (#597); any other value throws `:unsupported-host-call`. O(1)."
+  "Returns the length of a byte array, native Object[] or Java array handle.
+  Other values throw `:unsupported-host-call`. O(1)."
   [array]
   (cond
-    (bytes? array) (count array)
+    (or (bytes? array) (native-object-array? array)) (count array)
     (__cljn-jvm 5 array nil) (__cljn-jvm 2 "java.lang.reflect.Array" ["getLength" array])
     :else (host-unsupported "alength" array)))
 
@@ -3023,13 +3052,14 @@
                     aseq)))
 
 (defn to-array
-  "Returns a new Java Object[] holding the items of `coll`, with `--jvm-interop`
-  (#597); see `into-array` for the copies made. Without the bridge it throws
-  `:unsupported`. Eager, one bridge call per item."
+  "Eagerly copies coll into a fresh Object[]. Uses a Java array handle when
+  the JVM bridge is enabled (#597) and a native Object[] otherwise."
   [coll]
-  (fill-java-array (java-array-call "to-array" {} "cljn.bridge.Invoke" "newArray"
-                                    ["java.lang.Object" (count coll)])
-                   coll))
+  (if (__cljn-jvm 7 nil nil)
+    (fill-java-array (java-array-call "to-array" {} "cljn.bridge.Invoke" "newArray"
+                                      ["java.lang.Object" (count coll)])
+                     coll)
+    (object-array coll)))
 
 (defn- decode-utf-8
   "The string of byte array `bs` decoded as UTF-8, malformed input replaced by

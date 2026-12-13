@@ -380,11 +380,17 @@ int cljn_truthy(Value v) { return (v != NIL && v != FALSEV) ? 1 : 0; }
 Value cljn_not(Value v) { return b2v(!cljn_truthy(v)); }
 /* Return tagged boolean indicating exact NIL identity. */
 Value cljn_nilp(Value v) { return b2v(v == NIL); }
+/* Length of a checked native object array. Its storage is a private TVec. */
+static int64_t object_array_size(Value v) {
+    return ((TVec *)host_object_array_items(v))->count;
+}
+
 /* Return tagged emptiness for supported collections; unsupported values are false.
  * May realize a lazy seq or ask a Java handle (#600). The caller roots v. */
 Value cljn_emptyp(Value v) {
     v = host_lazy_force(v);
     if (v == EMPTY || v == NIL) return TRUEV;
+    if (host_object_array_p(v)) return b2v(object_array_size(v) == 0);
     if (host_queue_p(v)) {
         v = host_queue_items(v); /* a PersistentQueue reads its items (#363) */
     }
@@ -424,6 +430,25 @@ static Value bytes_rest(Value v) {
     cljn_gc_popn(1);
     return acc;
 }
+/* First element of a native array, which may be nil even when nonempty. */
+static Value object_array_first(Value v) {
+    return object_array_size(v) == 0 ? NIL : cljn_nth(host_object_array_items(v), MK_FIX(0));
+}
+
+/* Snapshot the remaining array items into a list. The caller roots the
+ * array, which traces its storage; the partial list has its own root. */
+static Value object_array_rest(Value v) {
+    Value items = host_object_array_items(v);
+    Value acc = EMPTY;
+    cljn_gc_push(acc);
+    for (int64_t i = object_array_size(v) - 1; i >= 1; i--) {
+        acc = cljn_cons(cljn_nth(items, MK_FIX(i)), acc);
+        gc_stack[gc_sp - 1] = acc;
+    }
+    cljn_gc_popn(1);
+    return acc;
+}
+
 /*
  * Return the first item of a supported sequence or NIL when empty.
  *
@@ -437,6 +462,7 @@ static Value bytes_rest(Value v) {
  */
 Value cljn_first(Value v) {
     v = host_seq_cell(v);
+    if (host_object_array_p(v)) return object_array_first(v);
     if (v == EMPTY || v == NIL) return NIL;
     if (host_repeat_p(v)) {
         return ((HostObject *)v)->slots[0];
@@ -483,6 +509,7 @@ Value cljn_first(Value v) {
  */
 Value cljn_rest(Value v) {
     v = host_seq_cell(v);
+    if (host_object_array_p(v)) return object_array_rest(v);
     if (v == EMPTY || v == NIL) return EMPTY;
     if (host_repeat_p(v)) {
         return v;
@@ -550,6 +577,7 @@ static int64_t count_seq(Value v) {
  * the JVM never returns.
  */
 Value cljn_count(Value v) {
+    if (host_object_array_p(v)) return MK_FIX(object_array_size(v));
     if (host_queue_p(v)) {
         v = host_queue_items(v); /* a PersistentQueue reads its items (#363) */
     }

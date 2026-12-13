@@ -2226,6 +2226,9 @@ b8f1b8f4e9169a7a22f1fcaa0fb7b917bf89bdafbe98d5736676c51c58a1648f  level-c-stdlib
 0d2b01679a299ac7a919b24f539b13f007a60b32518f24c16688917ad9606022  level-c-stdlib/clojure-core/min/case.toml
 086e5cd2fa48b06c321d05b8893f9bd0f4f4b810d953a6b5923662341fa530b2  level-c-stdlib/clojure-core/min/expected.stdout
 da5f3277c817e95947035c618d19f07a63265ce93a4ad4f34f6964ce5bd15ae9  level-c-stdlib/clojure-core/min/input.clj
+f0831c82ea5df92afac721cb372df508556f10a463f1e9e3c0cc222e13be4a95  level-c-stdlib/clojure-core/native-object-arrays/case.toml
+572ad722cb73ee131ca99d7e9497b5859b66eba7b1016291701d048c368331db  level-c-stdlib/clojure-core/native-object-arrays/expected.stdout
+2c248b3f329809ac503d9a78ccfd85e02e7ed6ebb03c2f44326e9dd606ebc4b2  level-c-stdlib/clojure-core/native-object-arrays/input.clj
 c3d8b88362edd0c4ba4c1d513ee7114b280084822944f49dd395379ef2086d30  level-c-stdlib/clojure-core/neg-q-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/neg-q-invalid-arity/expected.stderr
 f000ed1d1ff066203a70215ad62c22c2706c3f730369193e553c9c97b8463b89  level-c-stdlib/clojure-core/neg-q-invalid-arity/input.clj

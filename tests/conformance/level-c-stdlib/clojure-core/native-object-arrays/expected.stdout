@@ -1,0 +1,6 @@
+40 nil true
+"live-32" {:a [1 2]} false 40
+:a ("b" nil) [:a "b" nil] "b"
+6 (:head :a "b" nil)
+:bounds :bounds
+:a nil nil true "[Ljava.lang.Object;"
