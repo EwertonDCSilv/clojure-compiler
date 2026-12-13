@@ -179,10 +179,15 @@ def add_semantic_arguments(parser, replay_only=False):
         selection.add_argument("--case", type=int)
 
 
+def semantic_selection(args):
+    """Validate the shared semantic bounds and case selection."""
+    config = Config(seed=args.seed, max_depth=args.max_depth, max_nodes=args.max_nodes)
+    return config, selected_indices(args)
+
+
 def requested_records(args):
     """Validate the selection eagerly and generate each selected record lazily."""
-    config = Config(seed=args.seed, max_depth=args.max_depth, max_nodes=args.max_nodes)
-    indices = selected_indices(args)
+    config, indices = semantic_selection(args)
     version = args.semantic_version
     return (
         case_record(config, index, generate_expression(config, index, version), version)

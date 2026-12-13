@@ -42,6 +42,9 @@ tags.
 
 ### Added
 
+- Report deterministic semantic grammar coverage by production and
+  parent-child pair, with replay indexes for observed examples (#783).
+
 - Add opt-in semantic fuzz grammar v2 for integer `reduce` and `transduce`,
   with versioned replay and reduction of input vectors (#781).
 

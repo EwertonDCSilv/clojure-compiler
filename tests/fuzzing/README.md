@@ -181,3 +181,30 @@ manifest. The runner emits reports in manifest order. It exits 1 if either
 engine disagrees with the expected value or fails, and 2 for invalid input.
 An empty manifest succeeds without launching either engine. The checked-in
 corpus starts empty; synthetic divergence examples live in test fixtures.
+
+
+## Measure semantic grammar coverage
+
+The offline coverage command regenerates the selected ASTs without launching
+Native or JVM. It emits one JSON Lines record with the seed, grammar version,
+limits, first index and case count.
+
+```bash
+python3 tests/fuzzing/semantic_coverage.py --semantic-version 2 --seed 42 \
+  --max-depth 8 --max-nodes 256 --cases 512 > target/fuzz-coverage.jsonl
+```
+
+A production count measures expression occurrences. A pair count measures
+direct parent-child edges between expressions, including binding initializers,
+conditional predicates and branches, and fold input elements. The counts omit
+syntax wrappers such as binding vectors, `zero?`, and the fixed `map inc`
+transducer. Empty vectors contribute the fold production and no element edges.
+
+The denominator is the versioned inventory, independent of depth and node
+limits: six productions and 24 pairs in v1, eight productions and 48 pairs in v2.
+Reports include zero-count entries and the first observed case index for each
+hit. Replace `--cases` with `--case INDEX` to verify an individual example
+under the original settings. The counts describe generated ASTs, including
+branches that may never execute, and do not measure compiler or runtime coverage.
+
+**Planned**: use production coverage to prioritize which cases to run.
