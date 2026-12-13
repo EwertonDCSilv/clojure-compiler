@@ -382,3 +382,20 @@ fn ring_codec_base64_tokenizer_and_map_entry_are_registered() {
         "clojure.lang needs an import"
     );
 }
+
+#[test]
+fn character_registry_exposes_only_reader_statics() {
+    let class = find_class("Character").expect("Character registered");
+    assert_eq!(class.name, "java.lang.Character");
+    assert_eq!(
+        class.statics,
+        &[
+            ("digit", 2),
+            ("isDigit", 1),
+            ("isWhitespace", 1),
+            ("valueOf", 1)
+        ]
+    );
+    assert!(class.constructors.is_empty());
+    assert!(class.methods.is_empty());
+}

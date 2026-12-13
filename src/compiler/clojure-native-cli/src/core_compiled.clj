@@ -1901,6 +1901,75 @@
             :else (do (.append sb c) (recur (inc i)))))
         (.toString sb)))))
 
+(def ^:private character-digit-blocks
+  ;; JDK 21 Character.isDigit: the zero code point of each non-ASCII Nd block.
+  [1632 1776 1984 2406 2534 2662 2790 2918 3046 3174 3302 3430 3558 3664
+   3792 3872 4160 4240 6112 6160 6470 6608 6784 6800 6992 7088 7232 7248
+   42528 43216 43264 43472 43504 43600 44016 65296 66720 68912 69734 69872
+   69942 70096 70384 70736 70864 71248 71360 71472 71904 72016 72784 73040
+   73120 73552 92768 92864 93008 120782 120792 120802 120812 120822 123200
+   123632 124144 125264 130032])
+
+(def ^:private character-whitespace
+  ;; JDK 21 Character.isWhitespace excludes nonbreaking spaces.
+  #{9 10 11 12 13 28 29 30 31 32 5760 8192 8193 8194 8195 8196 8197 8198
+    8200 8201 8202 8232 8233 8287 12288})
+
+(defn- character-codepoint
+  "Accepts the char or signed 32-bit integer input of a Character predicate.
+  Other values throw the Native unsupported-host-call exception."
+  [member value]
+  (cond
+    (char? value) (int value)
+    (and (integer? value) (<= -2147483648 value 2147483647)) (int value)
+    :else (host-unsupported member value)))
+
+(defn- character-decimal-digit
+  "Returns the decimal digit value of codepoint, or nil, using JDK 21 blocks."
+  [codepoint]
+  (if (< codepoint 128)
+    (when (<= 48 codepoint 57) (- codepoint 48))
+    (some (fn [start]
+            (let [digit (- codepoint start)]
+              (when (<= 0 digit 9) digit)))
+          character-digit-blocks)))
+
+(defn __cljn-host-Character-isWhitespace-1
+  "JDK 21 Character.isWhitespace for a char or integer code point."
+  [value]
+  (contains? character-whitespace (character-codepoint "Character/isWhitespace" value)))
+
+(defn __cljn-host-Character-isDigit-1
+  "JDK 21 Character.isDigit for a char or integer code point."
+  [value]
+  (some? (character-decimal-digit (character-codepoint "Character/isDigit" value))))
+
+(defn __cljn-host-Character-digit-2
+  "Returns the decimal or alphabetic digit in radix 2..36, or -1.
+  Alphabetic digits are ASCII and fullwidth Latin letters, as on JDK 21."
+  [value radix]
+  (let [codepoint (character-codepoint "Character/digit" value)]
+    (if-not (integer? radix)
+      (host-unsupported "Character/digit" radix)
+      (cond
+        (not (<= 2 radix 36)) -1
+        (<= 0 codepoint 127) (or (radix-digit (char codepoint) radix) -1)
+        :else
+        (let [digit (or (character-decimal-digit codepoint)
+                        (cond
+                          (<= 65313 codepoint 65338) (+ 10 (- codepoint 65313))
+                          (<= 65345 codepoint 65370) (+ 10 (- codepoint 65345))
+                          :else radix))]
+          (if (< digit radix) digit -1))))))
+
+(defn __cljn-host-Character-valueOf-1
+  "Returns the Native character for a JVM char-sized input. Other values
+  throw the Native unsupported-host-call exception."
+  [value]
+  (if (and (char? value) (<= (int value) 65535))
+    value
+    (host-unsupported "Character/valueOf" value)))
+
 (defn __cljn-host-Boolean-valueOf-1
   "`(Boolean/valueOf x)`: a boolean `x` itself; for a string, true exactly when it
   equals \"true\" ignoring case; nil is false."

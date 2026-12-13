@@ -218,6 +218,14 @@ types:
    `[k v]` entry vector, so `map-entry?` is not provided; `String.contains`
    takes a string and `String.indexOf` also takes an integer code point.
 
+*Implementation note (#803):* `Character/digit`, `isDigit`, and
+`isWhitespace` accept chars or signed 32-bit code point arguments. The
+decimal digit blocks and Java whitespace characters were verified against
+JDK 21.0.9. `digit` also accepts ASCII and fullwidth Latin letters and returns
+`-1` for an invalid radix or digit. `Character/valueOf` returns a Native char
+from a UTF-16-sized char input. Invalid argument types use
+`:unsupported-host-call`.
+
 On acceptance, slice 1 also rewrites the superseded specification rows.
 
 ## Alternatives

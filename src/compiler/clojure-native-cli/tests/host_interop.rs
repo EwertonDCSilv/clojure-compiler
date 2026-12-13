@@ -38,9 +38,9 @@ fn an_unregistered_class_is_e0140_with_its_span() {
         "{stderr}"
     );
     assert!(stderr.contains("main.clj:1:12"), "{stderr}");
-    let stderr = build_error("static", "(println (Character/isDigit \\7))\n");
+    let stderr = build_error("static", "(println (Short/valueOf \"7\"))\n");
     assert!(
-        stderr.contains("error[E0140]: classe do host não suportada: Character"),
+        stderr.contains("error[E0140]: classe do host não suportada: Short"),
         "{stderr}"
     );
 }

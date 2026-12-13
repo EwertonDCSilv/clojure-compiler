@@ -46,6 +46,10 @@ tags.
 
 ### Added
 
+- Register `Character/digit`, `isDigit`, `isWhitespace`, and `valueOf` for
+  tools.reader and rewrite-clj, using JDK 21 digit and whitespace tables
+  and returning native characters from `valueOf` (#803).
+
 - Add `clojure.core/==` for exact integer equality and mixed numeric
   comparison in native compiled programs (#801).
 

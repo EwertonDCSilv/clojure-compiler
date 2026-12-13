@@ -97,8 +97,8 @@ fn unregistered_classes_and_members_are_build_errors() {
         Err("E0140 classe do host não suportada: Foo".into())
     );
     assert_eq!(
-        lowered("(Character/isDigit c)"),
-        Err("E0140 classe do host não suportada: Character".into())
+        lowered("(Character/isLetter c)"),
+        Err("E0141 membro do host não suportado: Character/isLetter com 1 argumento(s)".into())
     );
     assert_eq!(
         lowered("(String/valueOf 1)"),
@@ -237,5 +237,13 @@ fn bridge_lowers_unregistered_classes_and_guards_registered_members() {
         lowered[2].starts_with("(let* [__cljn-jvm-receiver s]"),
         "{}",
         lowered[2]
+    );
+}
+
+#[test]
+fn character_static_reader_method_uses_native_core() {
+    assert_eq!(
+        lowered("(Character/isDigit c)"),
+        Ok("(clojure.core/__cljn-host-Character-isDigit-1 c)".into())
     );
 }
