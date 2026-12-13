@@ -207,7 +207,8 @@ MVP:
   `java.lang.Byte` and `integer?`/`int?`/`number?` are true. `format` renders a negative
   Byte in 8-bit and a Long in 64-bit two's complement under `%x`, `%X` and `%o`.
   Protocol extension to `Number` or `Long` does not cover Bytes, which dispatch only
-  on `Byte`. Bitwise operations, `rem` and `==` are not implemented natively yet.
+  on `Byte`. Compiled `==` compares Native integer and double values (#801).
+  Bitwise operations and `rem` remain planned.
 - `/` sobre inteiros sem divisão exata → **erro** ou `f64`? `[DECISÃO]`: enquanto não
   houver `Ratio`, `(/ 1 2)` **lança** erro "ratios não suportados no MVP" em vez de
   retornar float silenciosamente (evita divergência semântica escondida). Documentado

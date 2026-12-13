@@ -445,6 +445,29 @@
   [x]
   (or (integer? x) (float? x)))
 
+(defn ==
+  "Compares adjacent numeric values. A single argument returns true. Integer
+  pairs compare exactly, and mixed pairs use double comparison, as on the
+  JVM. Comparison stops at the first mismatch. Nonnumbers reached by a
+  comparison throw ExceptionInfo; the JVM uses ClassCastException."
+  ([_] true)
+  ([x y]
+   (if (and (number? x) (number? y))
+     (if (and (integer? x) (integer? y))
+       (= x y)
+       (and (<= x y) (<= y x)))
+     (throw (ex-info "== requer argumentos numéricos" {:kind :invalid-argument}))))
+  ([x y & more]
+   (if (== x y)
+     (loop [previous y remaining more]
+       (if (empty? remaining)
+         true
+         (let [current (first remaining)]
+           (if (== previous current)
+             (recur current (rest remaining))
+             false))))
+     false)))
+
 (defn true?
   "Returns true when `x` is the value true."
   [x]

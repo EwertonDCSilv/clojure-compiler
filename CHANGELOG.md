@@ -46,6 +46,9 @@ tags.
 
 ### Added
 
+- Add `clojure.core/==` for exact integer equality and mixed numeric
+  comparison in native compiled programs (#801).
+
 - Dispatch inline `deftype` Closeable methods through `.close` and
   `with-open`, and recognize their instances (#800).
 
