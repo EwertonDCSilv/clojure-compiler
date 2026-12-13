@@ -1198,6 +1198,14 @@
   []
   compiler-char-map)
 
+(defn __cljn-check-record-string
+  "Returns a valid Object.toString override result, including nil.
+  Other results throw ExceptionInfo where the JVM casts to String."
+  [value]
+  (if (or (nil? value) (string? value))
+    value
+    (throw (ex-info "Object.toString deve retornar string ou nil" {:kind :invalid-return}))))
+
 (defn __cljn-host-toString-0
   "`(.toString x)`: the text of any non-nil `x`, which is `(str x)`: a string
   returns its own text and a StringBuilder a fresh string with its content. A nil

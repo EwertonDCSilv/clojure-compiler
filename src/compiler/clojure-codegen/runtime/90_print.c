@@ -688,29 +688,37 @@ void cljn_pr(Value v) {
 }
 /* The str-style text of `v`. A string is returned unchanged, as
  * `String.toString` on the JVM, so `(identical? s (str s))` holds (#653); any
- * other Value is formatted into a newly allocated string. GC: a non-string `v`
- * is rooted by the caller across the allocation. ABI: `RuntimeAbi::to_str`. */
+ * inline record override returns a string or nil and may throw. Other values
+ * are formatted into a newly allocated string. GC: v is rooted by the caller,
+ * the method table roots the implementation, and call_fn1 roots its receiver.
+ * ABI: RuntimeAbi::to_str and analyzer core_capability_mid (-4). */
 Value cljn_to_str(Value v) {
     if (obj_type(v) == T_STR) {
         return v;
+    }
+    if (obj_type(v) == T_RECORD) {
+        Value method = cljn_lookup_method(CORE_RECORD_TO_STRING, cljn_type_key(v));
+        if (method != NIL) return call_fn1(method, v);
     }
     SB b; sb_init(&b); write_val(&b,v,1);
     Value r = cljn_str_from(b.p, (long)b.len);
     free(b.p); return r;
 }
-/* Concatenate two runtime strings into a newly allocated string. O(a+b). */
+/* Concatenate str results in O(a+b). A nil result from an override appends
+ * "null", as a Java StringBuilder does. GC: callers root both arguments across
+ * allocation. ABI: RuntimeAbi::str_concat. Other values are fatal. */
 Value cljn_str_concat(Value a, Value b) {
-    if (obj_type(a)!=T_STR || obj_type(b)!=T_STR) die("str_concat: esperava strings");
-    Str *x=(Str*)a,*y=(Str*)b;
-    size_t total = x->len + y->len;
-    /* GC: a and b are rooted by generated code across obj_alloc. */
-    Str *s=str_obj_alloc(T_STR,total);
-    x=(Str*)a; y=(Str*)b;
-    memcpy(s->data,x->data,x->len);
-    memcpy(s->data+x->len,y->data,y->len);
+    if ((a != NIL && obj_type(a) != T_STR) || (b != NIL && obj_type(b) != T_STR))
+        die("str_concat: esperava strings");
+    size_t left = a == NIL ? 4 : ((Str *)a)->len;
+    size_t right = b == NIL ? 4 : ((Str *)b)->len;
+    size_t total = left + right;
+    Str *s = str_obj_alloc(T_STR, total);
+    memcpy(s->data, a == NIL ? "null" : ((Str *)a)->data, left);
+    memcpy(s->data + left, b == NIL ? "null" : ((Str *)b)->data, right);
     /* INVARIANT: a high half ending `a` joins a low half starting `b` (#322);
      * canonical operands cannot form a pair anywhere else (#653). */
-    s->len = str_join_seam(s->data, x->len, total);
+    s->len = str_join_seam(s->data, left, total);
     return (Value)s;
 }
 /* Split `s` on the single-byte ASCII separator char `sep` into a vector of

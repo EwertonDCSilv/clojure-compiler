@@ -677,13 +677,14 @@ pub(crate) fn match_defmethod(f: &SForm) -> Option<(String, SForm, Vec<String>, 
 
 /// Maps core capability names to reserved negative method IDs.
 ///
-/// ABI: values must match `CORE_ASSOC_ONE`, `CORE_NTH`, and `CORE_NTH_OR` in the
-/// C runtime. These IDs are deliberately separate from program protocol IDs.
+/// ABI: values must match `CORE_ASSOC_ONE`, `CORE_NTH`, `CORE_NTH_OR`, and
+/// `CORE_RECORD_TO_STRING` in the C runtime. Program protocols use separate IDs.
 pub(crate) fn core_capability_mid(mname: &str) -> Option<i64> {
     match mname {
         "-assoc" => Some(-1),
         "-nth" => Some(-2),
         "-nth-not-found" => Some(-3),
+        crate::records::TO_STRING_METHOD => Some(-4),
         _ => None,
     }
 }

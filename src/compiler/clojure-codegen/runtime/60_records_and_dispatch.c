@@ -240,6 +240,7 @@ Value cljn_conj(Value coll, Value x) {
 #define CORE_ASSOC_ONE ((Value)(-1))
 #define CORE_NTH ((Value)(-2))
 #define CORE_NTH_OR ((Value)(-3))
+#define CORE_RECORD_TO_STRING ((Value)(-4)) /* ABI: analyzer core_capability_mid. */
 static Value call_fn2(Value f, Value a, Value b);        /* fwd */
 static Value call_fn3(Value f, Value a, Value b, Value c); /* fwd */
 

@@ -46,6 +46,9 @@ tags.
 
 ### Added
 
+- Compile inline `Object.toString` overrides on records and dispatch them
+  through `.toString` and `str`, including nullable results (#806).
+
 - Register `Character/digit`, `isDigit`, `isWhitespace`, and `valueOf` for
   tools.reader and rewrite-clj, using JDK 21 digit and whitespace tables
   and returning native characters from `valueOf` (#803).

@@ -13,6 +13,10 @@
 //! the JVM. Unreferenced factories are not generated, so programs that do not use
 //! them compile exactly as before.
 
+mod object_methods;
+
+pub(crate) use object_methods::TO_STRING_METHOD;
+
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 use std::collections::HashSet;
@@ -112,21 +116,35 @@ fn split(form: &SForm) -> Option<(SForm, SForm)> {
     };
     let span = form.span;
     let mut extension = vec![sym("extend-type", span), name.clone()];
-    for item in &items[3..] {
-        match item.node.strip_meta() {
-            Form::List(method) => {
-                extension.push(method_with_fields(
-                    method,
-                    field_names,
-                    span,
-                    &record_field,
-                )?);
-            }
-            _ => extension.push(item.clone()),
-        }
-    }
+    extension.extend(inline_methods(&items[3..], field_names, span)?);
     let record = Spanned::new(Form::List(items[..3].to_vec()), span);
     Some((record, Spanned::new(Form::List(extension), span)))
+}
+
+/// Binds record fields for each inline method, handling Object overrides separately.
+fn inline_methods(items: &[SForm], fields: &[SForm], span: Span) -> Option<Vec<SForm>> {
+    let mut object_section = false;
+    let mut lowered = Vec::with_capacity(items.len());
+    for item in items {
+        match item.node.strip_meta() {
+            Form::Symbol(name) => {
+                object_section = object_methods::is_object_section(name);
+                lowered.push(item.clone());
+            }
+            Form::List(method) => {
+                let normalized;
+                let method = if object_section {
+                    normalized = object_methods::normalize(method)?;
+                    normalized.as_slice()
+                } else {
+                    method
+                };
+                lowered.push(method_with_fields(method, fields, span, &record_field)?);
+            }
+            _ => lowered.push(item.clone()),
+        }
+    }
+    Some(lowered)
 }
 
 /// Unqualified symbol at `span`.
