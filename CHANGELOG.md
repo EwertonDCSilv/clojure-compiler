@@ -46,6 +46,9 @@ tags.
 
 ### Added
 
+- Compile direct `defn` and `defn-` forms in top-level `let` bodies so
+  namespace functions can share lexical state (#808).
+
 - Add `ensure-reduced` to preserve existing reduced values and wrap other
   values once for early reduction termination (#807).
 

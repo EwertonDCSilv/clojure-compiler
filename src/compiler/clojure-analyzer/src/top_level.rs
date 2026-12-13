@@ -61,10 +61,7 @@ pub(crate) fn analyze_expanded(
     // `deftype` lowers first, to host-object constructors and extend-type (#433).
     let (lowered, deftypes) = crate::deftypes::lower(forms);
     let interfaces = crate::protocol_interfaces::expand_interface_targets(&lowered);
-    let mut split =
-        crate::records::with_map_factories(crate::records::split_inline_impls(&interfaces));
-    crate::compiler_control::strip_reflection_controls(&mut split, &mut diags);
-    crate::defonce::normalize(&mut split, &mut diags);
+    let split = normalize_top_level(&interfaces, &mut diags);
     let extra = crate::reflection::table_forms(&split);
     let with_table: Vec<SForm> = split.into_iter().chain(extra).collect();
     let forms = &with_table[..];
@@ -352,6 +349,15 @@ pub(crate) fn analyze_expanded(
     })
 }
 
+/// Normalizes namespace initialization before collecting signatures and globals.
+fn normalize_top_level(forms: &[SForm], diags: &mut Diagnostics) -> Vec<SForm> {
+    let mut forms = crate::records::with_map_factories(crate::records::split_inline_impls(forms));
+    crate::compiler_control::strip_reflection_controls(&mut forms, diags);
+    let mut forms = crate::lexical_defn::lower(forms);
+    crate::defonce::normalize(&mut forms, diags);
+    forms
+}
+
 /// One `defn` arity: its fixed parameter names, its rest parameter and its body.
 pub(crate) type MethodDecl = (Vec<String>, Option<String>, Vec<SForm>);
 
@@ -363,40 +369,8 @@ pub(crate) type ProtocolMethods = (String, Vec<(String, Vec<usize>)>);
 
 /// Recognizes single- and multi-arity `defn` and returns its declarations.
 pub(crate) fn match_defn(f: &SForm) -> Option<(String, Vec<MethodDecl>)> {
-    let Form::List(items) = f.node.strip_meta() else {
-        return None;
-    };
-    let head = items.first()?;
-    let Form::Symbol(n) = head.node.strip_meta() else {
-        return None;
-    };
-    if !(names_form(n, "defn") || names_form(n, "defn-")) {
-        return None;
-    }
-    let name = match items.get(1).map(|f| f.node.strip_meta()) {
-        Some(Form::Symbol(nm)) if nm.ns.is_none() => nm.name.clone(),
-        _ => return None,
-    };
-    // Docstrings and attribute maps affect documentation and metadata, not the
-    // compiled methods: skip `doc? attr-map?` and a trailing multi-arity attr-map.
-    let mut rest = &items[2..];
-    if rest.len() > 1 && matches!(rest[0].node.strip_meta(), Form::Str(_)) {
-        rest = &rest[1..];
-    }
-    if rest.len() > 1 && matches!(rest[0].node.strip_meta(), Form::Map(_)) {
-        rest = &rest[1..];
-    }
-    // Only multi-arity forms (methods as lists) take a trailing attribute map; a
-    // single-arity body may legitimately end with a map literal.
-    let multi_arity = matches!(
-        rest.first().map(|f| f.node.strip_meta()),
-        Some(Form::List(_))
-    );
-    if multi_arity && matches!(rest.last().map(|f| f.node.strip_meta()), Some(Form::Map(_))) {
-        rest = &rest[..rest.len() - 1];
-    }
-    let methods = parse_methods(rest)?;
-    Some((name, methods))
+    let (_, name, methods) = crate::lexical_defn::defn_parts(f)?;
+    Some((name.name.clone(), parse_methods(methods)?))
 }
 
 /// Mangles a namespace-qualified top-level name into a unique linker symbol, e.g.

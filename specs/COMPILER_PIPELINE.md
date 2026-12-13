@@ -109,6 +109,9 @@ another namespace inside a macro body.
 [`clojure-analyzer`](../src/compiler/clojure-analyzer/src/lib.rs):
 
 - resolves local slots and direct or transitive lexical captures;
+- registers direct `defn` and `defn-` forms in a top-level `let` as namespace
+  functions backed by global slots. Each closure is installed at its original
+  position in the body and captures the shared lexical bindings (#808).
 - lowers the first top-level `defonce` to a global definition and skips its
   initializer if an earlier `def`, `defn`, or `defonce` initialized the same
   namespace binding. This applies to static source initialization (#749).

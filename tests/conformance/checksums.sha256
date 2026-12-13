@@ -769,6 +769,9 @@ c44b960445d6b5c93b3615f98fb7d418127124d21601b30c991427d8eb46d2e8  level-b-semant
 0a379500afdbb8c287304876e6c7fa70c1938d252453f3bf2d19958b66045602  level-b-semantics/closures/nested/case.toml
 10159baf262b43a92d95db59dae1f72c645127301661e0a3ce4e38b295a97c58  level-b-semantics/closures/nested/expected.stdout
 09b822b3fe236c39084a206f3673b1bee9d1c215acb140a9f119fe4c6595cca6  level-b-semantics/closures/nested/input.clj
+f0d7d187fe75e5b0e8ea39bd2b7cc18d3360875b3fc103e5b4eb4b4a0ba29b8d  level-b-semantics/closures/top-level-let-defn/case.toml
+a91863f7879f033394674590ee1ee36530433b8738a26bbd9be1fca09e95643e  level-b-semantics/closures/top-level-let-defn/expected.stdout
+5f0c0dab96017777d35e178d971f9e6e874bf273e01e0ecb4356e1f2c5233d6b  level-b-semantics/closures/top-level-let-defn/input.clj
 b0604e956216e2dc5ba5de8318269fb570a48732159e18bacde4aeee2c6aec02  level-b-semantics/collections/array-map/case.toml
 2238718e9b8d6d4a8c61f1d015b87c9162a39ecb1017139d51820441eefb13c7  level-b-semantics/collections/array-map/expected.stdout
 03f83116bc72583bbbe060f0445224410a1edbfa54e6c1b1cfd8d71e6b67a390  level-b-semantics/collections/array-map/input.clj
