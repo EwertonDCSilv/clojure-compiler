@@ -217,6 +217,7 @@ Value cljn_spread_args(Value fixed_argc, Value coll) {
             cljn_gc_push(((Cons *)c)->head);
             extra++;
         }
+        if (host_iterate_p(c)) host_infinite_sequence("apply");
     }
     return (Value)((int64_t)fixed_argc + extra);
 }

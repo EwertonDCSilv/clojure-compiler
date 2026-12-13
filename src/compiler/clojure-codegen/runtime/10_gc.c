@@ -216,7 +216,7 @@ static void gc_mark(Value v);
 /* Follow the cached lazy tail iteratively, just like a cons tail. A pending
  * lazy sequence instead reaches its thunk in slot 0 and has a nil tail. */
 static Value gc_mark_host_tail(HostObject *h) {
-    if (host_lazy_p((Value)h)) {
+    if (host_lazy_p((Value)h) || host_iterate_p((Value)h)) {
         gc_mark(h->cls);
         gc_mark(h->slots[0]);
         return h->slots[1];

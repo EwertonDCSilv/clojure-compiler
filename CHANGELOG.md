@@ -46,6 +46,9 @@ tags.
 
 ### Added
 
+- Compile infinite `iterate` sequences and preserve delayed traversal in
+  `take`, `take-while`, and `drop-while` over incremental sequences (#814).
+
 - Compile `lazy-seq` with deferred, memoized realization and incremental
   traversal from native sequence operations (#812).
 

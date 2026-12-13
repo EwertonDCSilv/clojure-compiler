@@ -215,7 +215,7 @@ Value cljn_conj(Value coll, Value x) {
         case T_SSET: return cljn_sorted_set_conj(coll, x);
         case T_CONS: return cljn_cons(x, coll);
         case T_HOST:
-            if (host_lazy_p(coll)) return cljn_cons(x, coll);
+            if (host_lazy_p(coll) || host_iterate_p(coll)) return cljn_cons(x, coll);
             if (host_queue_p(coll)) {
                 return host_queue_conj(coll, x);
             }
@@ -277,7 +277,7 @@ Value cljn_assoc(Value coll, Value k, Value v) {
 static Value nth_seq(Value coll, int64_t i) {
     if (i < 0) return MNOTFOUND;
     for (;;) {
-        coll = host_lazy_force(coll);
+        coll = host_seq_cell(coll);
         if (host_repeat_p(coll)) return ((HostObject *)coll)->slots[0];
         if (obj_type(coll) != T_CONS) return MNOTFOUND;
         if (i-- == 0) return ((Cons *)coll)->head;
@@ -293,7 +293,9 @@ static Value nth_builtin(Value coll, int64_t i) {
         case T_STR: return str_unit_at((Str *)coll, i);
         case T_BYTES: return bytes_at(coll, i);
         case T_CONS: return nth_seq(coll, i);
-        case T_HOST: if (host_lazy_p(coll)) return nth_seq(coll, i); break;
+        case T_HOST:
+            if (host_lazy_p(coll) || host_iterate_p(coll)) return nth_seq(coll, i);
+            break;
     }
     return MNODEKEY;
 }

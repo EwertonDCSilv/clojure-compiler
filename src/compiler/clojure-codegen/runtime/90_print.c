@@ -425,7 +425,7 @@ static void write_host_object(SB *b, const HostObject *x, int mode) {
     if (print_class_is(x->cls, "clojure.lang.Repeat")) {
         /* An infinite repeat (#415) never finishes printing on the JVM. The
          * throw leaks the temporary buffer `b`, as a throwing print-method does. */
-        host_repeat_infinite("print");
+        host_infinite_sequence("print");
     }
     if (print_class_is(x->cls, "java.lang.StackTraceElement")) {
         write_stack_frame(b, x, mode);
@@ -592,7 +592,7 @@ static void write_sequence(SB *b, Value v, int inner) {
         first = 0;
         write_val(b, ((Cons *)v)->head, inner);
     }
-    if (host_repeat_p(v)) host_repeat_infinite("print");
+    if (host_repeat_p(v) || host_iterate_p(v)) host_infinite_sequence("print");
     sb_putc(b, ')');
 }
 
@@ -643,7 +643,8 @@ static void write_native(SB *b, Value v, int mode) {
         case T_FN: sb_str(b, "#<fn>"); return;
         case T_SBUILDER: write_string_builder(b, (StrBuilder *)v, mode); return;
         case T_HOST:
-            if (host_lazy_p(v)) write_sequence(b, v, inner);
+            if (host_iterate_p(v)) host_infinite_sequence("print");
+            else if (host_lazy_p(v)) write_sequence(b, v, inner);
             else write_host_object(b, (HostObject *)v, mode);
             return;
         case T_JAVA:

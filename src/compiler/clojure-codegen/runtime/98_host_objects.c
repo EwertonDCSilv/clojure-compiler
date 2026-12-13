@@ -267,8 +267,22 @@ static int host_lazy_p(Value v) {
     return host_class_p(v, "clojure.lang.LazySeq");
 }
 
+/* Whether v is a known-nonempty Iterate sequence, independent of realization. */
+static int host_iterate_p(Value v) {
+    return host_class_p(v, "clojure.lang.Iterate");
+}
+
 /* Closure call implementation in 100_exceptions.c. */
 static Value call_fn0(Value f);
+
+/* Realize and cache one thunk. Its owner is rooted by the caller. */
+static Value host_seq_value(HostObject *seq) {
+    if (seq->slots[0] != NIL) {
+        seq->slots[1] = call_fn0(seq->slots[0]);
+        seq->slots[0] = NIL;
+    }
+    return seq->slots[1];
+}
 
 /* Force a lazy seq up to the first concrete seq and memoize each successful
  * thunk call. Nil in slot 0 marks a completed thunk, including empty results.
@@ -279,16 +293,22 @@ static Value host_lazy_force(Value v) {
     Value root = v;
     cljn_gc_push(root);
     do {
-        HostObject *seq = (HostObject *)v;
-        if (seq->slots[0] != NIL) {
-            seq->slots[1] = call_fn0(seq->slots[0]);
-            seq->slots[0] = NIL;
-        }
-        v = seq->slots[1];
+        v = host_seq_value((HostObject *)v);
     } while (host_lazy_p(v));
     ((HostObject *)root)->slots[1] = v;
     cljn_gc_popn(1);
     return v;
+}
+
+/* Realize the cell needed for first or rest. Looking up an Iterate as a
+ * sequence may leave it pending; reading its cell is the forcing operation. */
+static Value host_seq_cell(Value v) {
+    v = host_lazy_force(v);
+    if (!host_iterate_p(v)) return v;
+    cljn_gc_push(v);
+    Value cell = host_seq_value((HostObject *)v);
+    cljn_gc_popn(1);
+    return cell;
 }
 
 /* Whether `v` is an infinite `(repeat x)` sequence (#415): a clojure.lang.Repeat
@@ -299,9 +319,9 @@ static int host_repeat_p(Value v) {
 }
 
 /* Throw `{:kind :infinite-sequence :operation <operation>}` for an operation
- * that would never end on an infinite repeat (#415), where the JVM does not
+ * that would never end on a known infinite sequence, where the JVM does not
  * terminate. GC: allocates the map with collection disabled. Does not return. */
-static void host_repeat_infinite(const char *operation) {
+static void host_infinite_sequence(const char *operation) {
     maybe_gc();
     gc_disabled++;
     Value m = cljn_map_alloc(2);

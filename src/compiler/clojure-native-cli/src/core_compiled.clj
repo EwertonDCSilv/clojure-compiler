@@ -191,14 +191,30 @@
   [coll]
   (reduce (fn [acc x] (cons x acc)) (list) coll))
 
-(defn take
-  "Eagerly returns a list of at most the first `n` items of `coll`.
+(defn- incremental-sequence?
+  "Returns true for native LazySeq and Iterate objects without forcing them."
+  [coll]
+  (let [tag (__cljn-host-object-class coll)]
+    (or (= 'clojure.lang.LazySeq tag) (= 'clojure.lang.Iterate tag))))
 
-  Non-positive `n` returns an empty list; this implementation is not lazy."
+(defn- lazy-take
+  "Returns a lazy prefix of at most n items without forcing an empty prefix."
   [n coll]
-  (if (if (empty? coll) true (<= n 0))
-    (list)
-    (cons (first coll) (take (dec n) (rest coll)))))
+  (lazy-seq
+    (when (pos? n)
+      (when-let [items (seq coll)]
+        (cons (first items) (lazy-take (dec n) (rest items)))))))
+
+(defn take
+  "Returns at most the first n items. LazySeq and Iterate retain delayed
+  traversal, while existing eager collections return a realized list.
+  A non-positive n returns an empty prefix."
+  [n coll]
+  (if (incremental-sequence? coll)
+    (lazy-take n coll)
+    (if (if (empty? coll) true (<= n 0))
+      (list)
+      (cons (first coll) (take (dec n) (rest coll))))))
 
 (declare __cljn-host-object)
 
@@ -217,6 +233,19 @@
      (if (pos? i)
        (recur (dec i) (cons x acc))
        acc))))
+
+(defn- iterate-cell
+  "Stores x and a pending Iterate tail that calls f only when its cell is read."
+  [f x]
+  (cons x (__cljn-host-object 'clojure.lang.Iterate
+                              [(fn [] (iterate-cell f (f x)))])))
+
+(defn iterate
+  "Returns x, (f x), and successive applications of f as an infinite seq.
+  Each successor is computed only when read and cached for repeated traversal.
+  Native count and printing throw :infinite-sequence on the unbounded input."
+  [f x]
+  (__cljn-host-object 'clojure.lang.Iterate [nil (iterate-cell f x)]))
 
 (defn drop
   "Traverses at most `n` items and returns the remaining collection.
@@ -336,24 +365,41 @@
       (recur (conj acc (first s)) (next s))
       (seq acc))))
 
-(defn drop-while
-  "Returns a seq of the items of `coll` starting at the first for which `pred` is
-  falsey. Eager (the JVM's is lazy); nil gives `()`."
+(defn- skip-prefix
+  "Returns the seq positioned at the first item that fails pred."
   [pred coll]
   (loop [s (seq coll)]
     (if (and s (pred (first s)))
       (recur (next s))
-      (seq-of s))))
+      s)))
+
+(defn drop-while
+  "Returns the suffix starting at the first item that fails pred.
+  LazySeq and Iterate delay the search. Other collections are consumed eagerly."
+  [pred coll]
+  (if (incremental-sequence? coll)
+    (lazy-seq (skip-prefix pred coll))
+    (seq-of (skip-prefix pred coll))))
+
+(defn- lazy-take-while
+  "Realizes one matching item at a time and stops at the first falsey match."
+  [pred coll]
+  (lazy-seq
+    (when-let [s (seq coll)]
+      (let [item (first s)]
+        (when (pred item)
+          (cons item (lazy-take-while pred (rest s))))))))
 
 (defn take-while
-  "Returns a seq of the leading items of `coll` for which `pred` is truthy.
-  Eager (the JVM's is lazy); nil or no match gives `()`. No transducer arity."
+  "Returns the prefix for which pred is truthy. LazySeq and Iterate yield a
+  delayed prefix, while other collections are consumed eagerly."
   [pred coll]
-  (loop [s (seq coll)
-         acc []]
-    (if (and s (pred (first s)))
-      (recur (next s) (conj acc (first s)))
-      (seq-of acc))))
+  (if (incremental-sequence? coll)
+    (lazy-take-while pred coll)
+    (loop [s (seq coll) acc []]
+      (if (and s (pred (first s)))
+        (recur (next s) (conj acc (first s)))
+        (seq-of acc)))))
 
 (defn take-nth
   "Returns a seq of every `n`th item of finite `coll`, starting with its first
@@ -557,12 +603,12 @@
 (declare future-object? future-value)
 
 (defn realized?
-  "Returns true for a forced delay or lazy seq, or a future whose body has run.
+  "Returns true for a forced delay, LazySeq or Iterate cell, or a native future.
   Checks realization state without forcing its argument."
   [x]
   (or (= 3 (__cljn-ref-kind x))
       (future-object? x)
-      (and (= 'clojure.lang.LazySeq (__cljn-host-object-class x))
+      (and (incremental-sequence? x)
            (nil? (__cljn-host-object-slot x 0)))))
 
 (defn var?
@@ -859,9 +905,9 @@
 
 (defn list?
   "Returns true when `x` is a native list. Realized cons seqs also count.
-  Explicit lazy-seq objects stay distinct from lists after forcing."
+  Deferred sequence objects stay distinct from lists after forcing."
   [x]
-  (and (seq? x) (not (= 'clojure.lang.LazySeq (__cljn-host-object-class x)))))
+  (and (seq? x) (not (incremental-sequence? x))))
 
 (defn meta
   "Returns nil: native values carry no metadata."

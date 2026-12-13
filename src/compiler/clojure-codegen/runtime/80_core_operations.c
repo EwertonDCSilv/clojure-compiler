@@ -151,7 +151,7 @@ Value cljn_min2(Value a, Value b) {
 /* Whether v participates in sequential equality as a vector or sequence. */
 static int is_sequential(Value v) {
     int type = obj_type(v);
-    return type == T_CONS || type == T_VEC || host_lazy_p(v);
+    return type == T_CONS || type == T_VEC || host_lazy_p(v) || host_iterate_p(v);
 }
 
 /* Walks a list or lazy seq using its tail, or a vector by index. The caller
@@ -161,7 +161,7 @@ typedef struct { Value seq; int64_t index; } SeqCursor;
 /* Read a sequential item without forcing the following cell.
  * MNOTFOUND is the end marker, distinct from a nil element. */
 static Value seq_cursor_item(SeqCursor *cursor) {
-    Value v = host_lazy_force(cursor->seq);
+    Value v = host_seq_cell(cursor->seq);
     if (obj_type(v) == T_CONS) {
         cursor->seq = ((Cons *)v)->tail;
         return ((Cons *)v)->head;
@@ -338,7 +338,8 @@ Value cljn_keywordp(Value x) { return b2v(obj_type(x) == T_KW); }
  * ABI: counterpart `seqp` in clojure-codegen/src/runtime_abi.rs.
  */
 Value cljn_seqp(Value x) {
-    return b2v(x == EMPTY || obj_type(x) == T_CONS || host_repeat_p(x) || host_lazy_p(x));
+    return b2v(x == EMPTY || obj_type(x) == T_CONS || host_repeat_p(x) ||
+               host_lazy_p(x) || host_iterate_p(x));
 }
 /* Return tagged boolean indicating whether `x` is a symbol. */
 Value cljn_symbolp(Value x) { return b2v(obj_type(x) == T_SYM); }
@@ -435,7 +436,7 @@ static Value bytes_rest(Value v) {
  * (#415) yields its value.
  */
 Value cljn_first(Value v) {
-    v = host_lazy_force(v);
+    v = host_seq_cell(v);
     if (v == EMPTY || v == NIL) return NIL;
     if (host_repeat_p(v)) {
         return ((HostObject *)v)->slots[0];
@@ -481,7 +482,7 @@ Value cljn_first(Value v) {
  * bridge (#599). Other invalid receivers terminate through the fatal path.
  */
 Value cljn_rest(Value v) {
-    v = host_lazy_force(v);
+    v = host_seq_cell(v);
     if (v == EMPTY || v == NIL) return EMPTY;
     if (host_repeat_p(v)) {
         return v;
@@ -536,7 +537,7 @@ static int64_t count_seq(Value v) {
         n++;
         v = ((Cons *)v)->tail;
     }
-    if (host_repeat_p(v)) host_repeat_infinite("count");
+    if (host_repeat_p(v) || host_iterate_p(v)) host_infinite_sequence("count");
     return n;
 }
 

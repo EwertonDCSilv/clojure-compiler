@@ -2154,6 +2154,9 @@ e49c81e2d2f84e259d40e2fb8192f3bcd198b355184845d76d8f58807d0d78ee  level-c-stdlib
 5fec154aef7e8bf7d1e4dd739a96dc97e74c007eacc80c0339440e1ca2f84132  level-c-stdlib/clojure-core/io/spit/normal/expected.stdout
 67f0687c6da154540ec1c17a23befe913989788adfc1c3946e1ac9a0f09438ba  level-c-stdlib/clojure-core/io/spit/normal/input.clj
 5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03  level-c-stdlib/clojure-core/io/spit/normal/work.after/created.txt
+41784ce8198cb47c6653e061d0e0eddf1fe1804274c6ac573a4f6db641e0bf3d  level-c-stdlib/clojure-core/iterate-lazy-prefixes/case.toml
+b2921fe3344be1c1db72ee846022ed901c79edab21c6415d11a76ea5fd35d31e  level-c-stdlib/clojure-core/iterate-lazy-prefixes/expected.stdout
+05ed4b1104882ae7b57310a8166996d2a88433a8027c3a93f65071ecd9b660d7  level-c-stdlib/clojure-core/iterate-lazy-prefixes/input.clj
 9da81c15c118d8a7c8d1291c7cd67d8655998b6615209190703cdd374b311a4f  level-c-stdlib/clojure-core/juxt/case.toml
 a0e7c7e2020962806a29133c333cf066e0aa64b0c76b2ea0feb6be54180df107  level-c-stdlib/clojure-core/juxt/expected.stdout
 51ccf6a8a1f7ce118d23150f99451241023f8d6a66adf459eccd6969f7e81472  level-c-stdlib/clojure-core/juxt/input.clj
@@ -2731,7 +2734,7 @@ d2844cf0cd1204a1885b29447241418181d6eed52772a060d235bd048d4e2978  level-d-pure-l
 d5b87ce06fd144c4ccaed4b2f2678854fb53e208d4f2054a223e524ec33b4ee4  level-d-pure-libraries/protocols-records/domain-model/case.toml
 3159f63c4c7f4efb1e4eea9e5acd5aed661200913fd55f23324143c7ab3f2863  level-d-pure-libraries/protocols-records/domain-model/expected.stdout
 83c6e4f9eace6b5923b1854978b5cfeae58a663b14c02da4e601cb6dcf64567a  level-d-pure-libraries/protocols-records/domain-model/input.clj
-aef2607bde6fe6ac5bd3074ca219bcc21e32e437b37bf26c799f88d793195c0a  level-d-pure-libraries/sequences/lazy-pipeline/case.toml
+ac6595884cd4e30c299188414eed45366ba10813a55d6491e83e260c3cd2f7a7  level-d-pure-libraries/sequences/lazy-pipeline/case.toml
 4012d66a62cae2013e38c4d2a598c1b9ef8c6b04a3f0791f50bc70c4e151c87a  level-d-pure-libraries/sequences/lazy-pipeline/expected.stdout
 a885cf5c71c4743be3daefe5921929c132f99bdf0f29c7db74977cf201e97331  level-d-pure-libraries/sequences/lazy-pipeline/input.clj
 dabcfc475be2eb063758b8f91b4c51d48e0c51307c988e73e5d4ef38988479ae  level-e-ecosystem/applications/analytics-cli/case.toml
