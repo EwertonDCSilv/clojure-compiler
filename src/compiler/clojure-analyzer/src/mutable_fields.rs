@@ -49,7 +49,7 @@ impl BindingValue {
 /// Storage policy inferred from the supported field type hints.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum FieldKind {
-    /// An ordinary tagged value, including fields hinted as String.
+    /// An ordinary tagged value, including reference hints.
     Value,
     /// A signed integer in the Native fixnum range.
     Long,
@@ -96,10 +96,17 @@ pub(crate) fn declaration(field: &SForm) -> Option<FieldDeclaration> {
             (None, "unsynchronized-mutable", Form::Bool(true)) => policy.mutable = true,
             (None, "tag", Form::Symbol(tag)) if tag.ns.is_none() => {
                 policy.kind = match tag.name.as_str() {
-                    "String" | "java.lang.String" => FieldKind::Value,
+                    "String" | "java.lang.String" | "InputStream" | "java.io.InputStream" => {
+                        FieldKind::Value
+                    }
                     "long" => FieldKind::Long,
                     _ => return None,
                 };
+            }
+            (None, "tag", Form::Str(tag))
+                if matches!(tag.as_str(), "[B" | "[Ljava.lang.Object;") =>
+            {
+                policy.kind = FieldKind::Value
             }
             _ => return None,
         }

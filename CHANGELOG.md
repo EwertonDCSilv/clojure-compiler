@@ -46,6 +46,9 @@ tags.
 
 ### Added
 
+- Accept InputStream, byte array and Object array field hints in `deftype`
+  and `deftype*` for the tools.reader reader types (#820).
+
 - Support native Object[] buffers with `object-array`, `to-array`, and
   indexed reads and writes (#818).
 

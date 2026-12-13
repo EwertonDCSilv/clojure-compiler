@@ -24,7 +24,8 @@
 //! factory, as on the JVM, and its interfaces are not checked, so a method that
 //! no protocol declares is reported by `extend-type`.
 //!
-//! String hints leave the field boxed. Long hints use the compiled core
+//! Reference hints for String, InputStream, byte[] and Object[] leave fields boxed.
+//! Long hints use the compiled core
 //! coercion before field initialization or assignment (#798).
 //! A `deftype` or `deftype*` with other options, unsupported field
 //! metadata or a malformed method stays unexpanded and the analyzer reports it.
@@ -355,7 +356,7 @@ fn implementations(decl: &TypeDecl<'_>, b: &Builder) -> SForm {
 /// E0100 for a `deftype` or `deftype*` (`head`) that [`lower`] left unexpanded.
 pub(crate) fn unsupported(head: &str, span: Span) -> clojure_diagnostics::Diagnostic {
     crate::primitives::unsupported(
-        format!("{head} não suportado: campos simples, ^String, ^long e ^:unsynchronized-mutable, com métodos de protocolo inline"),
+        format!("{head} não suportado: esperava campos com metadados suportados e métodos de protocolo inline"),
         span,
     )
 }

@@ -119,6 +119,8 @@ another namespace inside a macro body.
   `false` directive before code generation (#754). The native build does not
   issue the JVM compiler's reflection warnings. Other assignments are outside
   this directive's scope.
+- accepts InputStream, byte array and Object array hints on deftype fields.
+  They are stored as ordinary boxed references, as on the JVM (#820).
 - represents mutable deftype fields as traced reference cells retained by the
   instance. Method reads load the cell on demand, and `set!` updates it in place.
   Source closures capture a snapshot of the field value. Compiler-generated
