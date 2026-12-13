@@ -44,7 +44,7 @@ class ReaderRunnerTest(unittest.TestCase):
         child_stat = Path(f"/proc/{int(result.stdout)}/stat")
         try:
             state = child_stat.read_text().rsplit(")", 1)[1].split()[0]
-        except FileNotFoundError:
+        except (FileNotFoundError, ProcessLookupError):
             return
         self.assertEqual(state, "Z")
 

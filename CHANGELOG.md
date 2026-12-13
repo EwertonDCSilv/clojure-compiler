@@ -42,6 +42,9 @@ tags.
 
 ### Added
 
+- Reduce indexed semantic fuzz cases while preserving their value divergence
+  category and the affected engines (#777).
+
 - Run semantic fuzz cases through Native compilation and pinned Clojure/JVM
   evaluation under an aggregate 4 GB limit, retaining integer verdicts and
   replay parameters (#775).

@@ -121,5 +121,28 @@ returns 0 when both engines produce the expected integer for every case,
 configuration. Replay a case by replacing `--cases 8` with `--case INDEX`
 and using the recorded seed, depth and node limits.
 
-**Planned**: shrinking and automatic regression corpus management. See the
+## Reduce a value divergence
+
+Replay an indexed case under the same memory limit and pass the generation
+bounds recorded in its report. The shrinker first confirms the divergence,
+then tries AST replacements in a fixed order. Each candidate must be a valid
+closed integer expression. A candidate is kept only when it preserves the
+divergence category and which engines disagree with the expected value.
+
+```bash
+systemd-run --user --scope -p MemoryMax=4000000000 -p MemorySwapMax=0 -- \
+  python3 tests/fuzzing/shrink_semantic.py --native target/debug/clojure-native \
+  --clojure-classpath "$CLOJURE_CLASSPATH" --seed 42 --case 17 \
+  --max-attempts 32 --timeout-ms 15000
+```
+
+The command emits one JSON Lines record containing the original observation,
+the smallest expression found, and the number of candidate executions. The
+attempt bound excludes the initial replay and invalid or duplicate terms.
+A value divergence returns 0, even when no replacement preserves it.
+An equivalent initial result or an initial process failure returns 1, and
+invalid configuration returns 2. Candidate reports contain source and expected
+value; the original report carries the generator replay parameters.
+
+**Planned**: automatic regression corpus management. See the
 [deterministic fuzzing plan](../../external_plan/deterministic-grammar-based-fuzzing.md).

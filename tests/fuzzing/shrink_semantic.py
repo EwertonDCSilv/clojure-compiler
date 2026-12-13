@@ -1,0 +1,145 @@
+"""Reduce an indexed integer expression while preserving a value divergence."""
+
+import argparse
+from dataclasses import replace
+import sys
+
+from generate import Config, write_record
+from generate_semantic import (
+    BINARY_OPERATIONS, add_semantic_arguments, case_record, generate_expression,
+    selected_indices, terminal,
+)
+from run_readers import add_engine_arguments, engine_commands
+from run_semantic import require_memory_limit, run_case
+
+
+OPERATIONS = dict(BINARY_OPERATIONS)
+VALUE_DIVERGENCES = {"value-mismatch", "unexpected-value"}
+ZERO = terminal("0")
+BINDING_NAMES = {"x", "y"}
+
+
+def evaluate(form, scope):
+    """Evaluate the integer subset or reject an invalid or unbound subtree."""
+    if form.production == "terminal":
+        if form.text in scope:
+            return scope[form.text]
+        return int(form.text)
+    if form.production != "list" or not form.children:
+        raise ValueError("expected integer expression")
+    head, *arguments = form.children
+    if head.text in OPERATIONS and len(arguments) == 2:
+        left, right = arguments
+        return OPERATIONS[head.text](evaluate(left, scope), evaluate(right, scope))
+    if head.text == "let" and len(arguments) == 2:
+        return evaluate_binding(*arguments, scope)
+    if head.text == "if" and len(arguments) == 3:
+        return evaluate_conditional(*arguments, scope)
+    raise ValueError("unsupported integer expression")
+
+
+def evaluate_binding(bindings, body, scope):
+    """Validate a single binding and evaluate it with lexical scope."""
+    if bindings.production != "vector" or len(bindings.children) != 2:
+        raise ValueError("expected one binding pair")
+    name, initializer = bindings.children
+    if name.text not in BINDING_NAMES:
+        raise ValueError("expected local binding name")
+    return evaluate(body, {**scope, name.text: evaluate(initializer, scope)})
+
+
+def evaluate_conditional(predicate, then, otherwise, scope):
+    """Validate both branches, even when only one contributes to the value."""
+    if (predicate.production != "list" or len(predicate.children) != 2
+            or predicate.children[0].text != "zero?"):
+        raise ValueError("expected unary zero? predicate")
+    condition = evaluate(predicate.children[1], scope)
+    then_value = evaluate(then, scope)
+    otherwise_value = evaluate(otherwise, scope)
+    return then_value if condition == 0 else otherwise_value
+
+
+def alternatives(form):
+    """Yield replacements in preorder, each removing a node or zeroing a terminal."""
+    if form != ZERO:
+        yield ZERO
+    yield from form.children
+    for index, child in enumerate(form.children):
+        before = form.children[:index]
+        after = form.children[index + 1:]
+        for alternative in alternatives(child):
+            yield replace(form, children=(*before, alternative, *after))
+
+
+def signature(report):
+    """Identify a value divergence by category and engines with wrong values."""
+    if report["result"] not in VALUE_DIVERGENCES:
+        return None
+    expected = report["case"]["expected_value"]
+    return report["result"], report["native_value"] != expected, report["jvm_value"] != expected
+
+
+def shrink(form, case, observe, max_attempts):
+    """Greedily keep smaller valid forms with the original divergence signature."""
+    original = observe(case)
+    desired = signature(original)
+    if desired is None:
+        return {"status": "not-value-divergence", "attempts": 0, "original": original, "reduced": None}
+
+    current = original
+    attempts = 0
+    seen = {form}
+    candidates = alternatives(form)
+    while attempts < max_attempts:
+        candidate = next(candidates, None)
+        if candidate is None:
+            break
+        if candidate in seen:
+            continue
+        seen.add(candidate)
+        try:
+            expected = evaluate(candidate, {})
+        except ValueError:
+            continue
+        attempts += 1
+        report = observe({"source": candidate.render(), "expected_value": expected})
+        if signature(report) == desired:
+            current = report
+            candidates = alternatives(candidate)
+    return {
+        "status": "unchanged" if current is original else "reduced",
+        "attempts": attempts,
+        "original": original,
+        "reduced": current,
+    }
+
+
+def main():
+    """Replay exactly one case and emit one reduction report as JSON Lines."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    add_semantic_arguments(parser, replay_only=True)
+    add_engine_arguments(parser)
+    parser.add_argument("--max-attempts", type=int, default=32)
+    args = parser.parse_args()
+    if args.timeout_ms <= 0 or args.max_attempts <= 0:
+        parser.error("timeout-ms e max-attempts devem ser positivos")
+    try:
+        config = Config(seed=args.seed, max_depth=args.max_depth, max_nodes=args.max_nodes)
+        (index,) = selected_indices(args)
+        require_memory_limit()
+        native, jvm = engine_commands(args, java_options=("-Xmx512m",))
+    except ValueError as error:
+        parser.error(str(error))
+
+    expression = generate_expression(config, index)
+    commands = ((*native, "run"), jvm)
+    report = shrink(
+        expression.form, case_record(config, index, expression),
+        lambda case: run_case(case, commands, args.timeout_ms), args.max_attempts,
+    )
+    write_record(report)
+    return int(report["status"] == "not-value-divergence")
+
+
+if __name__ == "__main__":
+    sys.exit(main())
