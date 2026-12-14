@@ -2463,6 +2463,9 @@ ac3d13e26a20753c3d48422510ee2e3e79601480fabe0ed75125015d099298b8  level-c-stdlib
 1b011a0f4cf0b09bd5e0644f217c67720db4f1839312d9cfaf143c0c1504e594  level-c-stdlib/clojure-core/sort/case.toml
 cd6b0518a5ac4a1e3a2407cb124193831f633609000f23ea7dc1ea093eac001a  level-c-stdlib/clojure-core/sort/expected.stdout
 d29e135ac63210eadfe3dd8d28e32a50c3b8eefd1ef0b8adf1a9ee3de3a9b102  level-c-stdlib/clojure-core/sort/input.clj
+e6ce15bcd86f08c513d18843ce9700b7fe605d8adf5bf3d7d5df9c1102d87ee0  level-c-stdlib/clojure-core/special-symbol/case.toml
+db3025f41568da3411c12ee0a9b2d9a2b462a0645d1e4d3dfdaf96286852fcd6  level-c-stdlib/clojure-core/special-symbol/expected.stdout
+541138070da83048a694b4e08a92085e7ada5f296d386c81658ed524f7b80c24  level-c-stdlib/clojure-core/special-symbol/input.clj
 736fb2068438e28d0b952f84928819e19ace93b5679abdc4567964fc606a8248  level-c-stdlib/clojure-core/string-sequences/case.toml
 f6d88c63ce149c70f186d632ce1abb87e975352d5667b3d3808709387942c542  level-c-stdlib/clojure-core/string-sequences/expected.stdout
 45018c9acc53c436ea067b18bbab0fce1401a714aa6f1dcf8be7d48a95204b24  level-c-stdlib/clojure-core/string-sequences/input.clj

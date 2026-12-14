@@ -1410,6 +1410,15 @@
   [builder length]
   (__cljn-sb-resize builder (builder-edit-index "setLength" builder length false)))
 
+(defn special-symbol?
+  "Returns true for a special symbol of the Clojure 1.12.5 compiler. The test
+  does not depend on whether the native compiler implements the special form."
+  [x]
+  (contains? '#{& . case* catch def deftype* do finally fn* if let* letfn* loop*
+                monitor-enter monitor-exit new quote recur reify* set! throw try
+                var clojure.core/import*}
+             x))
+
 (defn reader-conditional
   "Returns a ReaderConditional carrying form and a Boolean splice flag.
   Lookup exposes :form and :splicing?, and printing uses #? or #?@."
