@@ -175,6 +175,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | `binding` / dynamic Vars | ✅ | | | thread-local; base de macros de I/O. `with-bindings`/`with-bindings*` sobre mapas de Vars montados em tempo de execução (#380); nativamente qualquer `def` pode ser vinculada, e uma Var de `defn` lança IllegalStateException |
 | `promise` / `deliver` | | ✅ | | precisa de threads/bloqueio |
 | `future` / `future-call` | ✅ | | | single-threaded (#432, ADR-0023 runtime): the body runs on the calling thread before `future` returns; `deref` returns its value or throws `java.util.concurrent.ExecutionException` over what it threw; `future?`, `future-done?`, `realized?`, no-op `shutdown-agents`; no `future-cancel` or timed `deref` |
+| `def` sem inicializador e `bound?` | ✅ | | | Declara uma Var sem root, distinta de uma root nil. Uma declaração posterior preserva a root, e uma única definição inicializada pode suceder à declaração (#847). |
 | `thread-bound?` e `set!` em Vars globais | ✅ | | | Observam e alteram o binding ativo de um `def` compilado. A saída normal ou excepcional restaura o valor e o estado de binding anteriores (#846). |
 | Outros bindings dependentes de threads | | ✅ | | |
 | `locking` | | | ✅ | depende de `monitor-*` |

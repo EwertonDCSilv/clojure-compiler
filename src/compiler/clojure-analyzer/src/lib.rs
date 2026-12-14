@@ -36,6 +36,7 @@ mod defonce;
 mod deftypes;
 mod destructure;
 mod fn_conditions;
+mod global_defs;
 mod go_blocks;
 mod host_classes;
 mod int_literal;

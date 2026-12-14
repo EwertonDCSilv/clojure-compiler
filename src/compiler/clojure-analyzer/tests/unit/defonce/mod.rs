@@ -1,7 +1,7 @@
 //! Unit tests for the defonce normalization applied before global collection.
 
 use super::*;
-use crate::top_level::match_def;
+use crate::global_defs::match_def;
 
 #[test]
 fn only_core_defonce_is_lowered() {
@@ -18,9 +18,9 @@ fn only_core_defonce_is_lowered() {
     assert!(diags.is_empty());
     assert_eq!(forms.len(), 2);
     assert_eq!(forms[0], original);
-    let (name, value) = match_def(&forms[1]).unwrap();
-    assert_eq!(name, "x");
-    assert_eq!(value.node, Form::Int(1));
+    let decl = match_def(&forms[1]).unwrap();
+    assert_eq!(decl.name, "x");
+    assert_eq!(decl.initializer.unwrap().node, Form::Int(1));
 }
 
 #[test]

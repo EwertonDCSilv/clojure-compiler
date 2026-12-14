@@ -5,9 +5,10 @@
 use crate::analysis::*;
 use crate::ast::*;
 use crate::core_names::names_form;
+use crate::global_defs::{self, match_def, GlobalDefs};
 use crate::optimizations::*;
 use crate::primitives::*;
-use clojure_diagnostics::{Diagnostic, Diagnostics};
+use clojure_diagnostics::Diagnostics;
 use clojure_syntax::{Form, SForm};
 use std::collections::HashMap;
 
@@ -78,8 +79,7 @@ pub(crate) fn analyze_expanded(
     let mut record_fields: std::collections::HashSet<String> = std::collections::HashSet::new();
     // Multimethod names share the positive runtime method-ID namespace.
     let mut multis: HashMap<String, i64> = HashMap::new();
-    // Top-level `def` globals: mangled name -> permanent-root index, source order.
-    let mut globals: HashMap<String, u32> = HashMap::new();
+    let mut globals = GlobalDefs::default();
     // Per-namespace alias -> target-namespace, for qualified reference resolution.
     let mut aliases: HashMap<String, HashMap<String, String>> = HashMap::new();
     // Per-namespace `:refer`/`:use` names, for unqualified resolution (#244).
@@ -97,16 +97,9 @@ pub(crate) fn analyze_expanded(
             cur_ns = ns;
             continue;
         }
-        if let Some((name, _)) = match_def(f) {
-            let sym = mangle(&cur_ns, &name);
-            if globals.contains_key(&sym) {
-                diags.push(
-                    Diagnostic::error("E0113", format!("redefinição de def não suportada: {name}"))
-                        .with_span(f.span),
-                );
-            } else {
-                let idx = globals.len() as u32;
-                globals.insert(sym, idx);
+        if let Some(decl) = match_def(f) {
+            if let Err(d) = globals.register(&cur_ns, decl, f.span) {
+                diags.push(d);
             }
         } else if let Some((name, decls)) = match_defn(f) {
             sigs.insert(
@@ -143,7 +136,7 @@ pub(crate) fn analyze_expanded(
         records: &records,
         deftypes: &deftypes,
         record_fields: &record_fields,
-        globals: &globals,
+        globals: globals.indices(),
         aliases: &aliases,
         refers: &refers,
         cur_ns: String::from("user"),
@@ -153,6 +146,7 @@ pub(crate) fn analyze_expanded(
         jvm_interop: options.jvm_interop,
     };
     let mut main_body = Vec::new();
+    let mut emitted_globals = std::collections::HashSet::new();
 
     // The synthetic main frame remains at the bottom while function frames are
     // pushed and popped above it.
@@ -163,13 +157,9 @@ pub(crate) fn analyze_expanded(
             an.cur_ns = ns; // subsequent def/defn names are mangled by this namespace
             continue;
         }
-        if let Some((name, value_form)) = match_def(f) {
-            let index = an.globals[&mangle(&an.cur_ns, &name)];
-            match an.analyze(&value_form, false) {
-                Ok(value) => main_body.push(Ast::DefGlobal {
-                    index,
-                    value: Box::new(value),
-                }),
+        if let Some(decl) = match_def(f) {
+            match global_defs::emit(&mut an, &mut emitted_globals, decl, f.span) {
+                Ok(value) => main_body.extend(value),
                 Err(d) => diags.push(d),
             }
         } else if let Some((name, decls)) = match_defn(f) {
@@ -345,7 +335,7 @@ pub(crate) fn analyze_expanded(
         functions,
         main_body,
         main_local_count: main_frame.max_slots,
-        global_count: globals.len() as u32,
+        global_count: globals.indices().len() as u32,
     })
 }
 
@@ -457,31 +447,6 @@ pub(crate) fn keyword_text(n: &clojure_syntax::Name) -> String {
         Some(ns) => format!("{ns}/{}", n.name),
         None => n.name.clone(),
     }
-}
-
-/// Recognizes `(def name value)` (top-level data). Returns the name and the
-/// initializer form. A docstring between name and value is ignored.
-pub(crate) fn match_def(f: &SForm) -> Option<(String, SForm)> {
-    let Form::List(items) = f.node.strip_meta() else {
-        return None;
-    };
-    let head = items.first()?;
-    let Form::Symbol(n) = head.node.strip_meta() else {
-        return None;
-    };
-    if !names_form(n, "def") {
-        return None;
-    }
-    let name = match items.get(1).map(|f| f.node.strip_meta()) {
-        Some(Form::Symbol(nm)) if nm.ns.is_none() => nm.name.clone(),
-        _ => return None,
-    };
-    let mut rest = &items[2..];
-    if rest.len() > 1 && matches!(rest[0].node.strip_meta(), Form::Str(_)) {
-        rest = &rest[1..]; // skip docstring
-    }
-    let value = rest.first()?.clone();
-    Some((name, value))
 }
 
 /// Recognizes `(defrecord Name [fields...])`.

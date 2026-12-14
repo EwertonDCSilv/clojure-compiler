@@ -60,6 +60,8 @@ tags.
 - Native String.trim removes leading and trailing units through U+0020 (#844).
 - Compiled global Var bindings support `thread-bound?` and assign their active
   values with `set!` (#846).
+- A top-level `def` without an initializer creates an unbound Var. A later
+  initializer can install the root, and `bound?` distinguishes it from nil (#847).
 
 - Compile Pattern.matcher, Matcher.matches and numbered captures for
   tools.reader using the existing native regex engine (#834).

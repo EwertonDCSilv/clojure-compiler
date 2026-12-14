@@ -2451,6 +2451,12 @@
   "Atom of the interned Vars, qualified symbol to Var."
   (atom {}))
 
+(defn __cljn-unbound-var
+  "Returns the marker for a declared Var with no root. The slot holds its
+  qualified symbol, and the marker is distinct from a nil root."
+  [sym]
+  (__cljn-host-object 'clojure.lang.Var$Unbound [sym]))
+
 (defn __cljn-var
   "Returns the interned Var of qualified symbol `sym`, creating it on first use
   with `getter`, a function of no arguments returning the var's value, and
@@ -2512,6 +2518,16 @@
   "Whether v is a native Var with an active binding on the runtime thread."
   [v]
   (and (var? v) (__cljn-host-object-slot v 3)))
+
+(defn bound?
+  "Returns true when each native Var has a root or an active binding. A nil
+  root or binding counts as bound. With no arguments returns true."
+  [& vars]
+  (every? (fn [v]
+            (and (var? v)
+                 (or (var-bound-in-frame? v)
+                     (not= 'clojure.lang.Var$Unbound (__cljn-host-object-class (deref v))))))
+          vars))
 
 (defn thread-bound?
   "Returns true when every supplied Var has an active binding. An empty call

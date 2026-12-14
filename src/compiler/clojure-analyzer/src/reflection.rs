@@ -20,8 +20,9 @@
 
 use crate::analysis::Analyzer;
 use crate::ast::Ast;
+use crate::global_defs::match_def;
 use crate::primitives::unsupported;
-use crate::top_level::{form_ns, match_def, match_defn};
+use crate::top_level::{form_ns, match_defn};
 use clojure_diagnostics::Diagnostic;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, SForm};
@@ -58,8 +59,8 @@ fn table_source(forms: &[SForm]) -> String {
             namespace = ns;
         } else if let Some((name, _)) = match_defn(form) {
             vars.insert(format!("{namespace}/{name}"));
-        } else if let Some((name, _)) = match_def(form) {
-            vars.insert(format!("{namespace}/{name}"));
+        } else if let Some(decl) = match_def(form) {
+            vars.insert(format!("{namespace}/{}", decl.name));
         }
     }
     let entries: Vec<String> = vars.iter().map(|v| format!("(quote {v}) {v}")).collect();
