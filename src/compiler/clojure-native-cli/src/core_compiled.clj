@@ -1038,6 +1038,14 @@
 
 (declare file-object? file-length file-last-name)
 
+(defn __cljn-deftype-field
+  "Internal: reads a public field of a compiled deftype with an explicit
+  receiver hint. Throws :unsupported-host-call on a mismatched class."
+  [receiver class-name index]
+  (if (= class-name (__cljn-host-object-class receiver))
+    (nth (__cljn-host-object-slot receiver 0) index)
+    (host-unsupported "campo de deftype" receiver)))
+
 (defn __cljn-host-length-0
   "`(.length s)`: the length of string or StringBuilder `s` in UTF-16 units, or
   the size in bytes of File `s` (#431). Other receivers throw

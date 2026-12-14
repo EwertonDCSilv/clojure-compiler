@@ -49,6 +49,9 @@ tags.
 
 ### Added
 
+- Read public immutable deftype fields when the receiver has an explicit
+  class hint (#836).
+
 - Compile Pattern.matcher, Matcher.matches and numbered captures for
   tools.reader using the existing native regex engine (#834).
 

@@ -1,27 +1,32 @@
-//! Dot-constructor rewriting for compiled deftypes (issues #433 and #823).
+//! Constructor and field shorthand rewriting for compiled deftypes.
 //!
 //! Qualified names use the declared class. Short names use a namespace's
 //! imports or local types. A host import stays available for interop lowering.
+//! Hinted field access uses the selected class layout (#836).
 
-use super::Located;
+use super::{fields, Located};
 use clojure_span::Spanned;
 use clojure_syntax::{Form, Name, SForm};
 use std::collections::HashMap;
 
-/// Internal constructors indexed by declared classes and namespace-local names.
+/// Constructors and public fields indexed by class and namespace-local names.
 #[derive(Default)]
-pub(super) struct ConstructorTable {
+pub(super) struct DeftypeTable {
     classes: HashMap<String, Name>,
     local: HashMap<String, HashMap<String, Name>>,
+    fields: HashMap<Name, fields::FieldLayout>,
 }
 
-impl ConstructorTable {
+impl DeftypeTable {
     /// Indexes each unqualified and fully qualified deftype constructor.
     pub(super) fn new(decls: &[Located<'_>]) -> Self {
         let mut table = Self::default();
         for Located { decl, .. } in decls {
             let target = Name::qualified(decl.ns.clone(), decl.constructor());
             table.classes.insert(decl.class.clone(), target.clone());
+            table
+                .fields
+                .insert(target.clone(), fields::FieldLayout::new(decl));
             table
                 .local
                 .entry(decl.ns.clone())
@@ -36,8 +41,8 @@ impl ConstructorTable {
         &'a self,
         namespace: &str,
         imports: &'a HashMap<String, String>,
-    ) -> ConstructorScope<'a> {
-        ConstructorScope {
+    ) -> DeftypeScope<'a> {
+        DeftypeScope {
             table: self,
             local: self.local.get(namespace),
             imports,
@@ -45,20 +50,24 @@ impl ConstructorTable {
     }
 }
 
-/// Rewrites constructor calls without crossing namespace resolution boundaries.
-pub(super) struct ConstructorScope<'a> {
-    table: &'a ConstructorTable,
+/// Resolves deftype interop using the current namespace and its imports.
+pub(super) struct DeftypeScope<'a> {
+    table: &'a DeftypeTable,
     local: Option<&'a HashMap<String, Name>>,
     imports: &'a HashMap<String, String>,
 }
 
-impl ConstructorScope<'_> {
+impl DeftypeScope<'_> {
     /// Resolves a dot constructor while leaving unrelated host classes alone.
     fn resolve(&self, head: &Name) -> Option<&Name> {
         if head.ns.is_some() {
             return None;
         }
-        let name = head.name.strip_suffix('.')?;
+        self.resolve_class(head.name.strip_suffix('.')?)
+    }
+
+    /// Looks up a type by class name, local declaration or explicit import.
+    fn resolve_class(&self, name: &str) -> Option<&Name> {
         if let Some(import) = self.imports.get(name) {
             return self.table.classes.get(import);
         }
@@ -68,7 +77,14 @@ impl ConstructorScope<'_> {
             .or_else(|| self.local?.get(name))
     }
 
-    /// Rewrites source constructors in form, leaving quoted data intact.
+    /// Projects a field only when the receiver's explicit tag selects a layout.
+    fn rewrite_field(&self, items: &[SForm]) -> Option<Vec<SForm>> {
+        let access = fields::projection(items)?;
+        let layout = self.table.fields.get(self.resolve_class(access.tag)?)?;
+        layout.project(access.field, || self.rewrite(access.receiver), access.span)
+    }
+
+    /// Rewrites deftype constructors and fields while leaving quoted data intact.
     pub(super) fn rewrite(&self, form: &SForm) -> SForm {
         let node = match &form.node {
             Form::List(items) if is_quote(items) => return form.clone(),
@@ -92,6 +108,9 @@ impl ConstructorScope<'_> {
 
     /// Rewrites operands and replaces the operator when it names a deftype.
     fn rewrite_call(&self, items: &[SForm]) -> Vec<SForm> {
+        if let Some(projection) = self.rewrite_field(items) {
+            return projection;
+        }
         let mut out = self.rewrite_all(items);
         let Some(head) = items.first() else {
             return out;

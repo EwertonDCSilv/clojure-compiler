@@ -24,6 +24,7 @@
 //! factory, as on the JVM, and its interfaces are not checked, so a method that
 //! no protocol declares is reported by `extend-type`.
 //!
+//! Explicit receiver hints also allow external reads of immutable fields (#836).
 //! Reference hints for String, InputStream, byte[] and Object[] leave fields boxed.
 //! Long hints use the compiled core
 //! coercion before field initialization or assignment (#798).
@@ -31,14 +32,15 @@
 //! metadata or a malformed method stays unexpanded and the analyzer reports it.
 
 mod closeable;
-mod constructors;
+mod fields;
+mod interop;
 
 use crate::records::method_with_fields;
 use crate::refers::{form_refers, NamespaceRefers};
 use crate::top_level::form_ns;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
-use constructors::ConstructorTable;
+use interop::DeftypeTable;
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
@@ -76,7 +78,7 @@ pub(crate) fn lower(forms: &[SForm]) -> (Vec<SForm>, HashMap<String, String>) {
         return (forms.to_vec(), HashMap::new());
     }
     let unmapped = unmapped_factories(forms, &decls);
-    let constructors = ConstructorTable::new(&decls);
+    let table = DeftypeTable::new(&decls);
     let mut out = Vec::with_capacity(forms.len() + 2 * decls.len());
     let mut pending = decls.iter().peekable();
     let mut ns = String::from("user");
@@ -88,7 +90,7 @@ pub(crate) fn lower(forms: &[SForm]) -> (Vec<SForm>, HashMap<String, String>) {
         } else if is_factory_unmap(form, &ns, &unmapped) {
             continue;
         }
-        let scope = constructors.scope(&ns, &refs.imports);
+        let scope = table.scope(&ns, &refs.imports);
         if let Some(located) = pending.next_if(|d| std::ptr::eq(d.span_form, form)) {
             let decl = &located.decl;
             let key = (decl.ns.clone(), decl.name.clone());

@@ -156,3 +156,20 @@ fn dot_constructor_lookup_prefers_local_types_and_respects_imports() {
         assert!(forms.iter().any(|form| form == expected), "{expected}");
     }
 }
+
+#[test]
+fn field_shorthand_requires_a_deftype_hint_and_a_public_field() {
+    let (forms, _) = lowered(
+        "(ns a) (deftype Frame [x ^:unsynchronized-mutable y])
+         (.-x ^Frame receiver) (.y ^Frame receiver)
+         (.unknown ^Frame receiver) (.x receiver)",
+    );
+    assert!(forms
+        .iter()
+        .any(|form| form.starts_with("(clojure.core/__cljn-deftype-field ")));
+    for untouched in [".y", ".unknown", ".x"] {
+        assert!(forms
+            .iter()
+            .any(|form| form.starts_with(&format!("({untouched} "))));
+    }
+}
