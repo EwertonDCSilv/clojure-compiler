@@ -247,6 +247,12 @@
   [f x]
   (__cljn-host-object 'clojure.lang.Iterate [nil (iterate-cell f x)]))
 
+(defn repeatedly
+  "Calls f without arguments as each item is requested. With n, returns at most
+  n such items; a non-positive n calls f zero times. Results are memoized."
+  ([f] (lazy-seq (iterate (fn [_] (f)) (f))))
+  ([n f] (take n (repeatedly f))))
+
 (defn drop
   "Traverses at most `n` items and returns the remaining collection.
 
@@ -258,11 +264,10 @@
     (recur (dec n) (rest coll))))
 
 (defn range
-  "Eagerly returns a list of numbers from `start` (inclusive, default 0) to `end`
-  (exclusive) by `step` (default 1; negative steps count down).
-
-  The infinite zero-argument form is not available, and a zero `step` (an
-  infinite sequence on the JVM) throws an `ex-info` with `:kind :invalid-input`."
+  "Without arguments, returns the non-negative integers incrementally from 0.
+  The finite arities eagerly return items from start (inclusive, default 0)
+  to end (exclusive) by step (default 1). A zero step throws :invalid-input."
+  ([] (iterate inc 0))
   ([n]
    (loop [i 0 acc (list)]
      (if (< i n)

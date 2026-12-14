@@ -49,6 +49,9 @@ tags.
 
 ### Added
 
+- Compile zero-argument `range` and both `repeatedly` arities as incremental
+  sequence generators (#826).
+
 - Register the persistent collection factories and RT IDs used by
   tools.reader (#822).
 
