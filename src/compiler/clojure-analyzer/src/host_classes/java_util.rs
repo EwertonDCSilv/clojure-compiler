@@ -1,6 +1,8 @@
 //! `java.util` classes of ring.util.codec (#452, #453): the `Base64` basic
 //! encoder and decoder and `StringTokenizer`.
 //!
+//! Also registers the mutable LinkedList used by the tools.reader queue.
+//!
 //! `Base64/getEncoder` and `Base64/getDecoder` return `java.util.Base64$Encoder`
 //! and `java.util.Base64$Decoder` host objects without slots; `.encode` and
 //! `.decode` convert byte arrays with the basic alphabet and padding only (no
@@ -23,8 +25,8 @@ const fn method_class(name: &'static str, methods: &'static [(&'static str, usiz
     }
 }
 
-/// The `java.util` codec classes of the registry, roots before subclasses.
-pub(super) static CLASSES: [HostClass; 5] = [
+/// The `java.util` members of the registry, roots before subclasses.
+pub(super) static CLASSES: [HostClass; 6] = [
     static_class("java.util.Base64", &[("getEncoder", 0), ("getDecoder", 0)]),
     method_class("java.util.Base64$Encoder", &[("encode", 1)]),
     method_class("java.util.Base64$Decoder", &[("decode", 1)]),
@@ -34,6 +36,15 @@ pub(super) static CLASSES: [HostClass; 5] = [
         statics: &[],
         fields: &[],
         methods: &[("hasMoreTokens", 0), ("nextToken", 0)],
+        superclass: None,
+        constructor_family: None,
+    },
+    HostClass {
+        name: "java.util.LinkedList",
+        constructors: &[0],
+        statics: &[],
+        fields: &[],
+        methods: &[("addAll", 2), ("remove", 1)],
         superclass: None,
         constructor_family: None,
     },

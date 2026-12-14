@@ -991,17 +991,25 @@
 ;; (type_names.rs, #321): records, java.lang and clojure.lang types and registered
 ;; host classes with their subclasses. These functions serve the rest.
 
+(defn- linked-list?
+  "Whether x is a native java.util.LinkedList, whose slot 0 holds its items."
+  [x]
+  (= 'java.util.LinkedList (__cljn-host-object-class x)))
+
 (defn instance?
   "Returns true when `x` is an instance of `c`, for a class only known at run time
   (a local or an expression) or a class of the native value hierarchy (#417):
   `c` is `(type x)` (a record's name evaluates to its type) or, for a class name
   symbol, one of its JVM superclasses or interfaces, so
   `(instance? java.util.Map {})` holds. Registered host classes match only
-  exactly or as `java.lang.Object` here. A class written literally with a predicate, as in
+  exactly or as `java.lang.Object` here, with native LinkedList and seq values
+  also matching java.util.List. A class written literally with a predicate, as in
   `(instance? String x)`, is resolved by the compiler instead."
   [c x]
   (let [t (type x)]
-    (or (= c t) (__cljn-class-isa? t c))))
+    (or (= c t)
+        (and (= c 'java.util.List) (or (seq? x) (linked-list? x)))
+        (__cljn-class-isa? t c))))
 
 (defn __cljn-instance-map?
   "Returns true when `x` is a `clojure.lang.IPersistentMap` on the JVM: a map or
@@ -2713,10 +2721,62 @@
   [a _key _value]
   (mdc-noop a "put"))
 
+(defn __cljn-host-new-LinkedList-0
+  "Returns an empty mutable LinkedList with its elements in an immutable vector."
+  []
+  (__cljn-host-object 'java.util.LinkedList [[]]))
+
+(defn- linked-list-index
+  "Validates a LinkedList index, allowing insertion at its end. Throws
+  IndexOutOfBoundsException if outside the selected range."
+  [index size insert?]
+  (let [i (int index)]
+    (when (or (neg? i) (> i size) (and (not insert?) (= i size)))
+      (throw (host-throwable 'java.lang.IndexOutOfBoundsException
+                             (str "Index: " i ", Size: " size) nil nil)))
+    i))
+
+(defn- linked-list-input
+  "Returns the elements of a supported native Collection, snapshotting a
+  mutable LinkedList before the receiver can change."
+  [source]
+  (cond
+    (linked-list? source) (__cljn-host-object-slot source 0)
+    (or (vector? source) (seq? source) (set? source)) source
+    :else (host-unsupported "addAll" source)))
+
+(defn __cljn-host-addAll-2
+  "Inserts a collection at a LinkedList index in traversal order. Returns true
+  when at least one element was inserted. Copies O(size + added) elements."
+  [target index source]
+  (if-not (linked-list? target)
+    (host-unsupported "addAll" target)
+    (let [items (__cljn-host-object-slot target 0)
+          i (linked-list-index index (count items) true)
+          added (linked-list-input source)]
+      (if (empty? added)
+        false
+        (do
+          (__cljn-host-object-set! target 0 (into (into (subvec items 0 i) added)
+                                                (subvec items i)))
+          true)))))
+
+(defn- linked-list-remove
+  "Removes one element by index and returns it, copying the remaining elements."
+  [target index]
+  (let [items (__cljn-host-object-slot target 0)
+        i (linked-list-index index (count items) false)
+        value (nth items i)]
+    (__cljn-host-object-set! target 0 (into (subvec items 0 i) (subvec items (inc i))))
+    value))
+
 (defn __cljn-host-remove-1
-  "`(.remove mdc key)`: does nothing; returns nil."
-  [a _key]
-  (mdc-noop a "remove"))
+  "Removes and returns a LinkedList element by index. For the no-op MDC adapter,
+  ignores the key and returns nil."
+  [a index-or-key]
+  (if (linked-list? a)
+    (linked-list-remove a index-or-key)
+    (mdc-noop a "remove")))
 
 (defn __cljn-host-clear-0
   "`(.clear mdc)`: does nothing; returns nil."
@@ -4010,19 +4070,20 @@
   "Returns a seq of `coll`, or nil when it is empty or nil.
 
   Supports lists, vectors, sets, strings (their UTF-16 units, #216/#322) and maps and
-  records (their `[k v]` entries, #316). A lazy sequence realizes its first cell
+  records (their `[k v]` entries, #316). A native LinkedList yields a snapshot
+  of its current elements. A lazy sequence realizes its first cell
   to determine emptiness. With `--jvm-interop`, a
   Java `Iterable` yields its elements and a Java `Map` its entries as `[k v]` vectors
   (#599), read eagerly, where the JVM reads them in chunks: an infinite `Iterable`
   does not terminate."
   [coll]
-  (if (empty? coll)
-    nil
-    (cond
-      (= 'clojure.lang.LazySeq (__cljn-host-object-class coll))
-      (__cljn-host-object-slot coll 1)
-      (seq? coll) coll
-      :else (cons (first coll) (rest coll)))))
+  (let [items (if (linked-list? coll) (__cljn-host-object-slot coll 0) coll)]
+    (when-not (empty? items)
+      (cond
+        (= 'clojure.lang.LazySeq (__cljn-host-object-class items))
+        (__cljn-host-object-slot items 1)
+        (seq? items) items
+        :else (cons (first items) (rest items))))))
 
 (defn key
   "Returns the key of map entry `e`. Entries are `[k v]` vectors natively (there

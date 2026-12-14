@@ -166,6 +166,9 @@ types:
    map ASCII letters only. `Long/valueOf` parses like `Long/parseLong`.
 2. Mutable `StringBuilder` (`append`, `length`, `toString`, `capacity`) (#324).
    `deleteCharAt` and `setLength` edit the buffer in UTF-16 units (#838).
+   Native `java.util.LinkedList` supports the zero-argument constructor,
+   `addAll(int, Collection)` on native vectors, seqs, sets or LinkedLists,
+   `remove(int)`, and a snapshot sequence view (#840).
 3. `Throwable` hierarchy, class-based `catch`, `getMessage`/`getCause`/
    `getStackTrace`/`StackTraceElement` (#325).
 4. Number and `System` statics; `AtomicLong` (#326).
