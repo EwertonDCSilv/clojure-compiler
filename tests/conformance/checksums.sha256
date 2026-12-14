@@ -982,6 +982,9 @@ eabfb9c8f85885ba805a685c5db2a8e611d3a8e7eeabb0f5bc5f2f06b90a4314  level-b-semant
 b4e31ae7bd470c490ccc9208660390b38d192d143b7f2baafaf2e6e137222949  level-b-semantics/interop/reader-factories/case.toml
 d3d8307736fce3d4bb387399ab8d10f8f589ccf9b37b91726b96587909f7fd7b  level-b-semantics/interop/reader-factories/expected.stdout
 d07882f4eac92945e190dc3a1399e8146cf6f9f4264f410c26a155076c4643d8  level-b-semantics/interop/reader-factories/input.clj
+5da5fe49c36d552fce1b32d4802dde1b8c7b195791508464b1a47b10b308015d  level-b-semantics/interop/stream-arities/case.toml
+d4c2424eaffc306641f36e285d8cf511521c2cfae7c633398d722ed149ea40a2  level-b-semantics/interop/stream-arities/expected.stdout
+e81e50f1870ae50ee290253e04fdbabc9d1884922d97a28d78fd404eb7e66df4  level-b-semantics/interop/stream-arities/input.clj
 03aa7214e918cac527c0abf8b111cde02ec358bdb6871752e2d0532664c0b5eb  level-b-semantics/io/binary/roundtrip-zero-and-ff/case.toml
 930bda005eb797f8e25e743fc3d046757eb0cc2440d782314ff4ae7d995ab933  level-b-semantics/io/binary/roundtrip-zero-and-ff/expected.stdout
 1095e791d6f3a392cdd1f609295ccc4fb483a9e03dbd4888de00f3b8381b5c07  level-b-semantics/io/binary/roundtrip-zero-and-ff/input.clj

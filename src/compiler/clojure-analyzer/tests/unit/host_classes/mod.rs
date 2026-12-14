@@ -223,7 +223,10 @@ fn pattern_registers_the_adr_0022_members_and_its_exception() {
 #[test]
 fn writer_registers_write_flush_close_and_needs_an_import() {
     let writer = find_class("java.io.Writer").expect("registered");
-    assert_eq!(writer.methods, &[("write", 1), ("flush", 0), ("close", 0)]);
+    assert_eq!(
+        writer.methods,
+        &[("write", 1), ("write", 3), ("flush", 0), ("close", 0)]
+    );
     assert!(writer.constructors.is_empty() && writer.statics.is_empty());
     assert!(
         find_class("Writer").is_none(),

@@ -49,6 +49,9 @@ tags.
 
 ### Added
 
+- Support Java-style InputStream reads into byte arrays and Writer string
+  slices used by tools.reader (#830).
+
 - Compile sized Java PushbackReader views with UTF-16 units and nominal
   protocol dispatch (#827).
 

@@ -3403,6 +3403,36 @@
         (read-pushback-unit! source)
         (next-native-reader-unit! r source)))))
 
+(defn __cljn-host-read-1
+  "Fills a native byte array from an InputStream. Returns the number of bytes
+  read, -1 at EOF before reading a byte, or 0 for a zero-length buffer.
+  A partial read preserves every element beyond the bytes read."
+  [in buffer]
+  (when-not (and (input-stream? in) (bytes? buffer))
+    (host-unsupported "read" in))
+  (let [size (count buffer)]
+    (loop [i 0]
+      (if (= i size)
+        i
+        (let [value (read-byte! in)]
+          (if (neg? value)
+            (if (zero? i) -1 i)
+            (do
+              (__cljn-bset! buffer i value)
+              (recur (inc i)))))))))
+
+(defn __cljn-host-write-3
+  "Writes length UTF-16 units of text starting at offset. Invalid bounds
+  throw IndexOutOfBoundsException before writing any text."
+  [writer text offset length]
+  (when-not (and (string? text) (java-int? offset) (java-int? length))
+    (host-unsupported "write" text))
+  (let [end (+ offset length)]
+    (when (or (neg? offset) (neg? length) (> end (count text)))
+      (throw (host-throwable 'java.lang.IndexOutOfBoundsException
+                             "write: intervalo fora da string" nil nil)))
+    (__cljn-host-write-1 writer (subs text offset end))))
+
 (defn- unread-pushback-unit!
   "Pushes the low 16 bits of unit, or throws IOException if the buffer is full."
   [r unit]

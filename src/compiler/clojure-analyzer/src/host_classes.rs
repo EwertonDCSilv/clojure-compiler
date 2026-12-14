@@ -415,7 +415,7 @@ const WRITER: HostClass = HostClass {
     constructors: &[],
     statics: &[],
     fields: &[],
-    methods: &[("write", 1), ("flush", 0), ("close", 0)],
+    methods: &[("write", 1), ("write", 3), ("flush", 0), ("close", 0)],
     superclass: None,
     constructor_family: None,
 };

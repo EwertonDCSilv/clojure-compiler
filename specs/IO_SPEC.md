@@ -219,6 +219,10 @@ classes, and `instance?` follows their JVM superclasses (`runtime/105_class_hier
 - `PushbackInputStream.` wraps an input stream with a one-byte pushback buffer:
   `.unread` pushes a byte back, and a second unread before a read throws
   `java.io.IOException` `Push back buffer is full`.
+- `InputStream.read(byte[])` fills the destination up to its length, returns
+  the number of bytes written, and preserves the destination tail after a short
+  read. It returns -1 at EOF with a nonempty buffer and 0 for an empty buffer.
+  `Writer.write(String, offset, length)` uses UTF-16 bounds (#830).
 - `InputStreamReader.` (UTF-8 by default or as its charset) reads the rest of the
   stream **eagerly** and returns a native string reader. Malformed UTF-8 becomes
   U+FFFD.

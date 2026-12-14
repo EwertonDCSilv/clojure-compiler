@@ -76,7 +76,12 @@ const IO_EXCEPTION: &str = "java.io.IOException";
 
 /// The `java.io` classes of the registry, roots before subclasses.
 pub(super) static CLASSES: [HostClass; 15] = [
-    stream_class(INPUT_STREAM, &[], &[("read", 0), ("close", 0)], None),
+    stream_class(
+        INPUT_STREAM,
+        &[],
+        &[("read", 0), ("read", 1), ("close", 0)],
+        None,
+    ),
     stream_class(
         "java.io.ByteArrayInputStream",
         &[1],
