@@ -158,12 +158,9 @@ impl Analyzer<'_> {
         let Form::Symbol(name) = target.node.strip_meta() else {
             return Err(unsupported("set! requer uma Var global", target.span));
         };
-        self.global_index(name, target.span).map_err(|_| {
-            unsupported(
-                format!("set!: Var global não resolvida: {name}"),
-                target.span,
-            )
-        })?;
+        if self.global_index(name, target.span).is_err() {
+            return self.resolve_call(None, "set!", &[target.clone(), value.clone()], span);
+        }
         let var = Spanned::new(
             Form::List(vec![
                 Spanned::new(Form::sym("var"), target.span),
