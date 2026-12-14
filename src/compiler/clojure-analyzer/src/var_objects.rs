@@ -14,7 +14,7 @@
 //! which reads the current value, including a `binding` of a dynamic Var. The
 //! getter names `x` qualified, so a local that shadows `x` does not capture it.
 //! For a global `def` the setter is `(fn* [v] (__cljn-set-global! ns/x v))`,
-//! which `with-bindings` uses (#380); a `defn` has no setter (nil), so it cannot
+//! which `with-bindings` and assignment of active bindings use (#380, #846); a `defn` has no setter (nil), so it cannot
 //! be rebound, as a non-dynamic Var on the JVM. Locals and names that are not
 //! top-level definitions, such as primitives, cannot be named by `var`.
 //!

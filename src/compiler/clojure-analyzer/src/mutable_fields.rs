@@ -228,19 +228,22 @@ impl Analyzer<'_> {
         })
     }
 
-    /// Stores the evaluated value into the nearest writable field binding.
-    /// A shadowing ordinary local or a closure capture cannot be assigned.
+    /// Assigns a writable field or delegates global Var assignment.
+    /// An ordinary lexical local cannot be assigned, even if it shadows a Var.
     pub(crate) fn analyze_set_field(
         &mut self,
         args: &[SForm],
         span: Span,
     ) -> Result<Ast, Diagnostic> {
         let [target, value] = args else {
-            return Err(unsupported("set! requer campo mutável e valor", span));
+            return Err(unsupported(
+                "set! requer campo mutável ou Var e um valor",
+                span,
+            ));
         };
         let Form::Symbol(name) = target.node.strip_meta() else {
             return Err(unsupported(
-                "set! requer campo mutável e valor",
+                "set! requer um campo mutável ou símbolo de Var",
                 target.span,
             ));
         };
@@ -250,7 +253,7 @@ impl Analyzer<'_> {
             .then(|| self.resolve_binding(self.frames.len() - 1, &name.name))
             .flatten();
         let Some(binding) = binding else {
-            return self.resolve_call(None, "set!", args, span);
+            return self.analyze_set_bound_var(target, value, span);
         };
         let kind = binding
             .field

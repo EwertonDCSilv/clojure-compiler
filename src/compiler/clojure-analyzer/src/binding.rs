@@ -5,15 +5,15 @@
 //! which restore the previous value on normal and exceptional exit.
 //!
 //! A form that also binds user-defined globals (issue #283) evaluates every value
-//! first, as the JVM does, then stores each global with `__cljn-set-global!` and
-//! restores it in a `finally`. Natively a global is not thread-bound (the runtime is
-//! single-threaded) and any `def`, `^:dynamic` or not, can be bound.
+//! first, then uses the same Var frames as with-bindings. Both restore the
+//! prior value and binding state on normal and exceptional exit. This
+//! single-threaded runtime continues to accept any def as a binding target.
 
 use crate::analysis::Analyzer;
 use crate::ast::{dyn_var_id, Ast};
 use crate::primitives::unsupported;
 use clojure_diagnostics::Diagnostic;
-use clojure_span::Span;
+use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 
 impl Analyzer<'_> {
@@ -101,12 +101,12 @@ impl Analyzer<'_> {
                 ));
             };
             let temp = sym(format!("__cljn_bind{base}_{i}"));
+            let thunk = sf(Form::List(vec![
+                sf(Form::sym("fn*")),
+                sf(Form::Vector(vec![])),
+                acc,
+            ]));
             acc = if let Some(id) = dyn_var_id(&nm.name) {
-                let thunk = sf(Form::List(vec![
-                    sf(Form::sym("fn*")),
-                    sf(Form::Vector(vec![])),
-                    acc,
-                ]));
                 sf(Form::List(vec![
                     sf(Form::sym("__cljn-with-binding")),
                     sf(Form::Int(id)),
@@ -115,22 +115,15 @@ impl Analyzer<'_> {
                 ]))
             } else {
                 self.global_index(nm, target.span)?;
-                let old = sym(format!("__cljn_old{base}_{i}"));
-                let set = |value: SForm| {
-                    sf(Form::List(vec![
-                        sf(Form::sym("__cljn-set-global!")),
-                        target.clone(),
-                        value,
-                    ]))
-                };
-                let restore = sf(Form::List(vec![sf(Form::sym("finally")), set(old.clone())]));
-                let guarded = sf(Form::List(vec![sf(Form::sym("try")), acc, restore]));
-                let saved = sf(Form::Vector(vec![old, target.clone()]));
+                let var = sf(Form::List(vec![sf(Form::sym("var")), target]));
+                let bindings = sf(Form::Map(vec![(var, temp)]));
                 sf(Form::List(vec![
-                    sf(Form::sym("let*")),
-                    saved,
-                    set(temp),
-                    guarded,
+                    sf(Form::Symbol(Name::qualified(
+                        "clojure.core",
+                        "with-bindings*",
+                    ))),
+                    bindings,
+                    thunk,
                 ]))
             };
         }
@@ -152,6 +145,38 @@ impl Analyzer<'_> {
                     span,
                 )
             })
+    }
+
+    /// Lowers assignment to a global Var. The runtime checks that it has an
+    /// active binding and returns the assigned value.
+    pub(crate) fn analyze_set_bound_var(
+        &mut self,
+        target: &SForm,
+        value: &SForm,
+        span: Span,
+    ) -> Result<Ast, Diagnostic> {
+        let Form::Symbol(name) = target.node.strip_meta() else {
+            return Err(unsupported("set! requer uma Var global", target.span));
+        };
+        self.global_index(name, target.span).map_err(|_| {
+            unsupported(
+                format!("set!: Var global não resolvida: {name}"),
+                target.span,
+            )
+        })?;
+        let var = Spanned::new(
+            Form::List(vec![
+                Spanned::new(Form::sym("var"), target.span),
+                target.clone(),
+            ]),
+            target.span,
+        );
+        self.resolve_call(
+            Some("clojure.core"),
+            "__cljn-set-bound-var!",
+            &[var, value.clone()],
+            span,
+        )
     }
 
     /// Lowers the internal `(__cljn-set-global! global value)`: store `value` in a

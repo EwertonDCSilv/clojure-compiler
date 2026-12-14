@@ -2443,7 +2443,7 @@
     :else (rest coll)))
 
 ;; Var objects (#366): a host object of class clojure.lang.Var whose slots hold
-;; its qualified name symbol and a getter of its current value.
+;; its qualified name, getter, optional setter and active binding flag.
 ;; INVARIANT: var-table holds the one Var of each qualified name, so `(var x)`
 ;; is identical each time and Var map keys compare by identity; it only grows,
 ;; bounded by the program's `var` forms.
@@ -2458,7 +2458,7 @@
   lowers to this call; there is no `alter-var-root` or `intern` natively."
   [sym getter setter]
   (or (get (deref var-table) sym)
-      (let [v (__cljn-host-object 'clojure.lang.Var [sym getter setter])]
+      (let [v (__cljn-host-object 'clojure.lang.Var [sym getter setter false])]
         (swap! var-table assoc sym v)
         v)))
 
@@ -2508,28 +2508,59 @@
   (dotimes [i (count vars)]
     (var-setter (nth vars i))))
 
-(defn- set-vars!
-  "Stores each value of `values` in the Var with the same index in `vars`."
-  [vars values]
+(defn- var-bound-in-frame?
+  "Whether v is a native Var with an active binding on the runtime thread."
+  [v]
+  (and (var? v) (__cljn-host-object-slot v 3)))
+
+(defn thread-bound?
+  "Returns true when every supplied Var has an active binding. An empty call
+  returns true. Native Vars created for compiled globals are supported."
+  [& vars]
+  (every? var-bound-in-frame? vars))
+
+(defn __cljn-set-bound-var!
+  "Assigns and returns value in a Var's active binding. Throws
+  IllegalStateException when the Var has no binding, preserving its root."
+  [v value]
+  (when-not (var-bound-in-frame? v)
+    (illegal-state (str "Can't change/establish root binding of: "
+                        (name (__cljn-host-object-slot v 0)) " with set")))
+  ((var-setter v) value)
+  value)
+
+(defn- var-frame
+  "Snapshots a Var's current value and whether it is dynamically bound."
+  [v]
+  [(deref v) (var-bound-in-frame? v)])
+
+(defn- set-var-frames!
+  "Installs each saved or fresh binding state in its corresponding Var."
+  [vars frames]
   (dotimes [i (count vars)]
-    ((var-setter (nth vars i)) (nth values i))))
+    (let [v (nth vars i)
+          [value active?] (nth frames i)]
+      ((var-setter v) value)
+      (__cljn-host-object-set! v 3 active?))))
 
 (defn with-bindings*
   "Calls `f` with no arguments while each Var key of map `bindings` holds its
   value, restoring the previous values when `f` returns or throws; returns the
-  result of `f`. Every Var is checked before any is set. Natively any global
+  result of `f`. Every Var is checked before any is set. Its previous binding
+  flag is restored along with the value. Natively any global
   `def` can be bound, as with `binding`, where the JVM requires `^:dynamic`; a
   `defn` Var throws IllegalStateException as a non-dynamic Var does."
   [bindings f]
   (let [vars (vec (keys bindings))
         values (vec (vals bindings))]
     (check-vars vars)
-    (let [olds (mapv deref vars)]
-      (set-vars! vars values)
+    (let [old-frames (mapv var-frame vars)
+          new-frames (mapv (fn [value] [value true]) values)]
+      (set-var-frames! vars new-frames)
       (try
         (f)
         (finally
-          (set-vars! vars olds))))))
+          (set-var-frames! vars old-frames))))))
 
 (defn eval
   "Always throws: compiled programs cannot evaluate forms at run time. The

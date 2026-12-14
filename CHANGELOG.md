@@ -58,6 +58,8 @@ tags.
 - Public deftype field access resolves type hints on function parameters and
   local bindings within their lexical scope (#842).
 - Native String.trim removes leading and trailing units through U+0020 (#844).
+- Compiled global Var bindings support `thread-bound?` and assign their active
+  values with `set!` (#846).
 
 - Compile Pattern.matcher, Matcher.matches and numbered captures for
   tools.reader using the existing native regex engine (#834).
