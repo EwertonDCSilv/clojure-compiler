@@ -34,6 +34,7 @@
 mod closeable;
 mod fields;
 mod interop;
+mod lexical;
 
 use crate::records::method_with_fields;
 use crate::refers::{form_refers, NamespaceRefers};

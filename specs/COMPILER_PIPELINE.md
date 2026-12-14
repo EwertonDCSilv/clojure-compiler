@@ -123,6 +123,8 @@ another namespace inside a macro body.
   An imported host class stays available for normal interop lowering (#823).
   Explicit receiver hints resolve immutable public deftype fields in `(.field r)`
   and `(.-field r)`, with one receiver evaluation and a nominal check (#836).
+  Explicit type hints on function parameters and sequential local bindings
+  resolve the same fields within the binding's scope (#842).
 - accepts InputStream, byte array and Object array hints on deftype fields.
   They are stored as ordinary boxed references, as on the JVM (#820).
 - represents mutable deftype fields as traced reference cells retained by the

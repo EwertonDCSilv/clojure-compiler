@@ -55,6 +55,8 @@ tags.
   indices and lengths (#838).
 - Native LinkedList supports indexed insertion and removal and a sequence view
   for tools.reader pending forms (#840).
+- Public deftype field access resolves type hints on function parameters and
+  local bindings within their lexical scope (#842).
 
 - Compile Pattern.matcher, Matcher.matches and numbered captures for
   tools.reader using the existing native regex engine (#834).

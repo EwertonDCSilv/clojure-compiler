@@ -2,11 +2,10 @@
 //!
 //! Qualified names use the declared class. Short names use a namespace's
 //! imports or local types. A host import stays available for interop lowering.
-//! Hinted field access uses the selected class layout (#836).
+//! Hinted field access uses the selected class layout (#836, #842).
 
-use super::{fields, Located};
-use clojure_span::Spanned;
-use clojure_syntax::{Form, Name, SForm};
+use super::{fields, lexical, Located};
+use clojure_syntax::{Name, SForm};
 use std::collections::HashMap;
 
 /// Constructors and public fields indexed by class and namespace-local names.
@@ -59,7 +58,7 @@ pub(super) struct DeftypeScope<'a> {
 
 impl DeftypeScope<'_> {
     /// Resolves a dot constructor while leaving unrelated host classes alone.
-    fn resolve(&self, head: &Name) -> Option<&Name> {
+    pub(super) fn resolve(&self, head: &Name) -> Option<&Name> {
         if head.ns.is_some() {
             return None;
         }
@@ -77,60 +76,13 @@ impl DeftypeScope<'_> {
             .or_else(|| self.local?.get(name))
     }
 
-    /// Projects a field only when the receiver's explicit tag selects a layout.
-    fn rewrite_field(&self, items: &[SForm]) -> Option<Vec<SForm>> {
-        let access = fields::projection(items)?;
-        let layout = self.table.fields.get(self.resolve_class(access.tag)?)?;
-        layout.project(access.field, || self.rewrite(access.receiver), access.span)
+    /// Returns the layout selected by the receiver's explicit or lexical tag.
+    pub(super) fn layout(&self, tag: &str) -> Option<&fields::FieldLayout> {
+        self.table.fields.get(self.resolve_class(tag)?)
     }
 
-    /// Rewrites deftype constructors and fields while leaving quoted data intact.
+    /// Rewrites deftype interop with a fresh set of locals for this form.
     pub(super) fn rewrite(&self, form: &SForm) -> SForm {
-        let node = match &form.node {
-            Form::List(items) if is_quote(items) => return form.clone(),
-            Form::List(items) => Form::List(self.rewrite_call(items)),
-            Form::Vector(items) => Form::Vector(self.rewrite_all(items)),
-            Form::Set(items) => Form::Set(self.rewrite_all(items)),
-            Form::Map(pairs) => Form::Map(
-                pairs
-                    .iter()
-                    .map(|(k, v)| (self.rewrite(k), self.rewrite(v)))
-                    .collect(),
-            ),
-            Form::Meta { meta, form } => Form::Meta {
-                meta: meta.clone(),
-                form: Box::new(self.rewrite(form)),
-            },
-            other => other.clone(),
-        };
-        Spanned::new(node, form.span)
+        lexical::rewrite(self, form)
     }
-
-    /// Rewrites operands and replaces the operator when it names a deftype.
-    fn rewrite_call(&self, items: &[SForm]) -> Vec<SForm> {
-        if let Some(projection) = self.rewrite_field(items) {
-            return projection;
-        }
-        let mut out = self.rewrite_all(items);
-        let Some(head) = items.first() else {
-            return out;
-        };
-        if let Form::Symbol(name) = &head.node {
-            if let Some(target) = self.resolve(name) {
-                out[0] = Spanned::new(Form::Symbol(target.clone()), head.span);
-            }
-        }
-        out
-    }
-
-    /// Rewrites the forms in a sequence.
-    fn rewrite_all(&self, items: &[SForm]) -> Vec<SForm> {
-        items.iter().map(|item| self.rewrite(item)).collect()
-    }
-}
-
-/// Whether items are the contents of a quote form.
-fn is_quote(items: &[SForm]) -> bool {
-    matches!(items.first().map(|h| &h.node), Some(Form::Symbol(n))
-        if crate::core_names::names_form(n, "quote"))
 }

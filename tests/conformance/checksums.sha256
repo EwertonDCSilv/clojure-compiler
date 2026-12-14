@@ -973,6 +973,9 @@ a78008994fb392ec257250ca8f3349edb42ffd66ec4193e4efb32c0ed11be8e9  level-b-semant
 25ffa0b5389d9d17fd9f8efb933c8644b5628fa70b3c08729204217492ea85f2  level-b-semantics/interop/deftype-reader-fields/case.toml
 e678167a5d741d9dbe6ceaf5ea83e404543f7e698a1689e8c6a935b5d109bfd3  level-b-semantics/interop/deftype-reader-fields/expected.stdout
 77a1dbd172f9a4f31200fd4b7053a039d541436677823109c42878bdd1a84842  level-b-semantics/interop/deftype-reader-fields/input.clj
+2a4502226bac6e14f30c066eaae30c1520fb9eec4b3c7a54b90bb2183f916c8d  level-b-semantics/interop/lexical-deftype-hints/case.toml
+b55d266537d9950853609ae80518b5cac9e210a5394e6157b96dbb6ad60dcccb  level-b-semantics/interop/lexical-deftype-hints/expected.stdout
+a8984ba5ac093c4991b88337a26cda6bd7d042619eeccfca24323b1ed3cfd6b4  level-b-semantics/interop/lexical-deftype-hints/input.clj
 ec2ce6762ca7adbed2ba4a2c2d917939a43f5e655985c43d5f83078fdec3ab82  level-b-semantics/interop/linked-list/case.toml
 d72136e2a79b16d066adc832ab8a7d296433e9440d54644ed6f4fc8af9e8b239  level-b-semantics/interop/linked-list/expected.stdout
 5beb47ab3723e2c1e9e5e196ae48330fbd381532853e2904e8718f00d4447e98  level-b-semantics/interop/linked-list/input.clj

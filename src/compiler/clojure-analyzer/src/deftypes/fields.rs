@@ -1,4 +1,4 @@
-//! Field projections for explicitly type-hinted compiled deftype receivers.
+//! Field projections for type-hinted compiled deftype receivers.
 //!
 //! Only immutable public fields are projected. The generated call checks the
 //! nominal receiver class before indexing its boxed fields.
@@ -68,15 +68,13 @@ fn readable_field(field: &SForm) -> Option<String> {
 pub(super) struct Projection<'a> {
     /// The field named by the operator.
     pub(super) field: &'a str,
-    /// The receiver's explicit class name.
-    pub(super) tag: &'a str,
     /// The receiver expression, preserved for a single evaluation.
     pub(super) receiver: &'a SForm,
     /// The span of the field operator.
     pub(super) span: Span,
 }
 
-/// Recognizes field shorthand with a class hint on the receiver itself.
+/// Recognizes field shorthand before resolving its receiver class.
 pub(super) fn projection(items: &[SForm]) -> Option<Projection<'_>> {
     let [head, receiver] = items else {
         return None;
@@ -93,14 +91,13 @@ pub(super) fn projection(items: &[SForm]) -> Option<Projection<'_>> {
         .or_else(|| name.name.strip_prefix('.'))?;
     Some(Projection {
         field,
-        tag: receiver_tag(receiver)?,
         receiver,
         span: head.span,
     })
 }
 
 /// Returns a symbol-valued :tag from reader-normalized metadata.
-fn receiver_tag(receiver: &SForm) -> Option<&str> {
+pub(super) fn tag(receiver: &SForm) -> Option<&str> {
     let Form::Meta { meta, .. } = &receiver.node else {
         return None;
     };
