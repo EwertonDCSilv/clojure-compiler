@@ -222,8 +222,12 @@ classes, and `instance?` follows their JVM superclasses (`runtime/105_class_hier
 - `InputStreamReader.` (UTF-8 by default or as its charset) reads the rest of the
   stream **eagerly** and returns a native string reader. Malformed UTF-8 becomes
   U+FFFD.
-- `PushbackReader.` returns the native reader itself, which already pushes back
+- The single-argument `PushbackReader.` returns the native reader itself, which already pushes back
   one character.
+- `(PushbackReader. reader size)` wraps a reader with a LIFO buffer of the given
+  positive UTF-16 capacity. `.read` returns a UTF-16 unit or -1 at EOF, and
+  `.unread` throws IOException when the buffer is full. `.close` closes the
+  wrapped reader. `extend-type` can target the wrapper's nominal class (#827).
 - `OutputStreamWriter.` returns the byte output stream itself. Text written through
   it, including `binding [*out* writer]`, is appended as UTF-8, and `.flush` has
   nothing to flush. An integer `.write` through this view writes a byte, not a

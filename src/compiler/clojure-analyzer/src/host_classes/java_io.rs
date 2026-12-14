@@ -6,7 +6,8 @@
 //! stream, and `type` names those classes (`runtime/105_class_hierarchy.c`). A
 //! `PushbackInputStream` is a host object over another input stream with its
 //! pushed-back bytes. `InputStreamReader` decodes the remaining bytes as UTF-8
-//! into a string reader, `PushbackReader` is the native reader itself and
+//! into a string reader. The one-argument `PushbackReader` is the native reader
+//! itself, and the sized constructor wraps it with a UTF-16 buffer (#827).
 //! `OutputStreamWriter` is the byte output stream itself, whose writes append
 //! UTF-8.
 //!
@@ -111,7 +112,12 @@ pub(super) static CLASSES: [HostClass; 15] = [
     FILE,
     stream_class(READER, &[], &[("close", 0)], None),
     stream_class("java.io.InputStreamReader", &[1, 2], &[], Some(READER)),
-    stream_class("java.io.PushbackReader", &[1], &[], Some(READER)),
+    stream_class(
+        "java.io.PushbackReader",
+        &[1, 2],
+        &[("read", 0), ("unread", 1)],
+        Some(READER),
+    ),
     stream_class(
         "java.io.OutputStreamWriter",
         &[1, 2],

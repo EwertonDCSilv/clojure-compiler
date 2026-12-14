@@ -570,7 +570,7 @@
          __cljn-host-object-set! __cljn-str-lower __cljn-str-upper __cljn-str-replace
          __cljn-str-format-float
          getenv process-environment process-cwd
-         bytes->vec bytes->string bytes-of-vec
+         bytes->vec bytes->string bytes-of-vec read-char-from
          file-exists? directory? file? file-size file-modified delete-file list-dir
          path-absolute path-normalize real-path)
 
@@ -3365,22 +3365,85 @@
     (__cljn-host-object 'java.io.PushbackInputStream [in nil])
     (host-unsupported "PushbackInputStream." in)))
 
+(defn- pushback-reader?
+  "Returns true for a sized native Java character PushbackReader."
+  [r]
+  (= 'java.io.PushbackReader (__cljn-host-object-class r)))
+
+(defn- open-pushback-source
+  "Returns the reader underneath r, or throws IOException after close."
+  [r]
+  (or (__cljn-host-object-slot r 0)
+      (throw (host-throwable 'java.io.IOException "Stream closed" nil nil))))
+
+(defn- next-native-reader-unit!
+  "Reads one UTF-16 unit from a native reader that decodes Unicode scalars."
+  [r source]
+  (if-some [pending (__cljn-host-object-slot r 3)]
+    (do (__cljn-host-object-set! r 3 nil) pending)
+    (if-some [c (read-char-from source)]
+      (let [unit (int c)]
+        (if (<= unit 65535)
+          unit
+          (let [offset (- unit 65536)]
+            (__cljn-host-object-set! r 3 (+ 56320 (mod offset 1024)))
+            (+ 55296 (quot offset 1024)))))
+      -1)))
+
+(defn- read-pushback-unit!
+  "Pops an unread unit or reads a unit from the wrapped reader. EOF is -1."
+  [r]
+  (let [source (open-pushback-source r)
+        unread (__cljn-host-object-slot r 1)]
+    (if (seq unread)
+      (let [unit (peek unread)]
+        (__cljn-host-object-set! r 1 (pop unread))
+        unit)
+      (if (pushback-reader? source)
+        (read-pushback-unit! source)
+        (next-native-reader-unit! r source)))))
+
+(defn- unread-pushback-unit!
+  "Pushes the low 16 bits of unit, or throws IOException if the buffer is full."
+  [r unit]
+  (open-pushback-source r)
+  (let [unread (__cljn-host-object-slot r 1)]
+    (when (>= (count unread) (__cljn-host-object-slot r 2))
+      (throw (host-throwable 'java.io.IOException "Pushback buffer overflow" nil nil)))
+    (__cljn-host-object-set! r 1 (conj unread (mod unit 65536)))
+    nil))
+
+(defn- close-pushback-reader!
+  "Closes the underlying reader once and clears its buffered state."
+  [r]
+  (when-let [source (__cljn-host-object-slot r 0)]
+    (try
+      (if (pushback-reader? source) (close-pushback-reader! source) (close source))
+      (finally
+        (__cljn-host-object-set! r 0 nil)
+        (__cljn-host-object-set! r 1 nil)
+        (__cljn-host-object-set! r 3 nil))))
+  nil)
+
 (defn __cljn-host-read-0
-  "`(.read in)`: the next byte (0..255) of input stream `in`, or -1 at its end.
-  Other receivers throw `:unsupported-host-call`."
+  "Reads the next byte of an InputStream or UTF-16 unit of a sized
+  PushbackReader. EOF returns -1."
   [in]
-  (if (input-stream? in) (read-byte! in) (host-unsupported "read" in)))
+  (cond
+    (input-stream? in) (read-byte! in)
+    (pushback-reader? in) (read-pushback-unit! in)
+    :else (host-unsupported "read" in)))
 
 (defn __cljn-host-unread-1
-  "`(.unread in b)`: pushes byte `(mod b 256)` back into PushbackInputStream `in`.
-  Its buffer holds one byte, as by default on the JVM: a second unread before a
-  read throws java.io.IOException `Push back buffer is full`."
-  [in b]
+  "Pushes a byte back into a PushbackInputStream, or a UTF-16 unit into
+  a sized PushbackReader. A full buffer throws IOException."
+  [in unit]
   (cond
-    (not (and (pushback-input? in) (int? b))) (host-unsupported "unread" in)
+    (and (pushback-reader? in) (java-int? unit)) (unread-pushback-unit! in unit)
+    (not (and (pushback-input? in) (int? unit))) (host-unsupported "unread" in)
     (seq (__cljn-host-object-slot in 1))
     (throw (host-throwable 'java.io.IOException "Push back buffer is full" nil nil))
-    :else (__cljn-host-object-set! in 1 (list (mod b 256)))))
+    :else (__cljn-host-object-set! in 1 (list (mod unit 256)))))
 
 (defprotocol __CljnDeftypeCloseable
   (__cljn-deftype-close [x] "Runs the inline close implementation associated with x's deftype."))
@@ -3389,9 +3452,10 @@
   "Closes a with-open resource through its deftype implementation or the
   existing Native handle primitive. Discards a deftype method's result."
   [x]
-  (if (satisfies? __CljnDeftypeCloseable x)
-    (do (__cljn-deftype-close x) nil)
-    (close x)))
+  (cond
+    (satisfies? __CljnDeftypeCloseable x) (do (__cljn-deftype-close x) nil)
+    (pushback-reader? x) (close-pushback-reader! x)
+    :else (close x)))
 
 (defn __cljn-host-close-0
   "`(.close x)`: closes a native stream or writer, or the stream under a
@@ -3400,6 +3464,7 @@
   `:unsupported-host-call`."
   [x]
   (cond
+    (pushback-reader? x) (close-pushback-reader! x)
     (pushback-input? x) (__cljn-host-close-0 (__cljn-host-object-slot x 0))
     (piped-input? x) (do (__cljn-host-object-set! x 1 :closed) nil)
     (or (writable-channel? x) (readable-channel? x))
@@ -3435,6 +3500,17 @@
   pushing one character back."
   [r]
   (if (reader? r) r (host-unsupported "PushbackReader." r)))
+
+(defn __cljn-host-new-PushbackReader-2
+  "Wraps a native reader with a positive-capacity UTF-16 pushback buffer.
+  Slots hold the source, unread units, capacity and any half of a pending
+  surrogate pair. Closing the wrapper closes the source."
+  [r size]
+  (when-not (and (java-int? size) (pos? size))
+    (throw (host-throwable 'java.lang.IllegalArgumentException "size <= 0" nil nil)))
+  (if (or (reader? r) (pushback-reader? r))
+    (__cljn-host-object 'java.io.PushbackReader [r [] size nil])
+    (host-unsupported "PushbackReader." r)))
 
 (defn __cljn-host-new-OutputStreamWriter-2
   "`(OutputStreamWriter. out charset)`: byte output stream `out` itself, whose
@@ -3534,7 +3610,7 @@
   readers and writers, PushbackInputStream and PipedInputStream objects and
   channels, and deftype instances with an inline Closeable method."
   [x]
-  (or (closeable? x) (pushback-input? x) (piped-input? x)
+  (or (closeable? x) (pushback-reader? x) (pushback-input? x) (piped-input? x)
       (writable-channel? x) (readable-channel? x)
       (satisfies? __CljnDeftypeCloseable x)))
 

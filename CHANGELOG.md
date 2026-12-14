@@ -49,6 +49,9 @@ tags.
 
 ### Added
 
+- Compile sized Java PushbackReader views with UTF-16 units and nominal
+  protocol dispatch (#827).
+
 - Compile zero-argument `range` and both `repeatedly` arities as incremental
   sequence generators (#826).
 
