@@ -125,6 +125,8 @@ another namespace inside a macro body.
   and `(.-field r)`, with one receiver evaluation and a nominal check (#836).
   Explicit type hints on function parameters and sequential local bindings
   resolve the same fields within the binding's scope (#842).
+  `instance?` resolves local, imported or qualified deftype classes and tests
+  nominal identity (#854).
 - accepts InputStream, byte array and Object array hints on deftype fields.
   They are stored as ordinary boxed references, as on the JVM (#820).
 - represents mutable deftype fields as traced reference cells retained by the

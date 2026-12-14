@@ -110,6 +110,8 @@ pub(crate) enum InstanceTest {
     Predicate(&'static str),
     /// `x` is an instance of the record with this name.
     Record(String),
+    /// `x` has this exact compiled deftype class.
+    Deftype(String),
     /// `(type x)` is one of these fully qualified class names (a registered host
     /// class and its registered subclasses).
     Classes(Vec<&'static str>),
@@ -268,6 +270,7 @@ fn test_form(test: InstanceTest, x: &SForm, span: Span) -> SForm {
     let keys = match test {
         InstanceTest::Predicate(predicate) => return list(vec![core(predicate), x.clone()]),
         InstanceTest::Record(name) => vec![form(Form::Keyword(Name::simple(&name)))],
+        InstanceTest::Deftype(name) => vec![form(Form::sym(&name))],
         InstanceTest::Classes(classes) => classes.iter().map(|c| form(Form::sym(c))).collect(),
     };
     list(vec![
@@ -298,8 +301,21 @@ impl Analyzer<'_> {
         class_value(name, &full, &|c| self.host_class(c)).map(Ast::Symbol)
     }
 
+    /// Resolves an exact deftype class using an explicit import, qualified name
+    /// or the current namespace. Bare names never search other namespaces.
+    fn deftype_instance(&self, name: &str, full: &str) -> Option<InstanceTest> {
+        let class = if name != full || full.contains('.') {
+            full.to_string()
+        } else {
+            format!("{}.{}", self.cur_ns.replace('-', "_"), name)
+        };
+        self.deftypes
+            .contains_key(&class)
+            .then_some(InstanceTest::Deftype(class))
+    }
+
     /// Lowers `(instance? Class x)` when `Class` is a literal class name: a
-    /// record, a built-in `java.lang`/`clojure.lang` type or a registered host
+    /// record, a compiled deftype, a built-in type or a registered host
     /// class. Returns `None` when `Class` is an expression, a local or another
     /// class of the native value hierarchy (#417), which the compiled-core
     /// `instance?` tests against `(type x)` at run time.
@@ -320,11 +336,15 @@ impl Analyzer<'_> {
             return None;
         };
         let full = self.imported_name(name);
-        let literal = looks_like_class(&full) || record_name(&full, self.records).is_some();
+        let deftype = self.deftype_instance(name, &full);
+        let literal = deftype.is_some()
+            || looks_like_class(&full)
+            || record_name(&full, self.records).is_some();
         if !literal || self.resolve(name).is_some() {
             return None;
         }
-        let test = instance_test(name, &full, self.records, &|c| self.host_class(c));
+        let test =
+            deftype.or_else(|| instance_test(name, &full, self.records, &|c| self.host_class(c)));
         let Some(test) = test else {
             // A hierarchy class without a predicate is tested at run time (#417).
             let qualified = qualified_class(&full);

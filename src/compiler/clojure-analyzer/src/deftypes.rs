@@ -103,7 +103,12 @@ pub(crate) fn lower(forms: &[SForm]) -> (Vec<SForm>, HashMap<String, String>) {
     }
     let types = decls
         .iter()
-        .map(|d| (d.decl.name.clone(), d.decl.class.clone()))
+        .flat_map(|d| {
+            [
+                (d.decl.name.clone(), d.decl.class.clone()),
+                (d.decl.class.clone(), d.decl.class.clone()),
+            ]
+        })
         .collect();
     (out, types)
 }
