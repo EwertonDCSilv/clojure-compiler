@@ -67,6 +67,7 @@ tags.
   hashing for collection keys, and reader-syntax printing (#851).
 - Added the Clojure 1.12.5 `special-symbol?` predicate (#852).
 - `instance?` recognizes compiled deftypes by local, imported or qualified class name (#854).
+- Lexical `defmethod` evaluates dispatch keys and installs closures at runtime (#855).
 
 - Compile Pattern.matcher, Matcher.matches and numbered captures for
   tools.reader using the existing native regex engine (#834).

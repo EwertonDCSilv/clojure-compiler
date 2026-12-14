@@ -127,6 +127,9 @@ another namespace inside a macro body.
   resolve the same fields within the binding's scope (#842).
   `instance?` resolves local, imported or qualified deftype classes and tests
   nominal identity (#854).
+- Lowers fixed-arity lexical `defmethod` to runtime registration of its
+  evaluated key and method closure. Replacing a key releases the previous
+  implementation from the method table (#855).
 - accepts InputStream, byte array and Object array hints on deftype fields.
   They are stored as ordinary boxed references, as on the JVM (#820).
 - represents mutable deftype fields as traced reference cells retained by the

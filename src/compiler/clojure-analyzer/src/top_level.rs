@@ -137,6 +137,7 @@ pub(crate) fn analyze_expanded(
         deftypes: &deftypes,
         record_fields: &record_fields,
         globals: globals.indices(),
+        multis: &multis,
         aliases: &aliases,
         refers: &refers,
         cur_ns: String::from("user"),

@@ -64,6 +64,8 @@ pub(crate) struct Analyzer<'a> {
     pub(crate) record_fields: &'a std::collections::HashSet<String>,
     /// Mangled top-level `def` name -> permanent-root index (ADR-0013 Gate 1).
     pub(crate) globals: &'a HashMap<String, u32>,
+    /// Multimethod names and their runtime registration IDs.
+    pub(crate) multis: &'a HashMap<String, i64>,
     /// Per-namespace alias -> target-namespace, for qualified references.
     pub(crate) aliases: &'a HashMap<String, HashMap<String, String>>,
     /// Per-namespace names referred with `:refer`/`:use` (issue #244).
@@ -319,6 +321,7 @@ impl<'a> Analyzer<'a> {
                 })
             }
             "binding" => self.analyze_binding(args, span),
+            "defmethod" => self.analyze_lexical_defmethod(args, span),
             "set!" => self.analyze_set_field(args, span),
             "with-open" => self.analyze_with_open(args, span),
             "with-in-str" => {

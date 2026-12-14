@@ -52,12 +52,20 @@ Value cljn_type_key(Value v) {
     return MK_FIX(1099);
 }
 /*
- * Register `(method_id, key) -> impl`, shadowing older identical entries.
- *
- * Ownership: the MethodEntry lives until process exit. GC: key and impl become
- * permanent roots. Allocation failure follows the fatal runtime path.
+ * Register an implementation for the raw method ID and boxed key. Replaces
+ * an equal key's implementation in place, or allocates one malloc-owned entry.
+ * Entries live until process exit. Allocation failure is fatal. O(entries).
+ * GC: the caller roots key and impl. Only current entries are permanent roots.
+ * ABI: counterpart register_method. No returned value.
  */
 void cljn_register_method(Value method_id, Value key, Value impl) {
+    for (MethodEntry *current = method_table; current; current = current->next) {
+        if (current->method_id == (int64_t)method_id && cljn_equal_raw(current->key, key)) {
+            current->key = key;
+            current->impl = impl;
+            return;
+        }
+    }
     MethodEntry *e = xalloc(sizeof(MethodEntry));
     e->method_id = (int64_t)method_id;
     e->key = key;
