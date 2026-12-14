@@ -94,6 +94,8 @@ pub(crate) struct Runtime {
     pub(crate) sb_append: FuncId,    // (builder,string)->builder (cljn_sb_append)
     pub(crate) sb_to_string: FuncId, // (builder)->string (cljn_sb_to_string)
     pub(crate) sb_length: FuncId,    // (builder)->fixnum (cljn_sb_length)
+    pub(crate) sb_delete: FuncId,    // (builder, fixnum)->builder (cljn_sb_delete)
+    pub(crate) sb_resize: FuncId,    // (builder, fixnum)->nil (cljn_sb_resize)
     pub(crate) sb_capacity: FuncId,  // (builder)->fixnum (cljn_sb_capacity)
     pub(crate) sbp: FuncId,          // (x)->bool (cljn_sbp)
     // ABI: host objects match runtime/98_host_objects.c (#325).
@@ -446,6 +448,8 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         sb_append: bin(m, "cljn_sb_append"),
         sb_to_string: una(m, "cljn_sb_to_string"),
         sb_length: una(m, "cljn_sb_length"),
+        sb_delete: bin(m, "cljn_sb_delete"),
+        sb_resize: bin(m, "cljn_sb_resize"),
         sb_capacity: una(m, "cljn_sb_capacity"),
         sbp: una(m, "cljn_sbp"),
         host_object_new: bin(m, "cljn_host_object_new"),

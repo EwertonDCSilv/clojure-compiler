@@ -1,0 +1,11 @@
+id = "b.interop.string_builder_edits"
+level = "B"
+area = "semantics/interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "StringBuilder deletion and resizing mutate UTF-16 units using JVM semantics."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/838"

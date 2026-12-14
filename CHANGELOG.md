@@ -51,6 +51,8 @@ tags.
 
 - Read public immutable deftype fields when the receiver has an explicit
   class hint (#836).
+- Native StringBuilder supports `.deleteCharAt` and `.setLength` with UTF-16
+  indices and lengths (#838).
 
 - Compile Pattern.matcher, Matcher.matches and numbered captures for
   tools.reader using the existing native regex engine (#834).

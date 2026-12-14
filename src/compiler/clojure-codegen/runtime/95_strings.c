@@ -77,28 +77,35 @@ static size_t str_width_at(const Str *s, size_t at) {
 }
 
 /*
- * Byte offset of the character holding UTF-16 unit `index` (>= 0) of `s`. `*low` is
- * set when the unit is the low half of a 4-byte character, which then starts at
- * the returned offset. Returns `s->len` for the index one past the last unit and
- * `s->len + 1` beyond it. Pure. O(len).
+ * Byte offset of UTF-16 unit `index` (>= 0) in borrowed WTF-8 bytes. Sets
+ * `*low` for the second unit of a four-byte character. Returns `len` one past
+ * the final unit and `len + 1` beyond it. Pure, O(len).
  */
-static size_t str_unit_offset(const Str *s, int64_t index, int *low) {
+static size_t str_bytes_unit_offset(const char *data, size_t len,
+                                    int64_t index, int *low) {
     size_t at = 0;
     int64_t unit = 0;
     *low = 0;
     while (unit < index) {
-        if (at >= s->len) {
-            return s->len + 1;
+        if (at >= len) {
+            return len + 1;
         }
-        int units = str_lead_units((unsigned char)s->data[at]);
+        unsigned char lead = (unsigned char)data[at];
+        int units = str_lead_units(lead);
         if (unit + units > index) {
             *low = 1;
             return at;
         }
         unit += units;
-        at += str_width_at(s, at);
+        size_t width = (size_t)utf8_len(lead);
+        at += width < len - at ? width : len - at;
     }
     return at;
+}
+
+/* Byte offset of a UTF-16 unit in a runtime string. Pure, O(len). */
+static size_t str_unit_offset(const Str *s, int64_t index, int *low) {
+    return str_bytes_unit_offset(s->data, s->len, index, low);
 }
 
 /* Code point of the character at byte offset `at` (< len) of `s`. Pure. */

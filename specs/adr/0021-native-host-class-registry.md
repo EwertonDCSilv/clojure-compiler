@@ -165,6 +165,7 @@ types:
    with `$n` replacements, and `toLowerCase`/`toUpperCase`/`equalsIgnoreCase`
    map ASCII letters only. `Long/valueOf` parses like `Long/parseLong`.
 2. Mutable `StringBuilder` (`append`, `length`, `toString`, `capacity`) (#324).
+   `deleteCharAt` and `setLength` edit the buffer in UTF-16 units (#838).
 3. `Throwable` hierarchy, class-based `catch`, `getMessage`/`getCause`/
    `getStackTrace`/`StackTraceElement` (#325).
 4. Number and `System` statics; `AtomicLong` (#326).

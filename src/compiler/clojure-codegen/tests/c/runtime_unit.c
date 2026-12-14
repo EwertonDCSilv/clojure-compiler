@@ -1095,6 +1095,31 @@ static int test_sweep_finalizes_only_owning_types(void) {
     return 0;
 }
 
+/* Editing can form a surrogate pair across the deletion boundary, then split
+ * it at a UTF-16 index on truncation. Growth adds zero bytes and keeps identity. */
+static int test_string_builder_edits_utf16(void) {
+    Value base = cljn_gc_enter(2);
+    Value sb = cljn_sb_new(MK_FIX(1));
+    cljn_gc_set(base, sb);
+    Value text = cljn_str_from("\xed\xa0\xbd!\xed\xb8\x80", 7);
+    cljn_gc_set(base + 1, text);
+    cljn_sb_append(sb, text);
+    CHECK(cljn_sb_delete(sb, MK_FIX(1)) == sb);
+    StrBuilder *builder = sbuilder_require(sb);
+    CHECK(builder->units == 2 && builder->len == 4);
+    CHECK(memcmp(builder->buf, "\xf0\x9f\x98\x80", 4) == 0);
+    CHECK(cljn_sb_resize(sb, MK_FIX(1)) == NIL);
+    CHECK(builder->units == 1 && builder->len == 3);
+    CHECK(memcmp(builder->buf, "\xed\xa0\xbd", 3) == 0);
+    CHECK(cljn_sb_resize(sb, MK_FIX(5)) == NIL);
+    CHECK(builder->units == 5 && builder->len == 7);
+    CHECK(memcmp(builder->buf + 3, "\0\0\0\0", 4) == 0);
+    CHECK(cljn_sb_resize(sb, MK_FIX(0)) == NIL);
+    CHECK(builder->units == 0 && builder->len == 0 && builder->capacity == 10);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* java.lang.StringBuilder (#324): UTF-16 length, the JVM capacity rule, a surrogate
  * pair joined across appends, str/toString copies, and buffers freed by the sweep. */
 static int test_string_builder_appends_and_grows(void) {
@@ -2067,6 +2092,7 @@ int main(void) {
     CHECK(test_short_text_is_stored_inline() == 0);
     CHECK(test_sweep_finalizes_only_owning_types() == 0);
     CHECK(test_string_builder_appends_and_grows() == 0);
+    CHECK(test_string_builder_edits_utf16() == 0);
     CHECK(test_throwing_catch_runs_finally() == 0);
     CHECK(test_host_objects_keep_slots_and_print() == 0);
     CHECK(test_embedded_resource_slurps_its_content() == 0);

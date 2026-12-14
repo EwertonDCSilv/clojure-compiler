@@ -638,6 +638,10 @@ pub enum BuilderOp {
     New,
     /// `__cljn-sb-append`: append a string's text; returns the builder.
     Append,
+    /// `__cljn-sb-delete`: remove one UTF-16 unit and return the builder.
+    Delete,
+    /// `__cljn-sb-resize`: truncate or NUL-pad to the given UTF-16 length.
+    Resize,
     /// `__cljn-sb-to-string`: a fresh string with the current content.
     ToString,
     /// `__cljn-sb-length`: the content length in UTF-16 units.
@@ -652,7 +656,7 @@ impl BuilderOp {
     /// The fixed number of arguments the operation takes.
     pub fn arity(self) -> usize {
         match self {
-            BuilderOp::Append => 2,
+            BuilderOp::Append | BuilderOp::Delete | BuilderOp::Resize => 2,
             _ => 1,
         }
     }

@@ -96,6 +96,8 @@ impl FnGen<'_> {
         match op {
             BuilderOp::New => self.una(self.rt.sb_new, args),
             BuilderOp::Append => self.bin(self.rt.sb_append, args),
+            BuilderOp::Delete => self.bin(self.rt.sb_delete, args),
+            BuilderOp::Resize => self.bin(self.rt.sb_resize, args),
             BuilderOp::ToString => self.una(self.rt.sb_to_string, args),
             BuilderOp::Length => self.una(self.rt.sb_length, args),
             BuilderOp::Capacity => self.una(self.rt.sb_capacity, args),

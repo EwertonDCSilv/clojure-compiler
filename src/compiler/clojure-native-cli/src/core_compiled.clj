@@ -566,7 +566,7 @@
 (declare __cljn-jvm __cljn-str-sub __cljn-str-index-of __cljn-gensym-next __cljn-type-key
          __cljn-class-code __cljn-class-isa?
          __cljn-ref-new __cljn-ref-get __cljn-ref-put __cljn-ref-kind
-         __cljn-sb-new __cljn-sb-append __cljn-sb-length __cljn-sb-capacity __cljn-sb?
+         __cljn-sb-new __cljn-sb-append __cljn-sb-delete __cljn-sb-resize __cljn-sb-length __cljn-sb-capacity __cljn-sb?
          __cljn-host-object-set! __cljn-str-lower __cljn-str-upper __cljn-str-replace
          __cljn-str-format-float
          getenv process-environment process-cwd
@@ -1349,7 +1349,8 @@
                 java.lang.ClassNotFoundException java.util.regex.PatternSyntaxException
                 java.lang.IndexOutOfBoundsException java.io.IOException
                 java.io.EOFException java.util.concurrent.ExecutionException
-                java.lang.ArrayIndexOutOfBoundsException java.io.UnsupportedEncodingException
+                java.lang.ArrayIndexOutOfBoundsException java.lang.StringIndexOutOfBoundsException
+                java.io.UnsupportedEncodingException
                 java.nio.charset.UnsupportedCharsetException java.util.NoSuchElementException}
              c))
 
@@ -1364,6 +1365,34 @@
   and `data` (non-nil only for ExceptionInfo)."
   [cls message cause data]
   (__cljn-host-object cls [message cause data]))
+
+(defn- builder-edit-index
+  "Checks builder receiver and int argument, then returns its UTF-16 index or
+  length. Deletion requires an existing unit, resizing accepts any nonnegative
+  length. Invalid bounds throw StringIndexOutOfBoundsException."
+  [member builder value deleting?]
+  (if-not (__cljn-sb? builder)
+    (host-unsupported member builder)
+    (let [index (int value)
+          length (__cljn-sb-length builder)]
+      (when (or (neg? index) (and deleting? (>= index length)))
+        (throw (host-throwable 'java.lang.StringIndexOutOfBoundsException
+                               (if deleting?
+                                 (str "index " index ", length " length)
+                                 (str "String index out of range: " index))
+                               nil nil)))
+      index)))
+
+(defn __cljn-host-deleteCharAt-1
+  "Removes one UTF-16 unit and returns the same StringBuilder."
+  [builder index]
+  (__cljn-sb-delete builder (builder-edit-index "deleteCharAt" builder index true)))
+
+(defn __cljn-host-setLength-1
+  "Changes the StringBuilder length in UTF-16 units, padding with NUL on growth.
+  Returns nil."
+  [builder length]
+  (__cljn-sb-resize builder (builder-edit-index "setLength" builder length false)))
 
 (defn tagged-literal
   "Returns a clojure.lang.TaggedLiteral of symbol `tag` and `form` (#752), the

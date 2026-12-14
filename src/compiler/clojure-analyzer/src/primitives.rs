@@ -168,6 +168,8 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         // Native java.lang.StringBuilder behind host interop (#324).
         "__cljn-sb-new" => Prim::Builder(BuilderOp::New),
         "__cljn-sb-append" => Prim::Builder(BuilderOp::Append),
+        "__cljn-sb-delete" => Prim::Builder(BuilderOp::Delete),
+        "__cljn-sb-resize" => Prim::Builder(BuilderOp::Resize),
         "__cljn-sb-to-string" => Prim::Builder(BuilderOp::ToString),
         "__cljn-sb-length" => Prim::Builder(BuilderOp::Length),
         "__cljn-sb-capacity" => Prim::Builder(BuilderOp::Capacity),

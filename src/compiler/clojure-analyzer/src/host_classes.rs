@@ -98,6 +98,8 @@ const STRING_BUILDER: HostClass = HostClass {
     fields: &[],
     methods: &[
         ("append", 1),
+        ("deleteCharAt", 1),
+        ("setLength", 1),
         ("length", 0),
         ("toString", 0),
         ("capacity", 0),
@@ -486,6 +488,10 @@ pub(crate) const REGISTRY: &[HostClass] = &[
         "java.lang.RuntimeException",
     ),
     // Thrown by `aget`/`aset` outside a byte array (#452).
+    throwable_class(
+        "java.lang.StringIndexOutOfBoundsException",
+        "java.lang.IndexOutOfBoundsException",
+    ),
     throwable_class(
         "java.lang.ArrayIndexOutOfBoundsException",
         "java.lang.IndexOutOfBoundsException",
