@@ -46,7 +46,7 @@ O arquivo de bootstrap define 30 funções:
 | Numéricas | `zero?`, `pos?`, `neg?`, `even?`, `odd?`, `max`, `min` |
 | Transformação | `map`, `filter`, `remove`, `mapv`, `mapcat` |
 | Redução/construção | `reduce`, `into`, `count-if` |
-| Sequência | `reverse`, `take`, `drop`, `range`, `second`, `last`, `concat` |
+| Sequência | `reverse`, `rseq` (eager on vectors, sorted maps and sorted sets, #849), `take`, `drop`, `range`, `second`, `last`, `concat` |
 | Predicados/HOF | `every?`, `some`, `comp`, `identity` |
 | Exceptions | `ex-info`, `ex-data`, `ex-message` |
 | Runtime reader | `read` |

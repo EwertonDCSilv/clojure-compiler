@@ -4140,6 +4140,15 @@
         (seq? items) items
         :else (cons (first items) (rest items))))))
 
+(defn rseq
+  "Returns the elements of a vector, sorted map or sorted set in reverse
+  order, or nil if it is empty. Sorted maps produce entry pairs. Native code
+  realizes this sequence eagerly. Other values throw ExceptionInfo."
+  [coll]
+  (if (or (vector? coll) (sorted? coll))
+    (seq (reverse coll))
+    (host-unsupported "rseq" coll)))
+
 (defn key
   "Returns the key of map entry `e`. Entries are `[k v]` vectors natively (there
   is no MapEntry type), so any two-item vector is accepted."

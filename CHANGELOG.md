@@ -62,6 +62,7 @@ tags.
   values with `set!` (#846).
 - A top-level `def` without an initializer creates an unbound Var. A later
   initializer can install the root, and `bound?` distinguishes it from nil (#847).
+- Added `rseq` for native vectors, sorted maps and sorted sets (#849).
 
 - Compile Pattern.matcher, Matcher.matches and numbered captures for
   tools.reader using the existing native regex engine (#834).
