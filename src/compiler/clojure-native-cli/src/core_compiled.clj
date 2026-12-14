@@ -567,7 +567,7 @@
          __cljn-class-code __cljn-class-isa?
          __cljn-ref-new __cljn-ref-get __cljn-ref-put __cljn-ref-kind
          __cljn-sb-new __cljn-sb-append __cljn-sb-delete __cljn-sb-resize __cljn-sb-length __cljn-sb-capacity __cljn-sb?
-         __cljn-host-object-set! __cljn-str-lower __cljn-str-upper __cljn-str-replace
+         __cljn-host-object-set! __cljn-str-trim __cljn-str-lower __cljn-str-upper __cljn-str-replace
          __cljn-str-format-float
          getenv process-environment process-cwd
          bytes->vec bytes->string bytes-of-vec read-char-from
@@ -1082,6 +1082,14 @@
   (if (and (<= 0 begin) (<= begin end) (<= end (count s)))
     (subs s begin end)
     (host-out-of-bounds (str "begin " begin ", end " end) (count s))))
+
+(defn __cljn-host-trim-0
+  "Removes UTF-16 code units through U+0020 from both ends of a String. Returns
+  the same receiver if nothing is removed."
+  [s]
+  (if (string? s)
+    (__cljn-str-trim s 7)
+    (host-unsupported "trim" s)))
 
 (defn __cljn-host-substring-1
   "`(.substring s begin)`: UTF-16 units `begin` to the end of string `s`. A bad

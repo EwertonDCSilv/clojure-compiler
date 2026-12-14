@@ -76,7 +76,7 @@ pub(crate) struct Runtime {
     pub(crate) str_replace: FuncId,     // (s,match,repl)->string
     pub(crate) str_upper: FuncId,       // (s)->string
     pub(crate) str_lower: FuncId,       // (s)->string
-    pub(crate) str_trim: FuncId,        // (s,mode)->string
+    pub(crate) str_trim: FuncId,        // (s, fixnum side and whitespace flags)->string
     pub(crate) str_sub: FuncId,         // (s,start,end)->string (issue #229)
     pub(crate) str_capitalize: FuncId,  // (s)->string (issue #229)
     pub(crate) str_float_text: FuncId,  // (conversion,precision,x)->string (issue #649)

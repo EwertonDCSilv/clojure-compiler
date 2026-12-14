@@ -435,6 +435,24 @@ static int test_exception_unwind_restores_runtime_state(void) {
     return 0;
 }
 
+/* Java String.trim and clojure.string/trim use different whitespace rules. */
+static int test_string_trim_rules(void) {
+    Value base = cljn_gc_enter(2);
+    Value input = cljn_str_from("\x00\x08 x \x1f", 6);
+    cljn_gc_set(base, input);
+    Value java = cljn_str_trim(input, MK_FIX(STR_TRIM_LEFT | STR_TRIM_RIGHT | STR_TRIM_JAVA));
+    cljn_gc_set(base + 1, java);
+    Str *trimmed = str_require(java, "test: expected string");
+    CHECK(trimmed->len == 1 && trimmed->data[0] == 'x');
+    CHECK(cljn_str_trim(java, MK_FIX(STR_TRIM_LEFT | STR_TRIM_RIGHT | STR_TRIM_JAVA)) == java);
+    Value spaces = cljn_str_trim(input, MK_FIX(STR_TRIM_LEFT | STR_TRIM_RIGHT));
+    trimmed = str_require(spaces, "test: expected string");
+    CHECK(trimmed->len == 4 && memcmp(trimmed->data, "\x00\x08 x", 4) == 0);
+    cljn_gc_leave(base);
+    return 0;
+}
+
+
 /* UTF-16 unit indexing over WTF-8 strings (#216, #322): "aλé" is 1 + 2 + 2 bytes and
  * "a😀b" is 1 + 4 + 1 bytes, the emoji counting two units (D83D DE00). */
 static int test_string_utf16_units(void) {
@@ -2073,6 +2091,7 @@ int main(void) {
     CHECK(test_sorted_map_llrb_invariants() == 0);
     CHECK(test_exception_unwind_restores_runtime_state() == 0);
     CHECK(test_string_utf16_units() == 0);
+    CHECK(test_string_trim_rules() == 0);
     CHECK(test_to_str_reuses_an_existing_string() == 0);
     CHECK(test_str_concat_joins_surrogates_at_the_seam() == 0);
     CHECK(test_listener_queues_more_than_sixteen_handshakes() == 0);

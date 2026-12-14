@@ -1,0 +1,11 @@
+id = "b.interop.host_string_trim"
+level = "B"
+area = "semantics/interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "String.trim strips edge code units through U+0020 and preserves an unchanged receiver."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/844"

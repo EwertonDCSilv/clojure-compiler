@@ -71,6 +71,7 @@ const STRING: HostClass = HostClass {
         ("startsWith", 1),
         ("startsWith", 2),
         ("endsWith", 1),
+        ("trim", 0),
         // Ring codec, request and response helpers (#434).
         ("replace", 2),
         ("replaceAll", 2),

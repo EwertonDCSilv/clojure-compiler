@@ -72,6 +72,8 @@ type names to dispatch codes (`key_for` in `clojure-analyzer/src/top_level.rs`).
      `get`, `subs`, `clojure.string/index-of`, string seqs) agree, so
      `(subs s 0 (.length s))` and `(count s)` behave as on the JVM for every text.
      This reconciles #216, delivered with scalar-value indices, through #322.
+   - `String.trim()` removes edge units through U+0020 and reuses an unchanged
+     receiver (#844).
    - Strings are stored as generalized UTF-8 (WTF-8): valid UTF-8, plus the 3-byte
      encoding of an unpaired surrogate. A character outside the BMP is one 4-byte
      sequence counting two units; indexing either unit yields the corresponding

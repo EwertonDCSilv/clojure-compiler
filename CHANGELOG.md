@@ -57,6 +57,7 @@ tags.
   for tools.reader pending forms (#840).
 - Public deftype field access resolves type hints on function parameters and
   local bindings within their lexical scope (#842).
+- Native String.trim removes leading and trailing units through U+0020 (#844).
 
 - Compile Pattern.matcher, Matcher.matches and numbered captures for
   tools.reader using the existing native regex engine (#834).

@@ -574,7 +574,8 @@ pub enum StringOp {
     Upper,
     /// `__cljn-str-lower`: ASCII lower case.
     Lower,
-    /// `__cljn-str-trim`: trim ASCII whitespace by side mode (1, 2 or 3).
+    /// `__cljn-str-trim`: trim ASCII whitespace by side flags (1 and 2).
+    /// Flag 4 selects the Java String.trim rule instead (#844).
     Trim,
     /// `__cljn-str-sub`: substring between two byte offsets (issue #229).
     Sub,
