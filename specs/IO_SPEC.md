@@ -173,6 +173,11 @@ dependencies offline, via `:require` or qualified references. It adds no C ABI.
 - `as-file` takes one argument and performs no I/O: nil stays nil, strings keep
   their spelling, and `[:cljn-path string]` unwraps to a string. Other shapes throw
   `ex-info` with `:kind :invalid-input`. The result is not a Java File.
+- `file` returns a native File from a path, preserves an existing File, and
+  resolves relative child components without I/O. `reader` opens a UTF-8 File
+  or path, decodes a registered InputStream, or reuses an existing reader.
+  It accepts an optional UTF-8 `:encoding`; other options throw `:unsupported`
+  before opening. The caller owns explicit close (#832).
 - `writer` eagerly opens a string/native path as a UTF-8, truncating file writer,
   or returns an existing native writer/output handle unchanged. It rejects nil,
   bad types and embedded NUL before opening. The caller or `with-open` closes the
@@ -199,7 +204,7 @@ no Java BufferedWriter wrapper or automatic flush/close at construction.
 The [Clojure/JVM 1.12.5 source](https://github.com/clojure/clojure/blob/clojure-1.12.5/src/clj/clojure/java/io.clj)
 is the reference for the portable path spelling, UTF-8 output and `with-open`
 lifecycle; Java object representation, options and classloader lookup deliberately
-differ. Six active level-C cases and native CLI tests cover these boundaries,
+differ. Level-C cases and native CLI tests cover these boundaries,
 including GC stress, missing parents, NUL paths, truncation and unwind.
 
 ## `java.io` stream views (#413) and `java.nio` buffers (#422)

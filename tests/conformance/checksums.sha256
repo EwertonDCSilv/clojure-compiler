@@ -2525,6 +2525,9 @@ e0b8387feb05ead7b7337fe92f1ba37d78483115b13404e88499646c9c7e306c  level-c-stdlib
 ca814b4a0c9b8f3d09988ebba4c188421ba97af6d6582a351be95f13a3ead587  level-c-stdlib/clojure-edn/read_string/tagged/case.toml
 eeff1dcffae969f5adb64b06604f925162267853e05aa05cd27354096008ff6d  level-c-stdlib/clojure-edn/read_string/tagged/expected.stdout
 273b3126d82c7f266623a3ecb5f69db0216f15915c48a146883c83f57217d5d3  level-c-stdlib/clojure-edn/read_string/tagged/input.clj
+743cf554dbb510f0942241f3a805b0f88880d3933ed69419e3e11604851c9062  level-c-stdlib/clojure-java-io/file-reader/case.toml
+1dd841bc77d1975208dbd60ecd5d4f8d7ed2a7ce0abf47c0dd6e30cc215813a1  level-c-stdlib/clojure-java-io/file-reader/expected.stdout
+7c167ff78b6a176ef45161b24be950c171cadc0e109e4380bf2142a32833aec7  level-c-stdlib/clojure-java-io/file-reader/input.clj
 760944cf700658fac0d48efba64a859af2646c3e5928917ae35c8e4b1e716b16  level-c-stdlib/clojure-java-io/native-paths/case.toml
 d31945beb11d80b479ea53053eb49e7e9ff4d9383b50c2d0f3612405880c0ad0  level-c-stdlib/clojure-java-io/native-paths/expected.stdout
 c3b600a5772c1435341fa9d5c5107c38ed1ae9cafb28ebf2cba7f905dc89fb75  level-c-stdlib/clojure-java-io/native-paths/input.clj

@@ -49,6 +49,9 @@ tags.
 
 ### Added
 
+- Add native `clojure.java.io/file` and UTF-8 `reader` for rewrite-clj
+  file input (#832).
+
 - Support Java-style InputStream reads into byte arrays and Writer string
   slices used by tools.reader (#830).
 
