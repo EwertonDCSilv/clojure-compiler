@@ -145,7 +145,7 @@ Value cljn_get(Value coll, Value key) {
             return b == MNOTFOUND ? NIL : b;
         }
         case T_JAVA: return java_collection(JAVA_GET, coll, key, NIL);
-        case T_HOST: return host_tagged_get(coll, key, NIL); /* #752 */
+        case T_HOST: return host_reader_get(coll, key, NIL);
         default: return NIL;
     }
 }
@@ -177,8 +177,8 @@ Value cljn_contains(Value coll, Value key) {
 /*
  * Associative lookup returning `nf` when `key` is absent: `(get coll key nf)`.
  *
- * Accepts every receiver of cljn_get/cljn_contains and tagged literals (#752);
- * nil and unsupported values return `nf`. A present key whose value is nil or false returns that value.
+ * Accepts every receiver of cljn_get/cljn_contains. A present key with nil or
+ * false returns that value. Unsupported receivers return nf.
  * A Java handle asks the object, as RT.getFrom does (#600): that path roots
  * its inputs and may allocate the result or throw. Native receivers do not
  * allocate and never throw.
@@ -187,7 +187,7 @@ Value cljn_contains(Value coll, Value key) {
  */
 Value cljn_get_or(Value coll, Value key, Value nf) {
     if (obj_type(coll) == T_HOST) {
-        return host_tagged_get(coll, key, nf); /* #752 */
+        return host_reader_get(coll, key, nf);
     }
     Value present = contains_native(coll, key);
     if (present == TRUEV) {

@@ -1410,6 +1410,17 @@
   [builder length]
   (__cljn-sb-resize builder (builder-edit-index "setLength" builder length false)))
 
+(defn reader-conditional
+  "Returns a ReaderConditional carrying form and a Boolean splice flag.
+  Lookup exposes :form and :splicing?, and printing uses #? or #?@."
+  [form splicing?]
+  (__cljn-host-object 'clojure.lang.ReaderConditional [form (boolean splicing?)]))
+
+(defn reader-conditional?
+  "Returns true when x is a reader-conditional value."
+  [x]
+  (= 'clojure.lang.ReaderConditional (__cljn-host-object-class x)))
+
 (defn tagged-literal
   "Returns a clojure.lang.TaggedLiteral of symbol `tag` and `form` (#752), the
   value `clojure.edn/read-string` gives `#tag form` with `{:default

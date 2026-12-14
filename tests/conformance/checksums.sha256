@@ -2328,6 +2328,9 @@ d2a2972a6b66cc92b3dd28752f9f8e4dbe88536287fa139c44544b4c075f1472  level-c-stdlib
 899002a2571fac1363ea936c11f52e91c1afa4ff1d7443f59086712c5f5d8d16  level-c-stdlib/clojure-core/readable-printing/case.toml
 7a984fc0a1b7ee65548c229481d9d1b0636c89be430e86300ca0f0868eed7124  level-c-stdlib/clojure-core/readable-printing/expected.stdout
 51b7e8d6af0891b955f25e7a23083c706c4590cb4b8d790d7fc794180bd9cd50  level-c-stdlib/clojure-core/readable-printing/input.clj
+0c061bad1cb4070f8fe06abdb6a91cb8262b78620599fb760cf8a009da65d877  level-c-stdlib/clojure-core/reader-conditional/case.toml
+82344ff1a47675781d0733e0d5ba736d6367e665c3f6b02dc921b37d907303b6  level-c-stdlib/clojure-core/reader-conditional/expected.stdout
+e2fe4c2386087903320557af777b7c161cb512f50eae9a4ecd605afba0033acb  level-c-stdlib/clojure-core/reader-conditional/input.clj
 959566ccec65bb6d1a549cbf261fe89b861f85c814e9768215345733fb463ee9  level-c-stdlib/clojure-core/reader/read/boundary/case.toml
 5fec154aef7e8bf7d1e4dd739a96dc97e74c007eacc80c0339440e1ca2f84132  level-c-stdlib/clojure-core/reader/read/boundary/expected.stdout
 c846be0ddde19ea06e7e8a150d337de0b279b8438a6e823318eedbb53a885583  level-c-stdlib/clojure-core/reader/read/boundary/input.clj

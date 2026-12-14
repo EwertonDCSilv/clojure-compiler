@@ -373,12 +373,39 @@ static void write_class_object(SB *b, Value cls, int mode) {
 /* Append the text of the instant at epoch milliseconds `millis` (#90). */
 static void write_instant(SB *b, int64_t millis, int mode); /* fwd: 98_host_objects.c */
 
+/* Prints reader value classes, returning 1 if handled. The caller keeps x
+ * rooted while recursively rendering its form to the borrowed buffer. */
+static int write_host_reader_value(SB *b, const HostObject *x, int mode) {
+    if (print_class_is(x->cls, "clojure.lang.ReaderConditional")) {
+        if (mode == PRINT_STR) {
+            sb_str(b, "clojure.lang.ReaderConditional");
+            return 1;
+        }
+        sb_str(b, x->slots[1] == TRUEV ? "#?@" : "#?");
+        write_val(b, x->slots[0], mode);
+        return 1;
+    }
+    if (!print_class_is(x->cls, "clojure.lang.TaggedLiteral")) {
+        return 0;
+    }
+    if (mode == PRINT_STR) {
+        sb_str(b, "clojure.lang.TaggedLiteral");
+        return 1;
+    }
+    sb_putc(b, '#');
+    write_val(b, x->slots[0], mode);
+    sb_putc(b, ' ');
+    write_val(b, x->slots[1], mode);
+    return 1;
+}
+
 /* Render host object `x` (#325) in print mode `mode`. A Var (#366)
  * prints as #'ns/name; Object (#810) and PersistentQueue (#363) omit the
  * JVM identity hash; a Pattern (ADR-0022) as #"source", or its
  * source for str; an instant (#90) and a UUID (#91) as their #inst and #uuid
  * literals, or Date.toString and the UUID text for str; a tagged literal
- * (#752) as `#tag form`, or its class name for str. */
+ * (#752) or reader conditional (#851) with its reader syntax, or its class
+ * name for str. */
 static void write_host_object(SB *b, const HostObject *x, int mode) {
     if (print_class_is(x->cls, "clojure.lang.Var")) {
         sb_str(b, "#'"); /* a Var (#366) prints #'ns/name for str and print */
@@ -401,18 +428,7 @@ static void write_host_object(SB *b, const HostObject *x, int mode) {
         write_instant(b, FIX(x->slots[0]), mode); /* #90 */
         return;
     }
-    if (print_class_is(x->cls, "clojure.lang.TaggedLiteral")) {
-        /* A tagged literal (#752): str gives the class name, as the JVM's
-         * Object.toString does without the identity hash; pr and print give
-         * `#tag form`. */
-        if (mode == PRINT_STR) {
-            sb_str(b, "clojure.lang.TaggedLiteral");
-            return;
-        }
-        sb_putc(b, '#');
-        write_val(b, x->slots[0], mode);
-        sb_putc(b, ' ');
-        write_val(b, x->slots[1], mode);
+    if (write_host_reader_value(b, x, mode)) {
         return;
     }
     if (print_class_is(x->cls, "java.util.UUID")) {

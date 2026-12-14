@@ -117,8 +117,8 @@ uint32_t cljn_hash(Value v) {
         case T_KW:  return ((Obj *)v)->hash ^ 0x9e3779b9u; /* cached at interning (#478) */
         case T_SYM: { Str *s = (Str *)v; return hash_bytes(s->data, s->len) ^ 0x7f4a7c15u; }
         case T_HOST: {
-            /* A UUID (#91), instant (#90) or tagged literal (#752) hashes by
-             * slots 0 and 1, as it compares; a nil slot 1 adds nothing. */
+            /* Host value classes hash their first two slots. A nil slot 1
+             * contributes nothing. */
             if (!host_value_class_p(v)) {
                 return 7;
             }

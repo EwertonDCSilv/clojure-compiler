@@ -171,14 +171,12 @@ static int host_queue_p(Value v);
 /* Object[] uses a private transient vector, traced through host slot 0. */
 static int host_object_array_p(Value v);
 static Value host_object_array_items(Value v);
-/* java.util.UUID (#91), java.util.Date (#90) and clojure.lang.TaggedLiteral
- * (#752) are value classes: host objects whose slots 0 and 1 (canonical text,
- * epoch milliseconds, or tag and form; slot 1 is nil for the first two) decide
- * equality and hashing below 98_host_objects.c. */
+/* UUID, Date, TaggedLiteral and ReaderConditional are host value classes.
+ * Their first two slots determine equality and hashing in 98_host_objects.c. */
 static int host_value_class_p(Value v);
 static int host_same_value_class(Value a, Value b);
-/* `(get v key nf)` of a tagged literal (#752), or `nf` for any other value. */
-static Value host_tagged_get(Value v, Value key, Value nf);
+/* Lookup of a tagged literal or reader conditional, or nf when absent. */
+static Value host_reader_get(Value v, Value key, Value nf);
 static Value host_queue_items(Value q);
 static Value host_queue_conj(Value q, Value x);
 /* The infinite one-argument repeat (#415) is a clojure.lang.Repeat host object

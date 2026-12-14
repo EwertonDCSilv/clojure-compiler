@@ -1780,6 +1780,22 @@ static int test_tagged_literals_are_values(void) {
     return 0;
 }
 
+/* Reader conditionals retain absent-vs-nil lookup and the splice syntax. */
+static int test_reader_conditionals_are_values(void) {
+    Value base = cljn_gc_enter(3);
+    const char name[] = "clojure.lang.ReaderConditional";
+    cljn_gc_set(base, cljn_sym(name, sizeof(name) - 1));
+    cljn_gc_set(base + 1, cljn_vec_pair(NIL, TRUEV));
+    Value value = cljn_host_object_new(gc_stack[base], gc_stack[base + 1]);
+    cljn_gc_set(base + 2, value);
+    CHECK(cljn_get_or(value, cljn_kw("form", 4), MK_FIX(7)) == NIL);
+    CHECK(cljn_get(value, cljn_kw("splicing?", 9)) == TRUEV);
+    CHECK(cljn_get_or(value, cljn_kw("tag", 3), MK_FIX(7)) == MK_FIX(7));
+    CHECK(printed_as(value, PRINT_READABLE, "#?@nil"));
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* Tag callback of the reader tests: `[tag value]`. */
 static Value tag_pair_code(Value self, int64_t argc, Value *argv) {
     (void)self;
@@ -2133,6 +2149,7 @@ int main(void) {
     CHECK(test_empty_names_compare_equal() == 0);
     CHECK(test_uuid_host_objects_compare_by_text() == 0);
     CHECK(test_tagged_literals_are_values() == 0);
+    CHECK(test_reader_conditionals_are_values() == 0);
     CHECK(test_reader_calls_the_tag_callback() == 0);
     CHECK(test_instants_compare_and_print_by_millis() == 0);
     puts("runtime C unit tests: ok");

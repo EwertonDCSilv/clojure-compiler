@@ -10,7 +10,8 @@
  * slot 0 is the canonical lower-case text a `#uuid` literal reads as, and
  * java.util.Date (#90), whose slot 0 is the fixnum milliseconds since the Unix
  * epoch of an `#inst` literal, and clojure.lang.TaggedLiteral (#752), whose
- * slots are the tag symbol and the form, as `tagged-literal` builds it.
+ * slots are the tag symbol and the form. ReaderConditional (#851) holds its
+ * form and Boolean splice flag.
  *
  * A T_HOST object holds its fully qualified class name symbol and HOST_SLOTS
  * Values. The compiled core assigns the slots per class (Throwable: message,
@@ -18,8 +19,8 @@
  * value) and dispatches host members on the class symbol, which is also the
  * object's type key, so `type` returns it. Only mutable classes such as AtomicLong
  * write slots after construction (single-threaded runtime: no atomicity is
- * needed). Objects compare by identity, except UUIDs, instants and tagged
- * literals, which compare and hash by slots 0 and 1.
+ * needed). UUIDs, instants and reader values compare and hash by their first
+ * two slots. Other objects compare by identity.
  *
  * GC: the class symbol and every slot are edges (gc_mark); only the constructor
  * allocates. The collector is non-moving and non-generational, so a slot write
@@ -155,6 +156,12 @@ static int host_tagged_p(Value v) {
     return host_class_p(v, HOST_TAGGED_CLASS);
 }
 
+/* Reader conditionals hold the form in slot 0 and a Boolean splice flag in
+ * slot 1 (#851). Identifies the nominal host class without allocation. */
+static int host_reader_conditional_p(Value v) {
+    return host_class_p(v, "clojure.lang.ReaderConditional");
+}
+
 /* Whether `key` is the simple keyword spelled by the NUL-terminated `name`.
  * Does not allocate. */
 static int host_keyword_is(Value key, const char *name) {
@@ -165,25 +172,32 @@ static int host_keyword_is(Value key, const char *name) {
     return s->len == strlen(name) && memcmp(s->data, name, s->len) == 0;
 }
 
-/* `(get v key nf)` of a tagged literal (#752): its tag for `:tag`, its form for
- * `:form`, and `nf` for any other key, as clojure.lang.TaggedLiteral.valAt
- * does; `nf` for any other value. Does not allocate. */
-static Value host_tagged_get(Value v, Value key, Value nf) {
-    if (!host_tagged_p(v)) {
-        return nf;
+/* Looks up the keyword fields of the two reader value classes. Returns nf for
+ * unsupported receivers and missing keys. Does not allocate. */
+static Value host_reader_get(Value v, Value key, Value nf) {
+    if (host_tagged_p(v)) {
+        /* SAFETY: the nominal lookup checked the host object tag. */
+        const HostObject *o = (const HostObject *)v;
+        if (host_keyword_is(key, "tag")) {
+            return o->slots[0];
+        }
+        return host_keyword_is(key, "form") ? o->slots[1] : nf;
     }
-    const HostObject *o = (const HostObject *)v;
-    if (host_keyword_is(key, "tag")) {
-        return o->slots[0];
+    if (host_reader_conditional_p(v)) {
+        /* SAFETY: the nominal lookup checked the host object tag. */
+        const HostObject *o = (const HostObject *)v;
+        if (host_keyword_is(key, "form")) {
+            return o->slots[0];
+        }
+        return host_keyword_is(key, "splicing?") ? o->slots[1] : nf;
     }
-    return host_keyword_is(key, "form") ? o->slots[1] : nf;
+    return nf;
 }
 
-/* Whether `v` is a host object of a value class (UUID, Date or TaggedLiteral),
- * which compares and hashes by slots 0 and 1 instead of identity. Does not
- * allocate. */
+/* Whether v is a host object whose slots 0 and 1 participate in structural
+ * equality and hashing. Does not allocate. */
 static int host_value_class_p(Value v) {
-    return host_uuid_p(v) || host_inst_p(v) || host_tagged_p(v);
+    return host_uuid_p(v) || host_inst_p(v) || host_tagged_p(v) || host_reader_conditional_p(v);
 }
 
 /* Whether `a` and `b` are host objects of the same value class. Does not
