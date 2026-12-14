@@ -211,10 +211,15 @@ fn slf4j_classes_need_import_and_cover_the_pedestal_log_members() {
 fn pattern_registers_the_adr_0022_members_and_its_exception() {
     let pattern = find_class("java.util.regex.Pattern").expect("registered");
     assert_eq!(pattern.statics, &[("compile", 1), ("quote", 1)]);
-    assert_eq!(pattern.methods, &[("pattern", 0)]);
+    assert_eq!(pattern.methods, &[("pattern", 0), ("matcher", 1)]);
     assert!(
         pattern.constructors.is_empty(),
         "Pattern has no constructor"
+    );
+    let matcher = find_class("java.util.regex.Matcher").expect("registered");
+    assert_eq!(
+        matcher.methods,
+        &[("matches", 0), ("group", 0), ("group", 1)]
     );
     let error = find_class("java.util.regex.PatternSyntaxException").expect("registered");
     assert_eq!(error.superclass, Some("java.lang.IllegalArgumentException"));

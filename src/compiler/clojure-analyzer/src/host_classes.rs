@@ -426,7 +426,18 @@ const PATTERN: HostClass = HostClass {
     constructors: &[],
     statics: &[("compile", 1), ("quote", 1)],
     fields: &[],
-    methods: &[("pattern", 0)],
+    methods: &[("pattern", 0), ("matcher", 1)],
+    superclass: None,
+    constructor_family: None,
+};
+
+/// Stateful full-string regex matching and numbered captures (#834).
+const MATCHER: HostClass = HostClass {
+    name: "java.util.regex.Matcher",
+    constructors: &[],
+    statics: &[],
+    fields: &[],
+    methods: &[("matches", 0), ("group", 0), ("group", 1)],
     superclass: None,
     constructor_family: None,
 };
@@ -518,6 +529,7 @@ pub(crate) const REGISTRY: &[HostClass] = &[
     // `slurp` reads it, and it has no members.
     marker_class("java.net.URL", None),
     PATTERN,
+    MATCHER,
     throwable_class(
         "java.util.regex.PatternSyntaxException",
         "java.lang.IllegalArgumentException",

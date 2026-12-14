@@ -4217,6 +4217,50 @@
   (when-not (string? s)
     (host-unsupported fname s)))
 
+(defn- full-regex-match
+  "Returns the engine match for the entire string or nil."
+  [re s]
+  (__cljn-regex-matches (__cljn-host-object-slot re 1) s))
+
+(defn- native-matcher?
+  "Returns true for the native Java Matcher representation."
+  [value]
+  (= 'java.util.regex.Matcher (__cljn-host-object-class value)))
+
+(defn __cljn-host-matcher-1
+  "Creates a fresh Matcher for string s. Matching starts only when requested."
+  [re s]
+  (regex-operands "matcher" re s)
+  (__cljn-host-object 'java.util.regex.Matcher [re s nil]))
+
+(defn __cljn-host-matches-0
+  "Tests the whole input and replaces the Matcher's previous match state."
+  [m]
+  (when-not (native-matcher? m) (host-unsupported "matches" m))
+  (let [match (full-regex-match (__cljn-host-object-slot m 0)
+                                (__cljn-host-object-slot m 1))]
+    (__cljn-host-object-set! m 2 match)
+    (some? match)))
+
+(defn __cljn-host-group-1
+  "Returns numbered capture index, including 0 for the whole match.
+  Unmatched optional groups return nil. Invalid state or index throws."
+  [m index]
+  (when-not (native-matcher? m) (host-unsupported "group" m))
+  (let [match (__cljn-host-object-slot m 2)]
+    (when-not match
+      (throw (host-throwable 'java.lang.IllegalStateException
+                             "Nenhuma correspondência encontrada" nil nil)))
+    (when-not (and (java-int? index) (<= 0 index) (< index (- (count match) 2)))
+      (throw (host-throwable 'java.lang.IndexOutOfBoundsException
+                             (str "Grupo fora dos limites: " index) nil nil)))
+    (nth match (+ 2 index))))
+
+(defn __cljn-host-group-0
+  "Returns capture 0, the previous match of the whole input."
+  [m]
+  (__cljn-host-group-1 m 0))
+
 (defn- regex-search
   "The engine match of Pattern `re` in string `s` at or after cursor `from`, or
   nil, also when `from` is nil (the search is exhausted)."
@@ -4252,7 +4296,7 @@
   ADR-0022 subset of java.util.regex; there is no Matcher arity."
   [re s]
   (regex-operands "re-matches" re s)
-  (regex-groups (__cljn-regex-matches (__cljn-host-object-slot re 1) s)))
+  (regex-groups (full-regex-match re s)))
 
 (defn re-find
   "Returns the leftmost-first match of Pattern `re` in string `s`, shaped as

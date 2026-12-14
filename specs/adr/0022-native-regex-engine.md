@@ -120,7 +120,9 @@ bookkeeping below adapts that simulation to Java's submatch semantics.
    `clojure.string/replace` and `replace-first` with a pattern and a string
    replacement (Java's `$n` and `\` rules) or a function, `Pattern/quote`,
    `Pattern/compile` (1 arity) and `.pattern`. `re-matcher`, `re-groups` and
-   Matcher objects stay outside.
+   The native Matcher from `Pattern.matcher` supports string input,
+   `matches()`, and numbered `group()` / `group(int)` (#834). Match state is
+   independent for each Matcher and is cleared after an unsuccessful match.
 
 7. **Errors.** An invalid or out-of-dialect pattern at run time throws a
    catchable `java.util.regex.PatternSyntaxException` (registered under

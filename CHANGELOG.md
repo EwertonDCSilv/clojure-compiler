@@ -49,6 +49,9 @@ tags.
 
 ### Added
 
+- Compile Pattern.matcher, Matcher.matches and numbered captures for
+  tools.reader using the existing native regex engine (#834).
+
 - Add native `clojure.java.io/file` and UTF-8 `reader` for rewrite-clj
   file input (#832).
 
