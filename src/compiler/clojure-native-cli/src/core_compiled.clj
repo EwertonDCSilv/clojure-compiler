@@ -62,7 +62,7 @@
 
 (declare __cljn-host-object? __cljn-host-object-class __cljn-host-object-slot
          __cljn-persistent-vector? __cljn-host-object volatile! vreset! deref
-         host-throwable)
+         host-throwable host-unsupported)
 
 (defn- reduce-vector
   "Folds `f` over persistent vector `v` from index `i` and `acc`, honoring
@@ -654,11 +654,11 @@
   [x]
   (not (nil? x)))
 
-;; `__cljn-str-sub`, `__cljn-gensym-next`, `__cljn-random-uuid` and `__cljn-sb-*` are internal
+;; `__cljn-str-sub`, `__cljn-gensym-next`, `__cljn-random-uuid`, `__cljn-uuid-parse` and `__cljn-sb-*` are internal
 ;; primitives (runtime fragments 95, 60, 97 and 98). Primitives resolve before vars
 ;; in call position; the declaration only informs linters.
 (declare __cljn-bit-and __cljn-jvm __cljn-str-sub __cljn-str-index-of __cljn-gensym-next __cljn-random-uuid
-         __cljn-type-key
+         __cljn-uuid-parse __cljn-type-key
          __cljn-class-code __cljn-class-isa?
          __cljn-ref-new __cljn-ref-get __cljn-ref-put __cljn-ref-kind
          __cljn-ref-meta __cljn-ref-set-meta!
@@ -743,6 +743,26 @@
   supply entropy, where the JVM would block or throw."
   []
   (__cljn-uuid-literal (__cljn-random-uuid)))
+
+(defn __cljn-host-UUID-fromString-1
+  "`(UUID/fromString text)`: the java.util.UUID that string `text` names (#896),
+  read with the lenient JDK 21 grammar of `#uuid` literals, so case, short and
+  `+`-signed groups are canonicalized. Eager. Invalid text throws the JVM's
+  IllegalArgumentException (`UUID string too large`, `Invalid UUID string: ...`)
+  or NumberFormatException (a bad group, with its index). A non-string throws
+  `ex-info` `{:kind :unsupported-host-call}`, where the JVM throws
+  NullPointerException or ClassCastException. Only ASCII hexadecimal digits are
+  accepted. Resolved only under `build --emulated-jdk-classes`, the default."
+  [text]
+  (if (string? text)
+    (let [parsed (__cljn-uuid-parse text)]
+      (if (string? parsed)
+        (__cljn-uuid-literal parsed)
+        (throw (host-throwable (if (= 0 (nth parsed 0))
+                                 'java.lang.IllegalArgumentException
+                                 'java.lang.NumberFormatException)
+                               (nth parsed 1) nil nil))))
+    (host-unsupported "fromString" text)))
 
 (defn uuid?
   "Returns true when `x` is a java.util.UUID, as a `#uuid` literal reads (#91)."

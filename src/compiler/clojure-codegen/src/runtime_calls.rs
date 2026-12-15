@@ -38,6 +38,7 @@ impl FnGen<'_> {
             Prim::Query(QueryOp::GensymNext) => Ok(self.call0(self.rt.gensym_next)),
             Prim::Query(QueryOp::RandomUuid) => Ok(self.call0(self.rt.random_uuid)),
             Prim::Query(QueryOp::TypeKey) => self.una(self.rt.type_key, args),
+            Prim::Query(QueryOp::UuidParse) => self.una(self.rt.uuid_parse, args),
             Prim::Query(QueryOp::ClassCode) => self.una(self.rt.class_code, args),
             Prim::Query(QueryOp::ClassIsa) => self.bin(self.rt.class_isa, args),
             Prim::Query(QueryOp::Identical) => self.bin(self.rt.identical, args),

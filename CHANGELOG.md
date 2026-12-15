@@ -92,6 +92,12 @@ tags.
   `:import`, `instance?` and multimethod dispatch (#895). Only `Date` has
   instances; the others gain them with later slices. The official reader case
   `instants-class` is promoted from `xfail` to `active`.
+- `java.util.UUID/fromString` reads UUID text with the lenient JDK 21 grammar of
+  `#uuid` literals and throws the JVM's IllegalArgumentException or
+  NumberFormatException with its message (#896). The runtime gains
+  `cljn_uuid_parse` in `98_host_objects.c`. `java.util.UUID`, including
+  `randomUUID` (#747), is now an emulated JDK class, disabled by
+  `--no-emulated-jdk-classes`.
 - The concrete JVM seq classes `clojure.lang.Cons`, `LazySeq`,
   `PersistentVector$ChunkedSeq`, `PersistentArrayMap$Seq` and
   `PersistentHashMap$NodeSeq` are class values, as tools.reader's `inspect*`

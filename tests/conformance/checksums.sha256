@@ -2943,6 +2943,9 @@ a415342ef697ea357d95dcea1297404dd4b375c22b7808a6beeb760f8a9cd93b  level-e-ecosys
 443375801bfd3bb2b68642b8c3478f175d3f52607624d46044c6982f388a2c44  level-e-ecosystem/java-interop/url-encoding/case.toml
 f67a5f1141adb8a9bcd4289a83817560352d11dbabb26557d68145c0406ec501  level-e-ecosystem/java-interop/url-encoding/expected.stdout
 128d9d9ce41d00c39f494793fe8c151572ed3d905f91f487c027d3f6d6258d17  level-e-ecosystem/java-interop/url-encoding/input.clj
+34d627eee781312350d68e0f5c49f04132e587123e05bfca415994e69cd1b00f  level-e-ecosystem/java-interop/uuid-from-string/case.toml
+838f731cf4db361e43f65e1e7fada76a9db096d64eae052efc59c456d56b5aa6  level-e-ecosystem/java-interop/uuid-from-string/expected.stdout
+b3e2c94c8360e50b992c7b9c89a64d70030eeb1b0632578430739ca6c3347f94  level-e-ecosystem/java-interop/uuid-from-string/input.clj
 3030caddfefe5ffec55f25c90976f27fc9141a13d52c3abfb51c797005f88293  level-e-ecosystem/java-interop/uuid-random/case.toml
 c0ae460aebf2f06701edddae5f2c9adb074c771544dd679264b12cbe9601b8c8  level-e-ecosystem/java-interop/uuid-random/expected.stdout
 67a2471d96ce0fdde6353e01b79988ea119dc77720098b8661f912f62ddc13e0  level-e-ecosystem/java-interop/uuid-random/input.clj

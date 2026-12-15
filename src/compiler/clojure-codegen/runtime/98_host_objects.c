@@ -12,7 +12,8 @@
  * epoch of an `#inst` literal, and clojure.lang.TaggedLiteral (#752), whose
  * slots are the tag symbol and the form. ReaderConditional (#851) holds its
  * form and Boolean splice flag. `cljn_random_uuid` draws random UUID text
- * from the operating system (#747).
+ * from the operating system (#747), and `cljn_uuid_parse` reads UUID text as
+ * `UUID/fromString` does (#896).
  *
  * A T_HOST object holds its fully qualified class name symbol and HOST_SLOTS
  * Values. The compiled core assigns the slots per class (Throwable: message,
@@ -257,6 +258,184 @@ Value cljn_random_uuid(void) {
     }
     uuid_v4_format(bytes, text);
     return cljn_str_from(text, UUID_TEXT_LEN);
+}
+
+/*
+ * UUID text parsing for `UUID/fromString` (#896).
+ *
+ * `cljn_uuid_parse` applies the lenient JDK 21 `UUID.fromString` grammar that
+ * the compiler reader applies to `#uuid` literals (clojure-reader
+ * `uuid_literal.rs`): at most 36 UTF-16 units, exactly four dashes, and five
+ * groups that each parse as `Long.parseLong(group, 16)` does, with an optional
+ * `+`, whose low 32, 16, 16, 16 and 48 bits form the UUID. The result is the
+ * canonical lower-case text a java.util.UUID host object keeps in slot 0, or
+ * the JVM exception class and message of the failure.
+ *
+ * Only ASCII hexadecimal digits are accepted; the JDK also accepts other
+ * Unicode decimal digits, which the reader rejects too.
+ */
+
+/* Exception class codes of a cljn_uuid_parse failure pair. ABI: the compiled
+ * core's `__cljn-host-UUID-fromString-1` maps them to class symbols. */
+#define UUID_PARSE_ILLEGAL_ARGUMENT 0
+#define UUID_PARSE_NUMBER_FORMAT 1
+
+/* Number of dash-separated groups in a UUID text. */
+#define UUID_GROUPS 5
+
+/* Capacity of a failure message: the longest has a 21-byte prefix and a text of
+ * at most 36 UTF-16 units, that is, 108 UTF-8 bytes. */
+#define UUID_MESSAGE_MAX 192
+
+/* Bit width of each group, most significant first. */
+static const int UUID_GROUP_BITS[UUID_GROUPS] = {32, 16, 16, 16, 48};
+
+/* The number of UTF-16 units of the UTF-8 text `s[0..n)`: one per scalar value,
+ * two for one outside the Basic Multilingual Plane. Pure. */
+static size_t uuid_utf16_units(const char *s, size_t n) {
+    size_t units = 0;
+    for (size_t i = 0; i < n; i++) {
+        unsigned char c = (unsigned char)s[i];
+        if ((c & 0xC0) != 0x80) {
+            units += c >= 0xF0 ? 2 : 1;
+        }
+    }
+    return units;
+}
+
+/* The value of ASCII hexadecimal digit `c`, or -1. Pure. */
+static int uuid_hex_digit(unsigned char c) {
+    if (c >= '0' && c <= '9') {
+        return c - '0';
+    }
+    if (c >= 'a' && c <= 'f') {
+        return c - 'a' + 10;
+    }
+    if (c >= 'A' && c <= 'F') {
+        return c - 'A' + 10;
+    }
+    return -1;
+}
+
+/*
+ * Parse group `g[0..len)` as JDK 21 `Long.parseLong(s, begin, end, 16)` does,
+ * accumulating negatively against -Long.MAX_VALUE so that overflow is caught at
+ * the same digit. Returns -1 and stores the value in `*value` on success, -2 for
+ * an empty group, or the index of the offending unit, which the JVM reports in
+ * its NumberFormatException. A group never holds `-`, so it is non-negative.
+ * Every unit before the offending one is ASCII, so the byte index is the
+ * UTF-16 index. Pure.
+ */
+static int64_t uuid_parse_group(const char *g, size_t len, int64_t *value) {
+    if (len == 0) {
+        return -2;
+    }
+    size_t i = 0;
+    if ((unsigned char)g[0] < '0') {
+        if (g[0] != '+' || len == 1) {
+            return g[0] == '+' ? 1 : 0;
+        }
+        i = 1;
+    }
+    const int64_t limit = -INT64_MAX;
+    const int64_t multmin = limit / 16;
+    int64_t result = 0;
+    for (; i < len; i++) {
+        int digit = uuid_hex_digit((unsigned char)g[i]);
+        if (digit < 0 || result < multmin) {
+            return (int64_t)i;
+        }
+        result *= 16;
+        if (result < limit + digit) {
+            return (int64_t)i;
+        }
+        result -= digit;
+    }
+    *value = -result;
+    return -1;
+}
+
+/* Store in `start[0..UUID_GROUPS]` the byte offset of each group of `s[0..n)`
+ * and, last, `n + 1`, so group `k` spans `start[k]..start[k + 1] - 1`. Returns
+ * whether the text has exactly four dashes. Pure. */
+static int uuid_group_starts(const char *s, size_t n, size_t start[UUID_GROUPS + 1]) {
+    int dashes = 0;
+    start[0] = 0;
+    for (size_t i = 0; i < n; i++) {
+        if (s[i] != '-') {
+            continue;
+        }
+        if (++dashes == UUID_GROUPS) {
+            return 0;
+        }
+        start[dashes] = i + 1;
+    }
+    start[UUID_GROUPS] = n + 1;
+    return dashes == UUID_GROUPS - 1;
+}
+
+/* The failure pair `[class-code message]` of `cljn_uuid_parse`, where `length`
+ * is the snprintf result for `message`, clamped to the UUID_MESSAGE_MAX buffer.
+ * GC: allocates the message and the vector; the vector is built with collection
+ * deferred, so the unrooted message survives it. */
+static Value uuid_parse_failure(int class_code, const char *message, int length) {
+    long bounded = length < 0 ? 0 : (length >= UUID_MESSAGE_MAX ? UUID_MESSAGE_MAX - 1 : length);
+    Value text = cljn_str_from(message, bounded);
+    return cljn_vec_pair(MK_FIX(class_code), text);
+}
+
+/* Write the canonical text of the UUID whose groups hold `values` into `out`,
+ * keeping the low UUID_GROUP_BITS of each group. Pure. */
+static void uuid_canonical_text(const int64_t values[UUID_GROUPS], char out[UUID_TEXT_LEN + 1]) {
+    uint64_t masked[UUID_GROUPS];
+    for (int k = 0; k < UUID_GROUPS; k++) {
+        uint64_t mask = (UINT64_C(1) << UUID_GROUP_BITS[k]) - 1;
+        masked[k] = (uint64_t)values[k] & mask;
+    }
+    snprintf(out, UUID_TEXT_LEN + 1, "%08llx-%04llx-%04llx-%04llx-%012llx", (unsigned long long)masked[0],
+             (unsigned long long)masked[1], (unsigned long long)masked[2], (unsigned long long)masked[3],
+             (unsigned long long)masked[4]);
+}
+
+/*
+ * `(__cljn-uuid-parse text)` for string `text`: the canonical lower-case UUID
+ * text, as `UUID/fromString` reads it, or the vector `[class-code message]` of
+ * the exception the JVM throws: UUID_PARSE_ILLEGAL_ARGUMENT with `UUID string
+ * too large` or `Invalid UUID string: <text>`, or UUID_PARSE_NUMBER_FORMAT with
+ * `` (empty group) or `Error at index <i> in: "<group>"`.
+ *
+ * Precondition: `text` is a T_STR; the compiled core checks it. GC: allocates
+ * only the result; reads `text` before allocating. Complexity: O(length).
+ * ABI: runtime_abi.rs `uuid_parse` (unary).
+ */
+Value cljn_uuid_parse(Value text) {
+    const Str *s = (const Str *)text;
+    char message[UUID_MESSAGE_MAX];
+    size_t start[UUID_GROUPS + 1];
+    if (uuid_utf16_units(s->data, s->len) > UUID_TEXT_LEN) {
+        return uuid_parse_failure(UUID_PARSE_ILLEGAL_ARGUMENT, "UUID string too large", 21);
+    }
+    if (!uuid_group_starts(s->data, s->len, start)) {
+        int n = snprintf(message, sizeof message, "Invalid UUID string: %.*s", (int)s->len, s->data);
+        return uuid_parse_failure(UUID_PARSE_ILLEGAL_ARGUMENT, message, n);
+    }
+    int64_t values[UUID_GROUPS];
+    for (int k = 0; k < UUID_GROUPS; k++) {
+        const char *group = s->data + start[k];
+        int len = (int)(start[k + 1] - 1 - start[k]);
+        int64_t error = uuid_parse_group(group, (size_t)len, &values[k]);
+        if (error == -2) {
+            return uuid_parse_failure(UUID_PARSE_NUMBER_FORMAT, "", 0);
+        }
+        if (error >= 0) {
+            int n = snprintf(message, sizeof message, "Error at index %lld in: \"%.*s\"", (long long)error, len,
+                             group);
+            return uuid_parse_failure(UUID_PARSE_NUMBER_FORMAT, message, n);
+        }
+    }
+    char canonical[UUID_TEXT_LEN + 1];
+    uuid_canonical_text(values, canonical);
+    return cljn_str_from(canonical, UUID_TEXT_LEN);
 }
 
 /* Fixed dates (day 1 = proleptic Gregorian 0001-01-01) of the Unix epoch and

@@ -1911,6 +1911,63 @@ static int test_random_uuid_is_canonical_and_fresh(void) {
     return 0;
 }
 
+/* Whether `cljn_uuid_parse` (#896) reads `text` as the canonical `expected`.
+ * Roots the input string across the parse. */
+static int uuid_parses_as(const char *text, const char *expected) {
+    Value base = cljn_gc_enter(2);
+    cljn_gc_set(base, cljn_str_from(text, (long)strlen(text)));
+    cljn_gc_set(base + 1, cljn_uuid_parse(gc_stack[base]));
+    Value result = gc_stack[base + 1];
+    int ok = obj_type(result) == T_STR && ((Str *)result)->len == strlen(expected) &&
+             memcmp(((Str *)result)->data, expected, strlen(expected)) == 0;
+    cljn_gc_leave(base);
+    return ok;
+}
+
+/* Whether `cljn_uuid_parse` rejects `text` with the failure pair of exception
+ * class code `class_code` and JVM message `message`. */
+static int uuid_rejected_with(const char *text, int class_code, const char *message) {
+    Value base = cljn_gc_enter(2);
+    cljn_gc_set(base, cljn_str_from(text, (long)strlen(text)));
+    cljn_gc_set(base + 1, cljn_uuid_parse(gc_stack[base]));
+    Value pair = gc_stack[base + 1];
+    int ok = obj_type(pair) == T_VEC && cljn_nth(pair, MK_FIX(0)) == MK_FIX(class_code);
+    if (ok) {
+        Value got = cljn_nth(pair, MK_FIX(1));
+        ok = obj_type(got) == T_STR && ((Str *)got)->len == strlen(message) &&
+             memcmp(((Str *)got)->data, message, strlen(message)) == 0;
+    }
+    cljn_gc_leave(base);
+    return ok;
+}
+
+/* #896: the lenient JDK 21 grammar canonicalizes case, short and signed groups
+ * and drops the high digits of wide groups, as the JVM does. */
+static int test_uuid_parse_canonicalizes_like_the_jdk(void) {
+    CHECK(uuid_parses_as("550E8400-E29B-41D4-A716-446655440000", "550e8400-e29b-41d4-a716-446655440000"));
+    CHECK(uuid_parses_as("1-2-3-4-5", "00000001-0002-0003-0004-000000000005"));
+    CHECK(uuid_parses_as("+1-2-3-4-5", "00000001-0002-0003-0004-000000000005"));
+    CHECK(uuid_parses_as("123456789-2-3-4-5", "23456789-0002-0003-0004-000000000005"));
+    CHECK(uuid_parses_as("7fffffffffffffff-0-0-0-0", "ffffffff-0000-0000-0000-000000000000"));
+    return 0;
+}
+
+/* #896: each rejection carries the JVM exception class and message. */
+static int test_uuid_parse_rejects_with_jvm_messages(void) {
+    CHECK(uuid_rejected_with("550e8400-e29b-41d4-a716-446655440000-1", UUID_PARSE_ILLEGAL_ARGUMENT,
+                             "UUID string too large"));
+    CHECK(uuid_rejected_with("nope", UUID_PARSE_ILLEGAL_ARGUMENT, "Invalid UUID string: nope"));
+    CHECK(uuid_rejected_with("1-2-3-4-5-6", UUID_PARSE_ILLEGAL_ARGUMENT, "Invalid UUID string: 1-2-3-4-5-6"));
+    CHECK(uuid_rejected_with("1-2-3-4-", UUID_PARSE_NUMBER_FORMAT, ""));
+    CHECK(uuid_rejected_with("550e8400-e29b-41d4-a716-44665544000z", UUID_PARSE_NUMBER_FORMAT,
+                             "Error at index 11 in: \"44665544000z\""));
+    CHECK(uuid_rejected_with("ffffffffffffffff0-1-2-3-4", UUID_PARSE_NUMBER_FORMAT,
+                             "Error at index 15 in: \"ffffffffffffffff0\""));
+    CHECK(uuid_rejected_with("+-2-3-4-5", UUID_PARSE_NUMBER_FORMAT, "Error at index 1 in: \"+\""));
+    CHECK(uuid_rejected_with(" 1-2-3-4-5", UUID_PARSE_NUMBER_FORMAT, "Error at index 0 in: \" 1\""));
+    return 0;
+}
+
 /* A java.util.Date host object (#90) whose slot 0 is the fixnum `millis`. */
 static Value instant_from(Value base, int64_t millis) {
     cljn_gc_set(base, cljn_sym("java.util.Date", 14));
@@ -2224,6 +2281,8 @@ int main(void) {
     CHECK(test_instants_compare_and_print_by_millis() == 0);
     CHECK(test_uuid_v4_format_sets_version_and_variant() == 0);
     CHECK(test_random_uuid_is_canonical_and_fresh() == 0);
+    CHECK(test_uuid_parse_canonicalizes_like_the_jdk() == 0);
+    CHECK(test_uuid_parse_rejects_with_jvm_messages() == 0);
     puts("runtime C unit tests: ok");
     return 0;
 }

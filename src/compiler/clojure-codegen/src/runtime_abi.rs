@@ -271,6 +271,8 @@ pub(crate) struct Runtime {
     // ABI: reference metadata matches runtime/80_core_operations.c (#903).
     pub(crate) ref_meta: FuncId,     // (ref)->meta (cljn_ref_meta)
     pub(crate) ref_set_meta: FuncId, // (ref,meta)->meta (cljn_ref_set_meta)
+    // ABI: runtime/98_host_objects.c `cljn_uuid_parse` (#896).
+    pub(crate) uuid_parse: FuncId, // (text)->canonical|[class-code message]
 }
 
 /// Declares every imported runtime function and data symbol in `m` and returns
@@ -456,6 +458,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         ref_kind: una(m, "cljn_ref_kind"),
         ref_meta: una(m, "cljn_ref_meta"),
         ref_set_meta: bin(m, "cljn_ref_set_meta"),
+        uuid_parse: una(m, "cljn_uuid_parse"),
         sb_new: una(m, "cljn_sb_new"),
         sb_append: bin(m, "cljn_sb_append"),
         sb_to_string: una(m, "cljn_sb_to_string"),

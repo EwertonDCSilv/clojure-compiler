@@ -19,6 +19,9 @@ pub enum QueryOp {
     /// `__cljn-random-uuid`: the canonical text of a fresh random version-4
     /// UUID (#747).
     RandomUuid,
+    /// `__cljn-uuid-parse`: the canonical text of a UUID string, or the
+    /// `[class-code message]` of the exception `UUID/fromString` throws (#896).
+    UuidParse,
     /// `__cljn-type-key`: the runtime dispatch key of a value, the record name
     /// keyword for records and a fixnum for built-in types (issue #313).
     TypeKey,
@@ -51,6 +54,7 @@ impl QueryOp {
             | QueryOp::TypeKey
             | QueryOp::ClassCode
             | QueryOp::PersistentVectorP
+            | QueryOp::UuidParse
             | QueryOp::VecMeta => 1,
             QueryOp::Satisfies
             | QueryOp::Identical

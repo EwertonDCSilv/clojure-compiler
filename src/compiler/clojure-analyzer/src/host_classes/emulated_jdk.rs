@@ -22,7 +22,7 @@ pub enum JdkEmulation {
 }
 
 /// The emulated JDK classes; every slice of #893's group registers here.
-pub(super) const CLASSES: [HostClass; 5] = [
+pub(super) const CLASSES: [HostClass; 6] = [
     // The class of `#inst` values (#90); `getTime` reads their milliseconds (#895).
     HostClass {
         name: "java.util.Date",
@@ -38,6 +38,17 @@ pub(super) const CLASSES: [HostClass; 5] = [
     marker("java.util.GregorianCalendar", Some("java.util.Calendar")),
     marker("java.util.TimeZone", None),
     marker("java.sql.Timestamp", Some("java.util.Date")),
+    // The class of `#uuid` values (#91): `randomUUID` (#747) and `fromString`
+    // with the `#uuid` grammar (#896).
+    HostClass {
+        name: "java.util.UUID",
+        constructors: &[],
+        statics: &[("randomUUID", 0), ("fromString", 1)],
+        fields: &[],
+        methods: &[],
+        superclass: None,
+        constructor_family: None,
+    },
 ];
 
 /// A class with no members, usable as a class value and in `instance?`.

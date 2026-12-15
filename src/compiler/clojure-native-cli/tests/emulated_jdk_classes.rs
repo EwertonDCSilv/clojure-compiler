@@ -49,3 +49,21 @@ fn disabled_emulation_leaves_the_date_class_unresolved() {
     assert!(stderr.contains("E0101"), "{stderr}");
     assert!(stderr.contains("java.util.Date"), "{stderr}");
 }
+
+#[test]
+fn uuid_from_string_follows_the_emulation_option() {
+    let source = "(println (str (java.util.UUID/fromString \"1-2-3-4-5\")))";
+    let dir = tempfile::tempdir().unwrap();
+    let built = build(dir.path(), source, &[]);
+    assert!(
+        built.status.success(),
+        "{}",
+        String::from_utf8_lossy(&built.stderr)
+    );
+    let run = Command::new(dir.path().join("app")).output().unwrap();
+    assert_eq!(run.stdout, b"00000001-0002-0003-0004-000000000005\n");
+    let disabled = build(dir.path(), source, &["--no-emulated-jdk-classes"]);
+    assert_eq!(disabled.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&disabled.stderr);
+    assert!(stderr.contains("java.util.UUID/fromString"), "{stderr}");
+}
