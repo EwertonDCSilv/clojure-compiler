@@ -55,7 +55,11 @@ impl HostClass {
 
 /// Classes outside `java.lang` that every Clojure namespace imports by default
 /// (`clojure.lang.RT/DEFAULT_IMPORTS`).
-const DEFAULT_IMPORTS: &[&str] = &["clojure.lang.Compiler"];
+const DEFAULT_IMPORTS: &[&str] = &[
+    "clojure.lang.Compiler",
+    "java.math.BigInteger",
+    "java.math.BigDecimal",
+];
 
 /// `java.lang.String`: UTF-16 indexed members over native strings (ADR-0021 §5).
 /// `(String. bytes)` and `(String. bytes charset)` decode UTF-8 (#452).
@@ -238,7 +242,8 @@ const LONG: HostClass = HostClass {
 const DOUBLE: HostClass = HostClass {
     name: "java.lang.Double",
     constructors: &[],
-    statics: &[],
+    // `parseDouble` reads decimal text through BigDecimal (#917).
+    statics: &[("parseDouble", 1)],
     fields: &["POSITIVE_INFINITY", "NEGATIVE_INFINITY", "NaN"],
     methods: &[],
     superclass: None,

@@ -128,3 +128,25 @@ fn proxy_of_another_class_stays_an_unresolved_function() {
     let stderr = String::from_utf8_lossy(&disabled.stderr);
     assert!(stderr.contains("ThreadLocal"), "{stderr}");
 }
+
+#[test]
+fn big_number_interop_follows_the_emulation_option() {
+    let source = "(let [b (BigInteger. \"ff\" 16)]
+                    (println (.toString b 2) (clojure.lang.Numbers/reduceBigInt (bigint 5))))";
+    let dir = tempfile::tempdir().unwrap();
+    let built = build(dir.path(), source, &[]);
+    assert!(
+        built.status.success(),
+        "{}",
+        String::from_utf8_lossy(&built.stderr)
+    );
+    let run = Command::new(dir.path().join("app")).output().unwrap();
+    assert_eq!(run.stdout, b"11111111 5\n");
+    // Without emulation the interop is unresolved again, while the numeric
+    // tower itself (`bigint`) stays available.
+    let disabled = build(dir.path(), source, &["--no-emulated-jdk-classes"]);
+    assert_eq!(disabled.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&disabled.stderr);
+    assert!(stderr.contains("E0140"), "{stderr}");
+    assert!(stderr.contains("BigInteger"), "{stderr}");
+}

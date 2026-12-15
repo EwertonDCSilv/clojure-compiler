@@ -22,7 +22,7 @@ pub enum JdkEmulation {
 }
 
 /// The emulated JDK classes; every slice of #893's group registers here.
-pub(super) const CLASSES: [HostClass; 8] = [
+pub(super) const CLASSES: [HostClass; 12] = [
     // The class of `#inst` values (#90); `getTime` reads their milliseconds (#895).
     HostClass {
         name: "java.util.Date",
@@ -111,6 +111,51 @@ pub(super) const CLASSES: [HostClass; 8] = [
         name: "java.util.UUID",
         constructors: &[],
         statics: &[("randomUUID", 0), ("fromString", 1)],
+        fields: &[],
+        methods: &[],
+        superclass: None,
+        constructor_family: None,
+    },
+    // The numeric-tower interop of tools.reader's number reader and of
+    // rewrite-clj's `int->str` (ADR-0027 §8, #917): BigInteger text in any
+    // radix and its members, over the native T_BIGINT.
+    HostClass {
+        name: "java.math.BigInteger",
+        constructors: &[1, 2],
+        statics: &[],
+        fields: &[],
+        methods: &[
+            ("negate", 0),
+            ("bitLength", 0),
+            ("longValue", 0),
+            ("toString", 1),
+        ],
+        superclass: None,
+        constructor_family: None,
+    },
+    HostClass {
+        name: "clojure.lang.BigInt",
+        constructors: &[],
+        statics: &[("fromBigInteger", 1)],
+        fields: &[],
+        methods: &[],
+        superclass: None,
+        constructor_family: None,
+    },
+    HostClass {
+        name: "clojure.lang.Numbers",
+        constructors: &[],
+        statics: &[("reduceBigInt", 1)],
+        fields: &[],
+        methods: &[],
+        superclass: None,
+        constructor_family: None,
+    },
+    // `(BigDecimal. s)` over the native T_BIGDEC (#914, #917).
+    HostClass {
+        name: "java.math.BigDecimal",
+        constructors: &[1],
+        statics: &[],
         fields: &[],
         methods: &[],
         superclass: None,

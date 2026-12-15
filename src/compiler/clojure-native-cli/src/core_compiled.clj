@@ -2507,35 +2507,52 @@
 
 ;; -- Integer tower coercions and promoting arithmetic (ADR-0027, #911) -----
 
-(defn- digits-only?
-  "Whether string `s` consists of ASCII decimal digits only."
-  [s]
-  (every? (fn [c] (<= 48 (int c) 57)) s))
+(defn- radix-digit?
+  "Whether character `c` is an ASCII digit of `radix` (2..36): `0-9`, then
+  letters of either case, as Character/digit reads them."
+  [c radix]
+  (let [n (int c)]
+    (< (cond
+         (<= 48 n 57) (- n 48)
+         (<= 97 n 122) (- n 87)
+         (<= 65 n 90) (- n 55)
+         :else 36)
+       radix)))
+
+(defn- radix-group-width
+  "The digits of `radix` that java.math.BigInteger parses per 32-bit group
+  (its digitsPerInt table)."
+  [radix]
+  (nth [0 0 30 19 15 13 11 11 10 9 9 8 8 8 8 7 7 7 7 7 7 7 6 6 6 6 6 6 6 6 6 6 6 6 6 6 5]
+       radix))
 
 (defn- first-bad-digit-group
-  "The group of digit string `t` that java.math.BigInteger rejects first: the
-  text is split into groups of nine digits after a leading group of
-  `(count t)` mod 9 (or nine) digits, and the first group with a non-digit is
-  returned."
-  [t]
-  (let [lead (let [r (rem (count t) 9)] (if (zero? r) 9 r))]
+  "The group of digit string `t` in `radix` that java.math.BigInteger rejects
+  first: the text is split into groups of `radix-group-width` digits after a
+  leading group of the remainder (or a full group), and the first group with
+  a non-digit is returned."
+  [t radix]
+  (let [width (radix-group-width radix)
+        lead (let [r (rem (count t) width)] (if (zero? r) width r))]
     (loop [from 0 size lead]
       (let [group (subs t from (min (count t) (+ from size)))]
-        (if (or (not (digits-only? group)) (>= (+ from size) (count t)))
+        (if (or (not (every? #(radix-digit? % radix) group)) (>= (+ from size) (count t)))
           group
-          (recur (+ from size) 9))))))
+          (recur (+ from size) width))))))
 
 (defn- big-text-error-message
-  "The NumberFormatException message of java.math.BigInteger for malformed
-  decimal text `s`: an embedded sign, an empty magnitude, or the first group
-  with a non-digit after leading zeros are skipped."
-  [s]
+  "The NumberFormatException message of `new BigInteger(s, radix)` for
+  malformed text `s`: an embedded sign, an empty magnitude, or the first
+  group with a non-digit after leading zeros are skipped, naming the radix
+  when it is not 10, as Integer/parseInt does."
+  [s radix]
   (let [body (if (contains? #{\- \+} (first s)) (subs s 1) s)
         digits (apply str (drop-while #(= % \0) body))]
     (cond
       (some #{\- \+} body) "Illegal embedded sign character"
       (empty? body) "Zero length BigInteger"
-      :else (str "For input string: \"" (first-bad-digit-group digits) "\""))))
+      :else (str "For input string: \"" (first-bad-digit-group digits radix) "\""
+                 (if (= radix 10) "" (str " under radix " radix))))))
 
 (defn- integer-from-text
   "The integer that decimal string `s` spells, as `java?` selects: a
@@ -2543,7 +2560,7 @@
   NumberFormatException with the JVM's message."
   [s java?]
   (or (__cljn-bigint-parse s 10 java?)
-      (number-format-error (big-text-error-message s))))
+      (number-format-error (big-text-error-message s 10))))
 
 (defn- double-integer
   "The integer part of double `d` as `__cljn-double-to-integer` reads it, from
@@ -2640,6 +2657,141 @@
   suffix and equals the BigInt and Long of the same value."
   [x]
   (if (= 1022 (__cljn-class-code x)) x (integer-tower-coerce x true)))
+
+;; -- Emulated numeric-tower interop (ADR-0027 §8, #917) -----------------
+;; The members of java.math.BigInteger, clojure.lang.BigInt,
+;; clojure.lang.Numbers and java.math.BigDecimal that tools.reader's number
+;; reader and rewrite-clj use. The analyzer resolves them only under
+;; `--emulated-jdk-classes`, the default (#893).
+
+(defn- big-integer-receiver
+  "Returns `x` when it is a java.math.BigInteger; otherwise throws the
+  `:unsupported-host-call` error of `member`, where the JVM fails reflection."
+  [member x]
+  (if (= 1022 (__cljn-class-code x)) x (host-unsupported member x)))
+
+(defn __cljn-host-new-BigInteger-2
+  "`(BigInteger. s radix)`: the java.math.BigInteger that string `s` spells in
+  `radix` (2..36), with an optional sign. Eager. A radix out of range,
+  malformed text and an embedded sign throw NumberFormatException with the
+  JDK's messages; a non-string `s` throws `:unsupported-host-call`."
+  [s radix]
+  (cond
+    (not (string? s)) (host-unsupported "BigInteger." s)
+    (not (<= 2 radix 36)) (number-format-error "Radix out of range")
+    :else (or (__cljn-bigint-parse s radix true)
+              (number-format-error (big-text-error-message s radix)))))
+
+(defn __cljn-host-new-BigInteger-1
+  "`(BigInteger. s)`: `(BigInteger. s 10)`."
+  [s]
+  (__cljn-host-new-BigInteger-2 s 10))
+
+(defn __cljn-host-negate-0
+  "`(.negate b)`: the java.math.BigInteger `-b` of BigInteger `b`. Another
+  receiver throws `:unsupported-host-call`."
+  [b]
+  (biginteger (- (big-integer-receiver "negate" b))))
+
+(defn __cljn-host-bitLength-0
+  "`(.bitLength b)`: the bits of the minimal two's-complement form of
+  BigInteger `b`, sign excluded: those of `b`, or of `-b - 1` when negative.
+  Another receiver throws `:unsupported-host-call`."
+  [b]
+  (let [x (big-integer-receiver "bitLength" b)
+        m (if (neg? x) (- -1 x) x)]
+    (if (zero? m) 0 (count (__cljn-integer-to-string m 2)))))
+
+(defn __cljn-host-longValue-0
+  "`(.longValue n)`: integer `n` (Long, BigInt or BigInteger) as a Long,
+  keeping its low 64 bits in two's complement as Number.longValue does, so
+  2^64 - 1 is -1. Another receiver throws `:unsupported-host-call`."
+  [n]
+  (cond
+    (int? n) n
+    (integer? n) (let [two-64 (bigint "18446744073709551616")
+                       m (mod n two-64)]
+                   (long (if (> m 9223372036854775807) (- m two-64) m)))
+    :else (host-unsupported "longValue" n)))
+
+(defn __cljn-host-toString-1
+  "`(.toString b radix)`: the text of BigInteger `b` in `radix`, or in radix
+  10 when `radix` is outside 2..36, as BigInteger.toString(int). Another
+  receiver throws `:unsupported-host-call`."
+  [b radix]
+  (__cljn-integer-to-string (big-integer-receiver "toString" b)
+                            (if (<= 2 radix 36) radix 10)))
+
+(defn __cljn-host-BigInt-fromBigInteger-1
+  "`(BigInt/fromBigInteger b)`: BigInteger `b` as a clojure.lang.BigInt, which
+  keeps its class even when it fits a Long. Another argument throws
+  `:unsupported-host-call`."
+  [b]
+  (bigint (big-integer-receiver "fromBigInteger" b)))
+
+(defn __cljn-host-Numbers-reduceBigInt-1
+  "`(Numbers/reduceBigInt n)`: BigInt `n` as a Long when it fits 64 bits,
+  otherwise as a java.math.BigInteger, as clojure.lang.Numbers returns the
+  BigInt's parts. Another argument throws `:unsupported-host-call`."
+  [n]
+  (cond
+    (not (__cljn-bigint? n)) (host-unsupported "reduceBigInt" n)
+    (<= -9223372036854775808 n 9223372036854775807) (long n)
+    :else (biginteger n)))
+
+(defn- java-trim
+  "String `s` without the leading and trailing characters at or below U+0020,
+  as String.trim removes them."
+  [s]
+  (let [blank? (fn [c] (<= (int c) 32))
+        start (count (take-while blank? s))
+        end (- (count s) (count (take-while blank? (reverse s))))]
+    (if (< start end) (subs s start end) "")))
+
+(defn- double-special
+  "The double that trimmed text `t` names among Double.parseDouble's specials,
+  an optionally signed NaN or Infinity; nil for any other text."
+  [t]
+  (cond
+    (contains? #{"NaN" "+NaN" "-NaN"} t) Double/NaN
+    (contains? #{"Infinity" "+Infinity"} t) Double/POSITIVE_INFINITY
+    (= "-Infinity" t) Double/NEGATIVE_INFINITY
+    :else nil))
+
+(defn- decimal-text-double
+  "The nearest double of decimal text `t` read as `new BigDecimal(t)`, -0.0
+  for a negative zero; nil when `t` is malformed."
+  [t]
+  (let [x (try (bigdec t) (catch NumberFormatException _ nil))]
+    (cond
+      (nil? x) nil
+      (and (zero? x) (= \- (first t))) -0.0
+      :else (double x))))
+
+(defn __cljn-host-Double-parseDouble-1
+  "`(Double/parseDouble s)`: the nearest double of string `s` after trimming,
+  as Double.parseDouble: decimal digits with an optional sign, point,
+  exponent and `d`/`f` suffix, or a signed NaN or Infinity. Eager. Blank text
+  throws NumberFormatException \"empty String\" and malformed text \"For
+  input string\", as on the JVM. Hexadecimal floating-point text is
+  malformed natively, and an exponent beyond the 32-bit range throws as
+  BigDecimal does, where the JVM rounds to zero or Infinity."
+  [s]
+  (let [t (java-trim s)
+        body (if (contains? #{\d \D \f \F} (last t)) (subs t 0 (dec (count t))) t)
+        d (or (double-special t) (decimal-text-double body))]
+    (cond
+      (empty? t) (number-format-error "empty String")
+      (some? d) d
+      :else (number-format-error (str "For input string: \"" t "\"")))))
+
+(defn __cljn-host-new-BigDecimal-1
+  "`(BigDecimal. x)`: string `x` as `new BigDecimal(String)` (`bigdec`, with
+  its NumberFormatException messages) or integer `x` at scale 0. A double, for
+  which the JVM keeps the exact binary expansion, and other values throw
+  `:unsupported-host-call`."
+  [x]
+  (if (or (string? x) (integer? x)) (bigdec x) (host-unsupported "BigDecimal." x)))
 
 (defn +'
   "Returns the sum of the numbers, folded eagerly from the left. Unlike `+`, a

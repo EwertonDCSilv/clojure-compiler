@@ -75,6 +75,14 @@ tags.
   Longs that compare, hash, order and print as the Long of the same value, with
   class `java.lang.Long`; a value in the fixnum range is always a fixnum
   (ADR-0026, #887).
+- The emulated numeric-tower interop of tools.reader and rewrite-clj
+  (ADR-0027 §8, #917), under `--emulated-jdk-classes`: `(BigInteger. s)` and
+  `(BigInteger. s radix)` with the JDK's NumberFormatException messages,
+  `.negate`, `.bitLength`, `.longValue`, `.toString` with a radix,
+  `BigInt/fromBigInteger`, `Numbers/reduceBigInt` and `(BigDecimal. s)`;
+  `BigInteger` and `BigDecimal` resolve by their short names. `Double/parseDouble`
+  reads decimal text as the JVM does. tools.reader's `impl/commons.clj`, and
+  with it the rewrite-clj package smoke program, now compile.
 - `java.math.BigDecimal` and `bigdec` (ADR-0027, #914):
   - `bigdec` converts strings as `new BigDecimal(String)`, with the JDK 21
     NumberFormatException messages, doubles through `Double.toString`,

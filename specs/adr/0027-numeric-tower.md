@@ -278,6 +278,16 @@ predicates) and arithmetic are Clojure semantics and do not depend on the switch
 The JVM bridge passes these values as Java handles until the bridge conversion of
 #942 includes them.
 
+*Implementation note (#917):* the members above are the core functions
+`__cljn-host-new-BigInteger-1/2`, `__cljn-host-negate-0`,
+`__cljn-host-bitLength-0`, `__cljn-host-longValue-0`,
+`__cljn-host-toString-1`, `__cljn-host-BigInt-fromBigInteger-1`,
+`__cljn-host-Numbers-reduceBigInt-1` and `__cljn-host-new-BigDecimal-1`, over
+the native tower values. `BigInteger` and `BigDecimal` resolve by their short
+names, as `clojure.lang.RT/DEFAULT_IMPORTS` imports them. `Double/parseDouble`,
+which `tools.reader`'s number reader also calls, is a member of the always
+registered `java.lang.Double` and reads its text through `bigdec`.
+
 ## Delivery slices
 
 | Slice | Issue | Scope |

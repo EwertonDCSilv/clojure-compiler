@@ -1,0 +1,9 @@
+(255 -5 1295 15 "For input string: \"12z\"" "Zero length BigInteger" "Illegal embedded sign character" "Radix out of range" 7 "For input string: \"8\" under radix 8" "Zero length BigInteger" 0 "For input string: \"abcdefg\" under radix 16" "For input string: \"1012\" under radix 2")
+123456789012345678901234567890 java.math.BigInteger "For input string: \"12a\"" "Zero length BigInteger"
+-123456789012345678901234567890 java.math.BigInteger 97 0 0 8 8 9 -4362896299872285998 -5 -1 -9223372036854775808 java.lang.Long 5 6
+"18ee90ff6c373e0ee4e3f0ad2" "-ff" "255" "z" "1010"
+5N clojure.lang.BigInt 5 java.lang.Long 123456789012345678901234567890 java.math.BigInteger
+1.50M java.math.BigDecimal -1E+3M 7M "Character x is neither a decimal digit number, decimal point, nor \"e\" notation exponential mark."
+-255 511N 99999999999999999999N (java.lang.Long clojure.lang.BigInt java.lang.Long)
+3/2 ("ff" "-1000" "21i3v9")
+(1.5 2500.0 1.0 0.5 0.0 2.5 3.0 "For input string: \"abc\"" "empty String" "empty String" "For input string: \"1e\"" "For input string: \"NaNd\"" "For input string: \"1_0\"" -7.0 -0.0) true true true true

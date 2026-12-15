@@ -107,3 +107,16 @@ fn bigdec_scale_arithmetic_and_printing_match_the_jvm() {
     let out = build_and_run_stressed(dir.path(), include_str!("fixtures/bigdec/program.clj"));
     assert_eq!(out, include_str!("fixtures/bigdec/expected.txt"));
 }
+
+/// #917: the emulated `BigInteger` constructors and members, `BigInt/fromBigInteger`,
+/// `Numbers/reduceBigInt` and `(BigDecimal. s)` that tools.reader and rewrite-clj
+/// use match the Clojure 1.12.5/JDK 21 oracle output, under GC stress.
+#[test]
+fn emulated_big_number_interop_matches_the_jvm() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = build_and_run_stressed(
+        dir.path(),
+        include_str!("fixtures/bigint_interop/program.clj"),
+    );
+    assert_eq!(out, include_str!("fixtures/bigint_interop/expected.txt"));
+}
