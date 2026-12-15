@@ -35,9 +35,11 @@ fn the_table_lists_every_namespace_and_top_level_definition() {
         "{source}"
     );
     // `(ns clojure.core)`, the var table, the namespaces, the aliases (#901), the
-    // namespace mappings and the record classes (#902) and the class table (#907).
-    assert_eq!(tables("(ns c) (resolve 'x)").len(), 7);
-    assert_eq!(tables("(ns c) (Class/forName \"c.R\")").len(), 7);
+    // namespace mappings and the record classes (#902), the class table (#907)
+    // and the constructor table (#933).
+    assert_eq!(tables("(ns c) (resolve 'x)").len(), 8);
+    assert_eq!(tables("(ns c) (Class/forName \"c.R\")").len(), 8);
+    assert_eq!(tables("(ns c) (.getConstructors c)").len(), 8);
 }
 
 #[test]

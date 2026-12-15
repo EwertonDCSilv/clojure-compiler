@@ -279,13 +279,32 @@ const OBJECT: HostClass = HostClass {
 
 /// `java.lang.Class` (#358): native class values are the fully qualified class
 /// name symbols that `class` and `type` return, so these members read the name.
-/// `forName` (#907) looks the name up in the build's class table.
+/// `forName` (#907) looks the name up in the build's class table, and
+/// `getConstructors` (#933) lists the positional constructor of a record or
+/// deftype.
 const CLASS: HostClass = HostClass {
     name: "java.lang.Class",
     constructors: &[],
     statics: &[("forName", 1), ("forName", 3)],
     fields: &[],
-    methods: &[("getName", 0), ("getSimpleName", 0), ("getMethod", 2)],
+    methods: &[
+        ("getName", 0),
+        ("getSimpleName", 0),
+        ("getMethod", 2),
+        ("getConstructors", 0),
+    ],
+    superclass: None,
+    constructor_family: None,
+};
+
+/// `java.lang.reflect.Constructor` (#933): the positional constructor of a
+/// program record or deftype; `getParameterTypes` gives one `Object` per field.
+const REFLECT_CONSTRUCTOR: HostClass = HostClass {
+    name: "java.lang.reflect.Constructor",
+    constructors: &[],
+    statics: &[],
+    fields: &[],
+    methods: &[("getParameterTypes", 0)],
     superclass: None,
     constructor_family: None,
 };
@@ -543,6 +562,12 @@ pub(crate) const REGISTRY: &[HostClass] = &[
         "clojure.lang.RT",
         &[("map", 1), ("nextID", 0), ("baseLoader", 0)],
     ),
+    // Constructor reflection over program records and deftypes (#933).
+    static_class(
+        "clojure.lang.Reflector",
+        &[("invokeConstructor", 2), ("invokeStaticMethod", 3)],
+    ),
+    REFLECT_CONSTRUCTOR,
     MAP_ENTRY,
     VAR,
     // `clojure.lang.Namespace` (#901): what `*ns*`, `find-ns` and `the-ns` return.

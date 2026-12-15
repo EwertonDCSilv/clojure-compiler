@@ -17,15 +17,21 @@ fn entries(source: &str, emulation: JdkEmulation) -> BTreeMap<String, String> {
 }
 
 #[test]
-fn only_class_forname_names_the_lookup() {
+fn only_class_table_members_trigger_the_tables() {
     let name = |text: &str| match forms(text).remove(0).node {
         Form::Symbol(n) => n,
         other => panic!("{other:?}"),
     };
-    assert!(names_for_name(&name("Class/forName")));
-    assert!(names_for_name(&name("java.lang.Class/forName")));
-    assert!(!names_for_name(&name("Charset/forName")));
-    assert!(!names_for_name(&name("forName")));
+    assert!(uses_class_tables(&name("Class/forName")));
+    assert!(uses_class_tables(&name("java.lang.Class/forName")));
+    assert!(uses_class_tables(&name("Reflector/invokeConstructor")));
+    assert!(uses_class_tables(&name(
+        "clojure.lang.Reflector/invokeStaticMethod"
+    )));
+    assert!(uses_class_tables(&name(".getConstructors")));
+    assert!(!uses_class_tables(&name("Reflector/getField")));
+    assert!(!uses_class_tables(&name("Charset/forName")));
+    assert!(!uses_class_tables(&name("forName")));
 }
 
 #[test]
@@ -50,16 +56,30 @@ fn emulated_classes_are_absent_without_emulation() {
 }
 
 #[test]
-fn only_forname_receives_the_class_table() {
-    let class = find_class("java.lang.Class", JdkEmulation::Enabled).expect("registered");
-    let string = find_class("java.lang.String", JdkEmulation::Enabled).expect("registered");
+fn class_and_reflector_statics_receive_their_tables() {
+    let found = |name: &str| find_class(name, JdkEmulation::Enabled).expect("registered");
     let span = Span::point(0, 0);
-    let extra = static_extra_args(class, "forName", span);
-    assert_eq!(extra.len(), 1);
+    let text = |args: Vec<SForm>| args.iter().map(|a| a.node.to_string()).collect::<Vec<_>>();
     assert_eq!(
-        extra[0].node.to_string(),
-        "(clojure.core/__cljn-class-names)"
+        text(static_extra_args(found("java.lang.Class"), "forName", span)),
+        ["(clojure.core/__cljn-class-names)"]
     );
-    assert!(static_extra_args(class, "getName", span).is_empty());
-    assert!(static_extra_args(string, "forName", span).is_empty());
+    assert_eq!(
+        text(static_extra_args(
+            found("clojure.lang.Reflector"),
+            "invokeConstructor",
+            span
+        )),
+        ["(clojure.core/__cljn-constructor-table)"]
+    );
+    assert!(static_extra_args(found("java.lang.Class"), "getName", span).is_empty());
+    assert!(static_extra_args(found("java.lang.String"), "forName", span).is_empty());
+}
+
+#[test]
+fn only_get_constructors_receives_the_constructor_table() {
+    let span = Span::point(0, 0);
+    assert_eq!(instance_extra_args("getConstructors", 0, span).len(), 1);
+    assert!(instance_extra_args("getConstructors", 1, span).is_empty());
+    assert!(instance_extra_args("getName", 0, span).is_empty());
 }

@@ -142,6 +142,12 @@ tags.
   classes the build admits, deftypes and records (#907). An unknown name throws
   `ClassNotFoundException`, and `clojure.lang.RT/baseLoader` returns an opaque
   loader object.
+- Constructor reflection over program records and deftypes (#933):
+  `.getConstructors` and `.getParameterTypes` describe the positional
+  constructor, `Reflector/invokeConstructor` calls it and
+  `Reflector/invokeStaticMethod` builds a record with `create`, as
+  tools.reader's `read-ctor` does. With #901–#907, tools.reader's `reader.clj`
+  compiles without diagnostics.
 - The concrete JVM seq classes `clojure.lang.Cons`, `LazySeq`,
   `PersistentVector$ChunkedSeq`, `PersistentArrayMap$Seq` and
   `PersistentHashMap$NodeSeq` are class values, as tools.reader's `inspect*`

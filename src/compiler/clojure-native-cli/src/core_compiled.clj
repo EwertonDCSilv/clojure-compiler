@@ -4361,6 +4361,58 @@
         (recur (assoc result k (first tail)) (next tail)))
       result)))
 
+;; Constructor reflection (#933). `table` is the build's synthesized
+;; `__cljn-constructor-table`: each record or deftype class value to
+;; `{:name jvm-class-name :arity n :new positional-factory :record bool}`.
+
+(defn __cljn-host-getConstructors-0
+  "`(.getConstructors c)` (#933): a native Object[] of the constructors of class
+  value `c` in `table`: the positional constructor of a program record or
+  deftype, a java.lang.reflect.Constructor whose slots are the class and its
+  arity. Unlike the JVM, a record's extension constructors (with `__meta` and
+  `__extmap`) are not listed, and other classes list none."
+  [c table]
+  (object-array (if-let [entry (get table c)]
+                  [(__cljn-host-object 'java.lang.reflect.Constructor [c (:arity entry)])]
+                  [])))
+
+(defn __cljn-host-getParameterTypes-0
+  "`(.getParameterTypes ctor)` (#933): a native Object[] holding the class
+  `java.lang.Object` once per parameter of Constructor `ctor`, as for a record
+  or deftype field without a type hint. Other receivers throw
+  `:unsupported-host-call`."
+  [ctor]
+  (if (= 'java.lang.reflect.Constructor (__cljn-host-object-class ctor))
+    (object-array (repeat (__cljn-host-object-slot ctor 1) 'java.lang.Object))
+    (host-unsupported "getParameterTypes" ctor)))
+
+(defn __cljn-host-Reflector-invokeConstructor-2
+  "`(Reflector/invokeConstructor c args)` (#933): a new instance of record or
+  deftype class value `c` from the items of Object[] `args`, through its
+  positional factory in `table`. Another class or arity throws
+  IllegalArgumentException `No matching ctor found for class <name>`."
+  [c args table]
+  (let [entry (get table c)]
+    (if (and entry (= (:arity entry) (count args)))
+      (apply (:new entry) (seq args))
+      (throw (host-throwable 'java.lang.IllegalArgumentException
+                             (str "No matching ctor found for class " (if entry (:name entry) c))
+                             nil nil)))))
+
+(defn __cljn-host-Reflector-invokeStaticMethod-3
+  "`(Reflector/invokeStaticMethod c method args)` (#933): only a record's
+  `create` with one map, the record of the map's field values with its other
+  entries as extension keys, as `map->R` builds it. Anything else throws
+  IllegalArgumentException `No matching method <method> found taking <n> args`."
+  [c method args table]
+  (let [entry (get table c)]
+    (if (and (:record entry) (= "create" method) (= 1 (count args)))
+      (reduce-kv assoc (apply (:new entry) (repeat (:arity entry) nil)) (aget args 0))
+      (throw (host-throwable 'java.lang.IllegalArgumentException
+                             (str "No matching method " method " found taking "
+                                  (count args) " args")
+                             nil nil)))))
+
 (defn __cljn-host-RT-nextID-0
   "Returns the next runtime ID from the same counter as gensym."
   []

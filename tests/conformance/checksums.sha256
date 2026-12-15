@@ -2899,6 +2899,9 @@ d5d1a47c8ebeb60156c68090679e6d55304444c00652304fa14b38917c873a6f  level-e-ecosys
 0ce626c26467e4f88f1645cfbebfe7fe3bc2f3bf7dbce49198d47cfdf2fe6710  level-e-ecosystem/java-interop/class-for-name/case.toml
 64d22def6dfc76f2b787ca10967ee3581bb34fe731fa93c320759f78665c6562  level-e-ecosystem/java-interop/class-for-name/expected.stdout
 57acf81d0af71a5d8ee985b5c115c9def3600795fe8ef93f60034069b3794d6e  level-e-ecosystem/java-interop/class-for-name/input.clj
+89448c5d30ae8495032f47a7c53ccb5353eca3e202b81fec51e46a1ae5623d3c  level-e-ecosystem/java-interop/constructor-reflection/case.toml
+d869d6e8d41fff5b7898341abdd301b0ee8a380fc5d6f841bb45987e7c46bc53  level-e-ecosystem/java-interop/constructor-reflection/expected.stdout
+e58315398905501038260cb60ec99de8cde684e4d6351e02ca8a38308387b11e  level-e-ecosystem/java-interop/constructor-reflection/input.clj
 527c91207ccc4613931e4b15e9f18f05eac705500f6fd643106a2f6a0b3423ee  level-e-ecosystem/java-interop/date-classes/case.toml
 d70687d2172d78e22a8b57c8411744c229804545823fd609e310e8703764bf93  level-e-ecosystem/java-interop/date-classes/expected.stdout
 b663d4118748793f5b924600b249948b46b1e5539293afd695ffea895aaff4b3  level-e-ecosystem/java-interop/date-classes/input.clj

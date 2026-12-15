@@ -172,6 +172,11 @@ fn lower_instance(
     }
     let mut call_args = vec![target.clone()];
     call_args.extend(args.iter().cloned());
+    call_args.extend(crate::class_names::instance_extra_args(
+        method,
+        args.len(),
+        span,
+    ));
     let native = core_call(member_function(method, args.len()), call_args, span);
     if resolve.java.is_some() {
         return Ok(jvm_interop::guarded_call(

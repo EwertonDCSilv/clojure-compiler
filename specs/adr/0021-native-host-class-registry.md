@@ -286,6 +286,14 @@ name throws `ClassNotFoundException`. `RT/baseLoader` returns one opaque
 `clojure.lang.DynamicClassLoader` object, because native programs load no
 classes.
 
+Constructor reflection (#933) covers program records and deftypes only. A second
+synthesized table maps each class value to its JVM name, its arity and its
+positional factory. `.getConstructors` lists only the positional constructor;
+the record extension constructors are not listed. `.getParameterTypes` holds one
+`java.lang.Object` per field. `Reflector/invokeConstructor` calls the factory.
+`Reflector/invokeStaticMethod` supports only a record's `create` with one map.
+Other classes and members throw `IllegalArgumentException` with the JVM message.
+
 ## Consequences
 
 - Pinned sources that use only registered members compile unchanged; anything else

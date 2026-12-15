@@ -26,8 +26,9 @@
 //!   Var objects for definitions and class values for imports and records.
 //!   `(class? x)` holds for class values: an unqualified dotted symbol whose last
 //!   segment is capitalized, or the name keyword of a program record.
-//! - `Class/forName` (#907) is a static call that reads the class table of
-//!   [`crate::class_names`], which these functions include.
+//! - `Class/forName` (#907) and constructor reflection (#933) are interop calls
+//!   that read the class and constructor tables of [`crate::class_names`], which
+//!   these functions include.
 //!
 //! They are special forms, so they cannot be passed as values. Programs that do not
 //! use them get no table.
@@ -65,7 +66,7 @@ fn uses_reflection(form: &SForm) -> bool {
         Form::Symbol(n) => {
             ((n.ns.is_none() || n.ns.as_deref() == Some("clojure.core"))
                 && REFLECTION_FORMS.contains(&n.name.as_str()))
-                || crate::class_names::names_for_name(n)
+                || crate::class_names::uses_class_tables(n)
         }
         Form::List(items) | Form::Vector(items) | Form::Set(items) => {
             items.iter().any(uses_reflection)

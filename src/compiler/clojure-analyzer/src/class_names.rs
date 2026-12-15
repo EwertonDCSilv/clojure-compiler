@@ -1,4 +1,4 @@
-//! The class table of `Class/forName` (#907).
+//! The class tables of `Class/forName` (#907) and constructor reflection (#933).
 //!
 //! Classes are fixed at build time, so `(Class/forName name)` looks `name` up in
 //! a synthesized `clojure.core/__cljn-class-names` function, which the
@@ -14,7 +14,10 @@
 //!   name keyword `:R`, as `class` returns it.
 //!
 //! [`static_extra_args`] passes the table to the compiled-core `forName`
-//! functions as their last argument.
+//! functions as their last argument. It passes the constructor table of
+//! [`crate::constructor_table`] to `Reflector/invokeConstructor` and
+//! `Reflector/invokeStaticMethod`, and [`instance_extra_args`] passes it to
+//! `.getConstructors`.
 
 use crate::host_classes::{find_class, registry, HostClass};
 use crate::top_level::{form_ns, match_defrecord};
@@ -32,9 +35,19 @@ pub(crate) struct BuildClasses<'a> {
     pub(crate) emulation: JdkEmulation,
 }
 
-/// Whether symbol `name` is `Class/forName` or `java.lang.Class/forName`.
-pub(crate) fn names_for_name(name: &Name) -> bool {
-    name.name == "forName" && matches!(name.ns.as_deref(), Some("Class" | "java.lang.Class"))
+/// Whether symbol `name` calls a member that reads a class table:
+/// `Class/forName`, `Reflector/invokeConstructor`,
+/// `Reflector/invokeStaticMethod` (by short or full class name) or
+/// `.getConstructors`.
+pub(crate) fn uses_class_tables(name: &Name) -> bool {
+    match (name.ns.as_deref(), name.name.as_str()) {
+        (Some("Class" | "java.lang.Class"), "forName") => true,
+        (Some("Reflector" | "clojure.lang.Reflector"), member) => {
+            matches!(member, "invokeConstructor" | "invokeStaticMethod")
+        }
+        (None, member) => member == ".getConstructors",
+        _ => false,
+    }
 }
 
 /// The JVM class name of record `name` defined in namespace `ns`.
@@ -72,20 +85,42 @@ pub(crate) fn table_source(forms: &[SForm], classes: &BuildClasses<'_>) -> Strin
         .into_iter()
         .map(|(name, value)| format!("{name} {value}"))
         .collect();
-    format!("(defn __cljn-class-names [] {{{}}})\n", entries.join(" "))
+    format!(
+        "(defn __cljn-class-names [] {{{}}})\n{}",
+        entries.join(" "),
+        crate::constructor_table::table_source(forms, classes.deftypes)
+    )
+}
+
+/// The call `(clojure.core/<table>)` of synthesized table function `table`.
+fn table_call(table: &str, span: Span) -> Vec<SForm> {
+    let function = Form::Symbol(Name::qualified("clojure.core", table));
+    vec![Spanned::new(
+        Form::List(vec![Spanned::new(function, span)]),
+        span,
+    )]
 }
 
 /// The arguments appended to the compiled-core call of static `member` of
-/// `host`: the class table for `Class/forName`, none otherwise.
+/// `host`: the class table for `Class/forName`, the constructor table for the
+/// `Reflector` invocations, none otherwise.
 pub(crate) fn static_extra_args(host: &HostClass, member: &str, span: Span) -> Vec<SForm> {
-    if host.name != "java.lang.Class" || member != "forName" {
-        return Vec::new();
+    match (host.name, member) {
+        ("java.lang.Class", "forName") => table_call("__cljn-class-names", span),
+        ("clojure.lang.Reflector", _) => table_call("__cljn-constructor-table", span),
+        _ => Vec::new(),
     }
-    let table = Form::Symbol(Name::qualified("clojure.core", "__cljn-class-names"));
-    vec![Spanned::new(
-        Form::List(vec![Spanned::new(table, span)]),
-        span,
-    )]
+}
+
+/// The arguments appended to the compiled-core call of instance method `method`
+/// with `argc` arguments: the constructor table for `.getConstructors`, none
+/// otherwise.
+pub(crate) fn instance_extra_args(method: &str, argc: usize, span: Span) -> Vec<SForm> {
+    if method == "getConstructors" && argc == 0 {
+        table_call("__cljn-constructor-table", span)
+    } else {
+        Vec::new()
+    }
 }
 
 #[cfg(test)]
