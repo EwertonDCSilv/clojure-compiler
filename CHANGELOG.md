@@ -10,6 +10,11 @@ tags.
 
 ### Fixed
 
+- A `#(...)` inside a syntax-quote template, as in rewrite-clj's
+  `subedit->`, expands to a function whose parameters are template
+  auto-gensyms; its `%N` parameters were qualified with the current namespace
+  and the macro's expansion failed with E0100 (#961).
+
 - Invoking a Var, as `(#'f x)`, `((var f) x)`, `(apply #'f args)` or a Var
   passed to `map`, calls its current value, binding included, as the JVM's
   `Var.invoke` does; it was fatal with `valor chamado não é uma função` (#956).

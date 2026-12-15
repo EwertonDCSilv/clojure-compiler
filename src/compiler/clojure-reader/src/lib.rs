@@ -370,7 +370,9 @@ impl<'a> Reader<'a> {
     ///
     /// The highest positional placeholder determines fixed arity; `%&` appends
     /// a rest binding. Bare `%` is canonicalized to `%1`. Placeholders of
-    /// forms discarded with `#_` in the body also count, as in Clojure.
+    /// forms discarded with `#_` in the body also count, as in Clojure. Inside
+    /// a syntax-quote template the names end in `#`, so the template turns them
+    /// into auto-gensyms, as the JVM `pN__M#` parameters (#961).
     fn read_anon_fn(&mut self, start: u32) -> Result<SForm, Diagnostic> {
         if self.in_anon_fn() {
             return Err(self.nested_anon_fn(start));
@@ -391,18 +393,22 @@ impl<'a> Reader<'a> {
         collect_pct(&body, &mut max_pos, &mut has_rest);
 
         // Canonicalize `%` only after parameter inference.
-        let body = rewrite_pct(body);
+        let suffix = if self.gensyms.is_some() { "#" } else { "" };
+        let body = rewrite_pct(body, suffix);
 
         let mut params: Vec<SForm> = Vec::new();
         for i in 1..=max_pos {
             params.push(Spanned::new(
-                Form::sym(&format!("%{i}")),
+                Form::sym(&format!("%{i}{suffix}")),
                 Span::point(self.src, start),
             ));
         }
         if has_rest {
             params.push(Spanned::new(Form::sym("&"), Span::point(self.src, start)));
-            params.push(Spanned::new(Form::sym("%&"), Span::point(self.src, start)));
+            params.push(Spanned::new(
+                Form::sym(&format!("%&{suffix}")),
+                Span::point(self.src, start),
+            ));
         }
         let params = Spanned::new(Form::Vector(params), Span::point(self.src, start));
         let fnsym = Spanned::new(Form::sym("fn*"), Span::point(self.src, start));
@@ -693,23 +699,28 @@ fn collect_pct(f: &SForm, max_pos: &mut u32, has_rest: &mut bool) {
     }
 }
 
-/// Recursively rewrites bare `%` to `%1`, preserving every source span.
-fn rewrite_pct(f: SForm) -> SForm {
+/// Recursively rewrites each placeholder to its canonical name (`%` to `%1`)
+/// followed by `suffix`, preserving every source span.
+fn rewrite_pct(f: SForm, suffix: &str) -> SForm {
     let span = f.span;
+    let each = |v: Vec<SForm>| v.into_iter().map(|it| rewrite_pct(it, suffix)).collect();
     let node = match f.node {
-        Form::Symbol(n) if n.ns.is_none() && n.name == "%" => Form::sym("%1"),
-        Form::List(v) => Form::List(v.into_iter().map(rewrite_pct).collect()),
-        Form::Vector(v) => Form::Vector(v.into_iter().map(rewrite_pct).collect()),
-        Form::Set(v) => Form::Set(v.into_iter().map(rewrite_pct).collect()),
+        Form::Symbol(n) if n.ns.is_none() => match anon_fn_args::placeholder(&n.name) {
+            Some(p) => Form::sym(&format!("{}{suffix}", p.canonical_name())),
+            None => Form::Symbol(n),
+        },
+        Form::List(v) => Form::List(each(v)),
+        Form::Vector(v) => Form::Vector(each(v)),
+        Form::Set(v) => Form::Set(each(v)),
         Form::Map(pairs) => Form::Map(
             pairs
                 .into_iter()
-                .map(|(k, val)| (rewrite_pct(k), rewrite_pct(val)))
+                .map(|(k, val)| (rewrite_pct(k, suffix), rewrite_pct(val, suffix)))
                 .collect(),
         ),
         Form::Meta { meta, form } => Form::Meta {
-            meta: Box::new(rewrite_pct(*meta)),
-            form: Box::new(rewrite_pct(*form)),
+            meta: Box::new(rewrite_pct(*meta, suffix)),
+            form: Box::new(rewrite_pct(*form, suffix)),
         },
         other => other,
     };
