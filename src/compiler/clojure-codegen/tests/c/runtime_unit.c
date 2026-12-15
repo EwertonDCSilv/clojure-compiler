@@ -1250,6 +1250,42 @@ static int test_throwing_catch_runs_finally(void) {
     return 0;
 }
 
+/* A not-function hook that throws the value it receives. */
+static Value throwing_not_fn_hook(Value self, int64_t argc, Value *argv) {
+    (void)self;
+    CHECK(argc == 1);
+    return cljn_throw(argv[0]);
+}
+
+/* cljn_as_fn throws through the installed hook for a non-callable value, and the
+ * hook survives a collection as a root (#963). */
+static int test_non_function_calls_throw_through_the_hook(void) {
+    Value base = cljn_gc_enter(1);
+    CHECK(cljn_set_not_fn_hook(cljn_make_fn((Value)(intptr_t)&throwing_not_fn_hook, 1, 0)) == NIL);
+    cljn_gc_force();
+    for (int64_t n = 7; n <= 8; n++) {
+        Handler outer;
+        outer.prev = handler_top;
+        outer.saved_sp = gc_sp;
+        outer.saved_gc_disabled = gc_disabled;
+        Value caught = NIL;
+        if (setjmp(outer.env) == 0) {
+            handler_top = &outer;
+            cljn_gc_set(base, MK_FIX(n));
+            (void)cljn_as_fn(gc_stack[base]);
+            CHECK(0);
+        } else {
+            try_restore(&outer);
+            caught = exception_value;
+        }
+        CHECK(caught == MK_FIX(n));
+        CHECK((size_t)gc_sp == outer.saved_sp);
+    }
+    not_fn_hook = 0;
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* A host object built from symbol class `name` and the strings `fields`. */
 static Value host_object_from(Value base, const char *name, const char **fields, int n) {
     cljn_gc_set(base, cljn_sym(name, (long)strlen(name)));
@@ -2676,6 +2712,7 @@ int main(void) {
     CHECK(test_string_builder_appends_and_grows() == 0);
     CHECK(test_string_builder_edits_utf16() == 0);
     CHECK(test_throwing_catch_runs_finally() == 0);
+    CHECK(test_non_function_calls_throw_through_the_hook() == 0);
     CHECK(test_host_objects_keep_slots_and_print() == 0);
     CHECK(test_embedded_resource_slurps_its_content() == 0);
     CHECK(test_infinite_repeat_is_its_own_rest() == 0);

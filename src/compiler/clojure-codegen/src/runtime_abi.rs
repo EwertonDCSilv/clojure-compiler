@@ -106,7 +106,9 @@ pub(crate) struct Runtime {
     pub(crate) to_bigdec: FuncId, // (x)->BigDecimal|nil (cljn_to_bigdec)
     // ABI: runtime/29_bigdec.c `cljn_bigdec_integer` (ADR-0027, #914).
     pub(crate) bigdec_integer: FuncId, // (d)->BigInteger|nil (cljn_bigdec_integer)
-    pub(crate) gensym_next: FuncId,    // ()->fixnum (cljn_gensym_next)
+    // ABI: runtime/100_exceptions.c `cljn_set_not_fn_hook` (#963).
+    pub(crate) set_not_fn_hook: FuncId, // (f)->nil (cljn_set_not_fn_hook)
+    pub(crate) gensym_next: FuncId,     // ()->fixnum (cljn_gensym_next)
     // ABI: runtime/98_host_objects.c `cljn_random_uuid` (#747).
     pub(crate) random_uuid: FuncId, // ()->string (cljn_random_uuid)
     // ABI: string builders match runtime/97_string_builder.c (#324).
@@ -476,6 +478,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         ratio_part: bin(m, "cljn_ratio_part"),
         to_bigdec: una(m, "cljn_to_bigdec"),
         bigdec_integer: una(m, "cljn_bigdec_integer"),
+        set_not_fn_hook: una(m, "cljn_set_not_fn_hook"),
         ref_new: bin(m, "cljn_ref_new"),
         ref_get: una(m, "cljn_ref_get"),
         ref_put: ternary(m, "cljn_ref_put"),

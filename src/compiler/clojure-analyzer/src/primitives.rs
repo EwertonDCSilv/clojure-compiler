@@ -170,6 +170,7 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "__cljn-ratio-part" => Prim::Query(QueryOp::RatioPart),
         "__cljn-to-bigdec" => Prim::Query(QueryOp::ToBigDec),
         "__cljn-bigdec-integer" => Prim::Query(QueryOp::BigDecInteger),
+        "__cljn-not-fn-hook!" => Prim::Query(QueryOp::SetNotFnHook),
         "__cljn-persistent-vector?" => Prim::Query(QueryOp::PersistentVectorP),
         "__cljn-vec-meta" => Prim::Query(QueryOp::VecMeta),
         "__cljn-vec-with-meta" => Prim::Query(QueryOp::VecWithMeta),

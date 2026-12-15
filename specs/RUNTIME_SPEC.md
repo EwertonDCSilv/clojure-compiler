@@ -245,9 +245,13 @@ set or vector gets a fresh wrapper function whose C entry looks up as Clojure's
 `IFn` does: keywords and symbols look themselves up in their argument and maps
 look up their argument, both with an optional not-found; sets take one argument
 and vectors index with `nth`. The wrapper is not rooted, so generated code calls it
-before any further allocation; its entry does not allocate. Records and other
-values stay non-callable, as on the JVM, and exit with `valor chamado não é uma
-função`.
+before any further allocation; its entry does not allocate. A Var calls its
+current value (#956). Records and other values stay non-callable, as on the JVM:
+`cljn_as_fn` calls the hook that the compiled core installs with
+`__cljn-not-fn-hook!` (`cljn_set_not_fn_hook`, a permanent GC root), which
+throws the JVM's catchable ClassCastException to `clojure.lang.IFn`, or a
+NullPointerException for nil (#963). Before the hook is installed the call
+exits with `valor chamado não é uma função`.
 
 Chamadas em tail que não usam `recur` ainda consomem a pilha nativa. TCO geral,
 stack traces de linguagem e conversão portátil de stack overflow permanecem futuros.

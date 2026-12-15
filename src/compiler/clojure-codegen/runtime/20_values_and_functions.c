@@ -191,13 +191,14 @@ static int lookup_callable(Value f) {
 }
 
 static int host_var_p(Value v);       /* fwd (98_host_objects.c) */
+static void throw_not_fn(Value f);    /* fwd (100_exceptions.c) */
 static Value host_var_value(Value v); /* fwd */
 
 /*
  * Return the function object that calls `f`: `f` itself when it is one, or a
  * fresh wrapper whose entry is lookup_invoke for a keyword, symbol, map, set or
  * vector (#317). A Var resolves to its current value, binding included (#956).
- * Other values exit through the fatal path.
+ * Other values throw the JVM's exception through the core's hook (#963).
  * GC: `f` must be rooted by the caller. The wrapper is not rooted: generated code
  * calls it before any further allocation, and lookup_invoke does not allocate.
  * ABI: counterpart `as_fn` in clojure-codegen/src/runtime_abi.rs; replaces the
@@ -211,7 +212,7 @@ Value cljn_as_fn(Value f) {
         return cljn_as_fn(host_var_value(f)); /* Var.invoke calls its value (#956) */
     }
     if (!lookup_callable(f)) {
-        die("valor chamado não é uma função");
+        throw_not_fn(f);
     }
     Value wrapper = cljn_make_fn((Value)(intptr_t)&lookup_invoke, 1, 1);
     ((Fn *)wrapper)->freev[0] = f;

@@ -73,6 +73,10 @@ pub enum QueryOp {
     /// truncated toward zero, as a `java.math.BigInteger`; nil for any other
     /// value (ADR-0027, #914).
     BigDecInteger,
+    /// `__cljn-not-fn-hook!`: installs the one-argument function that throws
+    /// the exception of calling a value that is not a function; returns nil
+    /// (#963).
+    SetNotFnHook,
 }
 
 impl QueryOp {
@@ -89,7 +93,8 @@ impl QueryOp {
             | QueryOp::UuidParse
             | QueryOp::VecMeta
             | QueryOp::ToBigDec
-            | QueryOp::BigDecInteger => 1,
+            | QueryOp::BigDecInteger
+            | QueryOp::SetNotFnHook => 1,
             QueryOp::Satisfies
             | QueryOp::Identical
             | QueryOp::ClassIsa

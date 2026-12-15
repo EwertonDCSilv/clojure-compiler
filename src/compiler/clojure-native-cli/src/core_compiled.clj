@@ -2588,6 +2588,28 @@
                                 " in unnamed module of loader 'app')")
                            nil nil))))
 
+(declare __cljn-not-fn-hook!)
+
+(defn- throw-not-fn
+  "Throws the exception of calling `f`, a value that is not a function (#963):
+  the JVM's ClassCastException from `(class f)` to clojure.lang.IFn, or for nil
+  a NullPointerException without the JVM's call-site message. The runtime calls
+  it as its hook; never returns."
+  [f]
+  (when (nil? f)
+    (throw (host-throwable 'java.lang.NullPointerException nil nil nil)))
+  (let [c (str (class f))
+        java-base? (= "java." (subs c 0 (min 5 (count c))))]
+    (throw (host-throwable 'java.lang.ClassCastException
+                           (str "class " c " cannot be cast to class clojure.lang.IFn ("
+                                (if java-base?
+                                  (str c " is in module java.base of loader 'bootstrap'; clojure.lang.IFn is")
+                                  (str c " and clojure.lang.IFn are"))
+                                " in unnamed module of loader 'app')")
+                           nil nil))))
+
+(__cljn-not-fn-hook! throw-not-fn)
+
 (defn numerator
   "Returns the numerator of Ratio `r`, a java.math.BigInteger carrying the
   sign. Any other value throws ClassCastException, as on the JVM."

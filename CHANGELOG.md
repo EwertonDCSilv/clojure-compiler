@@ -10,6 +10,11 @@ tags.
 
 ### Fixed
 
+- Calling a value that is not a function throws the JVM's catchable
+  ClassCastException, `class java.lang.Long cannot be cast to class
+  clojure.lang.IFn (...)`, or a NullPointerException for nil, instead of
+  terminating with `valor chamado não é uma função` (#963).
+
 - A `#(...)` inside a syntax-quote template, as in rewrite-clj's
   `subedit->`, expands to a function whose parameters are template
   auto-gensyms; its `%N` parameters were qualified with the current namespace
