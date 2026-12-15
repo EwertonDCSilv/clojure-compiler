@@ -75,6 +75,9 @@ tags.
 - `map` and `filter` called without a collection return transducers (#880).
 - `take`, `drop`, `remove` and `keep` called without a collection return
   transducers (#881).
+- Added the `print-dup` multimethod: maps and sorted sets print as
+  `#=(Class/create ...)`, Bytes as a constructor call and other values as `pr`
+  (#894).
 - The concrete JVM seq classes `clojure.lang.Cons`, `LazySeq`,
   `PersistentVector$ChunkedSeq`, `PersistentArrayMap$Seq` and
   `PersistentHashMap$NodeSeq` are class values, as tools.reader's `inspect*`

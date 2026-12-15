@@ -3072,6 +3072,57 @@
 
 (__cljn-print-hook! print-with-method)
 
+(defmulti print-dup
+  "Writes a form of `x` that the reader can evaluate back to the java.io.Writer
+  `writer`; returns nil (#894).
+
+  Dispatches on `(class x)`, like `print-method`, so a method for a record or
+  host class takes precedence. The :default method writes maps and sorted sets
+  as `#=(Class/create ...)`, printing map keys and values recursively, Bytes as
+  `#=(java.lang.Byte. \"n\")`, and other values readably, as `pr` does. Unlike
+  the JVM, `*print-dup*` is not consulted by `pr`, a map of more than eight
+  entries still prints as a PersistentArrayMap (native maps report that
+  class), a record prints as `pr` rather than `#ns.Name[...]` (#412), and a
+  value without a JVM method also uses the :default method."
+  (fn [x _writer] (class x)))
+
+(defn- print-dup-separated
+  "Writes the items of `xs` to `w` with `(f x w)`, separated by `sep`."
+  [f xs sep w]
+  (reduce (fn [first? x]
+            (when-not first? (write-to w sep))
+            (f x w)
+            false)
+          true
+          xs)
+  nil)
+
+(defn- print-dup-entry
+  "Writes map entry `e` to `w` as its key and value, both by `print-dup`."
+  [e w]
+  (print-dup (key e) w)
+  (write-to w " ")
+  (print-dup (val e) w))
+
+(defn- print-dup-create
+  "Writes map or set `x` to `w` as `#=(cls/create {k v, ...})` or
+  `#=(cls/create [x ...])`."
+  [cls x w]
+  (write-to w (str "#=(" cls "/create "))
+  (if (map? x)
+    (do (write-to w "{") (print-dup-separated print-dup-entry x ", " w) (write-to w "}"))
+    (do (write-to w "[") (print-dup-separated print-dup x " " w) (write-to w "]")))
+  (write-to w ")"))
+
+(defmethod print-dup :default [x writer]
+  (cond
+    (record? x) (write-to writer (pr-str x))
+    (and (map? x) (sorted? x)) (print-dup-create "clojure.lang.PersistentTreeMap" x writer)
+    (map? x) (print-dup-create "clojure.lang.PersistentArrayMap" x writer)
+    (and (set? x) (sorted? x)) (print-dup-create "clojure.lang.PersistentTreeSet" x writer)
+    (__cljn-byte? x) (write-to writer (str "#=(java.lang.Byte. \"" x "\")"))
+    :else (write-to writer (pr-str x))))
+
 (defn __cljn-record-field
   "`(.field r)` for a field `k` (a keyword) declared by some record of the
   program: the value of that field of record `r`. A value that is not a record
