@@ -979,6 +979,9 @@ e678167a5d741d9dbe6ceaf5ea83e404543f7e698a1689e8c6a935b5d109bfd3  level-b-semant
 dc7cf027b99e651884bf35595697733a0cec84eabf5e802f1a639966979d1cad  level-b-semantics/interop/host-string-trim/case.toml
 bd073a7746d36fca2c4a586701b03c5452117d5d5b6e7093039720d76a7ccc61  level-b-semantics/interop/host-string-trim/expected.stdout
 565439f39715577e20003c3b208cbc43acf97bf16fde06adb889d5c0092d8ab1  level-b-semantics/interop/host-string-trim/input.clj
+b9056881451e3975ab6b988341290be853ada1a9494585f239a590da7894a137  level-b-semantics/interop/jvm-seq-class-values/case.toml
+dcb828a8618a965bdc98c47a04f640111031cd6210c2b7def4923cdbe2afcdba  level-b-semantics/interop/jvm-seq-class-values/expected.stdout
+520bcc5f3958a46808f093a0c2b460a6b2c899c2f05de53fcbdc8761c4156781  level-b-semantics/interop/jvm-seq-class-values/input.clj
 2a4502226bac6e14f30c066eaae30c1520fb9eec4b3c7a54b90bb2183f916c8d  level-b-semantics/interop/lexical-deftype-hints/case.toml
 b55d266537d9950853609ae80518b5cac9e210a5394e6157b96dbb6ad60dcccb  level-b-semantics/interop/lexical-deftype-hints/expected.stdout
 a8984ba5ac093c4991b88337a26cda6bd7d042619eeccfca24323b1ed3cfd6b4  level-b-semantics/interop/lexical-deftype-hints/input.clj

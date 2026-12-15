@@ -242,3 +242,28 @@ fn closeable_is_a_predicate_over_native_closeable_values() {
     assert_eq!(type_predicate("Closeable"), None);
     assert_eq!(type_predicate("java.lang.AutoCloseable"), None);
 }
+
+/// JVM-only seq classes (#866) are class values and run-time `instance?` tests,
+/// but other unknown `clojure.lang` names stay errors.
+#[test]
+fn jvm_only_seq_classes_are_values_tested_at_run_time() {
+    let none: ClassResolver<'_> = &|_| None;
+    for class in JVM_ONLY_SEQ_CLASSES {
+        assert_eq!(class_value(class, class, none), Some(class.to_string()));
+        assert!(run_time_class(class));
+    }
+    assert_eq!(
+        class_value("clojure.lang.Ratio", "clojure.lang.Ratio", none),
+        None
+    );
+    assert!(!run_time_class("clojure.lang.Ratio"));
+    assert_eq!(
+        codes("(defn instance? [c x] c) (defn f [x] (instance? clojure.lang.Cons x))"),
+        Vec::<String>::new()
+    );
+    let unknown = codes("(defn instance? [c x] c) (defn f [x] (instance? clojure.lang.Ratio x))");
+    assert!(
+        unknown.len() == 1 && unknown[0].starts_with("E0140"),
+        "{unknown:?}"
+    );
+}

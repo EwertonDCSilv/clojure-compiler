@@ -221,6 +221,26 @@ const HIERARCHY_CLASSES: [&str; 62] = [
     "java.util.Set",
 ];
 
+/// Concrete JVM seq classes that no native value has (#866). Each is a class
+/// value, usable as a multimethod dispatch value as tools.reader's `inspect*`
+/// does, but `class`/`type` of a native seq is `clojure.lang.ISeq`, so a
+/// method registered for one of them is never selected and `instance?` on
+/// them is false, where the JVM would match its own seqs.
+const JVM_ONLY_SEQ_CLASSES: [&str; 5] = [
+    "clojure.lang.Cons",
+    "clojure.lang.LazySeq",
+    "clojure.lang.PersistentArrayMap$Seq",
+    "clojure.lang.PersistentHashMap$NodeSeq",
+    "clojure.lang.PersistentVector$ChunkedSeq",
+];
+
+/// Whether fully qualified class `qualified` is a class value tested only at
+/// run time by the compiled-core `instance?`: a class of the native value
+/// hierarchy (#417) or a JVM-only seq class (#866).
+fn run_time_class(qualified: &str) -> bool {
+    HIERARCHY_CLASSES.contains(&qualified) || JVM_ONLY_SEQ_CLASSES.contains(&qualified)
+}
+
 /// `full` qualified as a `java.lang` class when written by its short name.
 fn qualified_class(full: &str) -> String {
     if full.contains('.') {
@@ -233,11 +253,11 @@ fn qualified_class(full: &str) -> String {
 /// The class name symbol that class name `name` (with `full` its `:import`
 /// resolution) evaluates to as a value (#358): the fully qualified name of a
 /// built-in `java.lang`/`clojure.lang` type, of a class in the hierarchy of
-/// native values (#417) or of a registered host class, the value `class` returns
-/// for its instances. `None` for other names.
+/// native values (#417), of a JVM-only seq class (#866) or of a registered host
+/// class, the value `class` returns for its instances. `None` for other names.
 pub(crate) fn class_value(name: &str, full: &str, resolve: ClassResolver<'_>) -> Option<String> {
     let qualified = qualified_class(full);
-    if type_predicate(full).is_some() || HIERARCHY_CLASSES.contains(&qualified.as_str()) {
+    if type_predicate(full).is_some() || run_time_class(&qualified) {
         return Some(qualified);
     }
     resolve(name).map(|class| class.name.to_string())
@@ -346,9 +366,9 @@ impl Analyzer<'_> {
         let test =
             deftype.or_else(|| instance_test(name, &full, self.records, &|c| self.host_class(c)));
         let Some(test) = test else {
-            // A hierarchy class without a predicate is tested at run time (#417).
-            let qualified = qualified_class(&full);
-            if HIERARCHY_CLASSES.contains(&qualified.as_str()) {
+            // A hierarchy class without a predicate is tested at run time (#417),
+            // as is a JVM-only seq class, which no native value has (#866).
+            if run_time_class(&qualified_class(&full)) {
                 return None;
             }
             if self.jvm_interop {
