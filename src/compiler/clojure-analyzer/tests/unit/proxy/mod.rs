@@ -1,3 +1,5 @@
+//! Unit tests for the `proxy [ThreadLocal]` expansion (#899).
+
 use super::*;
 
 /// Expands the first form of `source` as a `proxy` call.

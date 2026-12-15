@@ -112,7 +112,9 @@ tags.
   Timestamp or epoch milliseconds, with the letters `y M d H m s S`, quoted
   literals and `''`. Illegal letters and unterminated quotes throw the JVM's
   IllegalArgumentException; other pattern letters and textual months throw
-  IllegalArgumentException instead of formatting.
+  IllegalArgumentException instead of formatting. The JVM-bridge test of
+  unregistered classes builds with `--no-emulated-jdk-classes`, since its
+  `SimpleDateFormat` is now emulated by default.
 - Emulated `java.lang.ThreadLocal` (#899): `(ThreadLocal.)`,
   `ThreadLocal/withInitial`, `.get`, `.set` and `.remove` over a
   single-threaded cell whose initial value is computed once, at the first

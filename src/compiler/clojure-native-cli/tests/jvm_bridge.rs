@@ -71,7 +71,9 @@ fn stdout(output: &Output) -> String {
 #[test]
 fn default_build_keeps_unregistered_classes_as_e0140() {
     let dir = scratch("default");
-    let output = build(&dir, DATES, &[]);
+    // `SimpleDateFormat` and `Date` are emulated JDK classes by default (#898),
+    // so the native registry lacks them only when the emulation is disabled.
+    let output = build(&dir, DATES, &["--no-emulated-jdk-classes"]);
     assert!(!output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("E0140"), "{stderr}");
