@@ -535,6 +535,8 @@ pub(crate) const REGISTRY: &[HostClass] = &[
     // `java.net.URL` (#409): an embedded resource from `clojure.java.io/resource`;
     // `slurp` reads it, and it has no members.
     marker_class("java.net.URL", None),
+    // The value `reduced` returns (#877); `deref` reads its slot 0.
+    marker_class("clojure.lang.Reduced", None),
     PATTERN,
     MATCHER,
     throwable_class(

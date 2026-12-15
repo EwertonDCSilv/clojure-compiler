@@ -2382,6 +2382,9 @@ d7e92072e7fe1c16654aa5bdd2c3d0ec8b9352d842a949e606ea45d5bc69ef4d  level-c-stdlib
 7b4bf86a036fe1756b4deaf07f3280b21efb5611f51be93047d50aaa6ea2676f  level-c-stdlib/clojure-core/reduce/case.toml
 37d8ba4810b95fb3ee056f9c123d8ea15cc23fa1c966474b18318afc54fd6d70  level-c-stdlib/clojure-core/reduce/expected.stdout
 a40763e72664a414fb79834f943e3b3f82e0b7c2ce128902cc0fde1c054d4c9e  level-c-stdlib/clojure-core/reduce/input.clj
+665fcf402a905c2763c9df8b84387c0f812fc3ce707510f6a5859eacaa9dad8c  level-c-stdlib/clojure-core/reduced-type/case.toml
+9fe965768e8ca373fe4a04136df5da021c1dcc65e0b2c93bd277681c91b147fd  level-c-stdlib/clojure-core/reduced-type/expected.stdout
+2683fdf21138a61b8ecadb36ef13d70a8a8179740e29f3f3375cbf7483101860  level-c-stdlib/clojure-core/reduced-type/input.clj
 2ce56e9b737a958c43a862f27d6447532570a4db8901949fde25168486803d27  level-c-stdlib/clojure-core/reduced/case.toml
 572da53bb7c06069e19b049df29fced36583512b9c1a90eea414887c05abfadb  level-c-stdlib/clojure-core/reduced/expected.stdout
 a4ec31d3a7f843724b9c20c78e625d4bb549ecd5b99cb2c04bf2804ab2895da6  level-c-stdlib/clojure-core/reduced/input.clj

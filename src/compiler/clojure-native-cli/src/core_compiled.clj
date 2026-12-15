@@ -61,7 +61,7 @@
   (reduce-kv (fn [acc k v] (conj acc [k v])) [] m))
 
 (declare __cljn-host-object? __cljn-host-object-class __cljn-host-object-slot
-         __cljn-persistent-vector?)
+         __cljn-persistent-vector? __cljn-host-object)
 
 (defn- reduce-vector
   "Folds `f` over persistent vector `v` from index `i` and `acc`, honoring
@@ -126,28 +126,30 @@
      :else (reduce-items f acc coll))))
 
 (defn reduced
-  "Wraps `x` so that `reduce` and `reduce-kv` stop and return `x`.
-
-  Natively a reduced value is the marker map `{:cljn-reduced x}` (the JVM uses a
-  `clojure.lang.Reduced` box), so such a literal map also counts as reduced."
+  "Wraps `x` in a `clojure.lang.Reduced` value (#877) so that `reduce`,
+  `reduce-kv` and transducers stop and return `x`; `@r` and `deref` return `x`.
+  The value is a host object of that class, not a map or collection. Unlike the
+  JVM, it prints as a native host object rather than `#object[...]`."
   [x]
-  {:cljn-reduced x})
+  (__cljn-host-object 'clojure.lang.Reduced [x]))
 
 (defn reduced?
-  "Returns true when `x` was produced by `reduced`."
+  "Returns true when `x` is a `clojure.lang.Reduced` value made by `reduced`
+  (#877). The host-object type test runs inline first, so the fold steps of
+  `reduce` allocate nothing for other accumulators."
   [x]
-  (and (map? x) (contains? x :cljn-reduced)))
+  (and (__cljn-host-object? x) (= 'clojure.lang.Reduced (__cljn-host-object-class x))))
 
 (defn ensure-reduced
-  "Returns an already reduced value unchanged, or wraps x once with reduced.
-  Native uses the same marker map as reduced, where the JVM uses a Reduced box."
+  "Returns an already reduced value unchanged, or wraps `x` once with `reduced`
+  (#807, #877)."
   [x]
   (if (reduced? x) x (reduced x)))
 
 (defn unreduced
   "Returns the value wrapped by `reduced`, or `x` itself when it is not reduced."
   [x]
-  (if (reduced? x) (get x :cljn-reduced) x))
+  (if (reduced? x) (__cljn-host-object-slot x 0) x))
 
 (defn map
   "Returns an eagerly realized list containing `(f item)` for each item in `coll`.
@@ -216,7 +218,6 @@
       (list)
       (cons (first coll) (take (dec n) (rest coll))))))
 
-(declare __cljn-host-object)
 
 (defn repeat
   "`(repeat x)` returns the infinite seq of `x` (#415), a `clojure.lang.Repeat`
@@ -637,15 +638,16 @@
 
 (defn deref
   "Returns the value of atom, volatile or delay `r`, forcing a pending delay once,
-  the current value of Var `r`, including a `binding` of a dynamic Var, or the
+  the current value of Var `r`, including a `binding` of a dynamic Var, the
   value of future `r` (#432), which throws ExecutionException over what its body
-  threw.
+  threw, or the value a `reduced` wraps (#877).
 
   Other values are fatal; there is no blocking deref with a timeout."
   [r]
   (cond
     (var? r) ((__cljn-host-object-slot r 1))
     (future-object? r) (future-value r)
+    (reduced? r) (__cljn-host-object-slot r 0)
     (= 2 (__cljn-ref-kind r)) (__cljn-ref-put r 3 ((__cljn-ref-get r)))
     :else (__cljn-ref-get r)))
 

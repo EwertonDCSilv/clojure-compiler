@@ -328,6 +328,9 @@ tags.
 
 ### Changed
 
+- `reduced` returns a `clojure.lang.Reduced` value instead of the marker map
+  `{:cljn-reduced x}`: it is not a map, `deref`/`@` unwrap it, `instance?` and
+  `class` recognize it, and a map with that key is an ordinary value (#877).
 - The analyzer's runtime query operations (`QueryOp`) live in `ast/query_op.rs`,
   keeping `ast.rs` within its size limit; behavior is unchanged (#859).
 - Agent instructions require new GitHub issues to belong to an existing epic via
