@@ -234,7 +234,12 @@ A binary operation takes the higher category of its operands, following
   heap-pointer test (#909). Before, every heap operand was unequal inline.
 - The slow paths dispatch on the categories of §3.
 - The `--ir-opt safe` representation facts of ADR-0026 §6 already treat arithmetic
-  results as unknown, so no new representation fact is needed.
+  results as unknown. `mod` is the exception: a BigInt dividend gives a BigInt
+  even for a fixnum divisor. Since #910, `mod` stays a proven fixnum only when
+  both operands are proven fixnums, and the codegen roots any other `mod`
+  result. The facts do not tell a boxed Long from a BigInt, so
+  `(mod (+ i 1) n)` loses its specialization. **Not yet measured:** the Cormen
+  A/B of this change (#944).
 - A literal `N`, `M` or ratio compiles to a call of an internal runtime constructor
   with the literal's canonical text as a string constant.
 - The literal slices decide whether such constants are cached.

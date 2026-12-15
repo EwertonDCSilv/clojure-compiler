@@ -83,8 +83,33 @@ fn main_only(body: Ast) -> Program {
 
 #[test]
 fn marks_fixnum_operations_closed_over_a_loop_fixed_point() {
-    // `(mod (+ i 1) 7)` is smaller than its fixnum divisor, so the loop slot
-    // stays a proven fixnum and so do `<` and the inner `+` (ADR-0026 §6).
+    // `(mod i 7)` of a proven fixnum by a fixnum is smaller than its divisor, so
+    // the loop slot stays a proven fixnum and so do `<` and the `mod` itself
+    // (ADR-0026 §6, ADR-0027).
+    let step = binary(Prim::Mod, Ast::Local(0), Ast::Int(7));
+    let optimized = optimize_program(&main_only(counting_loop(step))).expect("valid IR");
+    let (test, step) = loop_test_and_step(&optimized);
+    assert!(matches!(
+        test,
+        Ast::Call {
+            callee: Callee::ProvenFixnumPrim(Prim::Lt),
+            ..
+        }
+    ));
+    assert!(matches!(
+        step,
+        Ast::Call {
+            callee: Callee::ProvenFixnumPrim(Prim::Mod),
+            ..
+        }
+    ));
+}
+
+#[test]
+fn keeps_mod_of_an_unproven_dividend_off_the_fixnum_facts() {
+    // `(+ i 1)` may leave the fixnum range, and the representation facts do not
+    // tell a boxed Long from a BigInt, whose `mod` is a BigInt (ADR-0027, #910):
+    // `(mod (+ i 1) 7)` is not a proven fixnum, so neither is the loop slot.
     let step = binary(
         Prim::Mod,
         binary(Prim::Add, Ast::Local(0), Ast::Int(1)),
@@ -95,18 +120,14 @@ fn marks_fixnum_operations_closed_over_a_loop_fixed_point() {
     assert!(matches!(
         test,
         Ast::Call {
-            callee: Callee::ProvenFixnumPrim(Prim::Lt),
+            callee: Callee::Prim(Prim::Lt),
             ..
         }
     ));
-    let Ast::Call { callee, args } = step else {
-        panic!("expected mod call");
-    };
-    assert!(matches!(callee, Callee::Prim(Prim::Mod)));
     assert!(matches!(
-        &args[0],
+        step,
         Ast::Call {
-            callee: Callee::ProvenFixnumPrim(Prim::Add),
+            callee: Callee::Prim(Prim::Mod),
             ..
         }
     ));

@@ -106,6 +106,7 @@ embed_runtime_modules!(
         "../runtime/20_values_and_functions.c"
     ),
     ("bigint", "../runtime/25_bigint.c"),
+    ("bigint-division", "../runtime/26_bigint_division.c"),
     ("vector", "../runtime/30_vector.c"),
     ("hash-collections", "../runtime/40_hash_collections.c"),
     ("sorted-collections", "../runtime/50_sorted_collections.c"),
@@ -577,11 +578,11 @@ impl<'a> FnGen<'a> {
                 self.kind_of(body, &e)
             }
             Ast::Recur(_) => Imm, // Diverges and never materializes a Value.
-            Ast::Call { callee, args } => match callee {
+            Ast::Call { callee, .. } => match callee {
                 // ADR-0026: arithmetic past the fixnum range returns a boxed Long;
-                // `mod` by a fixnum is smaller than its divisor.
+                // `mod` of proven fixnums is smaller than its divisor. Any other
+                // `mod` may return a BigInt (ADR-0027, #910).
                 Callee::ProvenFixnumPrim(Prim::Mod) => Fixnum,
-                Callee::Prim(Prim::Mod) if matches!(args.get(1), Some(Ast::Int(_))) => Fixnum,
                 Callee::ProvenFixnumPrim(
                     Prim::Add | Prim::Sub | Prim::Mul | Prim::Quot | Prim::Inc | Prim::Dec,
                 ) => Heap,

@@ -45,6 +45,7 @@ impl FnGen<'_> {
             Prim::Query(QueryOp::BitAnd) => self.bin(self.rt.bit_and, args),
             Prim::Query(QueryOp::LongFromHalves) => self.bin(self.rt.long_from_halves, args),
             Prim::Query(QueryOp::BigIntParse) => self.tern(self.rt.bigint_parse, args),
+            Prim::Query(QueryOp::IntegerToString) => self.bin(self.rt.integer_to_string, args),
             Prim::Query(QueryOp::VecMeta) => self.una(self.rt.vec_meta, args),
             Prim::Query(QueryOp::VecWithMeta) => self.bin(self.rt.vec_with_meta, args),
             Prim::Query(QueryOp::PersistentVectorP) | Prim::HostObject(HostObjectOp::IsHost) => {

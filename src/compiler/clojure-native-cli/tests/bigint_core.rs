@@ -1,9 +1,12 @@
 //! Compiled `clojure.lang.BigInt` and `java.math.BigInteger` values built by
 //! the internal constructor `__cljn-bigint-parse` (ADR-0027, #909): printing,
 //! `+ - *` across limb boundaries and with Longs, `=`/`hash`/`compare` with
-//! Longs, collection keys and `class`. The expected output was produced by
+//! Longs, collection keys and `class` (#909); `quot`, `rem` and `mod` with
+//! Knuth's algorithm D, "Divide by zero" and text in every radix through
+//! `__cljn-integer-to-string` (#910). The expected outputs were produced by
 //! Clojure 1.12.5 on OpenJDK 21 with `big` defined as
-//! `(bigint (java.math.BigInteger. s))`. Every program also runs under
+//! `(bigint (java.math.BigInteger. s))` and the radix text as
+//! `(.toString (biginteger n) radix)`. Every program also runs under
 //! `CLJN_GC_STRESS=1`.
 
 use std::path::Path;
@@ -64,4 +67,14 @@ fn bigint_parse_reads_signed_radix_text_and_rejects_malformed_text() {
 "#,
     );
     assert_eq!(out, "255N -1295 -5N 42N\nnil nil nil nil nil\n");
+}
+
+#[test]
+fn bigint_division_and_radix_text_match_the_jvm() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = build_and_run_stressed(
+        dir.path(),
+        include_str!("fixtures/bigint_division/program.clj"),
+    );
+    assert_eq!(out, include_str!("fixtures/bigint_division/expected.txt"));
 }

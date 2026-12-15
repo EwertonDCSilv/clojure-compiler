@@ -1430,6 +1430,67 @@ static int test_bigint_values_compare_hash_print_and_survive_gc(void) {
     return 0;
 }
 
+/* The decimal text of BigInt or Long `v`, freshly printed. */
+static int int_text_is(Value v, const char *text) {
+    return strcmp(int_print_text(v, 0), text) == 0;
+}
+
+/* ADR-0027 division (#910): algorithm D with a quotient limb that needs the
+ * add-back step and one whose estimate is corrected twice, single-limb
+ * divisors, and floored `mod` signs. */
+static int test_bigint_division_corrects_estimates_and_floors_mod(void) {
+    Value base = cljn_gc_enter(5);
+    Value u = bigint_of("170141183420855150474555134919112130560", 0); /* 0x7fffffff8 << 92 */
+    cljn_gc_set(base + 3, u);
+    Value v = bigint_of("39614081257132168796771975169", 0); /* 2^95 + 1 */
+    cljn_gc_set(base + 4, v);
+    CHECK(int_text_is(cljn_quot(u, v), "4294967294"));
+    CHECK(int_text_is(cljn_mod(u, v), "39614081257132168792477007874"));
+    u = bigint_of("170141183460469231731687303715884105728", 0); /* 2^127 */
+    cljn_gc_set(base + 3, u);
+    v = bigint_of("9223372036854775809", 0); /* 2^63 + 1 */
+    cljn_gc_set(base + 4, v);
+    CHECK(int_text_is(cljn_quot(u, v), "18446744073709551614") && int_text_is(cljn_mod(u, v), "2"));
+    CHECK(int_text_is(cljn_quot(u, MK_FIX(3)), "56713727820156410577229101238628035242"));
+    CHECK(int_text_is(cljn_mod(cljn_sub(MK_FIX(0), u), MK_FIX(10)), "2"));
+    CHECK(int_text_is(cljn_mod(MK_FIX(-5), u), "170141183460469231731687303715884105723"));
+    CHECK(int_text_is(cljn_quot(MK_FIX(5), u), "0") && obj_type(cljn_quot(MK_FIX(5), u)) == T_BIGINT);
+    Value lowest = num_long(INT64_MIN);
+    cljn_gc_set(base + 3, lowest); /* GC: rooted across the next allocation */
+    CHECK(int_text_is(cljn_quot(lowest, bigint_of("-1", 0)), "9223372036854775808"));
+    uint32_t in[2] = {0x80000001u, 0x7FFFFFFFu};
+    uint32_t out[2];
+    CHECK(big_shift_left(out, in, 2, 1) == 0 && out[0] == 2 && out[1] == 0xFFFFFFFFu);
+    uint32_t back[3] = {2, 0xFFFFFFFFu, 0};
+    big_shift_right(out, back, 2, 1);
+    CHECK(out[0] == 0x80000001u && out[1] == 0x7FFFFFFFu);
+    CHECK(big_floor_shift32(-1) == -1 && big_floor_shift32(-((int64_t)1 << 32)) == -1);
+    CHECK(big_floor_shift32(((int64_t)1 << 32) + 5) == 1);
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* ADR-0027 text (#910): every radix, Long and BigInt inputs, sign, zero and
+ * the radix fallback to 10. */
+static int test_integer_text_in_every_radix(void) {
+    Value base = cljn_gc_enter(4);
+    Value two64 = bigint_of("18446744073709551616", 1);
+    cljn_gc_set(base + 3, two64);
+    CHECK(str_text_is(cljn_integer_to_string(two64, MK_FIX(2)), "1" "0000000000000000000000000000000000000000000000000000000000000000"));
+    CHECK(str_text_is(cljn_integer_to_string(two64, MK_FIX(7)), "45012021522523134134602"));
+    CHECK(str_text_is(cljn_integer_to_string(two64, MK_FIX(36)), "3w5e11264sgsg"));
+    CHECK(str_text_is(cljn_integer_to_string(MK_FIX(-255), MK_FIX(16)), "-ff"));
+    CHECK(str_text_is(cljn_integer_to_string(MK_FIX(0), MK_FIX(2)), "0"));
+    CHECK(str_text_is(cljn_integer_to_string(MK_FIX(255), MK_FIX(99)), "255"));
+    CHECK(str_text_is(cljn_integer_to_string(num_long(INT64_MIN), MK_FIX(24)), "-acd772jnc9l0l8"));
+    unsigned digits = 0;
+    CHECK(big_radix_chunk(10, &digits) == 1000000000u && digits == 9);
+    CHECK(big_radix_chunk(2, &digits) == 0x80000000u && digits == 31);
+    CHECK(big_radix_chunk(24, &digits) == 191102976u && digits == 6);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* Host objects (#325): slots survive collection; class, type key and the
  * Throwable and StackTraceElement print forms. */
 static int test_host_objects_keep_slots_and_print(void) {
@@ -2449,6 +2510,8 @@ int main(void) {
     CHECK(test_boxed_long_arithmetic_crosses_the_fixnum_edge() == 0);
     CHECK(test_bigint_limb_algorithms_carry_borrow_and_multiply() == 0);
     CHECK(test_bigint_values_compare_hash_print_and_survive_gc() == 0);
+    CHECK(test_bigint_division_corrects_estimates_and_floors_mod() == 0);
+    CHECK(test_integer_text_in_every_radix() == 0);
     puts("runtime C unit tests: ok");
     return 0;
 }

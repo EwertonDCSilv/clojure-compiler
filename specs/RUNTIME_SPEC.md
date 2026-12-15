@@ -57,12 +57,19 @@ arbitrary-precision integers for both `clojure.lang.BigInt` and
   - `=`, `hash` and `compare` treat it as the integer of the same value;
   - `pr` appends `N` for `clojure.lang.BigInt`;
   - `class` names either class (dispatch keys 1021 and 1022).
-- **Arithmetic:** `+ - * inc dec` with a BigInt operand return a
-  `clojure.lang.BigInt`; Long operands keep the "long overflow" contract.
+- **Arithmetic:**
+  - `+ - * inc dec quot mod rem` with a BigInt operand return a
+    `clojure.lang.BigInt`;
+  - `quot` and `mod` use Knuth's algorithm D in `26_bigint_division.c`;
+  - a zero divisor with a BigInt operand throws the catchable
+    ArithmeticException "Divide by zero";
+  - Long operands keep the "long overflow" contract.
+- **Text:** `__cljn-integer-to-string` (`cljn_integer_to_string`) writes any
+  integer in radix 2 to 36.
 - **Generated `=`:** compared with a fixnum literal, a heap operand goes to
   `cljn_eq`.
-- **Planned:** Ratio, BigDecimal, BigInt division, the core functions `bigint`
-  and `biginteger`, literals and the remaining contagion (#910–#917).
+- **Planned:** Ratio, BigDecimal, `gcd` (with Ratio, #912), the core functions
+  `bigint` and `biginteger`, literals and the remaining contagion (#911–#917).
 
 ### Objetos rastreados
 

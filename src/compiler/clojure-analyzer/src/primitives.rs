@@ -165,6 +165,7 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "__cljn-bit-and" => Prim::Query(QueryOp::BitAnd),
         "__cljn-long-from-halves" => Prim::Query(QueryOp::LongFromHalves),
         "__cljn-bigint-parse" => Prim::Query(QueryOp::BigIntParse),
+        "__cljn-integer-to-string" => Prim::Query(QueryOp::IntegerToString),
         "__cljn-persistent-vector?" => Prim::Query(QueryOp::PersistentVectorP),
         "__cljn-vec-meta" => Prim::Query(QueryOp::VecMeta),
         "__cljn-vec-with-meta" => Prim::Query(QueryOp::VecWithMeta),

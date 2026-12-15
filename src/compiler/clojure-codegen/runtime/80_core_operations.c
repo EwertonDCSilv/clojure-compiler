@@ -94,15 +94,10 @@ Value cljn_div(Value a, Value b) {
     if (y == 0.0) die("divisão por zero");
     return mk_float(num_to_double(a, "/") / y);
 }
-/* Truncating Long quotient (MIN/-1 is MIN, as on the JVM); may box; errors fatal. */
-Value cljn_quot(Value a, Value b) { int64_t y=num_need_int64(b,"quot"); if(y==0) die("divisão por zero"); int64_t x=num_need_int64(a,"quot"); return num_long(y==-1 ? (int64_t)(0-(uint64_t)x) : x/y); }
-/* Floored-modulus Long (-1 divisor avoids the INT64_MIN trap); may box; errors fatal. */
-Value cljn_mod(Value a, Value b) {
-    int64_t y=num_need_int64(b,"mod"); if(y==0) die("divisão por zero");
-    int64_t x=num_need_int64(a,"mod"), r=(y==-1) ? 0 : x%y;
-    if (r!=0 && ((r<0)!=(y<0))) r+=y;
-    return num_long(r);
-}
+/* `(quot a b)`: int_quot (26_bigint_division.c). GC: may allocate. */
+Value cljn_quot(Value a, Value b) { return int_quot(a, b); }
+/* `(mod a b)`: int_mod (26_bigint_division.c). GC: may allocate. */
+Value cljn_mod(Value a, Value b) { return int_mod(a, b); }
 /* Increment: fixnum fast path; otherwise promote to double. */
 Value cljn_inc(Value a) {
     a = num_unbyte(a);

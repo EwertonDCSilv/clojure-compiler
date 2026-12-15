@@ -14,16 +14,13 @@
  * `big_from_scratch` copies it into one T_BIGINT allocated at its final length
  * and frees the buffer on every path, before any throw.
  * Complexity, in limbs: addition and subtraction O(n + m), multiplication
- * O(n·m), parsing and base-10 text O(n²).
+ * O(n·m), parsing and text in any radix O(n²).
  * GC: T_BIGINT is a leaf. obj_alloc is a safepoint; the collector does not move
  * objects, so a view of an operand rooted by the caller stays valid across it.
  */
 
 /* The largest magnitude in limbs: 2^31 bits, the java.math.BigInteger limit. */
 #define BIG_MAX_LIMBS ((size_t)1 << 26)
-/* Base-10 conversion works in chunks of nine digits; 10^9 fits one limb. */
-#define BIG_DEC_CHUNK_DIGITS 9
-#define BIG_DEC_CHUNK 1000000000u
 /* The JVM message for a magnitude past BIG_MAX_LIMBS. */
 #define BIG_OVERFLOW_MESSAGE "BigInteger would overflow supported range"
 
@@ -320,43 +317,80 @@ static uint32_t big_hash_wide(const BigInt *b) {
 
 /* -- Text ------------------------------------------------------------------- */
 
-/* The decimal text of `count` base-10^9 chunks, least significant first: the
- * top chunk unpadded and the others as nine digits, or "0" without chunks.
- * Ownership: returns a malloc'd NUL-terminated string of `*len` bytes that the
- * caller frees. Fatal on OOM. */
-static char *big_chunks_text(const uint32_t *chunks, size_t count, size_t *len) {
-    char *text = malloc(count * BIG_DEC_CHUNK_DIGITS + 2);
+/* The largest power of `radix` (2..36) that fits a limb, with its exponent,
+ * the digits one chunk holds, in `*digits`. Pure. */
+static uint32_t big_radix_chunk(unsigned radix, unsigned *digits) {
+    uint64_t chunk = radix;
+    unsigned k = 1;
+    while (chunk * radix <= UINT32_MAX) {
+        chunk *= radix;
+        k++;
+    }
+    *digits = k;
+    return (uint32_t)chunk;
+}
+/* Write the digits of `chunk` in `radix`, most significant first, padded with
+ * zeros to `width` digits (at least one digit), to `out`; return the count.
+ * Lowercase letters, as Java writes them. At most 32 digits. Pure. */
+static size_t big_chunk_digits(char *out, uint32_t chunk, unsigned radix, unsigned width) {
+    static const char alphabet[] = "0123456789abcdefghijklmnopqrstuvwxyz";
+    char tmp[32];
+    unsigned n = 0;
+    do {
+        tmp[n++] = alphabet[chunk % radix];
+        chunk /= radix;
+    } while (chunk);
+    while (n < width) {
+        tmp[n++] = '0';
+    }
+    for (unsigned i = 0; i < n; i++) {
+        out[i] = tmp[n - 1 - i];
+    }
+    return n;
+}
+/* The text of `count` chunks of `digits` radix digits each, least significant
+ * first: the top chunk unpadded, the others padded, "0" without chunks, after
+ * a `-` when `negative`. Ownership: returns a malloc'd NUL-terminated string of
+ * `*len` bytes that the caller frees. Fatal on OOM. */
+static char *big_chunks_text(const uint32_t *chunks, size_t count, unsigned radix, int negative,
+                             size_t *len) {
+    unsigned digits;
+    big_radix_chunk(radix, &digits);
+    char *text = malloc(count * digits + 3);
     if (!text) {
         die("sem memória");
     }
+    size_t at = negative ? 1 : 0;
+    text[0] = '-';
     if (count == 0) {
-        memcpy(text, "0", 2);
-        *len = 1;
-        return text;
+        text[0] = '0';
+        at = 1;
     }
-    size_t at = (size_t)snprintf(text, BIG_DEC_CHUNK_DIGITS + 1, "%u", (unsigned)chunks[count - 1]);
-    for (size_t i = count - 1; i > 0; i--) {
-        snprintf(text + at, BIG_DEC_CHUNK_DIGITS + 1, "%09u", (unsigned)chunks[i - 1]);
-        at += BIG_DEC_CHUNK_DIGITS;
+    for (size_t i = count; i > 0; i--) {
+        at += big_chunk_digits(text + at, chunks[i - 1], radix, i == count ? 0 : digits);
     }
+    text[at] = '\0';
     *len = at;
     return text;
 }
-/* The decimal digits of the magnitude of `b`, without sign, by repeated
- * division by 10^9: O(n²). Ownership: returns a malloc'd NUL-terminated string
- * of `*len` bytes that the caller frees. Fatal on OOM. */
-static char *big_decimal_digits(const BigInt *b, size_t *len) {
-    size_t n = b->len;
+/* The text of integer view `w` in `radix` (2..36), with a leading `-` when
+ * negative, by repeated division by the largest chunk power of the radix:
+ * O(n²). Ownership: returns a malloc'd NUL-terminated string of `*len` bytes
+ * that the caller frees. Fatal on OOM. */
+static char *big_view_text(const BigView *w, unsigned radix, size_t *len) {
+    size_t n = w->len;
     uint32_t *mag = big_scratch(n);
-    memcpy(mag, b->limbs, n * sizeof *mag);
-    /* 2^(32n) has at most 9.64n decimal digits: below 9 * (n + n/8 + 1). */
-    uint32_t *chunks = big_scratch(n + n / 8 + 1);
+    memcpy(mag, w->limbs, n * sizeof *mag);
+    unsigned digits;
+    uint32_t chunk = big_radix_chunk(radix, &digits);
+    /* Every chunk carries at least 27.5 bits (radix 24): under 1.25 per limb. */
+    uint32_t *chunks = big_scratch(n + n / 4 + 1);
     size_t count = 0;
     while (n > 0) {
-        chunks[count++] = big_div_small(mag, n, BIG_DEC_CHUNK);
+        chunks[count++] = big_div_small(mag, n, chunk);
         n = big_trim(mag, n);
     }
-    char *text = big_chunks_text(chunks, count, len);
+    char *text = big_chunks_text(chunks, count, radix, w->sign < 0, len);
     free(chunks);
     free(mag);
     return text;
@@ -387,22 +421,42 @@ static const char *int_print_text(Value v, int suffix) {
         snprintf(int_text_buf, int_text_cap, "%lld", (long long)num_int64(v));
         return int_text_buf;
     }
-    const BigInt *b = (const BigInt *)v;
+    BigView w;
+    big_view(v, &w);
     size_t n;
-    char *digits = big_decimal_digits(b, &n);
-    int_text_reserve(n + 3);
-    size_t at = 0;
-    if (b->sign < 0) {
-        int_text_buf[at++] = '-';
+    char *text = big_view_text(&w, 10, &n);
+    int_text_reserve(n + 2);
+    memcpy(int_text_buf, text, n);
+    free(text);
+    if (suffix && ((const BigInt *)v)->flavor == BIG_CLOJURE) {
+        int_text_buf[n++] = 'N';
     }
-    memcpy(int_text_buf + at, digits, n);
-    at += n;
-    if (suffix && b->flavor == BIG_CLOJURE) {
-        int_text_buf[at++] = 'N';
-    }
-    int_text_buf[at] = '\0';
-    free(digits);
+    int_text_buf[n] = '\0';
     return int_text_buf;
+}
+/*
+ * `(__cljn-integer-to-string n radix)`: the text of integer `n` (fixnum, boxed
+ * Long or BigInt of either flavor) in `radix`, with lowercase digits and a
+ * leading `-` when negative, never an `N` suffix: java.math.BigInteger's and
+ * Long's `toString(radix)`. A radix outside 2..36 means 10, as on the JVM
+ * (ADR-0027, #910). GC: allocates the result string once, after reading `n`.
+ * Fatal "argumento não-numérico" when `n` is not an integer or `radix` not a
+ * fixnum. O(n²) in limbs.
+ * ABI: counterpart `integer_to_string` in clojure-codegen/src/runtime_abi.rs.
+ */
+Value cljn_integer_to_string(Value n, Value radix) {
+    n = num_unbyte(n);
+    if (!num_is_integer(n) || !IS_FIX(radix)) {
+        die("argumento não-numérico em integer-to-string");
+    }
+    unsigned base = FIX(radix) >= 2 && FIX(radix) <= 36 ? (unsigned)FIX(radix) : 10;
+    BigView w;
+    big_view(n, &w);
+    size_t len;
+    char *text = big_view_text(&w, base, &len);
+    Value s = cljn_str_from(text, (long)len);
+    free(text);
+    return s;
 }
 /*
  * Parse `text[0..len)`: an optional `+` or `-`, then one or more ASCII digits

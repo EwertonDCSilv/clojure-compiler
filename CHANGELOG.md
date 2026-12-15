@@ -68,6 +68,15 @@ tags.
   Longs that compare, hash, order and print as the Long of the same value, with
   class `java.lang.Long`; a value in the fixnum range is always a fixnum
   (ADR-0026, #887).
+- `quot`, `rem` and `mod` accept BigInts (ADR-0027, #910):
+  - division uses Knuth's algorithm D;
+  - a zero divisor with a BigInt operand throws the catchable
+    ArithmeticException "Divide by zero";
+  - `(rem x -1)` keeps the class of its operands.
+
+  The internal `__cljn-integer-to-string` writes any integer in radix 2 to 36.
+  Under `--ir-opt safe`, `mod` is a proven fixnum only when both operands are,
+  because the `mod` of a BigInt is a BigInt.
 - The runtime has arbitrary-precision integers (`T_BIGINT`, ADR-0027, #909):
   - one representation serves `clojure.lang.BigInt` and `java.math.BigInteger`:
     a sign, a flavor byte and inline 32-bit limbs, with no new dependency;

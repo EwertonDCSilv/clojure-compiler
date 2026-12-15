@@ -17,11 +17,11 @@
   "Returns true when numeric `n` is less than zero."
   [n] (< n 0))
 (defn even?
-  "Returns true when integer `n`, a fixnum or boxed Long, is evenly divisible by
-  two."
+  "Returns true when integer `n`, a fixnum, boxed Long or BigInt, is evenly
+  divisible by two."
   [n] (= (mod n 2) 0))
 (defn odd?
-  "Returns true when integer `n`, a fixnum or boxed Long, is not even."
+  "Returns true when integer `n`, a fixnum, boxed Long or BigInt, is not even."
   [n] (not (even? n)))
 (defn max
   "Returns the greatest of `x`, `y` and the eagerly reduced `more` arguments.
@@ -47,13 +47,16 @@
   ([x y & more] (reduce min (min x y) more)))
 (defn rem
   "Returns the remainder of dividing integer `dividend` by integer `divisor`,
-  truncated toward zero like `quot`, so its sign follows `dividend`. Eager. A
-  divisor of -1 gives 0, so `(rem Long/MIN_VALUE -1)` does not overflow. A zero
-  divisor or a non-integer terminates with the `quot` diagnostic; the JVM throws
-  ArithmeticException and also accepts doubles."
+  truncated toward zero like `quot`, so its sign follows `dividend`. Eager.
+  With a BigInt operand the result is a BigInt (ADR-0027). A divisor of -1
+  gives zero of the operands' class, so `(rem Long/MIN_VALUE -1)` does not
+  overflow. A zero divisor throws ArithmeticException \"Divide by zero\" when an
+  operand is a BigInt; for two Longs it terminates with the `quot` diagnostic,
+  where the JVM throws. The JVM also accepts doubles; here a non-integer
+  terminates with the `quot` diagnostic."
   [dividend divisor]
   (if (= divisor -1)
-    0
+    (* 0 dividend divisor)
     (- dividend (* (quot dividend divisor) divisor))))
 (defn abs
   "Returns the absolute value of number `a`, as `Math/abs`: Long/MIN_VALUE

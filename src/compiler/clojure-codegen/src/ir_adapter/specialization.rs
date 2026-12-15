@@ -207,13 +207,16 @@ pub(crate) fn infer_representation(
         Ast::If(_, then, otherwise) => infer_representation(then, environment)
             .join(infer_representation(otherwise, environment)),
         // ADR-0026 §6: `+ - * inc dec quot` may return a boxed Long past the
-        // fixnum range, so only `mod` by a fixnum, whose result is smaller than
-        // its divisor, stays a proven fixnum.
+        // fixnum range, so only `mod` of a fixnum by a fixnum, whose result is
+        // smaller than its divisor, stays a proven fixnum. A BigInt dividend
+        // gives a BigInt even for a fixnum divisor (ADR-0027, #910).
         Ast::Call {
             callee: Callee::Prim(Prim::Mod) | Callee::ProvenFixnumPrim(Prim::Mod),
             args,
         } if args.len() == 2
-            && infer_representation(&args[1], environment) == Representation::FixnumTagged =>
+            && args.iter().all(|arg| {
+                infer_representation(arg, environment) == Representation::FixnumTagged
+            }) =>
         {
             Representation::FixnumTagged
         }

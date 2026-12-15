@@ -49,6 +49,10 @@ pub enum QueryOp {
     /// argument the `java.math.BigInteger`, that a string spells in a radix of
     /// 2 to 36; nil for malformed text (ADR-0027, #909).
     BigIntParse,
+    /// `__cljn-integer-to-string`: the text of an integer in a radix, with a
+    /// radix outside 2 to 36 meaning 10, as `BigInteger.toString(radix)` and
+    /// `Long.toString(n, radix)` (ADR-0027, #910).
+    IntegerToString,
 }
 
 impl QueryOp {
@@ -69,7 +73,8 @@ impl QueryOp {
             | QueryOp::ClassIsa
             | QueryOp::VecWithMeta
             | QueryOp::BitAnd
-            | QueryOp::LongFromHalves => 2,
+            | QueryOp::LongFromHalves
+            | QueryOp::IntegerToString => 2,
             QueryOp::BigIntParse => 3,
         }
     }
