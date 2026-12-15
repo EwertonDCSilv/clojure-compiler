@@ -2232,6 +2232,9 @@ da9a6543075426a31b270009b3c7d40b7e742ad4d66f743713421f9d1e59158a  level-c-stdlib
 500d0d13b7635f0bd832a5391c86cb3463a4b234fdeebbc3765945fcd5844731  level-c-stdlib/clojure-core/list-star/case.toml
 702b25c68138708db6b578dc73094406b9126fb85c08f0ce6ab46e3dcf25cb43  level-c-stdlib/clojure-core/list-star/expected.stdout
 9a11c0756e5197b619fa226ef12dcef81b8dfd4d28af9ce2edb32e25f1551c3f  level-c-stdlib/clojure-core/list-star/input.clj
+c47eeb823784e92d68710b96b4939398b06cb80046902ccf10d54a7dca444dc3  level-c-stdlib/clojure-core/map-filter-transducers/case.toml
+c63fa914433bf30efceba1cdbede5c508b54da5752bac2f9e35b2e445d508c95  level-c-stdlib/clojure-core/map-filter-transducers/expected.stdout
+8df2ee2139d90e2355decd9730503490a94306ca5cbb675ee325166c695ae730  level-c-stdlib/clojure-core/map-filter-transducers/input.clj
 c5c95d3ae3abfa1da4d2808a4f68922828f14f50f5ec809a246cd459a690fc72  level-c-stdlib/clojure-core/map-indexed/case.toml
 e2128ae482dd8adcefca3bc096bf6f4136b7bdc0b4de221daebe2bc87c0946d0  level-c-stdlib/clojure-core/map-indexed/expected.stdout
 897f83bf8dea0c355c52118eceeb074d67ccdaadcfaaff4487cb63bea6f06a28  level-c-stdlib/clojure-core/map-indexed/input.clj

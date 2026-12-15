@@ -72,6 +72,7 @@ tags.
   (#878).
 - `transduce` with and without an initial value; the completion arity runs once,
   also after an early `reduced` stop (#879).
+- `map` and `filter` called without a collection return transducers (#880).
 - The concrete JVM seq classes `clojure.lang.Cons`, `LazySeq`,
   `PersistentVector$ChunkedSeq`, `PersistentArrayMap$Seq` and
   `PersistentHashMap$NodeSeq` are class values, as tools.reader's `inspect*`

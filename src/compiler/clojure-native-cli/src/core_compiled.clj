@@ -151,12 +151,24 @@
   [x]
   (if (reduced? x) (__cljn-host-object-slot x 0) x))
 
+(defn- map-xf
+  "Returns the step function of the `(map f)` transducer over reducing fn `rf`."
+  [f rf]
+  (fn
+    ([] (rf))
+    ([result] (rf result))
+    ([result input] (rf result (f input)))
+    ([result input & inputs] (rf result (apply f input inputs)))))
+
 (defn map
   "Returns an eagerly realized list containing `(f item)` for each item in `coll`.
 
   Unlike clojure.core/map on the JVM, this implementation is not lazy or chunked.
   With several collections `f` receives one item of each and the result stops at
-  the shortest collection."
+  the shortest collection. `(map f)` returns a transducer (#880) whose step
+  applies `f` to the input, or to several inputs; init and completion pass
+  through to the wrapped reducing function."
+  ([f] (fn [rf] (map-xf f rf)))
   ([f coll]
    (if (empty? coll)
      (list)
@@ -174,12 +186,20 @@
 (defn filter
   "Returns an eagerly realized list of items for which `pred` is truthy.
 
-  Unlike the JVM function, the result is not lazy or chunked."
-  [pred coll]
-  (cond
-    (empty? coll) (list)
-    (pred (first coll)) (cons (first coll) (filter pred (rest coll)))
-    :else (filter pred (rest coll))))
+  Unlike the JVM function, the result is not lazy or chunked. `(filter pred)`
+  returns a transducer (#880) that passes an input on only when `pred` is
+  truthy for it; init and completion pass through."
+  ([pred]
+   (fn [rf]
+     (fn
+       ([] (rf))
+       ([result] (rf result))
+       ([result input] (if (pred input) (rf result input) result)))))
+  ([pred coll]
+   (cond
+     (empty? coll) (list)
+     (pred (first coll)) (cons (first coll) (filter pred (rest coll)))
+     :else (filter pred (rest coll)))))
 
 (defn remove
   "Eagerly returns the items in `coll` for which `pred` is falsey.
