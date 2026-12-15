@@ -1,0 +1,53 @@
+//! Runtime query operations of the backend AST ([`QueryOp`]): type predicates,
+//! dispatch keys, identity and the other fixed-arity runtime calls that
+//! `primitives` resolves by name and `clojure-codegen` lowers to one `cljn_*`
+//! call each. Split from `ast.rs` to keep that module within its size limit.
+
+/// Runtime type queries and the `gensym` counter (issue #290).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum QueryOp {
+    /// `(fn? x)`: whether `x` is a function object.
+    FnP,
+    /// `(sorted? x)`: whether `x` is a sorted map or set.
+    SortedP,
+    /// `(set? x)`: whether `x` is a set, hashed or sorted (issue #308).
+    SetP,
+    /// `(satisfies? P x)`, lowered with the protocol's first method id.
+    Satisfies,
+    /// `__cljn-gensym-next`: the next number of the program-wide gensym counter.
+    GensymNext,
+    /// `__cljn-type-key`: the runtime dispatch key of a value, the record name
+    /// keyword for records and a fixnum for built-in types (issue #313).
+    TypeKey,
+    /// `__cljn-class-code`: the type key with concrete map and set classes (#417).
+    ClassCode,
+    /// `__cljn-class-isa?`: whether one class name symbol is another or one of
+    /// its JVM superclasses or interfaces (#417).
+    ClassIsa,
+    /// `identical?`: reference identity, or value for immediates and keywords (#349).
+    Identical,
+    /// `__cljn-persistent-vector?`: whether a value is a persistent vector, not a
+    /// transient one; `reduce` dispatches on it once per call (#484).
+    PersistentVectorP,
+    /// `__cljn-vec-meta`: read the metadata of a persistent vector.
+    VecMeta,
+    /// `__cljn-vec-with-meta`: copy the vector wrapper with new metadata.
+    VecWithMeta,
+}
+
+impl QueryOp {
+    /// The fixed number of arguments the operation takes.
+    pub fn arity(self) -> usize {
+        match self {
+            QueryOp::GensymNext => 0,
+            QueryOp::FnP
+            | QueryOp::SortedP
+            | QueryOp::SetP
+            | QueryOp::TypeKey
+            | QueryOp::ClassCode
+            | QueryOp::PersistentVectorP
+            | QueryOp::VecMeta => 1,
+            QueryOp::Satisfies | QueryOp::Identical | QueryOp::ClassIsa | QueryOp::VecWithMeta => 2,
+        }
+    }
+}

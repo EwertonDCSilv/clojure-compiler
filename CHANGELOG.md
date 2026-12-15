@@ -322,6 +322,8 @@ tags.
 
 ### Changed
 
+- The analyzer's runtime query operations (`QueryOp`) live in `ast/query_op.rs`,
+  keeping `ast.rs` within its size limit; behavior is unchanged (#859).
 - Agent instructions require new GitHub issues to belong to an existing epic via
   the native sub-issue hierarchy.
 
