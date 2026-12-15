@@ -10,6 +10,10 @@ tags.
 
 ### Fixed
 
+- `compare` and the sorted collections order doubles numerically, against
+  each other and against integers of any size, as `Numbers.compare`: `(compare
+  2.5 1.5)` was -1 and a double sorted after every integer (#911).
+
 - `str` of a record or host object at the top level no longer calls
   `print-method`, as the JVM calls toString; a print-method that calls `str`
   on its own value, such as tools.reader's UUID method, no longer recurses
@@ -68,6 +72,21 @@ tags.
   Longs that compare, hash, order and print as the Long of the same value, with
   class `java.lang.Long`; a value in the fixnum range is always a fixnum
   (ADR-0026, #887).
+- BigInt coercions, promoting arithmetic and contagion (ADR-0027, #911):
+  - `bigint` and `biginteger` convert integers, strings and doubles (from
+    their shortest decimal digits, as `BigDecimal/valueOf`), with the JVM's
+    NumberFormatException, NullPointerException and IllegalArgumentException;
+  - `+' -' *' inc' dec'` return a BigInt where a Long result would overflow;
+  - comparisons, `==`, `max`, `min`, `double` and the double contagion of
+    `+ - *` accept BigInts, rounding them to the nearest double;
+  - `/` of integers returns the exact BigInt quotient when either operand is
+    a BigInt;
+  - `long` of a BigInt checks the Long range and throws
+    IllegalArgumentException "Value out of range for long";
+  - `integer?`, `number?` and the new `rational?` are true for BigInts, and
+    `int?` and the new `nat-int?`, `pos-int?` and `neg-int?` are not;
+  - `(instance? clojure.lang.BigInt x)` and `(instance? Number x)` recognize
+    BigInts, and `java.lang.NullPointerException` joins the Throwable family.
 - `quot`, `rem` and `mod` accept BigInts (ADR-0027, #910):
   - division uses Knuth's algorithm D;
   - a zero divisor with a BigInt operand throws the catchable

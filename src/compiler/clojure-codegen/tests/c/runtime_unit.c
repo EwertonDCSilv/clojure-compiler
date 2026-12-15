@@ -1491,6 +1491,89 @@ static int test_integer_text_in_every_radix(void) {
     return 0;
 }
 
+/* The thrown value of `long` on `v`, or NIL when it returns. */
+static Value long_cast_error(Value v) {
+    Handler h;
+    h.prev = handler_top;
+    h.saved_sp = gc_sp;
+    h.saved_gc_disabled = gc_disabled;
+    if (setjmp(h.env) != 0) {
+        try_restore(&h);
+        return exception_value;
+    }
+    handler_top = &h;
+    (void)cljn_int(v);
+    handler_top = h.prev;
+    return NIL;
+}
+
+/* ADR-0027 conversions (#911): BigInt to double with ties to even, a sticky
+ * bit below the window, the 2^1024 overflow edge; `long` with its range
+ * exception; the shortest digits of doubles. */
+static int test_bigint_conversions_round_and_range_check(void) {
+    Value base = cljn_gc_enter(5);
+    CHECK(int_to_double(bigint_of("9007199254740993", 0)) == 9007199254740992.0); /* tie to even */
+    CHECK(int_to_double(bigint_of("9007199254740995", 0)) == 9007199254740996.0);
+    /* 2^80 + 2^27 + 1: a tie broken upward only by the lowest (sticky) bit */
+    CHECK(int_to_double(bigint_of("1208925819614629308923905", 0)) == 1208925819614629443141632.0);
+    CHECK(int_to_double(bigint_of("1208925819614629308923904", 0)) == 1208925819614629174706176.0);
+    CHECK(int_to_double(bigint_of("-36028797018963971", 0)) == -36028797018963968.0);
+    Value top = cljn_mul(bigint_of("4294967296", 0), MK_FIX((intptr_t)1 << 32));
+    cljn_gc_set(base + 3, top);
+    CHECK(int_to_double(top) == 18446744073709551616.0 && int_to_double(MK_FIX(-3)) == -3.0);
+    Value huge = bigint_of("1", 0);
+    for (int i = 0; i < 32; i++) { /* 2^1024 */
+        huge = cljn_mul(huge, MK_FIX((intptr_t)1 << 32));
+        cljn_gc_set(base + 3, huge);
+    }
+    double inf = int_to_double(huge);
+    CHECK(inf > 1.7976931348623157e308 && inf == inf * 2.0);
+    Value below = cljn_sub(huge, MK_FIX(1)); /* rounds up to 2^1024 too */
+    cljn_gc_set(base + 4, below);
+    CHECK(int_to_double(below) == inf && -int_to_double(cljn_sub(MK_FIX(0), below)) == inf);
+    CHECK(num_int64(int_to_long(bigint_of("-9223372036854775808", 0))) == INT64_MIN);
+    CHECK(long_cast_error(bigint_of("5", 0)) == NIL);
+    Value error = long_cast_error(bigint_of("9223372036854775808", 0));
+    CHECK(error != NIL && str_text_is(((HostObject *)error)->slots[0], "Value out of range for long: 9223372036854775808"));
+    char text[DOUBLE_E_TEXT];
+    CHECK(double_shortest_e(0.1, text) == 2 && strcmp(text, "1.0e-01") == 0);
+    CHECK(double_shortest_e(1.7976931348623157e308, text) == 17);
+    CHECK(double_shortest_e(5e-324, text) == 2 && strcmp(text, "4.9e-324") == 0);
+    char digits[330];
+    CHECK(double_integer_digits(123.456e5, digits) == 8 && memcmp(digits, "12345600", 8) == 0);
+    CHECK(double_integer_digits(0.5, digits) == 0 && double_integer_digits(1e308, digits) == 309);
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* ADR-0027 arithmetic (#911): `+' -' *'` promote only on Long overflow, the
+ * exact `/` of integers, and the double integer part. */
+static int test_promoting_arithmetic_and_exact_division(void) {
+    Value base = cljn_gc_enter(4);
+    Value max = num_long(INT64_MAX);
+    cljn_gc_set(base + 3, max);
+    CHECK(cljn_promoting_arith(MK_FIX(0), MK_FIX(1), MK_FIX(2)) == MK_FIX(3));
+    CHECK(int_text_is(cljn_promoting_arith(MK_FIX(0), max, MK_FIX(1)), "9223372036854775808"));
+    CHECK(int_text_is(cljn_promoting_arith(MK_FIX(1), num_long(INT64_MIN), MK_FIX(1)), "-9223372036854775809"));
+    CHECK(int_text_is(cljn_promoting_arith(MK_FIX(2), max, max), "85070591730234615847396907784232501249"));
+    CHECK(cljn_promoting_arith(MK_FIX(2), MK_FIX(2), MK_BYTE(3)) == MK_FIX(6));
+    Value product = cljn_promoting_arith(MK_FIX(2), MK_FIX(2), cljn_float_from_bits((Value)0x4008000000000000)); /* 3.0 */
+    CHECK(obj_type(product) == T_FLOAT && ((Float *)product)->d == 6.0);
+    int64_t r = 0;
+    CHECK(!long_op_overflows(PROMOTE_SUB, 5, 7, &r) && r == -2 && long_op_overflows(PROMOTE_MUL, INT64_MIN, -1, &r));
+    CHECK(int_div_exact(MK_FIX(6), MK_FIX(4)) == NIL && int_div_exact(MK_FIX(6), MK_FIX(3)) == MK_FIX(2));
+    CHECK(int_div_exact(num_long(INT64_MIN), MK_FIX(-1)) == NIL && int_div_exact(MK_FIX(1), cljn_float_from_bits((Value)0x3ff0000000000000)) == NIL);
+    Value big = bigint_of("18446744073709551616", 0);
+    cljn_gc_set(base + 3, big);
+    CHECK(int_text_is(int_div_exact(big, MK_FIX(-4)), "-4611686018427387904") && int_div_exact(big, MK_FIX(3)) == NIL);
+    Value whole = cljn_double_to_integer(cljn_float_from_bits((Value)0xc3e0000000000000), TRUEV); /* -2^63, shortest digits -9.223372036854776e18 */
+    CHECK(((BigInt *)whole)->flavor == BIG_JAVA && int_text_is(whole, "-9223372036854776000"));
+    CHECK(cljn_double_to_integer(cljn_float_from_bits((Value)0x7ff8000000000000), FALSEV) == NIL); /* NaN */
+    CHECK(int_text_is(cljn_double_to_integer(cljn_float_from_bits((Value)0x8000000000000000), FALSEV), "0")); /* -0.0 */
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* Host objects (#325): slots survive collection; class, type key and the
  * Throwable and StackTraceElement print forms. */
 static int test_host_objects_keep_slots_and_print(void) {
@@ -2512,6 +2595,8 @@ int main(void) {
     CHECK(test_bigint_values_compare_hash_print_and_survive_gc() == 0);
     CHECK(test_bigint_division_corrects_estimates_and_floors_mod() == 0);
     CHECK(test_integer_text_in_every_radix() == 0);
+    CHECK(test_bigint_conversions_round_and_range_check() == 0);
+    CHECK(test_promoting_arithmetic_and_exact_division() == 0);
     puts("runtime C unit tests: ok");
     return 0;
 }

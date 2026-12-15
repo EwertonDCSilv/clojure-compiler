@@ -3,7 +3,9 @@
 //! `+ - *` across limb boundaries and with Longs, `=`/`hash`/`compare` with
 //! Longs, collection keys and `class` (#909); `quot`, `rem` and `mod` with
 //! Knuth's algorithm D, "Divide by zero" and text in every radix through
-//! `__cljn-integer-to-string` (#910). The expected outputs were produced by
+//! `__cljn-integer-to-string` (#910); `bigint`, `biginteger`, the promoting
+//! operators, double contagion, comparisons and predicates (#911). The
+//! expected outputs were produced by
 //! Clojure 1.12.5 on OpenJDK 21 with `big` defined as
 //! `(bigint (java.math.BigInteger. s))` and the radix text as
 //! `(.toString (biginteger n) radix)`. Every program also runs under
@@ -77,4 +79,14 @@ fn bigint_division_and_radix_text_match_the_jvm() {
         include_str!("fixtures/bigint_division/program.clj"),
     );
     assert_eq!(out, include_str!("fixtures/bigint_division/expected.txt"));
+}
+
+#[test]
+fn bigint_coercion_promotion_and_contagion_match_the_jvm() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = build_and_run_stressed(
+        dir.path(),
+        include_str!("fixtures/bigint_promotion/program.clj"),
+    );
+    assert_eq!(out, include_str!("fixtures/bigint_promotion/expected.txt"));
 }

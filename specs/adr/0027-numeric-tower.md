@@ -160,6 +160,15 @@ A binary operation takes the higher category of its operands, following
   the JVM message, unless `with-precision` binds a rounding context.
 - Integer division by zero throws `ArithmeticException` "Divide by zero" in every
   category except Double (#939).
+- **Implemented (#911):**
+  - the promoting operators;
+  - the Double contagion of `+ - *`, comparisons and `==`, where a BigInt
+    rounds to the nearest double, ties to even;
+  - the exact BigInt quotient of `/`.
+
+  Until Ratio exists (#912), an inexact `/` still returns a double. `bigint`
+  and `biginteger` read a double from its shortest decimal digits, as
+  `BigDecimal/valueOf` does, so `(bigint 1e300)` is exactly 10^300.
 
 ### 4. Equality, hashing and ordering
 

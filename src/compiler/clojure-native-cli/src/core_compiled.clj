@@ -16,6 +16,45 @@
 (defn neg?
   "Returns true when numeric `n` is less than zero."
   [n] (< n 0))
+;; `__cljn-class-code` and the numeric-tower primitives of ADR-0027 (runtime
+;; fragments 25 to 27 and 105) are used before the main primitive declaration
+;; below; the declaration only informs linters.
+(declare __cljn-class-code __cljn-bigint-parse __cljn-integer-to-string
+         __cljn-double-to-integer __cljn-promoting-arith)
+(defn __cljn-bigint?
+  "Whether `x` is a clojure.lang.BigInt (ADR-0027), whose class code is 1021;
+  backs `(instance? clojure.lang.BigInt x)`."
+  [x]
+  (= 1021 (__cljn-class-code x)))
+(defn- big-integer-class?
+  "Whether `x` is a clojure.lang.BigInt or a java.math.BigInteger (codes 1021, 1022)."
+  [x]
+  (let [k (__cljn-class-code x)]
+    (or (= k 1021) (= k 1022))))
+(defn integer?
+  "Returns true when `x` is an integer: a Long or Byte (`int?`), a
+  clojure.lang.BigInt or a java.math.BigInteger (#911). A whole double is not
+  an integer."
+  [x]
+  (or (int? x) (big-integer-class? x)))
+(defn rational?
+  "Returns true when `x` is a rational number. Only integers (`integer?`) are
+  rational here: Ratio and BigDecimal are Planned (ADR-0027)."
+  [x]
+  (integer? x))
+(defn nat-int?
+  "Returns true when `x` is a Long or Byte (`int?`) that is not negative; a
+  BigInt is not, as on the JVM."
+  [x]
+  (and (int? x) (not (neg? x))))
+(defn pos-int?
+  "Returns true when `x` is a Long or Byte (`int?`) above zero."
+  [x]
+  (and (int? x) (pos? x)))
+(defn neg-int?
+  "Returns true when `x` is a Long or Byte (`int?`) below zero."
+  [x]
+  (and (int? x) (neg? x)))
 (defn even?
   "Returns true when integer `n`, a fixnum, boxed Long or BigInt, is evenly
   divisible by two."
@@ -29,8 +68,8 @@
   The one- and two-argument arities allocate nothing (#470); `more` is folded
   pairwise. A call with two arguments compiles to an inline fixnum comparison
   (#471). As on the JVM, a NaN operand is returned and the chosen operand is
-  not converted (`(max 3 2.5)` is 3); there is no numeric tower beyond fixnums
-  and doubles."
+  not converted (`(max 3 2.5)` is 3); BigInts compare exactly with Longs and
+  as their nearest double with doubles (#911)."
   ([x] x)
   ([x y] (max x y))
   ([x y & more] (reduce max (max x y) more)))
@@ -40,8 +79,8 @@
   The one- and two-argument arities allocate nothing (#470); `more` is folded
   pairwise. A call with two arguments compiles to an inline fixnum comparison
   (#471). As on the JVM, a NaN operand is returned and the chosen operand is
-  not converted (`(min 1 2.5)` is 1); there is no numeric tower beyond fixnums
-  and doubles."
+  not converted (`(min 1 2.5)` is 1); BigInts compare exactly with Longs and
+  as their nearest double with doubles (#911)."
   ([x] x)
   ([x y] (min x y))
   ([x y & more] (reduce min (min x y) more)))
@@ -60,12 +99,13 @@
     (- dividend (* (quot dividend divisor) divisor))))
 (defn abs
   "Returns the absolute value of number `a`, as `Math/abs`: Long/MIN_VALUE
-  returns itself, and a double returns a non-negative double (-0.0 gives 0.0,
-  NaN stays NaN). Eager; a non-number terminates with the `<` diagnostic."
+  returns itself, a BigInt its negation when negative, and a double a
+  non-negative double (-0.0 gives 0.0, NaN stays NaN). Eager; a non-number
+  terminates with the `<` diagnostic."
   [a]
   (cond
     (float? a) (if (<= a 0.0) (- 0.0 a) a)
-    (= a -9223372036854775808) a
+    (and (int? a) (= a -9223372036854775808)) a
     (neg? a) (- a)
     :else a))
 
@@ -615,8 +655,8 @@
 
 (defn number?
   "Returns true when `x` is a number: natively an integer (a Long or a Byte,
-  #461) or a double, as there are no ratios, bignums or other boxed numeric
-  classes."
+  #461, or a BigInt or BigInteger, #911) or a double. Ratio and BigDecimal are
+  Planned (ADR-0027)."
   [x]
   (or (integer? x) (float? x)))
 
@@ -683,7 +723,7 @@
 ;; in call position; the declaration only informs linters.
 (declare __cljn-bit-and __cljn-jvm __cljn-str-sub __cljn-str-index-of __cljn-gensym-next __cljn-random-uuid
          __cljn-uuid-parse __cljn-type-key
-         __cljn-class-code __cljn-class-isa?
+         __cljn-class-isa?
          __cljn-ref-new __cljn-ref-get __cljn-ref-put __cljn-ref-kind
          __cljn-ref-meta __cljn-ref-set-meta!
          __cljn-sb-new __cljn-sb-append __cljn-sb-delete __cljn-sb-resize __cljn-sb-length __cljn-sb-capacity __cljn-sb?
@@ -1604,6 +1644,7 @@
                 java.lang.IndexOutOfBoundsException java.io.IOException
                 java.io.EOFException java.util.concurrent.ExecutionException
                 java.lang.ArrayIndexOutOfBoundsException java.lang.StringIndexOutOfBoundsException
+                java.lang.NullPointerException
                 java.io.UnsupportedEncodingException
                 java.nio.charset.UnsupportedCharsetException java.util.NoSuchElementException}
              c))
@@ -2442,6 +2483,128 @@
   "Throws java.lang.NumberFormatException with `message`."
   [message]
   (throw (host-throwable 'java.lang.NumberFormatException message nil nil)))
+
+;; -- Integer tower coercions and promoting arithmetic (ADR-0027, #911) -----
+
+(defn- digits-only?
+  "Whether string `s` consists of ASCII decimal digits only."
+  [s]
+  (every? (fn [c] (<= 48 (int c) 57)) s))
+
+(defn- first-bad-digit-group
+  "The group of digit string `t` that java.math.BigInteger rejects first: the
+  text is split into groups of nine digits after a leading group of
+  `(count t)` mod 9 (or nine) digits, and the first group with a non-digit is
+  returned."
+  [t]
+  (let [lead (let [r (rem (count t) 9)] (if (zero? r) 9 r))]
+    (loop [from 0 size lead]
+      (let [group (subs t from (min (count t) (+ from size)))]
+        (if (or (not (digits-only? group)) (>= (+ from size) (count t)))
+          group
+          (recur (+ from size) 9))))))
+
+(defn- big-text-error-message
+  "The NumberFormatException message of java.math.BigInteger for malformed
+  decimal text `s`: an embedded sign, an empty magnitude, or the first group
+  with a non-digit after leading zeros are skipped."
+  [s]
+  (let [body (if (contains? #{\- \+} (first s)) (subs s 1) s)
+        digits (apply str (drop-while #(= % \0) body))]
+    (cond
+      (some #{\- \+} body) "Illegal embedded sign character"
+      (empty? body) "Zero length BigInteger"
+      :else (str "For input string: \"" (first-bad-digit-group digits) "\""))))
+
+(defn- integer-from-text
+  "The integer that decimal string `s` spells, as `java?` selects: a
+  java.math.BigInteger or a clojure.lang.BigInt. Malformed text throws
+  NumberFormatException with the JVM's message."
+  [s java?]
+  (or (__cljn-bigint-parse s 10 java?)
+      (number-format-error (big-text-error-message s))))
+
+(defn- double-integer
+  "The integer part of double `d` as `__cljn-double-to-integer` reads it, from
+  its shortest decimal digits; NaN and the infinities throw the
+  NumberFormatException of `BigDecimal/valueOf`."
+  [d java?]
+  (or (__cljn-double-to-integer d java?)
+      (number-format-error
+       (str "Character " (if (== d d) "I" "N")
+            " is neither a decimal digit number, decimal point, nor \"e\" notation exponential mark."))))
+
+(defn- integer-tower-coerce
+  "Converts number or string `x` to the integer of its value, a
+  java.math.BigInteger when `java?` and otherwise a clojure.lang.BigInt, as
+  `bigint` and `biginteger` do. nil throws NullPointerException and other
+  values IllegalArgumentException, with the JVM's messages."
+  [x java?]
+  (cond
+    (string? x) (integer-from-text x java?)
+    (integer? x) (__cljn-bigint-parse (__cljn-integer-to-string x 10) 10 java?)
+    (float? x) (double-integer x java?)
+    (nil? x) (throw (host-throwable 'java.lang.NullPointerException
+                                    "Cannot invoke \"String.length()\" because \"val\" is null"
+                                    nil nil))
+    :else (throw (host-throwable 'java.lang.IllegalArgumentException
+                                 "No matching ctor found for class java.math.BigInteger"
+                                 nil nil))))
+
+(defn bigint
+  "Returns `x` as a clojure.lang.BigInt: a BigInt unchanged, an integer of the
+  same value, a double truncated toward zero from its shortest decimal digits
+  (as `BigDecimal/valueOf`), or a string of decimal digits with an optional
+  sign. Eager. Malformed strings, NaN and infinities throw
+  NumberFormatException, nil NullPointerException and other values
+  IllegalArgumentException, as on the JVM. Ratio and BigDecimal arguments are
+  Planned (ADR-0027)."
+  [x]
+  (if (__cljn-bigint? x) x (integer-tower-coerce x false)))
+
+(defn biginteger
+  "Returns `x` as a java.math.BigInteger, converted as `bigint` converts it; a
+  BigInteger is returned unchanged. A BigInteger prints without the `N`
+  suffix and equals the BigInt and Long of the same value."
+  [x]
+  (if (= 1022 (__cljn-class-code x)) x (integer-tower-coerce x true)))
+
+(defn +'
+  "Returns the sum of the numbers, folded eagerly from the left. Unlike `+`, a
+  Long sum that overflows gives a clojure.lang.BigInt instead of throwing; a
+  BigInt operand gives a BigInt and a double operand a double. `(+')` is 0 and
+  one argument is returned unchanged."
+  ([] 0)
+  ([x] x)
+  ([x y] (__cljn-promoting-arith 0 x y))
+  ([x y & more] (reduce +' (+' x y) more)))
+
+(defn -'
+  "Returns `x` minus the remaining numbers, or the negation of a single `x`,
+  promoting a Long result that overflows to a clojure.lang.BigInt as `+'`
+  does: `(-' Long/MIN_VALUE)` is 9223372036854775808N."
+  ([x] (__cljn-promoting-arith 1 0 x))
+  ([x y] (__cljn-promoting-arith 1 x y))
+  ([x y & more] (reduce -' (-' x y) more)))
+
+(defn *'
+  "Returns the product of the numbers, folded eagerly from the left, promoting
+  a Long product that overflows to a clojure.lang.BigInt as `+'` does. `(*')`
+  is 1 and one argument is returned unchanged."
+  ([] 1)
+  ([x] x)
+  ([x y] (__cljn-promoting-arith 2 x y))
+  ([x y & more] (reduce *' (*' x y) more)))
+
+(defn inc'
+  "Returns `x` plus one, promoting Long/MAX_VALUE to a clojure.lang.BigInt."
+  [x]
+  (__cljn-promoting-arith 0 x 1))
+
+(defn dec'
+  "Returns `x` minus one, promoting Long/MIN_VALUE to a clojure.lang.BigInt."
+  [x]
+  (__cljn-promoting-arith 1 x 1))
 
 (defn- radix-digit
   "The value of char `c` as a digit of `radix` (2..36): ASCII `0`-`9`, then `a`-`z`

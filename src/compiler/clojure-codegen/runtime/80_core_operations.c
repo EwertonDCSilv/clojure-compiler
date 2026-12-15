@@ -35,10 +35,10 @@ Value cljn_float_from_bits(Value bits) {
     memcpy(&d, &raw, sizeof d);
     return mk_float(d);
 }
-/* Coerce a numeric Value to double; type errors are fatal, except the catchable
- * error of a Java handle (#602). */
+/* Coerce a numeric Value to double, a BigInt correctly rounded (#911); type
+ * errors are fatal, except the catchable error of a Java handle (#602). */
 static double num_to_double(Value v, const char *op) {
-    if (num_is_int64(v)) return (double)num_int64(v);
+    if (num_is_integer(v)) return int_to_double(v);
     if (IS_BYTE(v)) return (double)BYTE_VAL(v);
     if (obj_type(v) == T_FLOAT) return ((Float *)v)->d;
     java_unsupported_check(v, op);
@@ -80,15 +80,14 @@ Value cljn_bit_and(Value a, Value b) {
     need_fix(b, "bit-and");
     return a & b;
 }
-/* Divide: exact fixnum quotient when divisible, otherwise a double. */
+/* Divide: the exact integer quotient when divisible (a BigInt when either
+ * operand is one, #911), otherwise a double. GC: may allocate. */
 Value cljn_div(Value a, Value b) {
     a = num_unbyte(a);
     b = num_unbyte(b);
-    if (num_is_int64(a) && num_is_int64(b)) {
-        int64_t x = num_int64(a), y = num_int64(b);
-        if (y == 0) die("divisão por zero");
-        if (!(x == INT64_MIN && y == -1) && x % y == 0) return num_long(x / y);
-        return mk_float((double)x / (double)y);
+    Value exact = int_div_exact(a, b);
+    if (exact != NIL) {
+        return exact;
     }
     double y = num_to_double(b, "/");
     if (y == 0.0) die("divisão por zero");
@@ -113,14 +112,14 @@ Value cljn_dec(Value a) {
 
 /* TRUEV or FALSEV for the C truth value `b`. */
 static Value b2v(int b) { return b ? TRUEV : FALSEV; }
-/* Return tagged boolean `a < b`; fixnum fast path, otherwise as doubles. */
-Value cljn_lt(Value a, Value b) { if (num_is_int64(a)&&num_is_int64(b)) return b2v(num_int64(a)<num_int64(b)); return b2v(num_to_double(a,"<")<num_to_double(b,"<")); }
+/* Return tagged boolean `a < b`: exact for integers (#911), else as doubles. */
+Value cljn_lt(Value a, Value b) { if (num_is_integer(a)&&num_is_integer(b)) return b2v(int_compare(a,b)<0); return b2v(num_to_double(a,"<")<num_to_double(b,"<")); }
 /* Return tagged boolean `a <= b`. */
-Value cljn_le(Value a, Value b) { if (num_is_int64(a)&&num_is_int64(b)) return b2v(num_int64(a)<=num_int64(b)); return b2v(num_to_double(a,"<=")<=num_to_double(b,"<=")); }
+Value cljn_le(Value a, Value b) { if (num_is_integer(a)&&num_is_integer(b)) return b2v(int_compare(a,b)<=0); return b2v(num_to_double(a,"<=")<=num_to_double(b,"<=")); }
 /* Return tagged boolean `a > b`. */
-Value cljn_gt(Value a, Value b) { if (num_is_int64(a)&&num_is_int64(b)) return b2v(num_int64(a)>num_int64(b)); return b2v(num_to_double(a,">")>num_to_double(b,">")); }
+Value cljn_gt(Value a, Value b) { if (num_is_integer(a)&&num_is_integer(b)) return b2v(int_compare(a,b)>0); return b2v(num_to_double(a,">")>num_to_double(b,">")); }
 /* Return tagged boolean `a >= b`. */
-Value cljn_ge(Value a, Value b) { if (num_is_int64(a)&&num_is_int64(b)) return b2v(num_int64(a)>=num_int64(b)); return b2v(num_to_double(a,">=")>=num_to_double(b,">=")); }
+Value cljn_ge(Value a, Value b) { if (num_is_integer(a)&&num_is_integer(b)) return b2v(int_compare(a,b)>=0); return b2v(num_to_double(a,">=")>=num_to_double(b,">=")); }
 
 /* Whether `v` is a NaN double; any other Value, numeric or not, is not.
  * `d != d` holds only for NaN, which avoids pulling <math.h> into the runtime. */
@@ -302,12 +301,13 @@ Value cljn_char(Value x) {
     die("char: esperava inteiro ou char");
     return NIL;
 }
-/* Convert to a fixnum: char code point, truncated float, Byte value, or fixnum
- * unchanged. */
+/* Convert to a Long: char code point, truncated float, Byte value, a Long
+ * unchanged, or a BigInt inside the Long range (IllegalArgumentException
+ * outside it, #911). */
 Value cljn_int(Value x) {
     x = num_unbyte(x);
     if (IS_CHAR(x)) return MK_FIX((intptr_t)CHAR_CP(x));
-    if (IS_FIX(x)) return x;
+    if (num_is_integer(x)) return int_to_long(x);
     if (obj_type(x) == T_FLOAT) return mk_fix_checked((intptr_t)((Float *)x)->d, "int");
     die("int: esperava char, inteiro ou float");
     return NIL;
@@ -323,7 +323,7 @@ Value cljn_double(Value x) {
 Value cljn_floatp(Value x) { return b2v(obj_type(x) == T_FLOAT); }
 /* Return tagged boolean indicating whether `x` is a string. */
 Value cljn_stringp(Value x) { return b2v(obj_type(x) == T_STR); }
-/* `(integer? x)`/`(int? x)`: true for a fixnum, boxed Long or Byte (#461). Pure. */
+/* `(int? x)`: a fixnum, boxed Long or Byte (#461), not a BigInt (#911). Pure. */
 Value cljn_intp(Value x) { return b2v(num_is_int64(x) || IS_BYTE(x)); }
 /*
  * `(unchecked-byte x)` (#461): the Byte holding the low 8 bits of the two's

@@ -96,6 +96,10 @@ pub(crate) struct Runtime {
     pub(crate) bigint_parse: FuncId, // (text,radix,java?)->BigInt|nil (cljn_bigint_parse)
     // ABI: runtime/25_bigint.c `cljn_integer_to_string` (ADR-0027).
     pub(crate) integer_to_string: FuncId, // (n,radix)->string (cljn_integer_to_string)
+    // ABI: runtime/27_bigint_conversion.c `cljn_promoting_arith` (ADR-0027, #911).
+    pub(crate) promoting_arith: FuncId, // (op,a,b)->number (cljn_promoting_arith)
+    // ABI: runtime/27_bigint_conversion.c `cljn_double_to_integer` (ADR-0027, #911).
+    pub(crate) double_to_integer: FuncId, // (d,java?)->BigInt|nil (cljn_double_to_integer)
     pub(crate) gensym_next: FuncId,       // ()->fixnum (cljn_gensym_next)
     // ABI: runtime/98_host_objects.c `cljn_random_uuid` (#747).
     pub(crate) random_uuid: FuncId, // ()->string (cljn_random_uuid)
@@ -461,6 +465,8 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         long_from_halves: bin(m, "cljn_long_from_halves"),
         bigint_parse: ternary(m, "cljn_bigint_parse"),
         integer_to_string: bin(m, "cljn_integer_to_string"),
+        promoting_arith: ternary(m, "cljn_promoting_arith"),
+        double_to_integer: bin(m, "cljn_double_to_integer"),
         ref_new: bin(m, "cljn_ref_new"),
         ref_get: una(m, "cljn_ref_get"),
         ref_put: ternary(m, "cljn_ref_put"),

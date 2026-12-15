@@ -64,12 +64,23 @@ arbitrary-precision integers for both `clojure.lang.BigInt` and
   - a zero divisor with a BigInt operand throws the catchable
     ArithmeticException "Divide by zero";
   - Long operands keep the "long overflow" contract.
+- **Conversions and promotion** (`27_bigint_conversion.c`, #911):
+  - a BigInt becomes the nearest double, ties to even, as
+    `BigInteger.doubleValue`, for contagion with doubles, comparisons and
+    `double`;
+  - `long` of a BigInt outside the Long range throws IllegalArgumentException;
+  - `/` of integers returns the exact quotient, a BigInt when either operand
+    is one;
+  - `__cljn-promoting-arith` (`cljn_promoting_arith`) backs `+' -' *'`,
+    promoting only a Long result that would overflow;
+  - `__cljn-double-to-integer` (`cljn_double_to_integer`) truncates a double
+    read from its shortest decimal digits, for `bigint` and `biginteger`.
 - **Text:** `__cljn-integer-to-string` (`cljn_integer_to_string`) writes any
   integer in radix 2 to 36.
 - **Generated `=`:** compared with a fixnum literal, a heap operand goes to
   `cljn_eq`.
-- **Planned:** Ratio, BigDecimal, `gcd` (with Ratio, #912), the core functions
-  `bigint` and `biginteger`, literals and the remaining contagion (#911–#917).
+- **Planned:** Ratio, BigDecimal, `gcd` (with Ratio, #912), literals and the
+  emulated `BigInteger` methods (#912–#917).
 
 ### Objetos rastreados
 

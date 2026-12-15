@@ -1,8 +1,10 @@
 /*
  * Persistent sorted maps and sets implemented as LLRB trees.
  *
- * The current total order is fixnums, strings, keywords, symbols, vectors, then
- * other Values. Fixnums compare numerically; strings, keywords and symbols
+ * The current total order is numbers, strings, keywords, symbols, vectors, then
+ * other Values. Integers compare exactly and a pair with a double as doubles,
+ * NaN equal to every number, as clojure.lang.Numbers.compare (#911); strings,
+ * keywords and symbols
  * bytewise; vectors by length and then element by element; unequal remaining
  * values use stable identity order. Updates path-copy and
  * rebalance O(log n) nodes.
@@ -13,9 +15,9 @@ static int cmp_bytes(const char *a, size_t la, const char *b, size_t lb) {
     if (c != 0) return c < 0 ? -1 : 1;
     return la == lb ? 0 : (la < lb ? -1 : 1);
 }
-/* Ordering class: fixnum 0, string 1, keyword 2, symbol 3, vector 4, other 5. */
+/* Ordering class: number 0, string 1, keyword 2, symbol 3, vector 4, other 5. */
 static int compare_class(Value v) {
-    if (num_is_integer(v)) {
+    if (num_is_integer(v) || obj_type(v) == T_FLOAT) {
         return 0;
     }
     switch (obj_type(v)) {
@@ -28,6 +30,17 @@ static int compare_class(Value v) {
     }
 }
 static int compare_raw(Value a, Value b); /* fwd: vectors compare element-wise */
+/* The double value of number `v`, an integer or a boxed double. Pure. */
+static double compare_double_of(Value v) {
+    return obj_type(v) == T_FLOAT ? ((Float *)v)->d : int_to_double(v);
+}
+/* -1, 0 or 1 for numbers `a` and `b` compared as doubles; a NaN compares equal,
+ * as clojure.lang.Numbers.compare (#911). Pure. */
+static int compare_doubles(Value a, Value b) {
+    double x = compare_double_of(a);
+    double y = compare_double_of(b);
+    return (x > y) - (x < y);
+}
 /*
  * Order two persistent vectors as the JVM `APersistentVector.compareTo` does.
  *
@@ -53,9 +66,12 @@ static int compare_raw(Value a, Value b) {
     a = num_unbyte(a); /* Bytes order as the equal Longs (#461) */
     b = num_unbyte(b);
     if (num_is_integer(a) && num_is_integer(b)) return int_compare(a, b); /* ADR-0026, ADR-0027 */
-    /* Ordering class: fixnum, string, keyword, symbol, then remaining Values. */
+    /* Ordering class: number, string, keyword, symbol, then remaining Values. */
     int ca = compare_class(a);
     int cb = compare_class(b);
+    if (ca == 0 && cb == 0) {
+        return compare_doubles(a, b); /* at least one double (#911) */
+    }
     if (ca == 6 || cb == 6) {
         return (int)jvm_hooks.relate(JAVA_COMPARE, a, b); /* Comparable (#601) */
     }

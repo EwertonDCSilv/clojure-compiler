@@ -543,6 +543,11 @@ pub(crate) const REGISTRY: &[HostClass] = &[
         "java.lang.ArrayIndexOutOfBoundsException",
         "java.lang.IndexOutOfBoundsException",
     ),
+    // Thrown by `bigint`/`biginteger` of nil (ADR-0027, #911).
+    throwable_class(
+        "java.lang.NullPointerException",
+        "java.lang.RuntimeException",
+    ),
     ARITHMETIC_EXCEPTION,
     EXCEPTION_INFO,
     STACK_TRACE_ELEMENT,

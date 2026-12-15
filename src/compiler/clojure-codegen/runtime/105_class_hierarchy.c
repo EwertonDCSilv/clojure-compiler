@@ -9,7 +9,8 @@
  *
  * The table lists the superclass and the directly implemented interfaces of each
  * class reachable from the classes `type` reports, including the java.io stream
- * views (#413), generated from Clojure 1.12.5 on JDK 21 with
+ * views (#413) and the integer classes of ADR-0027, generated from Clojure
+ * 1.12.5 on JDK 21 with
  * `Class.getSuperclass`/`getInterfaces`. Classes without
  * parents are omitted, and so is java.lang.Object: every class name descends from
  * it, as every JVM class and the native seq and function names do.
@@ -68,6 +69,8 @@ static const ClassParents class_parents[] = {
      "java.io.Serializable clojure.lang.IHashEq"},
     {"clojure.lang.Associative",
      "clojure.lang.IPersistentCollection clojure.lang.ILookup"},
+    {"clojure.lang.BigInt",
+     "java.lang.Number clojure.lang.IHashEq"},
     {"clojure.lang.IFn",
      "java.util.concurrent.Callable java.lang.Runnable"},
     {"clojure.lang.IObj",
@@ -150,6 +153,8 @@ static const ClassParents class_parents[] = {
     {"java.lang.StringBuilder",
      "java.lang.AbstractStringBuilder java.lang.Appendable "
      "java.io.Serializable java.lang.Comparable java.lang.CharSequence"},
+    {"java.math.BigInteger",
+     "java.lang.Number java.lang.Comparable"},
     {"java.util.Collection",
      "java.lang.Iterable"},
     {"java.util.List",

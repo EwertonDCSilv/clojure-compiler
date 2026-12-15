@@ -53,6 +53,15 @@ pub enum QueryOp {
     /// radix outside 2 to 36 meaning 10, as `BigInteger.toString(radix)` and
     /// `Long.toString(n, radix)` (ADR-0027, #910).
     IntegerToString,
+    /// `__cljn-promoting-arith`: `+'`, `-'` or `*'` (operation code 0, 1 or 2)
+    /// of two numbers, where Long overflow gives a `clojure.lang.BigInt`
+    /// (ADR-0027, #911).
+    PromotingArith,
+    /// `__cljn-double-to-integer`: the integer part of a finite double, read
+    /// from its shortest decimal digits, as a `clojure.lang.BigInt` or, with a
+    /// truthy second argument, a `java.math.BigInteger`; nil for NaN and the
+    /// infinities (ADR-0027, #911).
+    DoubleToInteger,
 }
 
 impl QueryOp {
@@ -74,8 +83,9 @@ impl QueryOp {
             | QueryOp::VecWithMeta
             | QueryOp::BitAnd
             | QueryOp::LongFromHalves
-            | QueryOp::IntegerToString => 2,
-            QueryOp::BigIntParse => 3,
+            | QueryOp::IntegerToString
+            | QueryOp::DoubleToInteger => 2,
+            QueryOp::BigIntParse | QueryOp::PromotingArith => 3,
         }
     }
 }

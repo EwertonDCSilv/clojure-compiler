@@ -131,6 +131,7 @@ fn type_predicate(full: &str) -> Option<&'static str> {
     let predicate = match full.as_str() {
         "java.lang.String" => "string?",
         "java.lang.Long" => "__cljn-long?",
+        "clojure.lang.BigInt" => "__cljn-bigint?",
         "java.lang.Byte" => "__cljn-byte?",
         "java.lang.Double" => "float?",
         "java.lang.Boolean" => "boolean?",
@@ -158,14 +159,17 @@ fn type_predicate(full: &str) -> Option<&'static str> {
 /// run-time `instance?` class.
 ///
 /// ABI: the same names as the parent table `class_parents` in
-/// `runtime/105_class_hierarchy.c` (which omits parentless classes), generated
+/// `runtime/105_class_hierarchy.c` (which omits parentless classes and also
+/// lists `java.math.BigInteger`, whose class name the emulated-class slice
+/// #917 registers), generated
 /// from Clojure 1.12.5 on JDK 21.
-pub(crate) const HIERARCHY_CLASSES: [&str; 62] = [
+pub(crate) const HIERARCHY_CLASSES: [&str; 63] = [
     "clojure.lang.AFn",
     "clojure.lang.APersistentMap",
     "clojure.lang.APersistentSet",
     "clojure.lang.APersistentVector",
     "clojure.lang.Associative",
+    "clojure.lang.BigInt",
     "clojure.lang.Counted",
     "clojure.lang.IDrop",
     "clojure.lang.IEditableCollection",

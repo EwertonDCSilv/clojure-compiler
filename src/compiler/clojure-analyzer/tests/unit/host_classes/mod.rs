@@ -117,6 +117,7 @@ fn subclasses_follow_the_registered_superclass_chain() {
             "java.lang.IndexOutOfBoundsException",
             "java.lang.StringIndexOutOfBoundsException",
             "java.lang.ArrayIndexOutOfBoundsException",
+            "java.lang.NullPointerException",
             "java.lang.ArithmeticException",
             "clojure.lang.ExceptionInfo",
             "java.lang.NumberFormatException",

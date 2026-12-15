@@ -407,7 +407,8 @@ pub enum Prim {
     UncheckedByte,
     /// Test whether a value is a string.
     StringP,
-    /// Test whether a value is a fixnum integer.
+    /// `int?`: whether a value is a Long or Byte; `integer?` (compiled core)
+    /// also accepts BigInts (#911).
     IntP,
     /// Test whether a value is a keyword.
     KeywordP,

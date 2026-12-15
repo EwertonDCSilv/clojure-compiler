@@ -26,7 +26,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | Floats (`f64`) | ✅ | | | `Double` semantics; the reader accepts exactly `floatPat` (`1.`, `1e1`, `1.e1`, signed exponents) and printed forms (`clojure-native read`) use `Double.toString` text such as `1.0E10` (#71). Runtime printing still uses C `%g` |
 | Valores simbólicos `##Inf` `##-Inf` `##NaN` | ✅ | | | Read as `f64` floats and printed back the same way; other names or forms after `##` are E0030 (#18), and no form before the end of the source is E0033 (#86) |
 | Ratios (`22/7`) | | ✅ | | E0020 today. **Planned:** `T_RATIO` with exact `/` ([ADR-0027](adr/0027-numeric-tower.md), #912, #16) |
-| BigInt (`7N`) | | ✅ | | E0021 today. **Planned:** `T_BIGINT` with C limb arithmetic and no new dependency ([ADR-0027](adr/0027-numeric-tower.md), #909, #14) |
+| BigInt (`7N`) | | ✅ | | The literal is E0021 today (**Planned:** #14, #916). Values come from `bigint`, `biginteger` and `+' -' *' inc' dec'` (`T_BIGINT`, [ADR-0027](adr/0027-numeric-tower.md), #909–#911) |
 | BigDecimal (`1.5M`) | | ✅ | | E0021 today. **Planned:** `T_BIGDEC` ([ADR-0027](adr/0027-numeric-tower.md), #914, #15) |
 | Strings `"..."` + escapes | ✅ | | | Unicode; the Clojure 1.12.5 escapes `\t \r \n \\ \" \b \f`, octal `\0`–`\377` and `\uXXXX`, with errors spanning the escape. A surrogate pair escape becomes its code point; an isolated surrogate is E0008, unlike the JVM, because native strings are UTF-8 ([#73](https://github.com/EwertonDCSilv/clojure-compiler/issues/73)) (#25) |
 | Caracteres `\a \newline \uXXXX \oNNN` | ✅ | | | Octal `\oNNN` takes one to three digits up to `\o377`; longer, non-octal, or out-of-range forms are E0016 (#19). The token after `\` runs to whitespace or a terminating macro, so `\00` or `\a#` is E0016 over the whole token, and a character outside the BMP is E0016 because a Clojure char is one UTF-16 unit (#72) |
@@ -211,8 +211,9 @@ MVP:
   Longs and throw the catchable `java.lang.ArithmeticException` "long overflow" only
   past 2^63, as the JVM (ADR-0026, #889). `(quot Long/MIN_VALUE -1)` is
   Long/MIN_VALUE, and `(/ Long/MIN_VALUE -1)` is a double where the JVM returns a
-  `BigInt`. `+'`, `*'` and `unchecked-*` remain `[FUTURO]`; divide by zero is still
-  fatal.
+  `BigInt`. `+' -' *' inc' dec'` promote an overflowing Long result to a BigInt
+  (ADR-0027, #911); `unchecked-*` remain `[FUTURO]`; divide by zero is still fatal
+  for Longs.
 - Ponto flutuante → `f64`, semântica IEEE-754.
 - `byte` and `unchecked-byte` return native `java.lang.Byte` values (#461), immediates
   holding -128..127. Arithmetic and comparison widen them to Longs; `=`, hashed
@@ -224,8 +225,14 @@ MVP:
   Bitwise operations other than `bit-and` remain planned; `rem` accepts integers only.
 - `/` between integers returns the exact integer when the division is exact and a
   double otherwise: `(/ 1 2)` is `0.5`, where the JVM returns the Ratio `1/2`.
-- `Ratio`, `BigInt`, `BigDecimal`: **Planned** by
-  [ADR-0027](adr/0027-numeric-tower.md) (#908–#917). The ADR fixes the
+- `BigInt` and `BigInteger` values (ADR-0027, #909–#911) come from `bigint` and
+  `biginteger`, which convert doubles from their shortest decimal digits as the
+  JVM does, and from the promoting operators. They compare, hash and order with
+  Longs, round to the nearest double in contagion and comparisons with doubles,
+  and divide exactly under `/` when divisible. `integer?`, `number?` and
+  `rational?` are true for them, `int?` is not.
+- `Ratio`, `BigDecimal`, the `N`/`M` literals and the emulated `BigInteger`
+  methods: **Planned** by [ADR-0027](adr/0027-numeric-tower.md) (#908–#917). The ADR fixes the
   representation, contagion, `=`/`==`/`hash`, printing and the emulated
   `BigInteger`/`BigDecimal` interop. With it, `/` between integers returns a Ratio
   and `N`/`M` literals compile.

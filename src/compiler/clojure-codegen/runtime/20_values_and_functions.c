@@ -435,10 +435,10 @@ Value cljn_kw(const char *p, long len) {
  * becomes a box. A result past the 64-bit range throws the catchable
  * java.lang.ArithmeticException "long overflow", as the JVM does.
  */
-/* Throw the catchable java.lang.ArithmeticException with the NUL-terminated
- * JVM message `msg`. GC: builds the host exception with collection disabled.
- * Does not return. */
-static void arith_exception(const char *msg) {
+/* Throw a catchable instance of the Throwable class named `cls`, a fully
+ * qualified registered name, with the NUL-terminated JVM message `msg`.
+ * GC: builds the host exception with collection disabled. Does not return. */
+static void host_exception(const char *cls, const char *msg) {
     maybe_gc();
     gc_disabled++;
     HostObject *e = (HostObject *)obj_alloc(sizeof(HostObject), T_HOST);
@@ -446,10 +446,15 @@ static void arith_exception(const char *msg) {
     for (int i = 0; i < HOST_SLOTS; i++) {
         e->slots[i] = NIL;
     }
-    e->cls = cljn_sym("java.lang.ArithmeticException", 29);
+    e->cls = cljn_sym(cls, (long)strlen(cls));
     e->slots[0] = cljn_str_from(msg, (long)strlen(msg));
     gc_disabled--;
     cljn_throw((Value)e);
+}
+/* Throw the catchable java.lang.ArithmeticException with message `msg`.
+ * Does not return. */
+static void arith_exception(const char *msg) {
+    host_exception("java.lang.ArithmeticException", msg);
 }
 /* Throw ArithmeticException "long overflow", the message of the JVM's
  * `Math.addExact` family. Does not return. */
