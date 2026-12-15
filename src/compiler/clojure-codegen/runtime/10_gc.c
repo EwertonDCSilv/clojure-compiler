@@ -273,6 +273,7 @@ static void gc_mark(Value v) {
         } else if (o->type == T_TBOX) {
             v = ((TBox *)v)->inner;
         } else if (o->type == T_REF) {
+            gc_mark(((Ref *)v)->meta); /* the atom's metadata map (#903) */
             v = ((Ref *)v)->value; /* the referenced value or delay thunk (#280) */
         } else if (o->type == T_READER) {
             v = ((Reader *)v)->src;

@@ -596,6 +596,10 @@ pub enum RefOp {
     Put,
     /// `__cljn-ref-kind`: the kind, or -1 for a non-reference.
     Kind,
+    /// `__cljn-ref-meta`: the metadata map of a reference, or nil (#903).
+    Meta,
+    /// `__cljn-ref-set-meta!`: store a reference's metadata map (#903).
+    SetMeta,
 }
 
 /// Operations on native string builders, `java.lang.StringBuilder` (#324).
@@ -728,8 +732,8 @@ impl RefOp {
     /// The fixed number of arguments the operation takes.
     pub fn arity(self) -> usize {
         match self {
-            RefOp::Get | RefOp::Kind => 1,
-            RefOp::New => 2,
+            RefOp::Get | RefOp::Kind | RefOp::Meta => 1,
+            RefOp::New | RefOp::SetMeta => 2,
             RefOp::Put => 3,
         }
     }

@@ -168,6 +168,8 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "__cljn-ref-get" => Prim::Ref(RefOp::Get),
         "__cljn-ref-put" => Prim::Ref(RefOp::Put),
         "__cljn-ref-kind" => Prim::Ref(RefOp::Kind),
+        "__cljn-ref-meta" => Prim::Ref(RefOp::Meta),
+        "__cljn-ref-set-meta!" => Prim::Ref(RefOp::SetMeta),
         // Native java.lang.StringBuilder behind host interop (#324).
         "__cljn-sb-new" => Prim::Builder(BuilderOp::New),
         "__cljn-sb-append" => Prim::Builder(BuilderOp::Append),

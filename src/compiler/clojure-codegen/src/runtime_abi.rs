@@ -266,6 +266,9 @@ pub(crate) struct Runtime {
     pub(crate) register_method: FuncId, // (mid,key,impl)->void
     pub(crate) lookup_protocol: FuncId, // (mid,key)->impl|NIL with Map/Object fallback (#462)
     pub(crate) no_method: FuncId,       // (mid)->void
+    // ABI: reference metadata matches runtime/80_core_operations.c (#903).
+    pub(crate) ref_meta: FuncId,     // (ref)->meta (cljn_ref_meta)
+    pub(crate) ref_set_meta: FuncId, // (ref,meta)->meta (cljn_ref_set_meta)
 }
 
 /// Declares every imported runtime function and data symbol in `m` and returns
@@ -449,6 +452,8 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         ref_get: una(m, "cljn_ref_get"),
         ref_put: ternary(m, "cljn_ref_put"),
         ref_kind: una(m, "cljn_ref_kind"),
+        ref_meta: una(m, "cljn_ref_meta"),
+        ref_set_meta: bin(m, "cljn_ref_set_meta"),
         sb_new: una(m, "cljn_sb_new"),
         sb_append: bin(m, "cljn_sb_append"),
         sb_to_string: una(m, "cljn_sb_to_string"),

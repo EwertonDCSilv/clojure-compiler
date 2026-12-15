@@ -256,8 +256,8 @@ normal e capturado, and also when a `catch` clause throws (#325).
 
 Class-based `catch` follows the registered host-class hierarchy (ADR-0021 slice 3,
 #325): `Throwable` → `Exception` → `RuntimeException` →
-`IllegalArgumentException`/`IllegalStateException`/`ArithmeticException`/
-`clojure.lang.ExceptionInfo`. Several clauses are tried in order; when none matches,
+`IllegalArgumentException`/`IllegalStateException`/`ClassCastException` (#903)/
+`ArithmeticException`/`clojure.lang.ExceptionInfo`. Several clauses are tried in order; when none matches,
 the value is rethrown after `finally`. Throwables are `T_HOST` objects
 (`runtime/98_host_objects.c`) holding their class symbol, message, cause and, for
 `ExceptionInfo`, data; `type` returns the class, `str` the JVM `toString`, and print a

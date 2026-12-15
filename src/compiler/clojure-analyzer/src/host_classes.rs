@@ -483,6 +483,8 @@ pub(crate) const REGISTRY: &[HostClass] = &[
         "java.lang.IllegalStateException",
         "java.lang.RuntimeException",
     ),
+    // Thrown by `reset-meta!`/`alter-meta!` on a value that is not a reference (#903).
+    throwable_class("java.lang.ClassCastException", "java.lang.RuntimeException"),
     // Thrown by a `$n` replacement naming a group the pattern lacks (#357).
     throwable_class(
         "java.lang.IndexOutOfBoundsException",

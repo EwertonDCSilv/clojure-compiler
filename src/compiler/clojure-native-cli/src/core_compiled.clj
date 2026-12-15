@@ -61,7 +61,8 @@
   (reduce-kv (fn [acc k v] (conj acc [k v])) [] m))
 
 (declare __cljn-host-object? __cljn-host-object-class __cljn-host-object-slot
-         __cljn-persistent-vector? __cljn-host-object volatile! vreset! deref)
+         __cljn-persistent-vector? __cljn-host-object volatile! vreset! deref
+         host-throwable)
 
 (defn- reduce-vector
   "Folds `f` over persistent vector `v` from index `i` and `acc`, honoring
@@ -659,6 +660,7 @@
 (declare __cljn-bit-and __cljn-jvm __cljn-str-sub __cljn-str-index-of __cljn-gensym-next __cljn-type-key
          __cljn-class-code __cljn-class-isa?
          __cljn-ref-new __cljn-ref-get __cljn-ref-put __cljn-ref-kind
+         __cljn-ref-meta __cljn-ref-set-meta!
          __cljn-sb-new __cljn-sb-append __cljn-sb-delete __cljn-sb-resize __cljn-sb-length __cljn-sb-capacity __cljn-sb?
          __cljn-host-object-set! __cljn-str-trim __cljn-str-lower __cljn-str-upper __cljn-str-replace
          __cljn-str-format-float
@@ -672,9 +674,19 @@
 ;; The runtime is single-threaded; there are no validators or watches.
 
 (defn atom
-  "Returns an atom holding `x`. No validators, metadata or watches natively."
-  [x]
-  (__cljn-ref-new 0 x))
+  "Returns an atom holding `x`. The `:meta` option sets its metadata map (#903);
+  other options are ignored, as on the JVM, except `:validator`, which throws
+  `ex-info` with `{:kind :unsupported}` because validators are not native
+  (#536). No watches natively."
+  ([x] (__cljn-ref-new 0 x))
+  ([x & options]
+   (let [opts (apply hash-map options)
+         a (__cljn-ref-new 0 x)]
+     (when (contains? opts :validator)
+       (throw (ex-info "atom: :validator não é suportado nativamente"
+                       {:kind :unsupported :option :validator})))
+     (__cljn-ref-set-meta! a (get opts :meta))
+     a)))
 
 (defn volatile!
   "Returns a volatile holding `x`."
@@ -1011,9 +1023,40 @@
 (declare __cljn-vec-meta __cljn-vec-with-meta)
 
 (defn meta
-  "Returns the metadata of a native persistent vector, or nil for other values."
+  "Returns the metadata of a native persistent vector or of an atom (#903), or
+  nil for other values. Unlike the JVM, Vars have no metadata natively (#920)."
   [x]
-  (__cljn-vec-meta x))
+  (if (= 0 (__cljn-ref-kind x))
+    (__cljn-ref-meta x)
+    (__cljn-vec-meta x)))
+
+(defn- metadata-reference
+  "Returns atom `iref`, or throws as the JVM does for a value that is not a
+  reference: ClassCastException, or `ex-info` `{:kind :unsupported}` for a Var,
+  whose metadata is not native (#920)."
+  [iref]
+  (cond
+    (= 0 (__cljn-ref-kind iref)) iref
+    (var? iref) (throw (ex-info "metadata de Var não é suportada nativamente"
+                                {:kind :unsupported :value iref}))
+    :else (throw (host-throwable 'java.lang.ClassCastException
+                                 (str "class " (class iref)
+                                      " cannot be cast to class clojure.lang.IReference")
+                                 nil nil))))
+
+(defn reset-meta!
+  "Replaces the metadata of atom `iref` with map `m` and returns `m` (#903).
+  Eager. A value that is not a reference throws ClassCastException; a Var
+  throws `ex-info` with `{:kind :unsupported}` (#920)."
+  [iref m]
+  (__cljn-ref-set-meta! (metadata-reference iref) m))
+
+(defn alter-meta!
+  "Sets the metadata of atom `iref` to `(apply f (meta iref) args)` and returns
+  it (#903). `f` runs once, since the runtime is single-threaded. Throws like
+  `reset-meta!`."
+  [iref f & args]
+  (reset-meta! iref (apply f (meta (metadata-reference iref)) args)))
 
 (defn with-meta
   "Returns a persistent vector with metadata m, sharing its elements. Other
@@ -1468,6 +1511,7 @@
   [c]
   (contains? '#{java.lang.Throwable java.lang.Exception java.lang.RuntimeException
                 java.lang.IllegalArgumentException java.lang.IllegalStateException
+                java.lang.ClassCastException
                 java.lang.ArithmeticException clojure.lang.ExceptionInfo
                 java.lang.NumberFormatException java.lang.ReflectiveOperationException
                 java.lang.ClassNotFoundException java.util.regex.PatternSyntaxException

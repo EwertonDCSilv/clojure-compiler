@@ -50,6 +50,8 @@ impl FnGen<'_> {
             Prim::Ref(RefOp::Get) => self.una(self.rt.ref_get, args),
             Prim::Ref(RefOp::Put) => self.tern(self.rt.ref_put, args),
             Prim::Ref(RefOp::Kind) => self.una(self.rt.ref_kind, args),
+            Prim::Ref(RefOp::Meta) => self.una(self.rt.ref_meta, args),
+            Prim::Ref(RefOp::SetMeta) => self.bin(self.rt.ref_set_meta, args),
             Prim::Builder(op) => self.gen_builder_call(op, args),
             Prim::HostObject(HostObjectOp::New) => self.bin(self.rt.host_object_new, args),
             Prim::HostObject(HostObjectOp::Class) => self.una(self.rt.host_object_class, args),

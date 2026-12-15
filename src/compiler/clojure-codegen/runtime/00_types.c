@@ -201,8 +201,9 @@ typedef struct HttpConns HttpConns; /* 155_http_connections.c */
 typedef struct { Obj h; int listen_fd; int conn_fd; HttpConns *conns; } HttpServer;
 typedef struct { Obj h; Value inner; } TBox; /* T_TBOX (mapa/set transiente) */
 /* T_REF: atom (kind 0), volatile (1), pending delay holding its thunk (2) or
- * realized delay holding its value (3) (issue #280). `value` is a GC edge. */
-typedef struct { Obj h; int64_t kind; Value value; } Ref;
+ * realized delay holding its value (3) (issue #280). `meta` is the metadata
+ * map of an atom, or NIL (#903). `value` and `meta` are GC edges. */
+typedef struct { Obj h; int64_t kind; Value value; Value meta; } Ref;
 /* Persistent 32-way bitmapped vector trie. A tail of up to 32 values gives
  * amortized O(1) conj; tree access and updates are O(log32 n). VNode.edit is NIL
  * for persistent nodes or an ownership token for transient nodes. */

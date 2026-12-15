@@ -85,6 +85,8 @@ Value cljn_ref_new(Value kind, Value value);
 Value cljn_ref_get(Value ref);
 Value cljn_ref_put(Value ref, Value kind, Value value);
 Value cljn_ref_kind(Value value);
+Value cljn_ref_meta(Value ref);
+Value cljn_ref_set_meta(Value ref, Value meta);
 Value cljn_lookup_method(Value method_id, Value key);
 void cljn_multi_register(Value multimethod_id, Value dispatch_function);
 Value cljn_multi_call(Value multimethod_id, Value argc, Value argv);
@@ -445,6 +447,27 @@ static int test_mutable_references(void) {
     return 0;
 }
 
+/* A reference starts without metadata and keeps a stored metadata value
+ * reachable across collections, independently of its value (#903). */
+static int test_reference_metadata(void) {
+    Value base = cljn_gc_enter(2);
+    Value ref = cljn_ref_new(MK_FIX(0), MK_FIX(1));
+    cljn_gc_set(base + 0, ref);
+    CHECK(cljn_ref_meta(ref) == NIL);
+    Value text = cljn_str_from("meta", 4);
+    cljn_gc_set(base + 1, text);
+    CHECK(cljn_ref_set_meta(ref, text) == text);
+    cljn_gc_set(base + 1, NIL); /* only the reference keeps `text` alive now */
+    cljn_gc_force();
+    CHECK(FIX(cljn_count(cljn_ref_meta(ref))) == 4);
+    CHECK(cljn_ref_put(ref, MK_FIX(0), MK_FIX(2)) == MK_FIX(2));
+    CHECK(FIX(cljn_count(cljn_ref_meta(ref))) == 4);
+    CHECK(cljn_ref_set_meta(ref, NIL) == NIL);
+    CHECK(cljn_ref_meta(ref) == NIL);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* `cons` onto a vector turns the tail into its seq (issue #287). */
 static int test_cons_onto_collection_tail(void) {
     Value base = cljn_gc_enter(4);
@@ -749,6 +772,7 @@ int main(void) {
     CHECK(test_keywords_and_substrings() == 0);
     CHECK(test_cons_onto_collection_tail() == 0);
     CHECK(test_mutable_references() == 0);
+    CHECK(test_reference_metadata() == 0);
     CHECK(test_strings_as_character_seqs() == 0);
     CHECK(test_maps_and_records_as_entry_seqs() == 0);
     CHECK(test_callable_keys_and_collections() == 0);

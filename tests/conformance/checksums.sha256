@@ -2412,6 +2412,9 @@ a574ca1364d925751c0d3b48f03b143206539cc3b3d865651c9a8a2d348c695b  level-c-stdlib
 72dc53b48b1adb90771533e31ddb1041bb9d3d2ffb3461ca4b5ee7132160d4f7  level-c-stdlib/clojure-core/repeat-infinite/case.toml
 4858f0cae06b2f8e08743a19a441665d0a23599782a60fc39c144280a0e375c4  level-c-stdlib/clojure-core/repeat-infinite/expected.stdout
 7538b11682d5ca2c61e125cb156ffcfe744fd4804e3111a5a393f10d18ac6616  level-c-stdlib/clojure-core/repeat-infinite/input.clj
+7fdff75ce3894d3bb350bbf9e0a1f1e3fbfb21f98c604ce18516e1b7cd8722fc  level-c-stdlib/clojure-core/reset-meta/case.toml
+669d8f978509c54425e9a903ea04e6a473d64b212b72ab9472698b09651727d8  level-c-stdlib/clojure-core/reset-meta/expected.stdout
+6a724c497cc5ff6508b4c9637794daf77d8540a37eb8ff52bdb8e4a2744f7f32  level-c-stdlib/clojure-core/reset-meta/input.clj
 56374d35dce9da874c61ce35c501f4f88decd6eb20cde2fc9f9d54080edf7ec8  level-c-stdlib/clojure-core/reverse-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/reverse-invalid-arity/expected.stderr
 28e4f0e65f0af4068e08a55aa9e7dd1de96500766174e0e106895b909c56373d  level-c-stdlib/clojure-core/reverse-invalid-arity/input.clj

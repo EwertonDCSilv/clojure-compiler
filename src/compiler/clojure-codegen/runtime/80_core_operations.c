@@ -768,6 +768,7 @@ Value cljn_ref_new(Value kind, Value value) {
     Ref *r = (Ref *)obj_alloc(sizeof(Ref), T_REF);
     r->kind = FIX(kind);
     r->value = value;
+    r->meta = NIL;
     return (Value)r;
 }
 
@@ -787,3 +788,15 @@ Value cljn_ref_put(Value ref, Value kind, Value value) {
 /* The tagged-fixnum kind of a reference, or -1 for any other value. Pure.
  * ABI: counterpart `ref_kind`. */
 Value cljn_ref_kind(Value x) { return MK_FIX(obj_type(x) == T_REF ? ((Ref *)x)->kind : -1); }
+
+/* The metadata of a reference (#903): the map stored by `cljn_ref_set_meta`, or
+ * nil. Does not allocate; non-references are fatal. ABI: counterpart `ref_meta`. */
+Value cljn_ref_meta(Value ref) { return ref_require(ref, "meta: esperava uma referência")->meta; }
+
+/* Store `meta` as the metadata of a reference and return it (#903). Does not
+ * allocate; non-references are fatal. GC: `meta` stays reachable through the
+ * reference. ABI: counterpart `ref_set_meta`. */
+Value cljn_ref_set_meta(Value ref, Value meta) {
+    ref_require(ref, "reset-meta!: esperava uma referência")->meta = meta;
+    return meta;
+}

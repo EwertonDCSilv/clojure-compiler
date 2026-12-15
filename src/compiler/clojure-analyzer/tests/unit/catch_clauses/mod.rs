@@ -174,8 +174,8 @@ fn typed_catches_test_the_host_class_and_rethrow_otherwise() {
         Some(
             "__cljn-caught => (if (clojure.core/contains? (quote #{java.lang.Exception \
              java.lang.RuntimeException java.lang.IllegalArgumentException \
-             java.lang.IllegalStateException java.lang.IndexOutOfBoundsException \
-             java.lang.StringIndexOutOfBoundsException java.lang.ArrayIndexOutOfBoundsException java.lang.ArithmeticException \
+             java.lang.IllegalStateException java.lang.ClassCastException \
+             java.lang.IndexOutOfBoundsException java.lang.StringIndexOutOfBoundsException java.lang.ArrayIndexOutOfBoundsException java.lang.ArithmeticException \
              clojure.lang.ExceptionInfo java.lang.NumberFormatException \
              java.lang.ReflectiveOperationException java.lang.ClassNotFoundException \
              java.util.concurrent.ExecutionException \
