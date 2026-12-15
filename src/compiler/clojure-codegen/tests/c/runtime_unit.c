@@ -1250,6 +1250,39 @@ static int test_throwing_catch_runs_finally(void) {
     return 0;
 }
 
+/* Map metadata (#962) survives collections, assoc past the array-map limit,
+ * dissoc back below it and sorted updates, and never affects equality. */
+static int test_map_metadata_follows_updates(void) {
+    Value base = cljn_gc_enter(3);
+    cljn_gc_set(base, cljn_map_alloc(0));
+    cljn_gc_set(base + 1, cljn_map_alloc(0));
+    cljn_gc_set(base + 2, cljn_kw("m", 1));
+    cljn_gc_set(base + 1, cljn_map_assoc(gc_stack[base + 1], gc_stack[base + 2], TRUEV));
+    cljn_gc_set(base, cljn_vec_with_meta(gc_stack[base], gc_stack[base + 1]));
+    for (int64_t i = 0; i < 12; i++) {
+        cljn_gc_set(base, cljn_map_assoc(gc_stack[base], MK_FIX(i), MK_FIX(i)));
+        cljn_gc_force();
+    }
+    CHECK(obj_type(gc_stack[base]) == T_HMAP);
+    CHECK(cljn_vec_meta(gc_stack[base]) == gc_stack[base + 1]);
+    for (int64_t i = 0; i < 10; i++) {
+        cljn_gc_set(base, cljn_map_dissoc(gc_stack[base], MK_FIX(i)));
+    }
+    cljn_gc_force();
+    CHECK(obj_type(gc_stack[base]) == T_MAP);
+    CHECK(cljn_vec_meta(gc_stack[base]) == gc_stack[base + 1]);
+    cljn_gc_set(base + 2, cljn_vec_with_meta(gc_stack[base], NIL));
+    CHECK(cljn_vec_meta(gc_stack[base + 2]) == NIL);
+    CHECK(cljn_equal_raw(gc_stack[base], gc_stack[base + 2]));
+    cljn_gc_set(base + 2, cljn_sorted_map_empty());
+    cljn_gc_set(base + 2, cljn_vec_with_meta(gc_stack[base + 2], gc_stack[base + 1]));
+    cljn_gc_set(base + 2, cljn_sorted_assoc(gc_stack[base + 2], MK_FIX(1), MK_FIX(2)));
+    cljn_gc_force();
+    CHECK(cljn_vec_meta(gc_stack[base + 2]) == gc_stack[base + 1]);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* A not-function hook that throws the value it receives. */
 static Value throwing_not_fn_hook(Value self, int64_t argc, Value *argv) {
     (void)self;
@@ -2713,6 +2746,7 @@ int main(void) {
     CHECK(test_string_builder_edits_utf16() == 0);
     CHECK(test_throwing_catch_runs_finally() == 0);
     CHECK(test_non_function_calls_throw_through_the_hook() == 0);
+    CHECK(test_map_metadata_follows_updates() == 0);
     CHECK(test_host_objects_keep_slots_and_print() == 0);
     CHECK(test_embedded_resource_slurps_its_content() == 0);
     CHECK(test_infinite_repeat_is_its_own_rest() == 0);

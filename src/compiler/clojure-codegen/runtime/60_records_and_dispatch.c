@@ -14,6 +14,56 @@ Value cljn_make_record(Value type_name, Value map) {
     r->map = map;
     return (Value)r;
 }
+/* The metadata of map or record `x` (#962), held by a record's backing map so
+ * that field updates keep it; NIL for any other Value. Does not allocate. */
+static Value coll_meta(Value x) {
+    Value *slot = map_meta_slot(obj_type(x) == T_RECORD ? ((Record *)x)->map : x);
+    return slot != NULL ? *slot : NIL;
+}
+
+/* A copy of array, hash or sorted map `m` sharing its entries, with metadata
+ * `meta` (#962). GC: the caller roots `m` and `meta`. Allocates one object. */
+static Value map_with_meta(Value m, Value meta) {
+    Value copy;
+    if (obj_type(m) == T_MAP) {
+        Map *nm = map_obj(((Map *)m)->n);
+        memcpy(nm->kv, ((Map *)m)->kv, (size_t)(2 * nm->n) * sizeof(Value));
+        copy = (Value)nm;
+    } else if (obj_type(m) == T_HMAP) {
+        HMap *nm = hmap_obj(T_HMAP);
+        nm->count = ((HMap *)m)->count;
+        nm->root = ((HMap *)m)->root;
+        copy = (Value)nm;
+    } else {
+        Sorted *nm = sorted_obj(T_SMAP);
+        nm->count = ((Sorted *)m)->count;
+        nm->root = ((Sorted *)m)->root;
+        copy = (Value)nm;
+    }
+    *map_meta_slot(copy) = meta;
+    return copy;
+}
+
+/* A map or record equal to `x` with metadata `meta` (#962); a record keeps its
+ * type and holds the metadata in a copy of its backing map. `x` itself when it
+ * already has `meta`. GC: the caller roots `x` and `meta`; the new backing map
+ * stays rooted while the record is allocated. Fatal for another Value. */
+static Value coll_with_meta(Value x, Value meta) {
+    if (coll_meta(x) == meta) {
+        return x;
+    }
+    if (obj_type(x) != T_RECORD) {
+        if (map_meta_slot(x) == NULL) {
+            die("with-meta: esperava vetor, mapa ou record");
+        }
+        return map_with_meta(x, meta);
+    }
+    cljn_gc_push(map_with_meta(((Record *)x)->map, meta));
+    Value record = cljn_make_record(((Record *)x)->type_name, gc_stack[gc_sp - 1]);
+    cljn_gc_popn(1);
+    return record;
+}
+
 /* Return a record's type-name Value; does not allocate. */
 Value cljn_record_type(Value r) { return ((Record *)r)->type_name; }
 /* Return a record's persistent backing map; does not allocate. */

@@ -75,6 +75,14 @@ Their metadata survives `conj`, `assoc`, `pop` and `empty`, with no effect on
 equality or hashing. Vector literals evaluate explicit metadata in lexical
 scope, while quoted vectors keep it as data. Transients discard metadata.
 
+Array, hash and sorted maps and records support the same three functions (#962).
+`assoc`, `dissoc`, `conj`, `merge`, `update`, `into` and `empty` keep a map's
+metadata, also across the promotion to a hash map and back, and a record's
+metadata survives field updates. Map literals evaluate explicit metadata like
+vector literals, and quoted maps keep it as data. Metadata never affects
+equality or hashing. Unlike the JVM, a transient of a map keeps the map's
+metadata through `persistent!`.
+
 Active function-level conformance cases define supported arities, normal behavior,
 boundaries and errors; they do not imply complete JVM API parity.
 

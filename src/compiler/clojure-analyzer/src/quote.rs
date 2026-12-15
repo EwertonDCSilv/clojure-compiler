@@ -35,6 +35,22 @@ pub(crate) fn quote_operands(args: &[SForm], span: Span) -> Result<Ast, Diagnost
     }
 }
 
+/// `value`, the quoted vector or map of `form`, carrying the quoted metadata
+/// of `form` when it has any (#857, #962).
+///
+/// # Errors
+///
+/// Returns E0100 for a regex literal inside the metadata.
+fn with_quoted_meta(form: &SForm, value: Ast) -> Result<Ast, Diagnostic> {
+    let Form::Meta { meta, .. } = &form.node else {
+        return Ok(value);
+    };
+    Ok(Ast::Call {
+        callee: Callee::Prim(Prim::Query(QueryOp::VecWithMeta)),
+        args: vec![value, quoted(meta)?],
+    })
+}
+
 /// Builds the data denoted by one quoted form, recursively.
 ///
 /// # Errors
@@ -57,23 +73,17 @@ pub(crate) fn quoted(form: &SForm) -> Result<Ast, Diagnostic> {
             callee: Callee::Prim(Prim::List),
             args: all_quoted(items)?,
         },
-        Form::Vector(items) => {
-            let vector = Ast::VecLit(all_quoted(items)?);
-            match &form.node {
-                Form::Meta { meta, .. } => Ast::Call {
-                    callee: Callee::Prim(Prim::Query(QueryOp::VecWithMeta)),
-                    args: vec![vector, quoted(meta)?],
-                },
-                _ => vector,
-            }
-        }
+        Form::Vector(items) => with_quoted_meta(form, Ast::VecLit(all_quoted(items)?))?,
         Form::Set(items) => Ast::SetLit(all_quoted(items)?),
-        Form::Map(pairs) => Ast::MapLit(
-            pairs
-                .iter()
-                .map(|(key, value)| Ok((quoted(key)?, quoted(value)?)))
-                .collect::<Result<_, Diagnostic>>()?,
-        ),
+        Form::Map(pairs) => {
+            let map = Ast::MapLit(
+                pairs
+                    .iter()
+                    .map(|(key, value)| Ok((quoted(key)?, quoted(value)?)))
+                    .collect::<Result<_, Diagnostic>>()?,
+            );
+            with_quoted_meta(form, map)?
+        }
         Form::Regex(_) => {
             return Err(unsupported(
                 "regex citado ainda não é compilável",

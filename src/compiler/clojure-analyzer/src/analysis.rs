@@ -144,31 +144,13 @@ impl<'a> Analyzer<'a> {
                     .map(|it| self.analyze(it, false))
                     .collect::<Result<_, _>>()?,
             )),
-            Form::Map(pairs) => {
-                let mut out = Vec::with_capacity(pairs.len());
-                for (k, v) in pairs {
-                    out.push((self.analyze(k, false)?, self.analyze(v, false)?));
-                }
-                Ok(Ast::MapLit(out))
-            }
+            Form::Map(pairs) => self.analyze_map(f, pairs),
             Form::List(items) => self.analyze_list(items, f.span, tail),
             Form::Regex(source) => {
                 self.analyze(&regex_dialect::literal_form(source, f.span)?, tail)
             }
             other => Err(unsupported_literal(other, f.span)),
         }
-    }
-
-    /// Evaluates a vector and any explicit metadata in the current scope.
-    fn analyze_vector(&mut self, form: &SForm, items: &[SForm]) -> Result<Ast, Diagnostic> {
-        let vector = Ast::VecLit(self.analyze_seq(items)?);
-        let Form::Meta { meta, .. } = &form.node else {
-            return Ok(vector);
-        };
-        Ok(Ast::Call {
-            callee: Callee::Prim(Prim::Query(QueryOp::VecWithMeta)),
-            args: vec![vector, self.analyze(meta, false)?],
-        })
     }
 
     /// Resolves a symbol in value position to a local, capture, or function ref.

@@ -88,12 +88,13 @@ typedef struct { Obj h; Value head; Value tail; } Cons; /* T_CONS cell; both fie
 typedef struct { Obj h; void *code; int64_t arity; int64_t nfree; Value freev[]; } Fn;
 /* Small immutable collections stored as flat arrays. */
 typedef struct { Obj h; int64_t len; Value items[]; } Vec;    /* set (array simples) */
-typedef struct { Obj h; int64_t n; Value kv[]; } Map;         /* array-map: kv[2n] (mantém ordem, <=8) */
+/* `meta` (#962) is the map's metadata or NIL; it never takes part in equality or hash. */
+typedef struct { Obj h; int64_t n; Value meta; Value kv[]; } Map; /* array-map: kv[2n] (mantém ordem, <=8) */
 typedef struct { Obj h; Value type_name; Value map; } Record; /* defrecord: nome + mapa */
 /* Large map HAMT: HMap owns count/root, MNode is bitmap-indexed, and MColl is a
  * same-hash collision node. Maps promote after MAP_ARRAY_MAX pairs. */
 #define MAP_ARRAY_MAX 8
-typedef struct { Obj h; int64_t count; Value root; } HMap; /* T_HMAP/T_HSET: count and root MNode. */
+typedef struct { Obj h; int64_t count; Value root; Value meta; } HMap; /* T_HMAP/T_HSET: count, root MNode, metadata (#962). */
 typedef struct { Obj h; uint32_t bitmap; Value arr[]; } MNode; /* 2*popcount slots */
 typedef struct { Obj h; uint32_t hash; int64_t n; Value pairs[]; } MColl; /* 2n */
 #define MNODEKEY ((Value)26)  /* imediato reservado: "este slot guarda um sub-nó" */
@@ -101,7 +102,7 @@ typedef struct { Obj h; uint32_t hash; int64_t n; Value pairs[]; } MColl; /* 2n 
 /* Persistent left-leaning red-black tree. Sorted sets store value == key and
  * ordering is defined by cljn_compare. */
 typedef struct { Obj h; Value key; Value val; Value left; Value right; int64_t red; } TNode;
-typedef struct { Obj h; int64_t count; Value root; } Sorted; /* T_SMAP / T_SSET */
+typedef struct { Obj h; int64_t count; Value root; Value meta; } Sorted; /* T_SMAP / T_SSET, metadata (#962) */
 /* Structural vector transients own editable trie nodes through a unique token.
  * Map/set transients are mutable boxes around persistent values. */
 typedef struct { Obj h; } Edit;

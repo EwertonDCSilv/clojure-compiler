@@ -8,6 +8,21 @@
  * GC: callers root input Values; multi-allocation updates use bounded no-GC
  * regions or keep the current accumulator at the shadow-stack top.
  */
+/* Allocate a T_HMAP or T_HSET without metadata (#962); the caller fills
+ * `count` and `root` before the next allocation. May collect. */
+static HMap *hmap_obj(int type) {
+    HMap *m = (HMap *)obj_alloc(sizeof(HMap), type);
+    m->meta = NIL;
+    return m;
+}
+/* Allocate an array map of `n` pairs without metadata (#962); the caller fills
+ * `kv` before the next allocation. May collect. */
+static Map *map_obj(int64_t n) {
+    Map *m = (Map *)obj_alloc(sizeof(Map) + (size_t)(2 * n) * sizeof(Value), T_MAP);
+    m->n = n;
+    m->meta = NIL;
+    return m;
+}
 /* Allocate flat set storage with raw capacity `n`; construction-only. */
 Value cljn_set_alloc(Value n) {
     int64_t k = (int64_t)n;
@@ -43,7 +58,7 @@ Value cljn_set_conj(Value set, Value x) {
         HMap *o = (HMap *)set;
         int64_t c;
         Value nr = hset_node_assoc(o->root, o->count, x, &c);
-        HMap *ns = (HMap *)obj_alloc(sizeof(HMap), T_HSET);
+        HMap *ns = hmap_obj(T_HSET);
         ns->count = c; ns->root = nr;
         result = (Value)ns;
     } else {
@@ -53,19 +68,19 @@ Value cljn_set_conj(Value set, Value x) {
         } else if (o->len + 1 > MAP_ARRAY_MAX) {
             /* Promote flat set to HAMT set, storing value == key. */
             MNode *root = mnode_alloc(0); root->bitmap = 0;
-            HMap *hs = (HMap *)obj_alloc(sizeof(HMap), T_HSET); hs->count = 0; hs->root = (Value)root;
+            HMap *hs = hmap_obj(T_HSET); hs->count = 0; hs->root = (Value)root;
             cljn_gc_push((Value)hs);
             for (int64_t i = 0; i < o->len; i++) {
                 HMap *cur = (HMap *)gc_stack[gc_sp - 1];
                 int64_t c;
                 Value nr = hset_node_assoc(cur->root, cur->count, o->items[i], &c);
-                HMap *nm = (HMap *)obj_alloc(sizeof(HMap), T_HSET); nm->count = c; nm->root = nr;
+                HMap *nm = hmap_obj(T_HSET); nm->count = c; nm->root = nr;
                 gc_stack[gc_sp - 1] = (Value)nm;
             }
             HMap *cur = (HMap *)gc_stack[gc_sp - 1];
             int64_t c;
             Value nr = hset_node_assoc(cur->root, cur->count, x, &c);
-            HMap *nm = (HMap *)obj_alloc(sizeof(HMap), T_HSET); nm->count = c; nm->root = nr;
+            HMap *nm = hmap_obj(T_HSET); nm->count = c; nm->root = nr;
             gc_stack[gc_sp - 1] = (Value)nm;
             result = gc_stack[gc_sp - 1];
             cljn_gc_popn(1);
@@ -324,8 +339,7 @@ static int64_t hnode_push_keys(Value node) {
 /* Allocate a flat map with raw pair count `n`; fields are filled separately. */
 Value cljn_map_alloc(Value n) {
     int64_t k = (int64_t)n;
-    Map *m = (Map *)obj_alloc(sizeof(Map) + (size_t)(2 * k) * sizeof(Value), T_MAP);
-    m->n = k;
+    Map *m = map_obj(k);
     for (int64_t i = 0; i < 2 * k; i++) m->kv[i] = NIL;
     return (Value)m;
 }
@@ -352,7 +366,7 @@ static int64_t map_index(Map *m, Value k) {
 static Value hmap_from_arraymap(Map *o, Value k, Value v) {
     /* Promote array-map plus (k,v) to HAMT; inputs are caller-rooted. */
     MNode *root = mnode_alloc(0); root->bitmap = 0;
-    HMap *m = (HMap *)obj_alloc(sizeof(HMap), T_HMAP);
+    HMap *m = hmap_obj(T_HMAP);
     m->count = 0; m->root = (Value)root;
     Value hm = (Value)m;
     cljn_gc_push(hm);
@@ -360,13 +374,13 @@ static Value hmap_from_arraymap(Map *o, Value k, Value v) {
     for (int64_t i = 0; i < o->n; i++) {
         HMap *cur = (HMap *)gc_stack[gc_sp - 1];
         Value nr = node_assoc(cur->root, 0, cljn_hash(o->kv[2 * i]), o->kv[2 * i], o->kv[2 * i + 1], &added);
-        HMap *nm = (HMap *)obj_alloc(sizeof(HMap), T_HMAP);
+        HMap *nm = hmap_obj(T_HMAP);
         nm->count = cur->count + added; nm->root = nr;
         gc_stack[gc_sp - 1] = (Value)nm;
     }
     HMap *cur = (HMap *)gc_stack[gc_sp - 1];
     Value nr = node_assoc(cur->root, 0, cljn_hash(k), k, v, &added);
-    HMap *nm = (HMap *)obj_alloc(sizeof(HMap), T_HMAP);
+    HMap *nm = hmap_obj(T_HMAP);
     nm->count = cur->count + added; nm->root = nr;
     gc_stack[gc_sp - 1] = (Value)nm;
     Value r = gc_stack[gc_sp - 1];
@@ -391,6 +405,27 @@ Value cljn_map_contains(Value map, Value k) {
     if (obj_type(map) == T_SMAP) return cljn_sorted_contains(map, k);
     return b2v(obj_type(map) == T_MAP && map_index((Map *)map, k) >= 0);
 }
+/* The metadata slot of array, hash or sorted map `m` (#962), or NULL for any
+ * other Value. Does not allocate. */
+static Value *map_meta_slot(Value m) {
+    switch (obj_type(m)) {
+        case T_MAP: return &((Map *)m)->meta;
+        case T_HMAP: return &((HMap *)m)->meta;
+        case T_SMAP: return &((Sorted *)m)->meta;
+    }
+    return NULL;
+}
+/* Return `result`, a map that an update of map `source` just allocated, carrying
+ * the metadata of `source`, as the JVM's assoc and without do (#962). A result
+ * that is `source` itself is unchanged. Does not allocate. */
+static Value map_keep_meta(Value source, Value result) {
+    Value *from = map_meta_slot(source);
+    Value *to = map_meta_slot(result);
+    if (from != NULL && to != NULL && result != source) {
+        *to = *from;
+    }
+    return result;
+}
 /*
  * Return a persistent map associating `k` with `v`.
  *
@@ -405,7 +440,7 @@ Value cljn_map_assoc(Value map, Value k, Value v) {
         HMap *o = (HMap *)map;
         int added;
         Value nr = node_assoc(o->root, 0, cljn_hash(k), k, v, &added);
-        HMap *nm = (HMap *)obj_alloc(sizeof(HMap), T_HMAP);
+        HMap *nm = hmap_obj(T_HMAP);
         nm->count = o->count + added; nm->root = nr;
         result = (Value)nm;
     } else {
@@ -416,8 +451,7 @@ Value cljn_map_assoc(Value map, Value k, Value v) {
             result = hmap_from_arraymap(o, k, v);
         } else {
             int64_t nn = (at >= 0) ? n : n + 1;
-            Map *nm = (Map *)obj_alloc(sizeof(Map) + (size_t)(2 * nn) * sizeof(Value), T_MAP);
-            nm->n = nn;
+            Map *nm = map_obj(nn);
             for (int64_t i = 0; i < n; i++) { nm->kv[2 * i] = o->kv[2 * i]; nm->kv[2 * i + 1] = o->kv[2 * i + 1]; }
             if (at >= 0) nm->kv[2 * at + 1] = v;
             else { nm->kv[2 * n] = k; nm->kv[2 * n + 1] = v; }
@@ -425,7 +459,7 @@ Value cljn_map_assoc(Value map, Value k, Value v) {
         }
     }
     gc_disabled--;
-    return result;
+    return map_keep_meta(map, result);
 }
 /* Abort with `message` unless `map` uses a native map representation. */
 static void require_map(Value map, const char *message) {
@@ -462,15 +496,14 @@ Value cljn_map_dissoc(Value map, Value k) {
         hmap_dissoc_walk(m->root, k);
         Value r = gc_stack[gc_sp - 1];
         cljn_gc_popn(1);
-        return r;
+        return map_keep_meta(map, r);
     }
     Map *o = (Map *)map;
     int64_t at = map_index(o, k);
     if (at < 0) return map;
     int64_t n = o->n;
-    Map *nm = (Map *)obj_alloc(sizeof(Map) + (size_t)(2 * (n - 1)) * sizeof(Value), T_MAP);
+    Map *nm = map_obj(n - 1);
     o = (Map *)map;
-    nm->n = n - 1;
     int64_t j = 0;
     for (int64_t i = 0; i < n; i++) {
         if (i == at) continue;
@@ -478,7 +511,7 @@ Value cljn_map_dissoc(Value map, Value k) {
         nm->kv[2 * j + 1] = o->kv[2 * i + 1];
         j++;
     }
-    return (Value)nm;
+    return map_keep_meta(map, (Value)nm);
 }
 /* Reassociate all HAMT entries except `skip` into the rooted accumulator. */
 void hmap_dissoc_walk(Value node, Value skip) {

@@ -225,23 +225,28 @@ Value cljn_vec_assoc(Value vec, Value idx, Value x) {
     gc_disabled--;
     return (Value)nv;
 }
-/* Returns the metadata of a persistent vector, or nil for any other value.
- * No allocation or rooting required. O(1). ABI: vec_meta. */
+static Value coll_meta(Value x);                  /* fwd (60_records_and_dispatch.c) */
+static Value coll_with_meta(Value x, Value meta); /* fwd */
+
+/* Returns the metadata of a persistent vector, map or record (#962), or nil for
+ * any other value. The name predates maps and records. No allocation or rooting
+ * required. O(1). ABI: vec_meta. */
 Value cljn_vec_meta(Value x) {
     if (obj_type(x) != T_VEC) {
-        return NIL;
+        return coll_meta(x);
     }
     /* SAFETY: x has the persistent vector tag. */
     return ((PVec *)x)->meta;
 }
 
-/* Returns a persistent vector sharing the element storage of x with metadata.
- * The caller passes a persistent vector and a map or nil, rooted for the
- * wrapper allocation. No transfer of ownership. Fatal for a non-vector. O(1).
- * ABI: vec_with_meta. */
+/* Returns a persistent vector, map or record (#962) sharing the element storage
+ * of x with metadata; see coll_with_meta for maps and records. The caller passes
+ * x and a map or nil, rooted for the wrapper allocation. No transfer of
+ * ownership. Fatal for another value. O(1), O(n) for an array map. The name
+ * predates maps and records. ABI: vec_with_meta. */
 Value cljn_vec_with_meta(Value x, Value meta) {
     if (obj_type(x) != T_VEC) {
-        die("with-meta: esperava vetor persistente");
+        return coll_with_meta(x, meta);
     }
     /* SAFETY: x has the persistent vector tag. */
     const PVec *old = (const PVec *)x;

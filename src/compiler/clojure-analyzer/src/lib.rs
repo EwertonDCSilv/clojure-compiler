@@ -48,6 +48,7 @@ mod jvm_interop;
 mod letfn;
 mod lexical_defmethod;
 mod lexical_defn;
+mod literal_meta;
 mod loops;
 mod mutable_fields;
 mod named_fn;

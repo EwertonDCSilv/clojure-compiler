@@ -81,6 +81,13 @@ tags.
 
 ### Added
 
+- `meta`, `with-meta` and `vary-meta` work on array, hash and sorted maps and
+  on records. Updates keep the metadata, map literals evaluate it, and it never
+  affects equality. Records hold it in their backing map. With it the
+  rewrite-clj zipper `{:track-position? true}` and its nodes' `:row`/`:col`
+  work, and the rewrite-clj paredit, insert and zip test suites match the JVM
+  (#962).
+
 - Arithmetic past the fixnum range continues in boxed 64-bit Longs and throws
   the catchable ArithmeticException "long overflow" only past 2^63, as on the
   JVM; comparisons, `==`, numeric predicates, `max`, `min` and `format` accept

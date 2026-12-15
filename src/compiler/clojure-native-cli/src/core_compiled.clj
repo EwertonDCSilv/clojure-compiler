@@ -1139,11 +1139,12 @@
 
 (defn empty
   "Returns an empty collection of the same kind as `coll` (sorted collections stay
-  sorted), or nil for nil and non-collections."
+  sorted), or nil for nil and non-collections. Vectors and maps keep the
+  metadata of `coll` (#962)."
   [coll]
   (cond
     (nil? coll) nil
-    (map? coll) (if (sorted? coll) (sorted-map) {})
+    (map? coll) (with-meta (if (sorted? coll) (sorted-map) {}) (meta coll))
     (set? coll) (if (sorted? coll) (sorted-set) #{})
     (vector? coll) (with-meta [] (meta coll))
     (seq? coll) (list)
@@ -1158,8 +1159,10 @@
 (declare __cljn-vec-meta __cljn-vec-with-meta)
 
 (defn meta
-  "Returns the metadata of a native persistent vector or of an atom (#903), or
-  nil for other values. Unlike the JVM, Vars have no metadata natively (#920)."
+  "Returns the metadata of a native persistent vector, of an array, hash or
+  sorted map or record (#962), or of an atom (#903), or nil for other values.
+  Unlike the JVM, Vars, lists, sets, symbols and functions have no metadata
+  natively (#920, #529)."
   [x]
   (if (= 0 (__cljn-ref-kind x))
     (__cljn-ref-meta x)
@@ -1193,23 +1196,31 @@
   [iref f & args]
   (reset-meta! iref (apply f (meta (metadata-reference iref)) args)))
 
+(defn- metadata-holder?
+  "Whether `x` can carry metadata natively: a persistent vector, an array, hash
+  or sorted map, or a record (#962)."
+  [x]
+  (or (__cljn-persistent-vector? x) (map? x) (record? x)))
+
 (defn with-meta
-  "Returns a persistent vector with metadata m, sharing its elements. Other
-  values keep their previous behavior and return unchanged."
+  "Returns a persistent vector, map or record equal to `x` with metadata `m`,
+  sharing its elements; a record keeps its type (#962). `m` must be a map or
+  nil. Other values keep their previous behavior and return unchanged."
   [x m]
-  (if (__cljn-persistent-vector? x)
+  (if (metadata-holder? x)
     (if (or (nil? m) (map? m) (record? m))
       (__cljn-vec-with-meta x m)
       (throw (ex-info "with-meta exige um mapa ou nil" {:metadata m})))
     x))
 
 (defn vary-meta
-  "Applies f to the persistent vector's metadata and args. Returns a vector
-  carrying the resulting map or nil. Other receiver types are unsupported."
+  "Applies f to the metadata of persistent vector, map or record `x` and args
+  (#962). Returns `x` carrying the resulting map or nil. Other receiver types
+  are unsupported."
   [x f & args]
-  (if (__cljn-persistent-vector? x)
+  (if (metadata-holder? x)
     (with-meta x (apply f (meta x) args))
-    (throw (ex-info "vary-meta exige um vetor persistente" {:value x}))))
+    (throw (ex-info "vary-meta exige um vetor, mapa ou record" {:value x}))))
 
 (defn record?
   "Returns true when `x` is a record instance created by `defrecord`."
@@ -5830,12 +5841,14 @@
   "Returns a map with the entries of each map in `maps`, later keys winning.
 
   Nil maps are skipped; with no non-nil map the result is nil, as on the JVM.
-  Eager; copies entries with `assoc`."
+  The first non-nil map is the starting value, so the result keeps its
+  metadata (#962). Eager; copies the later entries with `assoc`."
   [& maps]
   (reduce (fn [acc m]
-            (if (nil? m)
-              acc
-              (reduce (fn [a k] (assoc a k (get m k))) (if (nil? acc) {} acc) (keys m))))
+            (cond
+              (nil? m) acc
+              (nil? acc) m
+              :else (reduce (fn [a k] (assoc a k (get m k))) acc (keys m))))
           nil
           maps))
 

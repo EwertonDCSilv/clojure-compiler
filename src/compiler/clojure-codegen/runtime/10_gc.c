@@ -257,12 +257,15 @@ static void gc_mark(Value v) {
             return;
         } else if (o->type == T_MAP) {
             Map *m = (Map *)v;
+            gc_mark(m->meta);
             for (int64_t i = 0; i < m->n * 2; i++) gc_mark(m->kv[i]);
             return;
         } else if (o->type == T_HMAP || o->type == T_HSET) {
+            gc_mark(((HMap *)v)->meta);
             gc_mark(((HMap *)v)->root);
             return;
         } else if (o->type == T_SMAP || o->type == T_SSET) {
+            gc_mark(((Sorted *)v)->meta);
             gc_mark(((Sorted *)v)->root);
             return;
         } else if (o->type == T_TVEC) {

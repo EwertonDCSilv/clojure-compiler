@@ -181,9 +181,16 @@ static void tn_walk_desc(Value hv, int mode) {
     tn_walk_desc(h->left, mode);
 }
 
+/* Allocate a sorted collection of type T_SMAP or T_SSET without metadata
+ * (#962); the caller fills `count` and `root`. May collect. */
+static Sorted *sorted_obj(int type) {
+    Sorted *s = (Sorted *)obj_alloc(sizeof(Sorted), type);
+    s->meta = NIL;
+    return s;
+}
 /* Allocate an empty sorted collection of type T_SMAP or T_SSET. */
 static Value sorted_alloc(int type) {
-    Sorted *s = (Sorted *)obj_alloc(sizeof(Sorted), type);
+    Sorted *s = sorted_obj(type);
     s->count = 0; s->root = NIL;
     return (Value)s;
 }
@@ -201,10 +208,10 @@ Value cljn_sorted_assoc(Value m, Value k, Value v) {
     Value nr = tn_insert(o->root, k, v, &added);
     /* INVARIANT: an LLRB root is black. */
     if (nr != NIL) ((TNode *)nr)->red = 0;
-    Sorted *ns = (Sorted *)obj_alloc(sizeof(Sorted), obj_type(m));
+    Sorted *ns = sorted_obj(obj_type(m));
     ns->count = o->count + added; ns->root = nr;
     gc_disabled--;
-    return (Value)ns;
+    return map_keep_meta(m, (Value)ns);
 }
 /* Add `x` to a sorted set by storing x as both key and value. O(log n). */
 Value cljn_sorted_set_conj(Value s, Value x) { return cljn_sorted_assoc(s, x, x); }
@@ -283,5 +290,5 @@ Value cljn_sorted_dissoc(Value m, Value k) {
     tn_reassoc_walk(o->root, k);
     Value r = gc_stack[gc_sp - 1];
     cljn_gc_popn(1);
-    return r;
+    return map_keep_meta(m, r);
 }
