@@ -213,7 +213,8 @@ their benchmark regressions are investigated.
 `--no-emulated-jdk-classes` disables the JDK classes the compiler emulates for
 libraries rather than for its own core, such as the date classes, which then
 fail at build time or, with `--jvm-interop`, go to the JVM; the default is
-`--emulated-jdk-classes` (#893).
+`--emulated-jdk-classes` (#893), except under `--jvm-interop`, where the JVM's
+classes are used unless `--emulated-jdk-classes` is given.
 
 `--jvm-interop` lets a program use Java classes outside the native host-class
 registry through an on-demand JVM ([ADR-0024](specs/adr/0024-transitive-native-compilation-and-jvm-boundary.md)).

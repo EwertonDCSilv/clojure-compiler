@@ -286,7 +286,9 @@ Object[]. A duplicate key or missing value is rejected during construction.
   uses, register in a separate group (`host_classes/emulated_jdk.rs`). `build
   --emulated-jdk-classes`, the default, resolves them; `--no-emulated-jdk-classes`
   leaves their names and members unresolved, so their use is E0140/E0141 or,
-  under `--jvm-interop`, a bridge call (ADR-0024). The classes the compiled core
+  under `--jvm-interop`, a bridge call (ADR-0024). `--jvm-interop` disables the
+  group unless `--emulated-jdk-classes` is given, so bridged programs keep the
+  JVM's classes instead of a partial emulation. The classes the compiled core
   relies on (`String`, `StringBuilder`, exceptions, I/O) stay outside the group.
 
 No book section was consulted for this decision; the registry is a compile-time
