@@ -226,6 +226,10 @@ types:
    string, a delimiter set and a position; `(MapEntry. k v)` is the native
    `[k v]` entry vector, so `map-entry?` is not provided; `String.contains`
    takes a string and `String.indexOf` also takes an integer code point.
+   *Implementation note (#747):* `java.util.UUID` registers only the static
+   `randomUUID`, for `ring.middleware.session.memory`. It returns the `#uuid`
+   host object (#91) of a version-4, IETF-variant UUID whose random bits come
+   from `getentropy(3)`; the process terminates if the system supplies none.
 
 *Implementation note (#803):* `Character/digit`, `isDigit`, and
 `isWhitespace` accept chars or signed 32-bit code point arguments. The
