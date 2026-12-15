@@ -1,19 +1,26 @@
-//! Namespace reflection in compiled code: `resolve`, `requiring-resolve` and
-//! `find-ns` (issues #266 and #281).
+//! Namespace reflection in compiled code: `resolve`, `requiring-resolve`,
+//! `find-ns` and `ns-resolve` (issues #266 and #281), and `the-ns` and
+//! `ns-aliases` (#901).
 //!
 //! Namespaces and vars are fixed at build time. When a program uses one of these
-//! forms, [`table_forms`] appends two synthesized `clojure.core` functions: a var
+//! forms, [`table_forms`] appends synthesized `clojure.core` functions: a var
 //! table mapping every top-level `def`/`defn` symbol `ns/name` to its current value,
-//! and the set of the program's namespace symbols (plus `user` and
-//! `clojure.core`). The forms then lower to lookups in them:
+//! the set of the program's namespace symbols (plus `user` and `clojure.core`),
+//! and each namespace's `require :as` aliases. The forms then lower to lookups in
+//! them:
 //!
 //! - `(resolve s)` / `(requiring-resolve s)`: the value of `s` (an unqualified
 //!   symbol resolves in `clojure.core`, as from the JVM's `user` namespace), or nil.
 //!   The value itself is returned, not a Var object, so `((resolve 'f))` works but
 //!   printing differs; nothing is loaded at run time. Core primitives such as
 //!   `inc` are not vars natively and resolve to nil.
-//! - `(find-ns s)`: `s` when it names a program namespace, else nil; namespaces are
-//!   their symbols, as `*ns*` and `ns-name` treat them.
+//! - `(find-ns s)`: the interned `clojure.lang.Namespace` object of `s` when it
+//!   names a program namespace, else nil (#901). `(the-ns x)` returns a Namespace
+//!   `x` itself, or finds a symbol's namespace and throws `No namespace: x found`
+//!   otherwise.
+//! - `(ns-aliases x)`: the `require :as` aliases of namespace `x` (a Namespace or
+//!   its symbol), mapping each alias symbol to the target Namespace. `alias` and
+//!   `:as-alias` are not recorded.
 //!
 //! They are special forms, so they cannot be passed as values. Programs that do not
 //! use them get no table.
@@ -22,14 +29,22 @@ use crate::analysis::Analyzer;
 use crate::ast::Ast;
 use crate::global_defs::match_def;
 use crate::primitives::unsupported;
-use crate::top_level::{form_ns, match_defn};
+use crate::top_level::{form_aliases, form_ns, match_defn};
 use clojure_diagnostics::Diagnostic;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, SForm};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
-/// The reflection forms, which trigger the synthesized table.
-const REFLECTION_FORMS: [&str; 4] = ["resolve", "requiring-resolve", "find-ns", "ns-resolve"];
+/// The reflection forms, which trigger the synthesized table; the analyzer lowers
+/// each one through [`Analyzer::analyze_reflection`].
+pub(crate) const REFLECTION_FORMS: [&str; 6] = [
+    "resolve",
+    "requiring-resolve",
+    "find-ns",
+    "ns-resolve",
+    "the-ns",
+    "ns-aliases",
+];
 
 /// Whether `form` contains a symbol naming a reflection form.
 fn uses_reflection(form: &SForm) -> bool {
@@ -46,6 +61,30 @@ fn uses_reflection(form: &SForm) -> bool {
             .any(|(k, v)| uses_reflection(k) || uses_reflection(v)),
         _ => false,
     }
+}
+
+/// The `{(quote ns) {(quote alias) (quote target) ...} ...}` source of the
+/// `require :as` aliases of each namespace form in `forms` (#901). A require
+/// without `:as` names its namespace by itself and is not an alias.
+fn alias_table_source(forms: &[SForm]) -> String {
+    let mut table: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for form in forms {
+        let Some(ns) = form_ns(form) else { continue };
+        let entries = table.entry(ns).or_default();
+        for (alias, target) in form_aliases(form) {
+            if alias != target {
+                entries.insert(format!("(quote {alias}) (quote {target})"));
+            }
+        }
+    }
+    let namespaces: Vec<String> = table
+        .iter()
+        .map(|(ns, entries)| {
+            let pairs: Vec<&str> = entries.iter().map(String::as_str).collect();
+            format!("(quote {ns}) {{{}}}", pairs.join(" "))
+        })
+        .collect();
+    format!("{{{}}}", namespaces.join(" "))
 }
 
 /// The Clojure source of the synthesized table functions for `forms`.
@@ -66,9 +105,11 @@ fn table_source(forms: &[SForm]) -> String {
     let entries: Vec<String> = vars.iter().map(|v| format!("(quote {v}) {v}")).collect();
     let names: Vec<String> = namespaces.iter().map(|n| format!("(quote {n})")).collect();
     format!(
-        "(ns clojure.core)\n(defn __cljn-var-table [] {{{}}})\n(defn __cljn-namespaces [] #{{{}}})\n",
+        "(ns clojure.core)\n(defn __cljn-var-table [] {{{}}})\n(defn __cljn-namespaces [] #{{{}}})\n\
+         (defn __cljn-ns-alias-table [] {})\n",
         entries.join(" "),
-        names.join(" ")
+        names.join(" "),
+        alias_table_source(forms)
     )
 }
 
@@ -96,7 +137,8 @@ fn substitute(template: SForm, arg: &SForm) -> SForm {
 }
 
 impl Analyzer<'_> {
-    /// Lowers `(resolve s)`, `(requiring-resolve s)` or `(find-ns s)`.
+    /// Lowers `(resolve s)`, `(requiring-resolve s)`, `(find-ns s)`, `(the-ns x)`
+    /// or `(ns-aliases x)`.
     ///
     /// # Errors
     ///
@@ -114,7 +156,9 @@ impl Analyzer<'_> {
             return Err(unsupported(format!("{name} requer um argumento"), span));
         };
         let template = match name {
-            "find-ns" => "(let [s __cljn_arg] (if (clojure.core/contains? (clojure.core/__cljn-namespaces) s) s nil))",
+            "find-ns" => "(let [s __cljn_arg] (if (clojure.core/contains? (clojure.core/__cljn-namespaces) s) (clojure.core/__cljn-namespace s) nil))",
+            "the-ns" => "(clojure.core/__cljn-the-ns __cljn_arg (clojure.core/__cljn-namespaces))",
+            "ns-aliases" => "(clojure.core/__cljn-ns-aliases-of (clojure.core/__cljn-the-ns __cljn_arg (clojure.core/__cljn-namespaces)) (clojure.core/__cljn-ns-alias-table))",
             _ => "(clojure.core/get (clojure.core/__cljn-var-table) (let [s __cljn_arg] (if (clojure.core/namespace s) s (clojure.core/symbol \"clojure.core\" (clojure.core/name s)))))",
         };
         // INVARIANT: the templates above are fixed, valid forms.
@@ -136,7 +180,7 @@ impl Analyzer<'_> {
         let [ns, sym] = args else {
             return Err(unsupported("ns-resolve requer namespace e símbolo", span));
         };
-        let template = "(let [n __cljn_arg s __cljn_sym t (clojure.core/__cljn-var-table) v (clojure.core/get t (if (clojure.core/namespace s) s (clojure.core/symbol (clojure.core/name n) (clojure.core/name s))))] (if (clojure.core/nil? v) (clojure.core/get t (clojure.core/symbol \"clojure.core\" (clojure.core/name s))) v))";
+        let template = "(let [n __cljn_arg s __cljn_sym t (clojure.core/__cljn-var-table) v (clojure.core/get t (if (clojure.core/namespace s) s (clojure.core/symbol (clojure.core/name (clojure.core/ns-name n)) (clojure.core/name s))))] (if (clojure.core/nil? v) (clojure.core/get t (clojure.core/symbol \"clojure.core\" (clojure.core/name s))) v))";
         // INVARIANT: the template above is a fixed, valid form.
         let form = clojure_reader::read_all(span.source, template)
             .expect("ns-resolve template reads")

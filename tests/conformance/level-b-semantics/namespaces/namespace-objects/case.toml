@@ -1,0 +1,11 @@
+id = "b.namespaces.namespace_objects"
+level = "B"
+area = "semantics/namespaces"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "clojure.lang.Namespace objects from find-ns, the-ns and *ns*: instance?, class, ns-name, str and identity; ns-aliases of require :as aliases as Namespaces; the-ns and ns-aliases of an unknown namespace throw No namespace: x found (#901)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/901"

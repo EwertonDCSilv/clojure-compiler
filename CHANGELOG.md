@@ -126,6 +126,11 @@ tags.
   and Timestamps print as `#inst` literals, as clojure.instant prints them.
   With #897–#899, tools.reader's `default_data_readers.clj` compiles without
   diagnostics.
+- Namespaces are `clojure.lang.Namespace` objects (#901): `*ns*`, `find-ns`
+  and the new `the-ns` return interned objects that `ns-name`, `str`, `class`
+  and `instance?` accept, and `ns-aliases` maps each `require :as` alias
+  recorded at build time to its Namespace. An unknown namespace throws
+  `No namespace: x found`, as on the JVM.
 - The concrete JVM seq classes `clojure.lang.Cons`, `LazySeq`,
   `PersistentVector$ChunkedSeq`, `PersistentArrayMap$Seq` and
   `PersistentHashMap$NodeSeq` are class values, as tools.reader's `inspect*`

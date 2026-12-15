@@ -3694,15 +3694,58 @@
   [pred coll]
   (persistent! (reduce (fn [acc x] (if (pred x) (conj! acc x) acc)) (transient []) coll)))
 
+;; INVARIANT: maps each namespace symbol to its one clojure.lang.Namespace host
+;; object, so `*ns*`, `find-ns` and `the-ns` return identical objects (#901). It
+;; only grows, by one entry per namespace the program reaches.
+(def ^:private namespace-objects (atom {}))
+
+(defn __cljn-namespace
+  "Internal: the interned clojure.lang.Namespace object of namespace symbol `sym`
+  (#901), a host object whose slot 0 is the name. Namespaces are fixed at build
+  time, so this neither creates nor loads one: `find-ns` and `the-ns` check the
+  build's namespace set first."
+  [sym]
+  (or (get (deref namespace-objects) sym)
+      (let [n (__cljn-host-object 'clojure.lang.Namespace [sym])]
+        (swap! namespace-objects assoc sym n)
+        n)))
+
+(defn- namespace-object?
+  "Whether `x` is a clojure.lang.Namespace object."
+  [x]
+  (= 'clojure.lang.Namespace (__cljn-host-object-class x)))
+
 (def ^:dynamic *ns*
-  "The current namespace at run time: the symbol `user`, as in a JVM program started
-  through `-main`. Namespaces are their symbols natively."
-  'user)
+  "The current namespace at run time: the Namespace `user` (#901), as in a JVM
+  program started through `-main`. Unlike the JVM, loading a namespace does not
+  bind it."
+  (__cljn-namespace 'user))
 
 (defn ns-name
-  "Returns the name symbol of namespace `n`; natively a namespace is its symbol."
+  "Returns the name symbol of namespace `n`, a Namespace object (#901) or a
+  symbol, which names itself."
   [n]
-  n)
+  (if (namespace-object? n) (__cljn-host-object-slot n 0) n))
+
+(defn __cljn-the-ns
+  "Internal: `(the-ns x)` (#901): Namespace `x` itself, or the Namespace of symbol
+  `x` when the set `namespaces` of the build's namespace symbols has it. Another
+  value throws java.lang.Exception `No namespace: x found`, as on the JVM."
+  [x namespaces]
+  (cond
+    (namespace-object? x) x
+    (contains? namespaces x) (__cljn-namespace x)
+    :else (throw (host-throwable 'java.lang.Exception (str "No namespace: " x " found")
+                                 nil nil))))
+
+(defn __cljn-ns-aliases-of
+  "Internal: `(ns-aliases n)` (#901): the map from each `require :as` alias of
+  Namespace `n` to its target Namespace, read from `table`, the build's
+  `{ns {alias target}}` alias symbols."
+  [n table]
+  (reduce-kv (fn [m short-name target] (assoc m short-name (__cljn-namespace target)))
+             {}
+             (get table (ns-name n) {})))
 
 (defn gensym
   "Returns a fresh symbol named `prefix` (default `G__`) followed by a number

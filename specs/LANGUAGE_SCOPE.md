@@ -111,6 +111,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | Vars privadas (`^:private`/`defn-`) | ✅ | | | |
 | Carregamento de módulos multi-arquivo | ✅ | | | grafo de dependências (Fase 9) |
 | Compilação separada / incremental | | ✅ | | cache por unidade |
+| Objetos de namespace | ✅ | | | `*ns*`, `find-ns` and `the-ns` return interned `clojure.lang.Namespace` objects of the build's namespaces (#901); `ns-name`, `str` and `instance?` work on them, and `ns-aliases` maps the `require :as` aliases recorded at build time to Namespaces (`alias` and `:as-alias` are not recorded). Unlike the JVM, `*ns*` is always `user` at run time |
 | `in-ns` dinâmico | | | ✅ | fora do modelo AOT do MVP |
 
 ---

@@ -23,7 +23,16 @@ fn the_table_lists_every_namespace_and_top_level_definition() {
         source.contains("#{(quote a.b) (quote c) (quote clojure.core) (quote user)}"),
         "{source}"
     );
-    assert_eq!(table_forms(&forms("(ns c) (resolve 'x)")).len(), 3);
+    // `(ns clojure.core)`, the var table, the namespaces and the aliases (#901).
+    assert_eq!(table_forms(&forms("(ns c) (resolve 'x)")).len(), 4);
+}
+
+#[test]
+fn the_alias_table_lists_only_require_as_aliases() {
+    let source = alias_table_source(&forms(
+        "(ns a (:require [x.y :as y] [z.w] p.q)) (ns b) (ns-aliases 'a)",
+    ));
+    assert_eq!(source, "{(quote a) {(quote y) (quote x.y)} (quote b) {}}");
 }
 
 #[test]

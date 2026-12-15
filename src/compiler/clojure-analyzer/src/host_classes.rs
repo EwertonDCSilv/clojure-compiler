@@ -535,6 +535,8 @@ pub(crate) const REGISTRY: &[HostClass] = &[
     static_class("clojure.lang.RT", &[("map", 1), ("nextID", 0)]),
     MAP_ENTRY,
     VAR,
+    // `clojure.lang.Namespace` (#901): what `*ns*`, `find-ns` and `the-ns` return.
+    marker_class("clojure.lang.Namespace", None),
     SLF4J_LOGGER,
     SLF4J_MDC_ADAPTER,
     // `java.util.regex.Pattern` (ADR-0022, #371): regex literals; its members

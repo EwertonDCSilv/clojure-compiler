@@ -380,8 +380,8 @@ impl<'a> Analyzer<'a> {
             },
             "__cljn-set-global!" => self.analyze_set_global(args, span),
             "var" => self.analyze_var(args, span),
-            "resolve" | "requiring-resolve" | "find-ns" | "ns-resolve" => {
-                self.analyze_reflection(op.name.as_str(), args, span)
+            name if crate::reflection::REFLECTION_FORMS.contains(&name) => {
+                self.analyze_reflection(name, args, span)
             }
             "def" | "defn" | "defn-" => Err(destructure::definition_error(args, span)),
             name => self.resolve_call(op.ns.as_deref(), name, args, span),
