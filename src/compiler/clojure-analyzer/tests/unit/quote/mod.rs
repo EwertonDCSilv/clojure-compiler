@@ -42,7 +42,7 @@ fn collections_are_built_without_evaluating_their_elements() {
 }
 
 #[test]
-fn quote_operands_follow_jvm_arity_and_reject_regex() {
+fn quote_operands_follow_jvm_arity() {
     let span = read("x").span;
     assert!(matches!(quote_operands(&[read("a")], span).unwrap(), Ast::Symbol(s) if s == "a"));
     assert_eq!(quote_operands(&[], span).unwrap_err().code, "E0105");
@@ -52,6 +52,23 @@ fn quote_operands_follow_jvm_arity_and_reject_regex() {
             .code,
         "E0105"
     );
-    let error = quoted(&read("[#\"x\"]")).unwrap_err();
-    assert_eq!(error.code, "E0100");
+}
+
+#[test]
+fn quoted_regex_builds_its_pattern_at_its_site_and_keeps_dialect_errors() {
+    let form = read("[#\"a+\"]");
+    let Ast::VecLit(items) = quoted(&form).unwrap() else {
+        panic!("vector literal");
+    };
+    let Ast::Call {
+        callee: Callee::Fn(name),
+        args,
+    } = &items[0]
+    else {
+        panic!("regex literal call");
+    };
+    assert_eq!(name, &mangle("clojure.core", "__cljn-regex-literal"));
+    assert!(matches!(&args[..], [Ast::Str(key), Ast::Str(src)] if key == "0:1" && src == "a+"));
+    assert_eq!(quoted(&read("#\"(?=a)\"")).unwrap_err().code, "E0150");
+    assert_eq!(quoted(&read("(#\"(a\")")).unwrap_err().code, "E0151");
 }

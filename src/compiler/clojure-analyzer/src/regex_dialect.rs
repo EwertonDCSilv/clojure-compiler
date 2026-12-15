@@ -197,9 +197,9 @@ pub(crate) fn diagnostic(error: &RegexError, span: Span) -> Diagnostic {
 ///
 /// E0150 or E0151 at `span` when [`check`] rejects the pattern.
 pub(crate) fn literal_form(source: &str, span: Span) -> Result<SForm, Diagnostic> {
-    check(source).map_err(|error| diagnostic(&error, span))?;
+    check_literal(source, span)?;
     let at = |node| Spanned::new(node, span);
-    let key = format!("{}:{}", span.source, span.start);
+    let key = site_key(span);
     Ok(at(Form::List(vec![
         at(Form::Symbol(Name::qualified(
             "clojure.core",
@@ -208,6 +208,21 @@ pub(crate) fn literal_form(source: &str, span: Span) -> Result<SForm, Diagnostic
         at(Form::Str(key)),
         at(Form::Str(source.to_string())),
     ])))
+}
+
+/// Checks the regex literal `#"source"` at `span` against the dialect.
+///
+/// # Errors
+///
+/// E0150 or E0151 at `span` when [`check`] rejects the pattern.
+pub(crate) fn check_literal(source: &str, span: Span) -> Result<(), Diagnostic> {
+    check(source).map_err(|error| diagnostic(&error, span))
+}
+
+/// The `"<source-id>:<offset>"` key naming the regex literal site at `span`,
+/// under which `__cljn-regex-literal` caches its Pattern.
+pub(crate) fn site_key(span: Span) -> String {
+    format!("{}:{}", span.source, span.start)
 }
 
 /// An `Invalid` regex error with `message`.

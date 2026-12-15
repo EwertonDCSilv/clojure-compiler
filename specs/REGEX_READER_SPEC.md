@@ -68,7 +68,9 @@ strings nor callable functions.
   reference to a missing group throws `ex-info` `{:kind :index-out-of-bounds}`
   where the JVM throws IndexOutOfBoundsException, and a replacement function
   returning a non-string throws `:unsupported-host-call`.
-- Quoted regex literals (`'#"x"`) remain E0100 in native code.
+- Quoted regex literals (`'#"x"`, also inside quoted collections and syntax-quote
+  templates) evaluate to the same site-cached Pattern as an unquoted literal, as the
+  JVM reader already yields a Pattern (#404); E0150/E0151 still apply.
 
 The JVM reader calls `Pattern.compile` while reading. This native structural reader
 retains closed patterns without semantic validation, including invalid patterns such

@@ -86,6 +86,10 @@ tags.
 
 ### Added
 
+- Quoted regex literals (`'#"a+"`, regexes inside quoted collections and
+  syntax-quote templates) evaluate to the same Pattern as an unquoted literal
+  instead of failing with E0100; E0150/E0151 still reject patterns outside
+  the dialect (#404).
 - `meta`, `with-meta` and `vary-meta` work on array, hash and sorted maps and
   on records. Updates keep the metadata, map literals evaluate it, and it never
   affects equality. Records hold it in their backing map. With it the
