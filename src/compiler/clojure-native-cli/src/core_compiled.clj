@@ -908,10 +908,12 @@
     (throw (ex-info (str "format: %" conversion " requer um número de ponto flutuante")
                     {:kind :invalid-input}))))
 
+(declare date-conversion-text)
+
 (defn- format-arg
   "Returns the unpadded text of `arg` for conversion `conversion` (`s`, `d`, `x`,
-  `X`, `o`, `f` or `e`), with `d` comma-grouped when `grouped?` and `precision`
-  fraction digits for `f` and `e`."
+  `X`, `o`, `f`, `e`, or `t`/`T` with a date suffix), with `d` comma-grouped when
+  `grouped?` and `precision` fraction digits for `f` and `e`."
   [conversion grouped? precision arg]
   (case conversion
     ("f" "e") (float-text conversion precision arg)
@@ -921,8 +923,10 @@
     "x" (radix-text "x" arg 4)
     "X" (__cljn-str-upper (radix-text "X" arg 4))
     "o" (radix-text "o" arg 3)
-    (throw (ex-info (str "format: diretiva não suportada %" conversion)
-                    {:kind :invalid-input}))))
+    (if (contains? #{"t" "T"} (subs conversion 0 1))
+      (date-conversion-text conversion arg)
+      (throw (ex-info (str "format: diretiva não suportada %" conversion)
+                      {:kind :invalid-input})))))
 
 (defn- format-flag?
   "Whether flag character `flag` occurs in the flags text `flags`."
@@ -953,22 +957,37 @@
       end)
     i))
 
-(defn- directive-at
-  "Returns `[flags width precision conversion length]` of the format directive at
-  index `i` (a `%`) of `fmt`: the flags text over `-`, `0` and `,`, the width or
-  nil, the precision after `.` or nil, the one-character conversion and the
-  directive's length."
+(defn- argument-index
+  "Returns `[index start]` for the directive at index `i` (a `%`) of `fmt`: the
+  1-based explicit argument index of a leading `n$`, or nil, and the index where
+  the flags start (#900)."
   [fmt i]
-  (let [flags-end (scan-chars fmt (inc i) "-0,")
+  (let [digits-end (scan-chars fmt (inc i) "0123456789")]
+    (if (and (< (inc i) digits-end) (= "$" (subs fmt digits-end (min (inc digits-end) (count fmt)))))
+      [(decimal-value (subs fmt (inc i) digits-end)) (inc digits-end)]
+      [nil (inc i)])))
+
+(defn- directive-at
+  "Returns `[flags width precision conversion length index]` of the format
+  directive at index `i` (a `%`) of `fmt`: the flags text over `-`, `0` and `,`,
+  the width or nil, the precision after `.` or nil, the conversion (one
+  character, or `t`/`T` and its suffix), the directive's length and the explicit
+  argument index or nil."
+  [fmt i]
+  (let [[index start] (argument-index fmt i)
+        flags-end (scan-chars fmt start "-0,")
         width-end (scan-chars fmt flags-end "0123456789")
-        conv-at (precision-end fmt width-end)]
-    (when (<= (count fmt) conv-at)
+        conv-at (precision-end fmt width-end)
+        date? (contains? #{"t" "T"} (subs fmt conv-at (min (inc conv-at) (count fmt))))
+        conv-end (+ conv-at (if date? 2 1))]
+    (when (< (count fmt) conv-end)
       (throw (ex-info "format: diretiva incompleta no fim" {:kind :invalid-input})))
-    [(subs fmt (inc i) flags-end)
+    [(subs fmt start flags-end)
      (when (< flags-end width-end) (decimal-value (subs fmt flags-end width-end)))
      (when (< width-end conv-at) (decimal-value (subs fmt (inc width-end) conv-at)))
-     (subs fmt conv-at (inc conv-at))
-     (- (inc conv-at) i)]))
+     (subs fmt conv-at conv-end)
+     (- conv-end i)
+     index]))
 
 (defn- check-flags
   "Throws `:invalid-input` when `flags` or a precision do not apply to
@@ -1010,10 +1029,14 @@
   8-bit and any other negative integer in 64-bit two's complement, as the JVM
   formats Byte and Long values (#461). `f` and `e` take a double, with
   `precision` fraction digits (default 6), rounded half up over its shortest
-  decimal digits as `java.util.Formatter` does (#649).
+  decimal digits as `java.util.Formatter` does (#649). `t`/`T` with the suffixes
+  `F T L z Y m d H M S` format a Calendar in its zone, or a Date, Timestamp or
+  epoch milliseconds in UTC, the native default zone (#900). An explicit
+  argument index `n$` selects the nth argument without consuming one.
 
-  Eager. Other conversions (`g`, `a`), precision on other conversions, argument
-  indexes and flags that do not apply throw `ex-info` with `:kind :invalid-input`.
+  Eager. Other conversions (`g`, `a`) and date suffixes, relative indexes (`<`),
+  precision on other conversions and flags that do not apply throw `ex-info`
+  with `:kind :invalid-input`.
   Grouping and the decimal point follow an English locale, where the JVM follows
   the default locale."
   [fmt & args]
@@ -1021,15 +1044,15 @@
     (let [at (__cljn-str-index-of fmt "%" i)]
       (if (nil? at)
         (str out (subs fmt i))
-        (let [[flags width precision conversion length] (directive-at fmt at)
+        (let [[flags width precision conversion length index] (directive-at fmt at)
               text (str out (subs fmt i at))]
           (case conversion
             "%" (recur (+ at length) (str text "%") remaining)
             "n" (recur (+ at length) (str text "\n") remaining)
             (recur (+ at length)
                    (str text (format-directive [flags width precision conversion]
-                                               (first remaining)))
-                   (rest remaining))))))))
+                                               (if index (nth args (dec index)) (first remaining))))
+                   (if index remaining (rest remaining)))))))))
 
 (defn empty
   "Returns an empty collection of the same kind as `coll` (sorted collections stay
@@ -2125,6 +2148,56 @@
         fields (instant-fields millis (__cljn-host-object-slot (__cljn-host-object-slot f 1) 1))]
     (apply str (map (fn [token] (if (string? token) token (date-field-text token fields)))
                     (__cljn-host-object-slot f 0)))))
+
+(defn- formatted-instant
+  "Returns `[millis offset]` of `%t` argument `arg`: a Calendar's instant and the
+  offset of its zone, or a Date, Timestamp or epoch milliseconds in UTC. Other
+  arguments throw `:invalid-input`, where the JVM throws
+  IllegalFormatConversionException."
+  [arg]
+  (cond
+    (calendar? arg) [(calendar-millis! arg)
+                     (__cljn-host-object-slot (__cljn-host-object-slot arg 1) 1)]
+    (inst? arg) [(inst-ms arg) 0]
+    (integer? arg) [arg 0]
+    :else (throw (ex-info (str "format: %t requer Calendar, Date ou milissegundos, não "
+                               (type arg))
+                          {:kind :invalid-input}))))
+
+(defn- zone-offset-text
+  "The `+hhmm` text of a zone `offset` milliseconds ahead of UTC, as `%tz`."
+  [offset]
+  (let [minutes (quot (if (neg? offset) (- offset) offset) 60000)]
+    (str (if (neg? offset) "-" "+") (zero-padded (quot minutes 60) 2)
+         (zero-padded (mod minutes 60) 2))))
+
+(defn- date-suffix-text
+  "The text of date conversion suffix `suffix` for local fields `[year month day
+  hour minute second millis]` in a zone `offset` ms ahead of UTC: `Y` is the
+  year of the era in at least four digits, `F` is `Y-m-d` and `T` is `H:M:S`."
+  [suffix [year month day hour minute sec millis] offset]
+  (let [y (zero-padded (if (pos? year) year (- 1 year)) 4)]
+    (case suffix
+      "F" (str y "-" (zero-padded month 2) "-" (zero-padded day 2))
+      "T" (str (zero-padded hour 2) ":" (zero-padded minute 2) ":" (zero-padded sec 2))
+      "Y" y
+      "m" (zero-padded month 2)
+      "d" (zero-padded day 2)
+      "H" (zero-padded hour 2)
+      "M" (zero-padded minute 2)
+      "S" (zero-padded sec 2)
+      "L" (zero-padded millis 3)
+      "z" (zone-offset-text offset)
+      (throw (ex-info (str "format: conversão %t" suffix " não suportada")
+                      {:kind :invalid-input})))))
+
+(defn- date-conversion-text
+  "The text of `format` conversion `conversion`, `t` or `T` (upper case) and a
+  suffix, applied to instant `arg` (#900)."
+  [conversion arg]
+  (let [[millis offset] (formatted-instant arg)
+        text (date-suffix-text (subs conversion 1) (instant-fields millis offset) offset)]
+    (if (= "T" (subs conversion 0 1)) (__cljn-str-upper text) text)))
 
 (defn __cljn-host-getTime-0
   "`(.getTime d)` on a java.util.Date, the value of an `#inst` literal (#895), or
@@ -3682,6 +3755,21 @@
 
 (defmethod print-method :default [x writer]
   (__cljn-print-native writer x))
+
+;; Calendars and Timestamps print as `#inst` literals, as clojure.instant prints
+;; them on the JVM (#900). Native class values are symbols, so these methods do
+;; not depend on the emulated JDK classes.
+(defmethod print-method 'java.util.GregorianCalendar [c writer]
+  (let [text (format "%1$tFT%1$tT.%1$tL%1$tz" c)
+        colon-at (- (count text) 2)]
+    (write-to writer (str "#inst \"" (subs text 0 colon-at) ":" (subs text colon-at) "\""))))
+
+(defmethod print-method 'java.sql.Timestamp [ts writer]
+  (let [millis (inst-ms ts)
+        base (__cljn-host-new-SimpleDateFormat-1 "yyyy-MM-dd'T'HH:mm:ss")]
+    (__cljn-host-setTimeZone-1 base (__cljn-host-TimeZone-getTimeZone-1 "GMT"))
+    (write-to writer (str "#inst \"" (__cljn-host-format-1 base millis)
+                          (format ".%09d-00:00" (__cljn-host-getNanos-0 ts)) "\""))))
 
 (defn- print-with-method
   "Returns the text `(print-method x w)` writes to a fresh string Writer."

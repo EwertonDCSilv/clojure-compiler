@@ -118,6 +118,12 @@ tags.
   single-threaded cell whose initial value is computed once, at the first
   `.get`. `(proxy [ThreadLocal] [] (initialValue [] ...))` expands to
   `withInitial`; other `proxy` forms remain unresolved (E0101).
+- `format` takes explicit argument indexes (`%2$s`) and the date conversions
+  `%t`/`%T` with the suffixes `F T L z Y m d H M S` over an emulated Calendar in
+  its zone, or a Date, Timestamp or epoch milliseconds in UTC (#900). Calendars
+  and Timestamps print as `#inst` literals, as clojure.instant prints them.
+  With #897–#899, tools.reader's `default_data_readers.clj` compiles without
+  diagnostics.
 - The concrete JVM seq classes `clojure.lang.Cons`, `LazySeq`,
   `PersistentVector$ChunkedSeq`, `PersistentArrayMap$Seq` and
   `PersistentHashMap$NodeSeq` are class values, as tools.reader's `inspect*`
