@@ -199,9 +199,11 @@ static Value host_reader_get(Value v, Value key, Value nf) {
 }
 
 /* Whether v is a host object whose slots 0 and 1 participate in structural
- * equality and hashing. Does not allocate. */
+ * equality and hashing: also java.io.File and its Path (#970), equal by path as
+ * on the JVM. Does not allocate. */
 static int host_value_class_p(Value v) {
-    return host_uuid_p(v) || host_inst_p(v) || host_tagged_p(v) || host_reader_conditional_p(v);
+    return host_uuid_p(v) || host_inst_p(v) || host_tagged_p(v) || host_reader_conditional_p(v)
+           || host_class_p(v, "java.io.File") || host_class_p(v, "sun.nio.fs.UnixPath");
 }
 
 /* Whether `a` and `b` are host objects of the same value class. Does not
@@ -638,6 +640,13 @@ static void java_unsupported_check(Value v, const char *op) {
  * compiled core's `__cljn-resource`. Does not allocate. */
 static int host_url_p(Value v) {
     return host_class_p(v, HOST_URL_CLASS);
+}
+
+/* The path string of `v` when it is a java.io.File host object (#431), whose
+ * slot 0 is its normalized path, else `v` itself: `slurp` and `spit` accept a
+ * File as clojure.java.io does (#970). Does not allocate. */
+static Value host_file_path_or_self(Value v) {
+    return host_class_p(v, "java.io.File") ? ((HostObject *)v)->slots[0] : v;
 }
 
 /* The item vector of PersistentQueue `q`. Does not allocate. */

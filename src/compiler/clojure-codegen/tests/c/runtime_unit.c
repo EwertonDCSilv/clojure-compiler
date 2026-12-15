@@ -1868,7 +1868,8 @@ static int test_class_hierarchy_isa_and_codes(void) {
     cljn_gc_set(base + 1, in);
     CHECK(cljn_class_code(in) == MK_FIX(CLASS_CODE_BYTES_INPUT));
     CHECK(cljn_class_code(cljn_byte_output_stream()) == MK_FIX(CLASS_CODE_BYTES_OUTPUT));
-    CHECK(cljn_class_code(cljn_string_writer()) == cljn_type_key(cljn_string_writer()));
+    CHECK(cljn_class_code(cljn_string_writer()) == MK_FIX(CLASS_CODE_STRING_WRITER));
+    CHECK(class_isa_text("java.io.StringWriter", 20, "java.io.Closeable", 17));
     cljn_gc_leave(base);
     return 0;
 }
@@ -1886,6 +1887,30 @@ static int test_embedded_resource_slurps_its_content(void) {
     CHECK(host_class_p(other, "java.net.URI") && !host_class_p(other, "java.net.UR"));
     cljn_gc_force();
     CHECK(cljn_slurp(url) == cljn_host_object_slot(url, MK_FIX(1)));
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* StringWriter and File values (#970): a string writer's `str` is its text, and
+ * Files and Paths compare and hash by path; `spit` and `slurp` accept a File. */
+static int test_string_writer_and_file_values(void) {
+    Value base = cljn_gc_enter(6);
+    Value w = cljn_string_writer();
+    cljn_gc_set(base + 3, w);
+    cljn_write_to(w, cljn_str_from("ab", 2));
+    CHECK(printed_as(w, PRINT_STR, "ab"));
+    CHECK(printed_as(w, PRINT_READABLE, "#object[java.io.StringWriter \"ab\"]"));
+    CHECK(printed_as(cljn_byte_output_stream(), PRINT_STR, "#<obj>"));
+    const char *path[] = {"/nonexistent-cljn-dir/f"};
+    cljn_gc_set(base + 4, host_object_from(base, "java.io.File", path, 1));
+    cljn_gc_set(base + 5, host_object_from(base, "java.io.File", path, 1));
+    Value f = gc_stack[base + 4];
+    Value g = gc_stack[base + 5];
+    CHECK(f != g && cljn_equal_raw(f, g) && cljn_hash(f) == cljn_hash(g));
+    CHECK(host_file_path_or_self(f) == cljn_host_object_slot(f, MK_FIX(0)));
+    CHECK(host_file_path_or_self(MK_FIX(1)) == MK_FIX(1));
+    Value path_object = host_object_from(base, "sun.nio.fs.UnixPath", path, 1);
+    CHECK(!cljn_equal_raw(f, path_object));
     cljn_gc_leave(base);
     return 0;
 }
@@ -2749,6 +2774,7 @@ int main(void) {
     CHECK(test_map_metadata_follows_updates() == 0);
     CHECK(test_host_objects_keep_slots_and_print() == 0);
     CHECK(test_embedded_resource_slurps_its_content() == 0);
+    CHECK(test_string_writer_and_file_values() == 0);
     CHECK(test_infinite_repeat_is_its_own_rest() == 0);
     CHECK(test_class_hierarchy_isa_and_codes() == 0);
     CHECK(test_print_modes_quote_strings_and_name_chars() == 0);

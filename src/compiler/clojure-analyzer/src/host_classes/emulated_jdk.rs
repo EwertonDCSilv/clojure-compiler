@@ -9,7 +9,12 @@
 //! `StringBuilder`, exceptions, I/O) stay in the main registry and are always
 //! available.
 
-use super::HostClass;
+use super::{marker_class, static_class, throwable_class, HostClass};
+
+/// `java.nio.file.Path`, named by its Unix implementation class below.
+const PATH: &str = "java.nio.file.Path";
+/// `java.nio.file.FileSystemException`, named by its subclass below.
+const FILE_SYSTEM_EXCEPTION: &str = "java.nio.file.FileSystemException";
 
 /// Whether `build` resolves the emulated JDK classes of [`CLASSES`].
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -22,7 +27,7 @@ pub enum JdkEmulation {
 }
 
 /// The emulated JDK classes; every slice of #893's group registers here.
-pub(super) const CLASSES: [HostClass; 12] = [
+pub(super) const CLASSES: [HostClass; 18] = [
     // The class of `#inst` values (#90); `getTime` reads their milliseconds (#895).
     HostClass {
         name: "java.util.Date",
@@ -161,6 +166,32 @@ pub(super) const CLASSES: [HostClass; 12] = [
         superclass: None,
         constructor_family: None,
     },
+    // The native string writer of `with-out-str`; `.write`, `.flush` and
+    // `.close` come from `java.io.Writer` (#970).
+    HostClass {
+        name: "java.io.StringWriter",
+        constructors: &[0],
+        statics: &[],
+        fields: &[],
+        methods: &[],
+        superclass: Some("java.io.Writer"),
+        constructor_family: None,
+    },
+    // `(.toPath file)` and `Files/delete`, as rewrite-clj's test files use
+    // them (#970): a Path is a `sun.nio.fs.UnixPath` host object over a path.
+    HostClass {
+        name: PATH,
+        constructors: &[],
+        statics: &[],
+        fields: &[],
+        methods: &[("toFile", 0)],
+        superclass: None,
+        constructor_family: None,
+    },
+    marker_class("sun.nio.fs.UnixPath", Some(PATH)),
+    static_class("java.nio.file.Files", &[("delete", 1)]),
+    throwable_class(FILE_SYSTEM_EXCEPTION, "java.io.IOException"),
+    throwable_class("java.nio.file.NoSuchFileException", FILE_SYSTEM_EXCEPTION),
 ];
 
 /// Whether registered class `class` may resolve under `emulation`: a class of

@@ -341,8 +341,8 @@ static void write_throwable(SB *b, const HostObject *x, int mode) {
 
 /* Render a host object shown as `#object[cls "text"]` (#326, #358): AtomicLong
  * (slot 0: its value), Thread (slot 0: its toString text), java.io.File
- * (#431, slot 0: its path) and clojure.lang.Namespace (#901, slot 0: its
- * name). `str` gives the
+ * (#431, slot 0: its path), its Path sun.nio.fs.UnixPath (#970, slot 0: the
+ * same path) and clojure.lang.Namespace (#901, slot 0: its name). `str` gives the
  * slot alone; print adds the JVM-like frame without the identity hash. Appends to
  * `b` only. */
 static void write_object_form(SB *b, const HostObject *x, int mode) {
@@ -352,6 +352,23 @@ static void write_object_form(SB *b, const HostObject *x, int mode) {
         sb_str(b, " \"");
     }
     write_val(b, x->slots[0], 1);
+    if (mode != PRINT_STR) {
+        sb_str(b, "\"]");
+    }
+}
+
+/* Render native writer `w`: a string writer (#970) is a java.io.StringWriter, so
+ * `str` gives its text and print the `#object[java.io.StringWriter "text"]` frame
+ * without the identity hash; other writers keep `#<obj>`. Appends to `b` only. */
+static void write_writer(SB *b, const Writer *w, int mode) {
+    if (w->kind != WR_STRING) {
+        sb_str(b, "#<obj>");
+        return;
+    }
+    if (mode != PRINT_STR) {
+        sb_str(b, "#object[java.io.StringWriter \"");
+    }
+    sb_write(b, w->buf, w->len);
     if (mode != PRINT_STR) {
         sb_str(b, "\"]");
     }
@@ -451,6 +468,7 @@ static void write_host_object(SB *b, const HostObject *x, int mode) {
     if (print_class_is(x->cls, "java.util.concurrent.atomic.AtomicLong")
         || print_class_is(x->cls, "java.lang.Thread")
         || print_class_is(x->cls, "java.io.File")
+        || print_class_is(x->cls, "sun.nio.fs.UnixPath")
         || print_class_is(x->cls, "clojure.lang.Namespace")
         || print_class_is(x->cls, "sun.nio.cs.UTF_8")) {
         write_object_form(b, x, mode);
@@ -681,6 +699,7 @@ static void write_native(SB *b, Value v, int mode) {
             write_map(b, r->map, inner, 0);
             return;
         }
+        case T_WRITER: write_writer(b, (const Writer *)v, mode); return;
         default: sb_str(b,"#<obj>");
     }
 }

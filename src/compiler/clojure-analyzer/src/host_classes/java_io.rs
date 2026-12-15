@@ -43,11 +43,12 @@ const fn stream_class(
 }
 
 /// `java.io.File` over a native path string (#431): the members Ring uses,
-/// over the file-system primitives behind `cljn.io`, and the separator fields.
+/// over the file-system primitives behind `cljn.io`, and the separator fields;
+/// `createTempFile` and `toPath` serve rewrite-clj's test files (#970).
 const FILE: HostClass = HostClass {
     name: "java.io.File",
     constructors: &[1, 2],
-    statics: &[],
+    statics: &[("createTempFile", 2), ("createTempFile", 3)],
     fields: &["separator", "separatorChar"],
     methods: &[
         ("getPath", 0),
@@ -62,6 +63,7 @@ const FILE: HostClass = HostClass {
         ("lastModified", 0),
         ("delete", 0),
         ("listFiles", 0),
+        ("toPath", 0),
     ],
     superclass: None,
     constructor_family: None,

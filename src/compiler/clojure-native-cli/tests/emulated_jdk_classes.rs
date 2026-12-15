@@ -150,3 +150,24 @@ fn big_number_interop_follows_the_emulation_option() {
     assert!(stderr.contains("E0140"), "{stderr}");
     assert!(stderr.contains("BigInteger"), "{stderr}");
 }
+
+#[test]
+fn string_writers_and_nio_files_follow_the_emulation_option() {
+    let source = "(let [w (java.io.StringWriter.)] (.write w \"sw\") (println (str w)))
+                  (println (try (java.nio.file.Files/delete (.toPath (java.io.File. \"/nonexistent-cljn\")))
+                                (catch java.io.IOException e :missing)))";
+    let dir = tempfile::tempdir().unwrap();
+    let built = build(dir.path(), source, &[]);
+    assert!(
+        built.status.success(),
+        "{}",
+        String::from_utf8_lossy(&built.stderr)
+    );
+    let run = Command::new(dir.path().join("app")).output().unwrap();
+    assert_eq!(run.stdout, b"sw\n:missing\n");
+    let disabled = build(dir.path(), source, &["--no-emulated-jdk-classes"]);
+    assert_eq!(disabled.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&disabled.stderr);
+    assert!(stderr.contains("java.io.StringWriter"), "{stderr}");
+    assert!(stderr.contains("java.nio.file.Files"), "{stderr}");
+}

@@ -1238,8 +1238,9 @@
   "Returns the JVM class name symbol for the built-in class code `k` of
   `__cljn-class-code`, or `java.lang.Object` for a type without one. Codes 1014
   to 1018 match CLASS_CODE_* in runtime/105_class_hierarchy.c (#417, #413),
-  1019 is the Byte key of cljn_type_key (#461), and 1021, 1022 and 1023 are
-  its BigInt, BigInteger, Ratio and BigDecimal keys (ADR-0027)."
+  1019 is the Byte key of cljn_type_key (#461), 1021 to 1024 are its BigInt,
+  BigInteger, Ratio and BigDecimal keys (ADR-0027), and 1025 is
+  CLASS_CODE_STRING_WRITER (#970)."
   [k]
   (case k
     1000 'java.lang.Long
@@ -1263,6 +1264,7 @@
     1022 'java.math.BigInteger
     1023 'clojure.lang.Ratio
     1024 'java.math.BigDecimal
+    1025 'java.io.StringWriter
     'java.lang.Object))
 
 (defn type
@@ -1665,7 +1667,7 @@
 (defn- throwable-class?
   "Whether class name symbol `c` names a registered Throwable class. Keep in sync
   with the Throwable family of clojure-analyzer/src/host_classes.rs and its
-  java_io, java_nio and java_util modules."
+  java_io, java_nio, java_util and emulated_jdk modules."
   [c]
   (contains? '#{java.lang.Throwable java.lang.Exception java.lang.RuntimeException
                 java.lang.IllegalArgumentException java.lang.IllegalStateException
@@ -1678,7 +1680,8 @@
                 java.lang.ArrayIndexOutOfBoundsException java.lang.StringIndexOutOfBoundsException
                 java.lang.NullPointerException
                 java.io.UnsupportedEncodingException
-                java.nio.charset.UnsupportedCharsetException java.util.NoSuchElementException}
+                java.nio.charset.UnsupportedCharsetException java.util.NoSuchElementException
+                java.nio.file.FileSystemException java.nio.file.NoSuchFileException}
              c))
 
 (defn- throwable?
@@ -5113,6 +5116,13 @@
   [b]
   (if (bytes? b) (byte-input-stream b) (host-unsupported "ByteArrayInputStream." b)))
 
+(defn __cljn-host-new-StringWriter-0
+  "`(StringWriter.)`: a new native string writer (#970), the writer
+  `with-out-str` binds; `str` and `.toString` return its text, and `.close`
+  leaves it readable, as on the JVM."
+  []
+  (string-writer))
+
 (defn __cljn-host-new-ByteArrayOutputStream-0
   "`(ByteArrayOutputStream.)`: a new native byte output stream."
   []
@@ -6600,3 +6610,81 @@
   "`File/separatorChar`: the name separator character, `\\/`."
   []
   \/)
+
+;; -- Temporary files and java.nio.file (#970) ----------------------------------
+;; A Path is a host object of class `sun.nio.fs.UnixPath`, as `type` names a
+;; JVM path on Unix, whose slot 0 is the normalized path of its File; `str` of
+;; a Path is that path (runtime/90_print.c).
+
+(defn- temp-file-name
+  "`prefix`, a random nonnegative decimal number and `suffix`: the name
+  `createTempFile` gives on the JVM. The number has 60 bits of the operating
+  system's entropy, where the JVM draws a full unsigned long."
+  [prefix suffix]
+  (let [hex (remove #{\-} (str (__cljn-random-uuid)))
+        n (reduce #(+ (* %1 16) (.indexOf "0123456789abcdef" (str %2))) 0 (take 15 hex))]
+    (str prefix n suffix)))
+
+(defn- create-temp-file!
+  "A new empty File named by `temp-file-name` in directory path `dir`, retrying
+  while the name exists; the native runtime is single-threaded (ADR-0023), so
+  no other writer races the check."
+  [prefix suffix dir]
+  (let [path (str dir "/" (temp-file-name prefix suffix))]
+    (if (file-exists? path)
+      (recur prefix suffix dir)
+      (do (spit path "") (new-file path)))))
+
+(defn __cljn-host-File-createTempFile-3
+  "`(File/createTempFile prefix suffix dir)`: creates an empty file named
+  `prefix`, a random number and `suffix` (`.tmp` when nil) in File `dir`, or in
+  `/tmp` when nil, and returns its File. A prefix shorter than three characters
+  throws IllegalArgumentException and a missing directory IOException, as on
+  the JVM. The JVM reads the directory from `java.io.tmpdir`, which natively has
+  no `-D` option to change."
+  [prefix suffix dir]
+  (let [base (if (nil? dir) "/tmp" (file-path "createTempFile" dir))]
+    (cond
+      (not (string? prefix)) (host-unsupported "createTempFile" prefix)
+      (< (count prefix) 3)
+      (throw (host-throwable 'java.lang.IllegalArgumentException
+                             (str "Prefix string \"" prefix "\" too short: length must be at least 3")
+                             nil nil))
+      (not (directory? base))
+      (throw (host-throwable 'java.io.IOException "No such file or directory" nil nil))
+      :else (create-temp-file! prefix (if (nil? suffix) ".tmp" suffix) base))))
+
+(defn __cljn-host-File-createTempFile-2
+  "`(File/createTempFile prefix suffix)`: see `__cljn-host-File-createTempFile-3`
+  with the default temporary directory."
+  [prefix suffix]
+  (__cljn-host-File-createTempFile-3 prefix suffix nil))
+
+(defn __cljn-host-toPath-0
+  "`(.toPath f)`: the Path of File `f`'s path; no I/O."
+  [f]
+  (__cljn-host-object 'sun.nio.fs.UnixPath [(file-path "toPath" f)]))
+
+(defn- path-string
+  "The path of Path `p`, or `:unsupported-host-call` for `member` on another
+  receiver."
+  [member p]
+  (if (= 'sun.nio.fs.UnixPath (__cljn-host-object-class p))
+    (__cljn-host-object-slot p 0)
+    (host-unsupported member p)))
+
+(defn __cljn-host-toFile-0
+  "`(.toFile p)`: the File of Path `p`'s path; no I/O."
+  [p]
+  (new-file (path-string "toFile" p)))
+
+(defn __cljn-host-Files-delete-1
+  "`(Files/delete p)`: deletes the file or empty directory of Path `p` and
+  returns nil. A missing path throws NoSuchFileException with the path as its
+  message, as on the JVM; another failure throws the native file-system error,
+  where the JVM throws a specific FileSystemException."
+  [p]
+  (let [path (path-string "delete" p)]
+    (if (file-exists? path)
+      (do (delete-file path) nil)
+      (throw (host-throwable 'java.nio.file.NoSuchFileException path nil nil)))))

@@ -271,6 +271,23 @@ classes, and `instance?` follows their JVM superclasses (`runtime/105_class_hier
     lexical, while the JVM resolves links in its existing prefix.
   - `File/separator` and `File/separatorChar` are `/`. `clojure.java.io/as-file`
     still returns a path string (#455).
+  - Files compare and hash by path, and `slurp` and `spit` accept a File (#970).
+  - `File/createTempFile prefix suffix [dir]` creates an empty file named by the
+    prefix, a random decimal number and the suffix (`.tmp` when nil) in `dir` or
+    `/tmp` (#970). A prefix shorter than three characters throws
+    IllegalArgumentException and a missing directory IOException, with the JVM
+    messages. Differences: the number has 60 random bits, and `java.io.tmpdir`
+    cannot be changed.
+  - `.toPath` returns a `sun.nio.fs.UnixPath` host object over the same path,
+    whose `str` is the path, `.toFile` the File back, and which compares by path.
+    `java.nio.file.Files/delete` deletes it or throws `NoSuchFileException` with
+    the path as message (#970). Path and Files are emulated JDK classes
+    (`--no-emulated-jdk-classes` leaves them unresolved).
+- `java.io.StringWriter` (#970, an emulated JDK class) is the native string
+  writer that `with-out-str` binds: `.write`, `.flush` and `.close` come from
+  `java.io.Writer`, `str` and `.toString` return its text, `type` names
+  `java.io.StringWriter`, and it prints as `#object[java.io.StringWriter "text"]`
+  without the identity hash.
 - `instance? java.io.Closeable` is true for native streams, readers and writers,
   PushbackInputStream and PipedInputStream objects, channels, and types with
   an inline `java.io.Closeable` method (#800).
