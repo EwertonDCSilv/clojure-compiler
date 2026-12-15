@@ -1,0 +1,6 @@
+0 "point" "* point" "P12" "S:x"
+9 "> square" 12 "- circle"
+true true false false false
+true true false
+true false true false
+(:area :describe) "S:y" 0

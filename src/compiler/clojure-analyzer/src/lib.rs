@@ -19,6 +19,7 @@
 //! re-exported outside the crate.
 
 mod expand;
+mod extend_maps;
 
 pub use expand::expand_all;
 pub use threading::{expand_threading, THREADING_MACROS};
@@ -56,6 +57,7 @@ mod prim_values;
 mod primitives;
 mod protocol_interfaces;
 mod protocol_interop;
+mod protocol_values;
 mod proxy;
 mod queries;
 mod quote;

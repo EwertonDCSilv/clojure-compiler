@@ -4,7 +4,8 @@
 //! expands the supported `clojure.core` macros (`when`, `when-not`, `if-not`,
 //! `cond`, `and`, `or`, `->`, `->>`, and `doto`) into forms handled directly by
 //! semantic analysis. Top-level `extend-protocol` becomes ordered `extend-type`
-//! declarations. `let`, `loop`, `fn`, `defn`, and `defn-` with vector or map binding
+//! declarations, and so does `extend` with literal method maps
+//! ([`crate::extend_maps`], #905). `let`, `loop`, `fn`, `defn`, and `defn-` with vector or map binding
 //! patterns are rewritten by [`crate::destructure`]; without patterns they remain
 //! intact. Condition maps of `fn`/`defn`/`defn-` are rewritten first by
 //! [`crate::fn_conditions`]. `proxy` of a ThreadLocal is rewritten by
@@ -27,7 +28,16 @@ use clojure_syntax::{Form, SForm};
 /// appropriate source diagnostic.
 pub fn expand_all(forms: &[SForm]) -> Vec<SForm> {
     let mut ex = Expander { g: 0 };
-    forms
+    let arities = crate::extend_maps::protocol_arities(forms);
+    let mut extensions = 0;
+    let extended: Vec<SForm> = forms
+        .iter()
+        .flat_map(|form| {
+            crate::extend_maps::expand(form, &arities, &mut extensions)
+                .unwrap_or_else(|| vec![form.clone()])
+        })
+        .collect();
+    extended
         .iter()
         .flat_map(|form| expand_protocol(form).unwrap_or_else(|| vec![form.clone()]))
         .map(|form| ex.expand(form))

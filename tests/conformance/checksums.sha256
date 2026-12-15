@@ -1194,6 +1194,9 @@ a589e6c26ecd3881e6937f02c3735b4b8561cd54bf6ed7114129e7b34abcca83  level-b-semant
 923184b3894a146cd5d32e8df9ae3f6c8ae905469990c5d6aef0eaacd7f81363  level-b-semantics/records-protocols/extend-list/case.toml
 350195e792e3f97da28b8c02fe2f90f2c128d5713ea1414caa32c5c3c98c64cf  level-b-semantics/records-protocols/extend-list/expected.stdout
 54e0ee7334152380ce3b75c08f2fa42d267fb75a921be29c1adb2d5c0da75e3e  level-b-semantics/records-protocols/extend-list/input.clj
+814fa6e18d0d573b3ce0b9e5884d1cfc85856c4253c9e2a99889ced97267f956  level-b-semantics/records-protocols/extend-map/case.toml
+1a355a0420301af976ff402eebf17089756e13a95c884a5c2be2daf6880a57fb  level-b-semantics/records-protocols/extend-map/expected.stdout
+cda05cf50a846d38d79717d40d96913df2d48589b43f93192023414e51602ec7  level-b-semantics/records-protocols/extend-map/input.clj
 85db71df792cd81566f2d7a8a2472e8e524afd4e604feaa1eb0ff79643bbd2b0  level-b-semantics/records-protocols/extend-object-map-reify/case.toml
 4900114aeea88fb742ef56a6cee3197164aebe652fe2b039b7a3a6295c3a4997  level-b-semantics/records-protocols/extend-object-map-reify/expected.stdout
 84c5466fcdc963204b6442ab6159ca1132452246790bb6c77a2c72a644f583c1  level-b-semantics/records-protocols/extend-object-map-reify/input.clj

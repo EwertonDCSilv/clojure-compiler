@@ -64,6 +64,8 @@ pub(crate) fn analyze_expanded(
     // Protocol-interface targets expand before the inline split erases which
     // records implement a protocol inline (#416).
     // `deftype` lowers first, to host-object constructors and extend-type (#433).
+    // Protocol interfaces and `:impls` need the inline implementors (#905).
+    let forms = &crate::protocol_values::rewrite(forms);
     let (lowered, deftypes) = crate::deftypes::lower(forms);
     let interfaces = crate::protocol_interfaces::expand_interface_targets(&lowered);
     let split = normalize_top_level(&interfaces, &mut diags);

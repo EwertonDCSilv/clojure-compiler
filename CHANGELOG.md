@@ -148,6 +148,9 @@ tags.
   `Reflector/invokeStaticMethod` builds a record with `create`, as
   tools.reader's `read-ctor` does. With #901–#907, tools.reader's `reader.clj`
   compiles without diagnostics.
+- The `extend` function with literal method maps for program protocols, a
+  protocol interface in `instance?` (true for inline record and deftype
+  implementors) and a protocol's `:impls` map of external extensions (#905).
 - The concrete JVM seq classes `clojure.lang.Cons`, `LazySeq`,
   `PersistentVector$ChunkedSeq`, `PersistentArrayMap$Seq` and
   `PersistentHashMap$NodeSeq` are class values, as tools.reader's `inspect*`
