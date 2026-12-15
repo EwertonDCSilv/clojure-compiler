@@ -230,6 +230,7 @@ int cljn_equal_raw(Value a, Value b) {
     }
     /* Floats compare by value; fixnum vs float is unequal, matching Clojure =. */
     if (ta == T_FLOAT && tb == T_FLOAT) return ((Float *)a)->d == ((Float *)b)->d;
+    if (ta == T_LONG && tb == T_LONG) return ((Long *)a)->v == ((Long *)b)->v; /* ADR-0026 */
     if ((is_sequential(a) && is_sequential(b)) ||
         (a == EMPTY && host_lazy_p(b)) || (b == EMPTY && host_lazy_p(a)))
         return sequential_equal(a, b);
@@ -327,8 +328,8 @@ Value cljn_double(Value x) {
 Value cljn_floatp(Value x) { return b2v(obj_type(x) == T_FLOAT); }
 /* Return tagged boolean indicating whether `x` is a string. */
 Value cljn_stringp(Value x) { return b2v(obj_type(x) == T_STR); }
-/* `(integer? x)`/`(int? x)`: tagged true for a fixnum or a Byte (#461). Pure. */
-Value cljn_intp(Value x) { return b2v(IS_FIX(x) || IS_BYTE(x)); }
+/* `(integer? x)`/`(int? x)`: true for a fixnum, boxed Long or Byte (#461). Pure. */
+Value cljn_intp(Value x) { return b2v(num_is_int64(x) || IS_BYTE(x)); }
 /*
  * `(unchecked-byte x)` (#461): the Byte holding the low 8 bits of the two's
  * complement of `x`, a fixnum, Byte or double (truncated toward zero first, as

@@ -102,8 +102,8 @@ static uint32_t hash_bytes(const char *p, size_t n) {
  */
 uint32_t cljn_hash(Value v) {
     v = num_unbyte(v); /* a Byte hashes as the equal Long (#461) */
-    if (IS_FIX(v)) {
-        uint64_t x = (uint64_t)(intptr_t)FIX(v);
+    if (num_is_int64(v)) { /* a fixnum or boxed Long (ADR-0026) */
+        uint64_t x = (uint64_t)num_int64(v);
         x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ull;
         x = (x ^ (x >> 27)) * 0x94d049bb133111ebull;
         return (uint32_t)(x ^ (x >> 31));

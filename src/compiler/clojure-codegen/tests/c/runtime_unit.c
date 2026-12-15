@@ -1297,6 +1297,42 @@ static int test_top_level_str_skips_the_print_hook(void) {
     return 0;
 }
 
+/* Text of `v` under `str` equals `want`. Allocates; `v` stays reachable from
+ * the caller's frame. */
+static int str_text_is(Value v, const char *want) {
+    return cljn_equal_raw(cljn_to_str(v), cljn_str_from(want, strlen(want)));
+}
+
+/* Boxed Longs (ADR-0026, #887): normalization at the fixnum edges, equality,
+ * hash, order, printing, class key and predicates, across a collection. */
+static int test_boxed_longs_normalize_compare_and_print(void) {
+    Value base = cljn_gc_enter(5);
+    Value above = num_long(FIXNUM_MAX + (int64_t)1);
+    cljn_gc_set(base + 3, above);
+    Value lowest = num_long(INT64_MIN);
+    cljn_gc_set(base + 4, lowest);
+    CHECK(num_long(FIXNUM_MAX) == MK_FIX(FIXNUM_MAX));
+    CHECK(num_long(FIXNUM_MIN) == MK_FIX(FIXNUM_MIN));
+    CHECK(obj_type(above) == T_LONG && obj_type(lowest) == T_LONG);
+    CHECK(num_int64(above) == FIXNUM_MAX + (int64_t)1 && num_int64(lowest) == INT64_MIN);
+    gc_collect();
+    Value again = num_long(FIXNUM_MAX + (int64_t)1);
+    CHECK(again != above && cljn_equal_raw(above, again));
+    CHECK(cljn_hash(above) == cljn_hash(again));
+    CHECK(!cljn_equal_raw(above, lowest) && !cljn_equal_raw(above, MK_FIX(FIXNUM_MAX)));
+    CHECK(FIX(cljn_compare(lowest, MK_FIX(FIXNUM_MIN))) == -1);
+    CHECK(FIX(cljn_compare(above, MK_FIX(FIXNUM_MAX))) == 1);
+    CHECK(FIX(cljn_compare(above, again)) == 0);
+    CHECK(cljn_type_key(above) == MK_FIX(1000));
+    CHECK(cljn_intp(lowest) == TRUEV && cljn_floatp(lowest) == FALSEV);
+    CHECK(str_text_is(lowest, "-9223372036854775808"));
+    CHECK(str_text_is(num_long(INT64_MAX), "9223372036854775807"));
+    CHECK(cljn_equal_raw(cljn_long_from_halves(MK_FIX(INT32_MIN), MK_FIX(0)), lowest));
+    CHECK(cljn_long_from_halves(MK_FIX(-1), MK_FIX(0xFFFFFFFF)) == MK_FIX(-1));
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* Host objects (#325): slots survive collection; class, type key and the
  * Throwable and StackTraceElement print forms. */
 static int test_host_objects_keep_slots_and_print(void) {
@@ -2305,6 +2341,7 @@ int main(void) {
     CHECK(test_uuid_parse_canonicalizes_like_the_jdk() == 0);
     CHECK(test_uuid_parse_rejects_with_jvm_messages() == 0);
     CHECK(test_top_level_str_skips_the_print_hook() == 0);
+    CHECK(test_boxed_longs_normalize_compare_and_print() == 0);
     puts("runtime C unit tests: ok");
     return 0;
 }

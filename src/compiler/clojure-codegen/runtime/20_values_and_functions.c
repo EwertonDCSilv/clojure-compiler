@@ -1,5 +1,6 @@
 /*
- * Scalar constructors, cons cells, first-class functions, and call ABI.
+ * Scalar constructors, boxed Longs, cons cells, first-class functions, and
+ * call ABI.
  *
  * ABI: callable entries receive `(self, argc, argv)` and return a tagged Value.
  * Counts and indices passed to helpers are raw machine integers unless stated.
@@ -14,6 +15,59 @@ Value cljn_str_from(const char *p, long len) {
     /* INVARIANT: no adjacent surrogate halves survive (WTF-8 join, #322). */
     if (len > 0) s->len = str_join_surrogates(s->data, s->len);
     return (Value)s;
+}
+/*
+ * Boxed 64-bit Longs (ADR-0026, #887).
+ *
+ * An integer outside the fixnum range `[-2^62, 2^62 - 1]` is a T_LONG heap
+ * object holding its `int64_t` value; an integer inside that range is always a
+ * fixnum. Generated fast paths test only the fixnum bit, so a box reaches the
+ * runtime slow paths, which read it through `num_int64`.
+ * INVARIANT: only `num_long` creates boxes, so a box never holds a fixnum-range
+ * value and a fixnum never equals a box.
+ * GC: a box is a leaf without owned buffers; `num_long` allocates, so callers
+ * root heap Values live across it.
+ */
+/* Whether `v` is a boxed Long. Pure. */
+static int num_is_long(Value v) {
+    return obj_type(v) == T_LONG;
+}
+/* Whether `v` is a Long in either representation, a fixnum or a box. Pure. */
+static int num_is_int64(Value v) {
+    return IS_FIX(v) || num_is_long(v);
+}
+/* The 64-bit value of fixnum or boxed Long `v`; the caller checks
+ * `num_is_int64` first. Pure. */
+static int64_t num_int64(Value v) {
+    if (IS_FIX(v)) {
+        return FIX(v);
+    }
+    return ((Long *)v)->v;
+}
+/* The Long `n`: a fixnum when it fits, otherwise a new box. GC: allocates
+ * only outside the fixnum range. */
+static Value num_long(int64_t n) {
+    if (n >= FIXNUM_MIN && n <= FIXNUM_MAX) {
+        return MK_FIX(n);
+    }
+    Long *box = (Long *)obj_alloc(sizeof(Long), T_LONG);
+    box->v = n;
+    return (Value)box;
+}
+/*
+ * The Long whose high and low 32-bit halves are fixnums `high` (signed) and
+ * `low` (unsigned, 0..2^32-1), the form in which compiled code materializes an
+ * integer literal outside the fixnum range (ADR-0026 §5). Returns a fixnum when
+ * the value fits, otherwise a new box. GC: may allocate; the arguments are
+ * immediates. Fatal "argumento não-numérico" when a half is not a fixnum.
+ * ABI: counterpart `long_from_halves` in clojure-codegen/src/runtime_abi.rs.
+ */
+Value cljn_long_from_halves(Value high, Value low) {
+    if (!IS_FIX(high) || !IS_FIX(low)) {
+        die("argumento não-numérico em long-from-halves");
+    }
+    uint64_t bits = ((uint64_t)FIX(high) << 32) | ((uint64_t)FIX(low) & 0xFFFFFFFFu);
+    return num_long((int64_t)bits);
 }
 /* Return the immediate empty-list sentinel; does not allocate. */
 Value cljn_empty(void) { return EMPTY; }

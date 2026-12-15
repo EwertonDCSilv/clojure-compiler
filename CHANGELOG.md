@@ -55,6 +55,10 @@ tags.
 
 ### Added
 
+- The runtime represents integers outside the fixnum range as boxed 64-bit
+  Longs that compare, hash, order and print as the Long of the same value, with
+  class `java.lang.Long`; a value in the fixnum range is always a fixnum
+  (ADR-0026, #887).
 - ADR-0026 proposes boxed 64-bit Longs for integers outside the 63-bit fixnum
   range, with the normalization invariant, runtime contract and delivery slices
   (#886).

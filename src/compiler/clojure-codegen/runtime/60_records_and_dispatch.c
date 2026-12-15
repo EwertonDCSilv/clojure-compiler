@@ -31,7 +31,7 @@ static MethodEntry *method_table = NULL;
 /* Return the stable dispatch key for a Value.
  * ABI: fixnum keys must match analyzer key_for and core capability IDs. */
 Value cljn_type_key(Value v) {
-    if (IS_FIX(v)) return MK_FIX(1000);
+    if (num_is_int64(v)) return MK_FIX(1000); /* fixnum or boxed Long (ADR-0026) */
     if (IS_BYTE(v)) return MK_FIX(1019); /* java.lang.Byte (#461) */
     if (v == NIL) return MK_FIX(1010);
     if (v == TRUEV || v == FALSEV) return MK_FIX(1011);
