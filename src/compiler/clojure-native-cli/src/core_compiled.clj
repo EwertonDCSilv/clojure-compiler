@@ -305,6 +305,17 @@
      ([result] (cf result))
      ([result input] (f result input)))))
 
+(defn transduce
+  "Reduces `coll` with `(xform f)` from `init`, or from `(f)` without it, then
+  returns the completion `((xform f) result)` (#879). Eager: `coll` is folded by
+  `reduce`, so a step returning `reduced` stops early and the completion arity
+  still runs exactly once. Each call applies `xform` afresh, so stateful
+  transducers start with new state."
+  ([xform f coll] (transduce xform f (f) coll))
+  ([xform f init coll]
+   (let [rf (xform f)]
+     (rf (reduce rf init coll)))))
+
 (defn mapv
   "Eagerly applies `f` to every item in `coll`, or to one item of each of several
   collections up to the shortest, and returns a persistent vector."

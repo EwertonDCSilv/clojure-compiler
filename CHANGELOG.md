@@ -70,6 +70,8 @@ tags.
 - Lexical `defmethod` evaluates dispatch keys and installs closures at runtime (#855).
 - `completing` builds a reducing function with init, completion and step arities
   (#878).
+- `transduce` with and without an initial value; the completion arity runs once,
+  also after an early `reduced` stop (#879).
 - The concrete JVM seq classes `clojure.lang.Cons`, `LazySeq`,
   `PersistentVector$ChunkedSeq`, `PersistentArrayMap$Seq` and
   `PersistentHashMap$NodeSeq` are class values, as tools.reader's `inspect*`

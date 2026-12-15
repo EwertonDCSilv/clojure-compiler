@@ -63,7 +63,8 @@ widens Bytes to Longs; a non-integer operand throws IllegalArgumentException
 tracked in #526.
 
 `completing` turns a two-argument function into a reducing function with a
-completion arity (#878).
+completion arity (#878). `transduce` folds a collection through a transducer and
+calls its completion once, also after an early `reduced` stop (#879).
 
 Persistent vectors support `meta`, `with-meta` and `vary-meta` (#857).
 Their metadata survives `conj`, `assoc`, `pop` and `empty`, with no effect on
