@@ -228,10 +228,13 @@ fn a_class_target_with_that_static_is_a_static_call() {
 fn bridge_lowers_unregistered_classes_and_guards_registered_members() {
     let forms = read("(java.text.SimpleDateFormat. \"yyyy\") (.format f d) (.toLowerCase s)");
     let java = |name: &str| name.to_string();
+    // `--jvm-interop` disables the emulated JDK classes by default (#893), so
+    // the emulated SimpleDateFormat (#898) goes to the bridge.
+    let host = |name: &str| crate::host_classes::find_class(name, JdkEmulation::Disabled);
     let resolve = Resolvers {
-        host: &find_class,
+        host: &host,
         java: Some(&java),
-        emulation: JdkEmulation::Enabled,
+        emulation: JdkEmulation::Disabled,
     };
     let lowered: Vec<String> = forms
         .iter()

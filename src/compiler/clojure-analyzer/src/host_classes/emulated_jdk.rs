@@ -22,7 +22,7 @@ pub enum JdkEmulation {
 }
 
 /// The emulated JDK classes; every slice of #893's group registers here.
-pub(super) const CLASSES: [HostClass; 6] = [
+pub(super) const CLASSES: [HostClass; 7] = [
     // The class of `#inst` values (#90); `getTime` reads their milliseconds (#895).
     HostClass {
         name: "java.util.Date",
@@ -82,6 +82,16 @@ pub(super) const CLASSES: [HostClass; 6] = [
         fields: &[],
         methods: &[("setNanos", 1), ("getNanos", 0)],
         superclass: Some("java.util.Date"),
+        constructor_family: None,
+    },
+    // Formats instants with tools.reader's patterns: letters `y M d H m s S` (#898).
+    HostClass {
+        name: "java.text.SimpleDateFormat",
+        constructors: &[1],
+        statics: &[],
+        fields: &[],
+        methods: &[("setTimeZone", 1), ("format", 1)],
+        superclass: None,
         constructor_family: None,
     },
     // The class of `#uuid` values (#91): `randomUUID` (#747) and `fromString`

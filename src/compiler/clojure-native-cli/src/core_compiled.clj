@@ -1921,14 +1921,16 @@
     (__cljn-host-object-set! c 2 nil)
     nil))
 
+(declare date-format?)
+
 (defn __cljn-host-setTimeZone-1
-  "`(.setTimeZone calendar zone)`: sets TimeZone `zone`; returns nil. As on the
-  JVM, a computed instant is kept, and otherwise the stored fields are read in
-  the new zone."
-  [c zone]
-  (when-not (calendar? c) (host-unsupported "setTimeZone" c))
+  "`(.setTimeZone target zone)`: sets TimeZone `zone` of a Calendar or a
+  SimpleDateFormat (#898); returns nil. As on the JVM, a calendar keeps a
+  computed instant, and otherwise reads its stored fields in the new zone."
+  [target zone]
+  (when-not (or (calendar? target) (date-format? target)) (host-unsupported "setTimeZone" target))
   (when-not (time-zone? zone) (host-unsupported "setTimeZone" zone))
-  (__cljn-host-object-set! c 1 zone)
+  (__cljn-host-object-set! target 1 zone)
   nil)
 
 (defn __cljn-host-getTimeInMillis-0
@@ -1969,6 +1971,160 @@
                                    (quot nanos 1000000)))
   (__cljn-host-object-set! ts 1 nanos)
   nil)
+
+;; -- Emulated SimpleDateFormat (#898) -----------------------------------------
+;; java.text.SimpleDateFormat for tools.reader's patterns, behind
+;; `build --emulated-jdk-classes` (#893). A formatter is a host object with
+;; slots `[tokens zone]`: literal strings and `[letter count]` fields.
+
+(defn- march-based-date
+  "The `[year month day]` of day `doy` (0 is March 1) of the March-based year
+  `year`; January and February belong to the next calendar year."
+  [year doy]
+  (let [mp (quot (+ (* 5 doy) 2) 153)
+        month (if (< mp 10) (+ mp 3) (- mp 9))]
+    [(if (<= month 2) (inc year) year) month (inc (- doy (quot (+ (* 153 mp) 2) 5)))]))
+
+(defn- gregorian-date
+  "The Gregorian `[year month day]` `shifted` days after 0000-03-01
+  (H. Hinnant's civil_from_days, 400-year cycles of 146097 days)."
+  [shifted]
+  (let [era (floor-div shifted 146097)
+        doe (- shifted (* era 146097))
+        yoe (quot (+ (- doe (quot doe 1460)) (quot doe 36524) (- (quot doe 146096))) 365)]
+    (march-based-date (+ yoe (* 400 era))
+                      (- doe (+ (* 365 yoe) (quot yoe 4) (- (quot yoe 100)))))))
+
+(defn- julian-date
+  "The Julian `[year month day]` `shifted` days after Julian 0000-03-01: 4-year
+  cycles of 1461 days."
+  [shifted]
+  (let [era (floor-div shifted 1461)
+        doe (- shifted (* era 1461))
+        yoe (quot (- doe (quot doe 1460)) 365)]
+    (march-based-date (+ yoe (* 4 era)) (- doe (* 365 yoe)))))
+
+(defn- instant-fields
+  "The local fields `[year month day hour minute second millis]` of instant
+  `millis` in a zone `offset` milliseconds ahead of UTC, with an astronomical
+  year and a 1-based month, in the hybrid calendar of GregorianCalendar."
+  [millis offset]
+  (let [local (+ millis offset)
+        days (floor-div local 86400000)
+        day-time (- local (* days 86400000))
+        fixed (+ days 719163)
+        date (if (>= fixed 577736) (gregorian-date (+ fixed 305)) (julian-date (+ fixed 307)))]
+    (conj date (quot day-time 3600000) (mod (quot day-time 60000) 60)
+          (mod (quot day-time 1000) 60) (mod day-time 1000))))
+
+(defn- date-pattern-error
+  "Throws IllegalArgumentException with `message`, as SimpleDateFormat rejects a
+  pattern."
+  [message]
+  (throw (host-throwable 'java.lang.IllegalArgumentException message nil nil)))
+
+(defn- quoted-pattern-text
+  "Returns `[end text]` for the quoted literal of `pattern` whose text starts at
+  `i`, after its opening quote: `end` follows the closing quote and `''` inside
+  is one quote. A missing closing quote throws `Unterminated quote`."
+  [pattern i]
+  (loop [j i text ""]
+    (let [c (when (< j (count pattern)) (subs pattern j (inc j)))]
+      (cond
+        (nil? c) (date-pattern-error "Unterminated quote")
+        (not= "'" c) (recur (inc j) (str text c))
+        (= "''" (subs pattern j (min (+ j 2) (count pattern)))) (recur (+ j 2) (str text "'"))
+        :else [(inc j) text]))))
+
+(defn- ascii-letter?
+  "Whether the one-character string `c` is an ASCII letter."
+  [c]
+  (let [code (int (first c))]
+    (or (<= 65 code 90) (<= 97 code 122))))
+
+(defn- date-pattern-field
+  "The token `[letter count]` of a run of `count` letters `letter`; a letter that
+  is not a SimpleDateFormat pattern letter throws `Illegal pattern character`."
+  [letter n]
+  (when (nil? (__cljn-str-index-of "GyYMLwWDdFEuaHkKhmsSzZX" letter 0))
+    (date-pattern-error (str "Illegal pattern character '" letter "'")))
+  [letter n])
+
+(defn- date-pattern-tokens
+  "The tokens of SimpleDateFormat pattern `pattern`, as the JDK compiles it:
+  literal strings, including quoted text and `''`, and `[letter count]` fields."
+  [pattern]
+  (loop [i 0 tokens []]
+    (if (>= i (count pattern))
+      tokens
+      (let [c (subs pattern i (inc i))]
+        (cond
+          (= "''" (subs pattern i (min (+ i 2) (count pattern)))) (recur (+ i 2) (conj tokens "'"))
+          (= "'" c) (let [[end text] (quoted-pattern-text pattern (inc i))]
+                      (recur end (conj tokens text)))
+          (ascii-letter? c) (let [end (scan-chars pattern i c)]
+                              (recur end (conj tokens (date-pattern-field c (- end i)))))
+          :else (recur (inc i) (conj tokens c)))))))
+
+(defn- check-native-date-field
+  "Throws IllegalArgumentException for field token `token` outside the native
+  letters `y M d H m s S` or a textual month (`MMM`), which the JVM formats but
+  the native formatter does not."
+  [token]
+  (let [[letter n] token]
+    (when (or (nil? (__cljn-str-index-of "yMdHmsS" letter 0)) (and (= "M" letter) (> n 2)))
+      (date-pattern-error (str "SimpleDateFormat: o campo " (apply str (repeat n letter))
+                               " não é suportado nativamente; use as letras y M d H m s S")))))
+
+(defn __cljn-host-new-SimpleDateFormat-1
+  "`(SimpleDateFormat. pattern)`: a formatter in UTC, the native default zone.
+  Illegal letters and unterminated quotes throw IllegalArgumentException with
+  the JVM message; valid letters other than `y M d H m s S`, and textual months,
+  throw IllegalArgumentException, where the JVM formats them."
+  [pattern]
+  (when-not (string? pattern) (host-unsupported "SimpleDateFormat." pattern))
+  (let [tokens (date-pattern-tokens pattern)]
+    (doseq [field (remove string? tokens)] (check-native-date-field field))
+    (__cljn-host-object 'java.text.SimpleDateFormat [tokens (time-zone "UTC" 0)])))
+
+(defn- date-format?
+  "Whether `x` is a SimpleDateFormat host object."
+  [x]
+  (= 'java.text.SimpleDateFormat (__cljn-host-object-class x)))
+
+(defn- zero-padded
+  "The decimal text of natural `n` with leading zeros up to `width` digits."
+  [n width]
+  (let [text (str n)]
+    (str (apply str (repeat (- width (count text)) "0")) text)))
+
+(defn- date-field-text
+  "The text of field token `[letter count]` for local fields `[year month day
+  hour minute second millis]`: the year of the era (two digits for `yy`), and
+  numbers zero-padded to `count` digits."
+  [[letter n] [year month day hour minute sec millis]]
+  (let [era-year (if (pos? year) year (- 1 year))]
+    (case letter
+      "y" (if (= 2 n) (zero-padded (mod era-year 100) 2) (zero-padded era-year n))
+      "M" (zero-padded month n)
+      "d" (zero-padded day n)
+      "H" (zero-padded hour n)
+      "m" (zero-padded minute n)
+      "s" (zero-padded sec n)
+      "S" (zero-padded millis n))))
+
+(defn __cljn-host-format-1
+  "`(.format formatter instant)`: the text of `instant` (a Date, a Timestamp or
+  epoch milliseconds) in the formatter's pattern and zone. Eager. Another
+  receiver or argument throws `:unsupported-host-call`."
+  [f instant]
+  (when-not (date-format? f) (host-unsupported "format" f))
+  (let [millis (cond (inst? instant) (inst-ms instant)
+                     (integer? instant) instant
+                     :else (host-unsupported "format" instant))
+        fields (instant-fields millis (__cljn-host-object-slot (__cljn-host-object-slot f 1) 1))]
+    (apply str (map (fn [token] (if (string? token) token (date-field-text token fields)))
+                    (__cljn-host-object-slot f 0)))))
 
 (defn __cljn-host-getTime-0
   "`(.getTime d)` on a java.util.Date, the value of an `#inst` literal (#895), or

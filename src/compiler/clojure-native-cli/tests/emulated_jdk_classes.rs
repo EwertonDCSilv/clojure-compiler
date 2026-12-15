@@ -87,3 +87,25 @@ fn calendar_construction_follows_the_emulation_option() {
     let stderr = String::from_utf8_lossy(&disabled.stderr);
     assert!(stderr.contains("GregorianCalendar"), "{stderr}");
 }
+
+#[test]
+fn simple_date_format_rejects_letters_it_cannot_format() {
+    let source = "(println (try (java.text.SimpleDateFormat. \"EEE yyyy\")
+                              (catch IllegalArgumentException e (.getMessage e))))";
+    let dir = tempfile::tempdir().unwrap();
+    let built = build(dir.path(), source, &[]);
+    assert!(
+        built.status.success(),
+        "{}",
+        String::from_utf8_lossy(&built.stderr)
+    );
+    let run = Command::new(dir.path().join("app")).output().unwrap();
+    assert_eq!(
+        String::from_utf8_lossy(&run.stdout),
+        "SimpleDateFormat: o campo EEE não é suportado nativamente; use as letras y M d H m s S\n"
+    );
+    let disabled = build(dir.path(), source, &["--no-emulated-jdk-classes"]);
+    assert_eq!(disabled.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&disabled.stderr);
+    assert!(stderr.contains("SimpleDateFormat"), "{stderr}");
+}

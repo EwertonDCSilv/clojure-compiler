@@ -509,3 +509,13 @@ fn emulated_date_classes_register_the_instant_constructors() {
         );
     }
 }
+
+/// `java.text.SimpleDateFormat` is emulated for tools.reader's patterns (#898).
+#[test]
+fn emulated_simple_date_format_registers_its_pattern_members() {
+    let class =
+        super::find_class("java.text.SimpleDateFormat", JdkEmulation::Enabled).expect("registered");
+    assert_eq!(class.constructors, &[1]);
+    assert_eq!(class.methods, &[("setTimeZone", 1), ("format", 1)]);
+    assert!(super::find_class("java.text.SimpleDateFormat", JdkEmulation::Disabled).is_none());
+}

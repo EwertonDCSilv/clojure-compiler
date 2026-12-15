@@ -2915,6 +2915,9 @@ e7280967939cf4ff86e950f92fe91c6b8911f96cefa5e25519cecfee25546ea3  level-e-ecosys
 7e3ef63e0452c8845d41702a70cfbafeac1f9c237670ce1c07f70552ea1faeb4  level-e-ecosystem/java-interop/ring-codec-tokens/case.toml
 0942a96a88c06ea3683d2de809a33a837c67511a8e1d35aff68ba72fd56b305c  level-e-ecosystem/java-interop/ring-codec-tokens/expected.stdout
 f6675b069de905b97ee684fa319b6c1c35f3e9543858747502b3daddfca9bd28  level-e-ecosystem/java-interop/ring-codec-tokens/input.clj
+da80c39cec798f92dba70574f9f72777b24dc429fa451365a71040675ad0d31c  level-e-ecosystem/java-interop/simple-date-format/case.toml
+7669c8a55bac4be02d214ae4033f96a8e1750d73fd8736eb43caeef21c348fa2  level-e-ecosystem/java-interop/simple-date-format/expected.stdout
+216b5bdb4dc0302e52b673acac30b28ef7b9c8681484e1770e2806fc89f35683  level-e-ecosystem/java-interop/simple-date-format/input.clj
 7c205c007ff935e645c9f6e873a0c4be2eb3401627bbdfdb02c2064352141839  level-e-ecosystem/java-interop/slf4j-logger-mdc/case.toml
 c66aa7202f5deeb4f8ca74b0071f723c3173a4945126669a3a84f844fd662bf0  level-e-ecosystem/java-interop/slf4j-logger-mdc/expected.stderr
 40fd2f040daf3713cf9857f8d2f2c6e49cb75b8aff8d8f7d67d88d6b5a2c718d  level-e-ecosystem/java-interop/slf4j-logger-mdc/expected.stdout

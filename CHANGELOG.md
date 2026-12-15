@@ -107,6 +107,12 @@ tags.
   `.getID` and `.getRawOffset`; and `(Timestamp. millis)` with `.getNanos` and
   `.setNanos`. Timestamps are `inst?`. Region zone ids throw, and the default
   zone is UTC.
+- Emulated `java.text.SimpleDateFormat` for tools.reader's patterns (#898):
+  `(SimpleDateFormat. pattern)`, `.setTimeZone` and `.format` of a Date,
+  Timestamp or epoch milliseconds, with the letters `y M d H m s S`, quoted
+  literals and `''`. Illegal letters and unterminated quotes throw the JVM's
+  IllegalArgumentException; other pattern letters and textual months throw
+  IllegalArgumentException instead of formatting.
 - The concrete JVM seq classes `clojure.lang.Cons`, `LazySeq`,
   `PersistentVector$ChunkedSeq`, `PersistentArrayMap$Seq` and
   `PersistentHashMap$NodeSeq` are class values, as tools.reader's `inspect*`
