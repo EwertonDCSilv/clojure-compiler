@@ -293,6 +293,18 @@
   [to from]
   (persistent! (reduce (fn [acc x] (conj! acc x)) (transient to) from)))
 
+(defn completing
+  "Returns a reducing function from two-argument `f` (#878): `([] (f))`,
+  `([result] (cf result))` and `([result input] (f result input))`. The
+  completion function `cf` defaults to `identity`. Eager; `transduce` calls the
+  completion arity once."
+  ([f] (completing f identity))
+  ([f cf]
+   (fn
+     ([] (f))
+     ([result] (cf result))
+     ([result input] (f result input)))))
+
 (defn mapv
   "Eagerly applies `f` to every item in `coll`, or to one item of each of several
   collections up to the shortest, and returns a persistent vector."

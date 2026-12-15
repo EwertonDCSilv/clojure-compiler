@@ -68,6 +68,8 @@ tags.
 - Added the Clojure 1.12.5 `special-symbol?` predicate (#852).
 - `instance?` recognizes compiled deftypes by local, imported or qualified class name (#854).
 - Lexical `defmethod` evaluates dispatch keys and installs closures at runtime (#855).
+- `completing` builds a reducing function with init, completion and step arities
+  (#878).
 - The concrete JVM seq classes `clojure.lang.Cons`, `LazySeq`,
   `PersistentVector$ChunkedSeq`, `PersistentArrayMap$Seq` and
   `PersistentHashMap$NodeSeq` are class values, as tools.reader's `inspect*`

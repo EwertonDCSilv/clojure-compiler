@@ -62,6 +62,9 @@ widens Bytes to Longs; a non-integer operand throws IllegalArgumentException
 (#859). Integers stay within the fixnum range; the other bit operations are
 tracked in #526.
 
+`completing` turns a two-argument function into a reducing function with a
+completion arity (#878).
+
 Persistent vectors support `meta`, `with-meta` and `vary-meta` (#857).
 Their metadata survives `conj`, `assoc`, `pop` and `empty`, with no effect on
 equality or hashing. Vector literals evaluate explicit metadata in lexical
