@@ -135,12 +135,7 @@ impl<'a> Analyzer<'a> {
             // `:cljn.error/domain` -> keyword text `cljn.error/domain` (ADR-0013 §7).
             Form::Keyword(n) => Ok(Ast::Keyword(keyword_text(n))),
             Form::Symbol(n) => self.analyze_symbol_value(&n.ns, &n.name, f.span),
-            Form::Vector(items) => Ok(Ast::VecLit(
-                items
-                    .iter()
-                    .map(|it| self.analyze(it, false))
-                    .collect::<Result<_, _>>()?,
-            )),
+            Form::Vector(items) => self.analyze_vector(f, items),
             Form::Set(items) => Ok(Ast::SetLit(
                 items
                     .iter()
@@ -160,6 +155,18 @@ impl<'a> Analyzer<'a> {
             }
             other => Err(unsupported_literal(other, f.span)),
         }
+    }
+
+    /// Evaluates a vector and any explicit metadata in the current scope.
+    fn analyze_vector(&mut self, form: &SForm, items: &[SForm]) -> Result<Ast, Diagnostic> {
+        let vector = Ast::VecLit(self.analyze_seq(items)?);
+        let Form::Meta { meta, .. } = &form.node else {
+            return Ok(vector);
+        };
+        Ok(Ast::Call {
+            callee: Callee::Prim(Prim::Query(QueryOp::VecWithMeta)),
+            args: vec![vector, self.analyze(meta, false)?],
+        })
     }
 
     /// Resolves a symbol in value position to a local, capture, or function ref.

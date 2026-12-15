@@ -904,7 +904,7 @@
     (nil? coll) nil
     (map? coll) (if (sorted? coll) (sorted-map) {})
     (set? coll) (if (sorted? coll) (sorted-set) #{})
-    (vector? coll) []
+    (vector? coll) (with-meta [] (meta coll))
     (seq? coll) (list)
     :else nil))
 
@@ -914,15 +914,30 @@
   [x]
   (and (seq? x) (not (incremental-sequence? x))))
 
+(declare __cljn-vec-meta __cljn-vec-with-meta)
+
 (defn meta
-  "Returns nil: native values carry no metadata."
-  [_x]
-  nil)
+  "Returns the metadata of a native persistent vector, or nil for other values."
+  [x]
+  (__cljn-vec-meta x))
 
 (defn with-meta
-  "Returns `x` unchanged: native values carry no metadata."
-  [x _m]
-  x)
+  "Returns a persistent vector with metadata m, sharing its elements. Other
+  values keep their previous behavior and return unchanged."
+  [x m]
+  (if (__cljn-persistent-vector? x)
+    (if (or (nil? m) (map? m) (record? m))
+      (__cljn-vec-with-meta x m)
+      (throw (ex-info "with-meta exige um mapa ou nil" {:metadata m})))
+    x))
+
+(defn vary-meta
+  "Applies f to the persistent vector's metadata and args. Returns a vector
+  carrying the resulting map or nil. Other receiver types are unsupported."
+  [x f & args]
+  (if (__cljn-persistent-vector? x)
+    (with-meta x (apply f (meta x) args))
+    (throw (ex-info "vary-meta exige um vetor persistente" {:value x}))))
 
 (defn record?
   "Returns true when `x` is a record instance created by `defrecord`."
@@ -962,8 +977,7 @@
   Maps and sets name their concrete JVM classes (#417): `PersistentArrayMap` up
   to 8 entries and `PersistentHashMap` above, as the native representation
   promotes at the same size, `PersistentTreeMap`, `PersistentHashSet` and
-  `PersistentTreeSet`. Native values carry no metadata, so `:type` metadata is
-  never consulted, and types are not classes: a record's type prints as `:Name`
+  `PersistentTreeSet`. Native `:type` metadata is never consulted, and types are not classes: a record's type prints as `:Name`
   rather than `ns.Name`, lists and seqs report `clojure.lang.ISeq`, functions
   `clojure.lang.IFn` and subvectors and map entries
   `clojure.lang.PersistentVector`. Instances of registered host classes such as
@@ -2437,7 +2451,7 @@
   [v]
   (if (zero? (count v))
     (illegal-state "Can't pop empty vector")
-    (subvec v 0 (dec (count v)))))
+    (with-meta (subvec v 0 (dec (count v))) (meta v))))
 
 (defn- pop-queue
   "PersistentQueue `q` without its front item; an empty queue is returned as is."

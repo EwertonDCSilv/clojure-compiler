@@ -146,6 +146,7 @@ Value cljn_persistent_bang(Value t) {
         gc_disabled++;
         PVec *nv = (PVec *)obj_alloc(sizeof(PVec), T_VEC);
         tv = (TVec *)t;
+        nv->meta = NIL;
         nv->count = tv->count;
         nv->shift = tv->shift;
         nv->root = tv->root;

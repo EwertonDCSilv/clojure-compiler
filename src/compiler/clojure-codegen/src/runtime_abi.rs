@@ -236,6 +236,8 @@ pub(crate) struct Runtime {
     pub(crate) stringp: FuncId,   // (x)->bool
     pub(crate) intp: FuncId,      // (x)->bool
     pub(crate) keywordp: FuncId,  // (x)->bool
+    pub(crate) vec_meta: FuncId,  // (vector)->metadata (cljn_vec_meta)
+    pub(crate) vec_with_meta: FuncId, // (vector,metadata)->vector (cljn_vec_with_meta)
     pub(crate) vectorp: FuncId,   // (x)->bool
     pub(crate) bytesp: FuncId,    // (x)->bool
     pub(crate) str_split: FuncId, // (string,char)->vetor de strings
@@ -614,6 +616,8 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         stringp: una(m, "cljn_stringp"),
         intp: una(m, "cljn_intp"),
         keywordp: una(m, "cljn_keywordp"),
+        vec_meta: una(m, "cljn_vec_meta"),
+        vec_with_meta: bin(m, "cljn_vec_with_meta"),
         vectorp: una(m, "cljn_vectorp"),
         bytesp: una(m, "cljn_bytesp"),
         str_split: bin(m, "cljn_str_split"),

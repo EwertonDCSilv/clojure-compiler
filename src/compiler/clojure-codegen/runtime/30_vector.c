@@ -83,6 +83,7 @@ Value cljn_vec_empty(void) {
     v->root = (Value)vnode_new();
     v->tail = (Value)vnode_new();
     v->tail_len = 0;
+    v->meta = NIL;
     gc_disabled--;
     return (Value)v;
 }
@@ -152,6 +153,7 @@ Value cljn_vec_conj(Value vec, Value x) {
     gc_disabled++;
     PVec *o = (PVec *)vec;
     PVec *nv = (PVec *)obj_alloc(sizeof(PVec), T_VEC);
+    nv->meta = o->meta;
     nv->count = o->count + 1;
     nv->shift = o->shift;
     nv->root = o->root;
@@ -207,6 +209,7 @@ Value cljn_vec_assoc(Value vec, Value idx, Value x) {
     maybe_gc();
     gc_disabled++;
     PVec *nv = (PVec *)obj_alloc(sizeof(PVec), T_VEC);
+    nv->meta = o->meta;
     nv->count = o->count;
     nv->shift = o->shift;
     nv->root = o->root;
@@ -222,5 +225,38 @@ Value cljn_vec_assoc(Value vec, Value idx, Value x) {
     gc_disabled--;
     return (Value)nv;
 }
+/* Returns the metadata of a persistent vector, or nil for any other value.
+ * No allocation or rooting required. O(1). ABI: vec_meta. */
+Value cljn_vec_meta(Value x) {
+    if (obj_type(x) != T_VEC) {
+        return NIL;
+    }
+    /* SAFETY: x has the persistent vector tag. */
+    return ((PVec *)x)->meta;
+}
+
+/* Returns a persistent vector sharing the element storage of x with metadata.
+ * The caller passes a persistent vector and a map or nil, rooted for the
+ * wrapper allocation. No transfer of ownership. Fatal for a non-vector. O(1).
+ * ABI: vec_with_meta. */
+Value cljn_vec_with_meta(Value x, Value meta) {
+    if (obj_type(x) != T_VEC) {
+        die("with-meta: esperava vetor persistente");
+    }
+    /* SAFETY: x has the persistent vector tag. */
+    const PVec *old = (const PVec *)x;
+    if (old->meta == meta) {
+        return x;
+    }
+    PVec *v = (PVec *)obj_alloc(sizeof(PVec), T_VEC);
+    v->count = old->count;
+    v->shift = old->shift;
+    v->root = old->root;
+    v->tail = old->tail;
+    v->tail_len = old->tail_len;
+    v->meta = meta;
+    return (Value)v;
+}
+
 /* Return the vector count as an untagged integer; does not allocate. */
 int64_t cljn_vec_count_raw(Value v) { return ((PVec *)v)->count; }

@@ -601,18 +601,20 @@ pub enum QueryOp {
     /// `__cljn-type-key`: the runtime dispatch key of a value, the record name
     /// keyword for records and a fixnum for built-in types (issue #313).
     TypeKey,
-    /// `__cljn-class-code`: the type key, but with distinct codes for hash and
-    /// sorted maps and sorted sets, so `type` can name their JVM classes (#417).
+    /// `__cljn-class-code`: the type key with concrete map and set classes (#417).
     ClassCode,
     /// `__cljn-class-isa?`: whether one class name symbol is another or one of
     /// its JVM superclasses or interfaces (#417).
     ClassIsa,
-    /// `(identical? x y)`: reference identity; immediates and keywords compare by
-    /// value (issue #349).
+    /// `identical?`: reference identity, or value for immediates and keywords (#349).
     Identical,
     /// `__cljn-persistent-vector?`: whether a value is a persistent vector, not a
     /// transient one; `reduce` dispatches on it once per call (#484).
     PersistentVectorP,
+    /// `__cljn-vec-meta`: read the metadata of a persistent vector.
+    VecMeta,
+    /// `__cljn-vec-with-meta`: copy the vector wrapper with new metadata.
+    VecWithMeta,
 }
 
 /// Operations on the runtime's mutable references (issue #280).
@@ -775,8 +777,9 @@ impl QueryOp {
             | QueryOp::SetP
             | QueryOp::TypeKey
             | QueryOp::ClassCode
-            | QueryOp::PersistentVectorP => 1,
-            QueryOp::Satisfies | QueryOp::Identical | QueryOp::ClassIsa => 2,
+            | QueryOp::PersistentVectorP
+            | QueryOp::VecMeta => 1,
+            QueryOp::Satisfies | QueryOp::Identical | QueryOp::ClassIsa | QueryOp::VecWithMeta => 2,
         }
     }
 }

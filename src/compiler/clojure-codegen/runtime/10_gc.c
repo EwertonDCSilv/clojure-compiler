@@ -251,6 +251,7 @@ static void gc_mark(Value v) {
             return;
         } else if (o->type == T_VEC) {
             PVec *pv = (PVec *)v;
+            gc_mark(pv->meta);
             gc_mark(pv->root);
             gc_mark(pv->tail);
             return;

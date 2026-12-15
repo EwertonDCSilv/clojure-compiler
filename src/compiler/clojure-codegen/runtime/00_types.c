@@ -211,8 +211,14 @@ typedef struct { Obj h; int64_t kind; Value value; } Ref;
 #define VMASK 31
 typedef struct { Obj h; Value edit; Value slots[VWIDTH]; } VNode; /* T_VNODE: children or elements. */
 /* Persistent vector (T_VEC): element count, bit shift of the root level, root
- * and tail VNodes, and the number of elements held in the tail. */
-typedef struct { Obj h; int64_t count; int64_t shift; Value root; Value tail; int64_t tail_len; } PVec;
-/* Transient vector extends the PVec field prefix with its ownership token. */
+ * and tail VNodes, the number of tail elements, and metadata (a GC edge). */
+typedef struct {
+    Obj h;
+    int64_t count, shift;
+    Value root, tail;
+    int64_t tail_len;
+    Value meta;
+} PVec;
+/* Transients share the element layout through tail_len and drop metadata. */
 typedef struct { Obj h; int64_t count; int64_t shift; Value root; Value tail; int64_t tail_len; Value edit; } TVec; /* T_TVEC */
 static Value pv_nth(PVec *v, int64_t i); /* fwd */

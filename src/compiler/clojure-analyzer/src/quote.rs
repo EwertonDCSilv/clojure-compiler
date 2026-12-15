@@ -4,10 +4,10 @@
 //! the AST node that builds it: scalars and keywords as literals, symbols as
 //! [`Ast::Symbol`], lists through the `list` primitive (an empty list is the
 //! empty list), and vectors, maps and sets through their literal nodes. Nothing
-//! inside is evaluated or macro-expanded. Metadata on quoted forms is dropped,
+//! inside is evaluated or macro-expanded. Only quoted vectors retain explicit metadata,
 //! and regex literals are rejected until a native regex value exists.
 
-use crate::ast::{Ast, Callee, Prim};
+use crate::ast::{Ast, Callee, Prim, QueryOp};
 use crate::int_literal::int_literal;
 use crate::primitives::unsupported;
 use crate::top_level::keyword_text;
@@ -57,7 +57,16 @@ pub(crate) fn quoted(form: &SForm) -> Result<Ast, Diagnostic> {
             callee: Callee::Prim(Prim::List),
             args: all_quoted(items)?,
         },
-        Form::Vector(items) => Ast::VecLit(all_quoted(items)?),
+        Form::Vector(items) => {
+            let vector = Ast::VecLit(all_quoted(items)?);
+            match &form.node {
+                Form::Meta { meta, .. } => Ast::Call {
+                    callee: Callee::Prim(Prim::Query(QueryOp::VecWithMeta)),
+                    args: vec![vector, quoted(meta)?],
+                },
+                _ => vector,
+            }
+        }
         Form::Set(items) => Ast::SetLit(all_quoted(items)?),
         Form::Map(pairs) => Ast::MapLit(
             pairs

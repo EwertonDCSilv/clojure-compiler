@@ -57,6 +57,11 @@ eager `take-nth` for finite collections. `take-nth` accepts a positive integer
 step and a collection (#748). Eager `mapcat` accepts one or more collections
 and stops at the shortest (#750).
 
+Persistent vectors support `meta`, `with-meta` and `vary-meta` (#857).
+Their metadata survives `conj`, `assoc`, `pop` and `empty`, with no effect on
+equality or hashing. Vector literals evaluate explicit metadata in lexical
+scope, while quoted vectors keep it as data. Transients discard metadata.
+
 Active function-level conformance cases define supported arities, normal behavior,
 boundaries and errors; they do not imply complete JVM API parity.
 

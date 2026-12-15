@@ -2520,6 +2520,9 @@ aac7a0e16f7603fbb83b199b6533d827dcba7d23d1ae49ef13f93b3d07e2b0c1  level-c-stdlib
 aed610722696dc678d20416b8ea463d484e5c9e9d441cace087a33002d165d5b  level-c-stdlib/clojure-core/vec/case.toml
 42be94215cddc345eba40cc7f6dff001ecd115bf1b4c3cbdc87d6d4e51dde5b7  level-c-stdlib/clojure-core/vec/expected.stdout
 52ad7968a4671b9b06ab96882ebd01cefc4a1cb14e654187511fed1ab29e7758  level-c-stdlib/clojure-core/vec/input.clj
+23b49d5ae19a971d79ab626e3972ae3109eed14c0de40e0336783e7f372d749a  level-c-stdlib/clojure-core/vector-metadata/case.toml
+fd5f75a6608aa825a448a6df2d7c3eef3ca4b9f332691b2f3d92b573c0a3429b  level-c-stdlib/clojure-core/vector-metadata/expected.stdout
+ed8aad893242a2b3a499f8cab4a5ffba4e8f985cd7169c0a776be9cf8dc2428b  level-c-stdlib/clojure-core/vector-metadata/input.clj
 bd091379c6973f5f0f3d7692269add8d5ab4eebcc1b235a8f6dca7e91f5f40d0  level-c-stdlib/clojure-core/when-let/case.toml
 28936d048252b03209f87f9c5040a7411c0654be11d77f08075274c6edf4c114  level-c-stdlib/clojure-core/when-let/expected.stdout
 092e6f3f62453a2090856afc0b52c8a2de29fb3123626c28b2777181db9cf7cc  level-c-stdlib/clojure-core/when-let/input.clj
@@ -2761,7 +2764,7 @@ d02895461017c277012ec2a42408c050522d236b5ebdd631b2d866370a3755d6  level-d-pure-l
 89fbb90d735129f3630e81b5f388ea1d7df449b23aab25673bea37e951c9f77c  level-d-pure-libraries/macros/user-macro-api/case.toml
 084c799cd551dd1d8d5c5f9a5d593b2e931f5e36122ee5c793c1d08a19839cc0  level-d-pure-libraries/macros/user-macro-api/expected.stdout
 55ad3447446fabe0ffbc4145774e545645b430b073ea093d1217cb6f714d3026  level-d-pure-libraries/macros/user-macro-api/input.clj
-1aa774c7376f0abd0912a47eab4a6dc08e089bce923ef7010d370cb2f13c5f28  level-d-pure-libraries/metadata/metadata-api/case.toml
+4ac3d4540ac29a7eb7f8d4d409f84f16e880e25a1aafd4c88febfcce456d0811  level-d-pure-libraries/metadata/metadata-api/case.toml
 aa66b5d1ccf88e9f7d283536c362848ea72dbc6e409e13e862fb716f338548b1  level-d-pure-libraries/metadata/metadata-api/expected.stdout
 9978f036ba1aa52d66ba8628978d96185c39527d1c6111f25ea405eb08228a09  level-d-pure-libraries/metadata/metadata-api/input.clj
 d9582d23ebfae59dc7149c4f230bb88d26034eec3eff1f2c2ddd44ff56adf2a9  level-d-pure-libraries/multiple-namespaces/case.toml

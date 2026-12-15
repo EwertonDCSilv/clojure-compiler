@@ -68,6 +68,8 @@ tags.
 - Added the Clojure 1.12.5 `special-symbol?` predicate (#852).
 - `instance?` recognizes compiled deftypes by local, imported or qualified class name (#854).
 - Lexical `defmethod` evaluates dispatch keys and installs closures at runtime (#855).
+- Native persistent vectors support `meta`, `with-meta` and `vary-meta` (#857);
+  the `d.metadata.metadata_api` conformance case is now active.
 
 - Compile Pattern.matcher, Matcher.matches and numbered captures for
   tools.reader using the existing native regex engine (#834).

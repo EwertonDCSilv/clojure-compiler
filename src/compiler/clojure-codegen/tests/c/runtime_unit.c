@@ -262,6 +262,27 @@ static int test_vector_trie_boundaries_and_persistence(void) {
     return 0;
 }
 
+/* The metadata map stays alive through the vector and survives updates. */
+static int test_persistent_vector_metadata(void) {
+    Value base = cljn_gc_enter(3);
+    Value original = cljn_vec_empty();
+    cljn_gc_set(base, original);
+    Value metadata = cljn_map_alloc(0);
+    cljn_gc_set(base + 1, metadata);
+    Value decorated = cljn_vec_with_meta(original, metadata);
+    cljn_gc_set(base + 2, decorated);
+    cljn_gc_set(base + 1, NIL);
+    cljn_gc_force();
+    CHECK(original != decorated && cljn_equal_raw(original, decorated));
+    CHECK(cljn_vec_meta(original) == NIL && cljn_vec_meta(decorated) == metadata);
+    Value grown = cljn_vec_conj(decorated, MK_FIX(42));
+    cljn_gc_set(base + 2, grown);
+    Value changed = cljn_vec_assoc(grown, MK_FIX(0), MK_FIX(43));
+    CHECK(cljn_vec_meta(changed) == metadata);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* A short literal is one wrapper, root and tail (#654); it behaves as the
  * vector built by conj, at the 0, 1, 3 and 32 boundaries and when extended. */
 static int test_vec_of_fills_one_tail(void) {
@@ -2103,6 +2124,7 @@ int main(void) {
     CHECK(test_gc_marks_cycles_and_reclaims_them() == 0);
     CHECK(test_vector_trie_boundaries_and_persistence() == 0);
     CHECK(test_vec_of_fills_one_tail() == 0);
+    CHECK(test_persistent_vector_metadata() == 0);
     CHECK(test_hamt_promotion_update_and_demotion() == 0);
     CHECK(test_sorted_map_llrb_invariants() == 0);
     CHECK(test_exception_unwind_restores_runtime_state() == 0);

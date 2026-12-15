@@ -1,0 +1,5 @@
+nil {:options [7 8]} {:options [7 8], :end true}
+{:options [7 8]} {:options [7 8]} {:options [7 8]} {:options [7 8]}
+nil true false
+:found nil
+{:tag :local} {:tag tag}
