@@ -160,6 +160,7 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "__cljn-class-code" => Prim::Query(QueryOp::ClassCode),
         "__cljn-class-isa?" => Prim::Query(QueryOp::ClassIsa),
         "identical?" => Prim::Query(QueryOp::Identical),
+        "__cljn-bit-and" => Prim::Query(QueryOp::BitAnd),
         "__cljn-persistent-vector?" => Prim::Query(QueryOp::PersistentVectorP),
         "__cljn-vec-meta" => Prim::Query(QueryOp::VecMeta),
         "__cljn-vec-with-meta" => Prim::Query(QueryOp::VecWithMeta),

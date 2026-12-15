@@ -83,11 +83,13 @@ pub(crate) struct Runtime {
     pub(crate) keyword: FuncId,         // (x)->keyword|nil (cljn_keyword)
     pub(crate) keyword2: FuncId,        // (ns,name)->keyword (cljn_keyword2)
     // ABI: runtime queries match runtime/60_records_and_dispatch.c (issue #290).
-    pub(crate) fnp: FuncId,         // (x)->bool (cljn_fnp)
-    pub(crate) sortedp: FuncId,     // (x)->bool (cljn_sortedp)
-    pub(crate) setp: FuncId,        // (x)->bool (cljn_setp, issue #308)
-    pub(crate) satisfies: FuncId,   // (method_id,x)->bool (cljn_satisfies)
-    pub(crate) identical: FuncId,   // (x,y)->bool (cljn_identical, #349)
+    pub(crate) fnp: FuncId,       // (x)->bool (cljn_fnp)
+    pub(crate) sortedp: FuncId,   // (x)->bool (cljn_sortedp)
+    pub(crate) setp: FuncId,      // (x)->bool (cljn_setp, issue #308)
+    pub(crate) satisfies: FuncId, // (method_id,x)->bool (cljn_satisfies)
+    pub(crate) identical: FuncId, // (x,y)->bool (cljn_identical, #349)
+    // ABI: runtime/80_core_operations.c `cljn_bit_and` (#859).
+    pub(crate) bit_and: FuncId,     // (x,y)->fixnum (cljn_bit_and)
     pub(crate) gensym_next: FuncId, // ()->fixnum (cljn_gensym_next)
     // ABI: string builders match runtime/97_string_builder.c (#324).
     pub(crate) sb_new: FuncId,       // (capacity)->builder (cljn_sb_new)
@@ -442,6 +444,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         setp: una(m, "cljn_setp"),
         satisfies: bin(m, "cljn_satisfies"),
         identical: bin(m, "cljn_identical"),
+        bit_and: bin(m, "cljn_bit_and"),
         ref_new: bin(m, "cljn_ref_new"),
         ref_get: una(m, "cljn_ref_get"),
         ref_put: ternary(m, "cljn_ref_put"),

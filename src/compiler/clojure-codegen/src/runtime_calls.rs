@@ -40,6 +40,7 @@ impl FnGen<'_> {
             Prim::Query(QueryOp::ClassCode) => self.una(self.rt.class_code, args),
             Prim::Query(QueryOp::ClassIsa) => self.bin(self.rt.class_isa, args),
             Prim::Query(QueryOp::Identical) => self.bin(self.rt.identical, args),
+            Prim::Query(QueryOp::BitAnd) => self.bin(self.rt.bit_and, args),
             Prim::Query(QueryOp::VecMeta) => self.una(self.rt.vec_meta, args),
             Prim::Query(QueryOp::VecWithMeta) => self.bin(self.rt.vec_with_meta, args),
             Prim::Query(QueryOp::PersistentVectorP) | Prim::HostObject(HostObjectOp::IsHost) => {

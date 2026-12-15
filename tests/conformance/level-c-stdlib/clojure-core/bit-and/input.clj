@@ -1,0 +1,6 @@
+(prn (bit-and 12 10) (bit-and 15 7 3 1))
+(prn (bit-and -1 42) (bit-and -2 -3) (bit-and (byte -1) 255))
+(prn (bit-and -4611686018427387904 -1) (bit-and 4611686018427387903 -1))
+(prn (try (bit-and 2.0 3) (catch IllegalArgumentException _ :rejected)))
+(let [band bit-and] (prn (band 15 8 12)))
+(prn (try (bit-and 3 "x") (catch IllegalArgumentException e (ex-message e))))

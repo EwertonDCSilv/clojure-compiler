@@ -57,6 +57,11 @@ eager `take-nth` for finite collections. `take-nth` accepts a positive integer
 step and a collection (#748). Eager `mapcat` accepts one or more collections
 and stops at the shortest (#750).
 
+`bit-and` folds two or more integers with two's-complement AND, eagerly, and
+widens Bytes to Longs; a non-integer operand throws IllegalArgumentException
+(#859). Integers stay within the fixnum range; the other bit operations are
+tracked in #526.
+
 Persistent vectors support `meta`, `with-meta` and `vary-meta` (#857).
 Their metadata survives `conj`, `assoc`, `pop` and `empty`, with no effect on
 equality or hashing. Vector literals evaluate explicit metadata in lexical

@@ -563,7 +563,7 @@
 ;; `__cljn-str-sub`, `__cljn-gensym-next` and `__cljn-sb-*` are internal
 ;; primitives (runtime fragments 95, 60, 97 and 98). Primitives resolve before vars
 ;; in call position; the declaration only informs linters.
-(declare __cljn-jvm __cljn-str-sub __cljn-str-index-of __cljn-gensym-next __cljn-type-key
+(declare __cljn-bit-and __cljn-jvm __cljn-str-sub __cljn-str-index-of __cljn-gensym-next __cljn-type-key
          __cljn-class-code __cljn-class-isa?
          __cljn-ref-new __cljn-ref-get __cljn-ref-put __cljn-ref-kind
          __cljn-sb-new __cljn-sb-append __cljn-sb-delete __cljn-sb-resize __cljn-sb-length __cljn-sb-capacity __cljn-sb?
@@ -1443,6 +1443,25 @@
   "Returns true when x is a reader-conditional value."
   [x]
   (= 'clojure.lang.ReaderConditional (__cljn-host-object-class x)))
+
+(defn- bit-operand
+  "Returns integer `x`, or throws the JVM's IllegalArgumentException for a
+  non-integer operand of a bit operation."
+  [x]
+  (if (int? x)
+    x
+    (throw (host-throwable 'java.lang.IllegalArgumentException
+                           (str "bit operation not supported for: class " (class x))
+                           nil nil))))
+
+(defn bit-and
+  "Returns the two's-complement bitwise AND of integers `x`, `y` and `more`
+  (#859), eagerly, left to right. Bytes widen to Longs. A non-integer operand,
+  such as a double, throws IllegalArgumentException `bit operation not
+  supported for: class ...`, as on the JVM. Unlike Clojure/JVM, integers are
+  limited to the native fixnum range (±2^62)."
+  ([x y] (__cljn-bit-and (bit-operand x) (bit-operand y)))
+  ([x y & more] (reduce bit-and (bit-and x y) more)))
 
 (defn tagged-literal
   "Returns a clojure.lang.TaggedLiteral of symbol `tag` and `form` (#752), the

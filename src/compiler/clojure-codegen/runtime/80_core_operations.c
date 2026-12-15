@@ -65,6 +65,21 @@ Value cljn_mul(Value a, Value b) {
     if (IS_FIX(a) && IS_FIX(b)) { intptr_t r; if (__builtin_mul_overflow(FIX(a),FIX(b),&r)) die("overflow em *"); return mk_fix_checked(r,"*"); }
     return mk_float(num_to_double(a,"*") * num_to_double(b,"*"));
 }
+/*
+ * `(__cljn-bit-and a b)`: the two's-complement AND of integers `a` and `b`
+ * (#859). Bytes widen to the Long of the same value. Both tagged fixnums carry
+ * tag bit 1, so ANDing the tagged words yields the tagged AND of the payloads,
+ * which stays within the fixnum range. The compiled core `bit-and` rejects
+ * non-integers first; any other operand is the fatal numeric error of
+ * `need_fix`. Does not allocate. ABI: runtime_abi.rs `bit_and` (binary).
+ */
+Value cljn_bit_and(Value a, Value b) {
+    a = num_unbyte(a);
+    b = num_unbyte(b);
+    need_fix(a, "bit-and");
+    need_fix(b, "bit-and");
+    return a & b;
+}
 /* Divide: exact fixnum quotient when divisible, otherwise a double. */
 Value cljn_div(Value a, Value b) {
     a = num_unbyte(a);

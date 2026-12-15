@@ -33,6 +33,8 @@ pub enum QueryOp {
     VecMeta,
     /// `__cljn-vec-with-meta`: copy the vector wrapper with new metadata.
     VecWithMeta,
+    /// `__cljn-bit-and`: two's-complement AND of two integers (#859).
+    BitAnd,
 }
 
 impl QueryOp {
@@ -47,7 +49,11 @@ impl QueryOp {
             | QueryOp::ClassCode
             | QueryOp::PersistentVectorP
             | QueryOp::VecMeta => 1,
-            QueryOp::Satisfies | QueryOp::Identical | QueryOp::ClassIsa | QueryOp::VecWithMeta => 2,
+            QueryOp::Satisfies
+            | QueryOp::Identical
+            | QueryOp::ClassIsa
+            | QueryOp::VecWithMeta
+            | QueryOp::BitAnd => 2,
         }
     }
 }

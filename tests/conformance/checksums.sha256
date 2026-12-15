@@ -1946,6 +1946,9 @@ c494f1c38e109fa5d3ecc535842f418713709f6de1ee1282b35e2e0e07d30dc6  level-c-stdlib
 4f42d8c178d862f1632bbdded3fee84b13e46ba98fd102e7a7134e7b4f17914f  level-c-stdlib/clojure-core/assoc-in/case.toml
 54f2146060d0dc30c0d527a2301d25a5520bbec8806f122f5b2fdd5f5305c7cf  level-c-stdlib/clojure-core/assoc-in/expected.stdout
 3f635e900e23ff722899f4d96c46f69bea0d2ee59feaec4bcdbc54beec4c1a2f  level-c-stdlib/clojure-core/assoc-in/input.clj
+098151349ff3e2a69ccda20a063060593e96173d6d49cccf836ec39a037b90a4  level-c-stdlib/clojure-core/bit-and/case.toml
+0de5ee231c799d3ecdfdc77468e031d4a39a571bbf11a840aee8dda88c4e2216  level-c-stdlib/clojure-core/bit-and/expected.stdout
+35cc2050d194749027770441ae4779d168ee2c0241dc7cd48d9563e561dcf903  level-c-stdlib/clojure-core/bit-and/input.clj
 f5a03021904ee32255582688ed60a1b81bdcea996bb7f110441b9542d7a24945  level-c-stdlib/clojure-core/boolean-simple-keyword-q/case.toml
 20c0189a337760e8eda17c485198a55fba407e24038c7c073557f6dd6a10807c  level-c-stdlib/clojure-core/boolean-simple-keyword-q/expected.stdout
 a0f7322b821e354855c4352655f76a6f3357efe7af11af2ae930ea687d68f890  level-c-stdlib/clojure-core/boolean-simple-keyword-q/input.clj

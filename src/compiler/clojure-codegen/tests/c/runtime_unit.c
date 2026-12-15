@@ -2108,8 +2108,23 @@ static int test_java_relations_reach_the_bridge_only_for_handles(void) {
     return 0;
 }
 
+/* `cljn_bit_and` (#859) ANDs tagged fixnums as two's-complement integers, at
+ * the fixnum boundaries too, and widens Bytes to Longs. */
+static int test_bit_and_on_tagged_fixnums(void) {
+    CHECK(FIX(cljn_bit_and(MK_FIX(12), MK_FIX(10))) == 8);
+    CHECK(FIX(cljn_bit_and(MK_FIX(-2), MK_FIX(-3))) == -4);
+    CHECK(FIX(cljn_bit_and(MK_FIX(-1), MK_FIX(42))) == 42);
+    CHECK(FIX(cljn_bit_and(MK_FIX(FIXNUM_MIN), MK_FIX(-1))) == FIXNUM_MIN);
+    CHECK(FIX(cljn_bit_and(MK_FIX(FIXNUM_MAX), MK_FIX(-1))) == FIXNUM_MAX);
+    CHECK(FIX(cljn_bit_and(MK_FIX(FIXNUM_MIN), MK_FIX(FIXNUM_MAX))) == 0);
+    CHECK(IS_FIX(cljn_bit_and(cljn_unchecked_byte(MK_FIX(-1)), MK_FIX(255))));
+    CHECK(FIX(cljn_bit_and(cljn_unchecked_byte(MK_FIX(-1)), MK_FIX(255))) == 255);
+    return 0;
+}
+
 int main(void) {
     CHECK(test_tagged_values_and_truthiness() == 0);
+    CHECK(test_bit_and_on_tagged_fixnums() == 0);
     CHECK(test_java_handle_failures_are_catchable() == 0);
     CHECK(test_java_collections_delegate_to_the_bridge() == 0);
     CHECK(test_java_iterables_are_sequences() == 0);
