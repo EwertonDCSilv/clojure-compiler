@@ -1,0 +1,67 @@
+//! Compiled `clojure.lang.BigInt` and `java.math.BigInteger` values built by
+//! the internal constructor `__cljn-bigint-parse` (ADR-0027, #909): printing,
+//! `+ - *` across limb boundaries and with Longs, `=`/`hash`/`compare` with
+//! Longs, collection keys and `class`. The expected output was produced by
+//! Clojure 1.12.5 on OpenJDK 21 with `big` defined as
+//! `(bigint (java.math.BigInteger. s))`. Every program also runs under
+//! `CLJN_GC_STRESS=1`.
+
+use std::path::Path;
+use std::process::Command;
+
+/// Builds `source` into `dir` and returns the stdout of the binary, asserting
+/// that it succeeds with and without GC stress and prints the same text.
+fn build_and_run_stressed(dir: &Path, source: &str) -> String {
+    let input = dir.join("main.clj");
+    let binary = dir.join("app");
+    std::fs::write(&input, source).unwrap();
+    let built = Command::new(env!("CARGO_BIN_EXE_clojure-native"))
+        .args([
+            "build",
+            input.to_str().unwrap(),
+            "-o",
+            binary.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        built.status.success(),
+        "{}",
+        String::from_utf8_lossy(&built.stderr)
+    );
+    let outputs: Vec<String> = ["0", "1"]
+        .iter()
+        .map(|stress| {
+            let run = Command::new(&binary)
+                .env("CLJN_GC_STRESS", stress)
+                .output()
+                .unwrap();
+            assert!(run.status.success(), "{run:?}");
+            String::from_utf8(run.stdout).unwrap()
+        })
+        .collect();
+    assert_eq!(outputs[0], outputs[1], "GC stress changed the output");
+    outputs[0].clone()
+}
+
+#[test]
+fn bigint_values_print_compute_and_compare_as_on_the_jvm() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = build_and_run_stressed(dir.path(), include_str!("fixtures/bigint_core/program.clj"));
+    assert_eq!(out, include_str!("fixtures/bigint_core/expected.txt"));
+}
+
+#[test]
+fn bigint_parse_reads_signed_radix_text_and_rejects_malformed_text() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = build_and_run_stressed(
+        dir.path(),
+        r#"(prn (__cljn-bigint-parse "ff" 16 false) (__cljn-bigint-parse "-zz" 36 true)
+     (__cljn-bigint-parse "-101" 2 false) (__cljn-bigint-parse "00042" 10 false))
+(prn (__cljn-bigint-parse "12x" 10 false) (__cljn-bigint-parse "" 10 false)
+     (__cljn-bigint-parse "-" 10 false) (__cljn-bigint-parse "19" 8 false)
+     (__cljn-bigint-parse " 1" 10 false))
+"#,
+    );
+    assert_eq!(out, "255N -1295 -5N 42N\nnil nil nil nil nil\n");
+}

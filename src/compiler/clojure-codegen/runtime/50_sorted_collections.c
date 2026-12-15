@@ -15,7 +15,7 @@ static int cmp_bytes(const char *a, size_t la, const char *b, size_t lb) {
 }
 /* Ordering class: fixnum 0, string 1, keyword 2, symbol 3, vector 4, other 5. */
 static int compare_class(Value v) {
-    if (num_is_int64(v)) {
+    if (num_is_integer(v)) {
         return 0;
     }
     switch (obj_type(v)) {
@@ -52,7 +52,7 @@ static int compare_vectors(PVec *a, PVec *b) {
 static int compare_raw(Value a, Value b) {
     a = num_unbyte(a); /* Bytes order as the equal Longs (#461) */
     b = num_unbyte(b);
-    if (num_is_int64(a) && num_is_int64(b)) { int64_t x = num_int64(a), y = num_int64(b); return x < y ? -1 : (x > y ? 1 : 0); }
+    if (num_is_integer(a) && num_is_integer(b)) return int_compare(a, b); /* ADR-0026, ADR-0027 */
     /* Ordering class: fixnum, string, keyword, symbol, then remaining Values. */
     int ca = compare_class(a);
     int cb = compare_class(b);

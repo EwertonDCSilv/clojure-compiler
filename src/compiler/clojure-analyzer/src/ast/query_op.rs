@@ -45,6 +45,10 @@ pub enum QueryOp {
     /// 32-bit half, how an integer literal outside the fixnum range is built
     /// (ADR-0026, #888).
     LongFromHalves,
+    /// `__cljn-bigint-parse`: the `clojure.lang.BigInt`, or with a truthy third
+    /// argument the `java.math.BigInteger`, that a string spells in a radix of
+    /// 2 to 36; nil for malformed text (ADR-0027, #909).
+    BigIntParse,
 }
 
 impl QueryOp {
@@ -66,6 +70,7 @@ impl QueryOp {
             | QueryOp::VecWithMeta
             | QueryOp::BitAnd
             | QueryOp::LongFromHalves => 2,
+            QueryOp::BigIntParse => 3,
         }
     }
 }

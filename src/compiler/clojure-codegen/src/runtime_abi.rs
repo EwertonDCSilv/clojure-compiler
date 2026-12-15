@@ -92,7 +92,9 @@ pub(crate) struct Runtime {
     pub(crate) bit_and: FuncId, // (x,y)->fixnum (cljn_bit_and)
     // ABI: runtime/20_values_and_functions.c `cljn_long_from_halves` (ADR-0026).
     pub(crate) long_from_halves: FuncId, // (high,low)->Long (cljn_long_from_halves)
-    pub(crate) gensym_next: FuncId,      // ()->fixnum (cljn_gensym_next)
+    // ABI: runtime/25_bigint.c `cljn_bigint_parse` (ADR-0027).
+    pub(crate) bigint_parse: FuncId, // (text,radix,java?)->BigInt|nil (cljn_bigint_parse)
+    pub(crate) gensym_next: FuncId,  // ()->fixnum (cljn_gensym_next)
     // ABI: runtime/98_host_objects.c `cljn_random_uuid` (#747).
     pub(crate) random_uuid: FuncId, // ()->string (cljn_random_uuid)
     // ABI: string builders match runtime/97_string_builder.c (#324).
@@ -455,6 +457,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         identical: bin(m, "cljn_identical"),
         bit_and: bin(m, "cljn_bit_and"),
         long_from_halves: bin(m, "cljn_long_from_halves"),
+        bigint_parse: ternary(m, "cljn_bigint_parse"),
         ref_new: bin(m, "cljn_ref_new"),
         ref_get: una(m, "cljn_ref_get"),
         ref_put: ternary(m, "cljn_ref_put"),

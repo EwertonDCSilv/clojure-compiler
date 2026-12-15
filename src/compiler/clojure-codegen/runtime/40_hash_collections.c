@@ -102,12 +102,14 @@ static uint32_t hash_bytes(const char *p, size_t n) {
  */
 uint32_t cljn_hash(Value v) {
     v = num_unbyte(v); /* a Byte hashes as the equal Long (#461) */
-    if (num_is_int64(v)) { /* a fixnum or boxed Long (ADR-0026) */
-        uint64_t x = (uint64_t)num_int64(v);
+    int64_t n;
+    if (int_as_int64(v, &n)) { /* a fixnum, boxed Long or BigInt in the Long range (ADR-0027) */
+        uint64_t x = (uint64_t)n;
         x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ull;
         x = (x ^ (x >> 27)) * 0x94d049bb133111ebull;
         return (uint32_t)(x ^ (x >> 31));
     }
+    if (obj_type(v) == T_BIGINT) return big_hash_wide((const BigInt *)v);
     if (v == NIL) return 0;
     if (v == TRUEV) return 1;
     if (v == FALSEV) return 2;

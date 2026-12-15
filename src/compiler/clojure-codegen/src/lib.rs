@@ -105,6 +105,7 @@ embed_runtime_modules!(
         "values-and-functions",
         "../runtime/20_values_and_functions.c"
     ),
+    ("bigint", "../runtime/25_bigint.c"),
     ("vector", "../runtime/30_vector.c"),
     ("hash-collections", "../runtime/40_hash_collections.c"),
     ("sorted-collections", "../runtime/50_sorted_collections.c"),

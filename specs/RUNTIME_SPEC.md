@@ -41,9 +41,28 @@ range and throw the catchable `java.lang.ArithmeticException` "long overflow" pa
 2^63 (#889); generated fast paths are unchanged.
 
 O caminho compilado representa `f64` como objeto `Float` boxeado e executa aritmética
-mista fixnum/float. BigInt, ratio e BigDecimal are **Planned** by
-[ADR-0027](adr/0027-numeric-tower.md) (#908–#917): `T_BIGINT` with inline 32-bit
-limbs, `T_RATIO` and `T_BIGDEC`, with no new dependency.
+mista fixnum/float.
+
+**`T_BIGINT`** ([ADR-0027](adr/0027-numeric-tower.md), #909) holds
+arbitrary-precision integers for both `clojure.lang.BigInt` and
+`java.math.BigInteger`:
+
+- **Layout and code:** a sign, a flavor byte and inline 32-bit limbs, in
+  `25_bigint.c`, with no new dependency.
+- **Construction:** the internal `__cljn-bigint-parse` (`cljn_bigint_parse`)
+  builds them from text in radix 2 to 36.
+- **No normalization:** unlike `T_LONG`, a BigInt is never normalized, so `2N`
+  keeps its class.
+- **Equality, hashing, ordering and printing:**
+  - `=`, `hash` and `compare` treat it as the integer of the same value;
+  - `pr` appends `N` for `clojure.lang.BigInt`;
+  - `class` names either class (dispatch keys 1021 and 1022).
+- **Arithmetic:** `+ - * inc dec` with a BigInt operand return a
+  `clojure.lang.BigInt`; Long operands keep the "long overflow" contract.
+- **Generated `=`:** compared with a fixnum literal, a heap operand goes to
+  `cljn_eq`.
+- **Planned:** Ratio, BigDecimal, BigInt division, the core functions `bigint`
+  and `biginteger`, literals and the remaining contagion (#910–#917).
 
 ### Objetos rastreados
 

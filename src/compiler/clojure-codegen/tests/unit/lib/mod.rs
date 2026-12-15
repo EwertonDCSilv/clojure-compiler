@@ -556,21 +556,23 @@ fn equality(left: Ast, right: Ast) -> Ast {
 }
 
 #[test]
-fn equality_with_a_fixnum_literal_is_inline() {
-    // #652: only the same fixnum or the Byte of the same value equals a fixnum
-    // literal, so `(= x 0)` (the body of `zero?`) needs no `cljn_eq` call.
+fn equality_with_a_fixnum_literal_decides_immediates_inline() {
+    // #652: an immediate operand of `(= x 0)` (the body of `zero?`) is decided
+    // inline. A heap operand may be a BigInt of the same value (ADR-0027 §4),
+    // so the lowering keeps one `cljn_eq` call site, reached only behind the
+    // inline fixnum, Byte and heap-pointer tests.
     let baseline = runtime_calls_for_unary_body(Ast::Int(0));
     assert_eq!(
         runtime_calls_for_unary_body(equality(Ast::Local(0), Ast::Int(0))),
-        baseline
+        baseline + 1
     );
     assert_eq!(
         runtime_calls_for_unary_body(equality(Ast::Int(1), Ast::Local(0))),
-        baseline
+        baseline + 1
     );
     assert_eq!(
         runtime_calls_for_unary_body(equality(Ast::Local(0), Ast::Int(1 << 40))),
-        baseline
+        baseline + 1
     );
     // Two dynamic operands keep the complete runtime slow path.
     assert_eq!(

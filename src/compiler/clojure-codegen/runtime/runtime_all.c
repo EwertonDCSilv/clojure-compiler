@@ -8,6 +8,7 @@
 #include "00_types.c"
 #include "10_gc.c"
 #include "20_values_and_functions.c"
+#include "25_bigint.c"
 #include "30_vector.c"
 #include "40_hash_collections.c"
 #include "50_sorted_collections.c"

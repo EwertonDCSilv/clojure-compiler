@@ -1356,6 +1356,80 @@ static int test_boxed_long_arithmetic_crosses_the_fixnum_edge(void) {
     return 0;
 }
 
+/* ADR-0027 limb algorithms (#909): carry and borrow across limbs, products
+ * whose partial sums reach 2^64 - 1, single-limb division and parsing. */
+static int test_bigint_limb_algorithms_carry_borrow_and_multiply(void) {
+    uint32_t ones[2] = {0xFFFFFFFFu, 0xFFFFFFFFu};
+    uint32_t one[1] = {1};
+    uint32_t sum[3];
+    CHECK(big_add_mag(sum, one, 1, ones, 2) == 3 && sum[0] == 0 && sum[1] == 0 && sum[2] == 1);
+    uint32_t diff[3];
+    CHECK(big_trim(diff, big_sub_mag(diff, sum, 3, one, 1)) == 2);
+    CHECK(diff[0] == 0xFFFFFFFFu && diff[1] == 0xFFFFFFFFu);
+    CHECK(big_cmp_mag(diff, 2, ones, 2) == 0 && big_cmp_mag(one, 1, ones, 2) == -1);
+    uint32_t product[4];
+    CHECK(big_mul_mag(product, ones, 2, ones, 2) == 4);
+    /* (2^64 - 1)^2 = 2^128 - 2^65 + 1 */
+    CHECK(product[0] == 1 && product[1] == 0 && product[2] == 0xFFFFFFFEu && product[3] == 0xFFFFFFFFu);
+    CHECK(big_mul_mag(product, ones, 2, one, 0) == 2 && big_trim(product, 2) == 0);
+    uint32_t m[2] = {0, 1}; /* 2^32 */
+    CHECK(big_div_small(m, 2, 10) == 6 && m[0] == 429496729u && m[1] == 0);
+    CHECK(big_mul_add_small(m, 1, 10, 6) == 1 && m[0] == 0); /* 2^32 again: carry 1 */
+    int sign = 0;
+    size_t len = 0;
+    uint32_t *hex = big_parse_mag("-ffffffffffffffffffffffff", 25, 16, &sign, &len);
+    CHECK(hex != NULL && sign == -1 && big_trim(hex, len) == 3);
+    CHECK(hex[0] == 0xFFFFFFFFu && hex[1] == 0xFFFFFFFFu && hex[2] == 0xFFFFFFFFu);
+    free(hex);
+    CHECK(big_parse_mag("+", 1, 10, &sign, &len) == NULL);
+    CHECK(big_parse_mag("12a", 3, 10, &sign, &len) == NULL);
+    CHECK(big_parse_mag("Zz", 2, 36, &sign, &len) != NULL);
+    return 0;
+}
+
+/* The BigInt of decimal `text` and `flavor`; NIL for malformed text. GC: the
+ * argument string is read before the only allocation. */
+static Value bigint_of(const char *text, int java) {
+    Value s = cljn_str_from(text, (long)strlen(text));
+    return cljn_bigint_parse(s, MK_FIX(10), java ? TRUEV : FALSEV);
+}
+
+/* ADR-0027 values (#909): normalized zero, the Long range edge, equality,
+ * hashing and ordering with Longs, printing and mixed arithmetic. */
+static int test_bigint_values_compare_hash_print_and_survive_gc(void) {
+    Value base = cljn_gc_enter(6);
+    Value two64 = bigint_of("18446744073709551616", 0);
+    cljn_gc_set(base + 3, two64);
+    Value five = bigint_of("5", 1);
+    cljn_gc_set(base + 4, five);
+    Value lowest = bigint_of("-9223372036854775808", 0);
+    cljn_gc_set(base + 5, lowest);
+    cljn_gc_force();
+    CHECK(obj_type(two64) == T_BIGINT && ((BigInt *)two64)->len == 3 && ((BigInt *)two64)->sign == 1);
+    BigInt *zero = (BigInt *)bigint_of("-0", 0);
+    CHECK(zero->sign == 0 && zero->len == 0);
+    CHECK(bigint_of("1.5", 0) == NIL && bigint_of("", 0) == NIL);
+    int64_t n = 0;
+    CHECK(int_as_int64(lowest, &n) && n == INT64_MIN);
+    CHECK(!int_as_int64(bigint_of("9223372036854775808", 0), &n) && !int_as_int64(two64, &n));
+    CHECK(cljn_equal_raw(five, MK_FIX(5)) && cljn_equal_raw(MK_FIX(5), five));
+    CHECK(!cljn_equal_raw(two64, MK_FIX(5)) && cljn_equal_raw(lowest, num_long(INT64_MIN)));
+    CHECK(cljn_hash(five) == cljn_hash(MK_FIX(5)) && cljn_hash(lowest) == cljn_hash(num_long(INT64_MIN)));
+    CHECK(cljn_hash(two64) == cljn_hash(bigint_of("18446744073709551616", 1)));
+    CHECK(compare_raw(lowest, MK_FIX(0)) < 0 && compare_raw(two64, num_long(INT64_MAX)) > 0);
+    CHECK(strcmp(int_print_text(two64, 1), "18446744073709551616N") == 0);
+    CHECK(strcmp(int_print_text(lowest, 0), "-9223372036854775808") == 0);
+    CHECK(strcmp(int_print_text(five, 1), "5") == 0 && strcmp(int_print_text(MK_FIX(-7), 1), "-7") == 0);
+    Value sum = cljn_add(five, MK_FIX(1));
+    CHECK(obj_type(sum) == T_BIGINT && ((BigInt *)sum)->flavor == BIG_CLOJURE && cljn_equal_raw(sum, MK_FIX(6)));
+    BigInt *gone = (BigInt *)cljn_sub(two64, two64);
+    CHECK(gone->sign == 0 && gone->len == 0);
+    CHECK(strcmp(int_print_text(cljn_mul(lowest, lowest), 1), "85070591730234615865843651857942052864N") == 0);
+    CHECK(cljn_type_key(two64) == MK_FIX(1021) && cljn_type_key(five) == MK_FIX(1022));
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* Host objects (#325): slots survive collection; class, type key and the
  * Throwable and StackTraceElement print forms. */
 static int test_host_objects_keep_slots_and_print(void) {
@@ -2373,6 +2447,8 @@ int main(void) {
     CHECK(test_top_level_str_skips_the_print_hook() == 0);
     CHECK(test_boxed_longs_normalize_compare_and_print() == 0);
     CHECK(test_boxed_long_arithmetic_crosses_the_fixnum_edge() == 0);
+    CHECK(test_bigint_limb_algorithms_carry_borrow_and_multiply() == 0);
+    CHECK(test_bigint_values_compare_hash_print_and_survive_gc() == 0);
     puts("runtime C unit tests: ok");
     return 0;
 }

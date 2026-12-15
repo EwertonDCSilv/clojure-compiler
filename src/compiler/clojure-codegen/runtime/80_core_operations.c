@@ -48,21 +48,21 @@ static double num_to_double(Value v, const char *op) {
 Value cljn_add(Value a, Value b) {
     a = num_unbyte(a);
     b = num_unbyte(b);
-    if (num_is_int64(a) && num_is_int64(b)) return long_add(num_int64(a), num_int64(b));
+    if (num_is_integer(a) && num_is_integer(b)) return int_add(a, b);
     return mk_float(num_to_double(a,"+") + num_to_double(b,"+"));
 }
 /* Subtract: fixnum fast path; otherwise promote to double. */
 Value cljn_sub(Value a, Value b) {
     a = num_unbyte(a);
     b = num_unbyte(b);
-    if (num_is_int64(a) && num_is_int64(b)) return long_sub(num_int64(a), num_int64(b));
+    if (num_is_integer(a) && num_is_integer(b)) return int_sub(a, b);
     return mk_float(num_to_double(a,"-") - num_to_double(b,"-"));
 }
 /* Multiply: fixnum fast path; otherwise promote to double. */
 Value cljn_mul(Value a, Value b) {
     a = num_unbyte(a);
     b = num_unbyte(b);
-    if (num_is_int64(a) && num_is_int64(b)) return long_mul(num_int64(a), num_int64(b));
+    if (num_is_integer(a) && num_is_integer(b)) return int_mul(a, b);
     return mk_float(num_to_double(a,"*") * num_to_double(b,"*"));
 }
 /*
@@ -106,13 +106,13 @@ Value cljn_mod(Value a, Value b) {
 /* Increment: fixnum fast path; otherwise promote to double. */
 Value cljn_inc(Value a) {
     a = num_unbyte(a);
-    if (num_is_int64(a)) return long_add(num_int64(a), 1);
+    if (num_is_integer(a)) return int_add(a, MK_FIX(1));
     return mk_float(num_to_double(a,"inc") + 1.0);
 }
 /* Decrement: fixnum fast path; otherwise promote to double. */
 Value cljn_dec(Value a) {
     a = num_unbyte(a);
-    if (num_is_int64(a)) return long_sub(num_int64(a), 1);
+    if (num_is_integer(a)) return int_sub(a, MK_FIX(1));
     return mk_float(num_to_double(a,"dec") - 1.0);
 }
 
@@ -230,7 +230,7 @@ int cljn_equal_raw(Value a, Value b) {
     }
     /* Floats compare by value; fixnum vs float is unequal, matching Clojure =. */
     if (ta == T_FLOAT && tb == T_FLOAT) return ((Float *)a)->d == ((Float *)b)->d;
-    if (ta == T_LONG && tb == T_LONG) return ((Long *)a)->v == ((Long *)b)->v; /* ADR-0026 */
+    if (num_is_integer(a) && num_is_integer(b)) return int_equal(a, b); /* ADR-0026, ADR-0027 */
     if ((is_sequential(a) && is_sequential(b)) ||
         (a == EMPTY && host_lazy_p(b)) || (b == EMPTY && host_lazy_p(a)))
         return sequential_equal(a, b);

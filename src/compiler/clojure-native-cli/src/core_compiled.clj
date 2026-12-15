@@ -1164,8 +1164,9 @@
 (defn- builtin-type
   "Returns the JVM class name symbol for the built-in class code `k` of
   `__cljn-class-code`, or `java.lang.Object` for a type without one. Codes 1014
-  to 1018 match CLASS_CODE_* in runtime/105_class_hierarchy.c (#417, #413), and
-  1019 is the Byte key of cljn_type_key (#461)."
+  to 1018 match CLASS_CODE_* in runtime/105_class_hierarchy.c (#417, #413),
+  1019 is the Byte key of cljn_type_key (#461), and 1021 and 1022 are its
+  BigInt and BigInteger keys (ADR-0027)."
   [k]
   (case k
     1000 'java.lang.Long
@@ -1185,6 +1186,8 @@
     1017 'java.io.ByteArrayInputStream
     1018 'java.io.ByteArrayOutputStream
     1019 'java.lang.Byte
+    1021 'clojure.lang.BigInt
+    1022 'java.math.BigInteger
     'java.lang.Object))
 
 (defn type

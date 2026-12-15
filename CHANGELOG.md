@@ -68,6 +68,17 @@ tags.
   Longs that compare, hash, order and print as the Long of the same value, with
   class `java.lang.Long`; a value in the fixnum range is always a fixnum
   (ADR-0026, #887).
+- The runtime has arbitrary-precision integers (`T_BIGINT`, ADR-0027, #909):
+  - one representation serves `clojure.lang.BigInt` and `java.math.BigInteger`:
+    a sign, a flavor byte and inline 32-bit limbs, with no new dependency;
+  - `=`, `hash` and `compare` treat a BigInt as the Long of the same value, so
+    it works as a collection key;
+  - `pr` appends `N`, and `class` names the class;
+  - `+ - * inc dec` with a BigInt operand return a BigInt.
+
+  The internal `__cljn-bigint-parse` builds them for the later literal, reader
+  and interop slices. `=` with a fixnum literal now calls the runtime for heap
+  operands, because a BigInt of the same value is equal to it.
 - ADR-0027 proposes the full numeric tower:
   - `T_BIGINT`, with inline 32-bit limbs shared by `clojure.lang.BigInt` and
     `java.math.BigInteger`;

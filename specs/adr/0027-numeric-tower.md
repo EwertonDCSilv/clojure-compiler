@@ -229,6 +229,9 @@ A binary operation takes the higher category of its operands, following
 
 - The fixnum fast paths of generated code are unchanged. A big operand fails the
   fixnum tag test and reaches the runtime slow path, as a `T_LONG` box does today.
+- `=` with a fixnum literal (#652) still decides immediates inline. A heap
+  operand, which may be a BigInt of the same value, calls `cljn_eq` behind a
+  heap-pointer test (#909). Before, every heap operand was unequal inline.
 - The slow paths dispatch on the categories of §3.
 - The `--ir-opt safe` representation facts of ADR-0026 §6 already treat arithmetic
   results as unknown, so no new representation fact is needed.

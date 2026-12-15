@@ -104,9 +104,11 @@ pub(crate) struct FixnumLiteralEquals {
 /// The values equal to the fixnum literal `n`, or `None` when `n` is outside
 /// the fixnum range.
 ///
-/// INVARIANT: `cljn_equal_raw` returns true for a fixnum and another Value only
-/// when they are identical or the other is the Byte of the same value: floats,
-/// characters, other immediates and every heap object are unequal to a fixnum.
+/// INVARIANT: `cljn_equal_raw` returns true for a fixnum and another immediate
+/// only when they are identical or the other is the Byte of the same value:
+/// floats, characters and other immediates are unequal to a fixnum. A heap
+/// object can be equal to one: a `clojure.lang.BigInt` of the same value
+/// (ADR-0027 §4), so the lowering calls the runtime for heap operands.
 /// ABI: matches `MK_FIX`, `MK_BYTE` and `cljn_equal_raw` in the C runtime.
 pub(crate) fn fixnum_literal_equals(n: i64) -> Option<FixnumLiteralEquals> {
     if !(FIX_MIN..=FIX_MAX).contains(&n) {

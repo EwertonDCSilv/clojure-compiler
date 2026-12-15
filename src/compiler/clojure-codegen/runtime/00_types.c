@@ -65,6 +65,7 @@ enum { T_STR = 1, T_CONS = 2, T_FN = 3, T_KW = 4, T_VEC = 5, T_MAP = 6, T_SET = 
        T_TNODE = 14, T_SMAP = 15, T_SSET = 16, T_TVEC = 17, T_TBOX = 18, T_EDIT = 19,
        T_WRITER = 20, T_READER = 21, T_BYTES = 22, T_FLOAT = 23, T_HTTP_SERVER = 24,
        T_SYM = 25, T_REF = 26, T_SBUILDER = 27, T_HOST = 28, T_JAVA = 29, T_LONG = 30,
+       T_BIGINT = 31,
        T_TYPE_END /* one past the last tag; sizes per-type tables */ };
 
 /* Header of every heap object: `type` is its T_* tag, `mark` the mark bit of the
@@ -118,6 +119,12 @@ typedef struct { Obj h; int64_t len; uint8_t *data; } Bytes; /* T_BYTES */
 typedef struct { Obj h; double d; } Float; /* T_FLOAT */
 /* Boxed 64-bit Long outside the fixnum range (ADR-0026). GC leaf. */
 typedef struct { Obj h; int64_t v; } Long; /* T_LONG */
+/* Arbitrary-precision integer (ADR-0027): `sign` (-1, 0 or 1), the class
+ * `flavor` and a magnitude of `len` little-endian base-2^32 limbs stored inline.
+ * GC leaf without owned buffers. INVARIANT: no leading zero limb; zero has
+ * `len == 0` and `sign == 0`. */
+enum { BIG_CLOJURE = 0 /* clojure.lang.BigInt */, BIG_JAVA = 1 /* java.math.BigInteger */ };
+typedef struct { Obj h; int8_t sign; uint8_t flavor; uint32_t len; uint32_t limbs[]; } BigInt; /* T_BIGINT */
 /* java.lang.StringBuilder (#324): owned WTF-8 buffer `buf[0..len)` of `cap`
  * bytes, `units` UTF-16 units of content and the JVM logical `capacity`. GC leaf;
  * sweep frees `buf`. */
