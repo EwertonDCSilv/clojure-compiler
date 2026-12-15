@@ -186,7 +186,7 @@ fn runtime_error_contracts_are_observable_at_process_boundary() {
 
     for (scenario, expected) in [
         ("division-by-zero", "divisão por zero"),
-        ("fixnum-overflow", "overflow em +"),
+        ("long-overflow", "long overflow"),
         ("non-numeric", "argumento não-numérico em +"),
         ("nth-out-of-bounds", "nth: índice fora dos limites"),
         ("wrong-arity", "aridade errada"),

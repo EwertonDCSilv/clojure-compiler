@@ -1333,6 +1333,29 @@ static int test_boxed_longs_normalize_compare_and_print(void) {
     return 0;
 }
 
+/* Checked Long arithmetic (ADR-0026, #889): the fixnum edge continues into
+ * boxes, quot/mod handle INT64_MIN by -1, and comparisons read boxes exactly. */
+static int test_boxed_long_arithmetic_crosses_the_fixnum_edge(void) {
+    Value base = cljn_gc_enter(5);
+    Value above = cljn_add(MK_FIX(FIXNUM_MAX), MK_FIX(1));
+    cljn_gc_set(base + 3, above);
+    Value lowest = num_long(INT64_MIN);
+    cljn_gc_set(base + 4, lowest);
+    CHECK(obj_type(above) == T_LONG && num_int64(above) == FIXNUM_MAX + (int64_t)1);
+    CHECK(cljn_sub(above, MK_FIX(1)) == MK_FIX(FIXNUM_MAX));
+    CHECK(cljn_dec(cljn_inc(MK_FIX(FIXNUM_MAX))) == MK_FIX(FIXNUM_MAX));
+    CHECK(num_int64(cljn_mul(MK_FIX(FIXNUM_MIN), MK_FIX(2))) == INT64_MIN);
+    CHECK(num_int64(cljn_quot(lowest, MK_FIX(-1))) == INT64_MIN);
+    CHECK(cljn_mod(lowest, MK_FIX(-1)) == MK_FIX(0));
+    CHECK(cljn_mod(lowest, MK_FIX(7)) == MK_FIX(6));
+    CHECK(cljn_lt(lowest, MK_FIX(FIXNUM_MIN)) == TRUEV && cljn_gt(above, MK_FIX(FIXNUM_MAX)) == TRUEV);
+    CHECK(cljn_le(above, above) == TRUEV && cljn_ge(lowest, above) == FALSEV);
+    CHECK(cljn_max2(lowest, MK_FIX(1)) == MK_FIX(1) && cljn_min2(above, MK_FIX(1)) == MK_FIX(1));
+    CHECK(num_to_double(lowest, "test") == -9223372036854775808.0);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* Host objects (#325): slots survive collection; class, type key and the
  * Throwable and StackTraceElement print forms. */
 static int test_host_objects_keep_slots_and_print(void) {
@@ -2349,6 +2372,7 @@ int main(void) {
     CHECK(test_uuid_parse_rejects_with_jvm_messages() == 0);
     CHECK(test_top_level_str_skips_the_print_hook() == 0);
     CHECK(test_boxed_longs_normalize_compare_and_print() == 0);
+    CHECK(test_boxed_long_arithmetic_crosses_the_fixnum_edge() == 0);
     puts("runtime C unit tests: ok");
     return 0;
 }

@@ -118,7 +118,7 @@ fora do runtime nativo.
 
 ## Recursos ainda não entregues
 
-- `/` com ratios, `rem`, bignums e BigDecimal;
+- `/` com ratios, `rem` de doubles, bignums e BigDecimal;
 - Typed exception hierarchies, multiple catches and general fatal-fault conversion;
 - `defmacro` de usuário, syntax-quote executável e `macroexpand`;
 - Chunked sequences and most lazy combinators. `lazy-seq` realizes one cell

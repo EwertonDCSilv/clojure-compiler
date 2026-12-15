@@ -55,6 +55,11 @@ tags.
 
 ### Added
 
+- Arithmetic past the fixnum range continues in boxed 64-bit Longs and throws
+  the catchable ArithmeticException "long overflow" only past 2^63, as on the
+  JVM; comparisons, `==`, numeric predicates, `max`, `min` and `format` accept
+  boxed Longs, `Long/parseLong` and `Long/valueOf` parse the whole 64-bit range,
+  and `rem`, `abs` and `parse-long` are available (ADR-0026, #889).
 - Integer literals in the whole 64-bit Long range compile, quoted or not, as do
   `Long/MIN_VALUE` and `Long/MAX_VALUE`; `read-string` and `clojure.edn` read the
   same range. Values outside the fixnum range are boxed Longs, so E0114 no longer

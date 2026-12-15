@@ -742,6 +742,9 @@ b14d8b4ccaf7228c9b1e9480e1ce66ae987305bca6b5734e178cf09564afc1fa  level-b-semant
 559c7862e33cd70691d68b9da19e7eab36b32fee620ecb57f8dd70d89fc89268  level-b-semantics/arithmetic/inc-dec/case.toml
 c42366907d5c0006f286321e84ed54108f8101980e93d7fbe498b5c518f740a5  level-b-semantics/arithmetic/inc-dec/expected.stdout
 f15742d845becda917f5ba54de46591ad9bc51df679fa20dd3bde31ee8b884c2  level-b-semantics/arithmetic/inc-dec/input.clj
+95f7d407406347840fbf27eb0f6781587692857fd6c23a03573ebade40149b9f  level-b-semantics/arithmetic/long-64-bit-arithmetic/case.toml
+fb5b26bd5f63fcce943686542c63d1772cb85eb4f215872098858df95a2febaf  level-b-semantics/arithmetic/long-64-bit-arithmetic/expected.stdout
+f9cb70dfad03aa61939dca7a226b398fabc851806de24f5ec36fa7e4b5e7fe13  level-b-semantics/arithmetic/long-64-bit-arithmetic/input.clj
 1715506075a02ac8a984fd7c286c9b0363cf5b61c379282b761871cf779812bf  level-b-semantics/arithmetic/long-64-bit-values/case.toml
 74915005d8bd5b5120740ef7132442c089ca925e77d7ba6bed898ed9bff7de1f  level-b-semantics/arithmetic/long-64-bit-values/expected.stdout
 15cd8eebdb5fa8cbb4a700138cdbab3391abc4261e69cff835260d9512e901cf  level-b-semantics/arithmetic/long-64-bit-values/input.clj
@@ -751,7 +754,7 @@ a89f3a3e1eb55fe52e575b64b29b7ae652af77a9bc9757c5f212decf268d3a48  level-b-semant
 c47041f8e5293a4db48d989a86e732e378c967fbb1dd1451e73bff438bd31668  level-b-semantics/arithmetic/numeric-predicates/case.toml
 a45683266d0c6a221864c221f51272ff33bb952691fd6a5a5d2cc3400cd7daf6  level-b-semantics/arithmetic/numeric-predicates/expected.stdout
 ed1a2529eac1688147195429b32632822a4d144bf3c00c26ee23aa163579bdd0  level-b-semantics/arithmetic/numeric-predicates/input.clj
-d91254d59dd84b80fe6b7923f438cc4ac286e54788613cdc73c885a975066b8b  level-b-semantics/arithmetic/overflow/case.toml
+629983677830ec541e8b43b0334f5430b3cb63cec3ac258ca71880994098dce6  level-b-semantics/arithmetic/overflow/case.toml
 e86b780e63b75e7c4f06ca4938433c79193f14db61356f1b75c20a6e23d2ad3c  level-b-semantics/arithmetic/overflow/expected.stdout
 3eb126ca03267d78558b18a01e45c0474a5d7beb9116b360c4e0bb114ff3523d  level-b-semantics/arithmetic/overflow/input.clj
 2d0fed89b1d47381280dd5dd840262b5c231da536d817fe868af131467634443  level-b-semantics/arithmetic/quot-mod/case.toml

@@ -426,3 +426,64 @@ Value cljn_kw(const char *p, long len) {
     kw_intern_insert(s);
     return (Value)s;
 }
+
+/*
+ * Checked 64-bit Long arithmetic (ADR-0026 §4, #889).
+ *
+ * The runtime slow paths of `+ - * inc dec quot mod` compute on int64_t and
+ * normalize the result through `num_long`, so a value past the fixnum range
+ * becomes a box. A result past the 64-bit range throws the catchable
+ * java.lang.ArithmeticException "long overflow", as the JVM does.
+ */
+/* Throw java.lang.ArithmeticException "long overflow", the message of the
+ * JVM's `Math.addExact` family. GC: builds the host exception with collection
+ * disabled. Does not return. */
+static void long_overflow(void) {
+    maybe_gc();
+    gc_disabled++;
+    HostObject *e = (HostObject *)obj_alloc(sizeof(HostObject), T_HOST);
+    e->cls = NIL;
+    for (int i = 0; i < HOST_SLOTS; i++) {
+        e->slots[i] = NIL;
+    }
+    e->cls = cljn_sym("java.lang.ArithmeticException", 29);
+    e->slots[0] = cljn_str_from("long overflow", 13);
+    gc_disabled--;
+    cljn_throw((Value)e);
+}
+/* The Long `a + b`; throws "long overflow" past 64 bits. GC: may allocate. */
+static Value long_add(int64_t a, int64_t b) {
+    int64_t r;
+    if (__builtin_add_overflow(a, b, &r)) {
+        long_overflow();
+    }
+    return num_long(r);
+}
+/* The Long `a - b`; throws "long overflow" past 64 bits. GC: may allocate. */
+static Value long_sub(int64_t a, int64_t b) {
+    int64_t r;
+    if (__builtin_sub_overflow(a, b, &r)) {
+        long_overflow();
+    }
+    return num_long(r);
+}
+/* The Long `a * b`; throws "long overflow" past 64 bits. GC: may allocate. */
+static Value long_mul(int64_t a, int64_t b) {
+    int64_t r;
+    if (__builtin_mul_overflow(a, b, &r)) {
+        long_overflow();
+    }
+    return num_long(r);
+}
+/* The 64-bit value of integer `v`, a fixnum, boxed Long or Byte, for operation
+ * `op`. Any other Value is the fatal "argumento não-numérico em <op>", or the
+ * catchable error of a Java handle (#602). Does not allocate. */
+static int64_t num_need_int64(Value v, const char *op) {
+    v = num_unbyte(v);
+    if (num_is_int64(v)) {
+        return num_int64(v);
+    }
+    java_unsupported_check(v, op);
+    fprintf(stderr, "erro: argumento não-numérico em %s\n", op);
+    exit(1);
+}

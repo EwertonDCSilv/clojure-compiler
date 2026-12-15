@@ -167,9 +167,9 @@ pub(crate) fn specialize_fixnums(ast: Ast, environment: &HashMap<u32, Representa
 /// Returns the representation `ast` is guaranteed to produce under
 /// `environment`.
 ///
-/// `FixnumTagged` covers integer literals, fixnum arithmetic whose arguments are
-/// all fixnums, and primitives that always return a fixnum (`quot`, `mod`,
-/// `count`, `compare` and similar). Locals take their environment entry; `do`,
+/// `FixnumTagged` covers integer literals (which hold fixnums only, ADR-0026 §5),
+/// `mod` by a fixnum, and primitives that always return a fixnum (`count`,
+/// `compare` and similar). Other arithmetic may return a boxed Long. Locals take their environment entry; `do`,
 /// `let`, `loop` and `if` follow their result expressions, ignoring an `if` branch
 /// that always diverges. Anything else is `UnknownTagged`. This is the single
 /// judgment used by fact inference and specialization.
@@ -206,51 +206,27 @@ pub(crate) fn infer_representation(
         }
         Ast::If(_, then, otherwise) => infer_representation(then, environment)
             .join(infer_representation(otherwise, environment)),
-        Ast::Call { callee, args }
-            if matches!(
-                callee,
-                Callee::Prim(
-                    Prim::Add
-                        | Prim::Sub
-                        | Prim::Mul
-                        | Prim::Quot
-                        | Prim::Mod
-                        | Prim::Inc
-                        | Prim::Dec
-                ) | Callee::ProvenFixnumPrim(
-                    Prim::Add
-                        | Prim::Sub
-                        | Prim::Mul
-                        | Prim::Quot
-                        | Prim::Mod
-                        | Prim::Inc
-                        | Prim::Dec
-                )
-            ) && fixnum_specializable(
-                match callee {
-                    Callee::Prim(primitive) | Callee::ProvenFixnumPrim(primitive) => *primitive,
-                    Callee::Fn(_) => unreachable!(),
-                },
-                args,
-            ) && args.iter().all(|argument| {
-                infer_representation(argument, environment) == Representation::FixnumTagged
-            }) =>
+        // ADR-0026 §6: `+ - * inc dec quot` may return a boxed Long past the
+        // fixnum range, so only `mod` by a fixnum, whose result is smaller than
+        // its divisor, stays a proven fixnum.
+        Ast::Call {
+            callee: Callee::Prim(Prim::Mod) | Callee::ProvenFixnumPrim(Prim::Mod),
+            args,
+        } if args.len() == 2
+            && infer_representation(&args[1], environment) == Representation::FixnumTagged =>
         {
             Representation::FixnumTagged
         }
         Ast::Call {
             callee:
                 Callee::Prim(
-                    Prim::Quot
-                    | Prim::Mod
-                    | Prim::Count
+                    Prim::Count
                     | Prim::Compare
                     | Prim::IntOf
                     | Prim::Bget
                     | Prim::FileSize
                     | Prim::FileModified,
-                )
-                | Callee::ProvenFixnumPrim(Prim::Quot | Prim::Mod),
+                ),
             ..
         } => Representation::FixnumTagged,
         _ => Representation::UnknownTagged,

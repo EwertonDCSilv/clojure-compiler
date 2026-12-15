@@ -204,13 +204,15 @@ MVP:
   `read-string` and `clojure.edn/read-string` read. Both representations are
   `java.lang.Long` for `=`, hashing, ordering, printing, `class` and dispatch. A
   token beyond the 64-bit range reads as a double, where the JVM reads a `BigInt`.
-  **Planned** ([ADR-0026](adr/0026-boxed-64-bit-longs.md), #889): arithmetic and
-  `Long/parseLong`/`parse-long` over boxed Longs, with overflow at 2^63 as on the
-  JVM; until then an arithmetic result outside the fixnum range terminates the
-  program and arithmetic on a box is a non-numeric argument error.
-- Overflow: operações `+ - *` **checam overflow** e lançam `ArithmeticException`
-  nativo (equivalente ao `+'` seria o não-checado; MVP mapeia `+` para checado, como
-  `[JVM]` faz por padrão desde Clojure 1.3). `unchecked-*` fica `[FUTURO]`.
+  `+ - * inc dec`, unary `-`, `quot rem mod abs max min`, the comparisons, `==`,
+  `zero? pos? neg? even? odd?`, `Long/parseLong`, `parse-long` and `format` accept
+  boxed Longs (#889).
+- Overflow: `+ - * inc dec` and unary `-` continue past the fixnum range into boxed
+  Longs and throw the catchable `java.lang.ArithmeticException` "long overflow" only
+  past 2^63, as the JVM (ADR-0026, #889). `(quot Long/MIN_VALUE -1)` is
+  Long/MIN_VALUE, and `(/ Long/MIN_VALUE -1)` is a double where the JVM returns a
+  `BigInt`. `+'`, `*'` and `unchecked-*` remain `[FUTURO]`; divide by zero is still
+  fatal.
 - Ponto flutuante → `f64`, semântica IEEE-754.
 - `byte` and `unchecked-byte` return native `java.lang.Byte` values (#461), immediates
   holding -128..127. Arithmetic and comparison widen them to Longs; `=`, hashed
@@ -219,7 +221,7 @@ MVP:
   Byte in 8-bit and a Long in 64-bit two's complement under `%x`, `%X` and `%o`.
   Protocol extension to `Number` or `Long` does not cover Bytes, which dispatch only
   on `Byte`. Compiled `==` compares Native integer and double values (#801).
-  Bitwise operations and `rem` remain planned.
+  Bitwise operations other than `bit-and` remain planned; `rem` accepts integers only.
 - `/` sobre inteiros sem divisão exata → **erro** ou `f64`? `[DECISÃO]`: enquanto não
   houver `Ratio`, `(/ 1 2)` **lança** erro "ratios não suportados no MVP" em vez de
   retornar float silenciosamente (evita divergência semântica escondida). Documentado

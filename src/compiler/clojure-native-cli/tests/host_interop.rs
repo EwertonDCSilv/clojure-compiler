@@ -183,7 +183,8 @@ fn statics_and_atomic_long_follow_native_ranges_and_forms() {
                   (defn -main []\n  \
                   (let [a (AtomicLong. 2)] (.incrementAndGet a) (println a (str a)))\n  \
                   (println (System/getProperty \"user.dir\"))\n  \
-                  (println (try (Long/parseLong \"4611686018427387904\")\n                \
+                  (println (Long/parseLong \"4611686018427387904\")\n           \
+                  (try (Long/parseLong \"9223372036854775808\")\n                \
                   (catch NumberFormatException e (.getMessage e))))\n  \
                   (println (try (.get \"s\") (catch Exception e (:member (ex-data e))))\n           \
                   (try (Math/floorDiv 1.5 2) (catch Exception e (:member (ex-data e))))\n           \
@@ -195,7 +196,7 @@ fn statics_and_atomic_long_follow_native_ranges_and_forms() {
         stdout,
         format!(
             "#object[java.util.concurrent.atomic.AtomicLong \"3\"] 3\n{}\n\
-             For input string: \"4611686018427387904\"\nget floorDiv nil\n",
+             4611686018427387904 For input string: \"9223372036854775808\"\nget floorDiv nil\n",
             cwd.display()
         )
     );

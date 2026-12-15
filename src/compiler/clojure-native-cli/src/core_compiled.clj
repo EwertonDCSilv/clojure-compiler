@@ -17,10 +17,11 @@
   "Returns true when numeric `n` is less than zero."
   [n] (< n 0))
 (defn even?
-  "Returns true when fixnum `n` is evenly divisible by two."
+  "Returns true when integer `n`, a fixnum or boxed Long, is evenly divisible by
+  two."
   [n] (= (mod n 2) 0))
 (defn odd?
-  "Returns true when fixnum `n` is not even."
+  "Returns true when integer `n`, a fixnum or boxed Long, is not even."
   [n] (not (even? n)))
 (defn max
   "Returns the greatest of `x`, `y` and the eagerly reduced `more` arguments.
@@ -44,6 +45,26 @@
   ([x] x)
   ([x y] (min x y))
   ([x y & more] (reduce min (min x y) more)))
+(defn rem
+  "Returns the remainder of dividing integer `dividend` by integer `divisor`,
+  truncated toward zero like `quot`, so its sign follows `dividend`. Eager. A
+  divisor of -1 gives 0, so `(rem Long/MIN_VALUE -1)` does not overflow. A zero
+  divisor or a non-integer terminates with the `quot` diagnostic; the JVM throws
+  ArithmeticException and also accepts doubles."
+  [dividend divisor]
+  (if (= divisor -1)
+    0
+    (- dividend (* (quot dividend divisor) divisor))))
+(defn abs
+  "Returns the absolute value of number `a`, as `Math/abs`: Long/MIN_VALUE
+  returns itself, and a double returns a non-negative double (-0.0 gives 0.0,
+  NaN stays NaN). Eager; a non-number terminates with the `<` diagnostic."
+  [a]
+  (cond
+    (float? a) (if (<= a 0.0) (- 0.0 a) a)
+    (= a -9223372036854775808) a
+    (neg? a) (- a)
+    :else a))
 
 (defn- reduce-items
   "Folds `f` over the items of sequential `coll` from `acc`, honoring `reduced`."
@@ -2394,7 +2415,7 @@
 
 ;; -- Statics and AtomicLong (ADR-0021 slice 4, #326) -----------------------
 ;; A static member `Class/member` with n arguments is `__cljn-host-<Class>-<member>-<n>`.
-;; Integers are the runtime's 63-bit fixnums: `int` and `long` are the same type.
+;; Integers are 64-bit Longs, fixnums or boxes (ADR-0026): `int` and `long` are the same type.
 
 (defn- arithmetic-error
   "Throws java.lang.ArithmeticException with `message`."
@@ -2428,29 +2449,34 @@
             (and (<= 65 u) (<= u 90)) (- u 55))]
     (when (and d (< d radix)) d)))
 
-(defn- parse-radix-digits
-  "Parses string `s`, an optional sign and digits of `radix`, as an integer in
-  [`lo`, `hi`], accumulating negatively as the JVM does so the bound `lo` itself
-  parses; any other text or a value out of range throws NumberFormatException
-  `For input string`, suffixed `under radix r` outside radix 10 (JDK 17+)."
+(defn- radix-digits-value
+  "Returns string `s`, an optional sign and digits of `radix`, as an integer in
+  [`lo`, `hi`], or nil for any other text or a value out of range. Accumulates
+  negatively as the JVM does, so the bound `lo` itself parses without overflow."
   [s radix lo hi]
   (let [n (count s)
         sign (when (pos? n) (nth s 0))
         negative (= sign \-)
         start (if (or negative (= sign \+)) 1 0)
-        limit (if negative lo (- hi))
-        suffix (if (= radix 10) "" (str " under radix " radix))
-        bad (fn [] (number-format-error (str "For input string: \"" s "\"" suffix)))]
-    (if (= start n)
-      (bad)
+        limit (if negative lo (- hi))]
+    (when (< start n)
       (loop [i start acc 0]
         (if (= i n)
           (if negative acc (- acc))
           (let [d (radix-digit (nth s i) radix)]
-            (cond
-              (or (nil? d) (< acc (quot limit radix))) (bad)
-              (< (* acc radix) (+ limit d)) (bad)
-              :else (recur (inc i) (- (* acc radix) d)))))))))
+            (when (and d (>= acc (quot limit radix)) (>= (* acc radix) (+ limit d)))
+              (recur (inc i) (- (* acc radix) d)))))))))
+
+(defn- parse-radix-digits
+  "Parses string `s` as `radix-digits-value` does, throwing NumberFormatException
+  `For input string` instead of returning nil, suffixed `under radix r` outside
+  radix 10 (JDK 17+)."
+  [s radix lo hi]
+  (let [value (radix-digits-value s radix lo hi)]
+    (if (nil? value)
+      (number-format-error (str "For input string: \"" s "\""
+                                (if (= radix 10) "" (str " under radix " radix))))
+      value)))
 
 (defn- parse-decimal
   "Parses `s` for static `member` within [`lo`, `hi`]: nil throws
@@ -2555,17 +2581,27 @@
     (host-unsupported "byteValue" n)))
 
 (defn __cljn-host-Long-parseLong-1
-  "`(Long/parseLong s)`: decimal string `s` as an integer. The range is the
-  runtime's 63-bit fixnums, narrower than the JVM's 64-bit long; text outside it
-  throws NumberFormatException."
+  "`(Long/parseLong s)`: decimal string `s` as a 64-bit Long (ADR-0026); text
+  outside the range throws NumberFormatException."
   [s]
-  (parse-decimal "parseLong" s -4611686018427387904 4611686018427387903))
+  (parse-decimal "parseLong" s -9223372036854775808 9223372036854775807))
 
 (defn __cljn-host-Long-valueOf-1
-  "`(Long/valueOf s)`: decimal string `s` as an integer, as
+  "`(Long/valueOf s)`: decimal string `s` as a 64-bit Long, as
   `__cljn-host-Long-parseLong-1` (the JVM boxes the same value)."
   [s]
-  (parse-decimal "valueOf" s -4611686018427387904 4611686018427387903))
+  (parse-decimal "valueOf" s -9223372036854775808 9223372036854775807))
+
+(defn parse-long
+  "Returns the 64-bit Long of string `s`, an optional sign and decimal digits,
+  or nil for any other text or a value outside the Long range, as Clojure 1.11.
+  Eager. A non-string throws IllegalArgumentException."
+  [s]
+  (if (string? s)
+    (radix-digits-value s 10 -9223372036854775808 9223372036854775807)
+    (throw (host-throwable 'java.lang.IllegalArgumentException
+                           (str "Expected string, got " (if (nil? s) "nil" (name (class s))))
+                           nil nil))))
 
 ;; java.net.URLEncoder/URLDecoder with UTF-8 (#327), as io.pedestal.http.route
 ;; encodes and decodes query parts. Both follow the JDK algorithms over the

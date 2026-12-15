@@ -1,10 +1,10 @@
 /*
  * Core arithmetic, equality, predicates, and sequence operations.
  *
- * Numeric operations accept tagged fixnums, boxed doubles and immediate Bytes
- * (#461), which widen to the fixnum of the same value as Clojure widens a Byte
- * to long, and terminate with Portuguese diagnostics on type, divide-by-zero,
- * or range errors. A Java handle operand instead throws the catchable
+ * Numeric operations accept fixnums, boxed Longs (ADR-0026), boxed doubles and
+ * Bytes (#461), which widen to the Long of the same value. Long overflow throws
+ * the catchable ArithmeticException; type and divide-by-zero errors terminate
+ * with Portuguese diagnostics. A Java handle operand instead throws the catchable
  * :jvm-unsupported-operation (#602), checked only on the failure path.
  * Equality is structural
  * across compatible collection representations and does not allocate.
@@ -38,7 +38,7 @@ Value cljn_float_from_bits(Value bits) {
 /* Coerce a numeric Value to double; type errors are fatal, except the catchable
  * error of a Java handle (#602). */
 static double num_to_double(Value v, const char *op) {
-    if (IS_FIX(v)) return (double)FIX(v);
+    if (num_is_int64(v)) return (double)num_int64(v);
     if (IS_BYTE(v)) return (double)BYTE_VAL(v);
     if (obj_type(v) == T_FLOAT) return ((Float *)v)->d;
     java_unsupported_check(v, op);
@@ -48,21 +48,21 @@ static double num_to_double(Value v, const char *op) {
 Value cljn_add(Value a, Value b) {
     a = num_unbyte(a);
     b = num_unbyte(b);
-    if (IS_FIX(a) && IS_FIX(b)) { intptr_t r; if (__builtin_add_overflow(FIX(a),FIX(b),&r)) die("overflow em +"); return mk_fix_checked(r,"+"); }
+    if (num_is_int64(a) && num_is_int64(b)) return long_add(num_int64(a), num_int64(b));
     return mk_float(num_to_double(a,"+") + num_to_double(b,"+"));
 }
 /* Subtract: fixnum fast path; otherwise promote to double. */
 Value cljn_sub(Value a, Value b) {
     a = num_unbyte(a);
     b = num_unbyte(b);
-    if (IS_FIX(a) && IS_FIX(b)) { intptr_t r; if (__builtin_sub_overflow(FIX(a),FIX(b),&r)) die("overflow em -"); return mk_fix_checked(r,"-"); }
+    if (num_is_int64(a) && num_is_int64(b)) return long_sub(num_int64(a), num_int64(b));
     return mk_float(num_to_double(a,"-") - num_to_double(b,"-"));
 }
 /* Multiply: fixnum fast path; otherwise promote to double. */
 Value cljn_mul(Value a, Value b) {
     a = num_unbyte(a);
     b = num_unbyte(b);
-    if (IS_FIX(a) && IS_FIX(b)) { intptr_t r; if (__builtin_mul_overflow(FIX(a),FIX(b),&r)) die("overflow em *"); return mk_fix_checked(r,"*"); }
+    if (num_is_int64(a) && num_is_int64(b)) return long_mul(num_int64(a), num_int64(b));
     return mk_float(num_to_double(a,"*") * num_to_double(b,"*"));
 }
 /*
@@ -84,48 +84,48 @@ Value cljn_bit_and(Value a, Value b) {
 Value cljn_div(Value a, Value b) {
     a = num_unbyte(a);
     b = num_unbyte(b);
-    if (IS_FIX(a) && IS_FIX(b)) {
-        intptr_t x = FIX(a), y = FIX(b);
+    if (num_is_int64(a) && num_is_int64(b)) {
+        int64_t x = num_int64(a), y = num_int64(b);
         if (y == 0) die("divisão por zero");
-        if (x % y == 0 && !(x == FIXNUM_MIN && y == -1)) return mk_fix_checked(x / y, "/");
+        if (!(x == INT64_MIN && y == -1) && x % y == 0) return num_long(x / y);
         return mk_float((double)x / (double)y);
     }
     double y = num_to_double(b, "/");
     if (y == 0.0) die("divisão por zero");
     return mk_float(num_to_double(a, "/") / y);
 }
-/* Return truncating fixnum quotient; divide-by-zero and overflow are fatal. */
-Value cljn_quot(Value a, Value b) { intptr_t y=need_fix(b,"quot"); if(y==0) die("divisão por zero"); intptr_t x=need_fix(a,"quot"); if(x==FIXNUM_MIN&&y==-1) die("overflow em quot"); return mk_fix_checked(x/y,"quot"); }
-/* Return floored-modulus fixnum; divide-by-zero and type errors are fatal. */
+/* Truncating Long quotient (MIN/-1 is MIN, as on the JVM); may box; errors fatal. */
+Value cljn_quot(Value a, Value b) { int64_t y=num_need_int64(b,"quot"); if(y==0) die("divisão por zero"); int64_t x=num_need_int64(a,"quot"); return num_long(y==-1 ? (int64_t)(0-(uint64_t)x) : x/y); }
+/* Floored-modulus Long (-1 divisor avoids the INT64_MIN trap); may box; errors fatal. */
 Value cljn_mod(Value a, Value b) {
-    intptr_t y=need_fix(b,"mod"); if(y==0) die("divisão por zero");
-    intptr_t x=need_fix(a,"mod"), r=x%y;
+    int64_t y=num_need_int64(b,"mod"); if(y==0) die("divisão por zero");
+    int64_t x=num_need_int64(a,"mod"), r=(y==-1) ? 0 : x%y;
     if (r!=0 && ((r<0)!=(y<0))) r+=y;
-    return mk_fix_checked(r,"mod");
+    return num_long(r);
 }
 /* Increment: fixnum fast path; otherwise promote to double. */
 Value cljn_inc(Value a) {
     a = num_unbyte(a);
-    if (IS_FIX(a)) { intptr_t r; if(__builtin_add_overflow(FIX(a),(intptr_t)1,&r)) die("overflow em inc"); return mk_fix_checked(r,"inc"); }
+    if (num_is_int64(a)) return long_add(num_int64(a), 1);
     return mk_float(num_to_double(a,"inc") + 1.0);
 }
 /* Decrement: fixnum fast path; otherwise promote to double. */
 Value cljn_dec(Value a) {
     a = num_unbyte(a);
-    if (IS_FIX(a)) { intptr_t r; if(__builtin_sub_overflow(FIX(a),(intptr_t)1,&r)) die("overflow em dec"); return mk_fix_checked(r,"dec"); }
+    if (num_is_int64(a)) return long_sub(num_int64(a), 1);
     return mk_float(num_to_double(a,"dec") - 1.0);
 }
 
 /* TRUEV or FALSEV for the C truth value `b`. */
 static Value b2v(int b) { return b ? TRUEV : FALSEV; }
 /* Return tagged boolean `a < b`; fixnum fast path, otherwise as doubles. */
-Value cljn_lt(Value a, Value b) { if (IS_FIX(a)&&IS_FIX(b)) return b2v(FIX(a)<FIX(b)); return b2v(num_to_double(a,"<")<num_to_double(b,"<")); }
+Value cljn_lt(Value a, Value b) { if (num_is_int64(a)&&num_is_int64(b)) return b2v(num_int64(a)<num_int64(b)); return b2v(num_to_double(a,"<")<num_to_double(b,"<")); }
 /* Return tagged boolean `a <= b`. */
-Value cljn_le(Value a, Value b) { if (IS_FIX(a)&&IS_FIX(b)) return b2v(FIX(a)<=FIX(b)); return b2v(num_to_double(a,"<=")<=num_to_double(b,"<=")); }
+Value cljn_le(Value a, Value b) { if (num_is_int64(a)&&num_is_int64(b)) return b2v(num_int64(a)<=num_int64(b)); return b2v(num_to_double(a,"<=")<=num_to_double(b,"<=")); }
 /* Return tagged boolean `a > b`. */
-Value cljn_gt(Value a, Value b) { if (IS_FIX(a)&&IS_FIX(b)) return b2v(FIX(a)>FIX(b)); return b2v(num_to_double(a,">")>num_to_double(b,">")); }
+Value cljn_gt(Value a, Value b) { if (num_is_int64(a)&&num_is_int64(b)) return b2v(num_int64(a)>num_int64(b)); return b2v(num_to_double(a,">")>num_to_double(b,">")); }
 /* Return tagged boolean `a >= b`. */
-Value cljn_ge(Value a, Value b) { if (IS_FIX(a)&&IS_FIX(b)) return b2v(FIX(a)>=FIX(b)); return b2v(num_to_double(a,">=")>=num_to_double(b,">=")); }
+Value cljn_ge(Value a, Value b) { if (num_is_int64(a)&&num_is_int64(b)) return b2v(num_int64(a)>=num_int64(b)); return b2v(num_to_double(a,">=")>=num_to_double(b,">=")); }
 
 /* Whether `v` is a NaN double; any other Value, numeric or not, is not.
  * `d != d` holds only for NaN, which avoids pulling <math.h> into the runtime. */

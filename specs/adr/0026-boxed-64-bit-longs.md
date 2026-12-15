@@ -92,7 +92,7 @@ Slow-path arithmetic computes on `int64_t` with the compiler overflow builtins:
 
 - a result in the 64-bit range is normalized through `num_long`;
 - a result outside it throws the catchable `java.lang.ArithmeticException`
-  `"integer overflow"`, as `Numbers.add` and its siblings do on the JVM;
+  `"long overflow"`, as `Numbers.add` and its siblings do on the JVM;
 - `+'`, `*'` and other auto-promoting operations remain out of scope until a
   `BigInt` exists; no path truncates bits silently.
 
@@ -116,10 +116,22 @@ safe`, `infer_representation` currently treats the result of `+ - * quot mod inc
 dec` over fixnums as `FixnumTagged`, because overflow used to terminate the program.
 With boxed Longs that fact no longer holds: an overflow returns a box.
 
-Decision: an arithmetic result is no longer `FixnumTagged` unless a later slice
-proves its range. `Ast::Int` stays `FixnumTagged` by the invariant of §5. Specialization therefore stays sound. Its effect on the opt-in
-profile is measured with the Cormen A/B gate in the arithmetic slice, as the
-performance rule requires; the default profile is unaffected.
+Decision, implemented in #889:
+
+- `infer_representation` keeps `FixnumTagged` only for `mod` by a fixnum, whose
+  result is smaller than its divisor; `+ - * inc dec quot` results are unknown.
+  `Ast::Int` stays `FixnumTagged` by the invariant of §5.
+- Codegen value classification (`VKind`) treats the results of `quot`, of `mod` by
+  a non-literal divisor and of proven `+ - * inc dec quot` as heap-capable, so they
+  are rooted like any value that may be a box. This also applies to the default
+  profile.
+- The ADR-0015 raw lowering keeps only `mod` and the comparisons untagged; the other
+  proven arithmetic uses the tagged lowering, whose slow path may return a box.
+
+The fixnum fast paths keep their instruction sequences. **Not yet measured:** the
+Cormen A/B effect of the extra roots in the default profile and of the fewer
+specializations under `--ir-opt safe`; it is required before either profile is
+promoted.
 
 Scalar constant folding produces a constant only when the folded value lies in the
 fixnum range; any other result is left to the runtime.

@@ -35,8 +35,10 @@ is their only constructor and returns a fixnum whenever the value fits, so a box
 equals a fixnum. `=`, `hash`, `compare`, printing, `cljn_type_key` (the Long key 1000)
 and `integer?` treat a box as the Long of the same value. Compiled code builds a
 literal outside the fixnum range with `cljn_long_from_halves` from its two 32-bit
-halves (#888), and the runtime reader returns boxes for such integers. **Planned**
-(#889): arithmetic that returns boxes instead of terminating at 2^62.
+halves (#888), and the runtime reader returns boxes for such integers. The slow
+paths of `+ - * inc dec quot mod` compute on `int64_t`, return a box past the fixnum
+range and throw the catchable `java.lang.ArithmeticException` "long overflow" past
+2^63 (#889); generated fast paths are unchanged.
 
 O caminho compilado representa `f64` como objeto `Float` boxeado e executa aritmética
 mista fixnum/float. BigInt, ratio e BigDecimal permanecem trabalho futuro.
