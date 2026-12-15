@@ -327,38 +327,6 @@ fn reader(
     )
 }
 
-/// A level-A reader case the native reader still rejects; `desired` is the JVM
-/// result and `tracking` the issue or spec.
-fn reader_xfail(
-    area: &'static str,
-    slug: &'static str,
-    input: &'static str,
-    desired: &'static str,
-    tracking: &'static str,
-) -> Fixture {
-    fixture(
-        'A',
-        area,
-        slug,
-        leak(format!(
-            "a.{}.{}",
-            area.replace('-', "_"),
-            slug.replace('-', "_")
-        )),
-        leak(format!("syntax/{area}")),
-        "xfail",
-        "unsupported",
-        "reader",
-        "not-applicable",
-        false,
-        "The syntax is known but the current reader rejects it.",
-        tracking,
-        None,
-        input,
-        Expected::Edn(desired),
-    )
-}
-
 /// A reader case whose native output intentionally differs from the JVM in how
 /// metadata is shown.
 fn reader_expected_diff(
@@ -1550,7 +1518,7 @@ fn level_a_b_c_core_cases() -> Vec<Fixture> {
         reader("literals", "symbols", "alpha foo/bar + <= *x*\n", "alpha\nfoo/bar\n+\n<=\n*x*\n"),
         reader("literals", "keywords", ":alpha :foo/bar :kebab-case\n", ":alpha\n:foo/bar\n:kebab-case\n"),
         reader("literals", "booleans-nil", "true false nil\n", "true\nfalse\nnil\n"),
-        reader_xfail("literals", "ratio", "22/7\n", "22/7\n", "specs/LANGUAGE_SCOPE.md#números--política-explícita-decisão"),
+        reader("literals", "ratio", "22/7\n", "22/7\n"),
         reader("literals", "bigint", "42N\n", "42N\n"),
         reader("literals", "auto-keyword", "::local\n", ":user/local\n"),
         // Level A — collections.

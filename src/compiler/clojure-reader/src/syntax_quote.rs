@@ -3,9 +3,9 @@
 //! Resolution uses the reader's explicit snapshot. Gensym environments nest per
 //! template, while identifiers use source ID and read-local ordinal. Constructor
 //! nodes keep source ranges; generated operators use points in the same buffer.
-//! Map/set traversal follows the native form's source order. A BigInt
-//! literal form is quoted whole, so it stays a number rather than becoming a
-//! list constructor (#14).
+//! Map/set traversal follows the native form's source order. A BigInt or
+//! ratio literal form is quoted whole, so it stays a number rather than
+//! becoming a list constructor (#14, #16).
 
 use crate::anon_fn_args::{placeholder, Placeholder};
 use crate::metadata::{accepts_metadata, merge_metadata, metadata_entries, MetadataPairs};

@@ -8,10 +8,11 @@ fn span() -> Span {
 
 #[test]
 fn a_bigint_literal_round_trips_through_its_form() {
-    let form = big_number_form(BigNumberKind::BigInt, "-42", span());
+    let form = big_number_form(BigNumberKind::BigInt, &["-42"], span());
     let number = BigNumber::of(&form.node).unwrap();
     assert_eq!(number.kind, BigNumberKind::BigInt);
     assert_eq!(number.text, "-42");
+    assert_eq!(number.denominator, None);
     assert_eq!(form.node.to_string(), "-42N");
     assert_eq!(form.span, span());
 }
@@ -40,4 +41,15 @@ fn other_lists_are_not_big_numbers() {
     for form in [unqualified, other, no_text, extra, Form::Int(1)] {
         assert_eq!(BigNumber::of(&form), None, "{form}");
     }
+}
+
+#[test]
+fn a_ratio_literal_keeps_its_numerator_and_denominator() {
+    let form = big_number_form(BigNumberKind::Ratio, &["-4", "2"], span());
+    let number = BigNumber::of(&form.node).unwrap();
+    assert_eq!(number.kind, BigNumberKind::Ratio);
+    assert_eq!(number.texts().collect::<Vec<_>>(), ["-4", "2"]);
+    assert_eq!(form.node.to_string(), "-4/2");
+    let short = big_number_form(BigNumberKind::Ratio, &["1"], span());
+    assert_eq!(BigNumber::of(&short.node), None);
 }

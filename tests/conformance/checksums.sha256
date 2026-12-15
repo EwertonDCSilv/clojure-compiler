@@ -238,9 +238,10 @@ edfd89c772e99716bf13b95d0fc6104bf26ab63ad7970d96306ac691029be263  level-a-syntax
 455a1164c39d8b437c5600e4680b6b3a25dc5ee3e34d171e5e70ccf8cf6b2bce  level-a-syntax/literals/radix-integer-normal/case.toml
 112c982b90a43f009ddaf507a10c86680585366f54165aa3c0e1f15d38ae5828  level-a-syntax/literals/radix-integer-normal/expected.edn
 f019fb32c33b4bddca3af0a30d88529ac2c7bd4e50f57416f77cd87239c5b508  level-a-syntax/literals/radix-integer-normal/input.clj
-b133d0f342b6d463ff4d2e3836f08bceca9e52c4d16d75ec29b0489324d017f6  level-a-syntax/literals/ratio-error/case.toml
+d04496d24ac0a9379da5c7882f8ec81a138218722bc51e38f8ea6e54c24ee82c  level-a-syntax/literals/ratio-error/case.toml
+465bff7cb48c2433dbe5afd6fd5b795326e23669561c1fec4dbab4d8479bba0c  level-a-syntax/literals/ratio-error/expected.stderr
 ac2ef9e3dc139138fe7da9d1ca02b12be73e98d53e757840f82cd2c6fb2f75d4  level-a-syntax/literals/ratio-error/input.clj
-b405d4793975b6eb5f30f4d3b4ca6bd68653c089b31e34f562db0c43ecd03d6b  level-a-syntax/literals/ratio/case.toml
+a84bccf531b8d46c2daf3660e8e58deaff060519bdc3d183d23958faf017f90f  level-a-syntax/literals/ratio/case.toml
 d13087aedde1fd762d59a3b2490d504ac95e0d74e8adfc2d63fa16663379bdbd  level-a-syntax/literals/ratio/expected.edn
 d13087aedde1fd762d59a3b2490d504ac95e0d74e8adfc2d63fa16663379bdbd  level-a-syntax/literals/ratio/input.clj
 8a32573a344e1f686058eb79cf7aaaa750ef93aed31980a8e38833d2032fceb1  level-a-syntax/literals/string-escapes-complete/case.toml
@@ -370,7 +371,7 @@ aa24f21f2e7049768667cbac8aa60a4ca2d9a10d888f8d6cf744969bc046b9d6  level-a-syntax
 b3d5cd27fce9e7672287716b0e2b713a4fdea55f11bcccb470e75d3eecab1c1b  level-a-syntax/official-reader/numbers-long-range/case.toml
 52b31eef6042a451c5cf76d351d9b4fb4956fe0357c0d7c9e30140a8d44b43b4  level-a-syntax/official-reader/numbers-long-range/expected.stdout
 1cdb45fdb81eba6da5e229c80098390a127b7c814242723a5eff161d87f5eb48  level-a-syntax/official-reader/numbers-long-range/input.clj
-ac008fe261ade51537bd7b3e3797a1b0855090c3be9dc28c8d953d54ea78d270  level-a-syntax/official-reader/numbers-ratio/case.toml
+3dc11fd5120fbb7957120f76c43aaa1fea0640d7b4d8af923682318fffb4cae8  level-a-syntax/official-reader/numbers-ratio/case.toml
 36768a89e8faf166700f48bc8df99361609e43956dd7d2bffebde9439ea5033c  level-a-syntax/official-reader/numbers-ratio/expected.stdout
 8edc8586857d2d352a85f10eb81939663f7b83edbee07a7910fafa6d4705514c  level-a-syntax/official-reader/numbers-ratio/input.clj
 a9a61f7700e0e448794acce86bfcdf6a0168fa638ba5b840dacb615c90cb5070  level-a-syntax/official-reader/numbers/case.toml

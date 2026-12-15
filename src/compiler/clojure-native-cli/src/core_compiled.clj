@@ -2674,6 +2674,18 @@
   [text]
   (__cljn-bigint-parse text 10 false))
 
+(defn __cljn-ratio-literal
+  "The number of a ratio literal (#16), which the reader encodes as this call
+  with the canonical decimal texts `n` (numerator) and `d` (denominator,
+  nonzero): a normalized clojure.lang.Ratio, or for an integral quotient a
+  Long when it fits 64 bits and a clojure.lang.BigInt otherwise, as the JVM
+  reader divides (`4/2` is `2`). Recomputes the quotient on each evaluation."
+  [n d]
+  (let [q (/ (__cljn-bigint-literal n) (__cljn-bigint-literal d))]
+    (if (and (not (ratio? q)) (<= -9223372036854775808 q 9223372036854775807))
+      (long q)
+      q)))
+
 (defn bigdec
   "Returns `x` as a java.math.BigDecimal (ADR-0027, #914): a BigDecimal
   unchanged, an integer at scale 0, a Ratio as its exact decimal expansion, a

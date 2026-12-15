@@ -86,6 +86,9 @@ tags.
 
 ### Added
 
+- Ratio literals: `22/7` reads as an exact `clojure.lang.Ratio`, normalized
+  as on the JVM (`4/2` is `2`), instead of E0020, also inside `quote` and
+  syntax-quote; a zero denominator is E0020 and `1/2N` is E0022 (#16).
 - BigInt literals: `42N`, `0x1FN`, octal with `N` and integers beyond
   `i64` read as exact `clojure.lang.BigInt` values instead of E0021, also
   inside `quote` and syntax-quote; `clojure-native read` prints them back as

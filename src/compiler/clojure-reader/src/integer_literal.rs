@@ -74,7 +74,7 @@ impl Sign {
 pub(crate) fn integer_form(value: IntegerValue, span: Span) -> Form {
     match value {
         IntegerValue::Long(n) => Form::Int(n),
-        IntegerValue::Big(text) => big_number_form(BigNumberKind::BigInt, &text, span).node,
+        IntegerValue::Big(text) => big_number_form(BigNumberKind::BigInt, &[&text], span).node,
     }
 }
 

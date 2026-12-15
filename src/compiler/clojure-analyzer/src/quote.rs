@@ -6,7 +6,7 @@
 //! empty list), and vectors, maps and sets through their literal nodes. Nothing
 //! inside is evaluated or macro-expanded. Quoted vectors and maps retain explicit
 //! metadata, a regex literal builds its Pattern as an unquoted one does, and a
-//! BigInt literal form builds its number rather than a list.
+//! BigInt or ratio literal form builds its number rather than a list.
 
 use crate::ast::{Ast, Callee, Prim, QueryOp};
 use crate::int_literal::int_literal;
@@ -112,12 +112,15 @@ fn quoted_regex(source: &str, span: Span) -> Result<Ast, Diagnostic> {
     })
 }
 
-/// The number of the arbitrary-precision literal `number` (#14): the
+/// The number of the arbitrary-precision literal `number` (#14, #16): the
 /// constructor call it encodes, as the JVM reader already yields the number.
 fn big_number(number: BigNumber<'_>) -> Ast {
     Ast::Call {
         callee: Callee::Fn(mangle("clojure.core", number.kind.constructor())),
-        args: vec![Ast::Str(number.text.to_string())],
+        args: number
+            .texts()
+            .map(|text| Ast::Str(text.to_string()))
+            .collect(),
     }
 }
 

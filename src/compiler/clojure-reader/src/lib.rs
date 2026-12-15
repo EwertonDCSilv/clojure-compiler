@@ -46,6 +46,7 @@ mod metadata;
 mod namespaced_map;
 mod nesting;
 mod prefix_form;
+mod ratio_literal;
 mod reader_conditional;
 mod reader_eval;
 mod record_literal;
@@ -596,17 +597,12 @@ impl<'a> Reader<'a> {
             .with_help("símbolos e keywords não terminam em `/` ou `:`, não começam com `/` e não contêm `::`")
     }
 
-    /// Parses radix and decimal integers, BigInts (#14) and floats. Ratios
-    /// (E0020), BigDecimals (E0021) and other tokens (E0022) are errors.
+    /// Parses radix and decimal integers, BigInts (#14), ratios (#16) and
+    /// floats. A zero ratio denominator (E0020), BigDecimals (E0021) and other
+    /// tokens (E0022) are errors.
     fn parse_number(&self, tok: &str, span: Span) -> Result<Form, Diagnostic> {
         if tok.contains('/') {
-            return Err(self
-                .err(
-                    "E0020",
-                    format!("ratios não são suportados no MVP: `{tok}`"),
-                    span,
-                )
-                .with_help("ver specs/LANGUAGE_SCOPE.md — Ratio é [FUTURO]"));
+            return self.ratio_literal(tok, span);
         }
         if let Some(value) = self.radix_integer(tok, span) {
             return value.map(|value| integer_literal::integer_form(value, span));

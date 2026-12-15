@@ -422,8 +422,23 @@ fn bigint_literals_read_as_exact_constructor_forms() {
 }
 
 #[test]
+fn ratio_literals_read_as_exact_constructor_forms() {
+    for (source, printed) in [
+        ("22/7", "22/7"),
+        ("-04/2", "-4/2"),
+        ("+1/3", "1/3"),
+        ("[1 2/3]", "[1 2/3]"),
+    ] {
+        assert_eq!(dump(source), printed, "{source}");
+    }
+    let form = read1(" 1/2");
+    assert_eq!(form.span, Span::new(0, 1, 4));
+}
+
+#[test]
 fn unsupported_are_diagnosed() {
-    assert_eq!(read_all(0, "1/2").unwrap_err().items[0].code, "E0020");
+    assert_eq!(read_all(0, "1/0").unwrap_err().items[0].code, "E0020");
+    assert_eq!(read_all(0, "1/2N").unwrap_err().items[0].code, "E0022");
     assert_eq!(read_all(0, "4.2M").unwrap_err().items[0].code, "E0021");
     assert_eq!(dump("`x"), "(quote x)");
 }

@@ -95,3 +95,16 @@ fn quoted_bigint_literals_build_their_number() {
         }
     ));
 }
+
+#[test]
+fn quoted_ratio_literals_build_their_number() {
+    let Ast::Call {
+        callee: Callee::Fn(name),
+        args,
+    } = quoted(&read("-4/2")).unwrap()
+    else {
+        panic!("ratio literal call");
+    };
+    assert_eq!(name, mangle("clojure.core", "__cljn-ratio-literal"));
+    assert!(matches!(&args[..], [Ast::Str(n), Ast::Str(d)] if n == "-4" && d == "2"));
+}

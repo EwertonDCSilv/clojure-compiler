@@ -1,17 +1,21 @@
-//! Arbitrary-precision number literals as forms (#14).
+//! Arbitrary-precision number literals as forms (#14, #16).
 //!
 //! Clojure reads `42N`, `0x1FN` and integers beyond `i64` as
-//! `clojure.lang.BigInt`. The reader keeps the exact value as canonical
-//! decimal text and represents the literal as a call of a reserved
-//! compiled-core constructor, so no stage approximates it:
+//! `clojure.lang.BigInt`, and `22/7` as a normalized `clojure.lang.Ratio`. The
+//! reader keeps the exact value as canonical decimal text and represents the
+//! literal as a call of a reserved compiled-core constructor, so no stage
+//! approximates it:
 //!
 //! - `42N`, `0x1FN` and `9223372036854775808` read as
 //!   `(clojure.core/__cljn-bigint-literal "42")`, `(... "31")` and
-//!   `(... "9223372036854775808")`.
+//!   `(... "9223372036854775808")`;
+//! - `22/7` and `-04/2` read as `(clojure.core/__cljn-ratio-literal "22" "7")`
+//!   and `(... "-4" "2")`: numerator and denominator without leading zeros,
+//!   not reduced. The constructor normalizes, so `4/2` evaluates to `2`.
 //!
 //! [`BigNumber::of`] recognizes such a call wherever it appears, so `Display`
-//! prints it back as the literal (`42N`), `quote` builds the number instead of
-//! a list and syntax-quote keeps it a literal.
+//! prints it back as the literal (`42N`, `-4/2`), `quote` builds the number
+//! instead of a list and syntax-quote keeps it a literal.
 //!
 //! INVARIANT: the constructor names are reserved for this encoding: a list
 //! with one of those heads and string operands is the literal.
@@ -28,16 +32,27 @@ const CORE: &str = "clojure.core";
 pub enum BigNumberKind {
     /// `clojure.lang.BigInt`, from `N` or an integer beyond `i64`.
     BigInt,
+    /// `clojure.lang.Ratio`, from `numerator/denominator`.
+    Ratio,
 }
 
 impl BigNumberKind {
     /// Every kind, in declaration order.
-    const ALL: [Self; 1] = [Self::BigInt];
+    const ALL: [Self; 2] = [Self::BigInt, Self::Ratio];
 
-    /// The compiled-core function that builds the number from its text.
+    /// The compiled-core function that builds the number from its texts.
     pub fn constructor(self) -> &'static str {
         match self {
             Self::BigInt => "__cljn-bigint-literal",
+            Self::Ratio => "__cljn-ratio-literal",
+        }
+    }
+
+    /// The number of text operands of the constructor call.
+    fn arity(self) -> usize {
+        match self {
+            Self::BigInt => 1,
+            Self::Ratio => 2,
         }
     }
 
@@ -57,8 +72,11 @@ impl BigNumberKind {
 pub struct BigNumber<'a> {
     /// What the literal builds.
     pub kind: BigNumberKind,
-    /// The literal's exact text: canonical decimal digits for a BigInt.
+    /// The literal's exact text: canonical decimal digits for a BigInt, the
+    /// numerator for a ratio.
     pub text: &'a str,
+    /// The denominator of a ratio, `None` for any other kind.
+    pub denominator: Option<&'a str>,
 }
 
 impl<'a> BigNumber<'a> {
@@ -67,34 +85,55 @@ impl<'a> BigNumber<'a> {
         let Form::List(items) = form else {
             return None;
         };
-        let [head, operand] = items.as_slice() else {
-            return None;
-        };
-        let (Form::Symbol(name), Form::Str(text)) = (&head.node, &operand.node) else {
+        let (head, operands) = items.split_first()?;
+        let Form::Symbol(name) = &head.node else {
             return None;
         };
         let kind = BigNumberKind::of_constructor(name)?;
-        Some(Self { kind, text })
+        let texts = operands
+            .iter()
+            .map(|operand| match &operand.node {
+                Form::Str(text) => Some(text.as_str()),
+                _ => None,
+            })
+            .collect::<Option<Vec<_>>>()?;
+        if texts.len() != kind.arity() {
+            return None;
+        }
+        // INVARIANT: every kind has an arity of at least 1, so `texts[0]` exists.
+        Some(Self {
+            kind,
+            text: texts[0],
+            denominator: texts.get(1).copied(),
+        })
+    }
+
+    /// The operand texts of the constructor call, in order.
+    pub fn texts(&self) -> impl Iterator<Item = &'a str> {
+        std::iter::once(self.text).chain(self.denominator)
     }
 }
 
-/// Prints the literal as Clojure reads it back, such as `42N`.
+/// Prints the literal as Clojure reads it back, such as `42N` or `22/7`.
 impl fmt::Display for BigNumber<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.kind {
-            BigNumberKind::BigInt => write!(f, "{}N", self.text),
+        match (self.kind, self.denominator) {
+            (BigNumberKind::Ratio, Some(denominator)) => {
+                write!(f, "{}/{denominator}", self.text)
+            }
+            _ => write!(f, "{}N", self.text),
         }
     }
 }
 
-/// The form of a `kind` literal with exact `text`, every node spanning
-/// `span`, the literal's token.
-pub fn big_number_form(kind: BigNumberKind, text: &str, span: Span) -> SForm {
+/// The form of a `kind` literal with exact operand `texts`, every node
+/// spanning `span`, the literal's token. `texts` must have the kind's arity,
+/// or [`BigNumber::of`] will not recognize the form.
+pub fn big_number_form(kind: BigNumberKind, texts: &[&str], span: Span) -> SForm {
     let at = |node| Spanned::new(node, span);
-    at(Form::List(vec![
-        at(Form::Symbol(Name::qualified(CORE, kind.constructor()))),
-        at(Form::Str(text.to_string())),
-    ]))
+    let head = at(Form::Symbol(Name::qualified(CORE, kind.constructor())));
+    let operands = texts.iter().map(|text| at(Form::Str((*text).to_string())));
+    at(Form::List(std::iter::once(head).chain(operands).collect()))
 }
 
 #[cfg(test)]
