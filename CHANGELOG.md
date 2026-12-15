@@ -99,6 +99,14 @@ tags.
   `cljn_uuid_parse` in `98_host_objects.c`. `java.util.UUID`, including
   `randomUUID` (#747), is now an emulated JDK class, disabled by
   `--no-emulated-jdk-classes`.
+- The emulated date classes build instants as tools.reader's
+  `default_data_readers.clj` does (#897): `(GregorianCalendar. y m d [h mi [s]])`
+  with lenient fields in the hybrid Julian/Gregorian calendar, `.set` of the
+  `Calendar` field constants, `.setTimeZone`, `.getTimeInMillis` and `.getTime`;
+  `TimeZone/getTimeZone` for `GMT`, `UTC` and custom `GMT±hh:mm` ids, with
+  `.getID` and `.getRawOffset`; and `(Timestamp. millis)` with `.getNanos` and
+  `.setNanos`. Timestamps are `inst?`. Region zone ids throw, and the default
+  zone is UTC.
 - The concrete JVM seq classes `clojure.lang.Cons`, `LazySeq`,
   `PersistentVector$ChunkedSeq`, `PersistentArrayMap$Seq` and
   `PersistentHashMap$NodeSeq` are class values, as tools.reader's `inspect*`

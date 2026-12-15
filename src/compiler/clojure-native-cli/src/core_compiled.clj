@@ -1672,10 +1672,12 @@
   (__cljn-host-object 'java.util.Date [millis]))
 
 (defn inst?
-  "Returns true when `x` is an instant, a java.util.Date as an `#inst` literal
-  reads (#90). java.time.Instant has no native representation."
+  "Returns true when `x` is an instant: a java.util.Date as an `#inst` literal
+  reads (#90) or a java.sql.Timestamp (#897). java.time.Instant has no native
+  representation."
   [x]
-  (= 'java.util.Date (__cljn-host-object-class x)))
+  (let [c (__cljn-host-object-class x)]
+    (or (= 'java.util.Date c) (= 'java.sql.Timestamp c))))
 
 (defn inst-ms
   "Returns the milliseconds since the Unix epoch of instant `inst` (#90). Any
@@ -1690,15 +1692,295 @@
                                 (if (nil? inst) "nil" (class inst)))
                            nil nil))))
 
+;; -- Emulated date classes (#897) ---------------------------------------------
+;; java.util.GregorianCalendar, java.util.TimeZone and java.sql.Timestamp, as
+;; tools.reader's default_data_readers.clj builds instants. They resolve only
+;; under `build --emulated-jdk-classes`, the default (#893). The arithmetic is
+;; the hybrid calendar of GregorianCalendar (Gregorian from 1582-10-15, Julian
+;; before, astronomical years), as the reader's `#inst` (instant_calendar.rs)
+;; and the runtime printer (98_host_objects.c) use it. The default time zone is
+;; UTC natively, where the JVM uses the system zone.
+
+(defn- floor-div
+  "The largest integer not above `a` / `b`, for integers `a` and positive `b`."
+  [a b]
+  (quot (- a (mod a b)) b))
+
+(defn- gregorian-leap?
+  "Whether astronomical `year` is a leap year in the Gregorian calendar."
+  [year]
+  (and (zero? (mod year 4)) (or (not (zero? (mod year 100))) (zero? (mod year 400)))))
+
+(defn- days-before-month
+  "The days of a year before the first day of 1-based `month`, in a leap year
+  when `leap?`."
+  [month leap?]
+  (let [before (floor-div (- (* 367 month) 362) 12)]
+    (cond (<= month 2) before
+          leap? (dec before)
+          :else (- before 2))))
+
+(defn- gregorian-fixed
+  "The fixed date (day 1 is proleptic Gregorian 0001-01-01) of Gregorian
+  `year`-`month`-`day`, `month` 1-based."
+  [year month day]
+  (let [prior (dec year)]
+    (+ (* 365 prior) (floor-div prior 4) (- (floor-div prior 100)) (floor-div prior 400)
+       (days-before-month month (gregorian-leap? year)) day)))
+
+(defn- julian-fixed
+  "The fixed date of Julian `year`-`month`-`day`, `month` 1-based."
+  [year month day]
+  (let [prior (dec year)]
+    (+ (* 365 prior) (floor-div prior 4) (days-before-month month (zero? (mod year 4)))
+       day -2)))
+
+(defn- calendar-fixed
+  "The fixed date of lenient fields `year`, 0-based `month` and `day`: the month
+  carries into the year and the day counts from the first of the month. As in
+  GregorianCalendar, the date is Gregorian when that Gregorian reading falls on
+  or after fixed date 577736 (1582-10-15), and Julian otherwise."
+  [year month day]
+  (let [y (+ year (floor-div month 12))
+        m (inc (mod month 12))
+        gregorian (+ (gregorian-fixed y m 1) (dec day))]
+    (if (>= gregorian 577736)
+      gregorian
+      (+ (julian-fixed y m 1) (dec day)))))
+
+(defn- fields-millis
+  "Milliseconds since the Unix epoch of calendar fields `[year month day hour
+  minute second millis]` read in a zone `offset` milliseconds ahead of UTC.
+  Every field is lenient, so an overflowing time moves to the next day."
+  [[year month day hour minute sec millis] offset]
+  (let [day-time (+ (* 1000 (+ (* 60 (+ (* 60 hour) minute)) sec)) millis)]
+    (+ (* 86400000 (- (calendar-fixed year month day) 719163)) day-time (- offset))))
+
+(defn- time-zone
+  "A java.util.TimeZone host object with slots `[id raw-offset-millis]`."
+  [id offset]
+  (__cljn-host-object 'java.util.TimeZone [id offset]))
+
+(defn- time-zone?
+  "Whether `x` is a TimeZone host object."
+  [x]
+  (= 'java.util.TimeZone (__cljn-host-object-class x)))
+
+(defn- zone-digits?
+  "Whether `text` is one or more ASCII digits."
+  [text]
+  (and (pos? (count text)) (every? (fn [c] (<= 48 (int c) 57)) text)))
+
+(defn- custom-zone-fields
+  "The `[hours minutes]` of custom zone text `text` after `GMT` and the sign, as
+  TimeZone parses it: `h`, `hh`, `hmm`, `hhmm`, `h:mm` or `hh:mm`, with hours at
+  most 23 and minutes at most 59; nil when malformed."
+  [text]
+  (let [colon (__cljn-str-index-of text ":" 0)
+        head (if colon (subs text 0 colon) text)
+        tail (when colon (subs text (inc colon)))
+        fields (cond
+                 (not (zone-digits? head)) nil
+                 colon (when (and (<= (count head) 2) (= 2 (count tail)) (zone-digits? tail))
+                         [(decimal-value head) (decimal-value tail)])
+                 (<= (count head) 2) [(decimal-value head) 0]
+                 (<= (count head) 4) [(quot (decimal-value head) 100) (mod (decimal-value head) 100)])]
+    (when (and fields (<= (nth fields 0) 23) (<= (nth fields 1) 59))
+      fields)))
+
+(defn- custom-time-zone
+  "The zone of `GMT+...` or `GMT-...` id `id`, named `GMT±hh:mm` as the JVM
+  normalizes it, or GMT when the offset is malformed, as the JVM falls back."
+  [id]
+  (let [sign (subs id 3 4)
+        fields (custom-zone-fields (subs id 4))]
+    (if (nil? fields)
+      (time-zone "GMT" 0)
+      (let [[hours minutes] fields
+            offset (* 60000 (+ (* 60 hours) minutes))]
+        (time-zone (format "GMT%s%02d:%02d" sign hours minutes)
+                   (if (= "-" sign) (- offset) offset))))))
+
+(defn __cljn-host-TimeZone-getTimeZone-1
+  "`(TimeZone/getTimeZone id)`: the zone `GMT` or `UTC`, or a custom zone
+  `GMT±h[h][:mm]`; a malformed custom offset gives GMT, as on the JVM. Region
+  ids such as `America/Sao_Paulo` need the tz database and throw
+  IllegalArgumentException, where the JVM returns the region's zone."
+  [id]
+  (cond
+    (not (string? id)) (host-unsupported "getTimeZone" id)
+    (or (= "GMT" id) (= "UTC" id)) (time-zone id 0)
+    (and (> (count id) 3) (or (= "GMT+" (subs id 0 4)) (= "GMT-" (subs id 0 4))))
+    (custom-time-zone id)
+    :else (throw (host-throwable 'java.lang.IllegalArgumentException
+                                 (str "TimeZone/getTimeZone: fuso " id
+                                      " não suportado nativamente; use GMT, UTC ou GMT±hh:mm")
+                                 nil nil))))
+
+(defn __cljn-host-getID-0
+  "`(.getID zone)`: the id of TimeZone `zone`, such as `GMT+05:30`."
+  [zone]
+  (if (time-zone? zone) (__cljn-host-object-slot zone 0) (host-unsupported "getID" zone)))
+
+(defn __cljn-host-getRawOffset-0
+  "`(.getRawOffset zone)`: the offset of TimeZone `zone` from UTC in milliseconds."
+  [zone]
+  (if (time-zone? zone) (__cljn-host-object-slot zone 1) (host-unsupported "getRawOffset" zone)))
+
+(defn- calendar?
+  "Whether `x` is a GregorianCalendar host object, with slots `[fields zone
+  millis]`: the field vector `[year month day hour minute second millis]`, the
+  TimeZone, and the computed instant or nil."
+  [x]
+  (= 'java.util.GregorianCalendar (__cljn-host-object-class x)))
+
+(defn- new-calendar
+  "A GregorianCalendar in UTC, the native default zone, with fields `fields`;
+  a field that is not an integer throws `:unsupported-host-call`."
+  [fields]
+  (when-let [bad (first (remove integer? fields))]
+    (host-unsupported "GregorianCalendar." bad))
+  (__cljn-host-object 'java.util.GregorianCalendar [fields (time-zone "UTC" 0) nil]))
+
+(defn __cljn-host-new-GregorianCalendar-3
+  "`(GregorianCalendar. year month day)`: midnight of that date, `month` 0-based."
+  [year month day]
+  (new-calendar [year month day 0 0 0 0]))
+
+(defn __cljn-host-new-GregorianCalendar-5
+  "`(GregorianCalendar. year month day hour minute)`, `month` 0-based."
+  [year month day hour minute]
+  (new-calendar [year month day hour minute 0 0]))
+
+(defn __cljn-host-new-GregorianCalendar-6
+  "`(GregorianCalendar. year month day hour minute second)`, `month` 0-based.
+  Fields are lenient: an overflow carries into the next larger field."
+  [year month day hour minute sec]
+  (new-calendar [year month day hour minute sec 0]))
+
+(defn __cljn-host-Calendar-YEAR
+  "`Calendar/YEAR`, field code 1."
+  []
+  1)
+
+(defn __cljn-host-Calendar-MONTH
+  "`Calendar/MONTH`, field code 2."
+  []
+  2)
+
+(defn __cljn-host-Calendar-DAY_OF_MONTH
+  "`Calendar/DAY_OF_MONTH`, field code 5."
+  []
+  5)
+
+(defn __cljn-host-Calendar-HOUR_OF_DAY
+  "`Calendar/HOUR_OF_DAY`, field code 11."
+  []
+  11)
+
+(defn __cljn-host-Calendar-MINUTE
+  "`Calendar/MINUTE`, field code 12."
+  []
+  12)
+
+(defn __cljn-host-Calendar-SECOND
+  "`Calendar/SECOND`, field code 13."
+  []
+  13)
+
+(defn __cljn-host-Calendar-MILLISECOND
+  "`Calendar/MILLISECOND`, field code 14."
+  []
+  14)
+
+;; Calendar field code -> index in a calendar's field vector.
+(def ^:private calendar-field-index
+  {1 0, 2 1, 5 2, 11 3, 12 4, 13 5, 14 6})
+
+(defn- calendar-millis!
+  "The instant of calendar `c` in milliseconds since the Unix epoch, computed
+  from its fields in its zone and cached until a field changes."
+  [c]
+  (or (__cljn-host-object-slot c 2)
+      (__cljn-host-object-set! c 2 (fields-millis (__cljn-host-object-slot c 0)
+                                                  (__cljn-host-object-slot (__cljn-host-object-slot c 1) 1)))))
+
+(defn __cljn-host-set-2
+  "`(.set calendar field value)`: stores integer `value` in field `field` (one of
+  the registered Calendar field constants) and clears the computed instant;
+  returns nil. Other fields throw IllegalArgumentException, where the JVM
+  supports every Calendar field."
+  [c field value]
+  (let [index (get calendar-field-index field)]
+    (when-not (calendar? c) (host-unsupported "set" c))
+    (when-not (and index (integer? value))
+      (throw (host-throwable 'java.lang.IllegalArgumentException
+                             (str "Calendar.set: campo " field " não suportado nativamente")
+                             nil nil)))
+    (__cljn-host-object-set! c 0 (assoc (__cljn-host-object-slot c 0) index value))
+    (__cljn-host-object-set! c 2 nil)
+    nil))
+
+(defn __cljn-host-setTimeZone-1
+  "`(.setTimeZone calendar zone)`: sets TimeZone `zone`; returns nil. As on the
+  JVM, a computed instant is kept, and otherwise the stored fields are read in
+  the new zone."
+  [c zone]
+  (when-not (calendar? c) (host-unsupported "setTimeZone" c))
+  (when-not (time-zone? zone) (host-unsupported "setTimeZone" zone))
+  (__cljn-host-object-set! c 1 zone)
+  nil)
+
+(defn __cljn-host-getTimeInMillis-0
+  "`(.getTimeInMillis calendar)`: the instant of the calendar's fields in its
+  zone, in milliseconds since the Unix epoch."
+  [c]
+  (if (calendar? c) (calendar-millis! c) (host-unsupported "getTimeInMillis" c)))
+
+(defn- timestamp?
+  "Whether `x` is a java.sql.Timestamp host object, with slots `[millis nanos]`:
+  the `getTime` milliseconds and the nanoseconds of the second."
+  [x]
+  (= 'java.sql.Timestamp (__cljn-host-object-class x)))
+
+(defn __cljn-host-new-Timestamp-1
+  "`(Timestamp. millis)`: the instant `millis`, its sub-second part as nanos.
+  Unlike the JVM, two Timestamps compare by identity."
+  [millis]
+  (if (integer? millis)
+    (__cljn-host-object 'java.sql.Timestamp [millis (* 1000000 (mod millis 1000))])
+    (host-unsupported "Timestamp." millis)))
+
+(defn __cljn-host-getNanos-0
+  "`(.getNanos ts)`: the nanoseconds of Timestamp `ts` within its second."
+  [ts]
+  (if (timestamp? ts) (__cljn-host-object-slot ts 1) (host-unsupported "getNanos" ts)))
+
+(defn __cljn-host-setNanos-1
+  "`(.setNanos ts nanos)`: sets the nanoseconds of Timestamp `ts` within its
+  second, and so its milliseconds; returns nil. `nanos` outside 0..999999999
+  throws IllegalArgumentException with the JVM message."
+  [ts nanos]
+  (when-not (timestamp? ts) (host-unsupported "setNanos" ts))
+  (when-not (and (integer? nanos) (<= 0 nanos 999999999))
+    (throw (host-throwable 'java.lang.IllegalArgumentException
+                           "nanos > 999999999 or < 0" nil nil)))
+  (__cljn-host-object-set! ts 0 (+ (* 1000 (floor-div (__cljn-host-object-slot ts 0) 1000))
+                                   (quot nanos 1000000)))
+  (__cljn-host-object-set! ts 1 nanos)
+  nil)
+
 (defn __cljn-host-getTime-0
-  "`(.getTime d)` on a java.util.Date, the value of an `#inst` literal (#895):
-  its milliseconds since the Unix epoch. Another receiver throws `ex-info` with
+  "`(.getTime d)` on a java.util.Date, the value of an `#inst` literal (#895), or
+  a Timestamp: its milliseconds since the Unix epoch. On a Calendar (#897), the
+  java.util.Date of its instant. Another receiver throws `ex-info` with
   `{:kind :unsupported-host-call}`, where the JVM throws IllegalArgumentException.
   Only resolved under `build --emulated-jdk-classes`, the default (#893)."
   [d]
-  (if (inst? d)
-    (inst-ms d)
-    (host-unsupported "getTime" d)))
+  (cond
+    (inst? d) (inst-ms d)
+    (calendar? d) (__cljn-inst-literal (calendar-millis! d))
+    :else (host-unsupported "getTime" d)))
 
 (defn __cljn-host-new-throwable-0
   "`(Class.)` for Throwable class symbol `cls`: no message and no cause."

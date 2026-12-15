@@ -33,11 +33,57 @@ pub(super) const CLASSES: [HostClass; 6] = [
         superclass: None,
         constructor_family: None,
     },
-    // Class values for `instance?` and dispatch (#895); instances arrive with #897.
-    marker("java.util.Calendar", None),
-    marker("java.util.GregorianCalendar", Some("java.util.Calendar")),
-    marker("java.util.TimeZone", None),
-    marker("java.sql.Timestamp", Some("java.util.Date")),
+    // Class values since #895; the members build instants as tools.reader's
+    // default_data_readers.clj does (#897).
+    HostClass {
+        name: "java.util.Calendar",
+        constructors: &[],
+        statics: &[],
+        fields: &[
+            "YEAR",
+            "MONTH",
+            "DAY_OF_MONTH",
+            "HOUR_OF_DAY",
+            "MINUTE",
+            "SECOND",
+            "MILLISECOND",
+        ],
+        methods: &[
+            ("set", 2),
+            ("setTimeZone", 1),
+            ("getTimeInMillis", 0),
+            ("getTime", 0),
+        ],
+        superclass: None,
+        constructor_family: None,
+    },
+    HostClass {
+        name: "java.util.GregorianCalendar",
+        constructors: &[3, 5, 6],
+        statics: &[],
+        fields: &[],
+        methods: &[],
+        superclass: Some("java.util.Calendar"),
+        constructor_family: None,
+    },
+    HostClass {
+        name: "java.util.TimeZone",
+        constructors: &[],
+        statics: &[("getTimeZone", 1)],
+        fields: &[],
+        methods: &[("getID", 0), ("getRawOffset", 0)],
+        superclass: None,
+        constructor_family: None,
+    },
+    HostClass {
+        name: "java.sql.Timestamp",
+        constructors: &[1],
+        statics: &[],
+        fields: &[],
+        methods: &[("setNanos", 1), ("getNanos", 0)],
+        superclass: Some("java.util.Date"),
+        constructor_family: None,
+    },
     // The class of `#uuid` values (#91): `randomUUID` (#747) and `fromString`
     // with the `#uuid` grammar (#896).
     HostClass {
@@ -50,19 +96,6 @@ pub(super) const CLASSES: [HostClass; 6] = [
         constructor_family: None,
     },
 ];
-
-/// A class with no members, usable as a class value and in `instance?`.
-const fn marker(name: &'static str, superclass: Option<&'static str>) -> HostClass {
-    HostClass {
-        name,
-        constructors: &[],
-        statics: &[],
-        fields: &[],
-        methods: &[],
-        superclass,
-        constructor_family: None,
-    }
-}
 
 /// Whether registered class `class` may resolve under `emulation`: a class of
 /// [`CLASSES`] only when emulation is enabled, any other class always.

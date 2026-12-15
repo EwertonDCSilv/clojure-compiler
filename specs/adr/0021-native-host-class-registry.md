@@ -233,6 +233,12 @@ types:
    Since #896, `java.util.UUID` is an emulated JDK class that also registers
    `fromString`, which parses in the runtime (`98_host_objects.c`) with the
    reader's JDK 21 `#uuid` grammar.
+   *Implementation note (#897):* the emulated `GregorianCalendar` is a host
+   object over its field vector, its `TimeZone` and the cached instant; the
+   compiled core computes instants with the hybrid Julian/Gregorian calendar of
+   `#inst`. A computed instant survives `.setTimeZone`, and `.set` reads the
+   stored fields in the current zone, as on the JVM. `TimeZone` holds an id and
+   a fixed offset only, so region ids are rejected.
 
 *Implementation note (#803):* `Character/digit`, `isDigit`, and
 `isWhitespace` accept chars or signed 32-bit code point arguments. The

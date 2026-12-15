@@ -1,0 +1,11 @@
+id = "e.java_interop.calendar_construction"
+level = "E"
+area = "ecosystem/java-interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Emulated GregorianCalendar construction with Calendar/MILLISECOND, setTimeZone and lenient fields in the hybrid Julian/Gregorian calendar; TimeZone/getTimeZone with GMT, UTC and custom GMT offsets (malformed ones fall back to GMT); Timestamp with getTime, getNanos and setNanos, as tools.reader's default_data_readers.clj builds instants (#897)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/897"

@@ -474,3 +474,38 @@ fn emulated_uuid_registers_its_two_statics_behind_the_emulation() {
     assert_eq!(uuid.short_name(), "UUID");
     assert!(super::find_class("java.util.UUID", JdkEmulation::Disabled).is_none());
 }
+
+/// The emulated date classes construct instants as tools.reader does (#897):
+/// `GregorianCalendar` takes the field constructors, `Calendar` the field
+/// constants and members, `TimeZone` `getTimeZone` and `Timestamp` its nanos.
+#[test]
+fn emulated_date_classes_register_the_instant_constructors() {
+    let enabled = |name| super::find_class(name, JdkEmulation::Enabled).expect("registered");
+    assert_eq!(
+        enabled("java.util.GregorianCalendar").constructors,
+        &[3, 5, 6]
+    );
+    assert_eq!(enabled("java.sql.Timestamp").constructors, &[1]);
+    assert_eq!(enabled("java.util.TimeZone").statics, &[("getTimeZone", 1)]);
+    assert!(enabled("java.util.Calendar")
+        .fields
+        .contains(&"MILLISECOND"));
+    for (method, arity) in [
+        ("set", 2),
+        ("setTimeZone", 1),
+        ("getTimeInMillis", 0),
+        ("setNanos", 1),
+        ("getNanos", 0),
+        ("getID", 0),
+        ("getRawOffset", 0),
+    ] {
+        assert!(
+            super::has_instance_method(method, arity, JdkEmulation::Enabled),
+            "{method}"
+        );
+        assert!(
+            !super::has_instance_method(method, arity, JdkEmulation::Disabled),
+            "{method}"
+        );
+    }
+}

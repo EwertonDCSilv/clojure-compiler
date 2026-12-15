@@ -67,3 +67,23 @@ fn uuid_from_string_follows_the_emulation_option() {
     let stderr = String::from_utf8_lossy(&disabled.stderr);
     assert!(stderr.contains("java.util.UUID/fromString"), "{stderr}");
 }
+
+#[test]
+fn calendar_construction_follows_the_emulation_option() {
+    let source = "(let [c (doto (java.util.GregorianCalendar. 2024 1 29 12 0 0)
+                            (.setTimeZone (java.util.TimeZone/getTimeZone \"GMT+05:30\")))]
+                    (println (.getTimeInMillis c)))";
+    let dir = tempfile::tempdir().unwrap();
+    let built = build(dir.path(), source, &[]);
+    assert!(
+        built.status.success(),
+        "{}",
+        String::from_utf8_lossy(&built.stderr)
+    );
+    let run = Command::new(dir.path().join("app")).output().unwrap();
+    assert_eq!(run.stdout, b"1709188200000\n");
+    let disabled = build(dir.path(), source, &["--no-emulated-jdk-classes"]);
+    assert_eq!(disabled.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&disabled.stderr);
+    assert!(stderr.contains("GregorianCalendar"), "{stderr}");
+}
