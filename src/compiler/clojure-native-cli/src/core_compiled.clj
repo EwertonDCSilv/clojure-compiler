@@ -61,7 +61,7 @@
   (reduce-kv (fn [acc k v] (conj acc [k v])) [] m))
 
 (declare __cljn-host-object? __cljn-host-object-class __cljn-host-object-slot
-         __cljn-persistent-vector? __cljn-host-object)
+         __cljn-persistent-vector? __cljn-host-object volatile! vreset! deref)
 
 (defn- reduce-vector
   "Folds `f` over persistent vector `v` from index `i` and `acc`, honoring
@@ -204,9 +204,11 @@
 (defn remove
   "Eagerly returns the items in `coll` for which `pred` is falsey.
 
-  The result is a realized list because this delegates to the compiled `filter`."
-  [pred coll]
-  (filter (fn [x] (not (pred x))) coll))
+  The result is a realized list because this delegates to the compiled `filter`.
+  `(remove pred)` returns the `filter` transducer of the negated `pred` (#881)."
+  ([pred] (filter (fn [x] (not (pred x)))))
+  ([pred coll]
+   (filter (fn [x] (not (pred x))) coll)))
 
 (defn reverse
   "Eagerly returns a list containing the items of `coll` in reverse order."
@@ -227,16 +229,34 @@
       (when-let [items (seq coll)]
         (cons (first items) (lazy-take (dec n) (rest items)))))))
 
+(defn- take-step
+  "Passes `input` to `rf` while volatile count `left` is positive and returns
+  `ensure-reduced` of the result once the count is exhausted."
+  [rf left result input]
+  (let [k (deref left)
+        result (if (pos? k) (rf result input) result)]
+    (vreset! left (dec k))
+    (if (pos? (dec k)) result (ensure-reduced result))))
+
 (defn take
   "Returns at most the first n items. LazySeq and Iterate retain delayed
   traversal, while existing eager collections return a realized list.
-  A non-positive n returns an empty prefix."
-  [n coll]
-  (if (incremental-sequence? coll)
-    (lazy-take n coll)
-    (if (if (empty? coll) true (<= n 0))
-      (list)
-      (cons (first coll) (take (dec n) (rest coll))))))
+  A non-positive n returns an empty prefix. `(take n)` returns a stateful
+  transducer (#881) that stops the reduction after n inputs; each application
+  to a reducing function starts a new count."
+  ([n]
+   (fn [rf]
+     (let [left (volatile! n)]
+       (fn
+         ([] (rf))
+         ([result] (rf result))
+         ([result input] (take-step rf left result input))))))
+  ([n coll]
+   (if (incremental-sequence? coll)
+     (lazy-take n coll)
+     (if (if (empty? coll) true (<= n 0))
+       (list)
+       (cons (first coll) (take (dec n) (rest coll)))))))
 
 
 (defn repeat
@@ -274,15 +294,31 @@
   ([f] (lazy-seq (iterate (fn [_] (f)) (f))))
   ([n f] (take n (repeatedly f))))
 
+(defn- drop-step
+  "Skips `input` while volatile count `left` is positive, then passes it to `rf`."
+  [rf left result input]
+  (let [k (deref left)]
+    (vreset! left (dec k))
+    (if (pos? k) result (rf result input))))
+
 (defn drop
   "Traverses at most `n` items and returns the remaining collection.
 
   Non-positive `n` returns `coll` unchanged. Traversal is eager even though the
-  returned tail may share structure with the input."
-  [n coll]
-  (if (if (empty? coll) true (<= n 0))
-    coll
-    (recur (dec n) (rest coll))))
+  returned tail may share structure with the input. `(drop n)` returns a
+  stateful transducer (#881) that skips the first n inputs; each application to
+  a reducing function starts a new count."
+  ([n]
+   (fn [rf]
+     (let [left (volatile! n)]
+       (fn
+         ([] (rf))
+         ([result] (rf result))
+         ([result input] (drop-step rf left result input))))))
+  ([n coll]
+   (if (if (empty? coll) true (<= n 0))
+     coll
+     (recur (dec n) (rest coll)))))
 
 (defn range
   "Without arguments, returns the non-negative integers incrementally from 0.
@@ -389,16 +425,29 @@
   [coll]
   (map identity coll))
 
+(defn- keep-step
+  "Passes the result of `(f input)` to `rf` unless it is nil."
+  [f rf result input]
+  (let [v (f input)]
+    (if (nil? v) result (rf result v))))
+
 (defn keep
   "Returns a seq of the non-nil results of `(f item)` for the items of `coll`.
 
-  Eager (the JVM's is lazy); `false` results are kept. No transducer arity."
-  [f coll]
-  (seq-of (reduce (fn [acc x]
-                    (let [v (f x)]
-                      (if (nil? v) acc (conj acc v))))
-                  []
-                  coll)))
+  Eager (the JVM's is lazy); `false` results are kept. `(keep f)` returns a
+  transducer (#881) that passes on the non-nil results of `f`."
+  ([f]
+   (fn [rf]
+     (fn
+       ([] (rf))
+       ([result] (rf result))
+       ([result input] (keep-step f rf result input)))))
+  ([f coll]
+   (seq-of (reduce (fn [acc x]
+                     (let [v (f x)]
+                       (if (nil? v) acc (conj acc v))))
+                   []
+                   coll))))
 
 (defn drop-last
   "Returns a seq of the items of `coll` without the last `n` (default 1). Eager."

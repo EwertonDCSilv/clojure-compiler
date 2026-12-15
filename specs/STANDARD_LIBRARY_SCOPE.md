@@ -67,6 +67,8 @@ completion arity (#878). `transduce` folds a collection through a transducer and
 calls its completion once, also after an early `reduced` stop (#879).
 `(map f)` and `(filter pred)` return transducers (#880); the step arities of
 the `map` transducer accept several inputs.
+`(take n)`, `(drop n)`, `(remove pred)` and `(keep f)` return transducers; the
+`take` and `drop` counts start afresh for each reducing function (#881).
 
 Persistent vectors support `meta`, `with-meta` and `vary-meta` (#857).
 Their metadata survives `conj`, `assoc`, `pop` and `empty`, with no effect on

@@ -2502,6 +2502,9 @@ c50d7c740a471955970940533fa32ef16ba0a4f5d68836411289797161c497ba  level-c-stdlib
 8239e2917686f1b8e0908ed7c1147082328bc24258dc4d070c7b3fce77b012da  level-c-stdlib/clojure-core/tagged-literal/case.toml
 04c5e1ef264ad2c44d26ba22999705f0355f79d43e8ab358ba34117d2b22b156  level-c-stdlib/clojure-core/tagged-literal/expected.stdout
 b17d0ac210becc54547bb5128a0e9fec54e62cd98140560f18fea335c8593f57  level-c-stdlib/clojure-core/tagged-literal/input.clj
+df7af73f373d604c5bb29e61fcf01318d019b8e4d6c4adc463bbcc92cca6bd7a  level-c-stdlib/clojure-core/take-drop-remove-keep-transducers/case.toml
+d50cbd4254a879d5ac9b8969a28b69a42565f62ccfbd96c43dcae594fe6bd17c  level-c-stdlib/clojure-core/take-drop-remove-keep-transducers/expected.stdout
+61c80d70234f0b28da3a5783f326d3e29c6665be7ae7b05cdc394d2344575981  level-c-stdlib/clojure-core/take-drop-remove-keep-transducers/input.clj
 ea9ae139740f7b1b56b6ff20e0fcab0ee1612a383bd8752fa677f4e377f1daba  level-c-stdlib/clojure-core/take-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/take-invalid-arity/expected.stderr
 4c8e69f143315a1232bb47a5b95b93a6e2e461cecc52b286dd93c86d739b59e9  level-c-stdlib/clojure-core/take-invalid-arity/input.clj
