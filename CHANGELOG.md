@@ -10,6 +10,11 @@ tags.
 
 ### Fixed
 
+- `(nth coll i)` past the bounds throws the JVM's catchable
+  IndexOutOfBoundsException, StringIndexOutOfBoundsException with the JDK
+  message for a string, or ArrayIndexOutOfBoundsException for an array, instead
+  of terminating with `nth: índice fora dos limites` (#966).
+
 - Calling a value that is not a function throws the JVM's catchable
   ClassCastException, `class java.lang.Long cannot be cast to class
   clojure.lang.IFn (...)`, or a NullPointerException for nil, instead of

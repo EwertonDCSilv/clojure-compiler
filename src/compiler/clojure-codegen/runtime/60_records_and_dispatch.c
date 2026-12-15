@@ -397,16 +397,40 @@ static Value nth_builtin(Value coll, int64_t i) {
     }
     return MNODEKEY;
 }
-/* Indexed lookup with fatal errors for invalid index, bounds, or receiver. A
- * Java handle is indexed by the bridge (#600); one without an indexed interface
- * throws the catchable :jvm-unsupported-operation (#602). */
+/* Throw the JVM's catchable exception of `(nth coll i)` past the bounds (#966):
+ * StringIndexOutOfBoundsException with the JDK message for a string,
+ * ArrayIndexOutOfBoundsException without a message for a byte or object array,
+ * and IndexOutOfBoundsException without a message otherwise. Allocates the
+ * exception; the caller roots `coll`. Does not return. */
+static void nth_out_of_bounds(Value coll, int64_t i) {
+    if (obj_type(coll) == T_STR) {
+        const Str *s = (const Str *)coll;
+        char msg[96];
+        snprintf(msg, sizeof msg, "Index %lld out of bounds for length %lld", (long long)i,
+                 (long long)str_units_before(s, s->len));
+        host_exception("java.lang.StringIndexOutOfBoundsException", msg);
+    }
+    int array = obj_type(coll) == T_BYTES || host_object_array_p(coll);
+    host_exception(array ? "java.lang.ArrayIndexOutOfBoundsException"
+                         : "java.lang.IndexOutOfBoundsException", NULL);
+}
+
+/* Indexed lookup. An index past the bounds throws the JVM's exception (#966);
+ * a non-integer index or an unsupported receiver is fatal. A Java handle is
+ * indexed by the bridge (#600); one without an indexed interface throws the
+ * catchable :jvm-unsupported-operation (#602). */
 Value cljn_nth(Value coll, Value idx) {
     if (!IS_FIX(idx)) die("nth: índice deve ser inteiro");
     if (coll == NIL) return NIL;
     int64_t i = FIX(idx);
     Value r = nth_builtin(coll, i);
     if (r == MNODEKEY && obj_type(coll) == T_JAVA) r = java_collection(JAVA_NTH, coll, idx, MNOTFOUND);
-    if (r != MNODEKEY) { if (r == MNOTFOUND) die("nth: índice fora dos limites"); return r; }
+    if (r == MNOTFOUND) {
+        nth_out_of_bounds(coll, i);
+    }
+    if (r != MNODEKEY) {
+        return r;
+    }
     Value impl = cljn_lookup_method(CORE_NTH, cljn_type_key(coll));
     if (impl != NIL) return call_fn2(impl, coll, idx);
     die("nth: receptor não indexado nem sequencial");

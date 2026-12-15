@@ -188,7 +188,11 @@ fn runtime_error_contracts_are_observable_at_process_boundary() {
         ("division-by-zero", "divisão por zero"),
         ("long-overflow", "long overflow"),
         ("non-numeric", "argumento não-numérico em +"),
-        ("nth-out-of-bounds", "nth: índice fora dos limites"),
+        // #966: an uncaught IndexOutOfBoundsException, no longer a fatal die.
+        (
+            "nth-out-of-bounds",
+            "exceção não capturada: #error {:cause nil, :via [{:type java.lang.IndexOutOfBoundsException",
+        ),
         ("wrong-arity", "aridade errada"),
         ("uncaught-throw", "exceção não capturada: 9"),
     ] {
