@@ -10,6 +10,12 @@ tags.
 
 ### Fixed
 
+- `str` of a record or host object at the top level no longer calls
+  `print-method`, as the JVM calls toString; a print-method that calls `str`
+  on its own value, such as tools.reader's UUID method, no longer recurses
+  until the stack overflows. `pr`, `print` and nested values still use
+  `print-method` (#931).
+
 - Resolve deftype dot constructors by namespace and imports so an unrelated
   type cannot shadow an imported Java constructor (#823).
 

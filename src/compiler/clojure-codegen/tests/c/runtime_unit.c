@@ -1276,6 +1276,27 @@ static int printed_as(Value v, int mode, const char *expected) {
     return same;
 }
 
+/* str at the top level never reaches the print-method hook (#931): a record or
+ * host object is formatted natively there, so a print-method calling str on its
+ * own value cannot recurse; other modes and nested values still use the hook.
+ * print_hooked only tests the installed hook, so a placeholder string stands in
+ * for the function and is cleared before any collection. */
+static int test_top_level_str_skips_the_print_hook(void) {
+    Value base = cljn_gc_enter(4);
+    const char *fields[] = {"x"};
+    Value host = host_object_from(base, "java.util.UUID", fields, 1);
+    cljn_gc_set(base + 3, host);
+    print_hook = cljn_str_from("hook", 4);
+    int str_skips = !print_hooked(host, PRINT_STR);
+    int readable_hooks = print_hooked(host, PRINT_READABLE);
+    int raw_hooks = print_hooked(host, PRINT_RAW);
+    int plain_values_skip = !print_hooked(MK_FIX(1), PRINT_READABLE);
+    print_hook = 0;
+    cljn_gc_leave(base);
+    CHECK(str_skips && readable_hooks && raw_hooks && plain_values_skip);
+    return 0;
+}
+
 /* Host objects (#325): slots survive collection; class, type key and the
  * Throwable and StackTraceElement print forms. */
 static int test_host_objects_keep_slots_and_print(void) {
@@ -2283,6 +2304,7 @@ int main(void) {
     CHECK(test_random_uuid_is_canonical_and_fresh() == 0);
     CHECK(test_uuid_parse_canonicalizes_like_the_jdk() == 0);
     CHECK(test_uuid_parse_rejects_with_jvm_messages() == 0);
+    CHECK(test_top_level_str_skips_the_print_hook() == 0);
     puts("runtime C unit tests: ok");
     return 0;
 }

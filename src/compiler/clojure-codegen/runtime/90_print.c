@@ -530,7 +530,8 @@ static void write_char(SB *b, uint32_t cp, int mode) {
  * User print-method support (#391).
  *
  * The compiled core installs one hook function. The printer calls it with each
- * record or host object it meets, and the string the hook returns (what the
+ * record or host object it meets, except at the top level of `str` (#931), and
+ * the string the hook returns (what the
  * value's print-method wrote to a string Writer) replaces the native form. The
  * core's :default print-method calls cljn_print_native, which writes the native
  * form of that value without the hook, so each value is formatted once and its
@@ -555,9 +556,13 @@ static void gc_mark_print_hook(void) {
     if (print_hook) gc_mark(print_hook);
 }
 
-/* Whether `v` is formatted by the hook: a record or host object, once installed. */
-static int print_hooked(Value v) {
-    if (print_hook == 0 || !IS_PTR(v) || v == 0) return 0;
+/* Whether `v` printed in `mode` is formatted by the hook: a record or host
+ * object, once installed, except at the top level of `str` (#931). There the
+ * JVM calls toString, never print-method, so a print-method that calls `str`
+ * on its own value does not recurse; nested values print readably and still
+ * reach the hook. */
+static int print_hooked(Value v, int mode) {
+    if (print_hook == 0 || mode == PRINT_STR || !IS_PTR(v) || v == 0) return 0;
     int t = obj_type(v);
     return t == T_RECORD || t == T_HOST;
 }
@@ -575,7 +580,7 @@ static void write_hooked(SB *b, Value v, int mode) {
  * the installed print-method hook, which runs Clojure code and may allocate;
  * every other value is formatted natively. */
 static void write_val(SB *b, Value v, int mode) {
-    if (print_hooked(v)) { write_hooked(b, v, mode); return; }
+    if (print_hooked(v, mode)) { write_hooked(b, v, mode); return; }
     write_native(b, v, mode);
 }
 
