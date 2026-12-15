@@ -624,7 +624,7 @@ static void write_sequence(SB *b, Value v, int inner) {
 static void write_native(SB *b, Value v, int mode) {
     int inner = mode == PRINT_STR ? PRINT_READABLE : mode;
     v = num_unbyte(v); /* a Byte prints its decimal value (#461) */
-    if (num_is_integer(v)) { sb_str(b, int_print_text(v, mode != PRINT_STR)); return; } /* ADR-0027 §5 */
+    if (num_is_rational(v)) { sb_str(b, rat_print_text(v, mode != PRINT_STR)); return; } /* ADR-0027 §5 */
     if (IS_CHAR(v)) { write_char(b, CHAR_CP(v), mode); return; }
     if (v == NIL) { if (mode != PRINT_STR) sb_str(b,"nil"); return; }
     if (v == TRUEV) { sb_str(b,"true"); return; }

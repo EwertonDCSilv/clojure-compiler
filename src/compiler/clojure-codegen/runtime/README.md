@@ -19,7 +19,8 @@ The order is dependency-sensitive:
 | `20_values_and_functions.c` | strings, boxed 64-bit Longs (ADR-0026), cons cells, functions, calls and the weak keyword intern table |
 | `25_bigint.c` | arbitrary-precision integers shared by `clojure.lang.BigInt` and `java.math.BigInteger` (ADR-0027): limb arithmetic, comparison, hashing, parsing and decimal text |
 | `26_bigint_division.c` | `quot` and `mod` over BigInts with Knuth's algorithm D, and the Long division contract of ADR-0026 |
-| `27_bigint_conversion.c` | integer tower conversions (correctly rounded doubles, range-checked `long`, exact `/`) and the promoting `+' -' *'` |
+| `27_bigint_conversion.c` | integer tower conversions (correctly rounded doubles, range-checked `long`) and the promoting `+' -' *'` |
+| `28_ratio.c` | `clojure.lang.Ratio` (ADR-0027): exact `/`, rational arithmetic, comparison, equality, the DECIMAL64 double value and `a/b` text |
 | `30_vector.c` | persistent vector trie |
 | `40_hash_collections.c` | sets, hashing, HAMT and maps |
 | `50_sorted_collections.c` | persistent LLRB maps and sets |

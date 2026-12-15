@@ -132,6 +132,7 @@ fn type_predicate(full: &str) -> Option<&'static str> {
         "java.lang.String" => "string?",
         "java.lang.Long" => "__cljn-long?",
         "clojure.lang.BigInt" => "__cljn-bigint?",
+        "clojure.lang.Ratio" => "ratio?",
         "java.lang.Byte" => "__cljn-byte?",
         "java.lang.Double" => "float?",
         "java.lang.Boolean" => "boolean?",
@@ -163,7 +164,7 @@ fn type_predicate(full: &str) -> Option<&'static str> {
 /// lists `java.math.BigInteger`, whose class name the emulated-class slice
 /// #917 registers), generated
 /// from Clojure 1.12.5 on JDK 21.
-pub(crate) const HIERARCHY_CLASSES: [&str; 63] = [
+pub(crate) const HIERARCHY_CLASSES: [&str; 64] = [
     "clojure.lang.AFn",
     "clojure.lang.APersistentMap",
     "clojure.lang.APersistentSet",
@@ -198,6 +199,7 @@ pub(crate) const HIERARCHY_CLASSES: [&str; 63] = [
     "clojure.lang.PersistentTreeMap",
     "clojure.lang.PersistentTreeSet",
     "clojure.lang.PersistentVector",
+    "clojure.lang.Ratio",
     "clojure.lang.Reversible",
     "clojure.lang.Seqable",
     "clojure.lang.Sequential",

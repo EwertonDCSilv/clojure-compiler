@@ -44,6 +44,7 @@ Value cljn_type_key(Value v) {
         case T_SYM: return MK_FIX(1012);
         case T_SBUILDER: return MK_FIX(1013); /* java.lang.StringBuilder (#324) */
         case T_BIGINT: return MK_FIX(((BigInt *)v)->flavor == BIG_JAVA ? 1022 : 1021); /* ADR-0027 */
+        case T_RATIO: return MK_FIX(1023); /* clojure.lang.Ratio (#912) */
         case T_HOST: return ((HostObject *)v)->cls; /* class name symbol (#325) */
         case T_VEC: return MK_FIX(1005);
         case T_MAP: case T_HMAP: case T_SMAP: return MK_FIX(1006);

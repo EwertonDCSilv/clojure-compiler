@@ -166,7 +166,7 @@ A binary operation takes the higher category of its operands, following
     rounds to the nearest double, ties to even;
   - the exact BigInt quotient of `/`.
 
-  Until Ratio exists (#912), an inexact `/` still returns a double. `bigint`
+  Since #912, an inexact `/` returns a reduced `T_RATIO`. `bigint`
   and `biginteger` read a double from its shortest decimal digits, as
   `BigDecimal/valueOf` does, so `(bigint 1e300)` is exactly 10^300.
 

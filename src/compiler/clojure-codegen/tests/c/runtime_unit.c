@@ -1546,9 +1546,9 @@ static int test_bigint_conversions_round_and_range_check(void) {
     return 0;
 }
 
-/* ADR-0027 arithmetic (#911): `+' -' *'` promote only on Long overflow, the
- * exact `/` of integers, and the double integer part. */
-static int test_promoting_arithmetic_and_exact_division(void) {
+/* ADR-0027 arithmetic (#911): `+' -' *'` promote only on Long overflow, and
+ * the double integer part. */
+static int test_promoting_arithmetic_and_double_integers(void) {
     Value base = cljn_gc_enter(4);
     Value max = num_long(INT64_MAX);
     cljn_gc_set(base + 3, max);
@@ -1561,15 +1561,65 @@ static int test_promoting_arithmetic_and_exact_division(void) {
     CHECK(obj_type(product) == T_FLOAT && ((Float *)product)->d == 6.0);
     int64_t r = 0;
     CHECK(!long_op_overflows(PROMOTE_SUB, 5, 7, &r) && r == -2 && long_op_overflows(PROMOTE_MUL, INT64_MIN, -1, &r));
-    CHECK(int_div_exact(MK_FIX(6), MK_FIX(4)) == NIL && int_div_exact(MK_FIX(6), MK_FIX(3)) == MK_FIX(2));
-    CHECK(int_div_exact(num_long(INT64_MIN), MK_FIX(-1)) == NIL && int_div_exact(MK_FIX(1), cljn_float_from_bits((Value)0x3ff0000000000000)) == NIL);
-    Value big = bigint_of("18446744073709551616", 0);
-    cljn_gc_set(base + 3, big);
-    CHECK(int_text_is(int_div_exact(big, MK_FIX(-4)), "-4611686018427387904") && int_div_exact(big, MK_FIX(3)) == NIL);
     Value whole = cljn_double_to_integer(cljn_float_from_bits((Value)0xc3e0000000000000), TRUEV); /* -2^63, shortest digits -9.223372036854776e18 */
     CHECK(((BigInt *)whole)->flavor == BIG_JAVA && int_text_is(whole, "-9223372036854776000"));
     CHECK(cljn_double_to_integer(cljn_float_from_bits((Value)0x7ff8000000000000), FALSEV) == NIL); /* NaN */
     CHECK(int_text_is(cljn_double_to_integer(cljn_float_from_bits((Value)0x8000000000000000), FALSEV), "0")); /* -0.0 */
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* The thrown value of `/` on `a` and `b`, or NIL when it returns. */
+static Value divide_error(Value a, Value b) {
+    Handler h;
+    h.prev = handler_top;
+    h.saved_sp = gc_sp;
+    h.saved_gc_disabled = gc_disabled;
+    if (setjmp(h.env) != 0) {
+        try_restore(&h);
+        return exception_value;
+    }
+    handler_top = &h;
+    (void)cljn_div(a, b);
+    handler_top = h.prev;
+    return NIL;
+}
+
+/* ADR-0027 Ratio (#912): reduction, whole quotients, signs, comparison,
+ * equality, hashing, text, the parts, GC tracing of both edges, the DECIMAL64
+ * double value and its half-even rounding. */
+static int test_ratio_reduces_compares_and_rounds_like_the_jvm(void) {
+    Value base = cljn_gc_enter(6);
+    Value half = cljn_div(MK_FIX(2), MK_FIX(-4));
+    cljn_gc_set(base + 3, half);
+    CHECK(obj_type(half) == T_RATIO && strcmp(rat_print_text(half, 1), "-1/2") == 0);
+    CHECK(((BigInt *)((Ratio *)half)->num)->flavor == BIG_JAVA && cljn_ratio_part(half, MK_FIX(1)) == ((Ratio *)half)->den);
+    CHECK(cljn_ratio_part(MK_FIX(3), MK_FIX(0)) == NIL);
+    CHECK(cljn_div(MK_FIX(6), MK_FIX(3)) == MK_FIX(2) && cljn_div(MK_FIX(0), MK_FIX(7)) == MK_FIX(0));
+    CHECK(int_text_is(cljn_div(num_long(INT64_MIN), MK_FIX(-1)), "9223372036854775808"));
+    Value third = cljn_div(MK_FIX(1), MK_FIX(3));
+    cljn_gc_set(base + 4, third);
+    cljn_gc_force();
+    CHECK(strcmp(rat_print_text(cljn_add(half, third), 0), "-1/6") == 0);
+    Value whole = cljn_mul(half, MK_FIX(-2));
+    CHECK(obj_type(whole) == T_BIGINT && ((BigInt *)whole)->flavor == BIG_CLOJURE && int_text_is(whole, "1"));
+    CHECK(rat_compare(half, third) < 0 && rat_compare(third, MK_FIX(0)) > 0 && rat_compare(third, third) == 0);
+    Value again = cljn_div(MK_FIX(-3), MK_FIX(6));
+    cljn_gc_set(base + 5, again);
+    CHECK(rat_equal(half, again) && cljn_hash(half) == cljn_hash(again) && !rat_equal(half, third));
+    CHECK(!cljn_equal_raw(cljn_div(MK_FIX(1), MK_FIX(2)), cljn_float_from_bits((Value)0x3fe0000000000000)));
+    CHECK(divide_error(half, MK_FIX(0)) != NIL && divide_error(MK_FIX(1), MK_FIX(0)) != NIL);
+    CHECK(rat_to_double(cljn_div(MK_FIX(2), MK_FIX(3))) == 0.6666666666666667);
+    CHECK(rat_to_double(third) == 0.3333333333333333 && rat_to_double(half) == -0.5);
+    CHECK(cljn_type_key(third) == MK_FIX(1023));
+    char tie[] = "12345678901234565"; /* a tie rounds to the even digit */
+    CHECK(rat_round_digits(tie, 17, 0) == 0 && memcmp(tie, "1234567890123456", 16) == 0);
+    char odd[] = "12345678901234575";
+    CHECK(rat_round_digits(odd, 17, 0) == 0 && memcmp(odd, "1234567890123458", 16) == 0);
+    char sticky[] = "123456789012345650";
+    CHECK(rat_round_digits(sticky, 18, 1) == 0 && memcmp(sticky, "1234567890123457", 16) == 0);
+    char nines[] = "99999999999999995";
+    CHECK(rat_round_digits(nines, 17, 0) == 1 && memcmp(nines, "1000000000000000", 16) == 0);
     cljn_gc_leave(base);
     return 0;
 }
@@ -2596,7 +2646,8 @@ int main(void) {
     CHECK(test_bigint_division_corrects_estimates_and_floors_mod() == 0);
     CHECK(test_integer_text_in_every_radix() == 0);
     CHECK(test_bigint_conversions_round_and_range_check() == 0);
-    CHECK(test_promoting_arithmetic_and_exact_division() == 0);
+    CHECK(test_promoting_arithmetic_and_double_integers() == 0);
+    CHECK(test_ratio_reduces_compares_and_rounds_like_the_jvm() == 0);
     puts("runtime C unit tests: ok");
     return 0;
 }

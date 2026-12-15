@@ -259,15 +259,18 @@ fn jvm_only_seq_classes_are_values_tested_at_run_time() {
         assert!(run_time_class(class));
     }
     assert_eq!(
-        class_value("clojure.lang.Ratio", "clojure.lang.Ratio", none),
+        class_value("clojure.lang.Agent", "clojure.lang.Agent", none),
         None
     );
-    assert!(!run_time_class("clojure.lang.Ratio"));
+    assert!(!run_time_class("clojure.lang.Agent"));
+    // Ratio became a native value class with a predicate (ADR-0027, #912).
+    assert_eq!(type_predicate("clojure.lang.Ratio"), Some("ratio?"));
+    assert!(run_time_class("clojure.lang.Ratio"));
     assert_eq!(
         codes("(defn instance? [c x] c) (defn f [x] (instance? clojure.lang.Cons x))"),
         Vec::<String>::new()
     );
-    let unknown = codes("(defn instance? [c x] c) (defn f [x] (instance? clojure.lang.Ratio x))");
+    let unknown = codes("(defn instance? [c x] c) (defn f [x] (instance? clojure.lang.Agent x))");
     assert!(
         unknown.len() == 1 && unknown[0].starts_with("E0140"),
         "{unknown:?}"

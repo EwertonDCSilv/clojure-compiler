@@ -129,6 +129,7 @@ uint32_t cljn_hash(Value v) {
             return o->slots[1] == NIL ? h : h * 31u + cljn_hash(o->slots[1]);
         }
         case T_JAVA: return (uint32_t)jvm_hooks.relate(JAVA_HASH, v, NIL); /* hashCode (#601) */
+        case T_RATIO: return cljn_hash(((Ratio *)v)->num) * 31u + cljn_hash(((Ratio *)v)->den); /* #912 */
         default: return 7;
     }
 }

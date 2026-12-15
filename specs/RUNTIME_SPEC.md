@@ -79,8 +79,26 @@ arbitrary-precision integers for both `clojure.lang.BigInt` and
   integer in radix 2 to 36.
 - **Generated `=`:** compared with a fixnum literal, a heap operand goes to
   `cljn_eq`.
-- **Planned:** Ratio, BigDecimal, `gcd` (with Ratio, #912), literals and the
-  emulated `BigInteger` methods (#912–#917).
+- **Planned:** BigDecimal, literals and the emulated `BigInteger` methods
+  (#913–#917).
+
+**`T_RATIO`** ([ADR-0027](adr/0027-numeric-tower.md), #912) holds a
+`clojure.lang.Ratio` in `28_ratio.c`:
+
+- **Layout:** two `java.math.BigInteger` flavored `T_BIGINT` edges, `num` and
+  `den`, reduced by their gcd (Euclid's algorithm over algorithm D) with
+  `den > 1`; `gc_mark` traces both.
+- **Arithmetic:** `+ - * / inc dec` of rationals are exact. A result whose
+  denominator reduces to 1 is a `clojure.lang.BigInt`, except that `/` of two
+  Longs returns a Long when the quotient fits. A zero divisor throws the
+  catchable ArithmeticException "Divide by zero".
+- **Comparison, equality and hashing:** comparisons cross-multiply in scratch
+  buffers without heap allocation; a Ratio is `=` only to an equal Ratio and
+  hashes from its parts.
+- **Double value:** 16 significant digits rounded half to even, then the
+  nearest double, as `Ratio.doubleValue` with `MathContext.DECIMAL64`.
+- **Text:** `num/den` under both `pr` and `str`; `__cljn-ratio-part`
+  (`cljn_ratio_part`) reads the parts.
 
 ### Objetos rastreados
 

@@ -62,6 +62,10 @@ pub enum QueryOp {
     /// truthy second argument, a `java.math.BigInteger`; nil for NaN and the
     /// infinities (ADR-0027, #911).
     DoubleToInteger,
+    /// `__cljn-ratio-part`: the numerator (part 0) or denominator (part 1) of
+    /// a `clojure.lang.Ratio` as a `java.math.BigInteger`; nil for any other
+    /// value (ADR-0027, #912).
+    RatioPart,
 }
 
 impl QueryOp {
@@ -84,7 +88,8 @@ impl QueryOp {
             | QueryOp::BitAnd
             | QueryOp::LongFromHalves
             | QueryOp::IntegerToString
-            | QueryOp::DoubleToInteger => 2,
+            | QueryOp::DoubleToInteger
+            | QueryOp::RatioPart => 2,
             QueryOp::BigIntParse | QueryOp::PromotingArith => 3,
         }
     }

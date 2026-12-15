@@ -72,6 +72,18 @@ tags.
   Longs that compare, hash, order and print as the Long of the same value, with
   class `java.lang.Long`; a value in the fixnum range is always a fixnum
   (ADR-0026, #887).
+- `clojure.lang.Ratio` and exact `/` (ADR-0027, #912):
+  - `/` between rationals returns a reduced Ratio, or the integer quotient
+    when exact; `(/ 1 2)` is `1/2` instead of `0.5`, as on the JVM;
+  - `+ - * inc dec`, comparisons, `==`, `compare`, `max` and `min` accept
+    Ratios, with double contagion through `Ratio.doubleValue`'s 16 digits;
+  - Ratios print as `num/den`, are `=` and hash by value, and work as
+    collection keys;
+  - `numerator`, `denominator` and `ratio?` are new, `rational?` and
+    `number?` accept Ratios, and `bigint`/`biginteger` truncate them;
+  - `/` by zero throws the catchable ArithmeticException "Divide by zero"
+    instead of terminating, and `(/ Long/MIN_VALUE -1)` is
+    9223372036854775808N.
 - BigInt coercions, promoting arithmetic and contagion (ADR-0027, #911):
   - `bigint` and `biginteger` convert integers, strings and doubles (from
     their shortest decimal digits, as `BigDecimal/valueOf`), with the JVM's

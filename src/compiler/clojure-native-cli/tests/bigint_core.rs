@@ -90,3 +90,10 @@ fn bigint_coercion_promotion_and_contagion_match_the_jvm() {
     );
     assert_eq!(out, include_str!("fixtures/bigint_promotion/expected.txt"));
 }
+
+#[test]
+fn ratio_division_contagion_and_printing_match_the_jvm() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = build_and_run_stressed(dir.path(), include_str!("fixtures/ratio/program.clj"));
+    assert_eq!(out, include_str!("fixtures/ratio/expected.txt"));
+}

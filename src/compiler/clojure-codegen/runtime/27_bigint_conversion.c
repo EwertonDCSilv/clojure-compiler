@@ -2,10 +2,9 @@
  * Integer tower conversions and promoting arithmetic (ADR-0027, #911).
  *
  * int_to_double rounds any integer to the nearest double, ties to even, as
- * java.math.BigInteger.doubleValue does, and int_to_long checks the Long range
- * of `long`. int_div_exact gives the exact integer quotient of `/`, and
- * cljn_promoting_arith implements `+' -' *'`, which return a BigInt where a
- * Long operation would overflow. Pure helpers read operands through BigViews;
+ * java.math.BigInteger.doubleValue does, int_to_long checks the Long range of
+ * `long`, and cljn_promoting_arith implements `+' -' *'`, which return a BigInt
+ * where a Long operation would overflow. Pure helpers read operands through BigViews;
  * only results and thrown exceptions allocate.
  * GC: operands stay rooted by the caller across the single allocation of a
  * result, and the collector does not move objects.
@@ -109,44 +108,6 @@ static Value int_to_long(Value v) {
         long_range_exception(v);
     }
     return num_long(n);
-}
-/* The quotient of Longs `x / y` when exact, otherwise NIL. A zero divisor keeps
- * the fatal "divisão por zero" (#939), and MIN/-1 is not exact (#941). Pure. */
-static Value long_div_exact(int64_t x, int64_t y) {
-    if (y == 0) {
-        die("divisão por zero");
-    }
-    if ((x == INT64_MIN && y == -1) || x % y != 0) {
-        return NIL;
-    }
-    return num_long(x / y);
-}
-/*
- * The exact quotient of `/` for integers `a` and `b`, or NIL when either is not
- * an integer or `b` does not divide `a`; the caller then divides as doubles
- * until Ratio exists (#912). A BigInt operand gives a clojure.lang.BigInt and
- * throws "Divide by zero" for a zero divisor, as the JVM does.
- * GC: may allocate the quotient; the caller roots `a` and `b`.
- */
-static Value int_div_exact(Value a, Value b) {
-    if (!num_is_integer(a) || !num_is_integer(b)) {
-        return NIL;
-    }
-    if (num_is_int64(a) && num_is_int64(b)) {
-        return long_div_exact(num_int64(a), num_int64(b));
-    }
-    BigView x;
-    BigView y;
-    big_division_views(a, b, "/", &x, &y);
-    BigDivision d;
-    big_divide(&x, &y, &d);
-    if (big_trim(d.r, d.rlen) != 0) {
-        free(d.q);
-        free(d.r);
-        return NIL;
-    }
-    free(d.r);
-    return big_from_scratch(x.sign * y.sign, d.q, d.qlen, BIG_CLOJURE);
 }
 /* The width of the "%.*e" text of a double: sign, 17 digits, point, exponent. */
 #define DOUBLE_E_TEXT 40

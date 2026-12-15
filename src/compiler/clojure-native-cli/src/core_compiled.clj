@@ -20,7 +20,7 @@
 ;; fragments 25 to 27 and 105) are used before the main primitive declaration
 ;; below; the declaration only informs linters.
 (declare __cljn-class-code __cljn-bigint-parse __cljn-integer-to-string
-         __cljn-double-to-integer __cljn-promoting-arith)
+         __cljn-double-to-integer __cljn-promoting-arith __cljn-ratio-part)
 (defn __cljn-bigint?
   "Whether `x` is a clojure.lang.BigInt (ADR-0027), whose class code is 1021;
   backs `(instance? clojure.lang.BigInt x)`."
@@ -31,6 +31,11 @@
   [x]
   (let [k (__cljn-class-code x)]
     (or (= k 1021) (= k 1022))))
+(defn ratio?
+  "Returns true when `x` is a clojure.lang.Ratio (ADR-0027, #912), whose class
+  code is 1023; backs `(instance? clojure.lang.Ratio x)`."
+  [x]
+  (= 1023 (__cljn-class-code x)))
 (defn integer?
   "Returns true when `x` is an integer: a Long or Byte (`int?`), a
   clojure.lang.BigInt or a java.math.BigInteger (#911). A whole double is not
@@ -38,10 +43,10 @@
   [x]
   (or (int? x) (big-integer-class? x)))
 (defn rational?
-  "Returns true when `x` is a rational number. Only integers (`integer?`) are
-  rational here: Ratio and BigDecimal are Planned (ADR-0027)."
+  "Returns true when `x` is a rational number: an integer (`integer?`) or a
+  Ratio (#912). BigDecimal is Planned (ADR-0027)."
   [x]
-  (integer? x))
+  (or (integer? x) (ratio? x)))
 (defn nat-int?
   "Returns true when `x` is a Long or Byte (`int?`) that is not negative; a
   BigInt is not, as on the JVM."
@@ -655,10 +660,10 @@
 
 (defn number?
   "Returns true when `x` is a number: natively an integer (a Long or a Byte,
-  #461, or a BigInt or BigInteger, #911) or a double. Ratio and BigDecimal are
-  Planned (ADR-0027)."
+  #461, or a BigInt or BigInteger, #911), a Ratio (#912) or a double.
+  BigDecimal is Planned (ADR-0027)."
   [x]
-  (or (integer? x) (float? x)))
+  (or (integer? x) (float? x) (ratio? x)))
 
 (defn ==
   "Compares adjacent numeric values. A single argument returns true. Integer
@@ -1208,8 +1213,8 @@
   "Returns the JVM class name symbol for the built-in class code `k` of
   `__cljn-class-code`, or `java.lang.Object` for a type without one. Codes 1014
   to 1018 match CLASS_CODE_* in runtime/105_class_hierarchy.c (#417, #413),
-  1019 is the Byte key of cljn_type_key (#461), and 1021 and 1022 are its
-  BigInt and BigInteger keys (ADR-0027)."
+  1019 is the Byte key of cljn_type_key (#461), and 1021, 1022 and 1023 are
+  its BigInt, BigInteger and Ratio keys (ADR-0027)."
   [k]
   (case k
     1000 'java.lang.Long
@@ -1231,6 +1236,7 @@
     1019 'java.lang.Byte
     1021 'clojure.lang.BigInt
     1022 'java.math.BigInteger
+    1023 'clojure.lang.Ratio
     'java.lang.Object))
 
 (defn type
@@ -2534,6 +2540,34 @@
        (str "Character " (if (== d d) "I" "N")
             " is neither a decimal digit number, decimal point, nor \"e\" notation exponential mark."))))
 
+(defn- ratio-cast-error
+  "Throws the ClassCastException of casting non-Ratio `x` to clojure.lang.Ratio,
+  with the JVM's message for a java.lang or a clojure.lang class."
+  [x]
+  (let [c (str (type x))
+        java-base? (= "java." (subs c 0 (min 5 (count c))))
+        where (if java-base?
+                (str c " is in module java.base of loader 'bootstrap'; ")
+                (str c " and "))]
+    (throw (host-throwable 'java.lang.ClassCastException
+                           (str "class " c " cannot be cast to class clojure.lang.Ratio ("
+                                where
+                                (if java-base? "clojure.lang.Ratio is" "clojure.lang.Ratio are")
+                                " in unnamed module of loader 'app')")
+                           nil nil))))
+
+(defn numerator
+  "Returns the numerator of Ratio `r`, a java.math.BigInteger carrying the
+  sign. Any other value throws ClassCastException, as on the JVM."
+  [r]
+  (or (__cljn-ratio-part r 0) (ratio-cast-error r)))
+
+(defn denominator
+  "Returns the positive denominator of Ratio `r`, a java.math.BigInteger. Any
+  other value throws ClassCastException, as on the JVM."
+  [r]
+  (or (__cljn-ratio-part r 1) (ratio-cast-error r)))
+
 (defn- integer-tower-coerce
   "Converts number or string `x` to the integer of its value, a
   java.math.BigInteger when `java?` and otherwise a clojure.lang.BigInt, as
@@ -2544,6 +2578,7 @@
     (string? x) (integer-from-text x java?)
     (integer? x) (__cljn-bigint-parse (__cljn-integer-to-string x 10) 10 java?)
     (float? x) (double-integer x java?)
+    (ratio? x) (integer-tower-coerce (quot (numerator x) (denominator x)) java?)
     (nil? x) (throw (host-throwable 'java.lang.NullPointerException
                                     "Cannot invoke \"String.length()\" because \"val\" is null"
                                     nil nil))
@@ -2554,11 +2589,11 @@
 (defn bigint
   "Returns `x` as a clojure.lang.BigInt: a BigInt unchanged, an integer of the
   same value, a double truncated toward zero from its shortest decimal digits
-  (as `BigDecimal/valueOf`), or a string of decimal digits with an optional
-  sign. Eager. Malformed strings, NaN and infinities throw
-  NumberFormatException, nil NullPointerException and other values
-  IllegalArgumentException, as on the JVM. Ratio and BigDecimal arguments are
-  Planned (ADR-0027)."
+  (as `BigDecimal/valueOf`), a Ratio truncated toward zero (#912), or a
+  string of decimal digits with an optional sign. Eager. Malformed strings,
+  NaN and infinities throw NumberFormatException, nil NullPointerException and
+  other values IllegalArgumentException, as on the JVM. BigDecimal arguments
+  are Planned (ADR-0027)."
   [x]
   (if (__cljn-bigint? x) x (integer-tower-coerce x false)))
 

@@ -116,6 +116,8 @@ static const ClassParents class_parents[] = {
      "clojure.lang.APersistentVector clojure.lang.IObj "
      "clojure.lang.IEditableCollection clojure.lang.IReduce "
      "clojure.lang.IKVReduce clojure.lang.IDrop"},
+    {"clojure.lang.Ratio",
+     "java.lang.Number java.lang.Comparable"},
     {"clojure.lang.Symbol",
      "clojure.lang.AFn clojure.lang.IObj java.lang.Comparable "
      "clojure.lang.Named java.io.Serializable clojure.lang.IHashEq"},

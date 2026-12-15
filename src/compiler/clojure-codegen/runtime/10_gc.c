@@ -299,6 +299,9 @@ static void gc_mark(Value v) {
             return;
         } else if (o->type == T_HOST) {
             v = gc_mark_host_tail((HostObject *)v);
+        } else if (o->type == T_RATIO) {
+            gc_mark(((Ratio *)v)->num); /* ADR-0027 (#912) */
+            v = ((Ratio *)v)->den;
         } else {
             return; /* Remaining object types are leaves. */
         }
