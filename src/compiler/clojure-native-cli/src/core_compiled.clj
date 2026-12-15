@@ -6665,7 +6665,7 @@
   [f]
   (__cljn-host-object 'sun.nio.fs.UnixPath [(file-path "toPath" f)]))
 
-(defn- path-string
+(defn- unix-path-of
   "The path of Path `p`, or `:unsupported-host-call` for `member` on another
   receiver."
   [member p]
@@ -6676,7 +6676,7 @@
 (defn __cljn-host-toFile-0
   "`(.toFile p)`: the File of Path `p`'s path; no I/O."
   [p]
-  (new-file (path-string "toFile" p)))
+  (new-file (unix-path-of "toFile" p)))
 
 (defn __cljn-host-Files-delete-1
   "`(Files/delete p)`: deletes the file or empty directory of Path `p` and
@@ -6684,7 +6684,7 @@
   message, as on the JVM; another failure throws the native file-system error,
   where the JVM throws a specific FileSystemException."
   [p]
-  (let [path (path-string "delete" p)]
+  (let [path (unix-path-of "delete" p)]
     (if (file-exists? path)
       (do (delete-file path) nil)
       (throw (host-throwable 'java.nio.file.NoSuchFileException path nil nil)))))

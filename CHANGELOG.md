@@ -89,8 +89,9 @@ tags.
 - `java.io.StringWriter`, `File/createTempFile`, `.toPath`, `.toFile` and
   `java.nio.file.Files/delete` follow the JVM, so rewrite-clj's test files and
   `(z/print loc writer)` work. Files and Paths compare by path, `slurp` and
-  `spit` accept a File, and the new classes sit behind
-  `--emulated-jdk-classes` (#970).
+  `spit` accept a File, `Files/delete` throws NoSuchFileException for a
+  missing path, and the new classes sit behind `--emulated-jdk-classes`
+  (#970).
 - Quoted regex literals (`'#"a+"`, regexes inside quoted collections and
   syntax-quote templates) evaluate to the same Pattern as an unquoted literal
   instead of failing with E0100; E0150/E0151 still reject patterns outside
