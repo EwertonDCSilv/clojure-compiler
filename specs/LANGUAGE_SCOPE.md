@@ -197,12 +197,17 @@ contrato de implementação, streams, arquivos e reader em runtime está em
 
 MVP:
 
-- Inteiro literal → `i64` ("fixnum"). **Sem** promoção automática para `BigInt`.
-  An integer literal must fit the 63-bit fixnum, `[-2^62, 2^62 - 1]`; a literal
-  outside that range, quoted or not, is build error E0114 rather than a changed
-  value (#733). **Planned** ([ADR-0026](adr/0026-boxed-64-bit-longs.md), #888,
-  #889): literals and arithmetic over the full 64-bit `long` range through boxed
-  Longs, with overflow at 2^63 as on the JVM.
+- Inteiro literal → `java.lang.Long` de 64 bits. **Sem** promoção automática para
+  `BigInt`. A literal in the 63-bit fixnum range `[-2^62, 2^62 - 1]` is an immediate
+  fixnum; one in the rest of the 64-bit range, quoted or not, is a boxed Long
+  (ADR-0026, #888), as are `Long/MIN_VALUE`, `Long/MAX_VALUE` and integers that
+  `read-string` and `clojure.edn/read-string` read. Both representations are
+  `java.lang.Long` for `=`, hashing, ordering, printing, `class` and dispatch. A
+  token beyond the 64-bit range reads as a double, where the JVM reads a `BigInt`.
+  **Planned** ([ADR-0026](adr/0026-boxed-64-bit-longs.md), #889): arithmetic and
+  `Long/parseLong`/`parse-long` over boxed Longs, with overflow at 2^63 as on the
+  JVM; until then an arithmetic result outside the fixnum range terminates the
+  program and arithmetic on a box is a non-numeric argument error.
 - Overflow: operações `+ - *` **checam overflow** e lançam `ArithmeticException`
   nativo (equivalente ao `+'` seria o não-checado; MVP mapeia `+` para checado, como
   `[JVM]` faz por padrão desde Clojure 1.3). `unchecked-*` fica `[FUTURO]`.

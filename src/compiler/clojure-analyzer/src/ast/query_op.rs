@@ -41,6 +41,10 @@ pub enum QueryOp {
     VecWithMeta,
     /// `__cljn-bit-and`: two's-complement AND of two integers (#859).
     BitAnd,
+    /// `__cljn-long-from-halves`: the Long of a signed high and an unsigned low
+    /// 32-bit half, how an integer literal outside the fixnum range is built
+    /// (ADR-0026, #888).
+    LongFromHalves,
 }
 
 impl QueryOp {
@@ -60,7 +64,8 @@ impl QueryOp {
             | QueryOp::Identical
             | QueryOp::ClassIsa
             | QueryOp::VecWithMeta
-            | QueryOp::BitAnd => 2,
+            | QueryOp::BitAnd
+            | QueryOp::LongFromHalves => 2,
         }
     }
 }

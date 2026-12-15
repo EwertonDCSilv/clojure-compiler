@@ -55,6 +55,10 @@ tags.
 
 ### Added
 
+- Integer literals in the whole 64-bit Long range compile, quoted or not, as do
+  `Long/MIN_VALUE` and `Long/MAX_VALUE`; `read-string` and `clojure.edn` read the
+  same range. Values outside the fixnum range are boxed Longs, so E0114 no longer
+  occurs (ADR-0026, #888).
 - The runtime represents integers outside the fixnum range as boxed 64-bit
   Longs that compare, hash, order and print as the Long of the same value, with
   class `java.lang.Long`; a value in the fixnum range is always a fixnum

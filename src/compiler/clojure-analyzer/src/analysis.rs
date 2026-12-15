@@ -125,7 +125,7 @@ impl<'a> Analyzer<'a> {
         match f.node.strip_meta() {
             Form::Nil => Ok(Ast::Nil),
             Form::Bool(b) => Ok(Ast::Bool(*b)),
-            Form::Int(n) => int_literal(*n, f.span),
+            Form::Int(n) => Ok(int_literal(*n)),
             Form::Float(x) => Ok(Ast::Float(*x)),
             Form::Str(s) => Ok(Ast::Str(s.clone())),
             Form::Char(c) => Ok(Ast::Call {

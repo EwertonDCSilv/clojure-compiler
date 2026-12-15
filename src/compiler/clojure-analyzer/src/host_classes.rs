@@ -222,6 +222,18 @@ const INTEGER: HostClass = HostClass {
     constructor_family: None,
 };
 
+/// `java.lang.Long`: decimal parsing and the 64-bit range constants that
+/// tools.reader compares parsed numbers against (ADR-0026, #888).
+const LONG: HostClass = HostClass {
+    name: "java.lang.Long",
+    constructors: &[],
+    statics: &[("parseLong", 1), ("valueOf", 1)],
+    fields: &["MIN_VALUE", "MAX_VALUE"],
+    methods: &[],
+    superclass: None,
+    constructor_family: None,
+};
+
 /// Non-finite `java.lang.Double` constants used by tools.reader (#816).
 const DOUBLE: HostClass = HostClass {
     name: "java.lang.Double",
@@ -596,7 +608,7 @@ pub(crate) const REGISTRY: &[HostClass] = &[
     static_class("java.lang.Math", &[("floorDiv", 2)]),
     INTEGER,
     DOUBLE,
-    static_class("java.lang.Long", &[("parseLong", 1), ("valueOf", 1)]),
+    LONG,
     static_class("java.lang.Boolean", &[("valueOf", 1)]),
     static_class(
         "java.lang.Character",

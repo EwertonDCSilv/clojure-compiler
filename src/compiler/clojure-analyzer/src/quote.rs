@@ -44,7 +44,7 @@ pub(crate) fn quoted(form: &SForm) -> Result<Ast, Diagnostic> {
     Ok(match form.node.strip_meta() {
         Form::Nil => Ast::Nil,
         Form::Bool(b) => Ast::Bool(*b),
-        Form::Int(n) => int_literal(*n, form.span)?,
+        Form::Int(n) => int_literal(*n),
         Form::Float(x) => Ast::Float(*x),
         Form::Str(s) => Ast::Str(s.clone()),
         Form::Char(c) => Ast::Call {

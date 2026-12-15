@@ -39,7 +39,7 @@ normal = [
 boundary = [
   "a.literals.integer_limits",
   "a.official_reader.numbers_long_range",
-  "a.literals.integer_fixnum_range_error",
+  "a.literals.integer_long_range",
 ]
 error = ["a.diagnostics.invalid_number"]
 

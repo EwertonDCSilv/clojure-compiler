@@ -1708,8 +1708,9 @@ static Value read_string_error(const char *text, Value *form) {
     return NIL;
 }
 
-/* #89: integers outside the fixnum range are catchable invalid input, never a
- * wrapped value; the fixnum limits themselves still read exactly. */
+/* #89, ADR-0026: integers outside the 64-bit Long range are catchable invalid
+ * input, never a wrapped value; the fixnum limits read as fixnums and the rest
+ * of the 64-bit range, both limits included, as boxed Longs (#888). */
 static int test_reader_integer_range_is_checked(void) {
     Value form = NIL;
     int disabled = gc_disabled;
@@ -1717,8 +1718,14 @@ static int test_reader_integer_range_is_checked(void) {
     CHECK(form == MK_FIX(FIXNUM_MAX));
     CHECK(read_string_error("-4611686018427387904", &form) == NIL);
     CHECK(form == MK_FIX(FIXNUM_MIN));
-    CHECK(read_string_error("4611686018427387904", &form) != NIL);
-    CHECK(read_string_error("-4611686018427387905", &form) != NIL);
+    CHECK(read_string_error("4611686018427387904", &form) == NIL);
+    CHECK(obj_type(form) == T_LONG && num_int64(form) == FIXNUM_MAX + (int64_t)1);
+    CHECK(read_string_error("9223372036854775807", &form) == NIL);
+    CHECK(obj_type(form) == T_LONG && num_int64(form) == INT64_MAX);
+    CHECK(read_string_error("-9223372036854775808", &form) == NIL);
+    CHECK(obj_type(form) == T_LONG && num_int64(form) == INT64_MIN);
+    CHECK(read_string_error("9223372036854775808", &form) != NIL);
+    CHECK(read_string_error("-9223372036854775809", &form) != NIL);
     CHECK(read_string_error("[1 22222222222222222222222]", &form) != NIL);
     CHECK(gc_disabled == disabled);
     return 0;

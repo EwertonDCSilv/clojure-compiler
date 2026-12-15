@@ -2495,6 +2495,16 @@
   [n]
   (__cljn-host-Integer-toString-2 n 10))
 
+(defn __cljn-host-Long-MIN_VALUE
+  "Returns `Long/MIN_VALUE`, -2^63, a boxed Long (ADR-0026)."
+  []
+  -9223372036854775808)
+
+(defn __cljn-host-Long-MAX_VALUE
+  "Returns `Long/MAX_VALUE`, 2^63 - 1, a boxed Long (ADR-0026)."
+  []
+  9223372036854775807)
+
 (defn __cljn-host-Double-POSITIVE_INFINITY
   "Returns the native double value for Java's positive infinity."
   []

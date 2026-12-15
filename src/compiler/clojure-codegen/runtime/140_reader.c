@@ -2,7 +2,7 @@
 /*
  * Runtime EDN reader used by read-string.
  *
- * Recursive descent produces native Values for nil, booleans, fixnum integers,
+ * Recursive descent produces native Values for nil, booleans, 64-bit integers,
  * strings, keywords, characters, vectors, maps, namespaced maps `#:ns{...}`
  * (#642), sets, and lists. Symbols, floats, ratios, and other reader macros are
  * unsupported and throw {:kind :invalid-input}.
@@ -145,14 +145,14 @@ static void rs_ws(RS *r) {
 }
 
 /* Stores the decimal value of the `len` ASCII digits at `digits` in `*out` and
- * returns 1, or returns 0 when the value exceeds `limit`. The runtime has only
- * fixnums, so a literal outside FIXNUM_MIN..FIXNUM_MAX is invalid input rather
- * than a BigInt as on the JVM. INVARIANT: the check runs before each multiply,
- * so the accumulator never overflows int64_t. */
-static int rs_digits_value(const char *digits, int64_t len, int64_t limit, int64_t *out) {
-    int64_t value = 0;
+ * returns 1, or returns 0 when the value exceeds `limit`. A literal outside the
+ * 64-bit Long range is invalid input rather than a BigInt as on the JVM.
+ * INVARIANT: the check runs before each multiply, so the accumulator never
+ * overflows uint64_t. */
+static int rs_digits_value(const char *digits, int64_t len, uint64_t limit, uint64_t *out) {
+    uint64_t value = 0;
     for (int64_t i = 0; i < len; i++) {
-        int64_t digit = digits[i] - '0';
+        uint64_t digit = (uint64_t)(digits[i] - '0');
         if (value > (limit - digit) / 10) {
             return 0;
         }
@@ -162,9 +162,10 @@ static int rs_digits_value(const char *digits, int64_t len, int64_t limit, int64
     return 1;
 }
 
-/* Read an optionally signed decimal integer as a fixnum. Floating-point, ratio,
- * BigInt and BigDecimal syntax (`.`, `e`, `/`, `M` or `N` after the digits) and
- * values outside the fixnum range fail with `:invalid-input`. */
+/* Read an optionally signed decimal integer as a Long, a fixnum or a box
+ * (ADR-0026). Floating-point, ratio, BigInt and BigDecimal syntax (`.`, `e`,
+ * `/`, `M` or `N` after the digits) and values outside the 64-bit range fail
+ * with `:invalid-input`. GC: may allocate a box inside the no-GC region. */
 static Value rs_number(RS *r) {
     int64_t start = r->pos;
     if (rs_peek(r) == '-' || rs_peek(r) == '+') r->pos++;
@@ -176,11 +177,12 @@ static Value rs_number(RS *r) {
     }
     int64_t i = start, neg = 0;
     if (r->p[i] == '-') { neg = 1; i++; } else if (r->p[i] == '+') i++;
-    int64_t magnitude;
-    if (!rs_digits_value(r->p + i, r->pos - i, FIXNUM_MAX + neg, &magnitude)) {
+    uint64_t magnitude;
+    if (!rs_digits_value(r->p + i, r->pos - i, (uint64_t)INT64_MAX + (uint64_t)neg, &magnitude)) {
         rs_fail();
     }
-    return MK_FIX(neg ? -magnitude : magnitude);
+    /* Negate in unsigned arithmetic: -2^63 has no positive int64_t. */
+    return num_long(neg ? (int64_t)(0 - magnitude) : (int64_t)magnitude);
 }
 
 /* Read a string literal from its opening quote. The escapes `\n`, `\t`, `\r`,

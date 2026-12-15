@@ -33,9 +33,10 @@ Integers outside the fixnum range are `T_LONG` heap boxes holding an `int64_t`
 ([ADR-0026](adr/0026-boxed-64-bit-longs.md), #887). `num_long` (`20_values_and_functions.c`)
 is their only constructor and returns a fixnum whenever the value fits, so a box never
 equals a fixnum. `=`, `hash`, `compare`, printing, `cljn_type_key` (the Long key 1000)
-and `integer?` treat a box as the Long of the same value. **Planned** (#888, #889):
-literals that produce boxes, and arithmetic that returns them instead of terminating
-at 2^62.
+and `integer?` treat a box as the Long of the same value. Compiled code builds a
+literal outside the fixnum range with `cljn_long_from_halves` from its two 32-bit
+halves (#888), and the runtime reader returns boxes for such integers. **Planned**
+(#889): arithmetic that returns boxes instead of terminating at 2^62.
 
 O caminho compilado representa `f64` como objeto `Float` boxeado e executa aritmética
 mista fixnum/float. BigInt, ratio e BigDecimal permanecem trabalho futuro.

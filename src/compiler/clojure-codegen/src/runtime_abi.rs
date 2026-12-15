@@ -89,8 +89,10 @@ pub(crate) struct Runtime {
     pub(crate) satisfies: FuncId, // (method_id,x)->bool (cljn_satisfies)
     pub(crate) identical: FuncId, // (x,y)->bool (cljn_identical, #349)
     // ABI: runtime/80_core_operations.c `cljn_bit_and` (#859).
-    pub(crate) bit_and: FuncId,     // (x,y)->fixnum (cljn_bit_and)
-    pub(crate) gensym_next: FuncId, // ()->fixnum (cljn_gensym_next)
+    pub(crate) bit_and: FuncId, // (x,y)->fixnum (cljn_bit_and)
+    // ABI: runtime/20_values_and_functions.c `cljn_long_from_halves` (ADR-0026).
+    pub(crate) long_from_halves: FuncId, // (high,low)->Long (cljn_long_from_halves)
+    pub(crate) gensym_next: FuncId,      // ()->fixnum (cljn_gensym_next)
     // ABI: runtime/98_host_objects.c `cljn_random_uuid` (#747).
     pub(crate) random_uuid: FuncId, // ()->string (cljn_random_uuid)
     // ABI: string builders match runtime/97_string_builder.c (#324).
@@ -452,6 +454,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         satisfies: bin(m, "cljn_satisfies"),
         identical: bin(m, "cljn_identical"),
         bit_and: bin(m, "cljn_bit_and"),
+        long_from_halves: bin(m, "cljn_long_from_halves"),
         ref_new: bin(m, "cljn_ref_new"),
         ref_get: una(m, "cljn_ref_get"),
         ref_put: ternary(m, "cljn_ref_put"),
