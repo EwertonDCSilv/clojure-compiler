@@ -53,3 +53,11 @@ fn a_ratio_literal_keeps_its_numerator_and_denominator() {
     let short = big_number_form(BigNumberKind::Ratio, &["1"], span());
     assert_eq!(BigNumber::of(&short.node), None);
 }
+
+#[test]
+fn a_bigdecimal_literal_prints_with_its_suffix() {
+    let form = big_number_form(BigNumberKind::BigDecimal, &["1e3"], span());
+    let number = BigNumber::of(&form.node).unwrap();
+    assert_eq!(number.kind, BigNumberKind::BigDecimal);
+    assert_eq!(form.node.to_string(), "1e3M");
+}

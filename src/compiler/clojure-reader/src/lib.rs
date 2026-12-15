@@ -597,8 +597,8 @@ impl<'a> Reader<'a> {
             .with_help("símbolos e keywords não terminam em `/` ou `:`, não começam com `/` e não contêm `::`")
     }
 
-    /// Parses radix and decimal integers, BigInts (#14), ratios (#16) and
-    /// floats. A zero ratio denominator (E0020), BigDecimals (E0021) and other
+    /// Parses radix and decimal integers, BigInts (#14), ratios (#16),
+    /// BigDecimals (#15) and floats. A zero ratio denominator (E0020) and other
     /// tokens (E0022) are errors.
     fn parse_number(&self, tok: &str, span: Span) -> Result<Form, Diagnostic> {
         if tok.contains('/') {
@@ -609,6 +609,9 @@ impl<'a> Reader<'a> {
         }
         if let Some(value) = integer_literal::decimal_integer(tok) {
             return Ok(integer_literal::integer_form(value, span));
+        }
+        if let Some(form) = decimal_literal::bigdecimal_form(tok, span) {
+            return Ok(form);
         }
         if let Some(error) = self.arbitrary_precision_suffix(tok, span) {
             return Err(error);

@@ -2707,6 +2707,15 @@
                                    "No matching ctor found for class java.math.BigDecimal"
                                    nil nil)))))
 
+(defn __cljn-bigdec-literal
+  "The java.math.BigDecimal of a BigDecimal literal (#15) such as `3.14M`,
+  which the reader encodes as this call with the token's `text` without the
+  suffix: `(bigdec text)`, so the digits and exponent fix the unscaled value
+  and scale as `new BigDecimal(String)` does. Parses on each evaluation; never
+  fails for reader-produced text."
+  [text]
+  (bigdec text))
+
 (defn biginteger
   "Returns `x` as a java.math.BigInteger, converted as `bigint` converts it; a
   BigInteger is returned unchanged. A BigInteger prints without the `N`

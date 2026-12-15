@@ -8,13 +8,15 @@
 //! Rust's `f64` parser knows.
 //!
 //! A decimal integer with the `N` suffix is a BigInt, read by
-//! `integer_literal` (#14). The `M` (BigDecimal) suffix is E0021 while that
-//! type has no literal (#15), but only after a token it may follow: `1.5N` or
-//! `1e1.5M` is an invalid number, E0022, as on the JVM.
+//! `integer_literal` (#14). An integer or float with the `M` suffix is a
+//! BigDecimal (#15), kept as its exact text without the suffix and a leading
+//! `+`. Any other `N` or `M` token, such as `1.5N` or `1e1.5M`, is an invalid
+//! number, E0022, as on the JVM.
 
 use crate::Reader;
 use clojure_diagnostics::Diagnostic;
 use clojure_span::Span;
+use clojure_syntax::{big_number_form, BigNumberKind, Form};
 
 /// Reports whether `token` is a decimal integer: `[-+]?[0-9]+`.
 ///
@@ -42,30 +44,31 @@ fn strip_sign(token: &str) -> &str {
     token.strip_prefix(['+', '-']).unwrap_or(token)
 }
 
+/// The exact text of `token` when it is a BigDecimal literal, an integer or
+/// float followed by `M`: the token without the suffix and a leading `+`.
+pub(crate) fn bigdecimal_text(token: &str) -> Option<&str> {
+    let number = token.strip_suffix('M')?;
+    is_float_literal(number).then(|| number.strip_prefix('+').unwrap_or(number))
+}
+
+/// The BigDecimal literal form of `token` spanning `span`, or `None` for any
+/// other token.
+pub(crate) fn bigdecimal_form(token: &str, span: Span) -> Option<Form> {
+    let text = bigdecimal_text(token)?;
+    Some(big_number_form(BigNumberKind::BigDecimal, &[text], span).node)
+}
+
 impl Reader<'_> {
-    /// Classifies a token ending in `N` or `M` that is not a BigInt, or
-    /// returns `None` for any other token.
+    /// Rejects a token ending in `N` or `M` that is neither a BigInt nor a
+    /// BigDecimal, or returns `None` for any other token.
     ///
     /// # Errors
     ///
-    /// The returned diagnostic spans `span`: E0021 when `M` follows a number
-    /// it may extend, otherwise E0022.
+    /// The returned diagnostic is E0022 over `span`.
     pub(crate) fn arbitrary_precision_suffix(&self, token: &str, span: Span) -> Option<Diagnostic> {
-        let supported = match token.as_bytes().last() {
-            Some(b'N') => false,
-            Some(b'M') => is_float_literal(&token[..token.len() - 1]),
-            _ => return None,
-        };
-        Some(if supported {
-            self.err(
-                "E0021",
-                format!("literais BigDecimal ainda não são suportados: `{token}`"),
-                span,
-            )
-            .with_help("use (bigdec \"...\"); ver specs/LANGUAGE_SCOPE.md")
-        } else {
-            self.err("E0022", format!("número inválido: `{token}`"), span)
-        })
+        token
+            .ends_with(['N', 'M'])
+            .then(|| self.err("E0022", format!("número inválido: `{token}`"), span))
     }
 }
 

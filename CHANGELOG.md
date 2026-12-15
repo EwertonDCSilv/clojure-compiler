@@ -86,6 +86,10 @@ tags.
 
 ### Added
 
+- BigDecimal literals: `3.14M`, `1e3M` and `7M` read as exact
+  `java.math.BigDecimal` values with their scale instead of E0021, also inside
+  `quote` and syntax-quote; `1.0.0M` is E0022, and the reader no longer emits
+  E0021 (#15).
 - Ratio literals: `22/7` reads as an exact `clojure.lang.Ratio`, normalized
   as on the JVM (`4/2` is `2`), instead of E0020, also inside `quote` and
   syntax-quote; a zero denominator is E0020 and `1/2N` is E0022 (#16).

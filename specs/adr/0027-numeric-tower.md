@@ -30,8 +30,9 @@ and Bytes. Nothing represents an integer beyond 64 bits, an exact fraction or a
 decimal with a scale. As measured on the compiled path:
 
 - the analyzer rejects ratio literals with E0020 and `N`/`M` literals with E0021
-  (since #14, `N` literals and integers beyond `i64` read as BigInts, and since
-  #16 ratio literals read as Ratios);
+  (since #14, `N` literals and integers beyond `i64` read as BigInts, since
+  #16 ratio literals read as Ratios, and since #15 `M` literals read as
+  BigDecimals; E0021 is no longer emitted);
 - an integer token beyond the 64-bit range reads as a double;
 - `read-string` of `7N` throws `{:kind :invalid-input}`;
 - `/` between integers returns a double when the division is not exact

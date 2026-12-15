@@ -1,7 +1,8 @@
-//! Arbitrary-precision number literals as forms (#14, #16).
+//! Arbitrary-precision number literals as forms (#14, #15, #16).
 //!
 //! Clojure reads `42N`, `0x1FN` and integers beyond `i64` as
-//! `clojure.lang.BigInt`, and `22/7` as a normalized `clojure.lang.Ratio`. The
+//! `clojure.lang.BigInt`, `22/7` as a normalized `clojure.lang.Ratio` and
+//! `3.14M` as `java.math.BigDecimal`. The
 //! reader keeps the exact value as canonical decimal text and represents the
 //! literal as a call of a reserved compiled-core constructor, so no stage
 //! approximates it:
@@ -11,10 +12,13 @@
 //!   `(... "9223372036854775808")`;
 //! - `22/7` and `-04/2` read as `(clojure.core/__cljn-ratio-literal "22" "7")`
 //!   and `(... "-4" "2")`: numerator and denominator without leading zeros,
-//!   not reduced. The constructor normalizes, so `4/2` evaluates to `2`.
+//!   not reduced. The constructor normalizes, so `4/2` evaluates to `2`;
+//! - `3.14M` and `+1e3M` read as `(clojure.core/__cljn-bigdec-literal "3.14")`
+//!   and `(... "1e3")`: the token without its suffix and a leading `+`, whose
+//!   digits and exponent fix the BigDecimal's unscaled value and scale.
 //!
 //! [`BigNumber::of`] recognizes such a call wherever it appears, so `Display`
-//! prints it back as the literal (`42N`, `-4/2`), `quote` builds the number
+//! prints it back as the literal (`42N`, `-4/2`, `1e3M`), `quote` builds the number
 //! instead of a list and syntax-quote keeps it a literal.
 //!
 //! INVARIANT: the constructor names are reserved for this encoding: a list
@@ -34,24 +38,27 @@ pub enum BigNumberKind {
     BigInt,
     /// `clojure.lang.Ratio`, from `numerator/denominator`.
     Ratio,
+    /// `java.math.BigDecimal`, from the `M` suffix.
+    BigDecimal,
 }
 
 impl BigNumberKind {
     /// Every kind, in declaration order.
-    const ALL: [Self; 2] = [Self::BigInt, Self::Ratio];
+    const ALL: [Self; 3] = [Self::BigInt, Self::Ratio, Self::BigDecimal];
 
     /// The compiled-core function that builds the number from its texts.
     pub fn constructor(self) -> &'static str {
         match self {
             Self::BigInt => "__cljn-bigint-literal",
             Self::Ratio => "__cljn-ratio-literal",
+            Self::BigDecimal => "__cljn-bigdec-literal",
         }
     }
 
     /// The number of text operands of the constructor call.
     fn arity(self) -> usize {
         match self {
-            Self::BigInt => 1,
+            Self::BigInt | Self::BigDecimal => 1,
             Self::Ratio => 2,
         }
     }
@@ -73,7 +80,7 @@ pub struct BigNumber<'a> {
     /// What the literal builds.
     pub kind: BigNumberKind,
     /// The literal's exact text: canonical decimal digits for a BigInt, the
-    /// numerator for a ratio.
+    /// numerator for a ratio, the unsuffixed token for a BigDecimal.
     pub text: &'a str,
     /// The denominator of a ratio, `None` for any other kind.
     pub denominator: Option<&'a str>,
@@ -114,13 +121,15 @@ impl<'a> BigNumber<'a> {
     }
 }
 
-/// Prints the literal as Clojure reads it back, such as `42N` or `22/7`.
+/// Prints the literal as Clojure reads it back, such as `42N`, `22/7` or
+/// `3.14M`.
 impl fmt::Display for BigNumber<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match (self.kind, self.denominator) {
             (BigNumberKind::Ratio, Some(denominator)) => {
                 write!(f, "{}/{denominator}", self.text)
             }
+            (BigNumberKind::BigDecimal, _) => write!(f, "{}M", self.text),
             _ => write!(f, "{}N", self.text),
         }
     }

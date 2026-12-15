@@ -27,7 +27,25 @@ fn decimal_integers_allow_one_sign_and_digits_only() {
 }
 
 #[test]
-fn suffix_classification_reports_e0021_for_bigdecimals_and_e0022_otherwise() {
+fn bigdecimal_text_drops_the_suffix_and_a_plus_sign() {
+    for (token, text) in [
+        ("1.5M", Some("1.5")),
+        ("+1e1M", Some("1e1")),
+        ("-0.0M", Some("-0.0")),
+        ("7M", Some("7")),
+        ("1.M", Some("1.")),
+        ("1.5N", None),
+        ("1e1.5M", None),
+        ("1.5MM", None),
+        ("M", None),
+        ("1.5", None),
+    ] {
+        assert_eq!(bigdecimal_text(token), text, "{token}");
+    }
+}
+
+#[test]
+fn other_suffixed_tokens_report_e0022_over_the_token() {
     let reader = Reader::new(1, "");
     let span = Span::new(1, 0, 4);
     let code = |token| {
@@ -36,9 +54,9 @@ fn suffix_classification_reports_e0021_for_bigdecimals_and_e0022_otherwise() {
             .map(|diagnostic| diagnostic.code)
     };
     assert_eq!(code("12N"), Some("E0022"));
-    assert_eq!(code("1.5M"), Some("E0021"));
     assert_eq!(code("1.5N"), Some("E0022"));
     assert_eq!(code("1E1N"), Some("E0022"));
     assert_eq!(code("N"), Some("E0022"));
+    assert_eq!(code("1.0.0M"), Some("E0022"));
     assert_eq!(code("12"), None);
 }

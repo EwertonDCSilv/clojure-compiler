@@ -175,18 +175,14 @@ fn metadata_quote_unquote_and_symbolic_prefixes_at_end_of_file_report_e0033() {
 
 #[test]
 fn arbitrary_precision_suffixes_follow_the_clojure_number_grammar() {
-    // `N` only follows an integer and `M` follows an integer or a float;
-    // BigInts read (#14), BigDecimals are E0021 until #15, anything else is
-    // E0022.
+    // `N` only follows an integer and `M` follows an integer or a float
+    // (#14, #15); anything else is E0022.
     let cases = [
         ("1E1N", "E0022"),
         ("1.5N", "E0022"),
         ("1.N", "E0022"),
         ("1e1.5M", "E0022"),
         ("1.5MM", "E0022"),
-        ("1.5M", "E0021"),
-        ("1e1M", "E0021"),
-        ("7M", "E0021"),
     ];
     for (source, code) in cases {
         let error = read_all(0, source).unwrap_err().items.remove(0);
@@ -436,10 +432,23 @@ fn ratio_literals_read_as_exact_constructor_forms() {
 }
 
 #[test]
+fn bigdecimal_literals_read_as_exact_constructor_forms() {
+    for (source, printed) in [
+        ("3.14M", "3.14M"),
+        ("+1e3M", "1e3M"),
+        ("-0.0M", "-0.0M"),
+        ("7M", "7M"),
+        ("[1.M]", "[1.M]"),
+    ] {
+        assert_eq!(dump(source), printed, "{source}");
+    }
+    assert_eq!(read1(" 2M").span, Span::new(0, 1, 3));
+}
+
+#[test]
 fn unsupported_are_diagnosed() {
     assert_eq!(read_all(0, "1/0").unwrap_err().items[0].code, "E0020");
     assert_eq!(read_all(0, "1/2N").unwrap_err().items[0].code, "E0022");
-    assert_eq!(read_all(0, "4.2M").unwrap_err().items[0].code, "E0021");
     assert_eq!(dump("`x"), "(quote x)");
 }
 
