@@ -85,7 +85,8 @@ tags.
   global `def` Vars and anonymous Vars (#904).
 - `build --no-emulated-jdk-classes` disables the JDK classes emulated for
   libraries, such as the date classes; `--emulated-jdk-classes` is the default
-  (#893).
+  (#893), except under `--jvm-interop`, which keeps the JVM's classes unless
+  `--emulated-jdk-classes` is given.
 - Emulated JDK date classes: `java.util.Date` (the class of `#inst` values, with
   `.getTime`), `java.util.Calendar`, `java.util.GregorianCalendar`,
   `java.util.TimeZone` and `java.sql.Timestamp` resolve as class values for

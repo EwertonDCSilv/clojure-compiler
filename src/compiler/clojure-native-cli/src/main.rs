@@ -219,7 +219,7 @@ fn cmd_build(args: &[String]) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let (args, jdk_emulation) = jdk_emulation::take_option(&args);
+    let (args, jdk_emulation) = jdk_emulation::take_option(&args, jvm.enabled);
     // The first positional argument is the source file; flags configure the
     // output path and Cranelift optimization level.
     let mut path = None;
