@@ -109,3 +109,22 @@ fn simple_date_format_rejects_letters_it_cannot_format() {
     let stderr = String::from_utf8_lossy(&disabled.stderr);
     assert!(stderr.contains("SimpleDateFormat"), "{stderr}");
 }
+
+#[test]
+fn proxy_of_another_class_stays_an_unresolved_function() {
+    let dir = tempfile::tempdir().unwrap();
+    let other = build(
+        dir.path(),
+        "(def o (proxy [Object] [] (toString [] \"x\")))",
+        &[],
+    );
+    assert_eq!(other.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&other.stderr);
+    assert!(stderr.contains("E0101"), "{stderr}");
+    assert!(stderr.contains("proxy"), "{stderr}");
+    let thread_local = "(println (.get (proxy [ThreadLocal] [] (initialValue [] 7))))";
+    let disabled = build(dir.path(), thread_local, &["--no-emulated-jdk-classes"]);
+    assert_eq!(disabled.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&disabled.stderr);
+    assert!(stderr.contains("ThreadLocal"), "{stderr}");
+}

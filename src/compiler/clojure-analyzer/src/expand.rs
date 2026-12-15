@@ -7,7 +7,8 @@
 //! declarations. `let`, `loop`, `fn`, `defn`, and `defn-` with vector or map binding
 //! patterns are rewritten by [`crate::destructure`]; without patterns they remain
 //! intact. Condition maps of `fn`/`defn`/`defn-` are rewritten first by
-//! [`crate::fn_conditions`]. Other special forms are kept, and quoted data is
+//! [`crate::fn_conditions`]. `proxy` of a ThreadLocal is rewritten by
+//! [`crate::proxy`] (#899). Other special forms are kept, and quoted data is
 //! never traversed.
 //!
 //! Core-macro expansion mirrors the bootstrap interpreter without creating a
@@ -207,6 +208,9 @@ impl Expander {
             return Some(expanded);
         }
         if let Some(expanded) = crate::var_objects::expand(name, args, span) {
+            return Some(expanded);
+        }
+        if let Some(expanded) = crate::proxy::expand(name, args, span) {
             return Some(expanded);
         }
         let destructured = match name {

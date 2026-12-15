@@ -113,6 +113,11 @@ tags.
   literals and `''`. Illegal letters and unterminated quotes throw the JVM's
   IllegalArgumentException; other pattern letters and textual months throw
   IllegalArgumentException instead of formatting.
+- Emulated `java.lang.ThreadLocal` (#899): `(ThreadLocal.)`,
+  `ThreadLocal/withInitial`, `.get`, `.set` and `.remove` over a
+  single-threaded cell whose initial value is computed once, at the first
+  `.get`. `(proxy [ThreadLocal] [] (initialValue [] ...))` expands to
+  `withInitial`; other `proxy` forms remain unresolved (E0101).
 - The concrete JVM seq classes `clojure.lang.Cons`, `LazySeq`,
   `PersistentVector$ChunkedSeq`, `PersistentArrayMap$Seq` and
   `PersistentHashMap$NodeSeq` are class values, as tools.reader's `inspect*`

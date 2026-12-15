@@ -22,7 +22,7 @@ pub enum JdkEmulation {
 }
 
 /// The emulated JDK classes; every slice of #893's group registers here.
-pub(super) const CLASSES: [HostClass; 7] = [
+pub(super) const CLASSES: [HostClass; 8] = [
     // The class of `#inst` values (#90); `getTime` reads their milliseconds (#895).
     HostClass {
         name: "java.util.Date",
@@ -91,6 +91,17 @@ pub(super) const CLASSES: [HostClass; 7] = [
         statics: &[],
         fields: &[],
         methods: &[("setTimeZone", 1), ("format", 1)],
+        superclass: None,
+        constructor_family: None,
+    },
+    // A single-threaded cell with a lazy initial value; `proxy [ThreadLocal]`
+    // expands to `withInitial` (#899).
+    HostClass {
+        name: "java.lang.ThreadLocal",
+        constructors: &[0],
+        statics: &[("withInitial", 1)],
+        fields: &[],
+        methods: &[("get", 0), ("set", 1), ("remove", 0)],
         superclass: None,
         constructor_family: None,
     },

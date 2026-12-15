@@ -2995,16 +2995,68 @@
   [a member]
   (if (atomic-long? a) (__cljn-host-object-slot a 0) (host-unsupported member a)))
 
+;; -- Emulated ThreadLocal (#899) ----------------------------------------------
+;; java.lang.ThreadLocal behind `build --emulated-jdk-classes` (#893). The
+;; runtime has one thread, so a ThreadLocal is a cell: a host object with slots
+;; `[supplier value set?]`, whose first `.get` without a value calls the
+;; supplier once. `(proxy [ThreadLocal] [] (initialValue [] ...))` expands to
+;; `ThreadLocal/withInitial` in the analyzer.
+
+(defn- thread-local?
+  "Whether `x` is a ThreadLocal host object."
+  [x]
+  (= 'java.lang.ThreadLocal (__cljn-host-object-class x)))
+
+(defn __cljn-host-new-ThreadLocal-0
+  "`(ThreadLocal.)`: a cell whose initial value is nil."
+  []
+  (__cljn-host-object 'java.lang.ThreadLocal [(fn [] nil) nil false]))
+
+(defn __cljn-host-ThreadLocal-withInitial-1
+  "`(ThreadLocal/withInitial supplier)`: a cell whose initial value is the result
+  of calling `supplier`, a function of no arguments, at the first `.get` without
+  a value. A `supplier` that is not a function throws `:unsupported-host-call`."
+  [supplier]
+  (if (fn? supplier)
+    (__cljn-host-object 'java.lang.ThreadLocal [supplier nil false])
+    (host-unsupported "withInitial" supplier)))
+
+(defn- thread-local-get
+  "The value of ThreadLocal `cell`, calling its supplier once when it has none."
+  [cell]
+  (if (__cljn-host-object-slot cell 2)
+    (__cljn-host-object-slot cell 1)
+    (let [value ((__cljn-host-object-slot cell 0))]
+      (__cljn-host-object-set! cell 1 value)
+      (__cljn-host-object-set! cell 2 true)
+      value)))
+
+(defn __cljn-host-remove-0
+  "`(.remove cell)`: forgets the value of ThreadLocal `cell`, so the next `.get`
+  calls its supplier again; returns nil."
+  [cell]
+  (when-not (thread-local? cell) (host-unsupported "remove" cell))
+  (__cljn-host-object-set! cell 1 nil)
+  (__cljn-host-object-set! cell 2 false)
+  nil)
+
 (defn __cljn-host-get-0
-  "`(.get a)`: the value of AtomicLong `a`."
+  "`(.get a)`: the value of AtomicLong `a`, or of ThreadLocal `a` (#899), whose
+  supplier runs at the first `.get` without a value."
   [a]
-  (atomic-value a "get"))
+  (if (thread-local? a)
+    (thread-local-get a)
+    (atomic-value a "get")))
 
 (defn __cljn-host-set-1
-  "`(.set a n)`: stores `n` in AtomicLong `a`; returns nil, as the JVM's void."
+  "`(.set a n)`: stores `n` in AtomicLong `a` or ThreadLocal `a` (#899); returns
+  nil, as the JVM's void."
   [a n]
-  (atomic-value a "set")
-  (__cljn-host-object-set! a 0 n)
+  (if (thread-local? a)
+    (do (__cljn-host-object-set! a 1 n)
+        (__cljn-host-object-set! a 2 true))
+    (do (atomic-value a "set")
+        (__cljn-host-object-set! a 0 n)))
   nil)
 
 (defn __cljn-host-incrementAndGet-0

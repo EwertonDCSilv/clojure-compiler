@@ -53,6 +53,7 @@ mod prim_values;
 mod primitives;
 mod protocol_interfaces;
 mod protocol_interop;
+mod proxy;
 mod queries;
 mod quote;
 mod record_fields;

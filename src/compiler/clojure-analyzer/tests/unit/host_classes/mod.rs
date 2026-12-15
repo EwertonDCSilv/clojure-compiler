@@ -519,3 +519,24 @@ fn emulated_simple_date_format_registers_its_pattern_members() {
     assert_eq!(class.methods, &[("setTimeZone", 1), ("format", 1)]);
     assert!(super::find_class("java.text.SimpleDateFormat", JdkEmulation::Disabled).is_none());
 }
+
+/// `java.lang.ThreadLocal` is emulated (#899): its short name resolves without
+/// an import, and `remove` with no argument only with the emulation enabled.
+#[test]
+fn emulated_thread_local_registers_its_cell_members() {
+    let class = super::find_class("ThreadLocal", JdkEmulation::Enabled).expect("registered");
+    assert_eq!(class.name, "java.lang.ThreadLocal");
+    assert_eq!(class.constructors, &[0]);
+    assert_eq!(class.statics, &[("withInitial", 1)]);
+    assert!(super::has_instance_method(
+        "remove",
+        0,
+        JdkEmulation::Enabled
+    ));
+    assert!(!super::has_instance_method(
+        "remove",
+        0,
+        JdkEmulation::Disabled
+    ));
+    assert!(super::find_class("ThreadLocal", JdkEmulation::Disabled).is_none());
+}
