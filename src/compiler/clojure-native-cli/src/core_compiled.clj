@@ -2392,11 +2392,6 @@
   [e]
   (frame-slot e 2 "getFileName"))
 
-(defn __cljn-host-getLineNumber-0
-  "`(.getLineNumber e)`: the line number of StackTraceElement `e`."
-  [e]
-  (frame-slot e 3 "getLineNumber"))
-
 ;; -- Statics and AtomicLong (ADR-0021 slice 4, #326) -----------------------
 ;; A static member `Class/member` with n arguments is `__cljn-host-<Class>-<member>-<n>`.
 ;; Integers are the runtime's 63-bit fixnums: `int` and `long` are the same type.
@@ -4765,21 +4760,138 @@
         (__cljn-host-object-set! r 3 nil))))
   nil)
 
+;; clojure.lang.LineNumberingPushbackReader (#906): a PushbackReader of
+;; capacity 1 over a java.io.LineNumberReader, as on the JVM. Slots 0, 1 and 3
+;; are those of a sized PushbackReader (source, unread units, pending surrogate
+;; half); slot 2 holds the line state map: the LineNumberReader's `:line` count,
+;; `:skip-lf` flag and `:prev` unit kind (:none :char :eol or :eof), and the
+;; reader's `:column`, `:at-line-start` flag and its value before the last read,
+;; `:was-at-line-start`.
+
+(defn- line-numbering-reader?
+  "Whether `x` is a native clojure.lang.LineNumberingPushbackReader."
+  [x]
+  (= 'clojure.lang.LineNumberingPushbackReader (__cljn-host-object-class x)))
+
+(defn- line-state
+  "The line state map of LineNumberingPushbackReader `r`."
+  [r]
+  (__cljn-host-object-slot r 2))
+
+(defn- update-line-state!
+  "Merges map `changes` into the line state of `r`."
+  [r changes]
+  (__cljn-host-object-set! r 2 (merge (line-state r) changes)))
+
+(defn- raw-line-unit!
+  "The next UTF-16 unit of LineNumberingPushbackReader `r`'s source, skipping a
+  LF that follows a CR, as java.io.LineNumberReader does; -1 at EOF."
+  [r]
+  (let [unit (next-native-reader-unit! r (open-pushback-source r))]
+    (if (:skip-lf (line-state r))
+      (do (update-line-state! r {:skip-lf false})
+          (if (= unit 10) (next-native-reader-unit! r (open-pushback-source r)) unit))
+      unit)))
+
+(defn- count-line!
+  "Ends a line of LineNumberingPushbackReader `r`: increments its line count and
+  records `kind` (:eol or :eof) as the previous unit."
+  [r kind]
+  (update-line-state! r {:line (inc (:line (line-state r))) :prev kind}))
+
+(defn- line-reader-read-eof!
+  "Records EOF in LineNumberReader `r`, ending a line after other text."
+  [r]
+  (if (= :char (:prev (line-state r)))
+    (count-line! r :eof)
+    (update-line-state! r {:prev :eof})))
+
+(defn- line-reader-read!
+  "java.io.LineNumberReader.read over `r`'s source (JDK 21): CR, LF and CRLF read
+  as one LF and end a line, as does EOF after other text."
+  [r]
+  (let [unit (raw-line-unit! r)]
+    (case unit
+      13 (do (update-line-state! r {:skip-lf true}) (count-line! r :eol) 10)
+      10 (do (count-line! r :eol) 10)
+      -1 (do (line-reader-read-eof! r) -1)
+      (do (update-line-state! r {:prev :char}) unit))))
+
+(defn- units->string
+  "The string of UTF-16 `units`, joining surrogate pairs."
+  [units]
+  (loop [out [] s (seq units)]
+    (if-not s
+      (apply str out)
+      (let [u (first s) low (second s)]
+        (if (and (<= 55296 u 56319) low (<= 56320 low 57343))
+          (recur (conj out (char (+ 65536 (* 1024 (- u 55296)) (- low 56320)))) (next (next s)))
+          (recur (conj out (char u)) (next s)))))))
+
+(defn- line-reader-line!
+  "java.io.LineNumberReader.readLine over `r`'s source: the text up to a CR, LF,
+  CRLF or EOF, which ends a line, or nil at EOF, which ends one only after
+  other text (JDK 21)."
+  [r]
+  (loop [units []]
+    (let [unit (raw-line-unit! r)]
+      (cond
+        (and (= -1 unit) (empty? units)) (do (line-reader-read-eof! r) nil)
+        (= -1 unit) (do (count-line! r :eof) (units->string units))
+        (= 13 unit) (do (update-line-state! r {:skip-lf true}) (count-line! r :eol)
+                        (units->string units))
+        (= 10 unit) (do (count-line! r :eol) (units->string units))
+        :else (recur (conj units unit))))))
+
+(defn- line-numbering-read!
+  "LineNumberingPushbackReader.read: the next unread or source unit, updating
+  the column and the at-line-start flag; -1 at EOF."
+  [r]
+  (let [unread (__cljn-host-object-slot r 1)
+        unit (if (seq unread)
+               (do (open-pushback-source r)
+                   (__cljn-host-object-set! r 1 (pop unread))
+                   (peek unread))
+               (line-reader-read! r))
+        line-end? (or (= unit 10) (= unit -1))
+        state (line-state r)]
+    (update-line-state! r {:was-at-line-start (:at-line-start state)
+                           :at-line-start line-end?
+                           :column (if line-end? 1 (inc (:column state)))})
+    unit))
+
+(defn- line-numbering-unread!
+  "LineNumberingPushbackReader.unread: pushes `unit` back, restoring the
+  at-line-start flag and decrementing the column; a second pushed unit throws
+  IOException `Pushback buffer overflow`."
+  [r unit]
+  (open-pushback-source r)
+  (when (seq (__cljn-host-object-slot r 1))
+    (throw (host-throwable 'java.io.IOException "Pushback buffer overflow" nil nil)))
+  (__cljn-host-object-set! r 1 [(mod unit 65536)])
+  (let [state (line-state r)]
+    (update-line-state! r {:at-line-start (:was-at-line-start state)
+                           :column (dec (:column state))}))
+  nil)
+
 (defn __cljn-host-read-0
   "Reads the next byte of an InputStream or UTF-16 unit of a sized
-  PushbackReader. EOF returns -1."
+  PushbackReader or LineNumberingPushbackReader (#906). EOF returns -1."
   [in]
   (cond
     (input-stream? in) (read-byte! in)
     (pushback-reader? in) (read-pushback-unit! in)
+    (line-numbering-reader? in) (line-numbering-read! in)
     :else (host-unsupported "read" in)))
 
 (defn __cljn-host-unread-1
   "Pushes a byte back into a PushbackInputStream, or a UTF-16 unit into
-  a sized PushbackReader. A full buffer throws IOException."
+  a sized PushbackReader or a LineNumberingPushbackReader (#906). A full
+  buffer throws IOException."
   [in unit]
   (cond
     (and (pushback-reader? in) (java-int? unit)) (unread-pushback-unit! in unit)
+    (and (line-numbering-reader? in) (java-int? unit)) (line-numbering-unread! in unit)
     (not (and (pushback-input? in) (int? unit))) (host-unsupported "unread" in)
     (seq (__cljn-host-object-slot in 1))
     (throw (host-throwable 'java.io.IOException "Push back buffer is full" nil nil))
@@ -4794,7 +4906,7 @@
   [x]
   (cond
     (satisfies? __CljnDeftypeCloseable x) (do (__cljn-deftype-close x) nil)
-    (pushback-reader? x) (close-pushback-reader! x)
+    (or (pushback-reader? x) (line-numbering-reader? x)) (close-pushback-reader! x)
     :else (close x)))
 
 (defn __cljn-host-close-0
@@ -4804,7 +4916,7 @@
   `:unsupported-host-call`."
   [x]
   (cond
-    (pushback-reader? x) (close-pushback-reader! x)
+    (or (pushback-reader? x) (line-numbering-reader? x)) (close-pushback-reader! x)
     (pushback-input? x) (__cljn-host-close-0 (__cljn-host-object-slot x 0))
     (piped-input? x) (do (__cljn-host-object-set! x 1 :closed) nil)
     (or (writable-channel? x) (readable-channel? x))
@@ -4851,6 +4963,51 @@
   (if (or (reader? r) (pushback-reader? r))
     (__cljn-host-object 'java.io.PushbackReader [r [] size nil])
     (host-unsupported "PushbackReader." r)))
+
+(defn __cljn-host-new-LineNumberingPushbackReader-1
+  "`(LineNumberingPushbackReader. r)` (#906): a reader of native reader `r`
+  that counts lines and columns from 1 and pushes one UTF-16 unit back. CR,
+  LF and CRLF read as one LF. Unlike the JVM, `*in*` is not one: it stays the
+  native standard input."
+  [r]
+  (if (reader? r)
+    (__cljn-host-object 'clojure.lang.LineNumberingPushbackReader
+                        [r [] {:line 0 :column 1 :at-line-start true
+                               :was-at-line-start false :skip-lf false :prev :none}
+                         nil])
+    (host-unsupported "LineNumberingPushbackReader." r)))
+
+(defn __cljn-host-getLineNumber-0
+  "`(.getLineNumber x)`: the 1-based line of LineNumberingPushbackReader `x`
+  (#906), which unreading a LF does not decrement, as on the JVM, or the line
+  number of StackTraceElement `x`."
+  [x]
+  (if (line-numbering-reader? x)
+    (inc (:line (line-state x)))
+    (frame-slot x 3 "getLineNumber")))
+
+(defn __cljn-host-getColumnNumber-0
+  "`(.getColumnNumber r)`: the 1-based column of LineNumberingPushbackReader `r`
+  (#906), 1 after a line end; each unread decrements it."
+  [r]
+  (if (line-numbering-reader? r)
+    (:column (line-state r))
+    (host-unsupported "getColumnNumber" r)))
+
+(defn __cljn-host-readLine-0
+  "`(.readLine r)`: the rest of the current line of LineNumberingPushbackReader
+  `r` without its terminator, or nil at EOF (#906). Only the first unit comes
+  from the pushback buffer, as on the JVM."
+  [r]
+  (when-not (line-numbering-reader? r)
+    (host-unsupported "readLine" r))
+  (let [unit (line-numbering-read! r)]
+    (case unit
+      -1 nil
+      10 ""
+      (let [rest-of-line (line-reader-line! r)]
+        (update-line-state! r {:was-at-line-start false :at-line-start true :column 1})
+        (str (units->string [unit]) rest-of-line)))))
 
 (defn __cljn-host-new-OutputStreamWriter-2
   "`(OutputStreamWriter. out charset)`: byte output stream `out` itself, whose

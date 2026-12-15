@@ -237,6 +237,16 @@ classes, and `instance?` follows their JVM superclasses (`runtime/105_class_hier
   positive UTF-16 capacity. `.read` returns a UTF-16 unit or -1 at EOF, and
   `.unread` throws IOException when the buffer is full. `.close` closes the
   wrapped reader. `extend-type` can target the wrapper's nominal class (#827).
+- `(clojure.lang.LineNumberingPushbackReader. reader)` (#906) wraps a native
+  reader as on the JVM: a one-unit pushback buffer over a line-numbering reader.
+  `.read` returns CR, LF and CRLF as one LF. `.getLineNumber` and
+  `.getColumnNumber` count from 1; EOF after text ends a line (JDK 21), and
+  unreading a LF decrements the column but not the line. `.readLine` returns
+  the rest of the line or nil at EOF. `extend-type` can target the class, but
+  dispatch is by exact class, so an extension of `java.io.PushbackReader` does
+  not reach it. `*in*` stays the native standard input, and `read-line` cannot
+  read from one (**Planned**, #934). `java.io.BufferedReader` is a class value
+  only; no native reader is one.
 - `OutputStreamWriter.` returns the byte output stream itself. Text written through
   it, including `binding [*out* writer]`, is appended as UTF-8, and `.flush` has
   nothing to flush. An integer `.write` through this view writes a byte, not a

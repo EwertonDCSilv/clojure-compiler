@@ -8,6 +8,8 @@
 //! pushed-back bytes. `InputStreamReader` decodes the remaining bytes as UTF-8
 //! into a string reader. The one-argument `PushbackReader` is the native reader
 //! itself, and the sized constructor wraps it with a UTF-16 buffer (#827).
+//! `clojure.lang.LineNumberingPushbackReader` (#906) wraps a native reader with
+//! the JVM's line and column counting; `BufferedReader` is only a class value.
 //! `OutputStreamWriter` is the byte output stream itself, whose writes append
 //! UTF-8.
 //!
@@ -75,7 +77,7 @@ const READER: &str = "java.io.Reader";
 const IO_EXCEPTION: &str = "java.io.IOException";
 
 /// The `java.io` classes of the registry, roots before subclasses.
-pub(super) static CLASSES: [HostClass; 15] = [
+pub(super) static CLASSES: [HostClass; 17] = [
     stream_class(
         INPUT_STREAM,
         &[],
@@ -123,6 +125,19 @@ pub(super) static CLASSES: [HostClass; 15] = [
         &[("read", 0), ("unread", 1)],
         Some(READER),
     ),
+    // The JVM's line-counting reader over a native reader (#906).
+    stream_class(
+        "clojure.lang.LineNumberingPushbackReader",
+        &[1],
+        &[
+            ("getLineNumber", 0),
+            ("getColumnNumber", 0),
+            ("readLine", 0),
+        ],
+        Some("java.io.PushbackReader"),
+    ),
+    // A class value only: no native reader is a BufferedReader (#906).
+    stream_class("java.io.BufferedReader", &[], &[], Some(READER)),
     stream_class(
         "java.io.OutputStreamWriter",
         &[1, 2],

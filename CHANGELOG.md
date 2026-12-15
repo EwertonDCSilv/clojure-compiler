@@ -151,6 +151,10 @@ tags.
 - The `extend` function with literal method maps for program protocols, a
   protocol interface in `instance?` (true for inline record and deftype
   implementors) and a protocol's `:impls` map of external extensions (#905).
+- `clojure.lang.LineNumberingPushbackReader` over native readers, with
+  `.read`/`.unread` (CR, LF and CRLF read as one LF), `.getLineNumber`,
+  `.getColumnNumber` and `.readLine` as on JDK 21, and `java.io.BufferedReader`
+  as a class value (#906). `*in*` stays the native standard input (#934).
 - The concrete JVM seq classes `clojure.lang.Cons`, `LazySeq`,
   `PersistentVector$ChunkedSeq`, `PersistentArrayMap$Seq` and
   `PersistentHashMap$NodeSeq` are class values, as tools.reader's `inspect*`

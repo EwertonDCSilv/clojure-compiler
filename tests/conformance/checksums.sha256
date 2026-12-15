@@ -2921,6 +2921,9 @@ abd1f055e07adce07b68ecfa643f20c89a8522bc3368d12e9edd2de3fe0df5f4  level-e-ecosys
 54bc77c5ea17523337e45e42e5aabe0730764f61b2d57bcd2da2bafb72e58dbd  level-e-ecosystem/java-interop/java-nio-byte-buffers/case.toml
 2fa97c9badc4d2f5bf8d8f193d574b0e2e69308726c8e9b3727e4b6a26c83e7b  level-e-ecosystem/java-interop/java-nio-byte-buffers/expected.stdout
 d06961f54de84cd67fc04b0636ba1088311a0c2ad180118d98ed9a18139e19a2  level-e-ecosystem/java-interop/java-nio-byte-buffers/input.clj
+a9e7e2b355edbb35235573388e17d97787c09be188ccc1734dc8f8d72794c745  level-e-ecosystem/java-interop/line-numbering-reader/case.toml
+f4cbfa449af6455ce27fd03d1f11edded5c8656f26219ec17b93738779a289d6  level-e-ecosystem/java-interop/line-numbering-reader/expected.stdout
+c37958880912109dcb3f7fd651beb54a0c1b07ea8aaa88605668c4d4201bb4ac  level-e-ecosystem/java-interop/line-numbering-reader/input.clj
 f2f64361f3cd13b39095ba100acfe8c9573264ef33a5e787aecc67281aa2426d  level-e-ecosystem/java-interop/piped-streams-and-future/case.toml
 c31b878e7bdf6ac3d807da386f75941dc2b6f72f7aec1431d4d13a9fee0a5428  level-e-ecosystem/java-interop/piped-streams-and-future/expected.stdout
 b8e85cc430e3c90333ebecee65f579242d53aa262548e6abd60bad226352446f  level-e-ecosystem/java-interop/piped-streams-and-future/input.clj
