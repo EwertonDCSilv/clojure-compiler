@@ -81,6 +81,8 @@ tags.
 - Atoms carry metadata: `(atom x :meta m)`, `meta`, `reset-meta!` and
   `alter-meta!` (#903). The runtime reference gains a GC-traced metadata slot,
   and `java.lang.ClassCastException` joins the registered exception classes.
+- Added `with-local-vars`, `var-get`, `var-set` and `alter-var-root` for
+  global `def` Vars and anonymous Vars (#904).
 - The concrete JVM seq classes `clojure.lang.Cons`, `LazySeq`,
   `PersistentVector$ChunkedSeq`, `PersistentArrayMap$Seq` and
   `PersistentHashMap$NodeSeq` are class values, as tools.reader's `inspect*`

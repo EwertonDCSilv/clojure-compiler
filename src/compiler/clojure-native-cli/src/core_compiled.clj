@@ -2652,12 +2652,22 @@
   "Returns the interned Var of qualified symbol `sym`, creating it on first use
   with `getter`, a function of no arguments returning the var's value, and
   `setter`, a function of one argument storing it (nil for a `defn`). `(var x)`
-  lowers to this call; there is no `alter-var-root` or `intern` natively."
+  lowers to this call; there is no `intern` natively."
   [sym getter setter]
   (or (get (deref var-table) sym)
       (let [v (__cljn-host-object 'clojure.lang.Var [sym getter setter false])]
         (swap! var-table assoc sym v)
         v)))
+
+(defn __cljn-local-var
+  "Returns a fresh anonymous Var for `with-local-vars` (#904), unbound until a
+  binding or `alter-var-root` stores a value. Its getter and setter share one
+  cell, as compiled global Vars do, so `alter-var-root` during an active
+  binding changes that binding, where the JVM changes the root."
+  []
+  (let [cell (atom (__cljn-unbound-var nil))]
+    (__cljn-host-object 'clojure.lang.Var
+                        [nil (fn [] (deref cell)) (fn [x] (reset! cell x)) false])))
 
 (defn- java-array-call
   "Calls static method `member` of Java class `cls` with the items of `args`
@@ -2699,6 +2709,32 @@
     :else (illegal-state (str "Can't dynamically bind non-dynamic var: "
                               (__cljn-host-object-slot v 0)))))
 
+(defn- var-root-setter
+  "The setter `alter-var-root` uses for Var `v`; a non-Var throws
+  ClassCastException, and a `defn` Var, whose root is a compiled function,
+  throws `ex-info` with `{:kind :unsupported}`."
+  [v]
+  (cond
+    (not (var? v))
+    (throw (host-throwable 'java.lang.ClassCastException
+                           (str "class " (class v) " cannot be cast to class clojure.lang.Var")
+                           nil nil))
+    (__cljn-host-object-slot v 2) (__cljn-host-object-slot v 2)
+    :else (throw (ex-info "alter-var-root: a Var de um defn não pode ser alterada nativamente"
+                          {:kind :unsupported :var (__cljn-host-object-slot v 0)}))))
+
+(defn alter-var-root
+  "Sets the value of Var `v` to `(apply f @v args)` and returns it (#904). `f`
+  runs once, since the runtime is single-threaded. Global `def` Vars and the
+  anonymous Vars of `with-local-vars` are supported. Unlike the JVM, a Var with
+  an active binding has that binding changed rather than its root, and a `defn`
+  Var throws `ex-info` with `{:kind :unsupported}`."
+  [v f & args]
+  (let [setter (var-root-setter v)
+        value (apply f (deref v) args)]
+    (setter value)
+    value))
+
 (defn- check-vars
   "Throws unless every element of `vars` is a Var that can be bound."
   [vars]
@@ -2735,6 +2771,17 @@
                         (name (__cljn-host-object-slot v 0)) " with set")))
   ((var-setter v) value)
   value)
+
+(defn var-get
+  "Returns the value of Var `x`: its active binding, or else its root (#904)."
+  [x]
+  (deref x))
+
+(defn var-set
+  "Sets the active binding of Var `x` to `value` and returns `value` (#904). A
+  Var without an active binding throws IllegalStateException, as on the JVM."
+  [x value]
+  (__cljn-set-bound-var! x value))
 
 (defn- var-frame
   "Snapshots a Var's current value and whether it is dynamically bound."

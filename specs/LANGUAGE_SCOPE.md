@@ -70,7 +70,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | `fn*` / `fn` | ✅ | | | closures, multi-aridade, variádica |
 | `def` | ✅ | | | cria/atualiza Var |
 | `quote` | ✅ | | | |
-| `var` | ✅ | | | só defs de nível superior (#366): um objeto `clojure.lang.Var` internado por nome qualificado, com `deref`, `var?`, `#'ns/nome` impresso e `Var` como alvo de `extend-type`/`instance?`; sem `alter-var-root`/`intern` |
+| `var` | ✅ | | | só defs de nível superior (#366): um objeto `clojure.lang.Var` internado por nome qualificado, com `deref`, `var?`, `#'ns/nome` impresso e `Var` como alvo de `extend-type`/`instance?`. `alter-var-root` altera um `def` global ou uma Var anônima e devolve o novo valor; com um binding ativo, altera o binding em vez da raiz, e a Var de um `defn` lança `{:kind :unsupported}` (#904). Sem `intern` |
 | `set!` (de Var dinâmica/campo) | | ✅ | | Top-level reflection control and assignments to `^:unsynchronized-mutable` fields in type methods (#754, #761), including fields tagged `^String` or `^long` (#798). Assignment returns the stored value; immutable fields, ordinary locals and fields captured by source functions are not writable. |
 | `loop*`/`recur` | ✅ | | | recur em tail-position de fn/loop |
 | `throw` | ✅ | | | lança valor de exceção nativo |
@@ -177,6 +177,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | `future` / `future-call` | ✅ | | | single-threaded (#432, ADR-0023 runtime): the body runs on the calling thread before `future` returns; `deref` returns its value or throws `java.util.concurrent.ExecutionException` over what it threw; `future?`, `future-done?`, `realized?`, no-op `shutdown-agents`; no `future-cancel` or timed `deref` |
 | `def` sem inicializador e `bound?` | ✅ | | | Declara uma Var sem root, distinta de uma root nil. Uma declaração posterior preserva a root, e uma única definição inicializada pode suceder à declaração (#847). |
 | `thread-bound?` e `set!` em Vars globais | ✅ | | | Observam e alteram o binding ativo de um `def` compilado. A saída normal ou excepcional restaura o valor e o estado de binding anteriores (#846). |
+| `with-local-vars`, `var-get`, `var-set` | ✅ | | | `with-local-vars` liga cada nome a uma Var anônima e a vincula ao valor inicial durante o corpo, via `with-bindings*`; depois a Var continua utilizável e fica desvinculada até `alter-var-root` guardar uma raiz. `var-set` sem binding ativo lança IllegalStateException (#904). |
 | Outros bindings dependentes de threads | | ✅ | | |
 | `locking` | | | ✅ | depende de `monitor-*` |
 | `ref` / STM / `dosync` | | | ✅ | complexidade alta; adiado deliberadamente |
