@@ -169,9 +169,10 @@ f0092274c1b6d874b85112c3f3105eebfe094e8ac93ae4205983bcc9c2a98a77  level-a-syntax
 0adfddd37adc694a2163f809e13b13df7a52efaebb371c27bb1d28c15f5f1f51  level-a-syntax/literals/bigdecimal-error/input.clj
 481ec34597b45163b401a4fd0ba82cbd581c30d4318bf8fedb6e81b369e0ee4a  level-a-syntax/literals/bigdecimal-normal/case.toml
 33d6db0bd6cd41e448ef4899972aa0d05375b3564ff8b45642249aec7f6eab0e  level-a-syntax/literals/bigdecimal-normal/input.clj
-e96cb678310f9e1bf65762360c6dbd0d9d40d5f1f4b6802b1e06ed65900a6751  level-a-syntax/literals/bigint-error/case.toml
+ffa00fdeafe8a83321c0eb5f7defe44f24710057e37476151e16df0aa9146246  level-a-syntax/literals/bigint-error/case.toml
+9b90e07a79c365015457da893f3646d24b92877724e729c33256f56b9d4835f3  level-a-syntax/literals/bigint-error/expected.stderr
 7abc93109e0bbe2d23f16f468f58b9f280bc2ab94ecf9d48225b767ed5d8198a  level-a-syntax/literals/bigint-error/input.clj
-680cda0e64d5c5bf35882c34dbb6545ea7d8d56fef949e11ad1a12f2f0cbf8d4  level-a-syntax/literals/bigint/case.toml
+5f47ff76e170006db1992c759a673b65cfa80877a31adfb7eb96b95e58e3c6d6  level-a-syntax/literals/bigint/case.toml
 a01a4944177cd5bae17620bfafd21d68ec137b3d355e7674ca117f4c71480bc1  level-a-syntax/literals/bigint/expected.edn
 a01a4944177cd5bae17620bfafd21d68ec137b3d355e7674ca117f4c71480bc1  level-a-syntax/literals/bigint/input.clj
 29fd717504fcf22809a4b5db0f99fd034dcab09847ded05e8a6e8d3ae5fede6f  level-a-syntax/literals/booleans-nil/case.toml
@@ -360,7 +361,7 @@ d45a368860f890f3998fdbe82625e117b312dd75541948a879721527b8d611b1  level-a-syntax
 38cced4636b4bbd29fdf6d43ce8785d458fc31fd1dc4f3187eaf35db5b846520  level-a-syntax/official-reader/numbers-bigdecimal/case.toml
 c24f1f93da772f1da95de18f7a13c2eae727993b0cebf10d8f458811dac50d98  level-a-syntax/official-reader/numbers-bigdecimal/expected.stdout
 5de063761db5a7dc5450c014fa21536eef66be2be33a24fba61529683d03f3ef  level-a-syntax/official-reader/numbers-bigdecimal/input.clj
-01016647c77494149a112fda18758d1089a2c8230815c6db9d97055c88ee5c39  level-a-syntax/official-reader/numbers-bigint/case.toml
+3a0343237628a54ba2b14c2efa881ea190c7416d6fbbb101cbf571437345949f  level-a-syntax/official-reader/numbers-bigint/case.toml
 a8c8704687490f20e1992b9d6a9578237617ebd0894ee14f5682acea27e3845a  level-a-syntax/official-reader/numbers-bigint/expected.stdout
 e9e48b4b9fab5077a77727e69e8f79c7108559072a1e72279f6fa047ba8d8b9d  level-a-syntax/official-reader/numbers-bigint/input.clj
 e08fe42f8a5e1566c3fa3aac7bab396f247967d94562e8c9c64e30009e140460  level-a-syntax/official-reader/numbers-double/case.toml

@@ -596,8 +596,8 @@ impl<'a> Reader<'a> {
             .with_help("símbolos e keywords não terminam em `/` ou `:`, não começam com `/` e não contêm `::`")
     }
 
-    /// Parses radix and decimal integers and floats. Ratios (E0020), arbitrary
-    /// precision literals and other tokens (E0022) are errors.
+    /// Parses radix and decimal integers, BigInts (#14) and floats. Ratios
+    /// (E0020), BigDecimals (E0021) and other tokens (E0022) are errors.
     fn parse_number(&self, tok: &str, span: Span) -> Result<Form, Diagnostic> {
         if tok.contains('/') {
             return Err(self
@@ -609,13 +609,13 @@ impl<'a> Reader<'a> {
                 .with_help("ver specs/LANGUAGE_SCOPE.md — Ratio é [FUTURO]"));
         }
         if let Some(value) = self.radix_integer(tok, span) {
-            return value.map(Form::Int);
+            return value.map(|value| integer_literal::integer_form(value, span));
+        }
+        if let Some(value) = integer_literal::decimal_integer(tok) {
+            return Ok(integer_literal::integer_form(value, span));
         }
         if let Some(error) = self.arbitrary_precision_suffix(tok, span) {
             return Err(error);
-        }
-        if let Ok(n) = tok.parse::<i64>() {
-            return Ok(Form::Int(n));
         }
         if decimal_literal::is_float_literal(tok) {
             if let Ok(x) = tok.parse::<f64>() {

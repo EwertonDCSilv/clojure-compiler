@@ -29,7 +29,8 @@ The native value model has fixnums and boxed 64-bit Longs (ADR-0026), boxed doub
 and Bytes. Nothing represents an integer beyond 64 bits, an exact fraction or a
 decimal with a scale. As measured on the compiled path:
 
-- the analyzer rejects ratio literals with E0020 and `N`/`M` literals with E0021;
+- the analyzer rejects ratio literals with E0020 and `N`/`M` literals with E0021
+  (since #14, `N` literals and integers beyond `i64` read as BigInts);
 - an integer token beyond the 64-bit range reads as a double;
 - `read-string` of `7N` throws `{:kind :invalid-input}`;
 - `/` between integers returns a double when the division is not exact

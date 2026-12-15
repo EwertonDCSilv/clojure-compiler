@@ -1551,7 +1551,7 @@ fn level_a_b_c_core_cases() -> Vec<Fixture> {
         reader("literals", "keywords", ":alpha :foo/bar :kebab-case\n", ":alpha\n:foo/bar\n:kebab-case\n"),
         reader("literals", "booleans-nil", "true false nil\n", "true\nfalse\nnil\n"),
         reader_xfail("literals", "ratio", "22/7\n", "22/7\n", "specs/LANGUAGE_SCOPE.md#números--política-explícita-decisão"),
-        reader_xfail("literals", "bigint", "42N\n", "42N\n", "specs/LANGUAGE_SCOPE.md#números--política-explícita-decisão"),
+        reader("literals", "bigint", "42N\n", "42N\n"),
         reader("literals", "auto-keyword", "::local\n", ":user/local\n"),
         // Level A — collections.
         reader("collections", "lists", "() (1 2 three)\n", "()\n(1 2 three)\n"),

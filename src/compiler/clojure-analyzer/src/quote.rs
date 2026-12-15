@@ -5,7 +5,8 @@
 //! [`Ast::Symbol`], lists through the `list` primitive (an empty list is the
 //! empty list), and vectors, maps and sets through their literal nodes. Nothing
 //! inside is evaluated or macro-expanded. Quoted vectors and maps retain explicit
-//! metadata, and a regex literal builds its Pattern as an unquoted one does.
+//! metadata, a regex literal builds its Pattern as an unquoted one does, and a
+//! BigInt literal form builds its number rather than a list.
 
 use crate::ast::{Ast, Callee, Prim, QueryOp};
 use crate::int_literal::int_literal;
@@ -13,7 +14,7 @@ use crate::regex_dialect;
 use crate::top_level::{keyword_text, mangle};
 use clojure_diagnostics::Diagnostic;
 use clojure_span::Span;
-use clojure_syntax::{Form, SForm};
+use clojure_syntax::{BigNumber, Form, SForm};
 
 /// Builds the data denoted by the single operand of `(quote form)`.
 ///
@@ -70,9 +71,12 @@ pub(crate) fn quoted(form: &SForm) -> Result<Ast, Diagnostic> {
         },
         Form::Keyword(name) => Ast::Keyword(keyword_text(name)),
         Form::Symbol(name) => Ast::Symbol(keyword_text(name)),
-        Form::List(items) => Ast::Call {
-            callee: Callee::Prim(Prim::List),
-            args: all_quoted(items)?,
+        Form::List(items) => match BigNumber::of(form.node.strip_meta()) {
+            Some(number) => big_number(number),
+            None => Ast::Call {
+                callee: Callee::Prim(Prim::List),
+                args: all_quoted(items)?,
+            },
         },
         Form::Vector(items) => with_quoted_meta(form, Ast::VecLit(all_quoted(items)?))?,
         Form::Set(items) => Ast::SetLit(all_quoted(items)?),
@@ -106,6 +110,15 @@ fn quoted_regex(source: &str, span: Span) -> Result<Ast, Diagnostic> {
             Ast::Str(source.to_string()),
         ],
     })
+}
+
+/// The number of the arbitrary-precision literal `number` (#14): the
+/// constructor call it encodes, as the JVM reader already yields the number.
+fn big_number(number: BigNumber<'_>) -> Ast {
+    Ast::Call {
+        callee: Callee::Fn(mangle("clojure.core", number.kind.constructor())),
+        args: vec![Ast::Str(number.text.to_string())],
+    }
 }
 
 /// Quotes each of `items` as data.

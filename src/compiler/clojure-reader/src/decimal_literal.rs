@@ -7,9 +7,10 @@
 //! it matches the grammar, so the conversion never accepts syntax that only
 //! Rust's `f64` parser knows.
 //!
-//! The `N` (BigInt) and `M` (BigDecimal) suffixes are E0021 while those types
-//! are unsupported (#14, #15), but only after a token they may follow: `1.5N`
-//! or `1e1.5M` is an invalid number, E0022, as on the JVM.
+//! A decimal integer with the `N` suffix is a BigInt, read by
+//! `integer_literal` (#14). The `M` (BigDecimal) suffix is E0021 while that
+//! type has no literal (#15), but only after a token it may follow: `1.5N` or
+//! `1e1.5M` is an invalid number, E0022, as on the JVM.
 
 use crate::Reader;
 use clojure_diagnostics::Diagnostic;
@@ -42,26 +43,26 @@ fn strip_sign(token: &str) -> &str {
 }
 
 impl Reader<'_> {
-    /// Classifies a token ending in `N` or `M`, or returns `None` for any
-    /// other token.
+    /// Classifies a token ending in `N` or `M` that is not a BigInt, or
+    /// returns `None` for any other token.
     ///
     /// # Errors
     ///
-    /// The returned diagnostic spans `span`: E0021 when the suffix follows a
-    /// number it may extend, otherwise E0022.
+    /// The returned diagnostic spans `span`: E0021 when `M` follows a number
+    /// it may extend, otherwise E0022.
     pub(crate) fn arbitrary_precision_suffix(&self, token: &str, span: Span) -> Option<Diagnostic> {
         let supported = match token.as_bytes().last() {
-            Some(b'N') => is_decimal_integer(&token[..token.len() - 1]),
+            Some(b'N') => false,
             Some(b'M') => is_float_literal(&token[..token.len() - 1]),
             _ => return None,
         };
         Some(if supported {
             self.err(
                 "E0021",
-                format!("BigInt/BigDecimal não suportados no MVP: `{token}`"),
+                format!("literais BigDecimal ainda não são suportados: `{token}`"),
                 span,
             )
-            .with_help("remova o sufixo N/M; ver specs/LANGUAGE_SCOPE.md")
+            .with_help("use (bigdec \"...\"); ver specs/LANGUAGE_SCOPE.md")
         } else {
             self.err("E0022", format!("número inválido: `{token}`"), span)
         })

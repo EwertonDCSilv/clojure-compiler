@@ -1,21 +1,34 @@
-//! Reads Clojure integer literals written with a radix: hexadecimal `0x2a`,
-//! octal `052`, and explicit radix `2r101010` through `36rZ`.
+//! Reads Clojure integer literals: hexadecimal `0x2a`, octal `052`, explicit
+//! radix `2r101010` through `36rZ`, and decimal `42` or `42N`.
 //!
 //! The grammar follows Clojure 1.12.5 `LispReader.intPat` after an optional
 //! sign: `0x` or `0X` and hexadecimal digits, `0` and octal digits, or a radix
 //! of one or two digits without a leading zero, `r` or `R`, and digits in that
 //! radix, in either case. Hexadecimal and octal accept the BigInt suffix `N`;
 //! in an explicit radix `N` is a digit, so `36rZN` is 1283. A leading zero
-//! before any other decimal digit, as in `08`, is invalid. Decimal integers
-//! and `0` keep the decimal path of the reader.
+//! before any other decimal digit, as in `08`, is invalid. A decimal integer
+//! is `[-+]?(0|[1-9][0-9]*)N?`, matched by [`decimal_integer`].
 //!
-//! Values are `i64`. Clojure reads a larger value as a BigInt; this reader
-//! rejects it instead of approximating it (`literal.bigint`, #14).
+//! A value with the `N` suffix or outside `i64` is a BigInt, as on the JVM
+//! (#14): it becomes [`IntegerValue::Big`], its canonical decimal text, which
+//! the reader encodes with [`clojure_syntax::big_number_form`]. Every other
+//! value is an `i64`.
 
 use crate::Reader;
 use clojure_diagnostics::Diagnostic;
 use clojure_span::Span;
+use clojure_syntax::{big_number_form, BigNumberKind, Form};
 use std::ops::RangeInclusive;
+
+/// The value of an integer literal.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum IntegerValue {
+    /// A value within `i64` without the `N` suffix.
+    Long(i64),
+    /// A BigInt: the canonical decimal text, without leading zeros and with
+    /// `-` only before a nonzero magnitude.
+    Big(String),
+}
 
 /// The radixes an explicit `NrDIGITS` literal may name.
 const RADIXES: RangeInclusive<u32> = 2..=36;
@@ -29,10 +42,6 @@ enum RadixError {
     RadixOutOfRange(u32),
     /// A digit the radix does not allow, as `2` in `2r102`.
     InvalidDigit(char, u32),
-    /// A value outside `i64`, which Clojure reads as a BigInt.
-    OutOfRange,
-    /// The BigInt suffix `N` after hexadecimal or octal digits.
-    BigIntSuffix,
 }
 
 /// The sign written before an integer literal.
@@ -60,6 +69,77 @@ impl Sign {
     }
 }
 
+/// The form of integer `value` read from a token at `span`: [`Form::Int`],
+/// or the BigInt literal form spanning `span`.
+pub(crate) fn integer_form(value: IntegerValue, span: Span) -> Form {
+    match value {
+        IntegerValue::Long(n) => Form::Int(n),
+        IntegerValue::Big(text) => big_number_form(BigNumberKind::BigInt, &text, span).node,
+    }
+}
+
+/// The value of `digits`, most significant first, in `radix` with `sign`:
+/// an `i64` unless `big` (the `N` suffix) or the value does not fit.
+fn integer_value(digits: &[u32], radix: u32, sign: Sign, big: bool) -> IntegerValue {
+    let magnitude = digits.iter().try_fold(0u64, |value, digit| {
+        value
+            .checked_mul(u64::from(radix))?
+            .checked_add(u64::from(*digit))
+    });
+    let long = magnitude.and_then(|m| i64::try_from(sign.apply(i128::from(m))).ok());
+    match long {
+        Some(value) if !big => IntegerValue::Long(value),
+        _ => IntegerValue::Big(decimal_text(digits, radix, sign)),
+    }
+}
+
+/// The canonical decimal text of `digits`, most significant first, in `radix`
+/// with `sign`: no leading zeros and no sign for zero. Schoolbook base
+/// conversion over little-endian decimal digits, quadratic in the digit count.
+fn decimal_text(digits: &[u32], radix: u32, sign: Sign) -> String {
+    let mut decimal: Vec<u32> = Vec::new();
+    for &digit in digits {
+        let mut carry = digit;
+        for place in &mut decimal {
+            let value = *place * radix + carry;
+            *place = value % 10;
+            carry = value / 10;
+        }
+        while carry > 0 {
+            decimal.push(carry % 10);
+            carry /= 10;
+        }
+    }
+    if decimal.is_empty() {
+        return "0".to_string();
+    }
+    let magnitude = decimal
+        .iter()
+        .rev()
+        .filter_map(|d| char::from_digit(*d, 10));
+    let prefix = (sign == Sign::Negative).then_some('-');
+    prefix.into_iter().chain(magnitude).collect()
+}
+
+/// The value of `tok` when it is a decimal integer,
+/// `[-+]?(0|[1-9][0-9]*)N?`, or `None` for any other token. With the `N`
+/// suffix or beyond `i64` the value is a BigInt.
+pub(crate) fn decimal_integer(tok: &str) -> Option<IntegerValue> {
+    let (sign, body) = Sign::split(tok);
+    let (digits, big) = match body.strip_suffix('N') {
+        Some(digits) => (digits, true),
+        None => (body, false),
+    };
+    let well_formed = !digits.is_empty()
+        && digits.bytes().all(|b| b.is_ascii_digit())
+        && (digits == "0" || !digits.starts_with('0'));
+    if !well_formed {
+        return None;
+    }
+    let values: Vec<u32> = digits.chars().filter_map(|c| c.to_digit(10)).collect();
+    Some(integer_value(&values, 10, sign, big))
+}
+
 /// The digits of a radix literal, before validation and range checks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct RadixDigits<'a> {
@@ -72,12 +152,9 @@ struct RadixDigits<'a> {
 }
 
 impl RadixDigits<'_> {
-    /// Converts the digits to an `i64`, rejecting what Clojure reads as a
-    /// BigInt.
-    ///
-    /// Every digit is checked before the value is computed, so an invalid
-    /// digit is reported before an overflow, as `java.math.BigInteger` does.
-    fn value(self, sign: Sign) -> Result<i64, RadixError> {
+    /// Converts the digits to their value: a BigInt with the `N` suffix or
+    /// beyond `i64`, as Clojure reads them.
+    fn value(self, sign: Sign) -> Result<IntegerValue, RadixError> {
         if !RADIXES.contains(&self.radix) {
             return Err(RadixError::RadixOutOfRange(self.radix));
         }
@@ -90,18 +167,12 @@ impl RadixDigits<'_> {
                     .ok_or(RadixError::InvalidDigit(c, self.radix))
             })
             .collect::<Result<Vec<_>, _>>()?;
-        if self.big_int_suffix {
-            return Err(RadixError::BigIntSuffix);
-        }
-        let magnitude = digit_values
-            .into_iter()
-            .try_fold(0u64, |value, digit| {
-                value
-                    .checked_mul(u64::from(self.radix))?
-                    .checked_add(u64::from(digit))
-            })
-            .ok_or(RadixError::OutOfRange)?;
-        i64::try_from(sign.apply(i128::from(magnitude))).map_err(|_| RadixError::OutOfRange)
+        Ok(integer_value(
+            &digit_values,
+            self.radix,
+            sign,
+            self.big_int_suffix,
+        ))
     }
 }
 
@@ -115,13 +186,17 @@ impl Reader<'_> {
     ///
     /// The inner result is E0022 over `span` for a leading zero before a
     /// non-octal digit, a radix outside 2 through 36, or a digit outside the
-    /// radix, and E0021 for a value outside `i64` or a BigInt suffix.
-    pub(super) fn radix_integer(&self, tok: &str, span: Span) -> Option<Result<i64, Diagnostic>> {
+    /// radix.
+    pub(super) fn radix_integer(
+        &self,
+        tok: &str,
+        span: Span,
+    ) -> Option<Result<IntegerValue, Diagnostic>> {
         let value = parse_radix_integer(tok)?;
         Some(value.map_err(|error| self.radix_error(tok, error, span)))
     }
 
-    /// Builds the diagnostic for a radix literal without an `i64` value.
+    /// Builds the E0022 diagnostic for a malformed radix literal.
     fn radix_error(&self, tok: &str, error: RadixError, span: Span) -> Diagnostic {
         match error {
             RadixError::LeadingZero => self
@@ -137,20 +212,6 @@ impl Reader<'_> {
                 format!("dígito `{digit}` inválido na base {radix} em `{tok}`"),
                 span,
             ),
-            RadixError::OutOfRange => self
-                .err(
-                    "E0021",
-                    format!("inteiro fora da faixa de 64 bits: `{tok}`"),
-                    span,
-                )
-                .with_help("BigInt não é suportado no MVP; ver specs/LANGUAGE_SCOPE.md"),
-            RadixError::BigIntSuffix => self
-                .err(
-                    "E0021",
-                    format!("BigInt/BigDecimal não suportados no MVP: `{tok}`"),
-                    span,
-                )
-                .with_help("remova o sufixo N/M; ver specs/LANGUAGE_SCOPE.md"),
         }
     }
 }
@@ -158,7 +219,7 @@ impl Reader<'_> {
 /// Parses `tok` when it is written in a radix form of `intPat`.
 ///
 /// Returns `None` for every other token, including decimal integers and `0`.
-fn parse_radix_integer(tok: &str) -> Option<Result<i64, RadixError>> {
+fn parse_radix_integer(tok: &str) -> Option<Result<IntegerValue, RadixError>> {
     let (sign, body) = Sign::split(tok);
     let digits = match_radix_digits(body)?;
     Some(digits.and_then(|digits| digits.value(sign)))

@@ -27,7 +27,7 @@ fn decimal_integers_allow_one_sign_and_digits_only() {
 }
 
 #[test]
-fn suffix_classification_reports_e0021_or_e0022_over_the_token() {
+fn suffix_classification_reports_e0021_for_bigdecimals_and_e0022_otherwise() {
     let reader = Reader::new(1, "");
     let span = Span::new(1, 0, 4);
     let code = |token| {
@@ -35,7 +35,7 @@ fn suffix_classification_reports_e0021_or_e0022_over_the_token() {
             .arbitrary_precision_suffix(token, span)
             .map(|diagnostic| diagnostic.code)
     };
-    assert_eq!(code("12N"), Some("E0021"));
+    assert_eq!(code("12N"), Some("E0022"));
     assert_eq!(code("1.5M"), Some("E0021"));
     assert_eq!(code("1.5N"), Some("E0022"));
     assert_eq!(code("1E1N"), Some("E0022"));

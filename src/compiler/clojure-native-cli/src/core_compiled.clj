@@ -2666,6 +2666,14 @@
   [x]
   (if (__cljn-bigint? x) x (integer-tower-coerce x false)))
 
+(defn __cljn-bigint-literal
+  "The clojure.lang.BigInt of a BigInt literal (#14): `42N`, `0x1FN` or an
+  integer beyond 64 bits, which the reader encodes as this call with the
+  canonical decimal `text`. Parses `text` on each evaluation; never fails for
+  reader-produced text."
+  [text]
+  (__cljn-bigint-parse text 10 false))
+
 (defn bigdec
   "Returns `x` as a java.math.BigDecimal (ADR-0027, #914): a BigDecimal
   unchanged, an integer at scale 0, a Ratio as its exact decimal expansion, a

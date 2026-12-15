@@ -72,3 +72,26 @@ fn quoted_regex_builds_its_pattern_at_its_site_and_keeps_dialect_errors() {
     assert_eq!(quoted(&read("#\"(?=a)\"")).unwrap_err().code, "E0150");
     assert_eq!(quoted(&read("(#\"(a\")")).unwrap_err().code, "E0151");
 }
+
+#[test]
+fn quoted_bigint_literals_build_their_number() {
+    let Ast::VecLit(items) = quoted(&read("[42N (f)]")).unwrap() else {
+        panic!("vector literal");
+    };
+    let Ast::Call {
+        callee: Callee::Fn(name),
+        args,
+    } = &items[0]
+    else {
+        panic!("bigint literal call");
+    };
+    assert_eq!(name, &mangle("clojure.core", "__cljn-bigint-literal"));
+    assert!(matches!(&args[..], [Ast::Str(text)] if text == "42"));
+    assert!(matches!(
+        &items[1],
+        Ast::Call {
+            callee: Callee::Prim(Prim::List),
+            ..
+        }
+    ));
+}

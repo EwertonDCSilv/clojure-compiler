@@ -3,14 +3,16 @@
 //! Resolution uses the reader's explicit snapshot. Gensym environments nest per
 //! template, while identifiers use source ID and read-local ordinal. Constructor
 //! nodes keep source ranges; generated operators use points in the same buffer.
-//! Map/set traversal follows the native form's source order.
+//! Map/set traversal follows the native form's source order. A BigInt
+//! literal form is quoted whole, so it stays a number rather than becoming a
+//! list constructor (#14).
 
 use crate::anon_fn_args::{placeholder, Placeholder};
 use crate::metadata::{accepts_metadata, merge_metadata, metadata_entries, MetadataPairs};
 use crate::Reader;
 use clojure_diagnostics::Diagnostic;
 use clojure_span::{Span, Spanned};
-use clojure_syntax::{Form, Name, SForm};
+use clojure_syntax::{BigNumber, Form, Name, SForm};
 use std::collections::BTreeMap;
 
 impl Reader<'_> {
@@ -67,6 +69,7 @@ impl Reader<'_> {
                 Ok(quoted(Spanned::new(Form::Symbol(resolved), span)))
             }
             Form::List(items) if items.is_empty() => Ok(call(span, "list", vec![])),
+            Form::List(_) if BigNumber::of(&form.node).is_some() => Ok(quoted(form.clone())),
             Form::List(items) => self.quoted_sequence(items, span),
             Form::Vector(items) | Form::Set(items) => {
                 let constructor = if matches!(form.node, Form::Vector(_)) {

@@ -86,6 +86,10 @@ tags.
 
 ### Added
 
+- BigInt literals: `42N`, `0x1FN`, octal with `N` and integers beyond
+  `i64` read as exact `clojure.lang.BigInt` values instead of E0021, also
+  inside `quote` and syntax-quote; `clojure-native read` prints them back as
+  `42N`, and `10NN` is E0022 (#14).
 - `java.io.StringWriter`, `File/createTempFile`, `.toPath`, `.toFile` and
   `java.nio.file.Files/delete` follow the JVM, so rewrite-clj's test files and
   `(z/print loc writer)` work. Files and Paths compare by path, `slurp` and
