@@ -26,12 +26,15 @@
 //!   Var objects for definitions and class values for imports and records.
 //!   `(class? x)` holds for class values: an unqualified dotted symbol whose last
 //!   segment is capitalized, or the name keyword of a program record.
+//! - `Class/forName` (#907) is a static call that reads the class table of
+//!   [`crate::class_names`], which these functions include.
 //!
 //! They are special forms, so they cannot be passed as values. Programs that do not
 //! use them get no table.
 
 use crate::analysis::Analyzer;
 use crate::ast::Ast;
+use crate::class_names::BuildClasses;
 use crate::global_defs::match_def;
 use crate::primitives::unsupported;
 use crate::top_level::{form_aliases, form_ns, match_defn};
@@ -60,8 +63,9 @@ pub(crate) const REFLECTION_FORMS: [&str; 11] = [
 fn uses_reflection(form: &SForm) -> bool {
     match form.node.strip_meta() {
         Form::Symbol(n) => {
-            (n.ns.is_none() || n.ns.as_deref() == Some("clojure.core"))
-                && REFLECTION_FORMS.contains(&n.name.as_str())
+            ((n.ns.is_none() || n.ns.as_deref() == Some("clojure.core"))
+                && REFLECTION_FORMS.contains(&n.name.as_str()))
+                || crate::class_names::names_for_name(n)
         }
         Form::List(items) | Form::Vector(items) | Form::Set(items) => {
             items.iter().any(uses_reflection)
@@ -124,13 +128,17 @@ fn table_source(forms: &[SForm]) -> String {
     )
 }
 
-/// The synthesized top-level forms for `forms`, or none when no form uses reflection.
-pub(crate) fn table_forms(forms: &[SForm]) -> Vec<SForm> {
+/// The synthesized top-level forms for `forms`, whose `deftype`s and emulated
+/// JDK classes `classes` describes, or none when no form uses reflection or
+/// `Class/forName`.
+pub(crate) fn table_forms(forms: &[SForm], classes: &BuildClasses<'_>) -> Vec<SForm> {
     if !forms.iter().any(uses_reflection) {
         return Vec::new();
     }
-    // INVARIANT: the source is built from symbols the reader produced.
-    clojure_reader::read_all(0, &table_source(forms)).expect("synthesized reflection table reads")
+    let source = table_source(forms) + &crate::class_names::table_source(forms, classes);
+    // INVARIANT: the source is built from symbols and class names the reader
+    // produced or the registry holds.
+    clojure_reader::read_all(0, &source).expect("synthesized reflection table reads")
 }
 
 /// The template of mapping form `name` (`ns-map`, `ns-interns`, `ns-publics` or

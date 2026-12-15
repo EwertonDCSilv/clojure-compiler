@@ -278,6 +278,14 @@ elements, and `RT/map` consumes alternating keys and values in a native
 Object[]. A duplicate key or missing value is rejected during construction.
 `RT/nextID` and `gensym` share a runtime counter.
 
+`Class/forName` (#907) resolves only the build's classes. The analyzer appends a
+synthesized `name -> class value` table, holding the registered classes that the
+build's JDK emulation admits, the value-hierarchy classes, deftypes and records,
+and passes it to the compiled-core function as an extra argument. An unknown
+name throws `ClassNotFoundException`. `RT/baseLoader` returns one opaque
+`clojure.lang.DynamicClassLoader` object, because native programs load no
+classes.
+
 ## Consequences
 
 - Pinned sources that use only registered members compile unchanged; anything else

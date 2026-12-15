@@ -279,10 +279,11 @@ const OBJECT: HostClass = HostClass {
 
 /// `java.lang.Class` (#358): native class values are the fully qualified class
 /// name symbols that `class` and `type` return, so these members read the name.
+/// `forName` (#907) looks the name up in the build's class table.
 const CLASS: HostClass = HostClass {
     name: "java.lang.Class",
     constructors: &[],
-    statics: &[],
+    statics: &[("forName", 1), ("forName", 3)],
     fields: &[],
     methods: &[("getName", 0), ("getSimpleName", 0), ("getMethod", 2)],
     superclass: None,
@@ -538,7 +539,10 @@ pub(crate) const REGISTRY: &[HostClass] = &[
     PERSISTENT_QUEUE,
     static_class("clojure.lang.PersistentList", &[("create", 1)]),
     static_class("clojure.lang.PersistentHashSet", &[("createWithCheck", 1)]),
-    static_class("clojure.lang.RT", &[("map", 1), ("nextID", 0)]),
+    static_class(
+        "clojure.lang.RT",
+        &[("map", 1), ("nextID", 0), ("baseLoader", 0)],
+    ),
     MAP_ENTRY,
     VAR,
     // `clojure.lang.Namespace` (#901): what `*ns*`, `find-ns` and `the-ns` return.

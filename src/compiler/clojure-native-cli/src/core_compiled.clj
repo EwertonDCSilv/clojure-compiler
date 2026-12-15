@@ -3038,6 +3038,42 @@
   []
   main-thread)
 
+(defn- class-for-name
+  "The class value that `classes`, the build's `{name class}` table, holds for
+  class name string `class-name`; an unknown name throws
+  ClassNotFoundException with the name, as on the JVM (#907)."
+  [class-name classes]
+  (if-let [c (get classes class-name)]
+    c
+    (throw (host-throwable 'java.lang.ClassNotFoundException class-name nil nil))))
+
+(defn __cljn-host-Class-forName-1
+  "`(Class/forName name)` (#907): the class value of the fully qualified class
+  name string `name` in `classes`, the table the analyzer passes. Only the
+  build's classes exist: registered host classes, value hierarchy classes,
+  deftypes and records (a record gives its name keyword, as `class` does).
+  Nothing is loaded; an unknown name throws ClassNotFoundException."
+  [class-name classes]
+  (class-for-name class-name classes))
+
+(defn __cljn-host-Class-forName-3
+  "`(Class/forName name initialize loader)` (#907): `(Class/forName name)`;
+  native classes need no initialization and have no loader, so the other
+  arguments are ignored."
+  [class-name _initialize _loader classes]
+  (class-for-name class-name classes))
+
+(def ^:private base-loader
+  "The single native stand-in for the JVM's dynamic class loader."
+  (__cljn-host-object 'clojure.lang.DynamicClassLoader []))
+
+(defn __cljn-host-RT-baseLoader-0
+  "`(clojure.lang.RT/baseLoader)` (#907): an opaque
+  clojure.lang.DynamicClassLoader object, always the same, for `Class/forName`.
+  Native programs load no classes, so it has no members."
+  []
+  base-loader)
+
 (defn __cljn-host-getName-0
   "`(.getName x)`: the fully qualified name of class `x` (a class name symbol, a
   keyword for a record class), the name of Thread `x`, `main`, the name of

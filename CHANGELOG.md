@@ -137,6 +137,11 @@ tags.
   `coll?`, `(instance? clojure.lang.IRecord x)` and
   `java.lang.UnsupportedOperationException`, as tools.reader's syntax-quote
   uses them. Record factories and core primitives are not Vars natively.
+- `Class/forName` with one or three arguments looks a class name up in the
+  build's classes: registered and value-hierarchy classes, the emulated JDK
+  classes the build admits, deftypes and records (#907). An unknown name throws
+  `ClassNotFoundException`, and `clojure.lang.RT/baseLoader` returns an opaque
+  loader object.
 - The concrete JVM seq classes `clojure.lang.Cons`, `LazySeq`,
   `PersistentVector$ChunkedSeq`, `PersistentArrayMap$Seq` and
   `PersistentHashMap$NodeSeq` are class values, as tools.reader's `inspect*`

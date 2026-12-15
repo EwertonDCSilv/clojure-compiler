@@ -67,7 +67,11 @@ pub(crate) fn analyze_expanded(
     let (lowered, deftypes) = crate::deftypes::lower(forms);
     let interfaces = crate::protocol_interfaces::expand_interface_targets(&lowered);
     let split = normalize_top_level(&interfaces, &mut diags);
-    let extra = crate::reflection::table_forms(&split);
+    let classes = crate::class_names::BuildClasses {
+        deftypes: &deftypes,
+        emulation: options.jdk_emulation,
+    };
+    let extra = crate::reflection::table_forms(&split, &classes);
     let with_table: Vec<SForm> = split.into_iter().chain(extra).collect();
     let forms = &with_table[..];
 

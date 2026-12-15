@@ -157,7 +157,7 @@ fn type_predicate(full: &str) -> Option<&'static str> {
 /// ABI: the same names as the parent table `class_parents` in
 /// `runtime/105_class_hierarchy.c` (which omits parentless classes), generated
 /// from Clojure 1.12.5 on JDK 21.
-const HIERARCHY_CLASSES: [&str; 62] = [
+pub(crate) const HIERARCHY_CLASSES: [&str; 62] = [
     "clojure.lang.AFn",
     "clojure.lang.APersistentMap",
     "clojure.lang.APersistentSet",

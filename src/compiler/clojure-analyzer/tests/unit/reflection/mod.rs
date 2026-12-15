@@ -1,14 +1,25 @@
 //! Unit tests for reflection.rs.
 
 use super::*;
+use crate::JdkEmulation;
+use std::collections::HashMap;
 
 fn forms(source: &str) -> Vec<SForm> {
     clojure_reader::read_all(0, source).expect("reader")
 }
 
+fn tables(source: &str) -> Vec<SForm> {
+    let deftypes = HashMap::new();
+    let classes = BuildClasses {
+        deftypes: &deftypes,
+        emulation: JdkEmulation::Enabled,
+    };
+    table_forms(&forms(source), &classes)
+}
+
 #[test]
 fn programs_without_reflection_get_no_table() {
-    assert!(table_forms(&forms("(ns a) (defn f [] 1) (f)")).is_empty());
+    assert!(tables("(ns a) (defn f [] 1) (f)").is_empty());
 }
 
 #[test]
@@ -24,8 +35,9 @@ fn the_table_lists_every_namespace_and_top_level_definition() {
         "{source}"
     );
     // `(ns clojure.core)`, the var table, the namespaces, the aliases (#901), the
-    // namespace mappings and the record classes (#902).
-    assert_eq!(table_forms(&forms("(ns c) (resolve 'x)")).len(), 6);
+    // namespace mappings and the record classes (#902) and the class table (#907).
+    assert_eq!(tables("(ns c) (resolve 'x)").len(), 7);
+    assert_eq!(tables("(ns c) (Class/forName \"c.R\")").len(), 7);
 }
 
 #[test]

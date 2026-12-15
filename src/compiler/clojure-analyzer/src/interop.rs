@@ -266,7 +266,9 @@ fn lower_static(
         ));
     }
     let function = format!("__cljn-host-{}-{member}-{}", host.short_name(), args.len());
-    Ok(core_call(function, args.to_vec(), span))
+    let mut call_args = args.to_vec();
+    call_args.extend(crate::class_names::static_extra_args(host, member, span));
+    Ok(core_call(function, call_args, span))
 }
 
 /// The compiled-core function that returns static field `field` of `host`:
