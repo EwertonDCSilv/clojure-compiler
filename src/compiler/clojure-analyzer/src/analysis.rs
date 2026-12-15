@@ -77,6 +77,8 @@ pub(crate) struct Analyzer<'a> {
     pub(crate) lam: u32,
     /// Whether unregistered interop lowers to the JVM bridge (`--jvm-interop`).
     pub(crate) jvm_interop: bool,
+    /// Whether the emulated JDK classes resolve (#893).
+    pub(crate) jdk_emulation: crate::JdkEmulation,
 }
 
 /// Returns whether any declared arity accepts `n` arguments.

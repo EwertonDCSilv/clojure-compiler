@@ -1,7 +1,13 @@
 //! Unit tests for type_names.rs.
 
 use super::*;
-use crate::host_classes::find_class;
+use crate::host_classes::{HostClass, JdkEmulation};
+
+/// The registered class `name` with JDK emulation enabled, as default builds
+/// resolve classes (#893).
+fn find_class(name: &str) -> Option<&'static HostClass> {
+    crate::host_classes::find_class(name, JdkEmulation::Enabled)
+}
 
 fn records(names: &[&str]) -> HashSet<String> {
     names.iter().map(|n| n.to_string()).collect()

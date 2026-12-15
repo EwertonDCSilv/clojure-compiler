@@ -83,6 +83,9 @@ tags.
   and `java.lang.ClassCastException` joins the registered exception classes.
 - Added `with-local-vars`, `var-get`, `var-set` and `alter-var-root` for
   global `def` Vars and anonymous Vars (#904).
+- `build --no-emulated-jdk-classes` disables the JDK classes emulated for
+  libraries, such as the date classes; `--emulated-jdk-classes` is the default
+  (#893).
 - The concrete JVM seq classes `clojure.lang.Cons`, `LazySeq`,
   `PersistentVector$ChunkedSeq`, `PersistentArrayMap$Seq` and
   `PersistentHashMap$NodeSeq` are class values, as tools.reader's `inspect*`

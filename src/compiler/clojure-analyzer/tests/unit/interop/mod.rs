@@ -1,6 +1,13 @@
 //! Unit tests for interop.rs.
 
 use super::*;
+use crate::host_classes::JdkEmulation;
+
+/// The registered class `name` with JDK emulation enabled, as default builds
+/// resolve classes (#893).
+fn find_class(name: &str) -> Option<&'static HostClass> {
+    crate::host_classes::find_class(name, JdkEmulation::Enabled)
+}
 
 fn read(source: &str) -> Vec<SForm> {
     clojure_reader::read_all(0, source).expect("reader")
@@ -18,6 +25,7 @@ fn lowered(source: &str) -> Result<String, String> {
     let resolve = Resolvers {
         host: &find_class,
         java: None,
+        emulation: JdkEmulation::Enabled,
     };
     lower(operator, &items[1..], forms[0].span, &resolve)
         .map(|form| form.node.to_string())
@@ -223,6 +231,7 @@ fn bridge_lowers_unregistered_classes_and_guards_registered_members() {
     let resolve = Resolvers {
         host: &find_class,
         java: Some(&java),
+        emulation: JdkEmulation::Enabled,
     };
     let lowered: Vec<String> = forms
         .iter()

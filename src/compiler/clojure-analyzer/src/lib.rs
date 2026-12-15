@@ -70,6 +70,7 @@ pub use ast::{
     Ast, BuilderOp, Callee, Dispatch, FnMethod, Function, HostObjectOp, MethodOptimization, Prim,
     PrintOp, Program, QueryOp, RefOp, RegexOp, StringOp,
 };
+pub use host_classes::JdkEmulation;
 pub use top_level::{analyze, analyze_with, AnalyzeOptions};
 
 #[cfg(test)]

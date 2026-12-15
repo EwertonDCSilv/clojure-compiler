@@ -45,6 +45,12 @@ impl HostClass {
                 .strip_prefix("java.lang.")
                 .is_some_and(|rest| !rest.contains('.'))
     }
+
+    /// Whether `name` denotes this class: its fully qualified name or, for an
+    /// implicitly imported class, its short name.
+    fn is_named(&self, name: &str) -> bool {
+        self.name == name || (self.implicitly_imported() && self.short_name() == name)
+    }
 }
 
 /// Classes outside `java.lang` that every Clojure namespace imports by default
@@ -580,28 +586,40 @@ pub(crate) const REGISTRY: &[HostClass] = &[
 ];
 
 /// Every registered class: [`REGISTRY`], the `java.io` stream views (#413),
-/// the `java.nio` buffers, channels and charsets (#422, #452) and the
-/// `java.util` codec classes (#452, #453).
+/// the `java.nio` buffers, channels and charsets (#422, #452), the `java.util`
+/// codec classes (#452, #453) and the emulated JDK classes (#893), whatever the
+/// [`JdkEmulation`] of the build.
 pub(crate) fn registry() -> impl Iterator<Item = &'static HostClass> {
     REGISTRY
         .iter()
         .chain(java_io::CLASSES.iter())
         .chain(java_nio::CLASSES.iter())
         .chain(java_util::CLASSES.iter())
+        .chain(emulated_jdk::CLASSES.iter())
 }
 
-/// The registered class named `name`, by fully qualified name or, for implicitly
-/// imported packages, by short name.
-pub(crate) fn find_class(name: &str) -> Option<&'static HostClass> {
-    registry().find(|class| {
-        class.name == name || (class.implicitly_imported() && class.short_name() == name)
-    })
+/// The registered classes that resolve under `emulation` (#893).
+fn available(emulation: JdkEmulation) -> impl Iterator<Item = &'static HostClass> {
+    registry().filter(move |class| emulated_jdk::admits(class, emulation))
 }
 
-/// Whether some registered class defines instance method `method` with `arity`
-/// arguments; dispatch among those classes happens at run time.
-pub(crate) fn has_instance_method(method: &str, arity: usize) -> bool {
-    registry().any(|class| class.methods.contains(&(method, arity)))
+/// The class registered as `name`, by fully qualified name or, for implicitly
+/// imported packages, by short name, whatever the [`JdkEmulation`].
+fn find_registered(name: &str) -> Option<&'static HostClass> {
+    registry().find(|class| class.is_named(name))
+}
+
+/// The registered class named `name` that resolves under `emulation`, by fully
+/// qualified name or, for implicitly imported packages, by short name.
+pub(crate) fn find_class(name: &str, emulation: JdkEmulation) -> Option<&'static HostClass> {
+    available(emulation).find(|class| class.is_named(name))
+}
+
+/// Whether some registered class that resolves under `emulation` defines
+/// instance method `method` with `arity` arguments; dispatch among those
+/// classes happens at run time.
+pub(crate) fn has_instance_method(method: &str, arity: usize, emulation: JdkEmulation) -> bool {
+    available(emulation).any(|class| class.methods.contains(&(method, arity)))
 }
 
 /// Whether registered class `class` is `ancestor` or inherits from it, both by
@@ -612,7 +630,7 @@ fn inherits_from(class: &HostClass, ancestor: &str) -> bool {
         if c.name == ancestor {
             return true;
         }
-        current = c.superclass.and_then(find_class);
+        current = c.superclass.and_then(find_registered);
     }
     false
 }
@@ -632,6 +650,9 @@ pub(crate) fn member_function(method: &str, arity: usize) -> String {
     format!("__cljn-host-{method}-{arity}")
 }
 
+#[path = "host_classes/emulated_jdk.rs"]
+mod emulated_jdk;
+pub use emulated_jdk::JdkEmulation;
 #[path = "host_classes/java_io.rs"]
 mod java_io;
 #[path = "host_classes/java_nio.rs"]

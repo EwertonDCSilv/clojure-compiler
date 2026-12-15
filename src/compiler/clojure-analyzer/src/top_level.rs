@@ -33,6 +33,10 @@ pub struct AnalyzeOptions {
     /// or members outside the host-class registry lowers to the generic JVM
     /// bridge (see `jvm_interop`) instead of E0140/E0141.
     pub jvm_interop: bool,
+    /// `build --emulated-jdk-classes` (the default) or
+    /// `--no-emulated-jdk-classes` (#893): whether the emulated JDK classes
+    /// resolve natively.
+    pub jdk_emulation: crate::JdkEmulation,
 }
 
 /// [`analyze`] with explicit build `options`.
@@ -145,6 +149,7 @@ pub(crate) fn analyze_expanded(
         functions: Vec::new(),
         lam: 0,
         jvm_interop: options.jvm_interop,
+        jdk_emulation: options.jdk_emulation,
     };
     let mut main_body = Vec::new();
     let mut emitted_globals = std::collections::HashSet::new();

@@ -2,6 +2,17 @@
 
 use super::*;
 
+/// The registered class `name` with JDK emulation enabled, as default builds
+/// resolve classes (#893).
+fn find_class(name: &str) -> Option<&'static HostClass> {
+    crate::host_classes::find_class(name, JdkEmulation::Enabled)
+}
+
+/// [`super::has_instance_method`] with JDK emulation enabled (#893).
+fn has_instance_method(method: &str, arity: usize) -> bool {
+    super::has_instance_method(method, arity, JdkEmulation::Enabled)
+}
+
 /// The compiled core, whose host functions must cover the registry.
 const CORE: &str = include_str!("../../../../clojure-native-cli/src/core_compiled.clj");
 
@@ -408,4 +419,18 @@ fn character_registry_exposes_only_reader_statics() {
     );
     assert!(class.constructors.is_empty());
     assert!(class.methods.is_empty());
+}
+
+#[test]
+fn core_classes_resolve_whatever_the_jdk_emulation() {
+    for emulation in [JdkEmulation::Enabled, JdkEmulation::Disabled] {
+        let string = super::find_class("String", emulation).map(|c| c.name);
+        assert_eq!(string, Some("java.lang.String"), "{emulation:?}");
+        assert!(super::has_instance_method("length", 0, emulation));
+    }
+    assert_eq!(
+        crate::AnalyzeOptions::default().jdk_emulation,
+        JdkEmulation::Enabled,
+        "emulation is on by default (#893)"
+    );
 }

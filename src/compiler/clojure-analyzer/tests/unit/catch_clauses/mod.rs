@@ -1,7 +1,13 @@
 //! Unit tests for catch_clauses.rs.
 
 use super::*;
-use crate::host_classes::find_class;
+use crate::host_classes::{HostClass, JdkEmulation};
+
+/// The registered class `name` with JDK emulation enabled, as default builds
+/// resolve classes (#893).
+fn find_class(name: &str) -> Option<&'static HostClass> {
+    crate::host_classes::find_class(name, JdkEmulation::Enabled)
+}
 
 fn read(source: &str) -> Vec<SForm> {
     clojure_reader::read_all(0, source).expect("reader")

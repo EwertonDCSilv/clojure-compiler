@@ -12,16 +12,41 @@ fn fields() -> HashSet<String> {
 
 #[test]
 fn a_zero_argument_member_named_like_a_record_field_reads_it() {
-    assert!(reads_record_field("name", 0, &fields()));
-    assert!(reads_record_field("enter", 0, &fields()));
+    assert!(reads_record_field(
+        "name",
+        0,
+        &fields(),
+        JdkEmulation::Enabled
+    ));
+    assert!(reads_record_field(
+        "enter",
+        0,
+        &fields(),
+        JdkEmulation::Enabled
+    ));
 }
 
 #[test]
 fn other_members_arities_and_host_methods_are_not_field_reads() {
-    assert!(!reads_record_field("leave", 0, &fields()));
-    assert!(!reads_record_field("name", 1, &fields()));
+    assert!(!reads_record_field(
+        "leave",
+        0,
+        &fields(),
+        JdkEmulation::Enabled
+    ));
+    assert!(!reads_record_field(
+        "name",
+        1,
+        &fields(),
+        JdkEmulation::Enabled
+    ));
     // `String.length()` is a registered host method; it keeps the registry.
-    assert!(!reads_record_field("length", 0, &fields()));
+    assert!(!reads_record_field(
+        "length",
+        0,
+        &fields(),
+        JdkEmulation::Enabled
+    ));
 }
 
 #[test]

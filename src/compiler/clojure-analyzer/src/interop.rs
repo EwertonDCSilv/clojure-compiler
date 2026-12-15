@@ -33,6 +33,8 @@ pub(crate) struct Resolvers<'r> {
     pub(crate) host: ClassResolver<'r>,
     /// Present only under `build --jvm-interop` (see [`crate::jvm_interop`]).
     pub(crate) java: Option<JavaNamer<'r>>,
+    /// Whether the emulated JDK classes and their members resolve (#893).
+    pub(crate) emulation: crate::JdkEmulation,
 }
 use clojure_diagnostics::Diagnostic;
 use clojure_span::{Span, Spanned};
@@ -155,7 +157,7 @@ fn lower_instance(
     if let Some(class) = static_target(target, (method, args.len()), resolve) {
         return lower_static((class, method), args, span, resolve);
     }
-    let registered = has_instance_method(method, args.len());
+    let registered = has_instance_method(method, args.len(), resolve.emulation);
     if resolve.java.is_some() && !registered {
         let payload = jvm_interop::member_payload(method, args, span);
         return Ok(jvm_interop::bridge_call(
@@ -308,9 +310,9 @@ impl Analyzer<'_> {
     /// The registered class `name` denotes in the current namespace: by fully
     /// qualified name, implicit `java.lang` short name, or `:import` (#326).
     pub(crate) fn host_class(&self, name: &str) -> Option<&'static HostClass> {
-        find_class(name).or_else(|| {
+        find_class(name, self.jdk_emulation).or_else(|| {
             let imported = self.refers.get(&self.cur_ns)?.imports.get(name)?;
-            find_class(imported)
+            find_class(imported, self.jdk_emulation)
         })
     }
 
@@ -376,6 +378,7 @@ impl Analyzer<'_> {
         let resolve = Resolvers {
             host: &host,
             java: self.jvm_interop.then_some(&java as JavaNamer<'_>),
+            emulation: self.jdk_emulation,
         };
         let lowered = lower(operator, args, span, &resolve);
         Some(lowered.and_then(|call| self.analyze(&call, false)))

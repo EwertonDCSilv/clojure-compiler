@@ -12,19 +12,21 @@
 
 use crate::analysis::Analyzer;
 use crate::ast::Ast;
-use crate::host_classes::has_instance_method;
+use crate::host_classes::{has_instance_method, JdkEmulation};
 use clojure_diagnostics::Diagnostic;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 
 /// Whether `(.member target)` with `arity` arguments reads a record field: no
-/// host instance method claims it and `fields` (all record fields) contains it.
+/// host instance method that resolves under `emulation` claims it and `fields`
+/// (all record fields) contains it.
 fn reads_record_field(
     member: &str,
     arity: usize,
     fields: &std::collections::HashSet<String>,
+    emulation: JdkEmulation,
 ) -> bool {
-    arity == 0 && !has_instance_method(member, 0) && fields.contains(member)
+    arity == 0 && !has_instance_method(member, 0, emulation) && fields.contains(member)
 }
 
 /// `(clojure.core/__cljn-record-field target :field)` at `span`.
@@ -56,7 +58,7 @@ impl Analyzer<'_> {
         span: Span,
     ) -> Option<Result<Ast, Diagnostic>> {
         let (target, rest) = args.split_first()?;
-        if !reads_record_field(member, rest.len(), self.record_fields) {
+        if !reads_record_field(member, rest.len(), self.record_fields, self.jdk_emulation) {
             return None;
         }
         Some(self.analyze(&field_read(target, member, span), false))

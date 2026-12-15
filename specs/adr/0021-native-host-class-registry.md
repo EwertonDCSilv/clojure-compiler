@@ -274,6 +274,13 @@ Object[]. A duplicate key or missing value is rejected during construction.
   switch per untyped call, which a later typed slice can remove.
 - The documentation contract changes from "no Java interop" to "a closed, listed
   subset of basic JDK classes", which compatibility tables must enumerate.
+- Emulated JDK classes (#893): classes that mimic the JDK for libraries rather
+  than for the compiled core, such as the date and time classes tools.reader
+  uses, register in a separate group (`host_classes/emulated_jdk.rs`). `build
+  --emulated-jdk-classes`, the default, resolves them; `--no-emulated-jdk-classes`
+  leaves their names and members unresolved, so their use is E0140/E0141 or,
+  under `--jvm-interop`, a bridge call (ADR-0024). The classes the compiled core
+  relies on (`String`, `StringBuilder`, exceptions, I/O) stay outside the group.
 
 No book section was consulted for this decision; the registry is a compile-time
 name table, and dispatch on runtime type follows the existing protocol mechanism.

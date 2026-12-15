@@ -16,6 +16,7 @@ use std::process::ExitCode;
 
 mod command_thread;
 mod data_readers;
+mod jdk_emulation;
 mod jvm_link;
 mod macroexpand;
 mod project;
@@ -60,6 +61,7 @@ fn print_usage() {
          \x20 clojure-native build <arquivo.clj> [-o out] [--opt-level nível] [--ir-opt modo] [--ir-experiment nome] [--ir-stats arquivo]\n\
          \x20                                              [--source-path dir]... [--resource-path dir]...\n\
          \x20                                              [--jvm-interop [--jvm-classpath cp]]\n\
+         \x20                                              [--emulated-jdk-classes | --no-emulated-jdk-classes]\n\
          \x20                                              Compila para binário nativo\n\
          \n\
          NÍVEIS DE OTIMIZAÇÃO DO BUILD:\n\
@@ -217,6 +219,7 @@ fn cmd_build(args: &[String]) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    let (args, jdk_emulation) = jdk_emulation::take_option(&args);
     // The first positional argument is the source file; flags configure the
     // output path and Cranelift optimization level.
     let mut path = None;
@@ -361,6 +364,7 @@ fn cmd_build(args: &[String]) -> ExitCode {
     // Stage 2: resolve and validate the combined program.
     let options = clojure_analyzer::AnalyzeOptions {
         jvm_interop: jvm.enabled,
+        jdk_emulation,
     };
     let program = match clojure_analyzer::analyze_with(&forms, &options) {
         Ok(p) => p,
