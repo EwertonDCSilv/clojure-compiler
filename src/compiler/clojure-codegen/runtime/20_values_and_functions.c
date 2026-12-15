@@ -436,7 +436,8 @@ Value cljn_kw(const char *p, long len) {
  * java.lang.ArithmeticException "long overflow", as the JVM does.
  */
 /* Throw a catchable instance of the Throwable class named `cls`, a fully
- * qualified registered name, with the NUL-terminated JVM message `msg`.
+ * qualified registered name, with the NUL-terminated JVM message `msg`, or no
+ * message (nil) when `msg` is NULL.
  * GC: builds the host exception with collection disabled. Does not return. */
 static void host_exception(const char *cls, const char *msg) {
     maybe_gc();
@@ -447,7 +448,7 @@ static void host_exception(const char *cls, const char *msg) {
         e->slots[i] = NIL;
     }
     e->cls = cljn_sym(cls, (long)strlen(cls));
-    e->slots[0] = cljn_str_from(msg, (long)strlen(msg));
+    e->slots[0] = msg ? cljn_str_from(msg, (long)strlen(msg)) : NIL;
     gc_disabled--;
     cljn_throw((Value)e);
 }

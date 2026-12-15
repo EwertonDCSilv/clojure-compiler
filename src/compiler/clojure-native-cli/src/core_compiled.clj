@@ -7,9 +7,6 @@
 
 (ns clojure.core)
 
-(defn zero?
-  "Returns true when numeric `n` equals zero."
-  [n] (= n 0))
 (defn pos?
   "Returns true when numeric `n` is greater than zero."
   [n] (> n 0))
@@ -20,7 +17,8 @@
 ;; fragments 25 to 27 and 105) are used before the main primitive declaration
 ;; below; the declaration only informs linters.
 (declare __cljn-class-code __cljn-bigint-parse __cljn-integer-to-string
-         __cljn-double-to-integer __cljn-promoting-arith __cljn-ratio-part)
+         __cljn-double-to-integer __cljn-promoting-arith __cljn-ratio-part
+         __cljn-to-bigdec __cljn-bigdec-integer)
 (defn __cljn-bigint?
   "Whether `x` is a clojure.lang.BigInt (ADR-0027), whose class code is 1021;
   backs `(instance? clojure.lang.BigInt x)`."
@@ -36,6 +34,21 @@
   code is 1023; backs `(instance? clojure.lang.Ratio x)`."
   [x]
   (= 1023 (__cljn-class-code x)))
+(defn decimal?
+  "Returns true when `x` is a java.math.BigDecimal (ADR-0027, #914), whose class
+  code is 1024; backs `(instance? java.math.BigDecimal x)`."
+  [x]
+  (= 1024 (__cljn-class-code x)))
+(defn zero?
+  "Returns true when number `n` is zero: an integer equal to 0, the double 0.0
+  or -0.0, or a BigDecimal of value zero at any scale (#914), as on the JVM; a
+  Ratio never is. Eager. A non-number returns false, where the JVM throws
+  ClassCastException."
+  [n]
+  (cond
+    (= n 0) true
+    (or (float? n) (decimal? n)) (and (<= n 0) (>= n 0))
+    :else false))
 (defn integer?
   "Returns true when `x` is an integer: a Long or Byte (`int?`), a
   clojure.lang.BigInt or a java.math.BigInteger (#911). A whole double is not
@@ -43,10 +56,10 @@
   [x]
   (or (int? x) (big-integer-class? x)))
 (defn rational?
-  "Returns true when `x` is a rational number: an integer (`integer?`) or a
-  Ratio (#912). BigDecimal is Planned (ADR-0027)."
+  "Returns true when `x` is a rational number: an integer (`integer?`), a
+  Ratio (#912) or a BigDecimal (#914), as on the JVM."
   [x]
-  (or (integer? x) (ratio? x)))
+  (or (integer? x) (ratio? x) (decimal? x)))
 (defn nat-int?
   "Returns true when `x` is a Long or Byte (`int?`) that is not negative; a
   BigInt is not, as on the JVM."
@@ -660,15 +673,16 @@
 
 (defn number?
   "Returns true when `x` is a number: natively an integer (a Long or a Byte,
-  #461, or a BigInt or BigInteger, #911), a Ratio (#912) or a double.
-  BigDecimal is Planned (ADR-0027)."
+  #461, or a BigInt or BigInteger, #911), a Ratio (#912), a BigDecimal
+  (#914) or a double."
   [x]
-  (or (integer? x) (float? x) (ratio? x)))
+  (or (integer? x) (float? x) (ratio? x) (decimal? x)))
 
 (defn ==
   "Compares adjacent numeric values. A single argument returns true. Integer
-  pairs compare exactly, and mixed pairs use double comparison, as on the
-  JVM. Comparison stops at the first mismatch. Nonnumbers reached by a
+  pairs compare exactly; other pairs compare by value, exactly between
+  integers, Ratios and BigDecimals (#912, #914) and as doubles when a double is
+  involved, as on the JVM. Comparison stops at the first mismatch. Nonnumbers reached by a
   comparison throw ExceptionInfo; the JVM uses ClassCastException."
   ([_] true)
   ([x y]
@@ -1214,7 +1228,7 @@
   `__cljn-class-code`, or `java.lang.Object` for a type without one. Codes 1014
   to 1018 match CLASS_CODE_* in runtime/105_class_hierarchy.c (#417, #413),
   1019 is the Byte key of cljn_type_key (#461), and 1021, 1022 and 1023 are
-  its BigInt, BigInteger and Ratio keys (ADR-0027)."
+  its BigInt, BigInteger, Ratio and BigDecimal keys (ADR-0027)."
   [k]
   (case k
     1000 'java.lang.Long
@@ -1237,6 +1251,7 @@
     1021 'clojure.lang.BigInt
     1022 'java.math.BigInteger
     1023 'clojure.lang.Ratio
+    1024 'java.math.BigDecimal
     'java.lang.Object))
 
 (defn type
@@ -2579,6 +2594,7 @@
     (integer? x) (__cljn-bigint-parse (__cljn-integer-to-string x 10) 10 java?)
     (float? x) (double-integer x java?)
     (ratio? x) (integer-tower-coerce (quot (numerator x) (denominator x)) java?)
+    (decimal? x) (integer-tower-coerce (__cljn-bigdec-integer x) java?)
     (nil? x) (throw (host-throwable 'java.lang.NullPointerException
                                     "Cannot invoke \"String.length()\" because \"val\" is null"
                                     nil nil))
@@ -2589,13 +2605,34 @@
 (defn bigint
   "Returns `x` as a clojure.lang.BigInt: a BigInt unchanged, an integer of the
   same value, a double truncated toward zero from its shortest decimal digits
-  (as `BigDecimal/valueOf`), a Ratio truncated toward zero (#912), or a
-  string of decimal digits with an optional sign. Eager. Malformed strings,
-  NaN and infinities throw NumberFormatException, nil NullPointerException and
-  other values IllegalArgumentException, as on the JVM. BigDecimal arguments
-  are Planned (ADR-0027)."
+  (as `BigDecimal/valueOf`), a Ratio or BigDecimal truncated toward zero
+  (#912, #914), or a string of decimal digits with an optional sign. Eager.
+  Malformed strings, NaN and infinities throw NumberFormatException, nil
+  NullPointerException and other values IllegalArgumentException, as on the
+  JVM."
   [x]
   (if (__cljn-bigint? x) x (integer-tower-coerce x false)))
+
+(defn bigdec
+  "Returns `x` as a java.math.BigDecimal (ADR-0027, #914): a BigDecimal
+  unchanged, an integer at scale 0, a Ratio as its exact decimal expansion, a
+  double as `BigDecimal/valueOf` (the decimal its shortest text spells, so
+  `(bigdec 0.1)` is 0.1M) and a string as `new BigDecimal(String)`, with an
+  optional sign, point and exponent. Eager. A Ratio without a finite expansion
+  throws ArithmeticException; malformed strings, NaN and infinities throw
+  NumberFormatException; nil throws NullPointerException and other values
+  IllegalArgumentException, with the JVM's messages. `*math-context*` is
+  Planned (#915)."
+  [x]
+  (let [d (__cljn-to-bigdec x)]
+    (cond
+      (some? d) d
+      (nil? x) (throw (host-throwable 'java.lang.NullPointerException
+                                      "Cannot invoke \"Object.getClass()\" because \"val\" is null"
+                                      nil nil))
+      :else (throw (host-throwable 'java.lang.IllegalArgumentException
+                                   "No matching ctor found for class java.math.BigDecimal"
+                                   nil nil)))))
 
 (defn biginteger
   "Returns `x` as a java.math.BigInteger, converted as `bigint` converts it; a

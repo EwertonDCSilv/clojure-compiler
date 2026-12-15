@@ -66,6 +66,13 @@ pub enum QueryOp {
     /// a `clojure.lang.Ratio` as a `java.math.BigInteger`; nil for any other
     /// value (ADR-0027, #912).
     RatioPart,
+    /// `__cljn-to-bigdec`: a number or string as a `java.math.BigDecimal`, as
+    /// `bigdec` converts it; nil for any other value (ADR-0027, #914).
+    ToBigDec,
+    /// `__cljn-bigdec-integer`: the integer part of a `java.math.BigDecimal`,
+    /// truncated toward zero, as a `java.math.BigInteger`; nil for any other
+    /// value (ADR-0027, #914).
+    BigDecInteger,
 }
 
 impl QueryOp {
@@ -80,7 +87,9 @@ impl QueryOp {
             | QueryOp::ClassCode
             | QueryOp::PersistentVectorP
             | QueryOp::UuidParse
-            | QueryOp::VecMeta => 1,
+            | QueryOp::VecMeta
+            | QueryOp::ToBigDec
+            | QueryOp::BigDecInteger => 1,
             QueryOp::Satisfies
             | QueryOp::Identical
             | QueryOp::ClassIsa

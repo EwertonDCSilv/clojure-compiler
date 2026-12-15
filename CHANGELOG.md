@@ -10,6 +10,9 @@ tags.
 
 ### Fixed
 
+- `zero?` is true for `0.0`, `-0.0` and a BigDecimal zero at any scale, as on
+  the JVM; it compared with the Long 0 through `=` and returned false (#914).
+
 - `compare` and the sorted collections order doubles numerically, against
   each other and against integers of any size, as `Numbers.compare`: `(compare
   2.5 1.5)` was -1 and a double sorted after every integer (#911).
@@ -72,6 +75,20 @@ tags.
   Longs that compare, hash, order and print as the Long of the same value, with
   class `java.lang.Long`; a value in the fixnum range is always a fixnum
   (ADR-0026, #887).
+- `java.math.BigDecimal` and `bigdec` (ADR-0027, #914):
+  - `bigdec` converts strings as `new BigDecimal(String)`, with the JDK 21
+    NumberFormatException messages, doubles through `Double.toString`,
+    integers at scale 0 and Ratios through their exact expansion;
+  - `+ - * inc dec` follow the JVM scale rules, and `/` returns the exact
+    quotient at the preferred scale or throws "Non-terminating decimal
+    expansion; no exact representable decimal result."; integer and Ratio
+    operands become BigDecimals and a double operand gives a double;
+  - comparisons, `==`, `compare` and sorted collections order BigDecimals by
+    value; `=` and hashing ignore the scale (`1.0M` equals `1.00M`) but never
+    equal a Long or Ratio;
+  - BigDecimals print as `BigDecimal.toString`, with `M` under `pr`;
+    `decimal?` is new, `rational?` and `number?` accept them, `bigint` and
+    `biginteger` truncate them, and `java.math.BigDecimal` is a class value.
 - `clojure.lang.Ratio` and exact `/` (ADR-0027, #912):
   - `/` between rationals returns a reduced Ratio, or the integer quotient
     when exact; `(/ 1 2)` is `1/2` instead of `0.5`, as on the JVM;

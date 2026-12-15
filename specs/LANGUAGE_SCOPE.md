@@ -27,7 +27,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | Valores simbólicos `##Inf` `##-Inf` `##NaN` | ✅ | | | Read as `f64` floats and printed back the same way; other names or forms after `##` are E0030 (#18), and no form before the end of the source is E0033 (#86) |
 | Ratios (`22/7`) | | ✅ | | The literal is E0020 today (**Planned:** #16). `/` between rationals returns `clojure.lang.Ratio` values (`T_RATIO`, [ADR-0027](adr/0027-numeric-tower.md), #912) |
 | BigInt (`7N`) | | ✅ | | The literal is E0021 today (**Planned:** #14, #916). Values come from `bigint`, `biginteger` and `+' -' *' inc' dec'` (`T_BIGINT`, [ADR-0027](adr/0027-numeric-tower.md), #909–#911) |
-| BigDecimal (`1.5M`) | | ✅ | | E0021 today. **Planned:** `T_BIGDEC` ([ADR-0027](adr/0027-numeric-tower.md), #914, #15) |
+| BigDecimal (`1.5M`) | | ✅ | | The literal is E0021 today (**Planned:** #15). `bigdec` returns `java.math.BigDecimal` values (`T_BIGDEC`, [ADR-0027](adr/0027-numeric-tower.md), #914) |
 | Strings `"..."` + escapes | ✅ | | | Unicode; the Clojure 1.12.5 escapes `\t \r \n \\ \" \b \f`, octal `\0`–`\377` and `\uXXXX`, with errors spanning the escape. A surrogate pair escape becomes its code point; an isolated surrogate is E0008, unlike the JVM, because native strings are UTF-8 ([#73](https://github.com/EwertonDCSilv/clojure-compiler/issues/73)) (#25) |
 | Caracteres `\a \newline \uXXXX \oNNN` | ✅ | | | Octal `\oNNN` takes one to three digits up to `\o377`; longer, non-octal, or out-of-range forms are E0016 (#19). The token after `\` runs to whitespace or a terminating macro, so `\00` or `\a#` is E0016 over the whole token, and a character outside the BMP is E0016 because a Clojure char is one UTF-16 unit (#72) |
 | Símbolos | ✅ | | | com namespace (`foo/bar`); tokens follow Clojure 1.12.5 `symbolPat`, so `a/`, `/a`, `a:` and `a::b` are E0036, `a/b/c` is namespace `a` and name `b/c`, and the Clojure 1.12 array-class form `Class/1`..`Class/9` (`String/1`, `java.lang.String/1`, `long/2`, `a/b/1`) reads as a symbol split at its last slash, also as a metadata tag, while `Class/0`, `Class/10` and `:Class/1` are E0036 (#26, #81); resolving it to a Java array class belongs to interop |
@@ -237,9 +237,20 @@ MVP:
   Longs, round to the nearest double in contagion and comparisons with doubles,
   and divide exactly under `/` when divisible. `integer?`, `number?` and
   `rational?` are true for them, `int?` is not.
-- `BigDecimal`, the `N`/`M`/ratio literals, `quot`/`rem`/`mod` and the
-  coercions of Ratios, and the emulated `BigInteger` methods: **Planned** by
-  [ADR-0027](adr/0027-numeric-tower.md) (#913–#917). The ADR fixes the
+- `BigDecimal` values (ADR-0027, #914) come from `bigdec`, which parses strings as
+  `new BigDecimal(String)`, reads doubles through `Double.toString` and expands
+  Ratios exactly. `+ - * inc dec` follow the JVM scale rules and `/` returns the
+  exact quotient at the preferred scale, throwing "Non-terminating decimal
+  expansion; no exact representable decimal result." when there is none. Integer
+  and Ratio operands become BigDecimals; a double operand gives a double.
+  BigDecimals compare by value, are `=` only to BigDecimals of the same value
+  whatever the scale, print as `BigDecimal.toString` (`M` under `pr`) and are
+  `decimal?`, `rational?` and `number?`. Unary `-` (and `abs`) of a BigDecimal
+  with a negative scale returns it at scale 0 (`(- -1E+3M)` prints `1000M`,
+  `1E+3M` on the JVM), an equal value.
+- `with-precision`, the `N`/`M`/ratio literals, `quot`/`rem`/`mod`/`long` and
+  the coercions of Ratios and BigDecimals, and the emulated `BigInteger`
+  methods: **Planned** by [ADR-0027](adr/0027-numeric-tower.md) (#913, #915–#917). The ADR fixes the
   representation, contagion, `=`/`==`/`hash`, printing and the emulated
   `BigInteger`/`BigDecimal` interop.
 
@@ -260,7 +271,7 @@ MVP:
 
 ## Resumo do que **não** está no MVP (para evitar ambiguidade)
 
-Interop Java fora do registro da ADR-0021 sem `build --jvm-interop` (#459), `proxy` (exceto `proxy [ThreadLocal]`, #899), `gen-class`, regex fora do dialeto da ADR-0022, BigDecimal,
+Interop Java fora do registro da ADR-0021 sem `build --jvm-interop` (#459), `proxy` (exceto `proxy [ThreadLocal]`, #899), `gen-class`, regex fora do dialeto da ADR-0022, `with-precision`,
 tagged literals, multimethods,
 transients, chunked seqs, STM/agents/core.async, `future`/`promise`,
 `eval`/REPL/hot-reload, `monitor-*`/`locking`.

@@ -38,31 +38,31 @@ Value cljn_float_from_bits(Value bits) {
 /* Coerce a numeric Value to double, a BigInt correctly rounded (#911); type
  * errors are fatal, except the catchable error of a Java handle (#602). */
 static double num_to_double(Value v, const char *op) {
-    if (num_is_rational(v)) return rat_to_double(v);
+    if (num_is_exact(v)) return exact_to_double(v);
     if (IS_BYTE(v)) return (double)BYTE_VAL(v);
     if (obj_type(v) == T_FLOAT) return ((Float *)v)->d;
     java_unsupported_check(v, op);
     fprintf(stderr, "erro: argumento não-numérico em %s\n", op); exit(1);
 }
-/* Add: exact for rationals (#912), otherwise promote to double. */
+/* Add: exact for rationals and BigDecimals (#912, #914), otherwise promote to double. */
 Value cljn_add(Value a, Value b) {
     a = num_unbyte(a);
     b = num_unbyte(b);
-    if (num_is_rational(a) && num_is_rational(b)) return rat_add(a, b, 1);
+    if (num_is_exact(a) && num_is_exact(b)) return exact_add(a, b, 1);
     return mk_float(num_to_double(a,"+") + num_to_double(b,"+"));
 }
-/* Subtract: exact for rationals (#912), otherwise promote to double. */
+/* Subtract: exact for rationals and BigDecimals (#912, #914), otherwise promote to double. */
 Value cljn_sub(Value a, Value b) {
     a = num_unbyte(a);
     b = num_unbyte(b);
-    if (num_is_rational(a) && num_is_rational(b)) return rat_add(a, b, -1);
+    if (num_is_exact(a) && num_is_exact(b)) return exact_add(a, b, -1);
     return mk_float(num_to_double(a,"-") - num_to_double(b,"-"));
 }
-/* Multiply: exact for rationals (#912), otherwise promote to double. */
+/* Multiply: exact for rationals and BigDecimals (#912, #914), otherwise promote to double. */
 Value cljn_mul(Value a, Value b) {
     a = num_unbyte(a);
     b = num_unbyte(b);
-    if (num_is_rational(a) && num_is_rational(b)) return rat_mul(a, b);
+    if (num_is_exact(a) && num_is_exact(b)) return exact_mul(a, b);
     return mk_float(num_to_double(a,"*") * num_to_double(b,"*"));
 }
 /*
@@ -80,12 +80,12 @@ Value cljn_bit_and(Value a, Value b) {
     need_fix(b, "bit-and");
     return a & b;
 }
-/* Divide: rationals exactly (rat_div: an integer or a Ratio, #912; a zero
+/* Divide: exact numbers exactly (exact_div: an integer, Ratio or BigDecimal; a zero
  * divisor throws "Divide by zero"), otherwise a double. GC: may allocate. */
 Value cljn_div(Value a, Value b) {
     a = num_unbyte(a);
     b = num_unbyte(b);
-    if (num_is_rational(a) && num_is_rational(b)) return rat_div(a, b);
+    if (num_is_exact(a) && num_is_exact(b)) return exact_div(a, b);
     double y = num_to_double(b, "/");
     if (y == 0.0) die("divisão por zero");
     return mk_float(num_to_double(a, "/") / y);
@@ -94,29 +94,29 @@ Value cljn_div(Value a, Value b) {
 Value cljn_quot(Value a, Value b) { return int_quot(a, b); }
 /* `(mod a b)`: int_mod (26_bigint_division.c). GC: may allocate. */
 Value cljn_mod(Value a, Value b) { return int_mod(a, b); }
-/* Increment: exact for rationals (#912), otherwise promote to double. */
+/* Increment: exact for rationals and BigDecimals (#912, #914), otherwise promote to double. */
 Value cljn_inc(Value a) {
     a = num_unbyte(a);
-    if (num_is_rational(a)) return rat_add(a, MK_FIX(1), 1);
+    if (num_is_exact(a)) return exact_add(a, MK_FIX(1), 1);
     return mk_float(num_to_double(a,"inc") + 1.0);
 }
-/* Decrement: exact for rationals (#912), otherwise promote to double. */
+/* Decrement: exact for rationals and BigDecimals (#912, #914), otherwise promote to double. */
 Value cljn_dec(Value a) {
     a = num_unbyte(a);
-    if (num_is_rational(a)) return rat_add(a, MK_FIX(1), -1);
+    if (num_is_exact(a)) return exact_add(a, MK_FIX(1), -1);
     return mk_float(num_to_double(a,"dec") - 1.0);
 }
 
 /* TRUEV or FALSEV for the C truth value `b`. */
 static Value b2v(int b) { return b ? TRUEV : FALSEV; }
-/* Return tagged boolean `a < b`: exact for rationals (#912), else as doubles. */
-Value cljn_lt(Value a, Value b) { if (num_is_rational(a)&&num_is_rational(b)) return b2v(rat_compare(a,b)<0); return b2v(num_to_double(a,"<")<num_to_double(b,"<")); }
+/* Return tagged boolean `a < b`: exact for rationals and BigDecimals (#912, #914), else as doubles. */
+Value cljn_lt(Value a, Value b) { if (num_is_exact(a)&&num_is_exact(b)) return b2v(exact_compare(a,b)<0); return b2v(num_to_double(a,"<")<num_to_double(b,"<")); }
 /* Return tagged boolean `a <= b`. */
-Value cljn_le(Value a, Value b) { if (num_is_rational(a)&&num_is_rational(b)) return b2v(rat_compare(a,b)<=0); return b2v(num_to_double(a,"<=")<=num_to_double(b,"<=")); }
+Value cljn_le(Value a, Value b) { if (num_is_exact(a)&&num_is_exact(b)) return b2v(exact_compare(a,b)<=0); return b2v(num_to_double(a,"<=")<=num_to_double(b,"<=")); }
 /* Return tagged boolean `a > b`. */
-Value cljn_gt(Value a, Value b) { if (num_is_rational(a)&&num_is_rational(b)) return b2v(rat_compare(a,b)>0); return b2v(num_to_double(a,">")>num_to_double(b,">")); }
+Value cljn_gt(Value a, Value b) { if (num_is_exact(a)&&num_is_exact(b)) return b2v(exact_compare(a,b)>0); return b2v(num_to_double(a,">")>num_to_double(b,">")); }
 /* Return tagged boolean `a >= b`. */
-Value cljn_ge(Value a, Value b) { if (num_is_rational(a)&&num_is_rational(b)) return b2v(rat_compare(a,b)>=0); return b2v(num_to_double(a,">=")>=num_to_double(b,">=")); }
+Value cljn_ge(Value a, Value b) { if (num_is_exact(a)&&num_is_exact(b)) return b2v(exact_compare(a,b)>=0); return b2v(num_to_double(a,">=")>=num_to_double(b,">=")); }
 
 /* Whether `v` is a NaN double; any other Value, numeric or not, is not.
  * `d != d` holds only for NaN, which avoids pulling <math.h> into the runtime. */
@@ -221,7 +221,7 @@ int cljn_equal_raw(Value a, Value b) {
     }
     /* Floats compare by value; fixnum vs float is unequal, matching Clojure =. */
     if (ta == T_FLOAT && tb == T_FLOAT) return ((Float *)a)->d == ((Float *)b)->d;
-    if (num_is_rational(a) && num_is_rational(b)) return rat_equal(a, b); /* ADR-0026, ADR-0027 */
+    if (num_is_exact(a) && num_is_exact(b)) return exact_equal(a, b); /* ADR-0026, ADR-0027 */
     if ((is_sequential(a) && is_sequential(b)) ||
         (a == EMPTY && host_lazy_p(b)) || (b == EMPTY && host_lazy_p(a)))
         return sequential_equal(a, b);

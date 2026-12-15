@@ -302,6 +302,8 @@ static void gc_mark(Value v) {
         } else if (o->type == T_RATIO) {
             gc_mark(((Ratio *)v)->num); /* ADR-0027 (#912) */
             v = ((Ratio *)v)->den;
+        } else if (o->type == T_BIGDEC) {
+            v = ((BigDec *)v)->unscaled; /* ADR-0027 (#914) */
         } else {
             return; /* Remaining object types are leaves. */
         }

@@ -97,3 +97,13 @@ fn ratio_division_contagion_and_printing_match_the_jvm() {
     let out = build_and_run_stressed(dir.path(), include_str!("fixtures/ratio/program.clj"));
     assert_eq!(out, include_str!("fixtures/ratio/expected.txt"));
 }
+
+/// #914: `bigdec`, BigDecimal arithmetic with the JVM's scale rules, exact
+/// division, contagion, ordering, printing and the parse errors match the
+/// Clojure 1.12.5/JDK 21 oracle output, under GC stress.
+#[test]
+fn bigdec_scale_arithmetic_and_printing_match_the_jvm() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = build_and_run_stressed(dir.path(), include_str!("fixtures/bigdec/program.clj"));
+    assert_eq!(out, include_str!("fixtures/bigdec/expected.txt"));
+}

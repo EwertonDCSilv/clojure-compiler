@@ -65,7 +65,7 @@ enum { T_STR = 1, T_CONS = 2, T_FN = 3, T_KW = 4, T_VEC = 5, T_MAP = 6, T_SET = 
        T_TNODE = 14, T_SMAP = 15, T_SSET = 16, T_TVEC = 17, T_TBOX = 18, T_EDIT = 19,
        T_WRITER = 20, T_READER = 21, T_BYTES = 22, T_FLOAT = 23, T_HTTP_SERVER = 24,
        T_SYM = 25, T_REF = 26, T_SBUILDER = 27, T_HOST = 28, T_JAVA = 29, T_LONG = 30,
-       T_BIGINT = 31, T_RATIO = 32,
+       T_BIGINT = 31, T_RATIO = 32, T_BIGDEC = 33,
        T_TYPE_END /* one past the last tag; sizes per-type tables */ };
 
 /* Header of every heap object: `type` is its T_* tag, `mark` the mark bit of the
@@ -129,6 +129,10 @@ typedef struct { Obj h; int8_t sign; uint8_t flavor; uint32_t len; uint32_t limb
  * gcd(num, den) == 1, den > 1, and num carries the sign. Immutable; gc_mark
  * traces both edges. */
 typedef struct { Obj h; Value num; Value den; } Ratio; /* T_RATIO */
+/* java.math.BigDecimal (ADR-0027, #914): unscaled · 10^-scale, `unscaled` a
+ * BIG_JAVA T_BIGINT. Unnormalized: 1.0M and 1.00M keep their scales. Immutable;
+ * gc_mark traces `unscaled`. */
+typedef struct { Obj h; Value unscaled; int32_t scale; } BigDec; /* T_BIGDEC */
 /* java.lang.StringBuilder (#324): owned WTF-8 buffer `buf[0..len)` of `cap`
  * bytes, `units` UTF-16 units of content and the JVM logical `capacity`. GC leaf;
  * sweep frees `buf`. */

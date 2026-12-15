@@ -100,6 +100,26 @@ arbitrary-precision integers for both `clojure.lang.BigInt` and
 - **Text:** `num/den` under both `pr` and `str`; `__cljn-ratio-part`
   (`cljn_ratio_part`) reads the parts.
 
+**`T_BIGDEC`** ([ADR-0027](adr/0027-numeric-tower.md), #914) holds a
+`java.math.BigDecimal` in `29_bigdec.c`:
+
+- **Layout:** a `java.math.BigInteger` flavored `T_BIGINT` edge `unscaled` and a
+  32-bit `scale`, for the value unscaled · 10^-scale, unnormalized; `gc_mark`
+  traces the edge.
+- **Arithmetic:** the `exact_*` dispatch of the numeric slow paths sends any
+  operation with a BigDecimal and an integer, Ratio or BigDecimal operand to
+  decimal arithmetic: `+ -` at the larger scale, `*` at the sum of the scales,
+  `/` exact at the preferred scale. A Ratio converts through its exact expansion;
+  a scale outside 32 bits throws "Underflow" or "Overflow".
+- **Comparison, equality and hashing:** values compare after aligning scales,
+  deciding first by decimal exponent so that distant scales are never multiplied
+  out; `=` holds between BigDecimals of equal value; the hash strips trailing
+  zeros.
+- **Conversion and text:** the double value reads the decimal text with
+  `strtod`; the text is `BigDecimal.toString`. `__cljn-to-bigdec`
+  (`cljn_to_bigdec`) backs `bigdec` and `__cljn-bigdec-integer`
+  (`cljn_bigdec_integer`) the truncation of `bigint` and `biginteger`.
+
 ### Objetos rastreados
 
 O runtime atual possui tags para:

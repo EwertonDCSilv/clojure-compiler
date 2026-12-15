@@ -109,6 +109,7 @@ embed_runtime_modules!(
     ("bigint-division", "../runtime/26_bigint_division.c"),
     ("bigint-conversion", "../runtime/27_bigint_conversion.c"),
     ("ratio", "../runtime/28_ratio.c"),
+    ("bigdec", "../runtime/29_bigdec.c"),
     ("vector", "../runtime/30_vector.c"),
     ("hash-collections", "../runtime/40_hash_collections.c"),
     ("sorted-collections", "../runtime/50_sorted_collections.c"),

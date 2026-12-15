@@ -102,7 +102,11 @@ pub(crate) struct Runtime {
     pub(crate) double_to_integer: FuncId, // (d,java?)->BigInt|nil (cljn_double_to_integer)
     // ABI: runtime/28_ratio.c `cljn_ratio_part` (ADR-0027, #912).
     pub(crate) ratio_part: FuncId, // (ratio,part)->BigInteger|nil (cljn_ratio_part)
-    pub(crate) gensym_next: FuncId, // ()->fixnum (cljn_gensym_next)
+    // ABI: runtime/29_bigdec.c `cljn_to_bigdec` (ADR-0027, #914).
+    pub(crate) to_bigdec: FuncId, // (x)->BigDecimal|nil (cljn_to_bigdec)
+    // ABI: runtime/29_bigdec.c `cljn_bigdec_integer` (ADR-0027, #914).
+    pub(crate) bigdec_integer: FuncId, // (d)->BigInteger|nil (cljn_bigdec_integer)
+    pub(crate) gensym_next: FuncId,    // ()->fixnum (cljn_gensym_next)
     // ABI: runtime/98_host_objects.c `cljn_random_uuid` (#747).
     pub(crate) random_uuid: FuncId, // ()->string (cljn_random_uuid)
     // ABI: string builders match runtime/97_string_builder.c (#324).
@@ -470,6 +474,8 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         promoting_arith: ternary(m, "cljn_promoting_arith"),
         double_to_integer: bin(m, "cljn_double_to_integer"),
         ratio_part: bin(m, "cljn_ratio_part"),
+        to_bigdec: una(m, "cljn_to_bigdec"),
+        bigdec_integer: una(m, "cljn_bigdec_integer"),
         ref_new: bin(m, "cljn_ref_new"),
         ref_get: una(m, "cljn_ref_get"),
         ref_put: ternary(m, "cljn_ref_put"),

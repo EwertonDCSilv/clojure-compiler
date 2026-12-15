@@ -1624,6 +1624,71 @@ static int test_ratio_reduces_compares_and_rounds_like_the_jvm(void) {
     return 0;
 }
 
+/* The value `new BigDecimal(text)` throws, or NIL when `text` parses. */
+static Value bigdec_parse_error(const char *text) {
+    Handler h;
+    h.prev = handler_top;
+    h.saved_sp = gc_sp;
+    h.saved_gc_disabled = gc_disabled;
+    if (setjmp(h.env) != 0) {
+        try_restore(&h);
+        return exception_value;
+    }
+    handler_top = &h;
+    (void)dec_from_text(text, strlen(text));
+    handler_top = h.prev;
+    return NIL;
+}
+/* Whether exact `v` prints as `expected` (pr when `suffix`, else str). */
+static int dec_text_is(Value v, int suffix, const char *expected) {
+    return strcmp(exact_print_text(v, suffix), expected) == 0;
+}
+/* Whether `d` spells `expected` as Double.toString does. */
+static int double_text_is(double d, const char *expected) {
+    char text[DEC_DOUBLE_TEXT];
+    dec_double_text(d, text);
+    return strcmp(text, expected) == 0;
+}
+/* The rooted BigDecimal of `text` in shadow-stack slot `slot`. */
+static Value rooted_bigdec(Value slot, const char *text) {
+    Value d = dec_from_text(text, strlen(text));
+    cljn_gc_set(slot, d);
+    return d;
+}
+
+/* ADR-0027 BigDecimal (#914): parsing and its JVM errors, BIG_JAVA parts and
+ * GC tracing, the scale rules of + - * and exact /, comparison, equality,
+ * hashing, BigDecimal.toString text, the integer part and Double.toString. */
+static int test_bigdec_scales_compares_and_prints_like_the_jvm(void) {
+    Value base = cljn_gc_enter(9);
+    Value a = rooted_bigdec(base + 3, "1.50");
+    Value b = rooted_bigdec(base + 4, "-2.5E+3");
+    cljn_gc_force();
+    CHECK(obj_type(a) == T_BIGDEC && ((BigDec *)a)->scale == 2 && cljn_type_key(a) == MK_FIX(1024));
+    CHECK(((BigInt *)((BigDec *)a)->unscaled)->flavor == BIG_JAVA && ((BigDec *)b)->scale == -2);
+    CHECK(dec_text_is(a, 1, "1.50M") && dec_text_is(b, 0, "-2.5E+3"));
+    CHECK(dec_text_is(cljn_add(a, MK_FIX(1)), 0, "2.50") && dec_text_is(cljn_mul(a, a), 0, "2.2500"));
+    CHECK(dec_text_is(cljn_add(a, b), 0, "-2498.50") && dec_text_is(cljn_sub(b, b), 0, "0E+2"));
+    CHECK(dec_text_is(cljn_div(MK_FIX(1), rooted_bigdec(base + 5, "8")), 0, "0.125"));
+    CHECK(dec_text_is(cljn_div(rooted_bigdec(base + 5, "12.0"), rooted_bigdec(base + 6, "0.04")), 0, "3.0E+2"));
+    CHECK(divide_error(a, MK_FIX(7)) != NIL && divide_error(a, rooted_bigdec(base + 5, "0.00")) != NIL);
+    Value one = rooted_bigdec(base + 5, "1.000");
+    Value same = rooted_bigdec(base + 6, "1");
+    CHECK(exact_compare(one, MK_FIX(1)) == 0 && !cljn_equal_raw(one, MK_FIX(1)) && cljn_equal_raw(one, same));
+    CHECK(cljn_hash(one) == cljn_hash(same) && exact_compare(a, b) > 0 && exact_to_double(a) == 1.5);
+    Value tiny = rooted_bigdec(base + 7, "1E-1000");
+    CHECK(exact_compare(tiny, rooted_bigdec(base + 8, "1E-999")) < 0 && exact_compare(b, tiny) < 0);
+    CHECK(int_text_is(cljn_bigdec_integer(b), "-2500") && int_text_is(cljn_bigdec_integer(a), "1"));
+    CHECK(int_text_is(cljn_bigdec_integer(tiny), "0") && cljn_bigdec_integer(MK_FIX(1)) == NIL);
+    CHECK(bigdec_parse_error("-0.000") == NIL && bigdec_parse_error("1.2.3") != NIL);
+    CHECK(cljn_host_object_slot(bigdec_parse_error(""), MK_FIX(0)) == NIL);
+    CHECK(cljn_host_object_slot(bigdec_parse_error("1e5x"), MK_FIX(0)) != NIL);
+    CHECK(double_text_is(1e10, "1.0E10") && double_text_is(123456.0, "123456.0"));
+    CHECK(double_text_is(0.001, "0.001") && double_text_is(1e-4, "1.0E-4") && double_text_is(-2.5e-7, "-2.5E-7"));
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* Host objects (#325): slots survive collection; class, type key and the
  * Throwable and StackTraceElement print forms. */
 static int test_host_objects_keep_slots_and_print(void) {
@@ -2648,6 +2713,7 @@ int main(void) {
     CHECK(test_bigint_conversions_round_and_range_check() == 0);
     CHECK(test_promoting_arithmetic_and_double_integers() == 0);
     CHECK(test_ratio_reduces_compares_and_rounds_like_the_jvm() == 0);
+    CHECK(test_bigdec_scales_compares_and_prints_like_the_jvm() == 0);
     puts("runtime C unit tests: ok");
     return 0;
 }

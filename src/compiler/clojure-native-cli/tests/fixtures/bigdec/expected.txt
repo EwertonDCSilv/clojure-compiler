@@ -1,0 +1,20 @@
+1.5M 0.000M 1M 0.5M 0.00150M 1E+3M 1.23456E+7M 12.3400M
+("Character a is neither a decimal digit number, decimal point, nor \"e\" notation exponential mark." nil "Character array contains more than one decimal point." nil "No digits found." "Not a digit." "Character   is neither a decimal digit number, decimal point, nor \"e\" notation exponential mark." "No digits found." "No digits found." "Character _ is neither a decimal digit number, decimal point, nor \"e\" notation exponential mark." nil 1E+1M)
+(1.0E+10M 1.5M 0.001M 0.00010M 123456.0M 1.0E+7M 9999999.0M 0.0M 0.1M 1.0E-300M 0.3333333333333333M -2.5E-7M)
+"Character N is neither a decimal digit number, decimal point, nor \"e\" notation exponential mark." "Character I is neither a decimal digit number, decimal point, nor \"e\" notation exponential mark."
+5M 12345678901234567890M 7M 0.25M -0.875M "Non-terminating decimal expansion; no exact representable decimal result." true
+2.5M 4.00M -1.5M 999M 3.750M 1E+5M 2.5M -0.5M 1.25M 0.375M 0.00M 0.000M
+(java.math.BigDecimal java.lang.Double java.math.BigDecimal java.math.BigDecimal java.math.BigDecimal)
+2.5 true "Non-terminating decimal expansion; no exact representable decimal result." "Non-terminating decimal expansion; no exact representable decimal result."
+0.25M 0.25M 0E+1M 2M 5.0M 0.125M -6M 1E+2M 3.0E+2M
+"Divide by zero" "Non-terminating decimal expansion; no exact representable decimal result." "Divide by zero" "Divide by zero" "Non-terminating decimal expansion; no exact representable decimal result."
+true false true true false true false true true
+0 -1 1 -1 (-1E+2M 1/2 0.75 1.5M 2) 2 1.5M
+true true true true 1.5M true true true true
+-123518517406851851740685185174068.0615M 100000000000000000000.00000000000000000001M "1E-7" "1E-7" 0.001M 0.0000010M 0E+3M -0.0000012345M
+true false false true false true java.math.BigDecimal true true true java.math.BigDecimal
+2.5 true -100.0 1N -1N -2 1000N java.math.BigInteger 0N
+"1.5" "[1.5M -2E+5M]" "1.5" [0.10M]
+1.5M {:k 2.50M} [-0.5M]
+:a false 3 42
+"Cannot invoke \"Object.getClass()\" because \"val\" is null" "No matching ctor found for class java.math.BigDecimal"

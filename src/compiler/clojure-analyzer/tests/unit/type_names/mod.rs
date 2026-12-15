@@ -266,6 +266,9 @@ fn jvm_only_seq_classes_are_values_tested_at_run_time() {
     // Ratio became a native value class with a predicate (ADR-0027, #912).
     assert_eq!(type_predicate("clojure.lang.Ratio"), Some("ratio?"));
     assert!(run_time_class("clojure.lang.Ratio"));
+    // BigDecimal likewise, by its java.math name (ADR-0027, #914).
+    assert_eq!(type_predicate("java.math.BigDecimal"), Some("decimal?"));
+    assert!(run_time_class("java.math.BigDecimal"));
     assert_eq!(
         codes("(defn instance? [c x] c) (defn f [x] (instance? clojure.lang.Cons x))"),
         Vec::<String>::new()

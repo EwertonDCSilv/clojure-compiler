@@ -49,6 +49,8 @@ impl FnGen<'_> {
             Prim::Query(QueryOp::PromotingArith) => self.tern(self.rt.promoting_arith, args),
             Prim::Query(QueryOp::DoubleToInteger) => self.bin(self.rt.double_to_integer, args),
             Prim::Query(QueryOp::RatioPart) => self.bin(self.rt.ratio_part, args),
+            Prim::Query(QueryOp::ToBigDec) => self.una(self.rt.to_bigdec, args),
+            Prim::Query(QueryOp::BigDecInteger) => self.una(self.rt.bigdec_integer, args),
             Prim::Query(QueryOp::VecMeta) => self.una(self.rt.vec_meta, args),
             Prim::Query(QueryOp::VecWithMeta) => self.bin(self.rt.vec_with_meta, args),
             Prim::Query(QueryOp::PersistentVectorP) | Prim::HostObject(HostObjectOp::IsHost) => {

@@ -130,6 +130,7 @@ uint32_t cljn_hash(Value v) {
         }
         case T_JAVA: return (uint32_t)jvm_hooks.relate(JAVA_HASH, v, NIL); /* hashCode (#601) */
         case T_RATIO: return cljn_hash(((Ratio *)v)->num) * 31u + cljn_hash(((Ratio *)v)->den); /* #912 */
+        case T_BIGDEC: return dec_hash((const BigDec *)v); /* #914 */
         default: return 7;
     }
 }

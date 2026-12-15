@@ -155,6 +155,8 @@ static const ClassParents class_parents[] = {
     {"java.lang.StringBuilder",
      "java.lang.AbstractStringBuilder java.lang.Appendable "
      "java.io.Serializable java.lang.Comparable java.lang.CharSequence"},
+    {"java.math.BigDecimal",
+     "java.lang.Number java.lang.Comparable"},
     {"java.math.BigInteger",
      "java.lang.Number java.lang.Comparable"},
     {"java.util.Collection",

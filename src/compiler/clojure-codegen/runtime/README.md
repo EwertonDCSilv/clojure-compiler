@@ -21,6 +21,7 @@ The order is dependency-sensitive:
 | `26_bigint_division.c` | `quot` and `mod` over BigInts with Knuth's algorithm D, and the Long division contract of ADR-0026 |
 | `27_bigint_conversion.c` | integer tower conversions (correctly rounded doubles, range-checked `long`) and the promoting `+' -' *'` |
 | `28_ratio.c` | `clojure.lang.Ratio` (ADR-0027): exact `/`, rational arithmetic, comparison, equality, the DECIMAL64 double value and `a/b` text |
+| `29_bigdec.c` | `java.math.BigDecimal` (ADR-0027): `bigdec`, scaled arithmetic, exact `/`, comparison, equality, hashing, `BigDecimal.toString` text and the exact dispatch of the numeric slow paths |
 | `30_vector.c` | persistent vector trie |
 | `40_hash_collections.c` | sets, hashing, HAMT and maps |
 | `50_sorted_collections.c` | persistent LLRB maps and sets |
