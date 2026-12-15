@@ -22,7 +22,36 @@ pub enum JdkEmulation {
 }
 
 /// The emulated JDK classes; every slice of #893's group registers here.
-pub(super) const CLASSES: [HostClass; 0] = [];
+pub(super) const CLASSES: [HostClass; 5] = [
+    // The class of `#inst` values (#90); `getTime` reads their milliseconds (#895).
+    HostClass {
+        name: "java.util.Date",
+        constructors: &[],
+        statics: &[],
+        fields: &[],
+        methods: &[("getTime", 0)],
+        superclass: None,
+        constructor_family: None,
+    },
+    // Class values for `instance?` and dispatch (#895); instances arrive with #897.
+    marker("java.util.Calendar", None),
+    marker("java.util.GregorianCalendar", Some("java.util.Calendar")),
+    marker("java.util.TimeZone", None),
+    marker("java.sql.Timestamp", Some("java.util.Date")),
+];
+
+/// A class with no members, usable as a class value and in `instance?`.
+const fn marker(name: &'static str, superclass: Option<&'static str>) -> HostClass {
+    HostClass {
+        name,
+        constructors: &[],
+        statics: &[],
+        fields: &[],
+        methods: &[],
+        superclass,
+        constructor_family: None,
+    }
+}
 
 /// Whether registered class `class` may resolve under `emulation`: a class of
 /// [`CLASSES`] only when emulation is enabled, any other class always.

@@ -1661,6 +1661,16 @@
                                 (if (nil? inst) "nil" (class inst)))
                            nil nil))))
 
+(defn __cljn-host-getTime-0
+  "`(.getTime d)` on a java.util.Date, the value of an `#inst` literal (#895):
+  its milliseconds since the Unix epoch. Another receiver throws `ex-info` with
+  `{:kind :unsupported-host-call}`, where the JVM throws IllegalArgumentException.
+  Only resolved under `build --emulated-jdk-classes`, the default (#893)."
+  [d]
+  (if (inst? d)
+    (inst-ms d)
+    (host-unsupported "getTime" d)))
+
 (defn __cljn-host-new-throwable-0
   "`(Class.)` for Throwable class symbol `cls`: no message and no cause."
   [cls]

@@ -1,0 +1,51 @@
+//! The `--[no-]emulated-jdk-classes` build option over the emulated JDK classes
+//! (#893): resolved by default, left unresolved when the option disables them.
+
+use std::{
+    path::Path,
+    process::{Command, Output},
+};
+
+/// A program that uses the emulated `java.util.Date` class and its `getTime`.
+const DATE_PROGRAM: &str = "(let [d #inst \"2020-01-02T03:04:05.006Z\"]
+                              (println (= java.util.Date (class d)) (.getTime d)))";
+
+/// Builds `source` in an isolated source root, with the extra `options`.
+fn build(dir: &Path, source: &str, options: &[&str]) -> Output {
+    let input = dir.join("main.clj");
+    std::fs::write(&input, source).unwrap();
+    Command::new(env!("CARGO_BIN_EXE_clojure-native"))
+        .arg("build")
+        .args(options)
+        .arg(input)
+        .arg("-o")
+        .arg(dir.join("app"))
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn emulated_date_class_resolves_by_default_and_when_enabled() {
+    for options in [&[][..], &["--emulated-jdk-classes"][..]] {
+        let dir = tempfile::tempdir().unwrap();
+        let built = build(dir.path(), DATE_PROGRAM, options);
+        assert!(
+            built.status.success(),
+            "{options:?}: {}",
+            String::from_utf8_lossy(&built.stderr)
+        );
+        let run = Command::new(dir.path().join("app")).output().unwrap();
+        assert!(run.status.success(), "{run:?}");
+        assert_eq!(run.stdout, b"true 1577934245006\n");
+    }
+}
+
+#[test]
+fn disabled_emulation_leaves_the_date_class_unresolved() {
+    let dir = tempfile::tempdir().unwrap();
+    let built = build(dir.path(), DATE_PROGRAM, &["--no-emulated-jdk-classes"]);
+    assert_eq!(built.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&built.stderr);
+    assert!(stderr.contains("E0101"), "{stderr}");
+    assert!(stderr.contains("java.util.Date"), "{stderr}");
+}

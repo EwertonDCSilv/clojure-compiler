@@ -86,6 +86,12 @@ tags.
 - `build --no-emulated-jdk-classes` disables the JDK classes emulated for
   libraries, such as the date classes; `--emulated-jdk-classes` is the default
   (#893).
+- Emulated JDK date classes: `java.util.Date` (the class of `#inst` values, with
+  `.getTime`), `java.util.Calendar`, `java.util.GregorianCalendar`,
+  `java.util.TimeZone` and `java.sql.Timestamp` resolve as class values for
+  `:import`, `instance?` and multimethod dispatch (#895). Only `Date` has
+  instances; the others gain them with later slices. The official reader case
+  `instants-class` is promoted from `xfail` to `active`.
 - The concrete JVM seq classes `clojure.lang.Cons`, `LazySeq`,
   `PersistentVector$ChunkedSeq`, `PersistentArrayMap$Seq` and
   `PersistentHashMap$NodeSeq` are class values, as tools.reader's `inspect*`

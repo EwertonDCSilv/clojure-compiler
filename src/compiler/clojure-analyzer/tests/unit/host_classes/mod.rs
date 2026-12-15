@@ -434,3 +434,32 @@ fn core_classes_resolve_whatever_the_jdk_emulation() {
         "emulation is on by default (#893)"
     );
 }
+
+#[test]
+fn emulated_date_classes_resolve_only_with_emulation_enabled() {
+    for name in ["java.util.Date", "java.util.Calendar", "java.sql.Timestamp"] {
+        assert!(
+            super::find_class(name, JdkEmulation::Enabled).is_some(),
+            "{name}"
+        );
+        assert!(
+            super::find_class(name, JdkEmulation::Disabled).is_none(),
+            "{name}"
+        );
+    }
+    assert!(super::has_instance_method(
+        "getTime",
+        0,
+        JdkEmulation::Enabled
+    ));
+    assert!(!super::has_instance_method(
+        "getTime",
+        0,
+        JdkEmulation::Disabled
+    ));
+    let date = find_class("java.util.Date").expect("registered");
+    assert_eq!(
+        subclasses_of(date),
+        vec!["java.util.Date", "java.sql.Timestamp"]
+    );
+}
