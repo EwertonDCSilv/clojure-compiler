@@ -29,6 +29,10 @@ O intervalo seguro do fixnum é `[-2^62, 2^62 - 1]` nas plataformas de 64 bits a
 Fast paths gerados validam tag e overflow antes de devolver o valor retagueado; tipos
 inválidos e overflow seguem para o slow path do runtime.
 
+**Planned** ([ADR-0026](adr/0026-boxed-64-bit-longs.md), #887–#889): integers outside
+the fixnum range become `T_LONG` heap boxes holding an `int64_t`, normalized so a
+value in the fixnum range is always a fixnum. Overflow then moves from 2^62 to 2^63.
+
 O caminho compilado representa `f64` como objeto `Float` boxeado e executa aritmética
 mista fixnum/float. BigInt, ratio e BigDecimal permanecem trabalho futuro.
 

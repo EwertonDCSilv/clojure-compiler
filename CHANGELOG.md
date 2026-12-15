@@ -55,6 +55,9 @@ tags.
 
 ### Added
 
+- ADR-0026 proposes boxed 64-bit Longs for integers outside the 63-bit fixnum
+  range, with the normalization invariant, runtime contract and delivery slices
+  (#886).
 - Read public immutable deftype fields when the receiver has an explicit
   class hint (#836).
 - Native StringBuilder supports `.deleteCharAt` and `.setLength` with UTF-16

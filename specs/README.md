@@ -213,6 +213,10 @@ fundamental deve criar uma nova ADR que substitua explicitamente a anterior.
   connections in the native provider through a private epoll set, with FIFO fairness,
   an idle timeout and a per-connection request limit; the `accept`/`respond` API does
   not change; amends ADR-0013 §3 and §5 (#485, #678, #679).
+- [0026](adr/0026-boxed-64-bit-longs.md) — **Proposed**: integers outside the
+  63-bit fixnum range become heap-boxed 64-bit Longs, normalized so a value in the
+  fixnum range is always a fixnum; overflow moves from 2^62 to 2^63 as on the JVM,
+  without changing the generated fixnum fast path (#526, #886–#889).
 
 ## Resumo das decisões
 
