@@ -41,7 +41,9 @@ range and throw the catchable `java.lang.ArithmeticException` "long overflow" pa
 2^63 (#889); generated fast paths are unchanged.
 
 O caminho compilado representa `f64` como objeto `Float` boxeado e executa aritmética
-mista fixnum/float. BigInt, ratio e BigDecimal permanecem trabalho futuro.
+mista fixnum/float. BigInt, ratio e BigDecimal are **Planned** by
+[ADR-0027](adr/0027-numeric-tower.md) (#908–#917): `T_BIGINT` with inline 32-bit
+limbs, `T_RATIO` and `T_BIGDEC`, with no new dependency.
 
 ### Objetos rastreados
 

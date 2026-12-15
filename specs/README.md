@@ -217,6 +217,12 @@ fundamental deve criar uma nova ADR que substitua explicitamente a anterior.
   63-bit fixnum range become heap-boxed 64-bit Longs, normalized so a value in the
   fixnum range is always a fixnum; overflow moves from 2^62 to 2^63 as on the JVM,
   without changing the generated fixnum fast path (#526, #886–#889).
+- [0027](adr/0027-numeric-tower.md) — **Proposed**: the full numeric tower:
+  - `T_BIGINT` with inline 32-bit limbs, shared by `clojure.lang.BigInt` and
+    `java.math.BigInteger` through a flavor byte;
+  - `T_RATIO` and `T_BIGDEC`;
+  - JVM contagion and `=`/`==`/`hash` rules;
+  - `BigInteger`/`BigDecimal` interop as emulated JDK classes (#528, #908–#917).
 
 ## Resumo das decisões
 

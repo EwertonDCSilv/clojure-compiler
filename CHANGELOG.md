@@ -68,6 +68,16 @@ tags.
   Longs that compare, hash, order and print as the Long of the same value, with
   class `java.lang.Long`; a value in the fixnum range is always a fixnum
   (ADR-0026, #887).
+- ADR-0027 proposes the full numeric tower:
+  - `T_BIGINT`, with inline 32-bit limbs shared by `clojure.lang.BigInt` and
+    `java.math.BigInteger`;
+  - `T_RATIO` and `T_BIGDEC`;
+  - the JVM contagion, `=`/`==`/`hash` and printing rules;
+  - `BigInteger`/`BigDecimal` interop as emulated JDK classes behind
+    `--emulated-jdk-classes`.
+
+  It also corrects the language scope: `/` between integers currently returns a
+  double for an inexact division (#908).
 - ADR-0026 proposes boxed 64-bit Longs for integers outside the 63-bit fixnum
   range, with the normalization invariant, runtime contract and delivery slices
   (#886).

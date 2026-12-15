@@ -25,9 +25,9 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | Inteiros (`i64`) | ✅ | | | Overflow: política explícita (ver Números abaixo). Hexadecimal `0x2a`, octal `052` and explicit radix `2r101010` through `36rZ` follow Clojure 1.12.5 (#17): a leading zero before 8 or 9, a radix outside 2–36 or a digit outside the radix is E0022, and a radix value outside `i64` is E0021 instead of an approximation |
 | Floats (`f64`) | ✅ | | | `Double` semantics; the reader accepts exactly `floatPat` (`1.`, `1e1`, `1.e1`, signed exponents) and printed forms (`clojure-native read`) use `Double.toString` text such as `1.0E10` (#71). Runtime printing still uses C `%g` |
 | Valores simbólicos `##Inf` `##-Inf` `##NaN` | ✅ | | | Read as `f64` floats and printed back the same way; other names or forms after `##` are E0030 (#18), and no form before the end of the source is E0033 (#86) |
-| Ratios (`22/7`) | | ✅ | | Exige aritmética racional + BigInt |
-| BigInt (`7N`) | | ✅ | | Depende de crate bignum |
-| BigDecimal (`1.5M`) | | ✅ | | idem |
+| Ratios (`22/7`) | | ✅ | | E0020 today. **Planned:** `T_RATIO` with exact `/` ([ADR-0027](adr/0027-numeric-tower.md), #912, #16) |
+| BigInt (`7N`) | | ✅ | | E0021 today. **Planned:** `T_BIGINT` with C limb arithmetic and no new dependency ([ADR-0027](adr/0027-numeric-tower.md), #909, #14) |
+| BigDecimal (`1.5M`) | | ✅ | | E0021 today. **Planned:** `T_BIGDEC` ([ADR-0027](adr/0027-numeric-tower.md), #914, #15) |
 | Strings `"..."` + escapes | ✅ | | | Unicode; the Clojure 1.12.5 escapes `\t \r \n \\ \" \b \f`, octal `\0`–`\377` and `\uXXXX`, with errors spanning the escape. A surrogate pair escape becomes its code point; an isolated surrogate is E0008, unlike the JVM, because native strings are UTF-8 ([#73](https://github.com/EwertonDCSilv/clojure-compiler/issues/73)) (#25) |
 | Caracteres `\a \newline \uXXXX \oNNN` | ✅ | | | Octal `\oNNN` takes one to three digits up to `\o377`; longer, non-octal, or out-of-range forms are E0016 (#19). The token after `\` runs to whitespace or a terminating macro, so `\00` or `\a#` is E0016 over the whole token, and a character outside the BMP is E0016 because a Clojure char is one UTF-16 unit (#72) |
 | Símbolos | ✅ | | | com namespace (`foo/bar`); tokens follow Clojure 1.12.5 `symbolPat`, so `a/`, `/a`, `a:` and `a::b` are E0036, `a/b/c` is namespace `a` and name `b/c`, and the Clojure 1.12 array-class form `Class/1`..`Class/9` (`String/1`, `java.lang.String/1`, `long/2`, `a/b/1`) reads as a symbol split at its last slash, also as a metadata tag, while `Class/0`, `Class/10` and `:Class/1` are E0036 (#26, #81); resolving it to a Java array class belongs to interop |
@@ -222,12 +222,13 @@ MVP:
   Protocol extension to `Number` or `Long` does not cover Bytes, which dispatch only
   on `Byte`. Compiled `==` compares Native integer and double values (#801).
   Bitwise operations other than `bit-and` remain planned; `rem` accepts integers only.
-- `/` sobre inteiros sem divisão exata → **erro** ou `f64`? `[DECISÃO]`: enquanto não
-  houver `Ratio`, `(/ 1 2)` **lança** erro "ratios não suportados no MVP" em vez de
-  retornar float silenciosamente (evita divergência semântica escondida). Documentado
-  como incompatibilidade conhecida (COMPATIBILITY_SPEC).
-- `Ratio`, `BigInt`, `BigDecimal`: `[FUTURO]`, habilitam `/`, `quot`/`rem` exatos e
-  literais `N`/`M`.
+- `/` between integers returns the exact integer when the division is exact and a
+  double otherwise: `(/ 1 2)` is `0.5`, where the JVM returns the Ratio `1/2`.
+- `Ratio`, `BigInt`, `BigDecimal`: **Planned** by
+  [ADR-0027](adr/0027-numeric-tower.md) (#908–#917). The ADR fixes the
+  representation, contagion, `=`/`==`/`hash`, printing and the emulated
+  `BigInteger`/`BigDecimal` interop. With it, `/` between integers returns a Ratio
+  and `N`/`M` literals compile.
 
 ---
 
