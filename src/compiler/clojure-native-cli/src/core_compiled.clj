@@ -1133,6 +1133,13 @@
   [x]
   (keyword? (__cljn-type-key x)))
 
+(defn coll?
+  "Returns true when `x` is a persistent collection: a map, vector, set, seq,
+  list, record or queue (#902). Strings, nil and Java collections are not."
+  [x]
+  (or (map? x) (vector? x) (set? x) (seq? x) (record? x)
+      (= 'clojure.lang.PersistentQueue (__cljn-host-object-class x))))
+
 (defn- builtin-type
   "Returns the JVM class name symbol for the built-in class code `k` of
   `__cljn-class-code`, or `java.lang.Object` for a type without one. Codes 1014
@@ -1563,7 +1570,7 @@
   [c]
   (contains? '#{java.lang.Throwable java.lang.Exception java.lang.RuntimeException
                 java.lang.IllegalArgumentException java.lang.IllegalStateException
-                java.lang.ClassCastException
+                java.lang.ClassCastException java.lang.UnsupportedOperationException
                 java.lang.ArithmeticException clojure.lang.ExceptionInfo
                 java.lang.NumberFormatException java.lang.ReflectiveOperationException
                 java.lang.ClassNotFoundException java.util.regex.PatternSyntaxException
@@ -3746,6 +3753,120 @@
   (reduce-kv (fn [m short-name target] (assoc m short-name (__cljn-namespace target)))
              {}
              (get table (ns-name n) {})))
+
+(defn __cljn-host-ns-0
+  "`(.ns v)`: the Namespace of Var `v` (#902). An anonymous Var of
+  `with-local-vars` has none and gives nil. Other receivers throw
+  `:unsupported-host-call`."
+  [v]
+  (if (var? v)
+    (some-> (__cljn-host-object-slot v 0) namespace symbol __cljn-namespace)
+    (host-unsupported "ns" v)))
+
+(defn __cljn-host-sym-0
+  "`(.sym v)`: the simple name symbol of Var `v` (#902), or nil for an anonymous
+  Var of `with-local-vars`. Other receivers throw `:unsupported-host-call`."
+  [v]
+  (if (var? v)
+    (some-> (__cljn-host-object-slot v 0) name symbol)
+    (host-unsupported "sym" v)))
+
+;; Namespace mappings (#902). `table-fn` is the build's synthesized
+;; `__cljn-ns-mapping-table`; see clojure-analyzer/src/ns_mappings.rs for its shape.
+;; INVARIANT: namespaces are fixed at build time, so each computed mapping is
+;; cached by kind and namespace symbol; the cache is bounded by the namespaces.
+(def ^:private ns-mappings
+  "Atom of the mapping table and of the computed `[kind ns]` mappings."
+  (atom {}))
+
+(defn- cached-mapping
+  "Returns the cached mapping `k` (`[kind ns-symbol]`), computing it with
+  `compute`, a function of the mapping table read once through `table-fn`."
+  [k table-fn compute]
+  (or (get (deref ns-mappings) k)
+      (let [table (or (get (deref ns-mappings) :table) (table-fn))
+            m (compute table)]
+        (swap! ns-mappings merge {:table table k m})
+        m)))
+
+(defn- interns-in
+  "The `{sym var}` interned definitions of namespace symbol `ns-sym` in `table`."
+  [table ns-sym]
+  (get-in table [:namespaces ns-sym :interns] {}))
+
+(defn- publics-in
+  "The `{sym var}` public definitions of namespace symbol `ns-sym` in `table`,
+  without the compiled core's internal `__cljn` names."
+  [table ns-sym]
+  (let [private (get-in table [:namespaces ns-sym :private] #{})]
+    (reduce-kv (fn [m sym v]
+                 (if (or (contains? private sym) (.startsWith (name sym) "__cljn"))
+                   m
+                   (assoc m sym v)))
+               {}
+               (interns-in table ns-sym))))
+
+(defn- refers-in
+  "The `{sym var}` mappings namespace symbol `ns-sym` refers in `table`: the public
+  clojure.core vars, the publics of each `:refer :all`/`:use` namespace and the
+  explicitly referred names that their namespace defines."
+  [table ns-sym]
+  (let [entry (get-in table [:namespaces ns-sym])
+        wholesale (reduce (fn [m target] (merge m (publics-in table target)))
+                          (if (= 'clojure.core ns-sym) {} (publics-in table 'clojure.core))
+                          (:refer-all entry))]
+    (reduce-kv (fn [m short-name target]
+                 (if-let [v (get (interns-in table (symbol (namespace target)))
+                                 (symbol (name target)))]
+                   (assoc m short-name v)
+                   m))
+               wholesale
+               (:refers entry))))
+
+(defn __cljn-ns-interns-of
+  "Internal: `(ns-interns n)` (#902): the map from each top-level `def`/`defn`
+  name of Namespace `n`, private ones included, to its Var. Macros and the
+  vars of `defprotocol`/`defmulti` are not listed."
+  [n table-fn]
+  (cached-mapping [:interns (ns-name n)] table-fn #(interns-in % (ns-name n))))
+
+(defn __cljn-ns-publics-of
+  "Internal: `(ns-publics n)` (#902): `ns-interns` of Namespace `n` without its
+  `defn-` and `^:private` definitions."
+  [n table-fn]
+  (cached-mapping [:publics (ns-name n)] table-fn #(publics-in % (ns-name n))))
+
+(defn __cljn-ns-refers-of
+  "Internal: `(ns-refers n)` (#902): the Vars Namespace `n` refers from other
+  namespaces. clojure.core vars are those the compiled core defines; its
+  primitives, such as `inc`, are not Vars natively and are missing, and
+  `:exclude`/`:rename` are not applied."
+  [n table-fn]
+  (cached-mapping [:refers (ns-name n)] table-fn #(refers-in % (ns-name n))))
+
+(defn __cljn-ns-map-of
+  "Internal: `(ns-map n)` (#902): every mapping of Namespace `n`: the registered
+  `java.lang` classes, its `:import`ed classes and records as class values,
+  then its refers and interns, a later mapping replacing an earlier one."
+  [n table-fn]
+  (let [ns-sym (ns-name n)]
+    (cached-mapping [:map ns-sym] table-fn
+                    #(merge (:java-lang %)
+                            (get-in % [:namespaces ns-sym :classes])
+                            (refers-in % ns-sym)
+                            (interns-in % ns-sym)))))
+
+(defn __cljn-class-value?
+  "Internal: `(class? x)` (#902): whether `x` is a class value, a symbol such as
+  `java.lang.String` that names a class, or the name keyword of a record in
+  `record-classes`. Native classes are name symbols, so any unqualified dotted
+  symbol whose last segment starts with an ASCII upper-case letter counts, quoted
+  ones included, unlike the JVM."
+  [x record-classes]
+  (or (contains? record-classes x)
+      (and (symbol? x)
+           (nil? (namespace x))
+           (some? (re-find #"\.[A-Z][^.]*$" (name x))))))
 
 (defn gensym
   "Returns a fresh symbol named `prefix` (default `G__`) followed by a number

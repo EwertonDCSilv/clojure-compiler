@@ -131,6 +131,12 @@ tags.
   and `instance?` accept, and `ns-aliases` maps each `require :as` alias
   recorded at build time to its Namespace. An unknown namespace throws
   `No namespace: x found`, as on the JVM.
+- Namespace mappings from build-time tables (#902): `ns-interns`,
+  `ns-publics`, `ns-refers` and `ns-map` map names to Var objects, `java.lang`
+  and imported classes and records; Vars answer `.ns` and `.sym`. New `class?`,
+  `coll?`, `(instance? clojure.lang.IRecord x)` and
+  `java.lang.UnsupportedOperationException`, as tools.reader's syntax-quote
+  uses them. Record factories and core primitives are not Vars natively.
 - The concrete JVM seq classes `clojure.lang.Cons`, `LazySeq`,
   `PersistentVector$ChunkedSeq`, `PersistentArrayMap$Seq` and
   `PersistentHashMap$NodeSeq` are class values, as tools.reader's `inspect*`

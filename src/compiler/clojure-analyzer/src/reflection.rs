@@ -1,6 +1,6 @@
 //! Namespace reflection in compiled code: `resolve`, `requiring-resolve`,
-//! `find-ns` and `ns-resolve` (issues #266 and #281), and `the-ns` and
-//! `ns-aliases` (#901).
+//! `find-ns` and `ns-resolve` (issues #266 and #281), `the-ns` and
+//! `ns-aliases` (#901), and the namespace mappings and `class?` (#902).
 //!
 //! Namespaces and vars are fixed at build time. When a program uses one of these
 //! forms, [`table_forms`] appends synthesized `clojure.core` functions: a var
@@ -21,6 +21,11 @@
 //! - `(ns-aliases x)`: the `require :as` aliases of namespace `x` (a Namespace or
 //!   its symbol), mapping each alias symbol to the target Namespace. `alias` and
 //!   `:as-alias` are not recorded.
+//! - `(ns-interns x)`, `(ns-publics x)`, `(ns-refers x)` and `(ns-map x)` (#902):
+//!   the mappings of namespace `x` from the table of [`crate::ns_mappings`], with
+//!   Var objects for definitions and class values for imports and records.
+//!   `(class? x)` holds for class values: an unqualified dotted symbol whose last
+//!   segment is capitalized, or the name keyword of a program record.
 //!
 //! They are special forms, so they cannot be passed as values. Programs that do not
 //! use them get no table.
@@ -37,13 +42,18 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// The reflection forms, which trigger the synthesized table; the analyzer lowers
 /// each one through [`Analyzer::analyze_reflection`].
-pub(crate) const REFLECTION_FORMS: [&str; 6] = [
+pub(crate) const REFLECTION_FORMS: [&str; 11] = [
     "resolve",
     "requiring-resolve",
     "find-ns",
     "ns-resolve",
     "the-ns",
     "ns-aliases",
+    "ns-interns",
+    "ns-publics",
+    "ns-refers",
+    "ns-map",
+    "class?",
 ];
 
 /// Whether `form` contains a symbol naming a reflection form.
@@ -106,10 +116,11 @@ fn table_source(forms: &[SForm]) -> String {
     let names: Vec<String> = namespaces.iter().map(|n| format!("(quote {n})")).collect();
     format!(
         "(ns clojure.core)\n(defn __cljn-var-table [] {{{}}})\n(defn __cljn-namespaces [] #{{{}}})\n\
-         (defn __cljn-ns-alias-table [] {})\n",
+         (defn __cljn-ns-alias-table [] {})\n{}",
         entries.join(" "),
         names.join(" "),
-        alias_table_source(forms)
+        alias_table_source(forms),
+        crate::ns_mappings::table_source(forms)
     )
 }
 
@@ -120,6 +131,19 @@ pub(crate) fn table_forms(forms: &[SForm]) -> Vec<SForm> {
     }
     // INVARIANT: the source is built from symbols the reader produced.
     clojure_reader::read_all(0, &table_source(forms)).expect("synthesized reflection table reads")
+}
+
+/// The template of mapping form `name` (`ns-map`, `ns-interns`, `ns-publics` or
+/// `ns-refers`, #902): the compiled-core function `__cljn-<name>-of` of the
+/// argument's Namespace and the mapping table function, which it calls once and
+/// caches.
+fn mapping_template(name: &str) -> &'static str {
+    match name {
+        "ns-interns" => "(clojure.core/__cljn-ns-interns-of (clojure.core/__cljn-the-ns __cljn_arg (clojure.core/__cljn-namespaces)) clojure.core/__cljn-ns-mapping-table)",
+        "ns-publics" => "(clojure.core/__cljn-ns-publics-of (clojure.core/__cljn-the-ns __cljn_arg (clojure.core/__cljn-namespaces)) clojure.core/__cljn-ns-mapping-table)",
+        "ns-refers" => "(clojure.core/__cljn-ns-refers-of (clojure.core/__cljn-the-ns __cljn_arg (clojure.core/__cljn-namespaces)) clojure.core/__cljn-ns-mapping-table)",
+        _ => "(clojure.core/__cljn-ns-map-of (clojure.core/__cljn-the-ns __cljn_arg (clojure.core/__cljn-namespaces)) clojure.core/__cljn-ns-mapping-table)",
+    }
 }
 
 /// Replaces the placeholder symbol `__cljn_arg` in `template` by `arg`.
@@ -137,8 +161,8 @@ fn substitute(template: SForm, arg: &SForm) -> SForm {
 }
 
 impl Analyzer<'_> {
-    /// Lowers `(resolve s)`, `(requiring-resolve s)`, `(find-ns s)`, `(the-ns x)`
-    /// or `(ns-aliases x)`.
+    /// Lowers `(resolve s)`, `(requiring-resolve s)`, `(find-ns s)`, `(the-ns x)`,
+    /// `(ns-aliases x)`, a namespace mapping form or `(class? x)`.
     ///
     /// # Errors
     ///
@@ -159,6 +183,8 @@ impl Analyzer<'_> {
             "find-ns" => "(let [s __cljn_arg] (if (clojure.core/contains? (clojure.core/__cljn-namespaces) s) (clojure.core/__cljn-namespace s) nil))",
             "the-ns" => "(clojure.core/__cljn-the-ns __cljn_arg (clojure.core/__cljn-namespaces))",
             "ns-aliases" => "(clojure.core/__cljn-ns-aliases-of (clojure.core/__cljn-the-ns __cljn_arg (clojure.core/__cljn-namespaces)) (clojure.core/__cljn-ns-alias-table))",
+            "ns-interns" | "ns-publics" | "ns-refers" | "ns-map" => mapping_template(name),
+            "class?" => "(clojure.core/__cljn-class-value? __cljn_arg (clojure.core/__cljn-record-classes))",
             _ => "(clojure.core/get (clojure.core/__cljn-var-table) (let [s __cljn_arg] (if (clojure.core/namespace s) s (clojure.core/symbol \"clojure.core\" (clojure.core/name s)))))",
         };
         // INVARIANT: the templates above are fixed, valid forms.

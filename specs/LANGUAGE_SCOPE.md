@@ -111,7 +111,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | Vars privadas (`^:private`/`defn-`) | ✅ | | | |
 | Carregamento de módulos multi-arquivo | ✅ | | | grafo de dependências (Fase 9) |
 | Compilação separada / incremental | | ✅ | | cache por unidade |
-| Objetos de namespace | ✅ | | | `*ns*`, `find-ns` and `the-ns` return interned `clojure.lang.Namespace` objects of the build's namespaces (#901); `ns-name`, `str` and `instance?` work on them, and `ns-aliases` maps the `require :as` aliases recorded at build time to Namespaces (`alias` and `:as-alias` are not recorded). Unlike the JVM, `*ns*` is always `user` at run time |
+| Objetos de namespace | ✅ | | | `*ns*`, `find-ns` and `the-ns` return interned `clojure.lang.Namespace` objects of the build's namespaces (#901); `ns-name`, `str` and `instance?` work on them, and `ns-aliases` maps the `require :as` aliases recorded at build time to Namespaces (`alias` and `:as-alias` are not recorded). Unlike the JVM, `*ns*` is always `user` at run time. `ns-interns`, `ns-publics`, `ns-refers` and `ns-map` (#902) read build-time tables: Vars of top-level `def`/`defn` (with `.ns`/`.sym`), registered `java.lang` and `:import`ed classes and records; record factories and core primitives such as `inc` are not Vars, and `:rename`/`:exclude` are not applied. `class?` holds for any unqualified dotted symbol with a capitalized last segment and for record name keywords, since class values are those natively |
 | `in-ns` dinâmico | | | ✅ | fora do modelo AOT do MVP |
 
 ---

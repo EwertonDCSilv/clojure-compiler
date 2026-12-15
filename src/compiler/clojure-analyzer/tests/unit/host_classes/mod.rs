@@ -112,6 +112,7 @@ fn subclasses_follow_the_registered_superclass_chain() {
             "java.lang.RuntimeException",
             "java.lang.IllegalArgumentException",
             "java.lang.IllegalStateException",
+            "java.lang.UnsupportedOperationException",
             "java.lang.ClassCastException",
             "java.lang.IndexOutOfBoundsException",
             "java.lang.StringIndexOutOfBoundsException",

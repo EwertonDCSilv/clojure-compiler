@@ -23,8 +23,9 @@ fn the_table_lists_every_namespace_and_top_level_definition() {
         source.contains("#{(quote a.b) (quote c) (quote clojure.core) (quote user)}"),
         "{source}"
     );
-    // `(ns clojure.core)`, the var table, the namespaces and the aliases (#901).
-    assert_eq!(table_forms(&forms("(ns c) (resolve 'x)")).len(), 4);
+    // `(ns clojure.core)`, the var table, the namespaces, the aliases (#901), the
+    // namespace mappings and the record classes (#902).
+    assert_eq!(table_forms(&forms("(ns c) (resolve 'x)")).len(), 6);
 }
 
 #[test]

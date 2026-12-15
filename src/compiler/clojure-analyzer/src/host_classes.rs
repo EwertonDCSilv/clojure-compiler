@@ -356,13 +356,14 @@ const PERSISTENT_QUEUE: HostClass = HostClass {
 };
 
 /// `clojure.lang.Var` (#366): the object `(var x)` interns for a top-level
-/// definition; `deref` reads its current value.
+/// definition; `deref` reads its current value, and the `ns` and `sym` fields
+/// give its Namespace and simple name (#902).
 const VAR: HostClass = HostClass {
     name: "clojure.lang.Var",
     constructors: &[],
     statics: &[],
     fields: &[],
-    methods: &[],
+    methods: &[("ns", 0), ("sym", 0)],
     superclass: None,
     constructor_family: None,
 };
@@ -487,6 +488,11 @@ pub(crate) const REGISTRY: &[HostClass] = &[
     ),
     throwable_class(
         "java.lang.IllegalStateException",
+        "java.lang.RuntimeException",
+    ),
+    // Thrown by tools.reader's syntax-quote of an unknown collection (#902).
+    throwable_class(
+        "java.lang.UnsupportedOperationException",
         "java.lang.RuntimeException",
     ),
     // Thrown by `reset-meta!`/`alter-meta!` on a value that is not a reference (#903).

@@ -48,6 +48,7 @@ mod lexical_defn;
 mod loops;
 mod mutable_fields;
 mod named_fn;
+mod ns_mappings;
 mod optimizations;
 mod prim_values;
 mod primitives;

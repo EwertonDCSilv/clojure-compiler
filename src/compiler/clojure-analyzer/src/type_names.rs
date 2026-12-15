@@ -137,6 +137,7 @@ fn type_predicate(full: &str) -> Option<&'static str> {
         "clojure.lang.Symbol" => "symbol?",
         "clojure.lang.Named" => "ident?",
         "clojure.lang.IPersistentMap" => "__cljn-instance-map?",
+        "clojure.lang.IRecord" => "record?",
         "clojure.lang.IPersistentVector" => "vector?",
         "clojure.lang.IPersistentSet" => "set?",
         "clojure.lang.ISeq" => "seq?",
