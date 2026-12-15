@@ -10,6 +10,15 @@ tags.
 
 ### Fixed
 
+- Invoking a Var, as `(#'f x)`, `((var f) x)`, `(apply #'f args)` or a Var
+  passed to `map`, calls its current value, binding included, as the JVM's
+  `Var.invoke` does; it was fatal with `valor chamado não é uma função` (#956).
+
+- `conj` onto a hash, array or sorted map accepts another map, nil, or a
+  sequence of entries such as `(seq m)`, as `APersistentMap.cons` does; it was
+  fatal with `conj em mapa requer [k v]`. With #956 the rewrite-clj package
+  smoke program runs (#957).
+
 - `zero?` is true for `0.0`, `-0.0` and a BigDecimal zero at any scale, as on
   the JVM; it compared with the Long 0 through `=` and returned false (#914).
 

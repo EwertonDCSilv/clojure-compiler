@@ -530,6 +530,18 @@ static int host_iterate_p(Value v) {
 /* Closure call implementation in 100_exceptions.c. */
 static Value call_fn0(Value f);
 
+/* Whether `v` is a clojure.lang.Var host object (#366). Does not allocate. */
+static int host_var_p(Value v) {
+    return host_class_p(v, "clojure.lang.Var");
+}
+
+/* The current value of Var `v`: its getter (slot 1) called with no arguments,
+ * which reads an active dynamic binding first. GC: the caller roots `v`; the
+ * value stays reachable from the Var's root or binding. */
+static Value host_var_value(Value v) {
+    return call_fn0(((HostObject *)v)->slots[1]);
+}
+
 /* Realize and cache one thunk. Its owner is rooted by the caller. */
 static Value host_seq_value(HostObject *seq) {
     if (seq->slots[0] != NIL) {

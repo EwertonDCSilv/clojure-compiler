@@ -70,7 +70,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | `fn*` / `fn` | ✅ | | | closures, multi-aridade, variádica |
 | `def` | ✅ | | | cria/atualiza Var |
 | `quote` | ✅ | | | |
-| `var` | ✅ | | | só defs de nível superior (#366): um objeto `clojure.lang.Var` internado por nome qualificado, com `deref`, `var?`, `#'ns/nome` impresso e `Var` como alvo de `extend-type`/`instance?`. `alter-var-root` altera um `def` global ou uma Var anônima e devolve o novo valor; com um binding ativo, altera o binding em vez da raiz, e a Var de um `defn` lança `{:kind :unsupported}` (#904). Sem `intern` |
+| `var` | ✅ | | | só defs de nível superior (#366): um objeto `clojure.lang.Var` internado por nome qualificado, com `deref`, `var?`, `#'ns/nome` impresso e `Var` como alvo de `extend-type`/`instance?`. `alter-var-root` altera um `def` global ou uma Var anônima e devolve o novo valor; com um binding ativo, altera o binding em vez da raiz, e a Var de um `defn` lança `{:kind :unsupported}` (#904). Invoking a Var, directly, through `apply` or as a higher-order argument, calls its current value, an active binding included (#956); an unbound Var is fatal where the JVM throws IllegalStateException. Sem `intern` |
 | `set!` (de Var dinâmica/campo) | | ✅ | | Top-level reflection control and assignments to `^:unsynchronized-mutable` fields in type methods (#754, #761), including fields tagged `^String` or `^long` (#798). Assignment returns the stored value; immutable fields, ordinary locals and fields captured by source functions are not writable. |
 | `loop*`/`recur` | ✅ | | | recur em tail-position de fn/loop |
 | `throw` | ✅ | | | lança valor de exceção nativo |
