@@ -108,6 +108,8 @@ tags.
 
 ### Added
 
+- `Double/isNaN`, `Double/isInfinite`, `Double/MAX_VALUE` and `Double/MIN_VALUE`
+  are always available, as on the JVM (ADR-0028 G12, #992).
 - `java.io.StringReader` is an emulated JDK class (ADR-0028 G11, #991): `.read`
   returns UTF-16 units, `.ready` and `.close` behave as on the JVM, and it can
   be wrapped in `LineNumberingPushbackReader` and `PushbackReader`.

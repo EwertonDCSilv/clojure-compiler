@@ -238,13 +238,20 @@ const LONG: HostClass = HostClass {
     constructor_family: None,
 };
 
-/// Non-finite `java.lang.Double` constants used by tools.reader (#816).
+/// Non-finite `java.lang.Double` constants used by tools.reader (#816), and the
+/// range constants and non-finite tests of rewrite-clj and test.check (#992).
 const DOUBLE: HostClass = HostClass {
     name: "java.lang.Double",
     constructors: &[],
     // `parseDouble` reads decimal text through BigDecimal (#917).
-    statics: &[("parseDouble", 1)],
-    fields: &["POSITIVE_INFINITY", "NEGATIVE_INFINITY", "NaN"],
+    statics: &[("parseDouble", 1), ("isNaN", 1), ("isInfinite", 1)],
+    fields: &[
+        "POSITIVE_INFINITY",
+        "NEGATIVE_INFINITY",
+        "NaN",
+        "MAX_VALUE",
+        "MIN_VALUE",
+    ],
     methods: &[],
     superclass: None,
     constructor_family: None,

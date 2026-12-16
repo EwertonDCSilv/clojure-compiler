@@ -3098,6 +3098,42 @@
   []
   ##NaN)
 
+(defn __cljn-host-Double-MAX_VALUE
+  "Returns `Double/MAX_VALUE`, the largest finite double, (2-2^-52)·2^1023."
+  []
+  1.7976931348623157E308)
+
+(defn __cljn-host-Double-MIN_VALUE
+  "Returns `Double/MIN_VALUE`, the smallest positive subnormal double, 2^-1074."
+  []
+  4.9E-324)
+
+(defn- double-test-operand
+  "Returns number `x` for a `Double` static test named `member`; nil throws
+  NullPointerException, as unboxing does on the JVM, and other values
+  `:unsupported-host-call`."
+  [member x]
+  (cond
+    (number? x) x
+    (nil? x) (throw (host-throwable 'java.lang.NullPointerException nil nil nil))
+    :else (host-unsupported member x)))
+
+(defn __cljn-host-Double-isNaN-1
+  "`(Double/isNaN x)`: true when number `x` is the double NaN, false for any
+  other number, integers included. See `double-test-operand` for nil and
+  non-numbers."
+  [x]
+  (let [n (double-test-operand "isNaN" x)]
+    (and (float? n) (not (== n n)))))
+
+(defn __cljn-host-Double-isInfinite-1
+  "`(Double/isInfinite x)`: true when number `x` is positive or negative
+  infinity, false for NaN and any finite number. See `double-test-operand` for
+  nil and non-numbers."
+  [x]
+  (let [n (double-test-operand "isInfinite" x)]
+    (and (float? n) (or (== n ##Inf) (== n ##-Inf)))))
+
 (defn __cljn-host-Integer-parseInt-1
   "`(Integer/parseInt s)`: decimal string `s` as an integer in the 32-bit range;
   malformed or out-of-range text throws NumberFormatException."

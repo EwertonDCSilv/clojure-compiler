@@ -477,6 +477,20 @@ fn emulated_uuid_registers_its_two_statics_behind_the_emulation() {
     assert!(super::find_class("java.util.UUID", JdkEmulation::Disabled).is_none());
 }
 
+/// `java.lang.Double` registers its range constants and non-finite tests
+/// (#992) always, beside `parseDouble` and the non-finite constants.
+#[test]
+fn double_registers_range_constants_and_non_finite_tests() {
+    for emulation in [JdkEmulation::Enabled, JdkEmulation::Disabled] {
+        let double = super::find_class("java.lang.Double", emulation).expect("registered");
+        assert_eq!(
+            double.statics,
+            &[("parseDouble", 1), ("isNaN", 1), ("isInfinite", 1)]
+        );
+        assert!(double.fields.contains(&"MAX_VALUE") && double.fields.contains(&"MIN_VALUE"));
+    }
+}
+
 /// `java.io.StringReader` is emulated (#991): a one-argument constructor and
 /// `read` and `ready`, under `java.io.Reader`, only with the emulation enabled.
 #[test]
