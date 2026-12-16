@@ -120,6 +120,19 @@ fn method_step(step: &SForm) -> Option<(&str, &[SForm])> {
 }
 
 /// The class named by symbol form `form`, for `new`.
+/// The class and arguments of constructor `operator` applied to `args`:
+/// `(Class. args)` or `(new Class args)`; `None` for any other operator.
+fn constructed_class<'a>(
+    operator: &Operator<'a>,
+    args: &'a [SForm],
+) -> Option<(&'a str, &'a [SForm])> {
+    match operator {
+        Operator::Constructor(class) => Some((class, args)),
+        Operator::New => Some((class_operand(args.first())?, &args[1..])),
+        _ => None,
+    }
+}
+
 fn class_operand(form: Option<&SForm>) -> Option<&str> {
     match form?.node.strip_meta() {
         Form::Symbol(n) if n.ns.is_none() => Some(n.name.as_str()),
@@ -372,6 +385,11 @@ impl Analyzer<'_> {
         span: Span,
     ) -> Option<Result<Ast, Diagnostic>> {
         let operator = classify(ns, name)?;
+        if let Some((class, rest)) = constructed_class(&operator, args) {
+            if let Some(call) = self.analyze_record_constructor(class, rest, span) {
+                return Some(call);
+            }
+        }
         if let Operator::Instance(method) = operator {
             if let Some(call) = self.analyze_protocol_interface_call(method, args, span) {
                 return Some(call);

@@ -65,6 +65,15 @@ impl DeftypeScope<'_> {
         self.resolve_class(head.name.strip_suffix('.')?)
     }
 
+    /// Resolves the class operand of `(new Class args)` (#975) to the type's
+    /// constructor, as [`Self::resolve`] resolves `(Class. args)`.
+    pub(super) fn resolve_new(&self, class: &Name) -> Option<&Name> {
+        if class.ns.is_some() {
+            return None;
+        }
+        self.resolve_class(&class.name)
+    }
+
     /// Looks up a type by class name, local declaration or explicit import.
     fn resolve_class(&self, name: &str) -> Option<&Name> {
         if let Some(import) = self.imports.get(name) {

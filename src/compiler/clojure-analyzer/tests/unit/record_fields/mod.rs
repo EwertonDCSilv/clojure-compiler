@@ -60,3 +60,15 @@ fn the_read_passes_the_target_and_the_field_keyword() {
         "(clojure.core/__cljn-record-field ^Interceptor i :name)"
     );
 }
+
+#[test]
+fn a_record_class_constructor_calls_its_positional_factory() {
+    let records: HashSet<String> = ["FooBar".to_string()].into_iter().collect();
+    let args = clojure_reader::read_all(0, "1 x").expect("reader");
+    let span = args[0].span;
+    let call =
+        |class| record_factory_call(class, &args, &records, span).map(|f| f.node.to_string());
+    assert_eq!(call("FooBar").as_deref(), Some("(->FooBar 1 x)"));
+    assert_eq!(call("my.ns.FooBar").as_deref(), Some("(->FooBar 1 x)"));
+    assert_eq!(call("Other"), None);
+}

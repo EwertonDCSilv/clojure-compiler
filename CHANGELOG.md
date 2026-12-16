@@ -108,6 +108,9 @@ tags.
 
 ### Added
 
+- Record class constructors `(Name. args)` and `(new Name args)` build the
+  record `->Name` builds, and `(new Type args)` builds a deftype as
+  `(Type. args)` does (ADR-0028, #975).
 - `clojure.java.shell/sh` runs a child process with `:in`, `:dir` and `:env`
   and returns `{:exit :out :err}`, `(ProcessHandle/current)` has a `.pid`, and
   `System/getProperty` defines `os.name`, `os.arch` and `java.version`

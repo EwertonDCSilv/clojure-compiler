@@ -90,9 +90,25 @@ impl<'form> Rewriter<'_, 'form> {
         if let Form::Symbol(head) = &items[0].node {
             if let Some(target) = self.scope.resolve(head) {
                 out[0] = Spanned::new(Form::Symbol(target.clone()), items[0].span);
+            } else if let Some(target) = self.new_target(head, items) {
+                out.remove(0);
+                out[0] = Spanned::new(Form::Symbol(target.clone()), items[1].span);
             }
         }
         out
+    }
+
+    /// The constructor of `(new Type args)`, `items`, when `head` is the
+    /// special form `new` (not a local) and `Type` names a deftype (#975).
+    fn new_target(&self, head: &Name, items: &[SForm]) -> Option<&Name> {
+        let is_local = |name: &Name| self.locals.iter().any(|(local, _)| *local == name);
+        if head.ns.is_some() || head.name != "new" || is_local(head) {
+            return None;
+        }
+        match items.get(1)?.node.strip_meta() {
+            Form::Symbol(class) => self.scope.resolve_new(class),
+            _ => None,
+        }
     }
 
     /// Selects the field layout through an explicit or lexical receiver hint.

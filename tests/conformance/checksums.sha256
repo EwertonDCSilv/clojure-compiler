@@ -2432,6 +2432,12 @@ a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74  level-c-stdlib
 4491fee20ba027e25e061fd33465fce4b78f11ce9f9fb9eb0fe3a608e06b585c  level-c-stdlib/clojure-core/reader/read_string/unicode-trivia/case.toml
 b229f6ce9cb7e248a13eef43ceabc96617b76614db32e7dbc20fdada95f1df1e  level-c-stdlib/clojure-core/reader/read_string/unicode-trivia/expected.stdout
 1033e74cf050eb12a7b3c574cfb4e0642dee2420bc97c1aaaef7c7b5cc3c6c80  level-c-stdlib/clojure-core/reader/read_string/unicode-trivia/input.clj
+b04b03a0e67f416d243835a4bc8ae6f02f95f2ab0c77368a464df4199cbb535a  level-c-stdlib/clojure-core/record-class-constructor-arity/case.toml
+733b769a619860d5986ec0d3037a2eec336c8b5176466faf917a6cce896516d3  level-c-stdlib/clojure-core/record-class-constructor-arity/expected.stderr
+3026cd1053127518577091f4d5cebd84f26e6022b7ab252fbf81caa18f48ed13  level-c-stdlib/clojure-core/record-class-constructor-arity/input.clj
+c18d12140759f409b463f8f484f8135a51c24afae0534aaee8e4fc4d06ce6897  level-c-stdlib/clojure-core/record-class-constructors/case.toml
+09bd31fea7ed198df6f2319a804652f020e4c59d8ebb7b1e6ccc6dc70240aa1d  level-c-stdlib/clojure-core/record-class-constructors/expected.stdout
+95121da1939ecaa1cfabfd035fce974f77e5cb01704ee07e1275019a5c127e79  level-c-stdlib/clojure-core/record-class-constructors/input.clj
 d1f7edf4cadfd2fa6d5115ce0e52a29abe83b68141f02703831a2e1054c0abde  level-c-stdlib/clojure-core/reduce-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/reduce-invalid-arity/expected.stderr
 cbc598b633de47374243db427465244520b996beaa1bde010f2225b5e44aa1d5  level-c-stdlib/clojure-core/reduce-invalid-arity/input.clj

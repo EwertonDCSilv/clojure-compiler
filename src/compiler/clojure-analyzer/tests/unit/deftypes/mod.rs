@@ -45,6 +45,19 @@ fn dot_constructors_call_the_internal_constructor() {
 }
 
 #[test]
+fn new_of_a_deftype_calls_the_internal_constructor() {
+    let (forms, _) = lowered(
+        "(ns a) (deftype T [x]) (defn mk [new] [(new T 1) (new a.T 2) (new U 3) '(new T 4)]) \
+         (defn mk2 [] (new T 5))",
+    );
+    assert_eq!(
+        forms[forms.len() - 2],
+        "(defn mk [new] [(new T 1) (new a.T 2) (new U 3) (quote (new T 4))])"
+    );
+    assert_eq!(forms[forms.len() - 1], "(defn mk2 [] (a/__cljn-new-T 5))");
+}
+
+#[test]
 fn ns_unmap_of_the_factory_drops_the_factory() {
     let (forms, _) = lowered("(ns s) (deftype M [m]) (ns-unmap *ns* '->M) (defn f [] (M. 1))");
     assert_eq!(
