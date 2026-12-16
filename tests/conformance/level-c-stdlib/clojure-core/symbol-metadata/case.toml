@@ -1,0 +1,12 @@
+id = "c.clojure_core.symbol_metadata"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 20000
+gc_stress = true
+reason = "Symbols carry metadata (ADR-0028 G7): with-meta, vary-meta and meta on plain and qualified symbols, equality, hashing and printing that ignore it, reader metadata on quoted symbols, a long name and two thousand tagged symbols."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/987"
+namespace = "clojure.core"

@@ -70,7 +70,8 @@ the `map` transducer accept several inputs.
 `(take n)`, `(drop n)`, `(remove pred)` and `(keep f)` return transducers; the
 `take` and `drop` counts start afresh for each reducing function (#881).
 
-Persistent vectors support `meta`, `with-meta` and `vary-meta` (#857).
+Persistent vectors support `meta`, `with-meta` and `vary-meta` (#857), as do maps,
+records (#962) and symbols (#987).
 Their metadata survives `conj`, `assoc`, `pop` and `empty`, with no effect on
 equality or hashing. Vector literals evaluate explicit metadata in lexical
 scope, while quoted vectors keep it as data. Transients discard metadata.

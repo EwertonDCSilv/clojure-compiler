@@ -14,7 +14,20 @@ fn scalars_keywords_and_symbols_become_literal_nodes() {
     assert!(matches!(quoted(&read("7")).unwrap(), Ast::Int(7)));
     assert!(matches!(quoted(&read(":a/b")).unwrap(), Ast::Keyword(k) if k == "a/b"));
     assert!(matches!(quoted(&read("ns/sym")).unwrap(), Ast::Symbol(s) if s == "ns/sym"));
-    assert!(matches!(quoted(&read("^:m sym")).unwrap(), Ast::Symbol(s) if s == "sym"));
+}
+
+#[test]
+fn quoted_symbols_keep_their_metadata() {
+    let Ast::Call {
+        callee: Callee::Prim(Prim::Query(QueryOp::VecWithMeta)),
+        args,
+    } = quoted(&read("^:m sym")).unwrap()
+    else {
+        panic!("with-meta call");
+    };
+    assert!(matches!(&args[0], Ast::Symbol(s) if s == "sym"));
+    assert!(matches!(&args[1], Ast::MapLit(pairs) if pairs.len() == 1));
+    assert!(matches!(quoted(&read("sym")).unwrap(), Ast::Symbol(s) if s == "sym"));
 }
 
 #[test]

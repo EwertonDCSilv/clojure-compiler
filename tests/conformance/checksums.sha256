@@ -335,7 +335,7 @@ c1a72e5344acbca71bcf0aa6e460349aa764fe83ed2587ae22214a6f3e29638e  level-a-syntax
 46ab833db61dc4c9ec1e3ac7946b5e90c6654119165f87167508e8d8dfaa41af  level-a-syntax/official-reader/literals/case.toml
 36768a89e8faf166700f48bc8df99361609e43956dd7d2bffebde9439ea5033c  level-a-syntax/official-reader/literals/expected.stdout
 1e9cb5ec7b27d5ff9a36578b6e16e59851a70f98b0ee06961e0fcdb006824204  level-a-syntax/official-reader/literals/input.clj
-737475510f384f29163020b05601d5ea06d24c93001cdbada161081f61a82aa0  level-a-syntax/official-reader/metadata/case.toml
+0790630deecf34ec0aa36080459c1e94b68794a996d6aaf601f21e6eff1a815b  level-a-syntax/official-reader/metadata/case.toml
 a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74  level-a-syntax/official-reader/metadata/expected.stdout
 d7c1dce30dc96309579aabf02790d5b36d8ebbb34e91c7b02e6c24880dcaa87c  level-a-syntax/official-reader/metadata/input.clj
 24d0f54309027d729dfb1613feeae2d1545d54c43796a1469ffdd278fc64845a  level-a-syntax/official-reader/namespaced-map-errors-760/case.toml
@@ -2558,6 +2558,9 @@ c35e4e7ef21500d0b4ae69ddb2ddaedc85e55856479d7978e949f368b0e45b6e  level-c-stdlib
 3f8cd12135521baba31bb04e3147adc26b81a10cd5565a9daa7c5c9d4df4ecfb  level-c-stdlib/clojure-core/subvec/case.toml
 fb823dedb82d11967d5769620db02c52401c6bbde20d0d1bc0902e4fb40f8086  level-c-stdlib/clojure-core/subvec/expected.stdout
 c50d7c740a471955970940533fa32ef16ba0a4f5d68836411289797161c497ba  level-c-stdlib/clojure-core/subvec/input.clj
+3f7dbb22d6c970f49bd3d69fe97e09ebeb32ff1238238915662788b314323c6d  level-c-stdlib/clojure-core/symbol-metadata/case.toml
+abbc2344a2f1fb15c05e53dc20f35004c54c1c71f112a4d8c877cd4933651df7  level-c-stdlib/clojure-core/symbol-metadata/expected.stdout
+d490b795d7d54c6e8f8c48fdb891af1ed76147557911906acd46b5f58d71f827  level-c-stdlib/clojure-core/symbol-metadata/input.clj
 8239e2917686f1b8e0908ed7c1147082328bc24258dc4d070c7b3fce77b012da  level-c-stdlib/clojure-core/tagged-literal/case.toml
 04c5e1ef264ad2c44d26ba22999705f0355f79d43e8ab358ba34117d2b22b156  level-c-stdlib/clojure-core/tagged-literal/expected.stdout
 b17d0ac210becc54547bb5128a0e9fec54e62cd98140560f18fea335c8593f57  level-c-stdlib/clojure-core/tagged-literal/input.clj

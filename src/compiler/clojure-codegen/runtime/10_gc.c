@@ -191,6 +191,7 @@ static Obj *obj_alloc(size_t size, int type) {
     }
     o->type = (uint8_t)type;
     o->mark = 0;
+    o->hash = 0; /* A recycled keyword or MetaSym must not leak its tag (#987). */
     o->szc = (uint16_t)c; /* Zero denotes a direct allocation. */
     o->next_all = all_objs;
     all_objs = o;
@@ -203,7 +204,17 @@ static Obj *obj_alloc(size_t size, int type) {
  * the largest small size class, so short text costs no malloc and no free. */
 #define STR_INLINE_MAX (SZC_MAX - sizeof(Str))
 /* Whether `s` keeps its text inside the object rather than in an owned buffer. */
-static int str_text_inline(const Str *s) { return s->data == (const char *)(s + 1); }
+/* Whether symbol, string or keyword `o` is a MetaSym (#987). Pure. */
+static int sym_meta_p(const Obj *o) { return o->type == T_SYM && o->hash == SYM_META_FLAG; }
+/* Whether the text of `s` lives inside its object rather than in an owned
+ * buffer: right after the Str header, or after the MetaSym of a symbol with
+ * metadata (#987). Pure. */
+static int str_text_inline(const Str *s) {
+    if (sym_meta_p(&s->h)) {
+        return s->data == (const char *)((const MetaSym *)s + 1);
+    }
+    return s->data == (const char *)(s + 1);
+}
 /*
  * Allocate a T_STR, T_SYM or T_KW object with room for `len` bytes of text,
  * which the caller fills. Text up to STR_INLINE_MAX bytes lives in the object;
@@ -222,6 +233,32 @@ static Str *str_obj_alloc(int type, size_t len) {
     }
     s->len = len;
     return s;
+}
+/*
+ * Return a copy of symbol `sym` carrying metadata `meta` (#987): a MetaSym with
+ * the same text, which compares, hashes and prints as `sym`. Text that fits the
+ * largest size class is stored after the MetaSym; longer text gets an owned
+ * buffer that the sweep frees. GC: the caller roots `sym` and `meta`; the
+ * collector never moves objects, so the text of `sym` stays valid across the
+ * allocation. O(length of the text).
+ */
+static Value sym_with_meta(Value sym, Value meta) {
+    size_t len = ((const Str *)sym)->len;
+    MetaSym *ms;
+    if (len <= SZC_MAX - sizeof(MetaSym)) {
+        ms = (MetaSym *)obj_alloc(sizeof(MetaSym) + len, T_SYM);
+        ms->s.data = (char *)(ms + 1);
+    } else {
+        ms = (MetaSym *)obj_alloc(sizeof(MetaSym), T_SYM);
+        ms->s.data = gc_owned_alloc(len);
+    }
+    ms->s.len = len;
+    if (len > 0) {
+        memcpy(ms->s.data, ((const Str *)sym)->data, len);
+    }
+    ms->s.h.hash = SYM_META_FLAG;
+    ms->meta = meta;
+    return (Value)ms;
 }
 
 static void gc_mark(Value v);
@@ -320,6 +357,8 @@ static void gc_mark(Value v) {
             v = ((Ratio *)v)->den;
         } else if (o->type == T_BIGDEC) {
             v = ((BigDec *)v)->unscaled; /* ADR-0027 (#914) */
+        } else if (sym_meta_p(o)) {
+            v = ((MetaSym *)v)->meta; /* Symbol metadata (#987). */
         } else {
             return; /* Remaining object types are leaves. */
         }

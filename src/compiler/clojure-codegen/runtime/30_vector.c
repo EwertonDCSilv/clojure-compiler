@@ -228,8 +228,8 @@ Value cljn_vec_assoc(Value vec, Value idx, Value x) {
 static Value coll_meta(Value x);                  /* fwd (60_records_and_dispatch.c) */
 static Value coll_with_meta(Value x, Value meta); /* fwd */
 
-/* Returns the metadata of a persistent vector, map or record (#962), or nil for
- * any other value. The name predates maps and records. No allocation or rooting
+/* Returns the metadata of a persistent vector, map, record (#962) or symbol
+ * (#987), or nil for any other value. The name predates maps and records. No allocation or rooting
  * required. O(1). ABI: vec_meta. */
 Value cljn_vec_meta(Value x) {
     if (obj_type(x) != T_VEC) {
@@ -240,7 +240,8 @@ Value cljn_vec_meta(Value x) {
 }
 
 /* Returns a persistent vector, map or record (#962) sharing the element storage
- * of x with metadata; see coll_with_meta for maps and records. The caller passes
+ * of x, or a copy of symbol x (#987), with metadata; see coll_with_meta for maps,
+ * records and symbols. The caller passes
  * x and a map or nil, rooted for the wrapper allocation. No transfer of
  * ownership. Fatal for another value. O(1), O(n) for an array map. The name
  * predates maps and records. ABI: vec_with_meta. */

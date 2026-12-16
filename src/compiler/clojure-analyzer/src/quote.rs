@@ -4,8 +4,8 @@
 //! the AST node that builds it: scalars and keywords as literals, symbols as
 //! [`Ast::Symbol`], lists through the `list` primitive (an empty list is the
 //! empty list), and vectors, maps and sets through their literal nodes. Nothing
-//! inside is evaluated or macro-expanded. Quoted vectors and maps retain explicit
-//! metadata, a regex literal builds its Pattern as an unquoted one does, and a
+//! inside is evaluated or macro-expanded. Quoted vectors, maps and symbols
+//! retain explicit metadata (#987), a regex literal builds its Pattern as an unquoted one does, and a
 //! BigInt, ratio or BigDecimal literal form builds its number rather than a
 //! list.
 
@@ -38,8 +38,8 @@ pub(crate) fn quote_operands(args: &[SForm], span: Span) -> Result<Ast, Diagnost
     }
 }
 
-/// `value`, the quoted vector or map of `form`, carrying the quoted metadata
-/// of `form` when it has any (#857, #962).
+/// `value`, the quoted vector, map or symbol of `form`, carrying the quoted
+/// metadata of `form` when it has any (#857, #962, #987).
 ///
 /// # Errors
 ///
@@ -71,7 +71,7 @@ pub(crate) fn quoted(form: &SForm) -> Result<Ast, Diagnostic> {
             args: vec![Ast::Int(*c as u32 as i64)],
         },
         Form::Keyword(name) => Ast::Keyword(keyword_text(name)),
-        Form::Symbol(name) => Ast::Symbol(keyword_text(name)),
+        Form::Symbol(name) => with_quoted_meta(form, Ast::Symbol(keyword_text(name)))?,
         Form::List(items) => match BigNumber::of(form.node.strip_meta()) {
             Some(number) => big_number(number),
             None => Ast::Call {

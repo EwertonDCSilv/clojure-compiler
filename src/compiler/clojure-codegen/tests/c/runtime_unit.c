@@ -1138,6 +1138,33 @@ static int test_short_text_is_stored_inline(void) {
     return 0;
 }
 
+/* A symbol with metadata is a MetaSym copy (#987): equal to the plain symbol,
+ * which keeps no metadata, with its text inline or, past the largest size
+ * class, in an owned buffer; both survive a collection with their metadata, and
+ * an object recycled after a dead MetaSym is a plain symbol again. */
+static int test_symbol_metadata_copies_the_symbol(void) {
+    static char text[SZC_MAX];
+    memset(text, 'y', sizeof text);
+    Value base = cljn_gc_enter(5);
+    cljn_gc_set(base, cljn_sym("ns/name", 7));
+    cljn_gc_set(base + 1, cljn_kw("m", 1));
+    cljn_gc_set(base + 2, sym_with_meta(gc_stack[base], gc_stack[base + 1]));
+    cljn_gc_set(base + 3, cljn_sym(text, (long)sizeof text));
+    cljn_gc_set(base + 4, sym_with_meta(gc_stack[base + 3], gc_stack[base + 1]));
+    Value plain = gc_stack[base], tagged = gc_stack[base + 2], long_tagged = gc_stack[base + 4];
+    CHECK(sym_meta_p((Obj *)tagged) && !sym_meta_p((Obj *)plain));
+    CHECK(coll_meta(tagged) == gc_stack[base + 1] && coll_meta(plain) == NIL);
+    CHECK(cljn_equal_raw(plain, tagged) && tagged != plain);
+    CHECK(str_text_inline((Str *)tagged) && !str_text_inline((Str *)long_tagged));
+    cljn_gc_force();
+    CHECK(coll_meta(long_tagged) == gc_stack[base + 1]);
+    CHECK(cljn_equal_raw(gc_stack[base + 3], long_tagged));
+    cljn_gc_leave(base);
+    cljn_gc_force();
+    CHECK(!sym_meta_p((Obj *)cljn_sym("ns/name", 7)));
+    return 0;
+}
+
 /* The sweep runs a finalizer only for types that own an external resource (#479). */
 static int test_sweep_finalizes_only_owning_types(void) {
     static const int owning[] = {T_STR, T_SYM, T_KW, T_WRITER, T_READER, T_BYTES,
@@ -2781,6 +2808,7 @@ int main(void) {
     CHECK(test_keywords_are_interned_weakly() == 0);
     CHECK(test_keyword_table_reuses_collected_slots() == 0);
     CHECK(test_short_text_is_stored_inline() == 0);
+    CHECK(test_symbol_metadata_copies_the_symbol() == 0);
     CHECK(test_sweep_finalizes_only_owning_types() == 0);
     CHECK(test_string_builder_appends_and_grows() == 0);
     CHECK(test_string_builder_edits_utf16() == 0);

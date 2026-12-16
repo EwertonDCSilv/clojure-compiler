@@ -1245,9 +1245,9 @@
 
 (defn meta
   "Returns the metadata of a native persistent vector, of an array, hash or
-  sorted map or record (#962), or of an atom (#903), or nil for other values.
-  Unlike the JVM, Vars, lists, sets, symbols and functions have no metadata
-  natively (#920, #529)."
+  sorted map or record (#962), of a symbol (#987), or of an atom (#903), or nil
+  for other values. Unlike the JVM, Vars, lists, sets and functions have no
+  metadata natively (#920, #529)."
   [x]
   (if (= 0 (__cljn-ref-kind x))
     (__cljn-ref-meta x)
@@ -1283,14 +1283,16 @@
 
 (defn- metadata-holder?
   "Whether `x` can carry metadata natively: a persistent vector, an array, hash
-  or sorted map, or a record (#962)."
+  or sorted map, a record (#962) or a symbol (#987)."
   [x]
-  (or (__cljn-persistent-vector? x) (map? x) (record? x)))
+  (or (__cljn-persistent-vector? x) (map? x) (record? x) (symbol? x)))
 
 (defn with-meta
-  "Returns a persistent vector, map or record equal to `x` with metadata `m`,
-  sharing its elements; a record keeps its type (#962). `m` must be a map or
-  nil. Other values keep their previous behavior and return unchanged."
+  "Returns a persistent vector, map, record or symbol equal to `x` with metadata
+  `m`, sharing its elements; a record keeps its type (#962). A symbol with
+  metadata is a copy that `=`, `hash` and printing treat as `x` (#987). `m` must
+  be a map or nil. Other values keep their previous behavior and return
+  unchanged."
   [x m]
   (if (metadata-holder? x)
     (if (or (nil? m) (map? m) (record? m))
@@ -1299,13 +1301,13 @@
     x))
 
 (defn vary-meta
-  "Applies f to the metadata of persistent vector, map or record `x` and args
-  (#962). Returns `x` carrying the resulting map or nil. Other receiver types
-  are unsupported."
+  "Applies f to the metadata of persistent vector, map, record or symbol `x` and
+  args (#962, #987). Returns `x` carrying the resulting map or nil. Other
+  receiver types throw `ex-info`, where the JVM throws ClassCastException."
   [x f & args]
   (if (metadata-holder? x)
     (with-meta x (apply f (meta x) args))
-    (throw (ex-info "vary-meta exige um vetor, mapa ou record" {:value x}))))
+    (throw (ex-info "vary-meta exige um vetor, mapa, record ou símbolo" {:value x}))))
 
 (defn record?
   "Returns true when `x` is a record instance created by `defrecord`."

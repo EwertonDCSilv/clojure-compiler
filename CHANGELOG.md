@@ -108,6 +108,10 @@ tags.
 
 ### Added
 
+- Symbols carry metadata (ADR-0028 G7, #987): `with-meta`, `vary-meta` and `meta`
+  work on symbols, and a quoted symbol keeps its reader metadata, so
+  `(meta '^:private foo)` is `{:private true}`. `=`, `hash`, map lookup and
+  printing ignore the metadata, and interned symbol constants stay plain.
 - `doall` and `dorun`, with and without a count, force a lazy seq; with `n` they
   realize at most `n` + 1 items, as on the JVM (#984).
 - BigDecimal literals: `3.14M`, `1e3M` and `7M` read as exact

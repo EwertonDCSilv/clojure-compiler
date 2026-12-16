@@ -83,6 +83,12 @@ typedef struct Obj {
  * when the text is at most STR_INLINE_MAX bytes (#479); otherwise it is an owned
  * buffer that the sweep frees. INVARIANT: `data` never changes after creation. */
 typedef struct { Obj h; size_t len; char *data; } Str;
+/* A T_SYM carrying metadata (ADR-0028 G7, #987): a Str followed by its metadata
+ * map, marked by SYM_META_FLAG in `h.hash`, which symbols do not otherwise use.
+ * Inline text follows this struct instead of the Str header. INVARIANT: plain
+ * symbols, including the interned constants of generated code, keep hash 0. */
+typedef struct { Str s; Value meta; } MetaSym;
+#define SYM_META_FLAG 1u
 typedef struct { Obj h; Value head; Value tail; } Cons; /* T_CONS cell; both fields are GC edges. */
 /* First-class function: entry address, canonical arity, and captured Values. */
 typedef struct { Obj h; void *code; int64_t arity; int64_t nfree; Value freev[]; } Fn;
