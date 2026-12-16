@@ -47,6 +47,10 @@ pub(crate) const BUILTIN_MODULES: &[(&str, &str)] = &[
         include_str!("../../../stdlib/clojure/java/io.clj"),
     ),
     (
+        "clojure.java.shell",
+        include_str!("../../../stdlib/clojure/java/shell.clj"),
+    ),
+    (
         "cljn.http.request",
         include_str!("../../../stdlib/cljn/http/request.clj"),
     ),

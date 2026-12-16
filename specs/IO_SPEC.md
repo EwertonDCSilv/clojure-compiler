@@ -301,6 +301,22 @@ classes, and `instance?` follows their JVM superclasses (`runtime/105_class_hier
   `java.io.Writer`, `str` and `.toString` return its text, `type` names
   `java.io.StringWriter`, and it prints as `#object[java.io.StringWriter "text"]`
   without the identity hash.
+- `clojure.java.shell/sh` (#993) runs a program from the leading strings and
+  waits for it: `:in` is a string fed to stdin (stdin is closed at once without
+  it), `:dir` the working directory and `:env` a map that replaces the whole
+  environment. It returns `{:exit :out :err}` with UTF-8 text; a program killed
+  by a signal exits with 128 plus the signal. A program that cannot start throws
+  IOException `Cannot run program "x": error=2, No such file or directory`, with
+  `(in directory "d")` after the name when `:dir` is given, as the JVM words it.
+  The runtime (`runtime/170_process.c`) forks and execs the program and drains
+  its stdout and stderr with poll while it writes stdin, so no pipe deadlocks;
+  output is buffered in memory and the call blocks. Other `:in` types and
+  encodings throw `{:kind :unsupported}`; `*sh-dir*`, `*sh-env*`,
+  `with-sh-dir` and `with-sh-env` are not provided.
+- `(ProcessHandle/current)` (#993) is a handle whose `.pid` is the process id.
+  `System/getProperty` defines `os.name` and `os.arch` with the JVM's names for
+  the build platform (`Linux`, `Mac OS X`; `amd64`, `aarch64`) and
+  `java.version` as `"21"`, the JDK whose behavior the runtime follows.
 - `java.io.StringReader` (#991, an emulated JDK class) reads a string:
   `(StringReader. s)` builds it (nil throws NullPointerException), `.read`
   returns its UTF-16 units, a supplementary character as a surrogate pair, and

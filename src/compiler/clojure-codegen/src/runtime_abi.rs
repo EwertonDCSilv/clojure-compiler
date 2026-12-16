@@ -228,6 +228,8 @@ pub(crate) struct Runtime {
     pub(crate) process_environment: FuncId, // ()->map
     pub(crate) process_stop_handler: FuncId, // ()->nil
     pub(crate) process_stop_requested: FuncId, // ()->bool
+    pub(crate) process_run: FuncId, // (argv, [in dir env]) -> [exit out err] or error text (#993)
+    pub(crate) process_info: FuncId, // () -> [pid os-name os-arch] (#993)
     pub(crate) slurp_bytes: FuncId, // (path)->bytes
     pub(crate) spit_bytes: FuncId, // (path,bytes)->nil
     pub(crate) read_string: FuncId, // (string) -> parsed EDN value
@@ -633,6 +635,8 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         process_environment: nullary(m, "cljn_process_environment"),
         process_stop_handler: nullary(m, "cljn_process_stop_handler"),
         process_stop_requested: nullary(m, "cljn_process_stop_requested"),
+        process_run: bin(m, "cljn_process_run"),
+        process_info: nullary(m, "cljn_process_info"),
         slurp_bytes: una(m, "cljn_slurp_bytes"),
         spit_bytes: bin(m, "cljn_spit_bytes"),
         read_string: una(m, "cljn_read_string"),

@@ -108,6 +108,11 @@ tags.
 
 ### Added
 
+- `clojure.java.shell/sh` runs a child process with `:in`, `:dir` and `:env`
+  and returns `{:exit :out :err}`, `(ProcessHandle/current)` has a `.pid`, and
+  `System/getProperty` defines `os.name`, `os.arch` and `java.version`
+  (ADR-0028 G13, #993). The new runtime module `170_process.c` forks, execs and
+  pipes the child's standard streams.
 - `Double/isNaN`, `Double/isInfinite`, `Double/MAX_VALUE` and `Double/MIN_VALUE`
   are always available, as on the JVM (ADR-0028 G12, #992).
 - `java.io.StringReader` is an emulated JDK class (ADR-0028 G11, #991): `.read`

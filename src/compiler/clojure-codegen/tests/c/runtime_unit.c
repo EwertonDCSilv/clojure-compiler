@@ -2147,6 +2147,33 @@ static int test_special_doubles_print_like_the_jvm(void) {
     return 0;
 }
 
+/* `sh` runs a child with piped stdin, captures stdout, stderr and the exit
+ * value, and reports a program that cannot start (#993). */
+static int test_process_run_captures_output_and_start_errors(void) {
+    Value base = cljn_gc_enter(3);
+    gc_disabled++; /* the argument vectors are built from unrooted parts */
+    cljn_gc_set(base, cljn_conj(cljn_conj(cljn_conj(cljn_vec_empty(), cljn_str_from("sh", 2)),
+                                          cljn_str_from("-c", 2)),
+                                cljn_str_from("cat; echo e >&2; exit 4", 23)));
+    cljn_gc_set(base + 1, cljn_conj(cljn_conj(cljn_conj(cljn_vec_empty(), cljn_str_from("in", 2)), NIL), NIL));
+    cljn_gc_set(base + 2, cljn_conj(cljn_vec_empty(), cljn_str_from("cljn-no-such-program", 20)));
+    gc_disabled--;
+    Value r = cljn_process_run(gc_stack[base], gc_stack[base + 1]);
+    CHECK(obj_type(r) == T_VEC && FIX(cljn_count(r)) == 3);
+    CHECK(FIX(cljn_nth(r, MK_FIX(0))) == 4);
+    CHECK(((Str *)cljn_nth(r, MK_FIX(1)))->len == 2 && !memcmp(((Str *)cljn_nth(r, MK_FIX(1)))->data, "in", 2));
+    CHECK(((Str *)cljn_nth(r, MK_FIX(2)))->len == 2 && !memcmp(((Str *)cljn_nth(r, MK_FIX(2)))->data, "e\n", 2));
+    Value missing = cljn_process_run(gc_stack[base + 2], gc_stack[base + 1]);
+    static const char enoent[] = "error=2, No such file or directory";
+    CHECK(obj_type(missing) == T_STR && ((Str *)missing)->len == sizeof enoent - 1);
+    CHECK(!memcmp(((Str *)missing)->data, enoent, sizeof enoent - 1));
+    CHECK(proc_exit_value(9) == 128 + 9);
+    Value info = cljn_process_info();
+    CHECK(FIX(cljn_count(info)) == 3 && cljn_nth(info, MK_FIX(0)) == num_long(getpid()));
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* Runtime symbol spellings follow LispReader.matchSymbol (#988). */
 static int test_reader_symbol_spellings(void) {
     static const char *valid[] = {"x", "a/b", "/", "a//", "clojure.core//", "a'b", "a#b", "a/1", "a:b"};
@@ -2844,6 +2871,7 @@ int main(void) {
     CHECK(test_namespace_maps_nest_but_skip_record_bodies() == 0);
     CHECK(test_reader_separators_decode_utf8() == 0);
     CHECK(test_reader_symbol_spellings() == 0);
+    CHECK(test_process_run_captures_output_and_start_errors() == 0);
     CHECK(test_reader_integer_range_is_checked() == 0);
     CHECK(test_reader_namespaced_maps() == 0);
     CHECK(test_reader_nesting_is_bounded() == 0);

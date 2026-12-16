@@ -43,6 +43,7 @@ The order is dependency-sensitive:
 | `150_http.c` | strict HTTP/1.x request parser and response serializer |
 | `155_http_connections.c` | persistent connections of the HTTP provider: epoll set, connection table, request framing and FIFO queue (ADR-0025) |
 | `160_server.c` | loopback HTTP provider: listener, accept and respond over persistent connections, stop signals |
+| `170_process.c` | child processes of `clojure.java.shell/sh` (fork, exec, piped stdin/stdout/stderr) and the process id and platform names (#993) |
 
 Fragments are not independent libraries and must not define duplicate runtime state.
 When adding or moving a module, update both `runtime_all.c` and the

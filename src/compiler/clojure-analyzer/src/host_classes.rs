@@ -649,6 +649,16 @@ pub(crate) const REGISTRY: &[HostClass] = &[
             ("console", 0),
         ],
     ),
+    // The running process, as rewrite-clj's reader-leak test reads its pid (#993).
+    HostClass {
+        name: "java.lang.ProcessHandle",
+        constructors: &[],
+        statics: &[("current", 0)],
+        fields: &[],
+        methods: &[("pid", 0)],
+        superclass: None,
+        constructor_family: None,
+    },
 ];
 
 /// Every registered class: [`REGISTRY`], the `java.io` stream views (#413),

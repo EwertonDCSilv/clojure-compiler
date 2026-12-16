@@ -77,6 +77,7 @@ impl FnGen<'_> {
             Prim::PrintMethod(PrintOp::Native) => self.bin(self.rt.print_native, args),
             Prim::StrSplit => self.bin(self.rt.str_split, args),
             Prim::ReadStringTagged => self.bin(self.rt.read_string_tagged, args),
+            Prim::ProcessRun => self.bin(self.rt.process_run, args),
             Prim::ReadFromTagged => self.bin(self.rt.read_from_tagged, args),
             Prim::Jvm => self.tern(self.rt.jvm, args),
             Prim::ParseHttpRequest => self.una(self.rt.parse_http_request, args),

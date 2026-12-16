@@ -833,7 +833,7 @@
          __cljn-sb-new __cljn-sb-append __cljn-sb-delete __cljn-sb-resize __cljn-sb-length __cljn-sb-capacity __cljn-sb?
          __cljn-host-object-set! __cljn-str-trim __cljn-str-lower __cljn-str-upper __cljn-str-replace
          __cljn-str-format-float
-         getenv process-environment process-cwd
+         getenv process-environment process-cwd __cljn-process-info
          bytes->vec bytes->string bytes-of-vec read-char-from
          file-exists? directory? file? file-size file-modified delete-file list-dir
          path-absolute path-normalize real-path)
@@ -3540,14 +3540,19 @@
 (defn __cljn-host-System-getProperty-2
   "`(System/getProperty property default)`: the native value of system property
   `property`, else `default`. Natively only `user.dir` (the working directory),
-  `line.separator`, `file.separator` and `path.separator` are defined; there is
-  no `-D` option."
+  `line.separator`, `file.separator`, `path.separator`, `os.name` and `os.arch`
+  (the JVM names of the platform the runtime was built for, such as \"Linux\"
+  and \"amd64\") and `java.version` (\"21\", the JDK whose behavior the
+  runtime follows) are defined (#993); there is no `-D` option."
   [property default]
   (case property
     "user.dir" (process-cwd)
     "line.separator" "\n"
     "file.separator" "/"
     "path.separator" ":"
+    "os.name" (nth (__cljn-process-info) 1)
+    "os.arch" (nth (__cljn-process-info) 2)
+    "java.version" "21"
     default))
 
 (defn __cljn-host-System-getProperty-1
@@ -3555,6 +3560,21 @@
   when undefined."
   [property]
   (__cljn-host-System-getProperty-2 property nil))
+
+(defn __cljn-host-ProcessHandle-current-0
+  "`(ProcessHandle/current)` (#993): a handle on the running process whose
+  `.pid` is its process id. Unlike the JVM, no other ProcessHandle member is
+  provided."
+  []
+  (__cljn-host-object 'java.lang.ProcessHandle [(nth (__cljn-process-info) 0)]))
+
+(defn __cljn-host-pid-0
+  "`(.pid handle)`: the process id of ProcessHandle `handle`, a Long (#993).
+  Other receivers throw `:unsupported-host-call`."
+  [handle]
+  (if (= 'java.lang.ProcessHandle (__cljn-host-object-class handle))
+    (__cljn-host-object-slot handle 0)
+    (host-unsupported "pid" handle)))
 
 (defn __cljn-host-System-console-0
   "`(System/console)`: nil, since the native runtime has no java.io.Console; the

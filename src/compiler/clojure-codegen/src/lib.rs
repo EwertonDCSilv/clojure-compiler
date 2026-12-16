@@ -137,6 +137,7 @@ embed_runtime_modules!(
     ("http", "../runtime/150_http.c"),
     ("http-connections", "../runtime/155_http_connections.c"),
     ("server", "../runtime/160_server.c"),
+    ("process", "../runtime/170_process.c"),
 );
 
 /// Compiles `program` into a relocatable object for the host target.
@@ -2942,6 +2943,7 @@ impl<'a> FnGen<'a> {
             Prim::RealPath => self.una(self.rt.real_path, args),
             Prim::ProcessCwd => Ok(self.call0(self.rt.process_cwd)),
             Prim::ProcessEnvironment => Ok(self.call0(self.rt.process_environment)),
+            Prim::ProcessInfo => Ok(self.call0(self.rt.process_info)),
             Prim::SlurpBytes => self.una(self.rt.slurp_bytes, args),
             Prim::SpitBytes => self.bin(self.rt.spit_bytes, args),
             Prim::ReadString => self.una(self.rt.read_string, args),

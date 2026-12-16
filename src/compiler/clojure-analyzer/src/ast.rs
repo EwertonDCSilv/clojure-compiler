@@ -356,6 +356,11 @@ pub enum Prim {
     ProcessStopHandler,
     /// Whether a stop signal or `http-server-stop` was received (#647).
     ProcessStopRequested,
+    /// Run a child process to completion: `(argv [in dir env])` to
+    /// `[exit out err]`, or the start-error text (#993).
+    ProcessRun,
+    /// The `[pid os-name os-arch]` of the running process (#993).
+    ProcessInfo,
     /// Read a file as bytes.
     SlurpBytes,
     /// Write bytes to a file.
