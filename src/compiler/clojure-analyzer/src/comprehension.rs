@@ -150,7 +150,7 @@ impl Builder<'_, '_, '_> {
         let acc = self.sym(&name);
         let step = self.modifiers(&level.modifiers, inner, &acc);
         let params = Spanned::new(Form::Vector(vec![acc, level.pattern.clone()]), self.span);
-        let function = self.list(vec![self.sym("fn"), params, step]);
+        let function = self.list(vec![self.core("fn"), params, step]);
         self.list(vec![
             self.core("reduce"),
             function,
@@ -167,7 +167,7 @@ impl Builder<'_, '_, '_> {
         let rest_form = self.modifiers(rest, inner, acc);
         match modifier {
             Modifier::Let(bindings) => {
-                self.list(vec![self.sym("let"), (*bindings).clone(), rest_form])
+                self.list(vec![self.core("let"), (*bindings).clone(), rest_form])
             }
             Modifier::When(test) => self.list(vec![
                 self.sym("if"),

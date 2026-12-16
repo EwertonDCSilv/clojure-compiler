@@ -10,6 +10,12 @@ tags.
 
 ### Fixed
 
+- Core macros expand only to special forms and `clojure.core/`-qualified names.
+  `cond->`, `cond->>`, `some->` and `some->>` no longer stop with E0134 in a
+  namespace that excludes `let` and defines its own `let` macro, as
+  test.check's `generators` does. `case`, `assert`, `when-let`, `if-let` and
+  destructuring no longer call a program function named `=`, `ex-info`,
+  `nth`, `get`, `first` or `rest` (ADR-0028 G3, #983).
 - A program function named like a core primitive no longer changes
   `clojure.core/x`. `clojure.core/list`, `+`, `str`, `=`, `conj` and the other
   variadic primitives keep their arities when passed as values, even in a

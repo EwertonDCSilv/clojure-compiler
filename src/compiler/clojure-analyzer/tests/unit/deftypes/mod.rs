@@ -20,10 +20,10 @@ fn a_deftype_becomes_a_constructor_a_factory_and_an_extend_type() {
              (clojure.core/__cljn-host-object (quote my_app.store.Box) [[v]]))",
             "(defn ->Box [v] (__cljn-new-Box v))",
             "(extend-type my_app.store.Box P \
-             (get-v [__cljn_rec_p0] (let [v (clojure.core/nth \
+             (get-v [__cljn_rec_p0] (clojure.core/let [v (clojure.core/nth \
              (clojure.core/__cljn-host-object-slot __cljn_rec_p0 0) 0) \
              this __cljn_rec_p0] v)) \
-             (add [__cljn_rec_p0 __cljn_rec_p1] (let [v (clojure.core/nth \
+             (add [__cljn_rec_p0 __cljn_rec_p1] (clojure.core/let [v (clojure.core/nth \
              (clojure.core/__cljn-host-object-slot __cljn_rec_p0 0) 0) \
              _ __cljn_rec_p0 n __cljn_rec_p1] (+ v n))))",
         ]
@@ -97,7 +97,7 @@ fn deftype_star_shares_the_lowering_without_a_factory() {
         forms[1..],
         [
             "(defn __cljn-new-Sq [n] (clojure.core/__cljn-host-object (quote a.b.Sq) [[n]]))",
-            "(extend-type a.b.Sq (area [__cljn_rec_p0] (let [n (clojure.core/nth \
+            "(extend-type a.b.Sq (area [__cljn_rec_p0] (clojure.core/let [n (clojure.core/nth \
              (clojure.core/__cljn-host-object-slot __cljn_rec_p0 0) 0) \
              _ __cljn_rec_p0] (* n n))))",
             "(defn f [] (a.b/__cljn-new-Sq 2))",

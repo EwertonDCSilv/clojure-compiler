@@ -17,6 +17,7 @@ mod object_methods;
 
 pub(crate) use object_methods::TO_STRING_METHOD;
 
+use crate::core_names::core_symbol;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 use std::collections::HashSet;
@@ -84,7 +85,7 @@ fn map_factory(name: &str, fields: &[String], span: Span) -> SForm {
     }));
     let [r, k, v] = ["r", "k", "v"].map(|local| sym(local, span));
     let assoc = list(vec![core("assoc"), r.clone(), k.clone(), v.clone()]);
-    let step = list(vec![sym("fn", span), vector(vec![r, k, v]), assoc]);
+    let step = list(vec![core_symbol("fn", span), vector(vec![r, k, v]), assoc]);
     let body = list(vec![
         core("reduce-kv"),
         step,
@@ -189,7 +190,10 @@ pub(crate) fn method_with_fields(
     for (param, local) in params.iter().zip(&fresh) {
         bindings.extend([param.clone(), local.clone()]);
     }
-    let mut let_form = vec![sym("let", span), Spanned::new(Form::Vector(bindings), span)];
+    let mut let_form = vec![
+        core_symbol("let", span),
+        Spanned::new(Form::Vector(bindings), span),
+    ];
     let_form.extend(body.iter().cloned());
     Some(Spanned::new(
         Form::List(vec![
