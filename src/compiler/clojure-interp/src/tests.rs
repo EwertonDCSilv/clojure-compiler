@@ -221,14 +221,3 @@ fn print_variants_and_core_sequence_functions() {
     assert_eq!(eval_str("(every? pos? [1 2 3])"), Value::Bool(true));
     assert_eq!(eval_str("(some even? [1 3 4 5])"), Value::Int(4));
 }
-
-#[test]
-fn repeat_mapcat_and_butlast_are_eager_lists() {
-    let printed = |src| pr_str(&eval_str(src));
-    assert_eq!(printed("(repeat 3 :x)"), "(:x :x :x)");
-    assert_eq!(printed("(repeat 0 :y)"), "()");
-    assert_eq!(printed("(mapcat (fn [x] [x x]) [1 2])"), "(1 1 2 2)");
-    assert_eq!(printed("(mapcat list [])"), "()");
-    assert_eq!(printed("(butlast [1 2 3])"), "(1 2)");
-    assert_eq!(printed("[(butlast [1]) (butlast [])]"), "[nil nil]");
-}

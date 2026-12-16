@@ -274,3 +274,14 @@ fn a_core_namespace_definition_replaces_the_core_function() {
     let src = "(ns clojure.core) (defn twice [x] [x x]) (clojure.core/twice 1)";
     assert_eq!(eval_str(src), eval_str("[1 1]"));
 }
+
+#[test]
+fn repeat_mapcat_and_butlast_are_eager_lists() {
+    let printed = |src| clojure_value::pr_str(&eval_str(src));
+    assert_eq!(printed("(repeat 3 :x)"), "(:x :x :x)");
+    assert_eq!(printed("(repeat 0 :y)"), "()");
+    assert_eq!(printed("(mapcat (fn [x] [x x]) [1 2])"), "(1 1 2 2)");
+    assert_eq!(printed("(mapcat list [])"), "()");
+    assert_eq!(printed("(butlast [1 2 3])"), "(1 2)");
+    assert_eq!(printed("[(butlast [1]) (butlast [])]"), "[nil nil]");
+}

@@ -675,6 +675,9 @@ tags.
 
 ### Changed
 
+- The build-time interpreter's unit test for `repeat`, `mapcat` and `butlast`
+  lives in `tests/unit/tests/mod.rs`, the module the crate compiles, so it runs
+  (#995).
 - The build-time interpreter's arithmetic and numeric comparison natives moved
   from `primitives.rs` (788 lines, near the 800-line limit) to
   `primitives/numbers.rs`, unchanged (tidy for #995).
