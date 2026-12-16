@@ -13,6 +13,8 @@ use std::rc::Rc;
 mod bits;
 #[path = "primitives/numbers.rs"]
 mod numbers;
+#[path = "primitives/partition.rs"]
+mod partition;
 #[path = "primitives/symbols.rs"]
 mod symbols;
 
@@ -31,6 +33,7 @@ fn install_fn(
 pub(crate) fn install(it: &mut Interp) {
     numbers::install(it);
     bits::install(it);
+    partition::install(it);
 
     // -- Comparison -------------------------------------------------------
     install_fn(it, "=", |a| Ok(Value::Bool(all_eq(a))));
@@ -66,6 +69,10 @@ pub(crate) fn install(it: &mut Interp) {
     install_fn(it, "odd?", |a| Ok(Value::Bool(int1(a)? % 2 != 0)));
     install_fn(it, "int?", |a| {
         Ok(Value::Bool(matches!(one(a)?, Value::Int(_))))
+    });
+    // Interpreter seqs are lists: quoted calls, `seq`, `cons` and `()` alike.
+    install_fn(it, "seq?", |a| {
+        Ok(Value::Bool(matches!(one(a)?, Value::List(_))))
     });
     install_fn(it, "string?", |a| {
         Ok(Value::Bool(matches!(one(a)?, Value::Str(_))))

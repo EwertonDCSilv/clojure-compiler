@@ -10,6 +10,11 @@ tags.
 
 ### Fixed
 
+- Build-time macros can call `seq?`, `partition` (2, 3 and 4 arguments),
+  `zipmap`, `nnext` and `nthnext` while they expand, unqualified or as
+  `clojure.core/...`, as `clojure.test/is` and `clojure.template/do-template`
+  do (#968). `partition` is eager, and a nonpositive size or step is an error
+  where the JVM returns an infinite lazy sequence.
 - Build-time macros can compute with 64-bit constants and BigInts while they
   expand, as test.check's `longify`, `mix-64` and `mix-gamma` do (ADR-0028
   G15, #995). The interpreter evaluates BigInt literals such as

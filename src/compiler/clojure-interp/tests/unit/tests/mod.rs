@@ -100,7 +100,7 @@ fn collections() {
     assert_eq!(eval_str("(get {:a 1 :b 2} :b)"), Value::Int(2));
     assert_eq!(eval_str("(:a {:a 1})"), Value::Int(1));
     assert_eq!(eval_str("(conj [1 2] 3)"), eval_str("[1 2 3]"));
-    assert_eq!(eval_str("(assoc {:a 1} :b 2)"), eval_str("{:a 1 :b 2}"));
+    assert_eq!(eval_str("(assoc {:a 1} :b 2)"), eval_str("{:a 1, :b 2}"));
     assert_eq!(eval_str("(first [1 2 3])"), Value::Int(1));
 }
 
@@ -284,4 +284,22 @@ fn repeat_mapcat_and_butlast_are_eager_lists() {
     assert_eq!(printed("(mapcat list [])"), "()");
     assert_eq!(printed("(butlast [1 2 3])"), "(1 2)");
     assert_eq!(printed("[(butlast [1]) (butlast [])]"), "[nil nil]");
+}
+
+#[test]
+fn seq_predicate_zipmap_and_nthnext() {
+    let printed = |src| clojure_value::pr_str(&eval_str(src));
+    assert_eq!(
+        printed("[(seq? '(a)) (seq? '()) (seq? (seq [1])) (seq? [1]) (seq? nil)]"),
+        "[true true true false false]"
+    );
+    assert_eq!(printed("(zipmap [:a :b :c] [1 2])"), "{:a 1, :b 2}");
+    assert_eq!(printed("(zipmap [:k :k] [1 2])"), "{:k 2}");
+    assert_eq!(printed("[(nnext [1 2 3]) (nnext [1])]"), "[(3) nil]");
+    assert_eq!(
+        printed("[(nthnext [1 2 3] 2) (nthnext [1 2] 0) (nthnext [1 2] 5) (nthnext nil 1)]"),
+        "[(3) (1 2) nil nil]"
+    );
+    assert_eq!(printed("(partition 2 [1 2 3 4])"), "((1 2) (3 4))");
+    assert!(eval_err("(partition 0 [1])").msg.contains("positivos"));
 }

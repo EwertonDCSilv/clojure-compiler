@@ -119,6 +119,27 @@
       (if (empty? acc) nil (reverse acc))
       (recur (rest xs) (cons (first xs) acc)))))
 
+(defn nthnext
+  "The seq of `coll` after its first `n` items, or nil when none remain, as
+  `(seq (drop n coll))`. Eager and linear in `n` (#968)."
+  [coll n]
+  (loop [xs (seq coll) remaining n]
+    (if (if xs (> remaining 0) false)
+      (recur (next xs) (- remaining 1))
+      xs)))
+
+(defn nnext "`(next (next coll))` (#968)." [coll] (next (next coll)))
+
+(defn zipmap
+  "A map from each item of `key-coll` to the item of `val-coll` at the same
+  position, stopping at the shorter collection; a repeated key keeps its last
+  value. Eager (#968)."
+  [key-coll val-coll]
+  (loop [m {} ks (seq key-coll) vs (seq val-coll)]
+    (if (if ks vs false)
+      (recur (assoc m (first ks) (first vs)) (next ks) (next vs))
+      m)))
+
 (defn second "The second item, or nil." [coll] (first (rest coll)))
 
 (defn every?
