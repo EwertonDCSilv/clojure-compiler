@@ -27,7 +27,7 @@ pub enum JdkEmulation {
 }
 
 /// The emulated JDK classes; every slice of #893's group registers here.
-pub(super) const CLASSES: [HostClass; 18] = [
+pub(super) const CLASSES: [HostClass; 19] = [
     // The class of `#inst` values (#90); `getTime` reads their milliseconds (#895).
     HostClass {
         name: "java.util.Date",
@@ -175,6 +175,19 @@ pub(super) const CLASSES: [HostClass; 18] = [
         fields: &[],
         methods: &[],
         superclass: Some("java.io.Writer"),
+        constructor_family: None,
+    },
+    // A reader of a string's UTF-16 units, as rewrite-clj's parser tests
+    // wrap it in a LineNumberingPushbackReader (#991); `.close` comes from
+    // `java.io.Reader`. The three-argument `read` needs a char array, which
+    // has no native counterpart.
+    HostClass {
+        name: "java.io.StringReader",
+        constructors: &[1],
+        statics: &[],
+        fields: &[],
+        methods: &[("read", 0), ("ready", 0)],
+        superclass: Some("java.io.Reader"),
         constructor_family: None,
     },
     // `(.toPath file)` and `Files/delete`, as rewrite-clj's test files use

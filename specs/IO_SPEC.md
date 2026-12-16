@@ -301,6 +301,14 @@ classes, and `instance?` follows their JVM superclasses (`runtime/105_class_hier
   `java.io.Writer`, `str` and `.toString` return its text, `type` names
   `java.io.StringWriter`, and it prints as `#object[java.io.StringWriter "text"]`
   without the identity hash.
+- `java.io.StringReader` (#991, an emulated JDK class) reads a string:
+  `(StringReader. s)` builds it (nil throws NullPointerException), `.read`
+  returns its UTF-16 units, a supplementary character as a surrogate pair, and
+  then -1, and `.ready` is true while it is open. `.close` may repeat; after it
+  `.read` and `.ready` throw IOException `Stream closed`. It is a source for
+  `LineNumberingPushbackReader` and both `PushbackReader` constructors, and
+  `instance?` of `java.io.Reader` holds. The three-argument `.read` is not
+  provided: there are no native char arrays.
 - `instance? java.io.Closeable` is true for native streams, readers and writers,
   PushbackInputStream and PipedInputStream objects, channels, and types with
   an inline `java.io.Closeable` method (#800).

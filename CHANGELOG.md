@@ -108,6 +108,10 @@ tags.
 
 ### Added
 
+- `java.io.StringReader` is an emulated JDK class (ADR-0028 G11, #991): `.read`
+  returns UTF-16 units, `.ready` and `.close` behave as on the JVM, and it can
+  be wrapped in `LineNumberingPushbackReader` and `PushbackReader`.
+  `--no-emulated-jdk-classes` leaves it unresolved (E0140).
 - `*read-eval*` is a dynamic runtime Var with root value true, so code can
   bind it around `read-string` (ADR-0028 G10, #990). The runtime reader still
   rejects `#=` whatever the binding.

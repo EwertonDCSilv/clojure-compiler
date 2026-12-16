@@ -5286,19 +5286,34 @@
   (or (__cljn-host-object-slot r 0)
       (throw (host-throwable 'java.io.IOException "Stream closed" nil nil))))
 
+(defn- string-reader-object?
+  "Whether `x` is an emulated java.io.StringReader (#991): a host object whose
+  slots, like a sized PushbackReader's, hold the native string reader (nil
+  once closed), two unused slots and the pending low surrogate."
+  [x]
+  (= 'java.io.StringReader (__cljn-host-object-class x)))
+
+(defn- scalar-unit!
+  "The first UTF-16 unit of character `c` read for wrapper `r`, keeping the low
+  surrogate of a supplementary character in `r`'s pending slot 3."
+  [r c]
+  (let [unit (int c)]
+    (if (<= unit 65535)
+      unit
+      (let [offset (- unit 65536)]
+        (__cljn-host-object-set! r 3 (+ 56320 (mod offset 1024)))
+        (+ 55296 (quot offset 1024))))))
+
 (defn- next-native-reader-unit!
-  "Reads one UTF-16 unit from a native reader that decodes Unicode scalars."
+  "Reads one UTF-16 unit, -1 at EOF, for wrapper `r` from `source`: a native
+  reader that decodes Unicode scalars, or an emulated StringReader, which
+  reads its own source (#991)."
   [r source]
   (if-some [pending (__cljn-host-object-slot r 3)]
     (do (__cljn-host-object-set! r 3 nil) pending)
-    (if-some [c (read-char-from source)]
-      (let [unit (int c)]
-        (if (<= unit 65535)
-          unit
-          (let [offset (- unit 65536)]
-            (__cljn-host-object-set! r 3 (+ 56320 (mod offset 1024)))
-            (+ 55296 (quot offset 1024)))))
-      -1)))
+    (if (string-reader-object? source)
+      (next-native-reader-unit! source (open-pushback-source source))
+      (if-some [c (read-char-from source)] (scalar-unit! r c) -1))))
 
 (defn- read-pushback-unit!
   "Pops an unread unit or reads a unit from the wrapped reader. EOF is -1."
@@ -5358,7 +5373,9 @@
   [r]
   (when-let [source (__cljn-host-object-slot r 0)]
     (try
-      (if (pushback-reader? source) (close-pushback-reader! source) (close source))
+      (if (or (pushback-reader? source) (string-reader-object? source))
+        (close-pushback-reader! source)
+        (close source))
       (finally
         (__cljn-host-object-set! r 0 nil)
         (__cljn-host-object-set! r 1 nil)
@@ -5481,11 +5498,13 @@
 
 (defn __cljn-host-read-0
   "Reads the next byte of an InputStream or UTF-16 unit of a sized
-  PushbackReader or LineNumberingPushbackReader (#906). EOF returns -1."
+  PushbackReader, LineNumberingPushbackReader (#906) or StringReader (#991).
+  EOF returns -1; a closed reader throws IOException `Stream closed`."
   [in]
   (cond
     (input-stream? in) (read-byte! in)
     (pushback-reader? in) (read-pushback-unit! in)
+    (string-reader-object? in) (next-native-reader-unit! in (open-pushback-source in))
     (line-numbering-reader? in) (line-numbering-read! in)
     :else (host-unsupported "read" in)))
 
@@ -5511,7 +5530,8 @@
   [x]
   (cond
     (satisfies? __CljnDeftypeCloseable x) (do (__cljn-deftype-close x) nil)
-    (or (pushback-reader? x) (line-numbering-reader? x)) (close-pushback-reader! x)
+    (or (pushback-reader? x) (line-numbering-reader? x) (string-reader-object? x))
+    (close-pushback-reader! x)
     :else (close x)))
 
 (defn __cljn-host-close-0
@@ -5521,7 +5541,8 @@
   `:unsupported-host-call`."
   [x]
   (cond
-    (or (pushback-reader? x) (line-numbering-reader? x)) (close-pushback-reader! x)
+    (or (pushback-reader? x) (line-numbering-reader? x) (string-reader-object? x))
+    (close-pushback-reader! x)
     (pushback-input? x) (__cljn-host-close-0 (__cljn-host-object-slot x 0))
     (piped-input? x) (do (__cljn-host-object-set! x 1 :closed) nil)
     (or (writable-channel? x) (readable-channel? x))
@@ -5552,11 +5573,35 @@
   [in]
   (__cljn-host-new-InputStreamReader-2 in "UTF-8"))
 
+(defn __cljn-host-new-StringReader-1
+  "`(StringReader. s)` (#991): an emulated reader of string `s`. `.read` returns
+  its UTF-16 units, a supplementary character as a surrogate pair, then -1;
+  `.ready` is true until `.close`, after which both throw IOException
+  `Stream closed`. A nil `s` throws NullPointerException, another value
+  `:unsupported-host-call`."
+  [s]
+  (cond
+    (string? s) (__cljn-host-object 'java.io.StringReader [(string-reader s) nil nil nil])
+    (nil? s) (throw (host-throwable 'java.lang.NullPointerException nil nil nil))
+    :else (host-unsupported "StringReader." s)))
+
+(defn __cljn-host-ready-0
+  "`(.ready r)` of StringReader `r` (#991): true while it is open; a closed
+  reader throws IOException `Stream closed`."
+  [r]
+  (if (string-reader-object? r)
+    (do (open-pushback-source r) true)
+    (host-unsupported "ready" r)))
+
 (defn __cljn-host-new-PushbackReader-1
   "`(PushbackReader. r)`: native reader `r` itself, which already supports
-  pushing one character back."
+  pushing one character back, or a one-unit sized PushbackReader over a
+  StringReader (#991)."
   [r]
-  (if (reader? r) r (host-unsupported "PushbackReader." r)))
+  (cond
+    (reader? r) r
+    (string-reader-object? r) (__cljn-host-object 'java.io.PushbackReader [r [] 1 nil])
+    :else (host-unsupported "PushbackReader." r)))
 
 (defn __cljn-host-new-PushbackReader-2
   "Wraps a native reader with a positive-capacity UTF-16 pushback buffer.
@@ -5565,17 +5610,17 @@
   [r size]
   (when-not (and (java-int? size) (pos? size))
     (throw (host-throwable 'java.lang.IllegalArgumentException "size <= 0" nil nil)))
-  (if (or (reader? r) (pushback-reader? r))
+  (if (or (reader? r) (pushback-reader? r) (string-reader-object? r))
     (__cljn-host-object 'java.io.PushbackReader [r [] size nil])
     (host-unsupported "PushbackReader." r)))
 
 (defn __cljn-host-new-LineNumberingPushbackReader-1
-  "`(LineNumberingPushbackReader. r)` (#906): a reader of native reader `r`
-  that counts lines and columns from 1 and pushes one UTF-16 unit back. CR,
-  LF and CRLF read as one LF. Unlike the JVM, `*in*` is not one: it stays the
+  "`(LineNumberingPushbackReader. r)` (#906): a reader of native reader or
+  StringReader (#991) `r` that counts lines and columns from 1 and pushes one
+  UTF-16 unit back. CR, LF and CRLF read as one LF. Unlike the JVM, `*in*` is not one: it stays the
   native standard input."
   [r]
-  (if (reader? r)
+  (if (or (reader? r) (string-reader-object? r))
     (__cljn-host-object 'clojure.lang.LineNumberingPushbackReader
                         [r [] {:line 0 :column 1 :at-line-start true
                                :was-at-line-start false :skip-lf false :prev :none}

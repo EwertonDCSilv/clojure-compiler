@@ -477,6 +477,18 @@ fn emulated_uuid_registers_its_two_statics_behind_the_emulation() {
     assert!(super::find_class("java.util.UUID", JdkEmulation::Disabled).is_none());
 }
 
+/// `java.io.StringReader` is emulated (#991): a one-argument constructor and
+/// `read` and `ready`, under `java.io.Reader`, only with the emulation enabled.
+#[test]
+fn emulated_string_reader_resolves_only_with_the_emulation() {
+    let reader =
+        super::find_class("java.io.StringReader", JdkEmulation::Enabled).expect("registered");
+    assert_eq!(reader.constructors, &[1]);
+    assert_eq!(reader.methods, &[("read", 0), ("ready", 0)]);
+    assert_eq!(reader.superclass, Some("java.io.Reader"));
+    assert!(super::find_class("java.io.StringReader", JdkEmulation::Disabled).is_none());
+}
+
 /// The emulated date classes construct instants as tools.reader does (#897):
 /// `GregorianCalendar` takes the field constructors, `Calendar` the field
 /// constants and members, `TimeZone` `getTimeZone` and `Timestamp` its nanos.
