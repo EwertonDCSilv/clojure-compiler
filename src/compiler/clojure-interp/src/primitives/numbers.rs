@@ -1,18 +1,24 @@
-//! Numeric primitives of the bootstrap `clojure.core`: arithmetic and numeric
-//! comparison over the interpreter's integers and doubles.
+//! Numeric primitives of the bootstrap `clojure.core`: arithmetic, numeric
+//! comparison, and the `long`, `double`, and `num` conversions over the
+//! interpreter's longs, BigInts, and doubles.
 //!
-//! Integer arithmetic is checked: overflow is an error rather than a
-//! promotion, and an inexact integer division fails, since ratios are
-//! unsupported. A double operand makes the result a double.
+//! Long arithmetic is checked: overflow is an error rather than a promotion,
+//! as with the JVM's `+`. An operation with a BigInt operand yields a BigInt
+//! (`(* 3N 4)` is `12N`), and one with a double operand yields a double. BigInts
+//! are limited to 128 bits, so overflow past that range is an error too.
+//! Integer comparison is exact; it does not round through doubles (#995).
+//! An inexact integer division fails, since ratios are unsupported.
 
 use super::{install_fn, one, two};
 use crate::Interp;
 use clojure_value::Value;
+use std::cmp::Ordering;
 
-/// Internal numeric classification for mixed integer/float arithmetic.
-#[derive(Clone, Copy)]
+/// Internal numeric classification for mixed long/BigInt/double arithmetic.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Num {
     I(i64),
+    B(i128),
     F(f64),
 }
 
@@ -20,6 +26,7 @@ pub(super) enum Num {
 pub(super) fn as_num(v: &Value) -> Result<Num, String> {
     match v {
         Value::Int(n) => Ok(Num::I(*n)),
+        Value::BigInt(n) => Ok(Num::B(*n)),
         Value::Float(x) => Ok(Num::F(*x)),
         other => Err(format!("esperava número, recebeu {}", other.type_name())),
     }
@@ -29,6 +36,7 @@ pub(super) fn as_num(v: &Value) -> Result<Num, String> {
 fn num_val(n: Num) -> Value {
     match n {
         Num::I(i) => Value::Int(i),
+        Num::B(b) => Value::BigInt(b),
         Num::F(f) => Value::Float(f),
     }
 }
@@ -37,9 +45,50 @@ fn num_val(n: Num) -> Value {
 pub(super) fn to_f(n: Num) -> f64 {
     match n {
         Num::I(i) => i as f64,
+        Num::B(b) => b as f64,
         Num::F(f) => f,
     }
 }
+
+/// `n` as a 128-bit integer, or `None` for a double.
+fn wide(n: Num) -> Option<i128> {
+    match n {
+        Num::I(i) => Some(i128::from(i)),
+        Num::B(b) => Some(b),
+        Num::F(_) => None,
+    }
+}
+
+/// One checked binary arithmetic operation, per operand category.
+struct Arith {
+    /// The operator's name, for the overflow error.
+    name: &'static str,
+    /// The long operation; `None` on overflow.
+    long: fn(i64, i64) -> Option<i64>,
+    /// The BigInt operation; `None` past the 128-bit range.
+    big: fn(i128, i128) -> Option<i128>,
+    /// The double operation.
+    float: fn(f64, f64) -> f64,
+}
+
+const ADD: Arith = Arith {
+    name: "+",
+    long: i64::checked_add,
+    big: i128::checked_add,
+    float: |x, y| x + y,
+};
+const SUB: Arith = Arith {
+    name: "-",
+    long: i64::checked_sub,
+    big: i128::checked_sub,
+    float: |x, y| x - y,
+};
+const MUL: Arith = Arith {
+    name: "*",
+    long: i64::checked_mul,
+    big: i128::checked_mul,
+    float: |x, y| x * y,
+};
 
 /// Installs the arithmetic and numeric comparison natives into `it`.
 pub(super) fn install(it: &mut Interp) {
@@ -47,7 +96,7 @@ pub(super) fn install(it: &mut Interp) {
     install_fn(it, "*", |a| fold_arith(a, Num::I(1), mul));
     install_fn(it, "-", |a| match a.len() {
         0 => Err("- requer ao menos 1 argumento".into()),
-        1 => Ok(num_val(neg(as_num(&a[0])?))),
+        1 => Ok(num_val(neg(as_num(&a[0])?)?)),
         _ => {
             let mut acc = as_num(&a[0])?;
             for v in &a[1..] {
@@ -103,8 +152,10 @@ pub(super) fn install(it: &mut Interp) {
     install_fn(it, "min", |a| fold_cmp(a, false));
     install_fn(it, "abs", |a| match as_num(one(a)?)? {
         Num::I(i) => Ok(Value::Int(i.abs())),
+        Num::B(b) => Ok(Value::BigInt(b.abs())),
         Num::F(f) => Ok(Value::Float(f.abs())),
     });
+    install_conversions(it);
 
     install_fn(it, "==", |a| {
         num_chain(a, |o| o == std::cmp::Ordering::Equal)
@@ -121,48 +172,64 @@ pub(super) fn install(it: &mut Interp) {
     });
 }
 
-/// Sum with checked integer overflow; a double operand gives a double.
-fn add(a: Num, b: Num) -> Result<Num, String> {
-    Ok(match (a, b) {
-        (Num::I(x), Num::I(y)) => Num::I(x.checked_add(y).ok_or("overflow em +")?),
-        _ => Num::F(to_f(a) + to_f(b)),
-    })
-}
-/// Difference, with the overflow and promotion rules of `add`.
-fn sub(a: Num, b: Num) -> Result<Num, String> {
-    Ok(match (a, b) {
-        (Num::I(x), Num::I(y)) => Num::I(x.checked_sub(y).ok_or("overflow em -")?),
-        _ => Num::F(to_f(a) - to_f(b)),
-    })
-}
-/// Product, with the overflow and promotion rules of `add`.
-fn mul(a: Num, b: Num) -> Result<Num, String> {
-    Ok(match (a, b) {
-        (Num::I(x), Num::I(y)) => Num::I(x.checked_mul(y).ok_or("overflow em *")?),
-        _ => Num::F(to_f(a) * to_f(b)),
-    })
-}
-/// Quotient; inexact integer division fails, since ratios are unsupported.
-fn div(a: Num, b: Num) -> Result<Num, String> {
+/// Applies `op` to `a` and `b`: a double operand gives a double, a BigInt
+/// operand a BigInt, and two longs a long.
+///
+/// # Errors
+///
+/// Fails with `overflow em <op>` when the long or 128-bit result overflows.
+fn arith(op: &Arith, a: Num, b: Num) -> Result<Num, String> {
+    let overflow = || format!("overflow em {}", op.name);
     match (a, b) {
-        (Num::I(_), Num::I(0)) => Err("divisão por zero".into()),
-        (Num::I(x), Num::I(y)) => {
-            if x % y == 0 {
-                Ok(Num::I(x / y))
-            } else {
-                Err(format!(
-                    "ratios não são suportados no MVP: {x}/{y} (ver specs/LANGUAGE_SCOPE.md)"
-                ))
-            }
-        }
-        _ => Ok(Num::F(to_f(a) / to_f(b))),
+        (Num::I(x), Num::I(y)) => (op.long)(x, y).map(Num::I).ok_or_else(overflow),
+        (Num::F(_), _) | (_, Num::F(_)) => Ok(Num::F((op.float)(to_f(a), to_f(b)))),
+        _ => match (wide(a), wide(b)) {
+            (Some(x), Some(y)) => (op.big)(x, y).map(Num::B).ok_or_else(overflow),
+            _ => Ok(Num::F((op.float)(to_f(a), to_f(b)))),
+        },
     }
 }
-/// Negation.
-fn neg(a: Num) -> Num {
+/// Sum, by the rules of [`arith`].
+fn add(a: Num, b: Num) -> Result<Num, String> {
+    arith(&ADD, a, b)
+}
+/// Difference, by the rules of [`arith`].
+fn sub(a: Num, b: Num) -> Result<Num, String> {
+    arith(&SUB, a, b)
+}
+/// Product, by the rules of [`arith`].
+fn mul(a: Num, b: Num) -> Result<Num, String> {
+    arith(&MUL, a, b)
+}
+/// Quotient; inexact integer division fails, since ratios are unsupported.
+/// A BigInt operand keeps the quotient a BigInt.
+fn div(a: Num, b: Num) -> Result<Num, String> {
+    let (Some(x), Some(y)) = (wide(a), wide(b)) else {
+        return Ok(Num::F(to_f(a) / to_f(b)));
+    };
+    if y == 0 {
+        return Err("divisão por zero".into());
+    }
+    if x % y != 0 {
+        return Err(format!(
+            "ratios não são suportados no MVP: {x}/{y} (ver specs/LANGUAGE_SCOPE.md)"
+        ));
+    }
+    let quotient = x.checked_div(y).ok_or("overflow em /")?;
+    match (a, b) {
+        (Num::I(_), Num::I(_)) => i64::try_from(quotient)
+            .map(Num::I)
+            .map_err(|_| "overflow em /".into()),
+        _ => Ok(Num::B(quotient)),
+    }
+}
+/// Negation; negating the most negative long or BigInt overflows.
+fn neg(a: Num) -> Result<Num, String> {
+    let overflow = || "overflow em -".to_string();
     match a {
-        Num::I(i) => Num::I(-i),
-        Num::F(f) => Num::F(-f),
+        Num::I(i) => i.checked_neg().map(Num::I).ok_or_else(overflow),
+        Num::B(b) => b.checked_neg().map(Num::B).ok_or_else(overflow),
+        Num::F(f) => Ok(Num::F(-f)),
     }
 }
 
@@ -189,35 +256,104 @@ fn int_binop(a: &[Value], op: fn(i64, i64) -> Result<i64, String>) -> Result<Val
     Ok(Value::Int(op(x, y)?))
 }
 
-/// `max` or `min`: compares as doubles and returns the winning operand unchanged.
+/// `max` or `min`: compares with [`compare`] and returns the winning operand
+/// unchanged. A NaN operand never wins.
 fn fold_cmp(a: &[Value], want_max: bool) -> Result<Value, String> {
     if a.is_empty() {
         return Err("min/max requer ao menos 1 argumento".into());
     }
+    let wanted = if want_max {
+        Ordering::Greater
+    } else {
+        Ordering::Less
+    };
     let mut best = as_num(&a[0])?;
     for v in &a[1..] {
         let n = as_num(v)?;
-        let take = if want_max {
-            to_f(n) > to_f(best)
-        } else {
-            to_f(n) < to_f(best)
-        };
-        if take {
+        if compare(n, best).ok() == Some(wanted) {
             best = n;
         }
     }
     Ok(num_val(best))
 }
 
-/// Whether `pred` holds for each adjacent pair, compared as doubles; NaN fails.
-fn num_chain(a: &[Value], pred: fn(std::cmp::Ordering) -> bool) -> Result<Value, String> {
+/// Orders two numbers: exactly when both are integers, as doubles otherwise.
+///
+/// # Errors
+///
+/// Fails when a double operand is NaN.
+fn compare(a: Num, b: Num) -> Result<Ordering, String> {
+    match (wide(a), wide(b)) {
+        (Some(x), Some(y)) => Ok(x.cmp(&y)),
+        _ => to_f(a)
+            .partial_cmp(&to_f(b))
+            .ok_or_else(|| "comparação com NaN".to_string()),
+    }
+}
+
+/// Whether `pred` holds for each adjacent pair, ordered by [`compare`].
+fn num_chain(a: &[Value], pred: fn(Ordering) -> bool) -> Result<Value, String> {
     for w in a.windows(2) {
-        let x = to_f(as_num(&w[0])?);
-        let y = to_f(as_num(&w[1])?);
-        let ord = x.partial_cmp(&y).ok_or("comparação com NaN")?;
+        let ord = compare(as_num(&w[0])?, as_num(&w[1])?)?;
         if !pred(ord) {
             return Ok(Value::Bool(false));
         }
     }
     Ok(Value::Bool(true))
 }
+
+/// Installs `long`, `double`, `num`, the BigInt literal constructor, and the
+/// `Long` range constants (#995).
+fn install_conversions(it: &mut Interp) {
+    install_fn(it, "long", |a| long_of(one(a)?).map(Value::Int));
+    install_fn(it, "double", |a| Ok(Value::Float(to_f(as_num(one(a)?)?))));
+    install_fn(it, "num", |a| as_num(one(a)?).map(num_val));
+    install_fn(it, "__cljn-bigint-literal", |a| match one(a)? {
+        Value::Str(text) => bigint_literal(text).map(Value::BigInt),
+        other => Err(format!(
+            "__cljn-bigint-literal: esperava string, recebeu {}",
+            other.type_name()
+        )),
+    });
+    for class in ["Long", "java.lang.Long"] {
+        it.define(format!("{class}/MAX_VALUE"), Value::Int(i64::MAX));
+        it.define(format!("{class}/MIN_VALUE"), Value::Int(i64::MIN));
+    }
+}
+
+/// `(long v)`: a long unchanged, a BigInt in the long range, a double
+/// truncated toward zero, or a character's code point.
+///
+/// # Errors
+///
+/// Fails when `v` is out of the long range or not a number or character.
+fn long_of(v: &Value) -> Result<i64, String> {
+    // Long.MAX_VALUE rounds to 2^63 as a double, the bound the JVM checks.
+    const BOUND: f64 = 9_223_372_036_854_775_808.0;
+    let out_of_range = |shown: String| format!("valor fora do intervalo de long: {shown}");
+    if let Value::Char(c) = v {
+        return Ok(i64::from(u32::from(*c)));
+    }
+    let n = as_num(v).map_err(|_| format!("long: esperava número, recebeu {}", v.type_name()))?;
+    match n {
+        Num::I(i) => Ok(i),
+        Num::B(b) => i64::try_from(b).map_err(|_| out_of_range(b.to_string())),
+        Num::F(f) if f.abs() > BOUND => Err(out_of_range(f.to_string())),
+        // Truncation saturates at the bounds and maps NaN to 0, as the JVM does.
+        Num::F(f) => Ok(f as i64),
+    }
+}
+
+/// The BigInt that the reader's canonical decimal `text` denotes.
+///
+/// # Errors
+///
+/// Fails when the value lies beyond the 128-bit range the interpreter supports.
+fn bigint_literal(text: &str) -> Result<i128, String> {
+    text.parse()
+        .map_err(|_| format!("BigInt {text}N excede os 128 bits suportados na expansão de macros"))
+}
+
+#[cfg(test)]
+#[path = "../../tests/unit/numbers/mod.rs"]
+mod tests;

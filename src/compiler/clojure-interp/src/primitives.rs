@@ -9,6 +9,8 @@ use crate::Interp;
 use clojure_value::{pr_str, print_str, List, NativeFn, Value};
 use std::rc::Rc;
 
+#[path = "primitives/bits.rs"]
+mod bits;
 #[path = "primitives/numbers.rs"]
 mod numbers;
 #[path = "primitives/symbols.rs"]
@@ -28,6 +30,7 @@ fn install_fn(
 /// Installs the arithmetic, comparison, collection, printing and `range` natives.
 pub(crate) fn install(it: &mut Interp) {
     numbers::install(it);
+    bits::install(it);
 
     // -- Comparison -------------------------------------------------------
     install_fn(it, "=", |a| Ok(Value::Bool(all_eq(a))));

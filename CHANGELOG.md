@@ -10,6 +10,14 @@ tags.
 
 ### Fixed
 
+- Build-time macros can compute with 64-bit constants and BigInts while they
+  expand, as test.check's `longify`, `mix-64` and `mix-gamma` do (ADR-0028
+  G15, #995). The interpreter evaluates BigInt literals such as
+  `18446744073709551616N`, and arithmetic with a BigInt operand yields a BigInt
+  within the 128-bit range. Integer comparison is exact, and `(= 5N 5)` is
+  true. The interpreter also gains `Long/MAX_VALUE`, `Long/MIN_VALUE`, the
+  `bit-*` operations on longs, `long`, `double`, `num`, `repeat` with a count,
+  single-collection `mapcat`, and `butlast`.
 - Build-time macros can use metadata, atoms and dynamic bindings while they
   expand (ADR-0028 G14, #994). Interpreter values carry metadata: `with-meta`,
   `vary-meta` and `meta` work on symbols and collections, and a macro's

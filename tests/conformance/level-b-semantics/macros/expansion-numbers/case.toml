@@ -1,0 +1,11 @@
+id = "b.macros.expansion_numbers"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Build-time macros compute with BigInt literals and arithmetic, Long/MAX_VALUE and Long/MIN_VALUE, bit operations, long, double and num, repeat, mapcat and butlast while they expand, as test.check's longify does (ADR-0028 G15)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/995"

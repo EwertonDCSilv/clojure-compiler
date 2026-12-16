@@ -6,10 +6,12 @@
 //! the inverse of [`form_to_value`] for data: every generated form gets
 //! the span of the macro call, because bootstrap values carry no source
 //! positions. Metadata becomes a `^` wrapper again (#994); functions and atoms
-//! have no source representation and are rejected.
+//! have no source representation and are rejected. A BigInt literal within the
+//! 128-bit range becomes a [`Value::BigInt`] and back (#995); ratio and
+//! BigDecimal literals stay the reader's constructor calls.
 
 use clojure_span::{Span, Spanned};
-use clojure_syntax::{Form, Name, SForm};
+use clojure_syntax::{big_number_form, BigNumber, BigNumberKind, Form, Name, SForm};
 use clojure_value::{List, Value};
 use std::rc::Rc;
 
@@ -27,6 +29,7 @@ pub fn value_to_form(value: &Value, span: Span) -> Result<SForm, String> {
         Value::Nil => Form::Nil,
         Value::Bool(b) => Form::Bool(*b),
         Value::Int(n) => Form::Int(*n),
+        Value::BigInt(n) => big_number_form(BigNumberKind::BigInt, &[&n.to_string()], span).node,
         Value::Float(x) => Form::Float(*x),
         Value::Char(c) => Form::Char(*c),
         Value::Str(s) => Form::Str(s.to_string()),
@@ -94,6 +97,9 @@ fn reader_meta(meta: &SForm) -> Value {
 
 /// The value of form `node` without metadata of its own.
 fn plain_value(node: &Form) -> Value {
+    if let Some(n) = bigint_literal(node) {
+        return Value::BigInt(n);
+    }
     match node {
         Form::Nil => Value::Nil,
         Form::Bool(b) => Value::Bool(*b),
@@ -115,4 +121,12 @@ fn plain_value(node: &Form) -> Value {
         )),
         Form::Meta { form, .. } => form_to_value(form),
     }
+}
+
+/// The value of `node` when it is a BigInt literal within the 128-bit range.
+fn bigint_literal(node: &Form) -> Option<i128> {
+    let literal = BigNumber::of(node)?;
+    (literal.kind == BigNumberKind::BigInt)
+        .then(|| literal.text.parse().ok())
+        .flatten()
 }

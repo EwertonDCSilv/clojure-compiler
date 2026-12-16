@@ -29,6 +29,11 @@ pub enum Value {
     Bool(bool),
     /// A signed 64-bit integer.
     Int(i64),
+    /// A `clojure.lang.BigInt`, limited to the 128-bit range (#995).
+    ///
+    /// Arithmetic that involves a BigInt yields a BigInt, as on the JVM, so a
+    /// macro can compute with literals such as `18446744073709551616N`.
+    BigInt(i128),
     /// An IEEE-754 double-precision number.
     Float(f64),
     /// A Unicode scalar value.
@@ -281,6 +286,7 @@ impl Value {
             Value::Nil => "nil",
             Value::Bool(_) => "boolean",
             Value::Int(_) => "integer",
+            Value::BigInt(_) => "bigint",
             Value::Float(_) => "float",
             Value::Char(_) => "char",
             Value::Str(_) => "string",
@@ -308,9 +314,10 @@ impl Value {
 
 /// Implements bootstrap structural equality.
 ///
-/// `nil` and `false` remain distinct, numeric categories do not widen
-/// (`1 != 1.0`), lists and vectors compare sequentially, and map or set
-/// insertion order is ignored. Opaque regex values compare by shared literal
+/// `nil` and `false` remain distinct, integers and floats do not widen
+/// (`1 != 1.0`) while a long equals the BigInt of the same value (`5 = 5N`),
+/// lists and vectors compare sequentially, and map or set insertion order is
+/// ignored. Opaque regex values compare by shared literal
 /// identity, preserving the distinction between separately read patterns.
 /// Metadata is ignored, and atoms compare by identity.
 impl PartialEq for Value {
@@ -320,6 +327,8 @@ impl PartialEq for Value {
             (Nil, Nil) => true,
             (Bool(a), Bool(b)) => a == b,
             (Int(a), Int(b)) => a == b,
+            (BigInt(a), BigInt(b)) => a == b,
+            (Int(a), BigInt(b)) | (BigInt(b), Int(a)) => i128::from(*a) == *b,
             (Float(a), Float(b)) => a == b,
             (Char(a), Char(b)) => a == b,
             (Str(a), Str(b)) => a == b,
@@ -374,6 +383,9 @@ fn write_value(out: &mut String, v: &Value, readable: bool) {
         }
         Value::Int(n) => {
             let _ = write!(out, "{n}");
+        }
+        Value::BigInt(n) => {
+            let _ = write!(out, "{n}N");
         }
         Value::Float(x) => {
             if x.fract() == 0.0 && x.is_finite() {

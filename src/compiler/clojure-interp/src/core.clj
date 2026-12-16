@@ -67,6 +67,19 @@
       (reverse items)
       (recur (- remaining 1) (cons (f) items)))))
 
+(defn repeat
+  "A list of `n` copies of `x`, built eagerly; a nonpositive `n` gives an empty
+  list. The unbounded JVM arity `(repeat x)` is unavailable, because the
+  bootstrap has no lazy sequences (#995)."
+  [n x]
+  (repeatedly n (fn [] x)))
+
+(defn mapcat
+  "Eagerly concatenates `(f item)` for each item of `coll` into a list. This
+  bootstrap arity takes a single collection (#995)."
+  [f coll]
+  (apply concat (map f coll)))
+
 (defn interleave
   "Eagerly returns a list alternating items from two collections, starting with
   `left` and stopping at the shorter collection. This bootstrap function
@@ -96,6 +109,15 @@
   (if (empty? (rest coll))
     (first coll)
     (recur (rest coll))))
+
+(defn butlast
+  "The items of `coll` without its last one, as a list, or nil when `coll` has
+  at most one item. Eager and linear (#995)."
+  [coll]
+  (loop [xs coll acc (list)]
+    (if (empty? (rest xs))
+      (if (empty? acc) nil (reverse acc))
+      (recur (rest xs) (cons (first xs) acc)))))
 
 (defn second "The second item, or nil." [coll] (first (rest coll)))
 
