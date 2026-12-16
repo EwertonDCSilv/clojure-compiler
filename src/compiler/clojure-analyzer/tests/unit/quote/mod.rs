@@ -68,7 +68,7 @@ fn quoted_regex_builds_its_pattern_at_its_site_and_keeps_dialect_errors() {
         panic!("regex literal call");
     };
     assert_eq!(name, &mangle("clojure.core", "__cljn-regex-literal"));
-    assert!(matches!(&args[..], [Ast::Str(key), Ast::Str(src)] if key == "0:1" && src == "a+"));
+    assert!(matches!(&args[..], [Ast::Str(key), Ast::Str(src)] if key == "0:1:a+" && src == "a+"));
     assert_eq!(quoted(&read("#\"(?=a)\"")).unwrap_err().code, "E0150");
     assert_eq!(quoted(&read("(#\"(a\")")).unwrap_err().code, "E0151");
 }

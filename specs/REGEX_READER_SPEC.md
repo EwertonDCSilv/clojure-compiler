@@ -46,10 +46,13 @@ strings nor callable functions.
   `tests/regex/dialect_table.inc` and produce the same Portuguese message, whose
   index counts UTF-16 units.
 - **Lowering.** A valid literal becomes
-  `(clojure.core/__cljn-regex-literal "<source-id>:<offset>" "pattern")`. The core
-  compiles it on first evaluation and returns the same Pattern afterwards, so each
-  literal site is `identical?` to itself, while two literals are different
-  objects, as on the JVM.
+  `(clojure.core/__cljn-regex-literal "<source-id>:<offset>:pattern" "pattern")`.
+  The core compiles it on first evaluation and returns the same Pattern
+  afterwards, so each literal site is `identical?` to itself, while two literals
+  are different objects, as on the JVM. Macro expansion gives the expanded forms
+  the macro call's offset, so the pattern text keeps the literals of one
+  expansion apart (#981); two literals with the same text in one expansion share
+  a Pattern, where the JVM compiles one per occurrence.
 - **Values.** A Pattern is an ADR-0021 host object of class
   `java.util.regex.Pattern` whose slots hold the source string and the compiled
   program (a byte buffer). `str` returns the source; `pr` and `print` write

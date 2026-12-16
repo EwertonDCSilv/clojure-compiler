@@ -6156,9 +6156,10 @@
          __cljn-regex-slice __cljn-regex-next __cljn-sb-to-string)
 
 ;; INVARIANT: one Pattern per regex literal site, keyed by the analyzer's
-;; `"<source-id>:<offset>"`, created on first evaluation and kept for the
-;; program's lifetime, so `#"x"` is identical each time it is evaluated, as on
-;; the JVM.
+;; `"<source-id>:<offset>:pattern"`, created on first evaluation and kept for
+;; the program's lifetime, so `#"x"` is identical each time it is evaluated, as
+;; on the JVM. The pattern text separates the literals of one macro expansion,
+;; which all carry the macro call's offset.
 (def ^:private regex-literals
   "Atom of the Pattern of each evaluated regex literal, by literal site."
   (atom {}))

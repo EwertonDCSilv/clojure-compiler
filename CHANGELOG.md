@@ -10,6 +10,12 @@ tags.
 
 ### Fixed
 
+- Regex literals passed through a user macro keep their own pattern. Before,
+  every literal of one expansion got the pattern of its first literal, because
+  the cache key was the macro call's position. The key now also holds the
+  pattern text. The 21 regex failures of the rewrite-clj `parser-test`
+  disappear; two equal literals in one expansion share a Pattern (ADR-0028
+  G1, #981).
 - `(nth coll i)` past the bounds throws the JVM's catchable
   IndexOutOfBoundsException, StringIndexOutOfBoundsException with the JDK
   message for a string, or ArrayIndexOutOfBoundsException for an array, instead

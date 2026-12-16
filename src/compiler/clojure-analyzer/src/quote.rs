@@ -107,7 +107,7 @@ fn quoted_regex(source: &str, span: Span) -> Result<Ast, Diagnostic> {
     Ok(Ast::Call {
         callee: Callee::Fn(mangle("clojure.core", "__cljn-regex-literal")),
         args: vec![
-            Ast::Str(regex_dialect::site_key(span)),
+            Ast::Str(regex_dialect::site_key(span, source)),
             Ast::Str(source.to_string()),
         ],
     })
