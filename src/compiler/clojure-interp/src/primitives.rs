@@ -295,13 +295,6 @@ pub(crate) fn install(it: &mut Interp) {
         }
         Ok(hash_map_of(a))
     });
-    // Interpreter values carry no metadata (#246): `with-meta` returns its value
-    // unchanged, as syntax-quote type hints need, and `meta` is always nil.
-    install_fn(it, "with-meta", |a| {
-        two(a)?;
-        Ok(a[0].clone())
-    });
-    install_fn(it, "meta", |a| one(a).map(|_| Value::Nil));
     // `*ns*` is a symbol in this interpreter, so `ns-name` returns it unchanged.
     install_fn(it, "ns-name", |a| match one(a)? {
         Value::Symbol(n) => Ok(Value::Symbol(n.clone())),

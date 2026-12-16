@@ -14,6 +14,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 mod destructure;
+mod expansion_state;
 mod gensym;
 mod host;
 mod namespace;
@@ -122,6 +123,7 @@ impl Interp {
         };
         primitives::install(&mut it);
         host::install_natives(&mut it);
+        expansion_state::install(&mut it);
         strings::install(&mut it);
         it.set_namespace("user");
         it
@@ -315,6 +317,9 @@ impl Interp {
                     "ns" => return self.sf_ns(args),
                     "var" => return self.sf_var(args, span),
                     "apply" => return self.sf_apply(args, env, span),
+                    "binding" => return self.sf_binding(args, env, span),
+                    "resolve" => return self.sf_resolve(args, env, span),
+                    "assert" => return self.sf_assert(args, env, span),
                     "quote*" => return self.sf_quote(args, span),
                     n if self.macros.contains(n) => {
                         let expanded = self.expand_macro(n, args, span)?;
@@ -583,7 +588,8 @@ impl Interp {
     /// by arity with `recur` looping in the selected method. `span` locates errors.
     fn invoke(&mut self, f: &Value, mut args: Vec<Value>, span: Option<Span>) -> E {
         match f {
-            Value::Native(n) => (n.f)(&args).map_err(|msg| Control::Err(EvalError { msg, span })),
+            Value::Native(n) => expansion_state::call_native(n, &args)
+                .map_err(|msg| Control::Err(EvalError { msg, span })),
             Value::Keyword(_) => {
                 // Keywords are unary map/set lookup functions.
                 if args.len() != 1 {
@@ -591,7 +597,7 @@ impl Interp {
                         EvalError::new("keyword como fn requer 1 argumento (o mapa)").into(),
                     );
                 }
-                Ok(primitives::get(&args[0], f))
+                Ok(primitives::get(args[0].unmeta(), f))
             }
             Value::Fn(closure) => {
                 let method = closure.method_for(args.len()).ok_or_else(|| {
@@ -876,7 +882,7 @@ fn bind_params(method: &FnMethod, args: &[Value]) -> Result<Vec<(String, Value)>
 /// Returns `None` for maps, scalars, and functions. The result is eager and
 /// cloned; this interpreter does not model lazy sequences.
 pub fn seq_items(v: &Value) -> Option<Vec<Value>> {
-    match v {
+    match v.unmeta() {
         Value::Nil => Some(vec![]),
         Value::List(l) => Some(l.iter().cloned().collect()),
         Value::Vector(v) => Some(v.as_ref().clone()),

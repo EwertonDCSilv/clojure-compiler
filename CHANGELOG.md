@@ -10,6 +10,14 @@ tags.
 
 ### Fixed
 
+- Build-time macros can use metadata, atoms and dynamic bindings while they
+  expand (ADR-0028 G14, #994). Interpreter values carry metadata: `with-meta`,
+  `vary-meta` and `meta` work on symbols and collections, and a macro's
+  arguments keep their reader metadata, so `'^:m (4 5 6)` passed to a macro
+  keeps `{:m true}`. The interpreter also gains `atom`, `deref`/`@`, `swap!`,
+  `reset!`, `binding`, `assert`, `resolve` and `*clojure-version*`, and
+  `System/getProperty` answers `os.name`, `os.arch` and `java.version` as
+  compiled code does.
 - `with-meta`, `vary-meta` and `meta` keep metadata on non-empty lists and
   cons cells, and a quoted list keeps its reader metadata, as `'^:m (4 5 6)`
   does on the JVM; equality, hashing and printing ignore it. Seqs are

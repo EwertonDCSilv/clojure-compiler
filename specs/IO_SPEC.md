@@ -316,7 +316,9 @@ classes, and `instance?` follows their JVM superclasses (`runtime/105_class_hier
 - `(ProcessHandle/current)` (#993) is a handle whose `.pid` is the process id.
   `System/getProperty` defines `os.name` and `os.arch` with the JVM's names for
   the build platform (`Linux`, `Mac OS X`; `amd64`, `aarch64`) and
-  `java.version` as `"21"`, the JDK whose behavior the runtime follows.
+  `java.version` as `"21"`, the JDK whose behavior the runtime follows. The
+  build-time macro interpreter answers the same three properties for the build
+  host (#994); any other property is nil there.
 - `java.io.StringReader` (#991, an emulated JDK class) reads a string:
   `(StringReader. s)` builds it (nil throws NullPointerException), `.read`
   returns its UTF-16 units, a supplementary character as a surrogate pair, and

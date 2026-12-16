@@ -139,3 +139,15 @@
   "The number of items for which `pred` is truthy. Bootstrap helper."
   [pred coll]
   (reduce (fn [acc x] (if (pred x) (+ acc 1) acc)) 0 coll))
+
+(defn vary-meta
+  "Returns `x` with the metadata `(apply f (meta x) args)` (#994). A value that
+  cannot carry metadata returns unchanged."
+  [x f & args]
+  (with-meta x (apply f (meta x) args)))
+
+(defn swap!
+  "Sets atom `a` to `(apply f @a args)` and returns the new value (#994). The
+  bootstrap is single-threaded, so `f` runs exactly once."
+  [a f & args]
+  (reset! a (apply f (deref a) args)))
