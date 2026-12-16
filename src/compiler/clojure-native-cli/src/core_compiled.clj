@@ -586,9 +586,12 @@
        (cons (nth found 1) (keep f (rest (nth found 0))))))))
 
 (defn drop-last
-  "Returns a seq of the items of `coll` without the last `n` (default 1). Eager."
+  "Returns a lazy seq of the items of `coll` without the last `n` (default 1).
+
+  Each cell is realized together with the item `n` places ahead, so infinite
+  sources work; `n` of zero or less keeps every item."
   ([coll] (drop-last 1 coll))
-  ([n coll] (take (- (count coll) n) coll)))
+  ([n coll] (map (fn [x _] x) coll (lazy-seq (drop n coll)))))
 
 (defn butlast
   "Returns a seq of all items of `coll` but the last, or nil when `coll` has at most
@@ -660,28 +663,51 @@
   [pred coll]
   [(take-while pred coll) (drop-while pred coll)])
 
+(defn- interleave-seqs
+  "Returns a lazy seq of the first item of each collection in vector `colls`,
+  then the second, and so on, stopping at the shortest."
+  [colls]
+  (lazy-seq
+    (when-let [ss (seqs-of colls)]
+      (reduce (fn [tail x] (cons x tail))
+              (interleave-seqs (mapv rest ss))
+              (reverse (mapv first ss))))))
+
 (defn interleave
-  "Returns a seq of the first item of each collection, then the second, and so
-  on, stopping at the shortest; `()` with no collections. Eager (the JVM's is
-  lazy)."
-  ([] (seq-of nil))
-  ([c1] (seq-of (seq c1)))
+  "Returns a lazy seq of the first item of each collection, then the second,
+  and so on, stopping at the shortest; `()` with no collections.
+
+  Realizing a round realizes one item of every collection."
+  ([] (list))
+  ([c1] (lazy-seq c1))
+  ([c1 c2]
+   (lazy-seq
+     (let [s1 (seq c1) s2 (seq c2)]
+       (when (and s1 s2)
+         (cons (first s1) (cons (first s2) (interleave (rest s1) (rest s2))))))))
   ([c1 c2 & colls]
-   (loop [ss (map seq (cons c1 (cons c2 colls)))
-          acc []]
-     (if (every? some? ss)
-       (recur (map next ss) (into acc (map first ss)))
-       (seq-of acc)))))
+   (interleave-seqs (into [c1 c2] colls))))
+
+(defn- distinct-from
+  "Returns a lazy seq of the items of `coll` absent from set `seen`, each once.
+  Duplicates are skipped iteratively."
+  [seen coll]
+  (lazy-seq
+    (loop [s (seq coll)]
+      (when s
+        (let [x (first s)]
+          (if (contains? seen x)
+            (recur (next s))
+            (cons x (distinct-from (conj seen x) (rest s)))))))))
 
 (defn distinct
-  "Returns a seq of the items of `coll` without duplicates, keeping first
-  occurrences in order. Eager (the JVM's is lazy); no transducer arity."
+  "Returns a lazy seq of the items of `coll` without duplicates, keeping first
+  occurrences in order; no transducer arity.
+
+  Realizing a cell reads items up to the next unseen one, so an infinite source
+  with finitely many distinct items never yields past them, as on the JVM."
   [coll]
-  (let [step (fn [[seen acc] x]
-               (if (contains? seen x)
-                 [seen acc]
-                 [(conj seen x) (conj acc x)]))]
-    (seq-of (nth (reduce step [#{} []] coll) 1))))
+  (distinct-from #{} coll))
 
 (defn constantly
   "Returns a function that accepts any arguments and always returns `x`."
@@ -5809,20 +5835,10 @@
     (first coll)
     (recur (rest coll))))
 
-(defn concat
-  "Returns a seq of the items of every collection in order.
-
-  Eager (the JVM's is lazy); accepts any number of collections, nil or empty
-  ones contributing nothing. The last collection is copied into a list first,
-  because native `cons` onto a vector drops it (#287)."
-  ([] (list))
-  ([a] (concat a (list)))
-  ([a b] (reduce (fn [acc x] (cons x acc)) (reverse (reverse b)) (reverse a)))
-  ([a b & more] (reduce (fn [acc c] (concat acc c)) (concat a b) more)))
-
 (defn- lazy-join
-  "Returns a lazy seq of the items of seq `cur` followed by the items of each
-  collection in seq `more`. Empty collections are skipped iteratively."
+  "Returns a lazy seq of the items of `cur` followed by the items of each
+  collection in seq `more`. Empty collections are skipped iteratively, and the
+  nesting depth stays constant however many collections are joined."
   [cur more]
   (lazy-seq
     (loop [s (seq cur) more more]
@@ -5830,6 +5846,17 @@
         (cons (first s) (lazy-join (rest s) more))
         (when-let [m (seq more)]
           (recur (seq (first m)) (rest m)))))))
+
+(defn concat
+  "Returns a lazy seq of the items of every collection in order.
+
+  Accepts any number of collections, nil or empty ones contributing nothing.
+  Each collection is read only when the items before it are exhausted, so
+  infinite collections work."
+  ([] (lazy-join nil nil))
+  ([a] (lazy-join a nil))
+  ([a b] (lazy-join a (list b)))
+  ([a b & more] (lazy-join a (cons b more))))
 
 (defn mapcat
   "Returns a lazy seq concatenating the collections returned by applying `f` to
@@ -6125,70 +6152,83 @@
   ([a b args] (cons a (cons b (seq args))))
   ([a b c & more] (cons a (cons b (apply list* c more)))))
 
-(defn- flatten-into
-  "Conjoins the leaves of sequential `x` onto vector `acc`, depth first."
-  [acc x]
-  (if (sequential? x) (reduce flatten-into acc x) (conj acc x)))
+(defn- flatten-seq
+  "Returns a lazy seq of the non-sequential leaves of the collections in list
+  `stack`, depth first. The explicit stack holds the unread rest of each open
+  level, so deep nesting costs no native stack."
+  [stack]
+  (lazy-seq
+    (loop [stack stack]
+      (when-let [st (seq stack)]
+        (if-let [s (seq (first st))]
+          (let [x (first s)
+                more (cons (rest s) (rest st))]
+            (if (sequential? x)
+              (recur (cons x more))
+              (cons x (flatten-seq more))))
+          (recur (rest st)))))))
 
 (defn flatten
-  "Returns the non-sequential leaves of nested vectors and lists, in order.
+  "Returns a lazy seq of the non-sequential leaves of nested vectors and seqs,
+  in order.
 
-  Nil and non-sequential arguments give `()`. Eager."
+  Nil and non-sequential arguments give `()`; maps and sets are leaves. Leaves
+  are realized one at a time, where the JVM's `mapcat`-based walk realizes a few
+  branches ahead."
   [x]
-  (let [leaves (if (sequential? x) (reduce flatten-into [] x) [])]
-    (if (empty? leaves) (list) (seq leaves))))
+  (if (sequential? x) (flatten-seq (list x)) (list)))
+
+(defn- interpose-rest
+  "Returns a lazy seq of `sep` before each item of `coll`."
+  [sep coll]
+  (lazy-seq
+    (when-let [s (seq coll)]
+      (cons sep (cons (first s) (interpose-rest sep (rest s)))))))
 
 (defn interpose
-  "Returns the items of `coll` separated by `sep`. Eager; `()` when empty."
+  "Returns a lazy seq of the items of `coll` separated by `sep`; `()` when
+  empty. No transducer arity."
   [sep coll]
-  (if (empty? coll)
-    (list)
-    (loop [xs (rest coll) acc [(first coll)]]
-      (if (empty? xs)
-        (seq acc)
-        (recur (rest xs) (conj (conj acc sep) (first xs)))))))
-
-(defn- partition-with
-  "Collects chunks of `n` items every `step` items of `coll`.
-
-  When `opts` contains `:pad`, a final short chunk is completed from it (possibly
-  still short, and kept even for a nil pad); otherwise incomplete chunks are
-  dropped."
-  [n step opts coll]
-  (let [v (vec coll)]
-    (loop [i 0 acc []]
-      (let [part (take n (drop i v))]
-        (cond
-          (= (count part) n) (recur (+ i step) (conj acc part))
-          (if (contains? opts :pad) (not (empty? part)) false)
-          (seq (conj acc (take n (concat part (get opts :pad)))))
-          :else (if (empty? acc) (list) (seq acc)))))))
+  (lazy-seq
+    (when-let [s (seq coll)]
+      (cons (first s) (interpose-rest sep (rest s))))))
 
 (defn partition
-  "Returns lists of `n` items taken every `step` items (default `n`) of `coll`.
+  "Returns a lazy seq of lists of `n` items taken every `step` items (default
+  `n`) of `coll`.
 
-  With `pad`, a final incomplete chunk is completed from it, as on the JVM. Eager."
-  ([n coll] (partition-with n n {} coll))
-  ([n step coll] (partition-with n step {} coll))
-  ([n step pad coll] (partition-with n step {:pad pad} coll)))
-
-(defn- extend-runs
-  "Returns `[runs run k]` after adding `x`, whose key is `kx`, to the current run, or
-  after closing the run and starting a new one when the key changes."
-  [state x kx]
-  (let [run (nth state 1)]
-    (if (or (empty? run) (= kx (nth state 2)))
-      [(nth state 0) (conj run x) kx]
-      [(conj (nth state 0) (seq run)) [x] kx])))
+  Incomplete chunks are dropped; with `pad`, a final incomplete chunk is
+  completed from it (possibly still short, and kept even for a nil pad), as on
+  the JVM. Realizing a chunk realizes its `n` items and skips `step` of them."
+  ([n coll] (partition n n coll))
+  ([n step coll]
+   (lazy-seq
+     (when-let [s (seq coll)]
+       (let [p (take n s)]
+         (when (= n (count p))
+           (cons p (partition n step (drop step s))))))))
+  ([n step pad coll]
+   (lazy-seq
+     (when-let [s (seq coll)]
+       (let [p (take n s)]
+         (if (= n (count p))
+           (cons p (partition n step pad (drop step s)))
+           (list (take n (concat p pad)))))))))
 
 (defn partition-by
-  "Returns a seq of lists of consecutive items of `coll` for which `(f item)` returns
-  the same value; a change of value starts a new list. Calls `f` once per item.
-  Eager (the JVM's is lazy); empty or nil `coll` gives `()`."
+  "Returns a lazy seq of seqs of consecutive items of `coll` for which `(f item)`
+  returns the same value; a change of value starts a new run. Empty or nil
+  `coll` gives `()`.
+
+  As on the JVM, each run is itself lazy, and `f` is called again on the item
+  that ends a run when the next run starts."
   [f coll]
-  (let [state (reduce (fn [st x] (extend-runs st x (f x))) [[] [] nil] coll)
-        run (nth state 1)]
-    (seq-of (if (empty? run) (nth state 0) (conj (nth state 0) (seq run))))))
+  (lazy-seq
+    (when-let [s (seq coll)]
+      (let [fst (first s)
+            fv (f fst)
+            run (cons fst (lazy-take-while (fn [x] (= fv (f x))) (next s)))]
+        (cons run (partition-by f (lazy-seq (drop (count run) s))))))))
 
 (defn juxt
   "Returns a function that applies each of `fs` to its arguments, collecting a vector."

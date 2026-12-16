@@ -625,6 +625,12 @@ tags.
   are realized, one item at a time: there is no chunking, so side effects on a
   vector or range source happen later than on the JVM. Transducer arities are
   unchanged.
+- `concat`, `interleave`, `interpose`, `partition`, `partition-by`, `distinct`,
+  `flatten` and `drop-last` return lazy seqs (ADR-0028 G5, #985). They work on
+  infinite sources and realize millions of items without exhausting the native
+  stack; `concat` keeps a constant nesting depth however many collections it
+  joins. `partition-by` returns lazy runs and calls `f` again on the item that
+  ends a run, as on the JVM.
 - `reduced` returns a `clojure.lang.Reduced` value instead of the marker map
   `{:cljn-reduced x}`: it is not a map, `deref`/`@` unwrap it, `instance?` and
   `class` recognize it, and a map with that key is an ordinary value (#877).
