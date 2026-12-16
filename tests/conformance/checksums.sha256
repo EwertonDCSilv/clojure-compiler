@@ -2089,6 +2089,9 @@ e7de297f2c7ffc211cf05b8d5d70d69a8794585bd78b2047eeabae2b02a15d6a  level-c-stdlib
 5eebb7f847991c7a404130ecf6e745248c1ea64b0b01b2dbe4fb591d11f7eb11  level-c-stdlib/clojure-core/format/case.toml
 621283a557e2eebde7b68b6b0bd10850957461dc0dd4bdbd6592e55352a78299  level-c-stdlib/clojure-core/format/expected.stdout
 3c15a8d62c28cdb42728f5a2c36f63b93b78d46d77870b5984ff4f33ac2205e4  level-c-stdlib/clojure-core/format/input.clj
+340a061f00a518d2795a2447ec7664243065cf741cec6cb5a8e4ff9af22412ad  level-c-stdlib/clojure-core/frequencies/case.toml
+a95ca83c0b463608aaf7615e35e305688bd89dc30d17c1ac6a1bf1fb963925f8  level-c-stdlib/clojure-core/frequencies/expected.stdout
+2ed1a5930ad921d859c3f94d87bc397ca20d52b230beae6673df0daac89c6d5d  level-c-stdlib/clojure-core/frequencies/input.clj
 c70b495848ddbdf340aa2e977aae66998541570f9bd5f0d5886d2e4d61a1bd93  level-c-stdlib/clojure-core/function-value-identity/case.toml
 c9ef89de62790f2eb478c1c8e5502db3ebc83e7cba84658734934cc9f083a84c  level-c-stdlib/clojure-core/function-value-identity/expected.stdout
 2d97dbfacd10c540c5a35c5561259c30e05594017c4bb53cd3b2f0b81bd9fe89  level-c-stdlib/clojure-core/function-value-identity/input.clj

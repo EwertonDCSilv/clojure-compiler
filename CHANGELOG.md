@@ -108,6 +108,8 @@ tags.
 
 ### Added
 
+- `frequencies` counts the equal items of a collection, as on the JVM
+  (ADR-0028 G9, #989).
 - Runtime `read-string` and `read` read Clojure forms (ADR-0028 G8, #988):
   symbols, lists of symbols, the reader macros `'x`, `@x`, `~x`, `~@x` and
   `#'x`, and regex literals, as the JVM reader does. `clojure.edn` now reads

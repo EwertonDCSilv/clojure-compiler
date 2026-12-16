@@ -6042,6 +6042,16 @@
           {}
           coll))
 
+(defn frequencies
+  "Returns a map from each distinct item of `coll` to the number of times it
+  appears, as `=` compares items, so `[1 2]` and `'(1 2)` share a count. Eager;
+  `nil` and an empty `coll` give `{}`, and `nil` items are counted. Builds the
+  map with persistent `assoc` rather than a transient."
+  [coll]
+  (reduce (fn [counts x] (assoc counts x (inc (get counts x 0))))
+          {}
+          coll))
+
 ;; -- Sequence functions (issue #225) ------------------------------------------
 
 (defn sequential?
