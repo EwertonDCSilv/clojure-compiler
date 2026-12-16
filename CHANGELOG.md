@@ -659,6 +659,9 @@ tags.
 
 ### Changed
 
+- The build-time interpreter's `form_to_value` moved from `clojure-interp`'s
+  `lib.rs` to `to_form.rs`, next to its inverse `value_to_form`; the public
+  `clojure_interp::form_to_value` path and behavior are unchanged (tidy for #994).
 - `map`, `filter`, `remove`, `keep`, `map-indexed`, `mapcat` and `take-nth`
   return lazy seqs built on `lazy-seq` (ADR-0028 G4, #984). They work on
   infinite sources such as `(range)` and `iterate`, realize a million items

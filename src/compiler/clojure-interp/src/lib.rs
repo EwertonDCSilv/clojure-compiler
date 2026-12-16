@@ -22,7 +22,7 @@ mod primitives;
 mod strings;
 mod to_form;
 pub use gensym::GensymCounter;
-pub use to_form::value_to_form;
+pub use to_form::{form_to_value, value_to_form};
 
 /// Minimal bootstrap `clojure.core` written in the interpreted subset.
 pub const CORE_CLJ: &str = include_str!("core.clj");
@@ -869,34 +869,6 @@ fn bind_params(method: &FnMethod, args: &[Value]) -> Result<Vec<(String, Value)>
         bindings.push((rest.clone(), rest_list));
     }
     Ok(bindings)
-}
-
-/// Converts source syntax to bootstrap data for `quote`.
-///
-/// Metadata wrappers are intentionally stripped because bootstrap values do not
-/// carry metadata.
-pub fn form_to_value(f: &SForm) -> Value {
-    match f.node.strip_meta() {
-        Form::Nil => Value::Nil,
-        Form::Bool(b) => Value::Bool(*b),
-        Form::Int(n) => Value::Int(*n),
-        Form::Float(x) => Value::Float(*x),
-        Form::Char(c) => Value::Char(*c),
-        Form::Str(s) => Value::str(s.as_str()),
-        Form::Regex(pattern) => Value::Regex(pattern.clone()),
-        Form::Symbol(n) => Value::symbol(n.clone()),
-        Form::Keyword(n) => Value::keyword(n.clone()),
-        Form::List(items) => Value::List(List::from_vec(items.iter().map(form_to_value).collect())),
-        Form::Vector(items) => Value::Vector(Rc::new(items.iter().map(form_to_value).collect())),
-        Form::Set(items) => Value::Set(Rc::new(items.iter().map(form_to_value).collect())),
-        Form::Map(pairs) => Value::Map(Rc::new(
-            pairs
-                .iter()
-                .map(|(k, v)| (form_to_value(k), form_to_value(v)))
-                .collect(),
-        )),
-        Form::Meta { .. } => unreachable!("strip_meta remove Meta"),
-    }
 }
 
 /// Materializes a sequential bootstrap value for `apply` and rest binding.

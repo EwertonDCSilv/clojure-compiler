@@ -1,14 +1,16 @@
-//! Conversion of bootstrap values back to source forms.
+//! Conversion between source forms and bootstrap values.
 //!
+//! [`form_to_value`] turns quoted syntax and macro arguments into data.
 //! Build-time macro expansion (ADR-0004) evaluates a macro in this interpreter
 //! and hands its result to the compiled pipeline as syntax. [`value_to_form`] is
-//! the inverse of [`crate::form_to_value`] for data: every generated form gets
+//! the inverse of [`form_to_value`] for data: every generated form gets
 //! the span of the macro call, because bootstrap values carry no source
 //! positions. Functions have no source representation and are rejected.
 
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, SForm};
-use clojure_value::Value;
+use clojure_value::{List, Value};
+use std::rc::Rc;
 
 /// Converts `value` and every nested element into a form spanning `span`.
 ///
@@ -55,4 +57,32 @@ fn all_to_forms<'v>(
     span: Span,
 ) -> Result<Vec<SForm>, String> {
     values.map(|value| value_to_form(value, span)).collect()
+}
+
+/// Converts source syntax to bootstrap data for `quote`.
+///
+/// Metadata wrappers are intentionally stripped because bootstrap values do not
+/// carry metadata.
+pub fn form_to_value(f: &SForm) -> Value {
+    match f.node.strip_meta() {
+        Form::Nil => Value::Nil,
+        Form::Bool(b) => Value::Bool(*b),
+        Form::Int(n) => Value::Int(*n),
+        Form::Float(x) => Value::Float(*x),
+        Form::Char(c) => Value::Char(*c),
+        Form::Str(s) => Value::str(s.as_str()),
+        Form::Regex(pattern) => Value::Regex(pattern.clone()),
+        Form::Symbol(n) => Value::symbol(n.clone()),
+        Form::Keyword(n) => Value::keyword(n.clone()),
+        Form::List(items) => Value::List(List::from_vec(items.iter().map(form_to_value).collect())),
+        Form::Vector(items) => Value::Vector(Rc::new(items.iter().map(form_to_value).collect())),
+        Form::Set(items) => Value::Set(Rc::new(items.iter().map(form_to_value).collect())),
+        Form::Map(pairs) => Value::Map(Rc::new(
+            pairs
+                .iter()
+                .map(|(k, v)| (form_to_value(k), form_to_value(v)))
+                .collect(),
+        )),
+        Form::Meta { .. } => unreachable!("strip_meta remove Meta"),
+    }
 }
