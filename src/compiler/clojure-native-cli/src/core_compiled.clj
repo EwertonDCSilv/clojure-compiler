@@ -243,33 +243,58 @@
     ([result input] (rf result (f input)))
     ([result input & inputs] (rf result (apply f input inputs)))))
 
-(defn map
-  "Returns an eagerly realized list containing `(f item)` for each item in `coll`.
+(defn- seqs-of
+  "Returns a vector of `(seq c)` for each collection in `colls`, or nil when
+  any of them is empty."
+  [colls]
+  (let [ss (mapv seq colls)]
+    (when (every? some? ss) ss)))
 
-  Unlike clojure.core/map on the JVM, this implementation is not lazy or chunked.
-  With several collections `f` receives one item of each and the result stops at
-  the shortest collection. `(map f)` returns a transducer (#880) whose step
-  applies `f` to the input, or to several inputs; init and completion pass
-  through to the wrapped reducing function."
+(defn- map-seqs
+  "Returns a lazy seq of `(apply f firsts)` over the collections in vector
+  `colls`, stopping at the shortest."
+  [f colls]
+  (lazy-seq
+    (when-let [ss (seqs-of colls)]
+      (cons (apply f (mapv first ss)) (map-seqs f (mapv rest ss))))))
+
+(defn map
+  "Returns a lazy seq of `(f item)` for each item in `coll` (ADR-0028 G4).
+
+  Each item is computed when its cell is first realized and cached; unlike the
+  JVM, no source is realized in chunks of 32, so side effects run one item at
+  a time. Realizing one item costs bounded stack, so infinite and very long
+  sources work. With several collections `f` receives one item of each and the
+  result stops at the shortest collection. `(map f)` returns a transducer
+  (#880) whose step applies `f` to the input, or to several inputs; init and
+  completion pass through to the wrapped reducing function."
   ([f] (fn [rf] (map-xf f rf)))
   ([f coll]
-   (if (empty? coll)
-     (list)
-     (cons (f (first coll)) (map f (rest coll)))))
+   (lazy-seq
+     (when-let [s (seq coll)]
+       (cons (f (first s)) (map f (rest s))))))
   ([f c1 c2]
-   (if (or (empty? c1) (empty? c2))
-     (list)
-     (cons (f (first c1) (first c2)) (map f (rest c1) (rest c2)))))
+   (lazy-seq
+     (let [s1 (seq c1) s2 (seq c2)]
+       (when (and s1 s2)
+         (cons (f (first s1) (first s2)) (map f (rest s1) (rest s2)))))))
   ([f c1 c2 & colls]
-   (let [all (cons c1 (cons c2 colls))]
-     (if (some empty? all)
-       (list)
-       (cons (apply f (map first all)) (apply map f (map rest all)))))))
+   (map-seqs f (into [c1 c2] colls))))
+
+(defn- skip-unless
+  "Returns the seq of `coll` positioned at the first item for which `pred` is
+  truthy, or nil. Iterates, so a long run of rejected items costs no stack."
+  [pred coll]
+  (loop [s (seq coll)]
+    (if (and s (not (pred (first s))))
+      (recur (next s))
+      s)))
 
 (defn filter
-  "Returns an eagerly realized list of items for which `pred` is truthy.
+  "Returns a lazy seq of the items of `coll` for which `pred` is truthy.
 
-  Unlike the JVM function, the result is not lazy or chunked. `(filter pred)`
+  Realizing a cell calls `pred` on the items up to the next match, one at a
+  time (the JVM realizes chunked sources 32 items at a time). `(filter pred)`
   returns a transducer (#880) that passes an input on only when `pred` is
   truthy for it; init and completion pass through."
   ([pred]
@@ -279,15 +304,14 @@
        ([result] (rf result))
        ([result input] (if (pred input) (rf result input) result)))))
   ([pred coll]
-   (cond
-     (empty? coll) (list)
-     (pred (first coll)) (cons (first coll) (filter pred (rest coll)))
-     :else (filter pred (rest coll)))))
+   (lazy-seq
+     (when-let [s (skip-unless pred coll)]
+       (cons (first s) (filter pred (rest s)))))))
 
 (defn remove
-  "Eagerly returns the items in `coll` for which `pred` is falsey.
+  "Returns a lazy seq of the items in `coll` for which `pred` is falsey.
 
-  The result is a realized list because this delegates to the compiled `filter`.
+  Delegates to the lazy `filter` with the negated `pred`.
   `(remove pred)` returns the `filter` transducer of the negated `pred` (#881)."
   ([pred] (filter (fn [x] (not (pred x)))))
   ([pred coll]
@@ -480,21 +504,21 @@
        (recur (inc i) (conj! acc (nth v i)))
        (persistent! acc)))))
 
-(defn- indexed-pairs
-  "Returns a vector of `[index item]` pairs for the items of `coll`, from 0."
-  [coll]
-  (loop [i 0 items coll acc (transient [])]
-    (if (empty? items)
-      (persistent! acc)
-      (recur (inc i) (rest items) (conj! acc [i (first items)])))))
+(defn- map-indexed-from
+  "Returns a lazy seq of `(f i item)` for the items of `coll`, counting from `i`."
+  [f i coll]
+  (lazy-seq
+    (when-let [s (seq coll)]
+      (cons (f i (first s)) (map-indexed-from f (inc i) (rest s))))))
 
 (defn map-indexed
-  "Returns a seq of `(f index item)` for the items of `coll`, with indices from 0.
+  "Returns a lazy seq of `(f index item)` for the items of `coll`, with indices
+  from 0.
 
-  Eager, like the native `map` (the JVM's is lazy); nil or an empty collection
+  Items are realized one at a time, without chunking; nil or an empty collection
   yields an empty seq. Only the two-argument arity is provided (no transducer)."
   [f coll]
-  (map (fn [pair] (f (nth pair 0) (nth pair 1))) (indexed-pairs coll)))
+  (map-indexed-from f 0 coll))
 
 (defn next
   "Returns the items of `coll` after the first as a seq, or nil when none remain.
@@ -504,9 +528,30 @@
   (seq (rest coll)))
 
 (defn- seq-of
-  "Returns the items of `coll` as a seq; an empty or nil `coll` gives `()`."
+  "Eagerly returns the items of finite `coll` as a realized list; an empty or nil
+  `coll` gives `()`."
   [coll]
-  (map identity coll))
+  (reverse (reverse coll)))
+
+(defn dorun
+  "Realizes the items of a lazy seq for their side effects and returns nil.
+
+  With `n`, stops after realizing at most `n` + 1 items, as on the JVM. Iterates,
+  so a long seq costs no stack; an infinite seq without `n` never returns."
+  ([coll]
+   (when-let [s (seq coll)]
+     (recur (next s))))
+  ([n coll]
+   (when (and (seq coll) (pos? n))
+     (recur (dec n) (next coll)))))
+
+(defn doall
+  "Realizes the items of a lazy seq, as `dorun`, and returns the seq itself.
+
+  With `n`, realizes at most `n` + 1 items. Realized cells are cached, so the
+  returned seq does not call the producing functions again."
+  ([coll] (dorun coll) coll)
+  ([n coll] (dorun n coll) coll))
 
 (defn- keep-step
   "Passes the result of `(f input)` to `rf` unless it is nil."
@@ -514,11 +559,21 @@
   (let [v (f input)]
     (if (nil? v) result (rf result v))))
 
-(defn keep
-  "Returns a seq of the non-nil results of `(f item)` for the items of `coll`.
+(defn- keep-from
+  "Returns the seq of `coll` at the first item whose `(f item)` is non-nil,
+  paired with that result as `[s v]`, or nil. Iterates over skipped items."
+  [f coll]
+  (loop [s (seq coll)]
+    (when s
+      (let [v (f (first s))]
+        (if (nil? v) (recur (next s)) [s v])))))
 
-  Eager (the JVM's is lazy); `false` results are kept. `(keep f)` returns a
-  transducer (#881) that passes on the non-nil results of `f`."
+(defn keep
+  "Returns a lazy seq of the non-nil results of `(f item)` for the items of `coll`.
+
+  `f` is called one item at a time as cells are realized, without chunking;
+  `false` results are kept. `(keep f)` returns a transducer (#881) that passes
+  on the non-nil results of `f`."
   ([f]
    (fn [rf]
      (fn
@@ -526,11 +581,9 @@
        ([result] (rf result))
        ([result input] (keep-step f rf result input)))))
   ([f coll]
-   (seq-of (reduce (fn [acc x]
-                     (let [v (f x)]
-                       (if (nil? v) acc (conj acc v))))
-                   []
-                   coll))))
+   (lazy-seq
+     (when-let [found (keep-from f coll)]
+       (cons (nth found 1) (keep f (rest (nth found 0))))))))
 
 (defn drop-last
   "Returns a seq of the items of `coll` without the last `n` (default 1). Eager."
@@ -582,18 +635,24 @@
         (recur (next s) (conj acc (first s)))
         (seq-of acc)))))
 
+(defn- lazy-take-nth
+  "Returns a lazy seq of every `n`th item of `coll`, starting with its first."
+  [n coll]
+  (lazy-seq
+    (when-let [s (seq coll)]
+      (cons (first s) (lazy-take-nth n (lazy-seq (drop n s)))))))
+
 (defn take-nth
-  "Returns a seq of every `n`th item of finite `coll`, starting with its first
-  item. Eager (the JVM's is lazy); nil or empty input yields `()`.
-  Supports two arguments. A step other than a positive integer throws
-  `ex-info` with `:kind :invalid-input`."
+  "Returns a lazy seq of every `n`th item of `coll`, starting with its first
+  item; nil or empty input yields `()`.
+
+  Realizing the next cell traverses the `n` items before it. Supports two
+  arguments. A step other than a positive integer throws `ex-info` with `:kind
+  :invalid-input` when called, where the JVM accepts any number."
   [n coll]
   (when-not (and (int? n) (pos? n))
     (throw (ex-info "take-nth: o passo deve ser um inteiro positivo" {:kind :invalid-input})))
-  (loop [remaining (seq coll) items []]
-    (if remaining
-      (recur (seq (drop n remaining)) (conj items (first remaining)))
-      (seq-of items))))
+  (lazy-take-nth n coll))
 
 (defn split-with
   "Returns `[(take-while pred coll) (drop-while pred coll)]`. Eager (the JVM's
@@ -5761,15 +5820,29 @@
   ([a b] (reduce (fn [acc x] (cons x acc)) (reverse (reverse b)) (reverse a)))
   ([a b & more] (reduce (fn [acc c] (concat acc c)) (concat a b) more)))
 
+(defn- lazy-join
+  "Returns a lazy seq of the items of seq `cur` followed by the items of each
+  collection in seq `more`. Empty collections are skipped iteratively."
+  [cur more]
+  (lazy-seq
+    (loop [s (seq cur) more more]
+      (if s
+        (cons (first s) (lazy-join (rest s) more))
+        (when-let [m (seq more)]
+          (recur (seq (first m)) (rest m)))))))
+
 (defn mapcat
-  "Eagerly concatenates the collections returned by applying `f` to corresponding
-  items from one or more collections. Stops at the shortest input, with an
-  empty list when any input is empty. The JVM result is lazy; this subset has
-  no transducer arity."
+  "Returns a lazy seq concatenating the collections returned by applying `f` to
+  corresponding items from one or more collections.
+
+  Stops at the shortest input, with an empty seq when any input is empty. `f` is
+  called only when the items before its result are exhausted, where the JVM
+  `apply concat` realizes the first few results eagerly. This subset has no
+  transducer arity."
   ([f coll]
-   (reduce (fn [acc x] (concat acc (f x))) (list) coll))
+   (lazy-join nil (map f coll)))
   ([f c1 c2 & colls]
-   (reduce concat (list) (apply map f c1 c2 colls))))
+   (lazy-join nil (apply map f c1 c2 colls))))
 
 (defn count-if
   "Eagerly counts items in `coll` for which `pred` is truthy."

@@ -108,6 +108,8 @@ tags.
 
 ### Added
 
+- `doall` and `dorun`, with and without a count, force a lazy seq; with `n` they
+  realize at most `n` + 1 items, as on the JVM (#984).
 - BigDecimal literals: `3.14M`, `1e3M` and `7M` read as exact
   `java.math.BigDecimal` values with their scale instead of E0021, also inside
   `quote` and syntax-quote; `1.0.0M` is E0022, and the reader no longer emits
@@ -616,6 +618,13 @@ tags.
 
 ### Changed
 
+- `map`, `filter`, `remove`, `keep`, `map-indexed`, `mapcat` and `take-nth`
+  return lazy seqs built on `lazy-seq` (ADR-0028 G4, #984). They work on
+  infinite sources such as `(range)` and `iterate`, realize a million items
+  without exhausting the native stack, and call their functions only as cells
+  are realized, one item at a time: there is no chunking, so side effects on a
+  vector or range source happen later than on the JVM. Transducer arities are
+  unchanged.
 - `reduced` returns a `clojure.lang.Reduced` value instead of the marker map
   `{:cljn-reduced x}`: it is not a map, `deref`/`@` unwrap it, `instance?` and
   `class` recognize it, and a map with that key is an ordinary value (#877).

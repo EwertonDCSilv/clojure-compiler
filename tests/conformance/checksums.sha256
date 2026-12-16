@@ -1184,7 +1184,7 @@ a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74  level-b-semant
 53325dc723f73c1fb2a20c32d845a14d3bbb6b1ec1625c78f8774e353e05e345  level-b-semantics/official-reader/numbers-symbolic/case.toml
 36768a89e8faf166700f48bc8df99361609e43956dd7d2bffebde9439ea5033c  level-b-semantics/official-reader/numbers-symbolic/expected.stdout
 b032a7ca3db7e8c2ce7451b1f50def15663801595a80e21e9363cbc7ea94f987  level-b-semantics/official-reader/numbers-symbolic/input.clj
-dc50f8f32b04b15f1d610a5d4d86b2451c5d139edf67c371911b6f981ab3be89  level-b-semantics/official-reader/strings-empty/case.toml
+edae6c4f45ca5fe0e37df840f29ca7eba44fd98487c254b94bee2411e51a940e  level-b-semantics/official-reader/strings-empty/case.toml
 a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74  level-b-semantics/official-reader/strings-empty/expected.stdout
 b2ca615c01c0a6e6edb48cf3482a6158a0c61143ed13f45dcb811b231c6df4b4  level-b-semantics/official-reader/strings-empty/input.clj
 ec8d746958e658094fd6dd852d24ab118a4f4dd75d3c35b549d3d0432f7b769b  level-b-semantics/official-reader/uuid-class/case.toml
@@ -2255,6 +2255,12 @@ edfa55ebd6668d05402275153d5539b86578ee46254185054a095f54ae35a9a8  level-c-stdlib
 d3fef70cfba5f23eafa21676941217c148872cc3ebc4d8f8c9af71eb9ce70e71  level-c-stdlib/clojure-core/last/case.toml
 23575e6ebf504843afe1f8e53ba37819ed788a051ddda4514dc8031003f401d6  level-c-stdlib/clojure-core/last/expected.stdout
 6f70846e8d6508ca76120c578aa32978852fd1563f3b3afbc286ec486ee75fb0  level-c-stdlib/clojure-core/last/input.clj
+9fb17e0ac9bc821b2e8ac641fdc2e730aabce8a57f674544ef49a1babe91a874  level-c-stdlib/clojure-core/lazy-sequence-functions-million-items/case.toml
+a99ede00a5e1bacba6d677c23285649f28c5b73edfcc87a20812ec2ebaf0dc91  level-c-stdlib/clojure-core/lazy-sequence-functions-million-items/expected.stdout
+0151f2bdcac1616ced15c3c58e5cb1b48cff24530c2d387bd388d452ec3e45eb  level-c-stdlib/clojure-core/lazy-sequence-functions-million-items/input.clj
+71e121361c0ac2035705ddc44866059f82c54ac57498ff9891bac52e8b6b3b48  level-c-stdlib/clojure-core/lazy-sequence-functions/case.toml
+b76eb064d64918c664c46b70bd81080d10702bf5cab39c5499c068c9f3b38682  level-c-stdlib/clojure-core/lazy-sequence-functions/expected.stdout
+0f5ae50778f3bbd89448cd24cd60b649dff6aa4ca4b3f57858eab70782ca99b5  level-c-stdlib/clojure-core/lazy-sequence-functions/input.clj
 6d602afe9a03b5efc75eeb5ef54a3df5b06db601c9c87c7892bf59d8a955d84a  level-c-stdlib/clojure-core/list-star-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/list-star-invalid-arity/expected.stderr
 da9a6543075426a31b270009b3c7d40b7e742ad4d66f743713421f9d1e59158a  level-c-stdlib/clojure-core/list-star-invalid-arity/input.clj
