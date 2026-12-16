@@ -667,6 +667,9 @@ tags.
 
 ### Changed
 
+- The build-time interpreter's arithmetic and numeric comparison natives moved
+  from `primitives.rs` (788 lines, near the 800-line limit) to
+  `primitives/numbers.rs`, unchanged (tidy for #995).
 - The build-time interpreter's `form_to_value` moved from `clojure-interp`'s
   `lib.rs` to `to_form.rs`, next to its inverse `value_to_form`; the public
   `clojure_interp::form_to_value` path and behavior are unchanged (tidy for #994).
