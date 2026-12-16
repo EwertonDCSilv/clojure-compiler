@@ -2783,7 +2783,7 @@ a0400a6c782a07c8e932d388930272535af1ac995fc54ac6e7282fb618355373  level-d-pure-l
 006c08c6ca4f8671e1ffa007e0d1fdc6f213db9fb593e8817abab40909bbb314  level-d-pure-libraries/external/exercism/elyses-destructured-enchantments/case.toml
 17c4c47af84b17bc52a835c1143f1174e96c1c21b05f724e47f03e98def85177  level-d-pure-libraries/external/exercism/elyses-destructured-enchantments/expected.stdout
 44b416c2f3b58b552360df2ca7e4c401dc63469a66234ebbd6974db9e0287be8  level-d-pure-libraries/external/exercism/elyses-destructured-enchantments/input.clj
-031efe2671947a719389a1767c8528d0e1e3ed7a3589d18e981ea944c37d7a2a  level-d-pure-libraries/external/exercism/interest-is-interesting/case.toml
+0d5bcb262cf82656fe50e88b71cfaebc09257fae59941f3777e1cdcfb64f07d1  level-d-pure-libraries/external/exercism/interest-is-interesting/case.toml
 4b020d4b06121edc61849628d56cfe27fc906b8be007068b0a2ffd26d9a1f973  level-d-pure-libraries/external/exercism/interest-is-interesting/expected.stdout
 3f69590b1b5234dfd53fcfc2a63272537a85afd91023e0744cb1a3a97fc195c7  level-d-pure-libraries/external/exercism/interest-is-interesting/input.clj
 84dc9fee327b3167b609437a18abd0602a7deb7936c01ac38810c5b9ce7df737  level-d-pure-libraries/external/exercism/international-calling-connoisseur/case.toml
