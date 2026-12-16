@@ -10,6 +10,12 @@ tags.
 
 ### Fixed
 
+- An explicit `(:require [clojure.core :as c])` or `(:use [clojure.core ...])`
+  no longer fails with `namespace não encontrado no source-path: clojure.core`.
+  `c/inc`, `c/map` as a value and core macros such as `c/when-not` resolve to
+  `clojure.core`, as meander and xforms write (#924). `:rename {orig new}` in
+  `:require`/`:use` now works for functions of any namespace: `new` calls or
+  passes `orig` unless a local shadows it.
 - Build-time macros can call `seq?`, `partition` (2, 3 and 4 arguments),
   `zipmap`, `nnext` and `nthnext` while they expand, unqualified or as
   `clojure.core/...`, as `clojure.test/is` and `clojure.template/do-template`

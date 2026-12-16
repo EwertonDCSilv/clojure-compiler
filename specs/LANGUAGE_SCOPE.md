@@ -104,8 +104,8 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | Recurso | MVP | Depois | Fora | Observações |
 | --- | :-: | :-: | :-: | --- |
 | `ns` (forma básica) | ✅ | | | `:require`, `:refer`, `:as` |
-| `require` / alias `:as` | ✅ | | | |
-| `refer` / `:refer [..]` / `:refer :all` | ✅ | | | `:all` suportado mas desencorajado; functions and vars resolve in compiled code since #244 (also `:use` with `:only`); `:rename`/`:exclude` are not interpreted |
+| `require` / alias `:as` | ✅ | | | `(:require [clojure.core :as c])` and `(:use [clojure.core ...])` load no source, since the compiled core is in every program; `c/x` in code resolves like `clojure.core/x`, core macros included, and quoted `'c/x` stays `c/x` (#924). A syntax-quote evaluated as run-time data keeps `c/x`, where the JVM reads `clojure.core/x` |
+| `refer` / `:refer [..]` / `:refer :all` | ✅ | | | `:all` suportado mas desencorajado; functions and vars resolve in compiled code since #244 (also `:use` with `:only`); `:rename {orig new}` makes `new` call or pass `target/orig` unless a local shadows it, and hides `orig` (#924), except for renamed core macros; `:exclude` is not interpreted |
 | `use` | | ✅ | | tratado como `require :refer :all` |
 | Resolução de símbolos | ✅ | | | ver COMPILER_PIPELINE; `clojure.core/x` resolves like `x` for primitives, forms and core macros (#218) |
 | Vars privadas (`^:private`/`defn-`) | ✅ | | | |

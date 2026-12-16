@@ -1,0 +1,11 @@
+id = "b.namespaces.require_clojure_core_refer"
+level = "B"
+area = "semantics/namespaces"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = ":refer and :rename of clojure.core and clojure.string: the new name calls and passes the original function, and a same-named local shadows it."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/924"

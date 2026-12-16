@@ -93,6 +93,17 @@ pub(crate) fn exit_forms(
     vec![SForm::new(Form::List(vec![SForm::new(drain, span)]), span)]
 }
 
+/// Namespaces that every program already contains: the compiled core is
+/// linked into each build, so an explicit `(:require [clojure.core :as c])`
+/// or `(:use [clojure.core ...])` loads no source and only declares names
+/// (#924). The analyzer resolves the alias and referred names to the core.
+const PRELOADED_NAMESPACES: &[&str] = &["clojure.core"];
+
+/// Whether `ns` is part of every program and must not be loaded from a file.
+pub(crate) fn is_preloaded(ns: &str) -> bool {
+    PRELOADED_NAMESPACES.contains(&ns)
+}
+
 /// Returns the embedded source of a built-in namespace, if any.
 pub(crate) fn builtin_source(ns: &str) -> Option<&'static str> {
     BUILTIN_MODULES
@@ -230,7 +241,8 @@ pub(crate) struct LoadState {
 }
 
 /// Loads `requires` and their transitive dependencies into `out`, in dependency
-/// (post-order) order, before any dependent. Detects cycles and missing files,
+/// (post-order) order, before any dependent, skipping the namespaces that
+/// [`is_preloaded`] names. Detects cycles and missing files,
 /// and records in `state` each file that uses a tag of `project.readers`.
 ///
 /// Resolution is offline and deterministic: no Maven, JAR, Git, or network access.
@@ -242,7 +254,7 @@ pub(crate) fn load_deps(
     out: &mut Vec<clojure_syntax::SForm>,
 ) -> Result<(), String> {
     for ns in requires {
-        if state.loaded.contains(ns) {
+        if is_preloaded(ns) || state.loaded.contains(ns) {
             continue;
         }
         if state.stack.contains(ns) {

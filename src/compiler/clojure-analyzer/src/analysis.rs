@@ -136,7 +136,7 @@ impl<'a> Analyzer<'a> {
             // A namespaced keyword is a keyword whose name contains a slash, e.g.
             // `:cljn.error/domain` -> keyword text `cljn.error/domain` (ADR-0013 §7).
             Form::Keyword(n) => Ok(Ast::Keyword(keyword_text(n))),
-            Form::Symbol(n) => self.analyze_symbol_value(&n.ns, &n.name, f.span),
+            Form::Symbol(n) => self.symbol_named(n, f.span),
             Form::Vector(items) => self.analyze_vector(f, items),
             Form::Set(items) => Ok(Ast::SetLit(
                 items
@@ -366,7 +366,7 @@ impl<'a> Analyzer<'a> {
                 self.analyze_reflection(name, args, span)
             }
             "def" | "defn" | "defn-" => Err(destructure::definition_error(args, span)),
-            name => self.resolve_call(op.ns.as_deref(), name, args, span),
+            name => self.call_named(op.ns.as_deref(), name, args, span),
         }
     }
 

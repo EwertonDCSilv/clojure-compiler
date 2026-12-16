@@ -1,6 +1,6 @@
 //! Unit tests for main.rs.
 
-use super::project::{implicit_builtin_requires, user_namespace_form};
+use super::project::{implicit_builtin_requires, is_preloaded, user_namespace_form};
 
 fn read(source: &str) -> Vec<clojure_syntax::SForm> {
     clojure_reader::read_all(0, source).expect("test source should parse")
@@ -43,4 +43,12 @@ fn an_entry_with_ns_or_no_forms_keeps_its_own_namespace() {
     assert!(user_namespace_form(&[]).is_none());
     let late = user_namespace_form(&read("(def x 1)\n(ns app.core)"));
     assert!(late.is_some(), "forms before a later ns form live in user");
+}
+
+#[test]
+fn clojure_core_is_preloaded_but_other_namespaces_are_not() {
+    assert!(is_preloaded("clojure.core"));
+    assert!(!is_preloaded("clojure.string"));
+    assert!(!is_preloaded("clojure.core.async"));
+    assert!(!is_preloaded("app.core"));
 }

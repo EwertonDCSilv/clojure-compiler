@@ -45,6 +45,7 @@ pub struct AnalyzeOptions {
 ///
 /// As [`analyze`].
 pub fn analyze_with(forms: &[SForm], options: &AnalyzeOptions) -> Result<Program, Diagnostics> {
+    let forms = &crate::core_aliases::canonicalize(forms);
     let expanded = crate::expand_all(forms);
     let expanded = crate::go_blocks::rewrite_program(&expanded)?;
     analyze_expanded(&expanded, options)
