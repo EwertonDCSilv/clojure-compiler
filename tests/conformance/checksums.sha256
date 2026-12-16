@@ -2261,6 +2261,12 @@ fd60eb156f5c1061ed676148b503b7b60a55f63789e8a08b1617b5035c52d2cf  level-c-stdlib
 f677aba1be0a0147273aa415df3483b14f92fcf44ac224fee5f025eed5555ec0  level-c-stdlib/clojure-core/lazy-concat-family/case.toml
 c5bca5bcf78d14012febe1b029ef759cb9710a113a4a2854b8c467eb3e63f079  level-c-stdlib/clojure-core/lazy-concat-family/expected.stdout
 a6b32d75661feb93adc0cd4a8a3410dcae24e3da3582eb033f730031e807bd6f  level-c-stdlib/clojure-core/lazy-concat-family/input.clj
+35ed1a90113f8d3774247db2cbca093433b1556d6f9dde1a723fd8f9c561540b  level-c-stdlib/clojure-core/lazy-for-large/case.toml
+d84acea9bf59d19b70b518006c4f9775278296950e7324097684ea22a2ba659c  level-c-stdlib/clojure-core/lazy-for-large/expected.stdout
+047d650ad14298c2346d54df6de5a539ee2b3012dd6bc3b169cf3bdf5504e869  level-c-stdlib/clojure-core/lazy-for-large/input.clj
+e595b559928502ea25436f8d984654d0f2f58fd0855254612063eb26798e1304  level-c-stdlib/clojure-core/lazy-for/case.toml
+e4f3b493d60f209afe747a3d31894cdb2020f9e1c7749bc0a7a9b3f2d7c272e3  level-c-stdlib/clojure-core/lazy-for/expected.stdout
+a8b3a387986700f7a1a67bb412b687781450c81f3a37bf4d7bed6ff53d422d8c  level-c-stdlib/clojure-core/lazy-for/input.clj
 9fb17e0ac9bc821b2e8ac641fdc2e730aabce8a57f674544ef49a1babe91a874  level-c-stdlib/clojure-core/lazy-sequence-functions-million-items/case.toml
 a99ede00a5e1bacba6d677c23285649f28c5b73edfcc87a20812ec2ebaf0dc91  level-c-stdlib/clojure-core/lazy-sequence-functions-million-items/expected.stdout
 0151f2bdcac1616ced15c3c58e5cb1b48cff24530c2d387bd388d452ec3e45eb  level-c-stdlib/clojure-core/lazy-sequence-functions-million-items/input.clj

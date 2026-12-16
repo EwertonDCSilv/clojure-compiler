@@ -635,6 +635,12 @@ tags.
   stack; `concat` keeps a constant nesting depth however many collections it
   joins. `partition-by` returns lazy runs and calls `f` again on the item that
   ends a run, as on the JVM.
+- `for` returns a lazy seq at every binding level, with `:let`, `:when` and
+  `:while` (ADR-0028 G6, #986): each level is a generator over `lazy-seq`, so
+  `(for [i (range)] ...)` terminates when only a prefix is used and the body
+  runs only as items are realized. `doseq` stays eager. Two-collection `concat`
+  continues as its second collection once the first is exhausted, as on the
+  JVM, so the chain `for` builds across outer items never deepens.
 - `reduced` returns a `clojure.lang.Reduced` value instead of the marker map
   `{:cljn-reduced x}`: it is not a map, `deref`/`@` unwrap it, `instance?` and
   `class` recognize it, and a map with that key is an ordinary value (#877).

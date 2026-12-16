@@ -5852,10 +5852,17 @@
 
   Accepts any number of collections, nil or empty ones contributing nothing.
   Each collection is read only when the items before it are exhausted, so
-  infinite collections work."
+  infinite collections work. With two collections, as on the JVM, the result
+  continues as the second one itself once the first is exhausted, so a chain
+  of `(concat xs (concat ys ...))` built step by step, as `for` does, never
+  deepens."
   ([] (lazy-join nil nil))
   ([a] (lazy-join a nil))
-  ([a b] (lazy-join a (list b)))
+  ([a b]
+   (lazy-seq
+     (if-let [s (seq a)]
+       (cons (first s) (concat (rest s) b))
+       b)))
   ([a b & more] (lazy-join a (cons b more))))
 
 (defn mapcat
