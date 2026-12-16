@@ -1,0 +1,11 @@
+id = "b.functions.apply_as_value"
+level = "B"
+area = "semantics/functions"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "apply passed as a value to map, apply, partial and a local, with one to four leading arguments and a Var as the function, as rewrite-clj's node/generators does (#956)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/956"

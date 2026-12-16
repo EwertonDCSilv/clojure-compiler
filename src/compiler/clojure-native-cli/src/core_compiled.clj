@@ -6323,6 +6323,19 @@
   ([a b args] (cons a (cons b (seq args))))
   ([a b c & more] (cons a (cons b (apply list* c more)))))
 
+(defn apply
+  "Calls `f` with the leading arguments followed by the items of the last
+  argument, a collection or nil: `(apply f 1 [2 3])` calls `(f 1 2 3)`.
+
+  This is `apply` as a value, as in `(map apply fs argss)` (#956); a direct
+  call compiles to the same application without calling this function. Every
+  item of the last argument is realized before `f` runs, so, unlike the JVM,
+  an infinite seq never reaches a variadic `f`."
+  ([f args] (apply f args))
+  ([f a args] (apply f a args))
+  ([f a b args] (apply f a b args))
+  ([f a b c & more] (apply f a b c (apply list* more))))
+
 (defn- flatten-seq
   "Returns a lazy seq of the non-sequential leaves of the collections in list
   `stack`, depth first. The explicit stack holds the unread rest of each open

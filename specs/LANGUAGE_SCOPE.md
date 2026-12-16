@@ -91,7 +91,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | Variádicas (`& rest`) | ✅ | | | |
 | Destructuring (seq e map) | ✅ | | | `:keys :as :or` e vetorial `[a b & r]`; sequential patterns delivered in #210 and associative patterns (`:keys`/`:strs`/`:as`/`:or`) in #211 for `let`/`loop`/`fn`/`defn`; keyword arguments `& {...}` and the JVM seq-to-map coercion since #275; `:syms` remains planned |
 | Condições `:pre`/`:post` | ✅ | | | a map before more body forms of `fn`/`defn`/`defn-` asserts `:pre` before the body and `:post` over `%` after it, with the JVM `Assert failed:` message (#392); a map that is the only body form stays the return value |
-| `apply` | ✅ | | | |
+| `apply` | ✅ | | | a direct call compiles inline; `apply` as a value (`(map apply fs argss)`) is the compiled-core function `clojure.core/apply` (#956). Both realize every item of the last argument before the call, so an infinite seq never reaches a variadic function, unlike the JVM |
 | `partial`, `comp`, `complement` | ✅ | | | em `clojure.core` (Clojure) |
 | Higher-order (`map`/`filter`/…) | ✅ | | | ver STANDARD_LIBRARY_SCOPE |
 | Tail recursion via `recur` | ✅ | | | garantida; sem TCO geral (ver RUNTIME_SPEC) |

@@ -10,6 +10,9 @@ tags.
 
 ### Fixed
 
+- `apply` can be passed as a value, as in `(map apply fs argss)` or
+  `(partial apply max)`, where it used to fail with `símbolo não resolvido:
+  apply`; rewrite-clj's `node/generators` does this (#956).
 - An explicit `(:require [clojure.core :as c])` or `(:use [clojure.core ...])`
   no longer fails with `namespace não encontrado no source-path: clojure.core`.
   `c/inc`, `c/map` as a value and core macros such as `c/when-not` resolve to
