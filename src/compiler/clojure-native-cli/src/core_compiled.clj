@@ -1011,6 +1011,13 @@
   does not consult it; it exists so code can bind it (#293)."
   nil)
 
+(def ^:dynamic *read-eval*
+  "Whether the reader evaluates `#=` forms; true at the root, as on the JVM.
+  The native runtime reader never evaluates: `read-string` and `read` reject
+  `#=` with `{:kind :invalid-input}` whatever the binding. The Var exists so
+  code can bind it (#990)."
+  true)
+
 (defn- group-digits
   "Returns decimal text `digits` with commas between groups of three digits."
   [digits]

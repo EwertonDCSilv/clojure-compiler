@@ -108,6 +108,9 @@ tags.
 
 ### Added
 
+- `*read-eval*` is a dynamic runtime Var with root value true, so code can
+  bind it around `read-string` (ADR-0028 G10, #990). The runtime reader still
+  rejects `#=` whatever the binding.
 - `frequencies` counts the equal items of a collection, as on the JVM
   (ADR-0028 G9, #989).
 - Runtime `read-string` and `read` read Clojure forms (ADR-0028 G8, #988):

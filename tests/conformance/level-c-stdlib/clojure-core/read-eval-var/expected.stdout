@@ -1,0 +1,9 @@
+true
+[1]
+false
+true
+:error
+(a (quote b) (clojure.core/deref c))
+:unknown
+true
+true
