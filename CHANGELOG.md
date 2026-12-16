@@ -10,6 +10,14 @@ tags.
 
 ### Fixed
 
+- A program function named like a core primitive no longer changes
+  `clojure.core/x`. `clojure.core/list`, `+`, `str`, `=`, `conj` and the other
+  variadic primitives keep their arities when passed as values, even in a
+  namespace that excludes them and defines its own. An entry file without an
+  `ns` form now defines its vars in `user`, as on the JVM, instead of in
+  `clojure.core`. Before, it could replace a private core helper of the same
+  name. This removes the E0103 at test.check `generators.cljc:652`
+  (ADR-0028 G2, #982).
 - Regex literals passed through a user macro keep their own pattern. Before,
   every literal of one expansion got the pattern of its first literal, because
   the cache key was the macro call's position. The key now also holds the

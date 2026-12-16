@@ -308,6 +308,7 @@ pub(crate) fn load_entry(
         state.tagged.push(entry);
     }
     let exit_span = entry_forms.last().map(|form| form.span);
+    forms.extend(user_namespace_form(&entry_forms));
     forms.extend(entry_forms);
     let program = std::mem::take(forms);
     *forms =
@@ -317,6 +318,43 @@ pub(crate) fn load_entry(
         loaded: state.loaded,
         exit_span,
     })
+}
+
+/// The `(ns user)` form that a namespace-less entry starts with, or `None`
+/// when its first form is an `ns` form or it has none.
+///
+/// INVARIANT: the analyzer and the macro expander mangle each definition by
+/// the last `ns` form before it. Without this form, an entry that does not
+/// start with `ns` would define its vars in the namespace of the file loaded
+/// before it, the compiled core or a dependency, and replace their functions
+/// of the same name. On the JVM those vars belong to `user` (ADR-0028 G2,
+/// #982).
+pub(crate) fn user_namespace_form(
+    entry: &[clojure_syntax::SForm],
+) -> Option<clojure_syntax::SForm> {
+    use clojure_syntax::{Form, Name};
+    let first = entry.first()?;
+    if starts_with_ns(first) {
+        return None;
+    }
+    let span = clojure_span::Span::point(first.span.source, first.span.start);
+    let symbol = |name: &str| clojure_span::Spanned::new(Form::Symbol(Name::simple(name)), span);
+    Some(clojure_span::Spanned::new(
+        Form::List(vec![symbol("ns"), symbol("user")]),
+        span,
+    ))
+}
+
+/// Whether `form` is a list headed by the unqualified symbol `ns`.
+fn starts_with_ns(form: &clojure_syntax::SForm) -> bool {
+    use clojure_syntax::Form;
+    let Form::List(items) = form.node.strip_meta() else {
+        return false;
+    };
+    matches!(
+        items.first().map(|head| head.node.strip_meta()),
+        Some(Form::Symbol(head)) if head.ns.is_none() && head.name == "ns"
+    )
 }
 
 /// The source name and text of namespace `ns`: a built-in compiler-owned
