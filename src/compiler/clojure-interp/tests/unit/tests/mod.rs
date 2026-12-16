@@ -254,3 +254,23 @@ fn bootstrap_symbol_preserves_namespace_and_name() {
         .msg
         .contains("1 ou 2"));
 }
+
+#[test]
+fn a_namespace_definition_named_like_core_keeps_the_qualified_core_function() {
+    // Syntax-quote output names `clojure.core/concat` and `clojure.core/list`
+    // while the namespace defines its own (ADR-0028 G2, #982).
+    let src = r#"(ns q)
+                 (defn concat [x] [:concat x])
+                 (defn list [x] [:list x])
+                 [(clojure.core/concat [1] [2]) (clojure.core/list 1 2) (concat 1) (list 1)]"#;
+    assert_eq!(
+        eval_str(src),
+        eval_str("['(1 2) '(1 2) [:concat 1] [:list 1]]")
+    );
+}
+
+#[test]
+fn a_core_namespace_definition_replaces_the_core_function() {
+    let src = "(ns clojure.core) (defn twice [x] [x x]) (clojure.core/twice 1)";
+    assert_eq!(eval_str(src), eval_str("[1 1]"));
+}

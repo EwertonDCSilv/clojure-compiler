@@ -16,7 +16,9 @@ tags.
   namespace that excludes them and defines its own. An entry file without an
   `ns` form now defines its vars in `user`, as on the JVM, instead of in
   `clojure.core`. Before, it could replace a private core helper of the same
-  name. This removes the E0103 at test.check `generators.cljc:652`
+  name. At macro expansion, `clojure.core/x` (as syntax-quote writes it) also
+  keeps denoting the core function when the namespace defines its own `x`.
+  This removes the E0103 at test.check `generators.cljc:652`
   (ADR-0028 G2, #982).
 - Regex literals passed through a user macro keep their own pattern. Before,
   every literal of one expansion got the pattern of its first literal, because

@@ -440,7 +440,7 @@ impl Interp {
             Some(init) => self.eval(init, env)?,
             None => Value::Nil,
         };
-        self.globals.insert(name.clone(), val);
+        self.store_definition(name.clone(), val);
         Ok(Value::symbol(Name::simple(name)))
     }
 
