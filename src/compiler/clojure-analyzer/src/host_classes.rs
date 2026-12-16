@@ -728,6 +728,7 @@ pub(crate) fn member_function(method: &str, arity: usize) -> String {
 
 #[path = "host_classes/emulated_jdk.rs"]
 mod emulated_jdk;
+pub(crate) use emulated_jdk::admits_constructor;
 pub use emulated_jdk::JdkEmulation;
 #[path = "host_classes/java_io.rs"]
 mod java_io;

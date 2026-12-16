@@ -15,7 +15,9 @@
 
 use crate::analysis::Analyzer;
 use crate::ast::Ast;
-use crate::host_classes::{find_class, has_instance_method, member_function, HostClass};
+use crate::host_classes::{
+    admits_constructor, find_class, has_instance_method, member_function, HostClass,
+};
 use crate::jvm_interop::{self, JvmOp};
 
 /// Resolves a class name as written to its registered class: by fully qualified
@@ -250,7 +252,9 @@ fn lower_constructor(
             span,
         ));
     };
-    if !host.constructors.contains(&args.len()) {
+    if !host.constructors.contains(&args.len())
+        || !admits_constructor(host, args.len(), resolve.emulation)
+    {
         return Err(unsupported_member(&format!("{class}."), args.len(), span));
     }
     let Some(family) = host.constructor_family else {

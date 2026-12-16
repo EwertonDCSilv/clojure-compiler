@@ -108,6 +108,10 @@ tags.
 
 ### Added
 
+- `enumeration-seq` walks a `java.util.StringTokenizer`, which gains
+  `.hasMoreElements`, `.nextElement`, `instance? java.util.Enumeration` and the
+  one-argument constructor; these new members are emulated JDK members
+  (ADR-0028, #976).
 - Record class constructors `(Name. args)` and `(new Name args)` build the
   record `->Name` builds, and `(new Type args)` builds a deftype as
   `(Type. args)` does (ADR-0028, #975).

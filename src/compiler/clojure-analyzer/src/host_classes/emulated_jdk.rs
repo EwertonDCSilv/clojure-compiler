@@ -27,7 +27,7 @@ pub enum JdkEmulation {
 }
 
 /// The emulated JDK classes; every slice of #893's group registers here.
-pub(super) const CLASSES: [HostClass; 19] = [
+pub(super) const CLASSES: [HostClass; 20] = [
     // The class of `#inst` values (#90); `getTime` reads their milliseconds (#895).
     HostClass {
         name: "java.util.Date",
@@ -190,6 +190,16 @@ pub(super) const CLASSES: [HostClass; 19] = [
         superclass: Some("java.io.Reader"),
         constructor_family: None,
     },
+    // The interface `enumeration-seq` walks; a StringTokenizer is one (#976).
+    HostClass {
+        name: "java.util.Enumeration",
+        constructors: &[],
+        statics: &[],
+        fields: &[],
+        methods: &[("hasMoreElements", 0), ("nextElement", 0)],
+        superclass: None,
+        constructor_family: None,
+    },
     // `(.toPath file)` and `Files/delete`, as rewrite-clj's test files use
     // them (#970): a Path is a `sun.nio.fs.UnixPath` host object over a path.
     HostClass {
@@ -207,8 +217,21 @@ pub(super) const CLASSES: [HostClass; 19] = [
     throwable_class("java.nio.file.NoSuchFileException", FILE_SYSTEM_EXCEPTION),
 ];
 
+/// Constructors of classes outside [`CLASSES`] that are themselves emulated:
+/// the class by fully qualified name and the constructor's arity.
+const CONSTRUCTORS: [(&str, usize); 1] = [
+    // The default delimiters of rewrite-clj's coercer tests (#976).
+    ("java.util.StringTokenizer", 1),
+];
+
 /// Whether registered class `class` may resolve under `emulation`: a class of
 /// [`CLASSES`] only when emulation is enabled, any other class always.
 pub(super) fn admits(class: &HostClass, emulation: JdkEmulation) -> bool {
     emulation == JdkEmulation::Enabled || !CLASSES.iter().any(|c| c.name == class.name)
+}
+
+/// Whether the `arity` constructor of registered class `class` may resolve
+/// under `emulation`: one of [`CONSTRUCTORS`] only when emulation is enabled.
+pub(crate) fn admits_constructor(class: &HostClass, arity: usize, emulation: JdkEmulation) -> bool {
+    emulation == JdkEmulation::Enabled || !CONSTRUCTORS.contains(&(class.name, arity))
 }

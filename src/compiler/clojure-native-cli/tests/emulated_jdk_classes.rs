@@ -152,6 +152,30 @@ fn big_number_interop_follows_the_emulation_option() {
 }
 
 #[test]
+fn default_tokenizers_and_enumerations_follow_the_emulation_option() {
+    let source = "(let [t (java.util.StringTokenizer. \"a b\")]
+                    (println (.nextElement t) (enumeration-seq t)))";
+    let dir = tempfile::tempdir().unwrap();
+    let built = build(dir.path(), source, &[]);
+    assert!(
+        built.status.success(),
+        "{}",
+        String::from_utf8_lossy(&built.stderr)
+    );
+    let run = Command::new(dir.path().join("app")).output().unwrap();
+    assert_eq!(run.stdout, b"a (b)\n");
+    let disabled = build(dir.path(), source, &["--no-emulated-jdk-classes"]);
+    assert_eq!(disabled.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&disabled.stderr);
+    assert!(stderr.contains("StringTokenizer. com 1"), "{stderr}");
+    let two_argument = "(println (.nextElement (java.util.StringTokenizer. \"a b\" \" \")))";
+    let disabled = build(dir.path(), two_argument, &["--no-emulated-jdk-classes"]);
+    assert_eq!(disabled.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&disabled.stderr);
+    assert!(stderr.contains(".nextElement com 0"), "{stderr}");
+}
+
+#[test]
 fn string_readers_follow_the_emulation_option() {
     let source = "(println (.read (java.io.StringReader. \"ab\")))";
     let dir = tempfile::tempdir().unwrap();

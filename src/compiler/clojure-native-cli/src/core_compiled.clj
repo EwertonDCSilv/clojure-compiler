@@ -5244,6 +5244,12 @@
     (__cljn-host-object 'java.util.StringTokenizer [s (into #{} delims) 0])
     (host-unsupported "StringTokenizer." s)))
 
+(defn __cljn-host-new-StringTokenizer-1
+  "`(StringTokenizer. s)` (#976): a tokenizer over string `s` with the JVM's
+  default delimiters, space, tab, newline, carriage return and form feed."
+  [s]
+  (__cljn-host-new-StringTokenizer-2 s " \t\n\r\f"))
+
 (defn- tokenizer-skip
   "The first index at or after `i` of string `s` whose unit is (when `in?`) or
   is not (when not `in?`) in set `delims`, or the length of `s`."
@@ -5281,6 +5287,28 @@
     (let [end (tokenizer-skip s (__cljn-host-object-slot t 1) start false)]
       (__cljn-host-object-set! t 2 end)
       (subs s start end))))
+
+(defn __cljn-host-hasMoreElements-0
+  "`(.hasMoreElements e)` of java.util.Enumeration `e` (#976): for a
+  StringTokenizer, whether it has another token."
+  [e]
+  (__cljn-host-hasMoreTokens-0 e))
+
+(defn __cljn-host-nextElement-0
+  "`(.nextElement e)` of java.util.Enumeration `e` (#976): for a
+  StringTokenizer, its next token, or NoSuchElementException past the end."
+  [e]
+  (__cljn-host-nextToken-0 e))
+
+(defn enumeration-seq
+  "Returns a seq of the remaining elements of java.util.Enumeration `e`, or nil
+  when it has none, as on the JVM: the first element is read when the seq is
+  created and each later one when the seq reaches it, so reads of `e` in
+  between are not seen twice. Natively the only Enumeration is a
+  StringTokenizer; other values throw `:unsupported-host-call`."
+  [e]
+  (when (__cljn-host-hasMoreElements-0 e)
+    (cons (__cljn-host-nextElement-0 e) (lazy-seq (enumeration-seq e)))))
 
 (defn __cljn-host-new-MapEntry-2
   "`(MapEntry. k v)`: the native map entry `[k v]`, a two-item vector as map

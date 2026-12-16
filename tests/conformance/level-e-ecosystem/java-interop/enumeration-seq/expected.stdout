@@ -1,0 +1,14 @@
+("1" "2" "3")
+("a" "b" "c" "d" "e")
+nil nil
+("x" "y" "z")
+true
+true "k" "l" true
+"m" false
+true
+"a"
+true "b"
+["a" "c" "d"]
+(3 3 5)
+5000
+:no-such-element

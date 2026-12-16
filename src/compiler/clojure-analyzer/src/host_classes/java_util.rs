@@ -33,11 +33,12 @@ pub(super) static CLASSES: [HostClass; 6] = [
     method_class("java.util.Base64$Decoder", &[("decode", 1)]),
     HostClass {
         name: "java.util.StringTokenizer",
-        constructors: &[2],
+        // The one-argument constructor is emulated (`emulated_jdk.rs`, #976).
+        constructors: &[1, 2],
         statics: &[],
         fields: &[],
         methods: &[("hasMoreTokens", 0), ("nextToken", 0)],
-        superclass: None,
+        superclass: Some("java.util.Enumeration"),
         constructor_family: None,
     },
     HostClass {

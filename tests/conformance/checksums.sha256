@@ -2976,6 +2976,9 @@ b663d4118748793f5b924600b249948b46b1e5539293afd695ffea895aaff4b3  level-e-ecosys
 83ddc585cfec6b6e99b480d19c3d2c287f0f47b0bec85b9d46647d7145cfcc95  level-e-ecosystem/java-interop/double-statics/case.toml
 20ffacd153bb38959518f0b3fceaf9d4dad285f7ee9ba4658766bb23d4ad9e0c  level-e-ecosystem/java-interop/double-statics/expected.stdout
 1a8d9f72e1b947a67a171f4a3af2bf873b465c3254a75b1764ad8a78f50c9b35  level-e-ecosystem/java-interop/double-statics/input.clj
+05ab4f539cbcd7eb6acb3be11f6a669d8dec199ae7e2d41f9772de6dd7207bc7  level-e-ecosystem/java-interop/enumeration-seq/case.toml
+8cf6eeff03014dc74c58987605c895a1bcab3314351599d3ceb117f22ed4c91f  level-e-ecosystem/java-interop/enumeration-seq/expected.stdout
+8f42de459f29280602985fe6a30bc357eb8bee47093b054143c2c49a1e6bcb7f  level-e-ecosystem/java-interop/enumeration-seq/input.clj
 ea9d9bdefce23ae973aeafec985288936fcb6df806509b6ad007f4c5c634cb27  level-e-ecosystem/java-interop/input.clj
 6cae03d09256bec953af5e9c864a45d221328aa87ed9f72b09e18fbdbf1dee9d  level-e-ecosystem/java-interop/instance-types/case.toml
 4647d3d7d99d712d1f5d3a9bcd9b5695533205d5d2baa10d5a5df53043e50233  level-e-ecosystem/java-interop/instance-types/expected.stdout

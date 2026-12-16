@@ -392,7 +392,7 @@ fn ring_codec_base64_tokenizer_and_map_entry_are_registered() {
     assert!(has_instance_method("encode", 1));
     assert!(has_instance_method("decode", 1));
     let tokenizer = find_class("java.util.StringTokenizer").expect("StringTokenizer");
-    assert_eq!(tokenizer.constructors, &[2]);
+    assert_eq!(tokenizer.constructors, &[1, 2]);
     assert!(has_instance_method("hasMoreTokens", 0));
     assert!(has_instance_method("nextToken", 0));
     assert!(!has_instance_method("nextToken", 1));
@@ -489,6 +489,42 @@ fn double_registers_range_constants_and_non_finite_tests() {
         );
         assert!(double.fields.contains(&"MAX_VALUE") && double.fields.contains(&"MIN_VALUE"));
     }
+}
+
+/// `java.util.Enumeration` and the one-argument `StringTokenizer` constructor
+/// are emulated (#976); the two-argument constructor always resolves.
+#[test]
+fn enumeration_and_the_default_tokenizer_follow_the_emulation() {
+    let tokenizer = super::find_class("java.util.StringTokenizer", JdkEmulation::Disabled)
+        .expect("always registered");
+    assert_eq!(tokenizer.superclass, Some("java.util.Enumeration"));
+    assert!(super::admits_constructor(
+        tokenizer,
+        1,
+        JdkEmulation::Enabled
+    ));
+    assert!(!super::admits_constructor(
+        tokenizer,
+        1,
+        JdkEmulation::Disabled
+    ));
+    assert!(super::admits_constructor(
+        tokenizer,
+        2,
+        JdkEmulation::Disabled
+    ));
+    let enumeration =
+        super::find_class("java.util.Enumeration", JdkEmulation::Enabled).expect("registered");
+    assert_eq!(
+        enumeration.methods,
+        &[("hasMoreElements", 0), ("nextElement", 0)]
+    );
+    assert!(super::find_class("java.util.Enumeration", JdkEmulation::Disabled).is_none());
+    assert!(!super::has_instance_method(
+        "nextElement",
+        0,
+        JdkEmulation::Disabled
+    ));
 }
 
 /// `java.io.StringReader` is emulated (#991): a one-argument constructor and
