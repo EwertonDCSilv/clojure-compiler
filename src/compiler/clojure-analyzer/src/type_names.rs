@@ -71,8 +71,10 @@ pub(crate) fn dispatch_code(typename: &str) -> Option<i64> {
 /// class, so their class name symbol is a sound `extend-type` dispatch key.
 /// Dispatch is by exact class: unlike the JVM, an extension of
 /// `java.io.PushbackReader` does not reach its subclass
-/// `clojure.lang.LineNumberingPushbackReader` (#906).
-const HOST_OBJECT_CLASSES: [&str; 11] = [
+/// `clojure.lang.LineNumberingPushbackReader` (#906). A `clojure.lang.LazySeq`
+/// extension is tried before a `clojure.lang.ISeq` one (#977), whose fixnum key
+/// the runtime lookup falls back to for lazy seqs.
+const HOST_OBJECT_CLASSES: [&str; 12] = [
     "clojure.lang.Var",
     "java.util.regex.Pattern",
     "clojure.core.async.impl.channels.ManyToManyChannel",
@@ -84,6 +86,7 @@ const HOST_OBJECT_CLASSES: [&str; 11] = [
     "java.util.concurrent.atomic.AtomicLong",
     "java.io.PushbackReader",
     "clojure.lang.LineNumberingPushbackReader",
+    "clojure.lang.LazySeq",
 ];
 
 /// The dispatch key of host-object class `typename` (#366): its fully qualified
@@ -233,11 +236,12 @@ pub(crate) const HIERARCHY_CLASSES: [&str; 65] = [
     "java.util.Set",
 ];
 
-/// Concrete JVM seq classes that no native value has (#866). Each is a class
-/// value, usable as a multimethod dispatch value as tools.reader's `inspect*`
-/// does, but `class`/`type` of a native seq is `clojure.lang.ISeq`, so a
-/// method registered for one of them is never selected and `instance?` on
-/// them is false, where the JVM would match its own seqs.
+/// Concrete JVM seq classes tested at run time (#866). Each is a class value,
+/// usable as a multimethod dispatch value as tools.reader's `inspect*` does.
+/// Only `clojure.lang.LazySeq` has native instances, the lazy seqs whose `type`
+/// it is; `class`/`type` of any other native seq is `clojure.lang.ISeq`, so a
+/// method registered for another of them is never selected and `instance?` on
+/// it is false, where the JVM would match its own seqs.
 const JVM_ONLY_SEQ_CLASSES: [&str; 5] = [
     "clojure.lang.Cons",
     "clojure.lang.LazySeq",

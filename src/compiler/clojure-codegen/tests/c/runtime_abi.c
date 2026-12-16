@@ -744,6 +744,29 @@ static int test_protocol_fallbacks(void) {
     return 0;
 }
 
+/* The native seq classes (#977) are clojure.lang.ISeq on the JVM: their class
+ * name keys fall back to the seq key (1002) before `Object`, while an exact
+ * class extension still wins and another host class skips the seq key. */
+static int test_protocol_seq_class_fallback(void) {
+    Value base = cljn_gc_enter(2);
+    Value mid = (Value)9003;
+    Value lazy = cljn_sym("clojure.lang.LazySeq", 20);
+    cljn_gc_set(base, lazy);
+    Value other = cljn_sym("java.util.UUID", 14);
+    cljn_gc_set(base + 1, other);
+    cljn_register_method(mid, MK_FIX(1020), MK_FIX(1));
+    CHECK(cljn_lookup_protocol(mid, lazy) == MK_FIX(1));
+    cljn_register_method(mid, MK_FIX(1002), MK_FIX(2));
+    CHECK(cljn_lookup_protocol(mid, lazy) == MK_FIX(2));
+    CHECK(cljn_lookup_protocol(mid, cljn_sym("clojure.lang.Iterate", 20)) == MK_FIX(2));
+    CHECK(cljn_lookup_protocol(mid, cljn_sym("clojure.lang.Repeat", 19)) == MK_FIX(2));
+    CHECK(cljn_lookup_protocol(mid, other) == MK_FIX(1));
+    cljn_register_method(mid, lazy, MK_FIX(3));
+    CHECK(cljn_lookup_protocol(mid, lazy) == MK_FIX(3));
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* max/min slow paths follow JVM Numbers.max/min(Object, Object) (#471). */
 static int test_numeric_extremes(void) {
     Value base = cljn_gc_enter(2);
@@ -780,6 +803,7 @@ int main(void) {
     CHECK(test_byte_values() == 0);
     CHECK(test_byte_arrays() == 0);
     CHECK(test_protocol_fallbacks() == 0);
+    CHECK(test_protocol_seq_class_fallback() == 0);
     CHECK(test_numeric_extremes() == 0);
     puts("runtime C ABI integration: ok");
     return 0;

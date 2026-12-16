@@ -2387,6 +2387,9 @@ e02250c8524553fd8d12b7732baab4e843a878e387267a794c545e9d52d1979a  level-c-stdlib
 50c9820e5a1fd633b542ac4adb67073eb169922854246a3bb3ffad185f3faa31  level-c-stdlib/clojure-core/print-namespace-maps/case.toml
 d56615fd58cd7b9f55d78043f4767ae675c33ba41818f7272ff13548eeae05f9  level-c-stdlib/clojure-core/print-namespace-maps/expected.stdout
 ae59c8e98b1ae78abb63259245f8a9f08b647d0d676c1636c70946df8ce5607c  level-c-stdlib/clojure-core/print-namespace-maps/input.clj
+7b842030ca74cfd0e7e9c4d837b7d3a1b995449250f33b84e1316a2452ba6ed4  level-c-stdlib/clojure-core/protocol-lazy-seq-dispatch/case.toml
+05c17ac3e82703e4a8de70af4553b6fc6475367f5d180f5ea0643b6b58460255  level-c-stdlib/clojure-core/protocol-lazy-seq-dispatch/expected.stdout
+d99d6d1cca824381e04056e0b19320c13c7917dfef8e5d082aff30726d60a445  level-c-stdlib/clojure-core/protocol-lazy-seq-dispatch/input.clj
 d03934e8071a0c1a17fc268cc3df4f83810d1d16e01ce57e449cc352b75aa936  level-c-stdlib/clojure-core/queue-peek-pop-filterv/case.toml
 b1a04ae6bd1346e246b367287d609796ea2141058d7ac30421c383d489eebc98  level-c-stdlib/clojure-core/queue-peek-pop-filterv/expected.stdout
 4cd3a9da06c66a73b3370f6296dee6fdb900e67a2043982311807b7ce08486c6  level-c-stdlib/clojure-core/queue-peek-pop-filterv/input.clj

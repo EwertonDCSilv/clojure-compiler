@@ -265,8 +265,10 @@ O subconjunto atual implementa:
 - `defprotocol`, gerando funções de dispatch;
 - `extend-type` and top-level `extend-protocol` for records, builtins, and literal `nil`;
 - lookup por `(method_id, type_key(primeiro-argumento))` (`cljn_lookup_protocol`):
-  sem implementação exata, um record usa a de `java.util.Map` (chave 1006) e qualquer
-  valor não-nil usa a de `Object` (chave 1020), como na JVM (#462); multimétodos e
+  sem implementação exata, um record usa a de `java.util.Map` (chave 1006), uma seq
+  lazy, `iterate` ou `repeat` (chaves `clojure.lang.LazySeq`, `Iterate`, `Repeat`) usa
+  a de `clojure.lang.ISeq` (chave 1002, #977) e qualquer valor não-nil usa a de
+  `Object` (chave 1020), como na JVM (#462); multimétodos e
   capacidades do core usam o lookup exato (`cljn_lookup_method`);
 - tabela de métodos mantida como root permanente do GC.
 

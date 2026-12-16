@@ -142,15 +142,51 @@ Value cljn_lookup_method(Value method_id, Value key) {
 /* Protocol dispatch keys with a fallback role (#462). ABI: they match
  * `dispatch_code` in clojure-analyzer/src/type_names.rs. */
 enum {
+    TYPE_KEY_SEQ = 1002,    /* lists and seqs; seq host classes fall back to it */
     TYPE_KEY_MAP = 1006,    /* every native map; records fall back to it */
     TYPE_KEY_NIL = 1010,    /* nil, never covered by Object */
     TYPE_KEY_OBJECT = 1020, /* extend-type Object: every non-nil value */
 };
+/* Host classes of native seqs, which are clojure.lang.ISeq on the JVM (#977).
+ * INVARIANT: the same classes that cljn_seqp accepts as host objects. */
+static const char *const seq_host_classes[] = {
+    "clojure.lang.LazySeq", "clojure.lang.Iterate", "clojure.lang.Repeat"};
+
+/* Whether type key `key` is the class name symbol of a native seq host class.
+ * Does not allocate. */
+static int seq_class_key_p(Value key) {
+    if (obj_type(key) != T_SYM) {
+        return 0;
+    }
+    /* SAFETY: the type tag was checked above; a symbol shares the Str layout. */
+    const Str *name = (const Str *)key;
+    for (size_t i = 0; i < sizeof seq_host_classes / sizeof *seq_host_classes; i++) {
+        const char *cls = seq_host_classes[i];
+        if (name->len == strlen(cls) && memcmp(name->data, cls, name->len) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* The fallback key that type key `key` tries before `Object`: the
+ * `java.util.Map` key for a record (#462), the seq key for a native seq host
+ * class (#977), or NIL when there is none. Does not allocate. */
+static Value protocol_parent_key(Value key) {
+    if (obj_type(key) == T_KW) {
+        return MK_FIX(TYPE_KEY_MAP);
+    }
+    if (seq_class_key_p(key)) {
+        return MK_FIX(TYPE_KEY_SEQ);
+    }
+    return NIL;
+}
 /*
  * Look up the protocol implementation of method `method_id` for type key `key`
  * (from cljn_type_key), as the JVM resolves extend-protocol (#462): the exact
  * key first; for a record without its own implementation, the `java.util.Map`
- * one, as records are maps; then, for any key but nil's, the `Object` one.
+ * one, as records are maps, and for a lazy, iterate or repeat seq the
+ * `clojure.lang.ISeq` one (#977); then, for any key but nil's, the `Object` one.
  * Returns NIL when none applies. Multimethods and core capabilities keep the
  * exact cljn_lookup_method. Does not allocate. O(entries).
  * ABI: counterpart `lookup_protocol` in clojure-codegen/src/runtime_abi.rs.
@@ -160,8 +196,9 @@ Value cljn_lookup_protocol(Value method_id, Value key) {
     if (impl != NIL || key == MK_FIX(TYPE_KEY_NIL)) {
         return impl;
     }
-    if (obj_type(key) == T_KW) {
-        impl = cljn_lookup_method(method_id, MK_FIX(TYPE_KEY_MAP));
+    Value parent = protocol_parent_key(key);
+    if (parent != NIL) {
+        impl = cljn_lookup_method(method_id, parent);
         if (impl != NIL) {
             return impl;
         }

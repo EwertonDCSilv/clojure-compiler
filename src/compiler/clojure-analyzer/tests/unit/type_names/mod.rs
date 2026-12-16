@@ -225,6 +225,11 @@ fn host_object_keys_name_leaf_host_object_classes_only() {
     );
     assert_eq!(host_object_key("Logger"), Some("org.slf4j.Logger"));
     assert_eq!(
+        host_object_key("clojure.lang.LazySeq"),
+        Some("clojure.lang.LazySeq"),
+        "every lazy-seq is a LazySeq host object (#977)"
+    );
+    assert_eq!(
         host_object_key("org.slf4j.spi.MDCAdapter"),
         Some("org.slf4j.spi.MDCAdapter")
     );

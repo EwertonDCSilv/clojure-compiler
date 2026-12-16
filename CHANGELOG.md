@@ -10,6 +10,10 @@ tags.
 
 ### Fixed
 
+- Protocol dispatch treats lazy seqs, `iterate` and `repeat` as
+  `clojure.lang.ISeq` instead of falling back to `Object`, and
+  `extend-type`/`extend-protocol` accept `clojure.lang.LazySeq`, which takes
+  precedence over `ISeq` (ADR-0028, #977).
 - Core macros expand only to special forms and `clojure.core/`-qualified names.
   `cond->`, `cond->>`, `some->` and `some->>` no longer stop with E0134 in a
   namespace that excludes `let` and defines its own `let` macro, as
