@@ -1,0 +1,5 @@
+7
+(+ (* a 2) 1) true true
+3 (2 3) true
+[a b c d e]
+3 (1 (2 (3))) true

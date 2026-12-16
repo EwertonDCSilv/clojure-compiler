@@ -625,6 +625,10 @@ tags.
   are realized, one item at a time: there is no chunking, so side effects on a
   vector or range source happen later than on the JVM. Transducer arities are
   unchanged.
+- `clojure.walk/walk`, and so `prewalk` and `postwalk`, apply their function to
+  every element of a list or seq before returning, as on the JVM: a list is
+  rebuilt with `apply list` and another seq realized with `doall`, so the lazy
+  `map` no longer defers the walk to printing (#984).
 - `reduced` returns a `clojure.lang.Reduced` value instead of the marker map
   `{:cljn-reduced x}`: it is not a map, `deref`/`@` unwrap it, `instance?` and
   `class` recognize it, and a map with that key is an ordinary value (#877).

@@ -2760,6 +2760,9 @@ c6f9a5ed6ce6c90f193a5ef150782c55192f26d2115b89a750a7288caf091934  level-c-stdlib
 374792602c94b7b7cacaa9eb76b1260ac05be970a72a3e7502f7705559271404  level-c-stdlib/clojure-test/run-tests/input.clj
 2ed2c207851c8c15d6137e498697cc8fbdd55fd915938944eb0b36b5c641ef6d  level-c-stdlib/clojure-test/testing/case.toml
 a58262d266f06669c8f4b845ac1853c54a9e7226e58e3936c7c76724537b6590  level-c-stdlib/clojure-test/testing/input.clj
+648ce95ea1013872a7ca427944d80935498532af52644acb8a25771b07fda71f  level-c-stdlib/clojure-walk/eager-seqs/case.toml
+25dc006eba66b9e6eec94e0b7d972bc9e124598789e2af6db0fdde5eb2ff5df2  level-c-stdlib/clojure-walk/eager-seqs/expected.stdout
+1a703018d2cae19ce5c4195b9f0fe0be5af95f397923e2f14f1338c3e8722378  level-c-stdlib/clojure-walk/eager-seqs/input.clj
 0e43f6c19b0a1858f2c6ef039a4a3cc7a667dcf5503966719328663cdcb28076  level-c-stdlib/clojure-walk/macroexpand-all/case.toml
 8502a1058ad53ce3a13b46811991fd94e70e6a43c946707cf3d80d53f650e4de  level-c-stdlib/clojure-walk/macroexpand-all/input.clj
 52db8225bb82a7866b6d78a776604c0807b513b7012cbd186145e8356fa80b4d  level-c-stdlib/clojure-walk/postwalk/case.toml
