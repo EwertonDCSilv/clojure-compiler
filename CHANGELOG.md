@@ -625,6 +625,10 @@ tags.
   are realized, one item at a time: there is no chunking, so side effects on a
   vector or range source happen later than on the JVM. Transducer arities are
   unchanged.
+- `clojure.walk/walk`, and so `prewalk` and `postwalk`, apply their function to
+  every element of a list or seq before returning, as on the JVM: a list is
+  rebuilt with `apply list` and another seq realized with `doall`, so the lazy
+  `map` no longer defers the walk to printing (#984).
 - `concat`, `interleave`, `interpose`, `partition`, `partition-by`, `distinct`,
   `flatten` and `drop-last` return lazy seqs (ADR-0028 G5, #985). They work on
   infinite sources and realize millions of items without exhausting the native

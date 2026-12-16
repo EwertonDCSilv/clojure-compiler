@@ -28,15 +28,18 @@
   "Applies `inner` to each element of `form`, rebuilds a form of the same kind and
   returns `(outer rebuilt)`; any other value is returned as `(outer form)`.
 
-  Eager. Records (associating the transformed entries onto the record, as on the
-  JVM), maps (entries as `[k v]` vectors), vectors, lists and seqs are walked; sets
-  are treated as leaves natively."
+  Eager, as on the JVM: `inner` runs on every element before `outer`, also for
+  lists and lazy seqs. Records (associating the transformed entries onto the
+  record, as on the JVM), maps (entries as `[k v]` vectors), vectors, lists
+  (rebuilt as lists) and other seqs (realized with `doall`) are walked; sets are
+  treated as leaves natively."
   [inner outer form]
   (cond
     (record? form) (outer (walk-entries inner form form))
     (map? form) (outer (walk-entries inner {} form))
     (vector? form) (outer (reduce (fn [acc x] (conj acc (inner x))) [] form))
-    (seq? form) (outer (map inner form))
+    (list? form) (outer (apply list (map inner form)))
+    (seq? form) (outer (doall (map inner form)))
     :else (outer form)))
 
 (defn postwalk
