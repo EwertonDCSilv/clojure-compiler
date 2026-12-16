@@ -2396,6 +2396,9 @@ a3ce2905ccd178506969d23651c61e9fd836aa2e1a6e47244ae0fc92e2673f73  level-c-stdlib
 63b4bfff8edb8531dbdae639b3ddf3d65c725374a63ae15c54fef8856bb629e5  level-c-stdlib/clojure-core/range/case.toml
 2553c062f93dd11c42af3ef1253bb5df7318532ef94eb176bc2286574a4b153b  level-c-stdlib/clojure-core/range/expected.stdout
 d2a2972a6b66cc92b3dd28752f9f8e4dbe88536287fa139c44544b4c075f1472  level-c-stdlib/clojure-core/range/input.clj
+c9e01e80f2206893f242c204b032767cb64e4d411b850574823b2f813b20feba  level-c-stdlib/clojure-core/read-string-forms/case.toml
+e3310e5ca770693f306f206d42eb7418a737b91182e827011592ce18e3a57eb7  level-c-stdlib/clojure-core/read-string-forms/expected.stdout
+859fe899efe36289272b2944aa915981573d0bc409ec2c17c36e21555d4a71b4  level-c-stdlib/clojure-core/read-string-forms/input.clj
 899002a2571fac1363ea936c11f52e91c1afa4ff1d7443f59086712c5f5d8d16  level-c-stdlib/clojure-core/readable-printing/case.toml
 7a984fc0a1b7ee65548c229481d9d1b0636c89be430e86300ca0f0868eed7124  level-c-stdlib/clojure-core/readable-printing/expected.stdout
 51b7e8d6af0891b955f25e7a23083c706c4590cb4b8d790d7fc794180bd9cd50  level-c-stdlib/clojure-core/readable-printing/input.clj

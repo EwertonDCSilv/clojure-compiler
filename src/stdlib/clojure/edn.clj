@@ -2,9 +2,10 @@
 ;;
 ;; Always-available sugar like `cljn.io`: a qualified reference to
 ;; `clojure.edn/read-string` auto-loads this module. The native subset reads the
-;; same EDN grammar as `clojure.core/read-string` (no reader eval), plus tagged
-;; literals through the `:readers` and `:default` options (#752); malformed or
-;; unsupported input throws `{:kind :invalid-input}`.
+;; EDN grammar of `clojure.core/read-string` without its reader macros and regex
+;; literals (#988) and without reader eval, plus tagged literals through the
+;; `:readers` and `:default` options (#752); malformed or unsupported input
+;; throws `{:kind :invalid-input}`.
 (ns clojure.edn)
 
 (defn- fail

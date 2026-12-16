@@ -108,6 +108,10 @@ tags.
 
 ### Added
 
+- Runtime `read-string` and `read` read Clojure forms (ADR-0028 G8, #988):
+  symbols, lists of symbols, the reader macros `'x`, `@x`, `~x`, `~@x` and
+  `#'x`, and regex literals, as the JVM reader does. `clojure.edn` now reads
+  symbols too and still rejects the reader macros and regex literals.
 - Symbols carry metadata (ADR-0028 G7, #987): `with-meta`, `vary-meta` and `meta`
   work on symbols, and a quoted symbol keeps its reader metadata, so
   `(meta '^:private foo)` is `{:private true}`. `=`, `hash`, map lookup and

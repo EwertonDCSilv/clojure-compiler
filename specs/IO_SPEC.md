@@ -142,6 +142,17 @@ Além do baseline de saída, o gate ativa:
 são opções explícitas. Nenhuma dessas funções substitui as APIs de streaming para
 arquivos grandes.
 
+Native state (#988): runtime `read-string` and `read` read the EDN forms below
+plus symbols, the reader macros `'x`, `@x`, `~x`, `~@x` and `#'x` as
+`(quote x)`, `(clojure.core/deref x)`, `(clojure.core/unquote x)`,
+`(clojure.core/unquote-splicing x)` and `(var x)`, and regex literals `#"..."` as
+`java.util.regex.Pattern` values. Symbol spellings follow `LispReader`: `a:`,
+`a::b`, `/a`, `a/` and `ns:/a` are invalid, and `@`, `~`, `^`, backquote and
+backslash end a token. Floats, ratios, syntax-quote, metadata `^`, `#(...)`,
+`#_`, reader conditionals and `#=` throw `{:kind :invalid-input}`, as does a
+regex outside the ADR-0022 dialect, where the JVM throws
+PatternSyntaxException.
+
 ## API de `clojure.edn`
 
 `clojure.edn/read` e `read-string` aceitam:
@@ -154,7 +165,9 @@ O reader EDN rejeita forms exclusivas de código, símbolos inválidos e `#=`. E
 form por chamada, preservando o restante do stream. Erros incluem localização em
 linha, coluna e offset de byte nos dados da exceção.
 
-Native state (#752): `:readers` and `:default` are implemented as above. The
+Native state (#752): `:readers` and `:default` are implemented as above. Symbols
+are EDN values; the Clojure reader macros, regex literals and tokens holding `@`
+or `~` are `{:kind :invalid-input}`, as in `clojure.lang.EdnReader` (#988). The
 runtime reader calls the function while it reads, innermost tag first, before
 the enclosing collection takes the result. A tag without either throws
 RuntimeException `No reader function for tag <tag>`, and an exception from the
