@@ -1165,6 +1165,29 @@ static int test_symbol_metadata_copies_the_symbol(void) {
     return 0;
 }
 
+/* A list or cons cell with metadata is a MetaCons copy of its first cell (#978):
+ * equal to the plain list, which keeps no metadata, sharing its head and tail;
+ * the metadata survives a collection through the copy alone. The empty list
+ * has no metadata and returns itself. */
+static int test_list_metadata_copies_the_first_cell(void) {
+    Value base = cljn_gc_enter(3);
+    cljn_gc_set(base, cljn_cons(MK_FIX(1), cljn_cons(MK_FIX(2), EMPTY)));
+    cljn_gc_set(base + 1, cljn_vec_conj(cljn_vec_empty(), MK_FIX(7)));
+    cljn_gc_set(base + 2, cljn_vec_with_meta(gc_stack[base], gc_stack[base + 1]));
+    Value plain = gc_stack[base], tagged = gc_stack[base + 2];
+    CHECK(obj_type(tagged) == T_CONS && cons_meta_p((Obj *)tagged) && !cons_meta_p((Obj *)plain));
+    CHECK(cljn_vec_meta(tagged) == gc_stack[base + 1] && cljn_vec_meta(plain) == NIL);
+    CHECK(cljn_equal_raw(plain, tagged) && tagged != plain);
+    CHECK(((Cons *)tagged)->head == MK_FIX(1) && ((Cons *)tagged)->tail == ((Cons *)plain)->tail);
+    cljn_gc_set(base + 1, NIL);
+    cljn_gc_force();
+    CHECK(cljn_equal_raw(cljn_first(cljn_vec_meta(tagged)), MK_FIX(7)));
+    CHECK(cljn_vec_with_meta(EMPTY, cljn_vec_meta(tagged)) == EMPTY);
+    CHECK(cljn_vec_meta(EMPTY) == NIL);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* The sweep runs a finalizer only for types that own an external resource (#479). */
 static int test_sweep_finalizes_only_owning_types(void) {
     static const int owning[] = {T_STR, T_SYM, T_KW, T_WRITER, T_READER, T_BYTES,
@@ -2849,6 +2872,7 @@ int main(void) {
     CHECK(test_keyword_table_reuses_collected_slots() == 0);
     CHECK(test_short_text_is_stored_inline() == 0);
     CHECK(test_symbol_metadata_copies_the_symbol() == 0);
+    CHECK(test_list_metadata_copies_the_first_cell() == 0);
     CHECK(test_sweep_finalizes_only_owning_types() == 0);
     CHECK(test_string_builder_appends_and_grows() == 0);
     CHECK(test_string_builder_edits_utf16() == 0);

@@ -15,11 +15,14 @@ Value cljn_make_record(Value type_name, Value map) {
     return (Value)r;
 }
 /* The metadata of map or record `x` (#962), held by a record's backing map so
- * that field updates keep it, or of a symbol (#987); NIL for any other Value.
- * Does not allocate. */
+ * that field updates keep it, of a symbol (#987) or of a list or cons cell
+ * (#978); NIL for any other Value, including the empty list. Does not allocate. */
 static Value coll_meta(Value x) {
     if (obj_type(x) == T_SYM) {
         return sym_meta_p((Obj *)x) ? ((MetaSym *)x)->meta : NIL;
+    }
+    if (obj_type(x) == T_CONS) {
+        return cons_meta_p((Obj *)x) ? ((MetaCons *)x)->meta : NIL;
     }
     Value *slot = map_meta_slot(obj_type(x) == T_RECORD ? ((Record *)x)->map : x);
     return slot != NULL ? *slot : NIL;
@@ -48,16 +51,22 @@ static Value map_with_meta(Value m, Value meta) {
     return copy;
 }
 
-/* A map, record or symbol (#987) equal to `x` with metadata `meta` (#962); a
- * record keeps its type and holds the metadata in a copy of its backing map, and
- * a symbol becomes a MetaSym copy. `x` itself when it already has `meta`. GC: the caller roots `x` and `meta`; the new backing map
- * stays rooted while the record is allocated. Fatal for another Value. */
+/* A map, record, symbol (#987) or list (#978) equal to `x` with metadata `meta`
+ * (#962); a record keeps its type and holds the metadata in a copy of its
+ * backing map, a symbol becomes a MetaSym copy and a list a MetaCons copy of its
+ * first cell. `x` itself when it already has `meta`, and the empty list, which
+ * carries no metadata natively. GC: the caller roots `x` and `meta`; the new
+ * backing map stays rooted while the record is allocated. Fatal for another
+ * Value. */
 static Value coll_with_meta(Value x, Value meta) {
-    if (coll_meta(x) == meta) {
+    if (coll_meta(x) == meta || x == EMPTY) {
         return x;
     }
     if (obj_type(x) == T_SYM) {
         return sym_with_meta(x, meta);
+    }
+    if (obj_type(x) == T_CONS) {
+        return cons_with_meta(x, meta);
     }
     if (obj_type(x) != T_RECORD) {
         if (map_meta_slot(x) == NULL) {

@@ -31,6 +31,21 @@ fn quoted_symbols_keep_their_metadata() {
 }
 
 #[test]
+fn quoted_lists_keep_their_metadata() {
+    let Ast::Call {
+        callee: Callee::Prim(Prim::Query(QueryOp::VecWithMeta)),
+        args,
+    } = quoted(&read("^:m (4 5)")).unwrap()
+    else {
+        panic!("with-meta call");
+    };
+    assert!(
+        matches!(&args[0], Ast::Call { callee: Callee::Prim(Prim::List), args } if args.len() == 2)
+    );
+    assert!(matches!(&args[1], Ast::MapLit(pairs) if pairs.len() == 1));
+}
+
+#[test]
 fn collections_are_built_without_evaluating_their_elements() {
     let Ast::Call {
         callee: Callee::Prim(Prim::List),

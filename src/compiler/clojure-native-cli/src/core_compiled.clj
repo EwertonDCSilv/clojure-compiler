@@ -1252,9 +1252,10 @@
 
 (defn meta
   "Returns the metadata of a native persistent vector, of an array, hash or
-  sorted map or record (#962), of a symbol (#987), or of an atom (#903), or nil
-  for other values. Unlike the JVM, Vars, lists, sets and functions have no
-  metadata natively (#920, #529)."
+  sorted map or record (#962), of a symbol (#987), of a non-empty list or cons
+  cell (#978), or of an atom (#903), or nil for other values. Unlike the JVM,
+  Vars, the empty list, lazy seqs, sets and functions have no metadata natively
+  (#920, #529)."
   [x]
   (if (= 0 (__cljn-ref-kind x))
     (__cljn-ref-meta x)
@@ -1290,16 +1291,19 @@
 
 (defn- metadata-holder?
   "Whether `x` can carry metadata natively: a persistent vector, an array, hash
-  or sorted map, a record (#962) or a symbol (#987)."
+  or sorted map, a record (#962), a symbol (#987), or a list or cons cell, the
+  values of type key 1002 (#978)."
   [x]
-  (or (__cljn-persistent-vector? x) (map? x) (record? x) (symbol? x)))
+  (or (__cljn-persistent-vector? x) (map? x) (record? x) (symbol? x)
+      (= 1002 (__cljn-type-key x))))
 
 (defn with-meta
-  "Returns a persistent vector, map, record or symbol equal to `x` with metadata
-  `m`, sharing its elements; a record keeps its type (#962). A symbol with
-  metadata is a copy that `=`, `hash` and printing treat as `x` (#987). `m` must
-  be a map or nil. Other values keep their previous behavior and return
-  unchanged."
+  "Returns a persistent vector, map, record, symbol or list equal to `x` with
+  metadata `m`, sharing its elements; a record keeps its type (#962). A symbol
+  with metadata is a copy that `=`, `hash` and printing treat as `x` (#987), and
+  so is a list or cons cell, whose rest is shared (#978). `m` must be a map or
+  nil. Unlike the JVM, the empty list, lazy seqs and other values return
+  unchanged, without metadata."
   [x m]
   (if (metadata-holder? x)
     (if (or (nil? m) (map? m) (record? m))
@@ -1308,13 +1312,14 @@
     x))
 
 (defn vary-meta
-  "Applies f to the metadata of persistent vector, map, record or symbol `x` and
-  args (#962, #987). Returns `x` carrying the resulting map or nil. Other
-  receiver types throw `ex-info`, where the JVM throws ClassCastException."
+  "Applies f to the metadata of persistent vector, map, record, symbol or list
+  `x` and args (#962, #987, #978). Returns `x` carrying the resulting map or nil;
+  the empty list returns unchanged. Other receiver types throw `ex-info`, where
+  the JVM throws ClassCastException."
   [x f & args]
   (if (metadata-holder? x)
     (with-meta x (apply f (meta x) args))
-    (throw (ex-info "vary-meta exige um vetor, mapa, record ou símbolo" {:value x}))))
+    (throw (ex-info "vary-meta exige um vetor, mapa, record, símbolo ou lista" {:value x}))))
 
 (defn record?
   "Returns true when `x` is a record instance created by `defrecord`."
@@ -1401,6 +1406,15 @@
   [x]
   (= 'java.util.LinkedList (__cljn-host-object-class x)))
 
+(defn- seq-interface-instance?
+  "Whether class name `c` is an interface that every JVM seq implements beyond
+  `clojure.lang.ISeq`, the type native seqs report, and `x` is a seq: lists and
+  lazy seqs are `java.util.List` (#417) and `clojure.lang.IObj`, hence
+  `clojure.lang.IMeta` (#978)."
+  [c x]
+  (and (or (= c 'java.util.List) (= c 'clojure.lang.IObj) (= c 'clojure.lang.IMeta))
+       (seq? x)))
+
 (defn instance?
   "Returns true when `x` is an instance of `c`, for a class only known at run time
   (a local or an expression) or a class of the native value hierarchy (#417):
@@ -1408,12 +1422,14 @@
   symbol, one of its JVM superclasses or interfaces, so
   `(instance? java.util.Map {})` holds. Registered host classes match only
   exactly or as `java.lang.Object` here, with native LinkedList and seq values
-  also matching java.util.List. A class written literally with a predicate, as in
+  also matching java.util.List, and seqs `clojure.lang.IObj` and
+  `clojure.lang.IMeta` (#978). A class written literally with a predicate, as in
   `(instance? String x)`, is resolved by the compiler instead."
   [c x]
   (let [t (type x)]
     (or (= c t)
-        (and (= c 'java.util.List) (or (seq? x) (linked-list? x)))
+        (seq-interface-instance? c x)
+        (and (= c 'java.util.List) (linked-list? x))
         (__cljn-class-isa? t c))))
 
 (defn __cljn-instance-map?

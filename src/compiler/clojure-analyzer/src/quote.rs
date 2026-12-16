@@ -38,8 +38,8 @@ pub(crate) fn quote_operands(args: &[SForm], span: Span) -> Result<Ast, Diagnost
     }
 }
 
-/// `value`, the quoted vector, map or symbol of `form`, carrying the quoted
-/// metadata of `form` when it has any (#857, #962, #987).
+/// `value`, the quoted vector, map, symbol or list of `form`, carrying the
+/// quoted metadata of `form` when it has any (#857, #962, #987, #978).
 ///
 /// # Errors
 ///
@@ -74,10 +74,13 @@ pub(crate) fn quoted(form: &SForm) -> Result<Ast, Diagnostic> {
         Form::Symbol(name) => with_quoted_meta(form, Ast::Symbol(keyword_text(name)))?,
         Form::List(items) => match BigNumber::of(form.node.strip_meta()) {
             Some(number) => big_number(number),
-            None => Ast::Call {
-                callee: Callee::Prim(Prim::List),
-                args: all_quoted(items)?,
-            },
+            None => with_quoted_meta(
+                form,
+                Ast::Call {
+                    callee: Callee::Prim(Prim::List),
+                    args: all_quoted(items)?,
+                },
+            )?,
         },
         Form::Vector(items) => with_quoted_meta(form, Ast::VecLit(all_quoted(items)?))?,
         Form::Set(items) => Ast::SetLit(all_quoted(items)?),

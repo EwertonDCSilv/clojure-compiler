@@ -317,7 +317,7 @@ b111b41e6aa229e50d5720f86781a2e34cd271a15ca03940e495c238dd6b0fb0  level-a-syntax
 edb86adf7fb055c9d1b9e34de2ec83ff75e656a62ce57cbbbba02429496b3806  level-a-syntax/official-reader/characters/case.toml
 d06e099d8818e22b15e25d10abee601dcb91dacdf7f2f943a37eadae5ab78843  level-a-syntax/official-reader/characters/expected.stdout
 17213e78489d9529ef9fd6ed3358733cd6310d6196b29eb2c538b89b08b774f3  level-a-syntax/official-reader/characters/input.clj
-1f1083248928da34d668dce3c4a923c184a45e22ccc4073a939783019ac52918  level-a-syntax/official-reader/explicit-line-column/case.toml
+9591c749221a2cc0dda560e58a28868b2cfc813e88764fa09a18024c74020e37  level-a-syntax/official-reader/explicit-line-column/case.toml
 a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74  level-a-syntax/official-reader/explicit-line-column/expected.stdout
 ff5298255aa20b3b4b7efd816aab83547409cc226ab16b2a5edee65fa456bc81  level-a-syntax/official-reader/explicit-line-column/input.clj
 17c2500ed99ff248f34166790574727426ded4aeb29858e47f08cdb51dcd4bf5  level-a-syntax/official-reader/instants/case.toml
@@ -2276,6 +2276,9 @@ a99ede00a5e1bacba6d677c23285649f28c5b73edfcc87a20812ec2ebaf0dc91  level-c-stdlib
 71e121361c0ac2035705ddc44866059f82c54ac57498ff9891bac52e8b6b3b48  level-c-stdlib/clojure-core/lazy-sequence-functions/case.toml
 b76eb064d64918c664c46b70bd81080d10702bf5cab39c5499c068c9f3b38682  level-c-stdlib/clojure-core/lazy-sequence-functions/expected.stdout
 0f5ae50778f3bbd89448cd24cd60b649dff6aa4ca4b3f57858eab70782ca99b5  level-c-stdlib/clojure-core/lazy-sequence-functions/input.clj
+512d65fbece4c50c39b7e8a6271256d3bd04e7038a0b78aa555a985bf21c456a  level-c-stdlib/clojure-core/list-metadata/case.toml
+bd164576a97077b3959ee28ba9e986e42e754b3d9e7df0a92bbf2041ad4e663b  level-c-stdlib/clojure-core/list-metadata/expected.stdout
+df98de16932fa021549b8c55b6cac1d50cfc22f5ba9e52ca63c8266842a1269f  level-c-stdlib/clojure-core/list-metadata/input.clj
 6d602afe9a03b5efc75eeb5ef54a3df5b06db601c9c87c7892bf59d8a955d84a  level-c-stdlib/clojure-core/list-star-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/list-star-invalid-arity/expected.stderr
 da9a6543075426a31b270009b3c7d40b7e742ad4d66f743713421f9d1e59158a  level-c-stdlib/clojure-core/list-star-invalid-arity/input.clj

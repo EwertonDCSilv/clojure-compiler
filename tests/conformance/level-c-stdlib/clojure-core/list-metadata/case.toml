@@ -1,0 +1,12 @@
+id = "c.clojure_core.list_metadata"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 20000
+gc_stress = true
+reason = "Lists and cons cells carry metadata (ADR-0028 P1): with-meta, vary-meta and meta on list, quoted lists and cons, equality and hashing unchanged, rest and cons without metadata, and a quoted list keeping its reader metadata."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/978"
+namespace = "clojure.core"

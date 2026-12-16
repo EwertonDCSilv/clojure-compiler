@@ -90,6 +90,12 @@ typedef struct { Obj h; size_t len; char *data; } Str;
 typedef struct { Str s; Value meta; } MetaSym;
 #define SYM_META_FLAG 1u
 typedef struct { Obj h; Value head; Value tail; } Cons; /* T_CONS cell; both fields are GC edges. */
+/* A T_CONS cell carrying metadata (ADR-0028, #978): the first cell of a list or
+ * cons with metadata, marked by CONS_META_FLAG in `h.hash`, which cons cells do
+ * not otherwise use. Its tail is shared with the plain list. INVARIANT: plain
+ * cells keep hash 0, as obj_alloc clears it. */
+typedef struct { Cons c; Value meta; } MetaCons;
+#define CONS_META_FLAG 1u
 /* First-class function: entry address, canonical arity, and captured Values. */
 typedef struct { Obj h; void *code; int64_t arity; int64_t nfree; Value freev[]; } Fn;
 /* Small immutable collections stored as flat arrays. */

@@ -206,6 +206,22 @@ static Obj *obj_alloc(size_t size, int type) {
 /* Whether `s` keeps its text inside the object rather than in an owned buffer. */
 /* Whether symbol, string or keyword `o` is a MetaSym (#987). Pure. */
 static int sym_meta_p(const Obj *o) { return o->type == T_SYM && o->hash == SYM_META_FLAG; }
+/* Whether `o` is a MetaCons, a cons cell with metadata (#978). Pure. */
+static int cons_meta_p(const Obj *o) { return o->type == T_CONS && o->hash == CONS_META_FLAG; }
+/*
+ * Return a copy of cons cell `cell` carrying metadata `meta` (#978): a MetaCons
+ * with the same head and tail, so the rest of the list is shared and the copy
+ * compares, hashes and prints as `cell`. GC: the caller roots `cell` and `meta`.
+ * Allocates one object. O(1).
+ */
+static Value cons_with_meta(Value cell, Value meta) {
+    MetaCons *mc = (MetaCons *)obj_alloc(sizeof(MetaCons), T_CONS);
+    mc->c.head = ((const Cons *)cell)->head;
+    mc->c.tail = ((const Cons *)cell)->tail;
+    mc->c.h.hash = CONS_META_FLAG;
+    mc->meta = meta;
+    return (Value)mc;
+}
 /* Whether the text of `s` lives inside its object rather than in an owned
  * buffer: right after the Str header, or after the MetaSym of a symbol with
  * metadata (#987). Pure. */
@@ -284,6 +300,9 @@ static void gc_mark(Value v) {
         if (o->mark) return;
         o->mark = 1;
         if (o->type == T_CONS) {
+            if (cons_meta_p(o)) {
+                gc_mark(((MetaCons *)v)->meta); /* List metadata (#978). */
+            }
             gc_mark(((Cons *)v)->head);
             v = ((Cons *)v)->tail; /* Iterate the tail to bound recursion. */
         } else if (o->type == T_FN) {

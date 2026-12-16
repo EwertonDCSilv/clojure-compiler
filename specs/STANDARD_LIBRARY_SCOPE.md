@@ -72,6 +72,10 @@ the `map` transducer accept several inputs.
 
 Persistent vectors support `meta`, `with-meta` and `vary-meta` (#857), as do maps,
 records (#962) and symbols (#987).
+Non-empty lists and cons cells carry metadata too (#978): the copy shares the rest
+of the list, and `=`, hashing and printing ignore the metadata. Unlike the JVM,
+`conj` onto a list with metadata returns a list without it, and the empty list
+and lazy seqs return unchanged from `with-meta`.
 Their metadata survives `conj`, `assoc`, `pop` and `empty`, with no effect on
 equality or hashing. Vector literals evaluate explicit metadata in lexical
 scope, while quoted vectors keep it as data. Transients discard metadata.

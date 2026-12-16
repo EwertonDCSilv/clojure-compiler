@@ -10,6 +10,12 @@ tags.
 
 ### Fixed
 
+- `with-meta`, `vary-meta` and `meta` keep metadata on non-empty lists and
+  cons cells, and a quoted list keeps its reader metadata, as `'^:m (4 5 6)`
+  does on the JVM; equality, hashing and printing ignore it. Seqs are
+  instances of `clojure.lang.IObj` and `clojure.lang.IMeta`. The official
+  reader case `a.official_reader.explicit_line_column` is now active
+  (ADR-0028, #978).
 - Protocol dispatch treats lazy seqs, `iterate` and `repeat` as
   `clojure.lang.ISeq` instead of falling back to `Object`, and
   `extend-type`/`extend-protocol` accept `clojure.lang.LazySeq`, which takes
