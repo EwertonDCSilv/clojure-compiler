@@ -641,6 +641,14 @@ tags.
 - The Portuguese `DECISOES_ARQUITETURAIS_DE_ALTO_RISCO.md` high-risk decision
   survey is removed from the repository root.
 
+### Performance
+
+- The garbage collector's object and byte budgets scale with the objects that
+  survived the previous collection (#1010). A program whose live heap keeps
+  growing, such as one holding a long realized sequence, now pays amortized
+  linear rather than quadratic collection time; small heaps keep the 100 000
+  object and 4 MiB budgets. The heap can peak near twice its live objects.
+
 ## [0.0.4] - 2026-12-11
 
 ### Changed

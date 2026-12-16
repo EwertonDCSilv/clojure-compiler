@@ -47,12 +47,19 @@ static Obj *all_objs = NULL;
  * budget has been spent since the previous collection. The object budget
  * bounds mark/sweep frequency under small garbage; the byte budget bounds
  * peak memory when objects are large (vector nodes, string text, byte arrays).
- * INVARIANT: both counters are reset only by gc_collect.
+ * Both budgets scale with the live heap (#1010): a collection that keeps `live`
+ * objects multiplies them by `live / GC_OBJECT_BUDGET + 1`, so the work of each
+ * mark and sweep is paid for by as many new allocations, and a growing live
+ * heap (a long realized lazy seq) costs amortized linear rather than quadratic
+ * collection time. The heap peaks near twice the live objects plus the base.
+ * INVARIANT: both counters are reset, and the scale recomputed, only by gc_collect.
  */
 #define GC_OBJECT_BUDGET ((size_t)100000)
 #define GC_BYTE_BUDGET ((size_t)4 << 20) /* 4 MiB */
 static size_t alloc_since_gc = 0;
 static size_t alloc_bytes_since_gc = 0;
+/* Budget multiplier set from the survivors of the last collection; at least 1. */
+static size_t gc_budget_scale = 1;
 static int gc_stress = -1;
 
 static void gc_collect(void);
@@ -82,9 +89,15 @@ static void *gc_owned_alloc(size_t n) {
     alloc_bytes_since_gc += n;
     return xalloc(n);
 }
-/* Pure policy: whether the counts since the last collection spend a budget. */
-static int gc_budget_spent(size_t objects, size_t bytes) {
-    return objects >= GC_OBJECT_BUDGET || bytes >= GC_BYTE_BUDGET;
+/* Pure policy: whether the counts since the last collection spend a budget
+ * multiplied by `scale`. */
+static int gc_budget_spent(size_t objects, size_t bytes, size_t scale) {
+    return objects >= GC_OBJECT_BUDGET * scale || bytes >= GC_BYTE_BUDGET * scale;
+}
+/* Pure policy: the budget multiplier after a collection that kept `live`
+ * objects, 1 for a heap smaller than one object budget (#1010). */
+static size_t gc_budget_scale_after(size_t live) {
+    return live / GC_OBJECT_BUDGET + 1;
 }
 /* Print "erro: <m>" to stderr and exit with status 1: the fatal path for runtime
  * errors that are not catchable Clojure exceptions. */
@@ -139,7 +152,7 @@ static void gc_init_env(void) {
 static void maybe_gc(void) {
     if (gc_stress < 0) gc_init_env();
     if (gc_off || gc_disabled) return;
-    if (gc_stress || gc_budget_spent(alloc_since_gc, alloc_bytes_since_gc)) gc_collect();
+    if (gc_stress || gc_budget_spent(alloc_since_gc, alloc_bytes_since_gc, gc_budget_scale)) gc_collect();
 }
 /*
  * Collect now, whatever budget remains, at a phase boundary such as the end of
@@ -161,7 +174,7 @@ static void gc_collect_at_phase_boundary(void) {
 static Obj *obj_alloc(size_t size, int type) {
     /* Allocation is a safepoint unless a bounded no-GC region is active. */
     if (gc_stress < 0) gc_init_env();
-    if (!gc_disabled && !gc_off && (gc_stress || gc_budget_spent(alloc_since_gc, alloc_bytes_since_gc))) {
+    if (!gc_disabled && !gc_off && (gc_stress || gc_budget_spent(alloc_since_gc, alloc_bytes_since_gc, gc_budget_scale))) {
         gc_collect();
     }
     size_t asz = (size + (SZC_GRAN - 1)) & ~(size_t)(SZC_GRAN - 1);
@@ -364,12 +377,14 @@ static void gc_finalize(Obj *o) {
 /* Unlink every unmarked object from the all-objects list, finalize it when its
  * type owns external resources, and recycle it: a size-class object returns to
  * its free list, a direct allocation is freed. Survivors have their mark
- * cleared for the next collection. */
-static void gc_sweep(void) {
+ * cleared for the next collection; returns how many survived. */
+static size_t gc_sweep(void) {
     Obj **pp = &all_objs;
+    size_t live = 0;
     while (*pp) {
         Obj *o = *pp;
         if (o->mark) {
+            live++;
             o->mark = 0;
             pp = &o->next_all;
         } else {
@@ -383,6 +398,7 @@ static void gc_sweep(void) {
             }
         }
     }
+    return live;
 }
 
 /* Literals and capture-free function values are cached after first construction.
@@ -447,7 +463,8 @@ static void gc_mark_print_hook(void);   /* fwd */
 /* Stop-the-world mark and sweep. Roots: the shadow stack `gc_stack[0..gc_sp)`,
  * the protocol method table, the exception in flight, multimethods, cached
  * constants, built-in dynamic Vars, the print hook and the globals. Dead
- * keywords leave the intern table before the sweep; both budgets restart. */
+ * keywords leave the intern table before the sweep; both budgets restart,
+ * scaled by the survivors (#1010). */
 static void gc_collect(void) {
     for (int64_t i = 0; i < gc_sp; i++) gc_mark(gc_stack[i]);
     gc_mark_method_table(); /* Permanent protocol keys and implementations. */
@@ -458,7 +475,7 @@ static void gc_collect(void) {
     gc_mark_print_hook();   /* Installed print-method hook (#391). */
     gc_mark_globals();      /* Top-level def globals (ADR-0013). */
     kw_intern_sweep();      /* Drop dead keywords from the weak table (#478). */
-    gc_sweep();
+    gc_budget_scale = gc_budget_scale_after(gc_sweep());
     alloc_since_gc = 0;
     alloc_bytes_since_gc = 0;
 }

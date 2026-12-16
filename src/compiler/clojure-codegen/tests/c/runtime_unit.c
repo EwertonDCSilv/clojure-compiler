@@ -174,9 +174,23 @@ static int test_string_buffer_appends_blocks(void) {
 
 /* Either budget alone triggers a collection; neither does below its limit (#474). */
 static int test_gc_budget_is_spent_by_objects_or_bytes(void) {
-    CHECK(!gc_budget_spent(GC_OBJECT_BUDGET - 1, GC_BYTE_BUDGET - 1));
-    CHECK(gc_budget_spent(GC_OBJECT_BUDGET, 0));
-    CHECK(gc_budget_spent(0, GC_BYTE_BUDGET));
+    CHECK(!gc_budget_spent(GC_OBJECT_BUDGET - 1, GC_BYTE_BUDGET - 1, 1));
+    CHECK(gc_budget_spent(GC_OBJECT_BUDGET, 0, 1));
+    CHECK(gc_budget_spent(0, GC_BYTE_BUDGET, 1));
+    return 0;
+}
+
+/* A small live heap keeps the base budgets; a live heap of k base budgets
+ * scales both budgets by k + 1, so the next collection waits for at least as
+ * many allocations as survived (#1010). */
+static int test_gc_budget_scales_with_the_live_heap(void) {
+    CHECK(gc_budget_scale_after(0) == 1);
+    CHECK(gc_budget_scale_after(GC_OBJECT_BUDGET - 1) == 1);
+    CHECK(gc_budget_scale_after(GC_OBJECT_BUDGET) == 2);
+    CHECK(gc_budget_scale_after(10 * GC_OBJECT_BUDGET + 5) == 11);
+    CHECK(!gc_budget_spent(2 * GC_OBJECT_BUDGET - 1, 2 * GC_BYTE_BUDGET - 1, 2));
+    CHECK(gc_budget_spent(2 * GC_OBJECT_BUDGET, 0, 2));
+    CHECK(gc_budget_spent(0, 2 * GC_BYTE_BUDGET, 2));
     return 0;
 }
 
@@ -2739,6 +2753,7 @@ int main(void) {
     CHECK(test_http_serialize_allocates_only_its_result() == 0);
     CHECK(test_http_response_render_has_exact_size() == 0);
     CHECK(test_gc_budget_is_spent_by_objects_or_bytes() == 0);
+    CHECK(test_gc_budget_scales_with_the_live_heap() == 0);
     CHECK(test_large_garbage_triggers_collection_by_bytes() == 0);
     CHECK(test_gc_marks_cycles_and_reclaims_them() == 0);
     CHECK(test_vector_trie_boundaries_and_persistence() == 0);

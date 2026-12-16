@@ -126,7 +126,12 @@ descrito acima:
   de strings, símbolos e keywords (dentro do objeto até 480 bytes, #479) e os dados
   de byte arrays; buffers de writers e
   string builders não contam. O limite de objetos controla a frequência com lixo
-  pequeno; o de bytes limita o pico de memória com objetos grandes.
+  pequeno; o de bytes limita o pico de memória com objetos grandes. Os dois limites
+  escalam com o heap vivo (#1010): uma coleta que mantém `vivos` objetos os
+  multiplica por `vivos / 100 000 + 1`. Assim o custo de cada mark e sweep é pago
+  por pelo menos tantas alocações novas, e um heap vivo crescente custa tempo de
+  coleta linear amortizado em vez de quadrático; o pico fica perto de duas vezes
+  os objetos vivos mais o limite base.
   `CLJN_GC_STRESS=1` coleta a cada alocação
   (usado nos testes para validar o rooting); `CLJN_GC_OFF=1` desliga (diagnóstico).
 - **Validação**: a suíte e2e roda sob `CLJN_GC_STRESS=1` (coleta a cada alocação) e
