@@ -223,6 +223,13 @@ fundamental deve criar uma nova ADR que substitua explicitamente a anterior.
   - `T_RATIO` and `T_BIGDEC`;
   - JVM contagion and `=`/`==`/`hash` rules;
   - `BigInteger`/`BigDecimal` interop as emulated JDK classes (#528, #908–#917).
+- [0028](adr/0028-rewrite-clj-suite-gaps.md) — **Proposed**: the register of gaps
+  between the native rewrite-clj test suite and the JVM:
+  - silent-correctness fixes come first: regex literal identity across macro
+    expansion, fixed `clojure.core/` references, hygienic core macros, and lazy,
+    iterative sequence functions;
+  - then metadata on symbols and lists, run-time `read-string` parity,
+    interpreter parity, and host members registered by kind (#979–#1005).
 
 ## Resumo das decisões
 

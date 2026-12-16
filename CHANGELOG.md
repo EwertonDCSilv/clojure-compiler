@@ -198,6 +198,19 @@ tags.
   The internal `__cljn-bigint-parse` builds them for the later literal, reader
   and interop slices. `=` with a fixnum literal now calls the runtime for heap
   operands, because a BigInt of the same value is equal to it.
+- ADR-0028 records the gaps that keep the rewrite-clj test suite from matching
+  the JVM, measured past every build stage, and the decisions that guide them:
+  - literal identity survives macro expansion;
+  - qualified `clojure.core/` references are fixed;
+  - core macro expansions are hygienic;
+  - sequence functions are lazy and iterative;
+  - symbols and lists carry metadata;
+  - run-time `read-string` reads every form;
+  - host members are registered by kind.
+
+  Its register lists 25 new gaps, four of them returning wrong values silently
+  (regex literals inside user macros, core-name clashes, `cond->` hygiene and
+  eager `map`/`filter`), each with its own issue (#979, #980, #981–#1005).
 - ADR-0027 proposes the full numeric tower:
   - `T_BIGINT`, with inline 32-bit limbs shared by `clojure.lang.BigInt` and
     `java.math.BigInteger`;
