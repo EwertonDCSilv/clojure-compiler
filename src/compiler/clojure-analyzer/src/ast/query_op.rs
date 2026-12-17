@@ -73,6 +73,9 @@ pub enum QueryOp {
     /// truncated toward zero, as a `java.math.BigInteger`; nil for any other
     /// value (ADR-0027, #914).
     BigDecInteger,
+    /// `__cljn-math`: the `java.lang.Math` operation numbered by its first
+    /// argument over the double values of the other two (#996).
+    Math,
     /// `__cljn-not-fn-hook!`: installs the one-argument function that throws
     /// the exception of calling a value that is not a function; returns nil
     /// (#963).
@@ -104,7 +107,7 @@ impl QueryOp {
             | QueryOp::IntegerToString
             | QueryOp::DoubleToInteger
             | QueryOp::RatioPart => 2,
-            QueryOp::BigIntParse | QueryOp::PromotingArith => 3,
+            QueryOp::BigIntParse | QueryOp::PromotingArith | QueryOp::Math => 3,
         }
     }
 }

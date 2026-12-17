@@ -207,6 +207,36 @@ const fn static_class(name: &'static str, statics: &'static [(&'static str, usiz
     }
 }
 
+/// `java.lang.Math` statics with the JVM's long and double overloads
+/// (ADR-0028 decision 8, #996), backed by libm through `cljn_math`.
+const MATH: HostClass = HostClass {
+    name: "java.lang.Math",
+    constructors: &[],
+    statics: &[
+        ("floorDiv", 2),
+        ("pow", 2),
+        ("log", 1),
+        ("log10", 1),
+        ("exp", 1),
+        ("sqrt", 1),
+        ("floor", 1),
+        ("ceil", 1),
+        ("rint", 1),
+        ("round", 1),
+        ("signum", 1),
+        ("scalb", 2),
+        ("getExponent", 1),
+        ("random", 0),
+        ("abs", 1),
+        ("max", 2),
+        ("min", 2),
+    ],
+    fields: &["PI", "E"],
+    methods: &[],
+    superclass: None,
+    constructor_family: None,
+};
+
 /// `java.lang.Integer`: decimal and radix parsing and the `byteValue`
 /// truncation of ring.util.codec (#452). Integers are fixnums, so `byteValue`
 /// applies to every native integer.
@@ -622,7 +652,7 @@ pub(crate) const REGISTRY: &[HostClass] = &[
     marker_class(ASYNC_CHANNEL, Some(ASYNC_READ_PORT)),
     static_class("org.slf4j.LoggerFactory", &[("getLogger", 1)]),
     static_class("org.slf4j.MDC", &[("getMDCAdapter", 0)]),
-    static_class("java.lang.Math", &[("floorDiv", 2)]),
+    MATH,
     INTEGER,
     DOUBLE,
     LONG,

@@ -62,7 +62,9 @@ fn compile(suite: &str, sources: &[&Path]) -> TestBinary {
         ])
         .args(sources)
         .arg("-o")
-        .arg(&executable);
+        .arg(&executable)
+        // The runtime's `Math` statics call libm (#996).
+        .arg("-lm");
 
     if std::env::var_os("CLJN_RUNTIME_C_SANITIZE").is_some() {
         command.args(["-fsanitize=address,undefined", "-fno-omit-frame-pointer"]);

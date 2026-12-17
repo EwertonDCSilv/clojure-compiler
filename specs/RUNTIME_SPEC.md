@@ -43,6 +43,12 @@ range and throw the catchable `java.lang.ArithmeticException` "long overflow" pa
 O caminho compilado representa `f64` como objeto `Float` boxeado e executa aritmética
 mista fixnum/float.
 
+`java.lang.Math` statics (#996) reach `cljn_math` (`82_math.c`) through the internal
+`__cljn-math`: one libm operation over the double values of two numbers, with Java's
+results for NaN, the infinities and -0.0 (`max`/`min`, `signum`, `abs`), `round` to a
+Long and `getExponent` to an integer. `Math/random` is a splitmix64 sequence seeded by
+the clock and process id, not the JVM's. The native link step adds `-lm`.
+
 **`T_BIGINT`** ([ADR-0027](adr/0027-numeric-tower.md), #909) holds
 arbitrary-precision integers for both `clojure.lang.BigInt` and
 `java.math.BigInteger`:

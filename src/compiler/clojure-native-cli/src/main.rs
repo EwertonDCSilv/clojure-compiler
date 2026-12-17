@@ -437,6 +437,8 @@ fn cmd_build(args: &[String]) -> ExitCode {
         .arg("-o")
         .arg(&out_name)
         .args(&runtime.cc_args)
+        // The runtime's `Math` statics call libm (#996).
+        .arg("-lm")
         .status();
     let _ = std::fs::remove_file(&obj_path);
     let _ = std::fs::remove_file(&rt_path);

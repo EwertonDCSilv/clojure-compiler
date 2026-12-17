@@ -823,9 +823,9 @@
   (not (nil? x)))
 
 ;; `__cljn-str-sub`, `__cljn-gensym-next`, `__cljn-random-uuid`, `__cljn-uuid-parse` and `__cljn-sb-*` are internal
-;; primitives (runtime fragments 95, 60, 97 and 98). Primitives resolve before vars
+;; primitives (runtime fragments 95, 60, 82, 97 and 98). Primitives resolve before vars
 ;; in call position; the declaration only informs linters.
-(declare __cljn-bit-and __cljn-jvm __cljn-str-sub __cljn-str-index-of __cljn-gensym-next __cljn-random-uuid
+(declare __cljn-bit-and __cljn-jvm __cljn-str-sub __cljn-str-index-of __cljn-gensym-next __cljn-random-uuid __cljn-math
          __cljn-uuid-parse __cljn-type-key
          __cljn-class-isa?
          __cljn-ref-new __cljn-ref-get __cljn-ref-put __cljn-ref-kind
@@ -3149,6 +3149,125 @@
   [x]
   (let [n (double-test-operand "isInfinite" x)]
     (and (float? n) (or (== n ##Inf) (== n ##-Inf)))))
+
+(defn- math-op
+  "Returns `java.lang.Math` operation `op` of `__cljn-math` (the MATH_* codes of
+  runtime/82_math.c) applied to the double values of numbers `x` and `y`,
+  checked as the arguments of static `member`: nil throws NullPointerException
+  and a non-number `:unsupported-host-call`. Unary operations pass 0 as `y`."
+  [member op x y]
+  (__cljn-math op (double-test-operand member x) (double-test-operand member y)))
+
+(defn __cljn-host-Math-PI
+  "Returns `Math/PI`, the double nearest π."
+  []
+  3.141592653589793)
+
+(defn __cljn-host-Math-E
+  "Returns `Math/E`, the double nearest e."
+  []
+  2.718281828459045)
+
+(defn __cljn-host-Math-pow-2
+  "`(Math/pow x y)`: `x` raised to `y`, as doubles, with Java's special cases
+  (`(Math/pow 0.0 -1)` is ##Inf). See `math-op` for operand errors."
+  [x y]
+  (math-op "pow" 0 x y))
+
+(defn __cljn-host-Math-log-1
+  "`(Math/log x)`: the natural logarithm of `x` as a double; ##-Inf for zero
+  and ##NaN below it. See `math-op` for operand errors."
+  [x]
+  (math-op "log" 1 x 0))
+
+(defn __cljn-host-Math-log10-1
+  "`(Math/log10 x)`: the base-10 logarithm of `x` as a double. See `math-op`."
+  [x]
+  (math-op "log10" 8 x 0))
+
+(defn __cljn-host-Math-exp-1
+  "`(Math/exp x)`: e raised to `x` as a double. See `math-op` for operand errors."
+  [x]
+  (math-op "exp" 2 x 0))
+
+(defn __cljn-host-Math-sqrt-1
+  "`(Math/sqrt x)`: the square root of `x` as a double; ##NaN below zero and
+  -0.0 for -0.0. See `math-op` for operand errors."
+  [x]
+  (math-op "sqrt" 3 x 0))
+
+(defn __cljn-host-Math-floor-1
+  "`(Math/floor x)`: the largest integral double not above `x`, a long `x`
+  converted to double; -0.5 gives -1.0. See `math-op` for operand errors."
+  [x]
+  (math-op "floor" 4 x 0))
+
+(defn __cljn-host-Math-ceil-1
+  "`(Math/ceil x)`: the smallest integral double not below `x`; -0.5 gives
+  -0.0. See `math-op` for operand errors."
+  [x]
+  (math-op "ceil" 5 x 0))
+
+(defn __cljn-host-Math-rint-1
+  "`(Math/rint x)`: the integral double nearest `x`, ties to even. See
+  `math-op` for operand errors."
+  [x]
+  (math-op "rint" 6 x 0))
+
+(defn __cljn-host-Math-round-1
+  "`(Math/round x)`: the long nearest `x`, ties toward positive infinity; 0
+  for ##NaN and the Long bounds beyond them. See `math-op` for operand errors."
+  [x]
+  (math-op "round" 14 x 0))
+
+(defn __cljn-host-Math-signum-1
+  "`(Math/signum x)`: -1.0, 0.0 or 1.0 by the sign of `x`, which keeps ##NaN
+  and the sign of a zero. See `math-op` for operand errors."
+  [x]
+  (math-op "signum" 11 x 0))
+
+(defn __cljn-host-Math-scalb-2
+  "`(Math/scalb x n)`: `x`·2^`n` as a double, rounded once, as
+  `Math.scalb(double, int)`. See `math-op` for operand errors."
+  [x n]
+  (math-op "scalb" 9 x n))
+
+(defn __cljn-host-Math-getExponent-1
+  "`(Math/getExponent x)`: the unbiased binary exponent of double `x`; 1024
+  for ##NaN and the infinities, -1023 for zero and subnormals. See `math-op`."
+  [x]
+  (math-op "getExponent" 10 x 0))
+
+(defn __cljn-host-Math-random-0
+  "`(Math/random)`: a pseudo-random double in [0.0, 1.0). Not the JVM's
+  sequence and not suitable for cryptography."
+  []
+  (__cljn-math 15 0 0))
+
+(defn __cljn-host-Math-abs-1
+  "`(Math/abs x)`: the absolute value of a long or double `x`, as `abs`:
+  Long/MIN_VALUE returns itself and -0.0 gives 0.0. A BigInt, ratio or other
+  value throws `:unsupported-host-call`, as no JVM overload matches it."
+  [x]
+  (if (or (int? x) (float? x))
+    (abs x)
+    (host-unsupported "abs" (double-test-operand "abs" x))))
+
+(defn __cljn-host-Math-max-2
+  "`(Math/max x y)`: the larger of two longs, or, with a double operand, of
+  the doubles, ##NaN when either is ##NaN and 0.0 above -0.0. See `math-op`."
+  [x y]
+  (if (and (int? x) (int? y))
+    (if (< x y) y x)
+    (math-op "max" 12 x y)))
+
+(defn __cljn-host-Math-min-2
+  "`(Math/min x y)`: the smaller of two longs, or, with a double operand, of
+  the doubles, ##NaN when either is ##NaN and -0.0 below 0.0. See `math-op`."
+  [x y]
+  (if (and (int? x) (int? y))
+    (if (< y x) y x)
+    (math-op "min" 13 x y)))
 
 (defn __cljn-host-Integer-parseInt-1
   "`(Integer/parseInt s)`: decimal string `s` as an integer in the 32-bit range;

@@ -10,6 +10,13 @@ tags.
 
 ### Fixed
 
+- `java.lang.Math` compiles natively: the fields `PI` and `E` and the static
+  methods `pow`, `log`, `log10`, `exp`, `sqrt`, `floor`, `ceil`, `rint`,
+  `round`, `signum`, `scalb`, `getExponent`, `random`, `abs`, `max` and `min`, with the JVM's long and double overloads and
+  its NaN, infinity and -0.0 results (ADR-0028 G16, #996). The runtime gains
+  `cljn_math` over libm, and native builds link with `-lm`. The ecosystem case
+  `e.java_interop.static_method` (`Math/abs`) is now active, so the level E
+  inventory test expects at least five xfail gap cases instead of six.
 - `apply` can be passed as a value, as in `(map apply fs argss)` or
   `(partial apply max)`, where it used to fail with `símbolo não resolvido:
   apply`; rewrite-clj's `node/generators` does this (#956).

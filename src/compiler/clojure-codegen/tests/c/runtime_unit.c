@@ -1702,6 +1702,38 @@ static int test_promoting_arithmetic_and_double_integers(void) {
     return 0;
 }
 
+/* The double of `cljn_math(op, x, y)` over double operands. */
+static double math_of(int op, double x, double y) {
+    Value base = cljn_gc_enter(4);
+    Value a = mk_float(x);
+    cljn_gc_set(base + 2, a);
+    Value b = mk_float(y);
+    cljn_gc_set(base + 3, b);
+    Value r = cljn_math(MK_FIX(op), a, b);
+    cljn_gc_leave(base);
+    return ((Float *)r)->d;
+}
+
+static int test_math_statics_follow_java_special_cases(void) {
+    CHECK(math_of(MATH_POW, 2.0, 10.0) == 1024.0 && math_of(MATH_POW, 0.0, -1.0) == INFINITY);
+    CHECK(math_of(MATH_LOG, 0.0, 0) == -INFINITY && isnan(math_of(MATH_LOG, -1.0, 0)));
+    CHECK(math_of(MATH_FLOOR, -0.5, 0) == -1.0 && signbit(math_of(MATH_CEIL, -0.5, 0)));
+    CHECK(math_of(MATH_RINT, 2.5, 0) == 2.0 && math_of(MATH_ABS, -0.0, 0) == 0.0 && !signbit(math_of(MATH_ABS, -0.0, 0)));
+    CHECK(!signbit(math_of(MATH_MAX, -0.0, 0.0)) && signbit(math_of(MATH_MIN, 0.0, -0.0)));
+    CHECK(isnan(math_of(MATH_MAX, 1.0, NAN)) && isnan(math_of(MATH_MIN, NAN, 1.0)));
+    CHECK(signbit(math_of(MATH_SIGNUM, -0.0, 0)) && math_of(MATH_SIGNUM, -2.5, 0) == -1.0);
+    CHECK(math_of(MATH_SCALB, 1.5, 4.0) == 24.0 && math_of(MATH_SCALB, 1.0, 1e9) == INFINITY);
+    CHECK(cljn_math(MK_FIX(MATH_GET_EXPONENT), MK_FIX(1024), MK_FIX(0)) == MK_FIX(10));
+    CHECK(java_get_exponent(NAN) == 1024 && java_get_exponent(0.0) == -1023);
+    CHECK(java_round(-2.5) == -2 && java_round(0.49999999999999994) == 0 && java_round(NAN) == 0);
+    CHECK(java_round(1e20) == INT64_MAX && java_round(-1e20) == INT64_MIN);
+    for (int i = 0; i < 100; i++) {
+        double r = java_random();
+        CHECK(r >= 0.0 && r < 1.0);
+    }
+    return 0;
+}
+
 /* The thrown value of `/` on `a` and `b`, or NIL when it returns. */
 static Value divide_error(Value a, Value b) {
     Handler h;
@@ -2918,6 +2950,7 @@ int main(void) {
     CHECK(test_integer_text_in_every_radix() == 0);
     CHECK(test_bigint_conversions_round_and_range_check() == 0);
     CHECK(test_promoting_arithmetic_and_double_integers() == 0);
+    CHECK(test_math_statics_follow_java_special_cases() == 0);
     CHECK(test_ratio_reduces_compares_and_rounds_like_the_jvm() == 0);
     CHECK(test_bigdec_scales_compares_and_prints_like_the_jvm() == 0);
     puts("runtime C unit tests: ok");

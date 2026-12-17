@@ -993,6 +993,9 @@ e678167a5d741d9dbe6ceaf5ea83e404543f7e698a1689e8c6a935b5d109bfd3  level-b-semant
 dc7cf027b99e651884bf35595697733a0cec84eabf5e802f1a639966979d1cad  level-b-semantics/interop/host-string-trim/case.toml
 bd073a7746d36fca2c4a586701b03c5452117d5d5b6e7093039720d76a7ccc61  level-b-semantics/interop/host-string-trim/expected.stdout
 565439f39715577e20003c3b208cbc43acf97bf16fde06adb889d5c0092d8ab1  level-b-semantics/interop/host-string-trim/input.clj
+5f2bd8316eebcda0c253e2b8fccfe3a8d6672921d12e689d0c7deb02fd3313db  level-b-semantics/interop/java-lang-math/case.toml
+950bfd2ef5476e79274dbe203db3a0d4ed9429c63020a8a627b46c24fa1548e0  level-b-semantics/interop/java-lang-math/expected.stdout
+49cb4558381f30ca2e83535bb958d28bb255d33292306f48a1a4fef48001d4d6  level-b-semantics/interop/java-lang-math/input.clj
 b9056881451e3975ab6b988341290be853ada1a9494585f239a590da7894a137  level-b-semantics/interop/jvm-seq-class-values/case.toml
 dcb828a8618a965bdc98c47a04f640111031cd6210c2b7def4923cdbe2afcdba  level-b-semantics/interop/jvm-seq-class-values/expected.stdout
 520bcc5f3958a46808f093a0c2b460a6b2c899c2f05de53fcbdc8761c4156781  level-b-semantics/interop/jvm-seq-class-values/input.clj
@@ -3041,7 +3044,7 @@ da80c39cec798f92dba70574f9f72777b24dc429fa451365a71040675ad0d31c  level-e-ecosys
 c66aa7202f5deeb4f8ca74b0071f723c3173a4945126669a3a84f844fd662bf0  level-e-ecosystem/java-interop/slf4j-logger-mdc/expected.stderr
 40fd2f040daf3713cf9857f8d2f2c6e49cb75b8aff8d8f7d67d88d6b5a2c718d  level-e-ecosystem/java-interop/slf4j-logger-mdc/expected.stdout
 73cf660b604d298e6e640e147184e277b7a90bda9eed99259bf984d081496e6a  level-e-ecosystem/java-interop/slf4j-logger-mdc/input.clj
-f1f7480e0d424c247d6bb725665bc9f022b247ca2d40a64d9aa90ea9fc8742a9  level-e-ecosystem/java-interop/static-method/case.toml
+b2021cc16162fdfee67a626062122bdaf5277d48dc0cea33edced74776ed69a7  level-e-ecosystem/java-interop/static-method/case.toml
 10159baf262b43a92d95db59dae1f72c645127301661e0a3ce4e38b295a97c58  level-e-ecosystem/java-interop/static-method/expected.stdout
 ec80fe20b8015119a9834008f277ddea3e9b6aeb13fb2ff8eaad58debe56956e  level-e-ecosystem/java-interop/static-method/input.clj
 732010ba6470da609cdcce35253b49723716d9abcd962c7f05dea29dbb362cbd  level-e-ecosystem/java-interop/statics-atomic-long/case.toml

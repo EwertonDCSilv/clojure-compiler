@@ -98,6 +98,8 @@ pub(crate) struct Runtime {
     pub(crate) integer_to_string: FuncId, // (n,radix)->string (cljn_integer_to_string)
     // ABI: runtime/27_bigint_conversion.c `cljn_promoting_arith` (ADR-0027, #911).
     pub(crate) promoting_arith: FuncId, // (op,a,b)->number (cljn_promoting_arith)
+    // ABI: runtime/82_math.c `cljn_math` (#996).
+    pub(crate) math: FuncId, // (op,x,y)->number (cljn_math)
     // ABI: runtime/27_bigint_conversion.c `cljn_double_to_integer` (ADR-0027, #911).
     pub(crate) double_to_integer: FuncId, // (d,java?)->BigInt|nil (cljn_double_to_integer)
     // ABI: runtime/28_ratio.c `cljn_ratio_part` (ADR-0027, #912).
@@ -477,6 +479,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         integer_to_string: bin(m, "cljn_integer_to_string"),
         promoting_arith: ternary(m, "cljn_promoting_arith"),
         double_to_integer: bin(m, "cljn_double_to_integer"),
+        math: ternary(m, "cljn_math"),
         ratio_part: bin(m, "cljn_ratio_part"),
         to_bigdec: una(m, "cljn_to_bigdec"),
         bigdec_integer: una(m, "cljn_bigdec_integer"),
