@@ -1,0 +1,4 @@
+65 [[7] [:a] 1]
+[:plain] "text"
+66 [[\t \e \x \t] [:plain] 2]
+[nil nil 0] [nil nil 0]

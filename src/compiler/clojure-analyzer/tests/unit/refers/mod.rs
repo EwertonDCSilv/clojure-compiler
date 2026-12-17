@@ -49,3 +49,21 @@ fn import_specs_map_short_class_names_to_full_names() {
     assert_eq!(refers.names.get("x").map(String::as_str), Some("b"));
     assert!(refers_of("(ns a (:import))").imports.is_empty());
 }
+
+#[test]
+fn rename_maps_new_names_and_hides_the_original() {
+    let refers = refers_of(
+        "(ns a (:require [clojure.core :refer [inc dec] :rename {dec minus-one}] \
+         [b :rename {x y, 1 z}]))",
+    );
+    assert_eq!(
+        refers.renames.get("minus-one"),
+        Some(&("clojure.core".to_string(), "dec".to_string()))
+    );
+    assert_eq!(
+        refers.renames.get("y"),
+        Some(&("b".to_string(), "x".to_string()))
+    );
+    assert_eq!(refers.renames.len(), 2);
+    assert!(refers.names.contains_key("inc") && !refers.names.contains_key("dec"));
+}

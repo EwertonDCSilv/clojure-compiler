@@ -1,0 +1,8 @@
+{:k 1} nil 1
+{:x 2} {:x 2}
+{:x 2, :y 3} {:x 2, :y 3}
+{} nil nil
+java.lang.ClassCastException
+java.lang.ClassCastException
+nil nil
+100 99 2

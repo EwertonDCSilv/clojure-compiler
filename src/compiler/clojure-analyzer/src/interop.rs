@@ -15,7 +15,9 @@
 
 use crate::analysis::Analyzer;
 use crate::ast::Ast;
-use crate::host_classes::{find_class, has_instance_method, member_function, HostClass};
+use crate::host_classes::{
+    admits_constructor, find_class, has_instance_method, member_function, HostClass,
+};
 use crate::jvm_interop::{self, JvmOp};
 
 /// Resolves a class name as written to its registered class: by fully qualified
@@ -33,6 +35,8 @@ pub(crate) struct Resolvers<'r> {
     pub(crate) host: ClassResolver<'r>,
     /// Present only under `build --jvm-interop` (see [`crate::jvm_interop`]).
     pub(crate) java: Option<JavaNamer<'r>>,
+    /// Whether the emulated JDK classes and their members resolve (#893).
+    pub(crate) emulation: crate::JdkEmulation,
 }
 use clojure_diagnostics::Diagnostic;
 use clojure_span::{Span, Spanned};
@@ -118,6 +122,19 @@ fn method_step(step: &SForm) -> Option<(&str, &[SForm])> {
 }
 
 /// The class named by symbol form `form`, for `new`.
+/// The class and arguments of constructor `operator` applied to `args`:
+/// `(Class. args)` or `(new Class args)`; `None` for any other operator.
+fn constructed_class<'a>(
+    operator: &Operator<'a>,
+    args: &'a [SForm],
+) -> Option<(&'a str, &'a [SForm])> {
+    match operator {
+        Operator::Constructor(class) => Some((class, args)),
+        Operator::New => Some((class_operand(args.first())?, &args[1..])),
+        _ => None,
+    }
+}
+
 fn class_operand(form: Option<&SForm>) -> Option<&str> {
     match form?.node.strip_meta() {
         Form::Symbol(n) if n.ns.is_none() => Some(n.name.as_str()),
@@ -155,7 +172,7 @@ fn lower_instance(
     if let Some(class) = static_target(target, (method, args.len()), resolve) {
         return lower_static((class, method), args, span, resolve);
     }
-    let registered = has_instance_method(method, args.len());
+    let registered = has_instance_method(method, args.len(), resolve.emulation);
     if resolve.java.is_some() && !registered {
         let payload = jvm_interop::member_payload(method, args, span);
         return Ok(jvm_interop::bridge_call(
@@ -170,6 +187,11 @@ fn lower_instance(
     }
     let mut call_args = vec![target.clone()];
     call_args.extend(args.iter().cloned());
+    call_args.extend(crate::class_names::instance_extra_args(
+        method,
+        args.len(),
+        span,
+    ));
     let native = core_call(member_function(method, args.len()), call_args, span);
     if resolve.java.is_some() {
         return Ok(jvm_interop::guarded_call(
@@ -230,7 +252,9 @@ fn lower_constructor(
             span,
         ));
     };
-    if !host.constructors.contains(&args.len()) {
+    if !host.constructors.contains(&args.len())
+        || !admits_constructor(host, args.len(), resolve.emulation)
+    {
         return Err(unsupported_member(&format!("{class}."), args.len(), span));
     }
     let Some(family) = host.constructor_family else {
@@ -264,7 +288,9 @@ fn lower_static(
         ));
     }
     let function = format!("__cljn-host-{}-{member}-{}", host.short_name(), args.len());
-    Ok(core_call(function, args.to_vec(), span))
+    let mut call_args = args.to_vec();
+    call_args.extend(crate::class_names::static_extra_args(host, member, span));
+    Ok(core_call(function, call_args, span))
 }
 
 /// The compiled-core function that returns static field `field` of `host`:
@@ -308,9 +334,9 @@ impl Analyzer<'_> {
     /// The registered class `name` denotes in the current namespace: by fully
     /// qualified name, implicit `java.lang` short name, or `:import` (#326).
     pub(crate) fn host_class(&self, name: &str) -> Option<&'static HostClass> {
-        find_class(name).or_else(|| {
+        find_class(name, self.jdk_emulation).or_else(|| {
             let imported = self.refers.get(&self.cur_ns)?.imports.get(name)?;
-            find_class(imported)
+            find_class(imported, self.jdk_emulation)
         })
     }
 
@@ -363,6 +389,11 @@ impl Analyzer<'_> {
         span: Span,
     ) -> Option<Result<Ast, Diagnostic>> {
         let operator = classify(ns, name)?;
+        if let Some((class, rest)) = constructed_class(&operator, args) {
+            if let Some(call) = self.analyze_record_constructor(class, rest, span) {
+                return Some(call);
+            }
+        }
         if let Operator::Instance(method) = operator {
             if let Some(call) = self.analyze_protocol_interface_call(method, args, span) {
                 return Some(call);
@@ -376,6 +407,7 @@ impl Analyzer<'_> {
         let resolve = Resolvers {
             host: &host,
             java: self.jvm_interop.then_some(&java as JavaNamer<'_>),
+            emulation: self.jdk_emulation,
         };
         let lowered = lower(operator, args, span, &resolve);
         Some(lowered.and_then(|call| self.analyze(&call, false)))

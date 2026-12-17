@@ -1,7 +1,13 @@
 //! Unit tests for catch_clauses.rs.
 
 use super::*;
-use crate::host_classes::find_class;
+use crate::host_classes::{HostClass, JdkEmulation};
+
+/// The registered class `name` with JDK emulation enabled, as default builds
+/// resolve classes (#893).
+fn find_class(name: &str) -> Option<&'static HostClass> {
+    crate::host_classes::find_class(name, JdkEmulation::Enabled)
+}
 
 fn read(source: &str) -> Vec<SForm> {
     clojure_reader::read_all(0, source).expect("reader")
@@ -174,14 +180,16 @@ fn typed_catches_test_the_host_class_and_rethrow_otherwise() {
         Some(
             "__cljn-caught => (if (clojure.core/contains? (quote #{java.lang.Exception \
              java.lang.RuntimeException java.lang.IllegalArgumentException \
-             java.lang.IllegalStateException java.lang.IndexOutOfBoundsException \
-             java.lang.ArrayIndexOutOfBoundsException java.lang.ArithmeticException \
+             java.lang.IllegalStateException java.lang.UnsupportedOperationException \
+             java.lang.ClassCastException \
+             java.lang.IndexOutOfBoundsException java.lang.StringIndexOutOfBoundsException java.lang.ArrayIndexOutOfBoundsException java.lang.NullPointerException java.lang.ArithmeticException \
              clojure.lang.ExceptionInfo java.lang.NumberFormatException \
              java.lang.ReflectiveOperationException java.lang.ClassNotFoundException \
              java.util.concurrent.ExecutionException \
              java.util.regex.PatternSyntaxException java.io.IOException \
              java.io.EOFException java.io.UnsupportedEncodingException \
-             java.nio.charset.UnsupportedCharsetException java.util.NoSuchElementException nil}) \
+             java.nio.charset.UnsupportedCharsetException java.util.NoSuchElementException \
+             java.nio.file.FileSystemException java.nio.file.NoSuchFileException nil}) \
              (clojure.core/__cljn-host-object-class __cljn-caught)) \
              (let* [e __cljn-caught] 1) (throw __cljn-caught))"
         )

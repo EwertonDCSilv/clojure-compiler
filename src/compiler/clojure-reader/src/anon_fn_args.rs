@@ -15,6 +15,8 @@
 //! also inside `#_`, as the JVM `FnReader` rejects it before reading its body.
 //! A placeholder under syntax-quote still counts toward the arity and expands
 //! to an auto-gensym named after the parameter, like the JVM parameter symbol.
+//! A `#(...)` read inside a syntax-quote template names its parameters
+//! `%N#` and `%&#`, so that template turns them into auto-gensyms (#961).
 
 use crate::discard::DiscardedArgs;
 use crate::Reader;

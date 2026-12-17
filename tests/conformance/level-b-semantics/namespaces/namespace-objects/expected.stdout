@@ -1,0 +1,9 @@
+true clojure.lang.Namespace b.namespaces-namespace-objects "b.namespaces-namespace-objects"
+true true true
+{set clojure.set, str clojure.string}
+true
+{} true
+true true
+false nil
+"No namespace: no.such.ns found"
+"No namespace: no.such.ns found"

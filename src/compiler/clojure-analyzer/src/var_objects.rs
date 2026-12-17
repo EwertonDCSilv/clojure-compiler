@@ -14,12 +14,13 @@
 //! which reads the current value, including a `binding` of a dynamic Var. The
 //! getter names `x` qualified, so a local that shadows `x` does not capture it.
 //! For a global `def` the setter is `(fn* [v] (__cljn-set-global! ns/x v))`,
-//! which `with-bindings` uses (#380); a `defn` has no setter (nil), so it cannot
+//! which `with-bindings` and assignment of active bindings use (#380, #846); a `defn` has no setter (nil), so it cannot
 //! be rebound, as a non-dynamic Var on the JVM. Locals and names that are not
 //! top-level definitions, such as primitives, cannot be named by `var`.
 //!
 //! [`expand`] rewrites the `with-bindings` macro to a call of the compiled-core
-//! `with-bindings*` with a thunk of its body, as Clojure defines it.
+//! `with-bindings*` with a thunk of its body, as Clojure defines it, and
+//! `with-local-vars` to anonymous Vars bound by that same call (#904).
 
 use crate::analysis::Analyzer;
 use crate::ast::Ast;
@@ -45,24 +46,72 @@ fn setter_form(qualified: &Name, span: Span) -> SForm {
     ]))
 }
 
-/// Expands `(with-bindings bindings body...)` to
-/// `(clojure.core/with-bindings* bindings (fn* [] body...))`, or returns `None`
-/// for another name or a call without the bindings map.
+/// Expands `with-bindings` and `with-local-vars` (see the module docs), or
+/// returns `None` for another name or a malformed call.
 pub(crate) fn expand(name: &str, args: &[SForm], span: Span) -> Option<SForm> {
-    if name != "with-bindings" {
-        return None;
+    match name {
+        "with-bindings" => {
+            let (bindings, body) = args.split_first()?;
+            Some(with_bindings_call(bindings.clone(), body, span))
+        }
+        "with-local-vars" => expand_with_local_vars(args, span),
+        _ => None,
     }
-    let (bindings, body) = args.split_first()?;
+}
+
+/// `(clojure.core/with-bindings* bindings (fn* [] body...))`.
+fn with_bindings_call(bindings: SForm, body: &[SForm], span: Span) -> SForm {
     let form = |f: Form| Spanned::new(f, span);
     let mut thunk = vec![form(Form::sym("fn*")), form(Form::Vector(Vec::new()))];
     thunk.extend(body.iter().cloned());
-    Some(form(Form::List(vec![
+    form(Form::List(vec![
         form(Form::Symbol(Name::qualified(
             "clojure.core",
             "with-bindings*",
         ))),
-        bindings.clone(),
+        bindings,
         form(Form::List(thunk)),
+    ]))
+}
+
+/// Expands `(with-local-vars [x init ...] body...)` as Clojure does: each name
+/// is bound to a fresh anonymous Var, then the Vars are bound to their initial
+/// values while the body runs:
+///
+/// ```clojure
+/// (let* [x (clojure.core/__cljn-local-var) ...]
+///   (clojure.core/with-bindings* (clojure.core/hash-map x init ...)
+///     (fn* [] body...)))
+/// ```
+///
+/// The initial values are evaluated with the names already bound to their
+/// Vars. Returns `None` unless the first argument is a vector of symbol and
+/// value pairs.
+fn expand_with_local_vars(args: &[SForm], span: Span) -> Option<SForm> {
+    let (first, body) = args.split_first()?;
+    let Form::Vector(pairs) = first.node.strip_meta() else {
+        return None;
+    };
+    if pairs.len() % 2 != 0 {
+        return None;
+    }
+    let form = |f: Form| Spanned::new(f, span);
+    let core = |name: &str| form(Form::Symbol(Name::qualified("clojure.core", name)));
+    let mut vars = Vec::new();
+    let mut map = vec![core("hash-map")];
+    for pair in pairs.chunks_exact(2) {
+        let Form::Symbol(_) = pair[0].node.strip_meta() else {
+            return None;
+        };
+        vars.push(pair[0].clone());
+        vars.push(form(Form::List(vec![core("__cljn-local-var")])));
+        map.push(pair[0].clone());
+        map.push(pair[1].clone());
+    }
+    Some(form(Form::List(vec![
+        form(Form::sym("let*")),
+        form(Form::Vector(vars)),
+        with_bindings_call(form(Form::List(map)), body, span),
     ])))
 }
 

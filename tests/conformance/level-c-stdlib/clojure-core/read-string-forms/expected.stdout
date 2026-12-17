@@ -1,0 +1,57 @@
+symbols
+"x" x true
+"a/b" a/b true
+"/" / true
+"clojure.core//" clojure.core// true
+"a'b" a'b true
+"a#b" a#b true
+"a/1" a/1 true
+"nil" nil false
+"true" true false
+"a:" :error
+"a::b" :error
+"/a" :error
+"a/" :error
+"ns:/a" :error
+lists
+(a b) true
+(defn f [x] (inc x))
+true
+reader macros
+"'x" (quote x)
+"'  x" (quote x)
+"@x" (clojure.core/deref x)
+"@  x" (clojure.core/deref x)
+"~x" (clojure.core/unquote x)
+"~  x" (clojure.core/unquote x)
+"~@x" (clojure.core/unquote-splicing x)
+"~@  x" (clojure.core/unquote-splicing x)
+"~ @x" (clojure.core/unquote (clojure.core/deref x))
+"#'x" (var x)
+"#'\nx" (var x)
+"''x" (quote (quote x))
+"'(a [b] {:c d})" (quote (a [b] {:c d}))
+"[x 'y]" [x (quote y)]
+"#'clojure.core/inc" (var clojure.core/inc)
+true
+true
+token ends
+"x@y" x
+"a~b" a
+"a^b" a
+"a`b" a
+regex
+"\\d+" "12"
+"a\\\"b"
+"abc"
+edn
+"x" x
+"a/b" a/b
+"(a b)" (a b)
+"'x" 'x
+"a'b" a'b
+"@x" :error
+"~x" :error
+"#'x" :error
+"x@y" :error
+"#\"a\"" :error

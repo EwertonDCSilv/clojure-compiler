@@ -245,8 +245,12 @@ fn filters_by_level_area_status_and_namespace() {
 fn tracked_levels_d_and_e_are_not_pending_only() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../tests/conformance");
     let cases = discover_cases(&root).expect("discover tracked conformance suite");
+    // The minimums record the tracked inventory. Lower an xfail minimum only
+    // when a gap case is promoted to active because its behavior now matches
+    // the oracle (level D: Exercism interest-is-interesting, #15; level E:
+    // java-interop static-method, #996).
     for (level, minimum_active, minimum_xfail) in
-        [(Level::D, 8_usize, 5_usize), (Level::E, 5_usize, 6_usize)]
+        [(Level::D, 8_usize, 4_usize), (Level::E, 5_usize, 5_usize)]
     {
         let level_cases = cases
             .iter()

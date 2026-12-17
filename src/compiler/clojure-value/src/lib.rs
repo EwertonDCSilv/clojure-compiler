@@ -9,12 +9,16 @@
 //! belong to `clojure-codegen` and its C runtime.
 
 use clojure_syntax::{Name, SForm};
+use std::cell::RefCell;
 use std::fmt;
 use std::rc::Rc;
 use std::sync::Arc;
 
 /// Backwards-compatible exported name for syntax-level names.
 pub use clojure_syntax::Name as SymName;
+
+mod meta;
+pub use meta::{unmeta_all, Annotated};
 
 /// Runtime value understood by the bootstrap interpreter.
 #[derive(Clone)]
@@ -25,6 +29,11 @@ pub enum Value {
     Bool(bool),
     /// A signed 64-bit integer.
     Int(i64),
+    /// A `clojure.lang.BigInt`, limited to the 128-bit range (#995).
+    ///
+    /// Arithmetic that involves a BigInt yields a BigInt, as on the JVM, so a
+    /// macro can compute with literals such as `18446744073709551616N`.
+    BigInt(i128),
     /// An IEEE-754 double-precision number.
     Float(f64),
     /// A Unicode scalar value.
@@ -52,6 +61,10 @@ pub enum Value {
     Fn(Rc<Closure>),
     /// A primitive implemented in Rust.
     Native(Rc<NativeFn>),
+    /// A symbol or collection carrying metadata (ADR-0028 G14, #994).
+    Meta(Rc<Annotated>),
+    /// A mutable reference cell created by `atom`, equal only to itself (#994).
+    Atom(Rc<RefCell<Value>>),
 }
 
 /// Persistent list built from immutable cons cells.
@@ -191,6 +204,9 @@ pub struct NativeFn {
     pub name: String,
     /// Primitive implementation.
     pub f: Box<NativeCallable>,
+    /// Whether the primitive receives its arguments with their metadata; the
+    /// interpreter strips it otherwise (#994).
+    pub keeps_meta: bool,
 }
 
 impl NativeFn {
@@ -202,6 +218,19 @@ impl NativeFn {
         Rc::new(NativeFn {
             name: name.into(),
             f: Box::new(f),
+            keeps_meta: false,
+        })
+    }
+
+    /// Wraps a Rust closure that reads or keeps the metadata of its arguments.
+    pub fn keeping_meta(
+        name: impl Into<String>,
+        f: impl Fn(&[Value]) -> Result<Value, String> + 'static,
+    ) -> Rc<NativeFn> {
+        Rc::new(NativeFn {
+            name: name.into(),
+            f: Box::new(f),
+            keeps_meta: true,
         })
     }
 }
@@ -257,6 +286,7 @@ impl Value {
             Value::Nil => "nil",
             Value::Bool(_) => "boolean",
             Value::Int(_) => "integer",
+            Value::BigInt(_) => "bigint",
             Value::Float(_) => "float",
             Value::Char(_) => "char",
             Value::Str(_) => "string",
@@ -269,6 +299,8 @@ impl Value {
             Value::Set(_) => "set",
             Value::Fn(_) => "function",
             Value::Native(_) => "function",
+            Value::Meta(annotated) => annotated.value.type_name(),
+            Value::Atom(_) => "atom",
         }
     }
 
@@ -282,17 +314,21 @@ impl Value {
 
 /// Implements bootstrap structural equality.
 ///
-/// `nil` and `false` remain distinct, numeric categories do not widen
-/// (`1 != 1.0`), lists and vectors compare sequentially, and map or set
-/// insertion order is ignored. Opaque regex values compare by shared literal
+/// `nil` and `false` remain distinct, integers and floats do not widen
+/// (`1 != 1.0`) while a long equals the BigInt of the same value (`5 = 5N`),
+/// lists and vectors compare sequentially, and map or set insertion order is
+/// ignored. Opaque regex values compare by shared literal
 /// identity, preserving the distinction between separately read patterns.
+/// Metadata is ignored, and atoms compare by identity.
 impl PartialEq for Value {
     fn eq(&self, other: &Value) -> bool {
         use Value::*;
-        match (self, other) {
+        match (self.unmeta(), other.unmeta()) {
             (Nil, Nil) => true,
             (Bool(a), Bool(b)) => a == b,
             (Int(a), Int(b)) => a == b,
+            (BigInt(a), BigInt(b)) => a == b,
+            (Int(a), BigInt(b)) | (BigInt(b), Int(a)) => i128::from(*a) == *b,
             (Float(a), Float(b)) => a == b,
             (Char(a), Char(b)) => a == b,
             (Str(a), Str(b)) => a == b,
@@ -310,6 +346,7 @@ impl PartialEq for Value {
             // Lists and vectors share sequential equality in the bootstrap.
             (List(a), Vector(b)) => a.iter().eq(b.iter()),
             (Vector(a), List(b)) => a.iter().eq(b.iter()),
+            (Atom(a), Atom(b)) => Rc::ptr_eq(a, b),
             _ => false,
         }
     }
@@ -346,6 +383,9 @@ fn write_value(out: &mut String, v: &Value, readable: bool) {
         }
         Value::Int(n) => {
             let _ = write!(out, "{n}");
+        }
+        Value::BigInt(n) => {
+            let _ = write!(out, "{n}N");
         }
         Value::Float(x) => {
             if x.fract() == 0.0 && x.is_finite() {
@@ -435,6 +475,12 @@ fn write_value(out: &mut String, v: &Value, readable: bool) {
         }
         Value::Native(n) => {
             let _ = write!(out, "#<native {}>", n.name);
+        }
+        Value::Meta(annotated) => write_value(out, &annotated.value, readable),
+        Value::Atom(cell) => {
+            out.push_str("#<atom ");
+            write_value(out, &cell.borrow(), readable);
+            out.push('>');
         }
     }
 }

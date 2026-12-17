@@ -1,0 +1,12 @@
+id = "c.clojure_core.lazy_for"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 20000
+gc_stress = true
+reason = "for returns a lazy seq at every binding level, with :let, :when and :while in source order (ADR-0028 G6): infinite sources at outer and inner levels, destructuring, maps and strings, empty levels, a body run only on realization and an eager doseq."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/986"
+namespace = "clojure.core"

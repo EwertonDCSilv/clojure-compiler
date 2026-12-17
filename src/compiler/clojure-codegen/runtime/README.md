@@ -16,17 +16,24 @@ The order is dependency-sensitive:
 | --- | --- |
 | `00_types.c` | headers, tagged values, object layouts and forward declarations |
 | `10_gc.c` | shadow stack, slab allocator, tracing and sweeping |
-| `20_values_and_functions.c` | strings, cons cells, functions, calls and the weak keyword intern table |
+| `20_values_and_functions.c` | strings, boxed 64-bit Longs (ADR-0026), cons cells, functions, calls and the weak keyword intern table |
+| `25_bigint.c` | arbitrary-precision integers shared by `clojure.lang.BigInt` and `java.math.BigInteger` (ADR-0027): limb arithmetic, comparison, hashing, parsing and decimal text |
+| `26_bigint_division.c` | `quot` and `mod` over BigInts with Knuth's algorithm D, and the Long division contract of ADR-0026 |
+| `27_bigint_conversion.c` | integer tower conversions (correctly rounded doubles, range-checked `long`) and the promoting `+' -' *'` |
+| `28_ratio.c` | `clojure.lang.Ratio` (ADR-0027): exact `/`, rational arithmetic, comparison, equality, the DECIMAL64 double value and `a/b` text |
+| `29_bigdec.c` | `java.math.BigDecimal` (ADR-0027): `bigdec`, scaled arithmetic, exact `/`, comparison, equality, hashing, `BigDecimal.toString` text and the exact dispatch of the numeric slow paths |
 | `30_vector.c` | persistent vector trie |
 | `40_hash_collections.c` | sets, hashing, HAMT and maps |
 | `50_sorted_collections.c` | persistent LLRB maps and sets |
 | `60_records_and_dispatch.c` | records, protocols and generic collection dispatch |
 | `70_transients.c` | transient vectors and boxed transient maps/sets |
 | `80_core_operations.c` | arithmetic, equality, predicates and sequence operations |
+| `81_long_bits.c` | 64-bit Long bit operations and the `long`, `int`, `unchecked-long` and `unchecked-int` coercions of clojure.lang.RT (`cljn_bits`, #890) |
+| `82_math.c` | `java.lang.Math` statics over libm doubles with Java's NaN, infinity and -0.0 results (`cljn_math`, #996) |
 | `90_print.c` | value rendering and string conversion; the `print-method` hook for records and host objects (#391) |
 | `95_strings.c` | string search, replacement, ASCII case and trimming for `clojure.string` |
 | `97_string_builder.c` | mutable `java.lang.StringBuilder` buffers with UTF-16 lengths |
-| `98_host_objects.c` | instances of registered host classes: the Throwable family and `StackTraceElement` |
+| `98_host_objects.c` | instances of registered host classes: the Throwable family and `StackTraceElement`; UUID text generation and `UUID/fromString` parsing (`cljn_uuid_parse`) |
 | `99_regex_syntax.c` | `java.util.regex.Pattern` subset (ADR-0022): program types and limits, escapes and classes, error classification |
 | `99_regex_parse.c` | regex grammar: quotes, flags, groups, quantifiers and alternation into a parse tree |
 | `99_regex_program.c` | Thompson construction of regex programs serialized as T_BYTES (`cljn_regex_compile`) |
@@ -38,6 +45,7 @@ The order is dependency-sensitive:
 | `150_http.c` | strict HTTP/1.x request parser and response serializer |
 | `155_http_connections.c` | persistent connections of the HTTP provider: epoll set, connection table, request framing and FIFO queue (ADR-0025) |
 | `160_server.c` | loopback HTTP provider: listener, accept and respond over persistent connections, stop signals |
+| `170_process.c` | child processes of `clojure.java.shell/sh` (fork, exec, piped stdin/stdout/stderr) and the process id and platform names (#993) |
 
 Fragments are not independent libraries and must not define duplicate runtime state.
 When adding or moving a module, update both `runtime_all.c` and the

@@ -105,6 +105,11 @@ embed_runtime_modules!(
         "values-and-functions",
         "../runtime/20_values_and_functions.c"
     ),
+    ("bigint", "../runtime/25_bigint.c"),
+    ("bigint-division", "../runtime/26_bigint_division.c"),
+    ("bigint-conversion", "../runtime/27_bigint_conversion.c"),
+    ("ratio", "../runtime/28_ratio.c"),
+    ("bigdec", "../runtime/29_bigdec.c"),
     ("vector", "../runtime/30_vector.c"),
     ("hash-collections", "../runtime/40_hash_collections.c"),
     ("sorted-collections", "../runtime/50_sorted_collections.c"),
@@ -114,6 +119,8 @@ embed_runtime_modules!(
     ),
     ("transients", "../runtime/70_transients.c"),
     ("core-operations", "../runtime/80_core_operations.c"),
+    ("long-bits", "../runtime/81_long_bits.c"),
+    ("math", "../runtime/82_math.c"),
     ("writers", "../runtime/85_writers.c"),
     ("print", "../runtime/90_print.c"),
     ("strings", "../runtime/95_strings.c"),
@@ -132,6 +139,7 @@ embed_runtime_modules!(
     ("http", "../runtime/150_http.c"),
     ("http-connections", "../runtime/155_http_connections.c"),
     ("server", "../runtime/160_server.c"),
+    ("process", "../runtime/170_process.c"),
 );
 
 /// Compiles `program` into a relocatable object for the host target.
@@ -577,15 +585,13 @@ impl<'a> FnGen<'a> {
             }
             Ast::Recur(_) => Imm, // Diverges and never materializes a Value.
             Ast::Call { callee, .. } => match callee {
+                // ADR-0026: arithmetic past the fixnum range returns a boxed Long;
+                // `mod` of proven fixnums is smaller than its divisor. Any other
+                // `mod` may return a BigInt (ADR-0027, #910).
+                Callee::ProvenFixnumPrim(Prim::Mod) => Fixnum,
                 Callee::ProvenFixnumPrim(
-                    Prim::Add
-                    | Prim::Sub
-                    | Prim::Mul
-                    | Prim::Quot
-                    | Prim::Mod
-                    | Prim::Inc
-                    | Prim::Dec,
-                ) => Fixnum,
+                    Prim::Add | Prim::Sub | Prim::Mul | Prim::Quot | Prim::Inc | Prim::Dec,
+                ) => Heap,
                 Callee::ProvenFixnumPrim(_) => Imm,
                 Callee::Prim(p) if prim_fixnum_result(*p) => Fixnum,
                 Callee::Prim(p) if prim_imm_result(*p) => Imm,
@@ -838,7 +844,7 @@ impl<'a> FnGen<'a> {
 
     /// Evaluates a proven fixnum as an untagged payload.
     ///
-    /// Raw locals and nested proven arithmetic remain unboxed. Other proven
+    /// Raw locals and a nested proven `mod` remain unboxed. Other proven
     /// expressions cross the tagged boundary once and retain the ordinary
     /// temporary-root accounting.
     fn raw_fixnum_operand(&mut self, ast: &Ast) -> Result<(CValue, usize), Diagnostic> {
@@ -851,15 +857,9 @@ impl<'a> FnGen<'a> {
                 Ok((self.builder.use_var(variable), 0))
             }
             Ast::Call {
-                callee: Callee::ProvenFixnumPrim(primitive),
+                callee: Callee::ProvenFixnumPrim(Prim::Mod),
                 args,
-            } if matches!(
-                primitive,
-                Prim::Add | Prim::Sub | Prim::Mul | Prim::Quot | Prim::Mod | Prim::Inc | Prim::Dec
-            ) =>
-            {
-                self.gen_raw_fixnum_prim(*primitive, args)
-            }
+            } => self.gen_raw_fixnum_prim(Prim::Mod, args),
             _ => {
                 let (tagged, pushed) = self.operand(ast)?;
                 Ok((self.builder.ins().sshr_imm_s(tagged, 1), pushed as usize))
@@ -2547,108 +2547,6 @@ impl<'a> FnGen<'a> {
         Ok(r)
     }
 
-    /// Checked raw fixnum addition/subtraction with the tagged runtime as the
-    /// semantic overflow slow path.
-    fn gen_raw_fix_arith(
-        &mut self,
-        left: CValue,
-        right: CValue,
-        add: bool,
-        slow: FuncId,
-    ) -> CValue {
-        let result = if add {
-            self.builder.ins().iadd(left, right)
-        } else {
-            self.builder.ins().isub(left, right)
-        };
-        let in_range = self.fix_in_range(result);
-        let fast = self.builder.create_block();
-        let slow_block = self.builder.create_block();
-        let merge = self.builder.create_block();
-        self.builder.append_block_param(merge, types::I64);
-        self.builder
-            .ins()
-            .brif(in_range, fast, &[], slow_block, &[]);
-
-        self.builder.switch_to_block(fast);
-        self.builder.seal_block(fast);
-        self.builder.ins().jump(merge, &[result.into()]);
-
-        self.builder.switch_to_block(slow_block);
-        self.builder.seal_block(slow_block);
-        let tagged_left = self.fix_retag(left);
-        let tagged_right = self.fix_retag(right);
-        let tagged = self.call2(slow, tagged_left, tagged_right);
-        let raw = self.builder.ins().sshr_imm_s(tagged, 1);
-        self.builder.ins().jump(merge, &[raw.into()]);
-
-        self.builder.switch_to_block(merge);
-        self.builder.seal_block(merge);
-        self.builder.block_params(merge)[0]
-    }
-
-    /// Multiplies two raw fixnum payloads. The fast path is used when the 128-bit
-    /// product fits in 64 bits and in the fixnum range; otherwise the tagged runtime
-    /// `*` computes the result, which is returned untagged.
-    fn gen_raw_fix_mul(&mut self, left: CValue, right: CValue) -> CValue {
-        let result = self.builder.ins().imul(left, right);
-        let high = self.builder.ins().smulhi(left, right);
-        let expected_high = self.builder.ins().sshr_imm_s(result, 63);
-        let no_overflow = self.builder.ins().icmp(IntCC::Equal, high, expected_high);
-        let in_range = self.fix_in_range(result);
-        let valid = self.builder.ins().band(no_overflow, in_range);
-        let fast = self.builder.create_block();
-        let slow_block = self.builder.create_block();
-        let merge = self.builder.create_block();
-        self.builder.append_block_param(merge, types::I64);
-        self.builder.ins().brif(valid, fast, &[], slow_block, &[]);
-
-        self.builder.switch_to_block(fast);
-        self.builder.seal_block(fast);
-        self.builder.ins().jump(merge, &[result.into()]);
-
-        self.builder.switch_to_block(slow_block);
-        self.builder.seal_block(slow_block);
-        let tagged_left = self.fix_retag(left);
-        let tagged_right = self.fix_retag(right);
-        let tagged = self.call2(self.rt.mul, tagged_left, tagged_right);
-        let raw = self.builder.ins().sshr_imm_s(tagged, 1);
-        self.builder.ins().jump(merge, &[raw.into()]);
-
-        self.builder.switch_to_block(merge);
-        self.builder.seal_block(merge);
-        self.builder.block_params(merge)[0]
-    }
-
-    /// Adds `delta` to a raw fixnum payload, falling back to the tagged runtime
-    /// function `slow` when the result leaves the fixnum range.
-    fn gen_raw_fix_unop(&mut self, value: CValue, delta: i64, slow: FuncId) -> CValue {
-        let result = self.builder.ins().iadd_imm_s(value, delta);
-        let in_range = self.fix_in_range(result);
-        let fast = self.builder.create_block();
-        let slow_block = self.builder.create_block();
-        let merge = self.builder.create_block();
-        self.builder.append_block_param(merge, types::I64);
-        self.builder
-            .ins()
-            .brif(in_range, fast, &[], slow_block, &[]);
-
-        self.builder.switch_to_block(fast);
-        self.builder.seal_block(fast);
-        self.builder.ins().jump(merge, &[result.into()]);
-
-        self.builder.switch_to_block(slow_block);
-        self.builder.seal_block(slow_block);
-        let tagged_value = self.fix_retag(value);
-        let tagged = self.call1(slow, tagged_value);
-        let raw = self.builder.ins().sshr_imm_s(tagged, 1);
-        self.builder.ins().jump(merge, &[raw.into()]);
-
-        self.builder.switch_to_block(merge);
-        self.builder.seal_block(merge);
-        self.builder.block_params(merge)[0]
-    }
-
     /// Divides raw fixnum payloads: `quotient` selects truncating `quot`, otherwise
     /// `mod` with the sign of the divisor. Division by zero and an out-of-range
     /// quotient go to the tagged runtime function `slow`, which raises or computes
@@ -2705,7 +2603,7 @@ impl<'a> FnGen<'a> {
         self.builder.block_params(merge)[0]
     }
 
-    /// Lowers one proven arithmetic island entirely in raw fixnum form.
+    /// Lowers a proven `mod` entirely in raw fixnum form (ADR-0026 §6).
     fn gen_raw_fixnum_prim(
         &mut self,
         primitive: Prim,
@@ -2718,36 +2616,10 @@ impl<'a> FnGen<'a> {
             values.push(value);
             pushed += roots;
         }
+        // ADR-0026: only `mod` stays raw; the other arithmetic may return a
+        // boxed Long from its slow path, which has no raw payload.
         let result = match primitive {
-            Prim::Add => {
-                let mut result = values[0];
-                for value in &values[1..] {
-                    result = self.gen_raw_fix_arith(result, *value, true, self.rt.add);
-                }
-                result
-            }
-            Prim::Sub if values.len() == 1 => {
-                let zero = self.builder.ins().iconst(types::I64, 0);
-                self.gen_raw_fix_arith(zero, values[0], false, self.rt.sub)
-            }
-            Prim::Sub => {
-                let mut result = values[0];
-                for value in &values[1..] {
-                    result = self.gen_raw_fix_arith(result, *value, false, self.rt.sub);
-                }
-                result
-            }
-            Prim::Mul => {
-                let mut result = values[0];
-                for value in &values[1..] {
-                    result = self.gen_raw_fix_mul(result, *value);
-                }
-                result
-            }
-            Prim::Quot => self.gen_raw_fix_div(values[0], values[1], true, self.rt.quot),
             Prim::Mod => self.gen_raw_fix_div(values[0], values[1], false, self.rt.mod_),
-            Prim::Inc => self.gen_raw_fix_unop(values[0], 1, self.rt.inc),
-            Prim::Dec => self.gen_raw_fix_unop(values[0], -1, self.rt.dec),
             _ => {
                 return Err(Diagnostic::error(
                     "E0120",
@@ -2769,8 +2641,12 @@ impl<'a> FnGen<'a> {
         }
         if matches!(
             prim,
-            Prim::Add | Prim::Sub | Prim::Mul | Prim::Quot | Prim::Mod | Prim::Inc | Prim::Dec
+            Prim::Add | Prim::Sub | Prim::Mul | Prim::Quot | Prim::Inc | Prim::Dec
         ) {
+            // ADR-0026: their slow path may return a boxed Long.
+            return self.gen_tagged_proven_fixnum_prim(prim, args);
+        }
+        if prim == Prim::Mod {
             let (raw, pushed) = self.gen_raw_fixnum_prim(prim, args)?;
             let tagged = self.fix_retag(raw);
             self.gc_popn(pushed);
@@ -3069,6 +2945,7 @@ impl<'a> FnGen<'a> {
             Prim::RealPath => self.una(self.rt.real_path, args),
             Prim::ProcessCwd => Ok(self.call0(self.rt.process_cwd)),
             Prim::ProcessEnvironment => Ok(self.call0(self.rt.process_environment)),
+            Prim::ProcessInfo => Ok(self.call0(self.rt.process_info)),
             Prim::SlurpBytes => self.una(self.rt.slurp_bytes, args),
             Prim::SpitBytes => self.bin(self.rt.spit_bytes, args),
             Prim::ReadString => self.una(self.rt.read_string, args),

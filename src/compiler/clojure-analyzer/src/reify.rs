@@ -21,6 +21,7 @@
 //! Any other interface, method or arity stays unexpanded; the analyzer then
 //! reports the unsupported `reify` or `reify*` by its interface.
 
+use crate::core_names::core_symbol;
 use crate::destructure::Gensym;
 use crate::named_fn::mentions;
 use clojure_span::{Span, Spanned};
@@ -118,7 +119,7 @@ pub(crate) fn expand(
     };
     let uses_this = this_name.is_some_and(|n| body.iter().any(|f| mentions(f, n)));
     let cell = uses_this.then(|| sym(&gensym("cell")));
-    let mut function = vec![sym("fn"), vector(params)];
+    let mut function = vec![core_symbol("fn", span), vector(params)];
     match &cell {
         Some(cell) => {
             let binding = vector(vec![this.clone(), list(vec![core("deref"), cell.clone()])]);

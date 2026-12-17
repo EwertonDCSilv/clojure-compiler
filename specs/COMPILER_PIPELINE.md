@@ -46,7 +46,9 @@ namespace, alias, Var and symbolic class resolution through the library API (#70
 `read_all` remains structural; `read_all_with_context` resolves auto-keywords from a
 fixed snapshot; syntax quote consumes its symbolic bindings. Meanwhile, `read_source` follows static top-level declarations. CLI
 `read`/`build` and loaded dependency files use source mode with an explicit `user`
-default. The bootstrap interpreter and runtime form reader retain their separate
+default. The offline build loader searches local roots in order and tries
+`.clj` before `.cljc` within each root, including for transitive requires (#744).
+The bootstrap interpreter and runtime form reader retain their separate
 contracts. Further parser consumers are **Planned** under #20/#24.
 No JVM classes are loaded by this contract.
 
@@ -96,7 +98,10 @@ compiled program. Since issue #213 a namespace can call the public macros of the
 namespaces it requires, through an alias, the full name (as syntax quote emits),
 `:refer` or `:refer :all`/`:use`; each macro runs in the interpreter of its defining
 namespace. Calls before a `defmacro` report E0134 and calls to another namespace's
-private macro report E0135. **Planned:** a non-nil `&env` and helper functions of
+private macro report E0135. The bootstrap interpreter provides eager finite
+`(repeatedly n f)` and two-collection `interleave` to build lists in macros (#745).
+Macros can construct qualified operators with `(symbol "ns" "name")`.
+**Planned:** a non-nil `&env` and helper functions of
 another namespace inside a macro body.
 
 ## 3. Analyzer
@@ -104,9 +109,38 @@ another namespace inside a macro body.
 [`clojure-analyzer`](../src/compiler/clojure-analyzer/src/lib.rs):
 
 - resolves local slots and direct or transitive lexical captures;
+- registers direct `defn` and `defn-` forms in a top-level `let` as namespace
+  functions backed by global slots. Each closure is installed at its original
+  position in the body and captures the shared lexical bindings (#808).
+- lowers the first top-level `defonce` to a global definition and skips its
+  initializer if an earlier `def`, `defn`, or `defonce` initialized the same
+  namespace binding. This applies to static source initialization (#749).
+- consumes top-level `(set! *warn-on-reflection* true)` and the corresponding
+  `false` directive before code generation (#754). The native build does not
+  issue the JVM compiler's reflection warnings. Other assignments are outside
+  this directive's scope.
+- resolves deftype dot constructors in the current namespace and its imports.
+  An imported host class stays available for normal interop lowering (#823).
+  Explicit receiver hints resolve immutable public deftype fields in `(.field r)`
+  and `(.-field r)`, with one receiver evaluation and a nominal check (#836).
+  Explicit type hints on function parameters and sequential local bindings
+  resolve the same fields within the binding's scope (#842).
+  `instance?` resolves local, imported or qualified deftype classes and tests
+  nominal identity (#854).
+- Lowers fixed-arity lexical `defmethod` to runtime registration of its
+  evaluated key and method closure. Replacing a key releases the previous
+  implementation from the method table (#855).
+- accepts InputStream, byte array and Object array hints on deftype fields.
+  They are stored as ordinary boxed references, as on the JVM (#820).
+- represents mutable deftype fields as traced reference cells retained by the
+  instance. Method reads load the cell on demand, and `set!` updates it in place.
+  Source closures capture a snapshot of the field value. Compiler-generated
+  exception thunks keep the cell so `finally` can observe a write (#761).
 - validates fixed, multiple, and variadic arities;
 - validates `recur` target, tail position, and arity;
-- distinguishes primitives, direct calls, and indirect calls;
+- distinguishes primitives, direct calls, and indirect calls. Local and namespace
+  bindings take precedence over core primitives in unqualified calls. An explicit
+  `clojure.core/` qualifier still selects the primitive;
 - analyzes collection literals and synthesizes closures;
 - represents primitive functions when they flow as values;
 - records records, protocols, extensions, and multimethod declarations;

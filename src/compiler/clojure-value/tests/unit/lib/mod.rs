@@ -198,3 +198,15 @@ fn printing_covers_collections_functions_and_escapes() {
         "{1 \"x\"}"
     );
 }
+
+/// A BigInt equals the long of the same value, prints with `N`, and names its type.
+#[test]
+fn bigints_equal_longs_by_value_and_print_with_n() {
+    assert_eq!(Value::BigInt(5), Value::Int(5));
+    assert_eq!(Value::Int(5), Value::BigInt(5));
+    assert_ne!(Value::BigInt(5), Value::Int(6));
+    assert_ne!(Value::BigInt(5), Value::Float(5.0));
+    let big = Value::BigInt(i128::from(u64::MAX));
+    assert_eq!(pr_str(&big), "18446744073709551615N");
+    assert_eq!(big.type_name(), "bigint");
+}

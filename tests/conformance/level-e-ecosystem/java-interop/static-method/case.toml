@@ -1,11 +1,11 @@
 id = "e.java_interop.static_method"
 level = "E"
 area = "ecosystem/java-interop"
-status = "xfail"
-class = "unsupported"
+status = "active"
+class = "spec"
 target = "build-run"
 oracle = "equal"
 timeout_ms = 10000
 gc_stress = false
-reason = "Java static method interop has no native execution path."
-tracking = "specs/COMPATIBILITY_SPEC.md"
+reason = "A registered java.lang static method, Math/abs, compiles natively (ADR-0028 decision 8, #996)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/996"

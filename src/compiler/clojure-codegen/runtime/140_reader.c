@@ -2,10 +2,16 @@
 /*
  * Runtime EDN reader used by read-string.
  *
- * Recursive descent produces native Values for nil, booleans, fixnum integers,
- * strings, keywords, characters, vectors, maps, namespaced maps `#:ns{...}`
- * (#642), sets, and lists. Symbols, floats, ratios, and other reader macros are
- * unsupported and throw {:kind :invalid-input}.
+ * Recursive descent produces native Values for nil, booleans, 64-bit integers,
+ * strings, keywords, characters, symbols, vectors, maps, namespaced maps
+ * `#:ns{...}` (#642), sets, and lists. The reader runs in one of two syntaxes
+ * (#988): RS_CLOJURE for clojure.core `read-string` and `read` also reads the
+ * reader macros `'x`, `@x`, `~x`, `~@x` and `#'x` as `(quote x)`,
+ * `(clojure.core/deref x)`, `(clojure.core/unquote x)`,
+ * `(clojure.core/unquote-splicing x)` and `(var x)`, and regex literals
+ * `#"..."` as Patterns; RS_EDN for clojure.edn keeps the EDN grammar. Floats,
+ * ratios, syntax-quote, metadata, `#(...)`, `#_`, reader conditionals and
+ * `#=` are unsupported and throw {:kind :invalid-input}.
  *
  * A tagged literal `#tag value` (#752) reads its symbolic tag and its value and
  * passes both to the reader's tag callback, whose result is the form; the
@@ -32,15 +38,22 @@
  * MAX_NESTING_DEPTH (#93); the top-level form is level 1. */
 #define RS_MAX_DEPTH 2048
 
+/* The grammar a cursor reads (#988): EDN for clojure.edn, or Clojure for
+ * clojure.core `read-string` and `read`, which add reader macros and regex
+ * literals. */
+typedef enum { RS_EDN, RS_CLOJURE } RsSyntax;
+
 /* Reader cursor over the UTF-8 text `p[0..len)` of the source Str; `pos` is the
  * byte offset of the next character, `depth` the level of the form being read,
- * zero between top-level forms, and `tagfn` the tag callback, a function of the
- * tag symbol and the value (#752), or NIL when tagged literals are invalid. */
-typedef struct { const char *p; int64_t len; int64_t pos; int depth; Value tagfn; } RS;
+ * zero between top-level forms, `tagfn` the tag callback, a function of the
+ * tag symbol and the value (#752), or NIL when tagged literals are invalid, and
+ * `syntax` the grammar read (#988). */
+typedef struct { const char *p; int64_t len; int64_t pos; int depth; Value tagfn; RsSyntax syntax; } RS;
 
-/* A cursor at byte `pos` of Str `s` with tag callback `tagfn`. */
-static RS rs_at(const Str *s, int64_t pos, Value tagfn) {
-    RS r = { .p = s->data, .len = (int64_t)s->len, .pos = pos, .depth = 0, .tagfn = tagfn };
+/* A cursor at byte `pos` of Str `s` reading `syntax` with tag callback `tagfn`. */
+static RS rs_at(const Str *s, int64_t pos, Value tagfn, RsSyntax syntax) {
+    RS r = { .p = s->data, .len = (int64_t)s->len, .pos = pos, .depth = 0, .tagfn = tagfn,
+             .syntax = syntax };
     return r;
 }
 
@@ -101,11 +114,16 @@ static int rs_separator_len(const RS *r) {
 }
 
 /* True when the cursor ends a token: end of input, a separator, a collection
- * bracket, a string quote, or a comment. */
+ * bracket, a string quote, or a comment, and in the Clojure syntax also the
+ * terminating macro characters `@`, `~`, `^`, backquote and backslash, as
+ * LispReader.isTerminatingMacro (#988). */
 static int rs_at_delim(const RS *r) {
     int c = r->pos < r->len ? (unsigned char)r->p[r->pos] : -1;
     if (c == -1 || c == '[' || c == ']' || c == '{' || c == '}' || c == '(' ||
         c == ')' || c == '"' || c == ';') {
+        return 1;
+    }
+    if (r->syntax == RS_CLOJURE && c != 0 && strchr("@~^`\\", c) != NULL) {
         return 1;
     }
     return rs_separator_len(r) > 0;
@@ -145,14 +163,14 @@ static void rs_ws(RS *r) {
 }
 
 /* Stores the decimal value of the `len` ASCII digits at `digits` in `*out` and
- * returns 1, or returns 0 when the value exceeds `limit`. The runtime has only
- * fixnums, so a literal outside FIXNUM_MIN..FIXNUM_MAX is invalid input rather
- * than a BigInt as on the JVM. INVARIANT: the check runs before each multiply,
- * so the accumulator never overflows int64_t. */
-static int rs_digits_value(const char *digits, int64_t len, int64_t limit, int64_t *out) {
-    int64_t value = 0;
+ * returns 1, or returns 0 when the value exceeds `limit`. A literal outside the
+ * 64-bit Long range is invalid input rather than a BigInt as on the JVM.
+ * INVARIANT: the check runs before each multiply, so the accumulator never
+ * overflows uint64_t. */
+static int rs_digits_value(const char *digits, int64_t len, uint64_t limit, uint64_t *out) {
+    uint64_t value = 0;
     for (int64_t i = 0; i < len; i++) {
-        int64_t digit = digits[i] - '0';
+        uint64_t digit = (uint64_t)(digits[i] - '0');
         if (value > (limit - digit) / 10) {
             return 0;
         }
@@ -162,9 +180,10 @@ static int rs_digits_value(const char *digits, int64_t len, int64_t limit, int64
     return 1;
 }
 
-/* Read an optionally signed decimal integer as a fixnum. Floating-point, ratio,
- * BigInt and BigDecimal syntax (`.`, `e`, `/`, `M` or `N` after the digits) and
- * values outside the fixnum range fail with `:invalid-input`. */
+/* Read an optionally signed decimal integer as a Long, a fixnum or a box
+ * (ADR-0026). Floating-point, ratio, BigInt and BigDecimal syntax (`.`, `e`,
+ * `/`, `M` or `N` after the digits) and values outside the 64-bit range fail
+ * with `:invalid-input`. GC: may allocate a box inside the no-GC region. */
 static Value rs_number(RS *r) {
     int64_t start = r->pos;
     if (rs_peek(r) == '-' || rs_peek(r) == '+') r->pos++;
@@ -176,11 +195,12 @@ static Value rs_number(RS *r) {
     }
     int64_t i = start, neg = 0;
     if (r->p[i] == '-') { neg = 1; i++; } else if (r->p[i] == '+') i++;
-    int64_t magnitude;
-    if (!rs_digits_value(r->p + i, r->pos - i, FIXNUM_MAX + neg, &magnitude)) {
+    uint64_t magnitude;
+    if (!rs_digits_value(r->p + i, r->pos - i, (uint64_t)INT64_MAX + (uint64_t)neg, &magnitude)) {
         rs_fail();
     }
-    return MK_FIX(neg ? -magnitude : magnitude);
+    /* Negate in unsigned arithmetic: -2^63 has no positive int64_t. */
+    return num_long(neg ? (int64_t)(0 - magnitude) : (int64_t)magnitude);
 }
 
 /* Read a string literal from its opening quote. The escapes `\n`, `\t`, `\r`,
@@ -417,8 +437,121 @@ static Value rs_tagged(RS *r) {
     return call_fn2(r->tagfn, tag, value);
 }
 
+/* Whether the `len` bytes at `t` spell a symbol as LispReader.matchSymbol
+ * accepts it (#988): `/` alone, or a token that does not start with `/`, end
+ * with `:`, or hold `::` past its first character, whose namespace (the text
+ * before its last `/`) does not end with `:`, and whose name after the last `/`
+ * is not empty unless the token ends in `ns//`. The caller has excluded
+ * numbers, keywords and macro characters. Pure. */
+static int rs_symbol_ok(const char *t, int64_t len) {
+    if (len == 1 && t[0] == '/') {
+        return 1;
+    }
+    if (t[0] == '/' || t[len - 1] == ':') {
+        return 0;
+    }
+    int64_t slash = -1;
+    for (int64_t i = 0; i < len; i++) {
+        if (i > 0 && t[i] == ':' && t[i - 1] == ':' && i - 1 >= 1) {
+            return 0;
+        }
+        slash = t[i] == '/' ? i : slash;
+    }
+    if (slash == len - 1) { /* `ns//`: the name is `/` itself. */
+        return len >= 3 && t[len - 2] == '/' && t[len - 3] != ':';
+    }
+    return slash < 0 || t[slash - 1] != ':';
+}
+
+/* Read a bare token from the cursor: `nil`, `true`, `false` or a symbol. In
+ * the EDN syntax a token holding `@` or `~` is invalid, as in EdnReader. Any
+ * other malformed symbol fails with `:invalid-input`. */
+static Value rs_token(RS *r) {
+    int64_t start = r->pos;
+    rs_skip_token(r);
+    int64_t tl = r->pos - start;
+    const char *t = r->p + start;
+    if (tl == 3 && !memcmp(t, "nil", 3)) return NIL;
+    if (tl == 4 && !memcmp(t, "true", 4)) return TRUEV;
+    if (tl == 5 && !memcmp(t, "false", 5)) return FALSEV;
+    if (tl == 0 || !rs_symbol_ok(t, tl) ||
+        (r->syntax == RS_EDN && (memchr(t, '@', (size_t)tl) || memchr(t, '~', (size_t)tl)))) {
+        rs_fail();
+    }
+    return cljn_sym(t, (long)tl);
+}
+
+/* `(head form)` for the reader macro whose character the cursor has passed:
+ * the next form wrapped in a list under symbol `head` (#988). */
+static Value rs_wrapped(RS *r, const char *head) {
+    Value form = rs_form(r);
+    return cljn_cons(cljn_sym(head, (long)strlen(head)), cljn_cons(form, EMPTY));
+}
+
+/* Read a Clojure-syntax reader macro from its `'`, `@` or `~` (#988): quote,
+ * deref, unquote, or unquote-splicing for `~@`. Whitespace may separate the
+ * macro from its form, but not `~` from the `@` of `~@`. */
+static Value rs_macro(RS *r) {
+    char c = r->p[r->pos++];
+    if (c == '\'') {
+        return rs_wrapped(r, "quote");
+    }
+    if (c == '@') {
+        return rs_wrapped(r, "clojure.core/deref");
+    }
+    if (rs_peek(r) == '@') {
+        r->pos++;
+        return rs_wrapped(r, "clojure.core/unquote-splicing");
+    }
+    return rs_wrapped(r, "clojure.core/unquote");
+}
+
+/* Read a regex literal from the `"` of `#"..."` (#988). The text up to the
+ * closing quote is the pattern source as written: a backslash keeps itself and
+ * the character after it, as LispReader$RegexReader does. The result is a
+ * java.util.regex.Pattern host object, as `re-pattern` builds. An unterminated
+ * literal or a pattern outside the ADR-0022 dialect fails with
+ * `:invalid-input`, where the JVM throws PatternSyntaxException.
+ * GC: allocates inside the caller's no-GC region. */
+static Value rs_regex(RS *r) {
+    int64_t start = ++r->pos;
+    while (r->pos < r->len && r->p[r->pos] != '"') {
+        r->pos += r->p[r->pos] == '\\' && r->pos + 1 < r->len ? 2 : 1;
+    }
+    if (r->pos >= r->len) {
+        rs_fail();
+    }
+    Value source = cljn_str_from(r->p + start, (long)(r->pos - start));
+    r->pos++; /* " */
+    Value program = cljn_regex_compile(source);
+    if (obj_type(program) == T_STR) {
+        rs_fail();
+    }
+    Value fields = cljn_conj(cljn_conj(cljn_vec_empty(), source), program);
+    return cljn_host_object_new(cljn_sym("java.util.regex.Pattern", 23), fields);
+}
+
+/* Read the form after `#` (the cursor is past it): a set, a namespaced map, a
+ * tagged literal, and in the Clojure syntax a var quote `#'x` as `(var x)` or a
+ * regex literal (#988). Any other dispatch fails with `:invalid-input`. */
+static Value rs_dispatch(RS *r) {
+    r->pos++; /* # */
+    int c = rs_peek(r);
+    if (c == '{') return rs_set(r);
+    if (c == ':') return rs_namespaced_map(r);
+    if (rs_tag_start(c)) return rs_tagged(r);
+    if (r->syntax == RS_CLOJURE && c == '\'') {
+        r->pos++;
+        return rs_wrapped(r, "var");
+    }
+    if (r->syntax == RS_CLOJURE && c == '"') return rs_regex(r);
+    rs_fail();
+    return NIL;
+}
+
 /* Read one form after any whitespace: a list, vector, map, namespaced map, set,
- * string, keyword, character, integer, `nil`, `true` or `false`. Symbols, other
+ * string, keyword, character, integer, symbol, `nil`, `true` or `false`, and in
+ * the Clojure syntax the reader macros and regex literals (#988). Other
  * dispatch macros and end of input fail with `:invalid-input`. */
 static Value rs_form_at_level(RS *r) {
     rs_ws(r);
@@ -427,13 +560,7 @@ static Value rs_form_at_level(RS *r) {
     if (c == '[') return rs_vector(r);
     if (c == '(') return rs_list(r);
     if (c == '{') return rs_map(r, NULL);
-    if (c == '#') {
-        r->pos++;
-        if (rs_peek(r) == '{') return rs_set(r);
-        if (rs_peek(r) == ':') return rs_namespaced_map(r);
-        if (rs_tag_start(rs_peek(r))) return rs_tagged(r);
-        rs_fail();
-    }
+    if (c == '#') return rs_dispatch(r);
     if (c == '"') return rs_string(r);
     if (c == ':') return rs_keyword(r);
     if (c == '\\') return rs_char(r);
@@ -441,16 +568,8 @@ static Value rs_form_at_level(RS *r) {
         r->p[r->pos + 1] >= '0' && r->p[r->pos + 1] <= '9')
         return rs_number(r);
     if (c >= '0' && c <= '9') return rs_number(r);
-    /* Only nil/true/false are accepted as non-numeric bare tokens. */
-    int64_t start = r->pos;
-    rs_skip_token(r);
-    int64_t tl = r->pos - start;
-    const char *t = r->p + start;
-    if (tl == 3 && !memcmp(t, "nil", 3)) return NIL;
-    if (tl == 4 && !memcmp(t, "true", 4)) return TRUEV;
-    if (tl == 5 && !memcmp(t, "false", 5)) return FALSEV;
-    rs_fail();
-    return NIL;
+    if (r->syntax == RS_CLOJURE && (c == '\'' || c == '@' || c == '~')) return rs_macro(r);
+    return rs_token(r);
 }
 
 /* Read one form one level down. A level past RS_MAX_DEPTH fails with
@@ -475,33 +594,35 @@ static Value rs_read_one(RS *r) {
     return v;
 }
 
-/* The first form of runtime string `sv` read with tag callback `tagfn`. Fatal
- * unless `sv` is a string and `tagfn` NIL or a function. */
-static Value rs_read_string(Value sv, Value tagfn) {
+/* The first form of runtime string `sv` read in `syntax` with tag callback
+ * `tagfn`. Fatal unless `sv` is a string and `tagfn` NIL or a function. */
+static Value rs_read_string(Value sv, Value tagfn, RsSyntax syntax) {
     if (obj_type(sv) != T_STR) die("read-string: esperava string");
     if (tagfn != NIL && obj_type(tagfn) != T_FN) die("read-string: callback de tag inválido");
-    RS r = rs_at((Str *)sv, 0, tagfn);
+    RS r = rs_at((Str *)sv, 0, tagfn, syntax);
     return rs_read_one(&r);
 }
 
-/* One form of string reader `rv`, read with tag callback `tagfn`, advancing the
- * reader past it. Fails with :invalid-input for any other reader. */
-static Value rs_read_from(Value rv, Value tagfn) {
+/* One form of string reader `rv`, read in `syntax` with tag callback `tagfn`,
+ * advancing the reader past it. Fails with :invalid-input for any other
+ * reader. */
+static Value rs_read_from(Value rv, Value tagfn, RsSyntax syntax) {
     Reader *rd = (Reader *)rv;
     if (rd->kind != RD_STRING || obj_type(rd->src) != T_STR) rs_fail();
     if (tagfn != NIL && obj_type(tagfn) != T_FN) die("read-from: callback de tag inválido");
-    RS r = rs_at((Str *)rd->src, rd->pos, tagfn);
+    RS r = rs_at((Str *)rd->src, rd->pos, tagfn, syntax);
     Value v = rs_read_one(&r);
     rd->pos = r.pos;
     return v;
 }
 
-/* Parse and return the first supported EDN value in runtime string `sv`.
- * Parse errors, tagged literals included, throw {:kind :invalid-input}
- * (catchable by read-string callers).
+/* Parse and return the first form in runtime string `sv` in the Clojure
+ * syntax: EDN plus the quote, deref, unquote and var reader macros and regex
+ * literals (#988). Parse errors, tagged literals included, throw
+ * {:kind :invalid-input} (catchable by read-string callers).
  * ABI: counterpart `read_string` in clojure-codegen/src/runtime_abi.rs (unary). */
 Value cljn_read_string(Value sv) {
-    return rs_read_string(sv, NIL);
+    return rs_read_string(sv, NIL, RS_CLOJURE);
 }
 
 /* `clojure.edn/read-string` with tags (#752): the first EDN value of runtime
@@ -512,15 +633,15 @@ Value cljn_read_string(Value sv) {
  * ABI: counterpart `read_string_tagged` in clojure-codegen/src/runtime_abi.rs
  * (binary). */
 Value cljn_read_string_tagged(Value sv, Value tagfn) {
-    return rs_read_string(sv, tagfn);
+    return rs_read_string(sv, tagfn, RS_EDN);
 }
 
-/* Read one form from an open string reader, advancing its position. Parse errors,
- * tagged literals included, throw {:kind :invalid-input}. Only string readers
- * are supported.
+/* Read one form in the Clojure syntax, as cljn_read_string, from an open string
+ * reader, advancing its position. Parse errors, tagged literals included, throw
+ * {:kind :invalid-input}. Only string readers are supported.
  * ABI: counterpart `read_from` in clojure-codegen/src/runtime_abi.rs (unary). */
 Value cljn_read_from(Value rv) {
-    return rs_read_from(rv, NIL);
+    return rs_read_from(rv, NIL, RS_CLOJURE);
 }
 
 /* `clojure.edn/read` with tags (#752): one form of string reader `rv`, read as
@@ -529,7 +650,7 @@ Value cljn_read_from(Value rv) {
  * ABI: counterpart `read_from_tagged` in clojure-codegen/src/runtime_abi.rs
  * (binary). */
 Value cljn_read_from_tagged(Value rv, Value tagfn) {
-    return rs_read_from(rv, tagfn);
+    return rs_read_from(rv, tagfn, RS_EDN);
 }
 
 /* True when a string reader has only whitespace remaining; consumes that
@@ -537,7 +658,7 @@ Value cljn_read_from_tagged(Value rv, Value tagfn) {
 Value cljn_reader_eof(Value rv) {
     Reader *rd = (Reader *)rv;
     if (rd->kind != RD_STRING || obj_type(rd->src) != T_STR) return b2v(1);
-    RS r = rs_at((Str *)rd->src, rd->pos, NIL);
+    RS r = rs_at((Str *)rd->src, rd->pos, NIL, RS_EDN);
     rs_ws(&r);
     rd->pos = r.pos;
     return b2v(r.pos >= r.len);

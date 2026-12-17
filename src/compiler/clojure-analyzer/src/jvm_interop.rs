@@ -16,7 +16,8 @@
 //! | 5 | handle test | value | (none) |
 //! | 6 | `catch Foo` | class name | value; false for non-handles |
 //!
-//! Opcodes 5 and 6 never start the JVM. A registered instance member keeps its
+//! Internal opcode 7 reports whether the bridge is enabled. Opcodes 5 and 7
+//! never start the JVM, and opcode 6 returns directly for native values. A registered instance member keeps its
 //! native dispatcher for native receivers and calls the bridge for a Java
 //! handle (see [`guarded_call`]).
 

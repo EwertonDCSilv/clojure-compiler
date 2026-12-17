@@ -14,6 +14,72 @@ Value cljn_make_record(Value type_name, Value map) {
     r->map = map;
     return (Value)r;
 }
+/* The metadata of map or record `x` (#962), held by a record's backing map so
+ * that field updates keep it, of a symbol (#987) or of a list or cons cell
+ * (#978); NIL for any other Value, including the empty list. Does not allocate. */
+static Value coll_meta(Value x) {
+    if (obj_type(x) == T_SYM) {
+        return sym_meta_p((Obj *)x) ? ((MetaSym *)x)->meta : NIL;
+    }
+    if (obj_type(x) == T_CONS) {
+        return cons_meta_p((Obj *)x) ? ((MetaCons *)x)->meta : NIL;
+    }
+    Value *slot = map_meta_slot(obj_type(x) == T_RECORD ? ((Record *)x)->map : x);
+    return slot != NULL ? *slot : NIL;
+}
+
+/* A copy of array, hash or sorted map `m` sharing its entries, with metadata
+ * `meta` (#962). GC: the caller roots `m` and `meta`. Allocates one object. */
+static Value map_with_meta(Value m, Value meta) {
+    Value copy;
+    if (obj_type(m) == T_MAP) {
+        Map *nm = map_obj(((Map *)m)->n);
+        memcpy(nm->kv, ((Map *)m)->kv, (size_t)(2 * nm->n) * sizeof(Value));
+        copy = (Value)nm;
+    } else if (obj_type(m) == T_HMAP) {
+        HMap *nm = hmap_obj(T_HMAP);
+        nm->count = ((HMap *)m)->count;
+        nm->root = ((HMap *)m)->root;
+        copy = (Value)nm;
+    } else {
+        Sorted *nm = sorted_obj(T_SMAP);
+        nm->count = ((Sorted *)m)->count;
+        nm->root = ((Sorted *)m)->root;
+        copy = (Value)nm;
+    }
+    *map_meta_slot(copy) = meta;
+    return copy;
+}
+
+/* A map, record, symbol (#987) or list (#978) equal to `x` with metadata `meta`
+ * (#962); a record keeps its type and holds the metadata in a copy of its
+ * backing map, a symbol becomes a MetaSym copy and a list a MetaCons copy of its
+ * first cell. `x` itself when it already has `meta`, and the empty list, which
+ * carries no metadata natively. GC: the caller roots `x` and `meta`; the new
+ * backing map stays rooted while the record is allocated. Fatal for another
+ * Value. */
+static Value coll_with_meta(Value x, Value meta) {
+    if (coll_meta(x) == meta || x == EMPTY) {
+        return x;
+    }
+    if (obj_type(x) == T_SYM) {
+        return sym_with_meta(x, meta);
+    }
+    if (obj_type(x) == T_CONS) {
+        return cons_with_meta(x, meta);
+    }
+    if (obj_type(x) != T_RECORD) {
+        if (map_meta_slot(x) == NULL) {
+            die("with-meta: esperava vetor, mapa ou record");
+        }
+        return map_with_meta(x, meta);
+    }
+    cljn_gc_push(map_with_meta(((Record *)x)->map, meta));
+    Value record = cljn_make_record(((Record *)x)->type_name, gc_stack[gc_sp - 1]);
+    cljn_gc_popn(1);
+    return record;
+}
+
 /* Return a record's type-name Value; does not allocate. */
 Value cljn_record_type(Value r) { return ((Record *)r)->type_name; }
 /* Return a record's persistent backing map; does not allocate. */
@@ -31,7 +97,7 @@ static MethodEntry *method_table = NULL;
 /* Return the stable dispatch key for a Value.
  * ABI: fixnum keys must match analyzer key_for and core capability IDs. */
 Value cljn_type_key(Value v) {
-    if (IS_FIX(v)) return MK_FIX(1000);
+    if (num_is_int64(v)) return MK_FIX(1000); /* fixnum or boxed Long (ADR-0026) */
     if (IS_BYTE(v)) return MK_FIX(1019); /* java.lang.Byte (#461) */
     if (v == NIL) return MK_FIX(1010);
     if (v == TRUEV || v == FALSEV) return MK_FIX(1011);
@@ -43,6 +109,9 @@ Value cljn_type_key(Value v) {
         case T_KW: return MK_FIX(1004);
         case T_SYM: return MK_FIX(1012);
         case T_SBUILDER: return MK_FIX(1013); /* java.lang.StringBuilder (#324) */
+        case T_BIGINT: return MK_FIX(((BigInt *)v)->flavor == BIG_JAVA ? 1022 : 1021); /* ADR-0027 */
+        case T_RATIO: return MK_FIX(1023); /* clojure.lang.Ratio (#912) */
+        case T_BIGDEC: return MK_FIX(1024); /* java.math.BigDecimal (#914) */
         case T_HOST: return ((HostObject *)v)->cls; /* class name symbol (#325) */
         case T_VEC: return MK_FIX(1005);
         case T_MAP: case T_HMAP: case T_SMAP: return MK_FIX(1006);
@@ -52,12 +121,20 @@ Value cljn_type_key(Value v) {
     return MK_FIX(1099);
 }
 /*
- * Register `(method_id, key) -> impl`, shadowing older identical entries.
- *
- * Ownership: the MethodEntry lives until process exit. GC: key and impl become
- * permanent roots. Allocation failure follows the fatal runtime path.
+ * Register an implementation for the raw method ID and boxed key. Replaces
+ * an equal key's implementation in place, or allocates one malloc-owned entry.
+ * Entries live until process exit. Allocation failure is fatal. O(entries).
+ * GC: the caller roots key and impl. Only current entries are permanent roots.
+ * ABI: counterpart register_method. No returned value.
  */
 void cljn_register_method(Value method_id, Value key, Value impl) {
+    for (MethodEntry *current = method_table; current; current = current->next) {
+        if (current->method_id == (int64_t)method_id && cljn_equal_raw(current->key, key)) {
+            current->key = key;
+            current->impl = impl;
+            return;
+        }
+    }
     MethodEntry *e = xalloc(sizeof(MethodEntry));
     e->method_id = (int64_t)method_id;
     e->key = key;
@@ -74,15 +151,51 @@ Value cljn_lookup_method(Value method_id, Value key) {
 /* Protocol dispatch keys with a fallback role (#462). ABI: they match
  * `dispatch_code` in clojure-analyzer/src/type_names.rs. */
 enum {
+    TYPE_KEY_SEQ = 1002,    /* lists and seqs; seq host classes fall back to it */
     TYPE_KEY_MAP = 1006,    /* every native map; records fall back to it */
     TYPE_KEY_NIL = 1010,    /* nil, never covered by Object */
     TYPE_KEY_OBJECT = 1020, /* extend-type Object: every non-nil value */
 };
+/* Host classes of native seqs, which are clojure.lang.ISeq on the JVM (#977).
+ * INVARIANT: the same classes that cljn_seqp accepts as host objects. */
+static const char *const seq_host_classes[] = {
+    "clojure.lang.LazySeq", "clojure.lang.Iterate", "clojure.lang.Repeat"};
+
+/* Whether type key `key` is the class name symbol of a native seq host class.
+ * Does not allocate. */
+static int seq_class_key_p(Value key) {
+    if (obj_type(key) != T_SYM) {
+        return 0;
+    }
+    /* SAFETY: the type tag was checked above; a symbol shares the Str layout. */
+    const Str *name = (const Str *)key;
+    for (size_t i = 0; i < sizeof seq_host_classes / sizeof *seq_host_classes; i++) {
+        const char *cls = seq_host_classes[i];
+        if (name->len == strlen(cls) && memcmp(name->data, cls, name->len) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* The fallback key that type key `key` tries before `Object`: the
+ * `java.util.Map` key for a record (#462), the seq key for a native seq host
+ * class (#977), or NIL when there is none. Does not allocate. */
+static Value protocol_parent_key(Value key) {
+    if (obj_type(key) == T_KW) {
+        return MK_FIX(TYPE_KEY_MAP);
+    }
+    if (seq_class_key_p(key)) {
+        return MK_FIX(TYPE_KEY_SEQ);
+    }
+    return NIL;
+}
 /*
  * Look up the protocol implementation of method `method_id` for type key `key`
  * (from cljn_type_key), as the JVM resolves extend-protocol (#462): the exact
  * key first; for a record without its own implementation, the `java.util.Map`
- * one, as records are maps; then, for any key but nil's, the `Object` one.
+ * one, as records are maps, and for a lazy, iterate or repeat seq the
+ * `clojure.lang.ISeq` one (#977); then, for any key but nil's, the `Object` one.
  * Returns NIL when none applies. Multimethods and core capabilities keep the
  * exact cljn_lookup_method. Does not allocate. O(entries).
  * ABI: counterpart `lookup_protocol` in clojure-codegen/src/runtime_abi.rs.
@@ -92,8 +205,9 @@ Value cljn_lookup_protocol(Value method_id, Value key) {
     if (impl != NIL || key == MK_FIX(TYPE_KEY_NIL)) {
         return impl;
     }
-    if (obj_type(key) == T_KW) {
-        impl = cljn_lookup_method(method_id, MK_FIX(TYPE_KEY_MAP));
+    Value parent = protocol_parent_key(key);
+    if (parent != NIL) {
+        impl = cljn_lookup_method(method_id, parent);
         if (impl != NIL) {
             return impl;
         }
@@ -145,7 +259,7 @@ Value cljn_get(Value coll, Value key) {
             return b == MNOTFOUND ? NIL : b;
         }
         case T_JAVA: return java_collection(JAVA_GET, coll, key, NIL);
-        case T_HOST: return host_tagged_get(coll, key, NIL); /* #752 */
+        case T_HOST: return host_reader_get(coll, key, NIL);
         default: return NIL;
     }
 }
@@ -177,8 +291,8 @@ Value cljn_contains(Value coll, Value key) {
 /*
  * Associative lookup returning `nf` when `key` is absent: `(get coll key nf)`.
  *
- * Accepts every receiver of cljn_get/cljn_contains and tagged literals (#752);
- * nil and unsupported values return `nf`. A present key whose value is nil or false returns that value.
+ * Accepts every receiver of cljn_get/cljn_contains. A present key with nil or
+ * false returns that value. Unsupported receivers return nf.
  * A Java handle asks the object, as RT.getFrom does (#600): that path roots
  * its inputs and may allocate the result or throw. Native receivers do not
  * allocate and never throw.
@@ -187,7 +301,7 @@ Value cljn_contains(Value coll, Value key) {
  */
 Value cljn_get_or(Value coll, Value key, Value nf) {
     if (obj_type(coll) == T_HOST) {
-        return host_tagged_get(coll, key, nf); /* #752 */
+        return host_reader_get(coll, key, nf);
     }
     Value present = contains_native(coll, key);
     if (present == TRUEV) {
@@ -200,6 +314,50 @@ Value cljn_get_or(Value coll, Value key, Value nf) {
 }
 Value cljn_conj_bang(Value t, Value x);          /* fwd (70_transients.c) */
 Value cljn_assoc_bang(Value t, Value k, Value v); /* fwd */
+Value cljn_emptyp(Value v); /* fwd (80_core_operations.c) */
+
+/* Associate entry `e`, a `[k v]` vector, into hash, array or sorted map `coll`.
+ * Another value is fatal. GC: the caller roots `coll` and `e`; allocates. */
+static Value map_conj_entry(Value coll, Value e) {
+    if (obj_type(e) != T_VEC || ((PVec *)e)->count != 2) {
+        die("conj em mapa requer [k v]");
+    }
+    Value k = pv_nth((PVec *)e, 0);
+    Value v = pv_nth((PVec *)e, 1);
+    return obj_type(coll) == T_SMAP ? cljn_sorted_assoc(coll, k, v) : cljn_map_assoc(coll, k, v);
+}
+
+/*
+ * conj `x` onto map `coll` as APersistentMap.cons does (#957): a `[k v]` vector
+ * adds one entry, nil returns `coll`, a map or record adds all its entries, and
+ * any other value is read as a sequence of `[k v]` entries (realizing a lazy one).
+ * Differs from the JVM: map entries are vectors natively, so a sequence of plain
+ * pair vectors is accepted where the JVM throws ClassCastException.
+ * GC: the caller roots `coll` and `x`; the accumulator and the remaining entries
+ * stay rooted across each association, and each entry is reachable from them.
+ * A non-pair entry or a non-sequence is fatal. O(n) associations.
+ */
+static Value map_conj(Value coll, Value x) {
+    if (x == NIL) {
+        return coll;
+    }
+    int t = obj_type(x);
+    if (t == T_VEC) {
+        return map_conj_entry(coll, x);
+    }
+    int is_map = t == T_MAP || t == T_HMAP || t == T_SMAP || t == T_RECORD;
+    cljn_gc_push(coll);
+    cljn_gc_push(is_map ? map_entry_seq(x) : x);
+    while (cljn_emptyp(gc_stack[gc_sp - 1]) == FALSEV) {
+        Value e = cljn_first(gc_stack[gc_sp - 1]);
+        gc_stack[gc_sp - 2] = map_conj_entry(gc_stack[gc_sp - 2], e);
+        gc_stack[gc_sp - 1] = cljn_rest(gc_stack[gc_sp - 1]);
+    }
+    Value result = gc_stack[gc_sp - 2];
+    cljn_gc_popn(2);
+    return result;
+}
+
 /*
  * Add `x` according to the collection's semantics.
  *
@@ -215,21 +373,14 @@ Value cljn_conj(Value coll, Value x) {
         case T_SSET: return cljn_sorted_set_conj(coll, x);
         case T_CONS: return cljn_cons(x, coll);
         case T_HOST:
+            if (host_lazy_p(coll) || host_iterate_p(coll)) return cljn_cons(x, coll);
             if (host_queue_p(coll)) {
                 return host_queue_conj(coll, x);
             }
             die("conj: coleção não suportada");
             return coll;
-        case T_MAP: case T_HMAP:
-            if (obj_type(x) == T_VEC && ((PVec *)x)->count == 2)
-                return cljn_map_assoc(coll, pv_nth((PVec *)x, 0), pv_nth((PVec *)x, 1));
-            die("conj em mapa requer [k v]");
-            return coll;
-        case T_SMAP:
-            if (obj_type(x) == T_VEC && ((PVec *)x)->count == 2)
-                return cljn_sorted_assoc(coll, pv_nth((PVec *)x, 0), pv_nth((PVec *)x, 1));
-            die("conj em sorted-map requer [k v]");
-            return coll;
+        case T_MAP: case T_HMAP: case T_SMAP:
+            return map_conj(coll, x);
         default:
             if (coll == EMPTY || coll == NIL) return cljn_cons(x, EMPTY);
             die("conj: coleção não suportada");
@@ -240,6 +391,7 @@ Value cljn_conj(Value coll, Value x) {
 #define CORE_ASSOC_ONE ((Value)(-1))
 #define CORE_NTH ((Value)(-2))
 #define CORE_NTH_OR ((Value)(-3))
+#define CORE_RECORD_TO_STRING ((Value)(-4)) /* ABI: analyzer core_capability_mid. */
 static Value call_fn2(Value f, Value a, Value b);        /* fwd */
 static Value call_fn3(Value f, Value a, Value b, Value c); /* fwd */
 
@@ -270,6 +422,18 @@ Value cljn_assoc(Value coll, Value k, Value v) {
             return coll;
     }
 }
+/* Walk a list or lazy seq to the requested index, realizing only needed cells.
+ * The caller roots coll. Return MNOTFOUND when out of bounds. */
+static Value nth_seq(Value coll, int64_t i) {
+    if (i < 0) return MNOTFOUND;
+    for (;;) {
+        coll = host_seq_cell(coll);
+        if (host_repeat_p(coll)) return ((HostObject *)coll)->slots[0];
+        if (obj_type(coll) != T_CONS) return MNOTFOUND;
+        if (i-- == 0) return ((Cons *)coll)->head;
+        coll = ((Cons *)coll)->tail;
+    }
+}
 /* Built-in indexed lookup returns element, MNOTFOUND, or unsupported sentinel. */
 static Value nth_builtin(Value coll, int64_t i) {
     if (coll == EMPTY) return MNOTFOUND;
@@ -278,25 +442,48 @@ static Value nth_builtin(Value coll, int64_t i) {
         case T_TVEC: { PVec *tv = (PVec *)coll; return (i >= 0 && i < tv->count) ? pv_nth(tv, i) : MNOTFOUND; }
         case T_STR: return str_unit_at((Str *)coll, i);
         case T_BYTES: return bytes_at(coll, i);
-        case T_CONS: {
-            if (i < 0) return MNOTFOUND;
-            Value c = coll;
-            while (i-- > 0 && obj_type(c) == T_CONS) c = ((Cons *)c)->tail;
-            return (obj_type(c) == T_CONS) ? ((Cons *)c)->head : MNOTFOUND;
-        }
+        case T_CONS: return nth_seq(coll, i);
+        case T_HOST:
+            if (host_lazy_p(coll) || host_iterate_p(coll)) return nth_seq(coll, i);
+            if (host_object_array_p(coll)) return nth_builtin(host_object_array_items(coll), i);
+            break;
     }
     return MNODEKEY;
 }
-/* Indexed lookup with fatal errors for invalid index, bounds, or receiver. A
- * Java handle is indexed by the bridge (#600); one without an indexed interface
- * throws the catchable :jvm-unsupported-operation (#602). */
+/* Throw the JVM's catchable exception of `(nth coll i)` past the bounds (#966):
+ * StringIndexOutOfBoundsException with the JDK message for a string,
+ * ArrayIndexOutOfBoundsException without a message for a byte or object array,
+ * and IndexOutOfBoundsException without a message otherwise. Allocates the
+ * exception; the caller roots `coll`. Does not return. */
+static void nth_out_of_bounds(Value coll, int64_t i) {
+    if (obj_type(coll) == T_STR) {
+        const Str *s = (const Str *)coll;
+        char msg[96];
+        snprintf(msg, sizeof msg, "Index %lld out of bounds for length %lld", (long long)i,
+                 (long long)str_units_before(s, s->len));
+        host_exception("java.lang.StringIndexOutOfBoundsException", msg);
+    }
+    int array = obj_type(coll) == T_BYTES || host_object_array_p(coll);
+    host_exception(array ? "java.lang.ArrayIndexOutOfBoundsException"
+                         : "java.lang.IndexOutOfBoundsException", NULL);
+}
+
+/* Indexed lookup. An index past the bounds throws the JVM's exception (#966);
+ * a non-integer index or an unsupported receiver is fatal. A Java handle is
+ * indexed by the bridge (#600); one without an indexed interface throws the
+ * catchable :jvm-unsupported-operation (#602). */
 Value cljn_nth(Value coll, Value idx) {
     if (!IS_FIX(idx)) die("nth: índice deve ser inteiro");
     if (coll == NIL) return NIL;
     int64_t i = FIX(idx);
     Value r = nth_builtin(coll, i);
     if (r == MNODEKEY && obj_type(coll) == T_JAVA) r = java_collection(JAVA_NTH, coll, idx, MNOTFOUND);
-    if (r != MNODEKEY) { if (r == MNOTFOUND) die("nth: índice fora dos limites"); return r; }
+    if (r == MNOTFOUND) {
+        nth_out_of_bounds(coll, i);
+    }
+    if (r != MNODEKEY) {
+        return r;
+    }
     Value impl = cljn_lookup_method(CORE_NTH, cljn_type_key(coll));
     if (impl != NIL) return call_fn2(impl, coll, idx);
     die("nth: receptor não indexado nem sequencial");

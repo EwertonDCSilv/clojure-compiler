@@ -1,0 +1,11 @@
+id = "c.clojure_core.take_drop_remove_keep_transducers"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "take, drop, remove and keep without a collection return transducers: take stops an infinite input with one completion call, zero and oversized counts, keep keeps false and drops nil, and each transduce call starts with fresh take/drop state; the collection arities are unchanged (#881)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/881"

@@ -1,0 +1,12 @@
+id = "c.clojure_core.lazy_concat_family_large"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 60000
+gc_stress = false
+reason = "concat, interleave, interpose, partition, partition-by, distinct, flatten and drop-last realize up to two million items with bounded stack (ADR-0028 G5); without GC stress, which would collect at each of millions of allocations."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/985"
+namespace = "clojure.core"

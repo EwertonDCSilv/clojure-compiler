@@ -118,9 +118,19 @@ fn a_valid_literal_lowers_to_a_call_keyed_by_its_site() {
     let form = literal_form("a\\d+", span).unwrap();
     assert_eq!(
         form.node.to_string(),
-        "(clojure.core/__cljn-regex-literal \"2:10\" \"a\\\\d+\")"
+        "(clojure.core/__cljn-regex-literal \"2:10:a\\\\d+\" \"a\\\\d+\")"
     );
     assert_eq!(form.span, span);
+}
+
+#[test]
+fn literals_sharing_a_macro_call_span_keep_distinct_keys() {
+    // Macro expansion re-spans every expanded form to the call site (#981).
+    let span = Span::new(1, 7, 30);
+    assert_eq!(site_key(span, "AAA"), "1:7:AAA");
+    assert_ne!(site_key(span, "AAA"), site_key(span, "BBB"));
+    assert_eq!(site_key(span, "AAA"), site_key(span, "AAA"));
+    assert_ne!(site_key(span, "a"), site_key(Span::new(1, 8, 30), "a"));
 }
 
 #[test]

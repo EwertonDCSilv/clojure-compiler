@@ -16,7 +16,7 @@ fn inline_methods_become_an_extend_type_with_fields_bound() {
         split_source("(defrecord P [a b] Proto (m [this x] (+ a x)))"),
         vec![
             "(defrecord P [a b])".to_string(),
-            "(extend-type P Proto (m [__cljn_rec_p0 __cljn_rec_p1] (let [a (clojure.core/get __cljn_rec_p0 :a) b (clojure.core/get __cljn_rec_p0 :b) this __cljn_rec_p0 x __cljn_rec_p1] (+ a x))))".to_string(),
+            "(extend-type P Proto (m [__cljn_rec_p0 __cljn_rec_p1] (clojure.core/let [a (clojure.core/get __cljn_rec_p0 :a) b (clojure.core/get __cljn_rec_p0 :b) this __cljn_rec_p0 x __cljn_rec_p1] (+ a x))))".to_string(),
         ]
     );
 }
@@ -43,7 +43,7 @@ fn every_record_gets_a_map_factory_right_after_it() {
         factories("(defrecord P [a b]) (f (map->P {}))"),
         vec![
             "(defrecord P [a b])",
-            "(defn map->P [m] (clojure.core/reduce-kv (fn [r k v] (clojure.core/assoc r k v)) (->P (clojure.core/get m :a) (clojure.core/get m :b)) m))",
+            "(defn map->P [m] (clojure.core/reduce-kv (clojure.core/fn [r k v] (clojure.core/assoc r k v)) (->P (clojure.core/get m :a) (clojure.core/get m :b)) m))",
             "(f (map->P {}))",
         ]
     );
@@ -55,7 +55,7 @@ fn a_record_without_fields_gets_a_factory_through_a_qualified_mention() {
         factories("(defrecord E []) (def x [r/map->E])"),
         vec![
             "(defrecord E [])",
-            "(defn map->E [m] (clojure.core/reduce-kv (fn [r k v] (clojure.core/assoc r k v)) (->E) m))",
+            "(defn map->E [m] (clojure.core/reduce-kv (clojure.core/fn [r k v] (clojure.core/assoc r k v)) (->E) m))",
             "(def x [r/map->E])",
         ]
     );
@@ -65,7 +65,7 @@ fn a_record_without_fields_gets_a_factory_through_a_qualified_mention() {
 fn unmentioned_factories_are_not_generated() {
     assert_eq!(
         factories("(defrecord P [a]) (defrecord Q [b]) {:f map->Q}"),
-        vec!["(defrecord P [a])", "(defrecord Q [b])", "(defn map->Q [m] (clojure.core/reduce-kv (fn [r k v] (clojure.core/assoc r k v)) (->Q (clojure.core/get m :b)) m))", "{:f map->Q}"]
+        vec!["(defrecord P [a])", "(defrecord Q [b])", "(defn map->Q [m] (clojure.core/reduce-kv (clojure.core/fn [r k v] (clojure.core/assoc r k v)) (->Q (clojure.core/get m :b)) m))", "{:f map->Q}"]
     );
 }
 

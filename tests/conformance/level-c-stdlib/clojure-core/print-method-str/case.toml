@@ -1,0 +1,12 @@
+id = "c.clojure_core.print_method_str"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "str of a UUID or Date at the top level gives its toString text without calling print-method, so print-methods that call str on their own value do not recurse (tools.reader's UUID print-method); pr, prn, print, println and values nested in collections or str arguments still use the user print-methods of UUID, Date and a record (#931)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/931"
+namespace = "clojure.core"

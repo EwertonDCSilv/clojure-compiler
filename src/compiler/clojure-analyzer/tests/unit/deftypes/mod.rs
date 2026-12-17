@@ -20,10 +20,10 @@ fn a_deftype_becomes_a_constructor_a_factory_and_an_extend_type() {
              (clojure.core/__cljn-host-object (quote my_app.store.Box) [[v]]))",
             "(defn ->Box [v] (__cljn-new-Box v))",
             "(extend-type my_app.store.Box P \
-             (get-v [__cljn_rec_p0] (let [v (clojure.core/nth \
+             (get-v [__cljn_rec_p0] (clojure.core/let [v (clojure.core/nth \
              (clojure.core/__cljn-host-object-slot __cljn_rec_p0 0) 0) \
              this __cljn_rec_p0] v)) \
-             (add [__cljn_rec_p0 __cljn_rec_p1] (let [v (clojure.core/nth \
+             (add [__cljn_rec_p0 __cljn_rec_p1] (clojure.core/let [v (clojure.core/nth \
              (clojure.core/__cljn-host-object-slot __cljn_rec_p0 0) 0) \
              _ __cljn_rec_p0 n __cljn_rec_p1] (+ v n))))",
         ]
@@ -42,6 +42,19 @@ fn dot_constructors_call_the_internal_constructor() {
         forms.last().unwrap(),
         "(defn mk [] [(a/__cljn-new-T 1 2) (a/__cljn-new-T 3 4) (quote (T. 5 6)) (U. 7)])"
     );
+}
+
+#[test]
+fn new_of_a_deftype_calls_the_internal_constructor() {
+    let (forms, _) = lowered(
+        "(ns a) (deftype T [x]) (defn mk [new] [(new T 1) (new a.T 2) (new U 3) '(new T 4)]) \
+         (defn mk2 [] (new T 5))",
+    );
+    assert_eq!(
+        forms[forms.len() - 2],
+        "(defn mk [new] [(new T 1) (new a.T 2) (new U 3) (quote (new T 4))])"
+    );
+    assert_eq!(forms[forms.len() - 1], "(defn mk2 [] (a/__cljn-new-T 5))");
 }
 
 #[test]
@@ -97,7 +110,7 @@ fn deftype_star_shares_the_lowering_without_a_factory() {
         forms[1..],
         [
             "(defn __cljn-new-Sq [n] (clojure.core/__cljn-host-object (quote a.b.Sq) [[n]]))",
-            "(extend-type a.b.Sq (area [__cljn_rec_p0] (let [n (clojure.core/nth \
+            "(extend-type a.b.Sq (area [__cljn_rec_p0] (clojure.core/let [n (clojure.core/nth \
              (clojure.core/__cljn-host-object-slot __cljn_rec_p0 0) 0) \
              _ __cljn_rec_p0] (* n n))))",
             "(defn f [] (a.b/__cljn-new-Sq 2))",
@@ -133,5 +146,43 @@ fn unsupported_deftype_stars_are_left_alone() {
             .collect();
         assert_eq!(forms, unchanged, "{source}");
         assert!(types.is_empty(), "{source}");
+    }
+}
+
+#[test]
+fn dot_constructor_lookup_prefers_local_types_and_respects_imports() {
+    let (forms, _) = lowered(
+        "(ns a) (deftype File [x]) (File. 1)
+         (ns b) (deftype File [x]) (File. 2)
+         (ns java-user (:import java.io.File)) (File. 3)
+         (ns c (:import a.File)) (File. 4) (b.File. 5)
+         (ns d) (File. 6)",
+    );
+    for expected in [
+        "(a/__cljn-new-File 1)",
+        "(b/__cljn-new-File 2)",
+        "(File. 3)",
+        "(a/__cljn-new-File 4)",
+        "(b/__cljn-new-File 5)",
+        "(File. 6)",
+    ] {
+        assert!(forms.iter().any(|form| form == expected), "{expected}");
+    }
+}
+
+#[test]
+fn field_shorthand_requires_a_deftype_hint_and_a_public_field() {
+    let (forms, _) = lowered(
+        "(ns a) (deftype Frame [x ^:unsynchronized-mutable y])
+         (.-x ^Frame receiver) (.y ^Frame receiver)
+         (.unknown ^Frame receiver) (.x receiver)",
+    );
+    assert!(forms
+        .iter()
+        .any(|form| form.starts_with("(clojure.core/__cljn-deftype-field ")));
+    for untouched in [".y", ".unknown", ".x"] {
+        assert!(forms
+            .iter()
+            .any(|form| form.starts_with(&format!("({untouched} "))));
     }
 }

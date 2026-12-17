@@ -47,6 +47,10 @@ pub(crate) const BUILTIN_MODULES: &[(&str, &str)] = &[
         include_str!("../../../stdlib/clojure/java/io.clj"),
     ),
     (
+        "clojure.java.shell",
+        include_str!("../../../stdlib/clojure/java/shell.clj"),
+    ),
+    (
         "cljn.http.request",
         include_str!("../../../stdlib/cljn/http/request.clj"),
     ),
@@ -87,6 +91,17 @@ pub(crate) fn exit_forms(
     }
     let drain = Form::Symbol(Name::qualified("clojure.core.async", "__run-pending!"));
     vec![SForm::new(Form::List(vec![SForm::new(drain, span)]), span)]
+}
+
+/// Namespaces that every program already contains: the compiled core is
+/// linked into each build, so an explicit `(:require [clojure.core :as c])`
+/// or `(:use [clojure.core ...])` loads no source and only declares names
+/// (#924). The analyzer resolves the alias and referred names to the core.
+const PRELOADED_NAMESPACES: &[&str] = &["clojure.core"];
+
+/// Whether `ns` is part of every program and must not be loaded from a file.
+pub(crate) fn is_preloaded(ns: &str) -> bool {
+    PRELOADED_NAMESPACES.contains(&ns)
 }
 
 /// Returns the embedded source of a built-in namespace, if any.
@@ -189,10 +204,18 @@ pub(crate) fn implicit_builtin_requires(forms: &[clojure_syntax::SForm]) -> Vec<
 /// Resolves a namespace name to a source file within the given roots.
 ///
 /// Dots become directory separators and hyphens become underscores in each path
-/// segment, matching the Clojure file-naming convention.
+/// segment. Roots are searched in order, with `.clj` ahead of `.cljc` in each root.
 fn resolve_ns_path(ns: &str, roots: &[std::path::PathBuf]) -> Option<std::path::PathBuf> {
-    let rel = ns.replace('.', "/").replace('-', "_") + ".clj";
-    roots.iter().map(|r| r.join(&rel)).find(|p| p.is_file())
+    let rel = ns.replace('.', "/").replace('-', "_");
+    roots
+        .iter()
+        .flat_map(|root| {
+            let path = root.join(&rel);
+            ["clj", "cljc"]
+                .into_iter()
+                .map(move |extension| path.with_extension(extension))
+        })
+        .find(|path| path.is_file())
 }
 
 /// Where `build` finds sources: the source-path roots, in resolution order,
@@ -218,7 +241,8 @@ pub(crate) struct LoadState {
 }
 
 /// Loads `requires` and their transitive dependencies into `out`, in dependency
-/// (post-order) order, before any dependent. Detects cycles and missing files,
+/// (post-order) order, before any dependent, skipping the namespaces that
+/// [`is_preloaded`] names. Detects cycles and missing files,
 /// and records in `state` each file that uses a tag of `project.readers`.
 ///
 /// Resolution is offline and deterministic: no Maven, JAR, Git, or network access.
@@ -230,7 +254,7 @@ pub(crate) fn load_deps(
     out: &mut Vec<clojure_syntax::SForm>,
 ) -> Result<(), String> {
     for ns in requires {
-        if state.loaded.contains(ns) {
+        if is_preloaded(ns) || state.loaded.contains(ns) {
             continue;
         }
         if state.stack.contains(ns) {
@@ -300,6 +324,7 @@ pub(crate) fn load_entry(
         state.tagged.push(entry);
     }
     let exit_span = entry_forms.last().map(|form| form.span);
+    forms.extend(user_namespace_form(&entry_forms));
     forms.extend(entry_forms);
     let program = std::mem::take(forms);
     *forms =
@@ -309,6 +334,43 @@ pub(crate) fn load_entry(
         loaded: state.loaded,
         exit_span,
     })
+}
+
+/// The `(ns user)` form that a namespace-less entry starts with, or `None`
+/// when its first form is an `ns` form or it has none.
+///
+/// INVARIANT: the analyzer and the macro expander mangle each definition by
+/// the last `ns` form before it. Without this form, an entry that does not
+/// start with `ns` would define its vars in the namespace of the file loaded
+/// before it, the compiled core or a dependency, and replace their functions
+/// of the same name. On the JVM those vars belong to `user` (ADR-0028 G2,
+/// #982).
+pub(crate) fn user_namespace_form(
+    entry: &[clojure_syntax::SForm],
+) -> Option<clojure_syntax::SForm> {
+    use clojure_syntax::{Form, Name};
+    let first = entry.first()?;
+    if starts_with_ns(first) {
+        return None;
+    }
+    let span = clojure_span::Span::point(first.span.source, first.span.start);
+    let symbol = |name: &str| clojure_span::Spanned::new(Form::Symbol(Name::simple(name)), span);
+    Some(clojure_span::Spanned::new(
+        Form::List(vec![symbol("ns"), symbol("user")]),
+        span,
+    ))
+}
+
+/// Whether `form` is a list headed by the unqualified symbol `ns`.
+fn starts_with_ns(form: &clojure_syntax::SForm) -> bool {
+    use clojure_syntax::Form;
+    let Form::List(items) = form.node.strip_meta() else {
+        return false;
+    };
+    matches!(
+        items.first().map(|head| head.node.strip_meta()),
+        Some(Form::Symbol(head)) if head.ns.is_none() && head.name == "ns"
+    )
 }
 
 /// The source name and text of namespace `ns`: a built-in compiler-owned

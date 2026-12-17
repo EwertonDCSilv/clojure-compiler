@@ -76,24 +76,56 @@ pub(crate) struct Runtime {
     pub(crate) str_replace: FuncId,     // (s,match,repl)->string
     pub(crate) str_upper: FuncId,       // (s)->string
     pub(crate) str_lower: FuncId,       // (s)->string
-    pub(crate) str_trim: FuncId,        // (s,mode)->string
+    pub(crate) str_trim: FuncId,        // (s, fixnum side and whitespace flags)->string
     pub(crate) str_sub: FuncId,         // (s,start,end)->string (issue #229)
     pub(crate) str_capitalize: FuncId,  // (s)->string (issue #229)
     pub(crate) str_float_text: FuncId,  // (conversion,precision,x)->string (issue #649)
     pub(crate) keyword: FuncId,         // (x)->keyword|nil (cljn_keyword)
     pub(crate) keyword2: FuncId,        // (ns,name)->keyword (cljn_keyword2)
     // ABI: runtime queries match runtime/60_records_and_dispatch.c (issue #290).
-    pub(crate) fnp: FuncId,         // (x)->bool (cljn_fnp)
-    pub(crate) sortedp: FuncId,     // (x)->bool (cljn_sortedp)
-    pub(crate) setp: FuncId,        // (x)->bool (cljn_setp, issue #308)
-    pub(crate) satisfies: FuncId,   // (method_id,x)->bool (cljn_satisfies)
-    pub(crate) identical: FuncId,   // (x,y)->bool (cljn_identical, #349)
-    pub(crate) gensym_next: FuncId, // ()->fixnum (cljn_gensym_next)
+    pub(crate) fnp: FuncId,       // (x)->bool (cljn_fnp)
+    pub(crate) sortedp: FuncId,   // (x)->bool (cljn_sortedp)
+    pub(crate) setp: FuncId,      // (x)->bool (cljn_setp, issue #308)
+    pub(crate) satisfies: FuncId, // (method_id,x)->bool (cljn_satisfies)
+    pub(crate) identical: FuncId, // (x,y)->bool (cljn_identical, #349)
+    // ABI: runtime/81_long_bits.c `cljn_bit_and` (#859, #890).
+    pub(crate) bit_and: FuncId, // (x,y)->Long (cljn_bit_and)
+    // ABI: runtime/81_long_bits.c `cljn_bits`, `cljn_long`,
+    // `cljn_unchecked_long` and `cljn_unchecked_int` (#890).
+    pub(crate) bits: FuncId,           // (op,x,y)->Long|bool (cljn_bits)
+    pub(crate) long_of: FuncId,        // (x)->Long (cljn_long)
+    pub(crate) unchecked_long: FuncId, // (x)->Long (cljn_unchecked_long)
+    pub(crate) unchecked_int: FuncId,  // (x)->int (cljn_unchecked_int)
+    // ABI: runtime/20_values_and_functions.c `cljn_long_from_halves` (ADR-0026).
+    pub(crate) long_from_halves: FuncId, // (high,low)->Long (cljn_long_from_halves)
+    // ABI: runtime/25_bigint.c `cljn_bigint_parse` (ADR-0027).
+    pub(crate) bigint_parse: FuncId, // (text,radix,java?)->BigInt|nil (cljn_bigint_parse)
+    // ABI: runtime/25_bigint.c `cljn_integer_to_string` (ADR-0027).
+    pub(crate) integer_to_string: FuncId, // (n,radix)->string (cljn_integer_to_string)
+    // ABI: runtime/27_bigint_conversion.c `cljn_promoting_arith` (ADR-0027, #911).
+    pub(crate) promoting_arith: FuncId, // (op,a,b)->number (cljn_promoting_arith)
+    // ABI: runtime/82_math.c `cljn_math` (#996).
+    pub(crate) math: FuncId, // (op,x,y)->number (cljn_math)
+    // ABI: runtime/27_bigint_conversion.c `cljn_double_to_integer` (ADR-0027, #911).
+    pub(crate) double_to_integer: FuncId, // (d,java?)->BigInt|nil (cljn_double_to_integer)
+    // ABI: runtime/28_ratio.c `cljn_ratio_part` (ADR-0027, #912).
+    pub(crate) ratio_part: FuncId, // (ratio,part)->BigInteger|nil (cljn_ratio_part)
+    // ABI: runtime/29_bigdec.c `cljn_to_bigdec` (ADR-0027, #914).
+    pub(crate) to_bigdec: FuncId, // (x)->BigDecimal|nil (cljn_to_bigdec)
+    // ABI: runtime/29_bigdec.c `cljn_bigdec_integer` (ADR-0027, #914).
+    pub(crate) bigdec_integer: FuncId, // (d)->BigInteger|nil (cljn_bigdec_integer)
+    // ABI: runtime/100_exceptions.c `cljn_set_not_fn_hook` (#963).
+    pub(crate) set_not_fn_hook: FuncId, // (f)->nil (cljn_set_not_fn_hook)
+    pub(crate) gensym_next: FuncId,     // ()->fixnum (cljn_gensym_next)
+    // ABI: runtime/98_host_objects.c `cljn_random_uuid` (#747).
+    pub(crate) random_uuid: FuncId, // ()->string (cljn_random_uuid)
     // ABI: string builders match runtime/97_string_builder.c (#324).
     pub(crate) sb_new: FuncId,       // (capacity)->builder (cljn_sb_new)
     pub(crate) sb_append: FuncId,    // (builder,string)->builder (cljn_sb_append)
     pub(crate) sb_to_string: FuncId, // (builder)->string (cljn_sb_to_string)
     pub(crate) sb_length: FuncId,    // (builder)->fixnum (cljn_sb_length)
+    pub(crate) sb_delete: FuncId,    // (builder, fixnum)->builder (cljn_sb_delete)
+    pub(crate) sb_resize: FuncId,    // (builder, fixnum)->nil (cljn_sb_resize)
     pub(crate) sb_capacity: FuncId,  // (builder)->fixnum (cljn_sb_capacity)
     pub(crate) sbp: FuncId,          // (x)->bool (cljn_sbp)
     // ABI: host objects match runtime/98_host_objects.c (#325).
@@ -168,7 +200,7 @@ pub(crate) struct Runtime {
     pub(crate) flush_writer: FuncId, // (writer) -> nil.
     pub(crate) closeable_p: FuncId, // (x) -> bool.
     pub(crate) char_of: FuncId,   // (int|char)->char
-    pub(crate) int_of: FuncId,    // (char|int)->int
+    pub(crate) int_of: FuncId,    // (x)->int fixnum (cljn_int, 81_long_bits.c)
     pub(crate) charp: FuncId,     // (x)->bool
     pub(crate) read_char: FuncId, // ()->char|nil
     pub(crate) path_join: FuncId, // (a,b)->string
@@ -204,6 +236,8 @@ pub(crate) struct Runtime {
     pub(crate) process_environment: FuncId, // ()->map
     pub(crate) process_stop_handler: FuncId, // ()->nil
     pub(crate) process_stop_requested: FuncId, // ()->bool
+    pub(crate) process_run: FuncId, // (argv, [in dir env]) -> [exit out err] or error text (#993)
+    pub(crate) process_info: FuncId, // () -> [pid os-name os-arch] (#993)
     pub(crate) slurp_bytes: FuncId, // (path)->bytes
     pub(crate) spit_bytes: FuncId, // (path,bytes)->nil
     pub(crate) read_string: FuncId, // (string) -> parsed EDN value
@@ -234,6 +268,8 @@ pub(crate) struct Runtime {
     pub(crate) stringp: FuncId,   // (x)->bool
     pub(crate) intp: FuncId,      // (x)->bool
     pub(crate) keywordp: FuncId,  // (x)->bool
+    pub(crate) vec_meta: FuncId,  // (vector)->metadata (cljn_vec_meta)
+    pub(crate) vec_with_meta: FuncId, // (vector,metadata)->vector (cljn_vec_with_meta)
     pub(crate) vectorp: FuncId,   // (x)->bool
     pub(crate) bytesp: FuncId,    // (x)->bool
     pub(crate) str_split: FuncId, // (string,char)->vetor de strings
@@ -260,6 +296,11 @@ pub(crate) struct Runtime {
     pub(crate) register_method: FuncId, // (mid,key,impl)->void
     pub(crate) lookup_protocol: FuncId, // (mid,key)->impl|NIL with Map/Object fallback (#462)
     pub(crate) no_method: FuncId,       // (mid)->void
+    // ABI: reference metadata matches runtime/80_core_operations.c (#903).
+    pub(crate) ref_meta: FuncId,     // (ref)->meta (cljn_ref_meta)
+    pub(crate) ref_set_meta: FuncId, // (ref,meta)->meta (cljn_ref_set_meta)
+    // ABI: runtime/98_host_objects.c `cljn_uuid_parse` (#896).
+    pub(crate) uuid_parse: FuncId, // (text)->canonical|[class-code message]
 }
 
 /// Declares every imported runtime function and data symbol in `m` and returns
@@ -438,14 +479,34 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         setp: una(m, "cljn_setp"),
         satisfies: bin(m, "cljn_satisfies"),
         identical: bin(m, "cljn_identical"),
+        bit_and: bin(m, "cljn_bit_and"),
+        bits: ternary(m, "cljn_bits"),
+        long_of: una(m, "cljn_long"),
+        unchecked_long: una(m, "cljn_unchecked_long"),
+        unchecked_int: una(m, "cljn_unchecked_int"),
+        long_from_halves: bin(m, "cljn_long_from_halves"),
+        bigint_parse: ternary(m, "cljn_bigint_parse"),
+        integer_to_string: bin(m, "cljn_integer_to_string"),
+        promoting_arith: ternary(m, "cljn_promoting_arith"),
+        double_to_integer: bin(m, "cljn_double_to_integer"),
+        math: ternary(m, "cljn_math"),
+        ratio_part: bin(m, "cljn_ratio_part"),
+        to_bigdec: una(m, "cljn_to_bigdec"),
+        bigdec_integer: una(m, "cljn_bigdec_integer"),
+        set_not_fn_hook: una(m, "cljn_set_not_fn_hook"),
         ref_new: bin(m, "cljn_ref_new"),
         ref_get: una(m, "cljn_ref_get"),
         ref_put: ternary(m, "cljn_ref_put"),
         ref_kind: una(m, "cljn_ref_kind"),
+        ref_meta: una(m, "cljn_ref_meta"),
+        ref_set_meta: bin(m, "cljn_ref_set_meta"),
+        uuid_parse: una(m, "cljn_uuid_parse"),
         sb_new: una(m, "cljn_sb_new"),
         sb_append: bin(m, "cljn_sb_append"),
         sb_to_string: una(m, "cljn_sb_to_string"),
         sb_length: una(m, "cljn_sb_length"),
+        sb_delete: bin(m, "cljn_sb_delete"),
+        sb_resize: bin(m, "cljn_sb_resize"),
         sb_capacity: una(m, "cljn_sb_capacity"),
         sbp: una(m, "cljn_sbp"),
         host_object_new: bin(m, "cljn_host_object_new"),
@@ -464,6 +525,12 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
             let mut s = m.make_signature();
             s.returns.push(AbiParam::new(types::I64));
             m.declare_function("cljn_gensym_next", Linkage::Import, &s)
+                .unwrap()
+        },
+        random_uuid: {
+            let mut s = m.make_signature();
+            s.returns.push(AbiParam::new(types::I64));
+            m.declare_function("cljn_random_uuid", Linkage::Import, &s)
                 .unwrap()
         },
         symbol: una(m, "cljn_symbol"),
@@ -581,6 +648,8 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         process_environment: nullary(m, "cljn_process_environment"),
         process_stop_handler: nullary(m, "cljn_process_stop_handler"),
         process_stop_requested: nullary(m, "cljn_process_stop_requested"),
+        process_run: bin(m, "cljn_process_run"),
+        process_info: nullary(m, "cljn_process_info"),
         slurp_bytes: una(m, "cljn_slurp_bytes"),
         spit_bytes: bin(m, "cljn_spit_bytes"),
         read_string: una(m, "cljn_read_string"),
@@ -610,6 +679,8 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         stringp: una(m, "cljn_stringp"),
         intp: una(m, "cljn_intp"),
         keywordp: una(m, "cljn_keywordp"),
+        vec_meta: una(m, "cljn_vec_meta"),
+        vec_with_meta: bin(m, "cljn_vec_with_meta"),
         vectorp: una(m, "cljn_vectorp"),
         bytesp: una(m, "cljn_bytesp"),
         str_split: bin(m, "cljn_str_split"),

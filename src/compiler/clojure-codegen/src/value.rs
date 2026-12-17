@@ -39,11 +39,10 @@ impl VKind {
 
 /// Tests whether every successful path returns a tagged fixnum.
 pub(crate) fn prim_fixnum_result(p: Prim) -> bool {
+    // ADR-0026: `quot` and `mod` may return a boxed Long, so they are not listed.
     matches!(
         p,
-        Prim::Quot
-            | Prim::Mod
-            | Prim::Count
+        Prim::Count
             | Prim::Compare
             | Prim::IntOf
             | Prim::Bget
@@ -54,13 +53,11 @@ pub(crate) fn prim_fixnum_result(p: Prim) -> bool {
 
 /// Tests whether every path of a primitive returns an immediate Value.
 pub(crate) fn prim_imm_result(p: Prim) -> bool {
-    // Add/Sub/Mul/Inc/Dec are excluded: with floats they may return a boxed
-    // (heap) double, so their results must be treated as heap-capable and rooted.
+    // Arithmetic is excluded: it may return a boxed double or Long (ADR-0026),
+    // so its results must be treated as heap-capable and rooted.
     matches!(
         p,
-        Prim::Quot
-            | Prim::Mod
-            | Prim::Eq
+        Prim::Eq
             | Prim::Lt
             | Prim::Le
             | Prim::Gt

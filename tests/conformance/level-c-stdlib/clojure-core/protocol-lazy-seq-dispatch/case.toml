@@ -1,0 +1,12 @@
+id = "c.clojure_core.protocol_lazy_seq_dispatch"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 20000
+gc_stress = true
+reason = "Protocol dispatch treats lazy seqs as clojure.lang.ISeq (ADR-0028 P1): empty, non-empty and realized lazy seqs, map results, iterate and repeat, satisfies?, and a concrete clojure.lang.LazySeq extension taking precedence over ISeq."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/977"
+namespace = "clojure.core"

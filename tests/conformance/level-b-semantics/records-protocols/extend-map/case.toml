@@ -1,0 +1,11 @@
+id = "b.records_protocols.extend_map"
+level = "B"
+area = "semantics/records-protocols"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "The extend function with literal method maps whose values are any expression (a def'd function, constantly, multi-arity fn) for records and registered classes, several protocols in one call; instance? of a protocol interface is true only for inline record and deftype implementors; satisfies? and the protocol :impls map of external extensions by class, with callable method functions, as tools.reader's reader_types uses them (#905)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/905"

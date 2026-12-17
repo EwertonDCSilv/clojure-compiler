@@ -1,0 +1,8 @@
+true {:x 1, :y 2} 2
+:no-ctor :no-ctor
+true :no-ctor
+true {:x 1, :y nil, :z 3}
+{:x nil, :y nil}
+true
+"No matching ctor found for class e.java_interop_constructor_reflection.Point"
+"No matching method create found taking 1 args"

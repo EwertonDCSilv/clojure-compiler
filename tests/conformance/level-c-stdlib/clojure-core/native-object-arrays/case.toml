@@ -1,0 +1,12 @@
+id = "c.clojure_core.native_object_arrays"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "Native Object arrays retain identity and keep mutable elements GC reachable."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/818"
+namespace = "clojure.core"

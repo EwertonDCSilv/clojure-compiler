@@ -51,8 +51,9 @@ instead of calling `read-string`, so the native reader is what is exercised:
     surrogate escape in a string, while native UTF-8 strings reject it (#73).
 - `level-b-semantics/official-reader/` holds the 5 assertions whose subject is not the
   reader. They cover empty-sequence equality (#736), division by a core function value
-  (#737), the symbolic `##Inf`/`##NaN` values and the `Date`/`UUID` classes (#738). All
-  5 are `xfail`.
+  (#737), the symbolic `##Inf`/`##NaN` values and the `Date`/`UUID` classes (#738).
+  `instants-class` is `active` since the emulated `java.util.Date` class (#895);
+  the other 4 are `xfail`.
 - Not ported:
   - `t-nil`, `t-Booleans`, `t-Lists`, `t-Vectors`, `t-Maps`, `t-Sets`, `t-Quote`,
     `t-Character`, `t-Comment`, `t-Deref`, `t-Regex`, `t-Var-quote` and `t-read` have

@@ -1,0 +1,11 @@
+id = "e.java_interop.shell_and_process"
+level = "E"
+area = "ecosystem/java-interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 20000
+gc_stress = false
+reason = "clojure.java.shell/sh, ProcessHandle and platform properties (ADR-0028 G13, #993): output, :in with UTF-8 text, :dir, an :env map replacing the environment, stderr and exit codes, 200000 bytes of output and of input, a missing program as IOException, the current pid as the child's parent pid, and os.name, os.arch, line.separator and java.version. The process-spawning runtime is checked without GC stress: the fixture compares child processes, not heap layouts."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/993"

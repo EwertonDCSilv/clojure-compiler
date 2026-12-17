@@ -1,0 +1,11 @@
+id = "e.java_interop.line_numbering_reader"
+level = "E"
+area = "ecosystem/java-interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "clojure.lang.LineNumberingPushbackReader over a native reader: read with LF, CR and CRLF read as one LF, line and column numbers (EOF after text ends a line, unreading a LF keeps the line), one-unit pushback overflow, readLine with non-ASCII text, instance? of PushbackReader and Reader, and BufferedReader as a class value, as tools.reader's reader_types uses them (#906). read-line with *in* bound to one is not covered: *in* stays the native standard input."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/906"

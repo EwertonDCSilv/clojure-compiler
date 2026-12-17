@@ -18,13 +18,15 @@ use std::collections::HashMap;
 
 /// Lexical frame for one function or lambda analysis.
 pub(crate) struct Frame {
-    pub(crate) locals: Vec<(String, u32)>,
+    pub(crate) locals: Vec<crate::mutable_fields::LocalBinding>,
     pub(crate) next_slot: u32,
     pub(crate) max_slots: u32,
     pub(crate) recur_arity: Vec<usize>,
     pub(crate) is_lambda: bool,
     pub(crate) captures: Vec<Ast>,
-    pub(crate) capture_names: Vec<String>,
+    pub(crate) capture_names: Vec<(String, Option<crate::mutable_fields::FieldKind>)>,
+    /// Whether this synthetic thunk preserves writable field captures.
+    pub(crate) capture_field_cells: bool,
 }
 
 impl Frame {
@@ -39,6 +41,7 @@ impl Frame {
             is_lambda,
             captures: Vec::new(),
             capture_names: Vec::new(),
+            capture_field_cells: false,
         }
     }
 }
@@ -61,6 +64,8 @@ pub(crate) struct Analyzer<'a> {
     pub(crate) record_fields: &'a std::collections::HashSet<String>,
     /// Mangled top-level `def` name -> permanent-root index (ADR-0013 Gate 1).
     pub(crate) globals: &'a HashMap<String, u32>,
+    /// Multimethod names and their runtime registration IDs.
+    pub(crate) multis: &'a HashMap<String, i64>,
     /// Per-namespace alias -> target-namespace, for qualified references.
     pub(crate) aliases: &'a HashMap<String, HashMap<String, String>>,
     /// Per-namespace names referred with `:refer`/`:use` (issue #244).
@@ -72,6 +77,8 @@ pub(crate) struct Analyzer<'a> {
     pub(crate) lam: u32,
     /// Whether unregistered interop lowers to the JVM bridge (`--jvm-interop`).
     pub(crate) jvm_interop: bool,
+    /// Whether the emulated JDK classes resolve (#893).
+    pub(crate) jdk_emulation: crate::JdkEmulation,
 }
 
 /// Returns whether any declared arity accepts `n` arguments.
@@ -85,46 +92,6 @@ impl<'a> Analyzer<'a> {
     /// The innermost frame.
     pub(crate) fn top(&mut self) -> &mut Frame {
         self.frames.last_mut().unwrap()
-    }
-
-    /// Binds `name` to the next slot of the innermost frame and returns that slot.
-    pub(crate) fn push_local(&mut self, name: String) -> u32 {
-        let fr = self.top();
-        let slot = fr.next_slot;
-        fr.next_slot += 1;
-        fr.max_slots = fr.max_slots.max(fr.next_slot);
-        fr.locals.push((name, slot));
-        slot
-    }
-
-    /// Resolves `name` in frame `i` as a local, capture, or missing value.
-    ///
-    /// Crossing lambda boundaries records transitive captures in deterministic
-    /// first-use order.
-    pub(crate) fn resolve_from(&mut self, i: usize, name: &str) -> Option<Ast> {
-        if let Some((_, slot)) = self.frames[i].locals.iter().rev().find(|(n, _)| n == name) {
-            return Some(Ast::Local(*slot));
-        }
-        if self.frames[i].is_lambda {
-            if let Some(idx) = self.frames[i].capture_names.iter().position(|n| n == name) {
-                return Some(Ast::Capture(idx as u32));
-            }
-        }
-        // Only a lambda captures values from its enclosing frame.
-        if i == 0 || !self.frames[i].is_lambda {
-            return None;
-        }
-        let parent_ast = self.resolve_from(i - 1, name)?;
-        let idx = self.frames[i].captures.len() as u32;
-        self.frames[i].captures.push(parent_ast);
-        self.frames[i].capture_names.push(name.to_string());
-        Some(Ast::Capture(idx))
-    }
-
-    /// Resolves `name` from the innermost frame, as `resolve_from` does.
-    pub(crate) fn resolve(&mut self, name: &str) -> Option<Ast> {
-        let top = self.frames.len() - 1;
-        self.resolve_from(top, name)
     }
 
     /// Analyzes a body; only its last form keeps the `tail` position. An empty body
@@ -158,7 +125,7 @@ impl<'a> Analyzer<'a> {
         match f.node.strip_meta() {
             Form::Nil => Ok(Ast::Nil),
             Form::Bool(b) => Ok(Ast::Bool(*b)),
-            Form::Int(n) => int_literal(*n, f.span),
+            Form::Int(n) => Ok(int_literal(*n)),
             Form::Float(x) => Ok(Ast::Float(*x)),
             Form::Str(s) => Ok(Ast::Str(s.clone())),
             Form::Char(c) => Ok(Ast::Call {
@@ -169,26 +136,15 @@ impl<'a> Analyzer<'a> {
             // A namespaced keyword is a keyword whose name contains a slash, e.g.
             // `:cljn.error/domain` -> keyword text `cljn.error/domain` (ADR-0013 §7).
             Form::Keyword(n) => Ok(Ast::Keyword(keyword_text(n))),
-            Form::Symbol(n) => self.analyze_symbol_value(&n.ns, &n.name, f.span),
-            Form::Vector(items) => Ok(Ast::VecLit(
-                items
-                    .iter()
-                    .map(|it| self.analyze(it, false))
-                    .collect::<Result<_, _>>()?,
-            )),
+            Form::Symbol(n) => self.symbol_named(n, f.span),
+            Form::Vector(items) => self.analyze_vector(f, items),
             Form::Set(items) => Ok(Ast::SetLit(
                 items
                     .iter()
                     .map(|it| self.analyze(it, false))
                     .collect::<Result<_, _>>()?,
             )),
-            Form::Map(pairs) => {
-                let mut out = Vec::with_capacity(pairs.len());
-                for (k, v) in pairs {
-                    out.push((self.analyze(k, false)?, self.analyze(v, false)?));
-                }
-                Ok(Ast::MapLit(out))
-            }
+            Form::Map(pairs) => self.analyze_map(f, pairs),
             Form::List(items) => self.analyze_list(items, f.span, tail),
             Form::Regex(source) => {
                 self.analyze(&regex_dialect::literal_form(source, f.span)?, tail)
@@ -356,6 +312,8 @@ impl<'a> Analyzer<'a> {
                 })
             }
             "binding" => self.analyze_binding(args, span),
+            "defmethod" => self.analyze_lexical_defmethod(args, span),
+            "set!" => self.analyze_set_field(args, span),
             "with-open" => self.analyze_with_open(args, span),
             "with-in-str" => {
                 // `with-in-str` binds *in* to a Reader over the supplied string.
@@ -404,20 +362,19 @@ impl<'a> Analyzer<'a> {
             },
             "__cljn-set-global!" => self.analyze_set_global(args, span),
             "var" => self.analyze_var(args, span),
-            "resolve" | "requiring-resolve" | "find-ns" | "ns-resolve" => {
-                self.analyze_reflection(op.name.as_str(), args, span)
+            name if crate::reflection::REFLECTION_FORMS.contains(&name) => {
+                self.analyze_reflection(name, args, span)
             }
             "def" | "defn" | "defn-" => Err(destructure::definition_error(args, span)),
-            name => self.resolve_call(op.ns.as_deref(), name, args, span),
+            name => self.call_named(op.ns.as_deref(), name, args, span),
         }
     }
 
     /// Resolves a top-level reference to its mangled linker symbol (ADR-0013).
     ///
-    /// Unqualified names try the current namespace's own `def`/`defn`, then a
-    /// project-global protocol/multimethod/record name, then the auto-referred
-    /// `clojure.core`. Qualified names resolve the alias (or literal namespace) to
-    /// its target and mangle there.
+    /// Unqualified names try the current namespace, project-global protocol,
+    /// multimethod and record names, explicit refers, then `clojure.core`.
+    /// Qualified names are mangled using the target namespace of any alias.
     pub(crate) fn resolve_top(&self, ns: Option<&str>, name: &str) -> Option<String> {
         if let Some(q) = ns {
             let target = self
@@ -483,9 +440,8 @@ impl<'a> Analyzer<'a> {
         }))
     }
 
-    /// Resolves a call operator: primitive, local/capture (indirect), top-level
-    /// function, or a `def` global holding a callable. `ns` is the operator's
-    /// namespace qualifier, if any.
+    /// Resolves calls to locals, namespace bindings, or core primitives.
+    /// An explicitly core-qualified primitive bypasses unqualified bindings.
     pub(crate) fn resolve_call(
         &mut self,
         ns: Option<&str>,
@@ -497,7 +453,18 @@ impl<'a> Analyzer<'a> {
             if let Some(call) = self.core_extremum_call(ns, name, args)? {
                 return Ok(call);
             }
-            if let Some(prim) = prim_of(name) {
+            if let Some(ast) = ns.is_none().then(|| self.resolve(name)).flatten() {
+                return Ok(Ast::CallValue {
+                    f: Box::new(ast),
+                    args: self.analyze_seq(args)?,
+                });
+            }
+            if let Some(prim) = prim_of(name).filter(|_| {
+                ns.is_some()
+                    || self
+                        .resolve_top(ns, name)
+                        .is_none_or(|sym| sym == mangle("clojure.core", name))
+            }) {
                 if prim == Prim::Conj && args.len() != 2 {
                     let form = crate::prim_values::conj_call_form(args, span);
                     return self.analyze(&form, false);
@@ -506,18 +473,9 @@ impl<'a> Analyzer<'a> {
                     return Ok(call);
                 }
                 check_prim_arity(prim, args.len(), span)?;
-                let a = self.analyze_seq(args)?;
                 return Ok(Ast::Call {
                     callee: Callee::Prim(prim),
-                    args: a,
-                });
-            }
-            if let Some(ast) = ns.is_none().then(|| self.resolve(name)).flatten() {
-                // A local or capture in operator position requires indirect call.
-                let a = self.analyze_seq(args)?;
-                return Ok(Ast::CallValue {
-                    f: Box::new(ast),
-                    args: a,
+                    args: self.analyze_seq(args)?,
                 });
             }
         }
@@ -590,7 +548,7 @@ impl<'a> Analyzer<'a> {
                 _ => return Err(destructure::binding_error("let*", &pair[0])),
             };
             let val = self.analyze(&pair[1], false)?;
-            let slot = self.push_local(name);
+            let slot = self.push_let_binding(name, &pair[0]);
             slots.push((slot, val));
         }
         let body = self.analyze_body(&args[1..], span, tail)?;
@@ -690,7 +648,17 @@ impl<'a> Analyzer<'a> {
         is_lambda: bool,
         span: Span,
     ) -> Result<(Vec<FnMethod>, u32, Vec<Ast>), Diagnostic> {
-        self.frames.push(Frame::new(is_lambda));
+        self.analyze_methods_in_frame(decls, Frame::new(is_lambda), span)
+    }
+
+    /// Analyzes arities with the capture policy selected by the caller.
+    fn analyze_methods_in_frame(
+        &mut self,
+        decls: &[MethodDecl],
+        frame: Frame,
+        span: Span,
+    ) -> Result<(Vec<FnMethod>, u32, Vec<Ast>), Diagnostic> {
+        self.frames.push(frame);
         let mut methods = Vec::new();
         let mut variadic_seen = false;
         for (params, rest, body_forms) in decls {
@@ -736,7 +704,7 @@ impl<'a> Analyzer<'a> {
 
     /// Creates a single fixed-arity lambda and its explicit capture expression.
     ///
-    /// This common path is used by source `fn` and synthesized `try` thunks.
+    /// A synthesized thunk preserves writable field bindings from its caller.
     pub(crate) fn make_lambda(
         &mut self,
         params: Vec<String>,
@@ -745,7 +713,9 @@ impl<'a> Analyzer<'a> {
     ) -> Result<Ast, Diagnostic> {
         let arity = params.len();
         let decls = vec![(params, None, body)];
-        let (methods, lc, captures) = self.analyze_methods(&decls, true, span)?;
+        let mut frame = Frame::new(true);
+        frame.capture_field_cells = true;
+        let (methods, lc, captures) = self.analyze_methods_in_frame(&decls, frame, span)?;
         let name = format!("__lambda_{}", self.lam);
         self.lam += 1;
         self.functions.push(Function {
@@ -822,9 +792,15 @@ impl<'a> Analyzer<'a> {
             i += 2;
         }
         let sf = |f: Form| SForm::new(f, span);
+        let cleanup = "__cljn-with-open-close";
+        let closer = if self.sigs.contains_key(&mangle("clojure.core", cleanup)) {
+            Form::Symbol(clojure_syntax::Name::qualified("clojure.core", cleanup))
+        } else {
+            Form::sym("close")
+        };
         let mut acc: Vec<SForm> = args[1..].to_vec();
         for (name, res) in pairs.into_iter().rev() {
-            let close_call = sf(Form::List(vec![sf(Form::sym("close")), name.clone()]));
+            let close_call = sf(Form::List(vec![sf(closer.clone()), name.clone()]));
             let finally = sf(Form::List(vec![sf(Form::sym("finally")), close_call]));
             let mut try_items = vec![sf(Form::sym("try"))];
             try_items.extend(acc);
