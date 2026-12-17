@@ -278,34 +278,40 @@ fn the_empty_list_literal_evaluates_to_the_empty_list() {
     }
 }
 
-/// Integer literals must fit the 63-bit fixnum, in code and in quoted data (#733).
+/// Integer literals outside the 63-bit fixnum lower to a boxed-Long constructor,
+/// in code and in quoted data (ADR-0026, #888).
 #[test]
-fn integer_literals_outside_the_fixnum_range_are_rejected() {
-    for source in [
-        "4611686018427387903",
-        "-4611686018427387904",
-        "'(4611686018427387903)",
+fn integer_literals_outside_the_fixnum_range_build_boxed_longs() {
+    for (source, high, low) in [
+        ("4611686018427387904", 0x4000_0000, 0),
+        ("-4611686018427387905", -0x4000_0001, 0xFFFF_FFFF),
+        ("9223372036854775807", 0x7FFF_FFFF, 0xFFFF_FFFF),
+        ("-9223372036854775808", -0x8000_0000, 0),
     ] {
-        prog(source);
-    }
-    for (source, start, end) in [
-        ("4611686018427387904", 0, 19),
-        ("-4611686018427387905", 0, 20),
-        ("9223372036854775807", 0, 19),
-        ("(inc -9223372036854775808)", 5, 25),
-        ("'[1 (4611686018427387904)]", 5, 24),
-    ] {
-        let diagnostics = err(source);
-        let diagnostic = &diagnostics.items[0];
-        assert_eq!(diagnostic.code, "E0114", "{source}");
+        let program = prog(source);
         assert!(
-            diagnostic.message.contains("fora da faixa fixnum"),
-            "{source}: {}",
-            diagnostic.message
+            matches!(
+                program.main_body.last(),
+                Some(Ast::Call { callee: Callee::Prim(Prim::Query(QueryOp::LongFromHalves)), args })
+                    if matches!(args.as_slice(), [Ast::Int(h), Ast::Int(l)] if *h == high && *l == low)
+            ),
+            "{source}"
         );
-        let span = diagnostic.span.expect("span");
-        assert_eq!((span.start, span.end), (start, end), "{source}");
     }
+    let quoted = prog("'[1 (4611686018427387904)]");
+    let Some(Ast::VecLit(items)) = quoted.main_body.last() else {
+        panic!("vetor citado esperado");
+    };
+    let Ast::Call { args, .. } = &items[1] else {
+        panic!("lista citada esperada");
+    };
+    assert!(matches!(
+        &args[0],
+        Ast::Call {
+            callee: Callee::Prim(Prim::Query(QueryOp::LongFromHalves)),
+            ..
+        }
+    ));
 }
 
 /// `letfn*` analyzes like `letfn`; a malformed one is E0115, not E0101 (#728).

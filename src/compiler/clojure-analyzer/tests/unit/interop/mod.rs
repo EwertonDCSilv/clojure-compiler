@@ -1,6 +1,13 @@
 //! Unit tests for interop.rs.
 
 use super::*;
+use crate::host_classes::JdkEmulation;
+
+/// The registered class `name` with JDK emulation enabled, as default builds
+/// resolve classes (#893).
+fn find_class(name: &str) -> Option<&'static HostClass> {
+    crate::host_classes::find_class(name, JdkEmulation::Enabled)
+}
 
 fn read(source: &str) -> Vec<SForm> {
     clojure_reader::read_all(0, source).expect("reader")
@@ -18,6 +25,7 @@ fn lowered(source: &str) -> Result<String, String> {
     let resolve = Resolvers {
         host: &find_class,
         java: None,
+        emulation: JdkEmulation::Enabled,
     };
     lower(operator, &items[1..], forms[0].span, &resolve)
         .map(|form| form.node.to_string())
@@ -87,6 +95,18 @@ fn string_builder_constructors_and_methods_lower_to_core_calls() {
 }
 
 #[test]
+fn object_constructor_accepts_only_zero_arguments() {
+    assert_eq!(
+        lowered("(new java.lang.Object)"),
+        Ok("(clojure.core/__cljn-host-new-Object-0)".into())
+    );
+    assert_eq!(
+        lowered("(Object. 1)"),
+        Err("E0141 membro do host não suportado: Object. com 1 argumento(s)".into())
+    );
+}
+
+#[test]
 fn unregistered_classes_and_members_are_build_errors() {
     assert_eq!(
         lowered("(StringBuffer.)"),
@@ -97,8 +117,8 @@ fn unregistered_classes_and_members_are_build_errors() {
         Err("E0140 classe do host não suportada: Foo".into())
     );
     assert_eq!(
-        lowered("(Character/isDigit c)"),
-        Err("E0140 classe do host não suportada: Character".into())
+        lowered("(Character/isLetter c)"),
+        Err("E0141 membro do host não suportado: Character/isLetter com 1 argumento(s)".into())
     );
     assert_eq!(
         lowered("(String/valueOf 1)"),
@@ -208,9 +228,13 @@ fn a_class_target_with_that_static_is_a_static_call() {
 fn bridge_lowers_unregistered_classes_and_guards_registered_members() {
     let forms = read("(java.text.SimpleDateFormat. \"yyyy\") (.format f d) (.toLowerCase s)");
     let java = |name: &str| name.to_string();
+    // `--jvm-interop` disables the emulated JDK classes by default (#893), so
+    // the emulated SimpleDateFormat (#898) goes to the bridge.
+    let host = |name: &str| crate::host_classes::find_class(name, JdkEmulation::Disabled);
     let resolve = Resolvers {
-        host: &find_class,
+        host: &host,
         java: Some(&java),
+        emulation: JdkEmulation::Disabled,
     };
     let lowered: Vec<String> = forms
         .iter()
@@ -237,5 +261,13 @@ fn bridge_lowers_unregistered_classes_and_guards_registered_members() {
         lowered[2].starts_with("(let* [__cljn-jvm-receiver s]"),
         "{}",
         lowered[2]
+    );
+}
+
+#[test]
+fn character_static_reader_method_uses_native_core() {
+    assert_eq!(
+        lowered("(Character/isDigit c)"),
+        Ok("(clojure.core/__cljn-host-Character-isDigit-1 c)".into())
     );
 }

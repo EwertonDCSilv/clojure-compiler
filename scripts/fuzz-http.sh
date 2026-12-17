@@ -29,7 +29,7 @@ if [ -z "$(ls -A "$corpus" 2>/dev/null)" ]; then
 fi
 
 "$cc" -std=c11 -g -O1 -fsanitize=fuzzer,address,undefined -fno-omit-frame-pointer \
-  -I "src/compiler/clojure-codegen" "$src" -o "$work/http_fuzz"
+  -I "src/compiler/clojure-codegen" "$src" -o "$work/http_fuzz" -lm
 
 ASAN_OPTIONS="${ASAN_OPTIONS:-detect_leaks=0}" \
   "$work/http_fuzz" -max_total_time="$max_time" -print_final_stats=1 "$corpus"

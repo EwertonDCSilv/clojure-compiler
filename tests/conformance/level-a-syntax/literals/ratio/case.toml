@@ -1,11 +1,11 @@
 id = "a.literals.ratio"
 level = "A"
 area = "syntax/literals"
-status = "xfail"
-class = "unsupported"
+status = "active"
+class = "spec"
 target = "reader"
-oracle = "not-applicable"
+oracle = "equal"
 timeout_ms = 10000
 gc_stress = false
-reason = "The syntax is known but the current reader rejects it."
-tracking = "specs/LANGUAGE_SCOPE.md#números--política-explícita-decisão"
+reason = "Implemented by the current reader."
+tracking = "specs/LANGUAGE_SCOPE.md#reader"

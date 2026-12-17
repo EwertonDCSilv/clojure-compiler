@@ -185,7 +185,7 @@ fn wrap_method(b: &Builder, method: &[SForm], cells: &[(&FnSpec<'_>, SForm)]) ->
 
 /// The anonymous `fn` of `spec`, its methods reading celled names.
 fn function(b: &Builder, spec: &FnSpec<'_>, cells: &[(&FnSpec<'_>, SForm)]) -> SForm {
-    let mut items = vec![b.sym("fn")];
+    let mut items = vec![b.core("fn")];
     items.extend(spec.self_name.cloned());
     if spec.single {
         items.extend(wrap_method(b, spec.methods[0], cells));

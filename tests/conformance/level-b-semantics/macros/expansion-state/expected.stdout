@@ -1,0 +1,8 @@
+[{:a 1} {:k 2} {:a 2} nil true]
+[{:outer true} {:inner true}]
+[31 31]
+[1 2 1]
+[:ok 3]
+[:found :missing]
+[1 true]
+[true true nil]

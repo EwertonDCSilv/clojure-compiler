@@ -77,28 +77,35 @@ static size_t str_width_at(const Str *s, size_t at) {
 }
 
 /*
- * Byte offset of the character holding UTF-16 unit `index` (>= 0) of `s`. `*low` is
- * set when the unit is the low half of a 4-byte character, which then starts at
- * the returned offset. Returns `s->len` for the index one past the last unit and
- * `s->len + 1` beyond it. Pure. O(len).
+ * Byte offset of UTF-16 unit `index` (>= 0) in borrowed WTF-8 bytes. Sets
+ * `*low` for the second unit of a four-byte character. Returns `len` one past
+ * the final unit and `len + 1` beyond it. Pure, O(len).
  */
-static size_t str_unit_offset(const Str *s, int64_t index, int *low) {
+static size_t str_bytes_unit_offset(const char *data, size_t len,
+                                    int64_t index, int *low) {
     size_t at = 0;
     int64_t unit = 0;
     *low = 0;
     while (unit < index) {
-        if (at >= s->len) {
-            return s->len + 1;
+        if (at >= len) {
+            return len + 1;
         }
-        int units = str_lead_units((unsigned char)s->data[at]);
+        unsigned char lead = (unsigned char)data[at];
+        int units = str_lead_units(lead);
         if (unit + units > index) {
             *low = 1;
             return at;
         }
         unit += units;
-        at += str_width_at(s, at);
+        size_t width = (size_t)utf8_len(lead);
+        at += width < len - at ? width : len - at;
     }
     return at;
+}
+
+/* Byte offset of a UTF-16 unit in a runtime string. Pure, O(len). */
+static size_t str_unit_offset(const Str *s, int64_t index, int *low) {
+    return str_bytes_unit_offset(s->data, s->len, index, low);
 }
 
 /* Code point of the character at byte offset `at` (< len) of `s`. Pure. */
@@ -381,27 +388,36 @@ Value cljn_str_upper(Value s) { return str_ascii_case(s, 1, "upper-case: esperav
 /* `(lower-case s)`: ASCII letters only. Allocates; non-strings are fatal. */
 Value cljn_str_lower(Value s) { return str_ascii_case(s, 0, "lower-case: esperava string"); }
 
-/* Whether byte `c` is ASCII whitespace for Java Character.isWhitespace. */
-static int str_is_space(unsigned char c) {
+/* The trim primitive's side flags and the String.trim whitespace rule. */
+enum { STR_TRIM_LEFT = 1, STR_TRIM_RIGHT = 2, STR_TRIM_JAVA = 4 };
+
+/* Whether byte c is removable under the mode's whitespace rule. A byte at
+ * most U+0020 is always a whole WTF-8 code unit, never a continuation. Pure. */
+static int str_is_trim_space(unsigned char c, int64_t mode) {
+    if (mode & STR_TRIM_JAVA) {
+        return c <= ' ';
+    }
     return c == ' ' || (c >= '\t' && c <= '\r') || (c >= 0x1c && c <= 0x1f);
 }
 
 /*
- * Trim ASCII whitespace from the left when `mode` has bit 1 and from the right
- * when it has bit 2: `(trim s)` is 3, `triml` 1, `trimr` 2 (raw C ints).
- *
- * Returns `s` itself when nothing is removed; otherwise allocates. Non-strings
- * are fatal. ABI: counterpart `str_trim`; `mode` is a tagged fixnum.
+ * Trim ASCII whitespace from the left (flag 1) or right (flag 2) of string s.
+ * Flag 4 selects code units through U+0020, as in String.trim (#844).
+ * Returns s if unchanged. Otherwise allocates a string, so the caller must
+ * root s across the call. Non-strings are fatal. O(length).
+ * ABI: counterpart str_trim, mode is a tagged fixnum.
  */
 Value cljn_str_trim(Value s, Value mode) {
     Str *text = str_require(s, "trim: esperava string");
-    int64_t bits = IS_FIX(mode) ? FIX(mode) : 3;
+    int64_t bits = IS_FIX(mode) ? FIX(mode) : STR_TRIM_LEFT | STR_TRIM_RIGHT;
     size_t start = 0;
     size_t end = text->len;
-    while ((bits & 1) && start < end && str_is_space((unsigned char)text->data[start])) {
+    while ((bits & STR_TRIM_LEFT) && start < end
+           && str_is_trim_space((unsigned char)text->data[start], bits)) {
         start++;
     }
-    while ((bits & 2) && end > start && str_is_space((unsigned char)text->data[end - 1])) {
+    while ((bits & STR_TRIM_RIGHT) && end > start
+           && str_is_trim_space((unsigned char)text->data[end - 1], bits)) {
         end--;
     }
     if (start == 0 && end == text->len) {

@@ -26,8 +26,8 @@ fn functions_that_call_each_other_go_through_cells() {
     assert_eq!(
         expanded("(letfn [(f [n] (g n)) (g [n] (f n))] (f 1))").unwrap(),
         "(let* [cell1 (clojure.core/atom nil) cell2 (clojure.core/atom nil) \
-         f (fn [n] (let* [g (clojure.core/deref cell2)] (g n))) \
-         g (fn [n] (let* [f (clojure.core/deref cell1)] (f n)))] \
+         f (clojure.core/fn [n] (let* [g (clojure.core/deref cell2)] (g n))) \
+         g (clojure.core/fn [n] (let* [f (clojure.core/deref cell1)] (f n)))] \
          (clojure.core/reset! cell1 f) (clojure.core/reset! cell2 g) (f 1))"
     );
 }
@@ -37,7 +37,7 @@ fn each_arity_binds_only_the_names_it_mentions() {
     assert_eq!(
         expanded("(letfn [(f ([] (f 1)) ([n] n))] (f))").unwrap(),
         "(let* [cell1 (clojure.core/atom nil) \
-         f (fn ([] (let* [f (clojure.core/deref cell1)] (f 1))) ([n] n))] \
+         f (clojure.core/fn ([] (let* [f (clojure.core/deref cell1)] (f 1))) ([n] n))] \
          (clojure.core/reset! cell1 f) (f))"
     );
 }
@@ -46,7 +46,7 @@ fn each_arity_binds_only_the_names_it_mentions() {
 fn non_recursive_functions_are_plain_locals() {
     assert_eq!(
         expanded("(letfn [(f [n] n) (g [n] (inc n))] (g (f 1)) 2)").unwrap(),
-        "(let* [f (fn [n] n) g (fn [n] (inc n))] (g (f 1)) 2)"
+        "(let* [f (clojure.core/fn [n] n) g (clojure.core/fn [n] (inc n))] (g (f 1)) 2)"
     );
     assert_eq!(expanded("(letfn [] 1)").unwrap(), "(let* [] 1)");
 }
@@ -72,7 +72,7 @@ fn letfn_star_pairs_share_the_letfn_lowering() {
     );
     assert_eq!(
         expanded("(letfn* [f (clojure.core/fn [x] x)] (f 2))").unwrap(),
-        "(let* [f (fn [x] x)] (f 2))"
+        "(let* [f (clojure.core/fn [x] x)] (f 2))"
     );
     assert_eq!(expanded("(letfn* [] 1)").unwrap(), "(let* [] 1)");
 }
@@ -81,7 +81,7 @@ fn letfn_star_pairs_share_the_letfn_lowering() {
 fn letfn_star_keeps_a_function_name_that_differs_from_its_binding() {
     assert_eq!(
         expanded("(letfn* [f (fn g [n] (g n))] (f 1))").unwrap(),
-        "(let* [f (fn g [n] (g n))] (f 1))"
+        "(let* [f (clojure.core/fn g [n] (g n))] (f 1))"
     );
 }
 

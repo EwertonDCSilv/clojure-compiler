@@ -1,0 +1,11 @@
+id = "e.java_interop.class_for_name"
+level = "E"
+area = "ecosystem/java-interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Class/forName with one and three arguments over the build classes: registered host classes, value hierarchy classes, emulated JDK classes, records (as their class value) and deftypes; clojure.lang.RT/baseLoader; an unknown or short name throws ClassNotFoundException with the name, as tools.reader read-ctor uses them (#907)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/907"

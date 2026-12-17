@@ -1,10 +1,10 @@
 /*
  * Core arithmetic, equality, predicates, and sequence operations.
  *
- * Numeric operations accept tagged fixnums, boxed doubles and immediate Bytes
- * (#461), which widen to the fixnum of the same value as Clojure widens a Byte
- * to long, and terminate with Portuguese diagnostics on type, divide-by-zero,
- * or range errors. A Java handle operand instead throws the catchable
+ * Numeric operations accept fixnums, boxed Longs (ADR-0026), boxed doubles and
+ * Bytes (#461), which widen to the Long of the same value. Long overflow throws
+ * the catchable ArithmeticException; type and divide-by-zero errors terminate
+ * with Portuguese diagnostics. A Java handle operand instead throws the catchable
  * :jvm-unsupported-operation (#602), checked only on the failure path.
  * Equality is structural
  * across compatible collection representations and does not allocate.
@@ -16,11 +16,6 @@ static intptr_t need_fix(Value v, const char *op) {
         fprintf(stderr, "erro: argumento não-numérico em %s\n", op); exit(1);
     }
     return FIX(v);
-}
-/* Validate the fixnum range before retagging a raw machine integer. */
-static Value mk_fix_checked(intptr_t r, const char *op) {
-    if (r < FIXNUM_MIN || r > FIXNUM_MAX) { fprintf(stderr, "erro: overflow em %s\n", op); exit(1); }
-    return MK_FIX(r);
 }
 /* Box an IEEE-754 double. GC: allocates; heap operands stay rooted by the caller. */
 static Value mk_float(double d) {
@@ -35,82 +30,73 @@ Value cljn_float_from_bits(Value bits) {
     memcpy(&d, &raw, sizeof d);
     return mk_float(d);
 }
-/* Coerce a numeric Value to double; type errors are fatal, except the catchable
- * error of a Java handle (#602). */
+/* Coerce a numeric Value to double, a BigInt correctly rounded (#911); type
+ * errors are fatal, except the catchable error of a Java handle (#602). */
 static double num_to_double(Value v, const char *op) {
-    if (IS_FIX(v)) return (double)FIX(v);
+    if (num_is_exact(v)) return exact_to_double(v);
     if (IS_BYTE(v)) return (double)BYTE_VAL(v);
     if (obj_type(v) == T_FLOAT) return ((Float *)v)->d;
     java_unsupported_check(v, op);
     fprintf(stderr, "erro: argumento não-numérico em %s\n", op); exit(1);
 }
-/* Add: fixnum fast path; otherwise promote to double. */
+/* Add: exact for rationals and BigDecimals (#912, #914), otherwise promote to double. */
 Value cljn_add(Value a, Value b) {
     a = num_unbyte(a);
     b = num_unbyte(b);
-    if (IS_FIX(a) && IS_FIX(b)) { intptr_t r; if (__builtin_add_overflow(FIX(a),FIX(b),&r)) die("overflow em +"); return mk_fix_checked(r,"+"); }
+    if (num_is_exact(a) && num_is_exact(b)) return exact_add(a, b, 1);
     return mk_float(num_to_double(a,"+") + num_to_double(b,"+"));
 }
-/* Subtract: fixnum fast path; otherwise promote to double. */
+/* Subtract: exact for rationals and BigDecimals (#912, #914), otherwise promote to double. */
 Value cljn_sub(Value a, Value b) {
     a = num_unbyte(a);
     b = num_unbyte(b);
-    if (IS_FIX(a) && IS_FIX(b)) { intptr_t r; if (__builtin_sub_overflow(FIX(a),FIX(b),&r)) die("overflow em -"); return mk_fix_checked(r,"-"); }
+    if (num_is_exact(a) && num_is_exact(b)) return exact_add(a, b, -1);
     return mk_float(num_to_double(a,"-") - num_to_double(b,"-"));
 }
-/* Multiply: fixnum fast path; otherwise promote to double. */
+/* Multiply: exact for rationals and BigDecimals (#912, #914), otherwise promote to double. */
 Value cljn_mul(Value a, Value b) {
     a = num_unbyte(a);
     b = num_unbyte(b);
-    if (IS_FIX(a) && IS_FIX(b)) { intptr_t r; if (__builtin_mul_overflow(FIX(a),FIX(b),&r)) die("overflow em *"); return mk_fix_checked(r,"*"); }
+    if (num_is_exact(a) && num_is_exact(b)) return exact_mul(a, b);
     return mk_float(num_to_double(a,"*") * num_to_double(b,"*"));
 }
-/* Divide: exact fixnum quotient when divisible, otherwise a double. */
+/* Divide: exact numbers exactly (exact_div: an integer, Ratio or BigDecimal; a zero
+ * divisor throws "Divide by zero"), otherwise a double. GC: may allocate. */
 Value cljn_div(Value a, Value b) {
     a = num_unbyte(a);
     b = num_unbyte(b);
-    if (IS_FIX(a) && IS_FIX(b)) {
-        intptr_t x = FIX(a), y = FIX(b);
-        if (y == 0) die("divisão por zero");
-        if (x % y == 0 && !(x == FIXNUM_MIN && y == -1)) return mk_fix_checked(x / y, "/");
-        return mk_float((double)x / (double)y);
-    }
+    if (num_is_exact(a) && num_is_exact(b)) return exact_div(a, b);
     double y = num_to_double(b, "/");
     if (y == 0.0) die("divisão por zero");
     return mk_float(num_to_double(a, "/") / y);
 }
-/* Return truncating fixnum quotient; divide-by-zero and overflow are fatal. */
-Value cljn_quot(Value a, Value b) { intptr_t y=need_fix(b,"quot"); if(y==0) die("divisão por zero"); intptr_t x=need_fix(a,"quot"); if(x==FIXNUM_MIN&&y==-1) die("overflow em quot"); return mk_fix_checked(x/y,"quot"); }
-/* Return floored-modulus fixnum; divide-by-zero and type errors are fatal. */
-Value cljn_mod(Value a, Value b) {
-    intptr_t y=need_fix(b,"mod"); if(y==0) die("divisão por zero");
-    intptr_t x=need_fix(a,"mod"), r=x%y;
-    if (r!=0 && ((r<0)!=(y<0))) r+=y;
-    return mk_fix_checked(r,"mod");
-}
-/* Increment: fixnum fast path; otherwise promote to double. */
+/* `(quot a b)`: int_quot (26_bigint_division.c). GC: may allocate. */
+Value cljn_quot(Value a, Value b) { return int_quot(a, b); }
+/* `(mod a b)`: int_mod (26_bigint_division.c). GC: may allocate. */
+Value cljn_mod(Value a, Value b) { return int_mod(a, b); }
+/* Increment: exact for rationals and BigDecimals (#912, #914), otherwise promote to double. */
 Value cljn_inc(Value a) {
     a = num_unbyte(a);
-    if (IS_FIX(a)) { intptr_t r; if(__builtin_add_overflow(FIX(a),(intptr_t)1,&r)) die("overflow em inc"); return mk_fix_checked(r,"inc"); }
+    if (num_is_exact(a)) return exact_add(a, MK_FIX(1), 1);
     return mk_float(num_to_double(a,"inc") + 1.0);
 }
-/* Decrement: fixnum fast path; otherwise promote to double. */
+/* Decrement: exact for rationals and BigDecimals (#912, #914), otherwise promote to double. */
 Value cljn_dec(Value a) {
     a = num_unbyte(a);
-    if (IS_FIX(a)) { intptr_t r; if(__builtin_sub_overflow(FIX(a),(intptr_t)1,&r)) die("overflow em dec"); return mk_fix_checked(r,"dec"); }
+    if (num_is_exact(a)) return exact_add(a, MK_FIX(1), -1);
     return mk_float(num_to_double(a,"dec") - 1.0);
 }
 
 /* TRUEV or FALSEV for the C truth value `b`. */
 static Value b2v(int b) { return b ? TRUEV : FALSEV; }
-/* Return tagged boolean `a < b`; fixnum fast path, otherwise as doubles. */
-Value cljn_lt(Value a, Value b) { if (IS_FIX(a)&&IS_FIX(b)) return b2v(FIX(a)<FIX(b)); return b2v(num_to_double(a,"<")<num_to_double(b,"<")); }
+/* Return tagged boolean `a < b`: exact for rationals and BigDecimals (#912, #914), else as doubles. */
+Value cljn_lt(Value a, Value b) { if (num_is_exact(a)&&num_is_exact(b)) return b2v(exact_compare(a,b)<0); return b2v(num_to_double(a,"<")<num_to_double(b,"<")); }
 /* Return tagged boolean `a <= b`. */
-Value cljn_le(Value a, Value b) { if (IS_FIX(a)&&IS_FIX(b)) return b2v(FIX(a)<=FIX(b)); return b2v(num_to_double(a,"<=")<=num_to_double(b,"<=")); }
+Value cljn_le(Value a, Value b) { if (num_is_exact(a)&&num_is_exact(b)) return b2v(exact_compare(a,b)<=0); return b2v(num_to_double(a,"<=")<=num_to_double(b,"<=")); }
 /* Return tagged boolean `a > b`. */
-Value cljn_gt(Value a, Value b) { if (IS_FIX(a)&&IS_FIX(b)) return b2v(FIX(a)>FIX(b)); return b2v(num_to_double(a,">")>num_to_double(b,">")); }
+Value cljn_gt(Value a, Value b) { if (num_is_exact(a)&&num_is_exact(b)) return b2v(exact_compare(a,b)>0); return b2v(num_to_double(a,">")>num_to_double(b,">")); }
 /* Return tagged boolean `a >= b`. */
-Value cljn_ge(Value a, Value b) { if (IS_FIX(a)&&IS_FIX(b)) return b2v(FIX(a)>=FIX(b)); return b2v(num_to_double(a,">=")>=num_to_double(b,">=")); }
+Value cljn_ge(Value a, Value b) { if (num_is_exact(a)&&num_is_exact(b)) return b2v(exact_compare(a,b)>=0); return b2v(num_to_double(a,">=")>=num_to_double(b,">=")); }
 
 /* Whether `v` is a NaN double; any other Value, numeric or not, is not.
  * `d != d` holds only for NaN, which avoids pulling <math.h> into the runtime. */
@@ -148,28 +134,55 @@ Value cljn_min2(Value a, Value b) {
     return cljn_lt(a, b) == TRUEV ? a : b;
 }
 
-/* Whether type tag `t` is a list or vector, the collections that compare
- * sequentially. */
-static int is_seq(int t) { return t == T_CONS || t == T_VEC; }
-/* Element `i` of a list or vector of type `t`; `i` must be in range. */
-static Value seq_nth(Value coll, int t, int64_t i) {
-    if (t == T_VEC) return pv_nth((PVec *)coll, i);
-    Value c = coll;
-    while (i-- > 0) c = ((Cons *)c)->tail;
-    return ((Cons *)c)->head;
+/* Whether v participates in sequential equality as a vector or sequence. */
+static int is_sequential(Value v) {
+    int type = obj_type(v);
+    return type == T_CONS || type == T_VEC || host_lazy_p(v) || host_iterate_p(v);
 }
-/* Length of a vector, or of a list counted up to its first non-cons tail. */
-static int64_t seq_len(Value coll, int t) {
-    if (t == T_VEC) return ((PVec *)coll)->count;
-    int64_t n = 0;
-    Value c = coll;
-    while (obj_type(c) == T_CONS) { n++; c = ((Cons *)c)->tail; }
-    return n;
+
+/* Walks a list or lazy seq using its tail, or a vector by index. The caller
+ * holds the original input rooted throughout traversal. */
+typedef struct { Value seq; int64_t index; } SeqCursor;
+
+/* Read a sequential item without forcing the following cell.
+ * MNOTFOUND is the end marker, distinct from a nil element. */
+static Value seq_cursor_item(SeqCursor *cursor) {
+    Value v = host_seq_cell(cursor->seq);
+    if (obj_type(v) == T_CONS) {
+        cursor->seq = ((Cons *)v)->tail;
+        return ((Cons *)v)->head;
+    }
+    if (obj_type(v) == T_VEC && cursor->index < ((PVec *)v)->count) {
+        return pv_nth((PVec *)v, cursor->index++);
+    }
+    return host_repeat_p(v) ? ((HostObject *)v)->slots[0] : MNOTFOUND;
+}
+
+/* Compare equally long sequences element by element. Roots the original
+ * operands across realization and recursive equality. Stops at a mismatch. */
+static int sequential_equal(Value a, Value b) {
+    SeqCursor left = {a, 0}, right = {b, 0};
+    cljn_gc_push(a);
+    cljn_gc_push(b);
+    int equal;
+    for (;;) {
+        Value x = seq_cursor_item(&left), y = seq_cursor_item(&right);
+        if (x == MNOTFOUND || y == MNOTFOUND) {
+            equal = x == y;
+            break;
+        }
+        if (!cljn_equal_raw(x, y)) {
+            equal = 0;
+            break;
+        }
+    }
+    cljn_gc_popn(2);
+    return equal;
 }
 /*
  * Return raw structural equality for two Values.
  *
- * Lists and vectors compare sequentially; map and set representations compare
+ * List, lazy seq and vector comparison may realize cells. Maps and sets compare
  * across implementations without insertion order. A Java handle asks the JVM
  * (#601), which may throw what its `equals` throws. Complexity is O(n) for
  * ordinary finite acyclic values and may recurse through nested collections.
@@ -188,14 +201,10 @@ int cljn_equal_raw(Value a, Value b) {
     }
     /* Floats compare by value; fixnum vs float is unequal, matching Clojure =. */
     if (ta == T_FLOAT && tb == T_FLOAT) return ((Float *)a)->d == ((Float *)b)->d;
-    /* Lists and vectors share element-wise sequential equality. */
-    if (is_seq(ta) && is_seq(tb)) {
-        int64_t la = seq_len(a, ta), lb = seq_len(b, tb);
-        if (la != lb) return 0;
-        for (int64_t i = 0; i < la; i++)
-            if (!cljn_equal_raw(seq_nth(a, ta, i), seq_nth(b, tb, i))) return 0;
-        return 1;
-    }
+    if (num_is_exact(a) && num_is_exact(b)) return exact_equal(a, b); /* ADR-0026, ADR-0027 */
+    if ((is_sequential(a) && is_sequential(b)) ||
+        (a == EMPTY && host_lazy_p(b)) || (b == EMPTY && host_lazy_p(a)))
+        return sequential_equal(a, b);
     {
         int as = (ta == T_SET || ta == T_HSET || ta == T_SSET);
         int bs = (tb == T_SET || tb == T_HSET || tb == T_SSET);
@@ -235,8 +244,7 @@ int cljn_equal_raw(Value a, Value b) {
         Record *x = (Record *)a, *y = (Record *)b;
         return cljn_equal_raw(x->type_name, y->type_name) && cljn_equal_raw(x->map, y->map);
     }
-    /* UUIDs (#91), instants (#90) and tagged literals (#752) are values:
-     * equal when their slots 0 and 1 are equal. */
+    /* Host objects of the same value class compare their first two slots. */
     if (host_same_value_class(a, b)) {
         const HostObject *x = (const HostObject *)a, *y = (const HostObject *)b;
         return cljn_equal_raw(x->slots[0], y->slots[0]) && cljn_equal_raw(x->slots[1], y->slots[1]);
@@ -270,16 +278,6 @@ Value cljn_char(Value x) {
     die("char: esperava inteiro ou char");
     return NIL;
 }
-/* Convert to a fixnum: char code point, truncated float, Byte value, or fixnum
- * unchanged. */
-Value cljn_int(Value x) {
-    x = num_unbyte(x);
-    if (IS_CHAR(x)) return MK_FIX((intptr_t)CHAR_CP(x));
-    if (IS_FIX(x)) return x;
-    if (obj_type(x) == T_FLOAT) return mk_fix_checked((intptr_t)((Float *)x)->d, "int");
-    die("int: esperava char, inteiro ou float");
-    return NIL;
-}
 /* Return tagged boolean indicating whether `x` is an immediate character. */
 Value cljn_charp(Value x) { return b2v(IS_CHAR(x)); }
 /* Coerce a number to a boxed double (fixnum or float). */
@@ -291,19 +289,20 @@ Value cljn_double(Value x) {
 Value cljn_floatp(Value x) { return b2v(obj_type(x) == T_FLOAT); }
 /* Return tagged boolean indicating whether `x` is a string. */
 Value cljn_stringp(Value x) { return b2v(obj_type(x) == T_STR); }
-/* `(integer? x)`/`(int? x)`: tagged true for a fixnum or a Byte (#461). Pure. */
-Value cljn_intp(Value x) { return b2v(IS_FIX(x) || IS_BYTE(x)); }
+/* `(int? x)`: a fixnum, boxed Long or Byte (#461), not a BigInt (#911). Pure. */
+Value cljn_intp(Value x) { return b2v(num_is_int64(x) || IS_BYTE(x)); }
 /*
  * `(unchecked-byte x)` (#461): the Byte holding the low 8 bits of the two's
  * complement of `x`, a fixnum, Byte or double (truncated toward zero first, as
  * the JVM narrows a double to long). Immediate result; does not allocate.
- * Fatal "argumento não-numérico" for other Values; doubles outside the long
- * range are fatal, as with `int`. ABI: counterpart `unchecked_byte` in
+ * Fatal "argumento não-numérico" for other Values; a double outside the long
+ * range throws as `long` does (81_long_bits.c). ABI: counterpart `unchecked_byte` in
  * clojure-codegen/src/runtime_abi.rs.
  */
+Value cljn_long(Value x); /* fwd (81_long_bits.c) */
 Value cljn_unchecked_byte(Value x) {
     if (obj_type(x) == T_FLOAT) {
-        x = cljn_int(x);
+        x = cljn_long(x);
     }
     return MK_BYTE(need_fix(x, "unchecked-byte"));
 }
@@ -315,7 +314,10 @@ Value cljn_keywordp(Value x) { return b2v(obj_type(x) == T_KW); }
  * Vectors, maps, sets, strings and nil are not seqs. Pure; does not allocate.
  * ABI: counterpart `seqp` in clojure-codegen/src/runtime_abi.rs.
  */
-Value cljn_seqp(Value x) { return b2v(x == EMPTY || obj_type(x) == T_CONS || host_repeat_p(x)); }
+Value cljn_seqp(Value x) {
+    return b2v(x == EMPTY || obj_type(x) == T_CONS || host_repeat_p(x) ||
+               host_lazy_p(x) || host_iterate_p(x));
+}
 /* Return tagged boolean indicating whether `x` is a symbol. */
 Value cljn_symbolp(Value x) { return b2v(obj_type(x) == T_SYM); }
 /* Return tagged boolean indicating whether `x` is a persistent or transient vector. */
@@ -355,10 +357,17 @@ int cljn_truthy(Value v) { return (v != NIL && v != FALSEV) ? 1 : 0; }
 Value cljn_not(Value v) { return b2v(!cljn_truthy(v)); }
 /* Return tagged boolean indicating exact NIL identity. */
 Value cljn_nilp(Value v) { return b2v(v == NIL); }
+/* Length of a checked native object array. Its storage is a private TVec. */
+static int64_t object_array_size(Value v) {
+    return ((TVec *)host_object_array_items(v))->count;
+}
+
 /* Return tagged emptiness for supported collections; unsupported values are false.
- * A Java handle asks the object (#600). */
+ * May realize a lazy seq or ask a Java handle (#600). The caller roots v. */
 Value cljn_emptyp(Value v) {
+    v = host_lazy_force(v);
     if (v == EMPTY || v == NIL) return TRUEV;
+    if (host_object_array_p(v)) return b2v(object_array_size(v) == 0);
     if (host_queue_p(v)) {
         v = host_queue_items(v); /* a PersistentQueue reads its items (#363) */
     }
@@ -398,6 +407,25 @@ static Value bytes_rest(Value v) {
     cljn_gc_popn(1);
     return acc;
 }
+/* First element of a native array, which may be nil even when nonempty. */
+static Value object_array_first(Value v) {
+    return object_array_size(v) == 0 ? NIL : cljn_nth(host_object_array_items(v), MK_FIX(0));
+}
+
+/* Snapshot the remaining array items into a list. The caller roots the
+ * array, which traces its storage; the partial list has its own root. */
+static Value object_array_rest(Value v) {
+    Value items = host_object_array_items(v);
+    Value acc = EMPTY;
+    cljn_gc_push(acc);
+    for (int64_t i = object_array_size(v) - 1; i >= 1; i--) {
+        acc = cljn_cons(cljn_nth(items, MK_FIX(i)), acc);
+        gc_stack[gc_sp - 1] = acc;
+    }
+    cljn_gc_popn(1);
+    return acc;
+}
+
 /*
  * Return the first item of a supported sequence or NIL when empty.
  *
@@ -410,6 +438,8 @@ static Value bytes_rest(Value v) {
  * (#415) yields its value.
  */
 Value cljn_first(Value v) {
+    v = host_seq_cell(v);
+    if (host_object_array_p(v)) return object_array_first(v);
     if (v == EMPTY || v == NIL) return NIL;
     if (host_repeat_p(v)) {
         return ((HostObject *)v)->slots[0];
@@ -455,6 +485,8 @@ Value cljn_first(Value v) {
  * bridge (#599). Other invalid receivers terminate through the fatal path.
  */
 Value cljn_rest(Value v) {
+    v = host_seq_cell(v);
+    if (host_object_array_p(v)) return object_array_rest(v);
     if (v == EMPTY || v == NIL) return EMPTY;
     if (host_repeat_p(v)) {
         return v;
@@ -499,6 +531,20 @@ Value cljn_rest(Value v) {
     }
     die("rest: não é uma sequência"); return EMPTY;
 }
+/* Count list cells, realizing lazy tails on demand. The original input remains
+ * rooted by the caller. An infinite repeat tail throws the usual count error. */
+static int64_t count_seq(Value v) {
+    int64_t n = 0;
+    for (;;) {
+        v = host_lazy_force(v);
+        if (obj_type(v) != T_CONS) break;
+        n++;
+        v = ((Cons *)v)->tail;
+    }
+    if (host_repeat_p(v) || host_iterate_p(v)) host_infinite_sequence("count");
+    return n;
+}
+
 /*
  * Return a tagged fixnum count.
  *
@@ -508,9 +554,7 @@ Value cljn_rest(Value v) {
  * the JVM never returns.
  */
 Value cljn_count(Value v) {
-    if (host_repeat_p(v)) {
-        host_repeat_infinite("count");
-    }
+    if (host_object_array_p(v)) return MK_FIX(object_array_size(v));
     if (host_queue_p(v)) {
         v = host_queue_items(v); /* a PersistentQueue reads its items (#363) */
     }
@@ -528,9 +572,7 @@ Value cljn_count(Value v) {
         case T_RECORD: return MK_FIX(((Map *)((Record *)v)->map)->n);
         case T_JAVA: return java_collection(JAVA_COUNT, v, NIL, NIL);
     }
-    long n = 0;
-    while (v != EMPTY && v != NIL && obj_type(v) == T_CONS) { n++; v = ((Cons *)v)->tail; }
-    return MK_FIX(n);
+    return MK_FIX(count_seq(v));
 }
 
 /* -- Symbol and keyword names --------------------------------------------- */
@@ -689,6 +731,7 @@ Value cljn_ref_new(Value kind, Value value) {
     Ref *r = (Ref *)obj_alloc(sizeof(Ref), T_REF);
     r->kind = FIX(kind);
     r->value = value;
+    r->meta = NIL;
     return (Value)r;
 }
 
@@ -708,3 +751,15 @@ Value cljn_ref_put(Value ref, Value kind, Value value) {
 /* The tagged-fixnum kind of a reference, or -1 for any other value. Pure.
  * ABI: counterpart `ref_kind`. */
 Value cljn_ref_kind(Value x) { return MK_FIX(obj_type(x) == T_REF ? ((Ref *)x)->kind : -1); }
+
+/* The metadata of a reference (#903): the map stored by `cljn_ref_set_meta`, or
+ * nil. Does not allocate; non-references are fatal. ABI: counterpart `ref_meta`. */
+Value cljn_ref_meta(Value ref) { return ref_require(ref, "meta: esperava uma referência")->meta; }
+
+/* Store `meta` as the metadata of a reference and return it (#903). Does not
+ * allocate; non-references are fatal. GC: `meta` stays reachable through the
+ * reference. ABI: counterpart `ref_set_meta`. */
+Value cljn_ref_set_meta(Value ref, Value meta) {
+    ref_require(ref, "reset-meta!: esperava uma referência")->meta = meta;
+    return meta;
+}

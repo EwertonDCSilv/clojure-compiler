@@ -83,6 +83,7 @@ Value cljn_vec_empty(void) {
     v->root = (Value)vnode_new();
     v->tail = (Value)vnode_new();
     v->tail_len = 0;
+    v->meta = NIL;
     gc_disabled--;
     return (Value)v;
 }
@@ -152,6 +153,7 @@ Value cljn_vec_conj(Value vec, Value x) {
     gc_disabled++;
     PVec *o = (PVec *)vec;
     PVec *nv = (PVec *)obj_alloc(sizeof(PVec), T_VEC);
+    nv->meta = o->meta;
     nv->count = o->count + 1;
     nv->shift = o->shift;
     nv->root = o->root;
@@ -207,6 +209,7 @@ Value cljn_vec_assoc(Value vec, Value idx, Value x) {
     maybe_gc();
     gc_disabled++;
     PVec *nv = (PVec *)obj_alloc(sizeof(PVec), T_VEC);
+    nv->meta = o->meta;
     nv->count = o->count;
     nv->shift = o->shift;
     nv->root = o->root;
@@ -222,5 +225,45 @@ Value cljn_vec_assoc(Value vec, Value idx, Value x) {
     gc_disabled--;
     return (Value)nv;
 }
+static Value coll_meta(Value x);                  /* fwd (60_records_and_dispatch.c) */
+static Value coll_with_meta(Value x, Value meta); /* fwd */
+
+/* Returns the metadata of a persistent vector, map, record (#962), symbol
+ * (#987) or list (#978), or nil for any other value. The name predates maps and records. No allocation or rooting
+ * required. O(1). ABI: vec_meta. */
+Value cljn_vec_meta(Value x) {
+    if (obj_type(x) != T_VEC) {
+        return coll_meta(x);
+    }
+    /* SAFETY: x has the persistent vector tag. */
+    return ((PVec *)x)->meta;
+}
+
+/* Returns a persistent vector, map or record (#962) sharing the element storage
+ * of x, or a copy of symbol x (#987) or of the first cell of list x (#978), with
+ * metadata; see coll_with_meta for maps, records, symbols and lists, and for
+ * the empty list, which returns unchanged. The caller passes
+ * x and a map or nil, rooted for the wrapper allocation. No transfer of
+ * ownership. Fatal for another value. O(1), O(n) for an array map. The name
+ * predates maps and records. ABI: vec_with_meta. */
+Value cljn_vec_with_meta(Value x, Value meta) {
+    if (obj_type(x) != T_VEC) {
+        return coll_with_meta(x, meta);
+    }
+    /* SAFETY: x has the persistent vector tag. */
+    const PVec *old = (const PVec *)x;
+    if (old->meta == meta) {
+        return x;
+    }
+    PVec *v = (PVec *)obj_alloc(sizeof(PVec), T_VEC);
+    v->count = old->count;
+    v->shift = old->shift;
+    v->root = old->root;
+    v->tail = old->tail;
+    v->tail_len = old->tail_len;
+    v->meta = meta;
+    return (Value)v;
+}
+
 /* Return the vector count as an untagged integer; does not allocate. */
 int64_t cljn_vec_count_raw(Value v) { return ((PVec *)v)->count; }

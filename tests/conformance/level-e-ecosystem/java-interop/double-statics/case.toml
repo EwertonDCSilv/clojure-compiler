@@ -1,0 +1,11 @@
+id = "e.java_interop.double_statics"
+level = "E"
+area = "ecosystem/java-interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "java.lang.Double statics (ADR-0028 G12, #992): isNaN and isInfinite of doubles, longs and non-finite values, as function literals and with nil, and MAX_VALUE and MIN_VALUE compared with their literals and at the edges of the double range. The constants are compared rather than printed: doubles outside [1e-3, 1e7) print with %g natively (#619); division by a double zero is left out (#958)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/992"

@@ -57,6 +57,39 @@
     (list)
     (cons (first coll) (take (- n 1) (rest coll)))))
 
+(defn repeatedly
+  "Calls `f` with no arguments `n` times and returns the results in order.
+  This bootstrap arity builds a list eagerly. Nonpositive counts return an
+  empty list without calling `f`. The unbounded JVM arity is unavailable."
+  [n f]
+  (loop [remaining n items (list)]
+    (if (<= remaining 0)
+      (reverse items)
+      (recur (- remaining 1) (cons (f) items)))))
+
+(defn repeat
+  "A list of `n` copies of `x`, built eagerly; a nonpositive `n` gives an empty
+  list. The unbounded JVM arity `(repeat x)` is unavailable, because the
+  bootstrap has no lazy sequences (#995)."
+  [n x]
+  (repeatedly n (fn [] x)))
+
+(defn mapcat
+  "Eagerly concatenates `(f item)` for each item of `coll` into a list. This
+  bootstrap arity takes a single collection (#995)."
+  [f coll]
+  (apply concat (map f coll)))
+
+(defn interleave
+  "Eagerly returns a list alternating items from two collections, starting with
+  `left` and stopping at the shorter collection. This bootstrap function
+  accepts exactly two inputs."
+  [left right]
+  (loop [xs left ys right items (list)]
+    (if (or (empty? xs) (empty? ys))
+      (reverse items)
+      (recur (rest xs) (rest ys) (cons (first ys) (cons (first xs) items))))))
+
 (defn drop
   "`coll` without its first `n` items."
   [n coll]
@@ -76,6 +109,36 @@
   (if (empty? (rest coll))
     (first coll)
     (recur (rest coll))))
+
+(defn butlast
+  "The items of `coll` without its last one, as a list, or nil when `coll` has
+  at most one item. Eager and linear (#995)."
+  [coll]
+  (loop [xs coll acc (list)]
+    (if (empty? (rest xs))
+      (if (empty? acc) nil (reverse acc))
+      (recur (rest xs) (cons (first xs) acc)))))
+
+(defn nthnext
+  "The seq of `coll` after its first `n` items, or nil when none remain, as
+  `(seq (drop n coll))`. Eager and linear in `n` (#968)."
+  [coll n]
+  (loop [xs (seq coll) remaining n]
+    (if (if xs (> remaining 0) false)
+      (recur (next xs) (- remaining 1))
+      xs)))
+
+(defn nnext "`(next (next coll))` (#968)." [coll] (next (next coll)))
+
+(defn zipmap
+  "A map from each item of `key-coll` to the item of `val-coll` at the same
+  position, stopping at the shorter collection; a repeated key keeps its last
+  value. Eager (#968)."
+  [key-coll val-coll]
+  (loop [m {} ks (seq key-coll) vs (seq val-coll)]
+    (if (if ks vs false)
+      (recur (assoc m (first ks) (first vs)) (next ks) (next vs))
+      m)))
 
 (defn second "The second item, or nil." [coll] (first (rest coll)))
 
@@ -119,3 +182,15 @@
   "The number of items for which `pred` is truthy. Bootstrap helper."
   [pred coll]
   (reduce (fn [acc x] (if (pred x) (+ acc 1) acc)) 0 coll))
+
+(defn vary-meta
+  "Returns `x` with the metadata `(apply f (meta x) args)` (#994). A value that
+  cannot carry metadata returns unchanged."
+  [x f & args]
+  (with-meta x (apply f (meta x) args)))
+
+(defn swap!
+  "Sets atom `a` to `(apply f @a args)` and returns the new value (#994). The
+  bootstrap is single-threaded, so `f` runs exactly once."
+  [a f & args]
+  (reset! a (apply f (deref a) args)))

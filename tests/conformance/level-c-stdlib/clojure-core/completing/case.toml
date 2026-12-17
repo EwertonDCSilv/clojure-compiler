@@ -1,0 +1,11 @@
+id = "c.clojure_core.completing"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "completing builds a reducing function with init, completion and step arities, with identity as the default completion (#878)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/878"

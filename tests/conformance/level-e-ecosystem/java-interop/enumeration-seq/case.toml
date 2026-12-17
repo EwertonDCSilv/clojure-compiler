@@ -1,0 +1,11 @@
+id = "e.java_interop.enumeration_seq"
+level = "E"
+area = "ecosystem/java-interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "enumeration-seq over java.util.StringTokenizer (#976): the one-argument constructor and its default delimiters, empty and blank input as nil, custom delimiters, hasMoreElements and nextElement interleaved with the token methods, instance? of java.util.Enumeration, a first element realized at creation and the rest on demand, 5000 tokens, and NoSuchElementException past the end."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/976"

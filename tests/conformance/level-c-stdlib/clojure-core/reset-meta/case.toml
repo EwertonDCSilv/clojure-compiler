@@ -1,0 +1,11 @@
+id = "c.clojure_core.reset_meta"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "atoms carry a metadata map set by :meta and replaced by reset-meta! and alter-meta!, which return the new map; vectors and volatiles throw ClassCastException, volatiles and delays have no metadata, and the map survives allocation (#903)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/903"

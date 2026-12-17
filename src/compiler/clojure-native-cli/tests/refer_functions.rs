@@ -75,3 +75,25 @@ fn a_referred_name_the_target_does_not_define_is_diagnosed() {
     assert!(stderr.contains("referido de lib.util"), "{stderr}");
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn referred_calls_take_precedence_over_core_primitives() {
+    let main = r#"(ns app.reader (:require [lib.util :refer [read-char read-line ->FixedReader]]))
+(println (read-char (->FixedReader \a)) (read-line "line"))
+(println (clojure.core/read-char))
+"#;
+    let dir = project("reader", main);
+    let built = build(&dir);
+    assert!(
+        built.status.success(),
+        "{}",
+        String::from_utf8_lossy(&built.stderr)
+    );
+    let run = Command::new(dir.join("app"))
+        .stdin(std::process::Stdio::null())
+        .output()
+        .unwrap();
+    assert!(run.status.success(), "{run:?}");
+    assert_eq!(run.stdout, b"a line\nnil\n");
+    std::fs::remove_dir_all(dir).unwrap();
+}

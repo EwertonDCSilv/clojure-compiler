@@ -14,6 +14,7 @@
 //! targets the method, because the `let*` wraps the whole body. A named `fn` whose
 //! body never uses its name keeps the plain unnamed form.
 
+use crate::core_names::core_symbol;
 use crate::destructure::Gensym;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
@@ -76,7 +77,7 @@ pub(crate) fn expand(
         }
         arities
     };
-    let mut anonymous = vec![sym("fn")];
+    let mut anonymous = vec![core_symbol("fn", span)];
     anonymous.extend(rewritten);
     let bindings = vector(vec![
         cell.clone(),

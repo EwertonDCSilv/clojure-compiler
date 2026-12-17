@@ -61,7 +61,7 @@ fn quoted_data_and_symbol_functions_match_jvm_output_with_and_without_gc_stress(
 #[test]
 fn quoted_regex_and_wrong_symbol_arities_report_diagnostics() {
     for (index, (source, code)) in [
-        ("(println '#\"x\")", "E0100"),
+        ("(println '#\"(?=x)\")", "E0150"),
         ("(println (symbol))", "E0105"),
         ("(println (name 'a 'b))", "E0105"),
         ("(println (quote))", "E0105"),

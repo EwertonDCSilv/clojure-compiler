@@ -1,0 +1,11 @@
+abcdef abcdef
+java.io.StringWriter true true
+in with-open
+bound
+[1 2] [1 2] true true
+true true true false
+true true
+false false
+[true true]
+Prefix string "ab" too short: length must be at least 3
+[java.io.IOException No such file or directory]

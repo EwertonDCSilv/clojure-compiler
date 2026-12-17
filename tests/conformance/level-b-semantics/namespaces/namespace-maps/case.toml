@@ -1,0 +1,11 @@
+id = "b.namespaces.namespace_maps"
+level = "B"
+area = "semantics/namespaces"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Namespace mappings from build-time tables (#902): ns-interns with private definitions, ns-publics without them, ns-refers with clojure.core and explicit :refer vars, and ns-map with Var objects, java.lang and imported classes and records; Var .ns/.sym, class?, coll?, instance? IRecord and UnsupportedOperationException, as tools.reader syntax-quote uses them. Record factories are not Vars natively and Vars are dereferenced rather than invoked, so the case leaves both out."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/902"

@@ -1,0 +1,12 @@
+id = "c.clojure_core.read_string_forms"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 20000
+gc_stress = true
+reason = "Runtime read-string reads Clojure forms (ADR-0028 G8): symbols and their invalid spellings, lists, quote, deref, unquote, unquote-splicing and var reader macros, token ends at @ ~ ^ and backquote, and regex literals; clojure.edn keeps the EDN rules."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/988"
+namespace = "clojure.core"

@@ -24,6 +24,9 @@
 //! literal is evaluated; a quoted or syntax-quoted `#uuid` stays the call form
 //! instead of a UUID, unlike the JVM. Group digits are ASCII hexadecimal only:
 //! the JDK also accepts other Unicode decimal digits, which this reader rejects.
+//!
+//! INVARIANT: the runtime's `UUID/fromString` (`runtime/98_host_objects.c`,
+//! #896) applies the same grammar; a change here must change it too.
 
 use crate::Reader;
 use clojure_diagnostics::Diagnostic;

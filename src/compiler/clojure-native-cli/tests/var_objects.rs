@@ -98,3 +98,16 @@ fn with_bindings_binds_any_def_and_checks_every_key_first() {
     assert!(ok, "{stderr}");
     assert_eq!(stdout, "20 2\n:unsupported-host-call 1\n");
 }
+
+/// #956: a Var invoked directly, through `apply` or as a higher-order argument
+/// calls its current value, including an active dynamic binding, as the JVM's
+/// `Var.invoke` does (Clojure 1.12.5 oracle output).
+#[test]
+fn invoking_a_var_calls_its_current_value() {
+    let source = "(defn f [x] (inc x))\n(def ^:dynamic *g* inc)\n\
+                  (println (#'f 1) ((var f) 2) (apply #'f [3]) (map #'f [4 5])\n\
+                  \x20        (#'*g* 6) (binding [*g* dec] (#'*g* 6)) (#'f 7))\n";
+    let (ok, stdout, stderr) = run("var-invoke", source);
+    assert!(ok, "{stderr}");
+    assert_eq!(stdout, "2 3 4 (5 6) 7 5 8\n");
+}

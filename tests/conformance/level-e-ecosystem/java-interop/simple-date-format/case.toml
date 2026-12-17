@@ -1,0 +1,11 @@
+id = "e.java_interop.simple_date_format"
+level = "E"
+area = "ecosystem/java-interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Emulated java.text.SimpleDateFormat with the letters y M d H m s S, quoted literals and '' quotes, .setTimeZone and .format of Date and Timestamp, as in tools.reader's default_data_readers.clj patterns; an illegal letter or an unterminated quote throws IllegalArgumentException with the JVM message (#898)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/898"

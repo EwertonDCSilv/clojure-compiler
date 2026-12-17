@@ -110,3 +110,21 @@ fn syntax_quoted_placeholders_count_and_become_gensyms() {
     assert_eq!(names[0], names[1], "{form}");
     assert_ne!(names[0], names[2], "{form}");
 }
+
+/// #961: inside a syntax-quote template, the parameters of `#(...)` and their
+/// uses become one auto-gensym per placeholder, as the JVM `pN__M#` parameters
+/// do, instead of being qualified with the current namespace.
+#[test]
+fn anonymous_functions_inside_syntax_quote_use_template_gensyms() {
+    let form = printed("`#(f % %2 %&)");
+    assert!(!form.contains("/%"), "{form}");
+    let names: Vec<&str> = form
+        .split(['(', ')', ' ', '[', ']'])
+        .filter(|part| part.contains("__auto__"))
+        .collect();
+    // Parameters %1 %2 %& and their uses in the body, in that order.
+    assert_eq!(names.len(), 6, "{form}");
+    assert_eq!(names[0..3], names[3..6], "{form}");
+    assert!(names[0].starts_with("%1__"), "{form}");
+    assert!(names[2].starts_with("%&__"), "{form}");
+}

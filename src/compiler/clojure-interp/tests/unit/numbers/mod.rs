@@ -1,0 +1,82 @@
+//! Unit tests for primitives/numbers.rs.
+
+use super::*;
+use clojure_value::pr_str;
+
+fn printed(src: &str) -> String {
+    let mut it = Interp::with_core().expect("core deve carregar");
+    pr_str(&it.eval_source("test", src).expect("deve avaliar"))
+}
+
+fn failure(src: &str) -> String {
+    let mut it = Interp::with_core().expect("core deve carregar");
+    it.eval_source("test", src).expect_err("deve falhar").msg
+}
+
+#[test]
+fn bigint_operands_make_bigint_results() {
+    assert_eq!(
+        printed("(- 18446744073709551616N 1)"),
+        "18446744073709551615N"
+    );
+    assert_eq!(printed("(* 3N 4)"), "12N");
+    assert_eq!(printed("(+ 1N Long/MAX_VALUE)"), "9223372036854775808N");
+    assert_eq!(printed("(/ 6N 3)"), "2N");
+    assert_eq!(printed("(+ 1N 0.5)"), "1.5");
+    assert_eq!(printed("(inc 1N)"), "2N");
+    assert_eq!(printed("(abs -3N)"), "3N");
+    assert_eq!(printed("(- 2N)"), "-2N");
+}
+
+#[test]
+fn long_overflow_is_an_error_but_bigint_promotes() {
+    assert!(failure("(+ Long/MAX_VALUE 1)").contains("overflow em +"));
+    assert!(failure("(- Long/MIN_VALUE)").contains("overflow em -"));
+    assert_eq!(printed("(- Long/MIN_VALUE 1N)"), "-9223372036854775809N");
+    assert!(failure("(* 170141183460469231731687303715884105727N 2)").contains("overflow em *"));
+}
+
+#[test]
+fn integer_comparison_is_exact() {
+    assert_eq!(printed("(> 9223372036854775808N Long/MAX_VALUE)"), "true");
+    assert_eq!(
+        printed("(== 9223372036854775807 9223372036854775806)"),
+        "false"
+    );
+    assert_eq!(printed("(< -9223372036854775809N Long/MIN_VALUE)"), "true");
+    assert_eq!(printed("(max 1 3N 2)"), "3N");
+    assert_eq!(printed("(< 1 1.5 2N)"), "true");
+    assert_eq!(printed("(= 5N 5)"), "true");
+}
+
+#[test]
+fn long_double_and_num_convert() {
+    assert_eq!(
+        printed("[(long 3.9) (long -3.9) (long 42N) (long \\a)]"),
+        "[3 -3 42 97]"
+    );
+    assert_eq!(
+        printed("[(double 3) (double 2N) (num 5) (num 1.5)]"),
+        "[3.0 2.0 5 1.5]"
+    );
+    assert!(failure("(long 9223372036854775808N)").contains("fora do intervalo de long"));
+    assert!(failure("(long 1e19)").contains("fora do intervalo de long"));
+    assert!(failure("(long :k)").contains("long: esperava número"));
+    assert_eq!(long_of(&Value::Float(f64::NAN)), Ok(0));
+}
+
+#[test]
+fn bigint_literals_beyond_128_bits_fail() {
+    assert_eq!(bigint_literal("-42"), Ok(-42));
+    assert!(bigint_literal("340282366920938463463374607431768211456")
+        .unwrap_err()
+        .contains("128 bits"));
+}
+
+#[test]
+fn long_constants_resolve_with_and_without_package() {
+    assert_eq!(
+        printed("[Long/MAX_VALUE java.lang.Long/MIN_VALUE]"),
+        "[9223372036854775807 -9223372036854775808]"
+    );
+}

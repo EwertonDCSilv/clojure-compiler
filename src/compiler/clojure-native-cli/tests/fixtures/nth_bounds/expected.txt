@@ -1,0 +1,10 @@
+[java.lang.IndexOutOfBoundsException nil]
+[java.lang.IndexOutOfBoundsException nil]
+[java.lang.IndexOutOfBoundsException nil]
+[java.lang.IndexOutOfBoundsException nil]
+[java.lang.StringIndexOutOfBoundsException Index 5 out of bounds for length 2]
+[java.lang.StringIndexOutOfBoundsException Index 5 out of bounds for length 3]
+[java.lang.ArrayIndexOutOfBoundsException nil]
+[java.lang.IndexOutOfBoundsException nil] [java.lang.StringIndexOutOfBoundsException Index -1 out of bounds for length 2] [java.lang.IndexOutOfBoundsException nil]
+:nf b 3 nil
+:caught-as-exception

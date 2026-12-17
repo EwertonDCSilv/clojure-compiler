@@ -62,7 +62,9 @@ fn compile(suite: &str, sources: &[&Path]) -> TestBinary {
         ])
         .args(sources)
         .arg("-o")
-        .arg(&executable);
+        .arg(&executable)
+        // The runtime's `Math` statics call libm (#996).
+        .arg("-lm");
 
     if std::env::var_os("CLJN_RUNTIME_C_SANITIZE").is_some() {
         command.args(["-fsanitize=address,undefined", "-fno-omit-frame-pointer"]);
@@ -186,9 +188,13 @@ fn runtime_error_contracts_are_observable_at_process_boundary() {
 
     for (scenario, expected) in [
         ("division-by-zero", "divisão por zero"),
-        ("fixnum-overflow", "overflow em +"),
+        ("long-overflow", "long overflow"),
         ("non-numeric", "argumento não-numérico em +"),
-        ("nth-out-of-bounds", "nth: índice fora dos limites"),
+        // #966: an uncaught IndexOutOfBoundsException, no longer a fatal die.
+        (
+            "nth-out-of-bounds",
+            "exceção não capturada: #error {:cause nil, :via [{:type java.lang.IndexOutOfBoundsException",
+        ),
         ("wrong-arity", "aridade errada"),
         ("uncaught-throw", "exceção não capturada: 9"),
     ] {

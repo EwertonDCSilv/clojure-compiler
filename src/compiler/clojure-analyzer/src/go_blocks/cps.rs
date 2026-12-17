@@ -9,6 +9,7 @@
 //! positions.
 
 use super::{head_is, head_symbol, list_items, Rewriter, ASYNC_NS, OPAQUE_FORMS};
+use crate::core_names::builtin_name;
 use crate::primitives::unsupported;
 use clojure_diagnostics::Diagnostic;
 use clojure_span::{Span, Spanned};
@@ -136,7 +137,8 @@ impl Rewriter<'_> {
             Some(h) if self.names.names(&h, ">!") => {
                 self.values(args, lp, &|v| park_call(&at, "__put", v, k))
             }
-            Some(h) if h.ns.is_none() => match h.name.as_str() {
+            // Core-macro expansions write `clojure.core/let` (#983).
+            Some(h) => match builtin_name(&h).unwrap_or_default() {
                 "recur" => self.cps_recur(args, lp, form.span),
                 "do" => self.cps_do(args, k, lp, form.span),
                 "if" => self.cps_if(args, k, lp, form.span),

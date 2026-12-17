@@ -14,6 +14,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 mod destructure;
+mod expansion_state;
 mod gensym;
 mod host;
 mod namespace;
@@ -22,7 +23,7 @@ mod primitives;
 mod strings;
 mod to_form;
 pub use gensym::GensymCounter;
-pub use to_form::value_to_form;
+pub use to_form::{form_to_value, value_to_form};
 
 /// Minimal bootstrap `clojure.core` written in the interpreted subset.
 pub const CORE_CLJ: &str = include_str!("core.clj");
@@ -122,6 +123,7 @@ impl Interp {
         };
         primitives::install(&mut it);
         host::install_natives(&mut it);
+        expansion_state::install(&mut it);
         strings::install(&mut it);
         it.set_namespace("user");
         it
@@ -315,6 +317,9 @@ impl Interp {
                     "ns" => return self.sf_ns(args),
                     "var" => return self.sf_var(args, span),
                     "apply" => return self.sf_apply(args, env, span),
+                    "binding" => return self.sf_binding(args, env, span),
+                    "resolve" => return self.sf_resolve(args, env, span),
+                    "assert" => return self.sf_assert(args, env, span),
                     "quote*" => return self.sf_quote(args, span),
                     n if self.macros.contains(n) => {
                         let expanded = self.expand_macro(n, args, span)?;
@@ -440,7 +445,7 @@ impl Interp {
             Some(init) => self.eval(init, env)?,
             None => Value::Nil,
         };
-        self.globals.insert(name.clone(), val);
+        self.store_definition(name.clone(), val);
         Ok(Value::symbol(Name::simple(name)))
     }
 
@@ -583,7 +588,8 @@ impl Interp {
     /// by arity with `recur` looping in the selected method. `span` locates errors.
     fn invoke(&mut self, f: &Value, mut args: Vec<Value>, span: Option<Span>) -> E {
         match f {
-            Value::Native(n) => (n.f)(&args).map_err(|msg| Control::Err(EvalError { msg, span })),
+            Value::Native(n) => expansion_state::call_native(n, &args)
+                .map_err(|msg| Control::Err(EvalError { msg, span })),
             Value::Keyword(_) => {
                 // Keywords are unary map/set lookup functions.
                 if args.len() != 1 {
@@ -591,7 +597,7 @@ impl Interp {
                         EvalError::new("keyword como fn requer 1 argumento (o mapa)").into(),
                     );
                 }
-                Ok(primitives::get(&args[0], f))
+                Ok(primitives::get(args[0].unmeta(), f))
             }
             Value::Fn(closure) => {
                 let method = closure.method_for(args.len()).ok_or_else(|| {
@@ -871,40 +877,12 @@ fn bind_params(method: &FnMethod, args: &[Value]) -> Result<Vec<(String, Value)>
     Ok(bindings)
 }
 
-/// Converts source syntax to bootstrap data for `quote`.
-///
-/// Metadata wrappers are intentionally stripped because bootstrap values do not
-/// carry metadata.
-pub fn form_to_value(f: &SForm) -> Value {
-    match f.node.strip_meta() {
-        Form::Nil => Value::Nil,
-        Form::Bool(b) => Value::Bool(*b),
-        Form::Int(n) => Value::Int(*n),
-        Form::Float(x) => Value::Float(*x),
-        Form::Char(c) => Value::Char(*c),
-        Form::Str(s) => Value::str(s.as_str()),
-        Form::Regex(pattern) => Value::Regex(pattern.clone()),
-        Form::Symbol(n) => Value::symbol(n.clone()),
-        Form::Keyword(n) => Value::keyword(n.clone()),
-        Form::List(items) => Value::List(List::from_vec(items.iter().map(form_to_value).collect())),
-        Form::Vector(items) => Value::Vector(Rc::new(items.iter().map(form_to_value).collect())),
-        Form::Set(items) => Value::Set(Rc::new(items.iter().map(form_to_value).collect())),
-        Form::Map(pairs) => Value::Map(Rc::new(
-            pairs
-                .iter()
-                .map(|(k, v)| (form_to_value(k), form_to_value(v)))
-                .collect(),
-        )),
-        Form::Meta { .. } => unreachable!("strip_meta remove Meta"),
-    }
-}
-
 /// Materializes a sequential bootstrap value for `apply` and rest binding.
 ///
 /// Returns `None` for maps, scalars, and functions. The result is eager and
 /// cloned; this interpreter does not model lazy sequences.
 pub fn seq_items(v: &Value) -> Option<Vec<Value>> {
-    match v {
+    match v.unmeta() {
         Value::Nil => Some(vec![]),
         Value::List(l) => Some(l.iter().cloned().collect()),
         Value::Vector(v) => Some(v.as_ref().clone()),

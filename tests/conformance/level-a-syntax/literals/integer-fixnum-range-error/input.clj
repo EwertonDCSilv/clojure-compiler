@@ -1,4 +1,0 @@
-(ns literals.integer-fixnum-range-error)
-
-(prn 4611686018427387903 -4611686018427387904)
-(prn `{:k 4611686018427387904})

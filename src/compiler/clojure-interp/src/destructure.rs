@@ -228,7 +228,7 @@ pub(crate) fn map_pattern(entries: &[(SForm, SForm)]) -> Result<MapPattern<'_>, 
 ///
 /// Returns an error naming the last key when the list has an odd length.
 pub(crate) fn keyword_arguments(value: Value, span: Span) -> Result<Value, EvalError> {
-    let Value::List(list) = &value else {
+    let Value::List(list) = value.unmeta() else {
         return Ok(value);
     };
     let items: Vec<Value> = list.iter().cloned().collect();
@@ -245,6 +245,7 @@ pub(crate) fn keyword_arguments(value: Value, span: Span) -> Result<Value, EvalE
 
 /// The value at `key` in `map`, or `None` when the key is absent.
 fn lookup(map: &Value, key: &Value) -> Option<Value> {
+    let map = map.unmeta();
     primitives::contains(map, key).then(|| primitives::get(map, key))
 }
 

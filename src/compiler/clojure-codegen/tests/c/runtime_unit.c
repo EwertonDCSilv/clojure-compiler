@@ -174,9 +174,23 @@ static int test_string_buffer_appends_blocks(void) {
 
 /* Either budget alone triggers a collection; neither does below its limit (#474). */
 static int test_gc_budget_is_spent_by_objects_or_bytes(void) {
-    CHECK(!gc_budget_spent(GC_OBJECT_BUDGET - 1, GC_BYTE_BUDGET - 1));
-    CHECK(gc_budget_spent(GC_OBJECT_BUDGET, 0));
-    CHECK(gc_budget_spent(0, GC_BYTE_BUDGET));
+    CHECK(!gc_budget_spent(GC_OBJECT_BUDGET - 1, GC_BYTE_BUDGET - 1, 1));
+    CHECK(gc_budget_spent(GC_OBJECT_BUDGET, 0, 1));
+    CHECK(gc_budget_spent(0, GC_BYTE_BUDGET, 1));
+    return 0;
+}
+
+/* A small live heap keeps the base budgets; a live heap of k base budgets
+ * scales both budgets by k + 1, so the next collection waits for at least as
+ * many allocations as survived (#1010). */
+static int test_gc_budget_scales_with_the_live_heap(void) {
+    CHECK(gc_budget_scale_after(0) == 1);
+    CHECK(gc_budget_scale_after(GC_OBJECT_BUDGET - 1) == 1);
+    CHECK(gc_budget_scale_after(GC_OBJECT_BUDGET) == 2);
+    CHECK(gc_budget_scale_after(10 * GC_OBJECT_BUDGET + 5) == 11);
+    CHECK(!gc_budget_spent(2 * GC_OBJECT_BUDGET - 1, 2 * GC_BYTE_BUDGET - 1, 2));
+    CHECK(gc_budget_spent(2 * GC_OBJECT_BUDGET, 0, 2));
+    CHECK(gc_budget_spent(0, 2 * GC_BYTE_BUDGET, 2));
     return 0;
 }
 
@@ -259,6 +273,27 @@ static int test_vector_trie_boundaries_and_persistence(void) {
     CHECK(FIX(pv_nth((PVec *)changed, 32)) == 9001);
     cljn_gc_leave(base);
     cljn_gc_force();
+    return 0;
+}
+
+/* The metadata map stays alive through the vector and survives updates. */
+static int test_persistent_vector_metadata(void) {
+    Value base = cljn_gc_enter(3);
+    Value original = cljn_vec_empty();
+    cljn_gc_set(base, original);
+    Value metadata = cljn_map_alloc(0);
+    cljn_gc_set(base + 1, metadata);
+    Value decorated = cljn_vec_with_meta(original, metadata);
+    cljn_gc_set(base + 2, decorated);
+    cljn_gc_set(base + 1, NIL);
+    cljn_gc_force();
+    CHECK(original != decorated && cljn_equal_raw(original, decorated));
+    CHECK(cljn_vec_meta(original) == NIL && cljn_vec_meta(decorated) == metadata);
+    Value grown = cljn_vec_conj(decorated, MK_FIX(42));
+    cljn_gc_set(base + 2, grown);
+    Value changed = cljn_vec_assoc(grown, MK_FIX(0), MK_FIX(43));
+    CHECK(cljn_vec_meta(changed) == metadata);
+    cljn_gc_leave(base);
     return 0;
 }
 
@@ -434,6 +469,24 @@ static int test_exception_unwind_restores_runtime_state(void) {
     cljn_gc_force();
     return 0;
 }
+
+/* Java String.trim and clojure.string/trim use different whitespace rules. */
+static int test_string_trim_rules(void) {
+    Value base = cljn_gc_enter(2);
+    Value input = cljn_str_from("\x00\x08 x \x1f", 6);
+    cljn_gc_set(base, input);
+    Value java = cljn_str_trim(input, MK_FIX(STR_TRIM_LEFT | STR_TRIM_RIGHT | STR_TRIM_JAVA));
+    cljn_gc_set(base + 1, java);
+    Str *trimmed = str_require(java, "test: expected string");
+    CHECK(trimmed->len == 1 && trimmed->data[0] == 'x');
+    CHECK(cljn_str_trim(java, MK_FIX(STR_TRIM_LEFT | STR_TRIM_RIGHT | STR_TRIM_JAVA)) == java);
+    Value spaces = cljn_str_trim(input, MK_FIX(STR_TRIM_LEFT | STR_TRIM_RIGHT));
+    trimmed = str_require(spaces, "test: expected string");
+    CHECK(trimmed->len == 4 && memcmp(trimmed->data, "\x00\x08 x", 4) == 0);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 
 /* UTF-16 unit indexing over WTF-8 strings (#216, #322): "aλé" is 1 + 2 + 2 bytes and
  * "a😀b" is 1 + 4 + 1 bytes, the emoji counting two units (D83D DE00). */
@@ -1085,6 +1138,56 @@ static int test_short_text_is_stored_inline(void) {
     return 0;
 }
 
+/* A symbol with metadata is a MetaSym copy (#987): equal to the plain symbol,
+ * which keeps no metadata, with its text inline or, past the largest size
+ * class, in an owned buffer; both survive a collection with their metadata, and
+ * an object recycled after a dead MetaSym is a plain symbol again. */
+static int test_symbol_metadata_copies_the_symbol(void) {
+    static char text[SZC_MAX];
+    memset(text, 'y', sizeof text);
+    Value base = cljn_gc_enter(5);
+    cljn_gc_set(base, cljn_sym("ns/name", 7));
+    cljn_gc_set(base + 1, cljn_kw("m", 1));
+    cljn_gc_set(base + 2, sym_with_meta(gc_stack[base], gc_stack[base + 1]));
+    cljn_gc_set(base + 3, cljn_sym(text, (long)sizeof text));
+    cljn_gc_set(base + 4, sym_with_meta(gc_stack[base + 3], gc_stack[base + 1]));
+    Value plain = gc_stack[base], tagged = gc_stack[base + 2], long_tagged = gc_stack[base + 4];
+    CHECK(sym_meta_p((Obj *)tagged) && !sym_meta_p((Obj *)plain));
+    CHECK(coll_meta(tagged) == gc_stack[base + 1] && coll_meta(plain) == NIL);
+    CHECK(cljn_equal_raw(plain, tagged) && tagged != plain);
+    CHECK(str_text_inline((Str *)tagged) && !str_text_inline((Str *)long_tagged));
+    cljn_gc_force();
+    CHECK(coll_meta(long_tagged) == gc_stack[base + 1]);
+    CHECK(cljn_equal_raw(gc_stack[base + 3], long_tagged));
+    cljn_gc_leave(base);
+    cljn_gc_force();
+    CHECK(!sym_meta_p((Obj *)cljn_sym("ns/name", 7)));
+    return 0;
+}
+
+/* A list or cons cell with metadata is a MetaCons copy of its first cell (#978):
+ * equal to the plain list, which keeps no metadata, sharing its head and tail;
+ * the metadata survives a collection through the copy alone. The empty list
+ * has no metadata and returns itself. */
+static int test_list_metadata_copies_the_first_cell(void) {
+    Value base = cljn_gc_enter(3);
+    cljn_gc_set(base, cljn_cons(MK_FIX(1), cljn_cons(MK_FIX(2), EMPTY)));
+    cljn_gc_set(base + 1, cljn_vec_conj(cljn_vec_empty(), MK_FIX(7)));
+    cljn_gc_set(base + 2, cljn_vec_with_meta(gc_stack[base], gc_stack[base + 1]));
+    Value plain = gc_stack[base], tagged = gc_stack[base + 2];
+    CHECK(obj_type(tagged) == T_CONS && cons_meta_p((Obj *)tagged) && !cons_meta_p((Obj *)plain));
+    CHECK(cljn_vec_meta(tagged) == gc_stack[base + 1] && cljn_vec_meta(plain) == NIL);
+    CHECK(cljn_equal_raw(plain, tagged) && tagged != plain);
+    CHECK(((Cons *)tagged)->head == MK_FIX(1) && ((Cons *)tagged)->tail == ((Cons *)plain)->tail);
+    cljn_gc_set(base + 1, NIL);
+    cljn_gc_force();
+    CHECK(cljn_equal_raw(cljn_first(cljn_vec_meta(tagged)), MK_FIX(7)));
+    CHECK(cljn_vec_with_meta(EMPTY, cljn_vec_meta(tagged)) == EMPTY);
+    CHECK(cljn_vec_meta(EMPTY) == NIL);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* The sweep runs a finalizer only for types that own an external resource (#479). */
 static int test_sweep_finalizes_only_owning_types(void) {
     static const int owning[] = {T_STR, T_SYM, T_KW, T_WRITER, T_READER, T_BYTES,
@@ -1092,6 +1195,31 @@ static int test_sweep_finalizes_only_owning_types(void) {
     static const int leaves[] = {T_CONS, T_FN, T_VEC, T_MAP, T_VNODE, T_FLOAT, T_HMAP, T_REF};
     for (size_t i = 0; i < sizeof owning / sizeof owning[0]; i++) CHECK(gc_type_needs_finalizer(owning[i]));
     for (size_t i = 0; i < sizeof leaves / sizeof leaves[0]; i++) CHECK(!gc_type_needs_finalizer(leaves[i]));
+    return 0;
+}
+
+/* Editing can form a surrogate pair across the deletion boundary, then split
+ * it at a UTF-16 index on truncation. Growth adds zero bytes and keeps identity. */
+static int test_string_builder_edits_utf16(void) {
+    Value base = cljn_gc_enter(2);
+    Value sb = cljn_sb_new(MK_FIX(1));
+    cljn_gc_set(base, sb);
+    Value text = cljn_str_from("\xed\xa0\xbd!\xed\xb8\x80", 7);
+    cljn_gc_set(base + 1, text);
+    cljn_sb_append(sb, text);
+    CHECK(cljn_sb_delete(sb, MK_FIX(1)) == sb);
+    StrBuilder *builder = sbuilder_require(sb);
+    CHECK(builder->units == 2 && builder->len == 4);
+    CHECK(memcmp(builder->buf, "\xf0\x9f\x98\x80", 4) == 0);
+    CHECK(cljn_sb_resize(sb, MK_FIX(1)) == NIL);
+    CHECK(builder->units == 1 && builder->len == 3);
+    CHECK(memcmp(builder->buf, "\xed\xa0\xbd", 3) == 0);
+    CHECK(cljn_sb_resize(sb, MK_FIX(5)) == NIL);
+    CHECK(builder->units == 5 && builder->len == 7);
+    CHECK(memcmp(builder->buf + 3, "\0\0\0\0", 4) == 0);
+    CHECK(cljn_sb_resize(sb, MK_FIX(0)) == NIL);
+    CHECK(builder->units == 0 && builder->len == 0 && builder->capacity == 10);
+    cljn_gc_leave(base);
     return 0;
 }
 
@@ -1186,6 +1314,75 @@ static int test_throwing_catch_runs_finally(void) {
     return 0;
 }
 
+/* Map metadata (#962) survives collections, assoc past the array-map limit,
+ * dissoc back below it and sorted updates, and never affects equality. */
+static int test_map_metadata_follows_updates(void) {
+    Value base = cljn_gc_enter(3);
+    cljn_gc_set(base, cljn_map_alloc(0));
+    cljn_gc_set(base + 1, cljn_map_alloc(0));
+    cljn_gc_set(base + 2, cljn_kw("m", 1));
+    cljn_gc_set(base + 1, cljn_map_assoc(gc_stack[base + 1], gc_stack[base + 2], TRUEV));
+    cljn_gc_set(base, cljn_vec_with_meta(gc_stack[base], gc_stack[base + 1]));
+    for (int64_t i = 0; i < 12; i++) {
+        cljn_gc_set(base, cljn_map_assoc(gc_stack[base], MK_FIX(i), MK_FIX(i)));
+        cljn_gc_force();
+    }
+    CHECK(obj_type(gc_stack[base]) == T_HMAP);
+    CHECK(cljn_vec_meta(gc_stack[base]) == gc_stack[base + 1]);
+    for (int64_t i = 0; i < 10; i++) {
+        cljn_gc_set(base, cljn_map_dissoc(gc_stack[base], MK_FIX(i)));
+    }
+    cljn_gc_force();
+    CHECK(obj_type(gc_stack[base]) == T_MAP);
+    CHECK(cljn_vec_meta(gc_stack[base]) == gc_stack[base + 1]);
+    cljn_gc_set(base + 2, cljn_vec_with_meta(gc_stack[base], NIL));
+    CHECK(cljn_vec_meta(gc_stack[base + 2]) == NIL);
+    CHECK(cljn_equal_raw(gc_stack[base], gc_stack[base + 2]));
+    cljn_gc_set(base + 2, cljn_sorted_map_empty());
+    cljn_gc_set(base + 2, cljn_vec_with_meta(gc_stack[base + 2], gc_stack[base + 1]));
+    cljn_gc_set(base + 2, cljn_sorted_assoc(gc_stack[base + 2], MK_FIX(1), MK_FIX(2)));
+    cljn_gc_force();
+    CHECK(cljn_vec_meta(gc_stack[base + 2]) == gc_stack[base + 1]);
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* A not-function hook that throws the value it receives. */
+static Value throwing_not_fn_hook(Value self, int64_t argc, Value *argv) {
+    (void)self;
+    CHECK(argc == 1);
+    return cljn_throw(argv[0]);
+}
+
+/* cljn_as_fn throws through the installed hook for a non-callable value, and the
+ * hook survives a collection as a root (#963). */
+static int test_non_function_calls_throw_through_the_hook(void) {
+    Value base = cljn_gc_enter(1);
+    CHECK(cljn_set_not_fn_hook(cljn_make_fn((Value)(intptr_t)&throwing_not_fn_hook, 1, 0)) == NIL);
+    cljn_gc_force();
+    for (int64_t n = 7; n <= 8; n++) {
+        Handler outer;
+        outer.prev = handler_top;
+        outer.saved_sp = gc_sp;
+        outer.saved_gc_disabled = gc_disabled;
+        Value caught = NIL;
+        if (setjmp(outer.env) == 0) {
+            handler_top = &outer;
+            cljn_gc_set(base, MK_FIX(n));
+            (void)cljn_as_fn(gc_stack[base]);
+            CHECK(0);
+        } else {
+            try_restore(&outer);
+            caught = exception_value;
+        }
+        CHECK(caught == MK_FIX(n));
+        CHECK((size_t)gc_sp == outer.saved_sp);
+    }
+    not_fn_hook = 0;
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* A host object built from symbol class `name` and the strings `fields`. */
 static Value host_object_from(Value base, const char *name, const char **fields, int n) {
     cljn_gc_set(base, cljn_sym(name, (long)strlen(name)));
@@ -1210,6 +1407,451 @@ static int printed_as(Value v, int mode, const char *expected) {
     }
     free(b.p);
     return same;
+}
+
+/* str at the top level never reaches the print-method hook (#931): a record or
+ * host object is formatted natively there, so a print-method calling str on its
+ * own value cannot recurse; other modes and nested values still use the hook.
+ * print_hooked only tests the installed hook, so a placeholder string stands in
+ * for the function and is cleared before any collection. */
+static int test_top_level_str_skips_the_print_hook(void) {
+    Value base = cljn_gc_enter(4);
+    const char *fields[] = {"x"};
+    Value host = host_object_from(base, "java.util.UUID", fields, 1);
+    cljn_gc_set(base + 3, host);
+    print_hook = cljn_str_from("hook", 4);
+    int str_skips = !print_hooked(host, PRINT_STR);
+    int readable_hooks = print_hooked(host, PRINT_READABLE);
+    int raw_hooks = print_hooked(host, PRINT_RAW);
+    int plain_values_skip = !print_hooked(MK_FIX(1), PRINT_READABLE);
+    print_hook = 0;
+    cljn_gc_leave(base);
+    CHECK(str_skips && readable_hooks && raw_hooks && plain_values_skip);
+    return 0;
+}
+
+/* Text of `v` under `str` equals `want`. Allocates; `v` stays reachable from
+ * the caller's frame. */
+static int str_text_is(Value v, const char *want) {
+    return cljn_equal_raw(cljn_to_str(v), cljn_str_from(want, strlen(want)));
+}
+
+/* Boxed Longs (ADR-0026, #887): normalization at the fixnum edges, equality,
+ * hash, order, printing, class key and predicates, across a collection. */
+static int test_boxed_longs_normalize_compare_and_print(void) {
+    Value base = cljn_gc_enter(5);
+    Value above = num_long(FIXNUM_MAX + (int64_t)1);
+    cljn_gc_set(base + 3, above);
+    Value lowest = num_long(INT64_MIN);
+    cljn_gc_set(base + 4, lowest);
+    CHECK(num_long(FIXNUM_MAX) == MK_FIX(FIXNUM_MAX));
+    CHECK(num_long(FIXNUM_MIN) == MK_FIX(FIXNUM_MIN));
+    CHECK(obj_type(above) == T_LONG && obj_type(lowest) == T_LONG);
+    CHECK(num_int64(above) == FIXNUM_MAX + (int64_t)1 && num_int64(lowest) == INT64_MIN);
+    gc_collect();
+    Value again = num_long(FIXNUM_MAX + (int64_t)1);
+    CHECK(again != above && cljn_equal_raw(above, again));
+    CHECK(cljn_hash(above) == cljn_hash(again));
+    CHECK(!cljn_equal_raw(above, lowest) && !cljn_equal_raw(above, MK_FIX(FIXNUM_MAX)));
+    CHECK(FIX(cljn_compare(lowest, MK_FIX(FIXNUM_MIN))) == -1);
+    CHECK(FIX(cljn_compare(above, MK_FIX(FIXNUM_MAX))) == 1);
+    CHECK(FIX(cljn_compare(above, again)) == 0);
+    CHECK(cljn_type_key(above) == MK_FIX(1000));
+    CHECK(cljn_intp(lowest) == TRUEV && cljn_floatp(lowest) == FALSEV);
+    CHECK(str_text_is(lowest, "-9223372036854775808"));
+    CHECK(str_text_is(num_long(INT64_MAX), "9223372036854775807"));
+    CHECK(cljn_equal_raw(cljn_long_from_halves(MK_FIX(INT32_MIN), MK_FIX(0)), lowest));
+    CHECK(cljn_long_from_halves(MK_FIX(-1), MK_FIX(0xFFFFFFFF)) == MK_FIX(-1));
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* Checked Long arithmetic (ADR-0026, #889): the fixnum edge continues into
+ * boxes, quot/mod handle INT64_MIN by -1, and comparisons read boxes exactly. */
+static int test_boxed_long_arithmetic_crosses_the_fixnum_edge(void) {
+    Value base = cljn_gc_enter(5);
+    Value above = cljn_add(MK_FIX(FIXNUM_MAX), MK_FIX(1));
+    cljn_gc_set(base + 3, above);
+    Value lowest = num_long(INT64_MIN);
+    cljn_gc_set(base + 4, lowest);
+    CHECK(obj_type(above) == T_LONG && num_int64(above) == FIXNUM_MAX + (int64_t)1);
+    CHECK(cljn_sub(above, MK_FIX(1)) == MK_FIX(FIXNUM_MAX));
+    CHECK(cljn_dec(cljn_inc(MK_FIX(FIXNUM_MAX))) == MK_FIX(FIXNUM_MAX));
+    CHECK(num_int64(cljn_mul(MK_FIX(FIXNUM_MIN), MK_FIX(2))) == INT64_MIN);
+    CHECK(num_int64(cljn_quot(lowest, MK_FIX(-1))) == INT64_MIN);
+    CHECK(cljn_mod(lowest, MK_FIX(-1)) == MK_FIX(0));
+    CHECK(cljn_mod(lowest, MK_FIX(7)) == MK_FIX(6));
+    CHECK(cljn_lt(lowest, MK_FIX(FIXNUM_MIN)) == TRUEV && cljn_gt(above, MK_FIX(FIXNUM_MAX)) == TRUEV);
+    CHECK(cljn_le(above, above) == TRUEV && cljn_ge(lowest, above) == FALSEV);
+    CHECK(cljn_max2(lowest, MK_FIX(1)) == MK_FIX(1) && cljn_min2(above, MK_FIX(1)) == MK_FIX(1));
+    CHECK(num_to_double(lowest, "test") == -9223372036854775808.0);
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* ADR-0027 limb algorithms (#909): carry and borrow across limbs, products
+ * whose partial sums reach 2^64 - 1, single-limb division and parsing. */
+static int test_bigint_limb_algorithms_carry_borrow_and_multiply(void) {
+    uint32_t ones[2] = {0xFFFFFFFFu, 0xFFFFFFFFu};
+    uint32_t one[1] = {1};
+    uint32_t sum[3];
+    CHECK(big_add_mag(sum, one, 1, ones, 2) == 3 && sum[0] == 0 && sum[1] == 0 && sum[2] == 1);
+    uint32_t diff[3];
+    CHECK(big_trim(diff, big_sub_mag(diff, sum, 3, one, 1)) == 2);
+    CHECK(diff[0] == 0xFFFFFFFFu && diff[1] == 0xFFFFFFFFu);
+    CHECK(big_cmp_mag(diff, 2, ones, 2) == 0 && big_cmp_mag(one, 1, ones, 2) == -1);
+    uint32_t product[4];
+    CHECK(big_mul_mag(product, ones, 2, ones, 2) == 4);
+    /* (2^64 - 1)^2 = 2^128 - 2^65 + 1 */
+    CHECK(product[0] == 1 && product[1] == 0 && product[2] == 0xFFFFFFFEu && product[3] == 0xFFFFFFFFu);
+    CHECK(big_mul_mag(product, ones, 2, one, 0) == 2 && big_trim(product, 2) == 0);
+    uint32_t m[2] = {0, 1}; /* 2^32 */
+    CHECK(big_div_small(m, 2, 10) == 6 && m[0] == 429496729u && m[1] == 0);
+    CHECK(big_mul_add_small(m, 1, 10, 6) == 1 && m[0] == 0); /* 2^32 again: carry 1 */
+    int sign = 0;
+    size_t len = 0;
+    uint32_t *hex = big_parse_mag("-ffffffffffffffffffffffff", 25, 16, &sign, &len);
+    CHECK(hex != NULL && sign == -1 && big_trim(hex, len) == 3);
+    CHECK(hex[0] == 0xFFFFFFFFu && hex[1] == 0xFFFFFFFFu && hex[2] == 0xFFFFFFFFu);
+    free(hex);
+    CHECK(big_parse_mag("+", 1, 10, &sign, &len) == NULL);
+    CHECK(big_parse_mag("12a", 3, 10, &sign, &len) == NULL);
+    CHECK(big_parse_mag("Zz", 2, 36, &sign, &len) != NULL);
+    return 0;
+}
+
+/* The BigInt of decimal `text` and `flavor`; NIL for malformed text. GC: the
+ * argument string is read before the only allocation. */
+static Value bigint_of(const char *text, int java) {
+    Value s = cljn_str_from(text, (long)strlen(text));
+    return cljn_bigint_parse(s, MK_FIX(10), java ? TRUEV : FALSEV);
+}
+
+/* ADR-0027 values (#909): normalized zero, the Long range edge, equality,
+ * hashing and ordering with Longs, printing and mixed arithmetic. */
+static int test_bigint_values_compare_hash_print_and_survive_gc(void) {
+    Value base = cljn_gc_enter(6);
+    Value two64 = bigint_of("18446744073709551616", 0);
+    cljn_gc_set(base + 3, two64);
+    Value five = bigint_of("5", 1);
+    cljn_gc_set(base + 4, five);
+    Value lowest = bigint_of("-9223372036854775808", 0);
+    cljn_gc_set(base + 5, lowest);
+    cljn_gc_force();
+    CHECK(obj_type(two64) == T_BIGINT && ((BigInt *)two64)->len == 3 && ((BigInt *)two64)->sign == 1);
+    BigInt *zero = (BigInt *)bigint_of("-0", 0);
+    CHECK(zero->sign == 0 && zero->len == 0);
+    CHECK(bigint_of("1.5", 0) == NIL && bigint_of("", 0) == NIL);
+    int64_t n = 0;
+    CHECK(int_as_int64(lowest, &n) && n == INT64_MIN);
+    CHECK(!int_as_int64(bigint_of("9223372036854775808", 0), &n) && !int_as_int64(two64, &n));
+    CHECK(cljn_equal_raw(five, MK_FIX(5)) && cljn_equal_raw(MK_FIX(5), five));
+    CHECK(!cljn_equal_raw(two64, MK_FIX(5)) && cljn_equal_raw(lowest, num_long(INT64_MIN)));
+    CHECK(cljn_hash(five) == cljn_hash(MK_FIX(5)) && cljn_hash(lowest) == cljn_hash(num_long(INT64_MIN)));
+    CHECK(cljn_hash(two64) == cljn_hash(bigint_of("18446744073709551616", 1)));
+    CHECK(compare_raw(lowest, MK_FIX(0)) < 0 && compare_raw(two64, num_long(INT64_MAX)) > 0);
+    CHECK(strcmp(int_print_text(two64, 1), "18446744073709551616N") == 0);
+    CHECK(strcmp(int_print_text(lowest, 0), "-9223372036854775808") == 0);
+    CHECK(strcmp(int_print_text(five, 1), "5") == 0 && strcmp(int_print_text(MK_FIX(-7), 1), "-7") == 0);
+    Value sum = cljn_add(five, MK_FIX(1));
+    CHECK(obj_type(sum) == T_BIGINT && ((BigInt *)sum)->flavor == BIG_CLOJURE && cljn_equal_raw(sum, MK_FIX(6)));
+    BigInt *gone = (BigInt *)cljn_sub(two64, two64);
+    CHECK(gone->sign == 0 && gone->len == 0);
+    CHECK(strcmp(int_print_text(cljn_mul(lowest, lowest), 1), "85070591730234615865843651857942052864N") == 0);
+    CHECK(cljn_type_key(two64) == MK_FIX(1021) && cljn_type_key(five) == MK_FIX(1022));
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* The decimal text of BigInt or Long `v`, freshly printed. */
+static int int_text_is(Value v, const char *text) {
+    return strcmp(int_print_text(v, 0), text) == 0;
+}
+
+/* ADR-0027 division (#910): algorithm D with a quotient limb that needs the
+ * add-back step and one whose estimate is corrected twice, single-limb
+ * divisors, and floored `mod` signs. */
+static int test_bigint_division_corrects_estimates_and_floors_mod(void) {
+    Value base = cljn_gc_enter(5);
+    Value u = bigint_of("170141183420855150474555134919112130560", 0); /* 0x7fffffff8 << 92 */
+    cljn_gc_set(base + 3, u);
+    Value v = bigint_of("39614081257132168796771975169", 0); /* 2^95 + 1 */
+    cljn_gc_set(base + 4, v);
+    CHECK(int_text_is(cljn_quot(u, v), "4294967294"));
+    CHECK(int_text_is(cljn_mod(u, v), "39614081257132168792477007874"));
+    u = bigint_of("170141183460469231731687303715884105728", 0); /* 2^127 */
+    cljn_gc_set(base + 3, u);
+    v = bigint_of("9223372036854775809", 0); /* 2^63 + 1 */
+    cljn_gc_set(base + 4, v);
+    CHECK(int_text_is(cljn_quot(u, v), "18446744073709551614") && int_text_is(cljn_mod(u, v), "2"));
+    CHECK(int_text_is(cljn_quot(u, MK_FIX(3)), "56713727820156410577229101238628035242"));
+    CHECK(int_text_is(cljn_mod(cljn_sub(MK_FIX(0), u), MK_FIX(10)), "2"));
+    CHECK(int_text_is(cljn_mod(MK_FIX(-5), u), "170141183460469231731687303715884105723"));
+    CHECK(int_text_is(cljn_quot(MK_FIX(5), u), "0") && obj_type(cljn_quot(MK_FIX(5), u)) == T_BIGINT);
+    Value lowest = num_long(INT64_MIN);
+    cljn_gc_set(base + 3, lowest); /* GC: rooted across the next allocation */
+    CHECK(int_text_is(cljn_quot(lowest, bigint_of("-1", 0)), "9223372036854775808"));
+    uint32_t in[2] = {0x80000001u, 0x7FFFFFFFu};
+    uint32_t out[2];
+    CHECK(big_shift_left(out, in, 2, 1) == 0 && out[0] == 2 && out[1] == 0xFFFFFFFFu);
+    uint32_t back[3] = {2, 0xFFFFFFFFu, 0};
+    big_shift_right(out, back, 2, 1);
+    CHECK(out[0] == 0x80000001u && out[1] == 0x7FFFFFFFu);
+    CHECK(big_floor_shift32(-1) == -1 && big_floor_shift32(-((int64_t)1 << 32)) == -1);
+    CHECK(big_floor_shift32(((int64_t)1 << 32) + 5) == 1);
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* ADR-0027 text (#910): every radix, Long and BigInt inputs, sign, zero and
+ * the radix fallback to 10. */
+static int test_integer_text_in_every_radix(void) {
+    Value base = cljn_gc_enter(4);
+    Value two64 = bigint_of("18446744073709551616", 1);
+    cljn_gc_set(base + 3, two64);
+    CHECK(str_text_is(cljn_integer_to_string(two64, MK_FIX(2)), "1" "0000000000000000000000000000000000000000000000000000000000000000"));
+    CHECK(str_text_is(cljn_integer_to_string(two64, MK_FIX(7)), "45012021522523134134602"));
+    CHECK(str_text_is(cljn_integer_to_string(two64, MK_FIX(36)), "3w5e11264sgsg"));
+    CHECK(str_text_is(cljn_integer_to_string(MK_FIX(-255), MK_FIX(16)), "-ff"));
+    CHECK(str_text_is(cljn_integer_to_string(MK_FIX(0), MK_FIX(2)), "0"));
+    CHECK(str_text_is(cljn_integer_to_string(MK_FIX(255), MK_FIX(99)), "255"));
+    CHECK(str_text_is(cljn_integer_to_string(num_long(INT64_MIN), MK_FIX(24)), "-acd772jnc9l0l8"));
+    unsigned digits = 0;
+    CHECK(big_radix_chunk(10, &digits) == 1000000000u && digits == 9);
+    CHECK(big_radix_chunk(2, &digits) == 0x80000000u && digits == 31);
+    CHECK(big_radix_chunk(24, &digits) == 191102976u && digits == 6);
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* The thrown value of `long` on `v`, or NIL when it returns. */
+static Value long_cast_error(Value v) {
+    Handler h;
+    h.prev = handler_top;
+    h.saved_sp = gc_sp;
+    h.saved_gc_disabled = gc_disabled;
+    if (setjmp(h.env) != 0) {
+        try_restore(&h);
+        return exception_value;
+    }
+    handler_top = &h;
+    (void)cljn_long(v);
+    handler_top = h.prev;
+    return NIL;
+}
+
+/* ADR-0027 conversions (#911): BigInt to double with ties to even, a sticky
+ * bit below the window, the 2^1024 overflow edge; `long` with its range
+ * exception; the shortest digits of doubles. */
+static int test_bigint_conversions_round_and_range_check(void) {
+    Value base = cljn_gc_enter(5);
+    CHECK(int_to_double(bigint_of("9007199254740993", 0)) == 9007199254740992.0); /* tie to even */
+    CHECK(int_to_double(bigint_of("9007199254740995", 0)) == 9007199254740996.0);
+    /* 2^80 + 2^27 + 1: a tie broken upward only by the lowest (sticky) bit */
+    CHECK(int_to_double(bigint_of("1208925819614629308923905", 0)) == 1208925819614629443141632.0);
+    CHECK(int_to_double(bigint_of("1208925819614629308923904", 0)) == 1208925819614629174706176.0);
+    CHECK(int_to_double(bigint_of("-36028797018963971", 0)) == -36028797018963968.0);
+    Value top = cljn_mul(bigint_of("4294967296", 0), MK_FIX((intptr_t)1 << 32));
+    cljn_gc_set(base + 3, top);
+    CHECK(int_to_double(top) == 18446744073709551616.0 && int_to_double(MK_FIX(-3)) == -3.0);
+    Value huge = bigint_of("1", 0);
+    for (int i = 0; i < 32; i++) { /* 2^1024 */
+        huge = cljn_mul(huge, MK_FIX((intptr_t)1 << 32));
+        cljn_gc_set(base + 3, huge);
+    }
+    double inf = int_to_double(huge);
+    CHECK(inf > 1.7976931348623157e308 && inf == inf * 2.0);
+    Value below = cljn_sub(huge, MK_FIX(1)); /* rounds up to 2^1024 too */
+    cljn_gc_set(base + 4, below);
+    CHECK(int_to_double(below) == inf && -int_to_double(cljn_sub(MK_FIX(0), below)) == inf);
+    CHECK(num_int64(int_to_long(bigint_of("-9223372036854775808", 0))) == INT64_MIN);
+    CHECK(long_cast_error(bigint_of("5", 0)) == NIL);
+    Value error = long_cast_error(bigint_of("9223372036854775808", 0));
+    CHECK(error != NIL && str_text_is(((HostObject *)error)->slots[0], "Value out of range for long: 9223372036854775808"));
+    char text[DOUBLE_E_TEXT];
+    CHECK(double_shortest_e(0.1, text) == 2 && strcmp(text, "1.0e-01") == 0);
+    CHECK(double_shortest_e(1.7976931348623157e308, text) == 17);
+    CHECK(double_shortest_e(5e-324, text) == 2 && strcmp(text, "4.9e-324") == 0);
+    char digits[330];
+    CHECK(double_integer_digits(123.456e5, digits) == 8 && memcmp(digits, "12345600", 8) == 0);
+    CHECK(double_integer_digits(0.5, digits) == 0 && double_integer_digits(1e308, digits) == 309);
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* ADR-0027 arithmetic (#911): `+' -' *'` promote only on Long overflow, and
+ * the double integer part. */
+static int test_promoting_arithmetic_and_double_integers(void) {
+    Value base = cljn_gc_enter(4);
+    Value max = num_long(INT64_MAX);
+    cljn_gc_set(base + 3, max);
+    CHECK(cljn_promoting_arith(MK_FIX(0), MK_FIX(1), MK_FIX(2)) == MK_FIX(3));
+    CHECK(int_text_is(cljn_promoting_arith(MK_FIX(0), max, MK_FIX(1)), "9223372036854775808"));
+    CHECK(int_text_is(cljn_promoting_arith(MK_FIX(1), num_long(INT64_MIN), MK_FIX(1)), "-9223372036854775809"));
+    CHECK(int_text_is(cljn_promoting_arith(MK_FIX(2), max, max), "85070591730234615847396907784232501249"));
+    CHECK(cljn_promoting_arith(MK_FIX(2), MK_FIX(2), MK_BYTE(3)) == MK_FIX(6));
+    Value product = cljn_promoting_arith(MK_FIX(2), MK_FIX(2), cljn_float_from_bits((Value)0x4008000000000000)); /* 3.0 */
+    CHECK(obj_type(product) == T_FLOAT && ((Float *)product)->d == 6.0);
+    int64_t r = 0;
+    CHECK(!long_op_overflows(PROMOTE_SUB, 5, 7, &r) && r == -2 && long_op_overflows(PROMOTE_MUL, INT64_MIN, -1, &r));
+    Value whole = cljn_double_to_integer(cljn_float_from_bits((Value)0xc3e0000000000000), TRUEV); /* -2^63, shortest digits -9.223372036854776e18 */
+    CHECK(((BigInt *)whole)->flavor == BIG_JAVA && int_text_is(whole, "-9223372036854776000"));
+    CHECK(cljn_double_to_integer(cljn_float_from_bits((Value)0x7ff8000000000000), FALSEV) == NIL); /* NaN */
+    CHECK(int_text_is(cljn_double_to_integer(cljn_float_from_bits((Value)0x8000000000000000), FALSEV), "0")); /* -0.0 */
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* The double of `cljn_math(op, x, y)` over double operands. */
+static double math_of(int op, double x, double y) {
+    Value base = cljn_gc_enter(4);
+    Value a = mk_float(x);
+    cljn_gc_set(base + 2, a);
+    Value b = mk_float(y);
+    cljn_gc_set(base + 3, b);
+    Value r = cljn_math(MK_FIX(op), a, b);
+    cljn_gc_leave(base);
+    return ((Float *)r)->d;
+}
+
+static int test_math_statics_follow_java_special_cases(void) {
+    CHECK(math_of(MATH_POW, 2.0, 10.0) == 1024.0 && math_of(MATH_POW, 0.0, -1.0) == INFINITY);
+    CHECK(math_of(MATH_LOG, 0.0, 0) == -INFINITY && isnan(math_of(MATH_LOG, -1.0, 0)));
+    CHECK(math_of(MATH_FLOOR, -0.5, 0) == -1.0 && signbit(math_of(MATH_CEIL, -0.5, 0)));
+    CHECK(math_of(MATH_RINT, 2.5, 0) == 2.0 && math_of(MATH_ABS, -0.0, 0) == 0.0 && !signbit(math_of(MATH_ABS, -0.0, 0)));
+    CHECK(!signbit(math_of(MATH_MAX, -0.0, 0.0)) && signbit(math_of(MATH_MIN, 0.0, -0.0)));
+    CHECK(isnan(math_of(MATH_MAX, 1.0, NAN)) && isnan(math_of(MATH_MIN, NAN, 1.0)));
+    CHECK(signbit(math_of(MATH_SIGNUM, -0.0, 0)) && math_of(MATH_SIGNUM, -2.5, 0) == -1.0);
+    CHECK(math_of(MATH_SCALB, 1.5, 4.0) == 24.0 && math_of(MATH_SCALB, 1.0, 1e9) == INFINITY);
+    CHECK(cljn_math(MK_FIX(MATH_GET_EXPONENT), MK_FIX(1024), MK_FIX(0)) == MK_FIX(10));
+    CHECK(java_get_exponent(NAN) == 1024 && java_get_exponent(0.0) == -1023);
+    CHECK(java_round(-2.5) == -2 && java_round(0.49999999999999994) == 0 && java_round(NAN) == 0);
+    CHECK(java_round(1e20) == INT64_MAX && java_round(-1e20) == INT64_MIN);
+    for (int i = 0; i < 100; i++) {
+        double r = java_random();
+        CHECK(r >= 0.0 && r < 1.0);
+    }
+    return 0;
+}
+
+/* The thrown value of `/` on `a` and `b`, or NIL when it returns. */
+static Value divide_error(Value a, Value b) {
+    Handler h;
+    h.prev = handler_top;
+    h.saved_sp = gc_sp;
+    h.saved_gc_disabled = gc_disabled;
+    if (setjmp(h.env) != 0) {
+        try_restore(&h);
+        return exception_value;
+    }
+    handler_top = &h;
+    (void)cljn_div(a, b);
+    handler_top = h.prev;
+    return NIL;
+}
+
+/* ADR-0027 Ratio (#912): reduction, whole quotients, signs, comparison,
+ * equality, hashing, text, the parts, GC tracing of both edges, the DECIMAL64
+ * double value and its half-even rounding. */
+static int test_ratio_reduces_compares_and_rounds_like_the_jvm(void) {
+    Value base = cljn_gc_enter(6);
+    Value half = cljn_div(MK_FIX(2), MK_FIX(-4));
+    cljn_gc_set(base + 3, half);
+    CHECK(obj_type(half) == T_RATIO && strcmp(rat_print_text(half, 1), "-1/2") == 0);
+    CHECK(((BigInt *)((Ratio *)half)->num)->flavor == BIG_JAVA && cljn_ratio_part(half, MK_FIX(1)) == ((Ratio *)half)->den);
+    CHECK(cljn_ratio_part(MK_FIX(3), MK_FIX(0)) == NIL);
+    CHECK(cljn_div(MK_FIX(6), MK_FIX(3)) == MK_FIX(2) && cljn_div(MK_FIX(0), MK_FIX(7)) == MK_FIX(0));
+    CHECK(int_text_is(cljn_div(num_long(INT64_MIN), MK_FIX(-1)), "9223372036854775808"));
+    Value third = cljn_div(MK_FIX(1), MK_FIX(3));
+    cljn_gc_set(base + 4, third);
+    cljn_gc_force();
+    CHECK(strcmp(rat_print_text(cljn_add(half, third), 0), "-1/6") == 0);
+    Value whole = cljn_mul(half, MK_FIX(-2));
+    CHECK(obj_type(whole) == T_BIGINT && ((BigInt *)whole)->flavor == BIG_CLOJURE && int_text_is(whole, "1"));
+    CHECK(rat_compare(half, third) < 0 && rat_compare(third, MK_FIX(0)) > 0 && rat_compare(third, third) == 0);
+    Value again = cljn_div(MK_FIX(-3), MK_FIX(6));
+    cljn_gc_set(base + 5, again);
+    CHECK(rat_equal(half, again) && cljn_hash(half) == cljn_hash(again) && !rat_equal(half, third));
+    CHECK(!cljn_equal_raw(cljn_div(MK_FIX(1), MK_FIX(2)), cljn_float_from_bits((Value)0x3fe0000000000000)));
+    CHECK(divide_error(half, MK_FIX(0)) != NIL && divide_error(MK_FIX(1), MK_FIX(0)) != NIL);
+    CHECK(rat_to_double(cljn_div(MK_FIX(2), MK_FIX(3))) == 0.6666666666666667);
+    CHECK(rat_to_double(third) == 0.3333333333333333 && rat_to_double(half) == -0.5);
+    CHECK(cljn_type_key(third) == MK_FIX(1023));
+    char tie[] = "12345678901234565"; /* a tie rounds to the even digit */
+    CHECK(rat_round_digits(tie, 17, 0) == 0 && memcmp(tie, "1234567890123456", 16) == 0);
+    char odd[] = "12345678901234575";
+    CHECK(rat_round_digits(odd, 17, 0) == 0 && memcmp(odd, "1234567890123458", 16) == 0);
+    char sticky[] = "123456789012345650";
+    CHECK(rat_round_digits(sticky, 18, 1) == 0 && memcmp(sticky, "1234567890123457", 16) == 0);
+    char nines[] = "99999999999999995";
+    CHECK(rat_round_digits(nines, 17, 0) == 1 && memcmp(nines, "1000000000000000", 16) == 0);
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* The value `new BigDecimal(text)` throws, or NIL when `text` parses. */
+static Value bigdec_parse_error(const char *text) {
+    Handler h;
+    h.prev = handler_top;
+    h.saved_sp = gc_sp;
+    h.saved_gc_disabled = gc_disabled;
+    if (setjmp(h.env) != 0) {
+        try_restore(&h);
+        return exception_value;
+    }
+    handler_top = &h;
+    (void)dec_from_text(text, strlen(text));
+    handler_top = h.prev;
+    return NIL;
+}
+/* Whether exact `v` prints as `expected` (pr when `suffix`, else str). */
+static int dec_text_is(Value v, int suffix, const char *expected) {
+    return strcmp(exact_print_text(v, suffix), expected) == 0;
+}
+/* Whether `d` spells `expected` as Double.toString does. */
+static int double_text_is(double d, const char *expected) {
+    char text[DEC_DOUBLE_TEXT];
+    dec_double_text(d, text);
+    return strcmp(text, expected) == 0;
+}
+/* The rooted BigDecimal of `text` in shadow-stack slot `slot`. */
+static Value rooted_bigdec(Value slot, const char *text) {
+    Value d = dec_from_text(text, strlen(text));
+    cljn_gc_set(slot, d);
+    return d;
+}
+
+/* ADR-0027 BigDecimal (#914): parsing and its JVM errors, BIG_JAVA parts and
+ * GC tracing, the scale rules of + - * and exact /, comparison, equality,
+ * hashing, BigDecimal.toString text, the integer part and Double.toString. */
+static int test_bigdec_scales_compares_and_prints_like_the_jvm(void) {
+    Value base = cljn_gc_enter(9);
+    Value a = rooted_bigdec(base + 3, "1.50");
+    Value b = rooted_bigdec(base + 4, "-2.5E+3");
+    cljn_gc_force();
+    CHECK(obj_type(a) == T_BIGDEC && ((BigDec *)a)->scale == 2 && cljn_type_key(a) == MK_FIX(1024));
+    CHECK(((BigInt *)((BigDec *)a)->unscaled)->flavor == BIG_JAVA && ((BigDec *)b)->scale == -2);
+    CHECK(dec_text_is(a, 1, "1.50M") && dec_text_is(b, 0, "-2.5E+3"));
+    CHECK(dec_text_is(cljn_add(a, MK_FIX(1)), 0, "2.50") && dec_text_is(cljn_mul(a, a), 0, "2.2500"));
+    CHECK(dec_text_is(cljn_add(a, b), 0, "-2498.50") && dec_text_is(cljn_sub(b, b), 0, "0E+2"));
+    CHECK(dec_text_is(cljn_div(MK_FIX(1), rooted_bigdec(base + 5, "8")), 0, "0.125"));
+    CHECK(dec_text_is(cljn_div(rooted_bigdec(base + 5, "12.0"), rooted_bigdec(base + 6, "0.04")), 0, "3.0E+2"));
+    CHECK(divide_error(a, MK_FIX(7)) != NIL && divide_error(a, rooted_bigdec(base + 5, "0.00")) != NIL);
+    Value one = rooted_bigdec(base + 5, "1.000");
+    Value same = rooted_bigdec(base + 6, "1");
+    CHECK(exact_compare(one, MK_FIX(1)) == 0 && !cljn_equal_raw(one, MK_FIX(1)) && cljn_equal_raw(one, same));
+    CHECK(cljn_hash(one) == cljn_hash(same) && exact_compare(a, b) > 0 && exact_to_double(a) == 1.5);
+    Value tiny = rooted_bigdec(base + 7, "1E-1000");
+    CHECK(exact_compare(tiny, rooted_bigdec(base + 8, "1E-999")) < 0 && exact_compare(b, tiny) < 0);
+    CHECK(int_text_is(cljn_bigdec_integer(b), "-2500") && int_text_is(cljn_bigdec_integer(a), "1"));
+    CHECK(int_text_is(cljn_bigdec_integer(tiny), "0") && cljn_bigdec_integer(MK_FIX(1)) == NIL);
+    CHECK(bigdec_parse_error("-0.000") == NIL && bigdec_parse_error("1.2.3") != NIL);
+    CHECK(cljn_host_object_slot(bigdec_parse_error(""), MK_FIX(0)) == NIL);
+    CHECK(cljn_host_object_slot(bigdec_parse_error("1e5x"), MK_FIX(0)) != NIL);
+    CHECK(double_text_is(1e10, "1.0E10") && double_text_is(123456.0, "123456.0"));
+    CHECK(double_text_is(0.001, "0.001") && double_text_is(1e-4, "1.0E-4") && double_text_is(-2.5e-7, "-2.5E-7"));
+    cljn_gc_leave(base);
+    return 0;
 }
 
 /* Host objects (#325): slots survive collection; class, type key and the
@@ -1322,7 +1964,8 @@ static int test_class_hierarchy_isa_and_codes(void) {
     cljn_gc_set(base + 1, in);
     CHECK(cljn_class_code(in) == MK_FIX(CLASS_CODE_BYTES_INPUT));
     CHECK(cljn_class_code(cljn_byte_output_stream()) == MK_FIX(CLASS_CODE_BYTES_OUTPUT));
-    CHECK(cljn_class_code(cljn_string_writer()) == cljn_type_key(cljn_string_writer()));
+    CHECK(cljn_class_code(cljn_string_writer()) == MK_FIX(CLASS_CODE_STRING_WRITER));
+    CHECK(class_isa_text("java.io.StringWriter", 20, "java.io.Closeable", 17));
     cljn_gc_leave(base);
     return 0;
 }
@@ -1340,6 +1983,30 @@ static int test_embedded_resource_slurps_its_content(void) {
     CHECK(host_class_p(other, "java.net.URI") && !host_class_p(other, "java.net.UR"));
     cljn_gc_force();
     CHECK(cljn_slurp(url) == cljn_host_object_slot(url, MK_FIX(1)));
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* StringWriter and File values (#970): a string writer's `str` is its text, and
+ * Files and Paths compare and hash by path; `spit` and `slurp` accept a File. */
+static int test_string_writer_and_file_values(void) {
+    Value base = cljn_gc_enter(6);
+    Value w = cljn_string_writer();
+    cljn_gc_set(base + 3, w);
+    cljn_write_to(w, cljn_str_from("ab", 2));
+    CHECK(printed_as(w, PRINT_STR, "ab"));
+    CHECK(printed_as(w, PRINT_READABLE, "#object[java.io.StringWriter \"ab\"]"));
+    CHECK(printed_as(cljn_byte_output_stream(), PRINT_STR, "#<obj>"));
+    const char *path[] = {"/nonexistent-cljn-dir/f"};
+    cljn_gc_set(base + 4, host_object_from(base, "java.io.File", path, 1));
+    cljn_gc_set(base + 5, host_object_from(base, "java.io.File", path, 1));
+    Value f = gc_stack[base + 4];
+    Value g = gc_stack[base + 5];
+    CHECK(f != g && cljn_equal_raw(f, g) && cljn_hash(f) == cljn_hash(g));
+    CHECK(host_file_path_or_self(f) == cljn_host_object_slot(f, MK_FIX(0)));
+    CHECK(host_file_path_or_self(MK_FIX(1)) == MK_FIX(1));
+    Value path_object = host_object_from(base, "sun.nio.fs.UnixPath", path, 1);
+    CHECK(!cljn_equal_raw(f, path_object));
     cljn_gc_leave(base);
     return 0;
 }
@@ -1535,32 +2202,72 @@ static int test_special_doubles_print_like_the_jvm(void) {
     return 0;
 }
 
+/* `sh` runs a child with piped stdin, captures stdout, stderr and the exit
+ * value, and reports a program that cannot start (#993). */
+static int test_process_run_captures_output_and_start_errors(void) {
+    Value base = cljn_gc_enter(3);
+    gc_disabled++; /* the argument vectors are built from unrooted parts */
+    cljn_gc_set(base, cljn_conj(cljn_conj(cljn_conj(cljn_vec_empty(), cljn_str_from("sh", 2)),
+                                          cljn_str_from("-c", 2)),
+                                cljn_str_from("cat; echo e >&2; exit 4", 23)));
+    cljn_gc_set(base + 1, cljn_conj(cljn_conj(cljn_conj(cljn_vec_empty(), cljn_str_from("in", 2)), NIL), NIL));
+    cljn_gc_set(base + 2, cljn_conj(cljn_vec_empty(), cljn_str_from("cljn-no-such-program", 20)));
+    gc_disabled--;
+    Value r = cljn_process_run(gc_stack[base], gc_stack[base + 1]);
+    CHECK(obj_type(r) == T_VEC && FIX(cljn_count(r)) == 3);
+    CHECK(FIX(cljn_nth(r, MK_FIX(0))) == 4);
+    CHECK(((Str *)cljn_nth(r, MK_FIX(1)))->len == 2 && !memcmp(((Str *)cljn_nth(r, MK_FIX(1)))->data, "in", 2));
+    CHECK(((Str *)cljn_nth(r, MK_FIX(2)))->len == 2 && !memcmp(((Str *)cljn_nth(r, MK_FIX(2)))->data, "e\n", 2));
+    Value missing = cljn_process_run(gc_stack[base + 2], gc_stack[base + 1]);
+    static const char enoent[] = "error=2, No such file or directory";
+    CHECK(obj_type(missing) == T_STR && ((Str *)missing)->len == sizeof enoent - 1);
+    CHECK(!memcmp(((Str *)missing)->data, enoent, sizeof enoent - 1));
+    CHECK(proc_exit_value(9) == 128 + 9);
+    Value info = cljn_process_info();
+    CHECK(FIX(cljn_count(info)) == 3 && cljn_nth(info, MK_FIX(0)) == num_long(getpid()));
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* Runtime symbol spellings follow LispReader.matchSymbol (#988). */
+static int test_reader_symbol_spellings(void) {
+    static const char *valid[] = {"x", "a/b", "/", "a//", "clojure.core//", "a'b", "a#b", "a/1", "a:b"};
+    static const char *invalid[] = {"a:", "a::b", "/a", "a/", "ns:/a", "a/b/", "ns://"};
+    for (size_t i = 0; i < sizeof valid / sizeof valid[0]; i++) {
+        CHECK(rs_symbol_ok(valid[i], (int64_t)strlen(valid[i])));
+    }
+    for (size_t i = 0; i < sizeof invalid / sizeof invalid[0]; i++) {
+        CHECK(!rs_symbol_ok(invalid[i], (int64_t)strlen(invalid[i])));
+    }
+    return 0;
+}
+
 /* The runtime EDN reader shares the compiler reader's trivia domain (#621). */
 static int test_reader_separators_decode_utf8(void) {
-    RS ascii = { " ,\v\x1f", 4, 0, 0, NIL };
+    RS ascii = { " ,\v\x1f", 4, 0, 0, NIL, RS_EDN };
     CHECK(rs_separator_len(&ascii) == 1);
     ascii.pos = 1;
     CHECK(rs_separator_len(&ascii) == 1);
     ascii.pos = 3;
     CHECK(rs_separator_len(&ascii) == 1);
 
-    RS two = { "\xc2\x85\xc2\xa0", 4, 0, 0, NIL }; /* NEL, NBSP */
+    RS two = { "\xc2\x85\xc2\xa0", 4, 0, 0, NIL, RS_EDN }; /* NEL, NBSP */
     CHECK(rs_separator_len(&two) == 0);
     two.pos = 2;
     CHECK(rs_separator_len(&two) == 0);
 
-    RS three = { "\xe3\x80\x80\xe2\x80\x87\xe1\x9a\x80", 9, 0, 0, NIL }; /* U+3000, U+2007, U+1680 */
+    RS three = { "\xe3\x80\x80\xe2\x80\x87\xe1\x9a\x80", 9, 0, 0, NIL, RS_EDN }; /* U+3000, U+2007, U+1680 */
     CHECK(rs_separator_len(&three) == 3);
     three.pos = 3;
     CHECK(rs_separator_len(&three) == 0);
     three.pos = 6;
     CHECK(rs_separator_len(&three) == 3);
 
-    RS truncated = { "\xe3\x80", 2, 0, 0, NIL };
+    RS truncated = { "\xe3\x80", 2, 0, 0, NIL, RS_EDN };
     CHECK(rs_separator_len(&truncated) == 0);
     CHECK(rs_char_len(&truncated) == 1);
 
-    RS comment = { ";c\r\xe2\x80\xa8:k", 8, 0, 0, NIL }; /* CR ends the comment; U+2028 separates */
+    RS comment = { ";c\r\xe2\x80\xa8:k", 8, 0, 0, NIL, RS_EDN }; /* CR ends the comment; U+2028 separates */
     rs_ws(&comment);
     CHECK(comment.pos == 6);
     CHECK(rs_at_delim(&comment) == 0);
@@ -1587,8 +2294,9 @@ static Value read_string_error(const char *text, Value *form) {
     return NIL;
 }
 
-/* #89: integers outside the fixnum range are catchable invalid input, never a
- * wrapped value; the fixnum limits themselves still read exactly. */
+/* #89, ADR-0026: integers outside the 64-bit Long range are catchable invalid
+ * input, never a wrapped value; the fixnum limits read as fixnums and the rest
+ * of the 64-bit range, both limits included, as boxed Longs (#888). */
 static int test_reader_integer_range_is_checked(void) {
     Value form = NIL;
     int disabled = gc_disabled;
@@ -1596,8 +2304,14 @@ static int test_reader_integer_range_is_checked(void) {
     CHECK(form == MK_FIX(FIXNUM_MAX));
     CHECK(read_string_error("-4611686018427387904", &form) == NIL);
     CHECK(form == MK_FIX(FIXNUM_MIN));
-    CHECK(read_string_error("4611686018427387904", &form) != NIL);
-    CHECK(read_string_error("-4611686018427387905", &form) != NIL);
+    CHECK(read_string_error("4611686018427387904", &form) == NIL);
+    CHECK(obj_type(form) == T_LONG && num_int64(form) == FIXNUM_MAX + (int64_t)1);
+    CHECK(read_string_error("9223372036854775807", &form) == NIL);
+    CHECK(obj_type(form) == T_LONG && num_int64(form) == INT64_MAX);
+    CHECK(read_string_error("-9223372036854775808", &form) == NIL);
+    CHECK(obj_type(form) == T_LONG && num_int64(form) == INT64_MIN);
+    CHECK(read_string_error("9223372036854775808", &form) != NIL);
+    CHECK(read_string_error("-9223372036854775809", &form) != NIL);
     CHECK(read_string_error("[1 22222222222222222222222]", &form) != NIL);
     CHECK(gc_disabled == disabled);
     return 0;
@@ -1737,6 +2451,22 @@ static int test_tagged_literals_are_values(void) {
     return 0;
 }
 
+/* Reader conditionals retain absent-vs-nil lookup and the splice syntax. */
+static int test_reader_conditionals_are_values(void) {
+    Value base = cljn_gc_enter(3);
+    const char name[] = "clojure.lang.ReaderConditional";
+    cljn_gc_set(base, cljn_sym(name, sizeof(name) - 1));
+    cljn_gc_set(base + 1, cljn_vec_pair(NIL, TRUEV));
+    Value value = cljn_host_object_new(gc_stack[base], gc_stack[base + 1]);
+    cljn_gc_set(base + 2, value);
+    CHECK(cljn_get_or(value, cljn_kw("form", 4), MK_FIX(7)) == NIL);
+    CHECK(cljn_get(value, cljn_kw("splicing?", 9)) == TRUEV);
+    CHECK(cljn_get_or(value, cljn_kw("tag", 3), MK_FIX(7)) == MK_FIX(7));
+    CHECK(printed_as(value, PRINT_READABLE, "#?@nil"));
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* Tag callback of the reader tests: `[tag value]`. */
 static Value tag_pair_code(Value self, int64_t argc, Value *argv) {
     (void)self;
@@ -1795,6 +2525,96 @@ static int test_reader_calls_the_tag_callback(void) {
     CHECK(read_tagged_error("[#a/b 1]", thrower, &form) == cljn_kw("boom", 4));
     CHECK(gc_disabled == disabled);
     cljn_gc_leave(base);
+    return 0;
+}
+
+/* The version-4 formatter (#747) forces the version nibble to 4 and the
+ * variant bits to 10 and spells every byte as two lower-case hex digits. */
+static int test_uuid_v4_format_sets_version_and_variant(void) {
+    const uint8_t zeros[16] = {0};
+    const uint8_t ones[16] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+                              0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+    const uint8_t mixed[16] = {0x55, 0x0e, 0x84, 0x00, 0xe2, 0x9b, 0x01, 0xd4,
+                               0x27, 0x16, 0x44, 0x66, 0x55, 0x44, 0x00, 0x00};
+    char text[UUID_TEXT_LEN + 1];
+    uuid_v4_format(zeros, text);
+    CHECK(strcmp(text, "00000000-0000-4000-8000-000000000000") == 0);
+    uuid_v4_format(ones, text);
+    CHECK(strcmp(text, "ffffffff-ffff-4fff-bfff-ffffffffffff") == 0);
+    uuid_v4_format(mixed, text);
+    CHECK(strcmp(text, "550e8400-e29b-41d4-a716-446655440000") == 0);
+    return 0;
+}
+
+/* `cljn_random_uuid` (#747) returns fresh canonical version-4 text. */
+static int test_random_uuid_is_canonical_and_fresh(void) {
+    Value base = cljn_gc_enter(2);
+    cljn_gc_set(base, cljn_random_uuid());
+    cljn_gc_set(base + 1, cljn_random_uuid());
+    Str *a = (Str *)gc_stack[base];
+    CHECK(obj_type(gc_stack[base]) == T_STR && a->len == UUID_TEXT_LEN);
+    CHECK(a->data[8] == '-' && a->data[13] == '-' && a->data[18] == '-' && a->data[23] == '-');
+    CHECK(a->data[14] == '4');
+    CHECK(strchr("89ab", a->data[19]) != NULL);
+    CHECK(!cljn_equal_raw(gc_stack[base], gc_stack[base + 1]));
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* Whether `cljn_uuid_parse` (#896) reads `text` as the canonical `expected`.
+ * Roots the input string across the parse. */
+static int uuid_parses_as(const char *text, const char *expected) {
+    Value base = cljn_gc_enter(2);
+    cljn_gc_set(base, cljn_str_from(text, (long)strlen(text)));
+    cljn_gc_set(base + 1, cljn_uuid_parse(gc_stack[base]));
+    Value result = gc_stack[base + 1];
+    int ok = obj_type(result) == T_STR && ((Str *)result)->len == strlen(expected) &&
+             memcmp(((Str *)result)->data, expected, strlen(expected)) == 0;
+    cljn_gc_leave(base);
+    return ok;
+}
+
+/* Whether `cljn_uuid_parse` rejects `text` with the failure pair of exception
+ * class code `class_code` and JVM message `message`. */
+static int uuid_rejected_with(const char *text, int class_code, const char *message) {
+    Value base = cljn_gc_enter(2);
+    cljn_gc_set(base, cljn_str_from(text, (long)strlen(text)));
+    cljn_gc_set(base + 1, cljn_uuid_parse(gc_stack[base]));
+    Value pair = gc_stack[base + 1];
+    int ok = obj_type(pair) == T_VEC && cljn_nth(pair, MK_FIX(0)) == MK_FIX(class_code);
+    if (ok) {
+        Value got = cljn_nth(pair, MK_FIX(1));
+        ok = obj_type(got) == T_STR && ((Str *)got)->len == strlen(message) &&
+             memcmp(((Str *)got)->data, message, strlen(message)) == 0;
+    }
+    cljn_gc_leave(base);
+    return ok;
+}
+
+/* #896: the lenient JDK 21 grammar canonicalizes case, short and signed groups
+ * and drops the high digits of wide groups, as the JVM does. */
+static int test_uuid_parse_canonicalizes_like_the_jdk(void) {
+    CHECK(uuid_parses_as("550E8400-E29B-41D4-A716-446655440000", "550e8400-e29b-41d4-a716-446655440000"));
+    CHECK(uuid_parses_as("1-2-3-4-5", "00000001-0002-0003-0004-000000000005"));
+    CHECK(uuid_parses_as("+1-2-3-4-5", "00000001-0002-0003-0004-000000000005"));
+    CHECK(uuid_parses_as("123456789-2-3-4-5", "23456789-0002-0003-0004-000000000005"));
+    CHECK(uuid_parses_as("7fffffffffffffff-0-0-0-0", "ffffffff-0000-0000-0000-000000000000"));
+    return 0;
+}
+
+/* #896: each rejection carries the JVM exception class and message. */
+static int test_uuid_parse_rejects_with_jvm_messages(void) {
+    CHECK(uuid_rejected_with("550e8400-e29b-41d4-a716-446655440000-1", UUID_PARSE_ILLEGAL_ARGUMENT,
+                             "UUID string too large"));
+    CHECK(uuid_rejected_with("nope", UUID_PARSE_ILLEGAL_ARGUMENT, "Invalid UUID string: nope"));
+    CHECK(uuid_rejected_with("1-2-3-4-5-6", UUID_PARSE_ILLEGAL_ARGUMENT, "Invalid UUID string: 1-2-3-4-5-6"));
+    CHECK(uuid_rejected_with("1-2-3-4-", UUID_PARSE_NUMBER_FORMAT, ""));
+    CHECK(uuid_rejected_with("550e8400-e29b-41d4-a716-44665544000z", UUID_PARSE_NUMBER_FORMAT,
+                             "Error at index 11 in: \"44665544000z\""));
+    CHECK(uuid_rejected_with("ffffffffffffffff0-1-2-3-4", UUID_PARSE_NUMBER_FORMAT,
+                             "Error at index 15 in: \"ffffffffffffffff0\""));
+    CHECK(uuid_rejected_with("+-2-3-4-5", UUID_PARSE_NUMBER_FORMAT, "Error at index 1 in: \"+\""));
+    CHECK(uuid_rejected_with(" 1-2-3-4-5", UUID_PARSE_NUMBER_FORMAT, "Error at index 0 in: \" 1\""));
     return 0;
 }
 
@@ -2028,8 +2848,98 @@ static int test_java_relations_reach_the_bridge_only_for_handles(void) {
     return 0;
 }
 
+/* `cljn_bit_and` (#859) ANDs tagged fixnums as two's-complement integers, at
+ * the fixnum boundaries too, and widens Bytes to Longs. */
+static int test_bit_and_on_tagged_fixnums(void) {
+    CHECK(FIX(cljn_bit_and(MK_FIX(12), MK_FIX(10))) == 8);
+    CHECK(FIX(cljn_bit_and(MK_FIX(-2), MK_FIX(-3))) == -4);
+    CHECK(FIX(cljn_bit_and(MK_FIX(-1), MK_FIX(42))) == 42);
+    CHECK(FIX(cljn_bit_and(MK_FIX(FIXNUM_MIN), MK_FIX(-1))) == FIXNUM_MIN);
+    CHECK(FIX(cljn_bit_and(MK_FIX(FIXNUM_MAX), MK_FIX(-1))) == FIXNUM_MAX);
+    CHECK(FIX(cljn_bit_and(MK_FIX(FIXNUM_MIN), MK_FIX(FIXNUM_MAX))) == 0);
+    CHECK(IS_FIX(cljn_bit_and(cljn_unchecked_byte(MK_FIX(-1)), MK_FIX(255))));
+    CHECK(FIX(cljn_bit_and(cljn_unchecked_byte(MK_FIX(-1)), MK_FIX(255))) == 255);
+    return 0;
+}
+
+/* The int64 value of the Long that `cljn_bits` gives for `op`, `x` and `y`. */
+static int64_t bits_of(int op, int64_t x, int64_t y) {
+    return num_int64(cljn_bits(MK_FIX(op), num_long(x), num_long(y)));
+}
+
+/* The thrown value of `cast` on `v`, or NIL when it returns. */
+static Value cast_error(Value (*cast)(Value), Value v) {
+    Handler h;
+    h.prev = handler_top;
+    h.saved_sp = gc_sp;
+    h.saved_gc_disabled = gc_disabled;
+    if (setjmp(h.env) != 0) {
+        try_restore(&h);
+        return exception_value;
+    }
+    handler_top = &h;
+    (void)cast(v);
+    handler_top = h.prev;
+    return NIL;
+}
+
+/* Whether `cast` on `v` throws a host exception whose message is `message`. */
+static int cast_throws(Value (*cast)(Value), Value v, const char *message) {
+    Value error = cast_error(cast, v);
+    return error != NIL && str_text_is(((HostObject *)error)->slots[0], message);
+}
+
+/* `cljn_bits` (#890) works on the full 64-bit two's complement, keeps the low
+ * six bits of a shift distance and needs no undefined C shift. */
+static int test_long_bits_cover_the_64_bit_range(void) {
+    CHECK(bits_of(BITS_XOR, INT64_MIN, -1) == INT64_MAX);
+    CHECK(bits_of(BITS_OR, INT64_MIN, 1) == INT64_MIN + 1);
+    CHECK(bits_of(BITS_AND_NOT, -1, INT64_MAX) == INT64_MIN);
+    CHECK(bits_of(BITS_NOT, INT64_MAX, 0) == INT64_MIN);
+    CHECK(bits_of(BITS_SHIFT_LEFT, 1, 63) == INT64_MIN);
+    CHECK(bits_of(BITS_SHIFT_LEFT, 1, 64) == 1 && bits_of(BITS_SHIFT_LEFT, 1, -1) == INT64_MIN);
+    CHECK(bits_of(BITS_SHIFT_RIGHT, INT64_MIN, 63) == -1 && bits_of(BITS_SHIFT_RIGHT, -1, 0) == -1);
+    CHECK(bits_of(BITS_UNSIGNED_SHIFT_RIGHT, -1, 1) == INT64_MAX);
+    CHECK(bits_of(BITS_UNSIGNED_SHIFT_RIGHT, INT64_MIN, 63) == 1);
+    CHECK(bits_of(BITS_SET, 0, 63) == INT64_MIN && bits_of(BITS_CLEAR, -1, 63) == INT64_MAX);
+    CHECK(bits_of(BITS_FLIP, INT64_MIN, 63) == 0);
+    CHECK(cljn_bits(MK_FIX(BITS_TEST), num_long(INT64_MIN), MK_FIX(63)) == TRUEV);
+    CHECK(cljn_bits(MK_FIX(BITS_TEST), MK_FIX(1), MK_FIX(65)) == FALSEV);
+    CHECK(num_int64(cljn_bit_and(num_long(INT64_MIN), MK_FIX(-1))) == INT64_MIN);
+    CHECK(num_int64(cljn_bits(MK_FIX(BITS_OR), cljn_unchecked_byte(MK_FIX(-1)), MK_FIX(0))) == -1);
+    return 0;
+}
+
+/* `long`, `int`, `unchecked-long` and `unchecked-int` (#890) follow
+ * clojure.lang.RT: range exceptions, NaN as 0 and saturating doubles. */
+static int test_long_coercions_follow_clojure_rt(void) {
+    Value base = cljn_gc_enter(2);
+    CHECK(num_int64(cljn_long(mk_float(9.2e18))) == INT64_C(9200000000000000000));
+    CHECK(cljn_long(mk_float(-3.9)) == MK_FIX(-3) && cljn_long(mk_float(NAN)) == MK_FIX(0));
+    CHECK(cast_throws(cljn_long, mk_float(1e19), "Value out of range for long: 1.0E19"));
+    CHECK(cast_throws(cljn_long, mk_float(-INFINITY), "Value out of range for long: -Infinity"));
+    CHECK(num_int64(cljn_long(mk_float(9223372036854775808.0))) == INT64_MAX);
+    CHECK(cljn_int(MK_FIX(INT32_MIN)) == MK_FIX(INT32_MIN) && cljn_int(mk_float(3.9)) == MK_FIX(3));
+    CHECK(cast_throws(cljn_int, MK_FIX((intptr_t)INT32_MAX + 1), "integer overflow"));
+    CHECK(cast_throws(cljn_int, num_long(INT64_MIN), "integer overflow"));
+    Value big = bigint_of("18446744073709551617", 0);
+    cljn_gc_set(base + 1, big);
+    CHECK(cljn_unchecked_long(big) == MK_FIX(1) && cljn_unchecked_int(big) == MK_FIX(1));
+    CHECK(num_int64(cljn_unchecked_long(mk_float(1e19))) == INT64_MAX);
+    CHECK(num_int64(cljn_unchecked_long(mk_float(-INFINITY))) == INT64_MIN);
+    CHECK(cljn_unchecked_int(MK_FIX(INT64_C(3000000000))) == MK_FIX(INT64_C(-1294967296)));
+    CHECK(cljn_unchecked_int(num_long(INT64_MAX)) == MK_FIX(-1));
+    CHECK(cljn_unchecked_int(mk_float(3.7e9)) == MK_FIX(INT32_MAX));
+    CHECK(cljn_unchecked_int(mk_float(NAN)) == MK_FIX(0));
+    cljn_gc_leave(base);
+    return 0;
+}
+
 int main(void) {
     CHECK(test_tagged_values_and_truthiness() == 0);
+    CHECK(test_bit_and_on_tagged_fixnums() == 0);
+    CHECK(test_long_bits_cover_the_64_bit_range() == 0);
+    CHECK(test_long_coercions_follow_clojure_rt() == 0);
     CHECK(test_java_handle_failures_are_catchable() == 0);
     CHECK(test_java_collections_delegate_to_the_bridge() == 0);
     CHECK(test_java_iterables_are_sequences() == 0);
@@ -2040,14 +2950,17 @@ int main(void) {
     CHECK(test_http_serialize_allocates_only_its_result() == 0);
     CHECK(test_http_response_render_has_exact_size() == 0);
     CHECK(test_gc_budget_is_spent_by_objects_or_bytes() == 0);
+    CHECK(test_gc_budget_scales_with_the_live_heap() == 0);
     CHECK(test_large_garbage_triggers_collection_by_bytes() == 0);
     CHECK(test_gc_marks_cycles_and_reclaims_them() == 0);
     CHECK(test_vector_trie_boundaries_and_persistence() == 0);
     CHECK(test_vec_of_fills_one_tail() == 0);
+    CHECK(test_persistent_vector_metadata() == 0);
     CHECK(test_hamt_promotion_update_and_demotion() == 0);
     CHECK(test_sorted_map_llrb_invariants() == 0);
     CHECK(test_exception_unwind_restores_runtime_state() == 0);
     CHECK(test_string_utf16_units() == 0);
+    CHECK(test_string_trim_rules() == 0);
     CHECK(test_to_str_reuses_an_existing_string() == 0);
     CHECK(test_str_concat_joins_surrogates_at_the_seam() == 0);
     CHECK(test_listener_queues_more_than_sixteen_handshakes() == 0);
@@ -2065,11 +2978,17 @@ int main(void) {
     CHECK(test_keywords_are_interned_weakly() == 0);
     CHECK(test_keyword_table_reuses_collected_slots() == 0);
     CHECK(test_short_text_is_stored_inline() == 0);
+    CHECK(test_symbol_metadata_copies_the_symbol() == 0);
+    CHECK(test_list_metadata_copies_the_first_cell() == 0);
     CHECK(test_sweep_finalizes_only_owning_types() == 0);
     CHECK(test_string_builder_appends_and_grows() == 0);
+    CHECK(test_string_builder_edits_utf16() == 0);
     CHECK(test_throwing_catch_runs_finally() == 0);
+    CHECK(test_non_function_calls_throw_through_the_hook() == 0);
+    CHECK(test_map_metadata_follows_updates() == 0);
     CHECK(test_host_objects_keep_slots_and_print() == 0);
     CHECK(test_embedded_resource_slurps_its_content() == 0);
+    CHECK(test_string_writer_and_file_values() == 0);
     CHECK(test_infinite_repeat_is_its_own_rest() == 0);
     CHECK(test_class_hierarchy_isa_and_codes() == 0);
     CHECK(test_print_modes_quote_strings_and_name_chars() == 0);
@@ -2082,14 +3001,33 @@ int main(void) {
     CHECK(test_namespace_maps_lift_a_shared_namespace() == 0);
     CHECK(test_namespace_maps_nest_but_skip_record_bodies() == 0);
     CHECK(test_reader_separators_decode_utf8() == 0);
+    CHECK(test_reader_symbol_spellings() == 0);
+    CHECK(test_process_run_captures_output_and_start_errors() == 0);
     CHECK(test_reader_integer_range_is_checked() == 0);
     CHECK(test_reader_namespaced_maps() == 0);
     CHECK(test_reader_nesting_is_bounded() == 0);
     CHECK(test_empty_names_compare_equal() == 0);
     CHECK(test_uuid_host_objects_compare_by_text() == 0);
     CHECK(test_tagged_literals_are_values() == 0);
+    CHECK(test_reader_conditionals_are_values() == 0);
     CHECK(test_reader_calls_the_tag_callback() == 0);
     CHECK(test_instants_compare_and_print_by_millis() == 0);
+    CHECK(test_uuid_v4_format_sets_version_and_variant() == 0);
+    CHECK(test_random_uuid_is_canonical_and_fresh() == 0);
+    CHECK(test_uuid_parse_canonicalizes_like_the_jdk() == 0);
+    CHECK(test_uuid_parse_rejects_with_jvm_messages() == 0);
+    CHECK(test_top_level_str_skips_the_print_hook() == 0);
+    CHECK(test_boxed_longs_normalize_compare_and_print() == 0);
+    CHECK(test_boxed_long_arithmetic_crosses_the_fixnum_edge() == 0);
+    CHECK(test_bigint_limb_algorithms_carry_borrow_and_multiply() == 0);
+    CHECK(test_bigint_values_compare_hash_print_and_survive_gc() == 0);
+    CHECK(test_bigint_division_corrects_estimates_and_floors_mod() == 0);
+    CHECK(test_integer_text_in_every_radix() == 0);
+    CHECK(test_bigint_conversions_round_and_range_check() == 0);
+    CHECK(test_promoting_arithmetic_and_double_integers() == 0);
+    CHECK(test_math_statics_follow_java_special_cases() == 0);
+    CHECK(test_ratio_reduces_compares_and_rounds_like_the_jvm() == 0);
+    CHECK(test_bigdec_scales_compares_and_prints_like_the_jvm() == 0);
     puts("runtime C unit tests: ok");
     return 0;
 }

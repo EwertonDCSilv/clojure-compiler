@@ -4,7 +4,8 @@
 //! `if-some`, `cond->`, `cond->>`, `some->`, `some->>`, `condp`, `declare`,
 //! `comment`, `assert`, `case`, `delay` (a thunk wrapped by
 //! `clojure.core/__cljn-delay`, issue #280) and `future` (a thunk passed to
-//! `clojure.core/future-call`, #432).
+//! `clojure.core/future-call`, #432), and `lazy-seq` (a thunk passed to
+//! `clojure.core/__cljn-lazy-seq`, #812).
 //! Each expansion follows the Clojure 1.12.5 macro: the tested or threaded value
 //! is bound once to a generated local, and binding forms go through an inner
 //! `let`, so destructuring works. `declare` and `comment` expand to `nil` (the
@@ -53,6 +54,7 @@ pub(crate) fn expand(
         "assert" => b.assert(args),
         "case" => b.case(args),
         "delay" => Some(b.thunk_call("__cljn-delay", args)),
+        "lazy-seq" => Some(b.thunk_call("__cljn-lazy-seq", args)),
         "future" => Some(b.thunk_call("future-call", args)),
         _ => None,
     }
@@ -87,13 +89,13 @@ impl Builder<'_, '_> {
         let temp = self.local("temp");
         let bound = self.vector(vec![pattern.clone(), temp.clone()]);
         let then = match has_else {
-            true => self.list(vec![self.sym("let"), bound, body[0].clone()]),
-            false => self.list([vec![self.sym("let"), bound], body.to_vec()].concat()),
+            true => self.list(vec![self.core("let"), bound, body[0].clone()]),
+            false => self.list([vec![self.core("let"), bound], body.to_vec()].concat()),
         };
         let otherwise = if has_else { body.get(1).cloned() } else { None };
         let check = match test {
             Test::Truthy => temp.clone(),
-            Test::NotNil => self.list(vec![self.sym("nil?"), temp.clone()]),
+            Test::NotNil => self.list(vec![self.core("nil?"), temp.clone()]),
         };
         let branches = match test {
             Test::Truthy => vec![then, otherwise.unwrap_or_else(|| self.nil())],
@@ -121,7 +123,7 @@ impl Builder<'_, '_> {
             ]);
             bindings.extend([value.clone(), step]);
         }
-        Some(self.list(vec![self.sym("let"), self.vector(bindings), value]))
+        Some(self.list(vec![self.core("let"), self.vector(bindings), value]))
     }
 
     /// `(some-> x form ...)`: thread `x` until a step yields nil.
@@ -131,11 +133,11 @@ impl Builder<'_, '_> {
         let mut bindings = vec![value.clone(), start.clone()];
         for form in forms {
             let threaded = self.list(vec![self.sym(arrow), value.clone(), form.clone()]);
-            let is_nil = self.list(vec![self.sym("nil?"), value.clone()]);
+            let is_nil = self.list(vec![self.core("nil?"), value.clone()]);
             let step = self.list(vec![self.sym("if"), is_nil, self.nil(), threaded]);
             bindings.extend([value.clone(), step]);
         }
-        Some(self.list(vec![self.sym("let"), self.vector(bindings), value]))
+        Some(self.list(vec![self.core("let"), self.vector(bindings), value]))
     }
 
     /// `(condp pred expr test result ... default?)`, including `test :>> f` clauses.
@@ -147,7 +149,7 @@ impl Builder<'_, '_> {
         let expr_local = self.local("expr");
         let body = self.condp_clauses(clauses, &pred_local, &expr_local)?;
         let bindings = self.vector(vec![pred_local, pred.clone(), expr_local, expr.clone()]);
-        Some(self.list(vec![self.sym("let"), bindings, body]))
+        Some(self.list(vec![self.core("let"), bindings, body]))
     }
 
     /// Lowers the clause list of `condp` into nested conditionals.
@@ -179,7 +181,7 @@ impl Builder<'_, '_> {
             [test, message] => (test, Some(message)),
             _ => return None,
         };
-        let mut text = vec![self.sym("str"), self.string("Assert failed: ")];
+        let mut text = vec![self.core("str"), self.string("Assert failed: ")];
         if let Some(message) = message {
             text.extend([message.clone(), self.string("\n")]);
         }
@@ -189,16 +191,15 @@ impl Builder<'_, '_> {
             Form::Map(vec![(kind("kind"), kind("assertion-error"))]),
             self.span,
         );
-        let info = self.list(vec![self.sym("ex-info"), self.list(text), data]);
+        let info = self.list(vec![self.core("ex-info"), self.list(text), data]);
         let fail = self.list(vec![self.sym("throw"), info]);
         Some(self.list(vec![self.sym("if"), test.clone(), self.nil(), fail]))
     }
 
-    /// `(delay body...)` or `(future body...)`: `(clojure.core/<function> (fn []
-    /// body...))`, with `__cljn-delay` (issue #280) or `future-call` (#432).
+    /// Expands delay, future or lazy-seq into its core constructor with a thunk.
     fn thunk_call(&mut self, function: &str, body: &[SForm]) -> SForm {
         let mut thunk = vec![
-            self.sym("fn"),
+            self.core("fn"),
             Spanned::new(Form::Vector(Vec::new()), self.span),
         ];
         thunk.extend(body.iter().cloned());
@@ -228,11 +229,11 @@ impl Builder<'_, '_> {
     fn case_test(&self, local: &SForm, constant: &SForm) -> SForm {
         let equals = |item: &SForm| {
             let quoted = self.list(vec![self.sym("quote"), item.clone()]);
-            self.list(vec![self.sym("="), local.clone(), quoted])
+            self.list(vec![self.core("="), local.clone(), quoted])
         };
         match constant.node.strip_meta() {
             Form::List(items) => {
-                let mut alternatives = vec![self.sym("or")];
+                let mut alternatives = vec![self.core("or")];
                 alternatives.extend(items.iter().map(equals));
                 self.list(alternatives)
             }
@@ -248,15 +249,19 @@ impl Builder<'_, '_> {
     /// `(throw (ex-info (str "No matching clause: " expr) {}))`.
     fn no_matching_clause(&mut self, expr: &SForm) -> SForm {
         let message = Spanned::new(Form::Str("No matching clause: ".into()), self.span);
-        let text = self.list(vec![self.sym("str"), message, expr.clone()]);
+        let text = self.list(vec![self.core("str"), message, expr.clone()]);
         let data = Spanned::new(Form::Map(Vec::new()), self.span);
-        let info = self.list(vec![self.sym("ex-info"), text, data]);
+        let info = self.list(vec![self.core("ex-info"), text, data]);
         self.list(vec![self.sym("throw"), info])
     }
 
     /// `(let [local value] body)`.
     fn let_one(&self, local: SForm, value: SForm, body: SForm) -> SForm {
-        self.list(vec![self.sym("let"), self.vector(vec![local, value]), body])
+        self.list(vec![
+            self.core("let"),
+            self.vector(vec![local, value]),
+            body,
+        ])
     }
 
     /// A fresh generated local named after `prefix`.
@@ -265,9 +270,14 @@ impl Builder<'_, '_> {
         self.sym(&name)
     }
 
-    /// Unqualified symbol at the expansion span.
+    /// Unqualified symbol at the expansion span: a special form or a local.
     fn sym(&self, name: &str) -> SForm {
         Spanned::new(Form::sym(name), self.span)
+    }
+
+    /// The core symbol `clojure.core/name` at the expansion span.
+    fn core(&self, name: &str) -> SForm {
+        crate::core_names::core_symbol(name, self.span)
     }
 
     /// `nil` at the expansion span.

@@ -9,5 +9,6 @@
   (println (select-keys {:a 1 :b 2 :c nil} [:a :c :z]) (select-keys nil [:a]) (select-keys {:a 1} []))
   (println (zipmap [:a :b :c] [1 2]) (zipmap [] [1]) (zipmap [:a :a] [1 2]))
   (println (reduce-kv (fn [acc k v] (conj acc [k v])) [] {:a 1 :b 2}) (reduce-kv (fn [acc i x] (+ acc i x)) 0 [10 20]) (reduce-kv (fn [a k v] (inc a)) 0 nil))
-  (println (group-by odd? [1 2 3 4 5]) (group-by count ["a" "bb" "c"]) (group-by identity [])))
+  (println (group-by odd? [1 2 3 4 5]) (group-by count ["a" "bb" "c"]) (group-by identity []))
+  (println (conj {:a 1} {:b 2 :c 3}) (conj {:a 1} nil) (conj {:a 1} (first {:z 9})) (conj {:a 1} (seq {:d 4})) (conj (sorted-map :b 1) {:a 2} nil) (conj {} (with-meta {:x 1} {:m 1})) (conj {:a 1} {}) (conj {:a 1} (seq (sorted-map :h 8 :i 9))) (conj {:a 1} (filter (fn [e] (= :j (key e))) {:j 10 :k 11}))))
 (-main)

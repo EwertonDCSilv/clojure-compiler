@@ -1,0 +1,12 @@
+id = "c.clojure_walk.eager_seqs"
+level = "C"
+area = "stdlib/clojure-walk"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "walk, prewalk and postwalk apply their function to every element of a list or lazy seq before returning, as on the JVM, now that map is lazy (#984); a walked list stays a list."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/984"
+namespace = "clojure.walk"

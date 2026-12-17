@@ -1,0 +1,8 @@
+[] true false false
+0 0 [0] true
+[0] 1 [0 1]
+2 :missing 3 [0 1 2 3]
+true "(0 1 2)" true
+[0 1 2] 3
+nil true nil () 1
+"retry" :ok 2

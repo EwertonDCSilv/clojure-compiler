@@ -13,8 +13,8 @@
 //! (extend-type ns.Name Proto (method [p0 p1] (let [field (nth (slot p0 0) i) ... this p0 args p1] body)))
 //! ```
 //!
-//! Every `(Name. args)` and `(ns.Name. args)` outside quoted data calls the
-//! internal constructor, so it keeps working after
+//! Local, imported, and qualified deftype dot constructors call the internal
+//! constructor outside quoted data, including after
 //! `(ns-unmap *ns* '->Name)`. That top-level call, as Ring writes it, is a
 //! build-time operation: the factory is not generated and the call is dropped.
 //!
@@ -24,16 +24,25 @@
 //! factory, as on the JVM, and its interfaces are not checked, so a method that
 //! no protocol declares is reported by `extend-type`.
 //!
-//! A `deftype` or `deftype*` with other options, mutable fields (any field
-//! metadata) or a malformed method stays unexpanded and the analyzer reports it.
+//! Explicit receiver hints also allow external reads of immutable fields (#836).
+//! Reference hints for String, InputStream, byte[] and Object[] leave fields boxed.
+//! Long hints use the compiled core
+//! coercion before field initialization or assignment (#798).
+//! A `deftype` or `deftype*` with other options, unsupported field
+//! metadata or a malformed method stays unexpanded and the analyzer reports it.
 
-mod constructors;
+mod closeable;
+mod fields;
+mod interop;
+mod lexical;
 
 use crate::records::method_with_fields;
+use crate::refers::{form_refers, NamespaceRefers};
 use crate::top_level::form_ns;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
-use constructors::{constructor_table, rewrite_constructors};
+use interop::DeftypeTable;
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 /// One supported `deftype`.
@@ -49,7 +58,7 @@ struct TypeDecl<'a> {
     /// The field symbols.
     fields: &'a [SForm],
     /// Protocol names and method forms after the fields.
-    specs: &'a [SForm],
+    specs: Cow<'a, [SForm]>,
     /// The whole form's span.
     span: Span,
 }
@@ -70,32 +79,36 @@ pub(crate) fn lower(forms: &[SForm]) -> (Vec<SForm>, HashMap<String, String>) {
         return (forms.to_vec(), HashMap::new());
     }
     let unmapped = unmapped_factories(forms, &decls);
-    let constructors = constructor_table(&decls);
+    let table = DeftypeTable::new(&decls);
     let mut out = Vec::with_capacity(forms.len() + 2 * decls.len());
     let mut pending = decls.iter().peekable();
     let mut ns = String::from("user");
+    let mut refs = NamespaceRefers::default();
     for form in forms {
         if let Some(name) = form_ns(form) {
             ns = name;
+            refs = form_refers(form);
         } else if is_factory_unmap(form, &ns, &unmapped) {
             continue;
         }
+        let scope = table.scope(&ns, &refs.imports);
         if let Some(located) = pending.next_if(|d| std::ptr::eq(d.span_form, form)) {
             let decl = &located.decl;
             let key = (decl.ns.clone(), decl.name.clone());
             let lowered = lower_one(decl, decl.factory && !unmapped.contains(&key));
-            out.extend(
-                lowered
-                    .iter()
-                    .map(|f| rewrite_constructors(f, &constructors)),
-            );
+            out.extend(lowered.iter().map(|f| scope.rewrite(f)));
             continue;
         }
-        out.push(rewrite_constructors(form, &constructors));
+        out.push(scope.rewrite(form));
     }
     let types = decls
         .iter()
-        .map(|d| (d.decl.name.clone(), d.decl.class.clone()))
+        .flat_map(|d| {
+            [
+                (d.decl.name.clone(), d.decl.class.clone()),
+                (d.decl.class.clone(), d.decl.class.clone()),
+            ]
+        })
         .collect();
     (out, types)
 }
@@ -110,10 +123,12 @@ struct Located<'a> {
 fn declarations(forms: &[SForm]) -> Vec<Located<'_>> {
     let mut ns = String::from("user");
     let mut out = Vec::new();
+    let mut closeable_imported = false;
     for form in forms {
         if let Some(name) = form_ns(form) {
             ns = name;
-        } else if let Some(decl) = parse(form, &ns) {
+            closeable_imported = closeable::imported(form);
+        } else if let Some(decl) = parse(form, &ns, closeable_imported) {
             out.push(Located {
                 span_form: form,
                 decl,
@@ -125,14 +140,14 @@ fn declarations(forms: &[SForm]) -> Vec<Located<'_>> {
 
 /// Parses a supported `(deftype Name [fields] specs...)` or
 /// `(deftype* ns/Name class [fields] :implements [interfaces] methods...)`.
-fn parse<'a>(form: &'a SForm, ns: &str) -> Option<TypeDecl<'a>> {
+fn parse<'a>(form: &'a SForm, ns: &str, closeable_imported: bool) -> Option<TypeDecl<'a>> {
     let Form::List(items) = form.node.strip_meta() else {
         return None;
     };
     let (head, rest) = items.split_first()?;
     match head.node.strip_meta() {
         Form::Symbol(n) if n.ns.is_none() && n.name == "deftype" => {
-            parse_deftype(rest, ns, form.span)
+            parse_deftype(rest, ns, form.span, closeable_imported)
         }
         Form::Symbol(n) if n.ns.is_none() && n.name == "deftype*" => parse_star(rest, form.span),
         _ => None,
@@ -140,7 +155,12 @@ fn parse<'a>(form: &'a SForm, ns: &str) -> Option<TypeDecl<'a>> {
 }
 
 /// The operands of `(deftype Name [fields] specs...)`.
-fn parse_deftype<'a>(rest: &'a [SForm], ns: &str, span: Span) -> Option<TypeDecl<'a>> {
+fn parse_deftype<'a>(
+    rest: &'a [SForm],
+    ns: &str,
+    span: Span,
+    closeable_imported: bool,
+) -> Option<TypeDecl<'a>> {
     let [name, fields, specs @ ..] = rest else {
         return None;
     };
@@ -158,8 +178,8 @@ fn parse_deftype<'a>(rest: &'a [SForm], ns: &str, span: Span) -> Option<TypeDecl
         name: name.name.clone(),
         class: format!("{}.{}", ns.replace('-', "_"), name.name),
         factory: true,
-        fields: plain_fields(fields)?,
-        specs,
+        fields: supported_fields(fields)?,
+        specs: closeable::normalize(specs, closeable_imported)?,
         span,
     })
 }
@@ -185,20 +205,20 @@ fn parse_star(rest: &[SForm], span: Span) -> Option<TypeDecl<'_>> {
         name: tag.name.clone(),
         class: class.name.clone(),
         factory: false,
-        fields: plain_fields(fields)?,
-        specs: methods,
+        fields: supported_fields(fields)?,
+        specs: Cow::Borrowed(methods),
         span,
     })
 }
 
-/// The field symbols of a vector without metadata, or `None`.
-fn plain_fields(fields: &SForm) -> Option<&[SForm]> {
+/// Field symbols with the supported type and mutability metadata.
+fn supported_fields(fields: &SForm) -> Option<&[SForm]> {
     let Form::Vector(fields) = &fields.node else {
         return None;
     };
     fields
         .iter()
-        .all(|f| matches!(&f.node, Form::Symbol(n) if n.ns.is_none()))
+        .all(|field| crate::mutable_fields::declaration(field).is_some())
         .then_some(fields.as_slice())
 }
 
@@ -265,11 +285,21 @@ fn is_factory_unmap(form: &SForm, ns: &str, unmapped: &HashSet<(String, String)>
 /// implementations of `decl`.
 fn lower_one(decl: &TypeDecl<'_>, with_factory: bool) -> Vec<SForm> {
     let b = Builder { span: decl.span };
-    let fields = decl.fields.to_vec();
+    let fields: Vec<_> = decl
+        .fields
+        .iter()
+        .map(|field| Spanned::new(field.node.strip_meta().clone(), field.span))
+        .collect();
+    let values = decl
+        .fields
+        .iter()
+        .zip(&fields)
+        .map(|(field, plain)| field_value(field, plain, &b))
+        .collect();
     let object = b.list(vec![
         b.core("__cljn-host-object"),
         b.list(vec![b.sym("quote"), b.sym(&decl.class)]),
-        b.vector(vec![b.vector(fields.clone())]),
+        b.vector(vec![b.vector(values)]),
     ]);
     let mut out = vec![b.defn(&decl.constructor(), fields.clone(), object)];
     if with_factory {
@@ -281,6 +311,25 @@ fn lower_one(decl: &TypeDecl<'_>, with_factory: bool) -> Vec<SForm> {
         out.push(implementations(decl, &b));
     }
     out
+}
+
+/// Coerces a constructor operand before storing it or allocating its cell.
+fn field_value(field: &SForm, plain: &SForm, b: &Builder) -> SForm {
+    // INVARIANT: only declarations accepted by supported_fields reach lowering.
+    let policy = crate::mutable_fields::declaration(field).expect("validated deftype field");
+    let value = match policy.kind.coercion() {
+        Some(name) => b.list(vec![b.core(name), plain.clone()]),
+        None => plain.clone(),
+    };
+    // GC: the constructor's field vector retains each mutable reference cell.
+    if policy.mutable {
+        return b.list(vec![
+            b.core("__cljn-ref-new"),
+            b.int(crate::mutable_fields::FIELD_REF_KIND),
+            value,
+        ]);
+    }
+    value
 }
 
 /// `(extend-type class specs...)`, each method binding the fields by name.
@@ -295,10 +344,15 @@ fn implementations(decl: &TypeDecl<'_>, b: &Builder) -> SForm {
         b.list(vec![b.core("nth"), fields, b.int(index as i64)])
     };
     let mut items = vec![b.sym("extend-type"), b.sym(&decl.class)];
-    for spec in decl.specs {
+    let fields: Vec<_> = decl
+        .fields
+        .iter()
+        .map(crate::mutable_fields::method_binding)
+        .collect();
+    for spec in decl.specs.iter() {
         match spec.node.strip_meta() {
             Form::List(method) => items.push(
-                method_with_fields(method, decl.fields, decl.span, &read)
+                method_with_fields(method, &fields, decl.span, &read)
                     .unwrap_or_else(|| spec.clone()),
             ),
             _ => items.push(spec.clone()),
@@ -310,7 +364,7 @@ fn implementations(decl: &TypeDecl<'_>, b: &Builder) -> SForm {
 /// E0100 for a `deftype` or `deftype*` (`head`) that [`lower`] left unexpanded.
 pub(crate) fn unsupported(head: &str, span: Span) -> clojure_diagnostics::Diagnostic {
     crate::primitives::unsupported(
-        format!("{head} não suportado: só campos sem metadata e protocolos com métodos inline"),
+        format!("{head} não suportado: esperava campos com metadados suportados e métodos de protocolo inline"),
         span,
     )
 }

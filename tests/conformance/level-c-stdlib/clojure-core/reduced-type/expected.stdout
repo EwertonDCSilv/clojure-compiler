@@ -1,0 +1,10 @@
+true 1 1 1
+false false true
+true false
+false {:cljn-reduced 1}
+{:cljn-reduced 2}
+true 2 true
+[:stop 3] 3 10 1
+[:a :b] [0 1]
+true 7
+nil false

@@ -1,14 +1,19 @@
-//! Conversion of bootstrap values back to source forms.
+//! Conversion between source forms and bootstrap values.
 //!
+//! [`form_to_value`] turns quoted syntax and macro arguments into data.
 //! Build-time macro expansion (ADR-0004) evaluates a macro in this interpreter
 //! and hands its result to the compiled pipeline as syntax. [`value_to_form`] is
-//! the inverse of [`crate::form_to_value`] for data: every generated form gets
+//! the inverse of [`form_to_value`] for data: every generated form gets
 //! the span of the macro call, because bootstrap values carry no source
-//! positions. Functions have no source representation and are rejected.
+//! positions. Metadata becomes a `^` wrapper again (#994); functions and atoms
+//! have no source representation and are rejected. A BigInt literal within the
+//! 128-bit range becomes a [`Value::BigInt`] and back (#995); ratio and
+//! BigDecimal literals stay the reader's constructor calls.
 
 use clojure_span::{Span, Spanned};
-use clojure_syntax::{Form, SForm};
-use clojure_value::Value;
+use clojure_syntax::{big_number_form, BigNumber, BigNumberKind, Form, Name, SForm};
+use clojure_value::{List, Value};
+use std::rc::Rc;
 
 /// Converts `value` and every nested element into a form spanning `span`.
 ///
@@ -24,6 +29,7 @@ pub fn value_to_form(value: &Value, span: Span) -> Result<SForm, String> {
         Value::Nil => Form::Nil,
         Value::Bool(b) => Form::Bool(*b),
         Value::Int(n) => Form::Int(*n),
+        Value::BigInt(n) => big_number_form(BigNumberKind::BigInt, &[&n.to_string()], span).node,
         Value::Float(x) => Form::Float(*x),
         Value::Char(c) => Form::Char(*c),
         Value::Str(s) => Form::Str(s.to_string()),
@@ -39,12 +45,17 @@ pub fn value_to_form(value: &Value, span: Span) -> Result<SForm, String> {
                 .map(|(k, v)| Ok((value_to_form(k, span)?, value_to_form(v, span)?)))
                 .collect::<Result<_, String>>()?,
         ),
+        Value::Meta(annotated) => Form::Meta {
+            meta: Box::new(value_to_form(&annotated.meta, span)?),
+            form: Box::new(value_to_form(&annotated.value, span)?),
+        },
         Value::Fn(_) | Value::Native(_) => {
             return Err(format!(
                 "valor do tipo {} (função) não tem representação como forma",
                 value.type_name()
             ))
         }
+        Value::Atom(_) => return Err("um atom não tem representação como forma".to_string()),
     };
     Ok(Spanned::new(node, span))
 }
@@ -55,4 +66,67 @@ fn all_to_forms<'v>(
     span: Span,
 ) -> Result<Vec<SForm>, String> {
     values.map(|value| value_to_form(value, span)).collect()
+}
+
+/// Converts source syntax to bootstrap data for `quote` and macro arguments.
+///
+/// A symbol or collection keeps its reader metadata (#994): `^:k` becomes
+/// `{:k true}` and `^Tag` becomes `{:tag Tag}`. Other values drop it.
+pub fn form_to_value(f: &SForm) -> Value {
+    let Form::Meta { meta, form } = &f.node else {
+        return plain_value(&f.node);
+    };
+    let value = form_to_value(form);
+    value.with_meta(reader_meta(meta)).unwrap_or(value)
+}
+
+/// The metadata map that reader metadata `meta` denotes.
+fn reader_meta(meta: &SForm) -> Value {
+    let entry = |key: &str, value: Value| {
+        Value::Map(Rc::new(vec![(Value::keyword(Name::simple(key)), value)]))
+    };
+    match meta.node.strip_meta() {
+        Form::Keyword(name) => Value::Map(Rc::new(vec![(
+            Value::keyword(name.clone()),
+            Value::Bool(true),
+        )])),
+        Form::Symbol(_) | Form::Str(_) => entry("tag", form_to_value(meta)),
+        _ => form_to_value(meta),
+    }
+}
+
+/// The value of form `node` without metadata of its own.
+fn plain_value(node: &Form) -> Value {
+    if let Some(n) = bigint_literal(node) {
+        return Value::BigInt(n);
+    }
+    match node {
+        Form::Nil => Value::Nil,
+        Form::Bool(b) => Value::Bool(*b),
+        Form::Int(n) => Value::Int(*n),
+        Form::Float(x) => Value::Float(*x),
+        Form::Char(c) => Value::Char(*c),
+        Form::Str(s) => Value::str(s.as_str()),
+        Form::Regex(pattern) => Value::Regex(pattern.clone()),
+        Form::Symbol(n) => Value::symbol(n.clone()),
+        Form::Keyword(n) => Value::keyword(n.clone()),
+        Form::List(items) => Value::List(List::from_vec(items.iter().map(form_to_value).collect())),
+        Form::Vector(items) => Value::Vector(Rc::new(items.iter().map(form_to_value).collect())),
+        Form::Set(items) => Value::Set(Rc::new(items.iter().map(form_to_value).collect())),
+        Form::Map(pairs) => Value::Map(Rc::new(
+            pairs
+                .iter()
+                .map(|(k, v)| (form_to_value(k), form_to_value(v)))
+                .collect(),
+        )),
+        Form::Meta { form, .. } => form_to_value(form),
+    }
+}
+
+/// The value of `node` when it is a BigInt literal within the 128-bit range.
+fn bigint_literal(node: &Form) -> Option<i128> {
+    let literal = BigNumber::of(node)?;
+    (literal.kind == BigNumberKind::BigInt)
+        .then(|| literal.text.parse().ok())
+        .flatten()
 }

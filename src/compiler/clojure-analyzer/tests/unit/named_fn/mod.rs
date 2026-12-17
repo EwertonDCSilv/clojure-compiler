@@ -21,11 +21,11 @@ fn expanded(source: &str) -> Option<String> {
 fn a_self_referring_named_fn_goes_through_a_cell() {
     assert_eq!(
         expanded("(fn f [n] (f n))").unwrap(),
-        "(let* [cell1 (clojure.core/atom nil) self2 (fn [n] (let* [f (clojure.core/deref cell1)] (f n)))] (clojure.core/reset! cell1 self2))"
+        "(let* [cell1 (clojure.core/atom nil) self2 (clojure.core/fn [n] (let* [f (clojure.core/deref cell1)] (f n)))] (clojure.core/reset! cell1 self2))"
     );
     assert_eq!(
         expanded("(fn f ([] (f 1)) ([n] n))").unwrap(),
-        "(let* [cell1 (clojure.core/atom nil) self2 (fn ([] (let* [f (clojure.core/deref cell1)] (f 1))) ([n] (let* [f (clojure.core/deref cell1)] n)))] (clojure.core/reset! cell1 self2))"
+        "(let* [cell1 (clojure.core/atom nil) self2 (clojure.core/fn ([] (let* [f (clojure.core/deref cell1)] (f 1))) ([n] (let* [f (clojure.core/deref cell1)] n)))] (clojure.core/reset! cell1 self2))"
     );
 }
 

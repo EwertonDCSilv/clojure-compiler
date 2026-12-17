@@ -26,11 +26,11 @@ fn a_reduce_init_reify_is_a_host_object_holding_its_method() {
     assert_eq!(
         expanded("(reify clojure.lang.IReduceInit (reduce [_ f init] (f init s)))").unwrap(),
         "(clojure.core/__cljn-host-object (quote clojure.lang.IReduceInit) \
-         [(fn [f init] (f init s))])"
+         [(clojure.core/fn [f init] (f init s))])"
     );
     assert_eq!(
         expanded("(reify IReduceInit (reduce [_ f init] init))").unwrap(),
-        "(clojure.core/__cljn-host-object (quote clojure.lang.IReduceInit) [(fn [f init] init)])"
+        "(clojure.core/__cljn-host-object (quote clojure.lang.IReduceInit) [(clojure.core/fn [f init] init)])"
     );
 }
 
@@ -40,7 +40,7 @@ fn a_method_using_this_reads_the_object_from_a_cell() {
         expanded("(reify clojure.lang.IReduceInit (reduce [this f init] (f init this)))").unwrap(),
         "(let* [cell1 (clojure.core/atom nil)] (clojure.core/reset! cell1 \
          (clojure.core/__cljn-host-object (quote clojure.lang.IReduceInit) \
-         [(fn [f init] (let* [this (clojure.core/deref cell1)] (f init this)))])))"
+         [(clojure.core/fn [f init] (let* [this (clojure.core/deref cell1)] (f init this)))])))"
     );
 }
 
