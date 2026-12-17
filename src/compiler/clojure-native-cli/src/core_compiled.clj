@@ -823,9 +823,9 @@
   (not (nil? x)))
 
 ;; `__cljn-str-sub`, `__cljn-gensym-next`, `__cljn-random-uuid`, `__cljn-uuid-parse` and `__cljn-sb-*` are internal
-;; primitives (runtime fragments 95, 60, 82, 97 and 98). Primitives resolve before vars
+;; primitives (runtime fragments 95, 60, 81, 82, 97 and 98). Primitives resolve before vars
 ;; in call position; the declaration only informs linters.
-(declare __cljn-bit-and __cljn-jvm __cljn-str-sub __cljn-str-index-of __cljn-gensym-next __cljn-random-uuid __cljn-math
+(declare __cljn-bit-and __cljn-jvm __cljn-str-sub __cljn-str-index-of __cljn-gensym-next __cljn-random-uuid __cljn-math __cljn-bits
          __cljn-uuid-parse __cljn-type-key
          __cljn-class-isa?
          __cljn-ref-new __cljn-ref-get __cljn-ref-put __cljn-ref-kind
@@ -1866,12 +1866,91 @@
 
 (defn bit-and
   "Returns the two's-complement bitwise AND of integers `x`, `y` and `more`
-  (#859), eagerly, left to right. Bytes widen to Longs. A non-integer operand,
-  such as a double, throws IllegalArgumentException `bit operation not
-  supported for: class ...`, as on the JVM. Unlike Clojure/JVM, integers are
-  limited to the native fixnum range (±2^62)."
+  (#859), eagerly, left to right, over the full 64-bit Long range (ADR-0026,
+  #890). Bytes widen to Longs. A non-integer operand, such as a double or a
+  BigInt, throws IllegalArgumentException `bit operation not supported for:
+  class ...`, as on the JVM."
   ([x y] (__cljn-bit-and (bit-operand x) (bit-operand y)))
   ([x y & more] (reduce bit-and (bit-and x y) more)))
+
+(defn- bit-op
+  "Applies `__cljn-bits` operation `op` to the validated integers `x` and `y`."
+  [op x y]
+  (__cljn-bits op (bit-operand x) (bit-operand y)))
+
+(defn bit-or
+  "Returns the two's-complement bitwise OR of integers `x`, `y` and `more`,
+  eagerly, left to right, as 64-bit Longs (#890). Bytes widen to Longs; a
+  non-integer operand throws IllegalArgumentException, as `bit-and` does."
+  ([x y] (bit-op 1 x y))
+  ([x y & more] (reduce bit-or (bit-or x y) more)))
+
+(defn bit-xor
+  "Returns the two's-complement bitwise exclusive OR of integers `x`, `y` and
+  `more`, eagerly, left to right, as 64-bit Longs (#890). Bytes widen to
+  Longs; a non-integer operand throws IllegalArgumentException."
+  ([x y] (bit-op 2 x y))
+  ([x y & more] (reduce bit-xor (bit-xor x y) more)))
+
+(defn bit-and-not
+  "Returns `x` with the bits of `y` and of each of `more` cleared, the
+  two's-complement `(bit-and x (bit-not y))`, eagerly, left to right, as
+  64-bit Longs (#890). A non-integer operand throws IllegalArgumentException."
+  ([x y] (bit-op 3 x y))
+  ([x y & more] (reduce bit-and-not (bit-and-not x y) more)))
+
+(defn bit-not
+  "Returns the two's-complement bitwise complement of integer `x`, a 64-bit
+  Long (#890). A non-integer throws IllegalArgumentException."
+  [x]
+  (__cljn-bits 4 (bit-operand x) 0))
+
+(defn bit-shift-left
+  "Returns the 64-bit Long `x` shifted left by `n` bits, discarding the bits
+  shifted out (#890). As on the JVM, only the low six bits of `n` count, so a
+  shift by 64 returns `x` and a shift by -1 is a shift by 63. A non-integer
+  operand throws IllegalArgumentException."
+  [x n]
+  (bit-op 5 x n))
+
+(defn bit-shift-right
+  "Returns the 64-bit Long `x` shifted right by `n` bits, copying the sign
+  bit into the vacated high bits (#890). Only the low six bits of `n` count,
+  as on the JVM. A non-integer operand throws IllegalArgumentException."
+  [x n]
+  (bit-op 6 x n))
+
+(defn unsigned-bit-shift-right
+  "Returns the 64-bit Long `x` shifted right by `n` bits, filling the vacated
+  high bits with zeros, Java's `>>>` (#890). Only the low six bits of `n`
+  count. A non-integer operand throws IllegalArgumentException."
+  [x n]
+  (bit-op 7 x n))
+
+(defn bit-test
+  "Returns true when bit `n` of the 64-bit Long `x` is set (#890). Only the
+  low six bits of `n` count, as on the JVM. A non-integer operand throws
+  IllegalArgumentException."
+  [x n]
+  (bit-op 8 x n))
+
+(defn bit-set
+  "Returns the 64-bit Long `x` with bit `n` set (#890). Only the low six bits
+  of `n` count. A non-integer operand throws IllegalArgumentException."
+  [x n]
+  (bit-op 9 x n))
+
+(defn bit-clear
+  "Returns the 64-bit Long `x` with bit `n` cleared (#890). Only the low six
+  bits of `n` count. A non-integer operand throws IllegalArgumentException."
+  [x n]
+  (bit-op 10 x n))
+
+(defn bit-flip
+  "Returns the 64-bit Long `x` with bit `n` inverted (#890). Only the low six
+  bits of `n` count. A non-integer operand throws IllegalArgumentException."
+  [x n]
+  (bit-op 11 x n))
 
 (defn tagged-literal
   "Returns a clojure.lang.TaggedLiteral of symbol `tag` and `form` (#752), the

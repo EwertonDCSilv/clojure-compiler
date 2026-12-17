@@ -17,11 +17,6 @@ static intptr_t need_fix(Value v, const char *op) {
     }
     return FIX(v);
 }
-/* Validate the fixnum range before retagging a raw machine integer. */
-static Value mk_fix_checked(intptr_t r, const char *op) {
-    if (r < FIXNUM_MIN || r > FIXNUM_MAX) { fprintf(stderr, "erro: overflow em %s\n", op); exit(1); }
-    return MK_FIX(r);
-}
 /* Box an IEEE-754 double. GC: allocates; heap operands stay rooted by the caller. */
 static Value mk_float(double d) {
     Float *f = (Float *)obj_alloc(sizeof(Float), T_FLOAT);
@@ -64,21 +59,6 @@ Value cljn_mul(Value a, Value b) {
     b = num_unbyte(b);
     if (num_is_exact(a) && num_is_exact(b)) return exact_mul(a, b);
     return mk_float(num_to_double(a,"*") * num_to_double(b,"*"));
-}
-/*
- * `(__cljn-bit-and a b)`: the two's-complement AND of integers `a` and `b`
- * (#859). Bytes widen to the Long of the same value. Both tagged fixnums carry
- * tag bit 1, so ANDing the tagged words yields the tagged AND of the payloads,
- * which stays within the fixnum range. The compiled core `bit-and` rejects
- * non-integers first; any other operand is the fatal numeric error of
- * `need_fix`. Does not allocate. ABI: runtime_abi.rs `bit_and` (binary).
- */
-Value cljn_bit_and(Value a, Value b) {
-    a = num_unbyte(a);
-    b = num_unbyte(b);
-    need_fix(a, "bit-and");
-    need_fix(b, "bit-and");
-    return a & b;
 }
 /* Divide: exact numbers exactly (exact_div: an integer, Ratio or BigDecimal; a zero
  * divisor throws "Divide by zero"), otherwise a double. GC: may allocate. */
@@ -298,17 +278,6 @@ Value cljn_char(Value x) {
     die("char: esperava inteiro ou char");
     return NIL;
 }
-/* Convert to a Long: char code point, truncated float, Byte value, a Long
- * unchanged, or a BigInt inside the Long range (IllegalArgumentException
- * outside it, #911). */
-Value cljn_int(Value x) {
-    x = num_unbyte(x);
-    if (IS_CHAR(x)) return MK_FIX((intptr_t)CHAR_CP(x));
-    if (num_is_integer(x)) return int_to_long(x);
-    if (obj_type(x) == T_FLOAT) return mk_fix_checked((intptr_t)((Float *)x)->d, "int");
-    die("int: esperava char, inteiro ou float");
-    return NIL;
-}
 /* Return tagged boolean indicating whether `x` is an immediate character. */
 Value cljn_charp(Value x) { return b2v(IS_CHAR(x)); }
 /* Coerce a number to a boxed double (fixnum or float). */
@@ -326,13 +295,14 @@ Value cljn_intp(Value x) { return b2v(num_is_int64(x) || IS_BYTE(x)); }
  * `(unchecked-byte x)` (#461): the Byte holding the low 8 bits of the two's
  * complement of `x`, a fixnum, Byte or double (truncated toward zero first, as
  * the JVM narrows a double to long). Immediate result; does not allocate.
- * Fatal "argumento não-numérico" for other Values; doubles outside the long
- * range are fatal, as with `int`. ABI: counterpart `unchecked_byte` in
+ * Fatal "argumento não-numérico" for other Values; a double outside the long
+ * range throws as `long` does (81_long_bits.c). ABI: counterpart `unchecked_byte` in
  * clojure-codegen/src/runtime_abi.rs.
  */
+Value cljn_long(Value x); /* fwd (81_long_bits.c) */
 Value cljn_unchecked_byte(Value x) {
     if (obj_type(x) == T_FLOAT) {
-        x = cljn_int(x);
+        x = cljn_long(x);
     }
     return MK_BYTE(need_fix(x, "unchecked-byte"));
 }

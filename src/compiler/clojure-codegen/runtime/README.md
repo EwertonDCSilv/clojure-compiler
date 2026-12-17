@@ -28,6 +28,7 @@ The order is dependency-sensitive:
 | `60_records_and_dispatch.c` | records, protocols and generic collection dispatch |
 | `70_transients.c` | transient vectors and boxed transient maps/sets |
 | `80_core_operations.c` | arithmetic, equality, predicates and sequence operations |
+| `81_long_bits.c` | 64-bit Long bit operations and the `long`, `int`, `unchecked-long` and `unchecked-int` coercions of clojure.lang.RT (`cljn_bits`, #890) |
 | `82_math.c` | `java.lang.Math` statics over libm doubles with Java's NaN, infinity and -0.0 results (`cljn_math`, #996) |
 | `90_print.c` | value rendering and string conversion; the `print-method` hook for records and host objects (#391) |
 | `95_strings.c` | string search, replacement, ASCII case and trimming for `clojure.string` |

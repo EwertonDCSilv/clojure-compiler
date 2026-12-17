@@ -10,6 +10,15 @@ tags.
 
 ### Fixed
 
+- `bit-or`, `bit-xor`, `bit-and-not`, `bit-not`, `bit-shift-left`,
+  `bit-shift-right`, `unsigned-bit-shift-right`, `bit-test`, `bit-set`,
+  `bit-clear` and `bit-flip` compile, and they and `bit-and` work on the full
+  64-bit Long range, keeping the low six bits of a shift distance as the JVM
+  does (ADR-0026, #890). `long`, `int`, `unchecked-long` and `unchecked-int`
+  follow `clojure.lang.RT`: `long` gives 0 for NaN and throws `Value out of range
+  for long` past 2^63, `int` throws `integer overflow` outside 32 bits, and the
+  unchecked casts keep the low bits. `long` no longer claims a fixnum result, so
+  a boxed Long it returns stays rooted. The runtime gains `81_long_bits.c`.
 - `java.lang.Math` compiles natively: the fields `PI` and `E` and the static
   methods `pow`, `log`, `log10`, `exp`, `sqrt`, `floor`, `ceil`, `rint`,
   `round`, `signum`, `scalb`, `getExponent`, `random`, `abs`, `max` and `min`, with the JVM's long and double overloads and

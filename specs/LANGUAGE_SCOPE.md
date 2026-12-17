@@ -223,7 +223,8 @@ MVP:
   Byte in 8-bit and a Long in 64-bit two's complement under `%x`, `%X` and `%o`.
   Protocol extension to `Number` or `Long` does not cover Bytes, which dispatch only
   on `Byte`. Compiled `==` compares Native integer and double values (#801).
-  Bitwise operations other than `bit-and` remain planned; `rem` accepts integers only.
+  The bit operations and the `long`/`int`/`unchecked-*` coercions cover 64-bit Longs
+  (#890, STANDARD_LIBRARY_SCOPE); `rem` accepts integers only.
 - `/` between rationals is exact, as on the JVM (ADR-0027, #912): `(/ 1 2)` is the
   Ratio `1/2`, `(/ 4 2)` the Long 2 and `(/ 4N 2)` the BigInt 2N. A Ratio is
   reduced, with a positive denominator; one that reduces to 1 is a BigInt, so

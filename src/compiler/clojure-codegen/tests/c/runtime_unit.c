@@ -1635,7 +1635,7 @@ static Value long_cast_error(Value v) {
         return exception_value;
     }
     handler_top = &h;
-    (void)cljn_int(v);
+    (void)cljn_long(v);
     handler_top = h.prev;
     return NIL;
 }
@@ -2862,9 +2862,84 @@ static int test_bit_and_on_tagged_fixnums(void) {
     return 0;
 }
 
+/* The int64 value of the Long that `cljn_bits` gives for `op`, `x` and `y`. */
+static int64_t bits_of(int op, int64_t x, int64_t y) {
+    return num_int64(cljn_bits(MK_FIX(op), num_long(x), num_long(y)));
+}
+
+/* The thrown value of `cast` on `v`, or NIL when it returns. */
+static Value cast_error(Value (*cast)(Value), Value v) {
+    Handler h;
+    h.prev = handler_top;
+    h.saved_sp = gc_sp;
+    h.saved_gc_disabled = gc_disabled;
+    if (setjmp(h.env) != 0) {
+        try_restore(&h);
+        return exception_value;
+    }
+    handler_top = &h;
+    (void)cast(v);
+    handler_top = h.prev;
+    return NIL;
+}
+
+/* Whether `cast` on `v` throws a host exception whose message is `message`. */
+static int cast_throws(Value (*cast)(Value), Value v, const char *message) {
+    Value error = cast_error(cast, v);
+    return error != NIL && str_text_is(((HostObject *)error)->slots[0], message);
+}
+
+/* `cljn_bits` (#890) works on the full 64-bit two's complement, keeps the low
+ * six bits of a shift distance and needs no undefined C shift. */
+static int test_long_bits_cover_the_64_bit_range(void) {
+    CHECK(bits_of(BITS_XOR, INT64_MIN, -1) == INT64_MAX);
+    CHECK(bits_of(BITS_OR, INT64_MIN, 1) == INT64_MIN + 1);
+    CHECK(bits_of(BITS_AND_NOT, -1, INT64_MAX) == INT64_MIN);
+    CHECK(bits_of(BITS_NOT, INT64_MAX, 0) == INT64_MIN);
+    CHECK(bits_of(BITS_SHIFT_LEFT, 1, 63) == INT64_MIN);
+    CHECK(bits_of(BITS_SHIFT_LEFT, 1, 64) == 1 && bits_of(BITS_SHIFT_LEFT, 1, -1) == INT64_MIN);
+    CHECK(bits_of(BITS_SHIFT_RIGHT, INT64_MIN, 63) == -1 && bits_of(BITS_SHIFT_RIGHT, -1, 0) == -1);
+    CHECK(bits_of(BITS_UNSIGNED_SHIFT_RIGHT, -1, 1) == INT64_MAX);
+    CHECK(bits_of(BITS_UNSIGNED_SHIFT_RIGHT, INT64_MIN, 63) == 1);
+    CHECK(bits_of(BITS_SET, 0, 63) == INT64_MIN && bits_of(BITS_CLEAR, -1, 63) == INT64_MAX);
+    CHECK(bits_of(BITS_FLIP, INT64_MIN, 63) == 0);
+    CHECK(cljn_bits(MK_FIX(BITS_TEST), num_long(INT64_MIN), MK_FIX(63)) == TRUEV);
+    CHECK(cljn_bits(MK_FIX(BITS_TEST), MK_FIX(1), MK_FIX(65)) == FALSEV);
+    CHECK(num_int64(cljn_bit_and(num_long(INT64_MIN), MK_FIX(-1))) == INT64_MIN);
+    CHECK(num_int64(cljn_bits(MK_FIX(BITS_OR), cljn_unchecked_byte(MK_FIX(-1)), MK_FIX(0))) == -1);
+    return 0;
+}
+
+/* `long`, `int`, `unchecked-long` and `unchecked-int` (#890) follow
+ * clojure.lang.RT: range exceptions, NaN as 0 and saturating doubles. */
+static int test_long_coercions_follow_clojure_rt(void) {
+    Value base = cljn_gc_enter(2);
+    CHECK(num_int64(cljn_long(mk_float(9.2e18))) == INT64_C(9200000000000000000));
+    CHECK(cljn_long(mk_float(-3.9)) == MK_FIX(-3) && cljn_long(mk_float(NAN)) == MK_FIX(0));
+    CHECK(cast_throws(cljn_long, mk_float(1e19), "Value out of range for long: 1.0E19"));
+    CHECK(cast_throws(cljn_long, mk_float(-INFINITY), "Value out of range for long: -Infinity"));
+    CHECK(num_int64(cljn_long(mk_float(9223372036854775808.0))) == INT64_MAX);
+    CHECK(cljn_int(MK_FIX(INT32_MIN)) == MK_FIX(INT32_MIN) && cljn_int(mk_float(3.9)) == MK_FIX(3));
+    CHECK(cast_throws(cljn_int, MK_FIX((intptr_t)INT32_MAX + 1), "integer overflow"));
+    CHECK(cast_throws(cljn_int, num_long(INT64_MIN), "integer overflow"));
+    Value big = bigint_of("18446744073709551617", 0);
+    cljn_gc_set(base + 1, big);
+    CHECK(cljn_unchecked_long(big) == MK_FIX(1) && cljn_unchecked_int(big) == MK_FIX(1));
+    CHECK(num_int64(cljn_unchecked_long(mk_float(1e19))) == INT64_MAX);
+    CHECK(num_int64(cljn_unchecked_long(mk_float(-INFINITY))) == INT64_MIN);
+    CHECK(cljn_unchecked_int(MK_FIX(INT64_C(3000000000))) == MK_FIX(INT64_C(-1294967296)));
+    CHECK(cljn_unchecked_int(num_long(INT64_MAX)) == MK_FIX(-1));
+    CHECK(cljn_unchecked_int(mk_float(3.7e9)) == MK_FIX(INT32_MAX));
+    CHECK(cljn_unchecked_int(mk_float(NAN)) == MK_FIX(0));
+    cljn_gc_leave(base);
+    return 0;
+}
+
 int main(void) {
     CHECK(test_tagged_values_and_truthiness() == 0);
     CHECK(test_bit_and_on_tagged_fixnums() == 0);
+    CHECK(test_long_bits_cover_the_64_bit_range() == 0);
+    CHECK(test_long_coercions_follow_clojure_rt() == 0);
     CHECK(test_java_handle_failures_are_catchable() == 0);
     CHECK(test_java_collections_delegate_to_the_bridge() == 0);
     CHECK(test_java_iterables_are_sequences() == 0);

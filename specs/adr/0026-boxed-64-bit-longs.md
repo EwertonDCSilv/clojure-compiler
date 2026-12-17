@@ -146,8 +146,8 @@ fixnum range; any other result is left to the runtime.
 4. Arithmetic (#889): `+ - * inc dec`, unary `-`, `quot rem mod abs max min`,
    comparisons and `zero? pos? neg? even? odd?` on boxes; overflow at 2^63; the IR
    representation change of §6.
-5. Remaining numeric primitives (bit operations, `unchecked-*`, coercions):
-   tracked as a follow-up.
+5. Remaining numeric primitives (#890): bit operations, `unchecked-long`,
+   `unchecked-int` and the `long`/`int` coercions.
 
 ## Consequences
 

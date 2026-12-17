@@ -62,8 +62,10 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "read-char" => Prim::ReadChar,
         "char" => Prim::CharOf,
         "int" => Prim::IntOf,
-        // `long` and `int` share the 63-bit fixnum coercion natively (#349).
-        "long" => Prim::IntOf,
+        // `int` always returns a fixnum; `long` may return a boxed Long (#890).
+        "long" => Prim::Query(QueryOp::LongOf),
+        "unchecked-long" => Prim::Query(QueryOp::UncheckedLong),
+        "unchecked-int" => Prim::Query(QueryOp::UncheckedInt),
         "char?" => Prim::CharP,
         "path-join" => Prim::PathJoin,
         "file-name" => Prim::FileName,
@@ -164,6 +166,7 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "__cljn-class-isa?" => Prim::Query(QueryOp::ClassIsa),
         "identical?" => Prim::Query(QueryOp::Identical),
         "__cljn-bit-and" => Prim::Query(QueryOp::BitAnd),
+        "__cljn-bits" => Prim::Query(QueryOp::Bits),
         "__cljn-long-from-halves" => Prim::Query(QueryOp::LongFromHalves),
         "__cljn-bigint-parse" => Prim::Query(QueryOp::BigIntParse),
         "__cljn-integer-to-string" => Prim::Query(QueryOp::IntegerToString),
@@ -543,3 +546,7 @@ pub(crate) fn unsupported_literal(form: &clojure_syntax::Form, span: Span) -> Di
         span,
     )
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/primitives/mod.rs"]
+mod tests;

@@ -119,6 +119,7 @@ embed_runtime_modules!(
     ),
     ("transients", "../runtime/70_transients.c"),
     ("core-operations", "../runtime/80_core_operations.c"),
+    ("long-bits", "../runtime/81_long_bits.c"),
     ("math", "../runtime/82_math.c"),
     ("writers", "../runtime/85_writers.c"),
     ("print", "../runtime/90_print.c"),

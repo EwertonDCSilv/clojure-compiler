@@ -39,8 +39,22 @@ pub enum QueryOp {
     VecMeta,
     /// `__cljn-vec-with-meta`: copy the vector wrapper with new metadata.
     VecWithMeta,
-    /// `__cljn-bit-and`: two's-complement AND of two integers (#859).
+    /// `__cljn-bit-and`: two's-complement AND of two 64-bit Longs (#859,
+    /// #890).
     BitAnd,
+    /// `__cljn-bits`: the bit operation numbered by its first argument over
+    /// two 64-bit Longs, the second being a shift distance or bit index for
+    /// the shifts and single-bit operations (ADR-0026, #890).
+    Bits,
+    /// `long`: `clojure.lang.RT/longCast`, which may return a boxed Long, so
+    /// its result is not a known fixnum (ADR-0026, #890).
+    LongOf,
+    /// `unchecked-long`: the low 64 bits of a number, as `Number.longValue`
+    /// (#890).
+    UncheckedLong,
+    /// `unchecked-int`: the low 32 bits of a number, as
+    /// `RT/uncheckedIntCast` (#890).
+    UncheckedInt,
     /// `__cljn-long-from-halves`: the Long of a signed high and an unsigned low
     /// 32-bit half, how an integer literal outside the fixnum range is built
     /// (ADR-0026, #888).
@@ -97,6 +111,9 @@ impl QueryOp {
             | QueryOp::VecMeta
             | QueryOp::ToBigDec
             | QueryOp::BigDecInteger
+            | QueryOp::LongOf
+            | QueryOp::UncheckedLong
+            | QueryOp::UncheckedInt
             | QueryOp::SetNotFnHook => 1,
             QueryOp::Satisfies
             | QueryOp::Identical
@@ -107,7 +124,7 @@ impl QueryOp {
             | QueryOp::IntegerToString
             | QueryOp::DoubleToInteger
             | QueryOp::RatioPart => 2,
-            QueryOp::BigIntParse | QueryOp::PromotingArith | QueryOp::Math => 3,
+            QueryOp::BigIntParse | QueryOp::PromotingArith | QueryOp::Math | QueryOp::Bits => 3,
         }
     }
 }

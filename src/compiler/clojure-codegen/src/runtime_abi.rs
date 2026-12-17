@@ -88,8 +88,14 @@ pub(crate) struct Runtime {
     pub(crate) setp: FuncId,      // (x)->bool (cljn_setp, issue #308)
     pub(crate) satisfies: FuncId, // (method_id,x)->bool (cljn_satisfies)
     pub(crate) identical: FuncId, // (x,y)->bool (cljn_identical, #349)
-    // ABI: runtime/80_core_operations.c `cljn_bit_and` (#859).
-    pub(crate) bit_and: FuncId, // (x,y)->fixnum (cljn_bit_and)
+    // ABI: runtime/81_long_bits.c `cljn_bit_and` (#859, #890).
+    pub(crate) bit_and: FuncId, // (x,y)->Long (cljn_bit_and)
+    // ABI: runtime/81_long_bits.c `cljn_bits`, `cljn_long`,
+    // `cljn_unchecked_long` and `cljn_unchecked_int` (#890).
+    pub(crate) bits: FuncId,           // (op,x,y)->Long|bool (cljn_bits)
+    pub(crate) long_of: FuncId,        // (x)->Long (cljn_long)
+    pub(crate) unchecked_long: FuncId, // (x)->Long (cljn_unchecked_long)
+    pub(crate) unchecked_int: FuncId,  // (x)->int (cljn_unchecked_int)
     // ABI: runtime/20_values_and_functions.c `cljn_long_from_halves` (ADR-0026).
     pub(crate) long_from_halves: FuncId, // (high,low)->Long (cljn_long_from_halves)
     // ABI: runtime/25_bigint.c `cljn_bigint_parse` (ADR-0027).
@@ -194,7 +200,7 @@ pub(crate) struct Runtime {
     pub(crate) flush_writer: FuncId, // (writer) -> nil.
     pub(crate) closeable_p: FuncId, // (x) -> bool.
     pub(crate) char_of: FuncId,   // (int|char)->char
-    pub(crate) int_of: FuncId,    // (char|int)->int
+    pub(crate) int_of: FuncId,    // (x)->int fixnum (cljn_int, 81_long_bits.c)
     pub(crate) charp: FuncId,     // (x)->bool
     pub(crate) read_char: FuncId, // ()->char|nil
     pub(crate) path_join: FuncId, // (a,b)->string
@@ -474,6 +480,10 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         satisfies: bin(m, "cljn_satisfies"),
         identical: bin(m, "cljn_identical"),
         bit_and: bin(m, "cljn_bit_and"),
+        bits: ternary(m, "cljn_bits"),
+        long_of: una(m, "cljn_long"),
+        unchecked_long: una(m, "cljn_unchecked_long"),
+        unchecked_int: una(m, "cljn_unchecked_int"),
         long_from_halves: bin(m, "cljn_long_from_halves"),
         bigint_parse: ternary(m, "cljn_bigint_parse"),
         integer_to_string: bin(m, "cljn_integer_to_string"),

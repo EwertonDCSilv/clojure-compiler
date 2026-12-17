@@ -19,6 +19,7 @@
 #include "60_records_and_dispatch.c"
 #include "70_transients.c"
 #include "80_core_operations.c"
+#include "81_long_bits.c"
 #include "82_math.c"
 #include "85_writers.c"
 #include "90_print.c"

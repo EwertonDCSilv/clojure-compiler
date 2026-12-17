@@ -59,8 +59,21 @@ and stops at the shortest (#750).
 
 `bit-and` folds two or more integers with two's-complement AND, eagerly, and
 widens Bytes to Longs; a non-integer operand throws IllegalArgumentException
-(#859). Integers stay within the fixnum range; the other bit operations are
-tracked in #526.
+(#859). `bit-or`, `bit-xor` and `bit-and-not` fold the same way, and
+`bit-not`, `bit-shift-left`, `bit-shift-right`, `unsigned-bit-shift-right`,
+`bit-test`, `bit-set`, `bit-clear` and `bit-flip` complete the set (#890). All
+of them work on the full 64-bit Long range (ADR-0026), and a shift distance or
+bit index keeps only its low six bits, as on the JVM, so a shift by 64 is a
+shift by 0. A double or BigInt operand throws IllegalArgumentException.
+
+`long`, `int`, `unchecked-long` and `unchecked-int` follow `clojure.lang.RT`
+(#890). `long` truncates a double, Ratio or BigDecimal toward zero, gives 0 for
+NaN and throws IllegalArgumentException `Value out of range for long: ...`
+outside the 64-bit range. `int` also throws ArithmeticException `integer
+overflow` outside the 32-bit range and returns a Long, where the JVM returns an
+Integer; a double literal outside that range throws ArithmeticException instead
+of the JVM's compile-time IllegalArgumentException. The unchecked casts keep
+the low 64 or 32 bits of an integer and saturate a double.
 
 `completing` turns a two-argument function into a reducing function with a
 completion arity (#878). `transduce` folds a collection through a transducer and
