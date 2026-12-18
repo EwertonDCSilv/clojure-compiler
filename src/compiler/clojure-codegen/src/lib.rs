@@ -1779,12 +1779,11 @@ impl<'a> FnGen<'a> {
             .builder
             .ins()
             .load(types::I64, M::trusted(), coll, PV_COUNT);
-        let neg = self.builder.ins().icmp_imm_s(IntCC::SignedLessThan, i, 0);
-        let ge = self
+        // A negative index is also out of bounds in unsigned ordering.
+        let oob = self
             .builder
             .ins()
-            .icmp(IntCC::SignedGreaterThanOrEqual, i, count);
-        let oob = self.builder.ins().bor(neg, ge);
+            .icmp(IntCC::UnsignedGreaterThanOrEqual, i, count);
         self.builder.ins().brif(oob, slow_b, &[], inb_b, &[]);
 
         // In-bounds path selects tail or trie storage.
@@ -2833,20 +2832,7 @@ impl<'a> FnGen<'a> {
             Prim::Gt => self.fix_cmp2(args, IntCC::SignedGreaterThan, self.rt.gt, true),
             Prim::Ge => self.fix_cmp2(args, IntCC::SignedGreaterThanOrEqual, self.rt.ge, true),
             // Integer division with fixnum fast paths.
-            Prim::Quot => {
-                let (a, pa) = self.operand(&args[0])?;
-                let (b, pb) = self.operand(&args[1])?;
-                let r = self.gen_fix_div(a, b, true, self.rt.quot, true);
-                self.gc_popn(pa as usize + pb as usize);
-                Ok(r)
-            }
-            Prim::Mod => {
-                let (a, pa) = self.operand(&args[0])?;
-                let (b, pb) = self.operand(&args[1])?;
-                let r = self.gen_fix_div(a, b, false, self.rt.mod_, true);
-                self.gc_popn(pa as usize + pb as usize);
-                Ok(r)
-            }
+            Prim::Quot | Prim::Mod => self.gen_division(prim, args),
             Prim::Eq => self.gen_equality(args),
             Prim::Cons => self.bin(self.rt.cons, args),
             // Unary operations.
@@ -3054,6 +3040,19 @@ impl<'a> FnGen<'a> {
         let mut vals = Vec::with_capacity(args.len());
         for a in args {
             vals.push(self.spill_arg(a)?); // One rooted temporary per argument.
+        }
+        // A literal final argument has no conversion side effects if a
+        // previous toString override produces an invalid result.
+        if let ([a, b, c], [_, _, Ast::Str(_)]) = (vals.as_slice(), args) {
+            let a = self.call1(self.rt.to_str, *a);
+            self.gc_push_val(a);
+            let b = self.call1(self.rt.to_str, *b);
+            self.gc_push_val(b);
+            let c = self.call1(self.rt.to_str, *c);
+            self.gc_push_val(c);
+            let result = self.call3(self.rt.str_concat3, a, b, c);
+            self.gc_popn(6);
+            return Ok(result);
         }
         let mut acc = self.call1(self.rt.to_str, vals[0]);
         self.gc_push_val(acc); // Root the accumulator.

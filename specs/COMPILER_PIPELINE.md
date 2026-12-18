@@ -169,7 +169,11 @@ functions to Cranelift IR and emits one host object.
 - Closures carry a code pointer, arity information, and captured `Value`s.
 - Higher-order calls use indirect-call signatures.
 - Common integer arithmetic and comparisons have guarded fast paths; `=` with a
-  fixnum literal operand is decided inline without a runtime call (#652).
+  fixnum literal operand compares immediate values inline and falls back for
+  heap operands that may be numerically equal (#652, ADR-0027).
+- `quot` and `mod` by positive power-of-two literals guard the dividend and
+  lower fixnum division to a biased arithmetic shift or a mask. Other numeric
+  representations retain the checked runtime fallback.
 - General or invalid cases call checked C ABI slow paths.
 - Functions with fixed root slots or an unbalanced heap result own a shadow-stack
   frame; proven balanced zero-slot functions omit it according to

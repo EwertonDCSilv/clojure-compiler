@@ -332,7 +332,9 @@ may split the pair. `cljn_str_from` and `cljn_str_concat` join an adjacent
 high/low surrogate pair into its 4-byte character, so `(apply str (seq s))`
 round-trips and equal texts have equal bytes. Because every runtime string already
 holds no adjacent pair, `cljn_str_concat` checks only the seam between its operands
-(#653). `(str s)` of a string returns `s` itself, as `String.toString` does on the
+(#653). For a three-argument `str` whose final argument is a string literal,
+`cljn_str_concat3` concatenates the converted values in one allocation and
+normalizes each seam. `(str s)` of a string returns `s` itself, as `String.toString` does on the
 JVM, so `(identical? s (str s))` is true; `str` of any other value, or of several
 arguments, builds a new string. Writing to stdout, stderr or a file
 writer replaces an unpaired surrogate by `?`, as the JVM's encoder does; `spit`

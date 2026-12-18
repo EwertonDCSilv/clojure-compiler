@@ -563,7 +563,7 @@ static int test_to_str_reuses_an_existing_string(void) {
  * with a low surrogate starting the right one, and leaves every other byte,
  * embedded NUL included, unchanged (#322, #653). */
 static int test_str_concat_joins_surrogates_at_the_seam(void) {
-    Value base = cljn_gc_enter(3);
+    Value base = cljn_gc_enter(4);
     Value high = cljn_str_from("a\0\xed\xa0\xbd", 5);
     cljn_gc_set(base, high);
     Value low = cljn_str_from("\xed\xb8\x80z", 4);
@@ -578,6 +578,14 @@ static int test_str_concat_joins_surrogates_at_the_seam(void) {
     CHECK(memcmp(((Str *)reversed)->data, "\xed\xb8\x80za\0\xed\xa0\xbd", 9) == 0);
     Value lone = cljn_str_concat(high, high);
     CHECK(((Str *)lone)->len == 10);
+    Value empty = cljn_str_from("", 0);
+    cljn_gc_set(base + 3, empty);
+    Value triplet = cljn_str_concat3(high, empty, low);
+    cljn_gc_set(base + 2, triplet);
+    CHECK(((Str *)triplet)->len == 7);
+    CHECK(memcmp(((Str *)triplet)->data, "a\0\xf0\x9f\x98\x80z", 7) == 0);
+    Value with_null = cljn_str_concat3(high, NIL, low);
+    CHECK(((Str *)with_null)->len == 13);
     cljn_gc_leave(base);
     return 0;
 }

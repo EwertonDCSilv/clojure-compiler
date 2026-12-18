@@ -19,6 +19,7 @@ void cljn_gc_force(void);
 
 Value cljn_str_from(const char *bytes, long length);
 Value cljn_str_concat(Value left, Value right);
+Value cljn_str_concat3(Value a, Value b, Value c);
 Value cljn_to_str(Value value);
 Value cljn_kw(const char *bytes, long length);
 Value cljn_sym(const char *bytes, long length);
@@ -169,6 +170,9 @@ static int test_heap_values_and_collections(void) {
     cljn_gc_set(base + 3, expected);
     CHECK(cljn_equal_raw(joined, expected));
     CHECK(FIX(cljn_count(joined)) == 13);
+    Value triplet = cljn_str_concat3(hello, suffix, hello);
+    cljn_gc_set(base + 2, triplet);
+    CHECK(FIX(cljn_count(triplet)) == 18);
 
     Value number_string = cljn_to_str(MK_FIX(-42));
     cljn_gc_set(base + 4, number_string);

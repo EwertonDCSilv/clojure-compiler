@@ -94,3 +94,12 @@ fn interned_keywords_and_inline_text_keep_jvm_identity() {
         include_str!("fixtures/fast_path_semantics/keywords.expected.txt"),
     );
 }
+
+#[test]
+fn division_by_positive_power_of_two_preserves_signed_and_boxed_results() {
+    assert_matches_jvm(
+        "power-two-division",
+        include_str!("fixtures/fast_path_semantics/power-two-division.clj"),
+        include_str!("fixtures/fast_path_semantics/power-two-division.expected.txt"),
+    );
+}

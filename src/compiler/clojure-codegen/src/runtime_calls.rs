@@ -8,6 +8,7 @@
 //! primitive `match` in `lib.rs` (tidy for #290). Arities were validated by the
 //! analyzer. ABI: see the matching fields of [`crate::runtime_abi::Runtime`].
 
+mod division;
 mod equality;
 mod extremum;
 mod type_tests;

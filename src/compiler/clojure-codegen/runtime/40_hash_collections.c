@@ -389,15 +389,19 @@ static Value hmap_from_arraymap(Map *o, Value k, Value v) {
 }
 /* Look up key `k`, returning NIL when absent; does not allocate. */
 Value cljn_map_get(Value map, Value k) {
-    if (obj_type(map) == T_HMAP) {
-        Value r = node_get(((HMap *)map)->root, 0, cljn_hash(k), k);
-        return r == MNOTFOUND ? NIL : r;
+    switch (obj_type(map)) {
+        case T_MAP: {
+            Map *m = (Map *)map;
+            int64_t i = map_index(m, k);
+            return i >= 0 ? m->kv[2 * i + 1] : NIL;
+        }
+        case T_HMAP: {
+            Value r = node_get(((HMap *)map)->root, 0, cljn_hash(k), k);
+            return r == MNOTFOUND ? NIL : r;
+        }
+        case T_SMAP: return cljn_sorted_get(map, k);
+        default: return NIL;
     }
-    if (obj_type(map) == T_SMAP) return cljn_sorted_get(map, k);
-    if (obj_type(map) != T_MAP) return NIL;
-    Map *m = (Map *)map;
-    int64_t i = map_index(m, k);
-    return (i >= 0) ? m->kv[2 * i + 1] : NIL;
 }
 /* Return a tagged boolean indicating whether key `k` is present. */
 Value cljn_map_contains(Value map, Value k) {

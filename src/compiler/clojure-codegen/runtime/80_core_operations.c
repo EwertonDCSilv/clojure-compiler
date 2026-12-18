@@ -189,6 +189,9 @@ static int sequential_equal(Value a, Value b) {
  */
 int cljn_equal_raw(Value a, Value b) {
     if (a == b) return 1;
+    if (IS_FIX(a) && IS_FIX(b)) {
+        return 0;
+    }
     /* A Byte equals the Long of the same value, as Clojure = compares integers. */
     if (IS_BYTE(a) || IS_BYTE(b)) return num_unbyte(a) == num_unbyte(b);
     int ta = obj_type(a), tb = obj_type(b);
@@ -365,6 +368,9 @@ static int64_t object_array_size(Value v) {
 /* Return tagged emptiness for supported collections; unsupported values are false.
  * May realize a lazy seq or ask a Java handle (#600). The caller roots v. */
 Value cljn_emptyp(Value v) {
+    if (obj_type(v) == T_CONS) {
+        return FALSEV;
+    }
     v = host_lazy_force(v);
     if (v == EMPTY || v == NIL) return TRUEV;
     if (host_object_array_p(v)) return b2v(object_array_size(v) == 0);
@@ -438,6 +444,9 @@ static Value object_array_rest(Value v) {
  * (#415) yields its value.
  */
 Value cljn_first(Value v) {
+    if (obj_type(v) == T_CONS) {
+        return ((Cons *)v)->head;
+    }
     v = host_seq_cell(v);
     if (host_object_array_p(v)) return object_array_first(v);
     if (v == EMPTY || v == NIL) return NIL;
@@ -485,6 +494,9 @@ Value cljn_first(Value v) {
  * bridge (#599). Other invalid receivers terminate through the fatal path.
  */
 Value cljn_rest(Value v) {
+    if (obj_type(v) == T_CONS) {
+        return ((Cons *)v)->tail;
+    }
     v = host_seq_cell(v);
     if (host_object_array_p(v)) return object_array_rest(v);
     if (v == EMPTY || v == NIL) return EMPTY;

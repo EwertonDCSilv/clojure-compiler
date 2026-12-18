@@ -842,6 +842,12 @@ tags.
 
 ### Performance
 
+- Lower `quot` and `mod` by positive power-of-two literals to guarded shifts
+  and masks, preserving truncation, floored modulus and boxed-number fallback.
+- Short-circuit unequal fixnums and concrete cons operations in the runtime,
+  simplify array-map dispatch and use a single unsigned vector bounds check.
+- Concatenate three converted strings with a literal final argument in one
+  allocation, retaining surrogate normalization and conversion order.
 - Lower compiled-core `zero?` and `seq` through native runtime predicates and
   sequence conversion, avoiding repeated numeric class dispatch and lazy
   sequence class lookups while retaining numeric and realization semantics.

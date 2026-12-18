@@ -26,6 +26,8 @@ pub(crate) struct Runtime {
     pub(crate) eq: FuncId,
     pub(crate) cons: FuncId,
     pub(crate) str_concat: FuncId,
+    /// ABI: concatenate three converted strings in runtime/90_print.c.
+    pub(crate) str_concat3: FuncId,
     // Unary Value -> Value operations.
     pub(crate) inc: FuncId,
     pub(crate) dec: FuncId,
@@ -429,6 +431,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         eq: bin(m, "cljn_eq"),
         cons: bin(m, "cljn_cons"),
         str_concat: bin(m, "cljn_str_concat"),
+        str_concat3: ternary(m, "cljn_str_concat3"),
         inc: una(m, "cljn_inc"),
         dec: una(m, "cljn_dec"),
         not_: una(m, "cljn_not"),
