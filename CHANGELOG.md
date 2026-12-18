@@ -842,6 +842,12 @@ tags.
 
 ### Performance
 
+- Publish the ten-round Native × JVM and Protobuf HTTP measurements of
+  compiler `83651dc` (2026-12-18, `make pre-release-check`, APROVADO), with 980
+  matching checksums and updated provenance, inventories, charts and documentation.
+  The Exercism compiler inventory is 68/101 practice references, 11/13
+  concept exemplars and 213/493 checkout files. Native HTTP throughput at
+  32 connections is 136,374 req/s and P99 is 0.42 ms.
 - Branch on fixnum-literal equality without materializing a tagged boolean,
   preserving equality with boxed numeric values.
 - Specialize literal-key `get` and keyword invocation for flat maps using

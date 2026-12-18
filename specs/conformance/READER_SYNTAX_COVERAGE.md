@@ -101,7 +101,7 @@ the active alias case executes normally and under native GC stress.
 
 ## Current measured state — 2026-12-18 (UTC)
 
-Pre-release commit `9fb3240b` passes the full conformance gate. Traceability
+Pre-release candidate `83651dc5` passes the full conformance gate. Traceability
 is 129/129 (100%). Native support is 124/129 (96.12%) and strict equal-oracle
 evidence is 113/129 (87.60%). Five applicable scenarios remain pending; six
 active scenarios have expected differences and five have no applicable oracle.

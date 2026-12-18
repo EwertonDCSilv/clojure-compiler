@@ -5,8 +5,10 @@
 
 ## Pre-release validation — 2026-12-18 (UTC)
 
-Commit `9fb3240b` passes `make quality`, `make test-runtime-sanitize`
-and `make compatibility`. The native conformance matrix contains 959 cases:
+Commit `83651dc5` passes `make pre-release-check`, including `make quality`,
+`make test-runtime-sanitize`, `make compatibility`, ten benchmark rounds and
+the HTTP equivalence and performance checks. The verdict is APROVADO with
+zero failures or regressions. The native conformance matrix contains 959 cases:
 913 active passes, 23 expected failures and 23 pending, with no unexpected
 results. Reader coverage is 124/129 (96.12%) native active scenarios and
 113/129 (87.60%) with strict equal-oracle evidence. The 46 capabilities are
@@ -302,15 +304,15 @@ record methodology, hashes, dispersion, individual cases, limitations and reprod
 
 ## Published Native × JVM reference
 
-The fresh Native × JVM reference uses compiler **`74b43d6`**, measured on
-**2026-12-11**. All suites use scale 25, Clojure 1.12.5/Java 21, and per-case
+The fresh Native × JVM reference uses compiler **`83651dc`**, measured on
+**2026-12-18**. All suites use scale 25, Clojure 1.12.5/Java 21, and per-case
 medians from ten complete Native × JVM rounds.
 
 | Suite | Native/JVM wall | Native/JVM CPU | Native/JVM median RSS |
 | --- | ---: | ---: | ---: |
-| Cracking | 3.30 / 22.39 s | 3.22 / 47.79 s | 1.9 / 120.1 MiB |
-| Cormen/CLRS | 9.36 / 16.20 s | 9.26 / 30.45 s | 5.7 / 273.0 MiB |
-| Exercism | 9.08 / 8.16 s | 9.06 / 11.88 s | 5.3 / 428.9 MiB |
+| Cracking | 2.95 / 22.09 s | 2.90 / 47.37 s | 2.2 / 120.9 MiB |
+| Cormen/CLRS | 8.77 / 16.14 s | 8.75 / 30.40 s | 5.1 / 270.2 MiB |
+| Exercism | 7.51 / 8.13 s | 7.50 / 11.86 s | 5.1 / 429.4 MiB |
 
 All 98 checksums match across ten complete rounds (980 Native/JVM comparisons).
 `make pre-release-check` remeasured both runtimes and regenerated all three
