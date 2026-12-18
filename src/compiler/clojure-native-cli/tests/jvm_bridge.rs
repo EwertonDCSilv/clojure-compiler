@@ -686,3 +686,40 @@ fn class_names_are_values_that_reach_java_as_classes() {
         );
     }
 }
+
+/// Instance fields and `bean` (#603): `(.-f obj)` and `(. obj -f)` read a
+/// public field, `(.f obj)` without a method `f` falls back to it as
+/// Clojure's Reflector does, `set!` writes it and returns the value, a missing
+/// field names its class, a static final field refuses the write, and `bean`
+/// of a handle is a native map of its JavaBean properties. The output is the
+/// JVM's.
+const FIELDS: &str = r#"(ns app.fields
+  (:import (java.awt Point) (java.math RoundingMode)))
+
+(let [p (Point. 1 2)]
+  (println (.-x p) (. p -y) (.x p))
+  (println (set! (.-x p) 10) (set! (. p -y) 20) (.-x p) (.-y p) (str p)))
+(println (try (.-z (Point. 1 2)) (catch IllegalArgumentException e (.getMessage e))))
+(println (try (set! RoundingMode/UP nil) :set (catch Throwable _ :refused)))
+(let [b (bean (Point. 3 4))]
+  (println (:x b) (:y b) (:class b) (sort (keys b)) (str (:location b))))
+"#;
+
+/// The JVM output of [`FIELDS`] (Clojure 1.12.5, OpenJDK 21).
+const FIELDS_EXPECTED: &str = "1 2 1\n10 20 10 20 java.awt.Point[x=10,y=20]\n\
+No matching field found: z for class java.awt.Point\n:refused\n\
+3.0 4.0 java.awt.Point (:class :location :x :y) java.awt.Point[x=3,y=4]\n";
+
+#[test]
+#[ignore = "needs a JDK (javac and libjvm); run with make test-jvm-bridge"]
+fn instance_fields_and_beans_of_handles() {
+    let dir = scratch("fields");
+    stdout(&build(&dir, FIELDS, &["--jvm-interop"]));
+    for stress in ["0", "1"] {
+        let run = Command::new(dir.join("app"))
+            .env("CLJN_GC_STRESS", stress)
+            .output()
+            .unwrap();
+        assert_eq!(stdout(&run), FIELDS_EXPECTED, "CLJN_GC_STRESS={stress}");
+    }
+}

@@ -23,6 +23,12 @@ tags.
   become `[k v]` vectors, as `RT.seq` does. Before, they ended the process with
   "first: não é uma sequência". The items are read eagerly, so an infinite
   `Iterable` does not terminate (#599).
+- With `--jvm-interop`, public fields of Java objects can be read and written:
+  `(.-x point)` and `(. point -x)` read a field, `(.x point)` falls back to the
+  field when there is no method `x`, as on the JVM, and `set!` writes an instance
+  field or a non-final static field and returns the value. A missing field throws
+  "No matching field found: f for class C". `bean` of a Java object returns a map
+  of its JavaBean properties; it is eager, where the JVM's is lazy (#603).
 - With `--jvm-interop`, an imported or package-qualified class name can be used as
   a value, such as `(EnumSet/noneOf RoundingMode)` or `(println java.util.Date)`,
   where it was E0101. It evaluates to its class name symbol, as registered

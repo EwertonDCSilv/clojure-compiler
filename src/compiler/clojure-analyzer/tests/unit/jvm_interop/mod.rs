@@ -58,3 +58,20 @@ fn guarded_call_evaluates_receiver_and_arguments_once() {
         "{call}"
     );
 }
+
+/// The `set!` arguments read from `source`, lowered by [`field_set`].
+fn lowered_set(source: &str) -> Option<String> {
+    let forms = clojure_reader::read_all(0, source).expect("reader");
+    field_set(&forms, span()).map(|f| f.node.to_string())
+}
+
+#[test]
+fn field_set_writes_through_dash_members() {
+    assert_eq!(lowered_set("(.-x p) 3").as_deref(), Some("(. p -x 3)"));
+    assert_eq!(lowered_set("(. p -y) 4").as_deref(), Some("(. p -y 4)"));
+    assert_eq!(lowered_set("Foo/BAR 5").as_deref(), Some("(Foo/-BAR 5)"));
+    // A var, a method call or a wrong arity is not a field write.
+    assert_eq!(lowered_set("*warn-on-reflection* true"), None);
+    assert_eq!(lowered_set("(.x p) 3"), None);
+    assert_eq!(lowered_set("(.-x p)"), None);
+}

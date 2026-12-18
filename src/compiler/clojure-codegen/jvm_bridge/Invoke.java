@@ -15,7 +15,10 @@ package cljn.bridge;
 
 import java.lang.reflect.Array;
 import java.lang.reflect.Constructor;
+import java.beans.Introspector;
+import java.beans.PropertyDescriptor;
 import java.lang.reflect.Executable;
+import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -348,6 +351,9 @@ public final class Invoke {
 
     private static Object invoke(Class<?> c, Object target, String name, Object[] args)
             throws Throwable {
+        if (name.startsWith("-") && args.length <= 1) {
+            return fieldAccess(c, target, name.substring(1), args);
+        }
         boolean wantStatic = target == null;
         List<Executable> candidates = new ArrayList<>();
         for (Method m : c.getMethods()) {
@@ -357,6 +363,10 @@ public final class Invoke {
             }
         }
         Method m = (Method) select(candidates, args, c, name);
+        if (m == null && args.length == 0 && candidates.isEmpty()
+                && fieldOf(c, name, wantStatic) != null) {
+            return fieldAccess(c, target, name, args); // Reflector's fallback (#603)
+        }
         if (m == null) {
             throw new IllegalArgumentException("No matching method " + name + " found taking "
                 + args.length + " args for class " + c.getName());
@@ -367,6 +377,56 @@ public final class Invoke {
         } catch (InvocationTargetException e) {
             throw e.getCause();
         }
+    }
+
+    /** Public field `name` of `c`, static or not as `wantStatic`, or null. */
+    private static Field fieldOf(Class<?> c, String name, boolean wantStatic) {
+        try {
+            Field f = c.getField(name);
+            return Modifier.isStatic(f.getModifiers()) == wantStatic ? f : null;
+        } catch (NoSuchFieldException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Public field `name` of `c` (#603): its value when `args` is empty, as
+     * `(.-name target)` reads it, or else stores `args[0]`, coerced to a
+     * primitive field type, as `set!` does, and returns it. `target` is null
+     * for a static field. A missing field throws IllegalArgumentException with
+     * Reflector's message; a final field throws IllegalAccessException.
+     */
+    private static Object fieldAccess(Class<?> c, Object target, String name, Object[] args)
+            throws IllegalAccessException {
+        Field f = fieldOf(c, name, target == null);
+        if (f == null) {
+            throw new IllegalArgumentException("No matching field found: " + name
+                + " for class " + c.getName());
+        }
+        if (args.length == 0) return f.get(target);
+        Class<?> type = f.getType();
+        f.set(target, type.isPrimitive() ? coerceOne(type, args[0]) : args[0]);
+        return args[0];
+    }
+
+    /**
+     * `bean` of `x` (#603): its readable JavaBean properties, by
+     * java.beans.Introspector as clojure.core/bean, as alternating names and
+     * values. Every getter runs now; the JVM's bean map calls them lazily.
+     */
+    public static Object[] bean(Object x) throws Throwable {
+        ArrayList<Object> out = new ArrayList<>();
+        for (PropertyDescriptor p : Introspector.getBeanInfo(x.getClass()).getPropertyDescriptors()) {
+            Method read = p.getReadMethod();
+            if (read == null || read.getParameterCount() != 0) continue;
+            out.add(p.getName());
+            try {
+                out.add(publicBase(x.getClass(), read).invoke(x));
+            } catch (InvocationTargetException e) {
+                throw e.getCause();
+            }
+        }
+        return out.toArray();
     }
 
     /**

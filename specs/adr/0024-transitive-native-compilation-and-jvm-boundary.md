@@ -229,6 +229,15 @@ class and member names are string constants, and the arguments form a vector:
   names no class is `:jvm-unsupported-value`. An unimported short name stays
   E0101, so a typo is not taken for a `java.lang` class.
 
+  **Fields and beans (#603).** A member named `-f` is the public field `f`:
+  `(.-f x)` and `(. x -f)` read it, and `(.f x)` falls back to it when `x` has
+  no method `f`, as `Reflector` does. With `--jvm-interop`, `(set! place v)`
+  on `(.-f x)`, `(. x -f)` or `Class/F` lowers to the one-argument call of
+  `-f`, which stores `v`, coerced to a primitive field type, and returns it. A
+  missing field throws "No matching field found"; a final field refuses the
+  write. `bean` of a handle is an eager native map of the properties
+  `java.beans.Introspector` finds; the JVM's bean is a lazy proxy.
+
   Java arrays other than `byte[]` stay handles (#597): the runtime has no typed
   arrays until #527. `alength`, `aget` and `aset` read and write them in place
   through `java.lang.reflect.Array`, so Java and native code see the same

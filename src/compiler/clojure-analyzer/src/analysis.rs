@@ -309,6 +309,10 @@ impl<'a> Analyzer<'a> {
             // A supported `reify` was already expanded (#462).
             "reify" => Err(unsupported(crate::reify::unsupported_message(args), span)),
             "try" => self.analyze_try(args, span),
+            "set!" if self.jvm_interop && crate::jvm_interop::field_set(args, span).is_some() => {
+                let write = crate::jvm_interop::field_set(args, span).expect("field place");
+                self.analyze(&write, tail)
+            }
             "with-out-str" => {
                 // `with-out-str` turns its body into a thunk rebound through *out*.
                 let body_fn = self.make_lambda(vec![], args.to_vec(), span)?;

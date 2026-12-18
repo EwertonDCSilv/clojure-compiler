@@ -1316,14 +1316,28 @@
     (__cljn-host-object-slot e 2)
     (host-unsupported "getData" e)))
 
+(defn- java-bean
+  "The map of the readable JavaBean properties of Java handle `x`, keyed by
+  property name keywords, from `Invoke.bean` (#603). Eager: every getter runs
+  now."
+  [x]
+  (loop [m {} s (seq (__cljn-jvm 2 "cljn.bridge.Invoke" ["bean" x]))]
+    (if s
+      (recur (assoc m (keyword (first s)) (first (next s))) (next (next s)))
+      m)))
+
 (defn bean
   "Returns the JavaBean properties of Throwable `x` as a map (#365): `:cause`,
   `:class`, `:localizedMessage`, `:message`, `:stackTrace` (empty: native frames
-  are not reported), `:suppressed` (empty) and, for ExceptionInfo, `:data`. The JVM
-  returns a live proxy map over any object; natively the map is eager and other
-  values throw `:unsupported-host-call`."
+  are not reported), `:suppressed` (empty) and, for ExceptionInfo, `:data`. With
+  `--jvm-interop`, a Java handle gives the map of its readable properties, found
+  by `java.beans.Introspector` as on the JVM (#603). The JVM returns a live proxy
+  map over any object; natively the map is eager, so every getter runs when
+  `bean` is called, and other values throw `:unsupported-host-call`."
   [x]
-  (if (throwable? x)
+  (cond
+    (__cljn-jvm 5 x nil) (java-bean x)
+    (throwable? x)
     (let [message (__cljn-host-getMessage-0 x)
           props {:cause (__cljn-host-getCause-0 x) :class (class x)
                  :localizedMessage message :message message
@@ -1331,7 +1345,7 @@
       (if (= 'clojure.lang.ExceptionInfo (class x))
         (assoc props :data (__cljn-host-getData-0 x))
         props))
-    (host-unsupported "bean" x)))
+    :else (host-unsupported "bean" x)))
 
 ;; -- Single-threaded futures (ADR-0023 runtime, #432) -----------------------
 ;; Native programs have one thread, so `future-call` runs its function before it
