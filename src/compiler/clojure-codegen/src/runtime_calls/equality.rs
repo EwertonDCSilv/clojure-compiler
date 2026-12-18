@@ -5,8 +5,9 @@
 //! (see [`fixnum_literal_equals`]). Any other immediate is unequal. A heap
 //! operand calls `cljn_eq`, because a `clojure.lang.BigInt` of the same value is
 //! equal to the literal (ADR-0027 §4). Numeric `zero?` also handles immediate
-//! zero inline, with a boxed-number fallback. Other operands compare inline when both are fixnums and
-//! otherwise call `cljn_eq`, the complete structural equality.
+//! zero inline, with a boxed-number fallback. A literal equality used as an
+//! `if` condition branches on its untagged predicate. Other operands compare
+//! inline when both are fixnums and otherwise call `cljn_eq`.
 //!
 //! INVARIANT: two tagged fixnums are equal exactly when their tagged words are
 //! equal, and a Byte is never a fixnum (`BYTE_TAG` is even).
@@ -16,7 +17,7 @@
 
 use crate::constants::{fixnum_literal_equals, FixnumLiteralEquals, FALSEV, TRUEV};
 use crate::{CValue, FnGen};
-use clojure_analyzer::Ast;
+use clojure_analyzer::{Ast, Callee, Prim};
 use clojure_diagnostics::Diagnostic;
 use cranelift_codegen::ir::condcodes::IntCC;
 use cranelift_codegen::ir::{types, InstBuilder};
@@ -28,12 +29,37 @@ impl FnGen<'_> {
     ///
     /// Propagates operand lowering failures.
     pub(crate) fn gen_equality(&mut self, args: &[Ast]) -> Result<CValue, Diagnostic> {
+        if let Some(condition) = self.fixnum_literal_condition(args)? {
+            let truev = self.konst(TRUEV);
+            let falsev = self.konst(FALSEV);
+            return Ok(self.builder.ins().select(condition, truev, falsev));
+        }
+        self.fix_cmp2(args, IntCC::Equal, self.rt.eq, true)
+    }
+
+    /// Emits the untagged condition of a binary equality with a fixnum literal.
+    /// Other tests use the ordinary expression lowering.
+    /// # Errors
+    /// Propagates operand lowering failures.
+    pub(crate) fn literal_equality_condition(
+        &mut self,
+        test: &Ast,
+    ) -> Result<Option<CValue>, Diagnostic> {
+        match test {
+            Ast::Call {
+                callee: Callee::Prim(Prim::Eq),
+                args,
+            } => self.fixnum_literal_condition(args),
+            _ => Ok(None),
+        }
+    }
+
+    /// Selects the one-literal equality cases; literal evaluation has no effect.
+    fn fixnum_literal_condition(&mut self, args: &[Ast]) -> Result<Option<CValue>, Diagnostic> {
         match (literal_equals(&args[0]), literal_equals(&args[1])) {
-            (Some(_), Some(_)) | (None, None) => {
-                self.fix_cmp2(args, IntCC::Equal, self.rt.eq, true)
-            }
-            (Some(equals), None) => self.equal_to_fixnum_literal(&args[1], equals),
-            (None, Some(equals)) => self.equal_to_fixnum_literal(&args[0], equals),
+            (Some(equals), None) => self.equal_to_fixnum_literal(&args[1], equals).map(Some),
+            (None, Some(equals)) => self.equal_to_fixnum_literal(&args[0], equals).map(Some),
+            _ => Ok(None),
         }
     }
 
@@ -78,27 +104,25 @@ impl FnGen<'_> {
         equals: FixnumLiteralEquals,
     ) -> Result<CValue, Diagnostic> {
         let (value, pushed) = self.operand(other)?;
-        let equal = self.equals_literal_immediate(value, equals);
-        let heap_check = self.builder.create_block();
+        let pointer = self.is_heap_pointer(value);
+        let immediate = self.builder.create_block();
         let slow = self.builder.create_block();
         let merge = self.builder.create_block();
-        self.builder.append_block_param(merge, types::I64);
-        let truev = self.konst(TRUEV);
-        self.builder
-            .ins()
-            .brif(equal, merge, &[truev.into()], heap_check, &[]);
-        self.builder.switch_to_block(heap_check);
-        self.builder.seal_block(heap_check);
-        let pointer = self.is_heap_pointer(value);
-        let falsev = self.konst(FALSEV);
-        self.builder
-            .ins()
-            .brif(pointer, slow, &[], merge, &[falsev.into()]);
+        self.builder.append_block_param(merge, types::I8);
+        self.builder.ins().brif(pointer, slow, &[], immediate, &[]);
+        self.builder.switch_to_block(immediate);
+        self.builder.seal_block(immediate);
+        let equal = self.equals_literal_immediate(value, equals);
+        self.builder.ins().jump(merge, &[equal.into()]);
         self.builder.switch_to_block(slow);
         self.builder.seal_block(slow);
         let literal = self.konst(equals.fixnum);
         let structural = self.call2(self.rt.eq, value, literal);
-        self.builder.ins().jump(merge, &[structural.into()]);
+        let condition = self
+            .builder
+            .ins()
+            .icmp_imm_s(IntCC::Equal, structural, TRUEV);
+        self.builder.ins().jump(merge, &[condition.into()]);
         self.builder.switch_to_block(merge);
         self.builder.seal_block(merge);
         self.gc_popn(pushed as usize);

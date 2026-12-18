@@ -28,6 +28,10 @@ pub(crate) struct Runtime {
     pub(crate) str_concat: FuncId,
     /// ABI: concatenate three converted strings in runtime/90_print.c.
     pub(crate) str_concat3: FuncId,
+    /// ABI: literal-key lookup in runtime/60_records_and_dispatch.c.
+    pub(crate) p_get_keyword: FuncId,
+    /// ABI: literal-key lookup with fallback in runtime/60_records_and_dispatch.c.
+    pub(crate) p_get_keyword_or: FuncId,
     // Unary Value -> Value operations.
     pub(crate) inc: FuncId,
     pub(crate) dec: FuncId,
@@ -562,6 +566,8 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         map_set: quaternary_void(m, "cljn_map_set"),
         p_get: bin(m, "cljn_get"),
         p_get_or: ternary(m, "cljn_get_or"),
+        p_get_keyword: bin(m, "cljn_get_keyword"),
+        p_get_keyword_or: ternary(m, "cljn_get_keyword_or"),
         p_nth: bin(m, "cljn_nth"),
         p_nth_or: ternary(m, "cljn_nth_or"),
         p_assoc: ternary(m, "cljn_assoc"),

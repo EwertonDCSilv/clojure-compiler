@@ -19,6 +19,19 @@ use clojure_analyzer::{Ast, BuilderOp, HostObjectOp, Prim, PrintOp, QueryOp, Ref
 use clojure_diagnostics::Diagnostic;
 
 impl FnGen<'_> {
+    /// Lowers `get`, selecting a pointer-only array-map fast path for literal
+    /// keywords. All other receiver types retain the generic runtime contract.
+    /// # Errors
+    /// Propagates operand lowering failures.
+    pub(crate) fn gen_get(&mut self, args: &[Ast]) -> Result<CValue, Diagnostic> {
+        match (args.len(), &args[1]) {
+            (3, Ast::Keyword(_)) => self.tern(self.rt.p_get_keyword_or, args),
+            (3, _) => self.tern(self.rt.p_get_or, args),
+            (_, Ast::Keyword(_)) => self.bin(self.rt.p_get_keyword, args),
+            _ => self.bin(self.rt.p_get, args),
+        }
+    }
+
     /// Lowers a primitive that is a single direct runtime call.
     ///
     /// # Errors

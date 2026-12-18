@@ -842,6 +842,10 @@ tags.
 
 ### Performance
 
+- Branch on fixnum-literal equality without materializing a tagged boolean,
+  preserving equality with boxed numeric values.
+- Specialize literal-key `get` and keyword invocation for flat maps using
+  interned-key pointer comparisons, with the usual fallback for other receivers.
 - Lower `quot` and `mod` by positive power-of-two literals to guarded shifts
   and masks, preserving truncation, floored modulus and boxed-number fallback.
 - Short-circuit unequal fixnums and concrete cons operations in the runtime,

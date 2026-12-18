@@ -2031,6 +2031,9 @@ impl<'a> FnGen<'a> {
         if let Some(cond) = self.type_test_condition(test)? {
             return Ok(cond);
         }
+        if let Some(cond) = self.literal_equality_condition(test)? {
+            return Ok(cond);
+        }
         let (test_val, tpushed) = self.operand(test)?;
         if tpushed {
             let truth = self.call1(self.rt.truthy, test_val); // i32
@@ -2846,8 +2849,7 @@ impl<'a> FnGen<'a> {
             Prim::Count => self.gen_count_fast(args),
             // Collection operations.
             // Arity 3 supplies not-found; the analyzer admits only arities 2 and 3.
-            Prim::Get if args.len() == 3 => self.tern(self.rt.p_get_or, args),
-            Prim::Get => self.bin(self.rt.p_get, args),
+            Prim::Get => self.gen_get(args),
             Prim::Nth if args.len() == 3 => self.tern(self.rt.p_nth_or, args),
             Prim::Nth => self.gen_nth_fast(args), // Inline vector fast path (ADR-0006/0008).
             Prim::Assoc => self.gen_assoc(args),

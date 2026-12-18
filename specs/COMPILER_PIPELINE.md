@@ -170,7 +170,10 @@ functions to Cranelift IR and emits one host object.
 - Higher-order calls use indirect-call signatures.
 - Common integer arithmetic and comparisons have guarded fast paths; `=` with a
   fixnum literal operand compares immediate values inline and falls back for
-  heap operands that may be numerically equal (#652, ADR-0027).
+  heap operands that may be numerically equal (#652, ADR-0027). A literal
+  equality in an `if` uses the untagged predicate directly.
+- Literal keyword lookups use the array-map pointer-equality path directly;
+  other receivers retain ordinary `get` semantics, including its default value.
 - `quot` and `mod` by positive power-of-two literals guard the dividend and
   lower fixnum division to a biased arithmetic shift or a mask. Other numeric
   representations retain the checked runtime fallback.

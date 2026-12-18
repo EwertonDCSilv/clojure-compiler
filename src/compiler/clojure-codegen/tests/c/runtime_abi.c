@@ -60,6 +60,8 @@ Value cljn_map_keys(Value map);
 Value cljn_map_vals(Value map);
 Value cljn_get(Value collection, Value key);
 Value cljn_get_or(Value collection, Value key, Value not_found);
+Value cljn_get_keyword(Value collection, Value key);
+Value cljn_get_keyword_or(Value collection, Value key, Value not_found);
 Value cljn_contains(Value collection, Value key);
 
 Value cljn_set_alloc(Value capacity);
@@ -154,6 +156,25 @@ static int test_arithmetic_and_predicates(void) {
     CHECK(cljn_truthy(NIL) == 0);
     CHECK(cljn_truthy(FALSEV) == 0);
     CHECK(cljn_truthy(MK_FIX(0)) == 1);
+    return 0;
+}
+
+/* Literal-key get distinguishes absent keys from present nil values. */
+static int test_literal_keyword_lookup(void) {
+    Value base = cljn_gc_enter(3);
+    Value key = cljn_kw("a", 1);
+    cljn_gc_set(base, key);
+    Value missing = cljn_kw("missing", 7);
+    cljn_gc_set(base + 1, missing);
+    Value map = cljn_map_alloc(0);
+    cljn_gc_set(base + 2, map);
+    map = cljn_map_assoc(map, key, NIL);
+    cljn_gc_set(base + 2, map);
+    CHECK(cljn_get_keyword(map, key) == NIL);
+    CHECK(cljn_get_keyword_or(map, key, MK_FIX(7)) == NIL);
+    CHECK(cljn_get_keyword_or(map, missing, MK_FIX(7)) == MK_FIX(7));
+    CHECK(cljn_get_keyword_or(NIL, key, MK_FIX(7)) == MK_FIX(7));
+    cljn_gc_leave(base);
     return 0;
 }
 
@@ -809,6 +830,7 @@ static int test_numeric_extremes(void) {
 int main(void) {
     CHECK(test_arithmetic_and_predicates() == 0);
     CHECK(test_heap_values_and_collections() == 0);
+    CHECK(test_literal_keyword_lookup() == 0);
     CHECK(test_transient_round_trip() == 0);
     CHECK(test_functions_protocols_and_multimethods() == 0);
     CHECK(test_keywords_and_substrings() == 0);

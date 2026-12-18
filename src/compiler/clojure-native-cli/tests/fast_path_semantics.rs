@@ -103,3 +103,14 @@ fn division_by_positive_power_of_two_preserves_signed_and_boxed_results() {
         include_str!("fixtures/fast_path_semantics/power-two-division.expected.txt"),
     );
 }
+
+#[test]
+fn literal_equality_in_branches_preserves_immediate_and_heap_values() {
+    assert_matches_jvm(
+        "literal-equality-branches",
+        r#"(let [xs [0 0N (biginteger 0) (byte 0) 0.0 0M 1N nil false]]
+              (prn (map (fn [x] (if (= x 0) :equal :different)) xs))
+              (prn (map (fn [x] (if (= 0 x) :equal :different)) xs)))"#,
+        "(:equal :equal :equal :equal :different :different :different :different :different)\n(:equal :equal :equal :equal :different :different :different :different :different)\n",
+    );
+}
