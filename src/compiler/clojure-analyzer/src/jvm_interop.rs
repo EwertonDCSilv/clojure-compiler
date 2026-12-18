@@ -20,6 +20,10 @@
 //! never start the JVM, and opcode 6 returns directly for native values. A registered instance member keeps its
 //! native dispatcher for native receivers and calls the bridge for a Java
 //! handle (see [`guarded_call`]).
+//!
+//! A member name `-f` is the public field `f` (#603): with no argument the
+//! bridge reads it, with one it stores it, which is how [`field_set`] lowers
+//! `set!`.
 
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
@@ -67,6 +71,51 @@ pub(crate) fn bridge_call(op: JvmOp, subject: SForm, payload: Vec<SForm>, span: 
     let opcode = Spanned::new(Form::Int(op as i64), span);
     let payload = Spanned::new(Form::Vector(payload), span);
     Spanned::new(Form::List(vec![head, opcode, subject, payload]), span)
+}
+
+/// The name of unqualified symbol `form`, or `None`.
+fn simple_symbol(form: &SForm) -> Option<&str> {
+    match form.node.strip_meta() {
+        Form::Symbol(Name { ns: None, name }) => Some(name),
+        _ => None,
+    }
+}
+
+/// `(set! place value)` on a Java field (#603), as the one-argument call of
+/// member `-field` that the bridge reads as a field write: `(. target -f
+/// value)` for `(.-f target)` and `(. target -f)`, and `(Class/-F value)` for
+/// the static `Class/F`. `None` for any other `set!`.
+pub(crate) fn field_set(args: &[SForm], span: Span) -> Option<SForm> {
+    let [place, value] = args else {
+        return None;
+    };
+    let form = |f: Form| Spanned::new(f, span);
+    let write = |target: &SForm, field: &str| {
+        let member = form(Form::sym(&format!("-{field}")));
+        form(Form::List(vec![
+            form(Form::sym(".")),
+            target.clone(),
+            member,
+            value.clone(),
+        ]))
+    };
+    match place.node.strip_meta() {
+        Form::List(items) => match items.as_slice() {
+            [head, target] => Some(write(target, simple_symbol(head)?.strip_prefix(".-")?)),
+            [dot, target, member] if simple_symbol(dot) == Some(".") => {
+                Some(write(target, simple_symbol(member)?.strip_prefix('-')?))
+            }
+            _ => None,
+        },
+        Form::Symbol(Name {
+            ns: Some(class),
+            name,
+        }) => {
+            let field = form(Form::Symbol(Name::qualified(class, format!("-{name}"))));
+            Some(form(Form::List(vec![field, value.clone()])))
+        }
+        _ => None,
+    }
 }
 
 /// `[name args...]`: the payload of a call of member `name`.

@@ -254,6 +254,39 @@ fn closeable_is_a_predicate_over_native_closeable_values() {
     assert_eq!(type_predicate("java.lang.AutoCloseable"), None);
 }
 
+/// The diagnostic codes of analyzing `source` with `--jvm-interop` (#604).
+fn interop_codes(source: &str) -> Vec<String> {
+    let forms = clojure_reader::read_all(0, source).expect("reader");
+    let options = crate::AnalyzeOptions {
+        jvm_interop: true,
+        ..Default::default()
+    };
+    match crate::analyze_with(&forms, &options) {
+        Ok(_) => Vec::new(),
+        Err(diagnostics) => diagnostics
+            .items
+            .iter()
+            .map(|d| d.code.to_string())
+            .collect(),
+    }
+}
+
+#[test]
+fn bridge_class_names_are_values_only_with_jvm_interop() {
+    let source = "(ns a (:import (java.math RoundingMode)))\n(println RoundingMode java.util.Date)";
+    assert!(interop_codes(source).is_empty());
+    let native = codes(source);
+    assert!(
+        !native.is_empty() && native.iter().all(|c| c.starts_with("E0101")),
+        "{native:?}"
+    );
+    // An unimported short name is not taken for a java.lang class.
+    assert_eq!(
+        interop_codes("(println Rounding)"),
+        vec!["E0101".to_string()]
+    );
+}
+
 /// JVM-only seq classes (#866) are class values and run-time `instance?` tests,
 /// but other unknown `clojure.lang` names stay errors.
 #[test]

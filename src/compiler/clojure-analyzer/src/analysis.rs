@@ -303,6 +303,10 @@ impl<'a> Analyzer<'a> {
             )),
             "deftype" | "deftype*" => Err(crate::deftypes::unsupported(&op.name, span)),
             "try" => self.analyze_try(args, span),
+            "set!" if self.jvm_interop && crate::jvm_interop::field_set(args, span).is_some() => {
+                let write = crate::jvm_interop::field_set(args, span).expect("field place");
+                self.analyze(&write, tail)
+            }
             "with-out-str" => {
                 // `with-out-str` turns its body into a thunk rebound through *out*.
                 let body_fn = self.make_lambda(vec![], args.to_vec(), span)?;
