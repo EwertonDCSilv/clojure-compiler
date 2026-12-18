@@ -1,0 +1,12 @@
+id = "c.clojure_edn.read_string.tagged"
+level = "C"
+area = "stdlib/clojure-edn"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "clojure.edn/read-string calls the :readers function of a tag, or the :default function with the tag and value, while it reads, innermost first; a :readers entry may override inst; an unknown tag without :default throws RuntimeException 'No reader function for tag ...', and a throwing reader propagates its own exception."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/752"
+namespace = "clojure.edn"

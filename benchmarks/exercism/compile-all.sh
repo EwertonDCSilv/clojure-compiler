@@ -9,6 +9,7 @@ report=""
 strict=0
 scope="references"
 
+# Prints the Portuguese usage text.
 usage() {
   printf '%s\n' \
     "Uso: benchmarks/exercism/compile-all.sh [opções]" \
@@ -92,6 +93,7 @@ fi
 upstream_commit="$(git -C "$checkout" rev-parse HEAD)"
 compiler_commit="$(git -C "$repo_root" rev-parse HEAD)"
 output_dir="$(mktemp -d /tmp/cljn-exercism-compile.XXXXXX)"
+# Removes the temporary output directory on exit.
 cleanup() {
   if [[ "$output_dir" == /tmp/cljn-exercism-compile.* ]]; then
     rm -rf -- "$output_dir"
@@ -104,6 +106,8 @@ mkdir -p "$(dirname "$report")"
 printf 'case\trole\tstatus\terror_code\tcategory\tline\tfirst_error\tsource\tupstream_commit\tcompiler_commit\n' \
   >>"$report"
 
+# Prints the failure category of compiler message $1; source line $2 marks a
+# misplaced defn as a destructuring failure.
 categorize() {
   local message="$1"
   local source_line="$2"
@@ -151,10 +155,13 @@ categorize() {
   esac
 }
 
+# Prints $1 with tabs and line breaks replaced by spaces, as one TSV field.
 sanitize_field() {
   printf '%s' "$1" | tr '\t\r\n' '   '
 }
 
+# Prints the role of exercism file $1 from its path: reference, concept,
+# generator, test, source, project or other.
 source_role() {
   local relative="$1"
   case "$relative" in

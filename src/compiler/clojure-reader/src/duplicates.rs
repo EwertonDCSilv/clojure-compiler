@@ -110,10 +110,12 @@ fn float_key(value: f64) -> String {
     }
 }
 
+/// Keys of every item, or None when one has no comparable key.
 fn item_keys(items: &[SForm]) -> Option<Vec<String>> {
     items.iter().map(|item| value_key(&item.node)).collect()
 }
 
+/// Keys of map entries as `key=value`, or None.
 fn pair_keys(pairs: &[(SForm, SForm)]) -> Option<Vec<String>> {
     pairs
         .iter()
@@ -127,6 +129,7 @@ fn pair_keys(pairs: &[(SForm, SForm)]) -> Option<Vec<String>> {
         .collect()
 }
 
+/// `keys` in order, so set and map keys ignore element order.
 fn sorted(mut keys: Vec<String>) -> Vec<String> {
     keys.sort_unstable();
     keys

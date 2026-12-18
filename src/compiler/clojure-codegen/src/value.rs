@@ -5,6 +5,9 @@
 use clojure_analyzer::{HostObjectOp, Prim, QueryOp, StringOp};
 use cranelift_codegen::ir::Value as CValue;
 
+/// Result of lowering an expression: a produced Cranelift value, or `Diverged`
+/// when control does not fall through (a `recur` jump, or an `if` whose branches
+/// both diverge), so no value flows to the continuation.
 pub(crate) enum Flow {
     Val(CValue),
     Diverged,
@@ -23,6 +26,8 @@ pub(crate) enum VKind {
 }
 
 impl VKind {
+    /// Least upper bound of two kinds for a control-flow merge: `Heap` if either side
+    /// may be a heap pointer, `Fixnum` only if both are fixnums, otherwise `Imm`.
     pub(crate) fn join(self, other: VKind) -> VKind {
         match (self, other) {
             (VKind::Heap, _) | (_, VKind::Heap) => VKind::Heap,
@@ -34,11 +39,10 @@ impl VKind {
 
 /// Tests whether every successful path returns a tagged fixnum.
 pub(crate) fn prim_fixnum_result(p: Prim) -> bool {
+    // ADR-0026: `quot` and `mod` may return a boxed Long, so they are not listed.
     matches!(
         p,
-        Prim::Quot
-            | Prim::Mod
-            | Prim::Count
+        Prim::Count
             | Prim::Compare
             | Prim::IntOf
             | Prim::Bget
@@ -49,13 +53,11 @@ pub(crate) fn prim_fixnum_result(p: Prim) -> bool {
 
 /// Tests whether every path of a primitive returns an immediate Value.
 pub(crate) fn prim_imm_result(p: Prim) -> bool {
-    // Add/Sub/Mul/Inc/Dec are excluded: with floats they may return a boxed
-    // (heap) double, so their results must be treated as heap-capable and rooted.
+    // Arithmetic is excluded: it may return a boxed double or Long (ADR-0026),
+    // so its results must be treated as heap-capable and rooted.
     matches!(
         p,
-        Prim::Quot
-            | Prim::Mod
-            | Prim::Eq
+        Prim::Eq
             | Prim::Lt
             | Prim::Le
             | Prim::Gt

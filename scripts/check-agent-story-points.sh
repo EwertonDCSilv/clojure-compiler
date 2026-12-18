@@ -12,6 +12,7 @@ if [[ -z "${branch_name}" ]]; then
   branch_name="$(git branch --show-current 2>/dev/null || true)"
 fi
 
+# Prints the Portuguese usage text.
 usage() {
   printf '%s\n' \
     "uso: scripts/check-agent-story-points.sh [--issue N] [--branch NAME]" \

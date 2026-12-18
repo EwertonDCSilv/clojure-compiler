@@ -9,7 +9,8 @@
  *
  * The table lists the superclass and the directly implemented interfaces of each
  * class reachable from the classes `type` reports, including the java.io stream
- * views (#413), generated from Clojure 1.12.5 on JDK 21 with
+ * views (#413) and the integer classes of ADR-0027, generated from Clojure
+ * 1.12.5 on JDK 21 with
  * `Class.getSuperclass`/`getInterfaces`. Classes without
  * parents are omitted, and so is java.lang.Object: every class name descends from
  * it, as every JVM class and the native seq and function names do.
@@ -30,18 +31,22 @@ enum {
     CLASS_CODE_TREE_MAP = 1015,     /* clojure.lang.PersistentTreeMap */
     CLASS_CODE_TREE_SET = 1016,     /* clojure.lang.PersistentTreeSet */
     CLASS_CODE_BYTES_INPUT = 1017,  /* java.io.ByteArrayInputStream (#413) */
-    CLASS_CODE_BYTES_OUTPUT = 1018  /* java.io.ByteArrayOutputStream (#413) */
+    CLASS_CODE_BYTES_OUTPUT = 1018, /* java.io.ByteArrayOutputStream (#413) */
+    CLASS_CODE_STRING_WRITER = 1025 /* java.io.StringWriter (#970) */
 };
 
-/* The class code of byte stream `v` (#413), or 0 for any other Value. Byte
- * input streams are RD_BYTES readers and byte output streams WR_BYTES writers.
- * Does not allocate. */
+/* The class code of byte stream or string writer `v` (#413, #970), or 0 for
+ * any other Value. Byte input streams are RD_BYTES readers, byte output streams
+ * WR_BYTES writers and StringWriters WR_STRING writers. Does not allocate. */
 static int64_t class_code_of_stream(Value v) {
     if (obj_type(v) == T_READER && ((Reader *)v)->kind == RD_BYTES) {
         return CLASS_CODE_BYTES_INPUT;
     }
     if (obj_type(v) == T_WRITER && ((Writer *)v)->kind == WR_BYTES) {
         return CLASS_CODE_BYTES_OUTPUT;
+    }
+    if (obj_type(v) == T_WRITER && ((Writer *)v)->kind == WR_STRING) {
+        return CLASS_CODE_STRING_WRITER;
     }
     return 0;
 }
@@ -68,6 +73,8 @@ static const ClassParents class_parents[] = {
      "java.io.Serializable clojure.lang.IHashEq"},
     {"clojure.lang.Associative",
      "clojure.lang.IPersistentCollection clojure.lang.ILookup"},
+    {"clojure.lang.BigInt",
+     "java.lang.Number clojure.lang.IHashEq"},
     {"clojure.lang.IFn",
      "java.util.concurrent.Callable java.lang.Runnable"},
     {"clojure.lang.IObj",
@@ -113,6 +120,8 @@ static const ClassParents class_parents[] = {
      "clojure.lang.APersistentVector clojure.lang.IObj "
      "clojure.lang.IEditableCollection clojure.lang.IReduce "
      "clojure.lang.IKVReduce clojure.lang.IDrop"},
+    {"clojure.lang.Ratio",
+     "java.lang.Number java.lang.Comparable"},
     {"clojure.lang.Symbol",
      "clojure.lang.AFn clojure.lang.IObj java.lang.Comparable "
      "clojure.lang.Named java.io.Serializable clojure.lang.IHashEq"},
@@ -128,6 +137,10 @@ static const ClassParents class_parents[] = {
      "java.io.Closeable"},
     {"java.io.OutputStream",
      "java.io.Closeable java.io.Flushable"},
+    {"java.io.StringWriter",
+     "java.io.Writer"},
+    {"java.io.Writer",
+     "java.lang.Appendable java.io.Closeable java.io.Flushable"},
     {"java.io.PushbackInputStream",
      "java.io.FilterInputStream"},
     {"java.lang.AbstractStringBuilder",
@@ -150,6 +163,10 @@ static const ClassParents class_parents[] = {
     {"java.lang.StringBuilder",
      "java.lang.AbstractStringBuilder java.lang.Appendable "
      "java.io.Serializable java.lang.Comparable java.lang.CharSequence"},
+    {"java.math.BigDecimal",
+     "java.lang.Number java.lang.Comparable"},
+    {"java.math.BigInteger",
+     "java.lang.Number java.lang.Comparable"},
     {"java.util.Collection",
      "java.lang.Iterable"},
     {"java.util.List",
@@ -221,7 +238,8 @@ Value cljn_class_isa(Value child, Value ancestor) {
 /*
  * `(__cljn-class-code x)`: cljn_type_key of `x`, except for the concrete map and
  * set classes the JVM distinguishes and the byte streams (#413): a hash or
- * sorted map, a sorted set and a byte input or output stream get their
+ * sorted map, a sorted set, a byte input or output stream and a string writer
+ * (#970) get their
  * CLASS_CODE_* code, while array maps and hash sets keep the 1006/1007 keys.
  * Any Value is accepted; does not allocate or throw.
  * ABI: counterpart `class_code` in clojure-codegen/src/runtime_abi.rs.

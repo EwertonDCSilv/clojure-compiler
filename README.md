@@ -210,6 +210,12 @@ Cranelift optimization can be selected with `--opt-level none`, `speed`, or
 `speed-and-size`. The current default is `none`; optimized modes remain explicit while
 their benchmark regressions are investigated.
 
+`--no-emulated-jdk-classes` disables the JDK classes the compiler emulates for
+libraries rather than for its own core, such as the date classes, which then
+fail at build time or, with `--jvm-interop`, go to the JVM; the default is
+`--emulated-jdk-classes` (#893), except under `--jvm-interop`, where the JVM's
+classes are used unless `--emulated-jdk-classes` is given.
+
 `--jvm-interop` lets a program use Java classes outside the native host-class
 registry through an on-demand JVM ([ADR-0024](specs/adr/0024-transitive-native-compilation-and-jvm-boundary.md)).
 The build needs a JDK (`JAVA_HOME` or `javac` on `PATH`). The binary loads `libjvm`
@@ -317,15 +323,15 @@ make benchmarks-cracking CRACKING_ARGS="--chapter 08 --scale 10"
   deterministic Native × JVM workloads. The broader 114-solution support inventory is
   tracked separately by the conformance suite.
 
-The published Native × JVM reference uses compiler `f1f9100`, measured on
+The published Native × JVM reference uses compiler `74b43d6`, measured on
 2026-12-11 at scale 25× with per-case medians from ten complete rounds. Exercism
 pins upstream revision `4a4c4fd`.
 
 | Suite | Native/JVM wall | Native/JVM CPU | Native/JVM median RSS |
 | --- | ---: | ---: | ---: |
-| Cracking | 3.25 / 22.04 s | 3.19 / 46.88 s | 1.9 / 118.4 MiB |
-| Cormen/CLRS | 9.26 / 15.97 s | 9.18 / 30.16 s | 5.7 / 274.0 MiB |
-| Exercism | 8.96 / 8.12 s | 8.96 / 11.80 s | 5.2 / 430.8 MiB |
+| Cracking | 3.30 / 22.39 s | 3.22 / 47.79 s | 1.9 / 120.1 MiB |
+| Cormen/CLRS | 9.36 / 16.20 s | 9.26 / 30.45 s | 5.7 / 273.0 MiB |
+| Exercism | 9.08 / 8.16 s | 9.06 / 11.88 s | 5.3 / 428.9 MiB |
 
 All 98 Native/JVM checksums match. These results were freshly measured with
 `make pre-release-check`: ten complete

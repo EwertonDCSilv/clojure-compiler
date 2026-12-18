@@ -18,6 +18,7 @@ pub struct VerifyError {
 }
 
 impl VerifyError {
+    /// A verification error with `message`.
     fn new(message: impl Into<String>) -> Self {
         Self {
             message: message.into(),
@@ -126,6 +127,7 @@ pub fn verify_function(function: &Function, options: VerifyOptions) -> Result<()
     Ok(())
 }
 
+/// Error unless `value` has the `expected` representation.
 fn require_representation(
     function: &Function,
     value: ValueId,
@@ -144,6 +146,7 @@ fn require_representation(
     }
 }
 
+/// Blocks reachable from the entry; an edge to a missing block is an error.
 fn reachable_blocks(
     function: &Function,
     blocks: &BTreeMap<BlockId, &crate::Block>,
@@ -162,6 +165,7 @@ fn reachable_blocks(
     Ok(reachable)
 }
 
+/// Predecessors of every block; an edge to a missing block is an error.
 fn predecessors(
     function: &Function,
     blocks: &BTreeMap<BlockId, &crate::Block>,
@@ -184,6 +188,7 @@ fn predecessors(
     Ok(predecessors)
 }
 
+/// Dominator sets of the reachable blocks, by iterative data flow.
 fn dominators(
     entry: BlockId,
     reachable: &BTreeSet<BlockId>,
@@ -228,6 +233,8 @@ fn dominators(
     result
 }
 
+/// Checks that the definition of `value` precedes its use in the same block or
+/// dominates the using block.
 fn verify_use(
     value: ValueId,
     use_block: BlockId,
@@ -264,6 +271,9 @@ fn verify_use(
     Ok(())
 }
 
+/// Checks that each edge of `terminator` targets an existing block and passes
+/// one compatible value per parameter; an unknown-tagged parameter accepts any
+/// value except an unboxed fixnum.
 fn verify_edges(
     function: &Function,
     source: BlockId,
@@ -316,6 +326,8 @@ fn verify_edges(
     Ok(())
 }
 
+/// Checks the root plan: slots are distinct and hold heap-capable values, and
+/// every heap-capable value live across a possible safepoint has a slot.
 fn verify_roots(function: &Function) -> Result<(), VerifyError> {
     let liveness = compute_liveness(function);
     let mut used_slots = BTreeMap::<u32, ValueId>::new();

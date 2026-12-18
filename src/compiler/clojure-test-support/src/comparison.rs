@@ -23,6 +23,12 @@ pub fn structurally_equal(expected: &str, actual: &str) -> Result<bool, String> 
         .all(|(left, right)| canonical_form(&left.node) == canonical_form(&right.node)))
 }
 
+/// Reads every form of `text` with the native reader; `name` labels the source
+/// in diagnostics.
+///
+/// # Errors
+///
+/// Returns the rendered reader diagnostics when `text` is not valid.
 pub(crate) fn parse_forms(name: &str, text: &str) -> Result<Vec<clojure_syntax::SForm>, String> {
     let mut sources = SourceMap::new();
     let id = sources.add(name, text);
@@ -34,6 +40,10 @@ pub(crate) fn parse_forms(name: &str, text: &str) -> Result<Vec<clojure_syntax::
     })
 }
 
+/// Canonical text of a form, ignoring source positions.
+///
+/// Set elements and map entries are sorted. Each child is length-prefixed
+/// so names or literal contents cannot imitate a delimiter between children.
 pub(crate) fn canonical_form(form: &Form) -> String {
     match form {
         Form::List(items) => canonical_sequence("list", items),
@@ -41,41 +51,44 @@ pub(crate) fn canonical_form(form: &Form) -> String {
         Form::Set(items) => {
             let mut values = items
                 .iter()
-                .map(|item| canonical_form(&item.node))
+                .map(|item| framed_form(&item.node))
                 .collect::<Vec<_>>();
             values.sort();
-            format!("set[{}]", values.join("|"))
+            format!("set[{}]", values.concat())
         }
         Form::Map(pairs) => {
             let mut values = pairs
                 .iter()
                 .map(|(key, value)| {
-                    format!(
-                        "{}=>{}",
-                        canonical_form(&key.node),
-                        canonical_form(&value.node)
-                    )
+                    format!("{}{}", framed_form(&key.node), framed_form(&value.node))
                 })
                 .collect::<Vec<_>>();
             values.sort();
-            format!("map[{}]", values.join("|"))
+            format!("map[{}]", values.concat())
         }
         Form::Meta { meta, form } => format!(
-            "meta[{}]{}",
-            canonical_form(&meta.node),
-            canonical_form(&form.node)
+            "meta[{}{}]",
+            framed_form(&meta.node),
+            framed_form(&form.node)
         ),
         other => format!("{}:{}", other.kind(), other),
     }
 }
 
+/// Length-prefixes a canonical child so its contents are unambiguous.
+fn framed_form(form: &Form) -> String {
+    let text = canonical_form(form);
+    format!("{}:{text}", text.len())
+}
+
+/// Canonical text of an ordered collection with framed children.
 pub(crate) fn canonical_sequence(kind: &str, items: &[clojure_syntax::SForm]) -> String {
     format!(
         "{kind}[{}]",
         items
             .iter()
-            .map(|item| canonical_form(&item.node))
+            .map(|item| framed_form(&item.node))
             .collect::<Vec<_>>()
-            .join("|")
+            .concat()
     )
 }

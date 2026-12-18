@@ -10,19 +10,30 @@
         '[java.util Base64])
 
 (def entry-names
+  "Pedestal namespaces whose dependency closure is exported."
   ["io.pedestal.service.protocols" "io.pedestal.interceptor"
    "io.pedestal.interceptor.chain" "io.pedestal.http.route"
    "io.pedestal.connector" "io.pedestal.http.http-kit"])
-(def basis (edn/read-string (slurp (first *command-line-args*))))
-(def libs (:libs basis))
+(def basis
+  "The tools.deps basis read from the file named by the first argument."
+  (edn/read-string (slurp (first *command-line-args*))))
+(def libs "Libraries of the basis." (:libs basis))
 (def owners
+  "Map from classpath path to the library that owns it."
   (into {} (for [[lib info] libs path (:paths info)] [path (str lib)])))
-(def jars (filter #(str/ends-with? % ".jar") (:classpath-roots basis)))
+(def jars
+  "The jar classpath roots of the basis."
+  (filter #(str/ends-with? % ".jar") (:classpath-roots basis)))
 
-(defn sha256 [source-bytes]
+(defn sha256
+  "Lowercase hex SHA-256 of `source-bytes`."
+  [source-bytes]
   (format "%064x" (BigInteger. 1 (.digest (MessageDigest/getInstance "SHA-256") source-bytes))))
 
-(defn source-for [namespace-name]
+(defn source-for
+  "The `.clj` or `.cljc` source of a namespace in the jars, with its artifact and
+  resource path; nil when no jar has it."
+  [namespace-name]
   (let [base (-> namespace-name (str/replace "." "/") (str/replace "-" "_"))]
     (some (fn [path]
             (with-open [jar (ZipFile. path)]
@@ -34,14 +45,19 @@
                     [".clj" ".cljc"])))
           jars)))
 
-(defn libspec [spec prefix]
+(defn libspec
+  "The namespace names of a require libspec, expanding prefix lists."
+  [spec prefix]
   (cond
     (symbol? spec) [(str prefix spec)]
     (vector? spec) [(str prefix (first spec))]
     (seq? spec) (mapcat #(libspec % (str prefix (first spec) ".")) (rest spec))
     :else []))
 
-(defn declaration [source-bytes]
+(defn declaration
+  "The `ns` form among the first 64 forms of `source-bytes`, read without
+  evaluation; nil when there is none."
+  [source-bytes]
   (binding [*read-eval* false *data-readers* {}
             *default-data-reader-fn* tagged-literal]
     (with-open [reader (PushbackReader. (StringReader. (String. source-bytes "UTF-8")))]
@@ -53,7 +69,10 @@
               (and (seq? form) (= 'ns (first form))) form
               :else (recur (dec remaining)))))))))
 
-(defn node [namespace-name]
+(defn node
+  "The graph node of a namespace: artifact, resource, source hash, requires and
+  imports, or a boundary marker when its source is missing or unreadable."
+  [namespace-name]
   (if (= namespace-name "clojure.core")
     {:name namespace-name :boundary "native-core-subset" :requires []}
     (if-let [{:keys [artifact resource] source-bytes :bytes} (source-for namespace-name)]
@@ -79,6 +98,7 @@
       {:name namespace-name :requires [] :boundary "no-source-in-reference-basis"})))
 
 (def graph
+  "The nodes of the dependency closure of `entry-names`, by name."
   (loop [pending (into (sorted-set) entry-names) seen (sorted-map)]
     (if-let [namespace-name (first pending)]
       (if (contains? seen namespace-name)

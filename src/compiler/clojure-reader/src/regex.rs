@@ -37,6 +37,7 @@ impl Reader<'_> {
         }
     }
 
+    /// E0028 for a regex literal without its closing quote.
     fn regex_eof(&self, start: u32) -> Diagnostic {
         self.err(
             "E0028",

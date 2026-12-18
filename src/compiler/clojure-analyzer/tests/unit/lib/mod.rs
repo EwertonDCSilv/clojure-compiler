@@ -262,3 +262,72 @@ fn process_stop_primitives_take_no_arguments() {
         assert_eq!(err(src).items[0].code, "E0105", "{src}");
     }
 }
+
+/// `()` evaluates to the empty list, like `'()` (#734).
+#[test]
+fn the_empty_list_literal_evaluates_to_the_empty_list() {
+    for source in ["()", "^:m ()"] {
+        let program = prog(source);
+        assert!(
+            matches!(
+                program.main_body.last(),
+                Some(Ast::Call { callee: Callee::Prim(Prim::List), args }) if args.is_empty()
+            ),
+            "{source}"
+        );
+    }
+}
+
+/// Integer literals outside the 63-bit fixnum lower to a boxed-Long constructor,
+/// in code and in quoted data (ADR-0026, #888).
+#[test]
+fn integer_literals_outside_the_fixnum_range_build_boxed_longs() {
+    for (source, high, low) in [
+        ("4611686018427387904", 0x4000_0000, 0),
+        ("-4611686018427387905", -0x4000_0001, 0xFFFF_FFFF),
+        ("9223372036854775807", 0x7FFF_FFFF, 0xFFFF_FFFF),
+        ("-9223372036854775808", -0x8000_0000, 0),
+    ] {
+        let program = prog(source);
+        assert!(
+            matches!(
+                program.main_body.last(),
+                Some(Ast::Call { callee: Callee::Prim(Prim::Query(QueryOp::LongFromHalves)), args })
+                    if matches!(args.as_slice(), [Ast::Int(h), Ast::Int(l)] if *h == high && *l == low)
+            ),
+            "{source}"
+        );
+    }
+    let quoted = prog("'[1 (4611686018427387904)]");
+    let Some(Ast::VecLit(items)) = quoted.main_body.last() else {
+        panic!("vetor citado esperado");
+    };
+    let Ast::Call { args, .. } = &items[1] else {
+        panic!("lista citada esperada");
+    };
+    assert!(matches!(
+        &args[0],
+        Ast::Call {
+            callee: Callee::Prim(Prim::Query(QueryOp::LongFromHalves)),
+            ..
+        }
+    ));
+}
+
+/// `letfn*` analyzes like `letfn`; a malformed one is E0115, not E0101 (#728).
+#[test]
+fn letfn_star_is_a_special_form() {
+    prog("(letfn* [f (fn g [n] n)] (f 3))");
+    let diagnostics = err("(letfn* [f 1] (f))");
+    assert_eq!(diagnostics.items[0].code, "E0115");
+}
+
+/// An unsupported `deftype*` is E0100 naming the form, not E0101 (#731).
+#[test]
+fn an_unsupported_deftype_star_is_e0100() {
+    let diagnostics = err("(deftype* a/T a.T [x] :implements [clojure.lang.IType] :load-ns true)");
+    assert_eq!(diagnostics.items[0].code, "E0100");
+    assert!(diagnostics.items[0]
+        .message
+        .starts_with("deftype* não suportado"));
+}

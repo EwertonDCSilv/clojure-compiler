@@ -51,6 +51,39 @@ fn with_bindings_expands_to_with_bindings_star_with_a_thunk() {
 }
 
 #[test]
+fn with_local_vars_binds_fresh_vars_through_with_bindings_star() {
+    let expanded = |source: &str| {
+        let args = clojure_reader::read_all(0, source).expect("reader");
+        expand("with-local-vars", &args, Span::point(0, 0)).map(|f| f.node.to_string())
+    };
+    assert_eq!(
+        expanded("[x 1 y (inc 1)] (f x) (g y)"),
+        Some(
+            "(let* [x (clojure.core/__cljn-local-var) y (clojure.core/__cljn-local-var)] \
+             (clojure.core/with-bindings* (clojure.core/hash-map x 1 y (inc 1)) \
+             (fn* [] (f x) (g y))))"
+                .into()
+        )
+    );
+    assert_eq!(
+        expanded("[] 1"),
+        Some("(let* [] (clojure.core/with-bindings* (clojure.core/hash-map) (fn* [] 1)))".into())
+    );
+}
+
+#[test]
+fn with_local_vars_rejects_malformed_bindings() {
+    let expanded = |source: &str| {
+        let args = clojure_reader::read_all(0, source).expect("reader");
+        expand("with-local-vars", &args, Span::point(0, 0))
+    };
+    assert!(expanded("").is_none());
+    assert!(expanded("(x 1) x").is_none());
+    assert!(expanded("[x] x").is_none());
+    assert!(expanded("[:x 1] 1").is_none());
+}
+
+#[test]
 fn var_resolves_own_aliased_and_referred_definitions() {
     assert!(!var_rejected("(def x 1)\n(var x)\n"));
     assert!(!var_rejected("(def x 1)\n(let [x 2] (var x))\n"));

@@ -7,6 +7,7 @@
 //! builders shared with the parent module's `let`/`loop`/`fn` rewrites.
 
 use super::associative;
+use crate::core_names::core_symbol;
 use clojure_diagnostics::Diagnostic;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, SForm};
@@ -50,6 +51,7 @@ pub(super) struct Emitter<'g, 'a> {
 }
 
 impl<'g, 'a> Emitter<'g, 'a> {
+    /// An emitter with no bindings yet, drawing fresh names from `gensym`.
     pub(super) fn new(gensym: &'g mut Gensym<'a>) -> Self {
         Self {
             gensym,
@@ -119,7 +121,7 @@ impl<'g, 'a> Emitter<'g, 'a> {
             self.pairs.extend([name.clone(), whole.clone()]);
         }
         for entry in plan.entries {
-            let mut read = vec![symbol("get", entry.key.span), whole.clone(), entry.key];
+            let mut read = vec![core_symbol("get", entry.key.span), whole.clone(), entry.key];
             read.extend(entry.default);
             let read = list(read, entry.target.span);
             self.bind(&entry.target, read)?;
@@ -132,13 +134,13 @@ impl<'g, 'a> Emitter<'g, 'a> {
     /// With nothing skipped, the value itself is re-consed so that a vector
     /// becomes a sequence, as `nthnext` would return on the JVM.
     fn remaining(&mut self, whole: &SForm, skipped: i64, span: Span) -> SForm {
-        let empty = |of: &SForm| list(vec![symbol("empty?", span), of.clone()], span);
-        let call = |name: &str, of: &SForm| list(vec![symbol(name, span), of.clone()], span);
+        let empty = |of: &SForm| list(vec![core_symbol("empty?", span), of.clone()], span);
+        let call = |name: &str, of: &SForm| list(vec![core_symbol(name, span), of.clone()], span);
         let nil = Spanned::new(Form::Nil, span);
         if skipped == 0 {
             let seq = list(
                 vec![
-                    symbol("cons", span),
+                    core_symbol("cons", span),
                     call("first", whole),
                     call("rest", whole),
                 ],
@@ -225,10 +227,12 @@ fn as_operand<'f>(marker: &SForm, operand: Option<&'f SForm>) -> Result<&'f SFor
     }
 }
 
+/// Whether `form` is a vector.
 pub(super) fn is_vector(form: &SForm) -> bool {
     matches!(form.node.strip_meta(), Form::Vector(_))
 }
 
+/// Whether `form` is a symbol.
 pub(super) fn is_symbol(form: &SForm) -> bool {
     matches!(form.node.strip_meta(), Form::Symbol(_))
 }
@@ -238,10 +242,12 @@ pub(super) fn is_local_name(form: &SForm) -> bool {
     matches!(form.node.strip_meta(), Form::Symbol(n) if n.ns.is_none() && n.name != "&")
 }
 
+/// Whether `form` is the `&` marker.
 pub(super) fn is_amp(form: &SForm) -> bool {
     matches!(form.node.strip_meta(), Form::Symbol(n) if n.ns.is_none() && n.name == "&")
 }
 
+/// Whether `form` is the unqualified keyword `name`.
 pub(super) fn is_keyword(form: &SForm, name: &str) -> bool {
     matches!(form.node.strip_meta(), Form::Keyword(n) if n.ns.is_none() && n.name == name)
 }
@@ -254,16 +260,11 @@ pub(super) fn is_keyword(form: &SForm, name: &str) -> bool {
 /// are used as they are.
 fn map_coercion(raw: &SForm, span: Span) -> SForm {
     let call = |items: Vec<SForm>| list(items, span);
-    let core = |name: &str| {
-        Spanned::new(
-            Form::Symbol(clojure_syntax::Name::qualified("clojure.core", name)),
-            span,
-        )
-    };
+    let core = |name: &str| core_symbol(name, span);
     let single = call(vec![
         symbol("if", span),
         call(vec![core("seq"), raw.clone()]),
-        call(vec![symbol("first", span), raw.clone()]),
+        call(vec![core("first"), raw.clone()]),
         Spanned::new(Form::Map(Vec::new()), span),
     ]);
     let pairs = call(vec![core("apply"), core("array-map"), raw.clone()]);
@@ -275,32 +276,37 @@ fn map_coercion(raw: &SForm, span: Span) -> SForm {
     ]);
     call(vec![
         symbol("if", span),
-        call(vec![symbol("seq?", span), raw.clone()]),
+        call(vec![core("seq?"), raw.clone()]),
         seq_case,
         raw.clone(),
     ])
 }
 
+/// E0110 `destructuring:` diagnostic at `at`.
 pub(super) fn malformed(at: &SForm, detail: impl Display) -> Diagnostic {
     Diagnostic::error("E0110", format!("destructuring: {detail}")).with_span(at.span)
 }
 
+/// Unqualified symbol at `span`: a special form or a local.
 pub(super) fn symbol(name: &str, span: Span) -> SForm {
     Spanned::new(Form::sym(name), span)
 }
 
+/// List form at `span`.
 pub(super) fn list(items: Vec<SForm>, span: Span) -> SForm {
     Spanned::new(Form::List(items), span)
 }
 
+/// List of `head` followed by `body`.
 pub(super) fn with_body(mut head: Vec<SForm>, body: &[SForm], span: Span) -> SForm {
     head.extend(body.iter().cloned());
     list(head, span)
 }
 
+/// `(nth whole index nil)`: a positional read that is nil past the end.
 fn nth(whole: &SForm, index: i64, span: Span) -> SForm {
     let items = vec![
-        symbol("nth", span),
+        core_symbol("nth", span),
         whole.clone(),
         Spanned::new(Form::Int(index), span),
         Spanned::new(Form::Nil, span),

@@ -96,6 +96,7 @@ pub(super) fn after_form(
     Some(resolver)
 }
 
+/// The value after keyword option `key` in a libspec.
 fn option<'a>(parts: &'a [SForm], key: &str) -> Option<&'a Form> {
     parts.windows(2).find_map(|pair| {
         matches!(pair[0].node.strip_meta(), Form::Keyword(k) if k.ns.is_none() && k.name == key)
@@ -103,6 +104,8 @@ fn option<'a>(parts: &'a [SForm], key: &str) -> Option<&'a Form> {
     })
 }
 
+/// Records the aliases (`:as`, `:as-alias`) and referred names (`:refer`, with
+/// `:rename`) of a `:require` libspec, including prefix lists.
 fn require(form: &SForm, prefix: &str, mut resolver: Resolver) -> Resolver {
     match form.node.strip_meta() {
         Form::Vector(parts) => {
@@ -153,6 +156,8 @@ fn require(form: &SForm, prefix: &str, mut resolver: Resolver) -> Resolver {
     resolver
 }
 
+/// Records the classes of an `:import` spec: a qualified class name or a
+/// package list.
 fn import(form: &SForm, mut resolver: Resolver) -> Resolver {
     match form.node.strip_meta() {
         Form::Symbol(class) => {

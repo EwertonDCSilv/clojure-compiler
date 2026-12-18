@@ -55,10 +55,12 @@ fi
 work="$(mktemp -d)"
 trap 'rm -rf "$work"; [ -n "${native_pid:-}" ] && kill "$native_pid" 2>/dev/null || true; [ -n "${jvm_pid:-}" ] && kill "$jvm_pid" 2>/dev/null || true' EXIT
 
+# Prints a free loopback TCP port.
 free_port() {
   python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()'
 }
 
+# Polls /greet on port $1 for up to ten seconds; fails if it never answers.
 wait_ready() {
   local port="$1" tries=0
   while ((tries < 100)); do
@@ -82,6 +84,7 @@ jvm_results="${work}/jvm.jsonl"
 : >"$native_results"
 : >"$jvm_results"
 
+# Runs the JVM load client against port $1.
 run_client() {
   local port="$1"
   "$clojure_bin" -M "${here}/client/load_client.clj" 127.0.0.1 "$port" "$requests" "$warmup"

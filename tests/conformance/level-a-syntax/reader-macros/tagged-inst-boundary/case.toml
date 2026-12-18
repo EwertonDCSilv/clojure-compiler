@@ -1,11 +1,11 @@
 id = "a.reader_macros.tagged_inst_boundary"
 level = "A"
 area = "syntax/reader-macros"
-status = "pending"
-class = "unsupported"
-target = "reader"
-oracle = "not-applicable"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
 timeout_ms = 10000
-gc_stress = false
-reason = "Pending: reader support for capability reader-macro.tagged-inst (boundary scenario) is not yet implemented; fixture provides executable traceability."
+gc_stress = true
+reason = "Omitted fields, offsets, a leap second, a truncated fraction and dates around the 1582 Julian/Gregorian cutover give the JVM milliseconds and printed text."
 tracking = "specs/conformance/clojure-1.12.5-reader.toml"

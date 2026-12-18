@@ -7,6 +7,11 @@
 use clojure_analyzer::{Ast, Program};
 use std::collections::HashSet;
 
+/// Returns the names of top-level functions that are used as values anywhere in
+/// `program`: referenced by `FnRef` or created as a closure by `MakeFn`.
+///
+/// An escaped function can be called indirectly with arguments the fact analysis
+/// cannot see, so its parameters are never specialized.
 pub(crate) fn escaped_functions(program: &Program) -> HashSet<String> {
     let mut escaped = HashSet::new();
     for function in &program.functions {
@@ -20,6 +25,7 @@ pub(crate) fn escaped_functions(program: &Program) -> HashSet<String> {
     escaped
 }
 
+/// Walks `ast` recursively and adds every function taken as a value to `escaped`.
 fn collect_escaped_functions(ast: &Ast, escaped: &mut HashSet<String>) {
     match ast {
         Ast::FnRef(function) => {

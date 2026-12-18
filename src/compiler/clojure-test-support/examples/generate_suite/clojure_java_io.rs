@@ -2,10 +2,13 @@
 
 use super::{fixture, Expected, Fixture};
 
+/// Portable clojure.java.io program shared with the CLI integration test.
 const PORTABLE: &str =
     include_str!("../../../clojure-native-cli/tests/fixtures/clojure_java_io/program.clj");
+/// Expected stdout of [`PORTABLE`].
 const PORTABLE_STDOUT: &str =
     include_str!("../../../clojure-native-cli/tests/fixtures/clojure_java_io/program.expected.txt");
+/// Files [`PORTABLE`] must leave in its work directory.
 const FILES: &[(&str, &str)] = &[
     ("work.after/writer.txt", "ação λ"),
     ("work.after/borrowed.txt", "borrowed"),

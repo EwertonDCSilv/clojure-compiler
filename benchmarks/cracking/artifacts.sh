@@ -84,7 +84,11 @@ artifact_record() {
 
 # Retains executable $2 of benchmark $1 built from $3 (scaled input $4) by the
 # command in the remaining arguments, before it runs. Returns 1 on failure.
-artifact_capture() {
+artifact_capture() (
+  if [[ ${CLJN_BENCHMARK_ARTIFACT_LOCK:-0} == 1 ]]; then
+    exec 9>"$artifact_dir/.lock" || return 1
+    flock -x 9 || return 1
+  fi
   local benchmark=$1 executable=$2 source=$3 build_source=$4
   shift 4
   local sha retention
@@ -95,4 +99,4 @@ artifact_capture() {
     "$artifact_compiler_sha" "$(artifact_sha256 "$source")" "$(artifact_sha256 "$build_source")" \
     "$sha" "$(stat -c %s -- "$executable")" "$(artifact_build_id "$executable")" "$retention" \
     "${*//$'\t'/ }"
-}
+)

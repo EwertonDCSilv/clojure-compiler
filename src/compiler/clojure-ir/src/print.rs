@@ -14,6 +14,8 @@ pub fn print_module(module: &Module) -> String {
     output
 }
 
+/// Writes `function`: one `bN(params)` header per block, then its instructions
+/// and terminator.
 fn print_function(output: &mut String, function: &Function) {
     let _ = writeln!(output, "fn {} {{", function.name);
     for block in &function.blocks {
@@ -63,6 +65,7 @@ fn print_function(output: &mut String, function: &Function) {
     output.push_str("}\n");
 }
 
+/// Writes one instruction.
 fn print_instruction(output: &mut String, instruction: &InstructionKind) {
     match instruction {
         InstructionKind::Constant(Constant::Fixnum(value)) => {
@@ -100,6 +103,7 @@ fn print_instruction(output: &mut String, instruction: &InstructionKind) {
     }
 }
 
+/// Writes one terminator.
 fn print_terminator(output: &mut String, terminator: &Terminator) {
     match terminator {
         Terminator::Branch { target, arguments } => {
@@ -130,6 +134,7 @@ fn print_terminator(output: &mut String, terminator: &Terminator) {
     }
 }
 
+/// Writes value ids as `vN`, separated by commas.
 fn print_values(output: &mut String, values: &[crate::ValueId]) {
     for (index, value) in values.iter().enumerate() {
         if index != 0 {
@@ -139,6 +144,7 @@ fn print_values(output: &mut String, values: &[crate::ValueId]) {
     }
 }
 
+/// Short name of a representation.
 fn representation_name(representation: Representation) -> &'static str {
     match representation {
         Representation::UnknownTagged => "tagged",
@@ -151,6 +157,7 @@ fn representation_name(representation: Representation) -> &'static str {
     }
 }
 
+/// Mnemonic of a unary operation; `.checked` marks overflow checks.
 fn unary_name(operation: UnaryOp) -> &'static str {
     match operation {
         UnaryOp::Inc => "inc.checked",
@@ -159,6 +166,7 @@ fn unary_name(operation: UnaryOp) -> &'static str {
     }
 }
 
+/// Mnemonic of a binary operation; `.checked` marks overflow checks.
 fn binary_name(operation: BinaryOp) -> &'static str {
     match operation {
         BinaryOp::Add => "add.checked",

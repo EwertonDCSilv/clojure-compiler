@@ -8,6 +8,7 @@ opt_level="none"
 compiler="${repo_root}/target/release/clojure-native"
 csv_path=""
 
+# Prints the Portuguese usage text.
 usage() {
   printf '%s\n' \
     "Uso: benchmarks/refresh-native-comparison.sh --suite SUITE [opções]" \

@@ -1,1 +1,15 @@
-#inst "2026-01-01T00:00:00Z"
+(ns reader-macros.tagged-inst)
+
+(def t #inst "2026-01-02T03:04:05.678Z")
+
+(prn t)
+(println t)
+(println (inst-ms t) (inst? t) (inst? (inst-ms t)) (inst? nil))
+(println (= t #inst "2026-01-02T04:04:05.678+01:00"))
+(println (= t #inst "2026-01-02T03:04:05.679Z"))
+(println (get {t :found} #inst "2026-01-02T03:04:05.678-00:00"))
+(println (contains? #{t} #inst "2026-01-02T03:04:05.678Z"))
+(prn [t {:at t}])
+(println (pr-str t))
+(println (try (inst-ms 1) (catch IllegalArgumentException e (ex-message e))))
+(println (try (inst-ms nil) (catch IllegalArgumentException e (ex-message e))))

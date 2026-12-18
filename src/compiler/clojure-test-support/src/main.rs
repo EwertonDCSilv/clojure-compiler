@@ -15,6 +15,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::{env, fs};
 
+/// Options shared by the `verify`, `list` and `oracle` commands.
 struct Common {
     root: PathBuf,
     report_directory: PathBuf,
@@ -27,6 +28,7 @@ struct Common {
     ir_experiment: Option<String>,
 }
 
+/// Entry point: exits successfully only when the command succeeded.
 fn main() -> ExitCode {
     match run(env::args().skip(1).collect()) {
         Ok(success) if success => ExitCode::SUCCESS,
@@ -38,6 +40,14 @@ fn main() -> ExitCode {
     }
 }
 
+/// Runs the command named by the first argument.
+///
+/// Returns whether the command succeeded; without a command it prints the usage
+/// and fails.
+///
+/// # Errors
+///
+/// Returns a message for invalid options or a failed run.
 fn run(args: Vec<String>) -> Result<bool, String> {
     let Some(command) = args.first().map(String::as_str) else {
         print_usage();
@@ -141,6 +151,7 @@ fn run(args: Vec<String>) -> Result<bool, String> {
     }
 }
 
+/// Options of the `reader-coverage` command.
 struct ReaderCoverageOptions {
     root: PathBuf,
     catalog: PathBuf,
@@ -148,6 +159,12 @@ struct ReaderCoverageOptions {
     json: bool,
 }
 
+/// Parses the `reader-coverage` options; paths default to the repository's suite,
+/// reader catalog and report directory.
+///
+/// # Errors
+///
+/// Returns a message for an unknown option or a missing value.
 fn parse_reader_coverage(args: &[String]) -> Result<ReaderCoverageOptions, String> {
     let repository = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
     let mut options = ReaderCoverageOptions {
@@ -178,6 +195,13 @@ fn parse_reader_coverage(args: &[String]) -> Result<ReaderCoverageOptions, Strin
     Ok(options)
 }
 
+/// Parses the shared options and filters, with repository defaults for the
+/// suite, compiler and report directory.
+///
+/// # Errors
+///
+/// Returns a message for an unknown option, a missing or invalid value, or
+/// a job count outside 1 to 4.
 fn parse_common(args: &[String]) -> Result<Common, String> {
     let repository = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
     let mut common = Common {
@@ -243,6 +267,7 @@ fn parse_common(args: &[String]) -> Result<Common, String> {
     Ok(common)
 }
 
+/// Prints the command-line usage.
 fn print_usage() {
     println!(
         "clojure-conformance\n\n\

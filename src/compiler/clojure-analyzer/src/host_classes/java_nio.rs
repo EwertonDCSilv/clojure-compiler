@@ -14,9 +14,13 @@
 
 use super::{marker_class, static_class, throwable_class, HostClass};
 
+/// `java.nio.ByteBuffer`, named by the classes below.
 const BYTE_BUFFER: &str = "java.nio.ByteBuffer";
+/// The writable byte-channel interface.
 const WRITABLE_CHANNEL: &str = "java.nio.channels.WritableByteChannel";
+/// The readable byte-channel interface.
 const READABLE_CHANNEL: &str = "java.nio.channels.ReadableByteChannel";
+/// `java.nio.charset.Charset`, named by the classes below.
 const CHARSET: &str = "java.nio.charset.Charset";
 
 /// The `java.nio` classes of the registry, roots before subclasses.

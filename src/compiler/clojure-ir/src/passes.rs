@@ -6,7 +6,9 @@ use crate::{
 };
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
+/// Smallest fixnum; folding never leaves the fixnum range.
 const FIXNUM_MIN: i64 = -(1_i64 << 62);
+/// Largest fixnum. ABI: matches FIXNUM_MAX in runtime/00_types.c.
 const FIXNUM_MAX: i64 = (1_i64 << 62) - 1;
 
 /// Structural changes made by the safe local pipeline.
@@ -78,6 +80,7 @@ pub fn run_safe_pipeline(function: &mut Function) -> Result<PassReport, crate::V
     Ok(report)
 }
 
+/// Removes the blocks unreachable from the entry and returns how many.
 fn remove_unreachable_blocks(function: &mut Function) -> usize {
     let mut reachable = BTreeSet::new();
     let mut pending = vec![function.entry];
@@ -113,6 +116,8 @@ fn remove_unreachable_blocks(function: &mut Function) -> usize {
     before - function.blocks.len()
 }
 
+/// Replaces copies and unary or binary operations of known constants with
+/// constants, in block order; returns whether anything changed.
 fn fold_constants(function: &mut Function) -> bool {
     let mut constants = BTreeMap::<ValueId, Constant>::new();
     let mut changed = false;
@@ -150,6 +155,8 @@ fn fold_constants(function: &mut Function) -> bool {
     changed
 }
 
+/// Folds `inc` and `dec` that stay in the fixnum range, and `not` of a boolean
+/// or nil.
 fn fold_unary(operation: UnaryOp, value: &Constant) -> Option<Constant> {
     match (operation, value) {
         (UnaryOp::Inc, Constant::Fixnum(value)) if *value < FIXNUM_MAX => {
@@ -165,6 +172,8 @@ fn fold_unary(operation: UnaryOp, value: &Constant) -> Option<Constant> {
     }
 }
 
+/// Folds checked arithmetic and ordering of two fixnums, and `=` of any two
+/// constants; a result outside the fixnum range is left unfolded.
 fn fold_binary(operation: BinaryOp, left: &Constant, right: &Constant) -> Option<Constant> {
     let checked_fixnum = |value: i128| {
         if (FIXNUM_MIN as i128..=FIXNUM_MAX as i128).contains(&value) {
@@ -200,6 +209,8 @@ fn fold_binary(operation: BinaryOp, left: &Constant, right: &Constant) -> Option
     }
 }
 
+/// Replaces each use of a pure `Copy` result with its source and removes the
+/// copies; returns how many were removed.
 fn propagate_copies(function: &mut Function) -> usize {
     let mut replacements = BTreeMap::new();
     for block in &function.blocks {
@@ -231,6 +242,9 @@ fn propagate_copies(function: &mut Function) -> usize {
     removed
 }
 
+/// Within each block, replaces a pure instruction equal to an earlier one (same
+/// kind and representation) with the earlier result; constants and root stores
+/// are kept. Returns how many instructions were removed.
 fn eliminate_common_subexpressions(function: &mut Function) -> usize {
     let mut replacements = BTreeMap::new();
     for block in &function.blocks {
@@ -276,6 +290,8 @@ fn eliminate_common_subexpressions(function: &mut Function) -> usize {
     removed
 }
 
+/// Turns a conditional branch on a constant into a jump: nil and false take the
+/// else edge, true and fixnums the then edge.
 fn simplify_constant_branches(function: &mut Function) -> bool {
     let constants: BTreeMap<_, _> = function
         .blocks
@@ -320,6 +336,8 @@ fn simplify_constant_branches(function: &mut Function) -> bool {
     changed
 }
 
+/// Removes pure instructions whose result is unused, repeating until none is
+/// left; returns how many were removed.
 fn eliminate_dead_code(function: &mut Function) -> usize {
     let mut used = BTreeSet::new();
     for block in &function.blocks {
@@ -362,6 +380,8 @@ fn eliminate_dead_code(function: &mut Function) -> usize {
     removed
 }
 
+/// Renames the operands of every instruction and terminator through
+/// `replacements`.
 fn rewrite_uses(function: &mut Function, replacements: &BTreeMap<ValueId, ValueId>) {
     for block in &mut function.blocks {
         for instruction in &mut block.instructions {

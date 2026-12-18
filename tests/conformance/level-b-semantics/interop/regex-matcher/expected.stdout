@@ -1,0 +1,6 @@
+:no-match
+true "abc12" "abc" "12"
+true "z" nil "abc12"
+false :no-match
+:index :index
+true "abc12"

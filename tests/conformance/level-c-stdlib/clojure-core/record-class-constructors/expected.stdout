@@ -1,0 +1,10 @@
+0 1 2
+true true
+true true
+:l :r [1 2] {:k 3} 2
+{:extra 3, :left 1, :right 2}
+(7 8) [9]
+10 11 12
+true
+14
+(new FooBar 1) (FooBar. 1)

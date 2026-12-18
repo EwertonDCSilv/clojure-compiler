@@ -9,7 +9,10 @@
 //! actually compiles; names referred from a namespace that only defines macros
 //! are expanded before analysis and never reach this lookup.
 //!
-//! `:rename` and `:exclude` are not interpreted; such names stay unresolved.
+//! `:rename {orig new}` makes `new` stand for `target/orig` in calls and values,
+//! after locals, and hides `orig` from the explicit refers (#924). Renaming a
+//! core macro is not supported: core macros expand before analysis. `:exclude`
+//! is not interpreted.
 //!
 //! The same pass records `(:import pkg.Class)`, `(:import (pkg A B))` and
 //! `[pkg A B]` specs as short class names of that namespace, which
@@ -17,8 +20,11 @@
 //! host-class registry (ADR-0021, #326).
 
 use crate::analysis::Analyzer;
+use crate::ast::Ast;
 use crate::top_level::mangle;
-use clojure_syntax::{Form, SForm};
+use clojure_diagnostics::Diagnostic;
+use clojure_span::Span;
+use clojure_syntax::{Form, Name, SForm};
 use std::collections::HashMap;
 
 /// The names one namespace refers from other namespaces.
@@ -30,12 +36,16 @@ pub(crate) struct NamespaceRefers {
     pub(crate) all: Vec<String>,
     /// Imported short class name -> its fully qualified name (`:import`).
     pub(crate) imports: HashMap<String, String>,
+    /// `:rename` new name -> its target namespace and original name.
+    pub(crate) renames: HashMap<String, (String, String)>,
 }
 
+/// Whether `form` is the unqualified keyword `name`.
 fn keyword_is(form: &SForm, name: &str) -> bool {
     matches!(form.node.strip_meta(), Form::Keyword(k) if k.ns.is_none() && k.name == name)
 }
 
+/// Text of a symbol form, namespace included.
 fn symbol_text(form: &SForm) -> Option<String> {
     match form.node.strip_meta() {
         Form::Symbol(s) => Some(s.to_string()),
@@ -61,9 +71,27 @@ impl NamespaceRefers {
                     self.names.insert(name, target.clone());
                 }
             }
-            Some(Form::Keyword(k)) if k.name == "all" => self.all.push(target),
-            None if names_key == "only" => self.all.push(target),
+            Some(Form::Keyword(k)) if k.name == "all" => self.all.push(target.clone()),
+            None if names_key == "only" => self.all.push(target.clone()),
             _ => {}
+        }
+        self.add_renames(spec, &target);
+    }
+
+    /// Records the `:rename {orig new}` pairs of one spec of `target`.
+    fn add_renames(&mut self, spec: &[SForm], target: &str) {
+        let renames = spec[1..]
+            .chunks_exact(2)
+            .find(|pair| keyword_is(&pair[0], "rename"))
+            .map(|pair| pair[1].node.strip_meta());
+        let Some(Form::Map(pairs)) = renames else {
+            return;
+        };
+        for (original, new) in pairs {
+            if let (Some(original), Some(new)) = (symbol_text(original), symbol_text(new)) {
+                self.names.remove(&original);
+                self.renames.insert(new, (target.to_string(), original));
+            }
         }
     }
 
@@ -134,6 +162,46 @@ pub(crate) fn form_refers(f: &SForm) -> NamespaceRefers {
 }
 
 impl Analyzer<'_> {
+    /// The target namespace and original name that unqualified `name` stands
+    /// for through `:rename`, unless a local shadows it.
+    fn renamed(&mut self, ns: Option<&str>, name: &str) -> Option<(String, String)> {
+        if ns.is_some() {
+            return None;
+        }
+        let renamed = self.refers.get(&self.cur_ns)?.renames.get(name).cloned()?;
+        self.resolve(name).is_none().then_some(renamed)
+    }
+
+    /// Analyzes a call of `ns/name`, through a `:rename` when one applies.
+    ///
+    /// # Errors
+    ///
+    /// As [`Analyzer::resolve_call`].
+    pub(crate) fn call_named(
+        &mut self,
+        ns: Option<&str>,
+        name: &str,
+        args: &[SForm],
+        span: Span,
+    ) -> Result<Ast, Diagnostic> {
+        match self.renamed(ns, name) {
+            Some((target, original)) => self.resolve_call(Some(&target), &original, args, span),
+            None => self.resolve_call(ns, name, args, span),
+        }
+    }
+
+    /// Analyzes the value of symbol `name`, through a `:rename` when one applies.
+    ///
+    /// # Errors
+    ///
+    /// As [`Analyzer::analyze_symbol_value`].
+    pub(crate) fn symbol_named(&mut self, name: &Name, span: Span) -> Result<Ast, Diagnostic> {
+        match self.renamed(name.ns.as_deref(), &name.name) {
+            Some((target, original)) => self.analyze_symbol_value(&Some(target), &original, span),
+            None => self.analyze_symbol_value(&name.ns, &name.name, span),
+        }
+    }
+
     /// The mangled symbol a referred `name` resolves to in the current namespace.
     ///
     /// An explicitly referred name wins over wholesale refers; it resolves only

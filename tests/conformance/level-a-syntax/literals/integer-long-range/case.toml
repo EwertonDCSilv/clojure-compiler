@@ -1,0 +1,11 @@
+id = "a.literals.integer_long_range"
+level = "A"
+area = "syntax/literals"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "Integer literals past the 63-bit fixnum range compile to boxed 64-bit Longs (ADR-0026, #888), here inside a syntax-quoted map, next to both fixnum bounds. Until #888 such a literal was build error E0114 (#733)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/888"

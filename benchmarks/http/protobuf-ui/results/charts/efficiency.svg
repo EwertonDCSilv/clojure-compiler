@@ -19,19 +19,19 @@
   <line x1="24" y1="140" x2="1176" y2="140" stroke="#1e293b"/>
   <text x="24" y="176" class="label">CPU per request</text>
   <text x="24" y="198" class="axis">µs · lower is better</text>
-  <rect x="330" y="158" width="114.32881878964511" height="22" rx="4" fill="#38bdf8"/>
-  <text x="454.3288187896451" y="174" class="value">7.29 µs</text>
+  <rect x="330" y="158" width="114.75246070221831" height="22" rx="4" fill="#38bdf8"/>
+  <text x="454.7524607022183" y="174" class="value">7.32 µs</text>
   <rect x="330" y="188" width="640" height="22" rx="4" fill="#c084fc"/>
   <text x="980" y="204" class="value">40.8 µs</text>
-  <text x="1168" y="194" class="title" text-anchor="end" style="fill: #65d27a">5.60×</text>
+  <text x="1168" y="194" class="title" text-anchor="end" style="fill: #65d27a">5.58×</text>
   <line x1="24" y1="226" x2="1176" y2="226" stroke="#1e293b"/>
   <text x="24" y="262" class="label">Peak anonymous memory</text>
   <text x="24" y="284" class="axis">MiB · lower is better</text>
-  <rect x="330" y="244" width="15.390724814026159" height="22" rx="4" fill="#38bdf8"/>
-  <text x="355.39072481402616" y="260" class="value">4.35 MiB</text>
+  <rect x="330" y="244" width="16.935173689719807" height="22" rx="4" fill="#38bdf8"/>
+  <text x="356.9351736897198" y="260" class="value">4.35 MiB</text>
   <rect x="330" y="274" width="640" height="22" rx="4" fill="#c084fc"/>
-  <text x="980" y="290" class="value">181 MiB</text>
-  <text x="1168" y="280" class="title" text-anchor="end" style="fill: #65d27a">41.58×</text>
+  <text x="980" y="290" class="value">164 MiB</text>
+  <text x="1168" y="280" class="title" text-anchor="end" style="fill: #65d27a">37.79×</text>
   <line x1="24" y1="312" x2="1176" y2="312" stroke="#1e293b"/>
   <text x="24" y="348" class="label">Startup to first Protobuf</text>
   <text x="24" y="370" class="axis">ms · lower is better</text>
@@ -44,16 +44,16 @@
   <text x="24" y="434" class="label">Throughput</text>
   <text x="24" y="456" class="axis">req/s · higher is better</text>
   <rect x="330" y="416" width="640" height="22" rx="4" fill="#38bdf8"/>
-  <text x="980" y="432" class="value">137.0k req/s</text>
-  <rect x="330" y="446" width="160.26219682933166" height="22" rx="4" fill="#c084fc"/>
-  <text x="500.26219682933163" y="462" class="value">34.3k req/s</text>
-  <text x="1168" y="452" class="title" text-anchor="end" style="fill: #65d27a">0.25×</text>
+  <text x="980" y="432" class="value">136.4k req/s</text>
+  <rect x="330" y="446" width="164.45471033233326" height="22" rx="4" fill="#c084fc"/>
+  <text x="504.45471033233326" y="462" class="value">35.1k req/s</text>
+  <text x="1168" y="452" class="title" text-anchor="end" style="fill: #65d27a">0.26×</text>
   <line x1="24" y1="484" x2="1176" y2="484" stroke="#1e293b"/>
   <text x="24" y="520" class="label">P99 latency</text>
   <text x="24" y="542" class="axis">ms · lower is better</text>
-  <rect x="330" y="502" width="146.82352941176472" height="22" rx="4" fill="#38bdf8"/>
-  <text x="486.82352941176475" y="518" class="value">0.51 ms</text>
+  <rect x="330" y="502" width="148.16438356164386" height="22" rx="4" fill="#38bdf8"/>
+  <text x="488.16438356164383" y="518" class="value">0.51 ms</text>
   <rect x="330" y="532" width="640" height="22" rx="4" fill="#c084fc"/>
-  <text x="980" y="548" class="value">2.21 ms</text>
-  <text x="1168" y="538" class="title" text-anchor="end" style="fill: #65d27a">4.36×</text>
+  <text x="980" y="548" class="value">2.19 ms</text>
+  <text x="1168" y="538" class="title" text-anchor="end" style="fill: #65d27a">4.32×</text>
 </svg>

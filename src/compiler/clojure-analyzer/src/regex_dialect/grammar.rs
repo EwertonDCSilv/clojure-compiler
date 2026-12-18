@@ -58,10 +58,12 @@ impl Recognizer<'_> {
         })
     }
 
+    /// Byte at offset `at`, if any.
     fn byte_at(&self, at: usize) -> Option<u8> {
         self.src.as_bytes().get(at).copied()
     }
 
+    /// Whether the whole pattern was consumed.
     fn at_end(&self) -> bool {
         self.pos >= self.src.len()
     }

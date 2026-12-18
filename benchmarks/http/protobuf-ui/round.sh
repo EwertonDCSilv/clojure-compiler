@@ -61,6 +61,7 @@ if ss -lnt "sport = :${port}" | grep -q LISTEN; then
 fi
 
 launcher=""
+# Stops the server's systemd scope and waits for its launcher.
 stop_server() {
   systemctl --user stop "${unit}.scope" 2>/dev/null
   [[ -z "${launcher}" ]] || wait "${launcher}" 2>/dev/null
@@ -131,6 +132,7 @@ snapshot end
 
 # Integrity after the load: the payload must still equal the reference.
 curl -fs "${url}" -o "${out}/after-screen.bin"
+# Prints true when file $1 has the reference screen's SHA-256, else false.
 sha_ok() { [[ "$(sha256sum <"$1" | cut -d' ' -f1)" == "${reference_sha}" ]] && echo true || echo false; }
 events_max=$(awk '$1 == "max" { print $2 }' "${cgroup}/memory.events")
 oom_kill=$(awk '$1 == "oom_kill" { print $2 }' "${cgroup}/memory.events")

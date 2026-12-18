@@ -22,6 +22,7 @@ pub enum Level {
 }
 
 impl Level {
+    /// Top-level suite directory of this level.
     pub(crate) fn directory(self) -> &'static str {
         match self {
             Self::A => "level-a-syntax",
@@ -295,6 +296,11 @@ pub fn discover_cases(root: &Path) -> Result<Vec<Case>, String> {
     }
 }
 
+/// Appends every `case.toml` below `directory` to `output`, in path order.
+///
+/// # Errors
+///
+/// Returns the I/O error of the first unreadable directory.
 pub(crate) fn collect_manifests(directory: &Path, output: &mut Vec<PathBuf>) -> io::Result<()> {
     let mut entries = fs::read_dir(directory)?.collect::<Result<Vec<_>, _>>()?;
     entries.sort_by_key(|entry| entry.path());
@@ -309,6 +315,12 @@ pub(crate) fn collect_manifests(directory: &Path, output: &mut Vec<PathBuf>) -> 
     Ok(())
 }
 
+/// Parses and validates one manifest and resolves its source roots.
+///
+/// # Errors
+///
+/// Returns a message prefixed by the manifest path for an unreadable file,
+/// a schema error or a failed validation.
 pub(crate) fn load_case(root: &Path, manifest_path: &Path) -> Result<Case, String> {
     let text = fs::read_to_string(manifest_path)
         .map_err(|error| format!("{}: {error}", manifest_path.display()))?;
@@ -354,6 +366,15 @@ pub(crate) fn resolve_source_roots(root: &Path, roots: &[String]) -> Result<Vec<
         .collect()
 }
 
+/// Checks the manifest rules that the schema cannot express.
+///
+/// Among them: identifier syntax, a level matching the directory, a positive
+/// timeout, `[run]` only for build-run cases, relative fixture paths, and the
+/// expected files each target and status requires.
+///
+/// # Errors
+///
+/// Returns the first violated rule, prefixed by the manifest path.
 pub(crate) fn validate_manifest(
     root: &Path,
     directory: &Path,
@@ -486,6 +507,12 @@ pub(crate) fn validate_manifest(
     Ok(())
 }
 
+/// Accepts only a non-empty path made of normal components: not absolute and
+/// without `.` or `..`.
+///
+/// # Errors
+///
+/// Returns a message describing the rejected path.
 pub(crate) fn validate_relative_path(value: &str) -> Result<(), String> {
     if value.is_empty() {
         return Err("path must not be empty".to_string());
@@ -503,6 +530,11 @@ pub(crate) fn validate_relative_path(value: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// `base` joined with a validated relative path, which cannot leave `base`.
+///
+/// # Errors
+///
+/// Returns the message of [`validate_relative_path`].
 pub(crate) fn safe_join(base: &Path, relative: &str) -> Result<PathBuf, String> {
     validate_relative_path(relative)?;
     Ok(base.join(relative))

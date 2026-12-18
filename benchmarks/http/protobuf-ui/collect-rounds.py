@@ -104,6 +104,10 @@ def csv_value(value):
 
 
 def main(results_dir, output_csv):
+    """Write every round under `results_dir` to `output_csv`, sorted by connection
+    mode, concurrency, configuration and round; return 1 when there is no round
+    or any round is invalid.
+    """
     rows = [round_row(path.parent) for path in sorted(Path(results_dir).glob("*/c*-r*/round.json"))]
     if not rows:
         print(f"nenhuma rodada em {results_dir}", file=sys.stderr)

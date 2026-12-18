@@ -1,0 +1,11 @@
+id = "e.java_interop.constructor_reflection"
+level = "E"
+area = "ecosystem/java-interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Constructor reflection over program records and deftypes, as tools.reader read-ctor builds #ns.Rec[...] and #ns.Rec{...}: getConstructors and getParameterTypes select the positional constructor by arity, Reflector/invokeConstructor calls it, Reflector/invokeStaticMethod create builds a record from an RT/map map, and a wrong arity or a deftype create throws IllegalArgumentException with the JVM message (#933). The record extension constructors are not listed natively, so the case uses only matching and missing arities."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/933"

@@ -24,19 +24,19 @@ fn expanded(source: &str) -> Option<String> {
 fn binding_conditionals_bind_the_test_once_then_destructure() {
     assert_eq!(
         expanded("(when-let [[a] v] a b)").unwrap(),
-        "(let [temp1 v] (if temp1 (let [[a] temp1] a b) nil))"
+        "(clojure.core/let [temp1 v] (if temp1 (clojure.core/let [[a] temp1] a b) nil))"
     );
     assert_eq!(
         expanded("(if-let [x v] t e)").unwrap(),
-        "(let [temp1 v] (if temp1 (let [x temp1] t) e))"
+        "(clojure.core/let [temp1 v] (if temp1 (clojure.core/let [x temp1] t) e))"
     );
     assert_eq!(
         expanded("(if-some [x v] t)").unwrap(),
-        "(let [temp1 v] (if (nil? temp1) nil (let [x temp1] t)))"
+        "(clojure.core/let [temp1 v] (if (clojure.core/nil? temp1) nil (clojure.core/let [x temp1] t)))"
     );
     assert_eq!(
         expanded("(when-some [x v] t)").unwrap(),
-        "(let [temp1 v] (if (nil? temp1) nil (let [x temp1] t)))"
+        "(clojure.core/let [temp1 v] (if (clojure.core/nil? temp1) nil (clojure.core/let [x temp1] t)))"
     );
 }
 
@@ -44,11 +44,11 @@ fn binding_conditionals_bind_the_test_once_then_destructure() {
 fn threading_conditionals_rebind_one_local_per_step() {
     assert_eq!(
         expanded("(cond-> x a f b (g 1))").unwrap(),
-        "(let [cond1 x cond1 (if a (-> cond1 f) cond1) cond1 (if b (-> cond1 (g 1)) cond1)] cond1)"
+        "(clojure.core/let [cond1 x cond1 (if a (-> cond1 f) cond1) cond1 (if b (-> cond1 (g 1)) cond1)] cond1)"
     );
     assert_eq!(
         expanded("(some->> x f)").unwrap(),
-        "(let [some1 x some1 (if (nil? some1) nil (->> some1 f))] some1)"
+        "(clojure.core/let [some1 x some1 (if (clojure.core/nil? some1) nil (->> some1 f))] some1)"
     );
 }
 
@@ -56,11 +56,11 @@ fn threading_conditionals_rebind_one_local_per_step() {
 fn condp_tests_each_clause_and_throws_without_a_default() {
     assert_eq!(
         expanded("(condp = v 1 :a :d)").unwrap(),
-        "(let [pred1 = expr2 v] (if (pred1 1 expr2) :a :d))"
+        "(clojure.core/let [pred1 = expr2 v] (if (pred1 1 expr2) :a :d))"
     );
     assert_eq!(
         expanded("(condp get k m :>> f)").unwrap(),
-        "(let [pred1 get expr2 k] (let [result3 (pred1 m expr2)] (if result3 (f result3) (throw (ex-info (str \"No matching clause: \" expr2) {})))))"
+        "(clojure.core/let [pred1 get expr2 k] (clojure.core/let [result3 (pred1 m expr2)] (if result3 (f result3) (throw (clojure.core/ex-info (clojure.core/str \"No matching clause: \" expr2) {})))))"
     );
 }
 
@@ -84,11 +84,11 @@ fn declare_is_nil_and_malformed_calls_stay_unexpanded() {
 fn assert_returns_nil_or_throws_the_jvm_message() {
     assert_eq!(
         expanded("(assert (= a 1))").unwrap(),
-        "(if (= a 1) nil (throw (ex-info (str \"Assert failed: \" \"(= a 1)\") {:kind :assertion-error})))"
+        "(if (= a 1) nil (throw (clojure.core/ex-info (clojure.core/str \"Assert failed: \" \"(= a 1)\") {:kind :assertion-error})))"
     );
     assert_eq!(
         expanded("(assert ok \"msg\")").unwrap(),
-        "(if ok nil (throw (ex-info (str \"Assert failed: \" \"msg\" \"\\n\" \"ok\") {:kind :assertion-error})))"
+        "(if ok nil (throw (clojure.core/ex-info (clojure.core/str \"Assert failed: \" \"msg\" \"\\n\" \"ok\") {:kind :assertion-error})))"
     );
     assert_eq!(expanded("(assert)"), None);
     assert_eq!(expanded("(assert a b c)"), None);
@@ -107,11 +107,11 @@ fn comment_discards_its_body() {
 fn case_binds_once_and_compares_quoted_constants() {
     assert_eq!(
         expanded("(case e 1 :a (x y) :b :d)").unwrap(),
-        "(let [case1 e] (if (= case1 (quote 1)) :a (if (or (= case1 (quote x)) (= case1 (quote y))) :b :d)))"
+        "(clojure.core/let [case1 e] (if (clojure.core/= case1 (quote 1)) :a (if (clojure.core/or (clojure.core/= case1 (quote x)) (clojure.core/= case1 (quote y))) :b :d)))"
     );
     assert_eq!(
         expanded("(case e :k 1)").unwrap(),
-        "(let [case1 e] (if (= case1 (quote :k)) 1 (throw (ex-info (str \"No matching clause: \" case1) {}))))"
+        "(clojure.core/let [case1 e] (if (clojure.core/= case1 (quote :k)) 1 (throw (clojure.core/ex-info (clojure.core/str \"No matching clause: \" case1) {}))))"
     );
     assert_eq!(expanded("(case)"), None);
 }
@@ -120,14 +120,14 @@ fn case_binds_once_and_compares_quoted_constants() {
 fn delay_and_future_wrap_their_body_in_a_thunk() {
     assert_eq!(
         expanded("(delay (f) 1)").unwrap(),
-        "(clojure.core/__cljn-delay (fn [] (f) 1))"
+        "(clojure.core/__cljn-delay (clojure.core/fn [] (f) 1))"
     );
     assert_eq!(
         expanded("(future (f) 2)").unwrap(),
-        "(clojure.core/future-call (fn [] (f) 2))"
+        "(clojure.core/future-call (clojure.core/fn [] (f) 2))"
     );
     assert_eq!(
         expanded("(future)").unwrap(),
-        "(clojure.core/future-call (fn []))"
+        "(clojure.core/future-call (clojure.core/fn []))"
     );
 }

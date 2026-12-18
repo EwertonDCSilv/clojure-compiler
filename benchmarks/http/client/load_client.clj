@@ -22,6 +22,7 @@
 
 (def ^:private expected-body "Hello, world!\n")
 (def ^:private request-bytes
+  "The GET /greet request sent on each connection."
   (.getBytes "GET /greet HTTP/1.1\r\nHost: bench\r\nConnection: close\r\n\r\n" "US-ASCII"))
 
 (defn- read-fully
@@ -61,17 +62,24 @@
         body (if (neg? idx) "" (subs text (+ idx 4)))]
     [status body]))
 
-(defn- sha256-hex [^String s]
+(defn- sha256-hex
+  "Lowercase hex SHA-256 of the UTF-8 bytes of `s`."
+  [^String s]
   (let [digest (.digest (MessageDigest/getInstance "SHA-256") (.getBytes s "UTF-8"))]
     (apply str (map #(format "%02x" %) digest))))
 
-(defn- percentile [sorted p]
+(defn- percentile
+  "Value at fraction `p` of the sorted latencies; 0 when there are none."
+  [sorted p]
   (let [n (count sorted)]
     (if (zero? n)
       0
       (nth sorted (min (dec n) (int (Math/floor (* p (dec n)))))))))
 
-(defn -main [& args]
+(defn -main
+  "Sends `warmup` then `requests` sequential GETs to host and port and prints the
+  throughput, latency percentiles and response checks."
+  [& args]
   (let [[host port-s requests-s warmup-s] args
         port (Integer/parseInt port-s)
         requests (Integer/parseInt requests-s)

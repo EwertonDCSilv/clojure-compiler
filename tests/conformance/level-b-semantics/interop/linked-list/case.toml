@@ -1,0 +1,11 @@
+id = "b.interop.linked_list"
+level = "B"
+area = "semantics/interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "LinkedList stores pending forms in insertion order and supports indexed edits."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/840"

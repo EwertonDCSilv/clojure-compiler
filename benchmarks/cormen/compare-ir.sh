@@ -18,6 +18,7 @@ control_ir_opt="none"
 candidate_ir_opt="safe"
 candidate_experiment="none"
 
+# Prints the Portuguese usage text.
 usage() {
   printf '%s\n' \
     "Uso: benchmarks/cormen/compare-ir.sh [opções]" \
@@ -168,6 +169,7 @@ metadata_path="${raw_path%.csv}.metadata.txt"
 } > "$metadata_path"
 
 temporary="$(mktemp -d)"
+# Removes the temporary directory on exit, only when it is under /tmp.
 cleanup() {
   if [[ "$temporary" == /tmp/* ]]; then
     rm -rf -- "$temporary"
@@ -179,6 +181,8 @@ printf '%s\n' \
   "benchmark,repetition,order,profile,wall_time_s,cpu_total_s,max_rss_kb,checksum,status" \
   > "$raw_path"
 
+# Appends the rows of one run's CSV ($1) to the raw sample file, tagged with
+# repetition ($2), order ($3) and profile ($4).
 append_samples() {
   local csv="$1"
   local repetition="$2"
@@ -195,6 +199,8 @@ append_samples() {
   done < "$csv"
 }
 
+# Runs the suite once for a profile with its IR mode, experiment and compiler,
+# then appends its samples; fails when the runner fails.
 run_profile() {
   local profile="$1"
   local repetition="$2"

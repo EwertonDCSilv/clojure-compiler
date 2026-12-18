@@ -1,0 +1,11 @@
+id = "b.records_protocols.reify_star_boundary"
+level = "B"
+area = "semantics/records-protocols"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "reify* of IReduceInit whose method uses this (the reified object itself), ignores the reducing function, or closes over a let local."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/730"

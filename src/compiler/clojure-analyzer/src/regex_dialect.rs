@@ -135,6 +135,7 @@ struct Failure {
     pos: usize,
 }
 
+/// Result of a recognizer step.
 type Parse<T> = Result<T, Failure>;
 
 /// The recursive-descent state, mirroring `RxParser`.
@@ -188,17 +189,17 @@ pub(crate) fn diagnostic(error: &RegexError, span: Span) -> Diagnostic {
 }
 
 /// Lowers the regex literal `#"source"` at `span` to
-/// `(clojure.core/__cljn-regex-literal "<source-id>:<offset>" "source")`, the
-/// compiled-core call that compiles it on first evaluation and returns the same
-/// Pattern afterwards (ADR-0022 §4); the key names the literal's site.
+/// `(clojure.core/__cljn-regex-literal "<source-id>:<offset>:source" "source")`,
+/// the compiled-core call that compiles it on first evaluation and returns the
+/// same Pattern afterwards (ADR-0022 §4); the key is [`site_key`].
 ///
 /// # Errors
 ///
 /// E0150 or E0151 at `span` when [`check`] rejects the pattern.
 pub(crate) fn literal_form(source: &str, span: Span) -> Result<SForm, Diagnostic> {
-    check(source).map_err(|error| diagnostic(&error, span))?;
+    check_literal(source, span)?;
     let at = |node| Spanned::new(node, span);
-    let key = format!("{}:{}", span.source, span.start);
+    let key = site_key(span, source);
     Ok(at(Form::List(vec![
         at(Form::Symbol(Name::qualified(
             "clojure.core",
@@ -209,6 +210,27 @@ pub(crate) fn literal_form(source: &str, span: Span) -> Result<SForm, Diagnostic
     ])))
 }
 
+/// Checks the regex literal `#"source"` at `span` against the dialect.
+///
+/// # Errors
+///
+/// E0150 or E0151 at `span` when [`check`] rejects the pattern.
+pub(crate) fn check_literal(source: &str, span: Span) -> Result<(), Diagnostic> {
+    check(source).map_err(|error| diagnostic(&error, span))
+}
+
+/// The `"<source-id>:<offset>:source"` key of the regex literal `#"source"` at
+/// `span`, under which `__cljn-regex-literal` caches its Pattern.
+///
+/// INVARIANT: macro expansion gives every expanded form the span of the macro
+/// call, so several literals of one expansion share `span`; the pattern text
+/// keeps their keys distinct (ADR-0028 G1, #981). Literals with the same text
+/// in one expansion share a Pattern, where the JVM compiles one per occurrence.
+pub(crate) fn site_key(span: Span, source: &str) -> String {
+    format!("{}:{}:{source}", span.source, span.start)
+}
+
+/// An `Invalid` regex error with `message`.
 fn invalid_message(message: &str) -> RegexError {
     RegexError {
         kind: RegexErrorKind::Invalid,

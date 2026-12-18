@@ -212,18 +212,37 @@ fn connection_closes_after_its_request_limit() {
     assert!(closed_by_server(&mut stream));
 }
 
+/// The server's open descriptor count, measured over a fresh connection.
+fn open_descriptors(server: &Server) -> i64 {
+    let mut stream = server.connect();
+    exchange(&mut stream, &get("/fds")).body.parse().unwrap()
+}
+
+/// Polls the descriptor count for up to five seconds until it is at most
+/// `limit`, returning the last count seen.
+fn settled_descriptors(server: &Server, limit: i64) -> i64 {
+    let mut count = open_descriptors(server);
+    for _ in 0..50 {
+        if count <= limit {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+        count = open_descriptors(server);
+    }
+    count
+}
+
 #[test]
 fn dropped_connections_release_their_descriptors() {
     let server = Server::start("fds", &[]);
-    let mut counts = Vec::new();
-    for _ in 0..300 {
-        let mut stream = server.connect();
-        let body = exchange(&mut stream, &get("/fds")).body;
-        counts.push(body.parse::<i64>().unwrap());
-    }
-    // The server may read a dropped client's EOF only after the next client's
-    // request, so a few closes can lag; a leak instead grows with every cycle.
+    let counts: Vec<i64> = (0..300).map(|_| open_descriptors(&server)).collect();
+    // The server may read a dropped client's EOF only after later requests, so
+    // closes can lag on a loaded host: CI saw bursts of +15 that returned to the
+    // baseline. A leak instead never returns, so the count must settle back.
     let first = counts[0];
-    let most = *counts.iter().max().unwrap();
-    assert!(most <= first + 8, "vazamento de descritor: {counts:?}");
+    let settled = settled_descriptors(&server, first + 1);
+    assert!(
+        settled <= first + 1,
+        "vazamento de descritor: {settled} após {counts:?}"
+    );
 }

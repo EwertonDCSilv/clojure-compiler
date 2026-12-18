@@ -1,0 +1,11 @@
+id = "b.special-forms.thread_bound_vars"
+level = "B"
+area = "semantics/special-forms"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "Dynamic Var bindings are observable and can be assigned temporarily."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/846"

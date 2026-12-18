@@ -68,9 +68,13 @@ pub(crate) fn dispatch_code(typename: &str) -> Option<i64> {
 }
 
 /// Registered classes whose instances are always host objects of exactly that
-/// class (no registered subclass), so their class name symbol is a sound
-/// `extend-type` dispatch key.
-const HOST_OBJECT_CLASSES: [&str; 9] = [
+/// class, so their class name symbol is a sound `extend-type` dispatch key.
+/// Dispatch is by exact class: unlike the JVM, an extension of
+/// `java.io.PushbackReader` does not reach its subclass
+/// `clojure.lang.LineNumberingPushbackReader` (#906). A `clojure.lang.LazySeq`
+/// extension is tried before a `clojure.lang.ISeq` one (#977), whose fixnum key
+/// the runtime lookup falls back to for lazy seqs.
+const HOST_OBJECT_CLASSES: [&str; 12] = [
     "clojure.lang.Var",
     "java.util.regex.Pattern",
     "clojure.core.async.impl.channels.ManyToManyChannel",
@@ -80,6 +84,9 @@ const HOST_OBJECT_CLASSES: [&str; 9] = [
     "java.lang.Thread",
     "java.lang.StackTraceElement",
     "java.util.concurrent.atomic.AtomicLong",
+    "java.io.PushbackReader",
+    "clojure.lang.LineNumberingPushbackReader",
+    "clojure.lang.LazySeq",
 ];
 
 /// The dispatch key of host-object class `typename` (#366): its fully qualified
@@ -109,6 +116,8 @@ pub(crate) enum InstanceTest {
     Predicate(&'static str),
     /// `x` is an instance of the record with this name.
     Record(String),
+    /// `x` has this exact compiled deftype class.
+    Deftype(String),
     /// `(type x)` is one of these fully qualified class names (a registered host
     /// class and its registered subclasses).
     Classes(Vec<&'static str>),
@@ -125,6 +134,9 @@ fn type_predicate(full: &str) -> Option<&'static str> {
     let predicate = match full.as_str() {
         "java.lang.String" => "string?",
         "java.lang.Long" => "__cljn-long?",
+        "clojure.lang.BigInt" => "__cljn-bigint?",
+        "clojure.lang.Ratio" => "ratio?",
+        "java.math.BigDecimal" => "decimal?",
         "java.lang.Byte" => "__cljn-byte?",
         "java.lang.Double" => "float?",
         "java.lang.Boolean" => "boolean?",
@@ -134,6 +146,7 @@ fn type_predicate(full: &str) -> Option<&'static str> {
         "clojure.lang.Symbol" => "symbol?",
         "clojure.lang.Named" => "ident?",
         "clojure.lang.IPersistentMap" => "__cljn-instance-map?",
+        "clojure.lang.IRecord" => "record?",
         "clojure.lang.IPersistentVector" => "vector?",
         "clojure.lang.IPersistentSet" => "set?",
         "clojure.lang.ISeq" => "seq?",
@@ -151,14 +164,17 @@ fn type_predicate(full: &str) -> Option<&'static str> {
 /// run-time `instance?` class.
 ///
 /// ABI: the same names as the parent table `class_parents` in
-/// `runtime/105_class_hierarchy.c` (which omits parentless classes), generated
+/// `runtime/105_class_hierarchy.c` (which omits parentless classes and also
+/// lists `java.math.BigInteger`, whose class name the emulated-class slice
+/// #917 registers), generated
 /// from Clojure 1.12.5 on JDK 21.
-const HIERARCHY_CLASSES: [&str; 62] = [
+pub(crate) const HIERARCHY_CLASSES: [&str; 65] = [
     "clojure.lang.AFn",
     "clojure.lang.APersistentMap",
     "clojure.lang.APersistentSet",
     "clojure.lang.APersistentVector",
     "clojure.lang.Associative",
+    "clojure.lang.BigInt",
     "clojure.lang.Counted",
     "clojure.lang.IDrop",
     "clojure.lang.IEditableCollection",
@@ -187,6 +203,7 @@ const HIERARCHY_CLASSES: [&str; 62] = [
     "clojure.lang.PersistentTreeMap",
     "clojure.lang.PersistentTreeSet",
     "clojure.lang.PersistentVector",
+    "clojure.lang.Ratio",
     "clojure.lang.Reversible",
     "clojure.lang.Seqable",
     "clojure.lang.Sequential",
@@ -209,6 +226,7 @@ const HIERARCHY_CLASSES: [&str; 62] = [
     "java.lang.Runnable",
     "java.lang.String",
     "java.lang.StringBuilder",
+    "java.math.BigDecimal",
     "java.util.Collection",
     "java.util.concurrent.Callable",
     "java.util.List",
@@ -217,6 +235,27 @@ const HIERARCHY_CLASSES: [&str; 62] = [
     "java.util.SequencedCollection",
     "java.util.Set",
 ];
+
+/// Concrete JVM seq classes tested at run time (#866). Each is a class value,
+/// usable as a multimethod dispatch value as tools.reader's `inspect*` does.
+/// Only `clojure.lang.LazySeq` has native instances, the lazy seqs whose `type`
+/// it is; `class`/`type` of any other native seq is `clojure.lang.ISeq`, so a
+/// method registered for another of them is never selected and `instance?` on
+/// it is false, where the JVM would match its own seqs.
+const JVM_ONLY_SEQ_CLASSES: [&str; 5] = [
+    "clojure.lang.Cons",
+    "clojure.lang.LazySeq",
+    "clojure.lang.PersistentArrayMap$Seq",
+    "clojure.lang.PersistentHashMap$NodeSeq",
+    "clojure.lang.PersistentVector$ChunkedSeq",
+];
+
+/// Whether fully qualified class `qualified` is a class value tested only at
+/// run time by the compiled-core `instance?`: a class of the native value
+/// hierarchy (#417) or a JVM-only seq class (#866).
+fn run_time_class(qualified: &str) -> bool {
+    HIERARCHY_CLASSES.contains(&qualified) || JVM_ONLY_SEQ_CLASSES.contains(&qualified)
+}
 
 /// `full` qualified as a `java.lang` class when written by its short name.
 fn qualified_class(full: &str) -> String {
@@ -230,11 +269,11 @@ fn qualified_class(full: &str) -> String {
 /// The class name symbol that class name `name` (with `full` its `:import`
 /// resolution) evaluates to as a value (#358): the fully qualified name of a
 /// built-in `java.lang`/`clojure.lang` type, of a class in the hierarchy of
-/// native values (#417) or of a registered host class, the value `class` returns
-/// for its instances. `None` for other names.
+/// native values (#417), of a JVM-only seq class (#866) or of a registered host
+/// class, the value `class` returns for its instances. `None` for other names.
 pub(crate) fn class_value(name: &str, full: &str, resolve: ClassResolver<'_>) -> Option<String> {
     let qualified = qualified_class(full);
-    if type_predicate(full).is_some() || HIERARCHY_CLASSES.contains(&qualified.as_str()) {
+    if type_predicate(full).is_some() || run_time_class(&qualified) {
         return Some(qualified);
     }
     resolve(name).map(|class| class.name.to_string())
@@ -267,6 +306,7 @@ fn test_form(test: InstanceTest, x: &SForm, span: Span) -> SForm {
     let keys = match test {
         InstanceTest::Predicate(predicate) => return list(vec![core(predicate), x.clone()]),
         InstanceTest::Record(name) => vec![form(Form::Keyword(Name::simple(&name)))],
+        InstanceTest::Deftype(name) => vec![form(Form::sym(&name))],
         InstanceTest::Classes(classes) => classes.iter().map(|c| form(Form::sym(c))).collect(),
     };
     list(vec![
@@ -309,8 +349,21 @@ impl Analyzer<'_> {
         (self.jvm_interop && named).then(|| crate::jvm_interop::java_name(full))
     }
 
+    /// Resolves an exact deftype class using an explicit import, qualified name
+    /// or the current namespace. Bare names never search other namespaces.
+    fn deftype_instance(&self, name: &str, full: &str) -> Option<InstanceTest> {
+        let class = if name != full || full.contains('.') {
+            full.to_string()
+        } else {
+            format!("{}.{}", self.cur_ns.replace('-', "_"), name)
+        };
+        self.deftypes
+            .contains_key(&class)
+            .then_some(InstanceTest::Deftype(class))
+    }
+
     /// Lowers `(instance? Class x)` when `Class` is a literal class name: a
-    /// record, a built-in `java.lang`/`clojure.lang` type or a registered host
+    /// record, a compiled deftype, a built-in type or a registered host
     /// class. Returns `None` when `Class` is an expression, a local or another
     /// class of the native value hierarchy (#417), which the compiled-core
     /// `instance?` tests against `(type x)` at run time.
@@ -331,15 +384,19 @@ impl Analyzer<'_> {
             return None;
         };
         let full = self.imported_name(name);
-        let literal = looks_like_class(&full) || record_name(&full, self.records).is_some();
+        let deftype = self.deftype_instance(name, &full);
+        let literal = deftype.is_some()
+            || looks_like_class(&full)
+            || record_name(&full, self.records).is_some();
         if !literal || self.resolve(name).is_some() {
             return None;
         }
-        let test = instance_test(name, &full, self.records, &|c| self.host_class(c));
+        let test =
+            deftype.or_else(|| instance_test(name, &full, self.records, &|c| self.host_class(c)));
         let Some(test) = test else {
-            // A hierarchy class without a predicate is tested at run time (#417).
-            let qualified = qualified_class(&full);
-            if HIERARCHY_CLASSES.contains(&qualified.as_str()) {
+            // A hierarchy class without a predicate is tested at run time (#417),
+            // as is a JVM-only seq class, which no native value has (#866).
+            if run_time_class(&qualified_class(&full)) {
                 return None;
             }
             if self.jvm_interop {

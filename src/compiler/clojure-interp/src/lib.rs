@@ -14,6 +14,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 mod destructure;
+mod expansion_state;
 mod gensym;
 mod host;
 mod namespace;
@@ -22,7 +23,7 @@ mod primitives;
 mod strings;
 mod to_form;
 pub use gensym::GensymCounter;
-pub use to_form::value_to_form;
+pub use to_form::{form_to_value, value_to_form};
 
 /// Minimal bootstrap `clojure.core` written in the interpreted subset.
 pub const CORE_CLJ: &str = include_str!("core.clj");
@@ -37,12 +38,14 @@ pub struct EvalError {
 }
 
 impl EvalError {
+    /// Error without a source range.
     fn new(msg: impl Into<String>) -> EvalError {
         EvalError {
             msg: msg.into(),
             span: None,
         }
     }
+    /// Error located at `span`.
     fn at(msg: impl Into<String>, span: Span) -> EvalError {
         EvalError {
             msg: msg.into(),
@@ -66,6 +69,7 @@ impl From<EvalError> for Control {
     }
 }
 
+/// Outcome of evaluating a form: a value, or an error or `recur` in flight.
 type E = Result<Value, Control>;
 
 /// Mutable state of one bootstrap interpreter.
@@ -119,6 +123,7 @@ impl Interp {
         };
         primitives::install(&mut it);
         host::install_natives(&mut it);
+        expansion_state::install(&mut it);
         strings::install(&mut it);
         it.set_namespace("user");
         it
@@ -154,6 +159,7 @@ impl Interp {
         self.globals.get(name)
     }
 
+    /// Fresh `prefix__N__auto` name for a bootstrap macro expansion.
     fn next_gensym(&mut self, prefix: &str) -> String {
         format!("{prefix}__{}__auto", self.gensym.next())
     }
@@ -229,6 +235,9 @@ impl Interp {
 
     // -- Evaluation -------------------------------------------------------
 
+    /// Evaluates `form` in `env`. Symbols resolve, collection literals evaluate their
+    /// items (sets drop duplicates), lists go through `eval_list`, and every other
+    /// form evaluates to itself.
     fn eval(&mut self, form: &SForm, env: &Option<Rc<Scope>>) -> E {
         match &form.node {
             Form::Symbol(n) => self.resolve(n, env, form.span),
@@ -264,6 +273,8 @@ impl Interp {
         }
     }
 
+    /// Resolves `n`: an unqualified name in the lexical scope first, then a global by
+    /// its qualified name and finally by its simple name.
     fn resolve(&self, n: &Name, env: &Option<Rc<Scope>>, span: Span) -> E {
         if n.ns.is_none() {
             if let Some(scope) = env {
@@ -282,6 +293,8 @@ impl Interp {
         )))
     }
 
+    /// Evaluates a list. `()` is the empty list; a special-form or bootstrap-macro
+    /// head dispatches to its handler; anything else is an eager call.
     fn eval_list(&mut self, items: &[SForm], env: &Option<Rc<Scope>>, span: Span) -> E {
         let Some((head, args)) = items.split_first() else {
             // An empty source list evaluates to the empty list value.
@@ -304,6 +317,9 @@ impl Interp {
                     "ns" => return self.sf_ns(args),
                     "var" => return self.sf_var(args, span),
                     "apply" => return self.sf_apply(args, env, span),
+                    "binding" => return self.sf_binding(args, env, span),
+                    "resolve" => return self.sf_resolve(args, env, span),
+                    "assert" => return self.sf_assert(args, env, span),
                     "quote*" => return self.sf_quote(args, span),
                     n if self.macros.contains(n) => {
                         let expanded = self.expand_macro(n, args, span)?;
@@ -325,6 +341,7 @@ impl Interp {
 
     // -- Special forms ----------------------------------------------------
 
+    /// `(quote form)`: the form as data, without metadata.
     fn sf_quote(&self, args: &[SForm], span: Span) -> E {
         let f = args
             .first()
@@ -332,6 +349,7 @@ impl Interp {
         Ok(form_to_value(f))
     }
 
+    /// `(if test then else?)`; a missing else branch yields nil.
     fn sf_if(&mut self, args: &[SForm], env: &Option<Rc<Scope>>, span: Span) -> E {
         if args.len() < 2 || args.len() > 3 {
             return Err(EvalError::at("if requer test, then e (opcional) else", span).into());
@@ -346,6 +364,7 @@ impl Interp {
         }
     }
 
+    /// `(do body...)`: the last value, or nil.
     fn sf_do(&mut self, args: &[SForm], env: &Option<Rc<Scope>>) -> E {
         let mut last = Value::Nil;
         for a in args {
@@ -354,6 +373,8 @@ impl Interp {
         Ok(last)
     }
 
+    /// `(let [pattern init ...] body...)`: binds each pair in order, destructuring
+    /// patterns, then evaluates the body.
     fn sf_let(&mut self, args: &[SForm], env: &Option<Rc<Scope>>, span: Span) -> E {
         let bindings = match args.first().map(|f| &f.node) {
             Some(Form::Vector(b)) => b,
@@ -374,6 +395,8 @@ impl Interp {
         Ok(last)
     }
 
+    /// `(fn name? [params] body...)` or `(fn name? ([params] body...)...)`: a closure
+    /// over `env`.
     fn sf_fn(&mut self, args: &[SForm], env: &Option<Rc<Scope>>, span: Span) -> E {
         let mut idx = 0;
         let mut name = None;
@@ -411,6 +434,8 @@ impl Interp {
         })))
     }
 
+    /// `(def name init?)`: stores the value in the flat global table and returns the
+    /// name as a symbol, since the bootstrap has no Var objects.
     fn sf_def(&mut self, args: &[SForm], env: &Option<Rc<Scope>>, span: Span) -> E {
         let name = match args.first().map(|f| f.node.strip_meta()) {
             Some(Form::Symbol(n)) => n.name.clone(),
@@ -420,10 +445,12 @@ impl Interp {
             Some(init) => self.eval(init, env)?,
             None => Value::Nil,
         };
-        self.globals.insert(name.clone(), val);
+        self.store_definition(name.clone(), val);
         Ok(Value::symbol(Name::simple(name)))
     }
 
+    /// `(loop [name init ...] body...)` with simple-symbol bindings; `recur` rebinds
+    /// them iteratively, without growing the Rust stack.
     fn sf_loop(&mut self, args: &[SForm], env: &Option<Rc<Scope>>, span: Span) -> E {
         let bindings = match args.first().map(|f| &f.node) {
             Some(Form::Vector(b)) => b,
@@ -490,6 +517,8 @@ impl Interp {
         }
     }
 
+    /// `(recur args...)`: evaluates the arguments and unwinds to the enclosing loop or
+    /// function as `Control::Recur`.
     fn sf_recur(&mut self, args: &[SForm], env: &Option<Rc<Scope>>) -> E {
         let mut v = Vec::with_capacity(args.len());
         for a in args {
@@ -498,11 +527,13 @@ impl Interp {
         Err(Control::Recur(v))
     }
 
+    /// `(ns name ...)`: switches the current namespace and its aliases; returns nil.
     fn sf_ns(&mut self, args: &[SForm]) -> E {
         self.enter_namespace(args);
         Ok(Value::Nil)
     }
 
+    /// `(var x)`: the global's value itself, since the bootstrap has no Var objects.
     fn sf_var(&self, args: &[SForm], span: Span) -> E {
         // Bootstrap difference: (var x) returns the value directly because the
         // interpreter does not model a first-class Var object.
@@ -516,6 +547,7 @@ impl Interp {
         }
     }
 
+    /// `(apply f args... coll)`: spreads the sequential last argument after the others.
     fn sf_apply(&mut self, args: &[SForm], env: &Option<Rc<Scope>>, span: Span) -> E {
         if args.len() < 2 {
             return Err(EvalError::at("apply requer fn e ao menos um argumento", span).into());
@@ -552,9 +584,12 @@ impl Interp {
         })
     }
 
+    /// Calls `f` with `args`: a native directly, a keyword as a map lookup, a closure
+    /// by arity with `recur` looping in the selected method. `span` locates errors.
     fn invoke(&mut self, f: &Value, mut args: Vec<Value>, span: Option<Span>) -> E {
         match f {
-            Value::Native(n) => (n.f)(&args).map_err(|msg| Control::Err(EvalError { msg, span })),
+            Value::Native(n) => expansion_state::call_native(n, &args)
+                .map_err(|msg| Control::Err(EvalError { msg, span })),
             Value::Keyword(_) => {
                 // Keywords are unary map/set lookup functions.
                 if args.len() != 1 {
@@ -562,7 +597,7 @@ impl Interp {
                         EvalError::new("keyword como fn requer 1 argumento (o mapa)").into(),
                     );
                 }
-                Ok(primitives::get(&args[0], f))
+                Ok(primitives::get(args[0].unmeta(), f))
             }
             Value::Fn(closure) => {
                 let method = closure.method_for(args.len()).ok_or_else(|| {
@@ -621,6 +656,8 @@ impl Interp {
 
     // -- Rust bootstrap macro expansion (ADR-0004) ------------------------
 
+    /// Expands a Rust bootstrap macro (`defn`, `when`, `cond`, `and`, `->`, ...) or a
+    /// `host` macro to a form; an unknown name is an error.
     fn expand_macro(&mut self, name: &str, args: &[SForm], span: Span) -> Result<SForm, Control> {
         let mk = |node| Spanned::new(node, span);
         let sym = |s: &str| Spanned::new(Form::sym(s), span);
@@ -741,6 +778,7 @@ impl Interp {
     }
 }
 
+/// Argument `i` of a macro call, or an error naming `who`.
 fn arg(args: &[SForm], i: usize, who: &str, span: Span) -> Result<SForm, Control> {
     args.get(i)
         .cloned()
@@ -767,6 +805,8 @@ fn thread_into(step: &SForm, expr: SForm, first: bool, span: Span) -> SForm {
     }
 }
 
+/// Parses `([params] body...)`. Pattern parameters become generated names
+/// destructured around the body; `& rest` names the variadic parameter.
 fn parse_method(items: &[SForm], span: Span) -> Result<FnMethod, EvalError> {
     let params_form = items
         .first()
@@ -803,6 +843,8 @@ fn parse_method(items: &[SForm], span: Span) -> Result<FnMethod, EvalError> {
     })
 }
 
+/// Pairs `args` with the parameters of `method` after the arity check; the rest
+/// arguments bind as a list, or nil when there are none.
 fn bind_params(method: &FnMethod, args: &[Value]) -> Result<Vec<(String, Value)>, EvalError> {
     if method.rest.is_some() {
         if args.len() < method.params.len() {
@@ -835,40 +877,12 @@ fn bind_params(method: &FnMethod, args: &[Value]) -> Result<Vec<(String, Value)>
     Ok(bindings)
 }
 
-/// Converts source syntax to bootstrap data for `quote`.
-///
-/// Metadata wrappers are intentionally stripped because bootstrap values do not
-/// carry metadata.
-pub fn form_to_value(f: &SForm) -> Value {
-    match f.node.strip_meta() {
-        Form::Nil => Value::Nil,
-        Form::Bool(b) => Value::Bool(*b),
-        Form::Int(n) => Value::Int(*n),
-        Form::Float(x) => Value::Float(*x),
-        Form::Char(c) => Value::Char(*c),
-        Form::Str(s) => Value::str(s.as_str()),
-        Form::Regex(pattern) => Value::Regex(pattern.clone()),
-        Form::Symbol(n) => Value::symbol(n.clone()),
-        Form::Keyword(n) => Value::keyword(n.clone()),
-        Form::List(items) => Value::List(List::from_vec(items.iter().map(form_to_value).collect())),
-        Form::Vector(items) => Value::Vector(Rc::new(items.iter().map(form_to_value).collect())),
-        Form::Set(items) => Value::Set(Rc::new(items.iter().map(form_to_value).collect())),
-        Form::Map(pairs) => Value::Map(Rc::new(
-            pairs
-                .iter()
-                .map(|(k, v)| (form_to_value(k), form_to_value(v)))
-                .collect(),
-        )),
-        Form::Meta { .. } => unreachable!("strip_meta remove Meta"),
-    }
-}
-
 /// Materializes a sequential bootstrap value for `apply` and rest binding.
 ///
 /// Returns `None` for maps, scalars, and functions. The result is eager and
 /// cloned; this interpreter does not model lazy sequences.
 pub fn seq_items(v: &Value) -> Option<Vec<Value>> {
-    match v {
+    match v.unmeta() {
         Value::Nil => Some(vec![]),
         Value::List(l) => Some(l.iter().cloned().collect()),
         Value::Vector(v) => Some(v.as_ref().clone()),

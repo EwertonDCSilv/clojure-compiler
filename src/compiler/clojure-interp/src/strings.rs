@@ -22,6 +22,7 @@ use std::rc::Rc;
 /// Bootstrap source of `clojure.string/replace`.
 pub const STRINGS_CLJ: &str = include_str!("strings.clj");
 
+/// Signature of a `clojure.string` native.
 type Native = fn(&[Value]) -> Result<Value, String>;
 
 /// The natives installed under qualified names.
@@ -72,11 +73,13 @@ fn str_of(value: &Value) -> String {
     }
 }
 
+/// The arguments as an array of exactly `N`, or an arity error.
 fn arity<'a, const N: usize>(name: &str, args: &'a [Value]) -> Result<&'a [Value; N], String> {
     args.try_into()
         .map_err(|_| format!("clojure.string/{name}: aridade errada: {} args", args.len()))
 }
 
+/// The text of a string argument, or a type error.
 fn string<'a>(name: &str, value: &'a Value) -> Result<&'a str, String> {
     match value {
         Value::Str(s) => Ok(s),
@@ -87,11 +90,13 @@ fn string<'a>(name: &str, value: &'a Value) -> Result<&'a str, String> {
     }
 }
 
+/// `lower-case` of the `str` conversion (Unicode default mapping).
 fn lower_case(args: &[Value]) -> Result<Value, String> {
     let [s] = arity("lower-case", args)?;
     Ok(Value::str(str_of(s).to_lowercase()))
 }
 
+/// `upper-case` of the `str` conversion (Unicode default mapping).
 fn upper_case(args: &[Value]) -> Result<Value, String> {
     let [s] = arity("upper-case", args)?;
     Ok(Value::str(str_of(s).to_uppercase()))
@@ -103,6 +108,7 @@ fn trim(args: &[Value]) -> Result<Value, String> {
     Ok(Value::str(string("trim", s)?.trim()))
 }
 
+/// `blank?`: nil, or a string of whitespace only.
 fn blank(args: &[Value]) -> Result<Value, String> {
     let [s] = arity("blank?", args)?;
     let blank = match s {
@@ -112,19 +118,23 @@ fn blank(args: &[Value]) -> Result<Value, String> {
     Ok(Value::Bool(blank))
 }
 
+/// Applies `test` to the two string arguments of `name`.
 fn affix(name: &str, args: &[Value], test: fn(&str, &str) -> bool) -> Result<Value, String> {
     let [s, part] = arity(name, args)?;
     Ok(Value::Bool(test(string(name, s)?, string(name, part)?)))
 }
 
+/// `starts-with?`.
 fn starts_with(args: &[Value]) -> Result<Value, String> {
     affix("starts-with?", args, |s, p| s.starts_with(p))
 }
 
+/// `ends-with?`.
 fn ends_with(args: &[Value]) -> Result<Value, String> {
     affix("ends-with?", args, |s, p| s.ends_with(p))
 }
 
+/// `includes?`.
 fn includes(args: &[Value]) -> Result<Value, String> {
     affix("includes?", args, |s, p| s.contains(p))
 }
@@ -147,6 +157,7 @@ fn join(args: &[Value]) -> Result<Value, String> {
     Ok(Value::str(parts.join(&separator)))
 }
 
+/// Compiles a regex argument with the build-time subset.
 fn compiled(name: &str, value: &Value) -> Result<Pattern, String> {
     match value {
         Value::Regex(source) => Pattern::compile(source),
@@ -157,6 +168,7 @@ fn compiled(name: &str, value: &Value) -> Result<Pattern, String> {
     }
 }
 
+/// The characters `start..end` as a string.
 fn slice(text: &[char], start: usize, end: usize) -> Value {
     Value::str(text[start..end].iter().collect::<String>())
 }
@@ -180,6 +192,8 @@ fn split(args: &[Value]) -> Result<Value, String> {
     Ok(Value::Vector(Rc::new(pieces)))
 }
 
+/// Pieces of `text` around the matches of `pattern`, with the `limit` rules of
+/// `Pattern.split`.
 fn split_pieces(pattern: &Pattern, text: &[char], limit: i64) -> Vec<Value> {
     let limited = limit > 0;
     let mut pieces = Vec::new();
@@ -221,6 +235,7 @@ fn replace_all(args: &[Value]) -> Result<Value, String> {
     Ok(Value::str(s.replace(from, to)))
 }
 
+/// `__regex?`: whether the single argument is a regex.
 fn is_regex(args: &[Value]) -> Result<Value, String> {
     Ok(Value::Bool(matches!(args, [Value::Regex(_)])))
 }
@@ -246,6 +261,7 @@ fn regex_segments(args: &[Value]) -> Result<Value, String> {
     Ok(Value::Vector(Rc::new(segments)))
 }
 
+/// A match as a vector of its group texts, nil for a group that did not participate.
 fn groups_value(text: &[char], found: &Match) -> Value {
     let groups = found
         .iter()

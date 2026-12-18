@@ -10,7 +10,10 @@ use clojure_span::Spanned;
 use std::fmt;
 use std::sync::Arc;
 
+mod big_number;
 mod double_text;
+
+pub use big_number::{big_number_form, BigNumber, BigNumberKind};
 
 /// A source-level form paired with its UTF-8 byte range.
 pub type SForm = Spanned<Form>;
@@ -167,7 +170,10 @@ impl fmt::Display for Form {
             Form::Regex(pattern) => write!(f, "#\"{pattern}\""),
             Form::Symbol(n) => write!(f, "{n}"),
             Form::Keyword(n) => write!(f, ":{n}"),
-            Form::List(items) => write_seq(f, "(", items, ")"),
+            Form::List(items) => match BigNumber::of(self) {
+                Some(number) => write!(f, "{number}"),
+                None => write_seq(f, "(", items, ")"),
+            },
             Form::Vector(items) => write_seq(f, "[", items, "]"),
             Form::Set(items) => write_seq(f, "#{", items, "}"),
             Form::Map(pairs) => {
@@ -213,6 +219,7 @@ fn is_simple_keyword(form: &Form, name: &str) -> bool {
     matches!(form, Form::Keyword(key) if key.ns.is_none() && key.name == name)
 }
 
+/// Writes `items` separated by spaces between `open` and `close`.
 fn write_seq(f: &mut fmt::Formatter<'_>, open: &str, items: &[SForm], close: &str) -> fmt::Result {
     write!(f, "{open}")?;
     for (i, it) in items.iter().enumerate() {
@@ -239,6 +246,8 @@ fn write_float(f: &mut fmt::Formatter<'_>, x: f64) -> fmt::Result {
     }
 }
 
+/// Reader name of a character (`newline`, `tab`, `space`, `return`, `backspace`,
+/// `formfeed`), or the character itself.
 fn char_name(c: char) -> String {
     match c {
         '\n' => "newline".to_string(),

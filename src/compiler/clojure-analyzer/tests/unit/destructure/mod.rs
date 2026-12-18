@@ -231,8 +231,8 @@ fn rest_after_skipped_items_uses_a_bound_sequence_local() {
         .unwrap();
     assert_eq!(
         expanded.node.to_string(),
-        "(let* [vec1 v a (nth vec1 0 nil) b (nth vec1 1 nil) seq2 (rest (rest vec1)) \
-         r (if (empty? seq2) nil seq2)] r)"
+        "(let* [vec1 v a (clojure.core/nth vec1 0 nil) b (clojure.core/nth vec1 1 nil) seq2 (clojure.core/rest (clojure.core/rest vec1)) \
+         r (if (clojure.core/empty? seq2) nil seq2)] r)"
     );
 }
 
@@ -273,16 +273,16 @@ fn map_patterns_read_with_get_and_attach_or_defaults_to_symbol_targets() {
         .unwrap();
     let coerce = |raw: &str| {
         format!(
-            "(if (seq? {raw}) (if (clojure.core/next {raw}) (clojure.core/apply \
-             clojure.core/array-map {raw}) (if (clojure.core/seq {raw}) (first {raw}) {{}})) {raw})"
+            "(if (clojure.core/seq? {raw}) (if (clojure.core/next {raw}) (clojure.core/apply \
+             clojure.core/array-map {raw}) (if (clojure.core/seq {raw}) (clojure.core/first {raw}) {{}})) {raw})"
         )
     };
     assert_eq!(
         expanded.node.to_string(),
         format!(
-            "(let* [seq1 v map2 {} m map2 a (get map2 :a 1) b (get map2 :x/b) c (get map2 :c) \
-             d (get map2 :x/d) e (get map2 \"e\" \"none\") seq3 (get map2 :h) map4 {} \
-             f (get map4 :g)] a)",
+            "(let* [seq1 v map2 {} m map2 a (clojure.core/get map2 :a 1) b (clojure.core/get map2 :x/b) c (clojure.core/get map2 :c) \
+             d (clojure.core/get map2 :x/d) e (clojure.core/get map2 \"e\" \"none\") seq3 (clojure.core/get map2 :h) map4 {} \
+             f (clojure.core/get map4 :g)] a)",
             coerce("seq1"),
             coerce("seq3")
         ),
@@ -307,5 +307,8 @@ fn keyword_arguments_after_rest_are_accepted_and_coerced() {
         .to_string();
     // The rest parameter is destructured by an inner `let`, whose map pattern
     // coerces the keyword-argument seq (see the map-pattern test above).
-    assert_eq!(expanded, "(fn [a & p1] (let [{:keys [b]} p1] b))");
+    assert_eq!(
+        expanded,
+        "(fn [a & p1] (clojure.core/let [{:keys [b]} p1] b))"
+    );
 }

@@ -4,6 +4,7 @@
 use crate::ast::*;
 use std::collections::HashMap;
 
+/// Whether `e` reads local slot `s`.
 pub(crate) fn ast_is_local(e: &Ast, s: u32) -> bool {
     matches!(e, Ast::Local(x) if *x == s)
 }
@@ -296,6 +297,10 @@ pub(crate) fn transform_body(e: &mut Ast, s: u32, pos: usize, tail: bool, lin: &
         _ => {}
     }
 }
+/// Auto-transient rewrite of one loop (ADR-0009, ADR-0010). Each slot initialized
+/// by a vector literal and used linearly by the body starts as a transient; the
+/// body then uses bang operations and persists the value where it leaves the
+/// loop. Eligibility is decided against the original body.
 pub(crate) fn linearize_loop(slots: &mut [(u32, Ast)], body: &mut Ast, lin: &LinMap) {
     let n = slots.len();
     // INVARIANT: decide all candidates against the original body before any

@@ -1,0 +1,11 @@
+id = "b.interop.stream_arities"
+level = "B"
+area = "semantics/interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "InputStream and Writer arities fill buffers and take UTF-16 slices."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/830"

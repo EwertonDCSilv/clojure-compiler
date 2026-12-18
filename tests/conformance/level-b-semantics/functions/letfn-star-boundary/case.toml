@@ -1,0 +1,11 @@
+id = "b.functions.letfn_star_boundary"
+level = "B"
+area = "semantics/functions"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "letfn* with an empty binding vector, a function name that differs from its binding, fn* and clojure.core/fn values, variadic parameters and nested shadowing."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/728"

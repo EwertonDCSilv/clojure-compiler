@@ -143,8 +143,9 @@ fn adr15_reports_a_specialized_call_without_generic_argv_spills() {
             methods: vec![FnMethod {
                 params: vec!["left".into(), "right".into()],
                 rest: None,
+                // `mod` keeps a proven fixnum return; `+` may box (ADR-0026).
                 body: Ast::Call {
-                    callee: Callee::Prim(Prim::Add),
+                    callee: Callee::Prim(Prim::Mod),
                     args: vec![Ast::Local(0), Ast::Local(1)],
                 },
                 optimization: Default::default(),
@@ -228,7 +229,7 @@ fn adr15_compacts_fixnum_locals_but_keeps_an_escaped_generic_boundary() {
 }
 
 #[test]
-fn adr15_compiles_every_raw_fixnum_operation_and_loop_slot() {
+fn adr15_compiles_every_proven_fixnum_operation_and_raw_mod() {
     let call = |primitive, args| Ast::Call {
         callee: Callee::Prim(primitive),
         args,
@@ -258,10 +259,12 @@ fn adr15_compiles_every_raw_fixnum_operation_and_loop_slot() {
         binary(Prim::Gt),
         binary(Prim::Ge),
         Ast::Let {
-            slots: vec![(3, call(Prim::Add, vec![Ast::Local(0), Ast::Int(1)]))],
+            slots: vec![(3, call(Prim::Mod, vec![Ast::Local(0), Ast::Int(5)]))],
             body: Box::new(Ast::Local(3)),
         },
         loop_body,
+        // A proven `mod` return keeps the specialized entry (ADR-0026).
+        binary(Prim::Mod),
     ]);
     let function_name = "test/raw-operations".to_string();
     let program = Program {
@@ -298,7 +301,10 @@ fn adr15_compiles_every_raw_fixnum_operation_and_loop_slot() {
     assert!(!object.is_empty());
     assert_eq!(stats.specialized_entries, 1);
     assert_eq!(stats.specialized_direct_calls, 1);
-    assert!(stats.raw_fixnum_bindings >= 6);
+    // Raw: the two parameters of the specialized entry and the `mod` let slot
+    // of both entries. The loop slot fed by `inc` stays tagged, as `inc` may
+    // box past the fixnum range (ADR-0026).
+    assert_eq!(stats.raw_fixnum_bindings, 4);
     assert!(stats.runtime_abi_calls > 0, "slow paths must stay imported");
 }
 
@@ -550,21 +556,23 @@ fn equality(left: Ast, right: Ast) -> Ast {
 }
 
 #[test]
-fn equality_with_a_fixnum_literal_is_inline() {
-    // #652: only the same fixnum or the Byte of the same value equals a fixnum
-    // literal, so `(= x 0)` (the body of `zero?`) needs no `cljn_eq` call.
+fn equality_with_a_fixnum_literal_decides_immediates_inline() {
+    // #652: an immediate operand of `(= x 0)` (the body of `zero?`) is decided
+    // inline. A heap operand may be a BigInt of the same value (ADR-0027 §4),
+    // so the lowering keeps one `cljn_eq` call site, reached only behind the
+    // inline fixnum, Byte and heap-pointer tests.
     let baseline = runtime_calls_for_unary_body(Ast::Int(0));
     assert_eq!(
         runtime_calls_for_unary_body(equality(Ast::Local(0), Ast::Int(0))),
-        baseline
+        baseline + 1
     );
     assert_eq!(
         runtime_calls_for_unary_body(equality(Ast::Int(1), Ast::Local(0))),
-        baseline
+        baseline + 1
     );
     assert_eq!(
         runtime_calls_for_unary_body(equality(Ast::Local(0), Ast::Int(1 << 40))),
-        baseline
+        baseline + 1
     );
     // Two dynamic operands keep the complete runtime slow path.
     assert_eq!(

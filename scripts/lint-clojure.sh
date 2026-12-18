@@ -16,6 +16,8 @@ if [[ ! -x "${clj_kondo}" ]]; then
   exit 1
 fi
 
+# Runs clj-kondo on the given paths with the repository configuration, failing
+# on warnings.
 lint_scope() {
   "${clj_kondo}" \
     --lint "$@" \

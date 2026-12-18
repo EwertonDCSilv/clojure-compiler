@@ -1,0 +1,11 @@
+id = "b.records_protocols.reify_star"
+level = "B"
+area = "semantics/records-protocols"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "The reify* special form, as the JVM reify macro emits it, reifies clojure.lang.IReduceInit: reduce with an init value calls its reduce method with a closure over the enclosing local."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/730"

@@ -1,0 +1,7 @@
+true false
+(:clj [1] :cljs [2]) false true
+false :missing
+nil
+true false
+:stored :missing
+#?(:clj [1] :cljs [2]) #?@(:clj [1] :cljs [2])

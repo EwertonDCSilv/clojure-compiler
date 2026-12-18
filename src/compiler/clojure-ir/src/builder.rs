@@ -121,6 +121,7 @@ impl FunctionBuilder {
         }
     }
 
+    /// Allocates the next value id with `representation`.
     fn allocate_value(&mut self, representation: Representation) -> ValueId {
         let value = ValueId(self.next_value);
         self.next_value += 1;
@@ -128,6 +129,11 @@ impl FunctionBuilder {
         value
     }
 
+    /// The block being filled.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the current block no longer exists.
     fn current_block_mut(&mut self) -> &mut Block {
         self.blocks
             .iter_mut()

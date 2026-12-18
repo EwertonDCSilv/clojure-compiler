@@ -45,46 +45,115 @@ fn simplifies_only_a_proven_constant_branch() {
     assert!(matches!(optimized, Ast::Int(5)));
 }
 
-#[test]
-fn marks_fixnum_operations_closed_over_a_loop_fixed_point() {
-    let loop_body = Ast::Loop {
+/// Builds `(loop [i 0] (if (< i 10) (recur step) i))` over slot 0.
+fn counting_loop(step: Ast) -> Ast {
+    Ast::Loop {
         slots: vec![(0, Ast::Int(0))],
         body: Box::new(Ast::If(
             Box::new(binary(Prim::Lt, Ast::Local(0), Ast::Int(10))),
-            Box::new(Ast::Recur(vec![Ast::Call {
-                callee: Callee::Prim(Prim::Inc),
-                args: vec![Ast::Local(0)],
-            }])),
+            Box::new(Ast::Recur(vec![step])),
             Box::new(Ast::Local(0)),
         )),
-    };
-    let program = Program {
-        functions: Vec::new(),
-        main_body: vec![loop_body],
-        main_local_count: 1,
-        global_count: 0,
-    };
-    let optimized = optimize_program(&program).expect("valid IR");
-    let Ast::Loop { body, .. } = &optimized.main_body[0] else {
+    }
+}
+
+/// The optimized test and single recur argument of a [`counting_loop`].
+fn loop_test_and_step(program: &Program) -> (Ast, Ast) {
+    let Ast::Loop { body, .. } = &program.main_body[0] else {
         panic!("expected loop");
     };
     let Ast::If(test, then, _) = body.as_ref() else {
         panic!("expected conditional");
     };
+    let Ast::Recur(arguments) = then.as_ref() else {
+        panic!("expected recur");
+    };
+    (test.as_ref().clone(), arguments[0].clone())
+}
+
+/// A program whose only expression is `body`, with one local slot.
+fn main_only(body: Ast) -> Program {
+    Program {
+        functions: Vec::new(),
+        main_body: vec![body],
+        main_local_count: 1,
+        global_count: 0,
+    }
+}
+
+#[test]
+fn marks_fixnum_operations_closed_over_a_loop_fixed_point() {
+    // `(mod i 7)` of a proven fixnum by a fixnum is smaller than its divisor, so
+    // the loop slot stays a proven fixnum and so do `<` and the `mod` itself
+    // (ADR-0026 §6, ADR-0027).
+    let step = binary(Prim::Mod, Ast::Local(0), Ast::Int(7));
+    let optimized = optimize_program(&main_only(counting_loop(step))).expect("valid IR");
+    let (test, step) = loop_test_and_step(&optimized);
     assert!(matches!(
-        test.as_ref(),
+        test,
         Ast::Call {
             callee: Callee::ProvenFixnumPrim(Prim::Lt),
             ..
         }
     ));
-    let Ast::Recur(arguments) = then.as_ref() else {
-        panic!("expected recur");
-    };
     assert!(matches!(
-        &arguments[0],
+        step,
         Ast::Call {
-            callee: Callee::ProvenFixnumPrim(Prim::Inc),
+            callee: Callee::ProvenFixnumPrim(Prim::Mod),
+            ..
+        }
+    ));
+}
+
+#[test]
+fn keeps_mod_of_an_unproven_dividend_off_the_fixnum_facts() {
+    // `(+ i 1)` may leave the fixnum range, and the representation facts do not
+    // tell a boxed Long from a BigInt, whose `mod` is a BigInt (ADR-0027, #910):
+    // `(mod (+ i 1) 7)` is not a proven fixnum, so neither is the loop slot.
+    let step = binary(
+        Prim::Mod,
+        binary(Prim::Add, Ast::Local(0), Ast::Int(1)),
+        Ast::Int(7),
+    );
+    let optimized = optimize_program(&main_only(counting_loop(step))).expect("valid IR");
+    let (test, step) = loop_test_and_step(&optimized);
+    assert!(matches!(
+        test,
+        Ast::Call {
+            callee: Callee::Prim(Prim::Lt),
+            ..
+        }
+    ));
+    assert!(matches!(
+        step,
+        Ast::Call {
+            callee: Callee::Prim(Prim::Mod),
+            ..
+        }
+    ));
+}
+
+#[test]
+fn keeps_a_loop_counter_advanced_by_inc_on_the_guarded_path() {
+    // `inc` past 2^62 - 1 returns a boxed Long (ADR-0026), so the slot it feeds
+    // is not a proven fixnum and neither is the comparison that reads it.
+    let step = Ast::Call {
+        callee: Callee::Prim(Prim::Inc),
+        args: vec![Ast::Local(0)],
+    };
+    let optimized = optimize_program(&main_only(counting_loop(step))).expect("valid IR");
+    let (test, step) = loop_test_and_step(&optimized);
+    assert!(matches!(
+        test,
+        Ast::Call {
+            callee: Callee::Prim(Prim::Lt),
+            ..
+        }
+    ));
+    assert!(matches!(
+        step,
+        Ast::Call {
+            callee: Callee::Prim(Prim::Inc),
             ..
         }
     ));
@@ -144,16 +213,47 @@ fn propagates_fixnum_facts_through_a_direct_function_call() {
             .proven_fixnum_params,
         vec![true]
     );
+    // `+` may return a boxed Long (ADR-0026), so neither the return value nor
+    // the specialized fixnum ABI is proven.
     assert!(
-        optimized.functions[0].methods[0]
+        !optimized.functions[0].methods[0]
             .optimization
             .proven_fixnum_return
     );
     assert!(
-        optimized.functions[0].methods[0]
+        !optimized.functions[0].methods[0]
             .optimization
             .specialized_fixnum_abi
     );
+}
+
+#[test]
+fn specializes_the_abi_of_a_function_returning_mod_by_a_fixnum() {
+    let program = Program {
+        functions: vec![Function {
+            name: "bench/mod-three".to_owned(),
+            methods: vec![FnMethod {
+                params: vec!["value".to_owned()],
+                rest: None,
+                body: binary(Prim::Mod, Ast::Local(0), Ast::Int(3)),
+                optimization: Default::default(),
+            }],
+            local_count: 1,
+            is_lambda: false,
+            dispatch: Dispatch::None,
+        }],
+        main_body: vec![Ast::Call {
+            callee: Callee::Fn("bench/mod-three".to_owned()),
+            args: vec![Ast::Int(41)],
+        }],
+        main_local_count: 0,
+        global_count: 0,
+    };
+    let optimized = optimize_program(&program).expect("valid IR");
+    let optimization = &optimized.functions[0].methods[0].optimization;
+    assert_eq!(optimization.proven_fixnum_params, vec![true]);
+    assert!(optimization.proven_fixnum_return);
+    assert!(optimization.specialized_fixnum_abi);
 }
 
 #[test]

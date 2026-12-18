@@ -5,6 +5,7 @@ use crate::ast::*;
 use clojure_diagnostics::Diagnostic;
 use clojure_span::Span;
 
+/// The primitive that implements the `clojure.core` function `name`, if any.
 pub(crate) fn prim_of(name: &str) -> Option<Prim> {
     Some(match name {
         "+" => Prim::Add,
@@ -61,8 +62,10 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "read-char" => Prim::ReadChar,
         "char" => Prim::CharOf,
         "int" => Prim::IntOf,
-        // `long` and `int` share the 63-bit fixnum coercion natively (#349).
-        "long" => Prim::IntOf,
+        // `int` always returns a fixnum; `long` may return a boxed Long (#890).
+        "long" => Prim::Query(QueryOp::LongOf),
+        "unchecked-long" => Prim::Query(QueryOp::UncheckedLong),
+        "unchecked-int" => Prim::Query(QueryOp::UncheckedInt),
         "char?" => Prim::CharP,
         "path-join" => Prim::PathJoin,
         "file-name" => Prim::FileName,
@@ -109,10 +112,14 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "process-environment" => Prim::ProcessEnvironment,
         "process-stop-handler!" => Prim::ProcessStopHandler,
         "process-stop-requested?" => Prim::ProcessStopRequested,
+        "__cljn-process-run" => Prim::ProcessRun,
+        "__cljn-process-info" => Prim::ProcessInfo,
         "slurp-bytes" => Prim::SlurpBytes,
         "spit-bytes" => Prim::SpitBytes,
         "read-string" => Prim::ReadString,
         "read-from" => Prim::ReadFrom,
+        "__cljn-read-string-tagged" => Prim::ReadStringTagged,
+        "__cljn-read-from-tagged" => Prim::ReadFromTagged,
         "reader-eof?" => Prim::ReaderEof,
         "writer" => Prim::WriterOpen,
         "reader" => Prim::ReaderOpen,
@@ -133,7 +140,6 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "unchecked-byte" => Prim::UncheckedByte,
         "string?" => Prim::StringP,
         "int?" => Prim::IntP,
-        "integer?" => Prim::IntP,
         "keyword?" => Prim::KeywordP,
         "symbol?" => Prim::SymbolP,
         "seq?" => Prim::SeqP,
@@ -153,18 +159,38 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "sorted?" => Prim::Query(QueryOp::SortedP),
         "set?" => Prim::Query(QueryOp::SetP),
         "__cljn-gensym-next" => Prim::Query(QueryOp::GensymNext),
+        "__cljn-random-uuid" => Prim::Query(QueryOp::RandomUuid),
+        "__cljn-uuid-parse" => Prim::Query(QueryOp::UuidParse),
         "__cljn-type-key" => Prim::Query(QueryOp::TypeKey),
         "__cljn-class-code" => Prim::Query(QueryOp::ClassCode),
         "__cljn-class-isa?" => Prim::Query(QueryOp::ClassIsa),
         "identical?" => Prim::Query(QueryOp::Identical),
+        "__cljn-bit-and" => Prim::Query(QueryOp::BitAnd),
+        "__cljn-bits" => Prim::Query(QueryOp::Bits),
+        "__cljn-long-from-halves" => Prim::Query(QueryOp::LongFromHalves),
+        "__cljn-bigint-parse" => Prim::Query(QueryOp::BigIntParse),
+        "__cljn-integer-to-string" => Prim::Query(QueryOp::IntegerToString),
+        "__cljn-promoting-arith" => Prim::Query(QueryOp::PromotingArith),
+        "__cljn-double-to-integer" => Prim::Query(QueryOp::DoubleToInteger),
+        "__cljn-math" => Prim::Query(QueryOp::Math),
+        "__cljn-ratio-part" => Prim::Query(QueryOp::RatioPart),
+        "__cljn-to-bigdec" => Prim::Query(QueryOp::ToBigDec),
+        "__cljn-bigdec-integer" => Prim::Query(QueryOp::BigDecInteger),
+        "__cljn-not-fn-hook!" => Prim::Query(QueryOp::SetNotFnHook),
         "__cljn-persistent-vector?" => Prim::Query(QueryOp::PersistentVectorP),
+        "__cljn-vec-meta" => Prim::Query(QueryOp::VecMeta),
+        "__cljn-vec-with-meta" => Prim::Query(QueryOp::VecWithMeta),
         "__cljn-ref-new" => Prim::Ref(RefOp::New),
         "__cljn-ref-get" => Prim::Ref(RefOp::Get),
         "__cljn-ref-put" => Prim::Ref(RefOp::Put),
         "__cljn-ref-kind" => Prim::Ref(RefOp::Kind),
+        "__cljn-ref-meta" => Prim::Ref(RefOp::Meta),
+        "__cljn-ref-set-meta!" => Prim::Ref(RefOp::SetMeta),
         // Native java.lang.StringBuilder behind host interop (#324).
         "__cljn-sb-new" => Prim::Builder(BuilderOp::New),
         "__cljn-sb-append" => Prim::Builder(BuilderOp::Append),
+        "__cljn-sb-delete" => Prim::Builder(BuilderOp::Delete),
+        "__cljn-sb-resize" => Prim::Builder(BuilderOp::Resize),
         "__cljn-sb-to-string" => Prim::Builder(BuilderOp::ToString),
         "__cljn-sb-length" => Prim::Builder(BuilderOp::Length),
         "__cljn-sb-capacity" => Prim::Builder(BuilderOp::Capacity),
@@ -306,8 +332,11 @@ pub(crate) fn prim_value_arity(prim: Prim) -> Option<usize> {
         | Prim::Vals => 1,
         Prim::ByteOutputStream => 0,
         Prim::ProcessCwd | Prim::ProcessEnvironment | Prim::ProcessStopHandler | Prim::ProcessStopRequested => 0,
+        Prim::ProcessInfo => 0,
+        Prim::ProcessRun => 2,
         Prim::Newline => 0,
         Prim::ReadBytes | Prim::WriteBytes | Prim::ReadBlock | Prim::SeekFile | Prim::TruncateFile | Prim::CreateSymlink => 2,
+        Prim::ReadStringTagged | Prim::ReadFromTagged => 2,
         Prim::StringWriter => 0,
         Prim::UnreadCharTo | Prim::WriteTo => 2,
         Prim::Add
@@ -369,6 +398,7 @@ pub(crate) fn prim_value_arity(prim: Prim) -> Option<usize> {
     })
 }
 
+/// E0105 unless `prim` accepts `n` arguments.
 pub(crate) fn check_prim_arity(prim: Prim, n: usize, span: Span) -> Result<(), Diagnostic> {
     let ok = match prim {
         Prim::Sub | Prim::Add | Prim::Mul => n >= 1,
@@ -435,6 +465,7 @@ pub(crate) fn check_prim_arity(prim: Prim, n: usize, span: Span) -> Result<(), D
         Prim::FileName | Prim::Parent => n == 1,
         Prim::Bytes | Prim::BytesToString | Prim::SlurpBytes | Prim::ReadString => n == 1,
         Prim::ReadFrom | Prim::ReaderEof => n == 1,
+        Prim::ReadStringTagged | Prim::ReadFromTagged => n == 2,
         Prim::BytesOfVec | Prim::BytesToVec | Prim::ValidUtf8 => n == 1,
         Prim::ByteOutputStream => n == 0,
         Prim::ByteInputStream | Prim::OutputBytes | Prim::ByteInputP | Prim::ByteOutputP => n == 1,
@@ -445,7 +476,9 @@ pub(crate) fn check_prim_arity(prim: Prim, n: usize, span: Span) -> Result<(), D
         Prim::ProcessCwd
         | Prim::ProcessEnvironment
         | Prim::ProcessStopHandler
-        | Prim::ProcessStopRequested => n == 0,
+        | Prim::ProcessStopRequested
+        | Prim::ProcessInfo => n == 0,
+        Prim::ProcessRun => n == 2,
         Prim::CreateSymlink => n == 2,
         Prim::SeekFile | Prim::TruncateFile => n == 2,
         Prim::ParseHttpRequest | Prim::SerializeHttpResponse => n == 1,
@@ -498,6 +531,8 @@ pub(crate) fn check_prim_arity(prim: Prim, n: usize, span: Span) -> Result<(), D
     }
 }
 
+/// E0100 for a construct outside the compilable subset, with a help line that
+/// points to the scope specifications.
 pub(crate) fn unsupported(msg: impl Into<String>, span: Span) -> Diagnostic {
     Diagnostic::error("E0100", msg)
         .with_span(span)
@@ -511,3 +546,7 @@ pub(crate) fn unsupported_literal(form: &clojure_syntax::Form, span: Span) -> Di
         span,
     )
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/primitives/mod.rs"]
+mod tests;

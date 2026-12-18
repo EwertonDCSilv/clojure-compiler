@@ -8,28 +8,39 @@
  *
  * ABI: body, catch, and finally are closures using (self, argc, argv).
  */
+
+/* Entry point of a compiled function: (self, argc, argv). */
 typedef Value (*FnCode)(Value, int64_t, Value *);
+/* Call closure `f` with no arguments; `argv` is the unused shadow-stack top. */
 static Value call_fn0(Value f) {
     return ((FnCode)((Fn *)f)->code)(f, 0, &gc_stack[gc_sp]);
 }
+/* Call closure `f` with `a`, pushed on the shadow stack for the duration of the
+ * call so that `argv` points at rooted storage. */
 static Value call_fn1(Value f, Value a) {
     gc_stack[gc_sp++] = a; /* arg no topo; argv aponta pra ele (rooteado) */
     Value r = ((FnCode)((Fn *)f)->code)(f, 1, &gc_stack[gc_sp - 1]);
     gc_sp--;
     return r;
 }
+/* Call closure `f` with `a` and `b`, rooted on the shadow stack as in call_fn1. */
 static Value call_fn2(Value f, Value a, Value b) {
     gc_stack[gc_sp] = a; gc_stack[gc_sp + 1] = b; gc_sp += 2;
     Value r = ((FnCode)((Fn *)f)->code)(f, 2, &gc_stack[gc_sp - 2]);
     gc_sp -= 2;
     return r;
 }
+/* Call closure `f` with `a`, `b` and `c`, rooted on the shadow stack as in
+ * call_fn1. */
 static Value call_fn3(Value f, Value a, Value b, Value c) {
     gc_stack[gc_sp] = a; gc_stack[gc_sp + 1] = b; gc_stack[gc_sp + 2] = c; gc_sp += 3;
     Value r = ((FnCode)((Fn *)f)->code)(f, 3, &gc_stack[gc_sp - 3]);
     gc_sp -= 3;
     return r;
 }
+/* One active cljn_try frame, linked to the enclosing one. `env` is the longjmp
+ * target of cljn_throw; `saved_sp` and `saved_gc_disabled` restore the
+ * shadow-stack depth and the no-GC nesting when an exception unwinds to it. */
 typedef struct Handler {
     jmp_buf env;
     struct Handler *prev;
@@ -134,4 +145,36 @@ Value cljn_try(Value body, Value catch, Value finally) {
     }
     return result;
 }
-static void gc_mark_exceptions(void) { gc_mark(exception_value); }
+/* Mark the most recently thrown exception value. */
+/* Compiled-core function that throws the exception of calling non-function
+ * `f` (#963), or 0 before the core installs it.
+ * GC: a permanent root once installed, marked with exception_value. */
+static Value not_fn_hook = 0;
+
+/*
+ * `(__cljn-not-fn-hook! f)`: installs `f`, a one-argument function, as the
+ * thrower cljn_as_fn calls for a value that cannot be called; returns nil.
+ * Does not allocate. ABI: counterpart `set_not_fn_hook` in
+ * clojure-codegen/src/runtime_abi.rs.
+ */
+Value cljn_set_not_fn_hook(Value f) {
+    not_fn_hook = f;
+    return NIL;
+}
+
+/* Throw the exception of calling non-function `f` through the installed hook;
+ * before installation, or if the hook returns, the call is fatal.
+ * GC: the caller roots `f`. Does not return. */
+static void throw_not_fn(Value f) {
+    if (not_fn_hook != 0) {
+        call_fn1(not_fn_hook, f);
+    }
+    die("valor chamado não é uma função");
+}
+
+static void gc_mark_exceptions(void) {
+    gc_mark(exception_value);
+    if (not_fn_hook != 0) {
+        gc_mark(not_fn_hook);
+    }
+}

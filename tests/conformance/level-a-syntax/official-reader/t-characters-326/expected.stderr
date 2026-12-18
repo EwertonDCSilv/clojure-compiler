@@ -1,0 +1,3 @@
+E0016
+char unicode inválido `\udfff`: surrogate UTF-16 não é um caractere
+input.clj:1:1

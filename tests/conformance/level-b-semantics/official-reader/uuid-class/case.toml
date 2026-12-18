@@ -1,0 +1,11 @@
+id = "b.official_reader.uuid_class"
+level = "B"
+area = "semantics/official-reader"
+status = "xfail"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "Ported from reader.cljc deftest `UUID` (Clojure 1.12.5, lines 577-584). Expected failure until #738: java.util.UUID does not resolve as a class value, .equals is not provided and print-str is missing (#548)."
+tracking = "tests/upstream/clojure/1.12.5/test/clojure/test_clojure/reader.cljc"

@@ -27,16 +27,16 @@ typedef intptr_t Value;
 #define TRUEV  ((Value)10)
 #define EMPTY  ((Value)18)
 
-#define IS_FIX(v)  ((v) & 1)
+#define IS_FIX(v)  ((v) & 1) /* Nonzero when `v` is a fixnum. */
 /* Shift through unsigned arithmetic to avoid signed-negative shift UB. */
 #define MK_FIX(n)  ((Value)(((uintptr_t)(intptr_t)(n) << 1) | 1u))
-#define FIX(v)     ((intptr_t)(v) >> 1)
-#define IS_PTR(v)  (((v) & 7) == 0)
+#define FIX(v)     ((intptr_t)(v) >> 1) /* Integer of fixnum `v`. */
+#define IS_PTR(v)  (((v) & 7) == 0) /* Heap pointer or the null Value. */
 
 /* Characters are immediate Unicode scalar values and are invisible to GC. */
 #define IS_CHAR(v)  (((v) & 7) == 4)
-#define MK_CHAR(cp) ((Value)(((uintptr_t)(uint32_t)(cp) << 3) | 4u))
-#define CHAR_CP(v)  ((uint32_t)((uintptr_t)(v) >> 3))
+#define MK_CHAR(cp) ((Value)(((uintptr_t)(uint32_t)(cp) << 3) | 4u)) /* Char of code point `cp`. */
+#define CHAR_CP(v)  ((uint32_t)((uintptr_t)(v) >> 3)) /* Code point of Char `v`. */
 
 /* Bytes (java.lang.Byte, #461) are immediate signed 8-bit integers: the octet
  * of the value's two's complement in bits 4..11 above low bits 1110, every
@@ -46,9 +46,9 @@ typedef intptr_t Value;
  * INVARIANT: only MK_BYTE creates Bytes, so a Byte is never a fixnum. */
 #define BYTE_TAG 14
 #define BYTE_PAYLOAD_MASK 0xFF0u
-#define IS_BYTE(v)  ((((uintptr_t)(v)) & ~(uintptr_t)BYTE_PAYLOAD_MASK) == BYTE_TAG)
-#define MK_BYTE(n)  ((Value)(((uintptr_t)(uint8_t)(n) << 4) | BYTE_TAG))
-#define BYTE_VAL(v) ((intptr_t)(int8_t)(uint8_t)(((uintptr_t)(v)) >> 4))
+#define IS_BYTE(v)  ((((uintptr_t)(v)) & ~(uintptr_t)BYTE_PAYLOAD_MASK) == BYTE_TAG) /* Whether `v` is a Byte. */
+#define MK_BYTE(n)  ((Value)(((uintptr_t)(uint8_t)(n) << 4) | BYTE_TAG)) /* Byte of the low octet of `n`. */
+#define BYTE_VAL(v) ((intptr_t)(int8_t)(uint8_t)(((uintptr_t)(v)) >> 4)) /* Value of Byte `v`, -128..127. */
 /* `v` with a Byte replaced by the fixnum of the same value, as Clojure widens a
  * Byte operand to long; every other Value is returned unchanged. Pure. */
 static inline Value num_unbyte(Value v) { return IS_BYTE(v) ? MK_FIX(BYTE_VAL(v)) : v; }
@@ -57,13 +57,21 @@ static inline Value num_unbyte(Value v) { return IS_BYTE(v) ? MK_FIX(BYTE_VAL(v)
 #define FIXNUM_MIN (-((intptr_t)1 << 62))
 #define FIXNUM_MAX (((intptr_t)1 << 62) - 1)
 
+/* Heap object type tags, stored in `Obj.type`. Tag 0 is never used, so obj_type
+ * returns 0 for immediates. ABI: the Rust backend mirrors the tags it tests
+ * inline (`T_VEC`, `T_HOST`) in clojure-codegen/src/constants.rs. */
 enum { T_STR = 1, T_CONS = 2, T_FN = 3, T_KW = 4, T_VEC = 5, T_MAP = 6, T_SET = 7, T_RECORD = 8,
        T_VNODE = 9, T_HMAP = 10, T_MNODE = 11, T_MCOLL = 12, T_HSET = 13,
        T_TNODE = 14, T_SMAP = 15, T_SSET = 16, T_TVEC = 17, T_TBOX = 18, T_EDIT = 19,
        T_WRITER = 20, T_READER = 21, T_BYTES = 22, T_FLOAT = 23, T_HTTP_SERVER = 24,
-       T_SYM = 25, T_REF = 26, T_SBUILDER = 27, T_HOST = 28, T_JAVA = 29,
+       T_SYM = 25, T_REF = 26, T_SBUILDER = 27, T_HOST = 28, T_JAVA = 29, T_LONG = 30,
+       T_BIGINT = 31, T_RATIO = 32, T_BIGDEC = 33,
        T_TYPE_END /* one past the last tag; sizes per-type tables */ };
 
+/* Header of every heap object: `type` is its T_* tag, `mark` the mark bit of the
+ * running collection, `szc` the size class whose free list recycles it (0 for a
+ * direct allocation), `hash` the cached text hash of a keyword, and `next_all`
+ * links all allocated objects for the sweep. */
 typedef struct Obj {
     uint8_t type;
     uint8_t mark;
@@ -75,17 +83,30 @@ typedef struct Obj {
  * when the text is at most STR_INLINE_MAX bytes (#479); otherwise it is an owned
  * buffer that the sweep frees. INVARIANT: `data` never changes after creation. */
 typedef struct { Obj h; size_t len; char *data; } Str;
-typedef struct { Obj h; Value head; Value tail; } Cons;
+/* A T_SYM carrying metadata (ADR-0028 G7, #987): a Str followed by its metadata
+ * map, marked by SYM_META_FLAG in `h.hash`, which symbols do not otherwise use.
+ * Inline text follows this struct instead of the Str header. INVARIANT: plain
+ * symbols, including the interned constants of generated code, keep hash 0. */
+typedef struct { Str s; Value meta; } MetaSym;
+#define SYM_META_FLAG 1u
+typedef struct { Obj h; Value head; Value tail; } Cons; /* T_CONS cell; both fields are GC edges. */
+/* A T_CONS cell carrying metadata (ADR-0028, #978): the first cell of a list or
+ * cons with metadata, marked by CONS_META_FLAG in `h.hash`, which cons cells do
+ * not otherwise use. Its tail is shared with the plain list. INVARIANT: plain
+ * cells keep hash 0, as obj_alloc clears it. */
+typedef struct { Cons c; Value meta; } MetaCons;
+#define CONS_META_FLAG 1u
 /* First-class function: entry address, canonical arity, and captured Values. */
 typedef struct { Obj h; void *code; int64_t arity; int64_t nfree; Value freev[]; } Fn;
 /* Small immutable collections stored as flat arrays. */
 typedef struct { Obj h; int64_t len; Value items[]; } Vec;    /* set (array simples) */
-typedef struct { Obj h; int64_t n; Value kv[]; } Map;         /* array-map: kv[2n] (mantém ordem, <=8) */
+/* `meta` (#962) is the map's metadata or NIL; it never takes part in equality or hash. */
+typedef struct { Obj h; int64_t n; Value meta; Value kv[]; } Map; /* array-map: kv[2n] (mantém ordem, <=8) */
 typedef struct { Obj h; Value type_name; Value map; } Record; /* defrecord: nome + mapa */
 /* Large map HAMT: HMap owns count/root, MNode is bitmap-indexed, and MColl is a
  * same-hash collision node. Maps promote after MAP_ARRAY_MAX pairs. */
 #define MAP_ARRAY_MAX 8
-typedef struct { Obj h; int64_t count; Value root; } HMap;
+typedef struct { Obj h; int64_t count; Value root; Value meta; } HMap; /* T_HMAP/T_HSET: count, root MNode, metadata (#962). */
 typedef struct { Obj h; uint32_t bitmap; Value arr[]; } MNode; /* 2*popcount slots */
 typedef struct { Obj h; uint32_t hash; int64_t n; Value pairs[]; } MColl; /* 2n */
 #define MNODEKEY ((Value)26)  /* imediato reservado: "este slot guarda um sub-nó" */
@@ -93,7 +114,7 @@ typedef struct { Obj h; uint32_t hash; int64_t n; Value pairs[]; } MColl; /* 2n 
 /* Persistent left-leaning red-black tree. Sorted sets store value == key and
  * ordering is defined by cljn_compare. */
 typedef struct { Obj h; Value key; Value val; Value left; Value right; int64_t red; } TNode;
-typedef struct { Obj h; int64_t count; Value root; } Sorted; /* T_SMAP / T_SSET */
+typedef struct { Obj h; int64_t count; Value root; Value meta; } Sorted; /* T_SMAP / T_SSET, metadata (#962) */
 /* Structural vector transients own editable trie nodes through a unique token.
  * Map/set transients are mutable boxes around persistent values. */
 typedef struct { Obj h; } Edit;
@@ -109,6 +130,22 @@ typedef struct { Obj h; int64_t kind; Value src; int64_t pos; void *fp; Value pu
 typedef struct { Obj h; int64_t len; uint8_t *data; } Bytes; /* T_BYTES */
 /* Boxed IEEE-754 double. GC leaf; arithmetic promotes fixnums to this. */
 typedef struct { Obj h; double d; } Float; /* T_FLOAT */
+/* Boxed 64-bit Long outside the fixnum range (ADR-0026). GC leaf. */
+typedef struct { Obj h; int64_t v; } Long; /* T_LONG */
+/* Arbitrary-precision integer (ADR-0027): `sign` (-1, 0 or 1), the class
+ * `flavor` and a magnitude of `len` little-endian base-2^32 limbs stored inline.
+ * GC leaf without owned buffers. INVARIANT: no leading zero limb; zero has
+ * `len == 0` and `sign == 0`. */
+enum { BIG_CLOJURE = 0 /* clojure.lang.BigInt */, BIG_JAVA = 1 /* java.math.BigInteger */ };
+typedef struct { Obj h; int8_t sign; uint8_t flavor; uint32_t len; uint32_t limbs[]; } BigInt; /* T_BIGINT */
+/* clojure.lang.Ratio (ADR-0027, #912): BIG_JAVA T_BIGINT parts. INVARIANT:
+ * gcd(num, den) == 1, den > 1, and num carries the sign. Immutable; gc_mark
+ * traces both edges. */
+typedef struct { Obj h; Value num; Value den; } Ratio; /* T_RATIO */
+/* java.math.BigDecimal (ADR-0027, #914): unscaled · 10^-scale, `unscaled` a
+ * BIG_JAVA T_BIGINT. Unnormalized: 1.0M and 1.00M keep their scales. Immutable;
+ * gc_mark traces `unscaled`. */
+typedef struct { Obj h; Value unscaled; int32_t scale; } BigDec; /* T_BIGDEC */
 /* java.lang.StringBuilder (#324): owned WTF-8 buffer `buf[0..len)` of `cap`
  * bytes, `units` UTF-16 units of content and the JVM logical `capacity`. GC leaf;
  * sweep frees `buf`. */
@@ -161,34 +198,58 @@ enum { JAVA_EQUIV = 0, JAVA_SAME = 1, JAVA_HASH = 2, JAVA_COMPARE = 3 };
  * persistent vector of its items, front first; the collection primitives below
  * 98_host_objects.c consult these helpers. */
 static int host_queue_p(Value v);
+/* Object[] uses a private transient vector, traced through host slot 0. */
+static int host_object_array_p(Value v);
+static Value host_object_array_items(Value v);
+/* UUID, Date, TaggedLiteral and ReaderConditional are host value classes.
+ * Their first two slots determine equality and hashing in 98_host_objects.c. */
+static int host_value_class_p(Value v);
+static int host_same_value_class(Value a, Value b);
+/* Lookup of a tagged literal or reader conditional, or nf when absent. */
+static Value host_reader_get(Value v, Value key, Value nf);
 static Value host_queue_items(Value q);
 static Value host_queue_conj(Value q, Value x);
 /* The infinite one-argument repeat (#415) is a clojure.lang.Repeat host object
  * whose slot 0 is the repeated value; first, rest, seq? and count below
  * 98_host_objects.c consult these helpers. */
 static int host_repeat_p(Value v);
-static void host_repeat_infinite(const char *operation);
+static void host_infinite_sequence(const char *operation);
+/* The LazySeq slots own either a pending thunk or its cached sequence (#812).
+ * Forcing returns the non-lazy result through 98_host_objects.c. */
+static int host_lazy_p(Value v);
+static Value host_lazy_force(Value v);
+/* Iterate caches one Cons in the same slots as LazySeq, but is nonempty
+ * even before its successor thunk runs. */
+static int host_iterate_p(Value v);
+static Value host_seq_cell(Value v);
 Value cljn_throw(Value v); /* 100_exceptions.c */
-/* HTTP server handle (ADR-0013 Gate 4): owns the listener and one connection
- * descriptor. GC leaf; the sweep closes any still-open descriptor (leak safety).
- * No Clojure closure or OS address escapes into a Value. */
-/* Loopback HTTP server (T_HTTP_SERVER): listener, the descriptor of the request
- * being answered (-1 between requests) and the owned connection table of
- * persistent connections (ADR-0025). GC leaf; the sweep closes and frees all. */
-typedef struct HttpConns HttpConns;
+typedef struct HttpConns HttpConns; /* 155_http_connections.c */
+/* Loopback HTTP server (T_HTTP_SERVER, ADR-0013 Gate 4): listener, the descriptor
+ * of the request being answered (-1 between requests) and the owned connection
+ * table of persistent connections (ADR-0025). GC leaf; the sweep closes and frees
+ * all. No Clojure closure or OS address escapes into a Value. */
 typedef struct { Obj h; int listen_fd; int conn_fd; HttpConns *conns; } HttpServer;
 typedef struct { Obj h; Value inner; } TBox; /* T_TBOX (mapa/set transiente) */
 /* T_REF: atom (kind 0), volatile (1), pending delay holding its thunk (2) or
- * realized delay holding its value (3) (issue #280). `value` is a GC edge. */
-typedef struct { Obj h; int64_t kind; Value value; } Ref;
+ * realized delay holding its value (3) (issue #280). `meta` is the metadata
+ * map of an atom, or NIL (#903). `value` and `meta` are GC edges. */
+typedef struct { Obj h; int64_t kind; Value value; Value meta; } Ref;
 /* Persistent 32-way bitmapped vector trie. A tail of up to 32 values gives
  * amortized O(1) conj; tree access and updates are O(log32 n). VNode.edit is NIL
  * for persistent nodes or an ownership token for transient nodes. */
 #define VBITS 5
 #define VWIDTH 32
 #define VMASK 31
-typedef struct { Obj h; Value edit; Value slots[VWIDTH]; } VNode;
-typedef struct { Obj h; int64_t count; int64_t shift; Value root; Value tail; int64_t tail_len; } PVec;
-/* Transient vector extends the PVec field prefix with its ownership token. */
+typedef struct { Obj h; Value edit; Value slots[VWIDTH]; } VNode; /* T_VNODE: children or elements. */
+/* Persistent vector (T_VEC): element count, bit shift of the root level, root
+ * and tail VNodes, the number of tail elements, and metadata (a GC edge). */
+typedef struct {
+    Obj h;
+    int64_t count, shift;
+    Value root, tail;
+    int64_t tail_len;
+    Value meta;
+} PVec;
+/* Transients share the element layout through tail_len and drop metadata. */
 typedef struct { Obj h; int64_t count; int64_t shift; Value root; Value tail; int64_t tail_len; Value edit; } TVec; /* T_TVEC */
 static Value pv_nth(PVec *v, int64_t i); /* fwd */

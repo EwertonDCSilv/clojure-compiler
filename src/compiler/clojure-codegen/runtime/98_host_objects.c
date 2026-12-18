@@ -5,8 +5,15 @@
  * clojure.lang.PersistentQueue (#363), whose slot 0 holds its items as a
  * persistent vector, front first, so `conj` appends and the sequence primitives
  * read the vector, clojure.lang.Repeat (#415), the infinite `(repeat x)` whose
- * slot 0 is `x`, and java.net.URL (#409), an embedded resource whose slots are
- * its name and content, which `slurp` returns.
+ * slot 0 is `x`, java.net.URL (#409), an embedded resource whose slots are
+ * its name and content, which `slurp` returns, java.util.UUID (#91), whose
+ * slot 0 is the canonical lower-case text a `#uuid` literal reads as, and
+ * java.util.Date (#90), whose slot 0 is the fixnum milliseconds since the Unix
+ * epoch of an `#inst` literal, and clojure.lang.TaggedLiteral (#752), whose
+ * slots are the tag symbol and the form. ReaderConditional (#851) holds its
+ * form and Boolean splice flag. `cljn_random_uuid` draws random UUID text
+ * from the operating system (#747), and `cljn_uuid_parse` reads UUID text as
+ * `UUID/fromString` does (#896).
  *
  * A T_HOST object holds its fully qualified class name symbol and HOST_SLOTS
  * Values. The compiled core assigns the slots per class (Throwable: message,
@@ -14,13 +21,16 @@
  * value) and dispatches host members on the class symbol, which is also the
  * object's type key, so `type` returns it. Only mutable classes such as AtomicLong
  * write slots after construction (single-threaded runtime: no atomicity is
- * needed). Objects compare by identity.
+ * needed). UUIDs, instants and reader values compare and hash by their first
+ * two slots. Other objects compare by identity.
  *
  * GC: the class symbol and every slot are edges (gc_mark); only the constructor
  * allocates. The collector is non-moving and non-generational, so a slot write
  * needs no barrier. ABI: counterparts in clojure-codegen/src/runtime_abi.rs
  * (`host_object_*` fields).
  */
+
+#include <sys/random.h>
 
 /* Abort unless `v` is a host object; generated callers guarantee the type. */
 static HostObject *host_object_require(Value v) {
@@ -107,13 +117,468 @@ static int host_class_p(Value v, const char *name) {
     return cls->len == strlen(name) && memcmp(cls->data, name, cls->len) == 0;
 }
 
+/* Whether v is a native java.lang.Object array rather than a JVM handle. */
+static int host_object_array_p(Value v) {
+    return host_class_p(v, "[Ljava.lang.Object;");
+}
+
+/* The private mutable storage of a checked native object array. No allocation. */
+static Value host_object_array_items(Value v) {
+    return ((HostObject *)v)->slots[0];
+}
+
 /* Whether `v` is a PersistentQueue host object. Does not allocate. */
 static int host_queue_p(Value v) {
     return host_class_p(v, HOST_QUEUE_CLASS);
 }
 
+/* Name of the UUID class (#91), compared by text. */
+#define HOST_UUID_CLASS "java.util.UUID"
+
+/* Whether `v` is a java.util.UUID host object, whose slot 0 is its canonical
+ * lower-case text, as `#uuid` literals build it. Does not allocate. */
+static int host_uuid_p(Value v) {
+    return host_class_p(v, HOST_UUID_CLASS);
+}
+
+/* Name of the instant class (#90), compared by text. */
+#define HOST_INST_CLASS "java.util.Date"
+
+/* Whether `v` is a java.util.Date host object, whose slot 0 is its fixnum
+ * milliseconds since the Unix epoch, as `#inst` literals build it. Does not
+ * allocate. */
+static int host_inst_p(Value v) {
+    return host_class_p(v, HOST_INST_CLASS);
+}
+
+/* Name of the tagged literal class (#752), compared by text. */
+#define HOST_TAGGED_CLASS "clojure.lang.TaggedLiteral"
+
+/* Whether `v` is a clojure.lang.TaggedLiteral host object, whose slots are its
+ * tag symbol and its form. Does not allocate. */
+static int host_tagged_p(Value v) {
+    return host_class_p(v, HOST_TAGGED_CLASS);
+}
+
+/* Reader conditionals hold the form in slot 0 and a Boolean splice flag in
+ * slot 1 (#851). Identifies the nominal host class without allocation. */
+static int host_reader_conditional_p(Value v) {
+    return host_class_p(v, "clojure.lang.ReaderConditional");
+}
+
+/* Whether `key` is the simple keyword spelled by the NUL-terminated `name`.
+ * Does not allocate. */
+static int host_keyword_is(Value key, const char *name) {
+    if (obj_type(key) != T_KW) {
+        return 0;
+    }
+    const Str *s = (const Str *)key;
+    return s->len == strlen(name) && memcmp(s->data, name, s->len) == 0;
+}
+
+/* Looks up the keyword fields of the two reader value classes. Returns nf for
+ * unsupported receivers and missing keys. Does not allocate. */
+static Value host_reader_get(Value v, Value key, Value nf) {
+    if (host_tagged_p(v)) {
+        /* SAFETY: the nominal lookup checked the host object tag. */
+        const HostObject *o = (const HostObject *)v;
+        if (host_keyword_is(key, "tag")) {
+            return o->slots[0];
+        }
+        return host_keyword_is(key, "form") ? o->slots[1] : nf;
+    }
+    if (host_reader_conditional_p(v)) {
+        /* SAFETY: the nominal lookup checked the host object tag. */
+        const HostObject *o = (const HostObject *)v;
+        if (host_keyword_is(key, "form")) {
+            return o->slots[0];
+        }
+        return host_keyword_is(key, "splicing?") ? o->slots[1] : nf;
+    }
+    return nf;
+}
+
+/* Whether v is a host object whose slots 0 and 1 participate in structural
+ * equality and hashing: also java.io.File and its Path (#970), equal by path as
+ * on the JVM. Does not allocate. */
+static int host_value_class_p(Value v) {
+    return host_uuid_p(v) || host_inst_p(v) || host_tagged_p(v) || host_reader_conditional_p(v)
+           || host_class_p(v, "java.io.File") || host_class_p(v, "sun.nio.fs.UnixPath");
+}
+
+/* Whether `a` and `b` are host objects of the same value class. Does not
+ * allocate. */
+static int host_same_value_class(Value a, Value b) {
+    return host_value_class_p(a) && host_value_class_p(b) &&
+           cljn_equal_raw(((HostObject *)a)->cls, ((HostObject *)b)->cls);
+}
+
+/* Length of the canonical 8-4-4-4-12 UUID text, without the terminator. */
+#define UUID_TEXT_LEN 36
+
+/*
+ * Write into `out` the canonical lower-case text of the version-4 UUID whose
+ * random bits are `bytes` (#747): byte 6 takes version nibble 4 and byte 8 the
+ * IETF variant bits 10, as java.util.UUID/randomUUID sets them. `out` holds
+ * UUID_TEXT_LEN characters and a terminating NUL. Pure; does not allocate.
+ */
+static void uuid_v4_format(const uint8_t bytes[16], char out[UUID_TEXT_LEN + 1]) {
+    static const char hex[] = "0123456789abcdef";
+    char *p = out;
+    for (int i = 0; i < 16; i++) {
+        uint8_t b = bytes[i];
+        if (i == 6) {
+            b = (uint8_t)((b & 0x0f) | 0x40);
+        } else if (i == 8) {
+            b = (uint8_t)((b & 0x3f) | 0x80);
+        }
+        if (i == 4 || i == 6 || i == 8 || i == 10) {
+            *p++ = '-';
+        }
+        *p++ = hex[b >> 4];
+        *p++ = hex[b & 0x0f];
+    }
+    *p = '\0';
+}
+
+/*
+ * `(__cljn-random-uuid)`: the canonical text of a fresh version-4 UUID (#747),
+ * whose 122 random bits come from the operating system's CSPRNG through
+ * getentropy(3), like the JVM's SecureRandom. The compiled core wraps the text
+ * in a java.util.UUID host object.
+ *
+ * Errors: fatal (`die`) when the system cannot supply entropy, which on Linux
+ * happens only without the getrandom syscall; nothing is returned in that case.
+ * GC: allocates only the result string. ABI: runtime_abi.rs `random_uuid`
+ * (nullary).
+ */
+Value cljn_random_uuid(void) {
+    uint8_t bytes[16];
+    char text[UUID_TEXT_LEN + 1];
+    if (getentropy(bytes, sizeof bytes) != 0) {
+        die("java.util.UUID/randomUUID: o sistema não forneceu bytes aleatórios");
+    }
+    uuid_v4_format(bytes, text);
+    return cljn_str_from(text, UUID_TEXT_LEN);
+}
+
+/*
+ * UUID text parsing for `UUID/fromString` (#896).
+ *
+ * `cljn_uuid_parse` applies the lenient JDK 21 `UUID.fromString` grammar that
+ * the compiler reader applies to `#uuid` literals (clojure-reader
+ * `uuid_literal.rs`): at most 36 UTF-16 units, exactly four dashes, and five
+ * groups that each parse as `Long.parseLong(group, 16)` does, with an optional
+ * `+`, whose low 32, 16, 16, 16 and 48 bits form the UUID. The result is the
+ * canonical lower-case text a java.util.UUID host object keeps in slot 0, or
+ * the JVM exception class and message of the failure.
+ *
+ * Only ASCII hexadecimal digits are accepted; the JDK also accepts other
+ * Unicode decimal digits, which the reader rejects too.
+ */
+
+/* Exception class codes of a cljn_uuid_parse failure pair. ABI: the compiled
+ * core's `__cljn-host-UUID-fromString-1` maps them to class symbols. */
+#define UUID_PARSE_ILLEGAL_ARGUMENT 0
+#define UUID_PARSE_NUMBER_FORMAT 1
+
+/* Number of dash-separated groups in a UUID text. */
+#define UUID_GROUPS 5
+
+/* Capacity of a failure message: the longest has a 21-byte prefix and a text of
+ * at most 36 UTF-16 units, that is, 108 UTF-8 bytes. */
+#define UUID_MESSAGE_MAX 192
+
+/* Bit width of each group, most significant first. */
+static const int UUID_GROUP_BITS[UUID_GROUPS] = {32, 16, 16, 16, 48};
+
+/* The number of UTF-16 units of the UTF-8 text `s[0..n)`: one per scalar value,
+ * two for one outside the Basic Multilingual Plane. Pure. */
+static size_t uuid_utf16_units(const char *s, size_t n) {
+    size_t units = 0;
+    for (size_t i = 0; i < n; i++) {
+        unsigned char c = (unsigned char)s[i];
+        if ((c & 0xC0) != 0x80) {
+            units += c >= 0xF0 ? 2 : 1;
+        }
+    }
+    return units;
+}
+
+/* The value of ASCII hexadecimal digit `c`, or -1. Pure. */
+static int uuid_hex_digit(unsigned char c) {
+    if (c >= '0' && c <= '9') {
+        return c - '0';
+    }
+    if (c >= 'a' && c <= 'f') {
+        return c - 'a' + 10;
+    }
+    if (c >= 'A' && c <= 'F') {
+        return c - 'A' + 10;
+    }
+    return -1;
+}
+
+/*
+ * Parse group `g[0..len)` as JDK 21 `Long.parseLong(s, begin, end, 16)` does,
+ * accumulating negatively against -Long.MAX_VALUE so that overflow is caught at
+ * the same digit. Returns -1 and stores the value in `*value` on success, -2 for
+ * an empty group, or the index of the offending unit, which the JVM reports in
+ * its NumberFormatException. A group never holds `-`, so it is non-negative.
+ * Every unit before the offending one is ASCII, so the byte index is the
+ * UTF-16 index. Pure.
+ */
+static int64_t uuid_parse_group(const char *g, size_t len, int64_t *value) {
+    if (len == 0) {
+        return -2;
+    }
+    size_t i = 0;
+    if ((unsigned char)g[0] < '0') {
+        if (g[0] != '+' || len == 1) {
+            return g[0] == '+' ? 1 : 0;
+        }
+        i = 1;
+    }
+    const int64_t limit = -INT64_MAX;
+    const int64_t multmin = limit / 16;
+    int64_t result = 0;
+    for (; i < len; i++) {
+        int digit = uuid_hex_digit((unsigned char)g[i]);
+        if (digit < 0 || result < multmin) {
+            return (int64_t)i;
+        }
+        result *= 16;
+        if (result < limit + digit) {
+            return (int64_t)i;
+        }
+        result -= digit;
+    }
+    *value = -result;
+    return -1;
+}
+
+/* Store in `start[0..UUID_GROUPS]` the byte offset of each group of `s[0..n)`
+ * and, last, `n + 1`, so group `k` spans `start[k]..start[k + 1] - 1`. Returns
+ * whether the text has exactly four dashes. Pure. */
+static int uuid_group_starts(const char *s, size_t n, size_t start[UUID_GROUPS + 1]) {
+    int dashes = 0;
+    start[0] = 0;
+    for (size_t i = 0; i < n; i++) {
+        if (s[i] != '-') {
+            continue;
+        }
+        if (++dashes == UUID_GROUPS) {
+            return 0;
+        }
+        start[dashes] = i + 1;
+    }
+    start[UUID_GROUPS] = n + 1;
+    return dashes == UUID_GROUPS - 1;
+}
+
+/* The failure pair `[class-code message]` of `cljn_uuid_parse`, where `length`
+ * is the snprintf result for `message`, clamped to the UUID_MESSAGE_MAX buffer.
+ * GC: allocates the message and the vector; the vector is built with collection
+ * deferred, so the unrooted message survives it. */
+static Value uuid_parse_failure(int class_code, const char *message, int length) {
+    long bounded = length < 0 ? 0 : (length >= UUID_MESSAGE_MAX ? UUID_MESSAGE_MAX - 1 : length);
+    Value text = cljn_str_from(message, bounded);
+    return cljn_vec_pair(MK_FIX(class_code), text);
+}
+
+/* Write the canonical text of the UUID whose groups hold `values` into `out`,
+ * keeping the low UUID_GROUP_BITS of each group. Pure. */
+static void uuid_canonical_text(const int64_t values[UUID_GROUPS], char out[UUID_TEXT_LEN + 1]) {
+    uint64_t masked[UUID_GROUPS];
+    for (int k = 0; k < UUID_GROUPS; k++) {
+        uint64_t mask = (UINT64_C(1) << UUID_GROUP_BITS[k]) - 1;
+        masked[k] = (uint64_t)values[k] & mask;
+    }
+    snprintf(out, UUID_TEXT_LEN + 1, "%08llx-%04llx-%04llx-%04llx-%012llx", (unsigned long long)masked[0],
+             (unsigned long long)masked[1], (unsigned long long)masked[2], (unsigned long long)masked[3],
+             (unsigned long long)masked[4]);
+}
+
+/*
+ * `(__cljn-uuid-parse text)` for string `text`: the canonical lower-case UUID
+ * text, as `UUID/fromString` reads it, or the vector `[class-code message]` of
+ * the exception the JVM throws: UUID_PARSE_ILLEGAL_ARGUMENT with `UUID string
+ * too large` or `Invalid UUID string: <text>`, or UUID_PARSE_NUMBER_FORMAT with
+ * `` (empty group) or `Error at index <i> in: "<group>"`.
+ *
+ * Precondition: `text` is a T_STR; the compiled core checks it. GC: allocates
+ * only the result; reads `text` before allocating. Complexity: O(length).
+ * ABI: runtime_abi.rs `uuid_parse` (unary).
+ */
+Value cljn_uuid_parse(Value text) {
+    const Str *s = (const Str *)text;
+    char message[UUID_MESSAGE_MAX];
+    size_t start[UUID_GROUPS + 1];
+    if (uuid_utf16_units(s->data, s->len) > UUID_TEXT_LEN) {
+        return uuid_parse_failure(UUID_PARSE_ILLEGAL_ARGUMENT, "UUID string too large", 21);
+    }
+    if (!uuid_group_starts(s->data, s->len, start)) {
+        int n = snprintf(message, sizeof message, "Invalid UUID string: %.*s", (int)s->len, s->data);
+        return uuid_parse_failure(UUID_PARSE_ILLEGAL_ARGUMENT, message, n);
+    }
+    int64_t values[UUID_GROUPS];
+    for (int k = 0; k < UUID_GROUPS; k++) {
+        const char *group = s->data + start[k];
+        int len = (int)(start[k + 1] - 1 - start[k]);
+        int64_t error = uuid_parse_group(group, (size_t)len, &values[k]);
+        if (error == -2) {
+            return uuid_parse_failure(UUID_PARSE_NUMBER_FORMAT, "", 0);
+        }
+        if (error >= 0) {
+            int n = snprintf(message, sizeof message, "Error at index %lld in: \"%.*s\"", (long long)error, len,
+                             group);
+            return uuid_parse_failure(UUID_PARSE_NUMBER_FORMAT, message, n);
+        }
+    }
+    char canonical[UUID_TEXT_LEN + 1];
+    uuid_canonical_text(values, canonical);
+    return cljn_str_from(canonical, UUID_TEXT_LEN);
+}
+
+/* Fixed dates (day 1 = proleptic Gregorian 0001-01-01) of the Unix epoch and
+ * of 1582-10-15, the first Gregorian day of java.util.GregorianCalendar. */
+#define INST_UNIX_EPOCH_FIXED 719163
+#define INST_GREGORIAN_CUTOVER_FIXED 577736
+#define INST_DAY_MILLIS 86400000LL
+
+/* A civil date with an astronomical year (year 0 is 1 BC). */
+typedef struct {
+    int64_t year, month, day;
+} InstDate;
+
+/* The Gregorian date `shifted` days after 0000-03-01 (H. Hinnant's
+ * civil_from_days, with 400-year cycles of 146097 days). */
+static InstDate inst_gregorian_date(int64_t shifted) {
+    int64_t era = (shifted >= 0 ? shifted : shifted - 146096) / 146097;
+    int64_t doe = shifted - era * 146097;
+    int64_t yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    int64_t doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    int64_t mp = (5 * doy + 2) / 153;
+    InstDate date = {0, mp < 10 ? mp + 3 : mp - 9, doy - (153 * mp + 2) / 5 + 1};
+    date.year = yoe + era * 400 + (date.month <= 2);
+    return date;
+}
+
+/* The Julian date `shifted` days after Julian 0000-03-01: the same algorithm
+ * with 4-year cycles of 1461 days and no century rule. */
+static InstDate inst_julian_date(int64_t shifted) {
+    int64_t era = (shifted >= 0 ? shifted : shifted - 1460) / 1461;
+    int64_t doe = shifted - era * 1461;
+    int64_t yoe = (doe - doe / 1460) / 365;
+    int64_t doy = doe - 365 * yoe;
+    int64_t mp = (5 * doy + 2) / 153;
+    InstDate date = {0, mp < 10 ? mp + 3 : mp - 9, doy - (153 * mp + 2) / 5 + 1};
+    date.year = yoe + era * 4 + (date.month <= 2);
+    return date;
+}
+
+/* The date of fixed date `fixed` in the hybrid calendar of java.util.Date:
+ * Gregorian from the 1582-10-15 cutover on, Julian before it. Gregorian
+ * 0000-03-01 is fixed date -305 and Julian 0000-03-01 is fixed date -307. */
+static InstDate inst_date_of(int64_t fixed) {
+    if (fixed >= INST_GREGORIAN_CUTOVER_FIXED) {
+        return inst_gregorian_date(fixed + 305);
+    }
+    return inst_julian_date(fixed + 307);
+}
+
+/* Append the text of an instant at epoch milliseconds `millis` in UTC: the
+ * `#inst "yyyy-MM-ddTHH:mm:ss.SSS-00:00"` literal for pr and print, and the
+ * `java.util.Date.toString` form `EEE MMM dd HH:mm:ss UTC yyyy` for str, whose
+ * zone is always UTC natively. The year is the year of the era, as
+ * SimpleDateFormat prints it, so year 0 prints as 0001. Does not allocate
+ * beyond the growth of `b`. */
+static void write_instant(SB *b, int64_t millis, int mode) {
+    static const char *const weekdays[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+    static const char *const months[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                                         "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+    int64_t days = (millis >= 0 ? millis : millis - (INST_DAY_MILLIS - 1)) / INST_DAY_MILLIS;
+    int64_t ms = millis - days * INST_DAY_MILLIS;
+    int64_t fixed = days + INST_UNIX_EPOCH_FIXED;
+    InstDate date = inst_date_of(fixed);
+    long long year = (long long)(date.year > 0 ? date.year : 1 - date.year);
+    int hour = (int)(ms / 3600000), minute = (int)(ms / 60000 % 60), second = (int)(ms / 1000 % 60);
+    char text[64];
+    if (mode == PRINT_STR) {
+        /* Fixed date 1 is a Monday; the week does not depend on the calendar. */
+        int weekday = (int)(((fixed % 7) + 7) % 7);
+        snprintf(text, sizeof text, "%s %s %02d %02d:%02d:%02d UTC %lld", weekdays[weekday],
+                 months[date.month - 1], (int)date.day, hour, minute, second, year);
+    } else {
+        snprintf(text, sizeof text, "#inst \"%04lld-%02d-%02dT%02d:%02d:%02d.%03d-00:00\"", year,
+                 (int)date.month, (int)date.day, hour, minute, second, (int)(ms % 1000));
+    }
+    sb_str(b, text);
+}
+
 /* Name of the infinite repeat's class (#415), compared by text. */
 #define HOST_REPEAT_CLASS "clojure.lang.Repeat"
+
+/* Whether v has the lazy sequence representation from __cljn-lazy-seq. */
+static int host_lazy_p(Value v) {
+    return host_class_p(v, "clojure.lang.LazySeq");
+}
+
+/* Whether v is a known-nonempty Iterate sequence, independent of realization. */
+static int host_iterate_p(Value v) {
+    return host_class_p(v, "clojure.lang.Iterate");
+}
+
+/* Closure call implementation in 100_exceptions.c. */
+static Value call_fn0(Value f);
+
+/* Whether `v` is a clojure.lang.Var host object (#366). Does not allocate. */
+static int host_var_p(Value v) {
+    return host_class_p(v, "clojure.lang.Var");
+}
+
+/* The current value of Var `v`: its getter (slot 1) called with no arguments,
+ * which reads an active dynamic binding first. GC: the caller roots `v`; the
+ * value stays reachable from the Var's root or binding. */
+static Value host_var_value(Value v) {
+    return call_fn0(((HostObject *)v)->slots[1]);
+}
+
+/* Realize and cache one thunk. Its owner is rooted by the caller. */
+static Value host_seq_value(HostObject *seq) {
+    if (seq->slots[0] != NIL) {
+        seq->slots[1] = call_fn0(seq->slots[0]);
+        seq->slots[0] = NIL;
+    }
+    return seq->slots[1];
+}
+
+/* Force a lazy seq up to the first concrete seq and memoize each successful
+ * thunk call. Nil in slot 0 marks a completed thunk, including empty results.
+ * GC: the root links to every nested lazy object and its thunk during calls.
+ * A thrown value bypasses the current store; cljn_try restores the roots. */
+static Value host_lazy_force(Value v) {
+    if (!host_lazy_p(v)) return v;
+    Value root = v;
+    cljn_gc_push(root);
+    do {
+        v = host_seq_value((HostObject *)v);
+    } while (host_lazy_p(v));
+    ((HostObject *)root)->slots[1] = v;
+    cljn_gc_popn(1);
+    return v;
+}
+
+/* Realize the cell needed for first or rest. Looking up an Iterate as a
+ * sequence may leave it pending; reading its cell is the forcing operation. */
+static Value host_seq_cell(Value v) {
+    v = host_lazy_force(v);
+    if (!host_iterate_p(v)) return v;
+    cljn_gc_push(v);
+    Value cell = host_seq_value((HostObject *)v);
+    cljn_gc_popn(1);
+    return cell;
+}
 
 /* Whether `v` is an infinite `(repeat x)` sequence (#415): a clojure.lang.Repeat
  * host object whose slot 0 is `x`; its first item is `x` and its rest is
@@ -123,9 +588,9 @@ static int host_repeat_p(Value v) {
 }
 
 /* Throw `{:kind :infinite-sequence :operation <operation>}` for an operation
- * that would never end on an infinite repeat (#415), where the JVM does not
+ * that would never end on a known infinite sequence, where the JVM does not
  * terminate. GC: allocates the map with collection disabled. Does not return. */
-static void host_repeat_infinite(const char *operation) {
+static void host_infinite_sequence(const char *operation) {
     maybe_gc();
     gc_disabled++;
     Value m = cljn_map_alloc(2);
@@ -177,6 +642,13 @@ static int host_url_p(Value v) {
     return host_class_p(v, HOST_URL_CLASS);
 }
 
+/* The path string of `v` when it is a java.io.File host object (#431), whose
+ * slot 0 is its normalized path, else `v` itself: `slurp` and `spit` accept a
+ * File as clojure.java.io does (#970). Does not allocate. */
+static Value host_file_path_or_self(Value v) {
+    return host_class_p(v, "java.io.File") ? ((HostObject *)v)->slots[0] : v;
+}
+
 /* The item vector of PersistentQueue `q`. Does not allocate. */
 static Value host_queue_items(Value q) {
     return ((HostObject *)q)->slots[0];
@@ -206,7 +678,8 @@ static Value host_queue_conj(Value q, Value x) {
 
 /* Opcodes of `__cljn-jvm` that the analyzer emits (clojure-analyzer
  * jvm_interop.rs). ABI: keep in sync with JvmOp. */
-enum { JVM_OP_CALL = 1, JVM_OP_HANDLE_P = 5, JVM_OP_HANDLE_INSTANCE_P = 6 };
+enum { JVM_OP_CALL = 1, JVM_OP_HANDLE_P = 5, JVM_OP_HANDLE_INSTANCE_P = 6,
+       JVM_OP_ENABLED_P = 7 };
 
 /*
  * Core collection operation `op` (JAVA_COUNT … JAVA_EMPTY) on Java handle
@@ -273,13 +746,14 @@ static Value java_close(Value handle) {
  *
  * Opcode 5 (is `subject` a Java handle?) and opcode 6 on a non-handle answer
  * natively, so `catch` and guarded member calls never start the JVM for
- * native values. Every other operation goes to the bridge fragment; without it
- * the call throws `{:kind :jvm-interop-disabled}`.
+ * native values. Opcode 7 tests whether a bridge is installed. Without it,
+ * a request for a Java operation throws `{:kind :jvm-interop-disabled}`.
  *
  * GC: `subject` and `payload` are rooted by the generated caller. Allocation and
  * rooting of results belong to the bridge. ABI: runtime_abi.rs `jvm` (ternary).
  */
 Value cljn_jvm(Value opcode, Value subject, Value payload) {
+    if (FIX(opcode) == JVM_OP_ENABLED_P) return b2v(jvm_hooks.op != NULL);
     if (FIX(opcode) == JVM_OP_HANDLE_P) {
         return obj_type(subject) == T_JAVA ? TRUEV : FALSEV;
     }

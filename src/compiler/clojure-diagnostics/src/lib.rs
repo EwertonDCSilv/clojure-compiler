@@ -19,6 +19,7 @@ pub enum Severity {
 }
 
 impl Severity {
+    /// The severity's word in rendered output.
     fn label(self) -> &'static str {
         match self {
             Severity::Error => "error",

@@ -17,6 +17,7 @@ pub enum OptimizationLevel {
 }
 
 impl OptimizationLevel {
+    /// Value of Cranelift's `opt_level` setting for this level.
     pub(crate) fn cranelift_value(self) -> &'static str {
         match self {
             Self::None => "none",

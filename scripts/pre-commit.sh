@@ -130,6 +130,8 @@ fi
 
 status=0
 
+# Runs a labelled check ($1, then the command), printing ok or failed; a
+# failure sets `status`.
 run_step() {
   local label="$1"
   shift
@@ -142,6 +144,7 @@ run_step() {
   fi
 }
 
+# Syntax-checks each selected shell file with `bash -n`.
 lint_shell_files() {
   local path
   for path in "${shell_files[@]}"; do

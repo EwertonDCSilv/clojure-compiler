@@ -16,6 +16,9 @@
  * `regex_compile`).
  */
 
+/* Generator state: the growing instruction buffer, the number of MARK/CHECK
+ * registers, the current and deepest MARK/CHECK nesting, the sticky failure
+ * flag and the parser whose tree is emitted. */
 typedef struct {
     RxInst *code;
     size_t n;

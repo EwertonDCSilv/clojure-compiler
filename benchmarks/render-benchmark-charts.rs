@@ -1,16 +1,31 @@
+//! Render the SVG charts of a Native versus Clojure/JVM comparison CSV.
+//!
+//! Writes `wall-time.svg`, `cpu-time.svg` and `memory-rss.svg`: one row per
+//! benchmark on a log2 axis, grouped by chapter, with totals and win counts.
+//! Every SVG is written through a temporary file and renamed into place.
+
 use std::env;
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+/// Chart width in pixels.
 const WIDTH: i32 = 1500;
+/// Height of one benchmark row.
 const ROW_HEIGHT: i32 = 24;
+/// Height of the title, summary and axis header.
 const HEADER_HEIGHT: i32 = 196;
+/// Height of the footer legend.
 const FOOTER_HEIGHT: i32 = 54;
+/// Left edge of the plot area.
 const PLOT_LEFT: f64 = 570.0;
+/// Width of the plot area.
 const PLOT_WIDTH: f64 = 720.0;
+/// Left edge of the value labels.
 const VALUE_X: i32 = 1310;
 
+/// One comparison row: Native and Clojure/JVM wall and CPU seconds and peak RSS
+/// in MiB.
 #[derive(Debug)]
 struct Benchmark {
     name: String,
@@ -22,13 +37,17 @@ struct Benchmark {
     clojure_rss_mib: f64,
 }
 
+/// The time metric of a ratio chart.
 #[derive(Clone, Copy)]
 enum TimeMetric {
+    /// Wall-clock time.
     Wall,
+    /// User plus system CPU time.
     Cpu,
 }
 
 impl TimeMetric {
+    /// Upper-case name shown in the chart title.
     fn code(self) -> &'static str {
         match self {
             Self::Wall => "WALL",
@@ -36,6 +55,7 @@ impl TimeMetric {
         }
     }
 
+    /// Output SVG file name.
     fn file_name(self) -> &'static str {
         match self {
             Self::Wall => "wall-time.svg",
@@ -43,6 +63,7 @@ impl TimeMetric {
         }
     }
 
+    /// The (Native, Clojure/JVM) values of this metric.
     fn values(self, benchmark: &Benchmark) -> (f64, f64) {
         match self {
             Self::Wall => (benchmark.native_wall, benchmark.clojure_wall),
@@ -51,6 +72,7 @@ impl TimeMetric {
     }
 }
 
+/// Entry point: prints the error and exits with status 1 on failure.
 fn main() {
     if let Err(error) = run() {
         eprintln!("{error}");
@@ -58,6 +80,12 @@ fn main() {
     }
 }
 
+/// Renders the three charts from `CSV` into `DIRECTORY`, with an optional
+/// suite title.
+///
+/// # Errors
+///
+/// Returns a Portuguese message for invalid arguments, input or output.
 fn run() -> Result<(), String> {
     let arguments: Vec<String> = env::args().collect();
     if !(3..=4).contains(&arguments.len()) {
@@ -87,6 +115,12 @@ fn run() -> Result<(), String> {
     Ok(())
 }
 
+/// Reads the comparison CSV after checking the columns the charts use.
+///
+/// # Errors
+///
+/// Returns a message for an unreadable or empty file, an incompatible header
+/// or an invalid row.
 fn load_benchmarks(path: &Path) -> Result<Vec<Benchmark>, String> {
     let contents = fs::read_to_string(path)
         .map_err(|error| format!("Não foi possível ler {}: {error}", path.display()))?;
@@ -133,6 +167,12 @@ fn load_benchmarks(path: &Path) -> Result<Vec<Benchmark>, String> {
     Ok(benchmarks)
 }
 
+/// Parses one 23-column row, converting RSS from KiB to MiB.
+///
+/// # Errors
+///
+/// Returns a message for a status other than OK, diverging checksums, an
+/// invalid metric or a non-positive RSS.
 fn parse_benchmark(
     fields: &[String],
     path: &Path,
@@ -181,6 +221,11 @@ fn parse_benchmark(
     })
 }
 
+/// Column `index` as a finite, non-negative number.
+///
+/// # Errors
+///
+/// Returns a message naming the column and line.
 fn parse_metric(
     fields: &[String],
     index: usize,
@@ -205,6 +250,11 @@ fn parse_metric(
     Ok(value)
 }
 
+/// Splits a CSV line, honoring quoted fields and doubled quotes.
+///
+/// # Errors
+///
+/// Returns a message for an unterminated quoted field.
 fn parse_csv_line(line: &str) -> Result<Vec<String>, String> {
     let mut fields = Vec::new();
     let mut field = String::new();
@@ -231,6 +281,11 @@ fn parse_csv_line(line: &str) -> Result<Vec<String>, String> {
     Ok(fields)
 }
 
+/// Writes `contents` to a temporary file next to `path`, then renames it.
+///
+/// # Errors
+///
+/// Returns a message when either step fails.
 fn write_svg(path: &Path, contents: &str) -> Result<(), String> {
     let temporary_path = temporary_svg_path(path);
     fs::write(&temporary_path, contents).map_err(|error| {
@@ -245,6 +300,7 @@ fn write_svg(path: &Path, contents: &str) -> Result<(), String> {
     })
 }
 
+/// Hidden temporary path `.<name>.tmp` next to `path`.
 fn temporary_svg_path(path: &Path) -> PathBuf {
     let file_name = path
         .file_name()
@@ -253,6 +309,8 @@ fn temporary_svg_path(path: &Path) -> PathBuf {
     path.with_file_name(format!(".{file_name}.tmp"))
 }
 
+/// SVG of the JVM/Native ratio of `metric` per benchmark, with totals, median
+/// and win counts. A native time below 0.01 s is marked as a lower bound.
 fn render_ratio_chart(benchmarks: &[Benchmark], suite_title: &str, metric: TimeMetric) -> String {
     let height = chart_height(benchmarks.len());
     let groups = chapter_groups(benchmarks);
@@ -393,6 +451,8 @@ fn render_ratio_chart(benchmarks: &[Benchmark], suite_title: &str, metric: TimeM
     svg
 }
 
+/// SVG of the Native and JVM peak RSS per benchmark, with medians and win
+/// counts.
 fn render_memory_chart(benchmarks: &[Benchmark], suite_title: &str) -> String {
     let height = chart_height(benchmarks.len());
     let groups = chapter_groups(benchmarks);
@@ -516,6 +576,7 @@ fn render_memory_chart(benchmarks: &[Benchmark], suite_title: &str) -> String {
     svg
 }
 
+/// Appends the shared CSS of the charts.
 fn push_styles(svg: &mut String) {
     svg.push_str(
         "  <style>\n\
@@ -530,6 +591,7 @@ fn push_styles(svg: &mut String) {
     );
 }
 
+/// Appends the ratio grid from 1/64× to 64×, labeled on even powers of two.
 fn push_ratio_axis(svg: &mut String, height: i32) {
     for exponent in -6_i32..=6 {
         let x = ratio_x(2_f64.powi(exponent));
@@ -567,6 +629,7 @@ fn push_ratio_axis(svg: &mut String, height: i32) {
     }
 }
 
+/// Appends the memory grid from 0.5 MiB to 2 GiB.
 fn push_memory_axis(svg: &mut String, height: i32) {
     for exponent in -1_i32..=11 {
         let value = 2_f64.powi(exponent);
@@ -588,6 +651,7 @@ fn push_memory_axis(svg: &mut String, height: i32) {
     }
 }
 
+/// Appends the background and top border of one row.
 fn push_row_background(svg: &mut String, row_top: i32, fill: &str) {
     writeln!(
         svg,
@@ -601,10 +665,13 @@ fn push_row_background(svg: &mut String, row_top: i32, fill: &str) {
     .unwrap();
 }
 
+/// Chart height for `case_count` rows.
 fn chart_height(case_count: usize) -> i32 {
     HEADER_HEIGHT + case_count as i32 * ROW_HEIGHT + FOOTER_HEIGHT
 }
 
+/// Group number of each benchmark, increasing when the chapter (the name before
+/// `/`) changes.
 fn chapter_groups(benchmarks: &[Benchmark]) -> Vec<usize> {
     let mut groups = Vec::with_capacity(benchmarks.len());
     let mut previous = "";
@@ -620,6 +687,7 @@ fn chapter_groups(benchmarks: &[Benchmark]) -> Vec<usize> {
     groups
 }
 
+/// Counts of (Native wins, JVM wins, ties); the lower value wins.
 fn winner_counts(values: &[(f64, f64)]) -> (usize, usize, usize) {
     values.iter().fold(
         (0, 0, 0),
@@ -635,6 +703,7 @@ fn winner_counts(values: &[(f64, f64)]) -> (usize, usize, usize) {
     )
 }
 
+/// Median of `values`; panics when empty.
 fn median(values: &[f64]) -> f64 {
     let mut sorted = values.to_vec();
     sorted.sort_by(f64::total_cmp);
@@ -645,16 +714,19 @@ fn median(values: &[f64]) -> f64 {
     }
 }
 
+/// X coordinate of `ratio` on the log2 axis, clamped to 1/64× to 64×.
 fn ratio_x(ratio: f64) -> f64 {
     let exponent = ratio.log2().clamp(-6.0, 6.0);
     PLOT_LEFT + (exponent + 6.0) * PLOT_WIDTH / 12.0
 }
 
+/// X coordinate of `memory_mib` on the log2 axis, clamped to 0.5 MiB to 2 GiB.
 fn memory_x(memory_mib: f64) -> f64 {
     let exponent = memory_mib.log2().clamp(-1.0, 11.0);
     PLOT_LEFT + (exponent + 1.0) * PLOT_WIDTH / 12.0
 }
 
+/// Label naming the faster side and its factor; `limited` marks a lower bound.
 fn advantage_label(ratio: f64, limited: bool) -> String {
     if limited {
         format!("CLJN >{ratio:.0}×*")
@@ -667,6 +739,7 @@ fn advantage_label(ratio: f64, limited: bool) -> String {
     }
 }
 
+/// Label naming the side with less memory and its factor.
 fn memory_advantage_label(ratio: f64) -> String {
     if ratio > 1.005 {
         format!("CLJN {ratio:.1}×")
@@ -677,6 +750,7 @@ fn memory_advantage_label(ratio: f64) -> String {
     }
 }
 
+/// `value` with the five XML special characters escaped.
 fn xml_escape(value: &str) -> String {
     let mut escaped = String::with_capacity(value.len());
     for character in value.chars() {
@@ -696,6 +770,7 @@ fn xml_escape(value: &str) -> String {
 mod tests {
     use super::*;
 
+    /// A test row named `name` with fixed measurements.
     fn benchmark(name: &str) -> Benchmark {
         Benchmark {
             name: name.to_owned(),

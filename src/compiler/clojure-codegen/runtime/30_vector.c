@@ -6,12 +6,16 @@
  * GC: compound operations enter bounded no-GC regions because intermediate
  * nodes are not individually rooted.
  */
+
+/* Allocate a persistent trie node with every slot NIL. GC: a safepoint. */
 static VNode *vnode_new(void) {
     VNode *n = (VNode *)obj_alloc(sizeof(VNode), T_VNODE);
     n->edit = NIL;
     for (int i = 0; i < VWIDTH; i++) n->slots[i] = NIL;
     return n;
 }
+/* Allocate a persistent node with the slots of `src`.
+ * GC: a safepoint unless the caller's no-GC region is active. */
 static VNode *vnode_copy(VNode *src) {
     VNode *n = (VNode *)obj_alloc(sizeof(VNode), T_VNODE);
     n->edit = NIL;
@@ -20,18 +24,23 @@ static VNode *vnode_copy(VNode *src) {
 }
 /* Allocate a unique transient ownership token. */
 Value cljn_edit_new(void) { return (Value)obj_alloc(sizeof(Edit), T_EDIT); }
+/* vnode_new owned by the transient token `edit`. */
 static VNode *vnode_new_edit(Value edit) { VNode *n = vnode_new(); n->edit = edit; return n; }
+/* vnode_copy owned by the transient token `edit`. */
 static VNode *vnode_copy_edit(VNode *src, Value edit) { VNode *n = vnode_copy(src); n->edit = edit; return n; }
 /* Return an owned node or copy it and attach the requested edit token. */
 static VNode *vnode_editable(VNode *node, Value edit) {
     return (node->edit == edit) ? node : vnode_copy_edit(node, edit);
 }
+/* new_path for a transient: the new nodes are owned by `edit`. */
 static VNode *new_path_edit(int64_t level, VNode *node, Value edit) {
     if (level == 0) return node;
     VNode *ret = vnode_new_edit(edit);
     ret->slots[0] = (Value)new_path_edit(level - VBITS, node, edit);
     return ret;
 }
+/* push_tail for a transient: nodes owned by `edit` are updated in place and
+ * the others are copied and adopted. */
 static VNode *tv_push_tail(int64_t level, VNode *parent, VNode *tailnode, int64_t cnt, Value edit) {
     int subidx = (int)(((cnt - 1) >> level) & VMASK);
     VNode *ret = vnode_editable(parent, edit);
@@ -47,6 +56,8 @@ static VNode *tv_push_tail(int64_t level, VNode *parent, VNode *tailnode, int64_
     ret->slots[subidx] = (Value)insert;
     return ret;
 }
+/* do_assoc for a transient: nodes owned by `edit` are updated in place and the
+ * others are copied and adopted. */
 static VNode *tv_do_assoc(int64_t level, VNode *node, int64_t i, Value x, Value edit) {
     VNode *ret = vnode_editable(node, edit);
     if (level == 0) {
@@ -72,6 +83,7 @@ Value cljn_vec_empty(void) {
     v->root = (Value)vnode_new();
     v->tail = (Value)vnode_new();
     v->tail_len = 0;
+    v->meta = NIL;
     gc_disabled--;
     return (Value)v;
 }
@@ -97,7 +109,10 @@ Value cljn_vec_of(const Value *items, int64_t n) {
     v->tail_len = n;
     return (Value)v;
 }
+/* Index of the first element held in the tail. */
 static int64_t pv_tailoff(PVec *v) { return v->count - v->tail_len; }
+/* Element `i` of `v`, from the tail or by descending the trie five index bits
+ * per level. Precondition: 0 <= i < count. O(log32 n); does not allocate. */
 static Value pv_nth(PVec *v, int64_t i) {
     if (i >= pv_tailoff(v)) return ((VNode *)v->tail)->slots[i - pv_tailoff(v)];
     VNode *node = (VNode *)v->root;
@@ -105,12 +120,17 @@ static Value pv_nth(PVec *v, int64_t i) {
         node = (VNode *)node->slots[(i >> level) & VMASK];
     return node->slots[i & VMASK];
 }
+/* Wrap `node` in fresh single-child nodes up to `level`: the new rightmost path
+ * of a trie that grows a level or lacks the subtree. */
 static VNode *new_path(int64_t level, VNode *node) {
     if (level == 0) return node;
     VNode *ret = vnode_new();
     ret->slots[0] = (Value)new_path(level - VBITS, node);
     return ret;
 }
+/* Path-copy the trie from `parent` at `level` and place the full tail node
+ * `tailnode` as the leaf ending at element count `cnt`, creating a missing
+ * subtree with new_path. */
 static VNode *push_tail(int64_t level, VNode *parent, VNode *tailnode, int64_t cnt) {
     int subidx = (int)(((cnt - 1) >> level) & VMASK);
     VNode *ret = vnode_copy(parent);
@@ -133,6 +153,7 @@ Value cljn_vec_conj(Value vec, Value x) {
     gc_disabled++;
     PVec *o = (PVec *)vec;
     PVec *nv = (PVec *)obj_alloc(sizeof(PVec), T_VEC);
+    nv->meta = o->meta;
     nv->count = o->count + 1;
     nv->shift = o->shift;
     nv->root = o->root;
@@ -163,6 +184,7 @@ Value cljn_vec_conj(Value vec, Value x) {
     gc_disabled--;
     return (Value)nv;
 }
+/* Path-copy the trie from `node` at `level` with element `i` set to `x`. */
 static VNode *do_assoc(int64_t level, VNode *node, int64_t i, Value x) {
     VNode *ret = vnode_copy(node);
     if (level == 0) {
@@ -187,6 +209,7 @@ Value cljn_vec_assoc(Value vec, Value idx, Value x) {
     maybe_gc();
     gc_disabled++;
     PVec *nv = (PVec *)obj_alloc(sizeof(PVec), T_VEC);
+    nv->meta = o->meta;
     nv->count = o->count;
     nv->shift = o->shift;
     nv->root = o->root;
@@ -202,5 +225,45 @@ Value cljn_vec_assoc(Value vec, Value idx, Value x) {
     gc_disabled--;
     return (Value)nv;
 }
+static Value coll_meta(Value x);                  /* fwd (60_records_and_dispatch.c) */
+static Value coll_with_meta(Value x, Value meta); /* fwd */
+
+/* Returns the metadata of a persistent vector, map, record (#962), symbol
+ * (#987) or list (#978), or nil for any other value. The name predates maps and records. No allocation or rooting
+ * required. O(1). ABI: vec_meta. */
+Value cljn_vec_meta(Value x) {
+    if (obj_type(x) != T_VEC) {
+        return coll_meta(x);
+    }
+    /* SAFETY: x has the persistent vector tag. */
+    return ((PVec *)x)->meta;
+}
+
+/* Returns a persistent vector, map or record (#962) sharing the element storage
+ * of x, or a copy of symbol x (#987) or of the first cell of list x (#978), with
+ * metadata; see coll_with_meta for maps, records, symbols and lists, and for
+ * the empty list, which returns unchanged. The caller passes
+ * x and a map or nil, rooted for the wrapper allocation. No transfer of
+ * ownership. Fatal for another value. O(1), O(n) for an array map. The name
+ * predates maps and records. ABI: vec_with_meta. */
+Value cljn_vec_with_meta(Value x, Value meta) {
+    if (obj_type(x) != T_VEC) {
+        return coll_with_meta(x, meta);
+    }
+    /* SAFETY: x has the persistent vector tag. */
+    const PVec *old = (const PVec *)x;
+    if (old->meta == meta) {
+        return x;
+    }
+    PVec *v = (PVec *)obj_alloc(sizeof(PVec), T_VEC);
+    v->count = old->count;
+    v->shift = old->shift;
+    v->root = old->root;
+    v->tail = old->tail;
+    v->tail_len = old->tail_len;
+    v->meta = meta;
+    return (Value)v;
+}
+
 /* Return the vector count as an untagged integer; does not allocate. */
 int64_t cljn_vec_count_raw(Value v) { return ((PVec *)v)->count; }

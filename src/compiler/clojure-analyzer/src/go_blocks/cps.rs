@@ -9,6 +9,7 @@
 //! positions.
 
 use super::{head_is, head_symbol, list_items, Rewriter, ASYNC_NS, OPAQUE_FORMS};
+use crate::core_names::builtin_name;
 use crate::primitives::unsupported;
 use clojure_diagnostics::Diagnostic;
 use clojure_span::{Span, Spanned};
@@ -18,15 +19,19 @@ use clojure_syntax::{Form, Name, SForm};
 struct At(Span);
 
 impl At {
+    /// `node` at this span.
     fn form(&self, node: Form) -> SForm {
         Spanned::new(node, self.0)
     }
+    /// Unqualified symbol at this span.
     fn sym(&self, name: &str) -> SForm {
         self.form(Form::sym(name))
     }
+    /// Symbol in the core.async namespace.
     fn async_sym(&self, name: &str) -> SForm {
         self.form(Form::Symbol(Name::qualified(ASYNC_NS, name)))
     }
+    /// List form at this span.
     fn list(&self, items: Vec<SForm>) -> SForm {
         self.form(Form::List(items))
     }
@@ -132,7 +137,8 @@ impl Rewriter<'_> {
             Some(h) if self.names.names(&h, ">!") => {
                 self.values(args, lp, &|v| park_call(&at, "__put", v, k))
             }
-            Some(h) if h.ns.is_none() => match h.name.as_str() {
+            // Core-macro expansions write `clojure.core/let` (#983).
+            Some(h) => match builtin_name(&h).unwrap_or_default() {
                 "recur" => self.cps_recur(args, lp, form.span),
                 "do" => self.cps_do(args, k, lp, form.span),
                 "if" => self.cps_if(args, k, lp, form.span),
@@ -185,6 +191,7 @@ impl Rewriter<'_> {
         self.values_from(items, lp, Vec::new(), finish)
     }
 
+    /// Continues `values` from `items`; `done` holds the operands already placed.
     fn values_from(
         &mut self,
         items: &[SForm],

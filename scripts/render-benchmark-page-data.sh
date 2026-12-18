@@ -14,6 +14,8 @@ cormen_csv="$2"
 exercism_csv="$3"
 output="$4"
 
+# Prints the Native and JVM wall and CPU totals and memory medians of
+# comparison CSV $1; fails on an unexpected header or a case that is not OK.
 aggregate() {
   local csv="$1"
   awk -F, '

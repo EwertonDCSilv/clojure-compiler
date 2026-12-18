@@ -10,6 +10,31 @@
 //! safepoints. Semantic slow paths, allocation, collections, exceptions,
 //! dispatch, and I/O are provided by [`RUNTIME_C`]; selected fixnum and vector
 //! operations have guarded inline fast paths.
+//!
+//! # Lowering flow
+//!
+//! 1. The optional optimization IR (`ir_adapter`) folds pure scalar
+//!    expressions and specializes calls whose fixnum arguments are proven.
+//! 2. `runtime_abi::declare_runtime` imports every `cljn_*` function and the
+//!    shadow-stack data symbols; string, keyword and symbol literals become
+//!    object data.
+//! 3. Each function method gets a generic `(self, argc, argv)` entry, plus a
+//!    specialized direct entry when its parameters are proven fixnums. `FnGen`
+//!    lowers each body to Cranelift IR, and `main` evaluates the top-level forms.
+//! 4. Cranelift emits a relocatable object; the CLI links it with [`RUNTIME_C`].
+//!
+//! # Module map
+//!
+//! - `constants`: ABI tags, layout offsets and literal-string collection.
+//! - `value`: static value kinds (`VKind`) used to elide GC roots.
+//! - `gc_frame` and `shadow_stack`: frame policy and inline frame entry/exit.
+//! - `runtime_abi`: the imported runtime symbols and their signatures.
+//! - `runtime_calls`, `strings`, `symbols`, `vector_literal` and
+//!   `function_constants`: lowering of primitive families.
+//! - `ir_adapter`: the bridge to the `clojure-ir` optimization passes.
+//! - `options` and `stats`: compilation options and lowering metrics.
+//! - `jvm_bridge`: the optional JVM bridge sources for `--jvm-interop`.
+//! - `diagnostics`: `E0120` backend errors.
 
 use clojure_analyzer::{Ast, Callee, Dispatch, FnMethod, Prim, Program};
 use clojure_diagnostics::{Diagnostic, Diagnostics};
@@ -53,6 +78,9 @@ use diagnostics::{single, single_d};
 use runtime_abi::{declare_runtime, Runtime};
 use value::{prim_fixnum_result, prim_imm_result, Flow, VKind};
 
+/// Embeds the C runtime fragments, in the listed order, as the single
+/// `RUNTIME_C` translation unit, and in tests as `RUNTIME_MODULES` for
+/// per-fragment checks.
 macro_rules! embed_runtime_modules {
     ($(($name:literal, $path:literal)),+ $(,)?) => {
         /// Amalgamated C runtime source compiled during the native link step.
@@ -77,6 +105,11 @@ embed_runtime_modules!(
         "values-and-functions",
         "../runtime/20_values_and_functions.c"
     ),
+    ("bigint", "../runtime/25_bigint.c"),
+    ("bigint-division", "../runtime/26_bigint_division.c"),
+    ("bigint-conversion", "../runtime/27_bigint_conversion.c"),
+    ("ratio", "../runtime/28_ratio.c"),
+    ("bigdec", "../runtime/29_bigdec.c"),
     ("vector", "../runtime/30_vector.c"),
     ("hash-collections", "../runtime/40_hash_collections.c"),
     ("sorted-collections", "../runtime/50_sorted_collections.c"),
@@ -86,6 +119,8 @@ embed_runtime_modules!(
     ),
     ("transients", "../runtime/70_transients.c"),
     ("core-operations", "../runtime/80_core_operations.c"),
+    ("long-bits", "../runtime/81_long_bits.c"),
+    ("math", "../runtime/82_math.c"),
     ("writers", "../runtime/85_writers.c"),
     ("print", "../runtime/90_print.c"),
     ("strings", "../runtime/95_strings.c"),
@@ -104,6 +139,7 @@ embed_runtime_modules!(
     ("http", "../runtime/150_http.c"),
     ("http-connections", "../runtime/155_http_connections.c"),
     ("server", "../runtime/160_server.c"),
+    ("process", "../runtime/170_process.c"),
 );
 
 /// Compiles `program` into a relocatable object for the host target.
@@ -405,6 +441,24 @@ struct RecurTarget {
     slots: Vec<u32>,
 }
 
+/// Lowering state for one generated function.
+///
+/// `FnGen` wraps a Cranelift `FunctionBuilder` and translates analyzer `Ast`
+/// nodes into CLIF. It tracks:
+///
+/// - local slots and their Cranelift variables, static `VKind`s and raw fixnum
+///   slots;
+/// - the shadow-stack frame, the cached `gc_sp` and the planned root slots of
+///   heap-capable locals;
+/// - the targets of `recur`.
+///
+/// It consumes the program-wide tables of function ids, string data and
+/// constant sites. A new `FnGen` is created for each closure entry, specialized
+/// entry and `main`, and consumed by `build_entry` or `build_main`.
+///
+/// GC: every heap-capable value that stays live across a call that may allocate
+/// must be in a shadow-stack slot; `FnGen` guarantees this by pushing operands or
+/// writing planned local roots.
 struct FnGen<'a> {
     module: &'a mut ObjectModule,
     builder: FunctionBuilder<'a>,
@@ -439,6 +493,8 @@ struct FnGen<'a> {
 }
 
 impl<'a> FnGen<'a> {
+    /// Creates the lowering state for one function body with empty local and
+    /// root tables.
     #[allow(clippy::too_many_arguments)]
     fn new(
         module: &'a mut ObjectModule,
@@ -475,6 +531,7 @@ impl<'a> FnGen<'a> {
         }
     }
 
+    /// Declares a fresh 64-bit Cranelift variable for local `slot` and records it.
     fn new_var(&mut self, slot: u32) -> Variable {
         let v = self.builder.declare_var(types::I64);
         self.vars.insert(slot, v);
@@ -482,6 +539,8 @@ impl<'a> FnGen<'a> {
     }
 
     // -- Static Value-kind analysis (ADR-0006) ----------------------------
+    /// Static kind of local `slot`: `extra` (bindings not yet in scope) takes
+    /// precedence over the recorded kinds; an unknown slot is `Heap`.
     fn slot_kind(&self, slot: u32, extra: &HashMap<u32, VKind>) -> VKind {
         extra
             .get(&slot)
@@ -526,15 +585,13 @@ impl<'a> FnGen<'a> {
             }
             Ast::Recur(_) => Imm, // Diverges and never materializes a Value.
             Ast::Call { callee, .. } => match callee {
+                // ADR-0026: arithmetic past the fixnum range returns a boxed Long;
+                // `mod` of proven fixnums is smaller than its divisor. Any other
+                // `mod` may return a BigInt (ADR-0027, #910).
+                Callee::ProvenFixnumPrim(Prim::Mod) => Fixnum,
                 Callee::ProvenFixnumPrim(
-                    Prim::Add
-                    | Prim::Sub
-                    | Prim::Mul
-                    | Prim::Quot
-                    | Prim::Mod
-                    | Prim::Inc
-                    | Prim::Dec,
-                ) => Fixnum,
+                    Prim::Add | Prim::Sub | Prim::Mul | Prim::Quot | Prim::Inc | Prim::Dec,
+                ) => Heap,
                 Callee::ProvenFixnumPrim(_) => Imm,
                 Callee::Prim(p) if prim_fixnum_result(*p) => Fixnum,
                 Callee::Prim(p) if prim_imm_result(*p) => Imm,
@@ -648,6 +705,9 @@ impl<'a> FnGen<'a> {
             .collect();
     }
 
+    /// Collects into `rooted` every `let`, `loop` and `letfn` slot in `ast` whose
+    /// value may be a heap pointer, so the frame can reserve one root slot for each
+    /// before the body runs.
     fn collect_bound_roots(
         &self,
         ast: &Ast,
@@ -784,7 +844,7 @@ impl<'a> FnGen<'a> {
 
     /// Evaluates a proven fixnum as an untagged payload.
     ///
-    /// Raw locals and nested proven arithmetic remain unboxed. Other proven
+    /// Raw locals and a nested proven `mod` remain unboxed. Other proven
     /// expressions cross the tagged boundary once and retain the ordinary
     /// temporary-root accounting.
     fn raw_fixnum_operand(&mut self, ast: &Ast) -> Result<(CValue, usize), Diagnostic> {
@@ -797,15 +857,9 @@ impl<'a> FnGen<'a> {
                 Ok((self.builder.use_var(variable), 0))
             }
             Ast::Call {
-                callee: Callee::ProvenFixnumPrim(primitive),
+                callee: Callee::ProvenFixnumPrim(Prim::Mod),
                 args,
-            } if matches!(
-                primitive,
-                Prim::Add | Prim::Sub | Prim::Mul | Prim::Quot | Prim::Mod | Prim::Inc | Prim::Dec
-            ) =>
-            {
-                self.gen_raw_fixnum_prim(*primitive, args)
-            }
+            } => self.gen_raw_fixnum_prim(Prim::Mod, args),
             _ => {
                 let (tagged, pushed) = self.operand(ast)?;
                 Ok((self.builder.ins().sshr_imm_s(tagged, 1), pushed as usize))
@@ -842,10 +896,13 @@ impl<'a> FnGen<'a> {
         self.gc_sp_var = Some(v);
         v
     }
+    /// Reads the cached shadow-stack pointer, loading it from `gc_sp` on first use.
     fn read_sp(&mut self) -> CValue {
         let v = self.ensure_sp_var();
         self.builder.use_var(v)
     }
+    /// Updates the cached shadow-stack pointer. The global is written by
+    /// `flush_sp`.
     fn write_sp(&mut self, val: CValue) {
         let v = self.ensure_sp_var();
         self.builder.def_var(v, val);
@@ -873,12 +930,14 @@ impl<'a> FnGen<'a> {
         }
     }
     // -- Direct shadow-stack root stores (ADR-0006 phase 3) ---------------
+    /// Address of the runtime global `gc_sp`. ABI: `gc_sp` in runtime/10_gc.c.
     fn addr_gc_sp(&mut self) -> CValue {
         let gv = self
             .module
             .declare_data_in_func(self.rt.gc_sp_data, self.builder.func);
         self.builder.ins().symbol_value(self.ptr, gv)
     }
+    /// Address of the runtime array `gc_stack`. ABI: `gc_stack` in runtime/10_gc.c.
     fn addr_gc_stack(&mut self) -> CValue {
         let gv = self
             .module
@@ -900,6 +959,8 @@ impl<'a> FnGen<'a> {
         let sp1 = self.builder.ins().iadd_imm_s(sp, 1);
         self.write_sp(sp1);
     }
+    /// Pops `n` roots pushed by this function by lowering the cached pointer; no
+    /// code is emitted for `n == 0`.
     fn gc_popn(&mut self, n: usize) {
         if n > 0 {
             let sp = self.read_sp();
@@ -983,6 +1044,8 @@ impl<'a> FnGen<'a> {
         self.builder.def_var(base_var, base);
         self.frame_base = Some(base_var);
     }
+    /// Restores `gc_sp` to the frame base on exit, releasing every root of the
+    /// frame. Does nothing when the function opened no frame.
     fn leave_frame(&mut self) {
         let Some(base_var) = self.frame_base else {
             return;
@@ -992,6 +1055,16 @@ impl<'a> FnGen<'a> {
         // reads it; every call site returns right after, so no sync is needed.
         self.inline_gc_leave(base);
     }
+    /// Emits the generic entry of a function with signature `(self, argc, argv)`.
+    ///
+    /// The entry selects the method by `argc`, binds parameters and rest
+    /// arguments from `argv`, opens the planned frame, lowers the body and returns
+    /// its value. An unmatched arity calls the runtime arity error, and multimethod
+    /// or protocol `dispatch` routes the call through the runtime instead.
+    ///
+    /// # Errors
+    ///
+    /// Returns the diagnostic of the first body expression that cannot be lowered.
     fn build_entry(
         mut self,
         methods: &[FnMethod],
@@ -1216,6 +1289,13 @@ impl<'a> FnGen<'a> {
         Ok(())
     }
 
+    /// Emits the process entry `main(argc, argv)`: stores the arguments in
+    /// `*command-line-args*`, opens a frame with one root slot per top-level local,
+    /// evaluates the top-level forms in order and returns 0.
+    ///
+    /// # Errors
+    ///
+    /// Returns the diagnostic of the first form that cannot be lowered.
     fn build_main(mut self, body: &[Ast], local_count: u32) -> Result<(), Diagnostic> {
         let entry = self.builder.create_block();
         self.builder.append_block_params_for_function_params(entry);
@@ -1241,10 +1321,14 @@ impl<'a> FnGen<'a> {
         Ok(())
     }
 
+    /// Emits a 64-bit constant holding an already tagged value.
     fn konst(&mut self, tagged: i64) -> CValue {
         self.builder.ins().iconst(types::I64, tagged)
     }
 
+    /// Calls a one-argument runtime function and returns its result. Like every
+    /// `call*` helper, it flushes the cached `gc_sp` before the call, so the
+    /// collector sees all roots, and reloads it afterwards.
     fn call1(&mut self, id: FuncId, a: CValue) -> CValue {
         self.stats.borrow_mut().runtime_abi_calls += 1;
         self.flush_sp();
@@ -1253,6 +1337,7 @@ impl<'a> FnGen<'a> {
         self.sync_sp();
         self.builder.inst_results(c)[0]
     }
+    /// Calls a two-argument runtime function and returns its result.
     fn call2(&mut self, id: FuncId, a: CValue, b: CValue) -> CValue {
         self.stats.borrow_mut().runtime_abi_calls += 1;
         self.flush_sp();
@@ -1261,6 +1346,7 @@ impl<'a> FnGen<'a> {
         self.sync_sp();
         self.builder.inst_results(c)[0]
     }
+    /// Calls a runtime function without arguments and returns its result.
     pub(crate) fn call0(&mut self, id: FuncId) -> CValue {
         self.stats.borrow_mut().runtime_abi_calls += 1;
         self.flush_sp();
@@ -1269,6 +1355,7 @@ impl<'a> FnGen<'a> {
         self.sync_sp();
         self.builder.inst_results(c)[0]
     }
+    /// Calls a three-argument runtime function and returns its result.
     fn call3(&mut self, id: FuncId, a: CValue, b: CValue, c: CValue) -> CValue {
         self.stats.borrow_mut().runtime_abi_calls += 1;
         self.flush_sp();
@@ -1277,6 +1364,7 @@ impl<'a> FnGen<'a> {
         self.sync_sp();
         self.builder.inst_results(call)[0]
     }
+    /// Calls a three-argument runtime function for its effect.
     fn call_void3(&mut self, id: FuncId, a: CValue, b: CValue, c: CValue) {
         self.stats.borrow_mut().runtime_abi_calls += 1;
         self.flush_sp();
@@ -1284,6 +1372,7 @@ impl<'a> FnGen<'a> {
         self.builder.ins().call(r, &[a, b, c]);
         self.sync_sp();
     }
+    /// Calls a four-argument runtime function for its effect.
     fn call_void4(&mut self, id: FuncId, a: CValue, b: CValue, c: CValue, d: CValue) {
         self.stats.borrow_mut().runtime_abi_calls += 1;
         self.flush_sp();
@@ -1296,6 +1385,7 @@ impl<'a> FnGen<'a> {
         let r = self.module.declare_func_in_func(id, self.builder.func);
         self.builder.ins().func_addr(self.ptr, r)
     }
+    /// Calls a runtime function with any number of arguments for its effect.
     fn call_void(&mut self, id: FuncId, args: &[CValue]) {
         self.stats.borrow_mut().runtime_abi_calls += 1;
         self.flush_sp();
@@ -1537,6 +1627,11 @@ impl<'a> FnGen<'a> {
         self.builder.seal_block(merge);
         Ok(self.builder.block_params(merge)[0])
     }
+    /// Builds a vector literal with dynamic items.
+    ///
+    /// Up to `VEC_TAIL_WIDTH` items are built in one allocation by `gen_vec_of`.
+    /// Larger literals root every item, then `conj` them onto an empty vector while
+    /// keeping the accumulator rooted.
     fn gen_vec_build(&mut self, items: &[Ast]) -> Result<CValue, Diagnostic> {
         if items.len() <= vector_literal::VEC_TAIL_WIDTH {
             return self.gen_vec_of(items);
@@ -1594,6 +1689,8 @@ impl<'a> FnGen<'a> {
         Ok(acc)
     }
 
+    /// Builds a set literal: evaluates and roots every item, allocates a set sized
+    /// for them and adds each item, which removes duplicates.
     fn gen_set(&mut self, items: &[Ast]) -> Result<CValue, Diagnostic> {
         let mut vals = Vec::with_capacity(items.len());
         for it in items {
@@ -1608,6 +1705,8 @@ impl<'a> FnGen<'a> {
         Ok(s)
     }
 
+    /// Builds a map literal: evaluates and roots every key and value, allocates a
+    /// map with `n` entries and stores each pair at its index.
     fn gen_map(&mut self, pairs: &[(Ast, Ast)]) -> Result<CValue, Diagnostic> {
         let mut kvs = Vec::with_capacity(pairs.len() * 2);
         for (k, v) in pairs {
@@ -1943,6 +2042,12 @@ impl<'a> FnGen<'a> {
         Ok(self.builder.ins().band(nf, nn))
     }
 
+    /// Lowers `if`: branches on the truthiness of `test` (everything except `nil`
+    /// and `false`) and merges the values of the branches that fall through.
+    ///
+    /// When the merged value may be a heap pointer, both branches leave the same
+    /// number of pushed roots, so the merge block sees a consistent shadow stack. The
+    /// merge block is created only if at least one branch does not diverge.
     fn gen_if(&mut self, test: &Ast, then: &Ast, els: &Ast) -> Result<Flow, Diagnostic> {
         let empty = HashMap::new();
         let merge_kind = self.kind_of(then, &empty).join(self.kind_of(els, &empty));
@@ -1998,6 +2103,10 @@ impl<'a> FnGen<'a> {
         }
     }
 
+    /// Lowers `loop`: binds each slot to its initializer (as a raw fixnum when the
+    /// ADR-0015 candidate proves it), creates a loop header and registers it as the
+    /// target of `recur`, then lowers the body. Only heap-capable slots get root
+    /// stores.
     fn gen_loop(&mut self, slots: &[(u32, Ast)], body: &Ast) -> Result<Flow, Diagnostic> {
         // A slot is immediate only when its initializer and every recur argument
         // at that position are immediate; immediate slots omit root stores.
@@ -2032,6 +2141,13 @@ impl<'a> FnGen<'a> {
         flow
     }
 
+    /// Lowers `recur`: evaluates every argument before rebinding any slot, so an
+    /// argument can read the old values, releases temporary roots, stores the new
+    /// values and jumps back to the innermost loop or function header.
+    ///
+    /// # Errors
+    ///
+    /// Returns `E0113` when there is no target, which the analyzer prevents.
     fn gen_recur(&mut self, args: &[Ast]) -> Result<Flow, Diagnostic> {
         let target = self
             .recur_targets
@@ -2133,10 +2249,12 @@ impl<'a> FnGen<'a> {
         let m = self.builder.ins().band_imm_s(ab, 1);
         self.builder.ins().icmp_imm_s(IntCC::NotEqual, m, 0)
     }
+    /// Tests whether a tagged value is a fixnum (low bit set).
     fn fix_guard(&mut self, a: CValue) -> CValue {
         let m = self.builder.ins().band_imm_s(a, 1);
         self.builder.ins().icmp_imm_s(IntCC::NotEqual, m, 0)
     }
+    /// Turns a raw fixnum payload into its tagged form, `(raw << 1) | 1`.
     fn fix_retag(&mut self, raw: CValue) -> CValue {
         let sh = self.builder.ins().ishl_imm_s(raw, 1);
         self.builder.ins().bor_imm_s(sh, 1)
@@ -2398,6 +2516,9 @@ impl<'a> FnGen<'a> {
         self.gc_popn(pushed);
         Ok(acc)
     }
+    /// Lowers a two-argument comparison with an inline fixnum fast path and the
+    /// runtime function `slow` for other numbers. `guard_types` is false when the
+    /// arguments are proven fixnums.
     fn fix_cmp2(
         &mut self,
         args: &[Ast],
@@ -2411,6 +2532,8 @@ impl<'a> FnGen<'a> {
         self.gc_popn(pa as usize + pb as usize);
         Ok(r)
     }
+    /// Lowers `inc` or `dec` (`delta` of 1 or -1) with an inline fixnum fast path
+    /// and the runtime function `slow` for overflow and non-fixnum arguments.
     fn fix_una(
         &mut self,
         args: &[Ast],
@@ -2424,103 +2547,10 @@ impl<'a> FnGen<'a> {
         Ok(r)
     }
 
-    /// Checked raw fixnum addition/subtraction with the tagged runtime as the
-    /// semantic overflow slow path.
-    fn gen_raw_fix_arith(
-        &mut self,
-        left: CValue,
-        right: CValue,
-        add: bool,
-        slow: FuncId,
-    ) -> CValue {
-        let result = if add {
-            self.builder.ins().iadd(left, right)
-        } else {
-            self.builder.ins().isub(left, right)
-        };
-        let in_range = self.fix_in_range(result);
-        let fast = self.builder.create_block();
-        let slow_block = self.builder.create_block();
-        let merge = self.builder.create_block();
-        self.builder.append_block_param(merge, types::I64);
-        self.builder
-            .ins()
-            .brif(in_range, fast, &[], slow_block, &[]);
-
-        self.builder.switch_to_block(fast);
-        self.builder.seal_block(fast);
-        self.builder.ins().jump(merge, &[result.into()]);
-
-        self.builder.switch_to_block(slow_block);
-        self.builder.seal_block(slow_block);
-        let tagged_left = self.fix_retag(left);
-        let tagged_right = self.fix_retag(right);
-        let tagged = self.call2(slow, tagged_left, tagged_right);
-        let raw = self.builder.ins().sshr_imm_s(tagged, 1);
-        self.builder.ins().jump(merge, &[raw.into()]);
-
-        self.builder.switch_to_block(merge);
-        self.builder.seal_block(merge);
-        self.builder.block_params(merge)[0]
-    }
-
-    fn gen_raw_fix_mul(&mut self, left: CValue, right: CValue) -> CValue {
-        let result = self.builder.ins().imul(left, right);
-        let high = self.builder.ins().smulhi(left, right);
-        let expected_high = self.builder.ins().sshr_imm_s(result, 63);
-        let no_overflow = self.builder.ins().icmp(IntCC::Equal, high, expected_high);
-        let in_range = self.fix_in_range(result);
-        let valid = self.builder.ins().band(no_overflow, in_range);
-        let fast = self.builder.create_block();
-        let slow_block = self.builder.create_block();
-        let merge = self.builder.create_block();
-        self.builder.append_block_param(merge, types::I64);
-        self.builder.ins().brif(valid, fast, &[], slow_block, &[]);
-
-        self.builder.switch_to_block(fast);
-        self.builder.seal_block(fast);
-        self.builder.ins().jump(merge, &[result.into()]);
-
-        self.builder.switch_to_block(slow_block);
-        self.builder.seal_block(slow_block);
-        let tagged_left = self.fix_retag(left);
-        let tagged_right = self.fix_retag(right);
-        let tagged = self.call2(self.rt.mul, tagged_left, tagged_right);
-        let raw = self.builder.ins().sshr_imm_s(tagged, 1);
-        self.builder.ins().jump(merge, &[raw.into()]);
-
-        self.builder.switch_to_block(merge);
-        self.builder.seal_block(merge);
-        self.builder.block_params(merge)[0]
-    }
-
-    fn gen_raw_fix_unop(&mut self, value: CValue, delta: i64, slow: FuncId) -> CValue {
-        let result = self.builder.ins().iadd_imm_s(value, delta);
-        let in_range = self.fix_in_range(result);
-        let fast = self.builder.create_block();
-        let slow_block = self.builder.create_block();
-        let merge = self.builder.create_block();
-        self.builder.append_block_param(merge, types::I64);
-        self.builder
-            .ins()
-            .brif(in_range, fast, &[], slow_block, &[]);
-
-        self.builder.switch_to_block(fast);
-        self.builder.seal_block(fast);
-        self.builder.ins().jump(merge, &[result.into()]);
-
-        self.builder.switch_to_block(slow_block);
-        self.builder.seal_block(slow_block);
-        let tagged_value = self.fix_retag(value);
-        let tagged = self.call1(slow, tagged_value);
-        let raw = self.builder.ins().sshr_imm_s(tagged, 1);
-        self.builder.ins().jump(merge, &[raw.into()]);
-
-        self.builder.switch_to_block(merge);
-        self.builder.seal_block(merge);
-        self.builder.block_params(merge)[0]
-    }
-
+    /// Divides raw fixnum payloads: `quotient` selects truncating `quot`, otherwise
+    /// `mod` with the sign of the divisor. Division by zero and an out-of-range
+    /// quotient go to the tagged runtime function `slow`, which raises or computes
+    /// the exact result.
     fn gen_raw_fix_div(
         &mut self,
         left: CValue,
@@ -2573,7 +2603,7 @@ impl<'a> FnGen<'a> {
         self.builder.block_params(merge)[0]
     }
 
-    /// Lowers one proven arithmetic island entirely in raw fixnum form.
+    /// Lowers a proven `mod` entirely in raw fixnum form (ADR-0026 §6).
     fn gen_raw_fixnum_prim(
         &mut self,
         primitive: Prim,
@@ -2586,36 +2616,10 @@ impl<'a> FnGen<'a> {
             values.push(value);
             pushed += roots;
         }
+        // ADR-0026: only `mod` stays raw; the other arithmetic may return a
+        // boxed Long from its slow path, which has no raw payload.
         let result = match primitive {
-            Prim::Add => {
-                let mut result = values[0];
-                for value in &values[1..] {
-                    result = self.gen_raw_fix_arith(result, *value, true, self.rt.add);
-                }
-                result
-            }
-            Prim::Sub if values.len() == 1 => {
-                let zero = self.builder.ins().iconst(types::I64, 0);
-                self.gen_raw_fix_arith(zero, values[0], false, self.rt.sub)
-            }
-            Prim::Sub => {
-                let mut result = values[0];
-                for value in &values[1..] {
-                    result = self.gen_raw_fix_arith(result, *value, false, self.rt.sub);
-                }
-                result
-            }
-            Prim::Mul => {
-                let mut result = values[0];
-                for value in &values[1..] {
-                    result = self.gen_raw_fix_mul(result, *value);
-                }
-                result
-            }
-            Prim::Quot => self.gen_raw_fix_div(values[0], values[1], true, self.rt.quot),
             Prim::Mod => self.gen_raw_fix_div(values[0], values[1], false, self.rt.mod_),
-            Prim::Inc => self.gen_raw_fix_unop(values[0], 1, self.rt.inc),
-            Prim::Dec => self.gen_raw_fix_unop(values[0], -1, self.rt.dec),
             _ => {
                 return Err(Diagnostic::error(
                     "E0120",
@@ -2637,8 +2641,12 @@ impl<'a> FnGen<'a> {
         }
         if matches!(
             prim,
-            Prim::Add | Prim::Sub | Prim::Mul | Prim::Quot | Prim::Mod | Prim::Inc | Prim::Dec
+            Prim::Add | Prim::Sub | Prim::Mul | Prim::Quot | Prim::Inc | Prim::Dec
         ) {
+            // ADR-0026: their slow path may return a boxed Long.
+            return self.gen_tagged_proven_fixnum_prim(prim, args);
+        }
+        if prim == Prim::Mod {
             let (raw, pushed) = self.gen_raw_fixnum_prim(prim, args)?;
             let tagged = self.fix_retag(raw);
             self.gc_popn(pushed);
@@ -2768,6 +2776,15 @@ impl<'a> FnGen<'a> {
         }
     }
 
+    /// Lowers a call of a known primitive.
+    ///
+    /// Arithmetic and comparisons use inline fixnum fast paths, type tests and
+    /// simple accessors are inlined, and every other primitive becomes a call of its
+    /// `cljn_*` runtime function with rooted operands.
+    ///
+    /// # Errors
+    ///
+    /// Returns the diagnostic of the first argument that cannot be lowered.
     fn gen_prim(&mut self, prim: Prim, args: &[Ast]) -> Result<CValue, Diagnostic> {
         match prim {
             Prim::Println | Prim::Print | Prim::Pr | Prim::Prn => self.gen_print(prim, args),
@@ -2928,6 +2945,7 @@ impl<'a> FnGen<'a> {
             Prim::RealPath => self.una(self.rt.real_path, args),
             Prim::ProcessCwd => Ok(self.call0(self.rt.process_cwd)),
             Prim::ProcessEnvironment => Ok(self.call0(self.rt.process_environment)),
+            Prim::ProcessInfo => Ok(self.call0(self.rt.process_info)),
             Prim::SlurpBytes => self.una(self.rt.slurp_bytes, args),
             Prim::SpitBytes => self.bin(self.rt.spit_bytes, args),
             Prim::ReadString => self.una(self.rt.read_string, args),
@@ -2977,6 +2995,8 @@ impl<'a> FnGen<'a> {
         Ok(r)
     }
 
+    /// Lowers a two-argument primitive as a direct call of runtime function `id`,
+    /// rooting the operands during the call.
     pub(crate) fn bin(&mut self, id: FuncId, args: &[Ast]) -> Result<CValue, Diagnostic> {
         let (a, pa) = self.operand(&args[0])?;
         let (b, pb) = self.operand(&args[1])?;
@@ -2984,6 +3004,7 @@ impl<'a> FnGen<'a> {
         self.gc_popn(pa as usize + pb as usize);
         Ok(r)
     }
+    /// Lowers a one-argument primitive as a direct call of runtime function `id`.
     pub(crate) fn una(&mut self, id: FuncId, args: &[Ast]) -> Result<CValue, Diagnostic> {
         let (a, pa) = self.operand(&args[0])?;
         let r = self.call1(id, a);
@@ -2991,6 +3012,9 @@ impl<'a> FnGen<'a> {
         Ok(r)
     }
 
+    /// Lowers `print`, `println`, `pr` and `prn`: prints each argument with a
+    /// separating space, then a newline for the `ln` forms, and returns `nil`.
+    /// `pr`/`prn` print readably and first check that `*out*` is open.
     fn gen_print(&mut self, prim: Prim, args: &[Ast]) -> Result<CValue, Diagnostic> {
         // pr/prn honor the cljn.io stream contract: writing to a closed *out*
         // raises :invalid-input before any bytes are emitted.
@@ -3015,6 +3039,8 @@ impl<'a> FnGen<'a> {
         Ok(self.konst(NIL))
     }
 
+    /// Lowers `str`: converts each argument to a string and concatenates them left
+    /// to right, keeping arguments and the accumulator rooted. `(str)` is `""`.
     fn gen_str(&mut self, args: &[Ast]) -> Result<CValue, Diagnostic> {
         if args.is_empty() {
             let nil = self.konst(NIL);
@@ -3037,6 +3063,8 @@ impl<'a> FnGen<'a> {
         Ok(acc)
     }
 
+    /// Lowers `list`: conses the arguments onto the empty list from last to first,
+    /// keeping the arguments and the accumulator rooted.
     fn gen_list(&mut self, args: &[Ast]) -> Result<CValue, Diagnostic> {
         let mut vals = Vec::with_capacity(args.len());
         for a in args {

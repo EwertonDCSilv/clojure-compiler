@@ -26,6 +26,8 @@ void cljn_multi_register(Value mid, Value fn) {
     MultiEntry *e = xalloc(sizeof(MultiEntry));
     e->mid = (int64_t)mid; e->fn = callable; e->next = multi_table; multi_table = e;
 }
+/* Dispatch function registered for multimethod `mid`, or NIL. O(number of
+ * multimethods); does not allocate. */
 static Value multi_dispatch_fn(int64_t mid) {
     for (MultiEntry *e = multi_table; e; e = e->next) if (e->mid == mid) return e->fn;
     return NIL;
@@ -122,6 +124,7 @@ Value cljn_multi_call(Value mid, Value argc, Value argv_) {
     }
     return ((FnCode)((Fn *)impl)->code)(impl, n, argv);
 }
+/* Mark every registered dispatch function and the cached `:default` keyword. */
 static void gc_mark_multi(void) {
     for (MultiEntry *e = multi_table; e; e = e->next) gc_mark(e->fn);
     if (cljn_default_kw) gc_mark(cljn_default_kw);

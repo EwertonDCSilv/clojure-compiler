@@ -1,5 +1,6 @@
 /*
- * Scalar constructors, cons cells, first-class functions, and call ABI.
+ * Scalar constructors, boxed Longs, cons cells, first-class functions, and
+ * call ABI.
  *
  * ABI: callable entries receive `(self, argc, argv)` and return a tagged Value.
  * Counts and indices passed to helpers are raw machine integers unless stated.
@@ -15,6 +16,59 @@ Value cljn_str_from(const char *p, long len) {
     if (len > 0) s->len = str_join_surrogates(s->data, s->len);
     return (Value)s;
 }
+/*
+ * Boxed 64-bit Longs (ADR-0026, #887).
+ *
+ * An integer outside the fixnum range `[-2^62, 2^62 - 1]` is a T_LONG heap
+ * object holding its `int64_t` value; an integer inside that range is always a
+ * fixnum. Generated fast paths test only the fixnum bit, so a box reaches the
+ * runtime slow paths, which read it through `num_int64`.
+ * INVARIANT: only `num_long` creates boxes, so a box never holds a fixnum-range
+ * value and a fixnum never equals a box.
+ * GC: a box is a leaf without owned buffers; `num_long` allocates, so callers
+ * root heap Values live across it.
+ */
+/* Whether `v` is a boxed Long. Pure. */
+static int num_is_long(Value v) {
+    return obj_type(v) == T_LONG;
+}
+/* Whether `v` is a Long in either representation, a fixnum or a box. Pure. */
+static int num_is_int64(Value v) {
+    return IS_FIX(v) || num_is_long(v);
+}
+/* The 64-bit value of fixnum or boxed Long `v`; the caller checks
+ * `num_is_int64` first. Pure. */
+static int64_t num_int64(Value v) {
+    if (IS_FIX(v)) {
+        return FIX(v);
+    }
+    return ((Long *)v)->v;
+}
+/* The Long `n`: a fixnum when it fits, otherwise a new box. GC: allocates
+ * only outside the fixnum range. */
+static Value num_long(int64_t n) {
+    if (n >= FIXNUM_MIN && n <= FIXNUM_MAX) {
+        return MK_FIX(n);
+    }
+    Long *box = (Long *)obj_alloc(sizeof(Long), T_LONG);
+    box->v = n;
+    return (Value)box;
+}
+/*
+ * The Long whose high and low 32-bit halves are fixnums `high` (signed) and
+ * `low` (unsigned, 0..2^32-1), the form in which compiled code materializes an
+ * integer literal outside the fixnum range (ADR-0026 §5). Returns a fixnum when
+ * the value fits, otherwise a new box. GC: may allocate; the arguments are
+ * immediates. Fatal "argumento não-numérico" when a half is not a fixnum.
+ * ABI: counterpart `long_from_halves` in clojure-codegen/src/runtime_abi.rs.
+ */
+Value cljn_long_from_halves(Value high, Value low) {
+    if (!IS_FIX(high) || !IS_FIX(low)) {
+        die("argumento não-numérico em long-from-halves");
+    }
+    uint64_t bits = ((uint64_t)FIX(high) << 32) | ((uint64_t)FIX(low) & 0xFFFFFFFFu);
+    return num_long((int64_t)bits);
+}
 /* Return the immediate empty-list sentinel; does not allocate. */
 Value cljn_empty(void) { return EMPTY; }
 Value cljn_first(Value v);
@@ -26,7 +80,8 @@ Value cljn_cons(Value h, Value t);
 static int cons_tail_needs_seq(Value t) {
     int type = obj_type(t);
     return type == T_VEC || type == T_SET || type == T_HSET || type == T_SMAP || type == T_SSET
-        || type == T_STR || type == T_MAP || type == T_HMAP || type == T_RECORD;
+        || type == T_STR || type == T_MAP || type == T_HMAP || type == T_RECORD
+        || host_object_array_p(t);
 }
 
 /*
@@ -135,10 +190,15 @@ static int lookup_callable(Value f) {
     return 0;
 }
 
+static int host_var_p(Value v);       /* fwd (98_host_objects.c) */
+static void throw_not_fn(Value f);    /* fwd (100_exceptions.c) */
+static Value host_var_value(Value v); /* fwd */
+
 /*
  * Return the function object that calls `f`: `f` itself when it is one, or a
  * fresh wrapper whose entry is lookup_invoke for a keyword, symbol, map, set or
- * vector (#317). Other values exit through the fatal path.
+ * vector (#317). A Var resolves to its current value, binding included (#956).
+ * Other values throw the JVM's exception through the core's hook (#963).
  * GC: `f` must be rooted by the caller. The wrapper is not rooted: generated code
  * calls it before any further allocation, and lookup_invoke does not allocate.
  * ABI: counterpart `as_fn` in clojure-codegen/src/runtime_abi.rs; replaces the
@@ -148,8 +208,11 @@ Value cljn_as_fn(Value f) {
     if (obj_type(f) == T_FN) {
         return f;
     }
+    if (host_var_p(f)) {
+        return cljn_as_fn(host_var_value(f)); /* Var.invoke calls its value (#956) */
+    }
     if (!lookup_callable(f)) {
-        die("valor chamado não é uma função");
+        throw_not_fn(f);
     }
     Value wrapper = cljn_make_fn((Value)(intptr_t)&lookup_invoke, 1, 1);
     ((Fn *)wrapper)->freev[0] = f;
@@ -193,15 +256,15 @@ Value cljn_collect_rest(Value argc, Value argv, Value nfixed) {
     cljn_gc_popn(1);
     return acc;
 }
-/* Push `coll` elements after fixed arguments and return total raw argc.
- * GC: `coll` is rooted by the caller; pushed elements become argument roots. */
 static int64_t hnode_push_keys(Value node); /* fwd (spread sobre T_HSET) */
 static int64_t tn_push_spread(Value node, int entries); /* fwd (spread sobre sorted) */
+/* Push `coll` elements after fixed arguments and return total raw argc.
+ * GC: `coll` is rooted by the caller; pushed elements become argument roots. */
 Value cljn_spread_args(Value fixed_argc, Value coll) {
     int64_t extra = 0;
     int t = obj_type(coll);
-    if (t == T_VEC) {
-        PVec *v = (PVec *)coll;
+    if (t == T_VEC || host_object_array_p(coll)) {
+        PVec *v = (PVec *)(t == T_VEC ? coll : host_object_array_items(coll));
         for (int64_t i = 0; i < v->count; i++) { cljn_gc_push(pv_nth(v, i)); extra++; }
     } else if (t == T_SET) {
         Vec *v = (Vec *)coll;
@@ -212,11 +275,12 @@ Value cljn_spread_args(Value fixed_argc, Value coll) {
         extra = tn_push_spread(((Sorted *)coll)->root, t == T_SMAP);
     } else {
         Value c = coll;
-        while (c != EMPTY && c != NIL && obj_type(c) == T_CONS) {
+        for (c = host_lazy_force(c); obj_type(c) == T_CONS;
+             c = host_lazy_force(((Cons *)c)->tail)) {
             cljn_gc_push(((Cons *)c)->head);
-            c = ((Cons *)c)->tail;
             extra++;
         }
+        if (host_iterate_p(c)) host_infinite_sequence("apply");
     }
     return (Value)((int64_t)fixed_argc + extra);
 }
@@ -282,6 +346,8 @@ Value cljn_sym(const char *p, long len) { return sym_from_parts(NULL, 0, p, (siz
  */
 #define KW_TOMBSTONE ((Str *)1)
 #define KW_TABLE_MIN 256
+/* Open-addressing keyword table with linear probing. A slot is NULL (empty),
+ * KW_TOMBSTONE (removed) or a live keyword object. */
 typedef struct {
     Str **slots;
     size_t cap;  /* power of two, or 0 before the first keyword */
@@ -367,4 +433,76 @@ Value cljn_kw(const char *p, long len) {
     s->h.hash = hash_bytes(s->data, n);
     kw_intern_insert(s);
     return (Value)s;
+}
+
+/*
+ * Checked 64-bit Long arithmetic (ADR-0026 §4, #889).
+ *
+ * The runtime slow paths of `+ - * inc dec quot mod` compute on int64_t and
+ * normalize the result through `num_long`, so a value past the fixnum range
+ * becomes a box. A result past the 64-bit range throws the catchable
+ * java.lang.ArithmeticException "long overflow", as the JVM does.
+ */
+/* Throw a catchable instance of the Throwable class named `cls`, a fully
+ * qualified registered name, with the NUL-terminated JVM message `msg`, or no
+ * message (nil) when `msg` is NULL.
+ * GC: builds the host exception with collection disabled. Does not return. */
+static void host_exception(const char *cls, const char *msg) {
+    maybe_gc();
+    gc_disabled++;
+    HostObject *e = (HostObject *)obj_alloc(sizeof(HostObject), T_HOST);
+    e->cls = NIL;
+    for (int i = 0; i < HOST_SLOTS; i++) {
+        e->slots[i] = NIL;
+    }
+    e->cls = cljn_sym(cls, (long)strlen(cls));
+    e->slots[0] = msg ? cljn_str_from(msg, (long)strlen(msg)) : NIL;
+    gc_disabled--;
+    cljn_throw((Value)e);
+}
+/* Throw the catchable java.lang.ArithmeticException with message `msg`.
+ * Does not return. */
+static void arith_exception(const char *msg) {
+    host_exception("java.lang.ArithmeticException", msg);
+}
+/* Throw ArithmeticException "long overflow", the message of the JVM's
+ * `Math.addExact` family. Does not return. */
+static void long_overflow(void) {
+    arith_exception("long overflow");
+}
+/* The Long `a + b`; throws "long overflow" past 64 bits. GC: may allocate. */
+static Value long_add(int64_t a, int64_t b) {
+    int64_t r;
+    if (__builtin_add_overflow(a, b, &r)) {
+        long_overflow();
+    }
+    return num_long(r);
+}
+/* The Long `a - b`; throws "long overflow" past 64 bits. GC: may allocate. */
+static Value long_sub(int64_t a, int64_t b) {
+    int64_t r;
+    if (__builtin_sub_overflow(a, b, &r)) {
+        long_overflow();
+    }
+    return num_long(r);
+}
+/* The Long `a * b`; throws "long overflow" past 64 bits. GC: may allocate. */
+static Value long_mul(int64_t a, int64_t b) {
+    int64_t r;
+    if (__builtin_mul_overflow(a, b, &r)) {
+        long_overflow();
+    }
+    return num_long(r);
+}
+/* The 64-bit value of integer `v`, a fixnum, boxed Long or Byte, for operation
+ * `op`. Any other Value is the fatal "argumento não-numérico em <op>", or the
+ * catchable error of a Java handle (#602). Does not allocate. */
+static int64_t num_need_int64(Value v, const char *op) {
+    v = num_unbyte(v);
+    if (num_is_int64(v)) {
+        return num_int64(v);
+    }
+    java_unsupported_check(v, op);
+    fprintf(stderr, "erro: argumento não-numérico em %s\n", op);
+    exit(1);
 }

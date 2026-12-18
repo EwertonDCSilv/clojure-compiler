@@ -1,0 +1,4 @@
+["ab" "b"] ["12-34" "12" "34"]
+[:groups 1 2 3] [:path "/tmp"] 42
+#'user/regex-groups #'user/answer "user"
+[:groups :a :b :c] 42

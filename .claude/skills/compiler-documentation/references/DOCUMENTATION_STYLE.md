@@ -3,8 +3,9 @@
 ## Audience and language
 
 Write for contributors who understand systems programming but may not yet know
-this compiler. Technical documentation and comments use concise English.
-User-facing diagnostics, CLI messages, and snapshot output remain in Portuguese.
+this compiler. Technical documentation and comments use concise English; this
+includes the project's GitHub wiki. User-facing diagnostics, CLI messages, and
+snapshot output remain in Portuguese and are quoted verbatim in documentation.
 
 Describe current implementation rather than intent inferred from names. Mark
 unimplemented design explicitly as **Planned** and link the relevant ADR or

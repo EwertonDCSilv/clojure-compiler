@@ -52,7 +52,7 @@ executable and every divergence is intentional and reviewed.
 
 ### Oracle taxonomy
 
-Every non-pending `Reader`/`BuildRun` case declares exactly one relationship to the
+Every non-pending `Reader`/`BuildRun`/`BuildError` case declares exactly one relationship to the
 Clojure/JVM oracle:
 
 - **`oracle = equal`** — the JVM evaluates the same `input.clj` and produces the
@@ -82,6 +82,30 @@ observes:
 
 A case whose committed `expected-diff` no longer diverges (the JVM matches) is
 demoted to `equal`; it was never a real difference.
+
+### Build-error cases (amendment, #88)
+
+A `build-error` case has no output to compare, so the JVM evidence is the
+rejection itself. The oracle loads its `input.clj` with
+`tests/conformance/oracle/runner.clj reject`, discards the output, and reads
+the phase of the JVM failure from `:clojure.error/phase`. The native diagnostic
+fixes the phase the JVM must report:
+
+- a reader diagnostic (`E00xx`) requires a read failure (`:read-source`);
+- any other diagnostic requires a compile failure (`:macro-syntax-check`,
+  `:macroexpansion`, `:compile-syntax-check` or `:compilation`).
+
+The same three relationships apply:
+
+- **`equal`**: the JVM rejects the input in that phase.
+- **`expected-diff`**: the JVM accepts the input or rejects it in another phase
+  by design. Examples are a native security or dialect restriction, and a check
+  that the native pipeline makes in a later phase.
+- **`not-applicable`**: the input cannot be judged by the JVM at all.
+
+An execution-time JVM failure never counts as agreement, because the native
+build rejected a program the JVM compiled. `--bless` never writes a build-error
+expectation.
 
 ### Scope and non-goals
 

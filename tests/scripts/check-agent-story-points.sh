@@ -6,6 +6,8 @@ guard="${repository}/scripts/check-agent-story-points.sh"
 fixture_bin="${repository}/tests/scripts/fixtures"
 failures=0
 
+# Runs the guard with a fake gh returning Roadmap row $3 and counts a failure
+# unless it exits with status $1 and prints text $2.
 run_guard() {
   local expected_status="$1"
   local expected_text="$2"

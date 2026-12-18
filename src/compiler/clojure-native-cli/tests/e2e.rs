@@ -1476,7 +1476,7 @@ fn float_type_arithmetic_and_predicates() {
   (let [x (+ 0.5 0.5) _ (reduce (fn [a i] (cons i a)) (list) (range 400))]
     (println x)))
 (-main)"#;
-    let expected = "3.14 1.0 0.5 -2.5\n3.0 4.5 9.5 4.0\n3 3.5 0.25 2.5\ntrue false true false true\ntrue false 5.0 3\n2.5 1.5 2.5\n1.0\n";
+    let expected = "3.14 1.0 0.5 -2.5\n3.0 4.5 9.5 4.0\n3 7/2 0.25 2.5\ntrue false true false true\ntrue false 5.0 3\n2.5 1.5 2.5\n1.0\n";
     assert_eq!(build_and_run("float_type", src), expected);
     assert_eq!(
         build_and_run_env("float_type_gc", src, &[("CLJN_GC_STRESS", "1")]),

@@ -1,0 +1,11 @@
+id = "b.records_protocols.deftype_boundary"
+level = "B"
+area = "semantics/records-protocols"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "deftype instances compare by identity and are not maps; a method constructs its own type with Type.; a parameter shadows a field; ->Type factory; the type name as a value equals (type x); a fieldless type."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/433"

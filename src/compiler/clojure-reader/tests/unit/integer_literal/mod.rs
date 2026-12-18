@@ -2,6 +2,16 @@
 
 use super::*;
 
+/// The `i64` result of `tok`.
+fn long(value: i64) -> Option<Result<IntegerValue, RadixError>> {
+    Some(Ok(IntegerValue::Long(value)))
+}
+
+/// The BigInt result of `tok`, by its canonical decimal text.
+fn big(text: &str) -> Option<Result<IntegerValue, RadixError>> {
+    Some(Ok(IntegerValue::Big(text.to_string())))
+}
+
 #[test]
 fn reads_hexadecimal_octal_and_explicit_radix_values() {
     let cases = [
@@ -25,23 +35,29 @@ fn reads_hexadecimal_octal_and_explicit_radix_values() {
         ("10r99", 99),
     ];
     for (tok, value) in cases {
-        assert_eq!(parse_radix_integer(tok), Some(Ok(value)), "{tok}");
+        assert_eq!(parse_radix_integer(tok), long(value), "{tok}");
     }
 }
 
 #[test]
 fn n_is_a_digit_in_an_explicit_radix_and_a_suffix_otherwise() {
-    assert_eq!(parse_radix_integer("36rZN"), Some(Ok(1283)));
-    assert_eq!(parse_radix_integer("36r1N"), Some(Ok(59)));
-    assert_eq!(parse_radix_integer("36rM"), Some(Ok(22)));
+    assert_eq!(parse_radix_integer("36rZN"), long(1283));
+    assert_eq!(parse_radix_integer("36r1N"), long(59));
+    assert_eq!(parse_radix_integer("36rM"), long(22));
     for (tok, error) in [
         ("2r101N", RadixError::InvalidDigit('N', 2)),
         ("16rFFN", RadixError::InvalidDigit('N', 16)),
-        ("0x2aN", RadixError::BigIntSuffix),
-        ("052N", RadixError::BigIntSuffix),
-        ("-0xFFN", RadixError::BigIntSuffix),
     ] {
         assert_eq!(parse_radix_integer(tok), Some(Err(error)), "{tok}");
+    }
+    for (tok, text) in [
+        ("0x2aN", "42"),
+        ("052N", "42"),
+        ("-0xFFN", "-255"),
+        ("-0x0N", "0"),
+        ("00N", "0"),
+    ] {
+        assert_eq!(parse_radix_integer(tok), big(text), "{tok}");
     }
 }
 
@@ -58,28 +74,61 @@ fn values_reach_both_i64_limits() {
         (min.as_str(), i64::MIN),
     ];
     for (tok, value) in cases {
-        assert_eq!(parse_radix_integer(tok), Some(Ok(value)), "{tok}");
+        assert_eq!(parse_radix_integer(tok), long(value), "{tok}");
     }
 }
 
 #[test]
-fn values_beyond_i64_are_out_of_range() {
+fn values_beyond_i64_are_bigints_with_exact_decimal_text() {
     let past_max = format!("2r1{}", "0".repeat(63));
-    for tok in [
-        "0x8000000000000000",
-        "-0x8000000000000001",
-        "0xffffffffffffffff",
-        "0x10000000000000000",
-        "01000000000000000000000",
-        "36rZZZZZZZZZZZZZ",
-        past_max.as_str(),
+    for (tok, text) in [
+        ("0x8000000000000000", "9223372036854775808"),
+        ("-0x8000000000000001", "-9223372036854775809"),
+        ("0xffffffffffffffff", "18446744073709551615"),
+        ("0x10000000000000000", "18446744073709551616"),
+        ("01000000000000000000000", "9223372036854775808"),
+        ("36rZZZZZZZZZZZZZ", "170581728179578208255"),
+        (past_max.as_str(), "9223372036854775808"),
     ] {
-        assert_eq!(
-            parse_radix_integer(tok),
-            Some(Err(RadixError::OutOfRange)),
-            "{tok}"
-        );
+        assert_eq!(parse_radix_integer(tok), big(text), "{tok}");
     }
+}
+
+#[test]
+fn decimal_integers_follow_the_clojure_grammar() {
+    let long = |value| Some(IntegerValue::Long(value));
+    let big = |text: &str| Some(IntegerValue::Big(text.to_string()));
+    assert_eq!(decimal_integer("0"), long(0));
+    assert_eq!(decimal_integer("-42"), long(-42));
+    assert_eq!(decimal_integer("+9223372036854775807"), long(i64::MAX));
+    assert_eq!(decimal_integer("-9223372036854775808"), long(i64::MIN));
+    assert_eq!(
+        decimal_integer("9223372036854775808"),
+        big("9223372036854775808")
+    );
+    assert_eq!(
+        decimal_integer("-9223372036854775809"),
+        big("-9223372036854775809")
+    );
+    assert_eq!(decimal_integer("42N"), big("42"));
+    assert_eq!(decimal_integer("-0N"), big("0"));
+    assert_eq!(decimal_integer("+7N"), big("7"));
+    for tok in ["", "-", "N", "01", "1.0", "1e3", "42NN", "4x", "--1", "0x1"] {
+        assert_eq!(decimal_integer(tok), None, "{tok}");
+    }
+}
+
+#[test]
+fn decimal_text_converts_any_radix_exactly() {
+    assert_eq!(decimal_text(&[], 16, Sign::Negative), "0");
+    assert_eq!(decimal_text(&[0, 0], 10, Sign::Negative), "0");
+    assert_eq!(decimal_text(&[15, 15], 16, Sign::Positive), "255");
+    assert_eq!(decimal_text(&[1, 0, 1], 2, Sign::Negative), "-5");
+    let ones = vec![1; 128];
+    assert_eq!(
+        decimal_text(&ones, 2, Sign::Positive),
+        "340282366920938463463374607431768211455"
+    );
 }
 
 #[test]

@@ -1,15 +1,17 @@
 //! Lowering of binary `=` (#652).
 //!
-//! When one operand is a fixnum literal, the result is decided inline without a
-//! runtime call: only the same fixnum or, inside the Byte range, the Byte of the
-//! same value is equal to it (see [`fixnum_literal_equals`]). This covers the
-//! body of `zero?`, `(= n 0)`. Two other operands compare inline when both are
-//! fixnums and otherwise call `cljn_eq`, the complete structural equality.
+//! When one operand is a fixnum literal, the immediates equal to it are decided
+//! inline: the same fixnum or, inside the Byte range, the Byte of the same value
+//! (see [`fixnum_literal_equals`]). Any other immediate is unequal. A heap
+//! operand calls `cljn_eq`, because a `clojure.lang.BigInt` of the same value is
+//! equal to the literal (ADR-0027 §4). This covers the body of `zero?`,
+//! `(= n 0)`. Two other operands compare inline when both are fixnums and
+//! otherwise call `cljn_eq`, the complete structural equality.
 //!
 //! INVARIANT: two tagged fixnums are equal exactly when their tagged words are
 //! equal, and a Byte is never a fixnum (`BYTE_TAG` is even).
 //! GC: operands stay rooted by [`FnGen::operand`] until the result is computed;
-//! the inline paths do not allocate and `cljn_eq` does not allocate either.
+//! the inline paths do not allocate. Structural equality may realize lazy seqs.
 //! Evaluation order is unchanged: the left operand is evaluated first.
 
 use crate::constants::{fixnum_literal_equals, FixnumLiteralEquals, FALSEV, TRUEV};
@@ -17,7 +19,7 @@ use crate::{CValue, FnGen};
 use clojure_analyzer::Ast;
 use clojure_diagnostics::Diagnostic;
 use cranelift_codegen::ir::condcodes::IntCC;
-use cranelift_codegen::ir::InstBuilder;
+use cranelift_codegen::ir::{types, InstBuilder};
 
 impl FnGen<'_> {
     /// Lowers a binary `(= a b)` call.
@@ -35,8 +37,9 @@ impl FnGen<'_> {
         }
     }
 
-    /// Compares `other` with the immediates equal to a fixnum literal. The
-    /// literal itself has no effect, so evaluating only `other` keeps the
+    /// Compares `other` with a fixnum literal: inline for immediates, through
+    /// `cljn_eq` for a heap object, which may be a BigInt of the same value.
+    /// The literal itself has no effect, so evaluating only `other` keeps the
     /// observable evaluation order.
     fn equal_to_fixnum_literal(
         &mut self,
@@ -44,6 +47,35 @@ impl FnGen<'_> {
         equals: FixnumLiteralEquals,
     ) -> Result<CValue, Diagnostic> {
         let (value, pushed) = self.operand(other)?;
+        let equal = self.equals_literal_immediate(value, equals);
+        let heap_check = self.builder.create_block();
+        let slow = self.builder.create_block();
+        let merge = self.builder.create_block();
+        self.builder.append_block_param(merge, types::I64);
+        let truev = self.konst(TRUEV);
+        self.builder
+            .ins()
+            .brif(equal, merge, &[truev.into()], heap_check, &[]);
+        self.builder.switch_to_block(heap_check);
+        self.builder.seal_block(heap_check);
+        let pointer = self.is_heap_pointer(value);
+        let falsev = self.konst(FALSEV);
+        self.builder
+            .ins()
+            .brif(pointer, slow, &[], merge, &[falsev.into()]);
+        self.builder.switch_to_block(slow);
+        self.builder.seal_block(slow);
+        let literal = self.konst(equals.fixnum);
+        let structural = self.call2(self.rt.eq, value, literal);
+        self.builder.ins().jump(merge, &[structural.into()]);
+        self.builder.switch_to_block(merge);
+        self.builder.seal_block(merge);
+        self.gc_popn(pushed as usize);
+        Ok(self.builder.block_params(merge)[0])
+    }
+
+    /// An `i8` that is nonzero when `value` is the fixnum literal or its Byte.
+    fn equals_literal_immediate(&mut self, value: CValue, equals: FixnumLiteralEquals) -> CValue {
         let mut equal = self
             .builder
             .ins()
@@ -52,11 +84,16 @@ impl FnGen<'_> {
             let equal_byte = self.builder.ins().icmp_imm_s(IntCC::Equal, value, byte);
             equal = self.builder.ins().bor(equal, equal_byte);
         }
-        let truev = self.konst(TRUEV);
-        let falsev = self.konst(FALSEV);
-        let result = self.builder.ins().select(equal, truev, falsev);
-        self.gc_popn(pushed as usize);
-        Ok(result)
+        equal
+    }
+
+    /// An `i8` that is nonzero when `value` is an aligned non-null heap pointer.
+    /// ABI: `IS_PTR` in runtime/00_types.c (low bits 000).
+    fn is_heap_pointer(&mut self, value: CValue) -> CValue {
+        let low3 = self.builder.ins().band_imm_s(value, 7);
+        let aligned = self.builder.ins().icmp_imm_s(IntCC::Equal, low3, 0);
+        let nonzero = self.builder.ins().icmp_imm_s(IntCC::NotEqual, value, 0);
+        self.builder.ins().band(aligned, nonzero)
     }
 }
 

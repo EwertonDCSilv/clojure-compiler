@@ -26,6 +26,7 @@ use clojure_syntax::{Form, Name, SForm};
 use clojure_value::{pr_str, List, Scope, Value};
 use std::rc::Rc;
 
+/// Scope extended by a binding, or the failure.
 type Bound = Result<Option<Rc<Scope>>, Control>;
 
 /// One element of a vector pattern, in source order.
@@ -68,10 +69,12 @@ pub(crate) struct MapPattern<'f> {
     pub(crate) reads: Vec<Read<'f>>,
 }
 
+/// A `destructuring:` error at `span`.
 fn invalid(message: impl Into<String>, span: Span) -> EvalError {
     EvalError::at(format!("destructuring: {}", message.into()), span)
 }
 
+/// Name of an unqualified symbol form.
 fn simple_name(form: &SForm) -> Option<&str> {
     match form.node.strip_meta() {
         Form::Symbol(n) if n.ns.is_none() => Some(&n.name),
@@ -79,6 +82,7 @@ fn simple_name(form: &SForm) -> Option<&str> {
     }
 }
 
+/// Name of an unqualified keyword form.
 fn keyword_named(form: &SForm) -> Option<&str> {
     match form.node.strip_meta() {
         Form::Keyword(n) if n.ns.is_none() => Some(&n.name),
@@ -224,7 +228,7 @@ pub(crate) fn map_pattern(entries: &[(SForm, SForm)]) -> Result<MapPattern<'_>, 
 ///
 /// Returns an error naming the last key when the list has an odd length.
 pub(crate) fn keyword_arguments(value: Value, span: Span) -> Result<Value, EvalError> {
-    let Value::List(list) = &value else {
+    let Value::List(list) = value.unmeta() else {
         return Ok(value);
     };
     let items: Vec<Value> = list.iter().cloned().collect();
@@ -241,6 +245,7 @@ pub(crate) fn keyword_arguments(value: Value, span: Span) -> Result<Value, EvalE
 
 /// The value at `key` in `map`, or `None` when the key is absent.
 fn lookup(map: &Value, key: &Value) -> Option<Value> {
+    let map = map.unmeta();
     primitives::contains(map, key).then(|| primitives::get(map, key))
 }
 
@@ -321,6 +326,8 @@ impl Interp {
         }
     }
 
+    /// Binds a vector pattern to a sequential value: positional items (nil past the
+    /// end), the `&` rest and the `:as` whole.
     fn bind_vector(
         &mut self,
         items: &[SForm],
@@ -349,6 +356,8 @@ impl Interp {
         Ok(env)
     }
 
+    /// Binds a map pattern. The value is first coerced from keyword arguments; `:as`
+    /// binds before the reads, and a missing key takes its `:or` default or nil.
     fn bind_map(
         &mut self,
         entries: &[(SForm, SForm)],

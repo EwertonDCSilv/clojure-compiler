@@ -7,20 +7,78 @@
 
 (ns clojure.core)
 
-(defn zero?
-  "Returns true when numeric `n` equals zero."
-  [n] (= n 0))
 (defn pos?
   "Returns true when numeric `n` is greater than zero."
   [n] (> n 0))
 (defn neg?
   "Returns true when numeric `n` is less than zero."
   [n] (< n 0))
+;; `__cljn-class-code` and the numeric-tower primitives of ADR-0027 (runtime
+;; fragments 25 to 27 and 105) are used before the main primitive declaration
+;; below; the declaration only informs linters.
+(declare __cljn-class-code __cljn-bigint-parse __cljn-integer-to-string
+         __cljn-double-to-integer __cljn-promoting-arith __cljn-ratio-part
+         __cljn-to-bigdec __cljn-bigdec-integer)
+(defn __cljn-bigint?
+  "Whether `x` is a clojure.lang.BigInt (ADR-0027), whose class code is 1021;
+  backs `(instance? clojure.lang.BigInt x)`."
+  [x]
+  (= 1021 (__cljn-class-code x)))
+(defn- big-integer-class?
+  "Whether `x` is a clojure.lang.BigInt or a java.math.BigInteger (codes 1021, 1022)."
+  [x]
+  (let [k (__cljn-class-code x)]
+    (or (= k 1021) (= k 1022))))
+(defn ratio?
+  "Returns true when `x` is a clojure.lang.Ratio (ADR-0027, #912), whose class
+  code is 1023; backs `(instance? clojure.lang.Ratio x)`."
+  [x]
+  (= 1023 (__cljn-class-code x)))
+(defn decimal?
+  "Returns true when `x` is a java.math.BigDecimal (ADR-0027, #914), whose class
+  code is 1024; backs `(instance? java.math.BigDecimal x)`."
+  [x]
+  (= 1024 (__cljn-class-code x)))
+(defn zero?
+  "Returns true when number `n` is zero: an integer equal to 0, the double 0.0
+  or -0.0, or a BigDecimal of value zero at any scale (#914), as on the JVM; a
+  Ratio never is. Eager. A non-number returns false, where the JVM throws
+  ClassCastException."
+  [n]
+  (cond
+    (= n 0) true
+    (or (float? n) (decimal? n)) (and (<= n 0) (>= n 0))
+    :else false))
+(defn integer?
+  "Returns true when `x` is an integer: a Long or Byte (`int?`), a
+  clojure.lang.BigInt or a java.math.BigInteger (#911). A whole double is not
+  an integer."
+  [x]
+  (or (int? x) (big-integer-class? x)))
+(defn rational?
+  "Returns true when `x` is a rational number: an integer (`integer?`), a
+  Ratio (#912) or a BigDecimal (#914), as on the JVM."
+  [x]
+  (or (integer? x) (ratio? x) (decimal? x)))
+(defn nat-int?
+  "Returns true when `x` is a Long or Byte (`int?`) that is not negative; a
+  BigInt is not, as on the JVM."
+  [x]
+  (and (int? x) (not (neg? x))))
+(defn pos-int?
+  "Returns true when `x` is a Long or Byte (`int?`) above zero."
+  [x]
+  (and (int? x) (pos? x)))
+(defn neg-int?
+  "Returns true when `x` is a Long or Byte (`int?`) below zero."
+  [x]
+  (and (int? x) (neg? x)))
 (defn even?
-  "Returns true when fixnum `n` is evenly divisible by two."
+  "Returns true when integer `n`, a fixnum, boxed Long or BigInt, is evenly
+  divisible by two."
   [n] (= (mod n 2) 0))
 (defn odd?
-  "Returns true when fixnum `n` is not even."
+  "Returns true when integer `n`, a fixnum, boxed Long or BigInt, is not even."
   [n] (not (even? n)))
 (defn max
   "Returns the greatest of `x`, `y` and the eagerly reduced `more` arguments.
@@ -28,8 +86,8 @@
   The one- and two-argument arities allocate nothing (#470); `more` is folded
   pairwise. A call with two arguments compiles to an inline fixnum comparison
   (#471). As on the JVM, a NaN operand is returned and the chosen operand is
-  not converted (`(max 3 2.5)` is 3); there is no numeric tower beyond fixnums
-  and doubles."
+  not converted (`(max 3 2.5)` is 3); BigInts compare exactly with Longs and
+  as their nearest double with doubles (#911)."
   ([x] x)
   ([x y] (max x y))
   ([x y & more] (reduce max (max x y) more)))
@@ -39,11 +97,35 @@
   The one- and two-argument arities allocate nothing (#470); `more` is folded
   pairwise. A call with two arguments compiles to an inline fixnum comparison
   (#471). As on the JVM, a NaN operand is returned and the chosen operand is
-  not converted (`(min 1 2.5)` is 1); there is no numeric tower beyond fixnums
-  and doubles."
+  not converted (`(min 1 2.5)` is 1); BigInts compare exactly with Longs and
+  as their nearest double with doubles (#911)."
   ([x] x)
   ([x y] (min x y))
   ([x y & more] (reduce min (min x y) more)))
+(defn rem
+  "Returns the remainder of dividing integer `dividend` by integer `divisor`,
+  truncated toward zero like `quot`, so its sign follows `dividend`. Eager.
+  With a BigInt operand the result is a BigInt (ADR-0027). A divisor of -1
+  gives zero of the operands' class, so `(rem Long/MIN_VALUE -1)` does not
+  overflow. A zero divisor throws ArithmeticException \"Divide by zero\" when an
+  operand is a BigInt; for two Longs it terminates with the `quot` diagnostic,
+  where the JVM throws. The JVM also accepts doubles; here a non-integer
+  terminates with the `quot` diagnostic."
+  [dividend divisor]
+  (if (= divisor -1)
+    (* 0 dividend divisor)
+    (- dividend (* (quot dividend divisor) divisor))))
+(defn abs
+  "Returns the absolute value of number `a`, as `Math/abs`: Long/MIN_VALUE
+  returns itself, a BigInt its negation when negative, and a double a
+  non-negative double (-0.0 gives 0.0, NaN stays NaN). Eager; a non-number
+  terminates with the `<` diagnostic."
+  [a]
+  (cond
+    (float? a) (if (<= a 0.0) (- 0.0 a) a)
+    (and (int? a) (= a -9223372036854775808)) a
+    (neg? a) (- a)
+    :else a))
 
 (defn- reduce-items
   "Folds `f` over the items of sequential `coll` from `acc`, honoring `reduced`."
@@ -61,7 +143,8 @@
   (reduce-kv (fn [acc k v] (conj acc [k v])) [] m))
 
 (declare __cljn-host-object? __cljn-host-object-class __cljn-host-object-slot
-         __cljn-persistent-vector?)
+         __cljn-persistent-vector? __cljn-host-object volatile! vreset! deref
+         host-throwable host-unsupported)
 
 (defn- reduce-vector
   "Folds `f` over persistent vector `v` from index `i` and `acc`, honoring
@@ -126,75 +209,162 @@
      :else (reduce-items f acc coll))))
 
 (defn reduced
-  "Wraps `x` so that `reduce` and `reduce-kv` stop and return `x`.
-
-  Natively a reduced value is the marker map `{:cljn-reduced x}` (the JVM uses a
-  `clojure.lang.Reduced` box), so such a literal map also counts as reduced."
+  "Wraps `x` in a `clojure.lang.Reduced` value (#877) so that `reduce`,
+  `reduce-kv` and transducers stop and return `x`; `@r` and `deref` return `x`.
+  The value is a host object of that class, not a map or collection. Unlike the
+  JVM, it prints as a native host object rather than `#object[...]`."
   [x]
-  {:cljn-reduced x})
+  (__cljn-host-object 'clojure.lang.Reduced [x]))
 
 (defn reduced?
-  "Returns true when `x` was produced by `reduced`."
+  "Returns true when `x` is a `clojure.lang.Reduced` value made by `reduced`
+  (#877). The host-object type test runs inline first, so the fold steps of
+  `reduce` allocate nothing for other accumulators."
   [x]
-  (and (map? x) (contains? x :cljn-reduced)))
+  (and (__cljn-host-object? x) (= 'clojure.lang.Reduced (__cljn-host-object-class x))))
+
+(defn ensure-reduced
+  "Returns an already reduced value unchanged, or wraps `x` once with `reduced`
+  (#807, #877)."
+  [x]
+  (if (reduced? x) x (reduced x)))
 
 (defn unreduced
   "Returns the value wrapped by `reduced`, or `x` itself when it is not reduced."
   [x]
-  (if (reduced? x) (get x :cljn-reduced) x))
+  (if (reduced? x) (__cljn-host-object-slot x 0) x))
+
+(defn- map-xf
+  "Returns the step function of the `(map f)` transducer over reducing fn `rf`."
+  [f rf]
+  (fn
+    ([] (rf))
+    ([result] (rf result))
+    ([result input] (rf result (f input)))
+    ([result input & inputs] (rf result (apply f input inputs)))))
+
+(defn- seqs-of
+  "Returns a vector of `(seq c)` for each collection in `colls`, or nil when
+  any of them is empty."
+  [colls]
+  (let [ss (mapv seq colls)]
+    (when (every? some? ss) ss)))
+
+(defn- map-seqs
+  "Returns a lazy seq of `(apply f firsts)` over the collections in vector
+  `colls`, stopping at the shortest."
+  [f colls]
+  (lazy-seq
+    (when-let [ss (seqs-of colls)]
+      (cons (apply f (mapv first ss)) (map-seqs f (mapv rest ss))))))
 
 (defn map
-  "Returns an eagerly realized list containing `(f item)` for each item in `coll`.
+  "Returns a lazy seq of `(f item)` for each item in `coll` (ADR-0028 G4).
 
-  Unlike clojure.core/map on the JVM, this implementation is not lazy or chunked.
-  With several collections `f` receives one item of each and the result stops at
-  the shortest collection."
+  Each item is computed when its cell is first realized and cached; unlike the
+  JVM, no source is realized in chunks of 32, so side effects run one item at
+  a time. Realizing one item costs bounded stack, so infinite and very long
+  sources work. With several collections `f` receives one item of each and the
+  result stops at the shortest collection. `(map f)` returns a transducer
+  (#880) whose step applies `f` to the input, or to several inputs; init and
+  completion pass through to the wrapped reducing function."
+  ([f] (fn [rf] (map-xf f rf)))
   ([f coll]
-   (if (empty? coll)
-     (list)
-     (cons (f (first coll)) (map f (rest coll)))))
+   (lazy-seq
+     (when-let [s (seq coll)]
+       (cons (f (first s)) (map f (rest s))))))
   ([f c1 c2]
-   (if (or (empty? c1) (empty? c2))
-     (list)
-     (cons (f (first c1) (first c2)) (map f (rest c1) (rest c2)))))
+   (lazy-seq
+     (let [s1 (seq c1) s2 (seq c2)]
+       (when (and s1 s2)
+         (cons (f (first s1) (first s2)) (map f (rest s1) (rest s2)))))))
   ([f c1 c2 & colls]
-   (let [all (cons c1 (cons c2 colls))]
-     (if (some empty? all)
-       (list)
-       (cons (apply f (map first all)) (apply map f (map rest all)))))))
+   (map-seqs f (into [c1 c2] colls))))
+
+(defn- skip-unless
+  "Returns the seq of `coll` positioned at the first item for which `pred` is
+  truthy, or nil. Iterates, so a long run of rejected items costs no stack."
+  [pred coll]
+  (loop [s (seq coll)]
+    (if (and s (not (pred (first s))))
+      (recur (next s))
+      s)))
 
 (defn filter
-  "Returns an eagerly realized list of items for which `pred` is truthy.
+  "Returns a lazy seq of the items of `coll` for which `pred` is truthy.
 
-  Unlike the JVM function, the result is not lazy or chunked."
-  [pred coll]
-  (cond
-    (empty? coll) (list)
-    (pred (first coll)) (cons (first coll) (filter pred (rest coll)))
-    :else (filter pred (rest coll))))
+  Realizing a cell calls `pred` on the items up to the next match, one at a
+  time (the JVM realizes chunked sources 32 items at a time). `(filter pred)`
+  returns a transducer (#880) that passes an input on only when `pred` is
+  truthy for it; init and completion pass through."
+  ([pred]
+   (fn [rf]
+     (fn
+       ([] (rf))
+       ([result] (rf result))
+       ([result input] (if (pred input) (rf result input) result)))))
+  ([pred coll]
+   (lazy-seq
+     (when-let [s (skip-unless pred coll)]
+       (cons (first s) (filter pred (rest s)))))))
 
 (defn remove
-  "Eagerly returns the items in `coll` for which `pred` is falsey.
+  "Returns a lazy seq of the items in `coll` for which `pred` is falsey.
 
-  The result is a realized list because this delegates to the compiled `filter`."
-  [pred coll]
-  (filter (fn [x] (not (pred x))) coll))
+  Delegates to the lazy `filter` with the negated `pred`.
+  `(remove pred)` returns the `filter` transducer of the negated `pred` (#881)."
+  ([pred] (filter (fn [x] (not (pred x)))))
+  ([pred coll]
+   (filter (fn [x] (not (pred x))) coll)))
 
 (defn reverse
   "Eagerly returns a list containing the items of `coll` in reverse order."
   [coll]
   (reduce (fn [acc x] (cons x acc)) (list) coll))
 
-(defn take
-  "Eagerly returns a list of at most the first `n` items of `coll`.
+(defn- incremental-sequence?
+  "Returns true for native LazySeq and Iterate objects without forcing them."
+  [coll]
+  (let [tag (__cljn-host-object-class coll)]
+    (or (= 'clojure.lang.LazySeq tag) (= 'clojure.lang.Iterate tag))))
 
-  Non-positive `n` returns an empty list; this implementation is not lazy."
+(defn- lazy-take
+  "Returns a lazy prefix of at most n items without forcing an empty prefix."
   [n coll]
-  (if (if (empty? coll) true (<= n 0))
-    (list)
-    (cons (first coll) (take (dec n) (rest coll)))))
+  (lazy-seq
+    (when (pos? n)
+      (when-let [items (seq coll)]
+        (cons (first items) (lazy-take (dec n) (rest items)))))))
 
-(declare __cljn-host-object)
+(defn- take-step
+  "Passes `input` to `rf` while volatile count `left` is positive and returns
+  `ensure-reduced` of the result once the count is exhausted."
+  [rf left result input]
+  (let [k (deref left)
+        result (if (pos? k) (rf result input) result)]
+    (vreset! left (dec k))
+    (if (pos? (dec k)) result (ensure-reduced result))))
+
+(defn take
+  "Returns at most the first n items. LazySeq and Iterate retain delayed
+  traversal, while existing eager collections return a realized list.
+  A non-positive n returns an empty prefix. `(take n)` returns a stateful
+  transducer (#881) that stops the reduction after n inputs; each application
+  to a reducing function starts a new count."
+  ([n]
+   (fn [rf]
+     (let [left (volatile! n)]
+       (fn
+         ([] (rf))
+         ([result] (rf result))
+         ([result input] (take-step rf left result input))))))
+  ([n coll]
+   (if (incremental-sequence? coll)
+     (lazy-take n coll)
+     (if (if (empty? coll) true (<= n 0))
+       (list)
+       (cons (first coll) (take (dec n) (rest coll)))))))
+
 
 (defn repeat
   "`(repeat x)` returns the infinite seq of `x` (#415), a `clojure.lang.Repeat`
@@ -202,7 +372,7 @@
   consume item by item; `count`, `str` and printing throw `{:kind
   :infinite-sequence}` where the JVM never returns. `(repeat n x)` eagerly
   returns a list of `n` copies of `x`; non-positive `n` returns an empty list.
-  There are no general lazy seqs natively."
+  The one-argument form needs no realization thunk."
   ([x] (__cljn-host-object 'clojure.lang.Repeat [x]))
   ([n x]
    ;; loop/recur builds the list from its end without consuming the native stack.
@@ -212,22 +382,56 @@
        (recur (dec i) (cons x acc))
        acc))))
 
+(defn- iterate-cell
+  "Stores x and a pending Iterate tail that calls f only when its cell is read."
+  [f x]
+  (cons x (__cljn-host-object 'clojure.lang.Iterate
+                              [(fn [] (iterate-cell f (f x)))])))
+
+(defn iterate
+  "Returns x, (f x), and successive applications of f as an infinite seq.
+  Each successor is computed only when read and cached for repeated traversal.
+  Native count and printing throw :infinite-sequence on the unbounded input."
+  [f x]
+  (__cljn-host-object 'clojure.lang.Iterate [nil (iterate-cell f x)]))
+
+(defn repeatedly
+  "Calls f without arguments as each item is requested. With n, returns at most
+  n such items; a non-positive n calls f zero times. Results are memoized."
+  ([f] (lazy-seq (iterate (fn [_] (f)) (f))))
+  ([n f] (take n (repeatedly f))))
+
+(defn- drop-step
+  "Skips `input` while volatile count `left` is positive, then passes it to `rf`."
+  [rf left result input]
+  (let [k (deref left)]
+    (vreset! left (dec k))
+    (if (pos? k) result (rf result input))))
+
 (defn drop
   "Traverses at most `n` items and returns the remaining collection.
 
   Non-positive `n` returns `coll` unchanged. Traversal is eager even though the
-  returned tail may share structure with the input."
-  [n coll]
-  (if (if (empty? coll) true (<= n 0))
-    coll
-    (recur (dec n) (rest coll))))
+  returned tail may share structure with the input. `(drop n)` returns a
+  stateful transducer (#881) that skips the first n inputs; each application to
+  a reducing function starts a new count."
+  ([n]
+   (fn [rf]
+     (let [left (volatile! n)]
+       (fn
+         ([] (rf))
+         ([result] (rf result))
+         ([result input] (drop-step rf left result input))))))
+  ([n coll]
+   (if (if (empty? coll) true (<= n 0))
+     coll
+     (recur (dec n) (rest coll)))))
 
 (defn range
-  "Eagerly returns a list of numbers from `start` (inclusive, default 0) to `end`
-  (exclusive) by `step` (default 1; negative steps count down).
-
-  The infinite zero-argument form is not available, and a zero `step` (an
-  infinite sequence on the JVM) throws an `ex-info` with `:kind :invalid-input`."
+  "Without arguments, returns the non-negative integers incrementally from 0.
+  The finite arities eagerly return items from start (inclusive, default 0)
+  to end (exclusive) by step (default 1). A zero step throws :invalid-input."
+  ([] (iterate inc 0))
   ([n]
    (loop [i 0 acc (list)]
      (if (< i n)
@@ -251,6 +455,29 @@
   value and preserves the observable collection semantics."
   [to from]
   (persistent! (reduce (fn [acc x] (conj! acc x)) (transient to) from)))
+
+(defn completing
+  "Returns a reducing function from two-argument `f` (#878): `([] (f))`,
+  `([result] (cf result))` and `([result input] (f result input))`. The
+  completion function `cf` defaults to `identity`. Eager; `transduce` calls the
+  completion arity once."
+  ([f] (completing f identity))
+  ([f cf]
+   (fn
+     ([] (f))
+     ([result] (cf result))
+     ([result input] (f result input)))))
+
+(defn transduce
+  "Reduces `coll` with `(xform f)` from `init`, or from `(f)` without it, then
+  returns the completion `((xform f) result)` (#879). Eager: `coll` is folded by
+  `reduce`, so a step returning `reduced` stops early and the completion arity
+  still runs exactly once. Each call applies `xform` afresh, so stateful
+  transducers start with new state."
+  ([xform f coll] (transduce xform f (f) coll))
+  ([xform f init coll]
+   (let [rf (xform f)]
+     (rf (reduce rf init coll)))))
 
 (defn mapv
   "Eagerly applies `f` to every item in `coll`, or to one item of each of several
@@ -277,21 +504,21 @@
        (recur (inc i) (conj! acc (nth v i)))
        (persistent! acc)))))
 
-(defn- indexed-pairs
-  "Returns a vector of `[index item]` pairs for the items of `coll`, from 0."
-  [coll]
-  (loop [i 0 items coll acc (transient [])]
-    (if (empty? items)
-      (persistent! acc)
-      (recur (inc i) (rest items) (conj! acc [i (first items)])))))
+(defn- map-indexed-from
+  "Returns a lazy seq of `(f i item)` for the items of `coll`, counting from `i`."
+  [f i coll]
+  (lazy-seq
+    (when-let [s (seq coll)]
+      (cons (f i (first s)) (map-indexed-from f (inc i) (rest s))))))
 
 (defn map-indexed
-  "Returns a seq of `(f index item)` for the items of `coll`, with indices from 0.
+  "Returns a lazy seq of `(f index item)` for the items of `coll`, with indices
+  from 0.
 
-  Eager, like the native `map` (the JVM's is lazy); nil or an empty collection
+  Items are realized one at a time, without chunking; nil or an empty collection
   yields an empty seq. Only the two-argument arity is provided (no transducer)."
   [f coll]
-  (map (fn [pair] (f (nth pair 0) (nth pair 1))) (indexed-pairs coll)))
+  (map-indexed-from f 0 coll))
 
 (defn next
   "Returns the items of `coll` after the first as a seq, or nil when none remain.
@@ -301,25 +528,70 @@
   (seq (rest coll)))
 
 (defn- seq-of
-  "Returns the items of `coll` as a seq; an empty or nil `coll` gives `()`."
+  "Eagerly returns the items of finite `coll` as a realized list; an empty or nil
+  `coll` gives `()`."
   [coll]
-  (map identity coll))
+  (reverse (reverse coll)))
+
+(defn dorun
+  "Realizes the items of a lazy seq for their side effects and returns nil.
+
+  With `n`, stops after realizing at most `n` + 1 items, as on the JVM. Iterates,
+  so a long seq costs no stack; an infinite seq without `n` never returns."
+  ([coll]
+   (when-let [s (seq coll)]
+     (recur (next s))))
+  ([n coll]
+   (when (and (seq coll) (pos? n))
+     (recur (dec n) (next coll)))))
+
+(defn doall
+  "Realizes the items of a lazy seq, as `dorun`, and returns the seq itself.
+
+  With `n`, realizes at most `n` + 1 items. Realized cells are cached, so the
+  returned seq does not call the producing functions again."
+  ([coll] (dorun coll) coll)
+  ([n coll] (dorun n coll) coll))
+
+(defn- keep-step
+  "Passes the result of `(f input)` to `rf` unless it is nil."
+  [f rf result input]
+  (let [v (f input)]
+    (if (nil? v) result (rf result v))))
+
+(defn- keep-from
+  "Returns the seq of `coll` at the first item whose `(f item)` is non-nil,
+  paired with that result as `[s v]`, or nil. Iterates over skipped items."
+  [f coll]
+  (loop [s (seq coll)]
+    (when s
+      (let [v (f (first s))]
+        (if (nil? v) (recur (next s)) [s v])))))
 
 (defn keep
-  "Returns a seq of the non-nil results of `(f item)` for the items of `coll`.
+  "Returns a lazy seq of the non-nil results of `(f item)` for the items of `coll`.
 
-  Eager (the JVM's is lazy); `false` results are kept. No transducer arity."
-  [f coll]
-  (seq-of (reduce (fn [acc x]
-                    (let [v (f x)]
-                      (if (nil? v) acc (conj acc v))))
-                  []
-                  coll)))
+  `f` is called one item at a time as cells are realized, without chunking;
+  `false` results are kept. `(keep f)` returns a transducer (#881) that passes
+  on the non-nil results of `f`."
+  ([f]
+   (fn [rf]
+     (fn
+       ([] (rf))
+       ([result] (rf result))
+       ([result input] (keep-step f rf result input)))))
+  ([f coll]
+   (lazy-seq
+     (when-let [found (keep-from f coll)]
+       (cons (nth found 1) (keep f (rest (nth found 0))))))))
 
 (defn drop-last
-  "Returns a seq of the items of `coll` without the last `n` (default 1). Eager."
+  "Returns a lazy seq of the items of `coll` without the last `n` (default 1).
+
+  Each cell is realized together with the item `n` places ahead, so infinite
+  sources work; `n` of zero or less keeps every item."
   ([coll] (drop-last 1 coll))
-  ([n coll] (take (- (count coll) n) coll)))
+  ([n coll] (map (fn [x _] x) coll (lazy-seq (drop n coll)))))
 
 (defn butlast
   "Returns a seq of all items of `coll` but the last, or nil when `coll` has at most
@@ -330,24 +602,60 @@
       (recur (conj acc (first s)) (next s))
       (seq acc))))
 
-(defn drop-while
-  "Returns a seq of the items of `coll` starting at the first for which `pred` is
-  falsey. Eager (the JVM's is lazy); nil gives `()`."
+(defn- skip-prefix
+  "Returns the seq positioned at the first item that fails pred."
   [pred coll]
   (loop [s (seq coll)]
     (if (and s (pred (first s)))
       (recur (next s))
-      (seq-of s))))
+      s)))
+
+(defn drop-while
+  "Returns the suffix starting at the first item that fails pred.
+  LazySeq and Iterate delay the search. Other collections are consumed eagerly."
+  [pred coll]
+  (if (incremental-sequence? coll)
+    (lazy-seq (skip-prefix pred coll))
+    (seq-of (skip-prefix pred coll))))
+
+(defn- lazy-take-while
+  "Realizes one matching item at a time and stops at the first falsey match."
+  [pred coll]
+  (lazy-seq
+    (when-let [s (seq coll)]
+      (let [item (first s)]
+        (when (pred item)
+          (cons item (lazy-take-while pred (rest s))))))))
 
 (defn take-while
-  "Returns a seq of the leading items of `coll` for which `pred` is truthy.
-  Eager (the JVM's is lazy); nil or no match gives `()`. No transducer arity."
+  "Returns the prefix for which pred is truthy. LazySeq and Iterate yield a
+  delayed prefix, while other collections are consumed eagerly."
   [pred coll]
-  (loop [s (seq coll)
-         acc []]
-    (if (and s (pred (first s)))
-      (recur (next s) (conj acc (first s)))
-      (seq-of acc))))
+  (if (incremental-sequence? coll)
+    (lazy-take-while pred coll)
+    (loop [s (seq coll) acc []]
+      (if (and s (pred (first s)))
+        (recur (next s) (conj acc (first s)))
+        (seq-of acc)))))
+
+(defn- lazy-take-nth
+  "Returns a lazy seq of every `n`th item of `coll`, starting with its first."
+  [n coll]
+  (lazy-seq
+    (when-let [s (seq coll)]
+      (cons (first s) (lazy-take-nth n (lazy-seq (drop n s)))))))
+
+(defn take-nth
+  "Returns a lazy seq of every `n`th item of `coll`, starting with its first
+  item; nil or empty input yields `()`.
+
+  Realizing the next cell traverses the `n` items before it. Supports two
+  arguments. A step other than a positive integer throws `ex-info` with `:kind
+  :invalid-input` when called, where the JVM accepts any number."
+  [n coll]
+  (when-not (and (int? n) (pos? n))
+    (throw (ex-info "take-nth: o passo deve ser um inteiro positivo" {:kind :invalid-input})))
+  (lazy-take-nth n coll))
 
 (defn split-with
   "Returns `[(take-while pred coll) (drop-while pred coll)]`. Eager (the JVM's
@@ -355,28 +663,51 @@
   [pred coll]
   [(take-while pred coll) (drop-while pred coll)])
 
+(defn- interleave-seqs
+  "Returns a lazy seq of the first item of each collection in vector `colls`,
+  then the second, and so on, stopping at the shortest."
+  [colls]
+  (lazy-seq
+    (when-let [ss (seqs-of colls)]
+      (reduce (fn [tail x] (cons x tail))
+              (interleave-seqs (mapv rest ss))
+              (reverse (mapv first ss))))))
+
 (defn interleave
-  "Returns a seq of the first item of each collection, then the second, and so
-  on, stopping at the shortest; `()` with no collections. Eager (the JVM's is
-  lazy)."
-  ([] (seq-of nil))
-  ([c1] (seq-of (seq c1)))
+  "Returns a lazy seq of the first item of each collection, then the second,
+  and so on, stopping at the shortest; `()` with no collections.
+
+  Realizing a round realizes one item of every collection."
+  ([] (list))
+  ([c1] (lazy-seq c1))
+  ([c1 c2]
+   (lazy-seq
+     (let [s1 (seq c1) s2 (seq c2)]
+       (when (and s1 s2)
+         (cons (first s1) (cons (first s2) (interleave (rest s1) (rest s2))))))))
   ([c1 c2 & colls]
-   (loop [ss (map seq (cons c1 (cons c2 colls)))
-          acc []]
-     (if (every? some? ss)
-       (recur (map next ss) (into acc (map first ss)))
-       (seq-of acc)))))
+   (interleave-seqs (into [c1 c2] colls))))
+
+(defn- distinct-from
+  "Returns a lazy seq of the items of `coll` absent from set `seen`, each once.
+  Duplicates are skipped iteratively."
+  [seen coll]
+  (lazy-seq
+    (loop [s (seq coll)]
+      (when s
+        (let [x (first s)]
+          (if (contains? seen x)
+            (recur (next s))
+            (cons x (distinct-from (conj seen x) (rest s)))))))))
 
 (defn distinct
-  "Returns a seq of the items of `coll` without duplicates, keeping first
-  occurrences in order. Eager (the JVM's is lazy); no transducer arity."
+  "Returns a lazy seq of the items of `coll` without duplicates, keeping first
+  occurrences in order; no transducer arity.
+
+  Realizing a cell reads items up to the next unseen one, so an infinite source
+  with finitely many distinct items never yields past them, as on the JVM."
   [coll]
-  (let [step (fn [[seen acc] x]
-               (if (contains? seen x)
-                 [seen acc]
-                 [(conj seen x) (conj acc x)]))]
-    (seq-of (nth (reduce step [#{} []] coll) 1))))
+  (distinct-from #{} coll))
 
 (defn constantly
   "Returns a function that accepts any arguments and always returns `x`."
@@ -427,10 +758,34 @@
 
 (defn number?
   "Returns true when `x` is a number: natively an integer (a Long or a Byte,
-  #461) or a double, as there are no ratios, bignums or other boxed numeric
-  classes."
+  #461, or a BigInt or BigInteger, #911), a Ratio (#912), a BigDecimal
+  (#914) or a double."
   [x]
-  (or (integer? x) (float? x)))
+  (or (integer? x) (float? x) (ratio? x) (decimal? x)))
+
+(defn ==
+  "Compares adjacent numeric values. A single argument returns true. Integer
+  pairs compare exactly; other pairs compare by value, exactly between
+  integers, Ratios and BigDecimals (#912, #914) and as doubles when a double is
+  involved, as on the JVM. Comparison stops at the first mismatch. Nonnumbers reached by a
+  comparison throw ExceptionInfo; the JVM uses ClassCastException."
+  ([_] true)
+  ([x y]
+   (if (and (number? x) (number? y))
+     (if (and (integer? x) (integer? y))
+       (= x y)
+       (and (<= x y) (<= y x)))
+     (throw (ex-info "== requer argumentos numéricos" {:kind :invalid-argument}))))
+  ([x y & more]
+   (if (== x y)
+     (loop [previous y remaining more]
+       (if (empty? remaining)
+         true
+         (let [current (first remaining)]
+           (if (== previous current)
+             (recur current (rest remaining))
+             false))))
+     false)))
 
 (defn true?
   "Returns true when `x` is the value true."
@@ -467,17 +822,19 @@
   [x]
   (not (nil? x)))
 
-;; `__cljn-str-sub`, `__cljn-gensym-next` and `__cljn-sb-*` are internal
-;; primitives (runtime fragments 95, 60, 97 and 98). Primitives resolve before vars
+;; `__cljn-str-sub`, `__cljn-gensym-next`, `__cljn-random-uuid`, `__cljn-uuid-parse` and `__cljn-sb-*` are internal
+;; primitives (runtime fragments 95, 60, 81, 82, 97 and 98). Primitives resolve before vars
 ;; in call position; the declaration only informs linters.
-(declare __cljn-jvm __cljn-str-sub __cljn-str-index-of __cljn-gensym-next __cljn-type-key
-         __cljn-class-code __cljn-class-isa?
+(declare __cljn-bit-and __cljn-jvm __cljn-str-sub __cljn-str-index-of __cljn-gensym-next __cljn-random-uuid __cljn-math __cljn-bits
+         __cljn-uuid-parse __cljn-type-key
+         __cljn-class-isa?
          __cljn-ref-new __cljn-ref-get __cljn-ref-put __cljn-ref-kind
-         __cljn-sb-new __cljn-sb-append __cljn-sb-length __cljn-sb-capacity __cljn-sb?
-         __cljn-host-object-set! __cljn-str-lower __cljn-str-upper __cljn-str-replace
+         __cljn-ref-meta __cljn-ref-set-meta!
+         __cljn-sb-new __cljn-sb-append __cljn-sb-delete __cljn-sb-resize __cljn-sb-length __cljn-sb-capacity __cljn-sb?
+         __cljn-host-object-set! __cljn-str-trim __cljn-str-lower __cljn-str-upper __cljn-str-replace
          __cljn-str-format-float
-         getenv process-environment process-cwd
-         bytes->vec bytes->string bytes-of-vec
+         getenv process-environment process-cwd __cljn-process-info
+         bytes->vec bytes->string bytes-of-vec read-char-from
          file-exists? directory? file? file-size file-modified delete-file list-dir
          path-absolute path-normalize real-path)
 
@@ -486,9 +843,19 @@
 ;; The runtime is single-threaded; there are no validators or watches.
 
 (defn atom
-  "Returns an atom holding `x`. No validators, metadata or watches natively."
-  [x]
-  (__cljn-ref-new 0 x))
+  "Returns an atom holding `x`. The `:meta` option sets its metadata map (#903);
+  other options are ignored, as on the JVM, except `:validator`, which throws
+  `ex-info` with `{:kind :unsupported}` because validators are not native
+  (#536). No watches natively."
+  ([x] (__cljn-ref-new 0 x))
+  ([x & options]
+   (let [opts (apply hash-map options)
+         a (__cljn-ref-new 0 x)]
+     (when (contains? opts :validator)
+       (throw (ex-info "atom: :validator não é suportado nativamente"
+                       {:kind :unsupported :option :validator})))
+     (__cljn-ref-set-meta! a (get opts :meta))
+     a)))
 
 (defn volatile!
   "Returns a volatile holding `x`."
@@ -515,27 +882,73 @@
 (declare future-object? future-value)
 
 (defn realized?
-  "Returns true when delay `x` has been forced, or when `x` is a future (#432),
-  whose body has always run."
+  "Returns true for a forced delay, LazySeq or Iterate cell, or a native future.
+  Checks realization state without forcing its argument."
   [x]
-  (or (= 3 (__cljn-ref-kind x)) (future-object? x)))
+  (or (= 3 (__cljn-ref-kind x))
+      (future-object? x)
+      (and (incremental-sequence? x)
+           (nil? (__cljn-host-object-slot x 0)))))
 
 (defn var?
   "Returns true when `x` is a Var object, as `(var x)` and `#'x` return (#366)."
   [x]
   (= 'clojure.lang.Var (__cljn-host-object-class x)))
 
+(defn __cljn-uuid-literal
+  "Returns a java.util.UUID host object whose slot 0 is `canonical`, the
+  lower-case 8-4-4-4-12 hexadecimal text the reader produces from a `#uuid`
+  literal (#91). The runtime compares, hashes and prints UUIDs by that text;
+  unlike Clojure/JVM, the text is not validated here, because only the reader
+  calls this function."
+  [canonical]
+  (__cljn-host-object 'java.util.UUID [canonical]))
+
+(defn __cljn-host-UUID-randomUUID-0
+  "`(UUID/randomUUID)`: a fresh java.util.UUID of version 4 and the IETF variant
+  (#747), whose 122 random bits come from the operating system, as the JVM's
+  SecureRandom draws them. Eager; terminates the process when the system cannot
+  supply entropy, where the JVM would block or throw."
+  []
+  (__cljn-uuid-literal (__cljn-random-uuid)))
+
+(defn __cljn-host-UUID-fromString-1
+  "`(UUID/fromString text)`: the java.util.UUID that string `text` names (#896),
+  read with the lenient JDK 21 grammar of `#uuid` literals, so case, short and
+  `+`-signed groups are canonicalized. Eager. Invalid text throws the JVM's
+  IllegalArgumentException (`UUID string too large`, `Invalid UUID string: ...`)
+  or NumberFormatException (a bad group, with its index). A non-string throws
+  `ex-info` `{:kind :unsupported-host-call}`, where the JVM throws
+  NullPointerException or ClassCastException. Only ASCII hexadecimal digits are
+  accepted. Resolved only under `build --emulated-jdk-classes`, the default."
+  [text]
+  (if (string? text)
+    (let [parsed (__cljn-uuid-parse text)]
+      (if (string? parsed)
+        (__cljn-uuid-literal parsed)
+        (throw (host-throwable (if (= 0 (nth parsed 0))
+                                 'java.lang.IllegalArgumentException
+                                 'java.lang.NumberFormatException)
+                               (nth parsed 1) nil nil))))
+    (host-unsupported "fromString" text)))
+
+(defn uuid?
+  "Returns true when `x` is a java.util.UUID, as a `#uuid` literal reads (#91)."
+  [x]
+  (= 'java.util.UUID (__cljn-host-object-class x)))
+
 (defn deref
   "Returns the value of atom, volatile or delay `r`, forcing a pending delay once,
-  the current value of Var `r`, including a `binding` of a dynamic Var, or the
+  the current value of Var `r`, including a `binding` of a dynamic Var, the
   value of future `r` (#432), which throws ExecutionException over what its body
-  threw.
+  threw, or the value a `reduced` wraps (#877).
 
   Other values are fatal; there is no blocking deref with a timeout."
   [r]
   (cond
     (var? r) ((__cljn-host-object-slot r 1))
     (future-object? r) (future-value r)
+    (reduced? r) (__cljn-host-object-slot r 0)
     (= 2 (__cljn-ref-kind r)) (__cljn-ref-put r 3 ((__cljn-ref-get r)))
     :else (__cljn-ref-get r)))
 
@@ -597,6 +1010,13 @@
   "Maximum nesting depth the printer shows; nil (unlimited). The native printer
   does not consult it; it exists so code can bind it (#293)."
   nil)
+
+(def ^:dynamic *read-eval*
+  "Whether the reader evaluates `#=` forms; true at the root, as on the JVM.
+  The native runtime reader never evaluates: `read-string` and `read` reject
+  `#=` with `{:kind :invalid-input}` whatever the binding. The Var exists so
+  code can bind it (#990)."
+  true)
 
 (defn- group-digits
   "Returns decimal text `digits` with commas between groups of three digits."
@@ -663,10 +1083,12 @@
     (throw (ex-info (str "format: %" conversion " requer um número de ponto flutuante")
                     {:kind :invalid-input}))))
 
+(declare date-conversion-text)
+
 (defn- format-arg
   "Returns the unpadded text of `arg` for conversion `conversion` (`s`, `d`, `x`,
-  `X`, `o`, `f` or `e`), with `d` comma-grouped when `grouped?` and `precision`
-  fraction digits for `f` and `e`."
+  `X`, `o`, `f`, `e`, or `t`/`T` with a date suffix), with `d` comma-grouped when
+  `grouped?` and `precision` fraction digits for `f` and `e`."
   [conversion grouped? precision arg]
   (case conversion
     ("f" "e") (float-text conversion precision arg)
@@ -676,8 +1098,10 @@
     "x" (radix-text "x" arg 4)
     "X" (__cljn-str-upper (radix-text "X" arg 4))
     "o" (radix-text "o" arg 3)
-    (throw (ex-info (str "format: diretiva não suportada %" conversion)
-                    {:kind :invalid-input}))))
+    (if (contains? #{"t" "T"} (subs conversion 0 1))
+      (date-conversion-text conversion arg)
+      (throw (ex-info (str "format: diretiva não suportada %" conversion)
+                      {:kind :invalid-input})))))
 
 (defn- format-flag?
   "Whether flag character `flag` occurs in the flags text `flags`."
@@ -708,22 +1132,37 @@
       end)
     i))
 
-(defn- directive-at
-  "Returns `[flags width precision conversion length]` of the format directive at
-  index `i` (a `%`) of `fmt`: the flags text over `-`, `0` and `,`, the width or
-  nil, the precision after `.` or nil, the one-character conversion and the
-  directive's length."
+(defn- argument-index
+  "Returns `[index start]` for the directive at index `i` (a `%`) of `fmt`: the
+  1-based explicit argument index of a leading `n$`, or nil, and the index where
+  the flags start (#900)."
   [fmt i]
-  (let [flags-end (scan-chars fmt (inc i) "-0,")
+  (let [digits-end (scan-chars fmt (inc i) "0123456789")]
+    (if (and (< (inc i) digits-end) (= "$" (subs fmt digits-end (min (inc digits-end) (count fmt)))))
+      [(decimal-value (subs fmt (inc i) digits-end)) (inc digits-end)]
+      [nil (inc i)])))
+
+(defn- directive-at
+  "Returns `[flags width precision conversion length index]` of the format
+  directive at index `i` (a `%`) of `fmt`: the flags text over `-`, `0` and `,`,
+  the width or nil, the precision after `.` or nil, the conversion (one
+  character, or `t`/`T` and its suffix), the directive's length and the explicit
+  argument index or nil."
+  [fmt i]
+  (let [[index start] (argument-index fmt i)
+        flags-end (scan-chars fmt start "-0,")
         width-end (scan-chars fmt flags-end "0123456789")
-        conv-at (precision-end fmt width-end)]
-    (when (<= (count fmt) conv-at)
+        conv-at (precision-end fmt width-end)
+        date? (contains? #{"t" "T"} (subs fmt conv-at (min (inc conv-at) (count fmt))))
+        conv-end (+ conv-at (if date? 2 1))]
+    (when (< (count fmt) conv-end)
       (throw (ex-info "format: diretiva incompleta no fim" {:kind :invalid-input})))
-    [(subs fmt (inc i) flags-end)
+    [(subs fmt start flags-end)
      (when (< flags-end width-end) (decimal-value (subs fmt flags-end width-end)))
      (when (< width-end conv-at) (decimal-value (subs fmt (inc width-end) conv-at)))
-     (subs fmt conv-at (inc conv-at))
-     (- (inc conv-at) i)]))
+     (subs fmt conv-at conv-end)
+     (- conv-end i)
+     index]))
 
 (defn- check-flags
   "Throws `:invalid-input` when `flags` or a precision do not apply to
@@ -765,10 +1204,14 @@
   8-bit and any other negative integer in 64-bit two's complement, as the JVM
   formats Byte and Long values (#461). `f` and `e` take a double, with
   `precision` fraction digits (default 6), rounded half up over its shortest
-  decimal digits as `java.util.Formatter` does (#649).
+  decimal digits as `java.util.Formatter` does (#649). `t`/`T` with the suffixes
+  `F T L z Y m d H M S` format a Calendar in its zone, or a Date, Timestamp or
+  epoch milliseconds in UTC, the native default zone (#900). An explicit
+  argument index `n$` selects the nth argument without consuming one.
 
-  Eager. Other conversions (`g`, `a`), precision on other conversions, argument
-  indexes and flags that do not apply throw `ex-info` with `:kind :invalid-input`.
+  Eager. Other conversions (`g`, `a`) and date suffixes, relative indexes (`<`),
+  precision on other conversions and flags that do not apply throw `ex-info`
+  with `:kind :invalid-input`.
   Grouping and the decimal point follow an English locale, where the JVM follows
   the default locale."
   [fmt & args]
@@ -776,54 +1219,127 @@
     (let [at (__cljn-str-index-of fmt "%" i)]
       (if (nil? at)
         (str out (subs fmt i))
-        (let [[flags width precision conversion length] (directive-at fmt at)
+        (let [[flags width precision conversion length index] (directive-at fmt at)
               text (str out (subs fmt i at))]
           (case conversion
             "%" (recur (+ at length) (str text "%") remaining)
             "n" (recur (+ at length) (str text "\n") remaining)
             (recur (+ at length)
                    (str text (format-directive [flags width precision conversion]
-                                               (first remaining)))
-                   (rest remaining))))))))
+                                               (if index (nth args (dec index)) (first remaining))))
+                   (if index remaining (rest remaining)))))))))
 
 (defn empty
   "Returns an empty collection of the same kind as `coll` (sorted collections stay
-  sorted), or nil for nil and non-collections."
+  sorted), or nil for nil and non-collections. Vectors and maps keep the
+  metadata of `coll` (#962)."
   [coll]
   (cond
     (nil? coll) nil
-    (map? coll) (if (sorted? coll) (sorted-map) {})
+    (map? coll) (with-meta (if (sorted? coll) (sorted-map) {}) (meta coll))
     (set? coll) (if (sorted? coll) (sorted-set) #{})
-    (vector? coll) []
+    (vector? coll) (with-meta [] (meta coll))
     (seq? coll) (list)
     :else nil))
 
 (defn list?
-  "Returns true when `x` is a list. Native lists and seqs share one representation,
-  so a realized seq also counts, unlike the JVM's lazy seqs."
+  "Returns true when `x` is a native list. Realized cons seqs also count.
+  Deferred sequence objects stay distinct from lists after forcing."
   [x]
-  (seq? x))
+  (and (seq? x) (not (incremental-sequence? x))))
+
+(declare __cljn-vec-meta __cljn-vec-with-meta)
 
 (defn meta
-  "Returns nil: native values carry no metadata."
-  [_x]
-  nil)
+  "Returns the metadata of a native persistent vector, of an array, hash or
+  sorted map or record (#962), of a symbol (#987), of a non-empty list or cons
+  cell (#978), or of an atom (#903), or nil for other values. Unlike the JVM,
+  Vars, the empty list, lazy seqs, sets and functions have no metadata natively
+  (#920, #529)."
+  [x]
+  (if (= 0 (__cljn-ref-kind x))
+    (__cljn-ref-meta x)
+    (__cljn-vec-meta x)))
+
+(defn- metadata-reference
+  "Returns atom `iref`, or throws as the JVM does for a value that is not a
+  reference: ClassCastException, or `ex-info` `{:kind :unsupported}` for a Var,
+  whose metadata is not native (#920)."
+  [iref]
+  (cond
+    (= 0 (__cljn-ref-kind iref)) iref
+    (var? iref) (throw (ex-info "metadata de Var não é suportada nativamente"
+                                {:kind :unsupported :value iref}))
+    :else (throw (host-throwable 'java.lang.ClassCastException
+                                 (str "class " (class iref)
+                                      " cannot be cast to class clojure.lang.IReference")
+                                 nil nil))))
+
+(defn reset-meta!
+  "Replaces the metadata of atom `iref` with map `m` and returns `m` (#903).
+  Eager. A value that is not a reference throws ClassCastException; a Var
+  throws `ex-info` with `{:kind :unsupported}` (#920)."
+  [iref m]
+  (__cljn-ref-set-meta! (metadata-reference iref) m))
+
+(defn alter-meta!
+  "Sets the metadata of atom `iref` to `(apply f (meta iref) args)` and returns
+  it (#903). `f` runs once, since the runtime is single-threaded. Throws like
+  `reset-meta!`."
+  [iref f & args]
+  (reset-meta! iref (apply f (meta (metadata-reference iref)) args)))
+
+(defn- metadata-holder?
+  "Whether `x` can carry metadata natively: a persistent vector, an array, hash
+  or sorted map, a record (#962), a symbol (#987), or a list or cons cell, the
+  values of type key 1002 (#978)."
+  [x]
+  (or (__cljn-persistent-vector? x) (map? x) (record? x) (symbol? x)
+      (= 1002 (__cljn-type-key x))))
 
 (defn with-meta
-  "Returns `x` unchanged: native values carry no metadata."
-  [x _m]
-  x)
+  "Returns a persistent vector, map, record, symbol or list equal to `x` with
+  metadata `m`, sharing its elements; a record keeps its type (#962). A symbol
+  with metadata is a copy that `=`, `hash` and printing treat as `x` (#987), and
+  so is a list or cons cell, whose rest is shared (#978). `m` must be a map or
+  nil. Unlike the JVM, the empty list, lazy seqs and other values return
+  unchanged, without metadata."
+  [x m]
+  (if (metadata-holder? x)
+    (if (or (nil? m) (map? m) (record? m))
+      (__cljn-vec-with-meta x m)
+      (throw (ex-info "with-meta exige um mapa ou nil" {:metadata m})))
+    x))
+
+(defn vary-meta
+  "Applies f to the metadata of persistent vector, map, record, symbol or list
+  `x` and args (#962, #987, #978). Returns `x` carrying the resulting map or nil;
+  the empty list returns unchanged. Other receiver types throw `ex-info`, where
+  the JVM throws ClassCastException."
+  [x f & args]
+  (if (metadata-holder? x)
+    (with-meta x (apply f (meta x) args))
+    (throw (ex-info "vary-meta exige um vetor, mapa, record, símbolo ou lista" {:value x}))))
 
 (defn record?
   "Returns true when `x` is a record instance created by `defrecord`."
   [x]
   (keyword? (__cljn-type-key x)))
 
+(defn coll?
+  "Returns true when `x` is a persistent collection: a map, vector, set, seq,
+  list, record or queue (#902). Strings, nil and Java collections are not."
+  [x]
+  (or (map? x) (vector? x) (set? x) (seq? x) (record? x)
+      (= 'clojure.lang.PersistentQueue (__cljn-host-object-class x))))
+
 (defn- builtin-type
   "Returns the JVM class name symbol for the built-in class code `k` of
   `__cljn-class-code`, or `java.lang.Object` for a type without one. Codes 1014
-  to 1018 match CLASS_CODE_* in runtime/105_class_hierarchy.c (#417, #413), and
-  1019 is the Byte key of cljn_type_key (#461)."
+  to 1018 match CLASS_CODE_* in runtime/105_class_hierarchy.c (#417, #413),
+  1019 is the Byte key of cljn_type_key (#461), 1021 to 1024 are its BigInt,
+  BigInteger, Ratio and BigDecimal keys (ADR-0027), and 1025 is
+  CLASS_CODE_STRING_WRITER (#970)."
   [k]
   (case k
     1000 'java.lang.Long
@@ -843,6 +1359,11 @@
     1017 'java.io.ByteArrayInputStream
     1018 'java.io.ByteArrayOutputStream
     1019 'java.lang.Byte
+    1021 'clojure.lang.BigInt
+    1022 'java.math.BigInteger
+    1023 'clojure.lang.Ratio
+    1024 'java.math.BigDecimal
+    1025 'java.io.StringWriter
     'java.lang.Object))
 
 (defn type
@@ -852,8 +1373,7 @@
   Maps and sets name their concrete JVM classes (#417): `PersistentArrayMap` up
   to 8 entries and `PersistentHashMap` above, as the native representation
   promotes at the same size, `PersistentTreeMap`, `PersistentHashSet` and
-  `PersistentTreeSet`. Native values carry no metadata, so `:type` metadata is
-  never consulted, and types are not classes: a record's type prints as `:Name`
+  `PersistentTreeSet`. Native `:type` metadata is never consulted, and types are not classes: a record's type prints as `:Name`
   rather than `ns.Name`, lists and seqs report `clojure.lang.ISeq`, functions
   `clojure.lang.IFn` and subvectors and map entries
   `clojure.lang.PersistentVector`. Instances of registered host classes such as
@@ -886,17 +1406,36 @@
 ;; (type_names.rs, #321): records, java.lang and clojure.lang types and registered
 ;; host classes with their subclasses. These functions serve the rest.
 
+(defn- linked-list?
+  "Whether x is a native java.util.LinkedList, whose slot 0 holds its items."
+  [x]
+  (= 'java.util.LinkedList (__cljn-host-object-class x)))
+
+(defn- seq-interface-instance?
+  "Whether class name `c` is an interface that every JVM seq implements beyond
+  `clojure.lang.ISeq`, the type native seqs report, and `x` is a seq: lists and
+  lazy seqs are `java.util.List` (#417) and `clojure.lang.IObj`, hence
+  `clojure.lang.IMeta` (#978)."
+  [c x]
+  (and (or (= c 'java.util.List) (= c 'clojure.lang.IObj) (= c 'clojure.lang.IMeta))
+       (seq? x)))
+
 (defn instance?
   "Returns true when `x` is an instance of `c`, for a class only known at run time
   (a local or an expression) or a class of the native value hierarchy (#417):
   `c` is `(type x)` (a record's name evaluates to its type) or, for a class name
   symbol, one of its JVM superclasses or interfaces, so
   `(instance? java.util.Map {})` holds. Registered host classes match only
-  exactly or as `java.lang.Object` here. A class written literally with a predicate, as in
+  exactly or as `java.lang.Object` here, with native LinkedList and seq values
+  also matching java.util.List, and seqs `clojure.lang.IObj` and
+  `clojure.lang.IMeta` (#978). A class written literally with a predicate, as in
   `(instance? String x)`, is resolved by the compiler instead."
   [c x]
   (let [t (type x)]
-    (or (= c t) (__cljn-class-isa? t c))))
+    (or (= c t)
+        (seq-interface-instance? c x)
+        (and (= c 'java.util.List) (linked-list? x))
+        (__cljn-class-isa? t c))))
 
 (defn __cljn-instance-map?
   "Returns true when `x` is a `clojure.lang.IPersistentMap` on the JVM: a map or
@@ -933,6 +1472,14 @@
 
 (declare file-object? file-length file-last-name)
 
+(defn __cljn-deftype-field
+  "Internal: reads a public field of a compiled deftype with an explicit
+  receiver hint. Throws :unsupported-host-call on a mismatched class."
+  [receiver class-name index]
+  (if (= class-name (__cljn-host-object-class receiver))
+    (nth (__cljn-host-object-slot receiver 0) index)
+    (host-unsupported "campo de deftype" receiver)))
+
 (defn __cljn-host-length-0
   "`(.length s)`: the length of string or StringBuilder `s` in UTF-16 units, or
   the size in bytes of File `s` (#431). Other receivers throw
@@ -961,6 +1508,14 @@
   (if (and (<= 0 begin) (<= begin end) (<= end (count s)))
     (subs s begin end)
     (host-out-of-bounds (str "begin " begin ", end " end) (count s))))
+
+(defn __cljn-host-trim-0
+  "Removes UTF-16 code units through U+0020 from both ends of a String. Returns
+  the same receiver if nothing is removed."
+  [s]
+  (if (string? s)
+    (__cljn-str-trim s 7)
+    (host-unsupported "trim" s)))
 
 (defn __cljn-host-substring-1
   "`(.substring s begin)`: UTF-16 units `begin` to the end of string `s`. A bad
@@ -1138,6 +1693,8 @@
     :else (= (__cljn-str-lower s) (__cljn-str-lower other))))
 
 (def ^:private compiler-char-map
+  "The munged name text of each character that is not valid in a JVM name, as
+  Clojure 1.12.5's `Compiler/CHAR_MAP`."
   {\- "_", \: "_COLON_", \+ "_PLUS_", \> "_GT_", \< "_LT_", \= "_EQ_",
    \~ "_TILDE_", \! "_BANG_", \@ "_CIRCA_", \# "_SHARP_", \' "_SINGLEQUOTE_",
    \" "_DOUBLEQUOTE_", \% "_PERCENT_", \^ "_CARET_", \& "_AMPERSAND_",
@@ -1150,6 +1707,14 @@
   from the JVM's hash map."
   []
   compiler-char-map)
+
+(defn __cljn-check-record-string
+  "Returns a valid Object.toString override result, including nil.
+  Other results throw ExceptionInfo where the JVM casts to String."
+  [value]
+  (if (or (nil? value) (string? value))
+    value
+    (throw (ex-info "Object.toString deve retornar string ou nil" {:kind :invalid-return}))))
 
 (defn __cljn-host-toString-0
   "`(.toString x)`: the text of any non-nil `x`, which is `(str x)`: a string
@@ -1217,17 +1782,21 @@
 (defn- throwable-class?
   "Whether class name symbol `c` names a registered Throwable class. Keep in sync
   with the Throwable family of clojure-analyzer/src/host_classes.rs and its
-  java_io, java_nio and java_util modules."
+  java_io, java_nio, java_util and emulated_jdk modules."
   [c]
   (contains? '#{java.lang.Throwable java.lang.Exception java.lang.RuntimeException
                 java.lang.IllegalArgumentException java.lang.IllegalStateException
+                java.lang.ClassCastException java.lang.UnsupportedOperationException
                 java.lang.ArithmeticException clojure.lang.ExceptionInfo
                 java.lang.NumberFormatException java.lang.ReflectiveOperationException
                 java.lang.ClassNotFoundException java.util.regex.PatternSyntaxException
                 java.lang.IndexOutOfBoundsException java.io.IOException
                 java.io.EOFException java.util.concurrent.ExecutionException
-                java.lang.ArrayIndexOutOfBoundsException java.io.UnsupportedEncodingException
-                java.nio.charset.UnsupportedCharsetException java.util.NoSuchElementException}
+                java.lang.ArrayIndexOutOfBoundsException java.lang.StringIndexOutOfBoundsException
+                java.lang.NullPointerException
+                java.io.UnsupportedEncodingException
+                java.nio.charset.UnsupportedCharsetException java.util.NoSuchElementException
+                java.nio.file.FileSystemException java.nio.file.NoSuchFileException}
              c))
 
 (defn- throwable?
@@ -1242,6 +1811,171 @@
   [cls message cause data]
   (__cljn-host-object cls [message cause data]))
 
+(defn- builder-edit-index
+  "Checks builder receiver and int argument, then returns its UTF-16 index or
+  length. Deletion requires an existing unit, resizing accepts any nonnegative
+  length. Invalid bounds throw StringIndexOutOfBoundsException."
+  [member builder value deleting?]
+  (if-not (__cljn-sb? builder)
+    (host-unsupported member builder)
+    (let [index (int value)
+          length (__cljn-sb-length builder)]
+      (when (or (neg? index) (and deleting? (>= index length)))
+        (throw (host-throwable 'java.lang.StringIndexOutOfBoundsException
+                               (if deleting?
+                                 (str "index " index ", length " length)
+                                 (str "String index out of range: " index))
+                               nil nil)))
+      index)))
+
+(defn __cljn-host-deleteCharAt-1
+  "Removes one UTF-16 unit and returns the same StringBuilder."
+  [builder index]
+  (__cljn-sb-delete builder (builder-edit-index "deleteCharAt" builder index true)))
+
+(defn __cljn-host-setLength-1
+  "Changes the StringBuilder length in UTF-16 units, padding with NUL on growth.
+  Returns nil."
+  [builder length]
+  (__cljn-sb-resize builder (builder-edit-index "setLength" builder length false)))
+
+(defn special-symbol?
+  "Returns true for a special symbol of the Clojure 1.12.5 compiler. The test
+  does not depend on whether the native compiler implements the special form."
+  [x]
+  (contains? '#{& . case* catch def deftype* do finally fn* if let* letfn* loop*
+                monitor-enter monitor-exit new quote recur reify* set! throw try
+                var clojure.core/import*}
+             x))
+
+(defn reader-conditional
+  "Returns a ReaderConditional carrying form and a Boolean splice flag.
+  Lookup exposes :form and :splicing?, and printing uses #? or #?@."
+  [form splicing?]
+  (__cljn-host-object 'clojure.lang.ReaderConditional [form (boolean splicing?)]))
+
+(defn reader-conditional?
+  "Returns true when x is a reader-conditional value."
+  [x]
+  (= 'clojure.lang.ReaderConditional (__cljn-host-object-class x)))
+
+(defn- bit-operand
+  "Returns integer `x`, or throws the JVM's IllegalArgumentException for a
+  non-integer operand of a bit operation."
+  [x]
+  (if (int? x)
+    x
+    (throw (host-throwable 'java.lang.IllegalArgumentException
+                           (str "bit operation not supported for: class " (class x))
+                           nil nil))))
+
+(defn bit-and
+  "Returns the two's-complement bitwise AND of integers `x`, `y` and `more`
+  (#859), eagerly, left to right, over the full 64-bit Long range (ADR-0026,
+  #890). Bytes widen to Longs. A non-integer operand, such as a double or a
+  BigInt, throws IllegalArgumentException `bit operation not supported for:
+  class ...`, as on the JVM."
+  ([x y] (__cljn-bit-and (bit-operand x) (bit-operand y)))
+  ([x y & more] (reduce bit-and (bit-and x y) more)))
+
+(defn- bit-op
+  "Applies `__cljn-bits` operation `op` to the validated integers `x` and `y`."
+  [op x y]
+  (__cljn-bits op (bit-operand x) (bit-operand y)))
+
+(defn bit-or
+  "Returns the two's-complement bitwise OR of integers `x`, `y` and `more`,
+  eagerly, left to right, as 64-bit Longs (#890). Bytes widen to Longs; a
+  non-integer operand throws IllegalArgumentException, as `bit-and` does."
+  ([x y] (bit-op 1 x y))
+  ([x y & more] (reduce bit-or (bit-or x y) more)))
+
+(defn bit-xor
+  "Returns the two's-complement bitwise exclusive OR of integers `x`, `y` and
+  `more`, eagerly, left to right, as 64-bit Longs (#890). Bytes widen to
+  Longs; a non-integer operand throws IllegalArgumentException."
+  ([x y] (bit-op 2 x y))
+  ([x y & more] (reduce bit-xor (bit-xor x y) more)))
+
+(defn bit-and-not
+  "Returns `x` with the bits of `y` and of each of `more` cleared, the
+  two's-complement `(bit-and x (bit-not y))`, eagerly, left to right, as
+  64-bit Longs (#890). A non-integer operand throws IllegalArgumentException."
+  ([x y] (bit-op 3 x y))
+  ([x y & more] (reduce bit-and-not (bit-and-not x y) more)))
+
+(defn bit-not
+  "Returns the two's-complement bitwise complement of integer `x`, a 64-bit
+  Long (#890). A non-integer throws IllegalArgumentException."
+  [x]
+  (__cljn-bits 4 (bit-operand x) 0))
+
+(defn bit-shift-left
+  "Returns the 64-bit Long `x` shifted left by `n` bits, discarding the bits
+  shifted out (#890). As on the JVM, only the low six bits of `n` count, so a
+  shift by 64 returns `x` and a shift by -1 is a shift by 63. A non-integer
+  operand throws IllegalArgumentException."
+  [x n]
+  (bit-op 5 x n))
+
+(defn bit-shift-right
+  "Returns the 64-bit Long `x` shifted right by `n` bits, copying the sign
+  bit into the vacated high bits (#890). Only the low six bits of `n` count,
+  as on the JVM. A non-integer operand throws IllegalArgumentException."
+  [x n]
+  (bit-op 6 x n))
+
+(defn unsigned-bit-shift-right
+  "Returns the 64-bit Long `x` shifted right by `n` bits, filling the vacated
+  high bits with zeros, Java's `>>>` (#890). Only the low six bits of `n`
+  count. A non-integer operand throws IllegalArgumentException."
+  [x n]
+  (bit-op 7 x n))
+
+(defn bit-test
+  "Returns true when bit `n` of the 64-bit Long `x` is set (#890). Only the
+  low six bits of `n` count, as on the JVM. A non-integer operand throws
+  IllegalArgumentException."
+  [x n]
+  (bit-op 8 x n))
+
+(defn bit-set
+  "Returns the 64-bit Long `x` with bit `n` set (#890). Only the low six bits
+  of `n` count. A non-integer operand throws IllegalArgumentException."
+  [x n]
+  (bit-op 9 x n))
+
+(defn bit-clear
+  "Returns the 64-bit Long `x` with bit `n` cleared (#890). Only the low six
+  bits of `n` count. A non-integer operand throws IllegalArgumentException."
+  [x n]
+  (bit-op 10 x n))
+
+(defn bit-flip
+  "Returns the 64-bit Long `x` with bit `n` inverted (#890). Only the low six
+  bits of `n` count. A non-integer operand throws IllegalArgumentException."
+  [x n]
+  (bit-op 11 x n))
+
+(defn tagged-literal
+  "Returns a clojure.lang.TaggedLiteral of symbol `tag` and `form` (#752), the
+  value `clojure.edn/read-string` gives `#tag form` with `{:default
+  tagged-literal}`. It compares and hashes by tag and form, prints as `#tag
+  form`, and `(:tag t)` and `(:form t)` read it back; other keys look up nil.
+  A tag that is not a symbol throws IllegalArgumentException, where the JVM
+  throws ClassCastException."
+  [tag form]
+  (if (symbol? tag)
+    (__cljn-host-object 'clojure.lang.TaggedLiteral [tag form])
+    (throw (host-throwable 'java.lang.IllegalArgumentException
+                           (str "tagged-literal: tag must be a symbol: " tag) nil nil))))
+
+(defn tagged-literal?
+  "Returns true when `x` is a clojure.lang.TaggedLiteral built by
+  `tagged-literal` (#752)."
+  [x]
+  (= 'clojure.lang.TaggedLiteral (__cljn-host-object-class x)))
+
 (defn byte
   "Coerces number `x` to a java.lang.Byte (#461): an immediate native value that
   arithmetic widens to a Long and that `=` and hashed collections treat as the
@@ -1255,10 +1989,549 @@
     (throw (host-throwable 'java.lang.IllegalArgumentException
                            (str "Value out of range for byte: " x) nil nil))))
 
+(defn __cljn-inst-literal
+  "Returns a java.util.Date host object whose slot 0 is `millis`, the
+  milliseconds since the Unix epoch the reader computes from an `#inst`
+  literal (#90). The runtime compares and hashes instants by `millis` and
+  prints them in UTC; unlike Clojure/JVM, `millis` is not validated here,
+  because only the reader calls this function."
+  [millis]
+  (__cljn-host-object 'java.util.Date [millis]))
+
+(defn inst?
+  "Returns true when `x` is an instant: a java.util.Date as an `#inst` literal
+  reads (#90) or a java.sql.Timestamp (#897). java.time.Instant has no native
+  representation."
+  [x]
+  (let [c (__cljn-host-object-class x)]
+    (or (= 'java.util.Date c) (= 'java.sql.Timestamp c))))
+
+(defn inst-ms
+  "Returns the milliseconds since the Unix epoch of instant `inst` (#90). Any
+  other value throws IllegalArgumentException, as the JVM's Inst protocol does
+  for a class without an implementation."
+  [inst]
+  (if (inst? inst)
+    (__cljn-host-object-slot inst 0)
+    (throw (host-throwable 'java.lang.IllegalArgumentException
+                           (str "No implementation of method: :inst-ms* of protocol: "
+                                "#'clojure.core/Inst found for class: "
+                                (if (nil? inst) "nil" (class inst)))
+                           nil nil))))
+
+;; -- Emulated date classes (#897) ---------------------------------------------
+;; java.util.GregorianCalendar, java.util.TimeZone and java.sql.Timestamp, as
+;; tools.reader's default_data_readers.clj builds instants. They resolve only
+;; under `build --emulated-jdk-classes`, the default (#893). The arithmetic is
+;; the hybrid calendar of GregorianCalendar (Gregorian from 1582-10-15, Julian
+;; before, astronomical years), as the reader's `#inst` (instant_calendar.rs)
+;; and the runtime printer (98_host_objects.c) use it. The default time zone is
+;; UTC natively, where the JVM uses the system zone.
+
+(defn- floor-div
+  "The largest integer not above `a` / `b`, for integers `a` and positive `b`."
+  [a b]
+  (quot (- a (mod a b)) b))
+
+(defn- gregorian-leap?
+  "Whether astronomical `year` is a leap year in the Gregorian calendar."
+  [year]
+  (and (zero? (mod year 4)) (or (not (zero? (mod year 100))) (zero? (mod year 400)))))
+
+(defn- days-before-month
+  "The days of a year before the first day of 1-based `month`, in a leap year
+  when `leap?`."
+  [month leap?]
+  (let [before (floor-div (- (* 367 month) 362) 12)]
+    (cond (<= month 2) before
+          leap? (dec before)
+          :else (- before 2))))
+
+(defn- gregorian-fixed
+  "The fixed date (day 1 is proleptic Gregorian 0001-01-01) of Gregorian
+  `year`-`month`-`day`, `month` 1-based."
+  [year month day]
+  (let [prior (dec year)]
+    (+ (* 365 prior) (floor-div prior 4) (- (floor-div prior 100)) (floor-div prior 400)
+       (days-before-month month (gregorian-leap? year)) day)))
+
+(defn- julian-fixed
+  "The fixed date of Julian `year`-`month`-`day`, `month` 1-based."
+  [year month day]
+  (let [prior (dec year)]
+    (+ (* 365 prior) (floor-div prior 4) (days-before-month month (zero? (mod year 4)))
+       day -2)))
+
+(defn- calendar-fixed
+  "The fixed date of lenient fields `year`, 0-based `month` and `day`: the month
+  carries into the year and the day counts from the first of the month. As in
+  GregorianCalendar, the date is Gregorian when that Gregorian reading falls on
+  or after fixed date 577736 (1582-10-15), and Julian otherwise."
+  [year month day]
+  (let [y (+ year (floor-div month 12))
+        m (inc (mod month 12))
+        gregorian (+ (gregorian-fixed y m 1) (dec day))]
+    (if (>= gregorian 577736)
+      gregorian
+      (+ (julian-fixed y m 1) (dec day)))))
+
+(defn- fields-millis
+  "Milliseconds since the Unix epoch of calendar fields `[year month day hour
+  minute second millis]` read in a zone `offset` milliseconds ahead of UTC.
+  Every field is lenient, so an overflowing time moves to the next day."
+  [[year month day hour minute sec millis] offset]
+  (let [day-time (+ (* 1000 (+ (* 60 (+ (* 60 hour) minute)) sec)) millis)]
+    (+ (* 86400000 (- (calendar-fixed year month day) 719163)) day-time (- offset))))
+
+(defn- time-zone
+  "A java.util.TimeZone host object with slots `[id raw-offset-millis]`."
+  [id offset]
+  (__cljn-host-object 'java.util.TimeZone [id offset]))
+
+(defn- time-zone?
+  "Whether `x` is a TimeZone host object."
+  [x]
+  (= 'java.util.TimeZone (__cljn-host-object-class x)))
+
+(defn- zone-digits?
+  "Whether `text` is one or more ASCII digits."
+  [text]
+  (and (pos? (count text)) (every? (fn [c] (<= 48 (int c) 57)) text)))
+
+(defn- custom-zone-fields
+  "The `[hours minutes]` of custom zone text `text` after `GMT` and the sign, as
+  TimeZone parses it: `h`, `hh`, `hmm`, `hhmm`, `h:mm` or `hh:mm`, with hours at
+  most 23 and minutes at most 59; nil when malformed."
+  [text]
+  (let [colon (__cljn-str-index-of text ":" 0)
+        head (if colon (subs text 0 colon) text)
+        tail (when colon (subs text (inc colon)))
+        fields (cond
+                 (not (zone-digits? head)) nil
+                 colon (when (and (<= (count head) 2) (= 2 (count tail)) (zone-digits? tail))
+                         [(decimal-value head) (decimal-value tail)])
+                 (<= (count head) 2) [(decimal-value head) 0]
+                 (<= (count head) 4) [(quot (decimal-value head) 100) (mod (decimal-value head) 100)])]
+    (when (and fields (<= (nth fields 0) 23) (<= (nth fields 1) 59))
+      fields)))
+
+(defn- custom-time-zone
+  "The zone of `GMT+...` or `GMT-...` id `id`, named `GMT±hh:mm` as the JVM
+  normalizes it, or GMT when the offset is malformed, as the JVM falls back."
+  [id]
+  (let [sign (subs id 3 4)
+        fields (custom-zone-fields (subs id 4))]
+    (if (nil? fields)
+      (time-zone "GMT" 0)
+      (let [[hours minutes] fields
+            offset (* 60000 (+ (* 60 hours) minutes))]
+        (time-zone (format "GMT%s%02d:%02d" sign hours minutes)
+                   (if (= "-" sign) (- offset) offset))))))
+
+(defn __cljn-host-TimeZone-getTimeZone-1
+  "`(TimeZone/getTimeZone id)`: the zone `GMT` or `UTC`, or a custom zone
+  `GMT±h[h][:mm]`; a malformed custom offset gives GMT, as on the JVM. Region
+  ids such as `America/Sao_Paulo` need the tz database and throw
+  IllegalArgumentException, where the JVM returns the region's zone."
+  [id]
+  (cond
+    (not (string? id)) (host-unsupported "getTimeZone" id)
+    (or (= "GMT" id) (= "UTC" id)) (time-zone id 0)
+    (and (> (count id) 3) (or (= "GMT+" (subs id 0 4)) (= "GMT-" (subs id 0 4))))
+    (custom-time-zone id)
+    :else (throw (host-throwable 'java.lang.IllegalArgumentException
+                                 (str "TimeZone/getTimeZone: fuso " id
+                                      " não suportado nativamente; use GMT, UTC ou GMT±hh:mm")
+                                 nil nil))))
+
+(defn __cljn-host-getID-0
+  "`(.getID zone)`: the id of TimeZone `zone`, such as `GMT+05:30`."
+  [zone]
+  (if (time-zone? zone) (__cljn-host-object-slot zone 0) (host-unsupported "getID" zone)))
+
+(defn __cljn-host-getRawOffset-0
+  "`(.getRawOffset zone)`: the offset of TimeZone `zone` from UTC in milliseconds."
+  [zone]
+  (if (time-zone? zone) (__cljn-host-object-slot zone 1) (host-unsupported "getRawOffset" zone)))
+
+(defn- calendar?
+  "Whether `x` is a GregorianCalendar host object, with slots `[fields zone
+  millis]`: the field vector `[year month day hour minute second millis]`, the
+  TimeZone, and the computed instant or nil."
+  [x]
+  (= 'java.util.GregorianCalendar (__cljn-host-object-class x)))
+
+(defn- new-calendar
+  "A GregorianCalendar in UTC, the native default zone, with fields `fields`;
+  a field that is not an integer throws `:unsupported-host-call`."
+  [fields]
+  (when-let [bad (first (remove integer? fields))]
+    (host-unsupported "GregorianCalendar." bad))
+  (__cljn-host-object 'java.util.GregorianCalendar [fields (time-zone "UTC" 0) nil]))
+
+(defn __cljn-host-new-GregorianCalendar-3
+  "`(GregorianCalendar. year month day)`: midnight of that date, `month` 0-based."
+  [year month day]
+  (new-calendar [year month day 0 0 0 0]))
+
+(defn __cljn-host-new-GregorianCalendar-5
+  "`(GregorianCalendar. year month day hour minute)`, `month` 0-based."
+  [year month day hour minute]
+  (new-calendar [year month day hour minute 0 0]))
+
+(defn __cljn-host-new-GregorianCalendar-6
+  "`(GregorianCalendar. year month day hour minute second)`, `month` 0-based.
+  Fields are lenient: an overflow carries into the next larger field."
+  [year month day hour minute sec]
+  (new-calendar [year month day hour minute sec 0]))
+
+(defn __cljn-host-Calendar-YEAR
+  "`Calendar/YEAR`, field code 1."
+  []
+  1)
+
+(defn __cljn-host-Calendar-MONTH
+  "`Calendar/MONTH`, field code 2."
+  []
+  2)
+
+(defn __cljn-host-Calendar-DAY_OF_MONTH
+  "`Calendar/DAY_OF_MONTH`, field code 5."
+  []
+  5)
+
+(defn __cljn-host-Calendar-HOUR_OF_DAY
+  "`Calendar/HOUR_OF_DAY`, field code 11."
+  []
+  11)
+
+(defn __cljn-host-Calendar-MINUTE
+  "`Calendar/MINUTE`, field code 12."
+  []
+  12)
+
+(defn __cljn-host-Calendar-SECOND
+  "`Calendar/SECOND`, field code 13."
+  []
+  13)
+
+(defn __cljn-host-Calendar-MILLISECOND
+  "`Calendar/MILLISECOND`, field code 14."
+  []
+  14)
+
+;; Calendar field code -> index in a calendar's field vector.
+(def ^:private calendar-field-index
+  {1 0, 2 1, 5 2, 11 3, 12 4, 13 5, 14 6})
+
+(defn- calendar-millis!
+  "The instant of calendar `c` in milliseconds since the Unix epoch, computed
+  from its fields in its zone and cached until a field changes."
+  [c]
+  (or (__cljn-host-object-slot c 2)
+      (__cljn-host-object-set! c 2 (fields-millis (__cljn-host-object-slot c 0)
+                                                  (__cljn-host-object-slot (__cljn-host-object-slot c 1) 1)))))
+
+(defn __cljn-host-set-2
+  "`(.set calendar field value)`: stores integer `value` in field `field` (one of
+  the registered Calendar field constants) and clears the computed instant;
+  returns nil. Other fields throw IllegalArgumentException, where the JVM
+  supports every Calendar field."
+  [c field value]
+  (let [index (get calendar-field-index field)]
+    (when-not (calendar? c) (host-unsupported "set" c))
+    (when-not (and index (integer? value))
+      (throw (host-throwable 'java.lang.IllegalArgumentException
+                             (str "Calendar.set: campo " field " não suportado nativamente")
+                             nil nil)))
+    (__cljn-host-object-set! c 0 (assoc (__cljn-host-object-slot c 0) index value))
+    (__cljn-host-object-set! c 2 nil)
+    nil))
+
+(declare date-format?)
+
+(defn __cljn-host-setTimeZone-1
+  "`(.setTimeZone target zone)`: sets TimeZone `zone` of a Calendar or a
+  SimpleDateFormat (#898); returns nil. As on the JVM, a calendar keeps a
+  computed instant, and otherwise reads its stored fields in the new zone."
+  [target zone]
+  (when-not (or (calendar? target) (date-format? target)) (host-unsupported "setTimeZone" target))
+  (when-not (time-zone? zone) (host-unsupported "setTimeZone" zone))
+  (__cljn-host-object-set! target 1 zone)
+  nil)
+
+(defn __cljn-host-getTimeInMillis-0
+  "`(.getTimeInMillis calendar)`: the instant of the calendar's fields in its
+  zone, in milliseconds since the Unix epoch."
+  [c]
+  (if (calendar? c) (calendar-millis! c) (host-unsupported "getTimeInMillis" c)))
+
+(defn- timestamp?
+  "Whether `x` is a java.sql.Timestamp host object, with slots `[millis nanos]`:
+  the `getTime` milliseconds and the nanoseconds of the second."
+  [x]
+  (= 'java.sql.Timestamp (__cljn-host-object-class x)))
+
+(defn __cljn-host-new-Timestamp-1
+  "`(Timestamp. millis)`: the instant `millis`, its sub-second part as nanos.
+  Unlike the JVM, two Timestamps compare by identity."
+  [millis]
+  (if (integer? millis)
+    (__cljn-host-object 'java.sql.Timestamp [millis (* 1000000 (mod millis 1000))])
+    (host-unsupported "Timestamp." millis)))
+
+(defn __cljn-host-getNanos-0
+  "`(.getNanos ts)`: the nanoseconds of Timestamp `ts` within its second."
+  [ts]
+  (if (timestamp? ts) (__cljn-host-object-slot ts 1) (host-unsupported "getNanos" ts)))
+
+(defn __cljn-host-setNanos-1
+  "`(.setNanos ts nanos)`: sets the nanoseconds of Timestamp `ts` within its
+  second, and so its milliseconds; returns nil. `nanos` outside 0..999999999
+  throws IllegalArgumentException with the JVM message."
+  [ts nanos]
+  (when-not (timestamp? ts) (host-unsupported "setNanos" ts))
+  (when-not (and (integer? nanos) (<= 0 nanos 999999999))
+    (throw (host-throwable 'java.lang.IllegalArgumentException
+                           "nanos > 999999999 or < 0" nil nil)))
+  (__cljn-host-object-set! ts 0 (+ (* 1000 (floor-div (__cljn-host-object-slot ts 0) 1000))
+                                   (quot nanos 1000000)))
+  (__cljn-host-object-set! ts 1 nanos)
+  nil)
+
+;; -- Emulated SimpleDateFormat (#898) -----------------------------------------
+;; java.text.SimpleDateFormat for tools.reader's patterns, behind
+;; `build --emulated-jdk-classes` (#893). A formatter is a host object with
+;; slots `[tokens zone]`: literal strings and `[letter count]` fields.
+
+(defn- march-based-date
+  "The `[year month day]` of day `doy` (0 is March 1) of the March-based year
+  `year`; January and February belong to the next calendar year."
+  [year doy]
+  (let [mp (quot (+ (* 5 doy) 2) 153)
+        month (if (< mp 10) (+ mp 3) (- mp 9))]
+    [(if (<= month 2) (inc year) year) month (inc (- doy (quot (+ (* 153 mp) 2) 5)))]))
+
+(defn- gregorian-date
+  "The Gregorian `[year month day]` `shifted` days after 0000-03-01
+  (H. Hinnant's civil_from_days, 400-year cycles of 146097 days)."
+  [shifted]
+  (let [era (floor-div shifted 146097)
+        doe (- shifted (* era 146097))
+        yoe (quot (+ (- doe (quot doe 1460)) (quot doe 36524) (- (quot doe 146096))) 365)]
+    (march-based-date (+ yoe (* 400 era))
+                      (- doe (+ (* 365 yoe) (quot yoe 4) (- (quot yoe 100)))))))
+
+(defn- julian-date
+  "The Julian `[year month day]` `shifted` days after Julian 0000-03-01: 4-year
+  cycles of 1461 days."
+  [shifted]
+  (let [era (floor-div shifted 1461)
+        doe (- shifted (* era 1461))
+        yoe (quot (- doe (quot doe 1460)) 365)]
+    (march-based-date (+ yoe (* 4 era)) (- doe (* 365 yoe)))))
+
+(defn- instant-fields
+  "The local fields `[year month day hour minute second millis]` of instant
+  `millis` in a zone `offset` milliseconds ahead of UTC, with an astronomical
+  year and a 1-based month, in the hybrid calendar of GregorianCalendar."
+  [millis offset]
+  (let [local (+ millis offset)
+        days (floor-div local 86400000)
+        day-time (- local (* days 86400000))
+        fixed (+ days 719163)
+        date (if (>= fixed 577736) (gregorian-date (+ fixed 305)) (julian-date (+ fixed 307)))]
+    (conj date (quot day-time 3600000) (mod (quot day-time 60000) 60)
+          (mod (quot day-time 1000) 60) (mod day-time 1000))))
+
+(defn- date-pattern-error
+  "Throws IllegalArgumentException with `message`, as SimpleDateFormat rejects a
+  pattern."
+  [message]
+  (throw (host-throwable 'java.lang.IllegalArgumentException message nil nil)))
+
+(defn- quoted-pattern-text
+  "Returns `[end text]` for the quoted literal of `pattern` whose text starts at
+  `i`, after its opening quote: `end` follows the closing quote and `''` inside
+  is one quote. A missing closing quote throws `Unterminated quote`."
+  [pattern i]
+  (loop [j i text ""]
+    (let [c (when (< j (count pattern)) (subs pattern j (inc j)))]
+      (cond
+        (nil? c) (date-pattern-error "Unterminated quote")
+        (not= "'" c) (recur (inc j) (str text c))
+        (= "''" (subs pattern j (min (+ j 2) (count pattern)))) (recur (+ j 2) (str text "'"))
+        :else [(inc j) text]))))
+
+(defn- ascii-letter?
+  "Whether the one-character string `c` is an ASCII letter."
+  [c]
+  (let [code (int (first c))]
+    (or (<= 65 code 90) (<= 97 code 122))))
+
+(defn- date-pattern-field
+  "The token `[letter count]` of a run of `count` letters `letter`; a letter that
+  is not a SimpleDateFormat pattern letter throws `Illegal pattern character`."
+  [letter n]
+  (when (nil? (__cljn-str-index-of "GyYMLwWDdFEuaHkKhmsSzZX" letter 0))
+    (date-pattern-error (str "Illegal pattern character '" letter "'")))
+  [letter n])
+
+(defn- date-pattern-tokens
+  "The tokens of SimpleDateFormat pattern `pattern`, as the JDK compiles it:
+  literal strings, including quoted text and `''`, and `[letter count]` fields."
+  [pattern]
+  (loop [i 0 tokens []]
+    (if (>= i (count pattern))
+      tokens
+      (let [c (subs pattern i (inc i))]
+        (cond
+          (= "''" (subs pattern i (min (+ i 2) (count pattern)))) (recur (+ i 2) (conj tokens "'"))
+          (= "'" c) (let [[end text] (quoted-pattern-text pattern (inc i))]
+                      (recur end (conj tokens text)))
+          (ascii-letter? c) (let [end (scan-chars pattern i c)]
+                              (recur end (conj tokens (date-pattern-field c (- end i)))))
+          :else (recur (inc i) (conj tokens c)))))))
+
+(defn- check-native-date-field
+  "Throws IllegalArgumentException for field token `token` outside the native
+  letters `y M d H m s S` or a textual month (`MMM`), which the JVM formats but
+  the native formatter does not."
+  [token]
+  (let [[letter n] token]
+    (when (or (nil? (__cljn-str-index-of "yMdHmsS" letter 0)) (and (= "M" letter) (> n 2)))
+      (date-pattern-error (str "SimpleDateFormat: o campo " (apply str (repeat n letter))
+                               " não é suportado nativamente; use as letras y M d H m s S")))))
+
+(defn __cljn-host-new-SimpleDateFormat-1
+  "`(SimpleDateFormat. pattern)`: a formatter in UTC, the native default zone.
+  Illegal letters and unterminated quotes throw IllegalArgumentException with
+  the JVM message; valid letters other than `y M d H m s S`, and textual months,
+  throw IllegalArgumentException, where the JVM formats them."
+  [pattern]
+  (when-not (string? pattern) (host-unsupported "SimpleDateFormat." pattern))
+  (let [tokens (date-pattern-tokens pattern)]
+    (doseq [field (remove string? tokens)] (check-native-date-field field))
+    (__cljn-host-object 'java.text.SimpleDateFormat [tokens (time-zone "UTC" 0)])))
+
+(defn- date-format?
+  "Whether `x` is a SimpleDateFormat host object."
+  [x]
+  (= 'java.text.SimpleDateFormat (__cljn-host-object-class x)))
+
+(defn- zero-padded
+  "The decimal text of natural `n` with leading zeros up to `width` digits."
+  [n width]
+  (let [text (str n)]
+    (str (apply str (repeat (- width (count text)) "0")) text)))
+
+(defn- date-field-text
+  "The text of field token `[letter count]` for local fields `[year month day
+  hour minute second millis]`: the year of the era (two digits for `yy`), and
+  numbers zero-padded to `count` digits."
+  [[letter n] [year month day hour minute sec millis]]
+  (let [era-year (if (pos? year) year (- 1 year))]
+    (case letter
+      "y" (if (= 2 n) (zero-padded (mod era-year 100) 2) (zero-padded era-year n))
+      "M" (zero-padded month n)
+      "d" (zero-padded day n)
+      "H" (zero-padded hour n)
+      "m" (zero-padded minute n)
+      "s" (zero-padded sec n)
+      "S" (zero-padded millis n))))
+
+(defn __cljn-host-format-1
+  "`(.format formatter instant)`: the text of `instant` (a Date, a Timestamp or
+  epoch milliseconds) in the formatter's pattern and zone. Eager. Another
+  receiver or argument throws `:unsupported-host-call`."
+  [f instant]
+  (when-not (date-format? f) (host-unsupported "format" f))
+  (let [millis (cond (inst? instant) (inst-ms instant)
+                     (integer? instant) instant
+                     :else (host-unsupported "format" instant))
+        fields (instant-fields millis (__cljn-host-object-slot (__cljn-host-object-slot f 1) 1))]
+    (apply str (map (fn [token] (if (string? token) token (date-field-text token fields)))
+                    (__cljn-host-object-slot f 0)))))
+
+(defn- formatted-instant
+  "Returns `[millis offset]` of `%t` argument `arg`: a Calendar's instant and the
+  offset of its zone, or a Date, Timestamp or epoch milliseconds in UTC. Other
+  arguments throw `:invalid-input`, where the JVM throws
+  IllegalFormatConversionException."
+  [arg]
+  (cond
+    (calendar? arg) [(calendar-millis! arg)
+                     (__cljn-host-object-slot (__cljn-host-object-slot arg 1) 1)]
+    (inst? arg) [(inst-ms arg) 0]
+    (integer? arg) [arg 0]
+    :else (throw (ex-info (str "format: %t requer Calendar, Date ou milissegundos, não "
+                               (type arg))
+                          {:kind :invalid-input}))))
+
+(defn- zone-offset-text
+  "The `+hhmm` text of a zone `offset` milliseconds ahead of UTC, as `%tz`."
+  [offset]
+  (let [minutes (quot (if (neg? offset) (- offset) offset) 60000)]
+    (str (if (neg? offset) "-" "+") (zero-padded (quot minutes 60) 2)
+         (zero-padded (mod minutes 60) 2))))
+
+(defn- date-suffix-text
+  "The text of date conversion suffix `suffix` for local fields `[year month day
+  hour minute second millis]` in a zone `offset` ms ahead of UTC: `Y` is the
+  year of the era in at least four digits, `F` is `Y-m-d` and `T` is `H:M:S`."
+  [suffix [year month day hour minute sec millis] offset]
+  (let [y (zero-padded (if (pos? year) year (- 1 year)) 4)]
+    (case suffix
+      "F" (str y "-" (zero-padded month 2) "-" (zero-padded day 2))
+      "T" (str (zero-padded hour 2) ":" (zero-padded minute 2) ":" (zero-padded sec 2))
+      "Y" y
+      "m" (zero-padded month 2)
+      "d" (zero-padded day 2)
+      "H" (zero-padded hour 2)
+      "M" (zero-padded minute 2)
+      "S" (zero-padded sec 2)
+      "L" (zero-padded millis 3)
+      "z" (zone-offset-text offset)
+      (throw (ex-info (str "format: conversão %t" suffix " não suportada")
+                      {:kind :invalid-input})))))
+
+(defn- date-conversion-text
+  "The text of `format` conversion `conversion`, `t` or `T` (upper case) and a
+  suffix, applied to instant `arg` (#900)."
+  [conversion arg]
+  (let [[millis offset] (formatted-instant arg)
+        text (date-suffix-text (subs conversion 1) (instant-fields millis offset) offset)]
+    (if (= "T" (subs conversion 0 1)) (__cljn-str-upper text) text)))
+
+(defn __cljn-host-getTime-0
+  "`(.getTime d)` on a java.util.Date, the value of an `#inst` literal (#895), or
+  a Timestamp: its milliseconds since the Unix epoch. On a Calendar (#897), the
+  java.util.Date of its instant. Another receiver throws `ex-info` with
+  `{:kind :unsupported-host-call}`, where the JVM throws IllegalArgumentException.
+  Only resolved under `build --emulated-jdk-classes`, the default (#893)."
+  [d]
+  (cond
+    (inst? d) (inst-ms d)
+    (calendar? d) (__cljn-inst-literal (calendar-millis! d))
+    :else (host-unsupported "getTime" d)))
+
 (defn __cljn-host-new-throwable-0
   "`(Class.)` for Throwable class symbol `cls`: no message and no cause."
   [cls]
   (host-throwable cls nil nil nil))
+
+(defn __cljn-deftype-long
+  "Coerces a primitive deftype field to a Native fixnum. Finite doubles
+  truncate toward zero. Values outside the fixnum range and non-numbers
+  throw ExceptionInfo instead of the JVM's cast exceptions."
+  [value]
+  (cond
+    (integer? value) (long value)
+    (and (float? value)
+         (<= -4611686018427387904.0 value)
+         (< value 4611686018427387904.0))
+    (long value)
+    :else (throw (ex-info "valor inválido para campo long" {:kind :invalid-field-value}))))
 
 (defn __cljn-host-new-throwable-1
   "`(Class. x)` for Throwable class symbol `cls`: a string or nil `x` is the
@@ -1430,14 +2703,9 @@
   [e]
   (frame-slot e 2 "getFileName"))
 
-(defn __cljn-host-getLineNumber-0
-  "`(.getLineNumber e)`: the line number of StackTraceElement `e`."
-  [e]
-  (frame-slot e 3 "getLineNumber"))
-
 ;; -- Statics and AtomicLong (ADR-0021 slice 4, #326) -----------------------
 ;; A static member `Class/member` with n arguments is `__cljn-host-<Class>-<member>-<n>`.
-;; Integers are the runtime's 63-bit fixnums: `int` and `long` are the same type.
+;; Integers are 64-bit Longs, fixnums or boxes (ADR-0026): `int` and `long` are the same type.
 
 (defn- arithmetic-error
   "Throws java.lang.ArithmeticException with `message`."
@@ -1459,6 +2727,382 @@
   [message]
   (throw (host-throwable 'java.lang.NumberFormatException message nil nil)))
 
+;; -- Integer tower coercions and promoting arithmetic (ADR-0027, #911) -----
+
+(defn- radix-digit?
+  "Whether character `c` is an ASCII digit of `radix` (2..36): `0-9`, then
+  letters of either case, as Character/digit reads them."
+  [c radix]
+  (let [n (int c)]
+    (< (cond
+         (<= 48 n 57) (- n 48)
+         (<= 97 n 122) (- n 87)
+         (<= 65 n 90) (- n 55)
+         :else 36)
+       radix)))
+
+(defn- radix-group-width
+  "The digits of `radix` that java.math.BigInteger parses per 32-bit group
+  (its digitsPerInt table)."
+  [radix]
+  (nth [0 0 30 19 15 13 11 11 10 9 9 8 8 8 8 7 7 7 7 7 7 7 6 6 6 6 6 6 6 6 6 6 6 6 6 6 5]
+       radix))
+
+(defn- first-bad-digit-group
+  "The group of digit string `t` in `radix` that java.math.BigInteger rejects
+  first: the text is split into groups of `radix-group-width` digits after a
+  leading group of the remainder (or a full group), and the first group with
+  a non-digit is returned."
+  [t radix]
+  (let [width (radix-group-width radix)
+        lead (let [r (rem (count t) width)] (if (zero? r) width r))]
+    (loop [from 0 size lead]
+      (let [group (subs t from (min (count t) (+ from size)))]
+        (if (or (not (every? #(radix-digit? % radix) group)) (>= (+ from size) (count t)))
+          group
+          (recur (+ from size) width))))))
+
+(defn- big-text-error-message
+  "The NumberFormatException message of `new BigInteger(s, radix)` for
+  malformed text `s`: an embedded sign, an empty magnitude, or the first
+  group with a non-digit after leading zeros are skipped, naming the radix
+  when it is not 10, as Integer/parseInt does."
+  [s radix]
+  (let [body (if (contains? #{\- \+} (first s)) (subs s 1) s)
+        digits (apply str (drop-while #(= % \0) body))]
+    (cond
+      (some #{\- \+} body) "Illegal embedded sign character"
+      (empty? body) "Zero length BigInteger"
+      :else (str "For input string: \"" (first-bad-digit-group digits radix) "\""
+                 (if (= radix 10) "" (str " under radix " radix))))))
+
+(defn- integer-from-text
+  "The integer that decimal string `s` spells, as `java?` selects: a
+  java.math.BigInteger or a clojure.lang.BigInt. Malformed text throws
+  NumberFormatException with the JVM's message."
+  [s java?]
+  (or (__cljn-bigint-parse s 10 java?)
+      (number-format-error (big-text-error-message s 10))))
+
+(defn- double-integer
+  "The integer part of double `d` as `__cljn-double-to-integer` reads it, from
+  its shortest decimal digits; NaN and the infinities throw the
+  NumberFormatException of `BigDecimal/valueOf`."
+  [d java?]
+  (or (__cljn-double-to-integer d java?)
+      (number-format-error
+       (str "Character " (if (== d d) "I" "N")
+            " is neither a decimal digit number, decimal point, nor \"e\" notation exponential mark."))))
+
+(defn- ratio-cast-error
+  "Throws the ClassCastException of casting non-Ratio `x` to clojure.lang.Ratio,
+  with the JVM's message for a java.lang or a clojure.lang class."
+  [x]
+  (let [c (str (type x))
+        java-base? (= "java." (subs c 0 (min 5 (count c))))
+        where (if java-base?
+                (str c " is in module java.base of loader 'bootstrap'; ")
+                (str c " and "))]
+    (throw (host-throwable 'java.lang.ClassCastException
+                           (str "class " c " cannot be cast to class clojure.lang.Ratio ("
+                                where
+                                (if java-base? "clojure.lang.Ratio is" "clojure.lang.Ratio are")
+                                " in unnamed module of loader 'app')")
+                           nil nil))))
+
+(declare __cljn-not-fn-hook!)
+
+(defn- throw-not-fn
+  "Throws the exception of calling `f`, a value that is not a function (#963):
+  the JVM's ClassCastException from `(class f)` to clojure.lang.IFn, or for nil
+  a NullPointerException without the JVM's call-site message. The runtime calls
+  it as its hook; never returns."
+  [f]
+  (when (nil? f)
+    (throw (host-throwable 'java.lang.NullPointerException nil nil nil)))
+  (let [c (str (class f))
+        java-base? (= "java." (subs c 0 (min 5 (count c))))]
+    (throw (host-throwable 'java.lang.ClassCastException
+                           (str "class " c " cannot be cast to class clojure.lang.IFn ("
+                                (if java-base?
+                                  (str c " is in module java.base of loader 'bootstrap'; clojure.lang.IFn is")
+                                  (str c " and clojure.lang.IFn are"))
+                                " in unnamed module of loader 'app')")
+                           nil nil))))
+
+(__cljn-not-fn-hook! throw-not-fn)
+
+(defn numerator
+  "Returns the numerator of Ratio `r`, a java.math.BigInteger carrying the
+  sign. Any other value throws ClassCastException, as on the JVM."
+  [r]
+  (or (__cljn-ratio-part r 0) (ratio-cast-error r)))
+
+(defn denominator
+  "Returns the positive denominator of Ratio `r`, a java.math.BigInteger. Any
+  other value throws ClassCastException, as on the JVM."
+  [r]
+  (or (__cljn-ratio-part r 1) (ratio-cast-error r)))
+
+(defn- integer-tower-coerce
+  "Converts number or string `x` to the integer of its value, a
+  java.math.BigInteger when `java?` and otherwise a clojure.lang.BigInt, as
+  `bigint` and `biginteger` do. nil throws NullPointerException and other
+  values IllegalArgumentException, with the JVM's messages."
+  [x java?]
+  (cond
+    (string? x) (integer-from-text x java?)
+    (integer? x) (__cljn-bigint-parse (__cljn-integer-to-string x 10) 10 java?)
+    (float? x) (double-integer x java?)
+    (ratio? x) (integer-tower-coerce (quot (numerator x) (denominator x)) java?)
+    (decimal? x) (integer-tower-coerce (__cljn-bigdec-integer x) java?)
+    (nil? x) (throw (host-throwable 'java.lang.NullPointerException
+                                    "Cannot invoke \"String.length()\" because \"val\" is null"
+                                    nil nil))
+    :else (throw (host-throwable 'java.lang.IllegalArgumentException
+                                 "No matching ctor found for class java.math.BigInteger"
+                                 nil nil))))
+
+(defn bigint
+  "Returns `x` as a clojure.lang.BigInt: a BigInt unchanged, an integer of the
+  same value, a double truncated toward zero from its shortest decimal digits
+  (as `BigDecimal/valueOf`), a Ratio or BigDecimal truncated toward zero
+  (#912, #914), or a string of decimal digits with an optional sign. Eager.
+  Malformed strings, NaN and infinities throw NumberFormatException, nil
+  NullPointerException and other values IllegalArgumentException, as on the
+  JVM."
+  [x]
+  (if (__cljn-bigint? x) x (integer-tower-coerce x false)))
+
+(defn __cljn-bigint-literal
+  "The clojure.lang.BigInt of a BigInt literal (#14): `42N`, `0x1FN` or an
+  integer beyond 64 bits, which the reader encodes as this call with the
+  canonical decimal `text`. Parses `text` on each evaluation; never fails for
+  reader-produced text."
+  [text]
+  (__cljn-bigint-parse text 10 false))
+
+(defn __cljn-ratio-literal
+  "The number of a ratio literal (#16), which the reader encodes as this call
+  with the canonical decimal texts `n` (numerator) and `d` (denominator,
+  nonzero): a normalized clojure.lang.Ratio, or for an integral quotient a
+  Long when it fits 64 bits and a clojure.lang.BigInt otherwise, as the JVM
+  reader divides (`4/2` is `2`). Recomputes the quotient on each evaluation."
+  [n d]
+  (let [q (/ (__cljn-bigint-literal n) (__cljn-bigint-literal d))]
+    (if (and (not (ratio? q)) (<= -9223372036854775808 q 9223372036854775807))
+      (long q)
+      q)))
+
+(defn bigdec
+  "Returns `x` as a java.math.BigDecimal (ADR-0027, #914): a BigDecimal
+  unchanged, an integer at scale 0, a Ratio as its exact decimal expansion, a
+  double as `BigDecimal/valueOf` (the decimal its shortest text spells, so
+  `(bigdec 0.1)` is 0.1M) and a string as `new BigDecimal(String)`, with an
+  optional sign, point and exponent. Eager. A Ratio without a finite expansion
+  throws ArithmeticException; malformed strings, NaN and infinities throw
+  NumberFormatException; nil throws NullPointerException and other values
+  IllegalArgumentException, with the JVM's messages. `*math-context*` is
+  Planned (#915)."
+  [x]
+  (let [d (__cljn-to-bigdec x)]
+    (cond
+      (some? d) d
+      (nil? x) (throw (host-throwable 'java.lang.NullPointerException
+                                      "Cannot invoke \"Object.getClass()\" because \"val\" is null"
+                                      nil nil))
+      :else (throw (host-throwable 'java.lang.IllegalArgumentException
+                                   "No matching ctor found for class java.math.BigDecimal"
+                                   nil nil)))))
+
+(defn __cljn-bigdec-literal
+  "The java.math.BigDecimal of a BigDecimal literal (#15) such as `3.14M`,
+  which the reader encodes as this call with the token's `text` without the
+  suffix: `(bigdec text)`, so the digits and exponent fix the unscaled value
+  and scale as `new BigDecimal(String)` does. Parses on each evaluation; never
+  fails for reader-produced text."
+  [text]
+  (bigdec text))
+
+(defn biginteger
+  "Returns `x` as a java.math.BigInteger, converted as `bigint` converts it; a
+  BigInteger is returned unchanged. A BigInteger prints without the `N`
+  suffix and equals the BigInt and Long of the same value."
+  [x]
+  (if (= 1022 (__cljn-class-code x)) x (integer-tower-coerce x true)))
+
+;; -- Emulated numeric-tower interop (ADR-0027 §8, #917) -----------------
+;; The members of java.math.BigInteger, clojure.lang.BigInt,
+;; clojure.lang.Numbers and java.math.BigDecimal that tools.reader's number
+;; reader and rewrite-clj use. The analyzer resolves them only under
+;; `--emulated-jdk-classes`, the default (#893).
+
+(defn- big-integer-receiver
+  "Returns `x` when it is a java.math.BigInteger; otherwise throws the
+  `:unsupported-host-call` error of `member`, where the JVM fails reflection."
+  [member x]
+  (if (= 1022 (__cljn-class-code x)) x (host-unsupported member x)))
+
+(defn __cljn-host-new-BigInteger-2
+  "`(BigInteger. s radix)`: the java.math.BigInteger that string `s` spells in
+  `radix` (2..36), with an optional sign. Eager. A radix out of range,
+  malformed text and an embedded sign throw NumberFormatException with the
+  JDK's messages; a non-string `s` throws `:unsupported-host-call`."
+  [s radix]
+  (cond
+    (not (string? s)) (host-unsupported "BigInteger." s)
+    (not (<= 2 radix 36)) (number-format-error "Radix out of range")
+    :else (or (__cljn-bigint-parse s radix true)
+              (number-format-error (big-text-error-message s radix)))))
+
+(defn __cljn-host-new-BigInteger-1
+  "`(BigInteger. s)`: `(BigInteger. s 10)`."
+  [s]
+  (__cljn-host-new-BigInteger-2 s 10))
+
+(defn __cljn-host-negate-0
+  "`(.negate b)`: the java.math.BigInteger `-b` of BigInteger `b`. Another
+  receiver throws `:unsupported-host-call`."
+  [b]
+  (biginteger (- (big-integer-receiver "negate" b))))
+
+(defn __cljn-host-bitLength-0
+  "`(.bitLength b)`: the bits of the minimal two's-complement form of
+  BigInteger `b`, sign excluded: those of `b`, or of `-b - 1` when negative.
+  Another receiver throws `:unsupported-host-call`."
+  [b]
+  (let [x (big-integer-receiver "bitLength" b)
+        m (if (neg? x) (- -1 x) x)]
+    (if (zero? m) 0 (count (__cljn-integer-to-string m 2)))))
+
+(defn __cljn-host-longValue-0
+  "`(.longValue n)`: integer `n` (Long, BigInt or BigInteger) as a Long,
+  keeping its low 64 bits in two's complement as Number.longValue does, so
+  2^64 - 1 is -1. Another receiver throws `:unsupported-host-call`."
+  [n]
+  (cond
+    (int? n) n
+    (integer? n) (let [two-64 (bigint "18446744073709551616")
+                       m (mod n two-64)]
+                   (long (if (> m 9223372036854775807) (- m two-64) m)))
+    :else (host-unsupported "longValue" n)))
+
+(defn __cljn-host-toString-1
+  "`(.toString b radix)`: the text of BigInteger `b` in `radix`, or in radix
+  10 when `radix` is outside 2..36, as BigInteger.toString(int). Another
+  receiver throws `:unsupported-host-call`."
+  [b radix]
+  (__cljn-integer-to-string (big-integer-receiver "toString" b)
+                            (if (<= 2 radix 36) radix 10)))
+
+(defn __cljn-host-BigInt-fromBigInteger-1
+  "`(BigInt/fromBigInteger b)`: BigInteger `b` as a clojure.lang.BigInt, which
+  keeps its class even when it fits a Long. Another argument throws
+  `:unsupported-host-call`."
+  [b]
+  (bigint (big-integer-receiver "fromBigInteger" b)))
+
+(defn __cljn-host-Numbers-reduceBigInt-1
+  "`(Numbers/reduceBigInt n)`: BigInt `n` as a Long when it fits 64 bits,
+  otherwise as a java.math.BigInteger, as clojure.lang.Numbers returns the
+  BigInt's parts. Another argument throws `:unsupported-host-call`."
+  [n]
+  (cond
+    (not (__cljn-bigint? n)) (host-unsupported "reduceBigInt" n)
+    (<= -9223372036854775808 n 9223372036854775807) (long n)
+    :else (biginteger n)))
+
+(defn- java-trim
+  "String `s` without the leading and trailing characters at or below U+0020,
+  as String.trim removes them."
+  [s]
+  (let [blank? (fn [c] (<= (int c) 32))
+        start (count (take-while blank? s))
+        end (- (count s) (count (take-while blank? (reverse s))))]
+    (if (< start end) (subs s start end) "")))
+
+(defn- double-special
+  "The double that trimmed text `t` names among Double.parseDouble's specials,
+  an optionally signed NaN or Infinity; nil for any other text."
+  [t]
+  (cond
+    (contains? #{"NaN" "+NaN" "-NaN"} t) Double/NaN
+    (contains? #{"Infinity" "+Infinity"} t) Double/POSITIVE_INFINITY
+    (= "-Infinity" t) Double/NEGATIVE_INFINITY
+    :else nil))
+
+(defn- decimal-text-double
+  "The nearest double of decimal text `t` read as `new BigDecimal(t)`, -0.0
+  for a negative zero; nil when `t` is malformed."
+  [t]
+  (let [x (try (bigdec t) (catch NumberFormatException _ nil))]
+    (cond
+      (nil? x) nil
+      (and (zero? x) (= \- (first t))) -0.0
+      :else (double x))))
+
+(defn __cljn-host-Double-parseDouble-1
+  "`(Double/parseDouble s)`: the nearest double of string `s` after trimming,
+  as Double.parseDouble: decimal digits with an optional sign, point,
+  exponent and `d`/`f` suffix, or a signed NaN or Infinity. Eager. Blank text
+  throws NumberFormatException \"empty String\" and malformed text \"For
+  input string\", as on the JVM. Hexadecimal floating-point text is
+  malformed natively, and an exponent beyond the 32-bit range throws as
+  BigDecimal does, where the JVM rounds to zero or Infinity."
+  [s]
+  (let [t (java-trim s)
+        body (if (contains? #{\d \D \f \F} (last t)) (subs t 0 (dec (count t))) t)
+        d (or (double-special t) (decimal-text-double body))]
+    (cond
+      (empty? t) (number-format-error "empty String")
+      (some? d) d
+      :else (number-format-error (str "For input string: \"" t "\"")))))
+
+(defn __cljn-host-new-BigDecimal-1
+  "`(BigDecimal. x)`: string `x` as `new BigDecimal(String)` (`bigdec`, with
+  its NumberFormatException messages) or integer `x` at scale 0. A double, for
+  which the JVM keeps the exact binary expansion, and other values throw
+  `:unsupported-host-call`."
+  [x]
+  (if (or (string? x) (integer? x)) (bigdec x) (host-unsupported "BigDecimal." x)))
+
+(defn +'
+  "Returns the sum of the numbers, folded eagerly from the left. Unlike `+`, a
+  Long sum that overflows gives a clojure.lang.BigInt instead of throwing; a
+  BigInt operand gives a BigInt and a double operand a double. `(+')` is 0 and
+  one argument is returned unchanged."
+  ([] 0)
+  ([x] x)
+  ([x y] (__cljn-promoting-arith 0 x y))
+  ([x y & more] (reduce +' (+' x y) more)))
+
+(defn -'
+  "Returns `x` minus the remaining numbers, or the negation of a single `x`,
+  promoting a Long result that overflows to a clojure.lang.BigInt as `+'`
+  does: `(-' Long/MIN_VALUE)` is 9223372036854775808N."
+  ([x] (__cljn-promoting-arith 1 0 x))
+  ([x y] (__cljn-promoting-arith 1 x y))
+  ([x y & more] (reduce -' (-' x y) more)))
+
+(defn *'
+  "Returns the product of the numbers, folded eagerly from the left, promoting
+  a Long product that overflows to a clojure.lang.BigInt as `+'` does. `(*')`
+  is 1 and one argument is returned unchanged."
+  ([] 1)
+  ([x] x)
+  ([x y] (__cljn-promoting-arith 2 x y))
+  ([x y & more] (reduce *' (*' x y) more)))
+
+(defn inc'
+  "Returns `x` plus one, promoting Long/MAX_VALUE to a clojure.lang.BigInt."
+  [x]
+  (__cljn-promoting-arith 0 x 1))
+
+(defn dec'
+  "Returns `x` minus one, promoting Long/MIN_VALUE to a clojure.lang.BigInt."
+  [x]
+  (__cljn-promoting-arith 1 x 1))
+
 (defn- radix-digit
   "The value of char `c` as a digit of `radix` (2..36): ASCII `0`-`9`, then `a`-`z`
   or `A`-`Z` from 10; nil for any other char or a value not below `radix`. Unlike
@@ -1471,29 +3115,34 @@
             (and (<= 65 u) (<= u 90)) (- u 55))]
     (when (and d (< d radix)) d)))
 
-(defn- parse-radix-digits
-  "Parses string `s`, an optional sign and digits of `radix`, as an integer in
-  [`lo`, `hi`], accumulating negatively as the JVM does so the bound `lo` itself
-  parses; any other text or a value out of range throws NumberFormatException
-  `For input string`, suffixed `under radix r` outside radix 10 (JDK 17+)."
+(defn- radix-digits-value
+  "Returns string `s`, an optional sign and digits of `radix`, as an integer in
+  [`lo`, `hi`], or nil for any other text or a value out of range. Accumulates
+  negatively as the JVM does, so the bound `lo` itself parses without overflow."
   [s radix lo hi]
   (let [n (count s)
         sign (when (pos? n) (nth s 0))
         negative (= sign \-)
         start (if (or negative (= sign \+)) 1 0)
-        limit (if negative lo (- hi))
-        suffix (if (= radix 10) "" (str " under radix " radix))
-        bad (fn [] (number-format-error (str "For input string: \"" s "\"" suffix)))]
-    (if (= start n)
-      (bad)
+        limit (if negative lo (- hi))]
+    (when (< start n)
       (loop [i start acc 0]
         (if (= i n)
           (if negative acc (- acc))
           (let [d (radix-digit (nth s i) radix)]
-            (cond
-              (or (nil? d) (< acc (quot limit radix))) (bad)
-              (< (* acc radix) (+ limit d)) (bad)
-              :else (recur (inc i) (- (* acc radix) d)))))))))
+            (when (and d (>= acc (quot limit radix)) (>= (* acc radix) (+ limit d)))
+              (recur (inc i) (- (* acc radix) d)))))))))
+
+(defn- parse-radix-digits
+  "Parses string `s` as `radix-digits-value` does, throwing NumberFormatException
+  `For input string` instead of returning nil, suffixed `under radix r` outside
+  radix 10 (JDK 17+)."
+  [s radix lo hi]
+  (let [value (radix-digits-value s radix lo hi)]
+    (if (nil? value)
+      (number-format-error (str "For input string: \"" s "\""
+                                (if (= radix 10) "" (str " under radix " radix))))
+      value)))
 
 (defn- parse-decimal
   "Parses `s` for static `member` within [`lo`, `hi`]: nil throws
@@ -1504,6 +3153,219 @@
     (nil? s) (number-format-error "Cannot parse null string")
     (string? s) (parse-radix-digits s 10 lo hi)
     :else (host-unsupported member s)))
+
+(defn- java-int?
+  "Returns true for native integer values in Java's signed 32-bit int range."
+  [x]
+  (and (integer? x) (<= -2147483648 x) (<= x 2147483647)))
+
+(defn- signed-radix-text
+  "Formats a Java int with a radix from 2 to 36, using lowercase digits."
+  [n radix]
+  (let [negative? (neg? n)
+        alphabet "0123456789abcdefghijklmnopqrstuvwxyz"]
+    (loop [remaining (if negative? (- n) n)
+           suffix ""]
+      (let [digit (mod remaining radix)
+            text (str (subs alphabet digit (inc digit)) suffix)
+            prefix (quot remaining radix)]
+        (if (zero? prefix)
+          (if negative? (str "-" text) text)
+          (recur prefix text))))))
+
+(defn __cljn-host-Integer-toString-2
+  "Formats a signed Java int with radix 2 through 36, defaulting to 10 for
+  other int radices. Arguments outside the Java int range throw."
+  [n radix]
+  (if (and (java-int? n) (java-int? radix))
+    (signed-radix-text n (if (and (<= 2 radix) (<= radix 36)) radix 10))
+    (throw (host-throwable 'java.lang.IllegalArgumentException
+                           "Integer/toString requer inteiros de 32 bits" nil nil))))
+
+(defn __cljn-host-Integer-toString-1
+  "Formats a signed Java int in base 10. Out-of-range inputs throw."
+  [n]
+  (__cljn-host-Integer-toString-2 n 10))
+
+(defn __cljn-host-Long-MIN_VALUE
+  "Returns `Long/MIN_VALUE`, -2^63, a boxed Long (ADR-0026)."
+  []
+  -9223372036854775808)
+
+(defn __cljn-host-Long-MAX_VALUE
+  "Returns `Long/MAX_VALUE`, 2^63 - 1, a boxed Long (ADR-0026)."
+  []
+  9223372036854775807)
+
+(defn __cljn-host-Double-POSITIVE_INFINITY
+  "Returns the native double value for Java's positive infinity."
+  []
+  ##Inf)
+
+(defn __cljn-host-Double-NEGATIVE_INFINITY
+  "Returns the native double value for Java's negative infinity."
+  []
+  ##-Inf)
+
+(defn __cljn-host-Double-NaN
+  "Returns the native double value for Java's NaN constant."
+  []
+  ##NaN)
+
+(defn __cljn-host-Double-MAX_VALUE
+  "Returns `Double/MAX_VALUE`, the largest finite double, (2-2^-52)·2^1023."
+  []
+  1.7976931348623157E308)
+
+(defn __cljn-host-Double-MIN_VALUE
+  "Returns `Double/MIN_VALUE`, the smallest positive subnormal double, 2^-1074."
+  []
+  4.9E-324)
+
+(defn- double-test-operand
+  "Returns number `x` for a `Double` static test named `member`; nil throws
+  NullPointerException, as unboxing does on the JVM, and other values
+  `:unsupported-host-call`."
+  [member x]
+  (cond
+    (number? x) x
+    (nil? x) (throw (host-throwable 'java.lang.NullPointerException nil nil nil))
+    :else (host-unsupported member x)))
+
+(defn __cljn-host-Double-isNaN-1
+  "`(Double/isNaN x)`: true when number `x` is the double NaN, false for any
+  other number, integers included. See `double-test-operand` for nil and
+  non-numbers."
+  [x]
+  (let [n (double-test-operand "isNaN" x)]
+    (and (float? n) (not (== n n)))))
+
+(defn __cljn-host-Double-isInfinite-1
+  "`(Double/isInfinite x)`: true when number `x` is positive or negative
+  infinity, false for NaN and any finite number. See `double-test-operand` for
+  nil and non-numbers."
+  [x]
+  (let [n (double-test-operand "isInfinite" x)]
+    (and (float? n) (or (== n ##Inf) (== n ##-Inf)))))
+
+(defn- math-op
+  "Returns `java.lang.Math` operation `op` of `__cljn-math` (the MATH_* codes of
+  runtime/82_math.c) applied to the double values of numbers `x` and `y`,
+  checked as the arguments of static `member`: nil throws NullPointerException
+  and a non-number `:unsupported-host-call`. Unary operations pass 0 as `y`."
+  [member op x y]
+  (__cljn-math op (double-test-operand member x) (double-test-operand member y)))
+
+(defn __cljn-host-Math-PI
+  "Returns `Math/PI`, the double nearest π."
+  []
+  3.141592653589793)
+
+(defn __cljn-host-Math-E
+  "Returns `Math/E`, the double nearest e."
+  []
+  2.718281828459045)
+
+(defn __cljn-host-Math-pow-2
+  "`(Math/pow x y)`: `x` raised to `y`, as doubles, with Java's special cases
+  (`(Math/pow 0.0 -1)` is ##Inf). See `math-op` for operand errors."
+  [x y]
+  (math-op "pow" 0 x y))
+
+(defn __cljn-host-Math-log-1
+  "`(Math/log x)`: the natural logarithm of `x` as a double; ##-Inf for zero
+  and ##NaN below it. See `math-op` for operand errors."
+  [x]
+  (math-op "log" 1 x 0))
+
+(defn __cljn-host-Math-log10-1
+  "`(Math/log10 x)`: the base-10 logarithm of `x` as a double. See `math-op`."
+  [x]
+  (math-op "log10" 8 x 0))
+
+(defn __cljn-host-Math-exp-1
+  "`(Math/exp x)`: e raised to `x` as a double. See `math-op` for operand errors."
+  [x]
+  (math-op "exp" 2 x 0))
+
+(defn __cljn-host-Math-sqrt-1
+  "`(Math/sqrt x)`: the square root of `x` as a double; ##NaN below zero and
+  -0.0 for -0.0. See `math-op` for operand errors."
+  [x]
+  (math-op "sqrt" 3 x 0))
+
+(defn __cljn-host-Math-floor-1
+  "`(Math/floor x)`: the largest integral double not above `x`, a long `x`
+  converted to double; -0.5 gives -1.0. See `math-op` for operand errors."
+  [x]
+  (math-op "floor" 4 x 0))
+
+(defn __cljn-host-Math-ceil-1
+  "`(Math/ceil x)`: the smallest integral double not below `x`; -0.5 gives
+  -0.0. See `math-op` for operand errors."
+  [x]
+  (math-op "ceil" 5 x 0))
+
+(defn __cljn-host-Math-rint-1
+  "`(Math/rint x)`: the integral double nearest `x`, ties to even. See
+  `math-op` for operand errors."
+  [x]
+  (math-op "rint" 6 x 0))
+
+(defn __cljn-host-Math-round-1
+  "`(Math/round x)`: the long nearest `x`, ties toward positive infinity; 0
+  for ##NaN and the Long bounds beyond them. See `math-op` for operand errors."
+  [x]
+  (math-op "round" 14 x 0))
+
+(defn __cljn-host-Math-signum-1
+  "`(Math/signum x)`: -1.0, 0.0 or 1.0 by the sign of `x`, which keeps ##NaN
+  and the sign of a zero. See `math-op` for operand errors."
+  [x]
+  (math-op "signum" 11 x 0))
+
+(defn __cljn-host-Math-scalb-2
+  "`(Math/scalb x n)`: `x`·2^`n` as a double, rounded once, as
+  `Math.scalb(double, int)`. See `math-op` for operand errors."
+  [x n]
+  (math-op "scalb" 9 x n))
+
+(defn __cljn-host-Math-getExponent-1
+  "`(Math/getExponent x)`: the unbiased binary exponent of double `x`; 1024
+  for ##NaN and the infinities, -1023 for zero and subnormals. See `math-op`."
+  [x]
+  (math-op "getExponent" 10 x 0))
+
+(defn __cljn-host-Math-random-0
+  "`(Math/random)`: a pseudo-random double in [0.0, 1.0). Not the JVM's
+  sequence and not suitable for cryptography."
+  []
+  (__cljn-math 15 0 0))
+
+(defn __cljn-host-Math-abs-1
+  "`(Math/abs x)`: the absolute value of a long or double `x`, as `abs`:
+  Long/MIN_VALUE returns itself and -0.0 gives 0.0. A BigInt, ratio or other
+  value throws `:unsupported-host-call`, as no JVM overload matches it."
+  [x]
+  (if (or (int? x) (float? x))
+    (abs x)
+    (host-unsupported "abs" (double-test-operand "abs" x))))
+
+(defn __cljn-host-Math-max-2
+  "`(Math/max x y)`: the larger of two longs, or, with a double operand, of
+  the doubles, ##NaN when either is ##NaN and 0.0 above -0.0. See `math-op`."
+  [x y]
+  (if (and (int? x) (int? y))
+    (if (< x y) y x)
+    (math-op "max" 12 x y)))
+
+(defn __cljn-host-Math-min-2
+  "`(Math/min x y)`: the smaller of two longs, or, with a double operand, of
+  the doubles, ##NaN when either is ##NaN and -0.0 below 0.0. See `math-op`."
+  [x y]
+  (if (and (int? x) (int? y))
+    (if (< y x) y x)
+    (math-op "min" 13 x y)))
 
 (defn __cljn-host-Integer-parseInt-1
   "`(Integer/parseInt s)`: decimal string `s` as an integer in the 32-bit range;
@@ -1540,17 +3402,27 @@
     (host-unsupported "byteValue" n)))
 
 (defn __cljn-host-Long-parseLong-1
-  "`(Long/parseLong s)`: decimal string `s` as an integer. The range is the
-  runtime's 63-bit fixnums, narrower than the JVM's 64-bit long; text outside it
-  throws NumberFormatException."
+  "`(Long/parseLong s)`: decimal string `s` as a 64-bit Long (ADR-0026); text
+  outside the range throws NumberFormatException."
   [s]
-  (parse-decimal "parseLong" s -4611686018427387904 4611686018427387903))
+  (parse-decimal "parseLong" s -9223372036854775808 9223372036854775807))
 
 (defn __cljn-host-Long-valueOf-1
-  "`(Long/valueOf s)`: decimal string `s` as an integer, as
+  "`(Long/valueOf s)`: decimal string `s` as a 64-bit Long, as
   `__cljn-host-Long-parseLong-1` (the JVM boxes the same value)."
   [s]
-  (parse-decimal "valueOf" s -4611686018427387904 4611686018427387903))
+  (parse-decimal "valueOf" s -9223372036854775808 9223372036854775807))
+
+(defn parse-long
+  "Returns the 64-bit Long of string `s`, an optional sign and decimal digits,
+  or nil for any other text or a value outside the Long range, as Clojure 1.11.
+  Eager. A non-string throws IllegalArgumentException."
+  [s]
+  (if (string? s)
+    (radix-digits-value s 10 -9223372036854775808 9223372036854775807)
+    (throw (host-throwable 'java.lang.IllegalArgumentException
+                           (str "Expected string, got " (if (nil? s) "nil" (name (class s))))
+                           nil nil))))
 
 ;; java.net.URLEncoder/URLDecoder with UTF-8 (#327), as io.pedestal.http.route
 ;; encodes and decodes query parts. Both follow the JDK algorithms over the
@@ -1572,7 +3444,9 @@
 
 ;; The only native Charset (#452): a `sun.nio.cs.UTF_8` host object whose slot 0
 ;; is its canonical name, shared as the JVM shares its instance.
-(def ^:private utf-8-charset (__cljn-host-object 'sun.nio.cs.UTF_8 ["UTF-8"]))
+(def ^:private utf-8-charset
+  "The shared UTF-8 Charset host object."
+  (__cljn-host-object 'sun.nio.cs.UTF_8 ["UTF-8"]))
 
 (defn- utf-8-charset?
   "Whether `charset` is UTF-8: a name accepted by `utf-8-name?` or the Charset
@@ -1605,6 +3479,7 @@
     (host-unsupported member charset)))
 
 (def ^:private url-hex-digits
+  "Uppercase hex digits of URLEncoder's `%XX` escapes."
   [\0 \1 \2 \3 \4 \5 \6 \7 \8 \9 \A \B \C \D \E \F])
 
 (defn- url-unreserved?
@@ -1694,7 +3569,9 @@
         (throw (url-decoder-error "Illegal hex characters in escape (%) pattern - negative value")))
       v)))
 
-(def ^:private utf8-replacement [239 191 189])
+(def ^:private utf8-replacement
+  "UTF-8 bytes of U+FFFD, which URLDecoder substitutes for a malformed sequence."
+  [239 191 189])
 
 (defn- utf8-continuation?
   "Whether byte `b` (nil at the end of input) is a UTF-8 continuation byte."
@@ -1803,6 +3680,75 @@
             :else (do (.append sb c) (recur (inc i)))))
         (.toString sb)))))
 
+(def ^:private character-digit-blocks
+  ;; JDK 21 Character.isDigit: the zero code point of each non-ASCII Nd block.
+  [1632 1776 1984 2406 2534 2662 2790 2918 3046 3174 3302 3430 3558 3664
+   3792 3872 4160 4240 6112 6160 6470 6608 6784 6800 6992 7088 7232 7248
+   42528 43216 43264 43472 43504 43600 44016 65296 66720 68912 69734 69872
+   69942 70096 70384 70736 70864 71248 71360 71472 71904 72016 72784 73040
+   73120 73552 92768 92864 93008 120782 120792 120802 120812 120822 123200
+   123632 124144 125264 130032])
+
+(def ^:private character-whitespace
+  ;; JDK 21 Character.isWhitespace excludes nonbreaking spaces.
+  #{9 10 11 12 13 28 29 30 31 32 5760 8192 8193 8194 8195 8196 8197 8198
+    8200 8201 8202 8232 8233 8287 12288})
+
+(defn- character-codepoint
+  "Accepts the char or signed 32-bit integer input of a Character predicate.
+  Other values throw the Native unsupported-host-call exception."
+  [member value]
+  (cond
+    (char? value) (int value)
+    (and (integer? value) (<= -2147483648 value 2147483647)) (int value)
+    :else (host-unsupported member value)))
+
+(defn- character-decimal-digit
+  "Returns the decimal digit value of codepoint, or nil, using JDK 21 blocks."
+  [codepoint]
+  (if (< codepoint 128)
+    (when (<= 48 codepoint 57) (- codepoint 48))
+    (some (fn [start]
+            (let [digit (- codepoint start)]
+              (when (<= 0 digit 9) digit)))
+          character-digit-blocks)))
+
+(defn __cljn-host-Character-isWhitespace-1
+  "JDK 21 Character.isWhitespace for a char or integer code point."
+  [value]
+  (contains? character-whitespace (character-codepoint "Character/isWhitespace" value)))
+
+(defn __cljn-host-Character-isDigit-1
+  "JDK 21 Character.isDigit for a char or integer code point."
+  [value]
+  (some? (character-decimal-digit (character-codepoint "Character/isDigit" value))))
+
+(defn __cljn-host-Character-digit-2
+  "Returns the decimal or alphabetic digit in radix 2..36, or -1.
+  Alphabetic digits are ASCII and fullwidth Latin letters, as on JDK 21."
+  [value radix]
+  (let [codepoint (character-codepoint "Character/digit" value)]
+    (if-not (integer? radix)
+      (host-unsupported "Character/digit" radix)
+      (cond
+        (not (<= 2 radix 36)) -1
+        (<= 0 codepoint 127) (or (radix-digit (char codepoint) radix) -1)
+        :else
+        (let [digit (or (character-decimal-digit codepoint)
+                        (cond
+                          (<= 65313 codepoint 65338) (+ 10 (- codepoint 65313))
+                          (<= 65345 codepoint 65370) (+ 10 (- codepoint 65345))
+                          :else radix))]
+          (if (< digit radix) digit -1))))))
+
+(defn __cljn-host-Character-valueOf-1
+  "Returns the Native character for a JVM char-sized input. Other values
+  throw the Native unsupported-host-call exception."
+  [value]
+  (if (and (char? value) (<= (int value) 65535))
+    value
+    (host-unsupported "Character/valueOf" value)))
+
 (defn __cljn-host-Boolean-valueOf-1
   "`(Boolean/valueOf x)`: a boolean `x` itself; for a string, true exactly when it
   equals \"true\" ignoring case; nil is false."
@@ -1827,14 +3773,19 @@
 (defn __cljn-host-System-getProperty-2
   "`(System/getProperty property default)`: the native value of system property
   `property`, else `default`. Natively only `user.dir` (the working directory),
-  `line.separator`, `file.separator` and `path.separator` are defined; there is
-  no `-D` option."
+  `line.separator`, `file.separator`, `path.separator`, `os.name` and `os.arch`
+  (the JVM names of the platform the runtime was built for, such as \"Linux\"
+  and \"amd64\") and `java.version` (\"21\", the JDK whose behavior the
+  runtime follows) are defined (#993); there is no `-D` option."
   [property default]
   (case property
     "user.dir" (process-cwd)
     "line.separator" "\n"
     "file.separator" "/"
     "path.separator" ":"
+    "os.name" (nth (__cljn-process-info) 1)
+    "os.arch" (nth (__cljn-process-info) 2)
+    "java.version" "21"
     default))
 
 (defn __cljn-host-System-getProperty-1
@@ -1842,6 +3793,21 @@
   when undefined."
   [property]
   (__cljn-host-System-getProperty-2 property nil))
+
+(defn __cljn-host-ProcessHandle-current-0
+  "`(ProcessHandle/current)` (#993): a handle on the running process whose
+  `.pid` is its process id. Unlike the JVM, no other ProcessHandle member is
+  provided."
+  []
+  (__cljn-host-object 'java.lang.ProcessHandle [(nth (__cljn-process-info) 0)]))
+
+(defn __cljn-host-pid-0
+  "`(.pid handle)`: the process id of ProcessHandle `handle`, a Long (#993).
+  Other receivers throw `:unsupported-host-call`."
+  [handle]
+  (if (= 'java.lang.ProcessHandle (__cljn-host-object-class handle))
+    (__cljn-host-object-slot handle 0)
+    (host-unsupported "pid" handle)))
 
 (defn __cljn-host-System-console-0
   "`(System/console)`: nil, since the native runtime has no java.io.Console; the
@@ -1852,6 +3818,12 @@
 ;; java.lang.Object, java.lang.Class and java.lang.Thread (#358). Class values
 ;; are class name symbols; the runtime's single thread is a host object whose
 ;; slots hold its toString text and its name.
+
+(defn __cljn-host-new-Object-0
+  "Returns a fresh identity-bearing java.lang.Object, suitable as a sentinel.
+  Native text uses the class name without the JVM's identity hash suffix."
+  []
+  (__cljn-host-object 'java.lang.Object []))
 
 (defn __cljn-host-getClass-0
   "Eagerly returns the class name of `x`, as `class` does, for one argument.
@@ -1880,6 +3852,7 @@
 ;; INVARIANT: this rooted global is the sole Thread object; every currentThread
 ;; call returns it, and its slots hold the display text and the name.
 (def ^:private main-thread
+  "The Thread object returned by `Thread/currentThread`."
   (__cljn-host-object 'java.lang.Thread ["Thread[#1,main,5,main]" "main"]))
 
 (defn- thread?
@@ -1908,7 +3881,9 @@
 ;; --resource-path` to its UTF-8 content (#409). It is empty until the build's
 ;; generated `__cljn-resources-init!` form runs, which precedes every
 ;; dependency and the entry namespace, and it never changes afterwards.
-(def ^:private embedded-resources (atom {}))
+(def ^:private embedded-resources
+  "Atom of the resources embedded by `--resource-path`, name to content."
+  (atom {}))
 
 (defn __cljn-resources-init!
   "Installs the map of embedded resource names to contents `resources`; called
@@ -1944,6 +3919,42 @@
   "`(Thread/currentThread)`: the runtime's single thread, always the same object."
   []
   main-thread)
+
+(defn- class-for-name
+  "The class value that `classes`, the build's `{name class}` table, holds for
+  class name string `class-name`; an unknown name throws
+  ClassNotFoundException with the name, as on the JVM (#907)."
+  [class-name classes]
+  (if-let [c (get classes class-name)]
+    c
+    (throw (host-throwable 'java.lang.ClassNotFoundException class-name nil nil))))
+
+(defn __cljn-host-Class-forName-1
+  "`(Class/forName name)` (#907): the class value of the fully qualified class
+  name string `name` in `classes`, the table the analyzer passes. Only the
+  build's classes exist: registered host classes, value hierarchy classes,
+  deftypes and records (a record gives its name keyword, as `class` does).
+  Nothing is loaded; an unknown name throws ClassNotFoundException."
+  [class-name classes]
+  (class-for-name class-name classes))
+
+(defn __cljn-host-Class-forName-3
+  "`(Class/forName name initialize loader)` (#907): `(Class/forName name)`;
+  native classes need no initialization and have no loader, so the other
+  arguments are ignored."
+  [class-name _initialize _loader classes]
+  (class-for-name class-name classes))
+
+(def ^:private base-loader
+  "The single native stand-in for the JVM's dynamic class loader."
+  (__cljn-host-object 'clojure.lang.DynamicClassLoader []))
+
+(defn __cljn-host-RT-baseLoader-0
+  "`(clojure.lang.RT/baseLoader)` (#907): an opaque
+  clojure.lang.DynamicClassLoader object, always the same, for `Class/forName`.
+  Native programs load no classes, so it has no members."
+  []
+  base-loader)
 
 (defn __cljn-host-getName-0
   "`(.getName x)`: the fully qualified name of class `x` (a class name symbol, a
@@ -1982,16 +3993,68 @@
   [a member]
   (if (atomic-long? a) (__cljn-host-object-slot a 0) (host-unsupported member a)))
 
+;; -- Emulated ThreadLocal (#899) ----------------------------------------------
+;; java.lang.ThreadLocal behind `build --emulated-jdk-classes` (#893). The
+;; runtime has one thread, so a ThreadLocal is a cell: a host object with slots
+;; `[supplier value set?]`, whose first `.get` without a value calls the
+;; supplier once. `(proxy [ThreadLocal] [] (initialValue [] ...))` expands to
+;; `ThreadLocal/withInitial` in the analyzer.
+
+(defn- thread-local?
+  "Whether `x` is a ThreadLocal host object."
+  [x]
+  (= 'java.lang.ThreadLocal (__cljn-host-object-class x)))
+
+(defn __cljn-host-new-ThreadLocal-0
+  "`(ThreadLocal.)`: a cell whose initial value is nil."
+  []
+  (__cljn-host-object 'java.lang.ThreadLocal [(fn [] nil) nil false]))
+
+(defn __cljn-host-ThreadLocal-withInitial-1
+  "`(ThreadLocal/withInitial supplier)`: a cell whose initial value is the result
+  of calling `supplier`, a function of no arguments, at the first `.get` without
+  a value. A `supplier` that is not a function throws `:unsupported-host-call`."
+  [supplier]
+  (if (fn? supplier)
+    (__cljn-host-object 'java.lang.ThreadLocal [supplier nil false])
+    (host-unsupported "withInitial" supplier)))
+
+(defn- thread-local-get
+  "The value of ThreadLocal `cell`, calling its supplier once when it has none."
+  [cell]
+  (if (__cljn-host-object-slot cell 2)
+    (__cljn-host-object-slot cell 1)
+    (let [value ((__cljn-host-object-slot cell 0))]
+      (__cljn-host-object-set! cell 1 value)
+      (__cljn-host-object-set! cell 2 true)
+      value)))
+
+(defn __cljn-host-remove-0
+  "`(.remove cell)`: forgets the value of ThreadLocal `cell`, so the next `.get`
+  calls its supplier again; returns nil."
+  [cell]
+  (when-not (thread-local? cell) (host-unsupported "remove" cell))
+  (__cljn-host-object-set! cell 1 nil)
+  (__cljn-host-object-set! cell 2 false)
+  nil)
+
 (defn __cljn-host-get-0
-  "`(.get a)`: the value of AtomicLong `a`."
+  "`(.get a)`: the value of AtomicLong `a`, or of ThreadLocal `a` (#899), whose
+  supplier runs at the first `.get` without a value."
   [a]
-  (atomic-value a "get"))
+  (if (thread-local? a)
+    (thread-local-get a)
+    (atomic-value a "get")))
 
 (defn __cljn-host-set-1
-  "`(.set a n)`: stores `n` in AtomicLong `a`; returns nil, as the JVM's void."
+  "`(.set a n)`: stores `n` in AtomicLong `a` or ThreadLocal `a` (#899); returns
+  nil, as the JVM's void."
   [a n]
-  (atomic-value a "set")
-  (__cljn-host-object-set! a 0 n)
+  (if (thread-local? a)
+    (do (__cljn-host-object-set! a 1 n)
+        (__cljn-host-object-set! a 2 true))
+    (do (atomic-value a "set")
+        (__cljn-host-object-set! a 0 n)))
   nil)
 
 (defn __cljn-host-incrementAndGet-0
@@ -2038,6 +4101,7 @@
 ;; INVARIANT: this rooted global is the only empty queue built here; pop of a
 ;; one-item queue builds a new empty queue, as `=` on queues is not provided.
 (def ^:private empty-queue
+  "The empty PersistentQueue, `PersistentQueue/EMPTY`."
   (__cljn-host-object 'clojure.lang.PersistentQueue [[]]))
 
 (defn __cljn-host-PersistentQueue-EMPTY
@@ -2071,7 +4135,7 @@
   [v]
   (if (zero? (count v))
     (illegal-state "Can't pop empty vector")
-    (subvec v 0 (dec (count v)))))
+    (with-meta (subvec v 0 (dec (count v))) (meta v))))
 
 (defn- pop-queue
   "PersistentQueue `q` without its front item; an empty queue is returned as is."
@@ -2097,22 +4161,40 @@
     :else (rest coll)))
 
 ;; Var objects (#366): a host object of class clojure.lang.Var whose slots hold
-;; its qualified name symbol and a getter of its current value.
+;; its qualified name, getter, optional setter and active binding flag.
 ;; INVARIANT: var-table holds the one Var of each qualified name, so `(var x)`
 ;; is identical each time and Var map keys compare by identity; it only grows,
 ;; bounded by the program's `var` forms.
-(def ^:private var-table (atom {}))
+(def ^:private var-table
+  "Atom of the interned Vars, qualified symbol to Var."
+  (atom {}))
+
+(defn __cljn-unbound-var
+  "Returns the marker for a declared Var with no root. The slot holds its
+  qualified symbol, and the marker is distinct from a nil root."
+  [sym]
+  (__cljn-host-object 'clojure.lang.Var$Unbound [sym]))
 
 (defn __cljn-var
   "Returns the interned Var of qualified symbol `sym`, creating it on first use
   with `getter`, a function of no arguments returning the var's value, and
   `setter`, a function of one argument storing it (nil for a `defn`). `(var x)`
-  lowers to this call; there is no `alter-var-root` or `intern` natively."
+  lowers to this call; there is no `intern` natively."
   [sym getter setter]
   (or (get (deref var-table) sym)
-      (let [v (__cljn-host-object 'clojure.lang.Var [sym getter setter])]
+      (let [v (__cljn-host-object 'clojure.lang.Var [sym getter setter false])]
         (swap! var-table assoc sym v)
         v)))
+
+(defn __cljn-local-var
+  "Returns a fresh anonymous Var for `with-local-vars` (#904), unbound until a
+  binding or `alter-var-root` stores a value. Its getter and setter share one
+  cell, as compiled global Vars do, so `alter-var-root` during an active
+  binding changes that binding, where the JVM changes the root."
+  []
+  (let [cell (atom (__cljn-unbound-var nil))]
+    (__cljn-host-object 'clojure.lang.Var
+                        [nil (fn [] (deref cell)) (fn [x] (reset! cell x)) false])))
 
 (defn- java-array-call
   "Calls static method `member` of Java class `cls` with the items of `args`
@@ -2154,34 +4236,112 @@
     :else (illegal-state (str "Can't dynamically bind non-dynamic var: "
                               (__cljn-host-object-slot v 0)))))
 
+(defn- var-root-setter
+  "The setter `alter-var-root` uses for Var `v`; a non-Var throws
+  ClassCastException, and a `defn` Var, whose root is a compiled function,
+  throws `ex-info` with `{:kind :unsupported}`."
+  [v]
+  (cond
+    (not (var? v))
+    (throw (host-throwable 'java.lang.ClassCastException
+                           (str "class " (class v) " cannot be cast to class clojure.lang.Var")
+                           nil nil))
+    (__cljn-host-object-slot v 2) (__cljn-host-object-slot v 2)
+    :else (throw (ex-info "alter-var-root: a Var de um defn não pode ser alterada nativamente"
+                          {:kind :unsupported :var (__cljn-host-object-slot v 0)}))))
+
+(defn alter-var-root
+  "Sets the value of Var `v` to `(apply f @v args)` and returns it (#904). `f`
+  runs once, since the runtime is single-threaded. Global `def` Vars and the
+  anonymous Vars of `with-local-vars` are supported. Unlike the JVM, a Var with
+  an active binding has that binding changed rather than its root, and a `defn`
+  Var throws `ex-info` with `{:kind :unsupported}`."
+  [v f & args]
+  (let [setter (var-root-setter v)
+        value (apply f (deref v) args)]
+    (setter value)
+    value))
+
 (defn- check-vars
   "Throws unless every element of `vars` is a Var that can be bound."
   [vars]
   (dotimes [i (count vars)]
     (var-setter (nth vars i))))
 
-(defn- set-vars!
-  "Stores each value of `values` in the Var with the same index in `vars`."
-  [vars values]
+(defn- var-bound-in-frame?
+  "Whether v is a native Var with an active binding on the runtime thread."
+  [v]
+  (and (var? v) (__cljn-host-object-slot v 3)))
+
+(defn bound?
+  "Returns true when each native Var has a root or an active binding. A nil
+  root or binding counts as bound. With no arguments returns true."
+  [& vars]
+  (every? (fn [v]
+            (and (var? v)
+                 (or (var-bound-in-frame? v)
+                     (not= 'clojure.lang.Var$Unbound (__cljn-host-object-class (deref v))))))
+          vars))
+
+(defn thread-bound?
+  "Returns true when every supplied Var has an active binding. An empty call
+  returns true. Native Vars created for compiled globals are supported."
+  [& vars]
+  (every? var-bound-in-frame? vars))
+
+(defn __cljn-set-bound-var!
+  "Assigns and returns value in a Var's active binding. Throws
+  IllegalStateException when the Var has no binding, preserving its root."
+  [v value]
+  (when-not (var-bound-in-frame? v)
+    (illegal-state (str "Can't change/establish root binding of: "
+                        (name (__cljn-host-object-slot v 0)) " with set")))
+  ((var-setter v) value)
+  value)
+
+(defn var-get
+  "Returns the value of Var `x`: its active binding, or else its root (#904)."
+  [x]
+  (deref x))
+
+(defn var-set
+  "Sets the active binding of Var `x` to `value` and returns `value` (#904). A
+  Var without an active binding throws IllegalStateException, as on the JVM."
+  [x value]
+  (__cljn-set-bound-var! x value))
+
+(defn- var-frame
+  "Snapshots a Var's current value and whether it is dynamically bound."
+  [v]
+  [(deref v) (var-bound-in-frame? v)])
+
+(defn- set-var-frames!
+  "Installs each saved or fresh binding state in its corresponding Var."
+  [vars frames]
   (dotimes [i (count vars)]
-    ((var-setter (nth vars i)) (nth values i))))
+    (let [v (nth vars i)
+          [value active?] (nth frames i)]
+      ((var-setter v) value)
+      (__cljn-host-object-set! v 3 active?))))
 
 (defn with-bindings*
   "Calls `f` with no arguments while each Var key of map `bindings` holds its
   value, restoring the previous values when `f` returns or throws; returns the
-  result of `f`. Every Var is checked before any is set. Natively any global
+  result of `f`. Every Var is checked before any is set. Its previous binding
+  flag is restored along with the value. Natively any global
   `def` can be bound, as with `binding`, where the JVM requires `^:dynamic`; a
   `defn` Var throws IllegalStateException as a non-dynamic Var does."
   [bindings f]
   (let [vars (vec (keys bindings))
         values (vec (vals bindings))]
     (check-vars vars)
-    (let [olds (mapv deref vars)]
-      (set-vars! vars values)
+    (let [old-frames (mapv var-frame vars)
+          new-frames (mapv (fn [value] [value true]) values)]
+      (set-var-frames! vars new-frames)
       (try
         (f)
         (finally
-          (set-vars! vars olds))))))
+          (set-var-frames! vars old-frames))))))
 
 (defn eval
   "Always throws: compiled programs cannot evaluate forms at run time. The
@@ -2199,7 +4359,9 @@
 ;; CLJN_LOG_LEVEL environment variable (trace, debug, info, warn, error or off;
 ;; default info), as there are no system properties or simplelogger.properties.
 
-(def ^:private slf4j-level-names ["TRACE" "DEBUG" "INFO" "WARN" "ERROR"])
+(def ^:private slf4j-level-names
+  "Printed slf4j level names, indexed by rank."
+  ["TRACE" "DEBUG" "INFO" "WARN" "ERROR"])
 
 (defn- slf4j-rank
   "The rank of level name `text` (trace 0 to error 4, off 5), ignoring case;
@@ -2216,11 +4378,15 @@
 
 ;; INVARIANT: read once, at the first level check, like slf4j-simple's
 ;; configuration at initialization.
-(def ^:private slf4j-threshold (delay (slf4j-rank (getenv "CLJN_LOG_LEVEL"))))
+(def ^:private slf4j-threshold
+  "Delayed rank of the lowest level that is logged, from CLJN_LOG_LEVEL."
+  (delay (slf4j-rank (getenv "CLJN_LOG_LEVEL"))))
 
 ;; INVARIANT: one Logger per name, so getLogger of an equal name is identical, as
 ;; slf4j's logger cache; it grows with the distinct names requested.
-(def ^:private slf4j-loggers (atom {}))
+(def ^:private slf4j-loggers
+  "Atom of the Loggers created so far, name to Logger."
+  (atom {}))
 
 (defn- slf4j-logger-name
   "The logger name of `x`: a string, or the name of a class value."
@@ -2349,7 +4515,9 @@
 
 ;; INVARIANT: the one MDC adapter, a no-op like slf4j-simple's NOPMDCAdapter;
 ;; io.pedestal.log only writes to it.
-(def ^:private slf4j-mdc (__cljn-host-object 'org.slf4j.spi.MDCAdapter []))
+(def ^:private slf4j-mdc
+  "The no-op MDC adapter."
+  (__cljn-host-object 'org.slf4j.spi.MDCAdapter []))
 
 (defn __cljn-host-MDC-getMDCAdapter-0
   "`(MDC/getMDCAdapter)`: the no-op MDC adapter, always the same object."
@@ -2373,10 +4541,62 @@
   [a _key _value]
   (mdc-noop a "put"))
 
+(defn __cljn-host-new-LinkedList-0
+  "Returns an empty mutable LinkedList with its elements in an immutable vector."
+  []
+  (__cljn-host-object 'java.util.LinkedList [[]]))
+
+(defn- linked-list-index
+  "Validates a LinkedList index, allowing insertion at its end. Throws
+  IndexOutOfBoundsException if outside the selected range."
+  [index size insert?]
+  (let [i (int index)]
+    (when (or (neg? i) (> i size) (and (not insert?) (= i size)))
+      (throw (host-throwable 'java.lang.IndexOutOfBoundsException
+                             (str "Index: " i ", Size: " size) nil nil)))
+    i))
+
+(defn- linked-list-input
+  "Returns the elements of a supported native Collection, snapshotting a
+  mutable LinkedList before the receiver can change."
+  [source]
+  (cond
+    (linked-list? source) (__cljn-host-object-slot source 0)
+    (or (vector? source) (seq? source) (set? source)) source
+    :else (host-unsupported "addAll" source)))
+
+(defn __cljn-host-addAll-2
+  "Inserts a collection at a LinkedList index in traversal order. Returns true
+  when at least one element was inserted. Copies O(size + added) elements."
+  [target index source]
+  (if-not (linked-list? target)
+    (host-unsupported "addAll" target)
+    (let [items (__cljn-host-object-slot target 0)
+          i (linked-list-index index (count items) true)
+          added (linked-list-input source)]
+      (if (empty? added)
+        false
+        (do
+          (__cljn-host-object-set! target 0 (into (into (subvec items 0 i) added)
+                                                (subvec items i)))
+          true)))))
+
+(defn- linked-list-remove
+  "Removes one element by index and returns it, copying the remaining elements."
+  [target index]
+  (let [items (__cljn-host-object-slot target 0)
+        i (linked-list-index index (count items) false)
+        value (nth items i)]
+    (__cljn-host-object-set! target 0 (into (subvec items 0 i) (subvec items (inc i))))
+    value))
+
 (defn __cljn-host-remove-1
-  "`(.remove mdc key)`: does nothing; returns nil."
-  [a _key]
-  (mdc-noop a "remove"))
+  "Removes and returns a LinkedList element by index. For the no-op MDC adapter,
+  ignores the key and returns nil."
+  [a index-or-key]
+  (if (linked-list? a)
+    (linked-list-remove a index-or-key)
+    (mdc-noop a "remove")))
 
 (defn __cljn-host-clear-0
   "`(.clear mdc)`: does nothing; returns nil."
@@ -2399,15 +4619,172 @@
   [pred coll]
   (persistent! (reduce (fn [acc x] (if (pred x) (conj! acc x) acc)) (transient []) coll)))
 
+;; INVARIANT: maps each namespace symbol to its one clojure.lang.Namespace host
+;; object, so `*ns*`, `find-ns` and `the-ns` return identical objects (#901). It
+;; only grows, by one entry per namespace the program reaches.
+(def ^:private namespace-objects (atom {}))
+
+(defn __cljn-namespace
+  "Internal: the interned clojure.lang.Namespace object of namespace symbol `sym`
+  (#901), a host object whose slot 0 is the name. Namespaces are fixed at build
+  time, so this neither creates nor loads one: `find-ns` and `the-ns` check the
+  build's namespace set first."
+  [sym]
+  (or (get (deref namespace-objects) sym)
+      (let [n (__cljn-host-object 'clojure.lang.Namespace [sym])]
+        (swap! namespace-objects assoc sym n)
+        n)))
+
+(defn- namespace-object?
+  "Whether `x` is a clojure.lang.Namespace object."
+  [x]
+  (= 'clojure.lang.Namespace (__cljn-host-object-class x)))
+
 (def ^:dynamic *ns*
-  "The current namespace at run time: the symbol `user`, as in a JVM program started
-  through `-main`. Namespaces are their symbols natively."
-  'user)
+  "The current namespace at run time: the Namespace `user` (#901), as in a JVM
+  program started through `-main`. Unlike the JVM, loading a namespace does not
+  bind it."
+  (__cljn-namespace 'user))
 
 (defn ns-name
-  "Returns the name symbol of namespace `n`; natively a namespace is its symbol."
+  "Returns the name symbol of namespace `n`, a Namespace object (#901) or a
+  symbol, which names itself."
   [n]
-  n)
+  (if (namespace-object? n) (__cljn-host-object-slot n 0) n))
+
+(defn __cljn-the-ns
+  "Internal: `(the-ns x)` (#901): Namespace `x` itself, or the Namespace of symbol
+  `x` when the set `namespaces` of the build's namespace symbols has it. Another
+  value throws java.lang.Exception `No namespace: x found`, as on the JVM."
+  [x namespaces]
+  (cond
+    (namespace-object? x) x
+    (contains? namespaces x) (__cljn-namespace x)
+    :else (throw (host-throwable 'java.lang.Exception (str "No namespace: " x " found")
+                                 nil nil))))
+
+(defn __cljn-ns-aliases-of
+  "Internal: `(ns-aliases n)` (#901): the map from each `require :as` alias of
+  Namespace `n` to its target Namespace, read from `table`, the build's
+  `{ns {alias target}}` alias symbols."
+  [n table]
+  (reduce-kv (fn [m short-name target] (assoc m short-name (__cljn-namespace target)))
+             {}
+             (get table (ns-name n) {})))
+
+(defn __cljn-host-ns-0
+  "`(.ns v)`: the Namespace of Var `v` (#902). An anonymous Var of
+  `with-local-vars` has none and gives nil. Other receivers throw
+  `:unsupported-host-call`."
+  [v]
+  (if (var? v)
+    (some-> (__cljn-host-object-slot v 0) namespace symbol __cljn-namespace)
+    (host-unsupported "ns" v)))
+
+(defn __cljn-host-sym-0
+  "`(.sym v)`: the simple name symbol of Var `v` (#902), or nil for an anonymous
+  Var of `with-local-vars`. Other receivers throw `:unsupported-host-call`."
+  [v]
+  (if (var? v)
+    (some-> (__cljn-host-object-slot v 0) name symbol)
+    (host-unsupported "sym" v)))
+
+;; Namespace mappings (#902). `table-fn` is the build's synthesized
+;; `__cljn-ns-mapping-table`; see clojure-analyzer/src/ns_mappings.rs for its shape.
+;; INVARIANT: namespaces are fixed at build time, so each computed mapping is
+;; cached by kind and namespace symbol; the cache is bounded by the namespaces.
+(def ^:private ns-mappings
+  "Atom of the mapping table and of the computed `[kind ns]` mappings."
+  (atom {}))
+
+(defn- cached-mapping
+  "Returns the cached mapping `k` (`[kind ns-symbol]`), computing it with
+  `compute`, a function of the mapping table read once through `table-fn`."
+  [k table-fn compute]
+  (or (get (deref ns-mappings) k)
+      (let [table (or (get (deref ns-mappings) :table) (table-fn))
+            m (compute table)]
+        (swap! ns-mappings merge {:table table k m})
+        m)))
+
+(defn- interns-in
+  "The `{sym var}` interned definitions of namespace symbol `ns-sym` in `table`."
+  [table ns-sym]
+  (get-in table [:namespaces ns-sym :interns] {}))
+
+(defn- publics-in
+  "The `{sym var}` public definitions of namespace symbol `ns-sym` in `table`,
+  without the compiled core's internal `__cljn` names."
+  [table ns-sym]
+  (let [private (get-in table [:namespaces ns-sym :private] #{})]
+    (reduce-kv (fn [m sym v]
+                 (if (or (contains? private sym) (.startsWith (name sym) "__cljn"))
+                   m
+                   (assoc m sym v)))
+               {}
+               (interns-in table ns-sym))))
+
+(defn- refers-in
+  "The `{sym var}` mappings namespace symbol `ns-sym` refers in `table`: the public
+  clojure.core vars, the publics of each `:refer :all`/`:use` namespace and the
+  explicitly referred names that their namespace defines."
+  [table ns-sym]
+  (let [entry (get-in table [:namespaces ns-sym])
+        wholesale (reduce (fn [m target] (merge m (publics-in table target)))
+                          (if (= 'clojure.core ns-sym) {} (publics-in table 'clojure.core))
+                          (:refer-all entry))]
+    (reduce-kv (fn [m short-name target]
+                 (if-let [v (get (interns-in table (symbol (namespace target)))
+                                 (symbol (name target)))]
+                   (assoc m short-name v)
+                   m))
+               wholesale
+               (:refers entry))))
+
+(defn __cljn-ns-interns-of
+  "Internal: `(ns-interns n)` (#902): the map from each top-level `def`/`defn`
+  name of Namespace `n`, private ones included, to its Var. Macros and the
+  vars of `defprotocol`/`defmulti` are not listed."
+  [n table-fn]
+  (cached-mapping [:interns (ns-name n)] table-fn #(interns-in % (ns-name n))))
+
+(defn __cljn-ns-publics-of
+  "Internal: `(ns-publics n)` (#902): `ns-interns` of Namespace `n` without its
+  `defn-` and `^:private` definitions."
+  [n table-fn]
+  (cached-mapping [:publics (ns-name n)] table-fn #(publics-in % (ns-name n))))
+
+(defn __cljn-ns-refers-of
+  "Internal: `(ns-refers n)` (#902): the Vars Namespace `n` refers from other
+  namespaces. clojure.core vars are those the compiled core defines; its
+  primitives, such as `inc`, are not Vars natively and are missing, and
+  `:exclude`/`:rename` are not applied."
+  [n table-fn]
+  (cached-mapping [:refers (ns-name n)] table-fn #(refers-in % (ns-name n))))
+
+(defn __cljn-ns-map-of
+  "Internal: `(ns-map n)` (#902): every mapping of Namespace `n`: the registered
+  `java.lang` classes, its `:import`ed classes and records as class values,
+  then its refers and interns, a later mapping replacing an earlier one."
+  [n table-fn]
+  (let [ns-sym (ns-name n)]
+    (cached-mapping [:map ns-sym] table-fn
+                    #(merge (:java-lang %)
+                            (get-in % [:namespaces ns-sym :classes])
+                            (refers-in % ns-sym)
+                            (interns-in % ns-sym)))))
+
+(defn __cljn-class-value?
+  "Internal: `(class? x)` (#902): whether `x` is a class value, a symbol such as
+  `java.lang.String` that names a class, or the name keyword of a record in
+  `record-classes`. Native classes are name symbols, so any unqualified dotted
+  symbol whose last segment starts with an ASCII upper-case letter counts, quoted
+  ones included, unlike the JVM."
+  [x record-classes]
+  (or (contains? record-classes x)
+      (and (symbol? x)
+           (nil? (namespace x))
+           (some? (re-find #"\.[A-Z][^.]*$" (name x))))))
 
 (defn gensym
   "Returns a fresh symbol named `prefix` (default `G__`) followed by a number
@@ -2461,6 +4838,21 @@
 (defmethod print-method :default [x writer]
   (__cljn-print-native writer x))
 
+;; Calendars and Timestamps print as `#inst` literals, as clojure.instant prints
+;; them on the JVM (#900). Native class values are symbols, so these methods do
+;; not depend on the emulated JDK classes.
+(defmethod print-method 'java.util.GregorianCalendar [c writer]
+  (let [text (format "%1$tFT%1$tT.%1$tL%1$tz" c)
+        colon-at (- (count text) 2)]
+    (write-to writer (str "#inst \"" (subs text 0 colon-at) ":" (subs text colon-at) "\""))))
+
+(defmethod print-method 'java.sql.Timestamp [ts writer]
+  (let [millis (inst-ms ts)
+        base (__cljn-host-new-SimpleDateFormat-1 "yyyy-MM-dd'T'HH:mm:ss")]
+    (__cljn-host-setTimeZone-1 base (__cljn-host-TimeZone-getTimeZone-1 "GMT"))
+    (write-to writer (str "#inst \"" (__cljn-host-format-1 base millis)
+                          (format ".%09d-00:00" (__cljn-host-getNanos-0 ts)) "\""))))
+
 (defn- print-with-method
   "Returns the text `(print-method x w)` writes to a fresh string Writer."
   [x]
@@ -2469,6 +4861,57 @@
     (writer->string w)))
 
 (__cljn-print-hook! print-with-method)
+
+(defmulti print-dup
+  "Writes a form of `x` that the reader can evaluate back to the java.io.Writer
+  `writer`; returns nil (#894).
+
+  Dispatches on `(class x)`, like `print-method`, so a method for a record or
+  host class takes precedence. The :default method writes maps and sorted sets
+  as `#=(Class/create ...)`, printing map keys and values recursively, Bytes as
+  `#=(java.lang.Byte. \"n\")`, and other values readably, as `pr` does. Unlike
+  the JVM, `*print-dup*` is not consulted by `pr`, a map of more than eight
+  entries still prints as a PersistentArrayMap (native maps report that
+  class), a record prints as `pr` rather than `#ns.Name[...]` (#412), and a
+  value without a JVM method also uses the :default method."
+  (fn [x _writer] (class x)))
+
+(defn- print-dup-separated
+  "Writes the items of `xs` to `w` with `(f x w)`, separated by `sep`."
+  [f xs sep w]
+  (reduce (fn [first? x]
+            (when-not first? (write-to w sep))
+            (f x w)
+            false)
+          true
+          xs)
+  nil)
+
+(defn- print-dup-entry
+  "Writes map entry `e` to `w` as its key and value, both by `print-dup`."
+  [e w]
+  (print-dup (key e) w)
+  (write-to w " ")
+  (print-dup (val e) w))
+
+(defn- print-dup-create
+  "Writes map or set `x` to `w` as `#=(cls/create {k v, ...})` or
+  `#=(cls/create [x ...])`."
+  [cls x w]
+  (write-to w (str "#=(" cls "/create "))
+  (if (map? x)
+    (do (write-to w "{") (print-dup-separated print-dup-entry x ", " w) (write-to w "}"))
+    (do (write-to w "[") (print-dup-separated print-dup x " " w) (write-to w "]")))
+  (write-to w ")"))
+
+(defmethod print-dup :default [x writer]
+  (cond
+    (record? x) (write-to writer (pr-str x))
+    (and (map? x) (sorted? x)) (print-dup-create "clojure.lang.PersistentTreeMap" x writer)
+    (map? x) (print-dup-create "clojure.lang.PersistentArrayMap" x writer)
+    (and (set? x) (sorted? x)) (print-dup-create "clojure.lang.PersistentTreeSet" x writer)
+    (__cljn-byte? x) (write-to writer (str "#=(java.lang.Byte. \"" x "\")"))
+    :else (write-to writer (pr-str x))))
 
 (defn __cljn-record-field
   "`(.field r)` for a field `k` (a keyword) declared by some record of the
@@ -2651,49 +5094,78 @@
         (let [items (mapv byte-octet (take n init))]
           (into items (repeat (- n (count items)) 0))))))))
 
-(defn- byte-index!
+(def ^:private native-object-array-class
+  "The JVM binary class name for Object[]."
+  (symbol "[Ljava.lang.Object;"))
+
+(defn- native-object-array?
+  "Returns true for the native Object[] representation, without JVM interop."
+  [x]
+  (= native-object-array-class (__cljn-host-object-class x)))
+
+(defn- make-object-buffer
+  "Builds the private transient storage of a size-based object array."
+  [size]
+  (when (or (neg? size) (> size 2147483647))
+    (host-unsupported "object-array" size))
+  (loop [i 0 items (transient [])]
+    (if (< i size)
+      (recur (inc i) (conj! items nil))
+      items)))
+
+(defn object-array
+  "Returns a fixed-length, mutable native Object[]. Integer input selects
+  the length and fills the array with nil; collection input copies its items
+  eagerly. A fresh array compares by identity."
+  [source]
+  (__cljn-host-object
+   native-object-array-class
+   [(if (integer? source) (make-object-buffer source) (transient (vec source)))]))
+
+(defn- array-index!
   "Throws ArrayIndexOutOfBoundsException with the JVM's message unless integer
-  `i` indexes byte array `bs`."
-  [bs i]
-  (when-not (and (<= 0 i) (< i (count bs)))
+  `i` indexes native array `array`."
+  [array i]
+  (when-not (and (<= 0 i) (< i (count array)))
     (throw (host-throwable 'java.lang.ArrayIndexOutOfBoundsException
-                           (str "Index " i " out of bounds for length " (count bs))
+                           (str "Index " i " out of bounds for length " (count array))
                            nil nil))))
 
 (defn aget
-  "Returns item `i` of byte array `array` as a signed java.lang.Byte. An index
-  outside the array throws ArrayIndexOutOfBoundsException. A Java array handle,
-  of any component type, is read in place through the bridge (#597); any other
-  value throws `:unsupported-host-call`. O(1)."
+  "Returns item `i` of a native array or a Java array handle. Byte arrays yield
+  signed Bytes. Invalid indices throw ArrayIndexOutOfBoundsException."
   [array i]
   (cond
-    (and (bytes? array) (integer? i)) (do (byte-index! array i)
+    (and (bytes? array) (integer? i)) (do (array-index! array i)
                                           (unchecked-byte (bget array i)))
+    (and (native-object-array? array) (integer? i))
+    (do (array-index! array i) (nth (__cljn-host-object-slot array 0) i))
     (__cljn-jvm 5 array nil) (__cljn-jvm 2 "java.lang.reflect.Array" ["get" array i])
     :else (host-unsupported "aget" array)))
 
 (defn aset
-  "Stores Byte `v` at index `i` of byte array `array` in place and returns `v`.
-  An index outside the array throws ArrayIndexOutOfBoundsException. As the JVM's
-  reflective call, a non-Byte value (such as a long) throws, here
-  `:unsupported-host-call`. A Java array handle is written in place through the
-  bridge, a number coerced to a primitive component as on the JVM (#597); any
-  other value throws `:unsupported-host-call`. O(1)."
+  "Stores and returns v at index i of a native array or Java array handle.
+  Native byte arrays require Bytes. Invalid indices throw
+  ArrayIndexOutOfBoundsException."
   [array i v]
   (cond
-    (and (bytes? array) (integer? i) (__cljn-byte? v)) (do (byte-index! array i)
+    (and (bytes? array) (integer? i) (__cljn-byte? v)) (do (array-index! array i)
                                                            (__cljn-bset! array i (byte-octet v))
                                                            v)
+    (and (native-object-array? array) (integer? i))
+    (do (array-index! array i)
+        (assoc! (__cljn-host-object-slot array 0) i v)
+        v)
     (__cljn-jvm 5 array nil) (do (__cljn-jvm 2 "cljn.bridge.Invoke" ["arraySet" array i v])
                                  v)
     :else (host-unsupported "aset" array)))
 
 (defn alength
-  "Returns the number of items of byte array `array` or of a Java array handle
-  (#597); any other value throws `:unsupported-host-call`. O(1)."
+  "Returns the length of a byte array, native Object[] or Java array handle.
+  Other values throw `:unsupported-host-call`. O(1)."
   [array]
   (cond
-    (bytes? array) (count array)
+    (or (bytes? array) (native-object-array? array)) (count array)
     (__cljn-jvm 5 array nil) (__cljn-jvm 2 "java.lang.reflect.Array" ["getLength" array])
     :else (host-unsupported "alength" array)))
 
@@ -2725,13 +5197,108 @@
                     aseq)))
 
 (defn to-array
-  "Returns a new Java Object[] holding the items of `coll`, with `--jvm-interop`
-  (#597); see `into-array` for the copies made. Without the bridge it throws
-  `:unsupported`. Eager, one bridge call per item."
+  "Eagerly copies coll into a fresh Object[]. Uses a Java array handle when
+  the JVM bridge is enabled (#597) and a native Object[] otherwise."
   [coll]
-  (fill-java-array (java-array-call "to-array" {} "cljn.bridge.Invoke" "newArray"
-                                    ["java.lang.Object" (count coll)])
-                   coll))
+  (if (__cljn-jvm 7 nil nil)
+    (fill-java-array (java-array-call "to-array" {} "cljn.bridge.Invoke" "newArray"
+                                      ["java.lang.Object" (count coll)])
+                     coll)
+    (object-array coll)))
+
+(defn __cljn-host-PersistentList-create-1
+  "Copies items into a persistent list in encounter order. Eager."
+  [items]
+  (apply list items))
+
+(defn- duplicate-reader-key
+  "Reports a duplicate value or key in a checked Clojure reader collection."
+  [item]
+  (throw (host-throwable 'java.lang.IllegalArgumentException
+                         (str "Duplicate key: " item) nil nil)))
+
+(defn __cljn-host-PersistentHashSet-createWithCheck-1
+  "Eagerly builds a set and throws on any duplicate element."
+  [items]
+  (reduce (fn [result item]
+            (if (contains? result item)
+              (duplicate-reader-key item)
+              (conj result item)))
+          #{} items))
+
+(defn __cljn-host-RT-map-1
+  "Copies alternating keys and values from a native Object[] into a map.
+  Duplicate keys or an unmatched final key throw IllegalArgumentException."
+  [entries]
+  (when-not (or (nil? entries) (native-object-array? entries))
+    (host-unsupported "RT/map" entries))
+  (loop [result {} items (seq entries)]
+    (if items
+      (let [k (first items)
+            tail (next items)]
+        (when-not tail
+          (throw (host-throwable 'java.lang.IllegalArgumentException
+                                 "RT/map requer pares de chave e valor" nil nil)))
+        (when (contains? result k) (duplicate-reader-key k))
+        (recur (assoc result k (first tail)) (next tail)))
+      result)))
+
+;; Constructor reflection (#933). `table` is the build's synthesized
+;; `__cljn-constructor-table`: each record or deftype class value to
+;; `{:name jvm-class-name :arity n :new positional-factory :record bool}`.
+
+(defn __cljn-host-getConstructors-0
+  "`(.getConstructors c)` (#933): a native Object[] of the constructors of class
+  value `c` in `table`: the positional constructor of a program record or
+  deftype, a java.lang.reflect.Constructor whose slots are the class and its
+  arity. Unlike the JVM, a record's extension constructors (with `__meta` and
+  `__extmap`) are not listed, and other classes list none."
+  [c table]
+  (object-array (if-let [entry (get table c)]
+                  [(__cljn-host-object 'java.lang.reflect.Constructor [c (:arity entry)])]
+                  [])))
+
+(defn __cljn-host-getParameterTypes-0
+  "`(.getParameterTypes ctor)` (#933): a native Object[] holding the class
+  `java.lang.Object` once per parameter of Constructor `ctor`, as for a record
+  or deftype field without a type hint. Other receivers throw
+  `:unsupported-host-call`."
+  [ctor]
+  (if (= 'java.lang.reflect.Constructor (__cljn-host-object-class ctor))
+    (object-array (repeat (__cljn-host-object-slot ctor 1) 'java.lang.Object))
+    (host-unsupported "getParameterTypes" ctor)))
+
+(defn __cljn-host-Reflector-invokeConstructor-2
+  "`(Reflector/invokeConstructor c args)` (#933): a new instance of record or
+  deftype class value `c` from the items of Object[] `args`, through its
+  positional factory in `table`. Another class or arity throws
+  IllegalArgumentException `No matching ctor found for class <name>`."
+  [c args table]
+  (let [entry (get table c)]
+    (if (and entry (= (:arity entry) (count args)))
+      (apply (:new entry) (seq args))
+      (throw (host-throwable 'java.lang.IllegalArgumentException
+                             (str "No matching ctor found for class " (if entry (:name entry) c))
+                             nil nil)))))
+
+(defn __cljn-host-Reflector-invokeStaticMethod-3
+  "`(Reflector/invokeStaticMethod c method args)` (#933): only a record's
+  `create` with one map, the record of the map's field values with its other
+  entries as extension keys, as `map->R` builds it. Anything else throws
+  IllegalArgumentException `No matching method <method> found taking <n> args`."
+  [c method args table]
+  (let [entry (get table c)]
+    (if (and (:record entry) (= "create" method) (= 1 (count args)))
+      (reduce-kv assoc (apply (:new entry) (repeat (:arity entry) nil)) (aget args 0))
+      (throw (host-throwable 'java.lang.IllegalArgumentException
+                             (str "No matching method " method " found taking "
+                                  (count args) " args")
+                             nil nil)))))
+
+(defn __cljn-host-RT-nextID-0
+  "Returns the next runtime ID from the same counter as gensym."
+  []
+  (__cljn-gensym-next))
 
 (defn- decode-utf-8
   "The string of byte array `bs` decoded as UTF-8, malformed input replaced by
@@ -2910,6 +5477,12 @@
     (__cljn-host-object 'java.util.StringTokenizer [s (into #{} delims) 0])
     (host-unsupported "StringTokenizer." s)))
 
+(defn __cljn-host-new-StringTokenizer-1
+  "`(StringTokenizer. s)` (#976): a tokenizer over string `s` with the JVM's
+  default delimiters, space, tab, newline, carriage return and form feed."
+  [s]
+  (__cljn-host-new-StringTokenizer-2 s " \t\n\r\f"))
+
 (defn- tokenizer-skip
   "The first index at or after `i` of string `s` whose unit is (when `in?`) or
   is not (when not `in?`) in set `delims`, or the length of `s`."
@@ -2948,6 +5521,28 @@
       (__cljn-host-object-set! t 2 end)
       (subs s start end))))
 
+(defn __cljn-host-hasMoreElements-0
+  "`(.hasMoreElements e)` of java.util.Enumeration `e` (#976): for a
+  StringTokenizer, whether it has another token."
+  [e]
+  (__cljn-host-hasMoreTokens-0 e))
+
+(defn __cljn-host-nextElement-0
+  "`(.nextElement e)` of java.util.Enumeration `e` (#976): for a
+  StringTokenizer, its next token, or NoSuchElementException past the end."
+  [e]
+  (__cljn-host-nextToken-0 e))
+
+(defn enumeration-seq
+  "Returns a seq of the remaining elements of java.util.Enumeration `e`, or nil
+  when it has none, as on the JVM: the first element is read when the seq is
+  created and each later one when the seq reaches it, so reads of `e` in
+  between are not seen twice. Natively the only Enumeration is a
+  StringTokenizer; other values throw `:unsupported-host-call`."
+  [e]
+  (when (__cljn-host-hasMoreElements-0 e)
+    (cons (__cljn-host-nextElement-0 e) (lazy-seq (enumeration-seq e)))))
+
 (defn __cljn-host-new-MapEntry-2
   "`(MapEntry. k v)`: the native map entry `[k v]`, a two-item vector as map
   entries are natively (RUNTIME_SPEC), so `key` and `val` read it. Unlike the
@@ -2960,6 +5555,13 @@
   Another argument throws `:unsupported-host-call`."
   [b]
   (if (bytes? b) (byte-input-stream b) (host-unsupported "ByteArrayInputStream." b)))
+
+(defn __cljn-host-new-StringWriter-0
+  "`(StringWriter.)`: a new native string writer (#970), the writer
+  `with-out-str` binds; `str` and `.toString` return its text, and `.close`
+  leaves it readable, as on the JVM."
+  []
+  (string-writer))
 
 (defn __cljn-host-new-ByteArrayOutputStream-0
   "`(ByteArrayOutputStream.)`: a new native byte output stream."
@@ -2990,34 +5592,280 @@
     (__cljn-host-object 'java.io.PushbackInputStream [in nil])
     (host-unsupported "PushbackInputStream." in)))
 
+(defn- pushback-reader?
+  "Returns true for a sized native Java character PushbackReader."
+  [r]
+  (= 'java.io.PushbackReader (__cljn-host-object-class r)))
+
+(defn- open-pushback-source
+  "Returns the reader underneath r, or throws IOException after close."
+  [r]
+  (or (__cljn-host-object-slot r 0)
+      (throw (host-throwable 'java.io.IOException "Stream closed" nil nil))))
+
+(defn- string-reader-object?
+  "Whether `x` is an emulated java.io.StringReader (#991): a host object whose
+  slots, like a sized PushbackReader's, hold the native string reader (nil
+  once closed), two unused slots and the pending low surrogate."
+  [x]
+  (= 'java.io.StringReader (__cljn-host-object-class x)))
+
+(defn- scalar-unit!
+  "The first UTF-16 unit of character `c` read for wrapper `r`, keeping the low
+  surrogate of a supplementary character in `r`'s pending slot 3."
+  [r c]
+  (let [unit (int c)]
+    (if (<= unit 65535)
+      unit
+      (let [offset (- unit 65536)]
+        (__cljn-host-object-set! r 3 (+ 56320 (mod offset 1024)))
+        (+ 55296 (quot offset 1024))))))
+
+(defn- next-native-reader-unit!
+  "Reads one UTF-16 unit, -1 at EOF, for wrapper `r` from `source`: a native
+  reader that decodes Unicode scalars, or an emulated StringReader, which
+  reads its own source (#991)."
+  [r source]
+  (if-some [pending (__cljn-host-object-slot r 3)]
+    (do (__cljn-host-object-set! r 3 nil) pending)
+    (if (string-reader-object? source)
+      (next-native-reader-unit! source (open-pushback-source source))
+      (if-some [c (read-char-from source)] (scalar-unit! r c) -1))))
+
+(defn- read-pushback-unit!
+  "Pops an unread unit or reads a unit from the wrapped reader. EOF is -1."
+  [r]
+  (let [source (open-pushback-source r)
+        unread (__cljn-host-object-slot r 1)]
+    (if (seq unread)
+      (let [unit (peek unread)]
+        (__cljn-host-object-set! r 1 (pop unread))
+        unit)
+      (if (pushback-reader? source)
+        (read-pushback-unit! source)
+        (next-native-reader-unit! r source)))))
+
+(defn __cljn-host-read-1
+  "Fills a native byte array from an InputStream. Returns the number of bytes
+  read, -1 at EOF before reading a byte, or 0 for a zero-length buffer.
+  A partial read preserves every element beyond the bytes read."
+  [in buffer]
+  (when-not (and (input-stream? in) (bytes? buffer))
+    (host-unsupported "read" in))
+  (let [size (count buffer)]
+    (loop [i 0]
+      (if (= i size)
+        i
+        (let [value (read-byte! in)]
+          (if (neg? value)
+            (if (zero? i) -1 i)
+            (do
+              (__cljn-bset! buffer i value)
+              (recur (inc i)))))))))
+
+(defn __cljn-host-write-3
+  "Writes length UTF-16 units of text starting at offset. Invalid bounds
+  throw IndexOutOfBoundsException before writing any text."
+  [writer text offset length]
+  (when-not (and (string? text) (java-int? offset) (java-int? length))
+    (host-unsupported "write" text))
+  (let [end (+ offset length)]
+    (when (or (neg? offset) (neg? length) (> end (count text)))
+      (throw (host-throwable 'java.lang.IndexOutOfBoundsException
+                             "write: intervalo fora da string" nil nil)))
+    (__cljn-host-write-1 writer (subs text offset end))))
+
+(defn- unread-pushback-unit!
+  "Pushes the low 16 bits of unit, or throws IOException if the buffer is full."
+  [r unit]
+  (open-pushback-source r)
+  (let [unread (__cljn-host-object-slot r 1)]
+    (when (>= (count unread) (__cljn-host-object-slot r 2))
+      (throw (host-throwable 'java.io.IOException "Pushback buffer overflow" nil nil)))
+    (__cljn-host-object-set! r 1 (conj unread (mod unit 65536)))
+    nil))
+
+(defn- close-pushback-reader!
+  "Closes the underlying reader once and clears its buffered state."
+  [r]
+  (when-let [source (__cljn-host-object-slot r 0)]
+    (try
+      (if (or (pushback-reader? source) (string-reader-object? source))
+        (close-pushback-reader! source)
+        (close source))
+      (finally
+        (__cljn-host-object-set! r 0 nil)
+        (__cljn-host-object-set! r 1 nil)
+        (__cljn-host-object-set! r 3 nil))))
+  nil)
+
+;; clojure.lang.LineNumberingPushbackReader (#906): a PushbackReader of
+;; capacity 1 over a java.io.LineNumberReader, as on the JVM. Slots 0, 1 and 3
+;; are those of a sized PushbackReader (source, unread units, pending surrogate
+;; half); slot 2 holds the line state map: the LineNumberReader's `:line` count,
+;; `:skip-lf` flag and `:prev` unit kind (:none :char :eol or :eof), and the
+;; reader's `:column`, `:at-line-start` flag and its value before the last read,
+;; `:was-at-line-start`.
+
+(defn- line-numbering-reader?
+  "Whether `x` is a native clojure.lang.LineNumberingPushbackReader."
+  [x]
+  (= 'clojure.lang.LineNumberingPushbackReader (__cljn-host-object-class x)))
+
+(defn- line-state
+  "The line state map of LineNumberingPushbackReader `r`."
+  [r]
+  (__cljn-host-object-slot r 2))
+
+(defn- update-line-state!
+  "Merges map `changes` into the line state of `r`."
+  [r changes]
+  (__cljn-host-object-set! r 2 (merge (line-state r) changes)))
+
+(defn- raw-line-unit!
+  "The next UTF-16 unit of LineNumberingPushbackReader `r`'s source, skipping a
+  LF that follows a CR, as java.io.LineNumberReader does; -1 at EOF."
+  [r]
+  (let [unit (next-native-reader-unit! r (open-pushback-source r))]
+    (if (:skip-lf (line-state r))
+      (do (update-line-state! r {:skip-lf false})
+          (if (= unit 10) (next-native-reader-unit! r (open-pushback-source r)) unit))
+      unit)))
+
+(defn- count-line!
+  "Ends a line of LineNumberingPushbackReader `r`: increments its line count and
+  records `kind` (:eol or :eof) as the previous unit."
+  [r kind]
+  (update-line-state! r {:line (inc (:line (line-state r))) :prev kind}))
+
+(defn- line-reader-read-eof!
+  "Records EOF in LineNumberReader `r`, ending a line after other text."
+  [r]
+  (if (= :char (:prev (line-state r)))
+    (count-line! r :eof)
+    (update-line-state! r {:prev :eof})))
+
+(defn- line-reader-read!
+  "java.io.LineNumberReader.read over `r`'s source (JDK 21): CR, LF and CRLF read
+  as one LF and end a line, as does EOF after other text."
+  [r]
+  (let [unit (raw-line-unit! r)]
+    (case unit
+      13 (do (update-line-state! r {:skip-lf true}) (count-line! r :eol) 10)
+      10 (do (count-line! r :eol) 10)
+      -1 (do (line-reader-read-eof! r) -1)
+      (do (update-line-state! r {:prev :char}) unit))))
+
+(defn- units->string
+  "The string of UTF-16 `units`, joining surrogate pairs."
+  [units]
+  (loop [out [] s (seq units)]
+    (if-not s
+      (apply str out)
+      (let [u (first s) low (second s)]
+        (if (and (<= 55296 u 56319) low (<= 56320 low 57343))
+          (recur (conj out (char (+ 65536 (* 1024 (- u 55296)) (- low 56320)))) (next (next s)))
+          (recur (conj out (char u)) (next s)))))))
+
+(defn- line-reader-line!
+  "java.io.LineNumberReader.readLine over `r`'s source: the text up to a CR, LF,
+  CRLF or EOF, which ends a line, or nil at EOF, which ends one only after
+  other text (JDK 21)."
+  [r]
+  (loop [units []]
+    (let [unit (raw-line-unit! r)]
+      (cond
+        (and (= -1 unit) (empty? units)) (do (line-reader-read-eof! r) nil)
+        (= -1 unit) (do (count-line! r :eof) (units->string units))
+        (= 13 unit) (do (update-line-state! r {:skip-lf true}) (count-line! r :eol)
+                        (units->string units))
+        (= 10 unit) (do (count-line! r :eol) (units->string units))
+        :else (recur (conj units unit))))))
+
+(defn- line-numbering-read!
+  "LineNumberingPushbackReader.read: the next unread or source unit, updating
+  the column and the at-line-start flag; -1 at EOF."
+  [r]
+  (let [unread (__cljn-host-object-slot r 1)
+        unit (if (seq unread)
+               (do (open-pushback-source r)
+                   (__cljn-host-object-set! r 1 (pop unread))
+                   (peek unread))
+               (line-reader-read! r))
+        line-end? (or (= unit 10) (= unit -1))
+        state (line-state r)]
+    (update-line-state! r {:was-at-line-start (:at-line-start state)
+                           :at-line-start line-end?
+                           :column (if line-end? 1 (inc (:column state)))})
+    unit))
+
+(defn- line-numbering-unread!
+  "LineNumberingPushbackReader.unread: pushes `unit` back, restoring the
+  at-line-start flag and decrementing the column; a second pushed unit throws
+  IOException `Pushback buffer overflow`."
+  [r unit]
+  (open-pushback-source r)
+  (when (seq (__cljn-host-object-slot r 1))
+    (throw (host-throwable 'java.io.IOException "Pushback buffer overflow" nil nil)))
+  (__cljn-host-object-set! r 1 [(mod unit 65536)])
+  (let [state (line-state r)]
+    (update-line-state! r {:at-line-start (:was-at-line-start state)
+                           :column (dec (:column state))}))
+  nil)
+
 (defn __cljn-host-read-0
-  "`(.read in)`: the next byte (0..255) of input stream `in`, or -1 at its end.
-  Other receivers throw `:unsupported-host-call`."
+  "Reads the next byte of an InputStream or UTF-16 unit of a sized
+  PushbackReader, LineNumberingPushbackReader (#906) or StringReader (#991).
+  EOF returns -1; a closed reader throws IOException `Stream closed`."
   [in]
-  (if (input-stream? in) (read-byte! in) (host-unsupported "read" in)))
+  (cond
+    (input-stream? in) (read-byte! in)
+    (pushback-reader? in) (read-pushback-unit! in)
+    (string-reader-object? in) (next-native-reader-unit! in (open-pushback-source in))
+    (line-numbering-reader? in) (line-numbering-read! in)
+    :else (host-unsupported "read" in)))
 
 (defn __cljn-host-unread-1
-  "`(.unread in b)`: pushes byte `(mod b 256)` back into PushbackInputStream `in`.
-  Its buffer holds one byte, as by default on the JVM: a second unread before a
-  read throws java.io.IOException `Push back buffer is full`."
-  [in b]
+  "Pushes a byte back into a PushbackInputStream, or a UTF-16 unit into
+  a sized PushbackReader or a LineNumberingPushbackReader (#906). A full
+  buffer throws IOException."
+  [in unit]
   (cond
-    (not (and (pushback-input? in) (int? b))) (host-unsupported "unread" in)
+    (and (pushback-reader? in) (java-int? unit)) (unread-pushback-unit! in unit)
+    (and (line-numbering-reader? in) (java-int? unit)) (line-numbering-unread! in unit)
+    (not (and (pushback-input? in) (int? unit))) (host-unsupported "unread" in)
     (seq (__cljn-host-object-slot in 1))
     (throw (host-throwable 'java.io.IOException "Push back buffer is full" nil nil))
-    :else (__cljn-host-object-set! in 1 (list (mod b 256)))))
+    :else (__cljn-host-object-set! in 1 (list (mod unit 256)))))
+
+(defprotocol __CljnDeftypeCloseable
+  (__cljn-deftype-close [x] "Runs the inline close implementation associated with x's deftype."))
+
+(defn __cljn-with-open-close
+  "Closes a with-open resource through its deftype implementation or the
+  existing Native handle primitive. Discards a deftype method's result."
+  [x]
+  (cond
+    (satisfies? __CljnDeftypeCloseable x) (do (__cljn-deftype-close x) nil)
+    (or (pushback-reader? x) (line-numbering-reader? x) (string-reader-object? x))
+    (close-pushback-reader! x)
+    :else (close x)))
 
 (defn __cljn-host-close-0
   "`(.close x)`: closes a native stream or writer, or the stream under a
-  PushbackInputStream or a channel (#422); returns nil. Other receivers throw
+  PushbackInputStream or a channel (#422); also runs inline deftype Closeable
+  methods. Returns nil. Other receivers throw
   `:unsupported-host-call`."
   [x]
   (cond
+    (or (pushback-reader? x) (line-numbering-reader? x) (string-reader-object? x))
+    (close-pushback-reader! x)
     (pushback-input? x) (__cljn-host-close-0 (__cljn-host-object-slot x 0))
     (piped-input? x) (do (__cljn-host-object-set! x 1 :closed) nil)
     (or (writable-channel? x) (readable-channel? x))
     (__cljn-host-close-0 (__cljn-host-object-slot x 0))
     (closeable? x) (close x)
+    (satisfies? __CljnDeftypeCloseable x) (do (__cljn-deftype-close x) nil)
     :else (host-unsupported "close" x)))
 
 (defn __cljn-host-flush-0
@@ -3042,11 +5890,91 @@
   [in]
   (__cljn-host-new-InputStreamReader-2 in "UTF-8"))
 
+(defn __cljn-host-new-StringReader-1
+  "`(StringReader. s)` (#991): an emulated reader of string `s`. `.read` returns
+  its UTF-16 units, a supplementary character as a surrogate pair, then -1;
+  `.ready` is true until `.close`, after which both throw IOException
+  `Stream closed`. A nil `s` throws NullPointerException, another value
+  `:unsupported-host-call`."
+  [s]
+  (cond
+    (string? s) (__cljn-host-object 'java.io.StringReader [(string-reader s) nil nil nil])
+    (nil? s) (throw (host-throwable 'java.lang.NullPointerException nil nil nil))
+    :else (host-unsupported "StringReader." s)))
+
+(defn __cljn-host-ready-0
+  "`(.ready r)` of StringReader `r` (#991): true while it is open; a closed
+  reader throws IOException `Stream closed`."
+  [r]
+  (if (string-reader-object? r)
+    (do (open-pushback-source r) true)
+    (host-unsupported "ready" r)))
+
 (defn __cljn-host-new-PushbackReader-1
   "`(PushbackReader. r)`: native reader `r` itself, which already supports
-  pushing one character back."
+  pushing one character back, or a one-unit sized PushbackReader over a
+  StringReader (#991)."
   [r]
-  (if (reader? r) r (host-unsupported "PushbackReader." r)))
+  (cond
+    (reader? r) r
+    (string-reader-object? r) (__cljn-host-object 'java.io.PushbackReader [r [] 1 nil])
+    :else (host-unsupported "PushbackReader." r)))
+
+(defn __cljn-host-new-PushbackReader-2
+  "Wraps a native reader with a positive-capacity UTF-16 pushback buffer.
+  Slots hold the source, unread units, capacity and any half of a pending
+  surrogate pair. Closing the wrapper closes the source."
+  [r size]
+  (when-not (and (java-int? size) (pos? size))
+    (throw (host-throwable 'java.lang.IllegalArgumentException "size <= 0" nil nil)))
+  (if (or (reader? r) (pushback-reader? r) (string-reader-object? r))
+    (__cljn-host-object 'java.io.PushbackReader [r [] size nil])
+    (host-unsupported "PushbackReader." r)))
+
+(defn __cljn-host-new-LineNumberingPushbackReader-1
+  "`(LineNumberingPushbackReader. r)` (#906): a reader of native reader or
+  StringReader (#991) `r` that counts lines and columns from 1 and pushes one
+  UTF-16 unit back. CR, LF and CRLF read as one LF. Unlike the JVM, `*in*` is not one: it stays the
+  native standard input."
+  [r]
+  (if (or (reader? r) (string-reader-object? r))
+    (__cljn-host-object 'clojure.lang.LineNumberingPushbackReader
+                        [r [] {:line 0 :column 1 :at-line-start true
+                               :was-at-line-start false :skip-lf false :prev :none}
+                         nil])
+    (host-unsupported "LineNumberingPushbackReader." r)))
+
+(defn __cljn-host-getLineNumber-0
+  "`(.getLineNumber x)`: the 1-based line of LineNumberingPushbackReader `x`
+  (#906), which unreading a LF does not decrement, as on the JVM, or the line
+  number of StackTraceElement `x`."
+  [x]
+  (if (line-numbering-reader? x)
+    (inc (:line (line-state x)))
+    (frame-slot x 3 "getLineNumber")))
+
+(defn __cljn-host-getColumnNumber-0
+  "`(.getColumnNumber r)`: the 1-based column of LineNumberingPushbackReader `r`
+  (#906), 1 after a line end; each unread decrements it."
+  [r]
+  (if (line-numbering-reader? r)
+    (:column (line-state r))
+    (host-unsupported "getColumnNumber" r)))
+
+(defn __cljn-host-readLine-0
+  "`(.readLine r)`: the rest of the current line of LineNumberingPushbackReader
+  `r` without its terminator, or nil at EOF (#906). Only the first unit comes
+  from the pushback buffer, as on the JVM."
+  [r]
+  (when-not (line-numbering-reader? r)
+    (host-unsupported "readLine" r))
+  (let [unit (line-numbering-read! r)]
+    (case unit
+      -1 nil
+      10 ""
+      (let [rest-of-line (line-reader-line! r)]
+        (update-line-state! r {:was-at-line-start false :at-line-start true :column 1})
+        (str (units->string [unit]) rest-of-line)))))
 
 (defn __cljn-host-new-OutputStreamWriter-2
   "`(OutputStreamWriter. out charset)`: byte output stream `out` itself, whose
@@ -3144,10 +6072,11 @@
 (defn __cljn-closeable-instance?
   "Internal: `(instance? java.io.Closeable x)` (#431): true for native streams,
   readers and writers, PushbackInputStream and PipedInputStream objects and
-  channels."
+  channels, and deftype instances with an inline Closeable method."
   [x]
-  (or (closeable? x) (pushback-input? x) (piped-input? x)
-      (writable-channel? x) (readable-channel? x)))
+  (or (closeable? x) (pushback-reader? x) (pushback-input? x) (piped-input? x)
+      (writable-channel? x) (readable-channel? x)
+      (satisfies? __CljnDeftypeCloseable x)))
 
 (defn __cljn-host-Channels-newChannel-1
   "`(Channels/newChannel stream)`: a writable channel over native byte output
@@ -3277,23 +6206,48 @@
     (first coll)
     (recur (rest coll))))
 
-(defn concat
-  "Returns a seq of the items of every collection in order.
+(defn- lazy-join
+  "Returns a lazy seq of the items of `cur` followed by the items of each
+  collection in seq `more`. Empty collections are skipped iteratively, and the
+  nesting depth stays constant however many collections are joined."
+  [cur more]
+  (lazy-seq
+    (loop [s (seq cur) more more]
+      (if s
+        (cons (first s) (lazy-join (rest s) more))
+        (when-let [m (seq more)]
+          (recur (seq (first m)) (rest m)))))))
 
-  Eager (the JVM's is lazy); accepts any number of collections, nil or empty
-  ones contributing nothing. The last collection is copied into a list first,
-  because native `cons` onto a vector drops it (#287)."
-  ([] (list))
-  ([a] (concat a (list)))
-  ([a b] (reduce (fn [acc x] (cons x acc)) (reverse (reverse b)) (reverse a)))
-  ([a b & more] (reduce (fn [acc c] (concat acc c)) (concat a b) more)))
+(defn concat
+  "Returns a lazy seq of the items of every collection in order.
+
+  Accepts any number of collections, nil or empty ones contributing nothing.
+  Each collection is read only when the items before it are exhausted, so
+  infinite collections work. With two collections, as on the JVM, the result
+  continues as the second one itself once the first is exhausted, so a chain
+  of `(concat xs (concat ys ...))` built step by step, as `for` does, never
+  deepens."
+  ([] (lazy-join nil nil))
+  ([a] (lazy-join a nil))
+  ([a b]
+   (lazy-seq
+     (if-let [s (seq a)]
+       (cons (first s) (concat (rest s) b))
+       b)))
+  ([a b & more] (lazy-join a (cons b more))))
 
 (defn mapcat
-  "Eagerly concatenates the collections returned by applying `f` to `coll`.
+  "Returns a lazy seq concatenating the collections returned by applying `f` to
+  corresponding items from one or more collections.
 
-  The result starts as a list and this subset accepts one input collection."
-  [f coll]
-  (reduce (fn [acc x] (concat acc (f x))) (list) coll))
+  Stops at the shortest input, with an empty seq when any input is empty. `f` is
+  called only when the items before its result are exhausted, where the JVM
+  `apply concat` realizes the first few results eagerly. This subset has no
+  transducer arity."
+  ([f coll]
+   (lazy-join nil (map f coll)))
+  ([f c1 c2 & colls]
+   (lazy-join nil (apply map f c1 c2 colls))))
 
 (defn count-if
   "Eagerly counts items in `coll` for which `pred` is truthy."
@@ -3404,12 +6358,14 @@
   "Returns a map with the entries of each map in `maps`, later keys winning.
 
   Nil maps are skipped; with no non-nil map the result is nil, as on the JVM.
-  Eager; copies entries with `assoc`."
+  The first non-nil map is the starting value, so the result keeps its
+  metadata (#962). Eager; copies the later entries with `assoc`."
   [& maps]
   (reduce (fn [acc m]
-            (if (nil? m)
-              acc
-              (reduce (fn [a k] (assoc a k (get m k))) (if (nil? acc) {} acc) (keys m))))
+            (cond
+              (nil? m) acc
+              (nil? acc) m
+              :else (reduce (fn [a k] (assoc a k (get m k))) acc (keys m))))
           nil
           maps))
 
@@ -3455,24 +6411,59 @@
           {}
           coll))
 
+(defn frequencies
+  "Returns a map from each distinct item of `coll` to the number of times it
+  appears, as `=` compares items, so `[1 2]` and `'(1 2)` share a count. Eager;
+  `nil` and an empty `coll` give `{}`, and `nil` items are counted. Builds the
+  map with persistent `assoc` rather than a transient."
+  [coll]
+  (reduce (fn [counts x] (assoc counts x (inc (get counts x 0))))
+          {}
+          coll))
+
 ;; -- Sequence functions (issue #225) ------------------------------------------
 
 (defn sequential?
-  "Returns true for vectors and native seqs (lists and cons cells)."
+  "Returns true for vectors and native seqs, including lazy seqs."
   [x] (if (vector? x) true (seq? x)))
+
+(defn __cljn-lazy-seq
+  "Internal: delays the body until sequence traversal and caches its result.
+  The result is converted to a seq when necessary. A nested lazy seq remains
+  pending until the runtime reaches it."
+  [body]
+  (__cljn-host-object
+   'clojure.lang.LazySeq
+   [(fn [] (let [result (body)]
+             (if (seq? result) result (seq result))))]))
 
 (defn seq
   "Returns a seq of `coll`, or nil when it is empty or nil.
 
   Supports lists, vectors, sets, strings (their UTF-16 units, #216/#322) and maps and
-  records (their `[k v]` entries, #316); the result is eager. With `--jvm-interop`, a
+  records (their `[k v]` entries, #316). A native LinkedList yields a snapshot
+  of its current elements. A lazy sequence realizes its first cell
+  to determine emptiness. With `--jvm-interop`, a
   Java `Iterable` yields its elements and a Java `Map` its entries as `[k v]` vectors
   (#599), read eagerly, where the JVM reads them in chunks: an infinite `Iterable`
   does not terminate."
   [coll]
-  (if (empty? coll)
-    nil
-    (if (seq? coll) coll (cons (first coll) (rest coll)))))
+  (let [items (if (linked-list? coll) (__cljn-host-object-slot coll 0) coll)]
+    (when-not (empty? items)
+      (cond
+        (= 'clojure.lang.LazySeq (__cljn-host-object-class items))
+        (__cljn-host-object-slot items 1)
+        (seq? items) items
+        :else (cons (first items) (rest items))))))
+
+(defn rseq
+  "Returns the elements of a vector, sorted map or sorted set in reverse
+  order, or nil if it is empty. Sorted maps produce entry pairs. Native code
+  realizes this sequence eagerly. Other values throw ExceptionInfo."
+  [coll]
+  (if (or (vector? coll) (sorted? coll))
+    (seq (reverse coll))
+    (host-unsupported "rseq" coll)))
 
 (defn key
   "Returns the key of map entry `e`. Entries are `[k v]` vectors natively (there
@@ -3549,70 +6540,96 @@
   ([a b args] (cons a (cons b (seq args))))
   ([a b c & more] (cons a (cons b (apply list* c more)))))
 
-(defn- flatten-into
-  "Conjoins the leaves of sequential `x` onto vector `acc`, depth first."
-  [acc x]
-  (if (sequential? x) (reduce flatten-into acc x) (conj acc x)))
+(defn apply
+  "Calls `f` with the leading arguments followed by the items of the last
+  argument, a collection or nil: `(apply f 1 [2 3])` calls `(f 1 2 3)`.
+
+  This is `apply` as a value, as in `(map apply fs argss)` (#956); a direct
+  call compiles to the same application without calling this function. Every
+  item of the last argument is realized before `f` runs, so, unlike the JVM,
+  an infinite seq never reaches a variadic `f`."
+  ([f args] (apply f args))
+  ([f a args] (apply f a args))
+  ([f a b args] (apply f a b args))
+  ([f a b c & more] (apply f a b c (apply list* more))))
+
+(defn- flatten-seq
+  "Returns a lazy seq of the non-sequential leaves of the collections in list
+  `stack`, depth first. The explicit stack holds the unread rest of each open
+  level, so deep nesting costs no native stack."
+  [stack]
+  (lazy-seq
+    (loop [stack stack]
+      (when-let [st (seq stack)]
+        (if-let [s (seq (first st))]
+          (let [x (first s)
+                more (cons (rest s) (rest st))]
+            (if (sequential? x)
+              (recur (cons x more))
+              (cons x (flatten-seq more))))
+          (recur (rest st)))))))
 
 (defn flatten
-  "Returns the non-sequential leaves of nested vectors and lists, in order.
+  "Returns a lazy seq of the non-sequential leaves of nested vectors and seqs,
+  in order.
 
-  Nil and non-sequential arguments give `()`. Eager."
+  Nil and non-sequential arguments give `()`; maps and sets are leaves. Leaves
+  are realized one at a time, where the JVM's `mapcat`-based walk realizes a few
+  branches ahead."
   [x]
-  (let [leaves (if (sequential? x) (reduce flatten-into [] x) [])]
-    (if (empty? leaves) (list) (seq leaves))))
+  (if (sequential? x) (flatten-seq (list x)) (list)))
+
+(defn- interpose-rest
+  "Returns a lazy seq of `sep` before each item of `coll`."
+  [sep coll]
+  (lazy-seq
+    (when-let [s (seq coll)]
+      (cons sep (cons (first s) (interpose-rest sep (rest s)))))))
 
 (defn interpose
-  "Returns the items of `coll` separated by `sep`. Eager; `()` when empty."
+  "Returns a lazy seq of the items of `coll` separated by `sep`; `()` when
+  empty. No transducer arity."
   [sep coll]
-  (if (empty? coll)
-    (list)
-    (loop [xs (rest coll) acc [(first coll)]]
-      (if (empty? xs)
-        (seq acc)
-        (recur (rest xs) (conj (conj acc sep) (first xs)))))))
-
-(defn- partition-with
-  "Collects chunks of `n` items every `step` items of `coll`.
-
-  When `opts` contains `:pad`, a final short chunk is completed from it (possibly
-  still short, and kept even for a nil pad); otherwise incomplete chunks are
-  dropped."
-  [n step opts coll]
-  (let [v (vec coll)]
-    (loop [i 0 acc []]
-      (let [part (take n (drop i v))]
-        (cond
-          (= (count part) n) (recur (+ i step) (conj acc part))
-          (if (contains? opts :pad) (not (empty? part)) false)
-          (seq (conj acc (take n (concat part (get opts :pad)))))
-          :else (if (empty? acc) (list) (seq acc)))))))
+  (lazy-seq
+    (when-let [s (seq coll)]
+      (cons (first s) (interpose-rest sep (rest s))))))
 
 (defn partition
-  "Returns lists of `n` items taken every `step` items (default `n`) of `coll`.
+  "Returns a lazy seq of lists of `n` items taken every `step` items (default
+  `n`) of `coll`.
 
-  With `pad`, a final incomplete chunk is completed from it, as on the JVM. Eager."
-  ([n coll] (partition-with n n {} coll))
-  ([n step coll] (partition-with n step {} coll))
-  ([n step pad coll] (partition-with n step {:pad pad} coll)))
-
-(defn- extend-runs
-  "Returns `[runs run k]` after adding `x`, whose key is `kx`, to the current run, or
-  after closing the run and starting a new one when the key changes."
-  [state x kx]
-  (let [run (nth state 1)]
-    (if (or (empty? run) (= kx (nth state 2)))
-      [(nth state 0) (conj run x) kx]
-      [(conj (nth state 0) (seq run)) [x] kx])))
+  Incomplete chunks are dropped; with `pad`, a final incomplete chunk is
+  completed from it (possibly still short, and kept even for a nil pad), as on
+  the JVM. Realizing a chunk realizes its `n` items and skips `step` of them."
+  ([n coll] (partition n n coll))
+  ([n step coll]
+   (lazy-seq
+     (when-let [s (seq coll)]
+       (let [p (take n s)]
+         (when (= n (count p))
+           (cons p (partition n step (drop step s))))))))
+  ([n step pad coll]
+   (lazy-seq
+     (when-let [s (seq coll)]
+       (let [p (take n s)]
+         (if (= n (count p))
+           (cons p (partition n step pad (drop step s)))
+           (list (take n (concat p pad)))))))))
 
 (defn partition-by
-  "Returns a seq of lists of consecutive items of `coll` for which `(f item)` returns
-  the same value; a change of value starts a new list. Calls `f` once per item.
-  Eager (the JVM's is lazy); empty or nil `coll` gives `()`."
+  "Returns a lazy seq of seqs of consecutive items of `coll` for which `(f item)`
+  returns the same value; a change of value starts a new run. Empty or nil
+  `coll` gives `()`.
+
+  As on the JVM, each run is itself lazy, and `f` is called again on the item
+  that ends a run when the next run starts."
   [f coll]
-  (let [state (reduce (fn [st x] (extend-runs st x (f x))) [[] [] nil] coll)
-        run (nth state 1)]
-    (seq-of (if (empty? run) (nth state 0) (conj (nth state 0) (seq run))))))
+  (lazy-seq
+    (when-let [s (seq coll)]
+      (let [fst (first s)
+            fv (f fst)
+            run (cons fst (lazy-take-while (fn [x] (= fv (f x))) (next s)))]
+        (cons run (partition-by f (lazy-seq (drop (count run) s))))))))
 
 (defn juxt
   "Returns a function that applies each of `fs` to its arguments, collecting a vector."
@@ -3634,6 +6651,13 @@
   ([f] f)
   ([f & args] (fn [& more] (apply f (concat args more)))))
 
+(defn complement
+  "Returns a variadic function that calls `f` once with its arguments and
+  negates the result using Clojure truthiness. Constructing the function does
+  not call `f`. Errors from `f` propagate to its caller."
+  [f]
+  (fn [& args] (not (apply f args))))
+
 ;; -- Regular expressions (ADR-0022, #371, #372) -------------------------------
 ;; A java.util.regex.Pattern is a host object whose slots are [source program]:
 ;; the pattern string and the T_BYTES program of runtime/99_regex_*.c. The
@@ -3646,10 +6670,12 @@
          __cljn-regex-slice __cljn-regex-next __cljn-sb-to-string)
 
 ;; INVARIANT: one Pattern per regex literal site, keyed by the analyzer's
-;; `"<source-id>:<offset>"`, created on first evaluation and kept for the
-;; program's lifetime, so `#"x"` is identical each time it is evaluated, as on
-;; the JVM.
+;; `"<source-id>:<offset>:pattern"`, created on first evaluation and kept for
+;; the program's lifetime, so `#"x"` is identical each time it is evaluated, as
+;; on the JVM. The pattern text separates the literals of one macro expansion,
+;; which all carry the macro call's offset.
 (def ^:private regex-literals
+  "Atom of the Pattern of each evaluated regex literal, by literal site."
   (atom {}))
 
 (defn- pattern?
@@ -3696,6 +6722,50 @@
   (when-not (string? s)
     (host-unsupported fname s)))
 
+(defn- full-regex-match
+  "Returns the engine match for the entire string or nil."
+  [re s]
+  (__cljn-regex-matches (__cljn-host-object-slot re 1) s))
+
+(defn- native-matcher?
+  "Returns true for the native Java Matcher representation."
+  [value]
+  (= 'java.util.regex.Matcher (__cljn-host-object-class value)))
+
+(defn __cljn-host-matcher-1
+  "Creates a fresh Matcher for string s. Matching starts only when requested."
+  [re s]
+  (regex-operands "matcher" re s)
+  (__cljn-host-object 'java.util.regex.Matcher [re s nil]))
+
+(defn __cljn-host-matches-0
+  "Tests the whole input and replaces the Matcher's previous match state."
+  [m]
+  (when-not (native-matcher? m) (host-unsupported "matches" m))
+  (let [match (full-regex-match (__cljn-host-object-slot m 0)
+                                (__cljn-host-object-slot m 1))]
+    (__cljn-host-object-set! m 2 match)
+    (some? match)))
+
+(defn __cljn-host-group-1
+  "Returns numbered capture index, including 0 for the whole match.
+  Unmatched optional groups return nil. Invalid state or index throws."
+  [m index]
+  (when-not (native-matcher? m) (host-unsupported "group" m))
+  (let [match (__cljn-host-object-slot m 2)]
+    (when-not match
+      (throw (host-throwable 'java.lang.IllegalStateException
+                             "Nenhuma correspondência encontrada" nil nil)))
+    (when-not (and (java-int? index) (<= 0 index) (< index (- (count match) 2)))
+      (throw (host-throwable 'java.lang.IndexOutOfBoundsException
+                             (str "Grupo fora dos limites: " index) nil nil)))
+    (nth match (+ 2 index))))
+
+(defn __cljn-host-group-0
+  "Returns capture 0, the previous match of the whole input."
+  [m]
+  (__cljn-host-group-1 m 0))
+
 (defn- regex-search
   "The engine match of Pattern `re` in string `s` at or after cursor `from`, or
   nil, also when `from` is nil (the search is exhausted)."
@@ -3731,7 +6801,7 @@
   ADR-0022 subset of java.util.regex; there is no Matcher arity."
   [re s]
   (regex-operands "re-matches" re s)
-  (regex-groups (__cljn-regex-matches (__cljn-host-object-slot re 1) s)))
+  (regex-groups (full-regex-match re s)))
 
 (defn re-find
   "Returns the leftmost-first match of Pattern `re` in string `s`, shaped as
@@ -4084,3 +7154,81 @@
   "`File/separatorChar`: the name separator character, `\\/`."
   []
   \/)
+
+;; -- Temporary files and java.nio.file (#970) ----------------------------------
+;; A Path is a host object of class `sun.nio.fs.UnixPath`, as `type` names a
+;; JVM path on Unix, whose slot 0 is the normalized path of its File; `str` of
+;; a Path is that path (runtime/90_print.c).
+
+(defn- temp-file-name
+  "`prefix`, a random nonnegative decimal number and `suffix`: the name
+  `createTempFile` gives on the JVM. The number has 60 bits of the operating
+  system's entropy, where the JVM draws a full unsigned long."
+  [prefix suffix]
+  (let [hex (remove #{\-} (str (__cljn-random-uuid)))
+        n (reduce #(+ (* %1 16) (.indexOf "0123456789abcdef" (str %2))) 0 (take 15 hex))]
+    (str prefix n suffix)))
+
+(defn- create-temp-file!
+  "A new empty File named by `temp-file-name` in directory path `dir`, retrying
+  while the name exists; the native runtime is single-threaded (ADR-0023), so
+  no other writer races the check."
+  [prefix suffix dir]
+  (let [path (str dir "/" (temp-file-name prefix suffix))]
+    (if (file-exists? path)
+      (recur prefix suffix dir)
+      (do (spit path "") (new-file path)))))
+
+(defn __cljn-host-File-createTempFile-3
+  "`(File/createTempFile prefix suffix dir)`: creates an empty file named
+  `prefix`, a random number and `suffix` (`.tmp` when nil) in File `dir`, or in
+  `/tmp` when nil, and returns its File. A prefix shorter than three characters
+  throws IllegalArgumentException and a missing directory IOException, as on
+  the JVM. The JVM reads the directory from `java.io.tmpdir`, which natively has
+  no `-D` option to change."
+  [prefix suffix dir]
+  (let [base (if (nil? dir) "/tmp" (file-path "createTempFile" dir))]
+    (cond
+      (not (string? prefix)) (host-unsupported "createTempFile" prefix)
+      (< (count prefix) 3)
+      (throw (host-throwable 'java.lang.IllegalArgumentException
+                             (str "Prefix string \"" prefix "\" too short: length must be at least 3")
+                             nil nil))
+      (not (directory? base))
+      (throw (host-throwable 'java.io.IOException "No such file or directory" nil nil))
+      :else (create-temp-file! prefix (if (nil? suffix) ".tmp" suffix) base))))
+
+(defn __cljn-host-File-createTempFile-2
+  "`(File/createTempFile prefix suffix)`: see `__cljn-host-File-createTempFile-3`
+  with the default temporary directory."
+  [prefix suffix]
+  (__cljn-host-File-createTempFile-3 prefix suffix nil))
+
+(defn __cljn-host-toPath-0
+  "`(.toPath f)`: the Path of File `f`'s path; no I/O."
+  [f]
+  (__cljn-host-object 'sun.nio.fs.UnixPath [(file-path "toPath" f)]))
+
+(defn- unix-path-of
+  "The path of Path `p`, or `:unsupported-host-call` for `member` on another
+  receiver."
+  [member p]
+  (if (= 'sun.nio.fs.UnixPath (__cljn-host-object-class p))
+    (__cljn-host-object-slot p 0)
+    (host-unsupported member p)))
+
+(defn __cljn-host-toFile-0
+  "`(.toFile p)`: the File of Path `p`'s path; no I/O."
+  [p]
+  (new-file (unix-path-of "toFile" p)))
+
+(defn __cljn-host-Files-delete-1
+  "`(Files/delete p)`: deletes the file or empty directory of Path `p` and
+  returns nil. A missing path throws NoSuchFileException with the path as its
+  message, as on the JVM; another failure throws the native file-system error,
+  where the JVM throws a specific FileSystemException."
+  [p]
+  (let [path (unix-path-of "delete" p)]
+    (if (file-exists? path)
+      (do (delete-file path) nil)
+      (throw (host-throwable 'java.nio.file.NoSuchFileException path nil nil)))))

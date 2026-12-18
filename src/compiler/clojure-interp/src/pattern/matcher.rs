@@ -22,6 +22,7 @@ pub(super) struct Matcher<'t> {
     pub(super) text: &'t [char],
 }
 
+/// Java's line terminators, which `.` does not match and `$` may precede.
 fn is_line_terminator(c: char) -> bool {
     matches!(c, '\n' | '\r' | '\u{85}' | '\u{2028}' | '\u{2029}')
 }
@@ -58,6 +59,7 @@ impl Matcher<'_> {
         }
     }
 
+    /// Consumes one character that satisfies `ok`, then continues.
     fn single(
         &self,
         pos: usize,
@@ -79,6 +81,7 @@ impl Matcher<'_> {
         }
     }
 
+    /// Whether `pos` separates a word and a non-word character (ASCII word class).
     fn at_boundary(&self, pos: usize) -> bool {
         let word = |i: usize| {
             self.text
@@ -89,6 +92,8 @@ impl Matcher<'_> {
         before != word(pos)
     }
 
+    /// Matches `inner`; a capturing group records its span for the continuation and
+    /// restores the previous span when the continuation fails.
     fn group(
         &self,
         inner: &Node,
@@ -110,6 +115,7 @@ impl Matcher<'_> {
         })
     }
 
+    /// Matches `items` in order through nested continuations.
     fn sequence(&self, items: &[Node], pos: usize, caps: &mut Captures, next: Next) -> bool {
         match items.split_first() {
             None => next(pos, caps),
@@ -165,6 +171,7 @@ struct Repeat<'n> {
     greedy: bool,
 }
 
+/// Whether `c` is in any member of a bracketed class.
 fn class_contains(items: &[ClassItem], c: char) -> bool {
     items.iter().any(|item| match item {
         ClassItem::Range(low, high) => (*low..=*high).contains(&c),

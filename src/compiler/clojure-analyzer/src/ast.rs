@@ -356,6 +356,11 @@ pub enum Prim {
     ProcessStopHandler,
     /// Whether a stop signal or `http-server-stop` was received (#647).
     ProcessStopRequested,
+    /// Run a child process to completion: `(argv [in dir env])` to
+    /// `[exit out err]`, or the start-error text (#993).
+    ProcessRun,
+    /// The `[pid os-name os-arch]` of the running process (#993).
+    ProcessInfo,
     /// Read a file as bytes.
     SlurpBytes,
     /// Write bytes to a file.
@@ -364,6 +369,11 @@ pub enum Prim {
     ReadString,
     /// Read one form from a string reader, advancing its position.
     ReadFrom,
+    /// `clojure.edn/read-string` with a tag callback of the tag symbol and the
+    /// value (#752).
+    ReadStringTagged,
+    /// `clojure.edn/read` with a tag callback, advancing the reader (#752).
+    ReadFromTagged,
     /// Predicate: a string reader has only whitespace left.
     ReaderEof,
     /// Open a file-backed writer.
@@ -402,7 +412,8 @@ pub enum Prim {
     UncheckedByte,
     /// Test whether a value is a string.
     StringP,
-    /// Test whether a value is a fixnum integer.
+    /// `int?`: whether a value is a Long or Byte; `integer?` (compiled core)
+    /// also accepts BigInts (#911).
     IntP,
     /// Test whether a value is a keyword.
     KeywordP,
@@ -472,6 +483,7 @@ pub(crate) fn dyn_var_id(name: &str) -> Option<i64> {
         "*flush-on-newline*" => Some(2),
         "*in*" => Some(3),
         "*command-line-args*" => Some(4),
+        "*print-namespace-maps*" => Some(5),
         _ => None,
     }
 }
@@ -568,7 +580,8 @@ pub enum StringOp {
     Upper,
     /// `__cljn-str-lower`: ASCII lower case.
     Lower,
-    /// `__cljn-str-trim`: trim ASCII whitespace by side mode (1, 2 or 3).
+    /// `__cljn-str-trim`: trim ASCII whitespace by side flags (1 and 2).
+    /// Flag 4 selects the Java String.trim rule instead (#844).
     Trim,
     /// `__cljn-str-sub`: substring between two byte offsets (issue #229).
     Sub,
@@ -576,36 +589,6 @@ pub enum StringOp {
     Capitalize,
     /// `__cljn-str-format-float`: `%f`/`%e` text of a double (issue #649).
     FormatFloat,
-}
-
-/// Runtime type queries and the `gensym` counter (issue #290).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum QueryOp {
-    /// `(fn? x)`: whether `x` is a function object.
-    FnP,
-    /// `(sorted? x)`: whether `x` is a sorted map or set.
-    SortedP,
-    /// `(set? x)`: whether `x` is a set, hashed or sorted (issue #308).
-    SetP,
-    /// `(satisfies? P x)`, lowered with the protocol's first method id.
-    Satisfies,
-    /// `__cljn-gensym-next`: the next number of the program-wide gensym counter.
-    GensymNext,
-    /// `__cljn-type-key`: the runtime dispatch key of a value, the record name
-    /// keyword for records and a fixnum for built-in types (issue #313).
-    TypeKey,
-    /// `__cljn-class-code`: the type key, but with distinct codes for hash and
-    /// sorted maps and sorted sets, so `type` can name their JVM classes (#417).
-    ClassCode,
-    /// `__cljn-class-isa?`: whether one class name symbol is another or one of
-    /// its JVM superclasses or interfaces (#417).
-    ClassIsa,
-    /// `(identical? x y)`: reference identity; immediates and keywords compare by
-    /// value (issue #349).
-    Identical,
-    /// `__cljn-persistent-vector?`: whether a value is a persistent vector, not a
-    /// transient one; `reduce` dispatches on it once per call (#484).
-    PersistentVectorP,
 }
 
 /// Operations on the runtime's mutable references (issue #280).
@@ -619,6 +602,10 @@ pub enum RefOp {
     Put,
     /// `__cljn-ref-kind`: the kind, or -1 for a non-reference.
     Kind,
+    /// `__cljn-ref-meta`: the metadata map of a reference, or nil (#903).
+    Meta,
+    /// `__cljn-ref-set-meta!`: store a reference's metadata map (#903).
+    SetMeta,
 }
 
 /// Operations on native string builders, `java.lang.StringBuilder` (#324).
@@ -632,6 +619,10 @@ pub enum BuilderOp {
     New,
     /// `__cljn-sb-append`: append a string's text; returns the builder.
     Append,
+    /// `__cljn-sb-delete`: remove one UTF-16 unit and return the builder.
+    Delete,
+    /// `__cljn-sb-resize`: truncate or NUL-pad to the given UTF-16 length.
+    Resize,
     /// `__cljn-sb-to-string`: a fresh string with the current content.
     ToString,
     /// `__cljn-sb-length`: the content length in UTF-16 units.
@@ -646,7 +637,7 @@ impl BuilderOp {
     /// The fixed number of arguments the operation takes.
     pub fn arity(self) -> usize {
         match self {
-            BuilderOp::Append => 2,
+            BuilderOp::Append | BuilderOp::Delete | BuilderOp::Resize => 2,
             _ => 1,
         }
     }
@@ -747,25 +738,9 @@ impl RefOp {
     /// The fixed number of arguments the operation takes.
     pub fn arity(self) -> usize {
         match self {
-            RefOp::Get | RefOp::Kind => 1,
-            RefOp::New => 2,
+            RefOp::Get | RefOp::Kind | RefOp::Meta => 1,
+            RefOp::New | RefOp::SetMeta => 2,
             RefOp::Put => 3,
-        }
-    }
-}
-
-impl QueryOp {
-    /// The fixed number of arguments the operation takes.
-    pub fn arity(self) -> usize {
-        match self {
-            QueryOp::GensymNext => 0,
-            QueryOp::FnP
-            | QueryOp::SortedP
-            | QueryOp::SetP
-            | QueryOp::TypeKey
-            | QueryOp::ClassCode
-            | QueryOp::PersistentVectorP => 1,
-            QueryOp::Satisfies | QueryOp::Identical | QueryOp::ClassIsa => 2,
         }
     }
 }
@@ -780,3 +755,11 @@ impl StringOp {
         }
     }
 }
+
+#[path = "ast/query_op.rs"]
+mod query_op;
+pub use query_op::QueryOp;
+
+#[cfg(test)]
+#[path = "../tests/unit/ast/mod.rs"]
+mod tests;

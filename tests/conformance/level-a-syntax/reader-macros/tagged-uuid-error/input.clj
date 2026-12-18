@@ -1,1 +1,1 @@
-#uuid "not-a-uuid"
+(def id #uuid "not-a-uuid")

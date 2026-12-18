@@ -9,35 +9,18 @@ use crate::Interp;
 use clojure_value::{pr_str, print_str, List, NativeFn, Value};
 use std::rc::Rc;
 
-/// Internal numeric classification for mixed integer/float arithmetic.
-#[derive(Clone, Copy)]
-enum Num {
-    I(i64),
-    F(f64),
-}
+#[path = "primitives/bits.rs"]
+mod bits;
+#[path = "primitives/numbers.rs"]
+mod numbers;
+#[path = "primitives/partition.rs"]
+mod partition;
+#[path = "primitives/symbols.rs"]
+mod symbols;
 
-fn as_num(v: &Value) -> Result<Num, String> {
-    match v {
-        Value::Int(n) => Ok(Num::I(*n)),
-        Value::Float(x) => Ok(Num::F(*x)),
-        other => Err(format!("esperava número, recebeu {}", other.type_name())),
-    }
-}
+use numbers::{as_num, to_f, Num};
 
-fn num_val(n: Num) -> Value {
-    match n {
-        Num::I(i) => Value::Int(i),
-        Num::F(f) => Value::Float(f),
-    }
-}
-
-fn to_f(n: Num) -> f64 {
-    match n {
-        Num::I(i) => i as f64,
-        Num::F(f) => f,
-    }
-}
-
+/// Defines the native `name` in `it`.
 fn install_fn(
     it: &mut Interp,
     name: &'static str,
@@ -46,87 +29,15 @@ fn install_fn(
     it.define(name, Value::Native(NativeFn::new(name, f)));
 }
 
+/// Installs the arithmetic, comparison, collection, printing and `range` natives.
 pub(crate) fn install(it: &mut Interp) {
-    // -- Arithmetic -------------------------------------------------------
-    install_fn(it, "+", |a| fold_arith(a, Num::I(0), add));
-    install_fn(it, "*", |a| fold_arith(a, Num::I(1), mul));
-    install_fn(it, "-", |a| match a.len() {
-        0 => Err("- requer ao menos 1 argumento".into()),
-        1 => Ok(num_val(neg(as_num(&a[0])?))),
-        _ => {
-            let mut acc = as_num(&a[0])?;
-            for v in &a[1..] {
-                acc = sub(acc, as_num(v)?)?;
-            }
-            Ok(num_val(acc))
-        }
-    });
-    install_fn(it, "/", |a| {
-        if a.len() < 2 {
-            return Err("/ requer ao menos 2 argumentos".into());
-        }
-        let mut acc = as_num(&a[0])?;
-        for v in &a[1..] {
-            acc = div(acc, as_num(v)?)?;
-        }
-        Ok(num_val(acc))
-    });
-    install_fn(it, "inc", |a| {
-        Ok(num_val(add(as_num(one(a)?)?, Num::I(1))?))
-    });
-    install_fn(it, "dec", |a| {
-        Ok(num_val(sub(as_num(one(a)?)?, Num::I(1))?))
-    });
-    install_fn(it, "quot", |a| {
-        int_binop(a, |x, y| {
-            if y == 0 {
-                Err("divisão por zero".into())
-            } else {
-                Ok(x / y)
-            }
-        })
-    });
-    install_fn(it, "rem", |a| {
-        int_binop(a, |x, y| {
-            if y == 0 {
-                Err("divisão por zero".into())
-            } else {
-                Ok(x % y)
-            }
-        })
-    });
-    install_fn(it, "mod", |a| {
-        int_binop(a, |x, y| {
-            if y == 0 {
-                Err("divisão por zero".into())
-            } else {
-                Ok(x.rem_euclid(y))
-            }
-        })
-    });
-    install_fn(it, "max", |a| fold_cmp(a, true));
-    install_fn(it, "min", |a| fold_cmp(a, false));
-    install_fn(it, "abs", |a| match as_num(one(a)?)? {
-        Num::I(i) => Ok(Value::Int(i.abs())),
-        Num::F(f) => Ok(Value::Float(f.abs())),
-    });
+    numbers::install(it);
+    bits::install(it);
+    partition::install(it);
 
     // -- Comparison -------------------------------------------------------
     install_fn(it, "=", |a| Ok(Value::Bool(all_eq(a))));
     install_fn(it, "not=", |a| Ok(Value::Bool(!all_eq(a))));
-    install_fn(it, "==", |a| {
-        num_chain(a, |o| o == std::cmp::Ordering::Equal)
-    });
-    install_fn(it, "<", |a| num_chain(a, |o| o == std::cmp::Ordering::Less));
-    install_fn(it, ">", |a| {
-        num_chain(a, |o| o == std::cmp::Ordering::Greater)
-    });
-    install_fn(it, "<=", |a| {
-        num_chain(a, |o| o != std::cmp::Ordering::Greater)
-    });
-    install_fn(it, ">=", |a| {
-        num_chain(a, |o| o != std::cmp::Ordering::Less)
-    });
 
     // -- Predicates -------------------------------------------------------
     install_fn(it, "not", |a| Ok(Value::Bool(!one(a)?.is_truthy())));
@@ -158,6 +69,10 @@ pub(crate) fn install(it: &mut Interp) {
     install_fn(it, "odd?", |a| Ok(Value::Bool(int1(a)? % 2 != 0)));
     install_fn(it, "int?", |a| {
         Ok(Value::Bool(matches!(one(a)?, Value::Int(_))))
+    });
+    // Interpreter seqs are lists: quoted calls, `seq`, `cons` and `()` alike.
+    install_fn(it, "seq?", |a| {
+        Ok(Value::Bool(matches!(one(a)?, Value::List(_))))
     });
     install_fn(it, "string?", |a| {
         Ok(Value::Bool(matches!(one(a)?, Value::Str(_))))
@@ -287,13 +202,6 @@ pub(crate) fn install(it: &mut Interp) {
         }
         Ok(hash_map_of(a))
     });
-    // Interpreter values carry no metadata (#246): `with-meta` returns its value
-    // unchanged, as syntax-quote type hints need, and `meta` is always nil.
-    install_fn(it, "with-meta", |a| {
-        two(a)?;
-        Ok(a[0].clone())
-    });
-    install_fn(it, "meta", |a| one(a).map(|_| Value::Nil));
     // `*ns*` is a symbol in this interpreter, so `ns-name` returns it unchanged.
     install_fn(it, "ns-name", |a| match one(a)? {
         Value::Symbol(n) => Ok(Value::Symbol(n.clone())),
@@ -378,11 +286,7 @@ pub(crate) fn install(it: &mut Interp) {
         Value::Keyword(n) => Ok(Value::Keyword(n.clone())),
         _ => Err("keyword requer string".into()),
     });
-    install_fn(it, "symbol", |a| match one(a)? {
-        Value::Str(s) => Ok(Value::symbol(clojure_syntax::Name::simple(s.as_ref()))),
-        Value::Symbol(n) => Ok(Value::Symbol(n.clone())),
-        _ => Err("symbol requer string".into()),
-    });
+    install_fn(it, "symbol", symbols::symbol);
 
     // -- Range ------------------------------------------------------------
     install_fn(it, "range", range);
@@ -390,9 +294,11 @@ pub(crate) fn install(it: &mut Interp) {
 
 // -- Arity helpers --------------------------------------------------------
 
+/// The first argument, or an error when there is none.
 fn one(a: &[Value]) -> Result<&Value, String> {
     a.first().ok_or_else(|| "esperava 1 argumento".to_string())
 }
+/// Error unless there are at least two arguments.
 fn two(a: &[Value]) -> Result<(), String> {
     if a.len() < 2 {
         Err("esperava ao menos 2 argumentos".into())
@@ -400,6 +306,7 @@ fn two(a: &[Value]) -> Result<(), String> {
         Ok(())
     }
 }
+/// The first argument as an integer.
 fn int1(a: &[Value]) -> Result<i64, String> {
     match one(a)? {
         Value::Int(n) => Ok(*n),
@@ -407,106 +314,14 @@ fn int1(a: &[Value]) -> Result<i64, String> {
     }
 }
 
-// -- Arithmetic -----------------------------------------------------------
-
-fn add(a: Num, b: Num) -> Result<Num, String> {
-    Ok(match (a, b) {
-        (Num::I(x), Num::I(y)) => Num::I(x.checked_add(y).ok_or("overflow em +")?),
-        _ => Num::F(to_f(a) + to_f(b)),
-    })
-}
-fn sub(a: Num, b: Num) -> Result<Num, String> {
-    Ok(match (a, b) {
-        (Num::I(x), Num::I(y)) => Num::I(x.checked_sub(y).ok_or("overflow em -")?),
-        _ => Num::F(to_f(a) - to_f(b)),
-    })
-}
-fn mul(a: Num, b: Num) -> Result<Num, String> {
-    Ok(match (a, b) {
-        (Num::I(x), Num::I(y)) => Num::I(x.checked_mul(y).ok_or("overflow em *")?),
-        _ => Num::F(to_f(a) * to_f(b)),
-    })
-}
-fn div(a: Num, b: Num) -> Result<Num, String> {
-    match (a, b) {
-        (Num::I(_), Num::I(0)) => Err("divisão por zero".into()),
-        (Num::I(x), Num::I(y)) => {
-            if x % y == 0 {
-                Ok(Num::I(x / y))
-            } else {
-                Err(format!(
-                    "ratios não são suportados no MVP: {x}/{y} (ver specs/LANGUAGE_SCOPE.md)"
-                ))
-            }
-        }
-        _ => Ok(Num::F(to_f(a) / to_f(b))),
-    }
-}
-fn neg(a: Num) -> Num {
-    match a {
-        Num::I(i) => Num::I(-i),
-        Num::F(f) => Num::F(-f),
-    }
-}
-
-fn fold_arith(
-    a: &[Value],
-    init: Num,
-    op: fn(Num, Num) -> Result<Num, String>,
-) -> Result<Value, String> {
-    let mut acc = init;
-    for v in a {
-        acc = op(acc, as_num(v)?)?;
-    }
-    Ok(num_val(acc))
-}
-
-fn int_binop(a: &[Value], op: fn(i64, i64) -> Result<i64, String>) -> Result<Value, String> {
-    two(a)?;
-    let (x, y) = match (&a[0], &a[1]) {
-        (Value::Int(x), Value::Int(y)) => (*x, *y),
-        _ => return Err("operação requer inteiros".into()),
-    };
-    Ok(Value::Int(op(x, y)?))
-}
-
-fn fold_cmp(a: &[Value], want_max: bool) -> Result<Value, String> {
-    if a.is_empty() {
-        return Err("min/max requer ao menos 1 argumento".into());
-    }
-    let mut best = as_num(&a[0])?;
-    for v in &a[1..] {
-        let n = as_num(v)?;
-        let take = if want_max {
-            to_f(n) > to_f(best)
-        } else {
-            to_f(n) < to_f(best)
-        };
-        if take {
-            best = n;
-        }
-    }
-    Ok(num_val(best))
-}
-
-fn num_chain(a: &[Value], pred: fn(std::cmp::Ordering) -> bool) -> Result<Value, String> {
-    for w in a.windows(2) {
-        let x = to_f(as_num(&w[0])?);
-        let y = to_f(as_num(&w[1])?);
-        let ord = x.partial_cmp(&y).ok_or("comparação com NaN")?;
-        if !pred(ord) {
-            return Ok(Value::Bool(false));
-        }
-    }
-    Ok(Value::Bool(true))
-}
-
+/// Whether all arguments are equal.
 fn all_eq(a: &[Value]) -> bool {
     a.windows(2).all(|w| w[0] == w[1])
 }
 
 // -- Collections ----------------------------------------------------------
 
+/// Whether `v` is nil or an empty collection or string.
 fn is_empty(v: &Value) -> bool {
     match v {
         Value::Nil => true,
@@ -519,6 +334,7 @@ fn is_empty(v: &Value) -> bool {
     }
 }
 
+/// Item count, or character count of a string; 0 for nil and non-collections.
 fn count(v: &Value) -> usize {
     match v {
         Value::Nil => 0,
@@ -531,6 +347,7 @@ fn count(v: &Value) -> usize {
     }
 }
 
+/// First item of a list, vector, set or string; nil otherwise, maps included.
 fn first(v: &Value) -> Value {
     match v {
         Value::List(l) => l.iter().next().cloned().unwrap_or(Value::Nil),
@@ -541,6 +358,7 @@ fn first(v: &Value) -> Value {
     }
 }
 
+/// The items after the first, as a list.
 fn rest(v: &Value) -> Value {
     let items: Vec<Value> = match v {
         Value::List(l) => l.iter().skip(1).cloned().collect(),
@@ -552,6 +370,7 @@ fn rest(v: &Value) -> Value {
     Value::List(List::from_vec(items))
 }
 
+/// A list of `x` followed by the items of `coll`.
 fn cons(x: Value, coll: &Value) -> Value {
     match coll {
         Value::List(l) => Value::List(List::cons(x, l.clone())),
@@ -566,6 +385,7 @@ fn cons(x: Value, coll: &Value) -> Value {
     }
 }
 
+/// Adds `x` at the list front, vector end, set (if absent) or map (entry or map).
 fn conj(coll: Value, x: Value) -> Value {
     match coll {
         Value::Nil => Value::List(List::cons(x, List::empty())),
@@ -602,6 +422,7 @@ fn conj(coll: Value, x: Value) -> Value {
     }
 }
 
+/// Item `idx` of a vector, list or string, else `default` or an error.
 fn nth(v: &Value, idx: i64, default: Option<Value>) -> Result<Value, String> {
     if idx < 0 {
         return default.ok_or_else(|| "nth: índice fora dos limites".into());
@@ -682,6 +503,7 @@ pub(crate) fn contains(coll: &Value, key: &Value) -> bool {
     }
 }
 
+/// Replaces the value of `k`, or appends the pair.
 fn assoc_into(pairs: &mut Vec<(Value, Value)>, k: Value, v: Value) {
     if let Some(slot) = pairs.iter_mut().find(|(pk, _)| *pk == k) {
         slot.1 = v;
@@ -690,6 +512,7 @@ fn assoc_into(pairs: &mut Vec<(Value, Value)>, k: Value, v: Value) {
     }
 }
 
+/// `assoc` on a map or nil by key, or on a vector by index up to its count.
 fn assoc(a: &[Value]) -> Result<Value, String> {
     match &a[0] {
         Value::Map(_) | Value::Nil => {
@@ -723,6 +546,7 @@ fn assoc(a: &[Value]) -> Result<Value, String> {
     }
 }
 
+/// Eager `range` as a list; the infinite form is unsupported.
 fn range(a: &[Value]) -> Result<Value, String> {
     let (start, end, step) = match a.len() {
         0 => return Err("range infinito não suportado no bootstrap".into()),
@@ -742,6 +566,7 @@ fn range(a: &[Value]) -> Result<Value, String> {
     Ok(Value::List(List::from_vec(items)))
 }
 
+/// `v` as an integer.
 fn int_of(v: &Value) -> Result<i64, String> {
     match v {
         Value::Int(n) => Ok(*n),
@@ -749,10 +574,12 @@ fn int_of(v: &Value) -> Result<i64, String> {
     }
 }
 
+/// Items of a seqable value, or a `não é sequenciável` error.
 fn seq_or_err(v: &Value) -> Result<Vec<Value>, String> {
     seq_items_opt(v).ok_or_else(|| format!("não é sequenciável: {}", v.type_name()))
 }
 
+/// Items of nil, a list, vector, set or string; None otherwise.
 fn seq_items_opt(v: &Value) -> Option<Vec<Value>> {
     match v {
         Value::Nil => Some(vec![]),

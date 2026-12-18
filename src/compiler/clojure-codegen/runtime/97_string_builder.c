@@ -15,6 +15,7 @@
  * Ownership: the builder owns `buf`; gc_sweep frees it. The GC treats the builder
  * as a leaf: it references no Value. GC: only the constructor and toString
  * allocate GC objects; append reallocates malloc memory and is not a safepoint.
+ * Edits likewise only mutate or realloc the malloc-owned buffer.
  * ABI: counterparts in clojure-codegen/src/runtime_abi.rs (`sb_*` fields).
  */
 
@@ -138,6 +139,81 @@ Value cljn_sb_length(Value sb) {
  * not allocate; fatal on a non-builder. O(1). */
 Value cljn_sb_capacity(Value sb) {
     return MK_FIX(sbuilder_require(sb)->capacity);
+}
+
+/* Width in bytes of a standalone surrogate in WTF-8. */
+enum { SBUILDER_SURROGATE_WIDTH = 3 };
+
+/* Encode the selected half of a borrowed four-byte character in place. Pure
+ * apart from updating the first three bytes at `data`. O(1). */
+static void sbuilder_keep_surrogate(char *data, int keep_low) {
+    int width;
+    uint32_t code = utf8_decode(data, 4, &width);
+    utf8_encode(str_surrogate(code, keep_low), data);
+}
+
+/*
+ * Delete one UTF-16 code unit at a checked fixnum index. Returns the same
+ * builder and preserves capacity. No allocation or GC rooting required. Fatal
+ * on an invalid receiver or index. O(length). ABI: sb_delete.
+ */
+Value cljn_sb_delete(Value sb, Value index) {
+    StrBuilder *b = sbuilder_require(sb);
+    if (!IS_FIX(index) || FIX(index) < 0 || FIX(index) >= b->units) {
+        die("StringBuilder.deleteCharAt: índice fora dos limites");
+    }
+    int low;
+    size_t at = str_bytes_unit_offset(b->buf, b->len, FIX(index), &low);
+    size_t width = (size_t)utf8_len((unsigned char)b->buf[at]);
+    size_t keep = 0;
+    if (width == 4) {
+        sbuilder_keep_surrogate(b->buf + at, !low);
+        keep = SBUILDER_SURROGATE_WIDTH;
+    }
+    size_t rest = b->len - at - width;
+    memmove(b->buf + at + keep, b->buf + at + width, rest);
+    b->len = str_join_seam(b->buf, at + (low ? keep : 0), at + keep + rest);
+    b->units--;
+    return sb;
+}
+
+/* Truncate to a checked UTF-16 length, keeping the high half at a split.
+ * Mutates the borrowed builder, without allocation. O(length), O(1) at zero. */
+static void sbuilder_truncate(StrBuilder *b, int64_t length) {
+    int low;
+    b->len = str_bytes_unit_offset(b->buf, b->len, length, &low);
+    if (low) {
+        sbuilder_keep_surrogate(b->buf + b->len, 0);
+        b->len += SBUILDER_SURROGATE_WIDTH;
+    }
+}
+
+/*
+ * Resize a builder to a nonnegative fixnum UTF-16 length, padding with NUL on
+ * growth. Returns nil. Only the malloc-owned buffer may realloc, so no GC
+ * rooting is required. Fatal on invalid input or OOM. O(length). ABI: sb_resize.
+ */
+Value cljn_sb_resize(Value sb, Value length) {
+    StrBuilder *b = sbuilder_require(sb);
+    if (!IS_FIX(length) || FIX(length) < 0) {
+        die("StringBuilder.setLength: tamanho inválido");
+    }
+    int64_t units = FIX(length);
+    if (units > b->units) {
+        uint64_t growth = (uint64_t)(units - b->units);
+        if (growth > SIZE_MAX) {
+            die("StringBuilder.setLength: tamanho excessivo");
+        }
+        sbuilder_reserve(b, (size_t)growth);
+        memset(b->buf + b->len, 0, (size_t)growth);
+        b->len += (size_t)growth;
+        b->capacity = sbuilder_next_capacity(b->capacity, units);
+    }
+    if (units < b->units) {
+        sbuilder_truncate(b, units);
+    }
+    b->units = units;
+    return NIL;
 }
 
 /* Whether `x` is a string builder, as a boolean Value. Does not allocate. O(1). */

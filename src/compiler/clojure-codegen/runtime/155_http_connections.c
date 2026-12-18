@@ -30,8 +30,13 @@
 #define HTTP_EV_LISTENER ((uint64_t)-1)
 #define HTTP_EV_STOP ((uint64_t)-2)
 
+/* Lifecycle of a connection slot: unused; reading a request; queued with a
+ * complete (or oversized) request awaiting its turn; or being answered. */
 enum { HTTP_CONN_FREE = 0, HTTP_CONN_READING, HTTP_CONN_QUEUED, HTTP_CONN_CURRENT };
 
+/* One client connection: its socket, lifecycle state and receive buffer, the
+ * number of requests served and the time of the last received bytes, which
+ * drives the keep-alive idle timeout. */
 typedef struct {
     int fd;
     int state;        /* HTTP_CONN_* */
@@ -43,6 +48,9 @@ typedef struct {
     int64_t last_ms;  /* time of the last received bytes */
 } HttpConn;
 
+/* Connection table of one server (ADR-0025): the epoll set, a fixed array of
+ * HTTP_MAX_CONNECTIONS slots and a FIFO ring of slots that hold a request.
+ * Owned by its HttpServer; http_conns_free releases every descriptor and buffer. */
 struct HttpConns {
     int epfd;
     int current;                       /* slot being answered, or -1 */
