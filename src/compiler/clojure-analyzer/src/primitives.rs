@@ -163,6 +163,10 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "__cljn-uuid-parse" => Prim::Query(QueryOp::UuidParse),
         "__cljn-type-key" => Prim::Query(QueryOp::TypeKey),
         "__cljn-class-code" => Prim::Query(QueryOp::ClassCode),
+        "__cljn-zero?" => Prim::Query(QueryOp::ZeroP),
+        "__cljn-seq" => Prim::Query(QueryOp::Seq),
+        "__cljn-lazy-new" => Prim::Query(QueryOp::LazySeq),
+        "__cljn-lazy-filter" => Prim::Query(QueryOp::LazyFilter),
         "__cljn-class-isa?" => Prim::Query(QueryOp::ClassIsa),
         "identical?" => Prim::Query(QueryOp::Identical),
         "__cljn-bit-and" => Prim::Query(QueryOp::BitAnd),
@@ -228,16 +232,16 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
     })
 }
 
-/// Returns the primitive for a binary `max`/`min` call (#471).
+/// Returns a native intrinsic for an eligible compiled-core call.
 ///
-/// Only the two-argument call is a primitive: the one-argument and variadic
-/// arities, and `max`/`min` as values, stay calls of the compiled core
-/// functions. The caller must still rule out a local or a non-core global of
-/// the same name.
-pub(crate) fn binary_extremum(name: &str, argc: usize) -> Option<Prim> {
+/// Other arities and functions used as values keep their compiled-core
+/// definitions. The caller rules out local or non-core global bindings.
+pub(crate) fn core_intrinsic(name: &str, argc: usize) -> Option<Prim> {
     match (name, argc) {
         ("max", 2) => Some(Prim::Max),
         ("min", 2) => Some(Prim::Min),
+        ("zero?", 1) => Some(Prim::Query(QueryOp::ZeroP)),
+        ("seq", 1) => Some(Prim::Query(QueryOp::Seq)),
         _ => None,
     }
 }

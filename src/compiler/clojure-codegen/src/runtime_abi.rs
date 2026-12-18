@@ -290,8 +290,16 @@ pub(crate) struct Runtime {
     pub(crate) dissoc_bang: FuncId, // (t,k)->t
     pub(crate) make_record: FuncId, // (type_name,map)->record
     // Protocol and capability dispatch.
-    pub(crate) type_key: FuncId,        // (v)->key
-    pub(crate) class_code: FuncId,      // (v)->key|concrete class code (#417)
+    pub(crate) type_key: FuncId,   // (v)->key
+    pub(crate) class_code: FuncId, // (v)->key|concrete class code (#417)
+    /// Numeric zero predicate (cljn_zerop, runtime/29_bigdec.c).
+    pub(crate) zerop: FuncId,
+    /// Sequence conversion (cljn_seq, runtime/80_core_operations.c).
+    pub(crate) seq: FuncId,
+    /// Lazy sequence constructor (cljn_lazy_seq, runtime/98_host_objects.c).
+    pub(crate) lazy_seq: FuncId,
+    /// Lazy filter cursor (cljn_lazy_filter, runtime/99_lazy_filter.c).
+    pub(crate) lazy_filter: FuncId,
     pub(crate) class_isa: FuncId,       // (child,ancestor)->bool (#417)
     pub(crate) register_method: FuncId, // (mid,key,impl)->void
     pub(crate) lookup_protocol: FuncId, // (mid,key)->impl|NIL with Map/Object fallback (#462)
@@ -714,6 +722,10 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         make_record: bin(m, "cljn_make_record"),
         type_key: una(m, "cljn_type_key"),
         class_code: una(m, "cljn_class_code"),
+        zerop: una(m, "cljn_zerop"),
+        seq: una(m, "cljn_seq"),
+        lazy_seq: una(m, "cljn_lazy_seq"),
+        lazy_filter: bin(m, "cljn_lazy_filter"),
         class_isa: bin(m, "cljn_class_isa"),
         register_method: ternary_void(m, "cljn_register_method"),
         lookup_protocol: bin(m, "cljn_lookup_protocol"),

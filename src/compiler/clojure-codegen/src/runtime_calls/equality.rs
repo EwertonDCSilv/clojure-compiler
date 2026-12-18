@@ -4,8 +4,8 @@
 //! inline: the same fixnum or, inside the Byte range, the Byte of the same value
 //! (see [`fixnum_literal_equals`]). Any other immediate is unequal. A heap
 //! operand calls `cljn_eq`, because a `clojure.lang.BigInt` of the same value is
-//! equal to the literal (ADR-0027 §4). This covers the body of `zero?`,
-//! `(= n 0)`. Two other operands compare inline when both are fixnums and
+//! equal to the literal (ADR-0027 §4). Numeric `zero?` also handles immediate
+//! zero inline, with a boxed-number fallback. Other operands compare inline when both are fixnums and
 //! otherwise call `cljn_eq`, the complete structural equality.
 //!
 //! INVARIANT: two tagged fixnums are equal exactly when their tagged words are
@@ -35,6 +35,37 @@ impl FnGen<'_> {
             (Some(equals), None) => self.equal_to_fixnum_literal(&args[1], equals),
             (None, Some(equals)) => self.equal_to_fixnum_literal(&args[0], equals),
         }
+    }
+
+    /// Lowers numeric zero testing inline for immediates; boxed numbers
+    /// retain the native predicate for their exact representation.
+    ///
+    /// # Errors
+    /// Propagates operand lowering failures.
+    pub(crate) fn gen_zero_predicate(&mut self, args: &[Ast]) -> Result<CValue, Diagnostic> {
+        let (value, pushed) = self.operand(&args[0])?;
+        let zero = fixnum_literal_equals(0).expect("zero is a fixnum");
+        let equal = self.equals_literal_immediate(value, zero);
+        let pointer = self.is_heap_pointer(value);
+        let slow = self.builder.create_block();
+        let immediate = self.builder.create_block();
+        let merge = self.builder.create_block();
+        self.builder.append_block_param(merge, types::I64);
+        self.builder.ins().brif(pointer, slow, &[], immediate, &[]);
+        self.builder.switch_to_block(immediate);
+        self.builder.seal_block(immediate);
+        let truev = self.konst(TRUEV);
+        let falsev = self.konst(FALSEV);
+        let result = self.builder.ins().select(equal, truev, falsev);
+        self.builder.ins().jump(merge, &[result.into()]);
+        self.builder.switch_to_block(slow);
+        self.builder.seal_block(slow);
+        let result = self.call1(self.rt.zerop, value);
+        self.builder.ins().jump(merge, &[result.into()]);
+        self.builder.switch_to_block(merge);
+        self.builder.seal_block(merge);
+        self.gc_popn(pushed as usize);
+        Ok(self.builder.block_params(merge)[0])
     }
 
     /// Compares `other` with a fixnum literal: inline for immediates, through
@@ -89,7 +120,7 @@ impl FnGen<'_> {
 
     /// An `i8` that is nonzero when `value` is an aligned non-null heap pointer.
     /// ABI: `IS_PTR` in runtime/00_types.c (low bits 000).
-    fn is_heap_pointer(&mut self, value: CValue) -> CValue {
+    pub(super) fn is_heap_pointer(&mut self, value: CValue) -> CValue {
         let low3 = self.builder.ins().band_imm_s(value, 7);
         let aligned = self.builder.ins().icmp_imm_s(IntCC::Equal, low3, 0);
         let nonzero = self.builder.ins().icmp_imm_s(IntCC::NotEqual, value, 0);

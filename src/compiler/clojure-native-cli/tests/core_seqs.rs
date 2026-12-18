@@ -22,6 +22,46 @@ fn take_nth_rejects_steps_without_forward_progress() {
     );
 }
 
+#[test]
+fn seq_preserves_deferred_realization_and_cached_results() {
+    assert_sequence_output(
+        r#"(let [calls (atom 0)
+                 xs (filter (fn [x] (swap! calls inc) (even? x)) '(1 2 3 4))]
+             (prn @calls)
+             (prn (first (seq xs)) @calls)
+             (prn (first (seq xs)) @calls)
+             (prn (seq (rest xs)) @calls)
+             (prn (seq (lazy-seq nil)) (seq (concat nil '(7)))))"#,
+        "0\n2 2\n2 2\n(4) 4\nnil (7)\n",
+    );
+}
+
+#[test]
+fn lazy_filter_preserves_callable_predicates_and_empty_inputs() {
+    assert_sequence_output(
+        r#"(prn (filter #{2 4} [1 2 3 4]))
+            (prn (map :x (filter :enabled [{:x 1 :enabled true}
+                                          {:x 2 :enabled false}
+                                          {:x 3}])))
+            (prn (seq (filter nil [])))
+            (try (seq (filter nil [1]))
+                 (catch Exception e (prn :caught)))"#,
+        "(2 4)\n(1)\nnil\n:caught\n",
+    );
+}
+
+#[test]
+fn vector_fast_paths_cover_transient_trie_tail_and_other_collections() {
+    assert_sequence_output(
+        r#"(let [v (vec (range 100))
+                 t (assoc! (transient v) 1 :changed)]
+             (prn (nth t 1) (nth t 40) (nth t 99) (count t) (nth v 1))
+             (try (nth t 100) (catch IndexOutOfBoundsException e (prn :bounds))))
+            (prn (count nil) (count '(1 2)) (count {:a 1}) (count "abc"))"#,
+        ":changed 40 99 100 1\n:bounds\n0 2 1 3\n",
+    );
+}
+
 /// Builds a sequence fixture and checks its output under both GC modes.
 fn assert_sequence_output(program: &str, expected: &str) {
     let project = tempfile::tempdir().unwrap();

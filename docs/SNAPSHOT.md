@@ -3,7 +3,16 @@
 [Documentation index](README.md) · [Overview](overview.md) ·
 [Benchmark catalog](../benchmarks/README.md)
 
-## Current library slice — issue #232
+## Pre-release validation — 2026-12-18 (UTC)
+
+Commit `9fb3240b` passes `make quality`, `make test-runtime-sanitize`
+and `make compatibility`. The native conformance matrix contains 959 cases:
+913 active passes, 23 expected failures and 23 pending, with no unexpected
+results. Reader coverage is 124/129 (96.12%) native active scenarios and
+113/129 (87.60%) with strict equal-oracle evidence. The 46 capabilities are
+44 complete and two missing.
+
+## Previous library slice — issue #232
 
 On **2026-11-29**, `feature/232-native-clojure-java-io` starts from master
 `76b24c8`. The compiler embeds native `clojure.java.io/as-file` and `writer` over

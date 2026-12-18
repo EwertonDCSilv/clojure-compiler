@@ -125,6 +125,10 @@ arbitrary-precision integers for both `clojure.lang.BigInt` and
   `strtod`; the text is `BigDecimal.toString`. `__cljn-to-bigdec`
   (`cljn_to_bigdec`) backs `bigdec` and `__cljn-bigdec-integer`
   (`cljn_bigdec_integer`) the truncation of `bigint` and `biginteger`.
+- **Zero predicate:** generated `zero?` handles immediate fixnums and Bytes
+  inline. Heap values use `cljn_zerop`, which recognizes exact integer and
+  decimal zero and signed double zero without allocating. Ratios are nonzero;
+  nonnumeric arguments retain the native false result.
 
 ### Objetos rastreados
 
@@ -300,13 +304,23 @@ ainda não estão disponíveis.
 
 ## Sequences
 
-Listas e vetores participam das operações de sequência suportadas (`first`, `rest`,
-`count`, `empty?` e as funções eager do core compilado). O core atual não implementa
-`LazySeq`, chunked seqs ou sequências infinitas. O `range` atual recebe um limite e
-constrói um resultado finito.
+Lists, vectors and other supported collections participate in sequence operations.
+The native runtime implements memoized `LazySeq`, `Iterate` and infinite repeat.
+The compiled core realizes lazy cells on demand without JVM chunking.
 
-O alvo futuro continua sendo um protocolo `ISeq`, lazy seq memoizada e suporte seguro a
-fontes infinitas, acompanhado de testes de retenção.
+The native `cljn_seq` returns a concrete cons unchanged, realizes a lazy sequence
+to determine emptiness, snapshots a native LinkedList, and materializes other
+supported collections through their first/rest contracts. `cljn_lazy_seq`
+constructs a pending lazy body directly; `cljn_lazy_filter` stores the predicate
+and input cursor without evaluating either. Both use the existing T_HOST layout.
+Slot 0 holds the pending thunk or predicate, slot 1 holds the pending filter
+input or cached sequence, and slot 2 is an immediate pending-state marker.
+The GC traces slots 0 and 1 and permanently roots the shared LazySeq class
+symbol; successful realization stores the result and clears
+the pending state. A thrown predicate leaves the cell pending. Filter traversal
+roots the cursor and item across calls and allocations.
+
+Chunked sequence realization remains **Planned**.
 
 Strings are sequences of UTF-16 code units, as on the JVM (#216, #322; ADR-0021
 §5): `count`, `nth`, `get`, `contains?`, `first`, `rest`, `seq`, `subs` and

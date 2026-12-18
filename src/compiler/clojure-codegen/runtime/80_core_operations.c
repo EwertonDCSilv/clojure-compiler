@@ -531,6 +531,35 @@ Value cljn_rest(Value v) {
     }
     die("rest: não é uma sequência"); return EMPTY;
 }
+/* Convert a rooted, nonempty value to its seq. A realized lazy cell's cached
+ * result stays reachable through v. GC: root a freshly obtained head across
+ * rest and cons; cons roots its tail. */
+static Value seq_nonempty(Value v) {
+    if (host_lazy_p(v)) return ((HostObject *)v)->slots[1];
+    if (cljn_seqp(v) == TRUEV) return v;
+    Value head = cljn_first(v);
+    cljn_gc_push(head);
+    Value tail = cljn_rest(v);
+    Value result = cljn_cons(head, tail);
+    cljn_gc_popn(1);
+    return result;
+}
+
+/* Return the seq of v, or nil for empty. Concrete cons cells are returned
+ * directly; LinkedList reads its snapshot, lazy seqs realize as before, and
+ * other collections materialize first/rest. GC: roots the input across
+ * realization; allocation and failures follow first/rest.
+ * ABI: Runtime::seq in runtime_abi.rs. */
+Value cljn_seq(Value v) {
+    if (v == NIL || v == EMPTY) return NIL;
+    if (obj_type(v) == T_CONS) return v;
+    if (host_class_p(v, "java.util.LinkedList")) v = ((HostObject *)v)->slots[0];
+    cljn_gc_push(v);
+    Value result = cljn_truthy(cljn_emptyp(v)) ? NIL : seq_nonempty(v);
+    cljn_gc_popn(1);
+    return result;
+}
+
 /* Count list cells, realizing lazy tails on demand. The original input remains
  * rooted by the caller. An infinite repeat tail throws the usual count error. */
 static int64_t count_seq(Value v) {

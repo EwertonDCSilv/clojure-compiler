@@ -50,6 +50,18 @@ fn build_and_run_stressed(dir: &Path, source: &str) -> String {
 }
 
 #[test]
+fn zero_predicate_preserves_numeric_representations() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = build_and_run_stressed(
+        dir.path(),
+        r#"(prn (map zero? [0 1 -1 (byte 0) (byte -1) 0N 2N
+                            (biginteger 0) 1/2 0.0 -0.0 ##NaN
+                            0.000M 1E-1000M nil false Long/MIN_VALUE]))"#,
+    );
+    assert_eq!(out, "(true false false true false true false true false true true false true false false false false)\n");
+}
+
+#[test]
 fn bigint_values_print_compute_and_compare_as_on_the_jvm() {
     let dir = tempfile::tempdir().unwrap();
     let out = build_and_run_stressed(dir.path(), include_str!("fixtures/bigint_core/program.clj"));

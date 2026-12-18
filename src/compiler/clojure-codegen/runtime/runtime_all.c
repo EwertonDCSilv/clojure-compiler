@@ -26,6 +26,7 @@
 #include "95_strings.c"
 #include "97_string_builder.c"
 #include "98_host_objects.c"
+#include "99_lazy_filter.c"
 #include "99_regex_syntax.c"
 #include "99_regex_parse.c"
 #include "99_regex_program.c"

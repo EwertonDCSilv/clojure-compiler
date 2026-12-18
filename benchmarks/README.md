@@ -46,6 +46,16 @@ auditoria das demais soluções não é benchmark: ela alimenta o catálogo de
 conformidade. Origem, licença e mapeamento estão registrados em
 [`exercism/UPSTREAM.md`](exercism/UPSTREAM.md).
 
+## Native compilation cache
+
+Default native builds reuse the C runtime object after the first successful
+compilation. Compilation times measured after the correctness gates therefore
+include a warm runtime cache; earlier measurements compiled the C runtime for
+every executable. For a cold measurement use a fresh private
+`CLJN_RUNTIME_CACHE_DIR`; an empty value disables the cache. Record the mode
+when comparing compile-time measurements. Execution workloads and checksums
+are independent of the cache mode.
+
 ## Execute os benchmarks
 
 Os comandos abaixo partem da raiz do repositório.

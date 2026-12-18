@@ -389,7 +389,7 @@ fn unsupported_handle_operations_are_catchable() {
 /// interface is `:jvm-unsupported-operation` (#602), where the JVM throws an
 /// exception without `ex-data`.
 const COLLECTIONS: &str = r#"(ns app.collections
-  (:import (java.math BigInteger) (java.util ArrayList HashMap HashSet LinkedList)))
+  (:import (java.math BigInteger) (java.util ArrayDeque ArrayList HashMap HashSet)))
 
 (defn failure [f]
   (try (f) :no-error
@@ -406,7 +406,7 @@ const COLLECTIONS: &str = r#"(ns app.collections
   (println (contains? m "k") (contains? m "z") (contains? s "x") (contains? s "y")
            (contains? bytes 1) (contains? bytes 2))
   (println (empty? e) (empty? l) (empty? m) (empty? (HashMap.)))
-  (doseq [f [#(count BigInteger/ONE) #(nth (LinkedList.) 0) #(contains? l 0)
+  (doseq [f [#(count BigInteger/ONE) #(nth (ArrayDeque.) 0) #(contains? l 0)
              #(empty? BigInteger/TEN)]]
     (println (failure f))))
 "#;
@@ -415,7 +415,7 @@ const COLLECTIONS: &str = r#"(ns app.collections
 const COLLECTIONS_EXPECTED: &str = "2 2 1 2 0\n1 nil nil :nf nil :nf\nb :nf 1 2\n\
 true false true false true false\ntrue false false true\n\
 [:jvm-unsupported-operation count java.math.BigInteger]\n\
-[:jvm-unsupported-operation nth java.util.LinkedList]\n\
+[:jvm-unsupported-operation nth java.util.ArrayDeque]\n\
 [:jvm-unsupported-operation contains? java.util.ArrayList]\n\
 [:jvm-unsupported-operation empty? java.math.BigInteger]\n";
 
@@ -423,7 +423,12 @@ true false true false true false\ntrue false false true\n\
 #[ignore = "needs a JDK (javac and libjvm); run with make test-jvm-bridge"]
 fn core_collection_functions_reach_java_collections() {
     let dir = scratch("collections");
-    stdout(&build(&dir, COLLECTIONS, &["--jvm-interop"]));
+    // Exercise the generic bridge for BigInteger, including its byte array.
+    stdout(&build(
+        &dir,
+        COLLECTIONS,
+        &["--jvm-interop", "--no-emulated-jdk-classes"],
+    ));
     for stress in ["0", "1"] {
         let run = Command::new(dir.join("app"))
             .env("CLJN_GC_STRESS", stress)

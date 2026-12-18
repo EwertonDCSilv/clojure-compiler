@@ -415,20 +415,20 @@ impl<'a> Analyzer<'a> {
         None
     }
 
-    /// Lowers a binary `max`/`min` call to [`Prim::Max`]/[`Prim::Min`] (#471)
-    /// when the name means the `clojure.core` function: neither a local nor a
-    /// global of another namespace. Returns `None` to keep the ordinary call.
+    /// Lowers an eligible call to a native intrinsic when it resolves to a
+    /// `clojure.core` function. Locals and non-core globals keep their
+    /// ordinary calls.
     ///
     /// # Errors
     ///
     /// Propagates argument analysis failures.
-    fn core_extremum_call(
+    fn core_intrinsic_call(
         &mut self,
         ns: Option<&str>,
         name: &str,
         args: &[SForm],
     ) -> Result<Option<Ast>, Diagnostic> {
-        let Some(prim) = binary_extremum(name, args.len()) else {
+        let Some(prim) = core_intrinsic(name, args.len()) else {
             return Ok(None);
         };
         let local = ns.is_none() && self.resolve(name).is_some();
@@ -454,7 +454,7 @@ impl<'a> Analyzer<'a> {
         span: Span,
     ) -> Result<Ast, Diagnostic> {
         if ns.is_none() || is_core(ns) {
-            if let Some(call) = self.core_extremum_call(ns, name, args)? {
+            if let Some(call) = self.core_intrinsic_call(ns, name, args)? {
                 return Ok(call);
             }
             if let Some(ast) = ns.is_none().then(|| self.resolve(name)).flatten() {

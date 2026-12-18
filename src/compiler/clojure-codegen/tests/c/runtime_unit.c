@@ -174,9 +174,10 @@ static int test_string_buffer_appends_blocks(void) {
 
 /* Either budget alone triggers a collection; neither does below its limit (#474). */
 static int test_gc_budget_is_spent_by_objects_or_bytes(void) {
-    CHECK(!gc_budget_spent(GC_OBJECT_BUDGET - 1, GC_BYTE_BUDGET - 1, 1));
-    CHECK(gc_budget_spent(GC_OBJECT_BUDGET, 0, 1));
-    CHECK(gc_budget_spent(0, GC_BYTE_BUDGET, 1));
+    GcBudget budget = gc_budget_for_scale(1);
+    CHECK(!gc_budget_spent(GC_OBJECT_BUDGET - 1, GC_BYTE_BUDGET - 1, budget));
+    CHECK(gc_budget_spent(GC_OBJECT_BUDGET, 0, budget));
+    CHECK(gc_budget_spent(0, GC_BYTE_BUDGET, budget));
     return 0;
 }
 
@@ -188,9 +189,14 @@ static int test_gc_budget_scales_with_the_live_heap(void) {
     CHECK(gc_budget_scale_after(GC_OBJECT_BUDGET - 1) == 1);
     CHECK(gc_budget_scale_after(GC_OBJECT_BUDGET) == 2);
     CHECK(gc_budget_scale_after(10 * GC_OBJECT_BUDGET + 5) == 11);
-    CHECK(!gc_budget_spent(2 * GC_OBJECT_BUDGET - 1, 2 * GC_BYTE_BUDGET - 1, 2));
-    CHECK(gc_budget_spent(2 * GC_OBJECT_BUDGET, 0, 2));
-    CHECK(gc_budget_spent(0, 2 * GC_BYTE_BUDGET, 2));
+    GcBudget budget = gc_budget_for_scale(2);
+    CHECK(budget.objects == 2 * GC_OBJECT_BUDGET);
+    CHECK(budget.bytes == 2 * GC_BYTE_BUDGET);
+    CHECK(!gc_budget_spent(2 * GC_OBJECT_BUDGET - 1, 2 * GC_BYTE_BUDGET - 1, budget));
+    CHECK(gc_budget_spent(2 * GC_OBJECT_BUDGET, 0, budget));
+    CHECK(gc_budget_spent(0, 2 * GC_BYTE_BUDGET, budget));
+    GcBudget saturated = gc_budget_for_scale(SIZE_MAX);
+    CHECK(saturated.objects == SIZE_MAX && saturated.bytes == SIZE_MAX);
     return 0;
 }
 
@@ -1821,6 +1827,114 @@ static Value rooted_bigdec(Value slot, const char *text) {
     return d;
 }
 
+/* Zero testing preserves numeric categories without allocating. */
+static int test_numeric_zero_predicate(void) {
+    CHECK(cljn_zerop(MK_FIX(0)) == TRUEV);
+    CHECK(cljn_zerop(MK_FIX(-1)) == FALSEV);
+    CHECK(cljn_zerop(MK_BYTE(0)) == TRUEV);
+    CHECK(cljn_zerop(MK_BYTE(1)) == FALSEV);
+    CHECK(cljn_zerop(num_long(INT64_MIN)) == FALSEV);
+    CHECK(cljn_zerop(mk_float(-0.0)) == TRUEV);
+    CHECK(cljn_zerop(mk_float(NAN)) == FALSEV);
+    CHECK(cljn_zerop(NIL) == FALSEV);
+    CHECK(cljn_zerop(FALSEV) == FALSEV);
+    Value base = cljn_gc_enter(2);
+    CHECK(cljn_zerop(rooted_bigdec(base, "0.000")) == TRUEV);
+    CHECK(cljn_zerop(rooted_bigdec(base + 1, "1E-1000")) == FALSEV);
+    cljn_gc_leave(base);
+    return 0;
+}
+
+static int lazy_test_calls;
+
+/* Return a vector from a thunk to exercise normalization at realization. */
+static Value lazy_test_body(Value self, int64_t argc, Value *argv) {
+    (void)self;
+    (void)argc;
+    (void)argv;
+    lazy_test_calls++;
+    return cljn_vec_conj(cljn_vec_empty(), MK_FIX(7));
+}
+
+/* Direct lazy construction delays, normalizes and caches the original thunk. */
+static int test_lazy_constructor(void) {
+    Value base = cljn_gc_enter(2);
+    lazy_test_calls = 0;
+    Value body = cljn_make_fn((Value)(intptr_t)&lazy_test_body, 0, 0);
+    cljn_gc_set(base, body);
+    Value lazy = cljn_lazy_seq(body);
+    cljn_gc_set(base + 1, lazy);
+    CHECK(lazy_test_calls == 0);
+    Value realized = cljn_seq(lazy);
+    CHECK(cljn_first(realized) == MK_FIX(7));
+    CHECK(cljn_seq(lazy) == realized);
+    CHECK(lazy_test_calls == 1);
+    Value other = cljn_lazy_seq(body);
+    Value cls = cljn_host_object_class(lazy);
+    CHECK(cls == cljn_host_object_class(other));
+    cljn_gc_set(base + 1, NIL);
+    cljn_gc_force();
+    CHECK(cljn_host_object_class(cljn_lazy_seq(body)) == cls);
+    cljn_gc_leave(base);
+    return 0;
+}
+
+static int filter_test_calls;
+
+/* Predicate used by the direct filter constructor test. */
+static Value filter_test_pred(Value self, int64_t argc, Value *argv) {
+    (void)self;
+    (void)argc;
+    filter_test_calls++;
+    return b2v(FIX(argv[0]) % 2 == 0);
+}
+
+/* A filter cursor realizes only through the first match, retaining its tail. */
+static int test_lazy_filter_cursor(void) {
+    Value base = cljn_gc_enter(3);
+    filter_test_calls = 0;
+    Value pred = cljn_make_fn((Value)(intptr_t)&filter_test_pred, 1, 0);
+    cljn_gc_set(base, pred);
+    Value list = EMPTY;
+    for (int i = 4; i > 0; i--) {
+        list = cljn_cons(MK_FIX(i), list);
+        cljn_gc_set(base + 1, list);
+    }
+    Value lazy = cljn_lazy_filter(pred, list);
+    cljn_gc_set(base + 2, lazy);
+    CHECK(filter_test_calls == 0);
+    CHECK(cljn_first(lazy) == MK_FIX(2));
+    CHECK(filter_test_calls == 2);
+    CHECK(cljn_first(lazy) == MK_FIX(2) && filter_test_calls == 2);
+    CHECK(cljn_first(cljn_rest(lazy)) == MK_FIX(4));
+    CHECK(filter_test_calls == 4);
+    CHECK(cljn_seq(cljn_lazy_filter(NIL, EMPTY)) == NIL);
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* Native seq conversion retains concrete lists and roots materialized cells. */
+static int test_seq_conversion(void) {
+    Value base = cljn_gc_enter(2);
+    Value list = cljn_cons(MK_FIX(7), EMPTY);
+    cljn_gc_set(base, list);
+    CHECK(cljn_seq(NIL) == NIL);
+    CHECK(cljn_seq(EMPTY) == NIL);
+    CHECK(cljn_seq(list) == list);
+    Value vector = cljn_vec_empty();
+    cljn_gc_set(base + 1, vector);
+    vector = cljn_vec_conj(vector, MK_FIX(1));
+    cljn_gc_set(base + 1, vector);
+    vector = cljn_vec_conj(vector, MK_FIX(2));
+    cljn_gc_set(base + 1, vector);
+    Value result = cljn_seq(vector);
+    cljn_gc_set(base + 1, result);
+    CHECK(cljn_first(result) == MK_FIX(1));
+    CHECK(cljn_first(cljn_rest(result)) == MK_FIX(2));
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* ADR-0027 BigDecimal (#914): parsing and its JVM errors, BIG_JAVA parts and
  * GC tracing, the scale rules of + - * and exact /, comparison, equality,
  * hashing, BigDecimal.toString text, the integer part and Double.toString. */
@@ -3028,6 +3142,10 @@ int main(void) {
     CHECK(test_math_statics_follow_java_special_cases() == 0);
     CHECK(test_ratio_reduces_compares_and_rounds_like_the_jvm() == 0);
     CHECK(test_bigdec_scales_compares_and_prints_like_the_jvm() == 0);
+    CHECK(test_numeric_zero_predicate() == 0);
+    CHECK(test_seq_conversion() == 0);
+    CHECK(test_lazy_constructor() == 0);
+    CHECK(test_lazy_filter_cursor() == 0);
     puts("runtime C unit tests: ok");
     return 0;
 }
