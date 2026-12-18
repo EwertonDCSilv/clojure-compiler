@@ -10,6 +10,8 @@ tags.
 
 ### Fixed
 
+- Structural form comparison length-prefixes collection children so symbol
+  text cannot imitate a boundary and hide a reader mismatch (#770).
 - `bit-or`, `bit-xor`, `bit-and-not`, `bit-not`, `bit-shift-left`,
   `bit-shift-right`, `unsigned-bit-shift-right`, `bit-test`, `bit-set`,
   `bit-clear` and `bit-flip` compile, and they and `bit-and` work on the full
@@ -164,6 +166,63 @@ tags.
 
 ### Added
 
+- Reduce reader divergences with the structural comparator and replay saved
+  reduction steps from their original grammar case (#794).
+
+- Exercise compiled protocol dispatch and transducer composition, and shrink
+  and replay divergences inside fixed core profiles (#793).
+
+- Add a Linux isolation profile for differential fuzzing with private
+  networking, read-only inputs, temporary scratch, and CPU limits (#792).
+
+- Run semantic fuzz cases through Native compilation and execution, with
+  replayable closure, macro, and protocol profiles (#789).
+
+- Shrink semantic acceptance divergences and replay known rejection
+  signatures, including the unresolved transduce case (#788).
+
+- Document Native and JVM transducer compatibility probes and the planned
+  implementation slices (#553).
+
+- Prioritize semantic fuzz cases that add grammar coverage within a fixed
+  execution budget, with deterministic scheduling and replay (#785).
+
+- Report deterministic semantic grammar coverage by production and
+  parent-child pair, with replay indexes for observed examples (#783).
+
+- Add opt-in semantic fuzz grammar v2 for integer `reduce` and `transduce`,
+  with versioned replay and reduction of input vectors (#781).
+
+- Validate and replay a versioned corpus of reduced semantic fuzz cases, with
+  issue provenance and replay by regression ID (#779).
+
+- Reduce indexed semantic fuzz cases while preserving their value divergence
+  category and the affected engines (#777).
+
+- Run semantic fuzz cases through Native interpretation and pinned Clojure/JVM
+  evaluation under an aggregate 4 GB limit, retaining integer verdicts and
+  replay parameters (#775).
+
+- Add replayable semantic fuzz cases for integer expressions with lexical
+  bindings, conditionals, and binary arithmetic, each with an expected value
+  (#773).
+
+- The fuzz reader report can be compared structurally with the existing
+  conformance normalizer while preserving case replay parameters and
+  distinguishing reader failures from differences in forms (#770).
+
+- The deterministic fuzzing corpus can run through Native and the pinned JVM
+  reader with isolated inputs, bounded parallelism, and replayable JSON reports
+  of reader acceptance and process failures. JVM diagnostics avoid shared
+  HotSpot performance-data files (#769).
+
+- The optional version 2 of the deterministic reader grammar generates quote,
+  deref, var quote, regex literals, metadata-bearing vectors, and more literal
+  spellings while preserving version 1 replay (#766).
+
+- Add a versioned grammar and deterministic generator for bounded reader cases.
+  Each JSON Lines record carries the seed, index, limits, and versions for replay.
+  A fixture checksum verifies the emitted bytes (#765).
 - `enumeration-seq` walks a `java.util.StringTokenizer`, which gains
   `.hasMoreElements`, `.nextElement`, `instance? java.util.Enumeration` and the
   one-argument constructor; these new members are emulated JDK members
