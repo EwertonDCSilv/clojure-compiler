@@ -134,6 +134,18 @@ make pre-release-check PRE_RELEASE_ARGS="--rounds 1 --skip-http --no-publish"
 `make release` it compiles the Exercism `references`, `concepts` and `all` scopes with
 `benchmarks/exercism/compile-all.sh` (`--skip-exercism` omits them), then measures ten
 Native × JVM rounds and the Protobuf HTTP benchmark, one step at a time.
+
+The JVM side is not run again by default. The Clojure/JVM reference does not depend
+on the compiler, so each round reuses the JVM columns published in production:
+`work/jvm-reference/<suite>.csv` holds production's `OK` rows, and
+`compare-clojure.sh --jvm-reference` copies their JVM columns and still checks the
+native checksum against the recorded JVM checksum. A case missing from production,
+or whose source changed since that measurement, still runs on the JVM. The HTTP
+benchmark keeps the equivalence gate, which starts both servers once, but measures
+only the native server under load and takes the `jvm-512` rows from production.
+`report.md` and the provenance JSON record where the JVM data came from and which
+cases were measured. `--measure-jvm` restores the full Native × JVM measurement, for
+example after a JVM, Clojure or machine change.
 Use bounded validation jobs while keeping the official measurements serial:
 
 ```bash
@@ -174,8 +186,8 @@ A change counts only when it exceeds `max(rel × production, abs)` for its metri
 For example, a case's native wall or CPU time must change by more than 10% and
 0.02 s, and a suite total by more than 3%. The tolerances are listed in
 `NATIVE_METRICS` and `HTTP_METRICS`; `--tolerance-factor` scales them, and `0` makes
-the comparison strict. JVM drift above 10% is reported as environment noise, not as
-a compiler regression. Cases whose source differs from the measured production input
+the comparison strict. With `--measure-jvm`, JVM drift above 10% is reported as
+environment noise, not as a compiler regression. Cases whose source differs from the measured production input
 are listed but not judged.
 
 When the verdict is `APROVADO` after ten rounds, the check publishes the CSVs,

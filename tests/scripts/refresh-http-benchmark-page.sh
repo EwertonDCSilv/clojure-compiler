@@ -57,6 +57,26 @@ for file in rounds.csv environment.txt; do
 done
 grep -q '^protocol: 2 paired rounds x 3 s at 32 connections; sweep 1 128 at 2 s$' \
   "${fixture_root}/published/environment.txt"
+grep -q '^jvm_rounds: measured$' "${fixture_root}/published/environment.txt"
+
+# HTTP_BENCH_SKIP_JVM keeps the equivalence gate but measures only the native server.
+: >"${log}"
+HTTP_BENCH_SKIP_JVM=1 refresh "${fixture_root}/native-only"
+expected="make test-http-charts
+make release
+build build ${repo_root}/examples/protobuffer/server.clj --opt-level speed --ir-opt safe -o server-native
+gate
+round native 1 c32 3 s ref=${reference}
+round native 2 c32 3 s ref=${reference}
+round native 1 c1 2 s ref=${reference}
+round native 1 c128 2 s ref=${reference}
+collect
+make benchmarks-http-charts"
+if [[ "$(cat "${log}")" != "${expected}" ]]; then
+  printf 'sequência só nativa inesperada:\n%s\n' "$(cat "${log}")" >&2
+  exit 1
+fi
+grep -q '^jvm_rounds: reference$' "${fixture_root}/native-only/environment.txt"
 
 # An invalid round makes the collector fail: nothing is published.
 : >"${log}"
