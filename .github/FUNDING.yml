@@ -1,0 +1,13 @@
+# Funding configuration for clojure-compiler.
+#
+# Sponsorship supports:
+# - Native Clojure compiler development
+# - Clojure/JVM compatibility and conformance
+# - Cranelift code generation and optimization
+# - Native runtime and garbage collection
+# - Performance benchmarks and infrastructure
+# - Documentation and ecosystem integration
+#
+# Thank you for supporting open-source compiler development.
+
+github: [EwertonDCSilv]
