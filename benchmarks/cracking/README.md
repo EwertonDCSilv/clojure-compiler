@@ -126,6 +126,12 @@ Esses nomes são usados pelo runner exclusivamente nativo. No CSV comparativo,
 | `native_checksum`, `clojure_checksum` | resultados usados para validar equivalência |
 | `status` | `OK` somente quando ambos executam e os checksums coincidem |
 
+Com `--jvm-reference CSV`, um caso que tem linha `OK` na mesma escala nesse CSV de
+comparação reaproveita as colunas `clojure_*` dele, sem compilar nem executar na
+JVM; o checksum nativo continua comparado com o `clojure_checksum` registrado. Os
+casos ausentes são medidos na JVM, que só é iniciada quando algum caso precisa
+dela. O `make pre-release-check` usa essa opção com os CSVs de produção.
+
 Nas três razões, um valor maior que `1` favorece o nativo: ele levou menos tempo ou
 usou menos memória que Clojure/JVM. Um valor menor que `1` favorece Clojure/JVM.
 

@@ -18,6 +18,7 @@ scale=25
 csv_path="$script_dir/results/extreme.csv"
 clojure_version="1.12.5"
 clojure_classpath=""
+jvm_reference=""
 
 # Prints the Portuguese usage text.
 usage() {
@@ -33,6 +34,8 @@ usage() {
     "  --scale N                Multiplica a carga interna (padrão: 25)" \
     "  --csv PATH               Grava o CSV neste caminho" \
     "  --clojure-classpath CP   Usa um runtime Clojure/JVM já instalado" \
+    "  --jvm-reference CSV      Reutiliza as colunas Clojure/JVM deste CSV de comparação;" \
+    "                           mede na JVM só os casos ausentes ou de outra escala" \
     "  -h, --help               Mostra esta ajuda"
 }
 
@@ -64,6 +67,10 @@ while (($# > 0)); do
       ;;
     --clojure-classpath)
       clojure_classpath="${2:-}"
+      shift 2
+      ;;
+    --jvm-reference)
+      jvm_reference="${2:-}"
       shift 2
       ;;
     -h|--help)
@@ -104,9 +111,9 @@ if [[ ! -x /usr/bin/time ]]; then
   exit 1
 fi
 
-if ! command -v java >/dev/null 2>&1; then
-  printf 'Java não encontrado; ele é necessário para a referência Clojure/JVM.\n' >&2
-  exit 1
+if [[ -n "$jvm_reference" && ! -f "$jvm_reference" ]]; then
+  printf 'CSV de referência da JVM não encontrado: %s\n' "$jvm_reference" >&2
+  exit 2
 fi
 
 # Downloads URL $1 to $2 unless it exists, through a partial file renamed on
@@ -132,36 +139,55 @@ download_jar() {
   mv -- "$partial" "$destination"
 }
 
-if [[ -z "$clojure_classpath" ]]; then
-  runtime_dir="$repo_root/target/benchmark-clojure/clojure-$clojure_version"
-  mkdir -p "$runtime_dir"
+clojure_runtime_ready=0
+# Prepares the Clojure/JVM runtime once, on the first case measured on the JVM:
+# checks java, downloads the default jars unless a classpath was given, and
+# reads the Clojure version. Exits when the runtime cannot start.
+ensure_clojure_runtime() {
+  if ((clojure_runtime_ready)); then
+    return
+  fi
+  if ! command -v java >/dev/null 2>&1; then
+    printf 'Java não encontrado; ele é necessário para a referência Clojure/JVM.\n' >&2
+    exit 1
+  fi
+  if [[ -z "$clojure_classpath" ]]; then
+    runtime_dir="$repo_root/target/benchmark-clojure/clojure-$clojure_version"
+    mkdir -p "$runtime_dir"
 
-  clojure_jar="$runtime_dir/clojure-$clojure_version.jar"
-  spec_jar="$runtime_dir/spec.alpha-0.5.238.jar"
-  core_specs_jar="$runtime_dir/core.specs.alpha-0.4.74.jar"
+    clojure_jar="$runtime_dir/clojure-$clojure_version.jar"
+    spec_jar="$runtime_dir/spec.alpha-0.5.238.jar"
+    core_specs_jar="$runtime_dir/core.specs.alpha-0.4.74.jar"
 
-  download_jar \
-    "https://repo.maven.apache.org/maven2/org/clojure/clojure/$clojure_version/clojure-$clojure_version.jar" \
-    "$clojure_jar"
-  download_jar \
-    "https://repo.maven.apache.org/maven2/org/clojure/spec.alpha/0.5.238/spec.alpha-0.5.238.jar" \
-    "$spec_jar"
-  download_jar \
-    "https://repo.maven.apache.org/maven2/org/clojure/core.specs.alpha/0.4.74/core.specs.alpha-0.4.74.jar" \
-    "$core_specs_jar"
+    download_jar \
+      "https://repo.maven.apache.org/maven2/org/clojure/clojure/$clojure_version/clojure-$clojure_version.jar" \
+      "$clojure_jar"
+    download_jar \
+      "https://repo.maven.apache.org/maven2/org/clojure/spec.alpha/0.5.238/spec.alpha-0.5.238.jar" \
+      "$spec_jar"
+    download_jar \
+      "https://repo.maven.apache.org/maven2/org/clojure/core.specs.alpha/0.4.74/core.specs.alpha-0.4.74.jar" \
+      "$core_specs_jar"
 
-  clojure_classpath="$clojure_jar:$spec_jar:$core_specs_jar"
+    clojure_classpath="$clojure_jar:$spec_jar:$core_specs_jar"
+  fi
+
+  detected_clojure_version="$(
+    java -cp "$clojure_classpath" clojure.main \
+      -e '(print (clojure-version))' </dev/null 2>/dev/null
+  )"
+  if [[ -z "$detected_clojure_version" ]]; then
+    printf 'Não foi possível iniciar Clojure com o classpath informado.\n' >&2
+    exit 1
+  fi
+  clojure_version="$detected_clojure_version"
+  clojure_runtime_ready=1
+}
+
+# Without a JVM reference every case runs on the JVM: fail before measuring natively.
+if [[ -z "$jvm_reference" ]]; then
+  ensure_clojure_runtime
 fi
-
-detected_clojure_version="$(
-  java -cp "$clojure_classpath" clojure.main \
-    -e '(print (clojure-version))' 2>/dev/null
-)"
-if [[ -z "$detected_clojure_version" ]]; then
-  printf 'Não foi possível iniciar Clojure com o classpath informado.\n' >&2
-  exit 1
-fi
-clojure_version="$detected_clojure_version"
 
 output_dir="$(mktemp -d)"
 # Removes the temporary output directory on exit, only under /tmp.
@@ -214,14 +240,10 @@ ratio() {
 header="benchmark,scale,native_compile_wall_ms,native_wall_time_s,native_cpu_user_s,native_cpu_system_s,native_cpu_total_s,native_cpu_percent,native_max_rss_kb,clojure_version,clojure_compile_wall_ms,clojure_wall_time_s,clojure_cpu_user_s,clojure_cpu_system_s,clojure_cpu_total_s,clojure_cpu_percent,clojure_max_rss_kb,native_checksum,clojure_checksum,wall_speedup_vs_clojure,cpu_speedup_vs_clojure,rss_ratio_clojure_over_native,status"
 emit_row "$header"
 
-failures=0
-while IFS=, read -r benchmark _mode row_scale \
-  native_compile_ms native_wall native_user native_system native_cpu \
-  native_cpu_percent native_rss native_checksum _expected native_status; do
-  if [[ "$benchmark" == "benchmark" ]]; then
-    continue
-  fi
-
+# Compiles case $1 with Clojure AOT and runs it on the JVM, filling the clojure_*
+# fields and clojure_status; compares the printed checksum with native_checksum.
+measure_clojure() {
+  local benchmark="$1"
   source="$script_dir/$benchmark"
   safe_name="${benchmark//\//_}"
   build_source="$source"
@@ -249,6 +271,7 @@ while IFS=, read -r benchmark _mode row_scale \
   clojure_rss=""
   clojure_checksum=""
   clojure_status="BUILD_FAIL"
+  row_clojure_version="$clojure_version"
 
   if [[ -z "$namespace" || "$(tail -n 1 "$build_source")" != "(-main)" ]]; then
     printf '%s: namespace ou chamada final -main inválida\n' "$benchmark" >&2
@@ -300,6 +323,70 @@ while IFS=, read -r benchmark _mode row_scale \
     fi
   fi
 
+}
+
+declare -A jvm_reference_rows=()
+# Loads the OK rows of the --jvm-reference CSV into jvm_reference_rows, keyed by
+# benchmark: the scale, then the Clojure/JVM columns in the order reuse_clojure
+# reads them, comma-separated. Columns are located by their header names.
+load_jvm_reference() {
+  local benchmark values
+  while IFS=$'\t' read -r benchmark values; do
+    jvm_reference_rows["$benchmark"]="$values"
+  done < <(awk -F, '
+    NR == 1 { for (i = 1; i <= NF; i++) col[$i] = i; next }
+    $col["status"] == "OK" {
+      printf "%s\t%s", $col["benchmark"], $col["scale"]
+      n = split("clojure_version clojure_compile_wall_ms clojure_wall_time_s " \
+                "clojure_cpu_user_s clojure_cpu_system_s clojure_cpu_total_s " \
+                "clojure_cpu_percent clojure_max_rss_kb clojure_checksum", names, " ")
+      for (j = 1; j <= n; j++) printf ",%s", $col[names[j]]
+      printf "\n"
+    }' "$jvm_reference")
+}
+
+# Fills the clojure_* fields of case $1 at scale $2 from the JVM reference and
+# compares the reference checksum with native_checksum. Returns 1, leaving the
+# case to the JVM, when the reference has no OK row for that case and scale.
+reuse_clojure() {
+  local entry="${jvm_reference_rows[$1]:-}"
+  local reference_scale
+  if [[ -z "$entry" ]]; then
+    return 1
+  fi
+  IFS=, read -r reference_scale row_clojure_version clojure_compile_ms clojure_wall \
+    clojure_user clojure_system clojure_cpu clojure_cpu_percent clojure_rss \
+    clojure_checksum <<<"$entry"
+  if [[ "$reference_scale" != "$2" ]]; then
+    return 1
+  fi
+  if [[ "$clojure_checksum" == "$native_checksum" ]]; then
+    clojure_status="OK"
+  else
+    clojure_status="CHECKSUM_MISMATCH"
+  fi
+}
+
+if [[ -n "$jvm_reference" ]]; then
+  load_jvm_reference
+fi
+reused=0
+
+failures=0
+while IFS=, read -r benchmark _mode row_scale \
+  native_compile_ms native_wall native_user native_system native_cpu \
+  native_cpu_percent native_rss native_checksum _expected native_status; do
+  if [[ "$benchmark" == "benchmark" ]]; then
+    continue
+  fi
+
+  if reuse_clojure "$benchmark" "$row_scale"; then
+    reused=$((reused + 1))
+  else
+    ensure_clojure_runtime
+    measure_clojure "$benchmark"
+  fi
+
   wall_speedup=""
   cpu_speedup=""
   rss_ratio=""
@@ -321,13 +408,16 @@ while IFS=, read -r benchmark _mode row_scale \
   row="$(printf '%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s' \
     "$benchmark" "$row_scale" "$native_compile_ms" "$native_wall" \
     "$native_user" "$native_system" "$native_cpu" "$native_cpu_percent" \
-    "$native_rss" "$clojure_version" "$clojure_compile_ms" "$clojure_wall" \
+    "$native_rss" "$row_clojure_version" "$clojure_compile_ms" "$clojure_wall" \
     "$clojure_user" "$clojure_system" "$clojure_cpu" "$clojure_cpu_percent" \
     "$clojure_rss" "$native_checksum" "$clojure_checksum" "$wall_speedup" \
     "$cpu_speedup" "$rss_ratio" "$status")"
   emit_row "$row"
 done <"$native_csv"
 
+if [[ -n "$jvm_reference" ]]; then
+  printf '%s caso(s) com a JVM reaproveitada de %s.\n' "$reused" "$jvm_reference" >&2
+fi
 if ((failures > 0)); then
   printf '%s comparação(ões) falharam.\n' "$failures" >&2
   exit 1

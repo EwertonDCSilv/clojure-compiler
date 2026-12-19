@@ -13,7 +13,11 @@ separates correctness checks from comparative measurements. The default is seria
 3. measurement: N rounds of `make benchmarks-compare` and the HTTP benchmark through
    `scripts/refresh-http-benchmark-page.sh` with a private results directory; each
    round retains its measured executables under `<work-dir>/artifacts` and the run
-   fails unless every measured case has a manifest row and an intact copy (#657);
+   fails unless every measured case has a manifest row and an intact copy (#657).
+   The JVM reference does not depend on the compiler, so unless `--measure-jvm` the
+   rounds reuse production's JVM columns (`compare-clojure.sh --jvm-reference`) and
+   run on the JVM only the cases production lacks or whose source changed; the HTTP
+   benchmark measures only the native server and takes production's `jvm-512` rows;
 4. judgment: per-case and per-suite comparison of the candidate medians with the
    production medians, using the noise tolerances in `NATIVE_METRICS` and
    `HTTP_METRICS` scaled by `--tolerance-factor`; an Exercism case that compiled in
@@ -375,6 +379,37 @@ def http_jvm_drift(reference, candidate):
                     f"JVM variou {note_for(r, c)}: ambiente ruidoso?")]
 
 
+def jvm_reference_csv(rows, changed):
+    """Comparison CSV text of the production rows whose JVM columns a round can reuse.
+
+    Keeps the OK rows of `rows` (benchmark name to row) except the names in
+    `changed`, whose source no longer matches the measured JVM workload; the
+    comparison script measures every omitted case on the JVM.
+    """
+    kept = [",".join(row[column] for column in SUITE_HEADER)
+            for name, row in rows.items() if row["status"] == "OK" and name not in changed]
+    return "\n".join([",".join(SUITE_HEADER), *kept]) + "\n"
+
+
+def merge_http_jvm(candidate_text, reference_rows):
+    """The candidate `rounds.csv` text with its JVM rows replaced by production's.
+
+    Keeps the candidate header and its native rows and appends the `jvm-512` rows of
+    `reference_rows` (parsed keep-alive rows); a production row recorded before #679
+    has no connection mode and is written as keep-alive.
+    """
+    reader = csv.DictReader(io.StringIO(candidate_text))
+    fields = list(reader.fieldnames or ())
+    rows = [row for row in reader if row["config"] != "jvm-512"]
+    rows += [{HTTP_MODE_FIELD: HTTP_JUDGED_MODE, **row}
+             for row in reference_rows if row["config"] == "jvm-512"]
+    out = io.StringIO()
+    writer = csv.DictWriter(out, fieldnames=fields, extrasaction="ignore", lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(rows)
+    return out.getvalue()
+
+
 def environment_mismatches(reference, candidate, keys=ENVIRONMENT_KEYS, prefix=""):
     """Differences between the production and candidate machines, as sorted text."""
     return sorted(f"{prefix}{key}: {reference[key]} -> {candidate[key]}"
@@ -704,19 +739,53 @@ def round_paths(work_dir, rounds):
             for n in range(1, rounds + 1)]
 
 
-def measure_suites(runner, work_dir, rounds, cpus=()):
+def jvm_reference_path(work_dir, suite):
+    """The production JVM rows that `suite`'s comparison reuses."""
+    return work_dir / "jvm-reference" / f"{suite}.csv"
+
+
+def write_jvm_references(work_dir, reference):
+    """Write each suite's reusable production JVM rows; return the case names written.
+
+    A case whose source changed since production is left out, so it runs on the JVM.
+    """
+    written = {}
+    for suite in SUITES:
+        rows = reference["suites"][suite]
+        changed = changed_sources(reference["metadata"], suite, rows.keys())
+        path = jvm_reference_path(work_dir, suite)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(jvm_reference_csv(rows, changed))
+        written[suite] = list(parse_suite_csv(path.read_text()))
+    return written
+
+
+def suite_assignments(suite, csv_path, work_dir, reuse_jvm):
+    """The make variables of one suite's comparison: its CSV and, when `reuse_jvm`,
+    the production JVM rows it reuses.
+    """
+    assignments = [f"{suite.upper()}_COMPARISON_CSV={csv_path}"]
+    if reuse_jvm:
+        path = jvm_reference_path(work_dir, suite)
+        assignments.append(f"{suite.upper()}_COMPARE_ARGS=--jvm-reference {path}")
+    return assignments
+
+
+def measure_suites(runner, work_dir, rounds, cpus=(), reuse_jvm=False):
     """Run every Native × JVM round; return False on the first failing round.
 
     Each round retains its measured executables under `work_dir/artifacts` (#657).
+    With `reuse_jvm`, a case found in the production JVM rows is not run on the JVM.
     """
     for number, paths in enumerate(round_paths(work_dir, rounds), start=1):
         paths["cracking"].parent.mkdir(parents=True, exist_ok=True)
-        assignments = [f"{suite.upper()}_COMPARISON_CSV={paths[suite]}" for suite in SUITES]
+        by_suite = [suite_assignments(suite, paths[suite], work_dir, reuse_jvm) for suite in SUITES]
+        assignments = [assignment for suite in by_suite for assignment in suite]
         retention = {"CLJN_BENCHMARK_ARTIFACT_DIR": str(work_dir / ARTIFACT_DIR),
                      "CLJN_BENCHMARK_ARTIFACT_ROUND": f"round-{number:02d}"}
         if cpus:
             retention["CLJN_BENCHMARK_ARTIFACT_LOCK"] = "1"
-            if measure_pinned_round(runner, assignments, retention, cpus):
+            if measure_pinned_round(runner, by_suite, retention, cpus):
                 return False
             continue
         if not runner.make_step(f"benchmarks-compare round {number}/{rounds}",
@@ -725,14 +794,17 @@ def measure_suites(runner, work_dir, rounds, cpus=()):
     return True
 
 
-def measure_pinned_round(runner, assignments, retention, cpus):
-    """Run each batch with one suite per core, reusing the completed release build."""
+def measure_pinned_round(runner, by_suite, retention, cpus):
+    """Run each batch with one suite per core, reusing the completed release build.
+
+    `by_suite` holds the make variables of each suite, in `SUITES` order.
+    """
     for offset in range(0, len(SUITES), len(cpus)):
-        batch = zip(cpus, SUITES[offset:offset + len(cpus)], assignments[offset:])
+        batch = zip(cpus, SUITES[offset:offset + len(cpus)], by_suite[offset:])
         steps = [(f"{retention['CLJN_BENCHMARK_ARTIFACT_ROUND']} {suite} CPU {cpu}",
                   ["taskset", "-c", str(cpu), runner.make, "-o", "release",
-                   f"benchmarks-compare-{suite}", assignment], retention)
-                 for cpu, suite, assignment in batch]
+                   f"benchmarks-compare-{suite}", *assignments], retention)
+                 for cpu, suite, assignments in batch]
         if failures := run_group(runner, steps, len(steps)):
             return failures
     return []
@@ -821,11 +893,40 @@ def retain_measured_executables(state, work_dir):
     return True
 
 
-def measure_http(runner, work_dir):
-    """Run the HTTP benchmark refresh into the work directory; True on success."""
-    env = {"MAKE_BIN": runner.make, "HTTP_BENCH_RESULTS_DIR": str(work_dir / "http" / "results"),
+def jvm_summary(work_dir, written, reference):
+    """Where the JVM columns of the run came from: production's measurement, and the
+    cases the first round still measured on the JVM because production lacks them.
+    """
+    measured = {suite: [name for name in parse_suite_csv(paths[suite].read_text())
+                        if name not in written[suite]]
+                for paths in round_paths(work_dir, 1) for suite in SUITES}
+    return {"mode": "reference", "reference": reference["metadata"].get(
+        "source_commit", reference["commit"])[:7], "measured": measured}
+
+
+def http_reuses_jvm(args, reference):
+    """Whether the HTTP benchmark can take production's jvm-512 rows."""
+    rows = reference.get("http") or []
+    return not args.measure_jvm and any(row["config"] == "jvm-512" for row in rows)
+
+
+def measure_http(runner, work_dir, reference_rows=None):
+    """Run the HTTP benchmark refresh into the work directory; True on success.
+
+    With `reference_rows` (production's parsed rounds), only the native server is
+    measured and the published JVM rows replace the candidate's.
+    """
+    results = work_dir / "http" / "results"
+    env = {"MAKE_BIN": runner.make, "HTTP_BENCH_RESULTS_DIR": str(results),
            "HTTP_BENCH_WORK_DIR": str(work_dir / "http" / "raw")}
-    return runner.run("http benchmark", [str(ROOT / "scripts/refresh-http-benchmark-page.sh")], env)
+    if reference_rows is not None:
+        env["HTTP_BENCH_SKIP_JVM"] = "1"
+    if not runner.run("http benchmark", [str(ROOT / "scripts/refresh-http-benchmark-page.sh")], env):
+        return False
+    if reference_rows is not None:
+        rounds = results / "rounds.csv"
+        rounds.write_text(merge_http_jvm(rounds.read_text(), reference_rows))
+    return True
 
 
 def exercism_paths(work_dir):
@@ -902,7 +1003,7 @@ def render_report(context):
              f"- Candidato: `{context['candidate_commit']}` · referência (prod): "
              f"`{context['reference_ref']}` medida em `{context['reference_commit']}`",
              f"- Rodadas Native × JVM: {context['rounds']} · fator de tolerância: "
-             f"{context['factor']}", "", "## Etapas", ""]
+             f"{context['factor']}", *jvm_lines(context), "", "## Etapas", ""]
     lines += [f"- {s['name']}: {'ok' if s['ok'] else 'FALHOU'} ({s['seconds']} s)"
               for s in context["stages"]] or ["- nenhuma"]
     lines += ["", "## Ambiente", ""]
@@ -920,6 +1021,23 @@ def render_report(context):
         if selected:
             lines += ["", f"## {title} ({len(selected)})", "", *map(finding_line, selected)]
     return "\n".join(lines) + "\n"
+
+
+def jvm_lines(context):
+    """Report lines naming where the JVM measurements of the run came from."""
+    jvm = context.get("jvm")
+    if not jvm:
+        return []
+    if jvm["mode"] == "measured":
+        lines = ["- JVM: medida nesta execução (`--measure-jvm`)"]
+    else:
+        measured = sum(len(names) for names in jvm["measured"].values())
+        lines = [f"- JVM: reaproveitada de prod (`{jvm['reference']}`); "
+                 f"{measured} caso(s) sem referência medidos na JVM"]
+    if context.get("http_jvm"):
+        origin = "reaproveitada de prod" if context["http_jvm"] == "reference" else "medida nesta execução"
+        lines.append(f"- JVM do HTTP: {origin}")
+    return lines
 
 
 def artifacts_section(artifacts):
@@ -1039,6 +1157,8 @@ def write_metadata(work_dir, state, reference):
         "tracked_tree_clean_at_start": state["tree_clean"],
         "benchmark_environment_overrides": {n: os.environ.get(n, "unset") for n in OVERRIDE_VARIABLES},
         "jvm_artifact_sha256": jars,
+        "jvm_measurements": state.get("jvm"),
+        "http_jvm_rounds": state.get("http_jvm"),
         "completed_at_utc": state["completed_at"],
         "status": "completed and validated",
         "raw_comparisons": sum(len(parse_suite_csv(p.read_text())) for p in
@@ -1080,8 +1200,12 @@ def run_parallel_checks(args, runner, work_dir):
     return run_group(runner, steps, args.check_jobs)
 
 
-def run_measurements(args, runner, work_dir):
-    """Tests then measurements; returns the persisted state of the run."""
+def run_measurements(args, runner, work_dir, reference):
+    """Tests then measurements; returns the persisted state of the run.
+
+    Unless `--measure-jvm`, the JVM columns come from `reference` (production): only
+    cases it lacks run on the JVM, and the HTTP benchmark measures the native server.
+    """
     state = {"rounds": args.rounds, "http": False, "exercism": False,
              "tests_ran": not args.skip_tests,
              "started_at": now_utc(),
@@ -1114,14 +1238,20 @@ def run_measurements(args, runner, work_dir):
     load = os.getloadavg()[0]
     if load > 1.5:
         state["warnings"].append(f"carga do sistema {load:.1f} antes da medição")
-    if not measure_suites(runner, work_dir, args.rounds, args.benchmark_cpus):
+    written = None if args.measure_jvm else write_jvm_references(work_dir, reference)
+    if not measure_suites(runner, work_dir, args.rounds, args.benchmark_cpus,
+                          reuse_jvm=written is not None):
         state["failed"].append("benchmarks-compare")
         return state
+    state["jvm"] = ({"mode": "measured"} if written is None
+                    else jvm_summary(work_dir, written, reference))
     if not retain_measured_executables(state, work_dir):
         state["failed"].append("artifacts")
         return state
     if not args.skip_http:
-        if not measure_http(runner, work_dir):
+        http_reference = reference["http"] if http_reuses_jvm(args, reference) else None
+        state["http_jvm"] = "reference" if http_reference is not None else "measured"
+        if not measure_http(runner, work_dir, http_reference):
             state["failed"].append("http")
             return state
         state["http"] = True
@@ -1194,7 +1324,8 @@ def base_context(args, state, reference):
             "rounds": state["rounds"], "factor": args.tolerance_factor,
             "stages": state.get("stages", []), "mismatches": [], "warnings": state["warnings"],
             "findings": [], "totals": [], "exercism": None, "published": False,
-            "artifacts": state.get("artifacts")}
+            "artifacts": state.get("artifacts"), "jvm": state.get("jvm"),
+            "http_jvm": state.get("http_jvm")}
 
 
 def publication_blocker(args, context, state):
@@ -1235,6 +1366,8 @@ def parse_args(argv):
                         help="multiplica as tolerâncias de ruído (0 = estrito)")
     parser.add_argument("--allow-env-mismatch", action="store_true",
                         help="julga mesmo com ambiente diferente do de prod")
+    parser.add_argument("--measure-jvm", action="store_true",
+                        help="mede a JVM em todas as rodadas em vez de reaproveitar a de prod")
     parser.add_argument("--no-publish", action="store_true", help="não atualiza página e gráficos")
     parser.add_argument("--force-publish", action="store_true",
                         help="publica mesmo com regressão ou ambiente divergente")
@@ -1290,7 +1423,7 @@ def main(argv):
     if args.rejudge:
         state = json.loads((work_dir / "state.json").read_text())
     else:
-        state = run_measurements(args, runner, work_dir)
+        state = run_measurements(args, runner, work_dir, reference)
         state["stages"] = runner.stages
         (work_dir / "state.json").write_text(json.dumps(state, indent=2) + "\n")
     context = base_context(args, state, reference)

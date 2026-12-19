@@ -779,6 +779,14 @@ tags.
 
 ### Changed
 
+- `make pre-release-check` no longer runs the Clojure/JVM side again: each Native ×
+  JVM round reuses the JVM columns published in production through the new
+  `compare-clojure.sh --jvm-reference CSV` option, which still checks the native
+  checksum against the recorded JVM checksum and runs on the JVM only the cases
+  production lacks or whose source changed. The HTTP benchmark keeps the
+  equivalence gate but measures only the native server and takes production's
+  `jvm-512` rows (`HTTP_BENCH_SKIP_JVM`). The report and provenance record where the
+  JVM data came from; `--measure-jvm` restores the full measurement.
 - Refresh conformance and reader-coverage documentation from the passing
   pre-release gate on `9fb3240b` (913 active, 23 expected failures, 23 pending;
   124/129 reader scenarios active).

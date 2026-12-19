@@ -173,6 +173,35 @@ class HttpJudgment(unittest.TestCase):
         self.assertIn(("failure", "c8", "missing"), found)
 
 
+class JvmReference(unittest.TestCase):
+    """Production's JVM measurements replace the candidate's JVM runs."""
+
+    def test_reference_csv_keeps_ok_rows_whose_source_did_not_change(self):
+        rows = CHECK.parse_suite_csv(suite_csv(
+            suite_row("a.clj"), suite_row("b.clj"), suite_row("c.clj", status="CLOJURE_RUN_FAIL")))
+        text = CHECK.jvm_reference_csv(rows, changed={"b.clj"})
+        self.assertEqual(list(CHECK.parse_suite_csv(text)), ["a.clj"])
+        self.assertEqual(text.splitlines()[1], suite_row("a.clj"))
+
+    def test_http_rounds_take_production_jvm_rows(self):
+        candidate = http_csv(http_row("native", 32, 1, 900), http_row("jvm-512", 32, 1, 1))
+        reference = CHECK.parse_http_csv(http_csv(http_row("native", 32, 1, 800),
+                                                  http_row("jvm-512", 32, 1, 400),
+                                                  http_row("jvm-512", 8, 1, 300)))
+        merged = CHECK.parse_http_csv(CHECK.merge_http_jvm(candidate, reference))
+        self.assertEqual([(r["config"], r["concurrency"], r["goodput"]) for r in merged],
+                         [("native", "32", "900"), ("jvm-512", "32", "400"),
+                          ("jvm-512", "8", "300")])
+
+    def test_production_rows_without_a_connection_mode_are_keep_alive(self):
+        header = "connection_mode," + HTTP_HEADER
+        candidate = f"{header}\nkeep-alive,{http_row('native', 32, 1, 900)}\n"
+        reference = CHECK.parse_http_csv(http_csv(http_row("jvm-512", 32, 1, 400)))
+        merged = CHECK.merge_http_jvm(candidate, reference).splitlines()
+        self.assertEqual(merged[0], header)
+        self.assertEqual(merged[2], f"keep-alive,{http_row('jvm-512', 32, 1, 400)}")
+
+
 class ExercismJudgment(unittest.TestCase):
     def test_pass_to_fail_is_a_regression_and_fail_to_pass_an_improvement(self):
         reference = CHECK.parse_exercism_tsv(exercism_tsv(
@@ -499,6 +528,29 @@ class Orchestration(unittest.TestCase):
         self.assertEqual(len(compares), 2)
         self.assertTrue((self.root / "work/round-02/cormen.csv").is_file())
         self.assertTrue((self.root / "work/report.md").is_file())
+
+    def test_rounds_reuse_production_jvm_measurements_by_default(self):
+        self.run_cli("--rounds", "1", "--skip-http", "--no-publish", "--skip-exercism")
+        compare = next(c for c in self.log.read_text().splitlines()
+                       if c.startswith("benchmarks-compare "))
+        for suite in CHECK.SUITES:
+            path = self.root / "work" / "jvm-reference" / f"{suite}.csv"
+            self.assertIn(f"{suite.upper()}_COMPARE_ARGS=--jvm-reference {path}", compare)
+            self.assertTrue(CHECK.parse_suite_csv(path.read_text()))
+        state = json.loads((self.root / "work/state.json").read_text())
+        self.assertEqual(state["jvm"]["mode"], "reference")
+        # The fixture case is absent from production, so every suite measures it on the JVM.
+        self.assertEqual(state["jvm"]["measured"], {suite: ["a.clj"] for suite in CHECK.SUITES})
+        self.assertIn("JVM: reaproveitada de prod", (self.root / "work/report.md").read_text())
+
+    def test_measure_jvm_runs_the_jvm_in_every_round(self):
+        self.run_cli("--rounds", "1", "--skip-http", "--no-publish", "--skip-exercism",
+                     "--measure-jvm")
+        calls = self.log.read_text().splitlines()
+        self.assertFalse(any("_COMPARE_ARGS=" in call for call in calls))
+        state = json.loads((self.root / "work/state.json").read_text())
+        self.assertEqual(state["jvm"], {"mode": "measured"})
+        self.assertIn("JVM: medida nesta execução", (self.root / "work/report.md").read_text())
 
     def test_every_round_retains_its_measured_executables(self):
         self.run_cli("--rounds", "2", "--skip-http", "--no-publish", "--skip-exercism")
