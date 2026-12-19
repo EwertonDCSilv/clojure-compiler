@@ -312,6 +312,36 @@ Value cljn_get_or(Value coll, Value key, Value nf) {
     }
     return nf;
 }
+/* Lookup in a checked flat map with a compiler-proven interned keyword.
+ * Keyword equality is pointer equality; no type dispatch is needed for entries.
+ * Does not allocate, O(n). Missing keys return the caller's fallback. */
+static Value keyword_map_get(const Map *map, Value key, Value fallback) {
+    for (int64_t i = 0; i < map->n; i++) {
+        if (map->kv[2 * i] == key) {
+            return map->kv[2 * i + 1];
+        }
+    }
+    return fallback;
+}
+
+/* Literal-key get. ABI: RuntimeAbi::p_get_keyword. The compiler guarantees that
+ * key is an interned keyword. GC: the caller roots coll and key for the generic
+ * fallback, which may call the JVM bridge. */
+Value cljn_get_keyword(Value coll, Value key) {
+    if (obj_type(coll) == T_MAP) {
+        return keyword_map_get((Map *)coll, key, NIL);
+    }
+    return cljn_get(coll, key);
+}
+
+/* Literal-key get with explicit fallback. ABI: RuntimeAbi::p_get_keyword_or.
+ * GC: the caller roots coll, key and fallback across the generic fallback. */
+Value cljn_get_keyword_or(Value coll, Value key, Value fallback) {
+    if (obj_type(coll) == T_MAP) {
+        return keyword_map_get((Map *)coll, key, fallback);
+    }
+    return cljn_get_or(coll, key, fallback);
+}
 Value cljn_conj_bang(Value t, Value x);          /* fwd (70_transients.c) */
 Value cljn_assoc_bang(Value t, Value k, Value v); /* fwd */
 Value cljn_emptyp(Value v); /* fwd (80_core_operations.c) */

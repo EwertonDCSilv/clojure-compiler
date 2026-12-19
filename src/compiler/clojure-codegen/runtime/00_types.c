@@ -17,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
+#include <stddef.h>
 #include <setjmp.h>
 #include <unistd.h>
 
@@ -213,6 +214,8 @@ static Value host_queue_conj(Value q, Value x);
  * whose slot 0 is the repeated value; first, rest, seq? and count below
  * 98_host_objects.c consult these helpers. */
 static int host_repeat_p(Value v);
+/* Qualified class-name predicate, defined in 98_host_objects.c. */
+static int host_class_p(Value v, const char *name);
 static void host_infinite_sequence(const char *operation);
 /* The LazySeq slots own either a pending thunk or its cached sequence (#812).
  * Forcing returns the non-lazy result through 98_host_objects.c. */
@@ -252,4 +255,10 @@ typedef struct {
 } PVec;
 /* Transients share the element layout through tail_len and drop metadata. */
 typedef struct { Obj h; int64_t count; int64_t shift; Value root; Value tail; int64_t tail_len; Value edit; } TVec; /* T_TVEC */
+/* ABI: inline vector reads share the offsets declared in constants.rs. */
+_Static_assert(offsetof(PVec, count) == offsetof(TVec, count), "vector count layout");
+_Static_assert(offsetof(PVec, shift) == offsetof(TVec, shift), "vector shift layout");
+_Static_assert(offsetof(PVec, root) == offsetof(TVec, root), "vector root layout");
+_Static_assert(offsetof(PVec, tail) == offsetof(TVec, tail), "vector tail layout");
+_Static_assert(offsetof(PVec, tail_len) == offsetof(TVec, tail_len), "vector tail length layout");
 static Value pv_nth(PVec *v, int64_t i); /* fwd */

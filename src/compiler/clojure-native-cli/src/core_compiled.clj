@@ -18,7 +18,7 @@
 ;; below; the declaration only informs linters.
 (declare __cljn-class-code __cljn-bigint-parse __cljn-integer-to-string
          __cljn-double-to-integer __cljn-promoting-arith __cljn-ratio-part
-         __cljn-to-bigdec __cljn-bigdec-integer)
+         __cljn-to-bigdec __cljn-bigdec-integer __cljn-zero? __cljn-seq)
 (defn __cljn-bigint?
   "Whether `x` is a clojure.lang.BigInt (ADR-0027), whose class code is 1021;
   backs `(instance? clojure.lang.BigInt x)`."
@@ -45,10 +45,7 @@
   Ratio never is. Eager. A non-number returns false, where the JVM throws
   ClassCastException."
   [n]
-  (cond
-    (= n 0) true
-    (or (float? n) (decimal? n)) (and (<= n 0) (>= n 0))
-    :else false))
+  (__cljn-zero? n))
 (defn integer?
   "Returns true when `x` is an integer: a Long or Byte (`int?`), a
   clojure.lang.BigInt or a java.math.BigInteger (#911). A whole double is not
@@ -281,14 +278,7 @@
   ([f c1 c2 & colls]
    (map-seqs f (into [c1 c2] colls))))
 
-(defn- skip-unless
-  "Returns the seq of `coll` positioned at the first item for which `pred` is
-  truthy, or nil. Iterates, so a long run of rejected items costs no stack."
-  [pred coll]
-  (loop [s (seq coll)]
-    (if (and s (not (pred (first s))))
-      (recur (next s))
-      s)))
+(declare __cljn-lazy-filter __cljn-lazy-new)
 
 (defn filter
   "Returns a lazy seq of the items of `coll` for which `pred` is truthy.
@@ -304,9 +294,7 @@
        ([result] (rf result))
        ([result input] (if (pred input) (rf result input) result)))))
   ([pred coll]
-   (lazy-seq
-     (when-let [s (skip-unless pred coll)]
-       (cons (first s) (filter pred (rest s)))))))
+   (__cljn-lazy-filter pred coll)))
 
 (defn remove
   "Returns a lazy seq of the items in `coll` for which `pred` is falsey.
@@ -6432,10 +6420,7 @@
   The result is converted to a seq when necessary. A nested lazy seq remains
   pending until the runtime reaches it."
   [body]
-  (__cljn-host-object
-   'clojure.lang.LazySeq
-   [(fn [] (let [result (body)]
-             (if (seq? result) result (seq result))))]))
+  (__cljn-lazy-new (fn [] (body))))
 
 (defn seq
   "Returns a seq of `coll`, or nil when it is empty or nil.
@@ -6448,13 +6433,7 @@
   (#599), read eagerly, where the JVM reads them in chunks: an infinite `Iterable`
   does not terminate."
   [coll]
-  (let [items (if (linked-list? coll) (__cljn-host-object-slot coll 0) coll)]
-    (when-not (empty? items)
-      (cond
-        (= 'clojure.lang.LazySeq (__cljn-host-object-class items))
-        (__cljn-host-object-slot items 1)
-        (seq? items) items
-        :else (cons (first items) (rest items))))))
+  (__cljn-seq coll))
 
 (defn rseq
   "Returns the elements of a vector, sorted map or sorted set in reverse

@@ -27,6 +27,14 @@ pub enum QueryOp {
     TypeKey,
     /// `__cljn-class-code`: the type key with concrete map and set classes (#417).
     ClassCode,
+    /// Internal numeric zero predicate across all supported representations.
+    ZeroP,
+    /// Internal sequence conversion, preserving lazy realization.
+    Seq,
+    /// Construct a lazy sequence from a compiler-generated thunk.
+    LazySeq,
+    /// Deferred filtering of a collection by an IFn predicate.
+    LazyFilter,
     /// `__cljn-class-isa?`: whether one class name symbol is another or one of
     /// its JVM superclasses or interfaces (#417).
     ClassIsa,
@@ -106,6 +114,9 @@ impl QueryOp {
             | QueryOp::SetP
             | QueryOp::TypeKey
             | QueryOp::ClassCode
+            | QueryOp::ZeroP
+            | QueryOp::Seq
+            | QueryOp::LazySeq
             | QueryOp::PersistentVectorP
             | QueryOp::UuidParse
             | QueryOp::VecMeta
@@ -116,6 +127,7 @@ impl QueryOp {
             | QueryOp::UncheckedInt
             | QueryOp::SetNotFnHook => 1,
             QueryOp::Satisfies
+            | QueryOp::LazyFilter
             | QueryOp::Identical
             | QueryOp::ClassIsa
             | QueryOp::VecWithMeta

@@ -198,6 +198,29 @@ fn a_local_max_or_a_user_max_is_not_the_primitive() {
     ));
 }
 
+#[test]
+fn core_zero_and_seq_calls_use_native_intrinsics() {
+    let p = prog("(defn z [x] (clojure.core/zero? x)) (defn s [x] (seq x))");
+    assert!(matches!(
+        body_of(&p, "user__z"),
+        Ast::Call { callee: Callee::Prim(Prim::Query(QueryOp::ZeroP)), args } if args.len() == 1
+    ));
+    assert!(matches!(
+        body_of(&p, "user__s"),
+        Ast::Call { callee: Callee::Prim(Prim::Query(QueryOp::Seq)), args } if args.len() == 1
+    ));
+}
+
+#[test]
+fn shadowed_zero_and_seq_calls_keep_the_user_binding() {
+    let p = prog("(defn f [zero? x] (zero? x)) (defn seq [x] x) (defn g [x] (seq x))");
+    assert!(matches!(body_of(&p, "user__f"), Ast::CallValue { .. }));
+    assert!(matches!(
+        body_of(&p, "user__g"),
+        Ast::Call { callee: Callee::Fn(name), .. } if name == "user__seq"
+    ));
+}
+
 /// Comparisons keep the inline primitive with two arguments and the arity
 /// diagnostic with none (#644); the one and three-or-more argument calls are
 /// covered by the `variadic-comparison-calls` conformance case, because they

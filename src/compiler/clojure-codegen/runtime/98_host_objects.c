@@ -71,6 +71,19 @@ Value cljn_host_object_new(Value cls, Value fields) {
     return (Value)o;
 }
 
+/* Slot 2: pending filter (pred in slot 0, collection in slot 1). */
+#define LAZY_FILTER_PENDING MK_FIX(1)
+static Value host_lazy_allocate(Value first, Value second, Value state);
+static Value lazy_filter_step(Value pred, Value coll);
+
+/* Allocate a LazySeq around a compiler-generated zero-arity thunk without
+ * an intermediate vector. The constructor roots body across allocation.
+ * ABI: Runtime::lazy_seq in runtime_abi.rs. */
+Value cljn_lazy_seq(Value body) {
+    if (obj_type(body) != T_FN) die("lazy-seq: corpo deve ser uma função");
+    return host_lazy_allocate(body, NIL, TRUEV);
+}
+
 /* The class name symbol of host object `v`, or nil for any other value. Does not
  * allocate. */
 Value cljn_host_object_class(Value v) {
@@ -544,13 +557,24 @@ static Value host_var_value(Value v) {
     return call_fn0(((HostObject *)v)->slots[1]);
 }
 
-/* Realize and cache one thunk. Its owner is rooted by the caller. */
+/* Realize and cache one thunk or filter cursor; normalize raw bodies before
+ * caching. GC: the caller roots its owner, and a fresh non-seq is rooted
+ * during conversion. */
 static Value host_seq_value(HostObject *seq) {
-    if (seq->slots[0] != NIL) {
-        seq->slots[1] = call_fn0(seq->slots[0]);
-        seq->slots[0] = NIL;
+    Value state = seq->slots[2];
+    if (seq->slots[0] == NIL && state != LAZY_FILTER_PENDING) return seq->slots[1];
+    Value result = state == LAZY_FILTER_PENDING
+        ? lazy_filter_step(seq->slots[0], seq->slots[1])
+        : call_fn0(seq->slots[0]);
+    if (state == TRUEV && cljn_seqp(result) != TRUEV) {
+        cljn_gc_push(result);
+        result = cljn_seq(result);
+        cljn_gc_popn(1);
     }
-    return seq->slots[1];
+    seq->slots[1] = result;
+    seq->slots[0] = NIL;
+    seq->slots[2] = NIL;
+    return result;
 }
 
 /* Force a lazy seq up to the first concrete seq and memoize each successful
@@ -559,6 +583,8 @@ static Value host_seq_value(HostObject *seq) {
  * A thrown value bypasses the current store; cljn_try restores the roots. */
 static Value host_lazy_force(Value v) {
     if (!host_lazy_p(v)) return v;
+    HostObject *seq = (HostObject *)v;
+    if (seq->slots[0] == NIL && seq->slots[2] == NIL && !host_lazy_p(seq->slots[1])) return seq->slots[1];
     Value root = v;
     cljn_gc_push(root);
     do {

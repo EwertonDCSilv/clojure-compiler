@@ -788,6 +788,36 @@ Value cljn_str_concat(Value a, Value b) {
     s->len = str_join_seam(s->data, left, total);
     return (Value)s;
 }
+/* Concatenate three str results with one allocation in O(a+b+c). A nil result
+ * from an override appends "null". Each seam is normalized after copying its
+ * piece, including the seam across an empty middle string. GC: the caller roots
+ * all inputs; the collector never moves their text.
+ * SAFETY: each non-nil part has been checked as T_STR before using its buffer. ABI: RuntimeAbi::str_concat3. */
+Value cljn_str_concat3(Value a, Value b, Value c) {
+    Value parts[] = {a, b, c};
+    size_t lengths[3], total = 0;
+    for (size_t i = 0; i < 3; i++) {
+        if (parts[i] != NIL && obj_type(parts[i]) != T_STR) {
+            die("str_concat: esperava strings");
+        }
+        lengths[i] = parts[i] == NIL ? 4 : ((Str *)parts[i])->len;
+        if (lengths[i] > SIZE_MAX - total) {
+            die("str_concat: tamanho excedido");
+        }
+        total += lengths[i];
+    }
+    Str *s = str_obj_alloc(T_STR, total);
+    size_t len = 0;
+    for (size_t i = 0; i < 3; i++) {
+        const char *data = parts[i] == NIL ? "null" : ((Str *)parts[i])->data;
+        if (lengths[i]) {
+            memcpy(s->data + len, data, lengths[i]);
+        }
+        len = str_join_seam(s->data, len, len + lengths[i]);
+    }
+    s->len = len;
+    return (Value)s;
+}
 /* Split `s` on the single-byte ASCII separator char `sep` into a vector of
  * strings (adjacent separators yield empty strings). GC: `s` rooted; a bounded
  * no-GC region protects the growing vector and substrings. */

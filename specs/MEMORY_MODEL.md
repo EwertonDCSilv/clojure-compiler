@@ -121,19 +121,17 @@ descrito acima:
   scans `[0, gc_sp)` and **never** scans the native stack.
 - **Objetos** têm header (`mark` + lista global) para o sweep; `mark` itera a cauda de
   listas (não recursa) para não estourar a pilha em listas longas.
-- **Gatilho**: uma alocação coleta quando, desde a coleta anterior, foram alocados
-  100 000 objetos **ou** 4 MiB (#474). Os bytes contam o tamanho do objeto e o texto
-  de strings, símbolos e keywords (dentro do objeto até 480 bytes, #479) e os dados
-  de byte arrays; buffers de writers e
-  string builders não contam. O limite de objetos controla a frequência com lixo
-  pequeno; o de bytes limita o pico de memória com objetos grandes. Os dois limites
-  escalam com o heap vivo (#1010): uma coleta que mantém `vivos` objetos os
-  multiplica por `vivos / 100 000 + 1`. Assim o custo de cada mark e sweep é pago
-  por pelo menos tantas alocações novas, e um heap vivo crescente custa tempo de
-  coleta linear amortizado em vez de quadrático; o pico fica perto de duas vezes
-  os objetos vivos mais o limite base.
-  `CLJN_GC_STRESS=1` coleta a cada alocação
-  (usado nos testes para validar o rooting); `CLJN_GC_OFF=1` desliga (diagnóstico).
+- **Collection trigger:** allocations collect once either base limit is spent:
+  100,000 objects or 3 MiB of charged bytes. The previous byte budget was
+  4 MiB (#474). Charged bytes include object storage, owned text and byte-array
+  payloads; writer and string-builder buffers remain outside this counter.
+  Both limits scale with the live heap (#1010): a collection retaining `live`
+  objects multiplies each base limit by `live / 100000 + 1`. The limits are
+  calculated once after sweep, with saturated multiplication, and allocation
+  safepoints compare the counters against the stored limits. This preserves
+  amortized linear collection work for a growing live heap.
+  `CLJN_GC_STRESS=1` collects at every allocation safepoint to verify rooting;
+  `CLJN_GC_OFF=1` disables collections for diagnostics.
 - **Validação**: a suíte e2e roda sob `CLJN_GC_STRESS=1` (coleta a cada alocação) e
   mantém a saída correta — evidência de que o rooting é preciso (rooting incorreto
   liberaria valor vivo). Medida de reclamação: loop alocando 10M cons descartáveis →

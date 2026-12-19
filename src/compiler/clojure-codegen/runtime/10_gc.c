@@ -42,6 +42,10 @@ void cljn_gc_set(Value idx, Value v) { gc_stack[(size_t)idx] = v; }
 
 /* ---------- heap + coletor ---------- */
 static Obj *all_objs = NULL;
+/* INVARIANT: LazySeq constructors share the class-name symbol that the compiled
+ * core formerly held in its constant cache. Initialized on first construction;
+ * it is a permanent root after that assignment. */
+static Value gc_lazy_class = NIL;
 /*
  * Collection budget (#474): an allocation safepoint collects once either
  * budget has been spent since the previous collection. The object budget
@@ -55,11 +59,13 @@ static Obj *all_objs = NULL;
  * INVARIANT: both counters are reset, and the scale recomputed, only by gc_collect.
  */
 #define GC_OBJECT_BUDGET ((size_t)100000)
-#define GC_BYTE_BUDGET ((size_t)4 << 20) /* 4 MiB */
+#define GC_BYTE_BUDGET ((size_t)3 << 20) /* 3 MiB */
 static size_t alloc_since_gc = 0;
 static size_t alloc_bytes_since_gc = 0;
-/* Budget multiplier set from the survivors of the last collection; at least 1. */
-static size_t gc_budget_scale = 1;
+/* Precomputed limits from the survivors of the last collection. Both limits
+ * are immutable between collections, so allocation safepoints only compare. */
+typedef struct { size_t objects, bytes; } GcBudget;
+static GcBudget gc_budget = {GC_OBJECT_BUDGET, GC_BYTE_BUDGET};
 static int gc_stress = -1;
 
 static void gc_collect(void);
@@ -89,10 +95,22 @@ static void *gc_owned_alloc(size_t n) {
     alloc_bytes_since_gc += n;
     return xalloc(n);
 }
-/* Pure policy: whether the counts since the last collection spend a budget
- * multiplied by `scale`. */
-static int gc_budget_spent(size_t objects, size_t bytes, size_t scale) {
-    return objects >= GC_OBJECT_BUDGET * scale || bytes >= GC_BYTE_BUDGET * scale;
+/* Pure policy: scale one budget with saturation rather than wraparound. */
+static size_t gc_scaled_limit(size_t base, size_t scale) {
+    return scale > SIZE_MAX / base ? SIZE_MAX : base * scale;
+}
+
+/* Pure policy: calculate both next-collection limits once at a safepoint. */
+static GcBudget gc_budget_for_scale(size_t scale) {
+    return (GcBudget){
+        gc_scaled_limit(GC_OBJECT_BUDGET, scale),
+        gc_scaled_limit(GC_BYTE_BUDGET, scale)
+    };
+}
+
+/* Pure policy: whether either precomputed limit has been reached. */
+static int gc_budget_spent(size_t objects, size_t bytes, GcBudget budget) {
+    return objects >= budget.objects || bytes >= budget.bytes;
 }
 /* Pure policy: the budget multiplier after a collection that kept `live`
  * objects, 1 for a heap smaller than one object budget (#1010). */
@@ -152,7 +170,7 @@ static void gc_init_env(void) {
 static void maybe_gc(void) {
     if (gc_stress < 0) gc_init_env();
     if (gc_off || gc_disabled) return;
-    if (gc_stress || gc_budget_spent(alloc_since_gc, alloc_bytes_since_gc, gc_budget_scale)) gc_collect();
+    if (gc_stress || gc_budget_spent(alloc_since_gc, alloc_bytes_since_gc, gc_budget)) gc_collect();
 }
 /*
  * Collect now, whatever budget remains, at a phase boundary such as the end of
@@ -174,7 +192,7 @@ static void gc_collect_at_phase_boundary(void) {
 static Obj *obj_alloc(size_t size, int type) {
     /* Allocation is a safepoint unless a bounded no-GC region is active. */
     if (gc_stress < 0) gc_init_env();
-    if (!gc_disabled && !gc_off && (gc_stress || gc_budget_spent(alloc_since_gc, alloc_bytes_since_gc, gc_budget_scale))) {
+    if (!gc_disabled && !gc_off && (gc_stress || gc_budget_spent(alloc_since_gc, alloc_bytes_since_gc, gc_budget))) {
         gc_collect();
     }
     size_t asz = (size + (SZC_GRAN - 1)) & ~(size_t)(SZC_GRAN - 1);
@@ -279,8 +297,9 @@ static Value sym_with_meta(Value sym, Value meta) {
 
 static void gc_mark(Value v);
 
-/* Follow the cached lazy tail iteratively, just like a cons tail. A pending
- * lazy sequence instead reaches its thunk in slot 0 and has a nil tail. */
+/* Follow the cached lazy tail iteratively, just like a cons tail. Pending
+ * thunks reach their closure in slot 0; pending filters reach their predicate
+ * in slot 0 and input collection in slot 1. The state marker is immediate. */
 static Value gc_mark_host_tail(HostObject *h) {
     if (host_lazy_p((Value)h) || host_iterate_p((Value)h)) {
         gc_mark(h->cls);
@@ -529,11 +548,12 @@ static void gc_collect(void) {
     gc_mark_exceptions();   /* Exception value currently in flight. */
     gc_mark_multi();        /* Multimethod dispatch functions and :default. */
     gc_mark_consts();       /* Cached constant vector literals. */
+    gc_mark(gc_lazy_class); /* Shared LazySeq class-name symbol. */
     gc_mark_dynvars();      /* Built-in dynamic Vars. */
     gc_mark_print_hook();   /* Installed print-method hook (#391). */
     gc_mark_globals();      /* Top-level def globals (ADR-0013). */
     kw_intern_sweep();      /* Drop dead keywords from the weak table (#478). */
-    gc_budget_scale = gc_budget_scale_after(gc_sweep());
+    gc_budget = gc_budget_for_scale(gc_budget_scale_after(gc_sweep()));
     alloc_since_gc = 0;
     alloc_bytes_since_gc = 0;
 }

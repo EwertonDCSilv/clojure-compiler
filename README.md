@@ -11,7 +11,7 @@
   <a href="https://github.com/EwertonDCSilv/clojure-compiler/actions/workflows/container.yml"><img alt="Compiler image" src="https://github.com/EwertonDCSilv/clojure-compiler/actions/workflows/container.yml/badge.svg?branch=master"></a>
   <a href="https://github.com/EwertonDCSilv/clojure-compiler/releases"><img alt="Release" src="https://img.shields.io/github/v/release/EwertonDCSilv/clojure-compiler?include_prereleases&sort=semver&label=release&color=b8f34b&labelColor=0b1612"></a>
   <a href="https://github.com/EwertonDCSilv/clojure-compiler/pkgs/container/clojure-compiler"><img alt="GHCR" src="https://img.shields.io/badge/ghcr.io-clojure--compiler-2496ED?logo=docker&logoColor=white&labelColor=0b1612"></a>
-  <a href="tests/conformance"><img alt="Conformance" src="https://img.shields.io/badge/conformance-711%20active-b8f34b?labelColor=0b1612"></a>
+  <a href="tests/conformance"><img alt="Conformance" src="https://img.shields.io/badge/conformance-913%20active-b8f34b?labelColor=0b1612"></a>
   <a href="Cargo.toml"><img alt="Rust" src="https://img.shields.io/badge/rust-1.74%2B-orange?logo=rust&labelColor=0b1612"></a>
   <a href="https://clojure.org/releases/downloads"><img alt="Clojure" src="https://img.shields.io/badge/Clojure-1.12.5-5881D8?logo=clojure&logoColor=white&labelColor=0b1612"></a>
   <a href="Cargo.toml"><img alt="License" src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue?labelColor=0b1612"></a>
@@ -269,8 +269,8 @@ install `clj-kondo` and expose it on `PATH` or through `CLJ_KONDO_BIN`. Delibera
 invalid conformance fixtures are excluded, while both bootstrap cores, examples,
 algorithm benchmarks, and the JVM oracle are checked with warnings treated as errors.
 
-The executable compatibility matrix currently contains 670 cases across levels A–E:
-556 active, 35 expected failures, and 79 pending. Counts are verified by
+The executable compatibility matrix currently contains 959 cases across levels A–E:
+913 active, 23 expected failures, and 23 pending. Counts are verified by
 `make compatibility`. Levels D
 and E now
 include executable pure-library and standalone-application slices in addition to
@@ -283,8 +283,8 @@ offline without a JVM, checks fixture integrity, and writes reports to
 
 Reader syntax progress uses a separate frozen Clojure 1.12.5 denominator, so missing
 syntax cannot disappear merely because no fixture exists. The initial catalog has 46
-capabilities and 129 applicable normal/boundary/error scenarios: 48.84% have active
-native evidence and 29.46% have strict equal-JVM evidence.
+capabilities and 129 applicable normal/boundary/error scenarios: 96.12% have active
+native evidence and 87.60% have strict equal-JVM evidence.
 
 ```bash
 make reader-syntax-coverage
@@ -323,15 +323,15 @@ make benchmarks-cracking CRACKING_ARGS="--chapter 08 --scale 10"
   deterministic Native × JVM workloads. The broader 114-solution support inventory is
   tracked separately by the conformance suite.
 
-The published Native × JVM reference uses compiler `74b43d6`, measured on
-2026-12-11 at scale 25× with per-case medians from ten complete rounds. Exercism
+The published Native × JVM reference uses compiler `83651dc`, measured on
+2026-12-18 at scale 25× with per-case medians from ten complete rounds. Exercism
 pins upstream revision `4a4c4fd`.
 
 | Suite | Native/JVM wall | Native/JVM CPU | Native/JVM median RSS |
 | --- | ---: | ---: | ---: |
-| Cracking | 3.30 / 22.39 s | 3.22 / 47.79 s | 1.9 / 120.1 MiB |
-| Cormen/CLRS | 9.36 / 16.20 s | 9.26 / 30.45 s | 5.7 / 273.0 MiB |
-| Exercism | 9.08 / 8.16 s | 9.06 / 11.88 s | 5.3 / 428.9 MiB |
+| Cracking | 2.95 / 22.09 s | 2.90 / 47.37 s | 2.2 / 120.9 MiB |
+| Cormen/CLRS | 8.77 / 16.14 s | 8.75 / 30.40 s | 5.1 / 270.2 MiB |
+| Exercism | 7.51 / 8.13 s | 7.50 / 11.86 s | 5.1 / 429.4 MiB |
 
 All 98 Native/JVM checksums match. These results were freshly measured with
 `make pre-release-check`: ten complete

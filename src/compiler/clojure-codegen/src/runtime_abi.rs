@@ -26,6 +26,12 @@ pub(crate) struct Runtime {
     pub(crate) eq: FuncId,
     pub(crate) cons: FuncId,
     pub(crate) str_concat: FuncId,
+    /// ABI: concatenate three converted strings in runtime/90_print.c.
+    pub(crate) str_concat3: FuncId,
+    /// ABI: literal-key lookup in runtime/60_records_and_dispatch.c.
+    pub(crate) p_get_keyword: FuncId,
+    /// ABI: literal-key lookup with fallback in runtime/60_records_and_dispatch.c.
+    pub(crate) p_get_keyword_or: FuncId,
     // Unary Value -> Value operations.
     pub(crate) inc: FuncId,
     pub(crate) dec: FuncId,
@@ -290,8 +296,16 @@ pub(crate) struct Runtime {
     pub(crate) dissoc_bang: FuncId, // (t,k)->t
     pub(crate) make_record: FuncId, // (type_name,map)->record
     // Protocol and capability dispatch.
-    pub(crate) type_key: FuncId,        // (v)->key
-    pub(crate) class_code: FuncId,      // (v)->key|concrete class code (#417)
+    pub(crate) type_key: FuncId,   // (v)->key
+    pub(crate) class_code: FuncId, // (v)->key|concrete class code (#417)
+    /// Numeric zero predicate (cljn_zerop, runtime/29_bigdec.c).
+    pub(crate) zerop: FuncId,
+    /// Sequence conversion (cljn_seq, runtime/80_core_operations.c).
+    pub(crate) seq: FuncId,
+    /// Lazy sequence constructor (cljn_lazy_seq, runtime/98_host_objects.c).
+    pub(crate) lazy_seq: FuncId,
+    /// Lazy filter cursor (cljn_lazy_filter, runtime/99_lazy_filter.c).
+    pub(crate) lazy_filter: FuncId,
     pub(crate) class_isa: FuncId,       // (child,ancestor)->bool (#417)
     pub(crate) register_method: FuncId, // (mid,key,impl)->void
     pub(crate) lookup_protocol: FuncId, // (mid,key)->impl|NIL with Map/Object fallback (#462)
@@ -421,6 +435,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         eq: bin(m, "cljn_eq"),
         cons: bin(m, "cljn_cons"),
         str_concat: bin(m, "cljn_str_concat"),
+        str_concat3: ternary(m, "cljn_str_concat3"),
         inc: una(m, "cljn_inc"),
         dec: una(m, "cljn_dec"),
         not_: una(m, "cljn_not"),
@@ -551,6 +566,8 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         map_set: quaternary_void(m, "cljn_map_set"),
         p_get: bin(m, "cljn_get"),
         p_get_or: ternary(m, "cljn_get_or"),
+        p_get_keyword: bin(m, "cljn_get_keyword"),
+        p_get_keyword_or: ternary(m, "cljn_get_keyword_or"),
         p_nth: bin(m, "cljn_nth"),
         p_nth_or: ternary(m, "cljn_nth_or"),
         p_assoc: ternary(m, "cljn_assoc"),
@@ -714,6 +731,10 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         make_record: bin(m, "cljn_make_record"),
         type_key: una(m, "cljn_type_key"),
         class_code: una(m, "cljn_class_code"),
+        zerop: una(m, "cljn_zerop"),
+        seq: una(m, "cljn_seq"),
+        lazy_seq: una(m, "cljn_lazy_seq"),
+        lazy_filter: bin(m, "cljn_lazy_filter"),
         class_isa: bin(m, "cljn_class_isa"),
         register_method: ternary_void(m, "cljn_register_method"),
         lookup_protocol: bin(m, "cljn_lookup_protocol"),

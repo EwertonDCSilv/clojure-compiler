@@ -189,6 +189,9 @@ static int sequential_equal(Value a, Value b) {
  */
 int cljn_equal_raw(Value a, Value b) {
     if (a == b) return 1;
+    if (IS_FIX(a) && IS_FIX(b)) {
+        return 0;
+    }
     /* A Byte equals the Long of the same value, as Clojure = compares integers. */
     if (IS_BYTE(a) || IS_BYTE(b)) return num_unbyte(a) == num_unbyte(b);
     int ta = obj_type(a), tb = obj_type(b);
@@ -365,6 +368,9 @@ static int64_t object_array_size(Value v) {
 /* Return tagged emptiness for supported collections; unsupported values are false.
  * May realize a lazy seq or ask a Java handle (#600). The caller roots v. */
 Value cljn_emptyp(Value v) {
+    if (obj_type(v) == T_CONS) {
+        return FALSEV;
+    }
     v = host_lazy_force(v);
     if (v == EMPTY || v == NIL) return TRUEV;
     if (host_object_array_p(v)) return b2v(object_array_size(v) == 0);
@@ -438,6 +444,9 @@ static Value object_array_rest(Value v) {
  * (#415) yields its value.
  */
 Value cljn_first(Value v) {
+    if (obj_type(v) == T_CONS) {
+        return ((Cons *)v)->head;
+    }
     v = host_seq_cell(v);
     if (host_object_array_p(v)) return object_array_first(v);
     if (v == EMPTY || v == NIL) return NIL;
@@ -485,6 +494,9 @@ Value cljn_first(Value v) {
  * bridge (#599). Other invalid receivers terminate through the fatal path.
  */
 Value cljn_rest(Value v) {
+    if (obj_type(v) == T_CONS) {
+        return ((Cons *)v)->tail;
+    }
     v = host_seq_cell(v);
     if (host_object_array_p(v)) return object_array_rest(v);
     if (v == EMPTY || v == NIL) return EMPTY;
@@ -531,6 +543,35 @@ Value cljn_rest(Value v) {
     }
     die("rest: não é uma sequência"); return EMPTY;
 }
+/* Convert a rooted, nonempty value to its seq. A realized lazy cell's cached
+ * result stays reachable through v. GC: root a freshly obtained head across
+ * rest and cons; cons roots its tail. */
+static Value seq_nonempty(Value v) {
+    if (host_lazy_p(v)) return ((HostObject *)v)->slots[1];
+    if (cljn_seqp(v) == TRUEV) return v;
+    Value head = cljn_first(v);
+    cljn_gc_push(head);
+    Value tail = cljn_rest(v);
+    Value result = cljn_cons(head, tail);
+    cljn_gc_popn(1);
+    return result;
+}
+
+/* Return the seq of v, or nil for empty. Concrete cons cells are returned
+ * directly; LinkedList reads its snapshot, lazy seqs realize as before, and
+ * other collections materialize first/rest. GC: roots the input across
+ * realization; allocation and failures follow first/rest.
+ * ABI: Runtime::seq in runtime_abi.rs. */
+Value cljn_seq(Value v) {
+    if (v == NIL || v == EMPTY) return NIL;
+    if (obj_type(v) == T_CONS) return v;
+    if (host_class_p(v, "java.util.LinkedList")) v = ((HostObject *)v)->slots[0];
+    cljn_gc_push(v);
+    Value result = cljn_truthy(cljn_emptyp(v)) ? NIL : seq_nonempty(v);
+    cljn_gc_popn(1);
+    return result;
+}
+
 /* Count list cells, realizing lazy tails on demand. The original input remains
  * rooted by the caller. An infinite repeat tail throws the usual count error. */
 static int64_t count_seq(Value v) {

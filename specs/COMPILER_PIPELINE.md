@@ -169,7 +169,14 @@ functions to Cranelift IR and emits one host object.
 - Closures carry a code pointer, arity information, and captured `Value`s.
 - Higher-order calls use indirect-call signatures.
 - Common integer arithmetic and comparisons have guarded fast paths; `=` with a
-  fixnum literal operand is decided inline without a runtime call (#652).
+  fixnum literal operand compares immediate values inline and falls back for
+  heap operands that may be numerically equal (#652, ADR-0027). A literal
+  equality in an `if` uses the untagged predicate directly.
+- Literal keyword lookups use the array-map pointer-equality path directly;
+  other receivers retain ordinary `get` semantics, including its default value.
+- `quot` and `mod` by positive power-of-two literals guard the dividend and
+  lower fixnum division to a biased arithmetic shift or a mask. Other numeric
+  representations retain the checked runtime fallback.
 - General or invalid cases call checked C ABI slow paths.
 - Functions with fixed root slots or an unbalanced heap result own a shadow-stack
   frame; proven balanced zero-slot functions omit it according to
@@ -191,8 +198,18 @@ The fragments in
 amalgamated in the order documented by
 [`runtime_all.c`](../src/compiler/clojure-codegen/runtime/runtime_all.c). The C driver
 selected by `CC` (or `cc`) compiles that translation unit and links it with the
-Cranelift object. [`runtime.c`](../src/compiler/clojure-codegen/runtime.c) exposes the
-same amalgamation to direct C runtime tests.
+Cranelift object. Default non-JVM builds reuse a cached runtime object keyed by
+the preprocessed C source (including headers), compiler and assembler identity,
+target and optimization flags. Entries are published atomically in a private
+directory under the user cache (`CLJN_RUNTIME_CACHE_DIR` overrides the location;
+an empty value disables reuse). Explicit `CC` overrides, JVM bridge builds and
+unavailable cache/toolchain information use the ordinary source compilation.
+On Linux, Cranelift emits each function and data object in a separate section.
+The default native linker discards sections unreachable from the executable
+entry and its relocations; referenced callable values, Vars and runtime symbols
+remain linked. Custom CC and JVM builds retain ordinary linking.
+[`runtime.c`](../src/compiler/clojure-codegen/runtime.c) exposes the same
+amalgamation to direct C runtime tests.
 
 The runtime implements:
 
@@ -207,16 +224,18 @@ The runtime implements:
 - permanent roots for cached constants.
 
 `ABI:` and `GC:` comments in the Rust codegen and C fragments are the
-authoritative cross-language contracts. The final executable contains no JVM or
-`.class` bytecode.
+authoritative cross-language contracts. Default executables contain no JVM or
+`.class` bytecode; JVM interop builds use the explicit bridge contract.
 
 ## 6. Compiled core
 
 Before user code, the CLI loads
 [`core_compiled.clj`](../src/compiler/clojure-native-cli/src/core_compiled.clj).
-Its 26 documented functions use only the subset accepted by this pipeline.
-Collection transforms are eager rather than Clojure/JVM lazy sequences, and
-their docstrings state current arity and semantic limits.
+Its documented functions use the subset accepted by this pipeline. Lazy
+sequence combinators realize one cell at a time and cache successful results;
+other transforms follow their documented eager semantics. Native intrinsics
+for `seq` and `zero?` preserve the compiled-core functions when used as
+values or shadowed by user bindings.
 
 ## 7. Diagnostics and failure boundaries
 

@@ -10,6 +10,9 @@ tags.
 
 ### Fixed
 
+- Exercise the generic JVM collection bridge with emulation disabled and an
+  unsupported deque receiver, keeping the bridge assertions independent of
+  native JDK class registrations.
 - Structural form comparison length-prefixes collection children so symbol
   text cannot imitate a boundary and hide a reader mismatch (#770).
 - `bit-or`, `bit-xor`, `bit-and-not`, `bit-not`, `bit-shift-left`,
@@ -776,6 +779,10 @@ tags.
 
 ### Changed
 
+- Refresh conformance and reader-coverage documentation from the passing
+  pre-release gate on `9fb3240b` (913 active, 23 expected failures, 23 pending;
+  124/129 reader scenarios active).
+
 - The build-time interpreter's unit test for `repeat`, `mapcat` and `butlast`
   lives in `tests/unit/tests/mod.rs`, the module the crate compiles, so it runs
   (#995).
@@ -834,6 +841,43 @@ tags.
   survey is removed from the repository root.
 
 ### Performance
+
+- Publish the ten-round Native × JVM and Protobuf HTTP measurements of
+  compiler `83651dc` (2026-12-18, `make pre-release-check`, APROVADO), with 980
+  matching checksums and updated provenance, inventories, charts and documentation.
+  The Exercism compiler inventory is 68/101 practice references, 11/13
+  concept exemplars and 213/493 checkout files. Native HTTP throughput at
+  32 connections is 136,374 req/s and P99 is 0.42 ms.
+- Branch on fixnum-literal equality without materializing a tagged boolean,
+  preserving equality with boxed numeric values.
+- Specialize literal-key `get` and keyword invocation for flat maps using
+  interned-key pointer comparisons, with the usual fallback for other receivers.
+- Lower `quot` and `mod` by positive power-of-two literals to guarded shifts
+  and masks, preserving truncation, floored modulus and boxed-number fallback.
+- Short-circuit unequal fixnums and concrete cons operations in the runtime,
+  simplify array-map dispatch and use a single unsigned vector bounds check.
+- Concatenate three converted strings with a literal final argument in one
+  allocation, retaining surrogate normalization and conversion order.
+- Lower compiled-core `zero?` and `seq` through native runtime predicates and
+  sequence conversion, avoiding repeated numeric class dispatch and lazy
+  sequence class lookups while retaining numeric and realization semantics.
+- Construct compiled lazy sequences directly from their original thunk, avoiding
+  the wrapper closure and temporary fields vector, share the rooted class-name
+  symbol, and return cached concrete sequences without rebuilding root frames.
+- Keep deferred filter cursors in native lazy objects, eliminating per-cell
+  predicate wrappers while preserving lazy realization and callable dispatch.
+- Reuse compiled native runtime objects for default builds, keyed by effective C
+  source and toolchain identity, with atomic cache publication and a direct
+  compilation fallback.
+- Place native functions and data in separate Linux object sections and remove
+  unreferenced sections at the default native link, reducing the executable
+  footprint while keeping reachable code and constants.
+- Inline count and indexed reads on both persistent and transient vector
+  layouts, and compare tagged fixnums directly using their signed order.
+- Precompute live-heap-scaled GC limits at collection boundaries and reduce the
+  base byte budget from 4 MiB to 3 MiB. Five paired scale-25 hotspot runs
+  preserve checksums and reduce peak RSS without a material execution-time
+  regression in the measured workloads.
 
 - The garbage collector's object and byte budgets scale with the objects that
   survived the previous collection (#1010). A program whose live heap keeps

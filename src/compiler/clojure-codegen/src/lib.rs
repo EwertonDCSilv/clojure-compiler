@@ -72,7 +72,7 @@ pub use stats::OptimizationStats;
 
 use constants::{
     char_literal, collect_strings, ConstSites, NamedKind, FALSEV, FIX_MAX, FIX_MIN, NIL, PV_COUNT,
-    PV_ROOT, PV_SHIFT, PV_TAIL, PV_TAILLEN, TRUEV, T_VEC, VNODE_SLOTS,
+    PV_ROOT, PV_SHIFT, PV_TAIL, PV_TAILLEN, TRUEV, VNODE_SLOTS,
 };
 use diagnostics::{single, single_d};
 use runtime_abi::{declare_runtime, Runtime};
@@ -126,6 +126,7 @@ embed_runtime_modules!(
     ("strings", "../runtime/95_strings.c"),
     ("string-builder", "../runtime/97_string_builder.c"),
     ("host-objects", "../runtime/98_host_objects.c"),
+    ("lazy-filter", "../runtime/99_lazy_filter.c"),
     ("regex-syntax", "../runtime/99_regex_syntax.c"),
     ("regex-parse", "../runtime/99_regex_parse.c"),
     ("regex-program", "../runtime/99_regex_program.c"),
@@ -211,8 +212,15 @@ pub fn compile_object_with_options_and_stats(
         .finish(settings::Flags::new(flags))
         .map_err(|e| single(format!("falha ao configurar ISA: {e}")))?;
 
-    let builder = ObjectBuilder::new(isa, "clojure_native", default_libcall_names())
+    let mut builder = ObjectBuilder::new(isa, "clojure_native", default_libcall_names())
         .map_err(|e| single(format!("falha no ObjectBuilder: {e}")))?;
+    // The Linux linker can discard sections with no path from the entry point.
+    // Relocations keep direct calls, function values and reachable data alive.
+    if cfg!(target_os = "linux") {
+        builder
+            .per_function_section(true)
+            .per_data_object_section(true);
+    }
     let mut module = ObjectModule::new(builder);
     let ptr = module.target_config().pointer_type();
     let runtime = declare_runtime(&mut module, ptr);
@@ -1726,9 +1734,9 @@ impl<'a> FnGen<'a> {
 
     /// Emits the inline fast path for two-argument `(nth vector index)`.
     ///
-    /// A `T_VEC` with an in-range fixnum index reads its tail or trie without
-    /// dispatch. Every other case calls `cljn_nth` for nil, capability,
-    /// sequential, and error semantics from ADR-0008. Neither path allocates.
+    /// A persistent or transient vector with an in-range fixnum index reads its
+    /// shared tail/trie layout directly. Other cases call `cljn_nth` for nil,
+    /// capabilities, sequences and errors; the fallback can allocate.
     fn gen_nth_fast(&mut self, args: &[Ast]) -> Result<CValue, Diagnostic> {
         let (coll, coll_pushed) = self.operand(&args[0])?;
         let (idx, idx_pushed) = self.operand(&args[1])?;
@@ -1760,7 +1768,7 @@ impl<'a> FnGen<'a> {
         self.builder.switch_to_block(type_b);
         self.builder.seal_block(type_b);
         let ty = self.builder.ins().load(types::I8, M::trusted(), coll, 0);
-        let is_vec = self.builder.ins().icmp_imm_s(IntCC::Equal, ty, T_VEC);
+        let is_vec = self.vector_layout_guard(ty);
         self.builder.ins().brif(is_vec, vec_b, &[], slow_b, &[]);
 
         // Unbox and bounds-check; the slow arity-2 path throws out of bounds.
@@ -1771,12 +1779,11 @@ impl<'a> FnGen<'a> {
             .builder
             .ins()
             .load(types::I64, M::trusted(), coll, PV_COUNT);
-        let neg = self.builder.ins().icmp_imm_s(IntCC::SignedLessThan, i, 0);
-        let ge = self
+        // A negative index is also out of bounds in unsigned ordering.
+        let oob = self
             .builder
             .ins()
-            .icmp(IntCC::SignedGreaterThanOrEqual, i, count);
-        let oob = self.builder.ins().bor(neg, ge);
+            .icmp(IntCC::UnsignedGreaterThanOrEqual, i, count);
         self.builder.ins().brif(oob, slow_b, &[], inb_b, &[]);
 
         // In-bounds path selects tail or trie storage.
@@ -2022,6 +2029,9 @@ impl<'a> FnGen<'a> {
     /// type byte (#484); other tests compare with nil/false (`cljn_truthy` if pushed).
     fn if_condition(&mut self, test: &Ast) -> Result<CValue, Diagnostic> {
         if let Some(cond) = self.type_test_condition(test)? {
+            return Ok(cond);
+        }
+        if let Some(cond) = self.literal_equality_condition(test)? {
             return Ok(cond);
         }
         let (test_val, tpushed) = self.operand(test)?;
@@ -2459,10 +2469,9 @@ impl<'a> FnGen<'a> {
         slow: FuncId,
         guard_types: bool,
     ) -> CValue {
+        // INVARIANT: tagging preserves signed fixnum ordering and equality.
         if !guard_types {
-            let ar = self.builder.ins().sshr_imm_s(a, 1);
-            let br = self.builder.ins().sshr_imm_s(b, 1);
-            let comparison = self.builder.ins().icmp(cc, ar, br);
+            let comparison = self.builder.ins().icmp(cc, a, b);
             let truth = self.builder.ins().iconst(types::I64, TRUEV);
             let falsehood = self.builder.ins().iconst(types::I64, FALSEV);
             return self.builder.ins().select(comparison, truth, falsehood);
@@ -2476,9 +2485,7 @@ impl<'a> FnGen<'a> {
 
         self.builder.switch_to_block(fast_b);
         self.builder.seal_block(fast_b);
-        let ar = self.builder.ins().sshr_imm_s(a, 1);
-        let br = self.builder.ins().sshr_imm_s(b, 1);
-        let c = self.builder.ins().icmp(cc, ar, br);
+        let c = self.builder.ins().icmp(cc, a, b);
         let t = self.builder.ins().iconst(types::I64, TRUEV);
         let f = self.builder.ins().iconst(types::I64, FALSEV);
         let r = self.builder.ins().select(c, t, f);
@@ -2828,20 +2835,7 @@ impl<'a> FnGen<'a> {
             Prim::Gt => self.fix_cmp2(args, IntCC::SignedGreaterThan, self.rt.gt, true),
             Prim::Ge => self.fix_cmp2(args, IntCC::SignedGreaterThanOrEqual, self.rt.ge, true),
             // Integer division with fixnum fast paths.
-            Prim::Quot => {
-                let (a, pa) = self.operand(&args[0])?;
-                let (b, pb) = self.operand(&args[1])?;
-                let r = self.gen_fix_div(a, b, true, self.rt.quot, true);
-                self.gc_popn(pa as usize + pb as usize);
-                Ok(r)
-            }
-            Prim::Mod => {
-                let (a, pa) = self.operand(&args[0])?;
-                let (b, pb) = self.operand(&args[1])?;
-                let r = self.gen_fix_div(a, b, false, self.rt.mod_, true);
-                self.gc_popn(pa as usize + pb as usize);
-                Ok(r)
-            }
+            Prim::Quot | Prim::Mod => self.gen_division(prim, args),
             Prim::Eq => self.gen_equality(args),
             Prim::Cons => self.bin(self.rt.cons, args),
             // Unary operations.
@@ -2852,11 +2846,10 @@ impl<'a> FnGen<'a> {
             Prim::EmptyP => self.una(self.rt.emptyp, args),
             Prim::First => self.una(self.rt.first, args),
             Prim::Rest => self.una(self.rt.rest, args),
-            Prim::Count => self.una(self.rt.count, args),
+            Prim::Count => self.gen_count_fast(args),
             // Collection operations.
             // Arity 3 supplies not-found; the analyzer admits only arities 2 and 3.
-            Prim::Get if args.len() == 3 => self.tern(self.rt.p_get_or, args),
-            Prim::Get => self.bin(self.rt.p_get, args),
+            Prim::Get => self.gen_get(args),
             Prim::Nth if args.len() == 3 => self.tern(self.rt.p_nth_or, args),
             Prim::Nth => self.gen_nth_fast(args), // Inline vector fast path (ADR-0006/0008).
             Prim::Assoc => self.gen_assoc(args),
@@ -3049,6 +3042,19 @@ impl<'a> FnGen<'a> {
         let mut vals = Vec::with_capacity(args.len());
         for a in args {
             vals.push(self.spill_arg(a)?); // One rooted temporary per argument.
+        }
+        // A literal final argument has no conversion side effects if a
+        // previous toString override produces an invalid result.
+        if let ([a, b, c], [_, _, Ast::Str(_)]) = (vals.as_slice(), args) {
+            let a = self.call1(self.rt.to_str, *a);
+            self.gc_push_val(a);
+            let b = self.call1(self.rt.to_str, *b);
+            self.gc_push_val(b);
+            let c = self.call1(self.rt.to_str, *c);
+            self.gc_push_val(c);
+            let result = self.call3(self.rt.str_concat3, a, b, c);
+            self.gc_popn(6);
+            return Ok(result);
         }
         let mut acc = self.call1(self.rt.to_str, vals[0]);
         self.gc_push_val(acc); // Root the accumulator.

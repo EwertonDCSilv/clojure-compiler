@@ -21,6 +21,7 @@ mod jvm_link;
 mod macroexpand;
 mod project;
 mod resources;
+mod runtime_cache;
 
 /// Compilable `clojure.core` subset prepended to every native build.
 const CORE_COMPILED: &str = include_str!("core_compiled.clj");
@@ -430,16 +431,7 @@ fn cmd_build(args: &[String]) -> ExitCode {
         return ExitCode::FAILURE;
     }
     let cc = std::env::var("CC").unwrap_or_else(|_| "cc".to_string());
-    let status = std::process::Command::new(&cc)
-        .arg("-O3")
-        .arg(&obj_path)
-        .arg(&rt_path)
-        .arg("-o")
-        .arg(&out_name)
-        .args(&runtime.cc_args)
-        // The runtime's `Math` statics call libm (#996).
-        .arg("-lm")
-        .status();
+    let status = runtime_cache::link(&cc, &obj_path, &rt_path, &out_name, &runtime.cc_args);
     let _ = std::fs::remove_file(&obj_path);
     let _ = std::fs::remove_file(&rt_path);
     match status {

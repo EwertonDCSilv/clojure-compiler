@@ -11,7 +11,9 @@ compiler's current behavior by compatibility levels A–E from
 [`COMPATIBILITY_SPEC.md`](../COMPATIBILITY_SPEC.md). Classification follows the code
 that is executable today, rather than aspirational scope documents.
 
-Current inventory: **670 cases** — 556 active, 35 expected failures, and 79 pending.
+Current inventory: **959 cases** — 913 active, 23 expected failures, and 23 pending.
+The full native gate passed on candidate commit `83651dc5` on 2026-12-18 (UTC),
+with no failed cases or unexpected passes.
 Issue #13 promotes regex recognition and EOF contracts, with typed opaque patterns
 and four focused boundary/engine cases. The dedicated JVM oracle records deferred
 pattern validation explicitly. Issue #11 delivers syntax quote and resolver consumers;
@@ -41,19 +43,15 @@ instead of calling `read-string`, so the native reader is what is exercised:
   cover `Symbols`, `Literals`, `Strings`, `Numbers`, `t-Characters`, `t-Keywords`,
   `t-Metadata`, `t-Syntax-quote`, `Instants`, `UUID`, `namespaced-maps` and
   `t-Explicit-line-column-numbers`.
-  - Active: 11 positive cases, all equal to the JVM, including the syntax-quoted
-    empty list (#734).
-  - `xfail`: 64-bit longs and bigint (#14; since #733 an out-of-range literal is
-    rejected with E0114), bigdecimal (#15), ratio (#16), quoted metadata (#735,
-    which needs runtime value metadata from #529) and explicit line/column
-    metadata (#80).
+  - All 18 positive cases are active, including numeric literals, metadata and
+    the syntax-quoted empty list.
   - `strings-surrogates` is a declared `expected-diff`: the JVM keeps a lone UTF-16
     surrogate escape in a string, while native UTF-8 strings reject it (#73).
 - `level-b-semantics/official-reader/` holds the 5 assertions whose subject is not the
   reader. They cover empty-sequence equality (#736), division by a core function value
   (#737), the symbolic `##Inf`/`##NaN` values and the `Date`/`UUID` classes (#738).
-  `instants-class` is `active` since the emulated `java.util.Date` class (#895);
-  the other 4 are `xfail`.
+  `instants-class` and `strings-empty` are active; `division`, `numbers-symbolic`
+  and `uuid-class` remain `xfail`.
 - Not ported:
   - `t-nil`, `t-Booleans`, `t-Lists`, `t-Vectors`, `t-Maps`, `t-Sets`, `t-Quote`,
     `t-Character`, `t-Comment`, `t-Deref`, `t-Regex`, `t-Var-quote` and `t-read` have

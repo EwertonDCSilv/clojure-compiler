@@ -8,6 +8,7 @@
 //! primitive `match` in `lib.rs` (tidy for #290). Arities were validated by the
 //! analyzer. ABI: see the matching fields of [`crate::runtime_abi::Runtime`].
 
+mod division;
 mod equality;
 mod extremum;
 mod type_tests;
@@ -18,6 +19,19 @@ use clojure_analyzer::{Ast, BuilderOp, HostObjectOp, Prim, PrintOp, QueryOp, Ref
 use clojure_diagnostics::Diagnostic;
 
 impl FnGen<'_> {
+    /// Lowers `get`, selecting a pointer-only array-map fast path for literal
+    /// keywords. All other receiver types retain the generic runtime contract.
+    /// # Errors
+    /// Propagates operand lowering failures.
+    pub(crate) fn gen_get(&mut self, args: &[Ast]) -> Result<CValue, Diagnostic> {
+        match (args.len(), &args[1]) {
+            (3, Ast::Keyword(_)) => self.tern(self.rt.p_get_keyword_or, args),
+            (3, _) => self.tern(self.rt.p_get_or, args),
+            (_, Ast::Keyword(_)) => self.bin(self.rt.p_get_keyword, args),
+            _ => self.bin(self.rt.p_get, args),
+        }
+    }
+
     /// Lowers a primitive that is a single direct runtime call.
     ///
     /// # Errors
@@ -40,6 +54,10 @@ impl FnGen<'_> {
             Prim::Query(QueryOp::TypeKey) => self.una(self.rt.type_key, args),
             Prim::Query(QueryOp::UuidParse) => self.una(self.rt.uuid_parse, args),
             Prim::Query(QueryOp::ClassCode) => self.una(self.rt.class_code, args),
+            Prim::Query(QueryOp::ZeroP) => self.gen_zero_predicate(args),
+            Prim::Query(QueryOp::Seq) => self.una(self.rt.seq, args),
+            Prim::Query(QueryOp::LazySeq) => self.una(self.rt.lazy_seq, args),
+            Prim::Query(QueryOp::LazyFilter) => self.bin(self.rt.lazy_filter, args),
             Prim::Query(QueryOp::ClassIsa) => self.bin(self.rt.class_isa, args),
             Prim::Query(QueryOp::Identical) => self.bin(self.rt.identical, args),
             Prim::Query(QueryOp::BitAnd) => self.bin(self.rt.bit_and, args),

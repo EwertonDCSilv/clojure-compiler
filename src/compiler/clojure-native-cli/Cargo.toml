@@ -18,7 +18,7 @@ clojure-interp.workspace = true
 clojure-analyzer.workspace = true
 clojure-codegen.workspace = true
 
-[dev-dependencies]
+sha2 = "0.11"
 tempfile = { version = "3", default-features = false }
 
 [lints.rust]

@@ -119,7 +119,7 @@ pub(crate) fn prim_imm_result(p: Prim) -> bool {
             | Prim::SeqP
             | Prim::StringOp(StringOp::IndexOf | StringOp::StartsWith | StringOp::EndsWith)
             | Prim::VectorP
-            | Prim::Query(QueryOp::PersistentVectorP)
+            | Prim::Query(QueryOp::PersistentVectorP | QueryOp::ZeroP)
             | Prim::HostObject(HostObjectOp::IsHost)
             | Prim::MapP
             | Prim::BytesP

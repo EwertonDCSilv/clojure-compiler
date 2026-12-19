@@ -222,6 +222,16 @@ static int exact_is_zero(Value v) {
     return num_is_integer(v) && int_compare(v, MK_FIX(0)) == 0;
 }
 
+/* Return tagged true for numeric zero in every supported representation;
+ * non-numbers are false, matching the compiled core's existing contract.
+ * Pure: no allocation or safepoint. ABI: Runtime::zerop in runtime_abi.rs. */
+Value cljn_zerop(Value v) {
+    if (IS_FIX(v)) return b2v(v == MK_FIX(0));
+    if (IS_BYTE(v)) return b2v(num_unbyte(v) == MK_FIX(0));
+    if (obj_type(v) == T_FLOAT) return b2v(((Float *)v)->d == 0.0);
+    return b2v(exact_is_zero(v));
+}
+
 /* -- Comparison, equality and hashing --------------------------------------- */
 
 /* An estimate of the decimal exponent of non-zero `t`, exact or one above:

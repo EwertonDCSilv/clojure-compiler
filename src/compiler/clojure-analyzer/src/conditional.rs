@@ -5,7 +5,7 @@
 //! `comment`, `assert`, `case`, `delay` (a thunk wrapped by
 //! `clojure.core/__cljn-delay`, issue #280) and `future` (a thunk passed to
 //! `clojure.core/future-call`, #432), and `lazy-seq` (a thunk passed to
-//! `clojure.core/__cljn-lazy-seq`, #812).
+//! `clojure.core/__cljn-lazy-new`, #812).
 //! Each expansion follows the Clojure 1.12.5 macro: the tested or threaded value
 //! is bound once to a generated local, and binding forms go through an inner
 //! `let`, so destructuring works. `declare` and `comment` expand to `nil` (the
@@ -54,7 +54,7 @@ pub(crate) fn expand(
         "assert" => b.assert(args),
         "case" => b.case(args),
         "delay" => Some(b.thunk_call("__cljn-delay", args)),
-        "lazy-seq" => Some(b.thunk_call("__cljn-lazy-seq", args)),
+        "lazy-seq" => Some(b.thunk_call("__cljn-lazy-new", args)),
         "future" => Some(b.thunk_call("future-call", args)),
         _ => None,
     }
