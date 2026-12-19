@@ -1,0 +1,29 @@
+7 7 252 -1
+9223372036854775807 -9223372036854775807 -9223372036854775808
+9223372036854775807 -9223372036854775808 -9223372036854775808
+4611686018427387905 -4611686018427387904
+-1 6
+4611686018427387904 -9223372036854775808 1 2 -9223372036854775808
+-1 -4611686018427387904 -1 1
+9223372036854775807 -1 1 -1
+8 -9223372036854775808
+true false true true
+-9223372036854775808 9223372036854775807 4611686018427387904 0
+(true false true false)
+15 4
+false
+[java.lang.IllegalArgumentException "bit operation not supported for: class java.lang.Double"] [java.lang.IllegalArgumentException "bit operation not supported for: class java.lang.Double"]
+[java.lang.IllegalArgumentException "bit operation not supported for: class java.lang.Double"] [java.lang.IllegalArgumentException "bit operation not supported for: class clojure.lang.BigInt"]
+9223372036854775807 -9223372036854775808 4611686018427387904 97
+3 -3 9200000000000000000 0 3 -3 3
+[java.lang.IllegalArgumentException "Value out of range for long: 1.0E19"] [java.lang.IllegalArgumentException "Value out of range for long: -1.0E19"] [java.lang.IllegalArgumentException "Value out of range for long: 9.3E18"]
+[java.lang.IllegalArgumentException "Value out of range for long: Infinity"] [java.lang.IllegalArgumentException "Value out of range for long: 9223372036854775808"]
+2147483647 -2147483648 97 3 3 0
+[java.lang.ArithmeticException "integer overflow"] [java.lang.ArithmeticException "integer overflow"] [java.lang.ArithmeticException "integer overflow"]
+java.lang.Long java.lang.Long java.lang.Long
+1 -9223372036854775808 9223372036854775807 -9223372036854775808 0
+3 3 0 9223372036854775807
+-1294967296 -1 0 1 2147483647
+2147483647 2147483647 0 -3 97 0 -3
+(1 2 98) (1 2)
+9223372036854775200 9223372036854775000 200

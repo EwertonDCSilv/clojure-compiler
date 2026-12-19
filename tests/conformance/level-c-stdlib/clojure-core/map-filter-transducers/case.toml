@@ -1,0 +1,11 @@
+id = "c.clojure_core.map_filter_transducers"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "map and filter without a collection return transducers: composed with comp, the step arities of map accept several inputs, init and completion pass through, and a downstream reduced stops an infinite input; the collection arities are unchanged (#880)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/880"

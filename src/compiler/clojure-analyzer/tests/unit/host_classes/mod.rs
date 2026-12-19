@@ -2,6 +2,17 @@
 
 use super::*;
 
+/// The registered class `name` with JDK emulation enabled, as default builds
+/// resolve classes (#893).
+fn find_class(name: &str) -> Option<&'static HostClass> {
+    crate::host_classes::find_class(name, JdkEmulation::Enabled)
+}
+
+/// [`super::has_instance_method`] with JDK emulation enabled (#893).
+fn has_instance_method(method: &str, arity: usize) -> bool {
+    super::has_instance_method(method, arity, JdkEmulation::Enabled)
+}
+
 /// The compiled core, whose host functions must cover the registry.
 const CORE: &str = include_str!("../../../../clojure-native-cli/src/core_compiled.clj");
 
@@ -101,8 +112,12 @@ fn subclasses_follow_the_registered_superclass_chain() {
             "java.lang.RuntimeException",
             "java.lang.IllegalArgumentException",
             "java.lang.IllegalStateException",
+            "java.lang.UnsupportedOperationException",
+            "java.lang.ClassCastException",
             "java.lang.IndexOutOfBoundsException",
+            "java.lang.StringIndexOutOfBoundsException",
             "java.lang.ArrayIndexOutOfBoundsException",
+            "java.lang.NullPointerException",
             "java.lang.ArithmeticException",
             "clojure.lang.ExceptionInfo",
             "java.lang.NumberFormatException",
@@ -211,10 +226,15 @@ fn slf4j_classes_need_import_and_cover_the_pedestal_log_members() {
 fn pattern_registers_the_adr_0022_members_and_its_exception() {
     let pattern = find_class("java.util.regex.Pattern").expect("registered");
     assert_eq!(pattern.statics, &[("compile", 1), ("quote", 1)]);
-    assert_eq!(pattern.methods, &[("pattern", 0)]);
+    assert_eq!(pattern.methods, &[("pattern", 0), ("matcher", 1)]);
     assert!(
         pattern.constructors.is_empty(),
         "Pattern has no constructor"
+    );
+    let matcher = find_class("java.util.regex.Matcher").expect("registered");
+    assert_eq!(
+        matcher.methods,
+        &[("matches", 0), ("group", 0), ("group", 1)]
     );
     let error = find_class("java.util.regex.PatternSyntaxException").expect("registered");
     assert_eq!(error.superclass, Some("java.lang.IllegalArgumentException"));
@@ -223,7 +243,10 @@ fn pattern_registers_the_adr_0022_members_and_its_exception() {
 #[test]
 fn writer_registers_write_flush_close_and_needs_an_import() {
     let writer = find_class("java.io.Writer").expect("registered");
-    assert_eq!(writer.methods, &[("write", 1), ("flush", 0), ("close", 0)]);
+    assert_eq!(
+        writer.methods,
+        &[("write", 1), ("write", 3), ("flush", 0), ("close", 0)]
+    );
     assert!(writer.constructors.is_empty() && writer.statics.is_empty());
     assert!(
         find_class("Writer").is_none(),
@@ -369,7 +392,7 @@ fn ring_codec_base64_tokenizer_and_map_entry_are_registered() {
     assert!(has_instance_method("encode", 1));
     assert!(has_instance_method("decode", 1));
     let tokenizer = find_class("java.util.StringTokenizer").expect("StringTokenizer");
-    assert_eq!(tokenizer.constructors, &[2]);
+    assert_eq!(tokenizer.constructors, &[1, 2]);
     assert!(has_instance_method("hasMoreTokens", 0));
     assert!(has_instance_method("nextToken", 0));
     assert!(!has_instance_method("nextToken", 1));
@@ -381,4 +404,203 @@ fn ring_codec_base64_tokenizer_and_map_entry_are_registered() {
         find_class("MapEntry").is_none(),
         "clojure.lang needs an import"
     );
+}
+
+#[test]
+fn character_registry_exposes_only_reader_statics() {
+    let class = find_class("Character").expect("Character registered");
+    assert_eq!(class.name, "java.lang.Character");
+    assert_eq!(
+        class.statics,
+        &[
+            ("digit", 2),
+            ("isDigit", 1),
+            ("isWhitespace", 1),
+            ("valueOf", 1)
+        ]
+    );
+    assert!(class.constructors.is_empty());
+    assert!(class.methods.is_empty());
+}
+
+#[test]
+fn core_classes_resolve_whatever_the_jdk_emulation() {
+    for emulation in [JdkEmulation::Enabled, JdkEmulation::Disabled] {
+        let string = super::find_class("String", emulation).map(|c| c.name);
+        assert_eq!(string, Some("java.lang.String"), "{emulation:?}");
+        assert!(super::has_instance_method("length", 0, emulation));
+    }
+    assert_eq!(
+        crate::AnalyzeOptions::default().jdk_emulation,
+        JdkEmulation::Enabled,
+        "emulation is on by default (#893)"
+    );
+}
+
+#[test]
+fn emulated_date_classes_resolve_only_with_emulation_enabled() {
+    for name in ["java.util.Date", "java.util.Calendar", "java.sql.Timestamp"] {
+        assert!(
+            super::find_class(name, JdkEmulation::Enabled).is_some(),
+            "{name}"
+        );
+        assert!(
+            super::find_class(name, JdkEmulation::Disabled).is_none(),
+            "{name}"
+        );
+    }
+    assert!(super::has_instance_method(
+        "getTime",
+        0,
+        JdkEmulation::Enabled
+    ));
+    assert!(!super::has_instance_method(
+        "getTime",
+        0,
+        JdkEmulation::Disabled
+    ));
+    let date = find_class("java.util.Date").expect("registered");
+    assert_eq!(
+        subclasses_of(date),
+        vec!["java.util.Date", "java.sql.Timestamp"]
+    );
+}
+
+/// `java.util.UUID` is emulated (#896): its `randomUUID` (#747) and
+/// `fromString` statics resolve only with the emulation enabled.
+#[test]
+fn emulated_uuid_registers_its_two_statics_behind_the_emulation() {
+    let uuid = super::find_class("java.util.UUID", JdkEmulation::Enabled).expect("registered");
+    assert_eq!(uuid.statics, &[("randomUUID", 0), ("fromString", 1)]);
+    assert!(uuid.constructors.is_empty() && uuid.methods.is_empty());
+    assert_eq!(uuid.short_name(), "UUID");
+    assert!(super::find_class("java.util.UUID", JdkEmulation::Disabled).is_none());
+}
+
+/// `java.lang.Double` registers its range constants and non-finite tests
+/// (#992) always, beside `parseDouble` and the non-finite constants.
+#[test]
+fn double_registers_range_constants_and_non_finite_tests() {
+    for emulation in [JdkEmulation::Enabled, JdkEmulation::Disabled] {
+        let double = super::find_class("java.lang.Double", emulation).expect("registered");
+        assert_eq!(
+            double.statics,
+            &[("parseDouble", 1), ("isNaN", 1), ("isInfinite", 1)]
+        );
+        assert!(double.fields.contains(&"MAX_VALUE") && double.fields.contains(&"MIN_VALUE"));
+    }
+}
+
+/// `java.util.Enumeration` and the one-argument `StringTokenizer` constructor
+/// are emulated (#976); the two-argument constructor always resolves.
+#[test]
+fn enumeration_and_the_default_tokenizer_follow_the_emulation() {
+    let tokenizer = super::find_class("java.util.StringTokenizer", JdkEmulation::Disabled)
+        .expect("always registered");
+    assert_eq!(tokenizer.superclass, Some("java.util.Enumeration"));
+    assert!(super::admits_constructor(
+        tokenizer,
+        1,
+        JdkEmulation::Enabled
+    ));
+    assert!(!super::admits_constructor(
+        tokenizer,
+        1,
+        JdkEmulation::Disabled
+    ));
+    assert!(super::admits_constructor(
+        tokenizer,
+        2,
+        JdkEmulation::Disabled
+    ));
+    let enumeration =
+        super::find_class("java.util.Enumeration", JdkEmulation::Enabled).expect("registered");
+    assert_eq!(
+        enumeration.methods,
+        &[("hasMoreElements", 0), ("nextElement", 0)]
+    );
+    assert!(super::find_class("java.util.Enumeration", JdkEmulation::Disabled).is_none());
+    assert!(!super::has_instance_method(
+        "nextElement",
+        0,
+        JdkEmulation::Disabled
+    ));
+}
+
+/// `java.io.StringReader` is emulated (#991): a one-argument constructor and
+/// `read` and `ready`, under `java.io.Reader`, only with the emulation enabled.
+#[test]
+fn emulated_string_reader_resolves_only_with_the_emulation() {
+    let reader =
+        super::find_class("java.io.StringReader", JdkEmulation::Enabled).expect("registered");
+    assert_eq!(reader.constructors, &[1]);
+    assert_eq!(reader.methods, &[("read", 0), ("ready", 0)]);
+    assert_eq!(reader.superclass, Some("java.io.Reader"));
+    assert!(super::find_class("java.io.StringReader", JdkEmulation::Disabled).is_none());
+}
+
+/// The emulated date classes construct instants as tools.reader does (#897):
+/// `GregorianCalendar` takes the field constructors, `Calendar` the field
+/// constants and members, `TimeZone` `getTimeZone` and `Timestamp` its nanos.
+#[test]
+fn emulated_date_classes_register_the_instant_constructors() {
+    let enabled = |name| super::find_class(name, JdkEmulation::Enabled).expect("registered");
+    assert_eq!(
+        enabled("java.util.GregorianCalendar").constructors,
+        &[3, 5, 6]
+    );
+    assert_eq!(enabled("java.sql.Timestamp").constructors, &[1]);
+    assert_eq!(enabled("java.util.TimeZone").statics, &[("getTimeZone", 1)]);
+    assert!(enabled("java.util.Calendar")
+        .fields
+        .contains(&"MILLISECOND"));
+    for (method, arity) in [
+        ("set", 2),
+        ("setTimeZone", 1),
+        ("getTimeInMillis", 0),
+        ("setNanos", 1),
+        ("getNanos", 0),
+        ("getID", 0),
+        ("getRawOffset", 0),
+    ] {
+        assert!(
+            super::has_instance_method(method, arity, JdkEmulation::Enabled),
+            "{method}"
+        );
+        assert!(
+            !super::has_instance_method(method, arity, JdkEmulation::Disabled),
+            "{method}"
+        );
+    }
+}
+
+/// `java.text.SimpleDateFormat` is emulated for tools.reader's patterns (#898).
+#[test]
+fn emulated_simple_date_format_registers_its_pattern_members() {
+    let class =
+        super::find_class("java.text.SimpleDateFormat", JdkEmulation::Enabled).expect("registered");
+    assert_eq!(class.constructors, &[1]);
+    assert_eq!(class.methods, &[("setTimeZone", 1), ("format", 1)]);
+    assert!(super::find_class("java.text.SimpleDateFormat", JdkEmulation::Disabled).is_none());
+}
+
+/// `java.lang.ThreadLocal` is emulated (#899): its short name resolves without
+/// an import, and `remove` with no argument only with the emulation enabled.
+#[test]
+fn emulated_thread_local_registers_its_cell_members() {
+    let class = super::find_class("ThreadLocal", JdkEmulation::Enabled).expect("registered");
+    assert_eq!(class.name, "java.lang.ThreadLocal");
+    assert_eq!(class.constructors, &[0]);
+    assert_eq!(class.statics, &[("withInitial", 1)]);
+    assert!(super::has_instance_method(
+        "remove",
+        0,
+        JdkEmulation::Enabled
+    ));
+    assert!(!super::has_instance_method(
+        "remove",
+        0,
+        JdkEmulation::Disabled
+    ));
+    assert!(super::find_class("ThreadLocal", JdkEmulation::Disabled).is_none());
 }

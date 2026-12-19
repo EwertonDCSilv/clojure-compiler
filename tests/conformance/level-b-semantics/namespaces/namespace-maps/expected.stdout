@@ -1,0 +1,14 @@
+true true true true true false false false false
+true false
+[java.lang.UnsupportedOperationException "Unknown Collection type"]
+(-main answer definitions hidden shout var-name)
+(-main answer shout)
+true 42 "HI"
+false true :hidden
+[b.namespaces-namespace-maps shout] [clojure.core map]
+true [clojure.string join]
+false false true
+true true true false false
+"java.util.Date" "java.lang.String"
+nil true
+true "No namespace: b.namespaces-namespace-maps.none found"

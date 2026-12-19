@@ -1,7 +1,13 @@
 //! Unit tests for type_names.rs.
 
 use super::*;
-use crate::host_classes::find_class;
+use crate::host_classes::{HostClass, JdkEmulation};
+
+/// The registered class `name` with JDK emulation enabled, as default builds
+/// resolve classes (#893).
+fn find_class(name: &str) -> Option<&'static HostClass> {
+    crate::host_classes::find_class(name, JdkEmulation::Enabled)
+}
 
 fn records(names: &[&str]) -> HashSet<String> {
     names.iter().map(|n| n.to_string()).collect()
@@ -219,6 +225,11 @@ fn host_object_keys_name_leaf_host_object_classes_only() {
     );
     assert_eq!(host_object_key("Logger"), Some("org.slf4j.Logger"));
     assert_eq!(
+        host_object_key("clojure.lang.LazySeq"),
+        Some("clojure.lang.LazySeq"),
+        "every lazy-seq is a LazySeq host object (#977)"
+    );
+    assert_eq!(
         host_object_key("org.slf4j.spi.MDCAdapter"),
         Some("org.slf4j.spi.MDCAdapter")
     );
@@ -241,4 +252,68 @@ fn closeable_is_a_predicate_over_native_closeable_values() {
     );
     assert_eq!(type_predicate("Closeable"), None);
     assert_eq!(type_predicate("java.lang.AutoCloseable"), None);
+}
+
+/// The diagnostic codes of analyzing `source` with `--jvm-interop` (#604).
+fn interop_codes(source: &str) -> Vec<String> {
+    let forms = clojure_reader::read_all(0, source).expect("reader");
+    let options = crate::AnalyzeOptions {
+        jvm_interop: true,
+        ..Default::default()
+    };
+    match crate::analyze_with(&forms, &options) {
+        Ok(_) => Vec::new(),
+        Err(diagnostics) => diagnostics
+            .items
+            .iter()
+            .map(|d| d.code.to_string())
+            .collect(),
+    }
+}
+
+#[test]
+fn bridge_class_names_are_values_only_with_jvm_interop() {
+    let source = "(ns a (:import (java.math RoundingMode)))\n(println RoundingMode java.util.Date)";
+    assert!(interop_codes(source).is_empty());
+    let native = codes(source);
+    assert!(
+        !native.is_empty() && native.iter().all(|c| c.starts_with("E0101")),
+        "{native:?}"
+    );
+    // An unimported short name is not taken for a java.lang class.
+    assert_eq!(
+        interop_codes("(println Rounding)"),
+        vec!["E0101".to_string()]
+    );
+}
+
+/// JVM-only seq classes (#866) are class values and run-time `instance?` tests,
+/// but other unknown `clojure.lang` names stay errors.
+#[test]
+fn jvm_only_seq_classes_are_values_tested_at_run_time() {
+    let none: ClassResolver<'_> = &|_| None;
+    for class in JVM_ONLY_SEQ_CLASSES {
+        assert_eq!(class_value(class, class, none), Some(class.to_string()));
+        assert!(run_time_class(class));
+    }
+    assert_eq!(
+        class_value("clojure.lang.Agent", "clojure.lang.Agent", none),
+        None
+    );
+    assert!(!run_time_class("clojure.lang.Agent"));
+    // Ratio became a native value class with a predicate (ADR-0027, #912).
+    assert_eq!(type_predicate("clojure.lang.Ratio"), Some("ratio?"));
+    assert!(run_time_class("clojure.lang.Ratio"));
+    // BigDecimal likewise, by its java.math name (ADR-0027, #914).
+    assert_eq!(type_predicate("java.math.BigDecimal"), Some("decimal?"));
+    assert!(run_time_class("java.math.BigDecimal"));
+    assert_eq!(
+        codes("(defn instance? [c x] c) (defn f [x] (instance? clojure.lang.Cons x))"),
+        Vec::<String>::new()
+    );
+    let unknown = codes("(defn instance? [c x] c) (defn f [x] (instance? clojure.lang.Agent x))");
+    assert!(
+        unknown.len() == 1 && unknown[0].starts_with("E0140"),
+        "{unknown:?}"
+    );
 }

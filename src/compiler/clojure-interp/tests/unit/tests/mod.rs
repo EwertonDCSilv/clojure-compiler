@@ -100,7 +100,7 @@ fn collections() {
     assert_eq!(eval_str("(get {:a 1 :b 2} :b)"), Value::Int(2));
     assert_eq!(eval_str("(:a {:a 1})"), Value::Int(1));
     assert_eq!(eval_str("(conj [1 2] 3)"), eval_str("[1 2 3]"));
-    assert_eq!(eval_str("(assoc {:a 1} :b 2)"), eval_str("{:a 1 :b 2}"));
+    assert_eq!(eval_str("(assoc {:a 1} :b 2)"), eval_str("{:a 1, :b 2}"));
     assert_eq!(eval_str("(first [1 2 3])"), Value::Int(1));
 }
 
@@ -217,4 +217,89 @@ fn print_variants_and_core_sequence_functions() {
     assert_eq!(eval_str("(drop 3 (range 6))"), eval_str("'(3 4 5)"));
     assert_eq!(eval_str("(every? pos? [1 2 3])"), Value::Bool(true));
     assert_eq!(eval_str("(some even? [1 3 4 5])"), Value::Int(4));
+}
+
+#[test]
+fn finite_repeatedly_evaluates_each_call_in_order() {
+    assert_eq!(
+        eval_out("(println (repeatedly 3 (fn [] (print :call) :value)))"),
+        ":call:call:call(:value :value :value)\n"
+    );
+    assert_eq!(
+        eval_out("(println (repeatedly -1 (fn [] (print :unexpected))))"),
+        "()\n"
+    );
+}
+
+#[test]
+fn binary_interleave_stops_at_the_shorter_input() {
+    assert_eq!(
+        eval_out("(println (interleave [1 2 3] [:a :b]) (interleave [] [:a]))"),
+        "(1 :a 2 :b) ()\n"
+    );
+}
+
+#[test]
+fn bootstrap_symbol_preserves_namespace_and_name() {
+    assert_eq!(
+        eval_str(r#"(symbol "clojure.core" "inc")"#),
+        eval_str("'clojure.core/inc")
+    );
+    assert_eq!(
+        eval_str(r#"(symbol "clojure.core/inc")"#),
+        eval_str("'clojure.core/inc")
+    );
+    assert_eq!(eval_str(r#"(symbol nil "inc")"#), eval_str("'inc"));
+    assert!(eval_err(r#"(symbol "ns" "name" "extra")"#)
+        .msg
+        .contains("1 ou 2"));
+}
+
+#[test]
+fn a_namespace_definition_named_like_core_keeps_the_qualified_core_function() {
+    // Syntax-quote output names `clojure.core/concat` and `clojure.core/list`
+    // while the namespace defines its own (ADR-0028 G2, #982).
+    let src = r#"(ns q)
+                 (defn concat [x] [:concat x])
+                 (defn list [x] [:list x])
+                 [(clojure.core/concat [1] [2]) (clojure.core/list 1 2) (concat 1) (list 1)]"#;
+    assert_eq!(
+        eval_str(src),
+        eval_str("['(1 2) '(1 2) [:concat 1] [:list 1]]")
+    );
+}
+
+#[test]
+fn a_core_namespace_definition_replaces_the_core_function() {
+    let src = "(ns clojure.core) (defn twice [x] [x x]) (clojure.core/twice 1)";
+    assert_eq!(eval_str(src), eval_str("[1 1]"));
+}
+
+#[test]
+fn repeat_mapcat_and_butlast_are_eager_lists() {
+    let printed = |src| clojure_value::pr_str(&eval_str(src));
+    assert_eq!(printed("(repeat 3 :x)"), "(:x :x :x)");
+    assert_eq!(printed("(repeat 0 :y)"), "()");
+    assert_eq!(printed("(mapcat (fn [x] [x x]) [1 2])"), "(1 1 2 2)");
+    assert_eq!(printed("(mapcat list [])"), "()");
+    assert_eq!(printed("(butlast [1 2 3])"), "(1 2)");
+    assert_eq!(printed("[(butlast [1]) (butlast [])]"), "[nil nil]");
+}
+
+#[test]
+fn seq_predicate_zipmap_and_nthnext() {
+    let printed = |src| clojure_value::pr_str(&eval_str(src));
+    assert_eq!(
+        printed("[(seq? '(a)) (seq? '()) (seq? (seq [1])) (seq? [1]) (seq? nil)]"),
+        "[true true true false false]"
+    );
+    assert_eq!(printed("(zipmap [:a :b :c] [1 2])"), "{:a 1, :b 2}");
+    assert_eq!(printed("(zipmap [:k :k] [1 2])"), "{:k 2}");
+    assert_eq!(printed("[(nnext [1 2 3]) (nnext [1])]"), "[(3) nil]");
+    assert_eq!(
+        printed("[(nthnext [1 2 3] 2) (nthnext [1 2] 0) (nthnext [1 2] 5) (nthnext nil 1)]"),
+        "[(3) (1 2) nil nil]"
+    );
+    assert_eq!(printed("(partition 2 [1 2 3 4])"), "((1 2) (3 4))");
+    assert!(eval_err("(partition 0 [1])").msg.contains("positivos"));
 }

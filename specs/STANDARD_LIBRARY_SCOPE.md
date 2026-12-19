@@ -21,12 +21,12 @@ entra hoje em `clojure-native build` do alvo de compatibilidade.
 | --- | --- |
 | Controle | `if`, `do`, `let`, `loop`, `recur`, `fn`, `defn`, `throw`, `try`/`catch`/`finally`; sequential and associative destructuring in `let`/`loop`/`fn`/`defn` (issues #210/#211) |
 | Aritmética | `+`, `-`, `*`, `quot`, `mod`, `inc`, `dec` |
-| Comparação/predicados | `=`, `<`, `<=`, `>`, `>=`, `not`, `not=` (#257), `some?` (#261), `boolean`, `boolean?`, `simple-keyword?` (#278), `ident?`, `simple-ident?`, `qualified-ident?`, `simple-symbol?`, `qualified-symbol?`, `qualified-keyword?` (#295), `fn?`, `sorted?`, `satisfies?` (#290), `set?`, `list?` (#308), `record?` (#313), `nil?`, `empty?`, `symbol?` |
-| Sequências | `cons`, `first`, `rest`, `count`, `list`; `seq`, `seq?`, `sequential?`, `vec`, `sort`, `sort-by`, `list*`, `flatten`, `interpose`, `partition`, `juxt`, `fnil`, `partial` (#225); `subvec`, `map-indexed` (#261); `reduced`, `reduced?`, `unreduced` (#265); `map`/`mapv` over several collections (#258); `next`, `keep`, `drop-last`, `drop-while`, `distinct`, `constantly`, `every-pred` (#277); `butlast`, `partition-by` (#313); eager `take-while`, `split-with`, `interleave` and `some-fn` with the JVM's argument order and falsey result (#394) |
-| Coleções | `get` (arities 2 and 3 with not-found, issue #211), `get-in`, `assoc-in`, `update`, `update-in`, `merge`, `select-keys`, `zipmap`, `reduce-kv`, `group-by` (#224), `merge-with`, `number?`, `true?`, `false?` (#394), `nth`, `assoc`, `dissoc`, `contains?`, `keys`, `vals`, `conj`, `transient`, `persistent!`, `conj!`, `assoc!`, `dissoc!` |
-| Strings/IO | `str`, `print`, `println`; `symbol`, `name`, `namespace` (#214); `subs`, `keyword` (#229); `pr-str` (#282); readable `pr`/`prn`/`pr-str` with quoted, escaped strings and named characters at every level, raw `print`/`println`, and `str` raw at the top level but readable inside collections (#350); `format` subset, `*print-length*`, `*print-level*` (#293); `gensym` (#290); `resolve`, `requiring-resolve`, `find-ns`, `ns-name`, `*ns*` (#266/#281); `ns-resolve`, `empty` (#308); `print-method` (#391): a multimethod on `class` that pr/prn/print/println/pr-str/str call for every record and host object, also inside collections, with `.write` on the `java.io.Writer` and the native form as `:default`; other values never reach it |
+| Comparação/predicados | `=`, `==` (#801, exact integer and mixed double comparison), `<`, `<=`, `>`, `>=`, `not`, `not=` (#257), `some?` (#261), `boolean`, `boolean?`, `simple-keyword?` (#278), `ident?`, `simple-ident?`, `qualified-ident?`, `simple-symbol?`, `qualified-symbol?`, `qualified-keyword?` (#295), `fn?`, `sorted?`, `satisfies?` (#290), `set?`, `list?` (#308), `record?` (#313), `nil?`, `empty?`, `symbol?` |
+| Sequências | `cons`, `first`, `rest`, `count`, `list`; `seq`, `seq?`, `sequential?`, `vec`, `sort`, `sort-by`, `list*`, `flatten`, `interpose`, `partition`, `juxt`, `fnil`, `partial` (#225); `subvec`, `map-indexed` (#261); `reduced`, `reduced?`, `unreduced` (#265), `ensure-reduced` (#807), with `reduced` returning a `clojure.lang.Reduced` value that `deref` unwraps (#877); `map`/`mapv` over several collections (#258); `next`, `keep`, `drop-last`, `drop-while`, `distinct`, `constantly`, `every-pred` (#277); `butlast`, `partition-by` (#313); `take-while`, `split-with`, `interleave` and `some-fn` with the JVM's argument order and falsey result (#394); `lazy-seq` memoizes its body on demand, with incremental traversal by `seq`, `first`, `rest`, `next`, `nth` and `empty?` (#812); `iterate` memoizes successors and `take`, `take-while`, and `drop-while` retain delayed traversal for LazySeq and Iterate (#814); zero-argument `range` and `repeatedly` produce values incrementally (#826) |
+| Coleções | `get` (arities 2 and 3 with not-found, issue #211), `get-in`, `assoc-in`, `update`, `update-in`, `merge`, `select-keys`, `zipmap`, `reduce-kv`, `group-by` (#224), `frequencies` (#989), `enumeration-seq` over a `StringTokenizer`, its first element read at creation and the rest on demand (#976), `merge-with`, `number?`, `true?`, `false?` (#394), `nth`, `assoc`, `dissoc`, `contains?`, `keys`, `vals`, `conj` (onto a map it also takes a map, nil or a sequence of entries, as `APersistentMap.cons`; natively entries are vectors, so a sequence of pair vectors is accepted where the JVM throws ClassCastException, #957), `transient`, `persistent!`, `conj!`, `assoc!`, `dissoc!`; native `object-array`, `to-array`, `aget`, `aset`, and `alength` for Object[] (#818) |
+| Strings/IO | `str`, `print`, `println`; `symbol`, `name`, `namespace` (#214); `subs`, `keyword` (#229); `pr-str` (#282); readable `pr`/`prn`/`pr-str` with quoted, escaped strings and named characters at every level, raw `print`/`println`, and `str` raw at the top level but readable inside collections (#350); `format` subset, with explicit argument indexes and `%t` date conversions (#900), `*print-length*`, `*print-level*` (#293); `*read-eval*`, true at the root, bindable but not consulted: the runtime reader always rejects `#=` (#990); `*print-namespace-maps*`, true by default, lifting a shared key namespace to `#:ns{...}` (#642); `gensym` (#290); `resolve`, `requiring-resolve`, `find-ns`, `ns-name`, `*ns*` (#266/#281), with Namespace objects, `the-ns` and `ns-aliases` (#901); `ns-interns`, `ns-publics`, `ns-refers`, `ns-map`, `class?` and `coll?` (#902); `ns-resolve`, `empty` (#308); `print-method` (#391): a multimethod on `class` that pr/prn/print/println/pr-str call for every record and host object, also inside collections and `str` collections; `str` of a record or host object at the top level uses its native text, as the JVM calls toString, so a print-method may call `str` on its own value (#931), with `.write` on the `java.io.Writer` and the native form as `:default`; other values never reach it; `print-dup` (#894): a multimethod on `class` whose `:default` writes maps and sorted sets as `#=(Class/create ...)`, Bytes as `#=(java.lang.Byte. "n")` and other values as `pr`; `pr` does not consult `*print-dup*` |
 | Funções | closures, aridades múltiplas/variádicas e `apply`; `memoize` (#280) |
-| Referências | `atom`, `deref`/`@`, `reset!`, `swap!`, `compare-and-set!`, `volatile!`, `vreset!`, `vswap!`, `delay`, `force`, `realized?` (#280/#43/#44); single-threaded, no validators or watches |
+| Referências | `atom`, `deref`/`@`, `reset!`, `swap!`, `compare-and-set!`, `volatile!`, `vreset!`, `vswap!`, `delay`, `force`, `realized?` (#280/#43/#44); single-threaded, no validators or watches; `(atom x :meta m)`, `meta`, `reset-meta!` and `alter-meta!` on atoms (#903), with ClassCastException for a value that is not a reference and `ex-info` `{:kind :unsupported}` for a Var, whose metadata is not native (#920) |
 | Macros conhecidas | `when`, `when-not`, `if-not`, `cond`, `and`, `or`, `->`, `->>`, `when-let`, `if-let`, `when-some`, `if-some`, `cond->`, `cond->>`, `some->`, `some->>`, `condp`, `declare` (#226), `assert` (#270), `comment` (#276), `case` (#228), `for`, `doseq` (#227); user `defmacro` in the same namespace (#212) and across required namespaces (#213) |
 | Tipos/dispatch | `defrecord` (with `->Name`, and `map->Name` when referenced, #313), `defprotocol`, `extend-type`, `extend-protocol`, `defmulti`, `defmethod`; `type` (#313: a record's type is the value its name evaluates to; other types are JVM class-name symbols, see its docstring; maps and sets name their concrete classes, such as `PersistentArrayMap`, #417); `instance?` with a class known at run time accepts its JVM superclasses and interfaces (#417) |
 
@@ -46,11 +46,60 @@ O arquivo de bootstrap define 30 funções:
 | Numéricas | `zero?`, `pos?`, `neg?`, `even?`, `odd?`, `max`, `min` |
 | Transformação | `map`, `filter`, `remove`, `mapv`, `mapcat` |
 | Redução/construção | `reduce`, `into`, `count-if` |
-| Sequência | `reverse`, `take`, `drop`, `range`, `second`, `last`, `concat` |
-| Predicados/HOF | `every?`, `some`, `comp`, `identity` |
+| Sequência | `reverse`, `rseq` (eager on vectors, sorted maps and sorted sets, #849), `take`, `drop`, `range`, `second`, `last`, `concat` |
+| Predicados/HOF | `every?`, `some`, `comp`, `identity`, `special-symbol?` (#852) |
 | Exceptions | `ex-info`, `ex-data`, `ex-message` |
-| Runtime reader | `read` |
+| Runtime reader | `read`; `reader-conditional` and `reader-conditional?` for printable values with `:form` and `:splicing?` lookup (#851) |
 | Regex (ADR-0022, #371/#372) | `re-pattern`, `re-matches`, `re-find` (pattern and string; no Matcher arity), `re-seq` (eager); `#"…"` literals and run-time patterns as `java.util.regex.Pattern` values in a closed dialect, checked at build time (E0150/E0151) or throwing PatternSyntaxException; `Pattern/compile` (1 arity), `Pattern/quote`, `.pattern`; `re-matcher`, `re-groups` and Matcher objects are outside |
+
+Compiled core also supports `complement` for variadic predicate negation and
+eager `take-nth` for finite collections. `take-nth` accepts a positive integer
+step and a collection (#748). Eager `mapcat` accepts one or more collections
+and stops at the shortest (#750).
+
+`bit-and` folds two or more integers with two's-complement AND, eagerly, and
+widens Bytes to Longs; a non-integer operand throws IllegalArgumentException
+(#859). `bit-or`, `bit-xor` and `bit-and-not` fold the same way, and
+`bit-not`, `bit-shift-left`, `bit-shift-right`, `unsigned-bit-shift-right`,
+`bit-test`, `bit-set`, `bit-clear` and `bit-flip` complete the set (#890). All
+of them work on the full 64-bit Long range (ADR-0026), and a shift distance or
+bit index keeps only its low six bits, as on the JVM, so a shift by 64 is a
+shift by 0. A double or BigInt operand throws IllegalArgumentException.
+
+`long`, `int`, `unchecked-long` and `unchecked-int` follow `clojure.lang.RT`
+(#890). `long` truncates a double, Ratio or BigDecimal toward zero, gives 0 for
+NaN and throws IllegalArgumentException `Value out of range for long: ...`
+outside the 64-bit range. `int` also throws ArithmeticException `integer
+overflow` outside the 32-bit range and returns a Long, where the JVM returns an
+Integer; a double literal outside that range throws ArithmeticException instead
+of the JVM's compile-time IllegalArgumentException. The unchecked casts keep
+the low 64 or 32 bits of an integer and saturate a double.
+
+`completing` turns a two-argument function into a reducing function with a
+completion arity (#878). `transduce` folds a collection through a transducer and
+calls its completion once, also after an early `reduced` stop (#879).
+`(map f)` and `(filter pred)` return transducers (#880); the step arities of
+the `map` transducer accept several inputs.
+`(take n)`, `(drop n)`, `(remove pred)` and `(keep f)` return transducers; the
+`take` and `drop` counts start afresh for each reducing function (#881).
+
+Persistent vectors support `meta`, `with-meta` and `vary-meta` (#857), as do maps,
+records (#962) and symbols (#987).
+Non-empty lists and cons cells carry metadata too (#978): the copy shares the rest
+of the list, and `=`, hashing and printing ignore the metadata. Unlike the JVM,
+`conj` onto a list with metadata returns a list without it, and the empty list
+and lazy seqs return unchanged from `with-meta`.
+Their metadata survives `conj`, `assoc`, `pop` and `empty`, with no effect on
+equality or hashing. Vector literals evaluate explicit metadata in lexical
+scope, while quoted vectors keep it as data. Transients discard metadata.
+
+Array, hash and sorted maps and records support the same three functions (#962).
+`assoc`, `dissoc`, `conj`, `merge`, `update`, `into` and `empty` keep a map's
+metadata, also across the promotion to a hash map and back, and a record's
+metadata survives field updates. Map literals evaluate explicit metadata like
+vector literals, and quoted maps keep it as data. Metadata never affects
+equality or hashing. Unlike the JVM, a transient of a map keeps the map's
+metadata through `persistent!`.
 
 Active function-level conformance cases define supported arities, normal behavior,
 boundaries and errors; they do not imply complete JVM API parity.
@@ -61,7 +110,8 @@ boundaries and errors; they do not imply complete JVM API parity.
 | --- | --- | --- |
 | `clojure.core` | subconjunto acima, pré-carregado em `build` | ativo |
 | `clojure.string` | compiler-owned subset (#230): `join`, `starts-with?`, `ends-with?`, `includes?`, `index-of`, `blank?`, `replace` (strings/chars), `upper-case`, `lower-case`, `trim`, `triml`, `trimr`; `split-lines`, `last-index-of`, `capitalize` (#279); with a Pattern (#372): `split` (2 and 3 arities, Java's limit and trailing rules), `replace` and `replace-first` (Java replacement strings with `$n`/`\`, or a function of the groups), and literal `replace-first`; ASCII case and whitespace, UTF-16 indices | active (15) |
-| `clojure.java.io` | native `as-file` path strings and UTF-8/truncating `writer` over `cljn.io`; existing writers retain identity; options throw `:unsupported` (#232); `resource` finds UTF-8 files embedded from `build --resource-path` roots as `java.net.URL` objects that `slurp` reads, or nil (#409); no classpath | active (6) |
+| `clojure.java.shell` | `sh` with `:in` (string), `:dir`, `:env` and UTF-8 output over the `__cljn-process-run` runtime primitive (`runtime/170_process.c`); a program that cannot start throws IOException `Cannot run program ...`; other `:in` types and encodings throw `:unsupported`; no `*sh-dir*`, `*sh-env*`, `with-sh-dir` or `with-sh-env` (#993) | active (1) |
+| `clojure.java.io` | native `as-file` path strings and UTF-8/truncating `writer` over `cljn.io`; native `file` and UTF-8 `reader` for files, paths and input streams (#832); existing writers retain identity; options throw `:unsupported` (#232); `resource` finds UTF-8 files embedded from `build --resource-path` roots as `java.net.URL` objects that `slurp` reads, or nil (#409); no classpath | active (7) |
 | `clojure.set` | compiler-owned subset (#231): `union`, `intersection`, `difference`, `subset?`, `superset?`, `map-invert`; results of `intersection`/`difference` are unsorted | active (6) |
 | `clojure.pprint` | compiler-owned subset (#243): `pprint` (optional writer), `simple-dispatch`, `write` with `:stream`/`:dispatch`; single-line `pr` output, top-level dispatch only, `:length`/`:level` ignored | active (6) |
 | `clojure.walk` | compiler-owned subset (#262): `walk`, `postwalk`, `prewalk`, `postwalk-replace`, `prewalk-replace`, `stringify-keys` over records (#313, keeping their type), maps, vectors, lists and seqs; sets are leaves; `keywordize-keys` waits for `keyword` (#229) | active (4) / pending (`macroexpand-all`) |
@@ -95,11 +145,11 @@ fora do runtime nativo.
 
 ## Recursos ainda não entregues
 
-- `/` com ratios, `rem`, bignums e BigDecimal;
+- `/` com ratios, `rem` de doubles, bignums e BigDecimal;
 - Typed exception hierarchies, multiple catches and general fatal-fault conversion;
 - `defmacro` de usuário, syntax-quote executável e `macroexpand`;
-- `lazy-seq`, sequências infinitas e chunked seqs; a exceção é `(repeat x)`, uma
-  sequência infinita nativa consumida item a item (#415);
+- Chunked sequences and most lazy combinators. `lazy-seq` realizes one cell
+  at a time (#812), and `(repeat x)` is consumed incrementally (#415);
 - atoms, delays e futures concorrentes (o `future` nativo roda na thread chamadora, #432);
 - `deftype`, `reify` e hierarquias de multimétodos;
 - `disj!`, `pop!`, edit tokens e invalidação completa de transients;

@@ -1,0 +1,9 @@
+[] true false
+[] true 11 [10]
+11 [10]
+10 [10 11 12] [10 11]
+[] true false
+32 [30 31] true
+[] 0
+8
+[nil nil nil nil]

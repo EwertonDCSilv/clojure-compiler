@@ -1,0 +1,11 @@
+id = "b.macros.expansion_seq_helpers"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Build-time macros call seq?, partition with 2, 3 and 4 arguments, zipmap, nnext and nthnext, unqualified and as clojure.core/..., while they expand, as clojure.test's is and clojure.template's do-template do (#968)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/968"

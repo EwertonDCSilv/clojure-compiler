@@ -1,0 +1,4 @@
+6 24 [:param 3]
+true false true
+false nil nil
+true false

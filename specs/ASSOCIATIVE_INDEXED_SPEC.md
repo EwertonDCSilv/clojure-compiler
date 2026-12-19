@@ -141,7 +141,7 @@ oferecerem, essas operações DEVEM ser coerentes com `assoc`.
 
 - `index` DEVE ser um fixnum inteiro enquanto esse for o domínio inteiro do runtime.
 - Índice negativo é fora dos limites, não erro de tipo.
-- Na aridade 2, um índice fora dos limites em receptor não `nil` lança erro.
+- Na aridade 2, um índice fora dos limites em receptor não `nil` lança a exceção capturável da JVM (#966): `StringIndexOutOfBoundsException` com a mensagem do JDK em strings, `ArrayIndexOutOfBoundsException` em arrays e `IndexOutOfBoundsException` sem mensagem nos demais.
 - Na aridade 3, um índice fora dos limites devolve exatamente `not-found`.
 - `not-found` é um argumento normal: ele é avaliado antes da chamada mesmo quando o
   índice existe.

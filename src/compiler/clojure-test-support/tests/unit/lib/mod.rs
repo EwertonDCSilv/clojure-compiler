@@ -4,6 +4,7 @@ use super::*;
 
 #[cfg(unix)]
 mod delivery;
+mod upstream_pin;
 
 /// Writes `text` to `path`, creating its parents.
 fn write(path: &Path, text: &str) {
@@ -244,8 +245,12 @@ fn filters_by_level_area_status_and_namespace() {
 fn tracked_levels_d_and_e_are_not_pending_only() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../tests/conformance");
     let cases = discover_cases(&root).expect("discover tracked conformance suite");
+    // The minimums record the tracked inventory. Lower an xfail minimum only
+    // when a gap case is promoted to active because its behavior now matches
+    // the oracle (level D: Exercism interest-is-interesting, #15; level E:
+    // java-interop static-method, #996).
     for (level, minimum_active, minimum_xfail) in
-        [(Level::D, 8_usize, 5_usize), (Level::E, 5_usize, 6_usize)]
+        [(Level::D, 8_usize, 4_usize), (Level::E, 5_usize, 5_usize)]
     {
         let level_cases = cases
             .iter()
@@ -838,4 +843,21 @@ chmod +x "$output"
     })
     .expect("verify source-root fixture");
     assert!(report.success, "{:?}", report.cases);
+}
+
+#[test]
+fn diagnostic_fragments_match_reader_escapes_after_path_normalization() {
+    let actual = "error[E0009]: sequência de escape desconhecida `/o`\n  --> input.clj:1:2\n";
+    let expected = "E0009\nsequência de escape desconhecida `\\o`\ninput.clj:1:2\n";
+    assert!(missing_diagnostic_fragments(expected, actual).is_empty());
+}
+
+#[test]
+fn diagnostic_fragments_report_each_absent_line_verbatim() {
+    let actual = "error[E0009]: escape `/o`\n";
+    let expected = "E0009\n\n  escape `\\u`  \ninput.clj:9:9\n";
+    assert_eq!(
+        missing_diagnostic_fragments(expected, actual),
+        vec!["escape `\\u`", "input.clj:9:9"]
+    );
 }

@@ -316,6 +316,7 @@ test-http-benchmark-page-refresh:
 
 test-benchmark-aggregation:
 	tests/scripts/aggregate-benchmark-runs.sh
+	tests/scripts/compare-clojure-jvm-reference.sh
 
 coverage: test-coverage-report
 	scripts/coverage.sh $(COVERAGE_ARGS)

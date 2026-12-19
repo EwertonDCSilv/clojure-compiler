@@ -29,14 +29,112 @@ O intervalo seguro do fixnum é `[-2^62, 2^62 - 1]` nas plataformas de 64 bits a
 Fast paths gerados validam tag e overflow antes de devolver o valor retagueado; tipos
 inválidos e overflow seguem para o slow path do runtime.
 
+Integers outside the fixnum range are `T_LONG` heap boxes holding an `int64_t`
+([ADR-0026](adr/0026-boxed-64-bit-longs.md), #887). `num_long` (`20_values_and_functions.c`)
+is their only constructor and returns a fixnum whenever the value fits, so a box never
+equals a fixnum. `=`, `hash`, `compare`, printing, `cljn_type_key` (the Long key 1000)
+and `integer?` treat a box as the Long of the same value. Compiled code builds a
+literal outside the fixnum range with `cljn_long_from_halves` from its two 32-bit
+halves (#888), and the runtime reader returns boxes for such integers. The slow
+paths of `+ - * inc dec quot mod` compute on `int64_t`, return a box past the fixnum
+range and throw the catchable `java.lang.ArithmeticException` "long overflow" past
+2^63 (#889); generated fast paths are unchanged.
+
 O caminho compilado representa `f64` como objeto `Float` boxeado e executa aritmética
-mista fixnum/float. BigInt, ratio e BigDecimal permanecem trabalho futuro.
+mista fixnum/float.
+
+`java.lang.Math` statics (#996) reach `cljn_math` (`82_math.c`) through the internal
+`__cljn-math`: one libm operation over the double values of two numbers, with Java's
+results for NaN, the infinities and -0.0 (`max`/`min`, `signum`, `abs`), `round` to a
+Long and `getExponent` to an integer. `Math/random` is a splitmix64 sequence seeded by
+the clock and process id, not the JVM's. The native link step adds `-lm`.
+
+**`T_BIGINT`** ([ADR-0027](adr/0027-numeric-tower.md), #909) holds
+arbitrary-precision integers for both `clojure.lang.BigInt` and
+`java.math.BigInteger`:
+
+- **Layout and code:** a sign, a flavor byte and inline 32-bit limbs, in
+  `25_bigint.c`, with no new dependency.
+- **Construction:** the internal `__cljn-bigint-parse` (`cljn_bigint_parse`)
+  builds them from text in radix 2 to 36.
+- **No normalization:** unlike `T_LONG`, a BigInt is never normalized, so `2N`
+  keeps its class.
+- **Equality, hashing, ordering and printing:**
+  - `=`, `hash` and `compare` treat it as the integer of the same value;
+  - `pr` appends `N` for `clojure.lang.BigInt`;
+  - `class` names either class (dispatch keys 1021 and 1022).
+- **Arithmetic:**
+  - `+ - * inc dec quot mod rem` with a BigInt operand return a
+    `clojure.lang.BigInt`;
+  - `quot` and `mod` use Knuth's algorithm D in `26_bigint_division.c`;
+  - a zero divisor with a BigInt operand throws the catchable
+    ArithmeticException "Divide by zero";
+  - Long operands keep the "long overflow" contract.
+- **Conversions and promotion** (`27_bigint_conversion.c`, #911):
+  - a BigInt becomes the nearest double, ties to even, as
+    `BigInteger.doubleValue`, for contagion with doubles, comparisons and
+    `double`;
+  - `long` of a BigInt outside the Long range throws IllegalArgumentException;
+  - `/` of integers returns the exact quotient, a BigInt when either operand
+    is one;
+  - `__cljn-promoting-arith` (`cljn_promoting_arith`) backs `+' -' *'`,
+    promoting only a Long result that would overflow;
+  - `__cljn-double-to-integer` (`cljn_double_to_integer`) truncates a double
+    read from its shortest decimal digits, for `bigint` and `biginteger`.
+- **Text:** `__cljn-integer-to-string` (`cljn_integer_to_string`) writes any
+  integer in radix 2 to 36.
+- **Generated `=`:** compared with a fixnum literal, a heap operand goes to
+  `cljn_eq`.
+- **Planned:** BigDecimal, literals and the emulated `BigInteger` methods
+  (#913–#917).
+
+**`T_RATIO`** ([ADR-0027](adr/0027-numeric-tower.md), #912) holds a
+`clojure.lang.Ratio` in `28_ratio.c`:
+
+- **Layout:** two `java.math.BigInteger` flavored `T_BIGINT` edges, `num` and
+  `den`, reduced by their gcd (Euclid's algorithm over algorithm D) with
+  `den > 1`; `gc_mark` traces both.
+- **Arithmetic:** `+ - * / inc dec` of rationals are exact. A result whose
+  denominator reduces to 1 is a `clojure.lang.BigInt`, except that `/` of two
+  Longs returns a Long when the quotient fits. A zero divisor throws the
+  catchable ArithmeticException "Divide by zero".
+- **Comparison, equality and hashing:** comparisons cross-multiply in scratch
+  buffers without heap allocation; a Ratio is `=` only to an equal Ratio and
+  hashes from its parts.
+- **Double value:** 16 significant digits rounded half to even, then the
+  nearest double, as `Ratio.doubleValue` with `MathContext.DECIMAL64`.
+- **Text:** `num/den` under both `pr` and `str`; `__cljn-ratio-part`
+  (`cljn_ratio_part`) reads the parts.
+
+**`T_BIGDEC`** ([ADR-0027](adr/0027-numeric-tower.md), #914) holds a
+`java.math.BigDecimal` in `29_bigdec.c`:
+
+- **Layout:** a `java.math.BigInteger` flavored `T_BIGINT` edge `unscaled` and a
+  32-bit `scale`, for the value unscaled · 10^-scale, unnormalized; `gc_mark`
+  traces the edge.
+- **Arithmetic:** the `exact_*` dispatch of the numeric slow paths sends any
+  operation with a BigDecimal and an integer, Ratio or BigDecimal operand to
+  decimal arithmetic: `+ -` at the larger scale, `*` at the sum of the scales,
+  `/` exact at the preferred scale. A Ratio converts through its exact expansion;
+  a scale outside 32 bits throws "Underflow" or "Overflow".
+- **Comparison, equality and hashing:** values compare after aligning scales,
+  deciding first by decimal exponent so that distant scales are never multiplied
+  out; `=` holds between BigDecimals of equal value; the hash strips trailing
+  zeros.
+- **Conversion and text:** the double value reads the decimal text with
+  `strtod`; the text is `BigDecimal.toString`. `__cljn-to-bigdec`
+  (`cljn_to_bigdec`) backs `bigdec` and `__cljn-bigdec-integer`
+  (`cljn_bigdec_integer`) the truncation of `bigint` and `biginteger`.
+- **Zero predicate:** generated `zero?` handles immediate fixnums and Bytes
+  inline. Heap values use `cljn_zerop`, which recognizes exact integer and
+  decimal zero and signed double zero without allocating. Ratios are nonzero;
+  nonnumeric arguments retain the native false result.
 
 ### Objetos rastreados
 
 O runtime atual possui tags para:
 
-- string, keyword, `Float` e `Bytes` (o `byte[]` do interop, mutável por `aset`;
+- string, keyword, `Float`, `Long` (ADR-0026) e `Bytes` (o `byte[]` do interop, mutável por `aset`;
   `first`/`rest`/`empty?` o percorrem como Bytes com sinal, #452);
 - cons;
 - closure/função;
@@ -157,9 +255,13 @@ set or vector gets a fresh wrapper function whose C entry looks up as Clojure's
 `IFn` does: keywords and symbols look themselves up in their argument and maps
 look up their argument, both with an optional not-found; sets take one argument
 and vectors index with `nth`. The wrapper is not rooted, so generated code calls it
-before any further allocation; its entry does not allocate. Records and other
-values stay non-callable, as on the JVM, and exit with `valor chamado não é uma
-função`.
+before any further allocation; its entry does not allocate. A Var calls its
+current value (#956). Records and other values stay non-callable, as on the JVM:
+`cljn_as_fn` calls the hook that the compiled core installs with
+`__cljn-not-fn-hook!` (`cljn_set_not_fn_hook`, a permanent GC root), which
+throws the JVM's catchable ClassCastException to `clojure.lang.IFn`, or a
+NullPointerException for nil (#963). Before the hook is installed the call
+exits with `valor chamado não é uma função`.
 
 Chamadas em tail que não usam `recur` ainda consomem a pilha nativa. TCO geral,
 stack traces de linguagem e conversão portátil de stack overflow permanecem futuros.
@@ -173,8 +275,10 @@ O subconjunto atual implementa:
 - `defprotocol`, gerando funções de dispatch;
 - `extend-type` and top-level `extend-protocol` for records, builtins, and literal `nil`;
 - lookup por `(method_id, type_key(primeiro-argumento))` (`cljn_lookup_protocol`):
-  sem implementação exata, um record usa a de `java.util.Map` (chave 1006) e qualquer
-  valor não-nil usa a de `Object` (chave 1020), como na JVM (#462); multimétodos e
+  sem implementação exata, um record usa a de `java.util.Map` (chave 1006), uma seq
+  lazy, `iterate` ou `repeat` (chaves `clojure.lang.LazySeq`, `Iterate`, `Repeat`) usa
+  a de `clojure.lang.ISeq` (chave 1002, #977) e qualquer valor não-nil usa a de
+  `Object` (chave 1020), como na JVM (#462); multimétodos e
   capacidades do core usam o lookup exato (`cljn_lookup_method`);
 - tabela de métodos mantida como root permanente do GC.
 
@@ -200,13 +304,23 @@ ainda não estão disponíveis.
 
 ## Sequences
 
-Listas e vetores participam das operações de sequência suportadas (`first`, `rest`,
-`count`, `empty?` e as funções eager do core compilado). O core atual não implementa
-`LazySeq`, chunked seqs ou sequências infinitas. O `range` atual recebe um limite e
-constrói um resultado finito.
+Lists, vectors and other supported collections participate in sequence operations.
+The native runtime implements memoized `LazySeq`, `Iterate` and infinite repeat.
+The compiled core realizes lazy cells on demand without JVM chunking.
 
-O alvo futuro continua sendo um protocolo `ISeq`, lazy seq memoizada e suporte seguro a
-fontes infinitas, acompanhado de testes de retenção.
+The native `cljn_seq` returns a concrete cons unchanged, realizes a lazy sequence
+to determine emptiness, snapshots a native LinkedList, and materializes other
+supported collections through their first/rest contracts. `cljn_lazy_seq`
+constructs a pending lazy body directly; `cljn_lazy_filter` stores the predicate
+and input cursor without evaluating either. Both use the existing T_HOST layout.
+Slot 0 holds the pending thunk or predicate, slot 1 holds the pending filter
+input or cached sequence, and slot 2 is an immediate pending-state marker.
+The GC traces slots 0 and 1 and permanently roots the shared LazySeq class
+symbol; successful realization stores the result and clears
+the pending state. A thrown predicate leaves the cell pending. Filter traversal
+roots the cursor and item across calls and allocations.
+
+Chunked sequence realization remains **Planned**.
 
 Strings are sequences of UTF-16 code units, as on the JVM (#216, #322; ADR-0021
 §5): `count`, `nth`, `get`, `contains?`, `first`, `rest`, `seq`, `subs` and
@@ -218,7 +332,9 @@ may split the pair. `cljn_str_from` and `cljn_str_concat` join an adjacent
 high/low surrogate pair into its 4-byte character, so `(apply str (seq s))`
 round-trips and equal texts have equal bytes. Because every runtime string already
 holds no adjacent pair, `cljn_str_concat` checks only the seam between its operands
-(#653). `(str s)` of a string returns `s` itself, as `String.toString` does on the
+(#653). For a three-argument `str` whose final argument is a string literal,
+`cljn_str_concat3` concatenates the converted values in one allocation and
+normalizes each seam. `(str s)` of a string returns `s` itself, as `String.toString` does on the
 JVM, so `(identical? s (str s))` is true; `str` of any other value, or of several
 arguments, builds a new string. Writing to stdout, stderr or a file
 writer replaces an unpaired surrogate by `?`, as the JVM's encoder does; `spit`
@@ -256,8 +372,8 @@ normal e capturado, and also when a `catch` clause throws (#325).
 
 Class-based `catch` follows the registered host-class hierarchy (ADR-0021 slice 3,
 #325): `Throwable` → `Exception` → `RuntimeException` →
-`IllegalArgumentException`/`IllegalStateException`/`ArithmeticException`/
-`clojure.lang.ExceptionInfo`. Several clauses are tried in order; when none matches,
+`IllegalArgumentException`/`IllegalStateException`/`ClassCastException` (#903)/
+`ArithmeticException`/`clojure.lang.ExceptionInfo`. Several clauses are tried in order; when none matches,
 the value is rethrown after `finally`. Throwables are `T_HOST` objects
 (`runtime/98_host_objects.c`) holding their class symbol, message, cause and, for
 `ExceptionInfo`, data; `type` returns the class, `str` the JVM `toString`, and print a

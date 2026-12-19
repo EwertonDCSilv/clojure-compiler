@@ -1,0 +1,6 @@
+:frame
+[:other :fallback]
+[:inner :outer]
+5
+[:initial :loop]
+:override

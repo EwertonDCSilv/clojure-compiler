@@ -16,6 +16,9 @@ use crate::Interp;
 use clojure_syntax::{Form, Name, SForm};
 use clojure_value::Value;
 
+/// The namespace of the bootstrap core.
+const CORE_NS: &str = "clojure.core";
+
 impl Interp {
     /// Makes `ns` the current namespace: `*ns*` evaluates to its symbol.
     ///
@@ -32,6 +35,34 @@ impl Interp {
             self.set_namespace(&ns);
         }
         self.aliases = args.iter().flat_map(require_aliases).collect();
+    }
+
+    /// Records every unqualified global of the loaded bootstrap core also under
+    /// `clojure.core/<name>`.
+    ///
+    /// INVARIANT: a qualified `clojure.core/x`, which syntax-quote output names,
+    /// always denotes the core binding. A namespace that excludes `list` and
+    /// defines its own replaces only the unqualified entry of the flat table
+    /// (ADR-0028 G2, #982). Interpreted core functions still resolve their
+    /// unqualified references through that entry.
+    pub(crate) fn record_core_globals(&mut self) {
+        let core: Vec<(String, Value)> = self
+            .globals
+            .iter()
+            .filter(|(name, _)| !name.contains('/'))
+            .map(|(name, value)| (format!("{CORE_NS}/{name}"), value.clone()))
+            .collect();
+        self.globals.extend(core);
+    }
+
+    /// Stores the definition `name` of the current namespace; a definition of
+    /// `clojure.core` itself also replaces its qualified entry.
+    pub(crate) fn store_definition(&mut self, name: String, value: Value) {
+        if self.current_ns == CORE_NS {
+            self.globals
+                .insert(format!("{CORE_NS}/{name}"), value.clone());
+        }
+        self.globals.insert(name, value);
     }
 
     /// The global stored under `n`'s qualified name, its qualifier resolved

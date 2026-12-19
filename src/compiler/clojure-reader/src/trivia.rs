@@ -40,7 +40,7 @@ pub(crate) fn is_separator(c: char) -> bool {
 }
 
 /// Reports whether `c` ends a line comment.
-fn ends_line_comment(c: char) -> bool {
+pub(crate) fn ends_line_comment(c: char) -> bool {
     c == '\n' || c == '\r'
 }
 

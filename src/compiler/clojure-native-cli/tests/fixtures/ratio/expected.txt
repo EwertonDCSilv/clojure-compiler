@@ -1,0 +1,15 @@
+1/2 1/2 -3/2 -3/2 2 1/3 2N 0 -9223372036854775807 9223372036854775808N 1/18446744073709551616 3/2
+(clojure.lang.Ratio java.lang.Long clojure.lang.BigInt clojure.lang.BigInt java.lang.Long clojure.lang.BigInt)
+"Divide by zero" "Divide by zero" "Divide by zero" "Divide by zero"
+1N 5/6 0N 1N 1N 3/2 -1/2 3/2 -1/2 3/2 3/2 3/2 2N 1N 7381/2520
+(clojure.lang.BigInt clojure.lang.BigInt clojure.lang.BigInt clojure.lang.BigInt clojure.lang.Ratio)
+1.0 1.0 2.0 1.0 true true true true true 3.5 -0.875
+true false true true true true true true true 1 -1 1 1/2 0.4 1 (1/3 0.4 1/2 1 2N) #{1/2 0.6 3/4 1}
+true true true 1/2 1/2 true true
+3 4 -3 java.math.BigInteger 3 18446744073709551616
+"class java.lang.Long cannot be cast to class clojure.lang.Ratio (java.lang.Long is in module java.base of loader 'bootstrap'; clojure.lang.Ratio is in unnamed module of loader 'app')" "class clojure.lang.BigInt cannot be cast to class clojure.lang.Ratio (clojure.lang.BigInt and clojure.lang.Ratio are in unnamed module of loader 'app')"
+true false false true false true false false true true clojure.lang.Ratio clojure.lang.Ratio
+"1/2" "[1/2 -7/3]" "1/2" [1/2]
+1/2 22/7 {:k 1/3}
+:half false true 1 2
+3N -3 0N

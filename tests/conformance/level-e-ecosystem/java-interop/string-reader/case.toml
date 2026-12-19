@@ -1,0 +1,11 @@
+id = "e.java_interop.string_reader"
+level = "E"
+area = "ecosystem/java-interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Emulated java.io.StringReader (ADR-0028 G11, #991): read returns UTF-16 units with surrogate pairs and -1 at the end, ready, close twice, Stream closed IOException after close, as the source of LineNumberingPushbackReader and of the one- and two-argument PushbackReader with unread, with-open, instance? of Reader and StringReader, and a nil string. The three-argument read is not covered: there are no native char arrays."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/991"

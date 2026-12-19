@@ -100,3 +100,18 @@ fn a_park_in_function_position_or_destructuring_is_rejected() {
     let err = rewritten("(go (let [[x] (<! ch)] x))").unwrap_err();
     assert!(err.message.contains("padrão"), "{}", err.message);
 }
+
+#[test]
+fn a_core_qualified_let_parks_like_let() {
+    // Core-macro expansions such as `when-let` write `clojure.core/let` (#983).
+    assert_eq!(
+        rewritten("(go (clojure.core/let [v (<! c)] v))").unwrap(),
+        rewritten("(go (let [v (<! c)] v))").unwrap()
+    );
+    let opaque = rewritten("(go (clojure.core/fn [] (<! c)))").unwrap_err();
+    assert!(
+        opaque.message.contains("dentro de fn"),
+        "{}",
+        opaque.message
+    );
+}

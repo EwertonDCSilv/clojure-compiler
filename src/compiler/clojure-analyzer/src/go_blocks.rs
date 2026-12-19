@@ -151,9 +151,10 @@ fn head_symbol(form: &SForm) -> Option<&Name> {
     }
 }
 
-/// Whether the unqualified head of `form` is `name`.
+/// Whether the head of `form` is `name`, unqualified or `clojure.core/`-qualified
+/// as core-macro expansions write it (#983).
 fn head_is(form: &SForm, name: &str) -> bool {
-    head_symbol(form).is_some_and(|head| head.ns.is_none() && head.name == name)
+    head_symbol(form).is_some_and(|head| crate::core_names::names_form(head, name))
 }
 
 /// Rewriting state for one top-level form.

@@ -1,0 +1,10 @@
+(ns official-reader.symbols)
+
+(println (= 'abc (symbol "abc")))
+(println (= '*+!-_? (symbol "*+!-_?")))
+(println (= 'abc:def:ghi (symbol "abc:def:ghi")))
+(println (= 'abc/def (symbol "abc" "def")))
+(println (= 'abc.def/ghi (symbol "abc.def" "ghi")))
+(println (= 'abc/def.ghi (symbol "abc" "def.ghi")))
+(println (= 'abc:def/ghi:jkl.mno (symbol "abc:def" "ghi:jkl.mno")))
+(println (instance? clojure.lang.Symbol 'alphabet))

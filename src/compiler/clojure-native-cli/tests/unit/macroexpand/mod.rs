@@ -1,6 +1,7 @@
 //! Unit tests for macroexpand.rs.
 
 use super::*;
+use clojure_interp::GensymCounter;
 
 fn read(source: &str) -> Vec<SForm> {
     let resolver = clojure_reader::Resolver::new("user").with_clojure_core();
@@ -8,7 +9,7 @@ fn read(source: &str) -> Vec<SForm> {
 }
 
 fn expanded(source: &str) -> String {
-    expand_user_macros(read(source))
+    expand_user_macros(read(source), &GensymCounter::default())
         .expect("expansion")
         .iter()
         .map(|form| form.node.to_string())
@@ -25,7 +26,7 @@ fn namespaces_without_macros_pass_through_unchanged() {
 #[test]
 fn defmacro_is_removed_and_calls_expand_with_the_call_span() {
     let source = "(defmacro twice [x] `(+ ~x ~x)) (println (twice 2))";
-    let forms = expand_user_macros(read(source)).unwrap();
+    let forms = expand_user_macros(read(source), &GensymCounter::default()).unwrap();
     assert_eq!(forms.len(), 1);
     assert_eq!(forms[0].node.to_string(), "(println (clojure.core/+ 2 2))");
     let Form::List(items) = &forms[0].node else {
@@ -59,7 +60,7 @@ fn form_env_helpers_and_nested_expansion_are_available() {
 #[test]
 fn failures_name_skipped_helpers() {
     let source = "(defn broken [] (no-such-fn)) (def bad (no-such-fn)) (defmacro m [] (bad)) (m)";
-    let error = expand_user_macros(read(source)).unwrap_err();
+    let error = expand_user_macros(read(source), &GensymCounter::default()).unwrap_err();
     assert_eq!(error.code, "E0130");
     assert!(
         error.notes.iter().any(|note| note.contains("bad")),
@@ -107,7 +108,7 @@ fn each_source_file_starts_in_user_even_after_another_namespace() {
         )
         .unwrap(),
     );
-    let output: Vec<String> = expand_user_macros(forms)
+    let output: Vec<String> = expand_user_macros(forms, &GensymCounter::default())
         .unwrap()
         .iter()
         .map(|f| f.node.to_string())

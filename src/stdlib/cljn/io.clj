@@ -46,27 +46,27 @@
 (defn bytes?
   "Returns true when `b` is a byte array."
   [b]
-  (bytes? b))
+  (clojure.core/bytes? b))
 
 (defn bytes->string
   "Decodes a byte array as UTF-8 text, raising on invalid UTF-8."
   [b]
-  (if (and (bytes? b) (valid-utf8? b)) (bytes->string b) (fail)))
+  (if (and (clojure.core/bytes? b) (valid-utf8? b)) (clojure.core/bytes->string b) (fail)))
 
 (defn bytes->vector
   "Returns a vector of the 0..255 integers in a byte array."
   [b]
-  (if (bytes? b) (bytes->vec b) (fail)))
+  (if (clojure.core/bytes? b) (bytes->vec b) (fail)))
 
 (defn string->bytes
   "Encodes a string as its UTF-8 byte array."
   [s]
-  (if (string? s) (bytes s) (fail)))
+  (if (string? s) (clojure.core/bytes s) (fail)))
 
 (defn byte-count
   "Returns the number of bytes in a byte array."
   [b]
-  (if (bytes? b) (count b) (fail)))
+  (if (clojure.core/bytes? b) (count b) (fail)))
 
 (defn path
   "Coerces a string into a path value. Path-algebra functions require a value
@@ -82,22 +82,22 @@
 (defn directory?
   "Returns true when the path is a directory."
   [p]
-  (if (string? p) (directory? p) (fail)))
+  (if (string? p) (clojure.core/directory? p) (fail)))
 
 (defn file?
   "Returns true when the path is a regular file."
   [p]
-  (if (string? p) (file? p) (fail)))
+  (if (string? p) (clojure.core/file? p) (fail)))
 
 (defn file-name
   "Returns the final segment of a path value."
   [p]
-  (if (path-value? p) (file-name (path-str p)) (fail)))
+  (if (path-value? p) (clojure.core/file-name (path-str p)) (fail)))
 
 (defn parent
   "Returns the parent of a path value, or nil at the root."
   [p]
-  (if (path-value? p) (parent (path-str p)) (fail)))
+  (if (path-value? p) (clojure.core/parent (path-str p)) (fail)))
 
 (defn join
   "Joins a base path value with additional string segments."
@@ -133,7 +133,7 @@
 (defn list
   "Returns the entries of a directory."
   [p]
-  (if (and (string? p) (directory? p)) (list-dir p) (fail)))
+  (if (and (string? p) (clojure.core/directory? p)) (list-dir p) (fail)))
 
 (defn move!
   "Renames a source path to a destination path."
@@ -157,12 +157,12 @@
 (defn- open-in
   "Opens a file path for reading, raising `:invalid-input` on failure."
   [p]
-  (if (string? p) (guard (fn [] (reader p))) (fail)))
+  (if (string? p) (guard (fn [] (clojure.core/reader p))) (fail)))
 
 (defn- open-out
   "Opens a file path for writing, raising `:invalid-input` on failure."
   [p]
-  (if (string? p) (guard (fn [] (writer p))) (fail)))
+  (if (string? p) (guard (fn [] (clojure.core/writer p))) (fail)))
 
 (defn reader
   "Opens a file path as a character reader; trailing options are accepted."
@@ -187,14 +187,14 @@
 (defn string-reader
   "Returns a reader over an in-memory string."
   [s]
-  (if (string? s) (string-reader s) (fail)))
+  (if (string? s) (clojure.core/string-reader s) (fail)))
 
 (defn string-writer
   "Returns an in-memory string writer; an optional non-negative capacity hint is
   accepted."
   [& options]
   (if (or (empty? options) (not (neg? (first options))))
-    (string-writer)
+    (clojure.core/string-writer)
     (fail)))
 
 (defn writer-string
@@ -245,40 +245,40 @@
 (defn byte-input-stream
   "Returns a byte input stream over a byte array."
   [b]
-  (if (bytes? b) (byte-input-stream b) (fail)))
+  (if (clojure.core/bytes? b) (clojure.core/byte-input-stream b) (fail)))
 
 (defn byte-output-stream
   "Returns a byte output stream; an optional non-negative capacity hint is
   accepted."
   [& options]
   (if (or (empty? options) (not (neg? (first options))))
-    (byte-output-stream)
+    (clojure.core/byte-output-stream)
     (fail)))
 
 (defn read-bytes
   "Reads up to `n` bytes from an open byte input stream."
   [s n]
   (if (and (byte-input? s) (not (stream-closed s)) (int? n) (not (neg? n)))
-    (read-bytes s n)
+    (clojure.core/read-bytes s n)
     (fail)))
 
 (defn write-bytes!
   "Writes byte array `b` to an open byte output stream."
   [s b]
-  (if (and (byte-output? s) (not (stream-closed s)) (bytes? b))
-    (write-bytes! s b)
+  (if (and (byte-output? s) (not (stream-closed s)) (clojure.core/bytes? b))
+    (clojure.core/write-bytes! s b)
     (fail)))
 
 (defn output-bytes
   "Returns the accumulated bytes of a byte output stream."
   [s]
-  (if (byte-output? s) (output-bytes s) (fail)))
+  (if (byte-output? s) (clojure.core/output-bytes s) (fail)))
 
 (defn read-block!
   "Reads up to `n` items (characters or bytes) from an open reader."
   [s n]
   (if (and (reader? s) (not (stream-closed s)) (int? n) (not (neg? n)))
-    (read-block! s n)
+    (clojure.core/read-block! s n)
     (fail)))
 
 ;; --- random access -----------------------------------------------------------
@@ -316,7 +316,7 @@
 (defn read-link
   "Returns the target of a symbolic link."
   [p]
-  (if (string? p) (guard (fn [] (read-link p))) (fail)))
+  (if (string? p) (guard (fn [] (clojure.core/read-link p))) (fail)))
 
 (defn symlink?
   "Returns true when the path names a symbolic link."
@@ -347,7 +347,7 @@
   "Resolves a path value to its canonical form, following symlinks and requiring
   every component to exist; returns a path value."
   [p]
-  (if (path-value? p) (guard (fn [] (path (real-path (path-str p))))) (fail)))
+  (if (path-value? p) (guard (fn [] (path (clojure.core/real-path (path-str p))))) (fail)))
 
 ;; --- attributes and recursive operations -------------------------------------
 
@@ -356,7 +356,7 @@
   `:invalid-input` when the path does not exist."
   [p]
   (if (and (string? p) (file-exists? p))
-    {:size (file-size p) :directory? (directory? p)}
+    {:size (file-size p) :directory? (clojure.core/directory? p)}
     (fail)))
 
 (defn- copy-tree-into
@@ -371,8 +371,8 @@
         (let [s (path-join src entry)
               d (path-join dst entry)]
           (if (native-symlink? s)
-            (create-symlink (read-link s) d)
-            (if (directory? s)
+            (create-symlink (clojure.core/read-link s) d)
+            (if (clojure.core/directory? s)
               (copy-tree-into s d)
               (spit-bytes d (slurp-bytes s)))))
         nil)
@@ -384,7 +384,7 @@
   Trailing options are accepted. Copying the filesystem root is rejected without
   touching the filesystem."
   [src dst & options]
-  (if (and (string? src) (string? dst) (not (= src "/")) (directory? src))
+  (if (and (string? src) (string? dst) (not (= src "/")) (clojure.core/directory? src))
     (guard (fn [] (copy-tree-into src dst)))
     (fail)))
 
@@ -398,7 +398,7 @@
         (let [c (path-join p entry)]
           (if (native-symlink? c)
             (delete-file c)
-            (if (directory? c)
+            (if (clojure.core/directory? c)
               (delete-tree-rec c)
               (delete-file c))))
         nil)

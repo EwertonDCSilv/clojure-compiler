@@ -1,0 +1,12 @@
+id = "c.clojure_core.lazy_concat_family"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 20000
+gc_stress = true
+reason = "concat, interleave, interpose, partition, partition-by, distinct, flatten and drop-last return lazy seqs (ADR-0028 G5): infinite sources, empty and nil inputs, padding and steps, side effects only on realization and partition-by's JVM calls of f."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/985"
+namespace = "clojure.core"

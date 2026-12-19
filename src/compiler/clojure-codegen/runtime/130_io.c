@@ -49,11 +49,13 @@ static void io_throw(const char *kind, const char *op, Value path, int err) {
 
 /* Read a complete file in blocks and return a newly allocated runtime string.
  * An embedded resource (a java.net.URL host object, #409) returns its content
- * string without I/O or allocation. Any other non-string argument is fatal. */
+ * string without I/O or allocation, and a java.io.File reads its path (#970).
+ * Any other non-string argument is fatal. */
 Value cljn_slurp(Value path) {
     if (host_url_p(path)) {
         return ((HostObject *)path)->slots[1];
     }
+    path = host_file_path_or_self(path);
     if (obj_type(path) != T_STR) die("slurp: path deve ser string");
     cljn_gc_push(path);
     char *cp = io_cstr(path);
@@ -78,8 +80,10 @@ Value cljn_slurp(Value path) {
     return s;
 }
 
-/* Truncate/write string content to path and return NIL. */
+/* Truncate/write string content to path, a string or a java.io.File (#970),
+ * and return NIL. */
 Value cljn_spit(Value path, Value content) {
+    path = host_file_path_or_self(path);
     if (obj_type(path) != T_STR) die("spit: path deve ser string");
     if (obj_type(content) != T_STR) die("spit: conteúdo deve ser string");
     char *cp = io_cstr(path);

@@ -46,7 +46,9 @@ namespace, alias, Var and symbolic class resolution through the library API (#70
 `read_all` remains structural; `read_all_with_context` resolves auto-keywords from a
 fixed snapshot; syntax quote consumes its symbolic bindings. Meanwhile, `read_source` follows static top-level declarations. CLI
 `read`/`build` and loaded dependency files use source mode with an explicit `user`
-default. The bootstrap interpreter and runtime form reader retain their separate
+default. The offline build loader searches local roots in order and tries
+`.clj` before `.cljc` within each root, including for transitive requires (#744).
+The bootstrap interpreter and runtime form reader retain their separate
 contracts. Further parser consumers are **Planned** under #20/#24.
 No JVM classes are loaded by this contract.
 
@@ -73,6 +75,18 @@ preserve short-circuiting and single evaluation. Vector and map binding patterns
 unexpanded and the analyzer reports E0110 through the same grammar. `:syms` and
 keyword arguments (`& {...}`) are rejected with E0100.
 
+Before macro expansion, the CLI applies data readers to custom tagged literals
+(issue #753). It reads `data_readers.clj` and `data_readers.cljc` at the root of
+every source path; a malformed file or a tag mapped to two Vars is E0136. Every
+file is read once with the registered tags kept in place. Once all files are
+loaded, each file that used a tag is read again, and each tag calls its Var in a
+bootstrap interpreter of the Var's namespace (its `ns`, `def`, `defn` and `defn-`
+forms). The result replaces the literal before `quote`, syntax quote and the
+enclosing collection see it, as on the JVM. The namespace must be loaded before
+the file, a failing or nil result is E0047, and the interpreters share the
+build's gensym counter with macro expansion. A file without registered tags is
+read once.
+
 Before that analysis, the CLI expands same-namespace user macros at build time
 (issue #212, ADR-0004): each source file and `ns` group that defines `defmacro`
 gets its own bootstrap interpreter, which evaluates the macros as functions of
@@ -84,7 +98,10 @@ compiled program. Since issue #213 a namespace can call the public macros of the
 namespaces it requires, through an alias, the full name (as syntax quote emits),
 `:refer` or `:refer :all`/`:use`; each macro runs in the interpreter of its defining
 namespace. Calls before a `defmacro` report E0134 and calls to another namespace's
-private macro report E0135. **Planned:** a non-nil `&env` and helper functions of
+private macro report E0135. The bootstrap interpreter provides eager finite
+`(repeatedly n f)` and two-collection `interleave` to build lists in macros (#745).
+Macros can construct qualified operators with `(symbol "ns" "name")`.
+**Planned:** a non-nil `&env` and helper functions of
 another namespace inside a macro body.
 
 ## 3. Analyzer
@@ -92,9 +109,38 @@ another namespace inside a macro body.
 [`clojure-analyzer`](../src/compiler/clojure-analyzer/src/lib.rs):
 
 - resolves local slots and direct or transitive lexical captures;
+- registers direct `defn` and `defn-` forms in a top-level `let` as namespace
+  functions backed by global slots. Each closure is installed at its original
+  position in the body and captures the shared lexical bindings (#808).
+- lowers the first top-level `defonce` to a global definition and skips its
+  initializer if an earlier `def`, `defn`, or `defonce` initialized the same
+  namespace binding. This applies to static source initialization (#749).
+- consumes top-level `(set! *warn-on-reflection* true)` and the corresponding
+  `false` directive before code generation (#754). The native build does not
+  issue the JVM compiler's reflection warnings. Other assignments are outside
+  this directive's scope.
+- resolves deftype dot constructors in the current namespace and its imports.
+  An imported host class stays available for normal interop lowering (#823).
+  Explicit receiver hints resolve immutable public deftype fields in `(.field r)`
+  and `(.-field r)`, with one receiver evaluation and a nominal check (#836).
+  Explicit type hints on function parameters and sequential local bindings
+  resolve the same fields within the binding's scope (#842).
+  `instance?` resolves local, imported or qualified deftype classes and tests
+  nominal identity (#854).
+- Lowers fixed-arity lexical `defmethod` to runtime registration of its
+  evaluated key and method closure. Replacing a key releases the previous
+  implementation from the method table (#855).
+- accepts InputStream, byte array and Object array hints on deftype fields.
+  They are stored as ordinary boxed references, as on the JVM (#820).
+- represents mutable deftype fields as traced reference cells retained by the
+  instance. Method reads load the cell on demand, and `set!` updates it in place.
+  Source closures capture a snapshot of the field value. Compiler-generated
+  exception thunks keep the cell so `finally` can observe a write (#761).
 - validates fixed, multiple, and variadic arities;
 - validates `recur` target, tail position, and arity;
-- distinguishes primitives, direct calls, and indirect calls;
+- distinguishes primitives, direct calls, and indirect calls. Local and namespace
+  bindings take precedence over core primitives in unqualified calls. An explicit
+  `clojure.core/` qualifier still selects the primitive;
 - analyzes collection literals and synthesizes closures;
 - represents primitive functions when they flow as values;
 - records records, protocols, extensions, and multimethod declarations;
@@ -123,7 +169,14 @@ functions to Cranelift IR and emits one host object.
 - Closures carry a code pointer, arity information, and captured `Value`s.
 - Higher-order calls use indirect-call signatures.
 - Common integer arithmetic and comparisons have guarded fast paths; `=` with a
-  fixnum literal operand is decided inline without a runtime call (#652).
+  fixnum literal operand compares immediate values inline and falls back for
+  heap operands that may be numerically equal (#652, ADR-0027). A literal
+  equality in an `if` uses the untagged predicate directly.
+- Literal keyword lookups use the array-map pointer-equality path directly;
+  other receivers retain ordinary `get` semantics, including its default value.
+- `quot` and `mod` by positive power-of-two literals guard the dividend and
+  lower fixnum division to a biased arithmetic shift or a mask. Other numeric
+  representations retain the checked runtime fallback.
 - General or invalid cases call checked C ABI slow paths.
 - Functions with fixed root slots or an unbalanced heap result own a shadow-stack
   frame; proven balanced zero-slot functions omit it according to
@@ -145,8 +198,18 @@ The fragments in
 amalgamated in the order documented by
 [`runtime_all.c`](../src/compiler/clojure-codegen/runtime/runtime_all.c). The C driver
 selected by `CC` (or `cc`) compiles that translation unit and links it with the
-Cranelift object. [`runtime.c`](../src/compiler/clojure-codegen/runtime.c) exposes the
-same amalgamation to direct C runtime tests.
+Cranelift object. Default non-JVM builds reuse a cached runtime object keyed by
+the preprocessed C source (including headers), compiler and assembler identity,
+target and optimization flags. Entries are published atomically in a private
+directory under the user cache (`CLJN_RUNTIME_CACHE_DIR` overrides the location;
+an empty value disables reuse). Explicit `CC` overrides, JVM bridge builds and
+unavailable cache/toolchain information use the ordinary source compilation.
+On Linux, Cranelift emits each function and data object in a separate section.
+The default native linker discards sections unreachable from the executable
+entry and its relocations; referenced callable values, Vars and runtime symbols
+remain linked. Custom CC and JVM builds retain ordinary linking.
+[`runtime.c`](../src/compiler/clojure-codegen/runtime.c) exposes the same
+amalgamation to direct C runtime tests.
 
 The runtime implements:
 
@@ -161,16 +224,18 @@ The runtime implements:
 - permanent roots for cached constants.
 
 `ABI:` and `GC:` comments in the Rust codegen and C fragments are the
-authoritative cross-language contracts. The final executable contains no JVM or
-`.class` bytecode.
+authoritative cross-language contracts. Default executables contain no JVM or
+`.class` bytecode; JVM interop builds use the explicit bridge contract.
 
 ## 6. Compiled core
 
 Before user code, the CLI loads
 [`core_compiled.clj`](../src/compiler/clojure-native-cli/src/core_compiled.clj).
-Its 26 documented functions use only the subset accepted by this pipeline.
-Collection transforms are eager rather than Clojure/JVM lazy sequences, and
-their docstrings state current arity and semantic limits.
+Its documented functions use the subset accepted by this pipeline. Lazy
+sequence combinators realize one cell at a time and cache successful results;
+other transforms follow their documented eager semantics. Native intrinsics
+for `seq` and `zero?` preserve the compiled-core functions when used as
+values or shadowed by user bindings.
 
 ## 7. Diagnostics and failure boundaries
 

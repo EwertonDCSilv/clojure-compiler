@@ -1,0 +1,76 @@
+{
+  "version": 2,
+  "terminals": [
+    "nil",
+    "true",
+    "false",
+    "0",
+    "-1",
+    "42",
+    "1.5",
+    "\"text\"",
+    "\"a\\nb\"",
+    "\"λ\"",
+    "\\a",
+    "\\newline",
+    ":keyword",
+    ":scope/value",
+    "symbol",
+    "scope/name",
+    "6.02e2",
+    "0x1f",
+    "2r1010",
+    "\"a\\\"b\"",
+    "\"tab\\tend\"",
+    "\\u03bb",
+    "\\space",
+    "#\"[a-z]+\"",
+    "#\"\\d+\""
+  ],
+  "collections": {
+    "list": {
+      "open": "(",
+      "close": ")",
+      "entry": "form"
+    },
+    "vector": {
+      "open": "[",
+      "close": "]",
+      "entry": "form"
+    },
+    "map": {
+      "open": "{",
+      "close": "}",
+      "entry": "key-form"
+    },
+    "set": {
+      "open": "#{",
+      "close": "}",
+      "entry": "key"
+    },
+    "quote": {
+      "open": "'",
+      "close": "",
+      "entry": "one"
+    },
+    "deref": {
+      "open": "@",
+      "close": "",
+      "entry": "one"
+    },
+    "metadata-vector": {
+      "open": "^:generated [",
+      "close": "]",
+      "entry": "form"
+    },
+    "var-quote": {
+      "open": "#'",
+      "close": "",
+      "entry": "symbol"
+    }
+  },
+  "symbols": [
+    "symbol",
+    "scope/name"
+  ]
+}

@@ -1,0 +1,6 @@
+8 1
+42 -4 255
+-4611686018427387904 4611686018427387903
+:rejected
+8
+"bit operation not supported for: class java.lang.String"

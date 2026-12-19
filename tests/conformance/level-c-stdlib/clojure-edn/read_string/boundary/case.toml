@@ -1,12 +1,12 @@
 id = "c.clojure_edn.read_string.boundary"
 level = "C"
 area = "stdlib/clojure-edn"
-status = "xfail"
+status = "active"
 class = "official"
 target = "build-run"
 oracle = "equal"
 timeout_ms = 10000
 gc_stress = true
-reason = "The I/O contract is specified and executable as a fixture, but its native API is not implemented yet."
-tracking = "specs/IO_SPEC.md"
+reason = "clojure.edn/read-string passes a tag without a :readers entry and its value to the :default function (#752)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/752"
 namespace = "clojure.edn"

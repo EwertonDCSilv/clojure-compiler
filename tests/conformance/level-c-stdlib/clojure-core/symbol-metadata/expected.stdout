@@ -1,0 +1,16 @@
+{:m 1} a true
+{:m 1}
+{:m 2}
+nil nil
+{:k [1 2]} "ns.x" "q"
+true true true
+:found true :v
+true -1 "a" "a"
+false :a a
+{:private true}
+{:doc "d", :n 2}
+{:tag String} {:tag "Tag"}
+{:dynamic true}
+({:a true} nil {:b true})
+true 600 {:long true}
+1999000 {:i 1999}

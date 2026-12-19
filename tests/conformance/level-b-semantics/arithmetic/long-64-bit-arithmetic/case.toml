@@ -1,0 +1,11 @@
+id = "b.arithmetic.long_64_bit_arithmetic"
+level = "B"
+area = "semantics/arithmetic"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "Arithmetic past the 63-bit fixnum range continues in boxed 64-bit Longs and throws ArithmeticException \"long overflow\" only past 2^63, as on the JVM (ADR-0026, #889); covers + - * inc dec, unary -, quot rem mod abs max min, comparisons, numeric predicates, Long/parseLong, parse-long and format over boxed Longs."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/889"

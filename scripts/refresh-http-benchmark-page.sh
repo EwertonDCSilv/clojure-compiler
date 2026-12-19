@@ -12,6 +12,9 @@
 #   HTTP_BENCH_ROUNDS [5]  HTTP_BENCH_SECONDS [30]  HTTP_BENCH_SWEEP ["1 8 128"]
 #   HTTP_BENCH_SWEEP_SECONDS [20]  HTTP_BENCH_WORK_DIR [target/http-benchmark-page.*]
 #   SERVER_CPUS, WRK_CPUS, MEMORY_MAX, WARMUP_SECONDS: passed to round.sh
+#   HTTP_BENCH_SKIP_JVM [unset]: when set, run only the native rounds; the
+#     equivalence gate still compares both runtimes, and the caller supplies the
+#     jvm-512 rows (scripts/pre-release-check.py reuses production's)
 #   MAKE_BIN, CLI_BINARY, JVM_CLASSPATH, HTTP_BENCH_ROUND, HTTP_BENCH_COLLECTOR,
 #   HTTP_BENCH_GATE, HTTP_BENCH_RESULTS_DIR: overrides used by the script's test.
 # Requires systemd user scopes (cgroup v2), taskset, wrk, nstat, curl, java, the
@@ -30,6 +33,12 @@ rounds="${HTTP_BENCH_ROUNDS:-5}"
 seconds="${HTTP_BENCH_SECONDS:-30}"
 sweep="${HTTP_BENCH_SWEEP:-1 8 128}"
 sweep_seconds="${HTTP_BENCH_SWEEP_SECONDS:-20}"
+runtimes=(native jvm-512)
+jvm_rounds=measured
+if [[ -n "${HTTP_BENCH_SKIP_JVM:-}" ]]; then
+  runtimes=(native)
+  jvm_rounds=reference
+fi
 
 mkdir -p target
 work_dir="${HTTP_BENCH_WORK_DIR:-$(mktemp -d "${repo_root}/target/http-benchmark-page.XXXXXX")}"
@@ -56,15 +65,15 @@ export REFERENCE_SHA256
 
 printf '==> %d paired rounds at 32 connections, %d s each\n' "${rounds}" "${seconds}"
 for round in $(seq 1 "${rounds}"); do
-  order=(native jvm-512)
-  if ((round % 2 == 0)); then order=(jvm-512 native); fi
+  order=("${runtimes[@]}")
+  if ((round % 2 == 0 && ${#runtimes[@]} == 2)); then order=(jvm-512 native); fi
   for runtime in "${order[@]}"; do
     printf '    round %d %s\n' "${round}" "${runtime}"
     "${round_script}" "${runtime}" "${round}" "${work_dir}/rounds" 32 "${seconds}"
   done
 done
 for connections in ${sweep}; do
-  for runtime in native jvm-512; do
+  for runtime in "${runtimes[@]}"; do
     printf '    sweep c%s %s\n' "${connections}" "${runtime}"
     "${round_script}" "${runtime}" 1 "${work_dir}/rounds" "${connections}" "${sweep_seconds}"
   done
@@ -86,6 +95,7 @@ mkdir -p "${results_dir}"
     "${rounds}" "${seconds}" "${sweep}" "${sweep_seconds}"
   printf 'cpus: server %s, wrk %s; memory max %s\n' \
     "${SERVER_CPUS:-2,3}" "${WRK_CPUS:-4,5,10,11}" "${MEMORY_MAX:-1G}"
+  printf 'jvm_rounds: %s\n' "${jvm_rounds}"
 } >"${results_dir}/environment.txt"
 mv "${work_dir}/rounds.csv" "${results_dir}/rounds.csv"
 "${make_bin}" benchmarks-http-charts

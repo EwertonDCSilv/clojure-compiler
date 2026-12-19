@@ -1,0 +1,11 @@
+id = "b.interop.jvm_seq_class_values"
+level = "B"
+area = "semantics/interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "Concrete JVM seq classes (Cons, LazySeq, PersistentVector$ChunkedSeq, PersistentArrayMap$Seq, PersistentHashMap$NodeSeq) are class values usable as multimethod dispatch values, as tools.reader's inspect* uses them; instance? on them is false for non-seq values (#866)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/866"

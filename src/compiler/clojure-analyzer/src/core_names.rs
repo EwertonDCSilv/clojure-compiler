@@ -7,10 +7,21 @@
 //! form. A qualified name never refers to a lexical local or to a same-named
 //! definition of the current namespace; other namespaces are unaffected.
 
-use clojure_syntax::Name;
+use clojure_span::{Span, Spanned};
+use clojure_syntax::{Form, Name, SForm};
 
 /// The namespace whose qualified names alias the built-in vocabulary.
 pub(crate) const CORE_NS: &str = "clojure.core";
+
+/// The symbol `clojure.core/name` at `span`, for core-macro expansions.
+///
+/// INVARIANT: a core-macro expansion names every core function or macro this
+/// way, and only special forms (`if`, `let*`, `fn*`, `quote`, ...) bare. The
+/// expansion is analyzed in the caller's namespace, which may exclude and
+/// redefine `let`, `nth` or `=` (ADR-0028 decision 4, #983).
+pub(crate) fn core_symbol(name: &str, span: Span) -> SForm {
+    Spanned::new(Form::Symbol(Name::qualified(CORE_NS, name)), span)
+}
 
 /// Whether `ns` is the namespace qualifier of the built-in vocabulary.
 pub(crate) fn is_core(ns: Option<&str>) -> bool {

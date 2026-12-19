@@ -1,0 +1,11 @@
+#uuid "550e8400-e29b-41d4-a716-446655440000" java.util.UUID true true
+true true
+#uuid "550e8400-e29b-41d4-a716-446655440000" "550e8400-e29b-41d4-a716-446655440000" true true
+:uuid :other
+"00000001-0002-0003-0004-000000000005" "0000000a-000b-000c-000d-456789abcdef"
+java.lang.IllegalArgumentException "Invalid UUID string: nope"
+java.lang.IllegalArgumentException "UUID string too large"
+java.lang.IllegalArgumentException "Invalid UUID string: 1-2-3-4-5-6"
+java.lang.NumberFormatException ""
+java.lang.NumberFormatException "Error at index 11 in: \"44665544000z\""
+true

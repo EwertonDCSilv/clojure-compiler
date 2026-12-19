@@ -1,0 +1,11 @@
+id = "b.interop.regex_matcher"
+level = "B"
+area = "semantics/interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "Pattern.matcher preserves separate match state and exposes capture groups."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/834"

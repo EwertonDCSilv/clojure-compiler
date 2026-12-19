@@ -14,7 +14,8 @@
  *
  * Values: nil, booleans, fixnums, bytes, doubles, characters, strings and byte
  * arrays are copied, and a keyword passes as the string of its text without the
- * colon (ADR-0020 §3, #596). Java's writes to a byte array argument are copied
+ * colon (ADR-0020 §3, #596), and a class name symbol as its Class (#604). A
+ * Class result becomes that symbol. Java's writes to a byte array argument are copied
  * back after the call. A T_JAVA handle passes its reference; any other native
  * value is the catchable
  * error :jvm-unsupported-value, raised before any Java code runs and naming the
@@ -48,7 +49,8 @@ static struct {
     jclass long_class, integer, short_class, byte_class, double_class, float_class;
     jclass byte_array; /* byte[] */
     jmethodID construct, call, call_static, field, is_instance, print_form, take_ambiguity, class_name;
-    jmethodID collection, items, equiv, compare, integer_key, hasheq;
+    jmethodID collection, items, equiv, compare, integer_key, hasheq, class_for, name_of;
+    jclass class_class; /* java.lang.Class */
     jclass map_class; /* java.util.Map */
     jobject unsupported, missing; /* Invoke.UNSUPPORTED and Invoke.MISSING */
     jmethodID boolean_of, char_of, long_of, double_of, byte_of;
@@ -160,6 +162,7 @@ static int jb_cache_classes(void) {
     jb.float_class = jb_class("java/lang/Float");
     jb.map_class = jb_class("java/util/Map");
     jb.byte_array = jb_class("[B");
+    jb.class_class = jb_class("java/lang/Class");
     return !(*jb.env)->ExceptionCheck(jb.env);
 }
 
@@ -223,6 +226,8 @@ static int jb_define_invoke(void) {
     jb.compare = jb_invoke_method("compare", "(Ljava/lang/Object;Ljava/lang/Object;)I");
     jb.integer_key = jb_invoke_method("integerKey", "(Ljava/lang/Object;)Ljava/lang/Long;");
     jb.hasheq = jb_invoke_method("hasheq", "(Ljava/lang/Object;)I");
+    jb.class_for = jb_invoke_method("classFor", "(Ljava/lang/String;)Ljava/lang/Class;");
+    jb.name_of = jb_invoke_method("nameOf", "(Ljava/lang/Class;)Ljava/lang/String;");
     jb.unsupported = jb_invoke_constant("UNSUPPORTED");
     jb.missing = jb.unsupported ? jb_invoke_constant("MISSING") : NULL;
     return !(*e)->ExceptionCheck(e);
@@ -422,6 +427,13 @@ static jobject jb_to_java(Value v, JbBad *bad, long index) {
             return (*e)->CallStaticObjectMethod(e, jb.double_class, jb.double_of, ((Float *)v)->d);
         case T_JAVA:
             return (*e)->NewLocalRef(e, (jobject)((JavaHandle *)v)->ref);
+        case T_SYM: { /* a class name symbol is its Class (#604) */
+            jobject c = (*e)->CallStaticObjectMethod(e, jb.invoke, jb.class_for, jb_string(v));
+            if (!c) {
+                jb_mark_bad(bad, index, v);
+            }
+            return c;
+        }
         default:
             jb_mark_bad(bad, index, v);
             return NULL;
@@ -484,6 +496,13 @@ static Value jb_to_native(jobject o) {
         if (n >= FIXNUM_MIN && n <= FIXNUM_MAX) {
             return MK_FIX(n);
         }
+    }
+    if ((*e)->IsInstanceOf(e, o, jb.class_class)) { /* its name symbol (#604) */
+        size_t len;
+        char *name = jb_text((jstring)(*e)->CallStaticObjectMethod(e, jb.invoke, jb.name_of, o), &len);
+        Value sym = cljn_sym(name, (long)len);
+        free(name);
+        return sym;
     }
     if ((*e)->IsInstanceOf(e, o, jb.byte_array)) {
         jsize n = (*e)->GetArrayLength(e, (jarray)o);

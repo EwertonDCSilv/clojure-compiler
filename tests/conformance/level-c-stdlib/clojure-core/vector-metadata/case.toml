@@ -1,0 +1,11 @@
+id = "c.clojure_core.vector_metadata"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "Persistent vectors preserve metadata across updates independently of their elements."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/857"

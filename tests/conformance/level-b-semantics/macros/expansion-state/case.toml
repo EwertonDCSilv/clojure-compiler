@@ -1,0 +1,11 @@
+id = "b.macros.expansion_state"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Build-time macros use metadata (with-meta, vary-meta, meta, the reader metadata of their arguments), atoms (atom, swap!, reset!, deref), binding of a dynamic var, assert, resolve, *clojure-version* and System/getProperty while they expand (ADR-0028 G14)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/994"

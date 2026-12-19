@@ -1,0 +1,11 @@
+id = "b.interop.deftype_field_access"
+level = "B"
+area = "semantics/interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "Explicit deftype receiver hints bind public immutable fields across namespaces."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/836"

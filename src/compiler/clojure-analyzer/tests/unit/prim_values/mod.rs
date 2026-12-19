@@ -30,6 +30,50 @@ fn every_variadic_source_reads_as_one_fn_form() {
     assert_eq!(variadic_value_source(Prim::Println), None);
 }
 
+/// Every symbol of `form` that is not namespace-qualified.
+fn unqualified_symbols(form: &SForm, out: &mut Vec<String>) {
+    match &form.node {
+        Form::Symbol(name) if name.ns.is_none() => out.push(name.name.clone()),
+        Form::List(items) | Form::Vector(items) | Form::Set(items) => {
+            items.iter().for_each(|item| unqualified_symbols(item, out));
+        }
+        _ => {}
+    }
+}
+
+#[test]
+fn variadic_sources_name_primitives_through_clojure_core() {
+    // A program may define its own `list` or `+`; the value function of the
+    // core primitive is analyzed in the program's namespace (#982).
+    for prim in [
+        Prim::Add,
+        Prim::Mul,
+        Prim::Sub,
+        Prim::Str,
+        Prim::Vector,
+        Prim::List,
+        Prim::HashMap,
+        Prim::HashSet,
+        Prim::Conj,
+        Prim::Dissoc,
+        Prim::Eq,
+        Prim::Lt,
+        Prim::Le,
+        Prim::Gt,
+        Prim::Ge,
+    ] {
+        let source = variadic_value_source(prim).expect("variadic source");
+        let form = clojure_reader::read_all(0, source).expect(source).remove(0);
+        let mut symbols = Vec::new();
+        unqualified_symbols(&form, &mut symbols);
+        let prims: Vec<_> = symbols
+            .iter()
+            .filter(|name| crate::primitives::prim_of(name).is_some())
+            .collect();
+        assert!(prims.is_empty(), "{source}: {prims:?}");
+    }
+}
+
 #[test]
 fn respan_moves_every_node_to_the_use_site() {
     let span = Span::new(7, 1, 2);

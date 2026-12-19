@@ -21,22 +21,39 @@ fn expanded(source: &str) -> Option<String> {
 }
 
 #[test]
-fn for_folds_each_level_and_reverses_the_list() {
+fn for_levels_are_lazy_generators() {
     assert_eq!(
         expanded("(for [x xs] (f x))").unwrap(),
-        "(clojure.core/reverse (clojure.core/reduce (fn [acc1 x] (clojure.core/conj acc1 (f x))) (clojure.core/list) xs))"
-    );
-    assert_eq!(
-        expanded("(for [x xs y ys] [x y])").unwrap(),
-        "(clojure.core/reverse (clojure.core/reduce (fn [acc1 x] (clojure.core/reduce (fn [acc2 y] (clojure.core/conj acc2 [x y])) acc1 ys)) (clojure.core/list) xs))"
+        "((clojure.core/fn iter1 [s2] (clojure.core/lazy-seq (clojure.core/loop [s2 (clojure.core/seq s2)] \
+         (if s2 (clojure.core/let [x (clojure.core/first s2)] \
+         (clojure.core/cons (f x) (iter1 (clojure.core/rest s2)))) nil)))) xs)"
     );
 }
 
 #[test]
-fn modifiers_apply_in_order_to_their_level() {
+fn an_outer_for_level_concatenates_its_inner_seq_or_skips_the_item() {
+    assert_eq!(
+        expanded("(for [x xs y ys] [x y])").unwrap(),
+        "((clojure.core/fn iter1 [s2] (clojure.core/lazy-seq (clojure.core/loop [s2 (clojure.core/seq s2)] \
+         (if s2 (clojure.core/let [x (clojure.core/first s2)] \
+         (clojure.core/let [fs3 (clojure.core/seq \
+         ((clojure.core/fn iter4 [s5] (clojure.core/lazy-seq (clojure.core/loop [s5 (clojure.core/seq s5)] \
+         (if s5 (clojure.core/let [y (clojure.core/first s5)] \
+         (clojure.core/cons [x y] (iter4 (clojure.core/rest s5)))) nil)))) ys))] \
+         (if fs3 (clojure.core/concat fs3 (iter1 (clojure.core/rest s2))) \
+         (recur (clojure.core/next s2))))) nil)))) xs)"
+    );
+}
+
+#[test]
+fn for_modifiers_apply_in_order_to_their_level() {
     assert_eq!(
         expanded("(for [x xs :let [y (g x)] :when (p y) :while (q y)] y)").unwrap(),
-        "(clojure.core/reverse (clojure.core/reduce (fn [acc1 x] (let [y (g x)] (if (p y) (if (q y) (clojure.core/conj acc1 y) (clojure.core/reduced acc1)) acc1))) (clojure.core/list) xs))"
+        "((clojure.core/fn iter1 [s2] (clojure.core/lazy-seq (clojure.core/loop [s2 (clojure.core/seq s2)] \
+         (if s2 (clojure.core/let [x (clojure.core/first s2)] \
+         (clojure.core/let [y (g x)] (if (p y) \
+         (if (q y) (clojure.core/cons y (iter1 (clojure.core/rest s2))) nil) \
+         (recur (clojure.core/next s2))))) nil)))) xs)"
     );
 }
 
@@ -44,7 +61,7 @@ fn modifiers_apply_in_order_to_their_level() {
 fn doseq_runs_the_body_for_effect_and_returns_nil() {
     assert_eq!(
         expanded("(doseq [[k v] m] (f k) (g v))").unwrap(),
-        "(do (clojure.core/reduce (fn [acc1 [k v]] (do (f k) (g v) acc1)) nil m) nil)"
+        "(do (clojure.core/reduce (clojure.core/fn [acc1 [k v]] (do (f k) (g v) acc1)) nil m) nil)"
     );
 }
 

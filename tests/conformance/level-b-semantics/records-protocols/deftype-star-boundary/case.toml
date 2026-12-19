@@ -1,0 +1,11 @@
+id = "b.records_protocols.deftype_star_boundary"
+level = "B"
+area = "semantics/records-protocols"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "deftype* with fields and no methods, implementing only clojure.lang.IType, later extended with extend-type on its class name; satisfies? and identity."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/731"

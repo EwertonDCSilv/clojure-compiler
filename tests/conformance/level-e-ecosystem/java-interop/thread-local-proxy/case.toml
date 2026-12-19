@@ -1,0 +1,11 @@
+id = "e.java_interop.thread_local_proxy"
+level = "E"
+area = "ecosystem/java-interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Emulated java.lang.ThreadLocal: (proxy [ThreadLocal] [] (initialValue [] ...)) with a lazy initial value computed once, .get, .set and .remove; (ThreadLocal.) and ThreadLocal/withInitial, as tools.reader's default_data_readers.clj holds its formatters (#899)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/899"

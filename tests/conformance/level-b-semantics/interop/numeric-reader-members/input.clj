@@ -1,0 +1,10 @@
+(ns numeric-reader-members)
+
+(prn (Integer/toString -15)
+     (Integer/toString 0 2)
+     (Integer/toString 65535 2))
+(prn (java.lang.Integer/toString -2147483648 16)
+     (Integer/toString 2147483647 36)
+     (Integer/toString 35 36))
+(prn (Integer/toString -12 1) (Integer/toString 12 37))
+(prn Double/POSITIVE_INFINITY java.lang.Double/NEGATIVE_INFINITY Double/NaN)

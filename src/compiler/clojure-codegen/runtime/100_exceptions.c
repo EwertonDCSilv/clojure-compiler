@@ -146,4 +146,35 @@ Value cljn_try(Value body, Value catch, Value finally) {
     return result;
 }
 /* Mark the most recently thrown exception value. */
-static void gc_mark_exceptions(void) { gc_mark(exception_value); }
+/* Compiled-core function that throws the exception of calling non-function
+ * `f` (#963), or 0 before the core installs it.
+ * GC: a permanent root once installed, marked with exception_value. */
+static Value not_fn_hook = 0;
+
+/*
+ * `(__cljn-not-fn-hook! f)`: installs `f`, a one-argument function, as the
+ * thrower cljn_as_fn calls for a value that cannot be called; returns nil.
+ * Does not allocate. ABI: counterpart `set_not_fn_hook` in
+ * clojure-codegen/src/runtime_abi.rs.
+ */
+Value cljn_set_not_fn_hook(Value f) {
+    not_fn_hook = f;
+    return NIL;
+}
+
+/* Throw the exception of calling non-function `f` through the installed hook;
+ * before installation, or if the hook returns, the call is fatal.
+ * GC: the caller roots `f`. Does not return. */
+static void throw_not_fn(Value f) {
+    if (not_fn_hook != 0) {
+        call_fn1(not_fn_hook, f);
+    }
+    die("valor chamado não é uma função");
+}
+
+static void gc_mark_exceptions(void) {
+    gc_mark(exception_value);
+    if (not_fn_hook != 0) {
+        gc_mark(not_fn_hook);
+    }
+}

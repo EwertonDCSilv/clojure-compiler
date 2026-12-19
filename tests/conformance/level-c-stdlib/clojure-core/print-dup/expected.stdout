@@ -1,0 +1,21 @@
+1
+2.5
+"a\"b"
+:k
+sym
+nil
+true
+\c
+[1 "a"]
+(1 2)
+#{1}
+[1 {:a 1}]
+#=(clojure.lang.PersistentArrayMap/create {:a 1})
+#=(clojure.lang.PersistentArrayMap/create {:a 1, :b "x"})
+#=(clojure.lang.PersistentArrayMap/create {:a #=(clojure.lang.PersistentArrayMap/create {:b 1})})
+#=(clojure.lang.PersistentArrayMap/create {:a [1 2]})
+#=(clojure.lang.PersistentTreeMap/create {1 "a", 2 "b"})
+#=(clojure.lang.PersistentTreeSet/create [1 2])
+#=(java.lang.Byte. "7")
+#P 3
+"#=(clojure.lang.PersistentArrayMap/create {:k \"v\"})"

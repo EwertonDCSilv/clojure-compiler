@@ -4,17 +4,19 @@
 //! expands the supported `clojure.core` macros (`when`, `when-not`, `if-not`,
 //! `cond`, `and`, `or`, `->`, `->>`, and `doto`) into forms handled directly by
 //! semantic analysis. Top-level `extend-protocol` becomes ordered `extend-type`
-//! declarations. `let`, `loop`, `fn`, `defn`, and `defn-` with vector or map binding
+//! declarations, and so does `extend` with literal method maps
+//! ([`crate::extend_maps`], #905). `let`, `loop`, `fn`, `defn`, and `defn-` with vector or map binding
 //! patterns are rewritten by [`crate::destructure`]; without patterns they remain
 //! intact. Condition maps of `fn`/`defn`/`defn-` are rewritten first by
-//! [`crate::fn_conditions`]. Other special forms are kept, and quoted data is
+//! [`crate::fn_conditions`]. `proxy` of a ThreadLocal is rewritten by
+//! [`crate::proxy`] (#899). Other special forms are kept, and quoted data is
 //! never traversed.
 //!
 //! Core-macro expansion mirrors the bootstrap interpreter without creating a
 //! dependency on it; destructuring is implemented only for the compiled pipeline.
 //! Generated symbols use a deterministic per-call counter.
 
-use crate::core_names::{builtin_name, names_form};
+use crate::core_names::{builtin_name, core_symbol, names_form};
 use crate::destructure;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, SForm};
@@ -26,7 +28,16 @@ use clojure_syntax::{Form, SForm};
 /// appropriate source diagnostic.
 pub fn expand_all(forms: &[SForm]) -> Vec<SForm> {
     let mut ex = Expander { g: 0 };
-    forms
+    let arities = crate::extend_maps::protocol_arities(forms);
+    let mut extensions = 0;
+    let extended: Vec<SForm> = forms
+        .iter()
+        .flat_map(|form| {
+            crate::extend_maps::expand(form, &arities, &mut extensions)
+                .unwrap_or_else(|| vec![form.clone()])
+        })
+        .collect();
+    extended
         .iter()
         .flat_map(|form| expand_protocol(form).unwrap_or_else(|| vec![form.clone()]))
         .map(|form| ex.expand(form))
@@ -194,6 +205,9 @@ impl Expander {
         if let Some(expanded) = crate::named_fn::expand(name, args, span, &mut gensym) {
             return Some(expanded);
         }
+        if let Some(expanded) = crate::case_star::expand(name, args, span) {
+            return Some(expanded);
+        }
         if let Some(expanded) = crate::letfn::expand(name, args, span, &mut gensym) {
             return Some(expanded);
         }
@@ -204,6 +218,9 @@ impl Expander {
             return Some(expanded);
         }
         if let Some(expanded) = crate::var_objects::expand(name, args, span) {
+            return Some(expanded);
+        }
+        if let Some(expanded) = crate::proxy::expand(name, args, span) {
             return Some(expanded);
         }
         let destructured = match name {
@@ -257,7 +274,7 @@ impl Expander {
                 _ => {
                     let g = self.gensym("and");
                     let gsym = Spanned::new(Form::sym(&g), span);
-                    let mut rest = vec![sym("and")];
+                    let mut rest = vec![core_symbol("and", span)];
                     rest.extend(args[1..].iter().cloned());
                     let binding =
                         Spanned::new(Form::Vector(vec![gsym.clone(), args[0].clone()]), span);
@@ -274,7 +291,7 @@ impl Expander {
                 _ => {
                     let g = self.gensym("or");
                     let gsym = Spanned::new(Form::sym(&g), span);
-                    let mut rest = vec![sym("or")];
+                    let mut rest = vec![core_symbol("or", span)];
                     rest.extend(args[1..].iter().cloned());
                     let binding =
                         Spanned::new(Form::Vector(vec![gsym.clone(), args[0].clone()]), span);
@@ -303,9 +320,13 @@ impl Expander {
             // `m`, and several keys nest, `(dissoc (dissoc m k1) k2)`.
             "dissoc" if args.len() == 1 => Some(args[0].clone()),
             "dissoc" if args.len() > 2 => {
-                let mut form = list(vec![sym("dissoc"), args[0].clone(), args[1].clone()]);
+                let mut form = list(vec![
+                    core_symbol("dissoc", span),
+                    args[0].clone(),
+                    args[1].clone(),
+                ]);
                 for key in &args[2..] {
-                    form = list(vec![sym("dissoc"), form, key.clone()]);
+                    form = list(vec![core_symbol("dissoc", span), form, key.clone()]);
                 }
                 Some(form)
             }
