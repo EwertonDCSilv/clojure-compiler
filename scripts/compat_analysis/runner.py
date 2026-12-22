@@ -1,9 +1,9 @@
 """Run a test suite natively and on the JVM, one test at a time when needed.
 
 Both sides print `CLJCOMPAT-START ns/name` before a test and
-`CLJCOMPAT-END ns/name pass fail error` after it: natively through the bundled
-`clojure.test` shim (`assets/shim`), on the JVM through the real `clojure.test`
-driven by `JVM_MAIN`. When a native process dies inside a test (an abort that
+`CLJCOMPAT-END ns/name pass fail error` after it: natively through the
+compiler's own `clojure.test` (its test registry, driven by `NATIVE_MAIN`), on
+the JVM through the real `clojure.test` driven by `JVM_MAIN`. When a native process dies inside a test (an abort that
 is not a catchable exception, or a timeout), the runner records the crash,
 adds the finished and the crashing tests to `CLJCOMPAT_SKIP` and runs again,
 so one crash never hides the remaining tests.
@@ -20,14 +20,22 @@ from typing import Optional, Sequence
 from differential import FN_TEXT_RE
 from native import run_program
 
-ASSETS = Path(__file__).resolve().parent / "assets"
-SHIM_ROOT = ASSETS / "shim"
 START_RE = re.compile(r"^CLJCOMPAT-START (\S+)$")
 END_RE = re.compile(r"^CLJCOMPAT-END (\S+) (\d+) (\d+) (\d+)$")
 FAIL_RE = re.compile(r"^(FAIL|ERROR) in ")
 
-NATIVE_MAIN = """(ns cljcompat.main (:require [clojure.test :as t] {requires}))
-(t/run-tests-isolated '[{namespaces}])
+NATIVE_MAIN = """(ns cljcompat.main (:require [clojure.test :as t] [clojure.string :as str] {requires}))
+(def skip (set (remove empty? (str/split (or (System/getenv "CLJCOMPAT_SKIP") "") #","))))
+(defn run-one [entry]
+  (let [n (str (:ns entry) "/" (:name entry))]
+    (when-not (skip n)
+      (println "CLJCOMPAT-START" n) (flush)
+      (binding [t/*report-counters* (atom {{:test 0 :pass 0 :fail 0 :error 0}})]
+        (t/test-var (:var entry))
+        (let [c @t/*report-counters*]
+          (println "CLJCOMPAT-END" n (:pass c) (:fail c) (:error c)) (flush))))))
+(doseq [ns '[{namespaces}]]
+  (doseq [entry @t/registry :when (= (:ns entry) ns)] (run-one entry)))
 """
 JVM_MAIN = """(ns cljcompat.main (:require [clojure.test :as t] [clojure.string :as str] {requires}))
 (def skip (set (remove empty? (str/split (or (System/getenv "CLJCOMPAT_SKIP") "") #","))))

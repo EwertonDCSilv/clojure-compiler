@@ -26,7 +26,7 @@ mod primitives;
 mod strings;
 mod to_form;
 pub use gensym::GensymCounter;
-pub use to_form::{form_to_value, value_to_form};
+pub use to_form::{form_to_value, value_to_form, value_to_form_from, Origins};
 
 /// Minimal bootstrap `clojure.core` written in the interpreted subset.
 pub const CORE_CLJ: &str = include_str!("core.clj");
@@ -441,12 +441,13 @@ impl Interp {
 
     /// `(def name init?)`: stores the value in the flat global table and returns the
     /// name as a symbol, since the bootstrap has no Var objects.
+    /// `(def name init)` or `(def name "doc" init)`; a docstring is skipped.
     fn sf_def(&mut self, args: &[SForm], env: &Option<Rc<Scope>>, span: Span) -> E {
         let name = match args.first().map(|f| f.node.strip_meta()) {
             Some(Form::Symbol(n)) => n.name.clone(),
             _ => return Err(EvalError::at("def requer um símbolo", span).into()),
         };
-        let val = match args.get(1) {
+        let val = match args.get(if args.len() > 2 { 2 } else { 1 }) {
             Some(init) => self.eval(init, env)?,
             None => Value::Nil,
         };

@@ -14,10 +14,10 @@ compatibility gaps beyond the first failure. The tool is
    the memory-limited scope that the contributor guide requires. Record the
    commit; the probe cache is keyed by the compiler fingerprint.
 2. Write a JSON configuration in a scratch directory, never in the
-   repository. Use `entries` plus `use_shim: true` for test namespaces, or
-   `programs` for entry files. Set `jvm_classpath` to the pinned Clojure jars
-   and the library's dependencies; without them the JVM side reports `JVM sem
-   dependências`. The format is in the `scripts/compat_analysis/cli.py`
+   repository. Use `entries` for test namespaces, which run through the
+   compiler's own `clojure.test`, or `programs` for entry files. Set
+   `jvm_classpath` to the pinned Clojure jars and the library's dependencies;
+   without them the JVM side reports `JVM sem dependências`. The format is in the `scripts/compat_analysis/cli.py`
    docstring.
 3. Run `python3 scripts/compat-analysis.py --config CFG --out DIR`. Use
    `--stages scan,catalog` for a quick static pass, `--no-jvm` when Java is
@@ -45,5 +45,5 @@ When you change the tool, run `make test-compat-analysis`. Add a unit
 contract to `tests/scripts/compat_analysis.py` for every new rule, probe
 shape or divergence class. After a Clojure version change, regenerate
 `data/clojure-core.tsv` as described in the README. The tool changes no
-compiler semantics. Never use its masks or shim to claim that a library is
+compiler semantics. Never use its masks to claim that a library is
 supported.

@@ -1,0 +1,12 @@
+id = "c.clojure_test.suite_report"
+level = "C"
+area = "stdlib/clojure-test"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "A suite with passing and failing tests reports like the JVM: FAIL locations and contexts, thrown?/thrown-with-msg?, deftest-, with-test, test-var, test-vars, successful? and the summary map (#1065)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1065"
+namespace = "clojure.test"

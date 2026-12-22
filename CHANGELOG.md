@@ -10,6 +10,9 @@ tags.
 
 ### Fixed
 
+- At build time, `(def name "docstring" value)` in a macro's namespace binds
+  `value`; it bound the docstring, so a macro helper read a string instead of
+  the defined data (#1065).
 - A protocol method without an implementation for the exact emulated JDK
   reader class uses the one of its nearest superclass, as on the JVM: an
   extension of `java.io.PushbackReader` reaches
@@ -261,6 +264,22 @@ tags.
 
 ### Added
 
+- A compiler-owned `clojure.test` namespace, embedded like `clojure.walk`:
+  `deftest`, `deftest-`, `with-test`, `testing`, `is` (with `thrown?`,
+  `thrown-with-msg?` and an optional message), `test-var`, `test-vars`,
+  `test-ns`, `run-tests`, `run-all-tests` and `successful?`. Its `Testing`,
+  `FAIL in`, `expected:`/`actual:` and summary output and its summary map match
+  the JVM. Differences: tests run in definition order, an `ERROR` prints no
+  stack frames, and `(run-tests)` runs the namespaces that registered tests,
+  since the runtime `*ns*` is `user` (#1087). `are`, fixtures and the `report`
+  extension API are still missing (#1066-#1068). `compat-analysis` now runs
+  test namespaces through it, and its `clojure.test` shim and `use_shim`
+  option are removed (#1065).
+- A build-time macro sees its call's position in `(meta &form)`, as
+  `{:line l :column c}`, and the source file name in `*file*`. A form that a
+  macro returns unchanged from its arguments keeps its source position, so a
+  macro call nested in another macro's body reports its own line, and errors
+  inside it point at its source (#1065).
 - `scripts/compat-analysis.py` and the `compat-analysis` agent skill. The tool
   is a stdlib-only static and differential compatibility analyser for external
   Clojure code. It scans with a position-preserving reader and lexical

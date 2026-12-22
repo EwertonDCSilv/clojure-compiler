@@ -355,7 +355,7 @@ fn cmd_build(args: &[String]) -> ExitCode {
         forms.extend(project::exit_forms(&entry.loaded, span));
     }
     // Stage 1c: expand same-namespace user macros at build time (ADR-0004).
-    let forms = match macroexpand::expand_user_macros(forms, &gensym) {
+    let forms = match macroexpand::expand_user_macros(forms, &gensym, &sm) {
         Ok(forms) => forms,
         Err(d) => {
             eprintln!("{}", d.render(&sm));

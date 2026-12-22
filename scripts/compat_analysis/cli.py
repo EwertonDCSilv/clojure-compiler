@@ -13,8 +13,7 @@ A test-suite target lists the test namespaces in `entries`:
       "compiler": "../../target/release/clojure-native",
       "source_paths": ["~/github/rewrite-clj/src", "~/github/rewrite-clj/test"],
       "entries": ["rewrite-clj.parser-test"],
-      "jvm_classpath": ["~/.m2/repository/org/clojure/clojure/1.12.5/clojure-1.12.5.jar"],
-      "use_shim": true
+      "jvm_classpath": ["~/.m2/repository/org/clojure/clojure/1.12.5/clojure-1.12.5.jar"]
     }
 
 A program target lists programs, each with its entry file and source paths
@@ -28,8 +27,8 @@ A program target lists programs, each with its entry file and source paths
       "jvm_classpath": ["..."]
     }
 
-Test namespaces run through the bundled `clojure.test` shim (`use_shim`) and
-are compared per test; programs are compared by standard output. `jobs`
+Test namespaces run through the compiler's own `clojure.test` and are compared
+per test; programs are compared by standard output. `jobs`
 (default 3) bounds the targets built and run at once; `timeout` is the run
 timeout in seconds; `features` selects reader-conditional branches.
 """
@@ -52,7 +51,7 @@ from mask import MaskSession
 from native import Compiler
 from project import Project, load_core_vars, parse_namespace_file
 from report import Analysis, Suite, render_markdown, ref_id, to_json
-from runner import SHIM_ROOT, compare, jvm_command, run_isolated, run_program_pair, write_mains
+from runner import compare, jvm_command, run_isolated, run_program_pair, write_mains
 from scan import macro_time_closure, scan_namespace
 
 STAGES = ("scan", "catalog", "mask", "run", "diff")
@@ -81,7 +80,6 @@ class Config:
     entries: list[str]
     programs: list[dict]
     jvm_classpath: list[str]
-    use_shim: bool
     features: frozenset[str]
     timeout: int
     jobs: int
@@ -109,7 +107,6 @@ def load_config(path: Path) -> Config:
         entries=list(raw.get("entries", [])),
         programs=programs,
         jvm_classpath=[str(resolve_path(base, p)) for p in raw.get("jvm_classpath", [])],
-        use_shim=bool(raw.get("use_shim", False)),
         features=frozenset(raw.get("features", ["clj"])),
         timeout=int(raw.get("timeout", 300)),
         jobs=max(1, int(raw.get("jobs", 3))),
@@ -118,14 +115,13 @@ def load_config(path: Path) -> Config:
 
 def make_targets(cfg: Config, only: Optional[set[str]]) -> list[Target]:
     """Test-namespace targets (one per entry) and program targets."""
-    shim = [SHIM_ROOT] if cfg.use_shim else []
-    targets = [Target(entry, shim + cfg.source_paths, [entry]) for entry in cfg.entries]
+    targets = [Target(entry, list(cfg.source_paths), [entry]) for entry in cfg.entries]
     for prog in cfg.programs:
         entry: Path = prog["entry"]
         parsed = parse_namespace_file(entry, cfg.features)
         if parsed is None:
             raise SystemExit(f"programa sem forma ns legível: {entry}")
-        roots = shim + prog["source_paths"] + cfg.source_paths + [entry.parent]
+        roots = prog["source_paths"] + cfg.source_paths + [entry.parent]
         targets.append(Target(prog["name"], roots, [parsed.name], entry_file=entry))
     return [t for t in targets if only is None or t.name in only]
 
@@ -200,7 +196,7 @@ def macro_call_sites(target: Target) -> dict[str, list[tuple[str, int]]]:
 def run_target(cfg: Config, target: Target, suite: Suite, session: MaskSession,
                jvm_main: Path, use_jvm: bool) -> None:
     """Run a masked build natively and on the JVM over the same overlay."""
-    jvm_roots = [str(p) for p in target.roots if p != SHIM_ROOT]
+    jvm_roots = [str(p) for p in target.roots]
     classpath = cfg.jvm_classpath + [str(session.overlay)] + jvm_roots
     with_jvm = use_jvm and bool(cfg.jvm_classpath)
     app = [str(session.work / "app")]

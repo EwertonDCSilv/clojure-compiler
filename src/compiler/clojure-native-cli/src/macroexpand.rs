@@ -37,14 +37,15 @@
 //! alias, `:refer` or full name (see `helpers`, #923); a private one fails
 //! with E0130 and the JVM's `is not public` message.
 
+mod call_site;
 mod definition;
 mod helpers;
 mod namespace;
 mod requires;
 
 use clojure_diagnostics::Diagnostic;
-use clojure_interp::{form_to_value, value_to_form, GensymCounter};
-use clojure_span::Spanned;
+use clojure_interp::{value_to_form_from, GensymCounter, Origins};
+use clojure_span::{SourceMap, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 use clojure_value::Value;
 use definition::{
@@ -74,12 +75,17 @@ type Registry = HashMap<String, NamespaceMacros>;
 pub(crate) fn expand_user_macros(
     forms: Vec<SForm>,
     gensym: &GensymCounter,
+    sources: &SourceMap,
 ) -> Result<Vec<SForm>, Diagnostic> {
-    let mut registry = Registry::new();
-    let mut helpers = Helpers::default();
     // One counter per build, shared with the data readers (#753): expansions
     // from different namespaces nest, so generated names must not repeat
     // across their interpreters (#247).
+    let mut build = Build {
+        registry: Registry::new(),
+        helpers: Helpers::default(),
+        gensym,
+        sources,
+    };
     let mut output = Vec::with_capacity(forms.len());
     let mut group = Vec::new();
     let mut namespace = String::from("user");
@@ -89,76 +95,86 @@ pub(crate) fn expand_user_macros(
         let declared = declared_namespace(&form);
         if new_file || declared.is_some() {
             let finished = std::mem::take(&mut group);
-            output.extend(expand_namespace(
-                &namespace,
-                finished,
-                &mut registry,
-                &mut helpers,
-                gensym,
-            )?);
+            output.extend(build.expand_namespace(&namespace, finished)?);
             namespace = declared.unwrap_or_else(|| String::from("user"));
             source = Some(form.span.source);
         }
         group.push(form);
     }
-    output.extend(expand_namespace(
-        &namespace,
-        group,
-        &mut registry,
-        &mut helpers,
-        gensym,
-    )?);
+    output.extend(build.expand_namespace(&namespace, group)?);
     Ok(output)
 }
 
-/// Expands the top-level forms of one namespace in source order.
-///
-/// The definitions of a namespace without macros are recorded in `helpers`,
-/// so the macro bodies of a namespace that requires it can call them (#923).
-fn expand_namespace(
-    namespace: &str,
-    forms: Vec<SForm>,
-    registry: &mut Registry,
-    helpers: &mut Helpers,
-    gensym: &GensymCounter,
-) -> Result<Vec<SForm>, Diagnostic> {
-    let refs = Refs::from_forms(&forms);
-    let defines = forms.iter().any(|form| head_is(form, &["defmacro"]));
-    if !defines && !refs.required().any(|target| registry.contains_key(target)) {
-        helpers.record(namespace, &forms);
-        return Ok(forms);
+/// The state of one build's expansion, shared by its namespace groups.
+struct Build<'b> {
+    registry: Registry,
+    helpers: Helpers,
+    gensym: &'b GensymCounter,
+    /// Resolves call spans to the file and line a macro's `&form` reports.
+    sources: &'b SourceMap,
+}
+
+impl Build<'_> {
+    /// Expands the top-level forms of one namespace in source order.
+    ///
+    /// The definitions of a namespace without macros are recorded in `helpers`,
+    /// so the macro bodies of a namespace that requires it can call them (#923).
+    fn expand_namespace(
+        &mut self,
+        namespace: &str,
+        forms: Vec<SForm>,
+    ) -> Result<Vec<SForm>, Diagnostic> {
+        let refs = Refs::from_forms(&forms);
+        let defines = forms.iter().any(|form| head_is(form, &["defmacro"]));
+        if !defines && !refs.required().any(|t| self.registry.contains_key(t)) {
+            self.helpers.record(namespace, &forms);
+            return Ok(forms);
+        }
+        let own = match defines {
+            true => Some(self.namespace_macros(&forms, &refs)?),
+            false => None,
+        };
+        let mut group = GroupExpander {
+            namespace: namespace.to_owned(),
+            refs,
+            own,
+            registry: &mut self.registry,
+            sources: self.sources,
+            pending: pending_macros(&forms),
+            threading_locals: 0,
+        };
+        let output = group.run(forms)?;
+        match group.own {
+            Some(own) => {
+                self.registry.insert(namespace.to_owned(), own);
+            }
+            None => self.helpers.record(namespace, &output),
+        }
+        Ok(output)
     }
-    let pending = forms
+
+    /// A new macro table for a namespace with `forms` and `refs`, with the
+    /// functions of its required namespaces imported (#923).
+    fn namespace_macros(
+        &mut self,
+        forms: &[SForm],
+        refs: &Refs,
+    ) -> Result<NamespaceMacros, Diagnostic> {
+        let mut own = NamespaceMacros::new(self.gensym).map_err(unavailable)?;
+        self.helpers
+            .import(&mut own, forms, refs, &self.registry, self.gensym)
+            .map_err(unavailable)?;
+        Ok(own)
+    }
+}
+
+/// Names of the macros `forms` define, so earlier calls to them are rejected.
+fn pending_macros(forms: &[SForm]) -> HashSet<String> {
+    forms
         .iter()
         .filter(|form| head_is(form, &["defmacro"]))
         .filter_map(|form| parse_defmacro(form).ok().map(|definition| definition.name))
-        .collect();
-    let own = match defines {
-        true => {
-            let mut own = NamespaceMacros::new(gensym).map_err(unavailable)?;
-            helpers
-                .import(&mut own, &forms, &refs, registry, gensym)
-                .map_err(unavailable)?;
-            Some(own)
-        }
-        false => None,
-    };
-    let mut group = GroupExpander {
-        namespace: namespace.to_owned(),
-        refs,
-        own,
-        registry,
-        pending,
-        threading_locals: 0,
-    };
-    let output = group.run(forms)?;
-    match group.own {
-        Some(own) => {
-            group.registry.insert(namespace.to_owned(), own);
-        }
-        None => helpers.record(namespace, &output),
-    }
-    Ok(output)
+        .collect()
 }
 
 /// Which namespace's interpreter runs a resolved macro.
@@ -177,6 +193,8 @@ struct GroupExpander<'r> {
     /// This namespace's macros; `None` when it defines none.
     own: Option<NamespaceMacros>,
     registry: &'r mut Registry,
+    /// Resolves call spans to the file and line a macro's `&form` reports.
+    sources: &'r SourceMap,
     /// Macros defined later in this group, so earlier calls are rejected.
     pending: HashSet<String>,
     /// Numbers the locals of threading macros expanded here (#379).
@@ -418,9 +436,11 @@ impl GroupExpander<'_> {
             )
             .with_span(call.span));
         }
-        let mut args = vec![form_to_value(call), Value::Nil];
+        let mut origins = Origins::default();
+        let site = call_site::of(self.sources, call, &mut origins);
+        let mut args = vec![site.form, Value::Nil];
         if let Form::List(items) = &call.node {
-            args.extend(items[1..].iter().map(form_to_value));
+            args.extend(items[1..].iter().map(|item| origins.value_of(item)));
         }
         let macros = match owner {
             Owner::Own => self.own.as_mut(),
@@ -428,9 +448,9 @@ impl GroupExpander<'_> {
         }
         .ok_or_else(|| unavailable(format!("macro {name} sem namespace")))?;
         let value = macros
-            .invoke(name, &self.namespace, args)
+            .invoke(name, &self.namespace, &site.file, args)
             .map_err(|message| expansion_failure(call, name, &message, macros))?;
-        value_to_form(&value, call.span).map_err(|message| {
+        value_to_form_from(&value, call.span, &origins).map_err(|message| {
             Diagnostic::error(
                 "E0132",
                 format!("macro {name} não produziu uma forma: {message}"),

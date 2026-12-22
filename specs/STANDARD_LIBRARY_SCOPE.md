@@ -119,7 +119,7 @@ boundaries and errors; they do not imply complete JVM API parity.
 | `clojure.edn` | bundled native `read` / `read-string` subset | active and remaining gaps |
 | `cljn.io` / `cljn.process` | bundled native I/O and process-context slices | active and remaining gaps |
 | `cljn.http.*` / `cljn.pedestal.*` | bundled native HTTP, routing and synchronous service | active and planned expansion |
-| `clojure.test` | ainda não carregável | pending |
+| `clojure.test` | compiler-owned subset (#1065): `deftest`, `deftest-`, `with-test`, `testing`, `is` (predicate calls, `thrown?`, `thrown-with-msg?`, optional message), `test-var`, `test-vars`, `test-ns`, `run-tests`, `run-all-tests`, `successful?`; the JVM's console report and summary map; tests in a registry rather than Var `:test` metadata (#920), run in definition order; ERROR without stack frames; `(run-tests)` runs the namespaces that registered tests; no `are` (#1066), fixtures (#1067) or `report`/`assert-expr` (#1068) | active (6) / pending (`are`) |
 
 As pastas pending tornam o escopo futuro auditável, mas não contam como suporte.
 

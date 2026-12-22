@@ -93,7 +93,11 @@ gets its own bootstrap interpreter, which evaluates the macros as functions of
 `&form`, `&env` (`nil`) and their parameters, plus earlier `def`/`defn` helpers.
 Calls are expanded to a fixed point (at most 256 nested expansions, E0131),
 `quote` is not traversed, and results are converted back to forms with the call's
-span (functions are rejected with E0132). `defmacro` forms are removed from the
+span (functions are rejected with E0132). A list, vector, map or set that the
+macro returns unchanged from its arguments or `&form` keeps its own span, found by
+identity (#1065), so a nested macro call and a diagnostic inside it keep their
+source position. `(meta &form)` is `{:line l :column c}` of the call, and `*file*`
+is the name its source was registered under. `defmacro` forms are removed from the
 compiled program. Since issue #213 a namespace can call the public macros of the
 namespaces it requires, through an alias, the full name (as syntax quote emits),
 `:refer` or `:refer :all`/`:use`; each macro runs in the interpreter of its defining

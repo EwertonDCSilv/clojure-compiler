@@ -81,7 +81,8 @@ impl NamespaceMacros {
     }
 
     /// Calls the macro `name` with `&form`, `&env` and argument values while
-    /// `*ns*` names `caller`, the namespace being compiled, as on the JVM.
+    /// `*ns*` names `caller`, the namespace being compiled, and `*file*` the
+    /// `file` that contains the call, as on the JVM (#1065).
     ///
     /// # Errors
     ///
@@ -90,6 +91,7 @@ impl NamespaceMacros {
         &mut self,
         name: &str,
         caller: &str,
+        file: &str,
         args: Vec<Value>,
     ) -> Result<Value, String> {
         let function = self
@@ -99,6 +101,7 @@ impl NamespaceMacros {
             .ok_or_else(|| format!("macro {name} não definida"))?;
         let mut interp = self.interp.borrow_mut();
         interp.set_namespace(caller);
+        interp.define("*file*", Value::str(file));
         interp
             .invoke_pub(&function, args)
             .map_err(|error| error.msg)

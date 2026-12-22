@@ -255,8 +255,8 @@ def render_unresolved(refs: list[Ref]) -> list[str]:
             for name, items in sorted(groups.items(), key=lambda kv: -len(kv[1]))]
     return ["## Referências não resolvidas", "",
             "Símbolos que não são locais, nem definidos no namespace ou nos namespaces requeridos, "
-            "nem do clojure.core. Podem ser vars ausentes de um namespace do projeto (por exemplo, "
-            "do shim de `clojure.test`) ou nomes introduzidos por macros que a análise não conhece.", ""] + \
+            "nem do clojure.core. Podem ser vars ausentes de um namespace do projeto "
+            "ou nomes introduzidos por macros que a análise não conhece.", ""] + \
         md_table(["Símbolo", "Usos", "Exemplos"], rows) + [""]
 
 

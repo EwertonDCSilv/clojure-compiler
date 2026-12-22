@@ -44,10 +44,6 @@ mapfile -t example_sources < <(
 )
 lint_scope "${jvm_adapters}"
 
-# The compatibility-analysis shim defines its own clojure.test; lint it alone so
-# it neither shadows nor is shadowed by the real namespace.
-lint_scope scripts/compat_analysis/assets/shim
-
 # Conformance case inputs include deliberate syntax errors and expected failures.
 # Only the maintained JVM oracle belongs in the lint gate.
 lint_scope \

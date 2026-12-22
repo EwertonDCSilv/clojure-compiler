@@ -1,9 +1,10 @@
 //! Bootstrap support required to evaluate syntax-quote output in user macros.
 
-use clojure_interp::{value_to_form, GensymCounter, Interp};
+use clojure_interp::{value_to_form, value_to_form_from, GensymCounter, Interp, Origins};
 use clojure_span::Span;
-use clojure_syntax::Form;
+use clojure_syntax::{Form, SForm};
 use clojure_value::pr_str;
+use clojure_value::{List, Value};
 
 fn eval(source: &str) -> String {
     let mut interpreter = Interp::with_core().expect("core");
@@ -172,4 +173,51 @@ fn a_def_initialized_from_build_configuration_evaluates() {
                                             (if v (Boolean/valueOf v) false)))
                   *quiet?*";
     assert_eq!(eval(source), "false");
+}
+
+fn spanned(node: Form, start: u32) -> SForm {
+    clojure_span::Spanned::new(node, Span::new(0, start, start + 1))
+}
+
+#[test]
+fn received_collections_keep_their_spans_through_a_macro_result() {
+    let inner = spanned(Form::Vector(vec![spanned(Form::Int(1), 5)]), 4);
+    let argument = spanned(Form::List(vec![inner]), 2);
+    let mut origins = Origins::default();
+    let received = origins.value_of(&argument);
+    let call = Span::new(0, 0, 30);
+    let result = Value::List(List::from_vec(vec![Value::Int(0), received.clone()]));
+    let form = value_to_form_from(&result, call, &origins).unwrap();
+    let Form::List(items) = &form.node else {
+        panic!("list")
+    };
+    assert_eq!(form.span, call, "a new collection takes the call span");
+    assert_eq!(items[0].span, call);
+    assert_eq!(items[1].span, argument.span);
+    let Form::List(nested) = &items[1].node else {
+        panic!("received list")
+    };
+    assert_eq!(nested[0].span, Span::new(0, 4, 5));
+    assert_eq!(origins.span_of(&Value::Int(1)), None);
+    assert_eq!(value_to_form(&received, call).unwrap().span, call);
+}
+
+#[test]
+fn a_rebuilt_collection_is_not_mistaken_for_a_received_one() {
+    let argument = spanned(Form::List(vec![spanned(Form::Int(1), 3)]), 2);
+    let mut origins = Origins::default();
+    let received = origins.value_of(&argument);
+    let Value::List(list) = &received else {
+        panic!("list")
+    };
+    let rebuilt = Value::List(List::from_vec(list.iter().cloned().collect()));
+    assert_eq!(origins.span_of(&received), Some(argument.span));
+    assert_eq!(origins.span_of(&rebuilt), None);
+}
+
+#[test]
+fn def_with_a_docstring_binds_the_value_not_the_docstring() {
+    assert_eq!(eval("(do (def x \"doc\" #{:a}) x)"), "#{:a}");
+    assert_eq!(eval("(do (def ^:private y \"doc\" 2) y)"), "2");
+    assert_eq!(eval("(do (def z \"only a value\") z)"), "\"only a value\"");
 }
