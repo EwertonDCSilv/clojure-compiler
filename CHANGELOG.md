@@ -276,6 +276,11 @@ tags.
 
 ### Added
 
+- A `deftype` or `defrecord` that implements `clojure.lang.Indexed` inline, as
+  test.check's `RoseTree` does, serves `nth` with and without a not-found value
+  and sequential destructuring; it failed with E0100 `método de protocolo
+  desconhecido: nth` (#1000).
+
 - `clojure.test/assert-expr` is a multimethod that `is` calls at expansion
   time, as on the JVM, with the built-in methods for `thrown?`,
   `thrown-with-msg?`, nil and the default. A `defmethod` of `t/assert-expr` in

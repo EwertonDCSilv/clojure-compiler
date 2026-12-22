@@ -359,7 +359,9 @@ pub(crate) fn analyze_expanded(
 
 /// Normalizes namespace initialization before collecting signatures and globals.
 fn normalize_top_level(forms: &[SForm], diags: &mut Diagnostics) -> Vec<SForm> {
-    let mut forms = crate::records::with_map_factories(crate::records::split_inline_impls(forms));
+    let split =
+        crate::indexed_methods::rename_indexed_nth(crate::records::split_inline_impls(forms));
+    let mut forms = crate::records::with_map_factories(split);
     crate::compiler_control::strip_reflection_controls(&mut forms, diags);
     let mut forms = crate::lexical_defn::lower(forms);
     crate::defonce::normalize(&mut forms, diags);
