@@ -3332,6 +3332,18 @@ static int test_long_bits_cover_the_64_bit_range(void) {
     return 0;
 }
 
+/* The wrapping operations of the `unchecked-*` family (#1076) compute modulo
+ * 2^64 without signed overflow in C. */
+static int test_wrapping_arithmetic_wraps_around_64_bits(void) {
+    CHECK(bits_of(BITS_WRAPPING_ADD, INT64_MAX, 1) == INT64_MIN);
+    CHECK(bits_of(BITS_WRAPPING_ADD, 1, 2) == 3);
+    CHECK(bits_of(BITS_WRAPPING_SUBTRACT, INT64_MIN, 1) == INT64_MAX);
+    CHECK(bits_of(BITS_WRAPPING_SUBTRACT, 0, INT64_MIN) == INT64_MIN);
+    CHECK(bits_of(BITS_WRAPPING_MULTIPLY, 3, INT64_C(-4658895280553007687)) == INT64_C(4470058232050528555));
+    CHECK(bits_of(BITS_WRAPPING_MULTIPLY, INT64_MAX, 2) == -2);
+    return 0;
+}
+
 /* `long`, `int`, `unchecked-long` and `unchecked-int` (#890) follow
  * clojure.lang.RT: range exceptions, NaN as 0 and saturating doubles. */
 static int test_long_coercions_follow_clojure_rt(void) {
@@ -3372,6 +3384,7 @@ int main(void) {
     CHECK(test_process_sleep_waits_the_requested_time() == 0);
     CHECK(test_bit_and_on_tagged_fixnums() == 0);
     CHECK(test_long_bits_cover_the_64_bit_range() == 0);
+    CHECK(test_wrapping_arithmetic_wraps_around_64_bits() == 0);
     CHECK(test_long_coercions_follow_clojure_rt() == 0);
     CHECK(test_java_handle_failures_are_catchable() == 0);
     CHECK(test_java_collections_delegate_to_the_bridge() == 0);

@@ -296,6 +296,12 @@ tags.
 
 ### Added
 
+- `max-key` and `min-key`, with the JVM 1.12 rule that the last tied argument
+  wins; `print-str` and `println-str`; and `unchecked-add`,
+  `unchecked-subtract`, `unchecked-multiply`, `unchecked-inc`, `unchecked-dec`
+  and `unchecked-negate`, which wrap Longs around 64 bits and otherwise compute
+  as `+ - *` do (#1076).
+
 - `long-array` with a size, a collection, or a size and an initial value or
   collection, as test.check's `shrink-long` uses it. `aget`, `aset`,
   `alength`, `aclone`, `areduce`, `amap` and the sequence functions read the

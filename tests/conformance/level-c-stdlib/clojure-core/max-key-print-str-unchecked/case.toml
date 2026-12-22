@@ -1,0 +1,12 @@
+id = "c.clojure_core.max_key_print_str_unchecked"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "max-key and min-key with the JVM's tie rule, print-str and println-str, and unchecked-add, -subtract, -multiply, -inc, -dec and -negate wrapping Longs around 64 bits and otherwise computing as + - * do (#1076)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1076"
+namespace = "clojure.core"

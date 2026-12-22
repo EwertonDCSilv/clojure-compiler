@@ -1,0 +1,13 @@
+;; max-key, min-key, print-str and the unchecked Long arithmetic (#1076).
+(prn (max-key count [1] [1 2]) (min-key count [1] [1 2]))
+(prn (max-key count [1 2] [3 4]) (min-key count [1 2] [3 4]))
+(prn (max-key - 1 5 3) (min-key - 1 5 3) (max-key :a {:a 2}))
+(prn (print-str 1 "a" \b nil) (println-str 1 "a") (print-str) (println-str))
+(prn (unchecked-add 1 2) (unchecked-add Long/MAX_VALUE 1))
+(prn (unchecked-subtract Long/MIN_VALUE 1) (unchecked-subtract 5 7))
+(prn (unchecked-multiply 3 -4658895280553007687) (unchecked-multiply Long/MAX_VALUE 2))
+(prn (unchecked-inc 1) (unchecked-inc Long/MAX_VALUE))
+(prn (unchecked-dec 1) (unchecked-dec Long/MIN_VALUE))
+(prn (unchecked-negate 5) (unchecked-negate Long/MIN_VALUE))
+(prn (unchecked-add 1.5 2) (unchecked-multiply 2 2.5) (unchecked-inc 1.5) (unchecked-negate 2.5))
+(prn (try (unchecked-add 1 "a") (catch ClassCastException _ :cce)))

@@ -43,7 +43,11 @@ enum {
     BITS_BIT_COUNT = 12,
     BITS_LEADING_ZEROS = 13,
     BITS_TRAILING_ZEROS = 14,
-    BITS_REVERSE = 15
+    BITS_REVERSE = 15,
+    /* Two's-complement arithmetic modulo 2^64, the `unchecked-*` family (#1076). */
+    BITS_WRAPPING_ADD = 16,
+    BITS_WRAPPING_SUBTRACT = 17,
+    BITS_WRAPPING_MULTIPLY = 18
 };
 /* The width of a Java long, the count of `Long/numberOfLeadingZeros` of 0. */
 #define BITS_LONG_WIDTH 64u
@@ -138,6 +142,9 @@ static uint64_t bits_compute(int64_t op, uint64_t x, uint64_t y) {
     case BITS_LEADING_ZEROS: return bits_leading_zeros(x);
     case BITS_TRAILING_ZEROS: return bits_trailing_zeros(x);
     case BITS_REVERSE: return bits_reverse(x);
+    case BITS_WRAPPING_ADD: return x + y;
+    case BITS_WRAPPING_SUBTRACT: return x - y;
+    case BITS_WRAPPING_MULTIPLY: return x * y;
     default: break;
     }
     die("operação de bits desconhecida");

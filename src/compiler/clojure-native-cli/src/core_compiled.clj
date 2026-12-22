@@ -94,6 +94,38 @@
   ([x] x)
   ([x y] (max x y))
   ([x y & more] (reduce max (max x y) more)))
+(defn- extreme-key
+  "The item of `x`, `y` and `more` that `better?` prefers by the value of `k`:
+  `(better? ky kx)` keeps `y` over `x`. Calls `k` once per item, eagerly."
+  [better? k x y more]
+  (let [kx (k x)
+        ky (k y)
+        later? (better? ky kx)]
+    (loop [v (if later? y x)
+           kv (if later? ky kx)
+           more (seq more)]
+      (if more
+        (let [w (first more)
+              kw (k w)]
+          (if (better? kw kv)
+            (recur w kw (next more))
+            (recur v kv (next more))))
+        v))))
+
+(defn max-key
+  "Returns the argument for which `(k x)`, a number, is greatest; on a tie the
+  last such argument, as on the JVM 1.12. Eager; calls `k` once per argument."
+  ([_k x] x)
+  ([k x y] (if (> (k x) (k y)) x y))
+  ([k x y & more] (extreme-key >= k x y more)))
+
+(defn min-key
+  "Returns the argument for which `(k x)`, a number, is least; on a tie the
+  last such argument, as on the JVM 1.12. Eager."
+  ([_k x] x)
+  ([k x y] (if (< (k x) (k y)) x y))
+  ([k x y & more] (extreme-key <= k x y more)))
+
 (defn min
   "Returns the least of `x`, `y` and the eagerly reduced `more` arguments.
 
@@ -2157,6 +2189,54 @@
   Long (#890). A non-integer throws IllegalArgumentException."
   [x]
   (__cljn-bits 4 (bit-operand x) 0))
+
+(defn- wrapping-or
+  "Applies wrapping `__cljn-bits` operation `op` (16 add, 17 subtract, 18
+  multiply) to Longs or Bytes `x` and `y`, or calls `checked`, the arithmetic of
+  the operands' class, for any other operand."
+  [op checked x y]
+  (if (and (int? x) (int? y))
+    (__cljn-bits op x y)
+    (checked x y)))
+
+(defn unchecked-add
+  "Returns `x` plus `y`. Two Longs wrap around 64 bits instead of throwing
+  (#1076), so `(unchecked-add Long/MAX_VALUE 1)` is Long/MIN_VALUE; other
+  numbers add as `+` does and a non-number throws its ClassCastException."
+  [x y]
+  (wrapping-or 16 + x y))
+
+(defn unchecked-subtract
+  "Returns `x` minus `y`, wrapping around 64 bits for two Longs (#1076);
+  otherwise as `-`."
+  [x y]
+  (wrapping-or 17 - x y))
+
+(defn unchecked-multiply
+  "Returns `x` times `y`, wrapping around 64 bits for two Longs (#1076);
+  otherwise as `*`."
+  [x y]
+  (wrapping-or 18 * x y))
+
+(defn unchecked-inc
+  "Returns `x` plus one, wrapping Long/MAX_VALUE to Long/MIN_VALUE (#1076);
+  otherwise as `inc`."
+  [x]
+  (unchecked-add x 1))
+
+(defn unchecked-dec
+  "Returns `x` minus one, wrapping Long/MIN_VALUE to Long/MAX_VALUE (#1076);
+  otherwise as `dec`."
+  [x]
+  (unchecked-subtract x 1))
+
+(defn unchecked-negate
+  "Returns the negation of `x`; Long/MIN_VALUE is its own negation (#1076).
+  Other numbers negate as `-` does."
+  [x]
+  (if (int? x)
+    (__cljn-bits 17 0 x)
+    (- x)))
 
 (defn bit-shift-left
   "Returns the 64-bit Long `x` shifted left by `n` bits, discarding the bits
@@ -5272,6 +5352,21 @@
    (with-out-str
      (pr x)
      (reduce (fn [_ y] (print " ") (pr y)) nil more))))
+
+(defn print-str
+  "Returns the `print` form of the arguments as one string, separated by
+  spaces, without a trailing newline (#1076). Eager."
+  ([] "")
+  ([x & more]
+   (with-out-str
+     (print x)
+     (reduce (fn [_ y] (print " ") (print y)) nil more))))
+
+(defn println-str
+  "Returns the `println` form of the arguments as one string, ending in a
+  newline (#1076). Eager."
+  [& xs]
+  (str (apply print-str xs) "\n"))
 
 ;; print-method (#391): the native printer calls the installed hook for each
 ;; record and host object it formats (also inside collections) and uses the text
