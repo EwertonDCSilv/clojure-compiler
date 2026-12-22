@@ -2728,6 +2728,9 @@ b4d3d1ef0479ebfe2ae9f85b81bb9e1b356224588d1c74a980756889d733ffc3  level-c-stdlib
 966d0df4a18794a7e677371a96e7004ae5cabbac3e3234b94a348052ae044881  level-c-stdlib/clojure-core/variadic-prims-as-values/case.toml
 9851039a29a8be0b7762aad736aa6ecf912e797dc94f791c04bac37d54ee4b0e  level-c-stdlib/clojure-core/variadic-prims-as-values/expected.stdout
 aac7a0e16f7603fbb83b199b6533d827dcba7d23d1ae49ef13f93b3d07e2b0c1  level-c-stdlib/clojure-core/variadic-prims-as-values/input.clj
+e7d51940878830ea4cafb239570c68add71a102adff2e039367054dca1c51793  level-c-stdlib/clojure-core/variadic-str-linear/case.toml
+f85aee097feef30b4cfa1db7987b13cf79e914b9b1fd7039b87e3e9bdf185b64  level-c-stdlib/clojure-core/variadic-str-linear/expected.stdout
+05ab54d23c19e02103993707c99038695fce1dc99d7c5b39d91b0b6b0f5909c8  level-c-stdlib/clojure-core/variadic-str-linear/input.clj
 51bcf95bd649f05457a14b8672e8d71573747f44a6ea10d6b00fb40d3ffa639d  level-c-stdlib/clojure-core/vec-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/vec-invalid-arity/expected.stderr
 5ce9904d9333b68086b512c855dd6e8234a468323a68ab20e7552287cea50a89  level-c-stdlib/clojure-core/vec-invalid-arity/input.clj

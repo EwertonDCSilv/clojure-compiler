@@ -141,3 +141,11 @@ fn only_chained_comparisons_outside_arity_two_call_the_variadic_function() {
         assert!(!calls_variadic_comparison(prim, 3), "{prim:?}");
     }
 }
+
+#[test]
+fn variadic_str_appends_to_one_builder() {
+    let source = variadic_value_source(Prim::Str).expect("str source");
+    assert!(source.contains("(clojure.core/__cljn-sb-new 16)"));
+    assert!(source.contains("(clojure.core/__cljn-sb-to-string sb)"));
+    assert!(!source.contains("(fn [x y] (clojure.core/str x y))"));
+}

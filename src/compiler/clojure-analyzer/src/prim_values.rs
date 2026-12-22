@@ -27,7 +27,10 @@ pub(crate) fn variadic_value_source(prim: Prim) -> Option<&'static str> {
         Prim::Add => "(fn ([] 0) ([a] (clojure.core/+ a)) ([a b] (clojure.core/+ a b)) ([a b & more] (clojure.core/reduce (fn [x y] (clojure.core/+ x y)) (clojure.core/+ a b) more)))",
         Prim::Mul => "(fn ([] 1) ([a] (clojure.core/* a)) ([a b] (clojure.core/* a b)) ([a b & more] (clojure.core/reduce (fn [x y] (clojure.core/* x y)) (clojure.core/* a b) more)))",
         Prim::Sub => "(fn ([a] (clojure.core/- a)) ([a b] (clojure.core/- a b)) ([a b & more] (clojure.core/reduce (fn [x y] (clojure.core/- x y)) (clojure.core/- a b) more)))",
-        Prim::Str => "(fn ([] \"\") ([a] (clojure.core/str a)) ([a b] (clojure.core/str a b)) ([a b & more] (clojure.core/reduce (fn [x y] (clojure.core/str x y)) (clojure.core/str a b) more)))",
+        // The variadic arity appends to one StringBuilder, so `(apply str xs)`
+        // is linear in the result length (#1104); its final string joins
+        // surrogate halves that adjacent arguments split.
+        Prim::Str => "(fn ([] \"\") ([a] (clojure.core/str a)) ([a b] (clojure.core/str a b)) ([a b & more] (let [sb (clojure.core/__cljn-sb-new 16)] (clojure.core/__cljn-sb-append sb (clojure.core/str a b)) (clojure.core/reduce (fn [_ y] (clojure.core/__cljn-sb-append sb (clojure.core/str y))) nil more) (clojure.core/__cljn-sb-to-string sb))))",
         Prim::Vector => "(fn [& xs] (clojure.core/vec xs))",
         Prim::List => "(fn [& xs] (if xs xs (clojure.core/list)))",
         Prim::HashMap => "(fn [& kvs] (clojure.core/apply clojure.core/array-map kvs))",

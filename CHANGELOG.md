@@ -1074,6 +1074,10 @@ tags.
 
 ### Performance
 
+- Build the result of `str` with three or more arguments, including
+  `(apply str coll)`, in one StringBuilder (#1104), where each argument used to
+  copy the whole accumulated string. `(apply str (repeat 1000000 "a"))` drops
+  from over 30 s to 0.1 s. `c.clojure_core.variadic_str_linear` covers it.
 - Make `count`, `nth`, `get`, `.charAt` and `subs` constant-time on ASCII
   strings (#1099). The first query records a string's UTF-16 unit count and an
   ASCII flag in its unused header hash, so ASCII unit `i` maps straight to byte
