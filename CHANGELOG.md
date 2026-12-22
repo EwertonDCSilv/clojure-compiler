@@ -931,6 +931,10 @@ tags.
   pre-release gate on `9fb3240b` (913 active, 23 expected failures, 23 pending;
   124/129 reader scenarios active).
 
+- The `java.lang` Throwable family of the analyzer's host-class registry moved
+  from `host_classes.rs` (797 lines, near the 800-line limit) to
+  `host_classes/throwables.rs`, unchanged; all 30 Cormen binaries stay
+  byte-identical (tidy for #1002).
 - The build-time interpreter's unit test for `repeat`, `mapcat` and `butlast`
   lives in `tests/unit/tests/mod.rs`, the module the crate compiles, so it runs
   (#995).
