@@ -282,6 +282,15 @@ O subconjunto atual implementa:
   a de `clojure.lang.ISeq` (chave 1002, #977) e qualquer valor não-nil usa a de
   `Object` (chave 1020), como na JVM (#462); multimétodos e
   capacidades do core usam o lookup exato (`cljn_lookup_method`);
+- a method without an implementation for its receiver calls
+  `cljn_no_method(missing, receiver)`. `missing` is the JVM message up to the class
+  name, which the analyzer builds for each dispatch stub. The runtime hands both to
+  the hook that the compiled core installs with `__cljn-no-method-hook!`
+  (`cljn_set_no_method_hook`, a permanent GC root). The hook throws the catchable
+  `IllegalArgumentException`
+  `No implementation of method: :m of protocol: #'ns/P found for class: C`, with
+  `nil` for nil (#1057). Before the hook is installed the call exits with
+  `protocolo não implementado para o tipo`;
 - tabela de métodos mantida como root permanente do GC.
 
 `extend-protocol` expands into ordered `extend-type` declarations before analysis.

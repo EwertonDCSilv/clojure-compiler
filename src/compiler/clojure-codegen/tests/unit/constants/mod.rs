@@ -142,3 +142,38 @@ fn integer_outside_the_fixnum_range_is_not_a_literal() {
 fn vector_access_accepts_persistent_and_transient_layouts() {
     assert_eq!(VECTOR_LAYOUT_TYPES, [5, 17]);
 }
+
+#[test]
+fn program_strings_include_protocol_missing_method_messages() {
+    let stub = clojure_analyzer::Function {
+        name: "hello".into(),
+        methods: vec![],
+        local_count: 0,
+        is_lambda: false,
+        dispatch: Dispatch::Protocol {
+            mid: 1,
+            missing: "No implementation of method: :hello".into(),
+        },
+    };
+    let program = Program {
+        functions: vec![stub],
+        main_body: vec![Ast::Str("done".into()), Ast::Keyword("k".into())],
+        main_local_count: 0,
+        global_count: 0,
+    };
+    assert_eq!(
+        program_strings(&program),
+        ["No implementation of method: :hello", "done", "k"]
+    );
+}
+
+#[test]
+fn program_strings_of_an_empty_program_are_empty() {
+    let program = Program {
+        functions: vec![],
+        main_body: vec![],
+        main_local_count: 0,
+        global_count: 0,
+    };
+    assert!(program_strings(&program).is_empty());
+}

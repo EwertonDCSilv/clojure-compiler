@@ -209,16 +209,17 @@ pub(crate) fn analyze_expanded(
                 is_lambda: false,
                 dispatch: Dispatch::None,
             });
-        } else if let Some((_pname, methods)) = match_defprotocol(f) {
+        } else if let Some((pname, methods)) = match_defprotocol(f) {
             // Each protocol method becomes a body-less dispatch stub.
             for (mname, _arities) in methods {
                 let mid = an.protos[&mname].0;
+                let missing = missing_method_message(&an.cur_ns, &pname, &mname);
                 an.functions.push(Function {
                     name: mname,
                     methods: vec![],
                     local_count: 0,
                     is_lambda: false,
-                    dispatch: Dispatch::Protocol(mid),
+                    dispatch: Dispatch::Protocol { mid, missing },
                 });
             }
         } else if let Some((typename, impls)) = match_extend_type(f) {

@@ -2820,6 +2820,20 @@
 
 (__cljn-not-fn-hook! throw-not-fn)
 
+(declare __cljn-no-method-hook!)
+
+(defn- throw-no-method
+  "Throws the JVM's IllegalArgumentException for a protocol method called on
+  `x`, which has no implementation (#1057): `missing` is the message up to the
+  class name, which is `nil` for nil. The runtime calls it as its hook; never
+  returns."
+  [missing x]
+  (throw (host-throwable 'java.lang.IllegalArgumentException
+                         (str missing (if (nil? x) "nil" (str (class x))))
+                         nil nil)))
+
+(__cljn-no-method-hook! throw-no-method)
+
 (defn numerator
   "Returns the numerator of Ratio `r`, a java.math.BigInteger carrying the
   sign. Any other value throws ClassCastException, as on the JVM."

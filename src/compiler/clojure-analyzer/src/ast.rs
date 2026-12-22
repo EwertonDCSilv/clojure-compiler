@@ -539,14 +539,30 @@ pub struct Function {
 }
 
 /// Runtime dispatch strategy for a top-level symbol.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Dispatch {
     /// Ordinary function with directly compiled methods.
     None,
     /// Protocol dispatch via `lookup(method_id, type_key(arg0))`.
-    Protocol(i64),
+    Protocol {
+        /// Protocol method identifier shared with the implementations.
+        mid: i64,
+        /// JVM message prefix for a receiver without an implementation, up to
+        /// the receiver's class name (#1057), for example
+        /// `No implementation of method: :m of protocol: #'user/P found for class: `.
+        missing: String,
+    },
     /// Multimethod dispatch via a registered dispatch function and `:default`.
     Multi(i64),
+}
+
+/// The JVM's `IllegalArgumentException` message for protocol method `method`
+/// of protocol `protocol` in namespace `ns`, up to the receiver's class name,
+/// which the compiled core appends at run time (#1057).
+pub(crate) fn missing_method_message(ns: &str, protocol: &str, method: &str) -> String {
+    format!(
+        "No implementation of method: :{method} of protocol: #'{ns}/{protocol} found for class: "
+    )
 }
 
 /// Complete analyzer output consumed by native code generation.

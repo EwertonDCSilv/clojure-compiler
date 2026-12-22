@@ -214,16 +214,50 @@ Value cljn_lookup_protocol(Value method_id, Value key) {
     }
     return cljn_lookup_method(method_id, MK_FIX(TYPE_KEY_OBJECT));
 }
-/* Emit a Portuguese missing-protocol diagnostic and terminate the process. */
-void cljn_no_method(Value method_id) {
-    fprintf(stderr, "erro: protocolo não implementado para o tipo (método %ld)\n", (long)method_id);
-    exit(1);
+/* Compiled-core function that throws the exception of a protocol method
+ * without an implementation for its receiver (#1057), or 0 before the core
+ * installs it. GC: a permanent root once installed, marked with the method
+ * table. */
+static Value no_method_hook = 0;
+
+/*
+ * `(__cljn-no-method-hook! f)`: installs `f`, a two-argument function, as the
+ * thrower cljn_no_method calls; returns nil. Does not allocate.
+ * ABI: counterpart `set_no_method_hook` in clojure-codegen/src/runtime_abi.rs.
+ */
+Value cljn_set_no_method_hook(Value f) {
+    no_method_hook = f;
+    return NIL;
 }
-/* Mark the type key and implementation of every protocol method entry. */
+
+static Value call_fn2(Value f, Value a, Value b); /* fwd (100_exceptions.c) */
+
+/*
+ * Throw the exception of calling a protocol method on `receiver`, which has no
+ * implementation: the installed hook receives `missing`, the JVM message up to
+ * the receiver's class name, and `receiver`, and throws the catchable
+ * IllegalArgumentException (#1057). Before installation, or if the hook
+ * returns, the call is fatal. GC: roots both operands while the hook runs; the
+ * throw unwinds the shadow stack. Does not return.
+ * ABI: counterpart `no_method` in clojure-codegen/src/runtime_abi.rs.
+ */
+void cljn_no_method(Value missing, Value receiver) {
+    if (no_method_hook != 0) {
+        cljn_gc_push(missing);
+        cljn_gc_push(receiver);
+        call_fn2(no_method_hook, missing, receiver);
+    }
+    die("protocolo não implementado para o tipo");
+}
+/* Mark the type key and implementation of every protocol method entry, and
+ * the installed missing-method hook. */
 static void gc_mark_method_table(void) {
     for (MethodEntry *e = method_table; e; e = e->next) {
         gc_mark(e->key);
         gc_mark(e->impl);
+    }
+    if (no_method_hook != 0) {
+        gc_mark(no_method_hook);
     }
 }
 
@@ -422,7 +456,6 @@ Value cljn_conj(Value coll, Value x) {
 #define CORE_NTH ((Value)(-2))
 #define CORE_NTH_OR ((Value)(-3))
 #define CORE_RECORD_TO_STRING ((Value)(-4)) /* ABI: analyzer core_capability_mid. */
-static Value call_fn2(Value f, Value a, Value b);        /* fwd */
 static Value call_fn3(Value f, Value a, Value b, Value c); /* fwd */
 
 /* Associate one key/value pair through built-in or registered capability.

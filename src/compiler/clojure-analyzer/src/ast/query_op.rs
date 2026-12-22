@@ -102,6 +102,10 @@ pub enum QueryOp {
     /// the exception of calling a value that is not a function; returns nil
     /// (#963).
     SetNotFnHook,
+    /// `__cljn-no-method-hook!`: installs the two-argument function that throws
+    /// the exception of a protocol method without an implementation for its
+    /// receiver; returns nil (#1057).
+    SetNoMethodHook,
 }
 
 impl QueryOp {
@@ -125,7 +129,8 @@ impl QueryOp {
             | QueryOp::LongOf
             | QueryOp::UncheckedLong
             | QueryOp::UncheckedInt
-            | QueryOp::SetNotFnHook => 1,
+            | QueryOp::SetNotFnHook
+            | QueryOp::SetNoMethodHook => 1,
             QueryOp::Satisfies
             | QueryOp::LazyFilter
             | QueryOp::Identical

@@ -1,6 +1,7 @@
 //! Unit tests for lib.rs.
 
 use super::*;
+use crate::constants::collect_strings;
 
 #[test]
 fn embedded_runtime_is_the_ordered_concatenation_of_unique_modules() {

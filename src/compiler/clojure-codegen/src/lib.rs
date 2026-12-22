@@ -71,7 +71,7 @@ pub use options::{CodegenOptions, IrExperiment, IrOptimizationMode, Optimization
 pub use stats::OptimizationStats;
 
 use constants::{
-    char_literal, collect_strings, ConstSites, NamedKind, FALSEV, FIX_MAX, FIX_MIN, NIL, PV_COUNT,
+    char_literal, program_strings, ConstSites, NamedKind, FALSEV, FIX_MAX, FIX_MIN, NIL, PV_COUNT,
     PV_ROOT, PV_SHIFT, PV_TAIL, PV_TAILLEN, TRUEV, VNODE_SLOTS,
 };
 use diagnostics::{single, single_d};
@@ -228,15 +228,7 @@ pub fn compile_object_with_options_and_stats(
     let stats = RefCell::new(OptimizationStats::default());
 
     // Materialize unique string bytes as local object data.
-    let mut strings: Vec<String> = Vec::new();
-    for f in &program.functions {
-        for m in &f.methods {
-            collect_strings(&m.body, &mut strings);
-        }
-    }
-    for a in &program.main_body {
-        collect_strings(a, &mut strings);
-    }
+    let strings = program_strings(program);
     let mut str_data: HashMap<String, (DataId, usize)> = HashMap::new();
     for (i, s) in strings.iter().enumerate() {
         if str_data.contains_key(s) {
@@ -335,7 +327,7 @@ pub fn compile_object_with_options_and_stats(
                 enable_adr15,
                 &stats,
             );
-            fg.build_entry(&f.methods, f.local_count, f.dispatch)
+            fg.build_entry(&f.methods, f.local_count, &f.dispatch)
         };
         match res {
             Ok(()) => {
@@ -1077,7 +1069,7 @@ impl<'a> FnGen<'a> {
         mut self,
         methods: &[FnMethod],
         _local_count: u32,
-        dispatch: Dispatch,
+        dispatch: &Dispatch,
     ) -> Result<(), Diagnostic> {
         self.stats.borrow_mut().generic_entries += 1;
         let entry = self.builder.create_block();
@@ -1094,13 +1086,13 @@ impl<'a> FnGen<'a> {
 
         // Dispatch stubs select either protocol type or multimethod dispatch.
         match dispatch {
-            Dispatch::Protocol(mid) => {
-                self.gen_dispatch(mid, argc_v, argv_v);
+            Dispatch::Protocol { mid, missing } => {
+                self.gen_dispatch(*mid, missing, argc_v, argv_v);
                 self.builder.finalize(self.module.target_config());
                 return Ok(());
             }
             Dispatch::Multi(mid) => {
-                let mid_v = self.builder.ins().iconst(types::I64, mid);
+                let mid_v = self.builder.ins().iconst(types::I64, *mid);
                 let r = self.call3(self.rt.multi_call, mid_v, argc_v, argv_v);
                 self.builder.ins().return_(&[r]);
                 self.builder.finalize(self.module.target_config());
@@ -1215,7 +1207,9 @@ impl<'a> FnGen<'a> {
     /// Resolves a protocol implementation and forwards the original arguments.
     ///
     /// The lookup is `lookup_protocol(mid, type_key(argv[0]))` (Map/Object fallbacks).
-    fn gen_dispatch(&mut self, mid: i64, argc_v: CValue, argv_v: CValue) {
+    /// Without an implementation, `no_method` receives the `missing` message
+    /// prefix and the receiver and throws (#1057).
+    fn gen_dispatch(&mut self, mid: i64, missing: &str, argc_v: CValue, argv_v: CValue) {
         let arg0 = self.builder.ins().load(types::I64, M::trusted(), argv_v, 0);
         let key = self.call1(self.rt.type_key, arg0);
         let mid_v = self.builder.ins().iconst(types::I64, mid);
@@ -1227,7 +1221,8 @@ impl<'a> FnGen<'a> {
 
         self.builder.switch_to_block(err_b);
         self.builder.seal_block(err_b);
-        self.call_void(self.rt.no_method, &[mid_v]);
+        let missing_v = self.str_literal(missing);
+        self.call_void(self.rt.no_method, &[missing_v, arg0]);
         let z = self.konst(NIL);
         self.builder.ins().return_(&[z]);
 
@@ -1457,11 +1452,7 @@ impl<'a> FnGen<'a> {
             Ast::Bool(b) => Flow::Val(self.konst(if *b { TRUEV } else { FALSEV })),
             Ast::Nil => Flow::Val(self.konst(NIL)),
             Ast::Str(s) => {
-                let (data_id, len) = self.str_data[s];
-                let gv = self.module.declare_data_in_func(data_id, self.builder.func);
-                let p = self.builder.ins().symbol_value(self.ptr, gv);
-                let len_v = self.builder.ins().iconst(types::I64, len as i64);
-                let v = self.call2(self.rt.str_from, p, len_v);
+                let v = self.str_literal(s);
                 self.gc_push_val(v);
                 Flow::Val(v)
             }

@@ -1504,6 +1504,42 @@ static int test_non_function_calls_throw_through_the_hook(void) {
     return 0;
 }
 
+/* A missing-method hook that throws the message prefix it receives. */
+static Value throwing_no_method_hook(Value self, int64_t argc, Value *argv) {
+    (void)self;
+    CHECK(argc == 2);
+    CHECK(argv[1] == MK_FIX(5));
+    return cljn_throw(argv[0]);
+}
+
+/* cljn_no_method passes the message prefix and the receiver to the installed
+ * hook, which survives a collection as a root, and the throw restores the
+ * shadow stack (#1057). */
+static int test_missing_protocol_methods_throw_through_the_hook(void) {
+    Value base = cljn_gc_enter(1);
+    CHECK(cljn_set_no_method_hook(cljn_make_fn((Value)(intptr_t)&throwing_no_method_hook, 2, 0)) == NIL);
+    cljn_gc_force();
+    cljn_gc_set(base, cljn_str_from("No implementation", 17));
+    Handler outer;
+    outer.prev = handler_top;
+    outer.saved_sp = gc_sp;
+    outer.saved_gc_disabled = gc_disabled;
+    Value caught = NIL;
+    if (setjmp(outer.env) == 0) {
+        handler_top = &outer;
+        cljn_no_method(gc_stack[base], MK_FIX(5));
+        CHECK(0);
+    } else {
+        try_restore(&outer);
+        caught = exception_value;
+    }
+    CHECK(caught == gc_stack[base]);
+    CHECK((size_t)gc_sp == outer.saved_sp);
+    no_method_hook = 0;
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* A host object built from symbol class `name` and the strings `fields`. */
 static Value host_object_from(Value base, const char *name, const char **fields, int n) {
     cljn_gc_set(base, cljn_sym(name, (long)strlen(name)));
@@ -3217,6 +3253,7 @@ int main(void) {
     CHECK(test_string_builder_edits_utf16() == 0);
     CHECK(test_throwing_catch_runs_finally() == 0);
     CHECK(test_non_function_calls_throw_through_the_hook() == 0);
+    CHECK(test_missing_protocol_methods_throw_through_the_hook() == 0);
     CHECK(test_map_metadata_follows_updates() == 0);
     CHECK(test_host_objects_keep_slots_and_print() == 0);
     CHECK(test_embedded_resource_slurps_its_content() == 0);

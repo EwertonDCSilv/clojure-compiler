@@ -122,7 +122,9 @@ pub(crate) struct Runtime {
     pub(crate) bigdec_integer: FuncId, // (d)->BigInteger|nil (cljn_bigdec_integer)
     // ABI: runtime/100_exceptions.c `cljn_set_not_fn_hook` (#963).
     pub(crate) set_not_fn_hook: FuncId, // (f)->nil (cljn_set_not_fn_hook)
-    pub(crate) gensym_next: FuncId,     // ()->fixnum (cljn_gensym_next)
+    // ABI: runtime/60_records_and_dispatch.c `cljn_set_no_method_hook` (#1057).
+    pub(crate) set_no_method_hook: FuncId, // (f)->nil
+    pub(crate) gensym_next: FuncId,        // ()->fixnum (cljn_gensym_next)
     // ABI: runtime/98_host_objects.c `cljn_random_uuid` (#747).
     pub(crate) random_uuid: FuncId, // ()->string (cljn_random_uuid)
     // ABI: string builders match runtime/97_string_builder.c (#324).
@@ -308,7 +310,8 @@ pub(crate) struct Runtime {
     pub(crate) class_isa: FuncId,       // (child,ancestor)->bool (#417)
     pub(crate) register_method: FuncId, // (mid,key,impl)->void
     pub(crate) lookup_protocol: FuncId, // (mid,key)->impl|NIL with Map/Object fallback (#462)
-    pub(crate) no_method: FuncId,       // (mid)->void
+    // ABI: runtime/60_records_and_dispatch.c `cljn_no_method` (#1057).
+    pub(crate) no_method: FuncId, // (missing, receiver)->noreturn
     // ABI: reference metadata matches runtime/80_core_operations.c (#903).
     pub(crate) ref_meta: FuncId,     // (ref)->meta (cljn_ref_meta)
     pub(crate) ref_set_meta: FuncId, // (ref,meta)->meta (cljn_ref_set_meta)
@@ -508,6 +511,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         to_bigdec: una(m, "cljn_to_bigdec"),
         bigdec_integer: una(m, "cljn_bigdec_integer"),
         set_not_fn_hook: una(m, "cljn_set_not_fn_hook"),
+        set_no_method_hook: una(m, "cljn_set_no_method_hook"),
         ref_new: bin(m, "cljn_ref_new"),
         ref_get: una(m, "cljn_ref_get"),
         ref_put: ternary(m, "cljn_ref_put"),
@@ -736,6 +740,6 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         class_isa: bin(m, "cljn_class_isa"),
         register_method: ternary_void(m, "cljn_register_method"),
         lookup_protocol: bin(m, "cljn_lookup_protocol"),
-        no_method: voidfn(m, "cljn_no_method", true),
+        no_method: bin_void(m, "cljn_no_method"),
     }
 }

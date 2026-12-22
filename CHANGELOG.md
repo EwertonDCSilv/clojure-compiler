@@ -10,6 +10,10 @@ tags.
 
 ### Fixed
 
+- A protocol method called on a value without an implementation, including
+  nil and a type extended with only some of the methods, throws the JVM's
+  catchable `IllegalArgumentException` (`No implementation of method: :m of
+  protocol: #'ns/P found for class: C`), where it used to end the process (#1057).
 - `compare` orders `nil` before every other value, so `sort`, `sort-by`,
   `sorted-set` and `sorted-map` put `nil` first, as on the JVM (#1059).
 - An empty list equals any other empty sequential collection, so `(= () [])`
