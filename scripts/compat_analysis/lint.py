@@ -21,8 +21,13 @@ from reader import Node, walk
 from scan import Ref
 
 # Rule -> tracking issue in EwertonDCSilv/clojure-compiler, when one exists.
-KNOWN_ISSUES = {
-    "protocol-subclass-dispatch": "#1056",
+KNOWN_ISSUES: dict[str, str] = {}
+# Emulated classes whose protocol dispatch already follows the class hierarchy
+# natively (#1056), so constructing them needs no finding.
+HIERARCHY_DISPATCHED = {
+    "clojure.lang.LineNumberingPushbackReader",
+    "java.io.PushbackReader",
+    "java.io.StringReader",
 }
 # Direct superclasses of JDK classes that programs commonly construct.
 JDK_SUPERCLASS = {
@@ -113,7 +118,7 @@ def rule_protocol_subclass_dispatch(refs: list[Ref]) -> list[Finding]:
     findings: list[Finding] = []
     seen: set[tuple[str, str]] = set()
     for ref in refs:
-        if ref.kind != "ctor":
+        if ref.kind != "ctor" or ref.name in HIERARCHY_DISPATCHED:
             continue
         for parent in superclasses(ref.name):
             if parent in extended and (ref.name, parent) not in seen:
@@ -123,7 +128,7 @@ def rule_protocol_subclass_dispatch(refs: list[Ref]) -> list[Finding]:
                     "protocol-subclass-dispatch", ref.file, ref.line, ref.col,
                     f"{ref.name} é construída, mas o protocolo é estendido a {parent} "
                     f"({ext.file.rsplit('/', 1)[-1]}:{ext.line}); o despacho depende da hierarquia",
-                    KNOWN_ISSUES["protocol-subclass-dispatch"]))
+                    KNOWN_ISSUES.get("protocol-subclass-dispatch", "")))
                 break
     return findings
 

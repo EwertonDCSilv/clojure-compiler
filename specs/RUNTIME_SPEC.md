@@ -279,8 +279,11 @@ O subconjunto atual implementa:
 - lookup por `(method_id, type_key(primeiro-argumento))` (`cljn_lookup_protocol`):
   sem implementação exata, um record usa a de `java.util.Map` (chave 1006), uma seq
   lazy, `iterate` ou `repeat` (chaves `clojure.lang.LazySeq`, `Iterate`, `Repeat`) usa
-  a de `clojure.lang.ISeq` (chave 1002, #977) e qualquer valor não-nil usa a de
-  `Object` (chave 1020), como na JVM (#462); multimétodos e
+  a de `clojure.lang.ISeq` (chave 1002, #977), a host class uses the one of its
+  nearest listed ancestor in the `105_class_hierarchy.c` parent table, superclass
+  before interfaces at each level (#1056), e qualquer valor não-nil usa a de
+  `Object` (chave 1020), como na JVM (#462). The fallbacks run out of line, so the
+  exact-key path is unchanged; multimétodos e
   capacidades do core usam o lookup exato (`cljn_lookup_method`);
 - a method without an implementation for its receiver calls
   `cljn_no_method(missing, receiver)`. `missing` is the JVM message up to the class

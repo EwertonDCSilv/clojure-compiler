@@ -10,6 +10,13 @@ tags.
 
 ### Fixed
 
+- A protocol method without an implementation for the exact emulated JDK
+  reader class uses the one of its nearest superclass, as on the JVM: an
+  extension of `java.io.PushbackReader` reaches
+  `clojure.lang.LineNumberingPushbackReader`, and `java.io.Reader`, now accepted
+  by `extend-type`, `extend-protocol` and `extend`, reaches `StringReader` and
+  `PushbackReader`. The exact class keeps precedence, and `isa?` knows the
+  reader hierarchy (#1056).
 - A macro body, and the helpers it calls, can call at expansion time the
   public functions of the namespaces its namespace requires, by alias,
   `:refer` or full name, including their own requires, as slingshot's `try+`

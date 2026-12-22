@@ -190,14 +190,19 @@ static Value protocol_parent_key(Value key) {
     }
     return NIL;
 }
+static Value protocol_ancestor_impl(Value method_id, Value key); /* fwd (105) */
+static Value protocol_fallback_impl(Value method_id, Value key);
+
 /*
  * Look up the protocol implementation of method `method_id` for type key `key`
  * (from cljn_type_key), as the JVM resolves extend-protocol (#462): the exact
  * key first; for a record without its own implementation, the `java.util.Map`
  * one, as records are maps, and for a lazy, iterate or repeat seq the
- * `clojure.lang.ISeq` one (#977); then, for any key but nil's, the `Object` one.
+ * `clojure.lang.ISeq` one (#977); for a host class, the one of its nearest
+ * ancestor class (#1056); then, for any key but nil's, the `Object` one.
  * Returns NIL when none applies. Multimethods and core capabilities keep the
- * exact cljn_lookup_method. Does not allocate. O(entries).
+ * exact cljn_lookup_method. Does not allocate. O(entries), or
+ * O(ancestors * entries) when a host class falls back to an ancestor.
  * ABI: counterpart `lookup_protocol` in clojure-codegen/src/runtime_abi.rs.
  */
 Value cljn_lookup_protocol(Value method_id, Value key) {
@@ -205,12 +210,24 @@ Value cljn_lookup_protocol(Value method_id, Value key) {
     if (impl != NIL || key == MK_FIX(TYPE_KEY_NIL)) {
         return impl;
     }
+    return protocol_fallback_impl(method_id, key);
+}
+
+/* The fallbacks of cljn_lookup_protocol after the exact key: the parent key,
+ * the nearest ancestor class and Object. Kept out of line so the exact-key
+ * path saves no extra registers (#1056). Does not allocate. */
+__attribute__((noinline)) static Value protocol_fallback_impl(Value method_id, Value key) {
+    Value impl;
     Value parent = protocol_parent_key(key);
     if (parent != NIL) {
         impl = cljn_lookup_method(method_id, parent);
         if (impl != NIL) {
             return impl;
         }
+    }
+    impl = protocol_ancestor_impl(method_id, key);
+    if (impl != NIL) {
+        return impl;
     }
     return cljn_lookup_method(method_id, MK_FIX(TYPE_KEY_OBJECT));
 }

@@ -2231,6 +2231,41 @@ static int test_class_hierarchy_isa_and_codes(void) {
     CHECK(cljn_class_code(cljn_byte_output_stream()) == MK_FIX(CLASS_CODE_BYTES_OUTPUT));
     CHECK(cljn_class_code(cljn_string_writer()) == MK_FIX(CLASS_CODE_STRING_WRITER));
     CHECK(class_isa_text("java.io.StringWriter", 20, "java.io.Closeable", 17));
+    /* Emulated readers (#1056) descend from java.io.Reader. */
+    const char *line = "clojure.lang.LineNumberingPushbackReader";
+    CHECK(class_isa_text(line, strlen(line), "java.io.FilterReader", 20));
+    CHECK(class_isa_text(line, strlen(line), "java.lang.Readable", 18));
+    CHECK(!class_isa_text("java.io.Reader", 14, "java.io.StringReader", 20));
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* Protocol superclass dispatch (#1056): a host class without its own
+ * implementation uses its nearest ancestor's, the exact class keeps precedence,
+ * and a key outside the class table, or not a symbol, inherits nothing. */
+static int test_protocol_dispatch_reaches_the_nearest_ancestor(void) {
+    const Value method = (Value)990001; /* raw method ID, unused elsewhere */
+    Value base = cljn_gc_enter(4);
+    Value reader = cljn_sym("java.io.Reader", 14);
+    cljn_gc_set(base, reader);
+    Value pushback = cljn_sym("java.io.PushbackReader", 22);
+    cljn_gc_set(base + 1, pushback);
+    const char *line = "clojure.lang.LineNumberingPushbackReader";
+    Value line_numbering = cljn_sym(line, strlen(line));
+    cljn_gc_set(base + 2, line_numbering);
+    Value string_reader = cljn_sym("java.io.StringReader", 20);
+    cljn_gc_set(base + 3, string_reader);
+    cljn_register_method(method, reader, MK_FIX(1));
+    CHECK(cljn_lookup_protocol(method, string_reader) == MK_FIX(1));
+    CHECK(cljn_lookup_protocol(method, line_numbering) == MK_FIX(1));
+    cljn_register_method(method, pushback, MK_FIX(2));
+    CHECK(cljn_lookup_protocol(method, line_numbering) == MK_FIX(2));
+    CHECK(cljn_lookup_protocol(method, pushback) == MK_FIX(2));
+    CHECK(cljn_lookup_protocol(method, reader) == MK_FIX(1));
+    CHECK(cljn_lookup_protocol(method, string_reader) == MK_FIX(1));
+    CHECK(protocol_ancestor_impl(method, reader) == NIL);
+    CHECK(protocol_ancestor_impl(method, MK_FIX(1099)) == NIL);
+    CHECK(cljn_lookup_protocol(method + 1, line_numbering) == NIL);
     cljn_gc_leave(base);
     return 0;
 }
@@ -3260,6 +3295,7 @@ int main(void) {
     CHECK(test_string_writer_and_file_values() == 0);
     CHECK(test_infinite_repeat_is_its_own_rest() == 0);
     CHECK(test_class_hierarchy_isa_and_codes() == 0);
+    CHECK(test_protocol_dispatch_reaches_the_nearest_ancestor() == 0);
     CHECK(test_print_modes_quote_strings_and_name_chars() == 0);
     CHECK(test_atomic_long_slot_writes() == 0);
     CHECK(test_identity_of_values() == 0);

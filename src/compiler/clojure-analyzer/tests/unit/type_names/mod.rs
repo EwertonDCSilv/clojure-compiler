@@ -213,6 +213,25 @@ fn hierarchy_classes_are_values_and_run_time_instance_tests() {
 }
 
 #[test]
+fn reader_classes_are_dispatch_keys_inherited_through_the_class_table() {
+    assert_eq!(host_object_key("java.io.Reader"), Some("java.io.Reader"));
+    assert_eq!(host_object_key("Reader"), Some("java.io.Reader"));
+    assert_eq!(
+        host_object_key("FilterReader"),
+        Some("java.io.FilterReader")
+    );
+    assert_eq!(
+        host_object_key("java.io.StringReader"),
+        Some("java.io.StringReader")
+    );
+    assert_eq!(
+        host_object_key("java.io.BufferedReader"),
+        None,
+        "no instances"
+    );
+}
+
+#[test]
 fn host_object_keys_name_leaf_host_object_classes_only() {
     assert_eq!(host_object_key("Var"), Some("clojure.lang.Var"));
     assert_eq!(

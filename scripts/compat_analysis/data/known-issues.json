@@ -66,10 +66,6 @@
    "issue": "#541-#544"
   },
   {
-   "pattern": "tipo desconhecido em extend-type: java\\.io\\.Reader|extend-class\\|java\\.io\\.Reader\\|",
-   "issue": "#1056"
-  },
-  {
    "pattern": "protocolo não implementado para o tipo",
    "issue": "#1057"
   },

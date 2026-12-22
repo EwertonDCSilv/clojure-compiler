@@ -255,9 +255,13 @@ classes, and `instance?` follows their JVM superclasses (`runtime/105_class_hier
   `.read` returns CR, LF and CRLF as one LF. `.getLineNumber` and
   `.getColumnNumber` count from 1; EOF after text ends a line (JDK 21), and
   unreading a LF decrements the column but not the line. `.readLine` returns
-  the rest of the line or nil at EOF. `extend-type` can target the class, but
-  dispatch is by exact class, so an extension of `java.io.PushbackReader` does
-  not reach it. `*in*` stays the native standard input, and `read-line` cannot
+  the rest of the line or nil at EOF. `extend-type` can target the class, and
+  without its own implementation it uses the one of its nearest superclass, as
+  on the JVM (#1056): an extension of `java.io.PushbackReader`,
+  `java.io.FilterReader` or `java.io.Reader` reaches it, and one of
+  `java.io.Reader` also reaches `StringReader` and `PushbackReader`. The native
+  readers of `*in*` and `clojure.java.io/reader` are not instances of these
+  classes. `*in*` stays the native standard input, and `read-line` cannot
   read from one (**Planned**, #934). `java.io.BufferedReader` is a class value
   only; no native reader is one.
 - `OutputStreamWriter.` returns the byte output stream itself. Text written through

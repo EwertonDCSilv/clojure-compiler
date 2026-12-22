@@ -35,7 +35,7 @@ GitHub issue.
 
 | Rule | Detects |
 | --- | --- |
-| `protocol-subclass-dispatch` | Code that constructs a JDK class, such as `PushbackReader`, while a protocol is extended only to a superclass, such as `java.io.Reader`. |
+| `protocol-subclass-dispatch` | Code that constructs a JDK class, such as `BufferedReader`, while a protocol is extended only to a superclass, such as `java.io.Reader`. The emulated `StringReader`, `PushbackReader` and `LineNumberingPushbackReader` already dispatch through their superclasses (#1056). |
 
 ## Limits
 

@@ -9,11 +9,15 @@
  *
  * The table lists the superclass and the directly implemented interfaces of each
  * class reachable from the classes `type` reports, including the java.io stream
- * views (#413) and the integer classes of ADR-0027, generated from Clojure
+ * views (#413), the emulated reader classes (#1056) and the integer classes of
+ * ADR-0027, generated from Clojure
  * 1.12.5 on JDK 21 with
  * `Class.getSuperclass`/`getInterfaces`. Classes without
  * parents are omitted, and so is java.lang.Object: every class name descends from
  * it, as every JVM class and the native seq and function names do.
+ *
+ * Protocol dispatch also walks the table (#1056): a host class without its
+ * own implementation uses the one of its nearest listed ancestor.
  *
  * Ownership: static constant data; nothing here allocates.
  * ABI: cljn_class_code and cljn_class_isa back the compiled-core primitives
@@ -100,6 +104,8 @@ static const ClassParents class_parents[] = {
     {"clojure.lang.Keyword",
      "clojure.lang.IFn java.lang.Comparable clojure.lang.Named "
      "java.io.Serializable clojure.lang.IHashEq"},
+    {"clojure.lang.LineNumberingPushbackReader",
+     "java.io.PushbackReader"},
     {"clojure.lang.PersistentArrayMap",
      "clojure.lang.APersistentMap clojure.lang.IObj "
      "clojure.lang.IEditableCollection clojure.lang.IMapIterable "
@@ -131,12 +137,24 @@ static const ClassParents class_parents[] = {
      "java.io.OutputStream"},
     {"java.io.Closeable",
      "java.lang.AutoCloseable"},
+    {"java.io.BufferedReader",
+     "java.io.Reader"},
     {"java.io.FilterInputStream",
      "java.io.InputStream"},
+    {"java.io.FilterReader",
+     "java.io.Reader"},
     {"java.io.InputStream",
      "java.io.Closeable"},
+    {"java.io.InputStreamReader",
+     "java.io.Reader"},
     {"java.io.OutputStream",
      "java.io.Closeable java.io.Flushable"},
+    {"java.io.PushbackReader",
+     "java.io.FilterReader"},
+    {"java.io.Reader",
+     "java.lang.Readable java.io.Closeable"},
+    {"java.io.StringReader",
+     "java.io.Reader"},
     {"java.io.StringWriter",
      "java.io.Writer"},
     {"java.io.Writer",
@@ -222,6 +240,57 @@ static int class_symbol_isa(Value child, Value ancestor) {
     Str *c = (Str *)child;
     Str *a = (Str *)ancestor;
     return class_isa_text(c->data, c->len, a->data, a->len);
+}
+
+/* The protocol implementation of `method_id` registered for the class named by
+ * the `len` bytes at `name`, as a class name symbol key, or NIL. O(entries);
+ * does not allocate. */
+static Value class_named_impl(Value method_id, const char *name, size_t len) {
+    for (MethodEntry *e = method_table; e; e = e->next) {
+        if (e->method_id != (int64_t)method_id || obj_type(e->key) != T_SYM) {
+            continue;
+        }
+        Str *key = (Str *)e->key;
+        if (key->len == len && memcmp(key->data, name, len) == 0) {
+            return e->impl;
+        }
+    }
+    return NIL;
+}
+
+/* The implementation of `method_id` for the nearest listed proper ancestor of
+ * the class named by `name`/`len`, searched depth first in table order, or NIL.
+ * Recursion is bounded by the depth of the acyclic table. Does not allocate. */
+static Value class_ancestor_impl(Value method_id, const char *name, size_t len) {
+    const char *parent = class_parents_of(name, len);
+    while (parent != NULL && *parent != '\0') {
+        size_t parent_len = strcspn(parent, " ");
+        Value impl = class_named_impl(method_id, parent, parent_len);
+        if (impl == NIL) {
+            impl = class_ancestor_impl(method_id, parent, parent_len);
+        }
+        if (impl != NIL) {
+            return impl;
+        }
+        parent += parent_len;
+        parent += (*parent == ' ');
+    }
+    return NIL;
+}
+
+/* The protocol implementation of `method_id` that host class symbol `key`
+ * inherits from its nearest listed ancestor, as the JVM finds a superclass's
+ * (#1056), or NIL for a key that is not a class name symbol. Every listed
+ * superclass comes first among a class's parents, so a superclass is tried
+ * before the interfaces of the same class; unlike the JVM, an interface of a
+ * nearer class precedes a farther superclass. Does not allocate.
+ * O(ancestors * entries). */
+static Value protocol_ancestor_impl(Value method_id, Value key) {
+    if (obj_type(key) != T_SYM) {
+        return NIL;
+    }
+    Str *class_name = (Str *)key;
+    return class_ancestor_impl(method_id, class_name->data, class_name->len);
 }
 
 /*

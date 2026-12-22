@@ -192,10 +192,12 @@ class IssueIndexTests(unittest.TestCase):
         self.assertEqual(index.lookup("erro: protocolo não implementado para o tipo (método 4)"), "#1057")
         self.assertEqual(index.lookup("", "core-call|disj|2|runtime"), "#1074")
 
-    def test_structural_rules_carry_their_issue(self):
-        refs = [scan.Ref("extend-class", "java.io.Reader", 0, "runtime", "n", "f.clj", 1, 1, "n/m"),
-                scan.Ref("ctor", "java.io.PushbackReader", 1, "runtime", "n", "f.clj", 2, 1, "n/m")]
-        self.assertEqual(lint.rule_protocol_subclass_dispatch(refs)[0].issue, "#1056")
+    def test_subclass_dispatch_skips_hierarchy_dispatched_classes(self):
+        extend = scan.Ref("extend-class", "java.io.Reader", 0, "runtime", "n", "f.clj", 1, 1, "n/m")
+        ctor = scan.Ref("ctor", "java.io.BufferedReader", 1, "runtime", "n", "f.clj", 2, 1, "n/m")
+        emulated = scan.Ref("ctor", "java.io.PushbackReader", 1, "runtime", "n", "f.clj", 3, 1, "n/m")
+        findings = lint.rule_protocol_subclass_dispatch([extend, ctor, emulated])
+        self.assertEqual([(f.line, f.issue) for f in findings], [(2, "")])
 
 
 class CatalogTests(unittest.TestCase):
