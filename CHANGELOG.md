@@ -270,6 +270,10 @@ tags.
 
 ### Added
 
+- `clojure.test/are` and a compiler-owned `clojure.template` namespace with
+  `apply-template` and `do-template`. `are` expands like the JVM's: one `is` per
+  row, failures at the line of the `are` form, and the JVM's
+  `The number of args doesn't match are's argv.` error at expansion (#1066).
 - A compiler-owned `clojure.test` namespace, embedded like `clojure.walk`:
   `deftest`, `deftest-`, `with-test`, `testing`, `is` (with `thrown?`,
   `thrown-with-msg?` and an optional message), `test-var`, `test-vars`,
@@ -277,8 +281,8 @@ tags.
   `FAIL in`, `expected:`/`actual:` and summary output and its summary map match
   the JVM. Differences: tests run in definition order, an `ERROR` prints no
   stack frames, and `(run-tests)` runs the namespaces that registered tests,
-  since the runtime `*ns*` is `user` (#1087). `are`, fixtures and the `report`
-  extension API are still missing (#1066-#1068). `compat-analysis` now runs
+  since the runtime `*ns*` is `user` (#1087). Fixtures and the `report`
+  extension API are still missing (#1067, #1068). `compat-analysis` now runs
   test namespaces through it, and its `clojure.test` shim and `use_shim`
   option are removed (#1065).
 - A build-time macro sees its call's position in `(meta &form)`, as

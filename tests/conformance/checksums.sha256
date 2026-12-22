@@ -2837,8 +2837,12 @@ df9a09ace61c9172a2b669fd667ea2f455ba4aa83261cf28def26bad768a3f52  level-c-stdlib
 87a43a4d50fd204bb1dcdd84f76b7d7ab4245be11c2bdd477edd8c52a447f826  level-c-stdlib/clojure-string/upper-case/case.toml
 ad8d9a1bac6cc5e394273f9e051986a039ec4640659710e6e06f65a4371345d9  level-c-stdlib/clojure-string/upper-case/expected.stdout
 89c553c00c2ca774f3592cb8e48517a46888bf10f0fc36bf93415e6a037e473a  level-c-stdlib/clojure-string/upper-case/input.clj
-1267b988226a446b934311e9515265dd34bd6fc48f56f7aa4b9e19da2032fff5  level-c-stdlib/clojure-test/are/case.toml
-f219ba6c702e2719de443bb3b3eec81d5f0b8dde4caf135b6eb8d57413b3c4b3  level-c-stdlib/clojure-test/are/input.clj
+6994a8d4b80dc669048524bad43a5b867eccf20862fee2eae22943a4e5da5587  level-c-stdlib/clojure-test/are-arity-error/case.toml
+3114c0ae9c50a7184a65505d8f7cdf3166517c4718b29a47f719c321573da38d  level-c-stdlib/clojure-test/are-arity-error/expected.stderr
+c9032fc0a319bfafe1c72f348c2334183da72661ed212befb42a1c4f83a6f535  level-c-stdlib/clojure-test/are-arity-error/input.clj
+57776a310b730ee5075220eed34bc1abf101677a398d824472ee448346b61027  level-c-stdlib/clojure-test/are/case.toml
+9ae564e8a90a79588794aad3c3fddc73878b31e3a3aab7defa55d3f1483b194b  level-c-stdlib/clojure-test/are/expected.stdout
+86eb98788b1a14cb88ffc43120f0350c9d5016ba00e70fb2c5a15bf16b6100e0  level-c-stdlib/clojure-test/are/input.clj
 324cd50a3b615274a8ecc183d174042e006b4b5a79795ac67272b0d72cb2269c  level-c-stdlib/clojure-test/deftest/case.toml
 34956c3c5c4176079d2911bf26ba3d8b155c051a24fd6961cd0704346fc22bf9  level-c-stdlib/clojure-test/deftest/expected.stdout
 235b07d01e2a0fec6cd164a1f7ffc3ae63aef2376654a075ae5540c17364c0bb  level-c-stdlib/clojure-test/deftest/input.clj

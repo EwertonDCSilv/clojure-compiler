@@ -23,11 +23,12 @@
 ;; - `is` treats any list whose head is not a special form, a listed core macro or
 ;;   a Java member as a predicate call; the JVM asks whether the head resolves to
 ;;   a function Var;
-;; - there is no `report` multimethod, `assert-expr`, `are` or fixtures yet
-;;   (#1066-#1068); `*report-counters*` holds an atom, not a ref.
+;; - there is no `report` multimethod, `assert-expr` or fixtures yet
+;;   (#1067, #1068); `*report-counters*` holds an atom, not a ref.
 ;; Exceptions thrown by a test are reported, never propagated out of `run-tests`.
 (ns clojure.test
-  (:require [clojure.string :as str]))
+  (:require [clojure.string :as str]
+            [clojure.template]))
 
 (def ^:dynamic *testing-contexts*
   "Descriptions of the enclosing `testing` forms, innermost first."
@@ -247,6 +248,26 @@
    (try-expr {:file *file* :line (:line (meta &form))} nil form))
   ([form msg]
    (try-expr {:file *file* :line (:line (meta &form))} msg form)))
+
+(defn- are-shape?
+  "True when the `args` of `are` fill whole rows of `argv`, or both are empty."
+  [argv args]
+  (or (and (empty? argv) (empty? args))
+      (and (pos? (count argv))
+           (pos? (count args))
+           (zero? (mod (count args) (count argv))))))
+
+(defmacro are
+  "Asserts `expr` once per row of `args`: each group of `(count argv)` values is
+  substituted for the symbols of `argv` by `clojure.template/do-template`, and
+  each copy is an `is`. Returns nil. `(are [] expr)` asserts nothing. Throws
+  IllegalArgumentException `The number of args doesn't match are's argv.` at
+  expansion when `args` do not fill whole rows. As on the JVM, a failure
+  reports the line of the `are` form."
+  [argv expr & args]
+  (if (are-shape? argv args)
+    `(clojure.template/do-template ~argv (is ~expr) ~@args)
+    (throw (IllegalArgumentException. "The number of args doesn't match are's argv."))))
 
 (defmacro testing
   "Runs `body` with description `string` added to the failure context; returns
