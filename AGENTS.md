@@ -44,6 +44,7 @@ before following its workflow; skill discovery does not replace mandatory rules.
 | [dependency-updates](.claude/skills/dependency-updates/SKILL.md) | Updating dependencies, toolchain pins, or external corpus versions |
 | [issue-triage](.claude/skills/issue-triage/SKILL.md) | Creating or organizing GitHub issues |
 | [tidy-first](.claude/skills/tidy-first/SKILL.md) | Classifying a change and delivering a behavior-preserving refactor first |
+| [compat-analysis](.claude/skills/compat-analysis/SKILL.md) | Measuring what blocks an external library or test suite under clojure-native |
 
 ## General working rules
 

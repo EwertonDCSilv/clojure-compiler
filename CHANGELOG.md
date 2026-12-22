@@ -226,6 +226,14 @@ tags.
 
 ### Added
 
+- `scripts/compat-analysis.py` and the `compat-analysis` agent skill. The tool
+  is a stdlib-only static and differential compatibility analyser for external
+  Clojure code. It scans with a position-preserving reader and lexical
+  resolution, and probes capabilities in batches. It masks failing forms and
+  continues, so one run reports every blocker. It compares tests or program
+  output with the JVM and runs a core-function value differential. Its unit
+  contracts run in `make test-compat-analysis`, which is part of `make test`.
+
 - Reduce reader divergences with the structural comparator and replay saved
   reduction steps from their original grammar case (#794).
 

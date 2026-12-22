@@ -51,7 +51,7 @@ EXERCISM_COMPARISON_CSV ?= $(BENCHMARK_OUTPUT_DIR)/exercism-comparison.csv
 	wiki-reference test-wiki-reference \
 	build release check container-build container-test test-container-publish test-ci-docs-prerequisites \
 	fmt fmt-check lint lint-files lint-rust lint-c lint-clojure \
-	test test-runtime test-runtime-sanitize test-jvm-bridge test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-asm-patterns coverage \
+	test test-runtime test-runtime-sanitize test-jvm-bridge test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-asm-patterns test-compat-analysis coverage \
 	compatibility reader-syntax-coverage compatibility-list compatibility-oracle fuzz-reader fuzz-runtime-reader \
 	exercism-compatibility \
 	pedestal-upstream-check pedestal-upstream-pin pedestal-upstream-pin-sources pedestal-upstream-audit test-pedestal-upstream-audit \
@@ -239,7 +239,7 @@ lint-c:
 lint-clojure:
 	scripts/lint-clojure.sh
 
-test: test-ci-docs-prerequisites test-wiki-reference test-container-publish test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-pedestal-upstream-audit test-protobuf-make test-pre-release-check test-asm-patterns
+test: test-ci-docs-prerequisites test-wiki-reference test-container-publish test-agent-guard test-unit-test-layout test-benchmark-aggregation test-benchmark-charts test-http-charts test-ir-ab-analyzer test-rust-file-size test-cormen-build-gate test-coverage-report test-benchmark-page-refresh test-http-benchmark-page-refresh test-pedestal-upstream-audit test-protobuf-make test-pre-release-check test-asm-patterns test-compat-analysis
 	$(CARGO) test --workspace
 
 test-agent-guard:
@@ -289,6 +289,9 @@ test-coverage-report:
 
 test-asm-patterns:
 	python3 tests/scripts/asm-patterns.py
+
+test-compat-analysis:
+	python3 -m unittest discover -s tests/scripts -p compat_analysis.py -v
 
 test-pedestal-upstream-audit:
 	python3 tests/scripts/pedestal-upstream-audit.py
