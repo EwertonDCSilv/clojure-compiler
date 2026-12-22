@@ -597,6 +597,7 @@ fn dynamic_vector_literal_up_to_one_tail_is_built_by_one_call() {
     assert_eq!(runtime_calls_for_unary_body(dynamic(1)), baseline + 1);
     assert_eq!(runtime_calls_for_unary_body(dynamic(3)), baseline + 1);
     assert_eq!(runtime_calls_for_unary_body(dynamic(32)), baseline + 1);
-    // 33 items no longer fit in the tail: the persistent `conj` chain remains.
-    assert_eq!(runtime_calls_for_unary_body(dynamic(33)), baseline + 34);
+    // 33 items no longer fit in the tail: `cljn_vec_empty`, `cljn_transient`,
+    // one in-place `conj!` per item and `cljn_persistent_bang`.
+    assert_eq!(runtime_calls_for_unary_body(dynamic(33)), baseline + 36);
 }

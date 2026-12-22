@@ -850,6 +850,13 @@ tags.
 
 ### Performance
 
+- A vector literal of more than 32 dynamic items fills one transient with
+  `conj!` and freezes it with `persistent!`, instead of one persistent `conj`
+  per item that copied the tail and left a vector behind for every item. The
+  compiled core's 67-entry `character-digit-blocks` table was built that way
+  at startup in every program; a 64-item literal now allocates about 1.5 KiB
+  instead of 23 KiB, and small Cracking programs return to the production
+  peak RSS.
 - The default Linux link adds libm (`-lm`) only when the program reaches a
   `java.lang.Math` operation. Since #996 every executable mapped libm at
   startup, adding about 350 KiB of RSS to each small program; Cracking's

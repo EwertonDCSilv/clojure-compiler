@@ -160,7 +160,6 @@ pub(crate) struct Runtime {
     pub(crate) name: FuncId,      // (x)->string (cljn_name)
     pub(crate) namespace: FuncId, // (x)->string|nil (cljn_namespace)
     pub(crate) vec_empty: FuncId, // ()->vec
-    pub(crate) vec_conj: FuncId,  // (vec,x)->vec
     /// `cljn_vec_of(items, n)`: a vector of `n <= 32` rooted items (#654).
     pub(crate) vec_of: FuncId, // (ptr,i64)->vec
     pub(crate) set_alloc: FuncId, // (n)->set
@@ -558,7 +557,6 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
             m.declare_function("cljn_vec_empty", Linkage::Import, &s)
                 .unwrap()
         },
-        vec_conj: bin(m, "cljn_vec_conj"),
         vec_of,
         set_alloc: una(m, "cljn_set_alloc"),
         set_add: bin_void(m, "cljn_set_add"),

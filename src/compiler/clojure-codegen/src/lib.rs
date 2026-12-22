@@ -1635,30 +1635,6 @@ impl<'a> FnGen<'a> {
         self.builder.seal_block(merge);
         Ok(self.builder.block_params(merge)[0])
     }
-    /// Builds a vector literal with dynamic items.
-    ///
-    /// Up to `VEC_TAIL_WIDTH` items are built in one allocation by `gen_vec_of`.
-    /// Larger literals root every item, then `conj` them onto an empty vector while
-    /// keeping the accumulator rooted.
-    fn gen_vec_build(&mut self, items: &[Ast]) -> Result<CValue, Diagnostic> {
-        if items.len() <= vector_literal::VEC_TAIL_WIDTH {
-            return self.gen_vec_of(items);
-        }
-        let mut vals = Vec::with_capacity(items.len());
-        for it in items {
-            vals.push(self.spill_arg(it)?); // n temps (imediatos derramados)
-        }
-        let mut acc = self.call0(self.rt.vec_empty);
-        self.gc_push_val(acc); // acc temp
-        for iv in &vals {
-            acc = self.call2(self.rt.vec_conj, acc, *iv); // iv e acc rooteados
-            self.gc_popn(1);
-            self.gc_push_val(acc);
-        }
-        self.gc_popn(items.len() + 1); // itens + acc
-        Ok(acc)
-    }
-
     /// Builds a sorted set by conjoining each item into an empty tree.
     ///
     /// GC: the accumulator remains rooted during LLRB allocation.

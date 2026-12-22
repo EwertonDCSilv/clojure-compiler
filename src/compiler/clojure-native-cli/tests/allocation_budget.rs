@@ -142,3 +142,25 @@ fn capture_free_functions_passed_to_reduce_do_not_allocate() {
         "function values passed to reduce grew {growth} KiB"
     );
 }
+
+#[test]
+fn long_vector_literals_build_through_one_transient() {
+    // 1,000 literals of 64 dynamic items. A persistent `conj` per item copies
+    // the tail and allocates a vector for each item, about 20 KiB per literal;
+    // one transient allocates only the trie nodes, about 1.5 KiB per literal.
+    let items = vec!["i"; 64].join(" ");
+    let growth = growth_kib(
+        "long-vector-literal",
+        &format!(
+            "(defn spin [n]\n  \
+               (loop [i 0 acc 0]\n    \
+                 (if (< i n)\n      \
+                   (recur (+ i 200) (+ acc (nth [{items}] 63)))\n      \
+                   acc)))"
+        ),
+    );
+    assert!(
+        growth < 4 * BUDGET_KIB,
+        "64-item vector literals grew {growth} KiB"
+    );
+}
