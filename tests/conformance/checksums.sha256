@@ -2671,6 +2671,9 @@ ea9ae139740f7b1b56b6ff20e0fcab0ee1612a383bd8752fa677f4e377f1daba  level-c-stdlib
 b766e5e811d9143a5f2c6c5c82b0b9d4283b6df9b4db3744286c8e0f244d3336  level-c-stdlib/clojure-core/take/case.toml
 b2e452fef1cd22f4b2f83521e757f4c1c67e5311e276a2941c820b664038515c  level-c-stdlib/clojure-core/take/expected.stdout
 ffc389dcae624045ba53e63bdadc18746c9c62e962ca66787677df945d7db520  level-c-stdlib/clojure-core/take/input.clj
+c3374b7941db349d221360a33b7f402abd63d64652b6401e84d7c5bbf31dbf43  level-c-stdlib/clojure-core/test-check-host-members/case.toml
+4c0819ce60225fe1466508494effdff9bf0e75fadf30f4f66d73609f54233626  level-c-stdlib/clojure-core/test-check-host-members/expected.stdout
+101e10fd9ea964e148474d6ee0a27d657f75080e2f32b8f90f41511c54a44df2  level-c-stdlib/clojure-core/test-check-host-members/input.clj
 ec7e4bb679531dec8d99caece72feae18249d31f741870d769df77eb69423346  level-c-stdlib/clojure-core/transduce/case.toml
 7f8a0a2aa5ef87b888f8affe15402770b6cf2c3ba4e80e90913fd929f870bd11  level-c-stdlib/clojure-core/transduce/expected.stdout
 7c4f29f7240ab6d0c36dd84313d16d653e42c8b3415681a6c72db4ec1a863a25  level-c-stdlib/clojure-core/transduce/input.clj

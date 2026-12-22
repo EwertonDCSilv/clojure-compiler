@@ -110,11 +110,11 @@ pub(super) const CLASSES: [HostClass; 20] = [
         superclass: None,
         constructor_family: None,
     },
-    // The class of `#uuid` values (#91): `randomUUID` (#747) and `fromString`
-    // with the `#uuid` grammar (#896).
+    // The class of `#uuid` values (#91): `randomUUID` (#747), `fromString`
+    // with the `#uuid` grammar (#896) and `(UUID. msb lsb)` (#1002).
     HostClass {
         name: "java.util.UUID",
-        constructors: &[],
+        constructors: &[2],
         statics: &[("randomUUID", 0), ("fromString", 1)],
         fields: &[],
         methods: &[],
@@ -134,6 +134,8 @@ pub(super) const CLASSES: [HostClass; 20] = [
             ("bitLength", 0),
             ("longValue", 0),
             ("toString", 1),
+            // test.check's large-integer generator (#1002).
+            ("shiftLeft", 1),
         ],
         superclass: None,
         constructor_family: None,

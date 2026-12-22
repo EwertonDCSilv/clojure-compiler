@@ -41,7 +41,7 @@ The order is dependency-sensitive:
 | `99_regex_match.c` | priority NFA (Pike VM) matching with captures (`cljn_regex_find`, `cljn_regex_matches`) |
 | `100_exceptions.c` | native throw, catch and finally |
 | `105_class_hierarchy.c` | JVM class parents of native values and `isa?` over class names (`cljn_class_isa`, `cljn_class_code`) |
-| `110_multimethods.c` | multimethod registration and invocation |
+| `110_multimethods.c` | multimethod registration and invocation, and the `get-method` lookup (`cljn_multi_method`, #1002) |
 | `120_test_introspection.c` | GC observations used only by tests |
 | `150_http.c` | strict HTTP/1.x request parser and response serializer |
 | `155_http_connections.c` | persistent connections of the HTTP provider: epoll set, connection table, request framing and FIFO queue (ADR-0025) |

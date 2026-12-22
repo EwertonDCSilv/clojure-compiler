@@ -4,7 +4,8 @@
  *
  * Dispatch functions are process-lifetime entries keyed by raw method ID.
  * Implementations reuse the protocol method table with structural dispatch
- * values, falling back to the cached :default keyword.
+ * values, falling back to the cached :default keyword. `cljn_multi_method`
+ * answers `get-method` with the same lookup (#1002).
  * GC: dispatch functions and :default are permanent roots.
  */
 typedef struct MultiEntry { int64_t mid; Value fn; struct MultiEntry *next; } MultiEntry;
@@ -123,6 +124,28 @@ Value cljn_multi_call(Value mid, Value argc, Value argv_) {
         exit(1);
     }
     return ((FnCode)((Fn *)impl)->code)(impl, n, argv);
+}
+/*
+ * `(get-method multi dv)` (#1002): the method of multimethod number `mid`, a
+ * fixnum, that a call dispatching on `dv` would run: the exact method, then the
+ * most specific class method, then `:default`; NIL when none exists. Several
+ * equally specific class methods throw `{:kind :ambiguous-dispatch}`, as
+ * `multi_fallback` does. GC: roots `dv` while the cached :default keyword may
+ * be allocated once. O(methods * hierarchy).
+ * ABI: counterpart `multi_method` in clojure-codegen/src/runtime_abi.rs (binary).
+ */
+Value cljn_multi_method(Value mid, Value dv) {
+    if (!IS_FIX(mid)) {
+        die("get-method: identificador de multimethod inválido");
+    }
+    Value impl = cljn_lookup_method((Value)FIX(mid), dv);
+    if (impl != NIL) {
+        return impl;
+    }
+    cljn_gc_push(dv);
+    impl = multi_fallback(FIX(mid), dv);
+    cljn_gc_popn(1);
+    return impl;
 }
 /* Mark every registered dispatch function and the cached `:default` keyword. */
 static void gc_mark_multi(void) {

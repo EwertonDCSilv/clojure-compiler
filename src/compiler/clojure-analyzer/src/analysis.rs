@@ -360,7 +360,14 @@ impl<'a> Analyzer<'a> {
             }
             "quote" => crate::quote::quote_operands(args, span),
             "satisfies?" => self.analyze_satisfies(args, span),
-            "instance?" => match self.analyze_instance(args, span) {
+            "get-method" => match self.analyze_get_method(args) {
+                Some(lowered) => lowered,
+                None => self.resolve_call(op.ns.as_deref(), "get-method", args, span),
+            },
+            "instance?" => match self
+                .analyze_multi_fn_instance(args)
+                .or_else(|| self.analyze_instance(args, span))
+            {
                 Some(lowered) => lowered,
                 None => self.resolve_call(op.ns.as_deref(), "instance?", args, span),
             },

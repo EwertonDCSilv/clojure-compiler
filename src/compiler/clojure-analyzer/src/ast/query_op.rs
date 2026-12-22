@@ -102,6 +102,9 @@ pub enum QueryOp {
     /// argument, or `Thread/sleep` for its second argument's milliseconds,
     /// as numbered by the first (#606).
     ProcessControl,
+    /// `__cljn-multi-method`: the method of the multimethod whose ID is the
+    /// first argument for the dispatch value of the second, or nil (#1002).
+    MultiMethod,
     /// `__cljn-not-fn-hook!`: installs the one-argument function that throws
     /// the exception of calling a value that is not a function; returns nil
     /// (#963).
@@ -144,6 +147,7 @@ impl QueryOp {
             | QueryOp::LongFromHalves
             | QueryOp::IntegerToString
             | QueryOp::DoubleToInteger
+            | QueryOp::MultiMethod
             | QueryOp::RatioPart => 2,
             QueryOp::BigIntParse
             | QueryOp::PromotingArith

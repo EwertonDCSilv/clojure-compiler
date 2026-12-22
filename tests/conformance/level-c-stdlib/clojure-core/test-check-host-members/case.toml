@@ -1,0 +1,12 @@
+id = "c.clojure_core.test_check_host_members"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "java.lang.Error and ThreadDeath in catch, BigInteger.shiftLeft in both directions, (UUID. msb lsb) over the 64-bit halves, and instance? clojure.lang.MultiFn and get-method of named multimethods, with the :default method and nil, as test.check uses them (#1002)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1002"
+namespace = "clojure.core"

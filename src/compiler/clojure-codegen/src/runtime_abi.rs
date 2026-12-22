@@ -114,6 +114,8 @@ pub(crate) struct Runtime {
     pub(crate) math: FuncId, // (op,x,y)->number (cljn_math)
     // ABI: runtime/170_process.c `cljn_process_control` (#606).
     pub(crate) process_control: FuncId, // (op,a,b)->nil (cljn_process_control)
+    // ABI: runtime/110_multimethods.c `cljn_multi_method` (#1002).
+    pub(crate) multi_method: FuncId, // (mid,dv)->fn|nil (cljn_multi_method)
     // ABI: runtime/27_bigint_conversion.c `cljn_double_to_integer` (ADR-0027, #911).
     pub(crate) double_to_integer: FuncId, // (d,java?)->BigInt|nil (cljn_double_to_integer)
     // ABI: runtime/28_ratio.c `cljn_ratio_part` (ADR-0027, #912).
@@ -510,6 +512,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         double_to_integer: bin(m, "cljn_double_to_integer"),
         math: ternary(m, "cljn_math"),
         process_control: ternary(m, "cljn_process_control"),
+        multi_method: bin(m, "cljn_multi_method"),
         ratio_part: bin(m, "cljn_ratio_part"),
         to_bigdec: una(m, "cljn_to_bigdec"),
         bigdec_integer: una(m, "cljn_bigdec_integer"),

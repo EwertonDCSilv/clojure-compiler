@@ -1117,6 +1117,25 @@
                                (nth parsed 1) nil nil))))
     (host-unsupported "fromString" text)))
 
+(defn- uuid-half
+  "The 16 lower-case hexadecimal digits of the 64-bit two's complement of `x`."
+  [x]
+  (let [digits (__cljn-integer-to-string (if (neg? x) (+' x 18446744073709551616N) x) 16)]
+    (str (apply str (repeat (- 16 (count digits)) "0")) digits)))
+
+(defn __cljn-host-new-UUID-2
+  "`(UUID. msb lsb)`: the java.util.UUID whose most and least significant 64
+  bits are Longs `msb` and `lsb` (#1002). Eager. A non-integer half throws
+  `:unsupported-host-call`. Resolved only under `build --emulated-jdk-classes`,
+  the default."
+  [msb lsb]
+  (if (and (int? msb) (int? lsb))
+    (let [high (uuid-half msb)
+          low (uuid-half lsb)]
+      (__cljn-uuid-literal (str (subs high 0 8) "-" (subs high 8 12) "-" (subs high 12)
+                                "-" (subs low 0 4) "-" (subs low 4))))
+    (host-unsupported "UUID." (if (int? msb) lsb msb))))
+
 (defn uuid?
   "Returns true when `x` is a java.util.UUID, as a `#uuid` literal reads (#91)."
   [x]
@@ -1970,6 +1989,7 @@
   java_io, java_nio, java_util and emulated_jdk modules."
   [c]
   (contains? '#{java.lang.Throwable java.lang.Exception java.lang.RuntimeException
+                java.lang.Error java.lang.ThreadDeath
                 java.lang.IllegalArgumentException java.lang.IllegalStateException
                 java.lang.ClassCastException java.lang.UnsupportedOperationException
                 java.lang.ArithmeticException clojure.lang.ExceptionInfo
@@ -3185,6 +3205,26 @@
                        m (mod n two-64)]
                    (long (if (> m 9223372036854775807) (- m two-64) m)))
     :else (host-unsupported "longValue" n)))
+
+(defn- power-of-two
+  "The BigInt 2^`n` for a non-negative integer `n`, by repeated squaring."
+  [n]
+  (loop [result 1N base 2N n n]
+    (cond
+      (zero? n) result
+      (odd? n) (recur (*' result base) (*' base base) (quot n 2))
+      :else (recur result (*' base base) (quot n 2)))))
+
+(defn __cljn-host-shiftLeft-1
+  "`(.shiftLeft b n)`: the java.math.BigInteger `b * 2^n` of BigInteger `b`; a
+  negative `n` shifts right, rounding toward negative infinity as
+  BigInteger.shiftRight does (#1002). Eager. Another receiver throws
+  `:unsupported-host-call`."
+  [b n]
+  (let [x (big-integer-receiver "shiftLeft" b)]
+    (biginteger (if (neg? n)
+                  (floor-div x (power-of-two (- n)))
+                  (*' x (power-of-two n))))))
 
 (defn __cljn-host-toString-1
   "`(.toString b radix)`: the text of BigInteger `b` in `radix`, or in radix

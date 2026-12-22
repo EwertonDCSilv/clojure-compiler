@@ -276,6 +276,14 @@ tags.
 
 ### Added
 
+- `java.lang.Error` and `java.lang.ThreadDeath` for `throw` and `catch`,
+  BigInteger's `.shiftLeft`, `(java.util.UUID. msb lsb)`, `get-method` and
+  `(instance? clojure.lang.MultiFn x)`, as test.check uses them. `get-method`
+  returns the method a call would run, `:default` included, or nil; both
+  multimethod queries need the multimethod named directly, referred or
+  through an alias, and the UUID constructor and `.shiftLeft` are emulated JDK
+  members (#1002).
+
 - `System/currentTimeMillis`, `System/exit`, `Thread/sleep` with one or two
   arguments, and `Integer/MIN_VALUE` and `Integer/MAX_VALUE`. `System/exit`
   ends the process with its status without running `finally`, as on the JVM,

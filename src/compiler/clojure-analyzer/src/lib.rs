@@ -53,6 +53,7 @@ mod lexical_defmethod;
 mod lexical_defn;
 mod literal_meta;
 mod loops;
+mod multi_queries;
 mod mutable_fields;
 mod named_fn;
 mod ns_mappings;

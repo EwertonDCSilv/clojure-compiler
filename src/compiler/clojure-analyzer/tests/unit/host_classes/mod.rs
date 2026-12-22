@@ -467,12 +467,14 @@ fn emulated_date_classes_resolve_only_with_emulation_enabled() {
 }
 
 /// `java.util.UUID` is emulated (#896): its `randomUUID` (#747) and
-/// `fromString` statics resolve only with the emulation enabled.
+/// `fromString` statics and its `(msb, lsb)` constructor (#1002) resolve only
+/// with the emulation enabled.
 #[test]
 fn emulated_uuid_registers_its_two_statics_behind_the_emulation() {
     let uuid = super::find_class("java.util.UUID", JdkEmulation::Enabled).expect("registered");
     assert_eq!(uuid.statics, &[("randomUUID", 0), ("fromString", 1)]);
-    assert!(uuid.constructors.is_empty() && uuid.methods.is_empty());
+    assert_eq!(uuid.constructors, &[2]);
+    assert!(uuid.methods.is_empty());
     assert_eq!(uuid.short_name(), "UUID");
     assert!(super::find_class("java.util.UUID", JdkEmulation::Disabled).is_none());
 }
