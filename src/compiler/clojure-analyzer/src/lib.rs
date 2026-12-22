@@ -43,6 +43,7 @@ mod fn_conditions;
 mod global_defs;
 mod go_blocks;
 mod host_classes;
+mod host_macros;
 mod indexed_methods;
 mod int_literal;
 mod interop;

@@ -9,8 +9,9 @@
 //! patterns are rewritten by [`crate::destructure`]; without patterns they remain
 //! intact. Condition maps of `fn`/`defn`/`defn-` are rewritten first by
 //! [`crate::fn_conditions`]. `proxy` of a ThreadLocal is rewritten by
-//! [`crate::proxy`] (#899). Other special forms are kept, and quoted data is
-//! never traversed.
+//! [`crate::proxy`] (#899), and `time`, `memfn`, `locking` and `with-redefs` by
+//! [`crate::host_macros`] (#999). Other special forms are kept, and quoted data
+//! is never traversed.
 //!
 //! Core-macro expansion mirrors the bootstrap interpreter without creating a
 //! dependency on it; destructuring is implemented only for the compiled pipeline.
@@ -215,6 +216,9 @@ impl Expander {
             return Some(expanded);
         }
         if let Some(expanded) = crate::loops::expand(name, args, span, &mut gensym) {
+            return Some(expanded);
+        }
+        if let Some(expanded) = crate::host_macros::expand(name, args, span, &mut gensym) {
             return Some(expanded);
         }
         if let Some(expanded) = crate::var_objects::expand(name, args, span) {

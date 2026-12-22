@@ -677,6 +677,8 @@ pub(crate) const REGISTRY: &[HostClass] = &[
             ("getProperty", 1),
             ("getProperty", 2),
             ("console", 0),
+            // The monotonic clock of `time` (#999).
+            ("nanoTime", 0),
         ],
     ),
     // The running process, as rewrite-clj's reader-leak test reads its pid (#993).

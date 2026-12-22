@@ -1888,6 +1888,9 @@ static int test_math_statics_follow_java_special_cases(void) {
         double r = java_random();
         CHECK(r >= 0.0 && r < 1.0);
     }
+    int64_t before = java_nano_time();
+    CHECK(before > 0 && java_nano_time() >= before);
+    CHECK(IS_FIX(cljn_math(MK_FIX(MATH_NANO_TIME), NIL, NIL)));
     return 0;
 }
 

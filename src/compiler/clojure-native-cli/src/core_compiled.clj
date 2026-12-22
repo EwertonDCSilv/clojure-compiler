@@ -4014,6 +4014,14 @@
   []
   nil)
 
+(defn __cljn-host-System-nanoTime-0
+  "`(System/nanoTime)`: a Long count of nanoseconds, meaningful only as the
+  difference of two readings, as on the JVM. `time` reads it (#999). Unlike the
+  JVM's monotonic clock, it reads the calendar clock, so a clock step shifts a
+  measured interval."
+  []
+  (__cljn-math 16 0 0))
+
 ;; java.lang.Object, java.lang.Class and java.lang.Thread (#358). Class values
 ;; are class name symbols; the runtime's single thread is a host object whose
 ;; slots hold its toString text and its name.
@@ -4460,6 +4468,27 @@
         value (apply f (deref v) args)]
     (setter value)
     value))
+
+(defn- set-roots!
+  "Sets each Var key of map `redefs` to its value with `alter-var-root`."
+  [redefs]
+  (doseq [[v value] redefs]
+    (alter-var-root v (constantly value))))
+
+(defn with-redefs-fn
+  "Calls `func` with no arguments while each Var key of map `binding-map` holds
+  its value, and returns its result (#999). The previous values are restored
+  afterwards, even when `func` or a later redefinition throws. The new values
+  are visible to every caller, since the runtime is single-threaded. Each Var
+  is set with `alter-var-root`, so a Var with an active binding has that binding
+  changed rather than its root, and a `defn` Var throws `ex-info` with
+  `{:kind :unsupported}`."
+  [binding-map func]
+  (let [old-values (zipmap (keys binding-map) (map deref (keys binding-map)))]
+    (try
+      (set-roots! binding-map)
+      (func)
+      (finally (set-roots! old-values)))))
 
 (defn- check-vars
   "Throws unless every element of `vars` is a Var that can be bound."
@@ -5367,6 +5396,21 @@
     (or (bytes? array) (native-object-array? array)) (count array)
     (__cljn-jvm 5 array nil) (__cljn-jvm 2 "java.lang.reflect.Array" ["getLength" array])
     :else (host-unsupported "alength" array)))
+
+(defn- array-items
+  "The items of native array `array` in index order, read with `aget`. Eager."
+  [array]
+  (mapv #(aget array %) (range (alength array))))
+
+(defn aclone
+  "Returns a shallow copy of a byte array or native Object[] of the same length
+  (#999). Eager, O(n). A Java array handle or another value throws
+  `:unsupported-host-call`, where the JVM clones every array type."
+  [array]
+  (cond
+    (bytes? array) (byte-array (array-items array))
+    (native-object-array? array) (object-array (array-items array))
+    :else (host-unsupported "aclone" array)))
 
 (defn- fill-java-array
   "Stores the items of `coll` in Java array handle `array` from index 0 and

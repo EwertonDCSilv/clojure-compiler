@@ -276,6 +276,16 @@ tags.
 
 ### Added
 
+- The core macros `as->`, `when-first`, `lazy-cat`, `time`, `memfn`,
+  `with-redefs`, `locking`, `areduce` and `amap`, with `with-redefs-fn`,
+  `aclone` and `System/nanoTime` beneath them. `lazy-cat` evaluates each
+  collection only when the items before it run out, `with-redefs` restores the
+  previous values after a throw, and `locking` evaluates its lock once without
+  taking a monitor, since the runtime is single-threaded. `with-redefs` of a
+  `defn` throws `{:kind :unsupported}`, as `alter-var-root` does, and
+  `System/nanoTime` reads the calendar clock rather than a monotonic one
+  (#999).
+
 - `ffirst`, `find`, `distinct?`, `not-empty`, `cycle`, `reductions`,
   `keep-indexed`, `partition-all`, `nthrest`, `nthnext`, `split-at`,
   `tree-seq`, `dedupe` and `trampoline` in the compiled core, with the JVM's

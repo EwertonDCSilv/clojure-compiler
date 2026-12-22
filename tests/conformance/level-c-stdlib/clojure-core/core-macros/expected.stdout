@@ -1,0 +1,28 @@
+4
+2
+5
+1
+nil
+nil
+[1 :x]
+[]
+1 [:first]
+[1 2 3] [:first :second]
+(:a 0 1 2 3)
+true
+true
+("AB" "CD")
+"loj"
+[20 "hi ana"]
+[10 "hello ana"]
+[{:seen 30} 10]
+40
+10
+6
+1
+10
+4
+[2 4 6 8]
+[1 2 3 4]
+:empty
+6

@@ -5,7 +5,8 @@
 //! `comment`, `assert`, `case`, `delay` (a thunk wrapped by
 //! `clojure.core/__cljn-delay`, issue #280) and `future` (a thunk passed to
 //! `clojure.core/future-call`, #432), and `lazy-seq` (a thunk passed to
-//! `clojure.core/__cljn-lazy-new`, #812).
+//! `clojure.core/__cljn-lazy-new`, #812), `when-first`, `as->` and `lazy-cat`
+//! (#999).
 //! Each expansion follows the Clojure 1.12.5 macro: the tested or threaded value
 //! is bound once to a generated local, and binding forms go through an inner
 //! `let`, so destructuring works. `declare` and `comment` expand to `nil` (the
@@ -20,6 +21,12 @@
 //! each unevaluated (quoted) constant, a list test matching any of its elements;
 //! without a default it throws `No matching clause: <value>`. The JVM's constant-time
 //! hash dispatch is a linear `if` chain here, with the same results.
+//!
+//! `(when-first [x xs] body...)` binds `(seq xs)` once and, when it is non-nil,
+//! binds `x` to its first item. `(as-> expr name form...)` is `(let [name expr
+//! name form...] last-form)`, the name itself without forms. `(lazy-cat coll...)`
+//! is `(concat (lazy-seq coll)...)`, so each collection is evaluated only when
+//! the items before it are exhausted.
 //!
 //! `assert` (issue #270) returns nil for a truthy test and otherwise throws
 //! `(ex-info "Assert failed: <message>\n<form>" {:kind :assertion-error})` with the
@@ -49,6 +56,9 @@ pub(crate) fn expand(
         "some->" => b.some_thread(args, "->"),
         "some->>" => b.some_thread(args, "->>"),
         "condp" => b.condp(args),
+        "when-first" => b.when_first(args),
+        "as->" => b.as_thread(args),
+        "lazy-cat" => Some(b.lazy_cat(args)),
         // `comment` discards its body unanalyzed (issue #276).
         "declare" | "comment" => Some(b.nil()),
         "assert" => b.assert(args),
@@ -138,6 +148,52 @@ impl Builder<'_, '_> {
             bindings.extend([value.clone(), step]);
         }
         Some(self.list(vec![self.core("let"), self.vector(bindings), value]))
+    }
+
+    /// `(when-first [x xs] body...)`: `body` with `x` bound to the first item of
+    /// a non-empty `(seq xs)`, else nil.
+    fn when_first(&mut self, args: &[SForm]) -> Option<SForm> {
+        let (binding, body) = args.split_first()?;
+        let Form::Vector(binding) = binding.node.strip_meta() else {
+            return None;
+        };
+        let [pattern, coll] = binding.as_slice() else {
+            return None;
+        };
+        let items = self.local("first");
+        let head = self.list(vec![self.core("first"), items.clone()]);
+        let bound = self.vector(vec![pattern.clone(), head]);
+        let then = self.list([vec![self.core("let"), bound], body.to_vec()].concat());
+        let test = self.list(vec![self.sym("if"), items.clone(), then, self.nil()]);
+        let seq = self.list(vec![self.core("seq"), coll.clone()]);
+        Some(self.let_one(items, seq, test))
+    }
+
+    /// `(as-> expr name form...)`: rebinds `name` to each form in turn.
+    fn as_thread(&mut self, args: &[SForm]) -> Option<SForm> {
+        let [start, name, forms @ ..] = args else {
+            return None;
+        };
+        let mut bindings = vec![name.clone(), start.clone()];
+        let (result, steps) = match forms.split_last() {
+            Some((last, steps)) => (last.clone(), steps),
+            None => (name.clone(), forms),
+        };
+        for step in steps {
+            bindings.extend([name.clone(), step.clone()]);
+        }
+        Some(self.list(vec![self.core("let"), self.vector(bindings), result]))
+    }
+
+    /// `(lazy-cat coll...)`: `(concat (lazy-seq coll)...)`.
+    fn lazy_cat(&mut self, colls: &[SForm]) -> SForm {
+        let mut joined = vec![self.core("concat")];
+        joined.extend(
+            colls
+                .iter()
+                .map(|coll| self.list(vec![self.core("lazy-seq"), coll.clone()])),
+        );
+        self.list(joined)
     }
 
     /// `(condp pred expr test result ... default?)`, including `test :>> f` clauses.

@@ -56,3 +56,37 @@ fn malformed_calls_and_other_names_stay_unexpanded() {
         assert_eq!(expanded(source), None, "{source}");
     }
 }
+
+#[test]
+fn areduce_folds_an_index_over_the_array_length() {
+    assert_eq!(
+        expanded("(areduce a i acc 0 (+ acc (aget a i)))").as_deref(),
+        Some(
+            "(let* [array__1 a length__2 (clojure.core/alength array__1)] \
+             (loop* [i 0 acc 0] (if (clojure.core/< i length__2) \
+             (recur (clojure.core/inc i) (+ acc (aget a i))) acc)))"
+        )
+    );
+}
+
+#[test]
+fn amap_stores_each_value_in_a_clone_of_the_array() {
+    assert_eq!(
+        expanded("(amap a i out (f i))").as_deref(),
+        Some(
+            "(let* [array__1 a length__2 (clojure.core/alength array__1) \
+             out (clojure.core/aclone array__1)] (loop* [i 0] \
+             (if (clojure.core/< i length__2) (do (clojure.core/aset out i (f i)) \
+             (recur (clojure.core/inc i))) out)))"
+        )
+    );
+}
+
+#[test]
+fn malformed_array_loops_stay_unexpanded() {
+    assert_eq!(expanded("(areduce a i acc 0)"), None);
+    assert_eq!(expanded("(areduce a [i] acc 0 x)"), None);
+    assert_eq!(expanded("(areduce a i x/acc 0 x)"), None);
+    assert_eq!(expanded("(amap a i out)"), None);
+    assert_eq!(expanded("(amap a i [out] x)"), None);
+}

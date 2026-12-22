@@ -180,7 +180,7 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | `thread-bound?` e `set!` em Vars globais | ✅ | | | Observam e alteram o binding ativo de um `def` compilado. A saída normal ou excepcional restaura o valor e o estado de binding anteriores (#846). |
 | `with-local-vars`, `var-get`, `var-set` | ✅ | | | `with-local-vars` liga cada nome a uma Var anônima e a vincula ao valor inicial durante o corpo, via `with-bindings*`; depois a Var continua utilizável e fica desvinculada até `alter-var-root` guardar uma raiz. `var-set` sem binding ativo lança IllegalStateException (#904). |
 | Outros bindings dependentes de threads | | ✅ | | |
-| `locking` | | | ✅ | depende de `monitor-*` |
+| `locking` | ✅ | | | evaluates the lock once, then the body (#999); the runtime is single-threaded (ADR-0023), so no monitor is taken, and a nil lock does not throw NullPointerException. `monitor-enter`/`monitor-exit` stay unsupported |
 | `ref` / STM / `dosync` | | | ✅ | complexidade alta; adiado deliberadamente |
 | `agent` | | | ✅ | |
 | `core.async` / channels | | | ✅ | requer scheduler/go-blocks; muito pós-MVP |
@@ -274,7 +274,7 @@ MVP:
 Interop Java fora do registro da ADR-0021 sem `build --jvm-interop` (#459), `proxy` (exceto `proxy [ThreadLocal]`, #899), `gen-class`, regex fora do dialeto da ADR-0022, `with-precision`,
 tagged literals, multimethods,
 transients, chunked seqs, STM/agents/core.async, `future`/`promise`,
-`eval`/REPL/hot-reload, `monitor-*`/`locking`.
+`eval`/REPL/hot-reload, `monitor-*` (`locking` não toma monitor, #999).
 
 Exceção explícita: `eval` existe no core compilado para que namespaces como
 `io.pedestal.interceptor` compilem, mas sempre lança um `ex-info` capturável com
