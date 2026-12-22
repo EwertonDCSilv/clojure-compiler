@@ -2413,6 +2413,9 @@ e94107048fecd879279213a32d198fb54b2a58a8e8f92238e5d3fb180279537a  level-c-stdlib
 9f1f88c915b3a9bbd118f7261ce217d8f9f3b171927dda1789f30bb4b141d876  level-c-stdlib/clojure-core/merge/case.toml
 7aa34b94bc8d218051a6952cae3775344175fce961ce643bba8c148934acb291  level-c-stdlib/clojure-core/merge/expected.stdout
 f824f5175aec59af70a7983f446ea28b918895ae7bf8cd727278ecf611486bc3  level-c-stdlib/clojure-core/merge/input.clj
+dafc84a00681fa709a5f9c5ed951c6d3c4df73fc589aea4d15742f5a847e298b  level-c-stdlib/clojure-core/metadata-sets-and-seqs/case.toml
+0c8b4764cb45fb85a5ea5af14bf53d9c4db318aa7324b94f79b9569d38c43997  level-c-stdlib/clojure-core/metadata-sets-and-seqs/expected.stdout
+38dca7bd5a334cce0ec5c8d8a369b6299fd5c7a74817ff80e608711ac7a297c4  level-c-stdlib/clojure-core/metadata-sets-and-seqs/input.clj
 5a1e28340d9706dd6b845fcd6b8f94bf65f760716a97b4326934b63a8627055e  level-c-stdlib/clojure-core/min-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/min-invalid-arity/expected.stderr
 b8f1b8f4e9169a7a22f1fcaa0fb7b917bf89bdafbe98d5736676c51c58a1648f  level-c-stdlib/clojure-core/min-invalid-arity/input.clj

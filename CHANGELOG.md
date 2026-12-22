@@ -10,6 +10,13 @@ tags.
 
 ### Fixed
 
+- Give hash sets, sorted sets and non-empty lazy seqs metadata through
+  `with-meta`, `vary-meta` and `meta` (#1101), where they used to drop it
+  silently and `vary-meta` threw on a set. `conj` and `into` keep a set's
+  metadata. A set of at most eight items becomes a hash set when it receives
+  metadata, and a lazy seq becomes a cons cell over its unrealized rest. This
+  fixes rewrite-clj's `sexpr` of `^:m #{...}`.
+  `c.clojure_core.metadata_sets_and_seqs` covers it.
 - A wrong receiver of `subs`, `keys`, `vals`, `dissoc`, `assoc`, `assoc-in`,
   `conj`, `conj!`, `assoc!`, `dissoc!`, `persistent!`, `symbol`, `keyword`,
   `name`, `namespace` or `char` throws the JVM's catchable ClassCastException,

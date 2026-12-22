@@ -95,7 +95,12 @@ records (#962) and symbols (#987).
 Non-empty lists and cons cells carry metadata too (#978): the copy shares the rest
 of the list, and `=`, hashing and printing ignore the metadata. Unlike the JVM,
 `conj` onto a list with metadata returns a list without it, and the empty list
-and lazy seqs return unchanged from `with-meta`.
+returns unchanged from `with-meta`.
+Hash and sorted sets carry metadata (#1101), and `conj` and `into` keep it. A set
+of at most eight items becomes a hash set when it receives metadata. A non-empty
+lazy seq, iterate or repeat realizes its first item and becomes a cons cell with
+the metadata over its unrealized rest; an empty lazy seq returns unchanged.
+`disj` is not native yet (#1074).
 Their metadata survives `conj`, `assoc`, `pop` and `empty`, with no effect on
 equality or hashing. Vector literals evaluate explicit metadata in lexical
 scope, while quoted vectors keep it as data. Transients discard metadata.

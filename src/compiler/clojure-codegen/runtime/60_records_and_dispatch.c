@@ -28,21 +28,27 @@ static Value coll_meta(Value x) {
     return slot != NULL ? *slot : NIL;
 }
 
-/* A copy of array, hash or sorted map `m` sharing its entries, with metadata
- * `meta` (#962). GC: the caller roots `m` and `meta`. Allocates one object. */
+/* A copy of array, hash or sorted map `m`, or of hash or sorted set `m`
+ * (#1101), sharing its entries, with metadata `meta` (#962). A flat set, which
+ * has no metadata slot, becomes a hash set with its members. GC: the caller
+ * roots `m` and `meta`. Allocates one object, or a hash set's nodes for a flat
+ * set. */
 static Value map_with_meta(Value m, Value meta) {
+    int type = obj_type(m);
     Value copy;
-    if (obj_type(m) == T_MAP) {
+    if (type == T_MAP) {
         Map *nm = map_obj(((Map *)m)->n);
         memcpy(nm->kv, ((Map *)m)->kv, (size_t)(2 * nm->n) * sizeof(Value));
         copy = (Value)nm;
-    } else if (obj_type(m) == T_HMAP) {
-        HMap *nm = hmap_obj(T_HMAP);
+    } else if (type == T_SET) {
+        copy = set_promote(m);
+    } else if (type == T_HMAP || type == T_HSET) {
+        HMap *nm = hmap_obj(type);
         nm->count = ((HMap *)m)->count;
         nm->root = ((HMap *)m)->root;
         copy = (Value)nm;
     } else {
-        Sorted *nm = sorted_obj(T_SMAP);
+        Sorted *nm = sorted_obj(type);
         nm->count = ((Sorted *)m)->count;
         nm->root = ((Sorted *)m)->root;
         copy = (Value)nm;
@@ -51,8 +57,8 @@ static Value map_with_meta(Value m, Value meta) {
     return copy;
 }
 
-/* A map, record, symbol (#987) or list (#978) equal to `x` with metadata `meta`
- * (#962); a record keeps its type and holds the metadata in a copy of its
+/* A map, set (#1101), record, symbol (#987) or list (#978) equal to `x` with
+ * metadata `meta` (#962); a record keeps its type and holds the metadata in a copy of its
  * backing map, a symbol becomes a MetaSym copy and a list a MetaCons copy of its
  * first cell. `x` itself when it already has `meta`, and the empty list, which
  * carries no metadata natively. GC: the caller roots `x` and `meta`; the new
@@ -69,8 +75,8 @@ static Value coll_with_meta(Value x, Value meta) {
         return cons_with_meta(x, meta);
     }
     if (obj_type(x) != T_RECORD) {
-        if (map_meta_slot(x) == NULL) {
-            die("with-meta: esperava vetor, mapa ou record");
+        if (map_meta_slot(x) == NULL && obj_type(x) != T_SET) {
+            die("with-meta: esperava vetor, mapa, set ou record");
         }
         return map_with_meta(x, meta);
     }

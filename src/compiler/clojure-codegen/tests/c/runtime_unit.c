@@ -1326,6 +1326,39 @@ static int test_symbol_metadata_copies_the_symbol(void) {
     return 0;
 }
 
+/* Sets carry metadata (#1101): a flat set becomes a hash set with the same
+ * members, a hash or sorted set gets a copy sharing its tree, and conj keeps
+ * the metadata of a hash or sorted set. Equality ignores metadata. */
+static int test_set_metadata(void) {
+    Value base = cljn_gc_enter(6);
+    cljn_gc_set(base, cljn_kw("m", 1));
+    cljn_gc_set(base + 1, cljn_set_alloc((Value)3));
+    for (int64_t i = 1; i <= 3; i++) {
+        cljn_set_add(gc_stack[base + 1], MK_FIX(i));
+    }
+    cljn_gc_set(base + 2, coll_with_meta(gc_stack[base + 1], gc_stack[base]));
+    Value flat = gc_stack[base + 1], tagged = gc_stack[base + 2];
+    CHECK(obj_type(tagged) == T_HSET && ((HMap *)tagged)->count == 3);
+    CHECK(coll_meta(tagged) == gc_stack[base] && coll_meta(flat) == NIL);
+    CHECK(cljn_equal_raw(flat, tagged) && cljn_equal_raw(tagged, flat));
+    CHECK(cljn_set_contains(tagged, MK_FIX(2)) == TRUEV);
+    cljn_gc_set(base + 3, cljn_set_conj(tagged, MK_FIX(4)));
+    CHECK(coll_meta(gc_stack[base + 3]) == gc_stack[base]);
+    CHECK(coll_with_meta(tagged, gc_stack[base]) == tagged);
+    cljn_gc_set(base + 3, coll_with_meta(tagged, NIL));
+    CHECK(obj_type(gc_stack[base + 3]) == T_HSET && coll_meta(gc_stack[base + 3]) == NIL);
+
+    cljn_gc_set(base + 4, cljn_sorted_set_conj(cljn_sorted_set_empty(), MK_FIX(5)));
+    cljn_gc_set(base + 5, coll_with_meta(gc_stack[base + 4], gc_stack[base]));
+    CHECK(obj_type(gc_stack[base + 5]) == T_SSET && coll_meta(gc_stack[base + 5]) == gc_stack[base]);
+    CHECK(((Sorted *)gc_stack[base + 5])->root == ((Sorted *)gc_stack[base + 4])->root);
+    cljn_gc_set(base + 4, cljn_sorted_set_conj(gc_stack[base + 5], MK_FIX(6)));
+    cljn_gc_force();
+    CHECK(coll_meta(gc_stack[base + 4]) == gc_stack[base] && ((Sorted *)gc_stack[base + 4])->count == 2);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* A list or cons cell with metadata is a MetaCons copy of its first cell (#978):
  * equal to the plain list, which keeps no metadata, sharing its head and tail;
  * the metadata survives a collection through the copy alone. The empty list
@@ -3503,6 +3536,7 @@ int main(void) {
     CHECK(test_keyword_table_reuses_collected_slots() == 0);
     CHECK(test_short_text_is_stored_inline() == 0);
     CHECK(test_symbol_metadata_copies_the_symbol() == 0);
+    CHECK(test_set_metadata() == 0);
     CHECK(test_list_metadata_copies_the_first_cell() == 0);
     CHECK(test_sweep_finalizes_only_owning_types() == 0);
     CHECK(test_string_builder_appends_and_grows() == 0);

@@ -49,7 +49,31 @@ static Value hset_node_assoc(Value root, int64_t count, Value x, int64_t *out_co
     *out_count = count + added;
     return nr;
 }
-/* Return a persistent set containing `x`, promoting to HAMT as needed. */
+/*
+ * A hash set with the members of flat set `set` and no metadata: the promotion
+ * that conj applies past MAP_ARRAY_MAX members, and with-meta on a flat set,
+ * which has no metadata slot (#1101). GC: the caller roots `set`; the nodes are
+ * built in a no-GC region, so the partial tree needs no roots. O(n).
+ */
+static Value set_promote(Value set) {
+    maybe_gc();
+    gc_disabled++;
+    const Vec *o = (const Vec *)set;
+    MNode *root = mnode_alloc(0);
+    root->bitmap = 0;
+    Value tree = (Value)root;
+    int64_t count = 0;
+    for (int64_t i = 0; i < o->len; i++) {
+        tree = hset_node_assoc(tree, count, o->items[i], &count);
+    }
+    HMap *hs = hmap_obj(T_HSET);
+    hs->count = count;
+    hs->root = tree;
+    gc_disabled--;
+    return (Value)hs;
+}
+/* Return a persistent set containing `x`, promoting to HAMT as needed. A hash
+ * set keeps its metadata (#1101); a flat set has none. */
 Value cljn_set_conj(Value set, Value x) {
     maybe_gc();
     gc_disabled++;
@@ -59,7 +83,7 @@ Value cljn_set_conj(Value set, Value x) {
         int64_t c;
         Value nr = hset_node_assoc(o->root, o->count, x, &c);
         HMap *ns = hmap_obj(T_HSET);
-        ns->count = c; ns->root = nr;
+        ns->count = c; ns->root = nr; ns->meta = o->meta;
         result = (Value)ns;
     } else {
         Vec *o = (Vec *)set;
@@ -67,23 +91,12 @@ Value cljn_set_conj(Value set, Value x) {
             result = set;
         } else if (o->len + 1 > MAP_ARRAY_MAX) {
             /* Promote flat set to HAMT set, storing value == key. */
-            MNode *root = mnode_alloc(0); root->bitmap = 0;
-            HMap *hs = hmap_obj(T_HSET); hs->count = 0; hs->root = (Value)root;
-            cljn_gc_push((Value)hs);
-            for (int64_t i = 0; i < o->len; i++) {
-                HMap *cur = (HMap *)gc_stack[gc_sp - 1];
-                int64_t c;
-                Value nr = hset_node_assoc(cur->root, cur->count, o->items[i], &c);
-                HMap *nm = hmap_obj(T_HSET); nm->count = c; nm->root = nr;
-                gc_stack[gc_sp - 1] = (Value)nm;
-            }
-            HMap *cur = (HMap *)gc_stack[gc_sp - 1];
+            HMap *cur = (HMap *)set_promote(set);
             int64_t c;
             Value nr = hset_node_assoc(cur->root, cur->count, x, &c);
-            HMap *nm = hmap_obj(T_HSET); nm->count = c; nm->root = nr;
-            gc_stack[gc_sp - 1] = (Value)nm;
-            result = gc_stack[gc_sp - 1];
-            cljn_gc_popn(1);
+            cur->count = c;
+            cur->root = nr;
+            result = (Value)cur;
         } else {
             int64_t n = o->len;
             Vec *ns = (Vec *)obj_alloc(sizeof(Vec) + (size_t)(n + 1) * sizeof(Value), T_SET);
@@ -416,13 +429,14 @@ Value cljn_map_contains(Value map, Value k) {
     if (obj_type(map) == T_SMAP) return cljn_sorted_contains(map, k);
     return b2v(obj_type(map) == T_MAP && map_index((Map *)map, k) >= 0);
 }
-/* The metadata slot of array, hash or sorted map `m` (#962), or NULL for any
- * other Value. Does not allocate. */
+/* The metadata slot of array, hash or sorted map `m` (#962), or of hash or
+ * sorted set `m` (#1101); NULL for any other Value, including a flat set.
+ * Does not allocate. */
 static Value *map_meta_slot(Value m) {
     switch (obj_type(m)) {
         case T_MAP: return &((Map *)m)->meta;
-        case T_HMAP: return &((HMap *)m)->meta;
-        case T_SMAP: return &((Sorted *)m)->meta;
+        case T_HMAP: case T_HSET: return &((HMap *)m)->meta;
+        case T_SMAP: case T_SSET: return &((Sorted *)m)->meta;
     }
     return NULL;
 }

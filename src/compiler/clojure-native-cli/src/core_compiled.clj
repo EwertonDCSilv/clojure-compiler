@@ -1595,35 +1595,49 @@
 
 (defn- metadata-holder?
   "Whether `x` can carry metadata natively: a persistent vector, an array, hash
-  or sorted map, a record (#962), a symbol (#987), or a list or cons cell, the
-  values of type key 1002 (#978)."
+  or sorted map, a record (#962), a hash or sorted set (#1101), a symbol
+  (#987), or a list or cons cell, the values of type key 1002 (#978)."
   [x]
-  (or (__cljn-persistent-vector? x) (map? x) (record? x) (symbol? x)
+  (or (__cljn-persistent-vector? x) (map? x) (set? x) (record? x) (symbol? x)
       (= 1002 (__cljn-type-key x))))
 
-(defn with-meta
-  "Returns a persistent vector, map, record, symbol or list equal to `x` with
-  metadata `m`, sharing its elements; a record keeps its type (#962). A symbol
-  with metadata is a copy that `=`, `hash` and printing treat as `x` (#987), and
-  so is a list or cons cell, whose rest is shared (#978). `m` must be a map or
-  nil. Unlike the JVM, the empty list, lazy seqs and other values return
-  unchanged, without metadata."
+(defn- seq-with-meta
+  "Returns seq `x` as a cons cell carrying metadata `m`, over its first item
+  and its unrealized rest; this realizes only the first item. An empty seq
+  returns unchanged (#1101)."
   [x m]
-  (if (metadata-holder? x)
-    (if (or (nil? m) (map? m) (record? m))
-      (__cljn-vec-with-meta x m)
-      (throw (ex-info "with-meta exige um mapa ou nil" {:metadata m})))
+  (if-let [s (seq x)]
+    (__cljn-vec-with-meta (cons (first s) (rest s)) m)
     x))
 
+(defn with-meta
+  "Returns a persistent vector, map, set, record, symbol or seq equal to `x`
+  with metadata `m`, sharing its elements; a record keeps its type (#962). A
+  symbol with metadata is a copy that `=`, `hash` and printing treat as `x`
+  (#987), and so is a list or cons cell, whose rest is shared (#978). A set of
+  at most eight items becomes a hash set (#1101). A lazy seq, iterate or
+  repeat realizes its first item and becomes a cons cell over its unrealized
+  rest, where the JVM keeps a LazySeq. `m` must be a map or nil. Unlike the
+  JVM, the empty list, an empty lazy seq and other values return unchanged,
+  without metadata."
+  [x m]
+  (cond
+    (not (or (nil? m) (map? m) (record? m)))
+    (throw (ex-info "with-meta exige um mapa ou nil" {:metadata m}))
+    (metadata-holder? x) (__cljn-vec-with-meta x m)
+    (seq? x) (seq-with-meta x m)
+    :else x))
+
 (defn vary-meta
-  "Applies f to the metadata of persistent vector, map, record, symbol or list
-  `x` and args (#962, #987, #978). Returns `x` carrying the resulting map or nil;
-  the empty list returns unchanged. Other receiver types throw `ex-info`, where
-  the JVM throws ClassCastException."
+  "Applies f to the metadata of persistent vector, map, set, record, symbol or
+  seq `x` and args (#962, #987, #978, #1101). Returns `x` carrying the
+  resulting map or nil, as `with-meta` builds it; the empty list returns
+  unchanged. Other receiver types throw `ex-info`, where the JVM throws
+  ClassCastException."
   [x f & args]
-  (if (metadata-holder? x)
+  (if (or (metadata-holder? x) (seq? x))
     (with-meta x (apply f (meta x) args))
-    (throw (ex-info "vary-meta exige um vetor, mapa, record, símbolo ou lista" {:value x}))))
+    (throw (ex-info "vary-meta exige um vetor, mapa, set, record, símbolo ou seq" {:value x}))))
 
 (defn record?
   "Returns true when `x` is a record instance created by `defrecord`."
