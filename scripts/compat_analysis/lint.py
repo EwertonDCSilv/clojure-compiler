@@ -7,9 +7,7 @@ combine in the analysed source, which a probe cannot see:
   another namespace;
 - `protocol-subclass-dispatch`: a protocol is extended to a JDK class while
   the code constructs a subclass of it, so dispatch relies on the class
-  hierarchy;
-- `macro-time-callable-literal`: a set, map, keyword or vector literal called
-  as a function in macro-time code.
+  hierarchy.
 
 Each finding names the rule, the position and, when known, the tracking issue
 (`KNOWN_ISSUES`). Rules report candidates; the masking pass confirms them.
@@ -28,7 +26,6 @@ from scan import Ref
 KNOWN_ISSUES = {
     "macro-cross-ns-call": "#923",
     "protocol-subclass-dispatch": "#1056",
-    "macro-time-callable-literal": "#1055",
 }
 # Direct superclasses of JDK classes that programs commonly construct.
 JDK_SUPERCLASS = {
@@ -150,16 +147,7 @@ def rule_protocol_subclass_dispatch(refs: list[Ref]) -> list[Finding]:
     return findings
 
 
-def rule_callable_literal(refs: list[Ref]) -> list[Finding]:
-    """Collection or keyword literals called as functions in macro-time code."""
-    return [Finding("macro-time-callable-literal", r.file, r.line, r.col,
-                    f"literal {r.name} chamado como função em tempo de macro",
-                    KNOWN_ISSUES["macro-time-callable-literal"])
-            for r in refs if r.kind == "callable-literal"]
-
-
 def run_rules(project: Project, namespaces: list[Namespace], refs: list[Ref]) -> list[Finding]:
     """Every rule over the analysed namespaces, sorted by position."""
-    findings = (rule_macro_cross_ns(refs) + rule_protocol_subclass_dispatch(refs)
-                + rule_callable_literal(refs))
+    findings = rule_macro_cross_ns(refs) + rule_protocol_subclass_dispatch(refs)
     return sorted(set(findings), key=lambda f: (f.file, f.line, f.col, f.rule))

@@ -101,6 +101,10 @@ namespace. Calls before a `defmacro` report E0134 and calls to another namespace
 private macro report E0135. The bootstrap interpreter provides eager finite
 `(repeatedly n f)` and two-collection `interleave` to build lists in macros (#745).
 Macros can construct qualified operators with `(symbol "ns" "name")`.
+Macro bodies and helpers can also use `condp` (with `:>>` and a default),
+`(re-find re s)` over the build-time regex subset, `Integer/parseInt` with an
+optional radix, and keyword, map, set and vector values called as functions
+(#1055). The one-argument `re-find` of a matcher is not available.
 A top-level `do`, written or returned by a macro, is replaced by its forms, which
 are handled as top-level forms in order. A top-level macro call expands one step
 at a time, so a definition in a returned `do` is available to the macros of its

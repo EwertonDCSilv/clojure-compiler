@@ -10,6 +10,12 @@ tags.
 
 ### Fixed
 
+- Macro bodies and the helpers they call at build time can use `condp`
+  (including `:>>` clauses and a default, and the JVM's `No matching clause`
+  error), `(re-find re s)` with and without groups, `Integer/parseInt` with an
+  optional radix, and map, set and vector literals called as functions, as
+  rewrite-clj's test helpers do (#1055). The `compat-analysis` rule
+  `macro-time-callable-literal` is retired.
 - A top-level `do`, written or produced by a macro, compiles each of its forms
   as a top-level form, in order, as on the JVM. `def`, `defn`, `defprotocol` and
   `extend-protocol` inside it compile and are visible to the following forms,

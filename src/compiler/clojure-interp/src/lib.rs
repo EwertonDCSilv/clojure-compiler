@@ -13,6 +13,9 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
+mod callable_data;
+mod condp;
+mod core_regex;
 mod destructure;
 mod expansion_state;
 mod gensym;
@@ -112,7 +115,7 @@ impl Interp {
             globals: HashMap::new(),
             macros: [
                 "defn", "defn-", "let", "when", "when-not", "if-not", "cond", "and", "or", "->",
-                "->>", "when-let",
+                "->>", "when-let", "condp",
             ]
             .into_iter()
             .collect(),
@@ -125,6 +128,8 @@ impl Interp {
         host::install_natives(&mut it);
         expansion_state::install(&mut it);
         strings::install(&mut it);
+        core_regex::install(&mut it);
+        condp::install(&mut it);
         it.set_namespace("user");
         it
     }
@@ -584,21 +589,12 @@ impl Interp {
         })
     }
 
-    /// Calls `f` with `args`: a native directly, a keyword as a map lookup, a closure
+    /// Calls `f` with `args`: a native directly, a keyword or collection as a lookup, a closure
     /// by arity with `recur` looping in the selected method. `span` locates errors.
     fn invoke(&mut self, f: &Value, mut args: Vec<Value>, span: Option<Span>) -> E {
         match f {
             Value::Native(n) => expansion_state::call_native(n, &args)
                 .map_err(|msg| Control::Err(EvalError { msg, span })),
-            Value::Keyword(_) => {
-                // Keywords are unary map/set lookup functions.
-                if args.len() != 1 {
-                    return Err(
-                        EvalError::new("keyword como fn requer 1 argumento (o mapa)").into(),
-                    );
-                }
-                Ok(primitives::get(args[0].unmeta(), f))
-            }
             Value::Fn(closure) => {
                 let method = closure.method_for(args.len()).ok_or_else(|| {
                     Control::Err(EvalError {
@@ -646,11 +642,9 @@ impl Interp {
                     }
                 }
             }
-            other => Err(EvalError {
-                msg: format!("{} não é chamável", other.type_name()),
-                span,
-            }
-            .into()),
+            other => callable_data::invoke(other, &args)
+                .unwrap_or_else(|| Err(format!("{} não é chamável", other.type_name())))
+                .map_err(|msg| Control::Err(EvalError { msg, span })),
         }
     }
 
@@ -771,6 +765,8 @@ impl Interp {
                 }
                 Ok(expr)
             }
+            "condp" => condp::expand(self, args, span)
+                .ok_or_else(|| Control::Err(EvalError::at("condp requer pred e expr", span))),
             _ => host::expand_macro(name, args, span, self.next_gensym("when-let")).ok_or_else(
                 || Control::Err(EvalError::at(format!("macro desconhecida: {name}"), span)),
             ),

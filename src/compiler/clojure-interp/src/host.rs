@@ -10,7 +10,8 @@
 //!   as compiled code answers them (#993, #994); nil for any other property;
 //! - `getenv`: the build process's environment variable, or nil;
 //! - `resource`: nil, since no classpath resources are bundled;
-//! - `valueOf`: `Boolean/valueOf`, true only for `"true"` ignoring case.
+//! - `valueOf`: `Boolean/valueOf`, true only for `"true"` ignoring case;
+//! - `parseInt`: `Integer/parseInt` of a string, in radix 10 or the given one.
 //!
 //! Configuration is therefore read at build time, once, from the build environment.
 //! The module also provides `boolean?`, `qualified-symbol?` and the `when-let` macro.
@@ -85,6 +86,14 @@ pub(crate) fn install_natives(it: &mut Interp) {
             other.type_name()
         )),
     });
+    install(it, "parseInt", |a| match a {
+        [Value::Str(text)] => parse_int(text, 10).map(Value::Int),
+        [Value::Str(text), Value::Int(radix)] => parse_int(text, *radix).map(Value::Int),
+        _ => Err(format!(
+            "Integer/parseInt: argumentos inválidos ({})",
+            a.len()
+        )),
+    });
     install(it, "boolean?", |a| {
         Ok(Value::Bool(matches!(one("boolean?", a)?, Value::Bool(_))))
     });
@@ -93,6 +102,26 @@ pub(crate) fn install_natives(it: &mut Interp) {
             matches!(one("qualified-symbol?", a)?, Value::Symbol(n) if n.ns.is_some()),
         ))
     });
+}
+
+/// `Integer/parseInt`: an optional sign followed by digits of `radix`, within
+/// the 32-bit `int` range; anything else is Java's `NumberFormatException`
+/// message.
+fn parse_int(text: &str, radix: i64) -> Result<i64, String> {
+    let invalid = || format!("For input string: \"{text}\"");
+    let radix = u32::try_from(radix)
+        .ok()
+        .filter(|radix| (2..=36).contains(radix))
+        .ok_or_else(|| {
+            format!("radix {radix} fora do intervalo de Character.MIN_RADIX a MAX_RADIX")
+        })?;
+    let digits = text.strip_prefix(['+', '-']).unwrap_or(text);
+    if digits.is_empty() || !digits.chars().all(|c| c.is_digit(radix)) {
+        return Err(invalid());
+    }
+    i32::from_str_radix(text, radix)
+        .map(i64::from)
+        .map_err(|_| invalid())
 }
 
 /// Expands the build-time macros this module owns, or returns `None`.
@@ -128,3 +157,7 @@ pub(crate) fn expand_macro(name: &str, args: &[SForm], span: Span, temp: String)
         test,
     ])))
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/host/mod.rs"]
+mod tests;

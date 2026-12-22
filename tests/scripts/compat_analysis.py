@@ -204,8 +204,9 @@ class IssueIndexTests(unittest.TestCase):
         self.assertEqual(index.lookup("", "core-call|disj|2|runtime"), "#1074")
 
     def test_structural_rules_carry_their_issue(self):
-        refs = [scan.Ref("callable-literal", "set", 1, "macro-time", "n", "f.clj", 1, 1, "n/m")]
-        self.assertEqual(lint.rule_callable_literal(refs)[0].issue, "#1055")
+        refs = [scan.Ref("extend-class", "java.io.Reader", 0, "runtime", "n", "f.clj", 1, 1, "n/m"),
+                scan.Ref("ctor", "java.io.PushbackReader", 1, "runtime", "n", "f.clj", 2, 1, "n/m")]
+        self.assertEqual(lint.rule_protocol_subclass_dispatch(refs)[0].issue, "#1056")
 
 
 class CatalogTests(unittest.TestCase):
