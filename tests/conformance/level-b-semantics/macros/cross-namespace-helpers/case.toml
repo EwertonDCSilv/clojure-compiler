@@ -1,0 +1,11 @@
+id = "b.macros.cross_namespace_helpers"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "A macro body calls, at expansion time, the public functions of a required namespace by alias, :refer and full name, directly, through its own helpers and transitively through that namespace's requires (#923)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/923"

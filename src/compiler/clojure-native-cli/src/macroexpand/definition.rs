@@ -147,6 +147,25 @@ pub(super) fn definition_name(form: &SForm) -> String {
     }
 }
 
+/// The simple name and privacy of a top-level `def`, `defn` or `defn-`.
+///
+/// `defn-` and a name marked `^:private` or `^{:private true}` are private.
+/// `None` for any other form or a definition without a simple name.
+pub(super) fn defined_var(form: &SForm) -> Option<(String, bool)> {
+    if !head_is(form, &["def", "defn", "defn-"]) {
+        return None;
+    }
+    let Form::List(items) = form.node.strip_meta() else {
+        return None;
+    };
+    let target = items.get(1)?;
+    let Form::Symbol(name) = target.node.strip_meta() else {
+        return None;
+    };
+    let private = head_is(form, &["defn-"]) || marked_private(target);
+    name.ns.is_none().then(|| (name.name.clone(), private))
+}
+
 /// Whether `form` is a vector.
 fn is_vector(form: &SForm) -> bool {
     matches!(form.node.strip_meta(), Form::Vector(_))

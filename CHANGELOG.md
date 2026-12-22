@@ -10,6 +10,12 @@ tags.
 
 ### Fixed
 
+- A macro body, and the helpers it calls, can call at expansion time the
+  public functions of the namespaces its namespace requires, by alias,
+  `:refer` or full name, including their own requires, as slingshot's `try+`
+  and rewrite-clj's test macros do. A private function of another namespace
+  fails with the JVM's `var: #'ns/name is not public` (#923). The
+  `compat-analysis` rule `macro-cross-ns-call` is retired.
 - Macro bodies and the helpers they call at build time can use `condp`
   (including `:>>` clauses and a default, and the JVM's `No matching clause`
   error), `(re-find re s)` with and without groups, `Integer/parseInt` with an

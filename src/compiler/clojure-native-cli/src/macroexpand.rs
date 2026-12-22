@@ -33,9 +33,12 @@
 //! The interpreter has no file, network, environment or process primitives, so
 //! expansion cannot perform I/O. Helpers the interpreter cannot evaluate are
 //! skipped; a macro that needs them fails with E0130 naming them. A macro body
-//! cannot call helper functions of another namespace at expansion time.
+//! can call the public functions of the namespaces its namespace requires, by
+//! alias, `:refer` or full name (see `helpers`, #923); a private one fails
+//! with E0130 and the JVM's `is not public` message.
 
 mod definition;
+mod helpers;
 mod namespace;
 mod requires;
 
@@ -48,6 +51,7 @@ use definition::{
     declared_namespace, definition_name, head_is, head_is_quote, macro_arity, parse_defmacro,
     symbol,
 };
+use helpers::Helpers;
 use namespace::NamespaceMacros;
 use requires::Refs;
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -72,6 +76,7 @@ pub(crate) fn expand_user_macros(
     gensym: &GensymCounter,
 ) -> Result<Vec<SForm>, Diagnostic> {
     let mut registry = Registry::new();
+    let mut helpers = Helpers::default();
     // One counter per build, shared with the data readers (#753): expansions
     // from different namespaces nest, so generated names must not repeat
     // across their interpreters (#247).
@@ -88,6 +93,7 @@ pub(crate) fn expand_user_macros(
                 &namespace,
                 finished,
                 &mut registry,
+                &mut helpers,
                 gensym,
             )?);
             namespace = declared.unwrap_or_else(|| String::from("user"));
@@ -95,20 +101,31 @@ pub(crate) fn expand_user_macros(
         }
         group.push(form);
     }
-    output.extend(expand_namespace(&namespace, group, &mut registry, gensym)?);
+    output.extend(expand_namespace(
+        &namespace,
+        group,
+        &mut registry,
+        &mut helpers,
+        gensym,
+    )?);
     Ok(output)
 }
 
 /// Expands the top-level forms of one namespace in source order.
+///
+/// The definitions of a namespace without macros are recorded in `helpers`,
+/// so the macro bodies of a namespace that requires it can call them (#923).
 fn expand_namespace(
     namespace: &str,
     forms: Vec<SForm>,
     registry: &mut Registry,
+    helpers: &mut Helpers,
     gensym: &GensymCounter,
 ) -> Result<Vec<SForm>, Diagnostic> {
     let refs = Refs::from_forms(&forms);
     let defines = forms.iter().any(|form| head_is(form, &["defmacro"]));
     if !defines && !refs.required().any(|target| registry.contains_key(target)) {
+        helpers.record(namespace, &forms);
         return Ok(forms);
     }
     let pending = forms
@@ -117,7 +134,13 @@ fn expand_namespace(
         .filter_map(|form| parse_defmacro(form).ok().map(|definition| definition.name))
         .collect();
     let own = match defines {
-        true => Some(NamespaceMacros::new(gensym).map_err(unavailable)?),
+        true => {
+            let mut own = NamespaceMacros::new(gensym).map_err(unavailable)?;
+            helpers
+                .import(&mut own, &forms, &refs, registry, gensym)
+                .map_err(unavailable)?;
+            Some(own)
+        }
         false => None,
     };
     let mut group = GroupExpander {
@@ -129,8 +152,11 @@ fn expand_namespace(
         threading_locals: 0,
     };
     let output = group.run(forms)?;
-    if let Some(own) = group.own {
-        group.registry.insert(namespace.to_owned(), own);
+    match group.own {
+        Some(own) => {
+            group.registry.insert(namespace.to_owned(), own);
+        }
+        None => helpers.record(namespace, &output),
     }
     Ok(output)
 }

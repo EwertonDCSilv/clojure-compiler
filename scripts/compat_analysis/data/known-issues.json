@@ -66,10 +66,6 @@
    "issue": "#541-#544"
   },
   {
-   "pattern": "erro ao expandir macro .*: símbolo não resolvido: (?!clojure\\.core/|java\\.)[\\w.-]+/[\\w*+!?<>=-]+$",
-   "issue": "#923"
-  },
-  {
    "pattern": "tipo desconhecido em extend-type: java\\.io\\.Reader|extend-class\\|java\\.io\\.Reader\\|",
    "issue": "#1056"
   },

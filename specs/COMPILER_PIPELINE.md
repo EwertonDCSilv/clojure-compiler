@@ -109,8 +109,14 @@ A top-level `do`, written or returned by a macro, is replaced by its forms, whic
 are handled as top-level forms in order. A top-level macro call expands one step
 at a time, so a definition in a returned `do` is available to the macros of its
 later forms (#967).
-**Planned:** a non-nil `&env` and helper functions of
-another namespace inside a macro body.
+A macro body, and the helpers it calls, can call the public functions of the
+namespaces its namespace requires, by alias, `:refer` or full name (#923). Each
+such namespace that defines no macros gets its own build-time interpreter on
+first use, built from its `ns` form and top-level definitions with its own
+requires imported first; only required namespaces that a symbol names are
+built. Calling a private function of another namespace fails with E0130 and
+the JVM's `var: #'ns/name is not public`.
+**Planned:** a non-nil `&env`.
 
 ## 3. Analyzer
 

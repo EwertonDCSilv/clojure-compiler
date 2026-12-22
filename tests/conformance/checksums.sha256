@@ -1106,6 +1106,12 @@ defe2f35d7cec4bc53d88ff27205b34c770d8c1a61ed11c5b21fa786388ce8e8  level-b-semant
 a4c39094abd6bf5cba6a36452d21974c903bad87a4a0c600e30f8cc9ee7dc55e  level-b-semantics/macros/core-macro-hygiene/case.toml
 c344753a3606038a683522879615fd3c1e8bda899c44be6fda0931ee74373599  level-b-semantics/macros/core-macro-hygiene/expected.stdout
 62787f559d6fcebcba42dca92205d8121be6c01c53cdd5f31bbd5c5d8924f2fc  level-b-semantics/macros/core-macro-hygiene/input.clj
+13c1949564695cb6a9adfd30df1e669bb7906836dc045304074be08d4d6c4a80  level-b-semantics/macros/cross-namespace-helpers/case.toml
+75b44380b84afdb2df72a21b33f9785ba1c1a65d76f244d16abd6d2ae2df8333  level-b-semantics/macros/cross-namespace-helpers/expected.stdout
+7f3b5372b708c96236780326be6e57b3713a37f4e5d5aa4c003aac8622a8be5d  level-b-semantics/macros/cross-namespace-helpers/input.clj
+f27b62cd528bada2296892a12d27663b71bafaf6f60d7fee00f00eda67f78ca9  level-b-semantics/macros/cross-namespace-helpers/lib/deep.clj
+0b369d93ec20ea0214fcd886d310d3b147752ed4ccef795e1d66ebe639b320c6  level-b-semantics/macros/cross-namespace-helpers/lib/mac.clj
+4fb7a6ab5fb77f155c1a00fd4b747dc8f0da067959c49675a74123724c1df550  level-b-semantics/macros/cross-namespace-helpers/lib/support.clj
 123ac1f4cf48cecdd1cb784e34390df5c64bb0d7657040f6746090069a14836d  level-b-semantics/macros/cross-namespace/case.toml
 fa6bac8a023849300da054094f539a9df5271177a43b4b1ba10620c86c6871d2  level-b-semantics/macros/cross-namespace/expected.stdout
 0da7e252a6096d0ad8dc8a0fa546e7239a7f3915486c0f2d08777181fb954ebd  level-b-semantics/macros/cross-namespace/input.clj

@@ -176,17 +176,6 @@ class LintTests(ProjectCase):
         self.assertFalse(lint.template_is_do(macro))
         self.assertTrue(lint.template_is_do(read_one("(defmacro w [& body] `(do ~@body))")))
 
-    def test_cross_namespace_macro_time_call(self):
-        self.write("demo.util", "(ns demo.util)\n(defn emit [x] x)\n")
-        self.write("demo.core", """
-            (ns demo.core (:require [demo.util :as u]))
-            (defmacro m [x] (u/emit x))
-            (defn run [] (m 1))
-        """)
-        proj, namespaces, refs = self.refs("demo.core")
-        rules = {f.rule for f in lint.run_rules(proj, namespaces, refs)}
-        self.assertIn("macro-cross-ns-call", rules)
-
     def test_superclass_chain_is_nearest_first(self):
         chain = lint.superclasses("java.io.PushbackReader")
         self.assertEqual(chain[-1], "java.io.Reader")

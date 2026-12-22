@@ -3,8 +3,6 @@
 Probes test one capability in isolation. These rules look at how capabilities
 combine in the analysed source, which a probe cannot see:
 
-- `macro-cross-ns-call`: a used macro calls, during expansion, a function of
-  another namespace;
 - `protocol-subclass-dispatch`: a protocol is extended to a JDK class while
   the code constructs a subclass of it, so dispatch relies on the class
   hierarchy.
@@ -24,7 +22,6 @@ from scan import Ref
 
 # Rule -> tracking issue in EwertonDCSilv/clojure-compiler, when one exists.
 KNOWN_ISSUES = {
-    "macro-cross-ns-call": "#923",
     "protocol-subclass-dispatch": "#1056",
 }
 # Direct superclasses of JDK classes that programs commonly construct.
@@ -98,22 +95,6 @@ def template_is_do(macro: Node) -> bool:
     return False
 
 
-def rule_macro_cross_ns(refs: list[Ref]) -> list[Finding]:
-    """Macro-time calls to functions of another namespace from macros that are used."""
-    used = {r.name for r in refs if r.kind == "project-call"}
-    findings: list[Finding] = []
-    for ref in refs:
-        if ref.ctx not in ("macro-time", "macro-helper") or ref.kind != "project-call":
-            continue
-        target_ns = ref.name.rsplit("/", 1)[0]
-        macro = ref.owner if ref.ctx == "macro-time" else ref.detail
-        if target_ns != ref.ns and (ref.ctx == "macro-helper" or ref.owner in used):
-            findings.append(Finding("macro-cross-ns-call", ref.file, ref.line, ref.col,
-                                    f"{macro} chama {ref.name} durante a expansão",
-                                    KNOWN_ISSUES["macro-cross-ns-call"]))
-    return findings
-
-
 def superclasses(cls: str) -> list[str]:
     """Known JDK superclass chain of `cls`, nearest first."""
     chain = []
@@ -149,5 +130,5 @@ def rule_protocol_subclass_dispatch(refs: list[Ref]) -> list[Finding]:
 
 def run_rules(project: Project, namespaces: list[Namespace], refs: list[Ref]) -> list[Finding]:
     """Every rule over the analysed namespaces, sorted by position."""
-    findings = rule_macro_cross_ns(refs) + rule_protocol_subclass_dispatch(refs)
+    findings = rule_protocol_subclass_dispatch(refs)
     return sorted(set(findings), key=lambda f: (f.file, f.line, f.col, f.rule))

@@ -151,3 +151,62 @@ fn a_definition_returned_in_a_do_serves_the_next_macro_of_that_do() {
         "(clojure.core/defn helper [] 7)\n(quote 7)"
     );
 }
+
+#[test]
+fn defined_var_reports_simple_names_and_privacy() {
+    let forms = read(
+        "(defn f [] 1) (defn- g [] 2) (def ^:private h 3) (def ^{:private true} i 4) \
+         (def j 5) (def x/k 6) (defmacro m [] 7)",
+    );
+    let vars: Vec<_> = forms.iter().map(definition::defined_var).collect();
+    assert_eq!(vars[0], Some(("f".into(), false)));
+    assert_eq!(vars[1], Some(("g".into(), true)));
+    assert_eq!(vars[2], Some(("h".into(), true)));
+    assert_eq!(vars[3], Some(("i".into(), true)));
+    assert_eq!(vars[4], Some(("j".into(), false)));
+    assert_eq!(vars[5], None);
+    assert_eq!(vars[6], None);
+}
+
+#[test]
+fn refs_report_names_referred_from_each_target() {
+    let refs = Refs::from_forms(&read(
+        "(ns m (:require [a :refer [f]] [b :refer :all]) (:use c))",
+    ));
+    assert!(refs.refers("a", "f"));
+    assert!(!refs.refers("a", "g"));
+    assert!(refs.refers("b", "anything") && refs.refers("c", "anything"));
+    assert!(!refs.refers("d", "f"));
+}
+
+#[test]
+fn macros_call_public_functions_of_required_namespaces() {
+    let source = "(ns lib.s) (defn parse [xs] (vec (reverse xs))) (defn- hidden [] 1) \
+                  (ns lib.m (:require [lib.s :as s :refer [parse]])) \
+                  (defmacro by-alias [& xs] (s/parse xs)) (defmacro by-refer [& xs] (parse xs)) \
+                  (defmacro hidden [] (s/hidden)) \
+                  (ns app (:require [lib.m :as m])) [(m/by-alias 1 2) (m/by-refer 3 4)]";
+    let output = expanded(source);
+    assert!(output.ends_with("[[2 1] [4 3]]"), "{output}");
+}
+
+#[test]
+fn a_private_function_of_another_namespace_is_not_public() {
+    let source = "(ns lib.s) (defn- hidden [] 1) \
+                  (ns lib.m (:require [lib.s :as s])) (defmacro peek [] (s/hidden)) (peek)";
+    let error = expand_user_macros(read(source), &GensymCounter::default()).unwrap_err();
+    assert_eq!(error.code, "E0130");
+    assert!(
+        error.message.contains("var: #'lib.s/hidden is not public"),
+        "{}",
+        error.message
+    );
+}
+
+#[test]
+fn clojure_namespaces_keep_the_interpreter_functions() {
+    let source = "(ns clojure.java.io) (defn resource [n] (__cljn-resource n)) \
+                  (ns lib.m (:require [clojure.java.io :as io])) \
+                  (defmacro found? [] (some? (io/resource \"x\"))) (found?)";
+    assert_eq!(expanded(source).lines().last(), Some("false"));
+}

@@ -35,7 +35,6 @@ GitHub issue.
 
 | Rule | Detects |
 | --- | --- |
-| `macro-cross-ns-call` | A macro that is used and calls a function of another namespace during expansion, directly or through helpers. |
 | `protocol-subclass-dispatch` | Code that constructs a JDK class, such as `PushbackReader`, while a protocol is extended only to a superclass, such as `java.io.Reader`. |
 
 ## Limits

@@ -2,18 +2,29 @@
 //!
 //! Each namespace that defines macros owns one bootstrap [`Interp`]; its macros
 //! are interpreted closures that must run in that interpreter, so they keep
-//! seeing the namespace's own helpers when another namespace calls them.
+//! seeing the namespace's own helpers when another namespace calls them. A
+//! namespace whose functions a macro body calls gets one too (#923).
+//!
+//! Another namespace's interpreter calls these functions through natives that
+//! [`NamespaceMacros::export_to`] installs: each native runs the function in
+//! the interpreter that defined it, where its own references resolve.
 
+use super::definition::defined_var;
 use clojure_interp::{GensymCounter, Interp};
 use clojure_syntax::SForm;
-use clojure_value::Value;
+use clojure_value::{NativeFn, Value};
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 /// The interpreter state and macro table of one namespace.
 pub(super) struct NamespaceMacros {
-    interp: Interp,
+    /// Shared with the natives that other namespaces call it through.
+    interp: Rc<RefCell<Interp>>,
     macros: HashMap<String, Value>,
     private: HashSet<String>,
+    /// Definitions evaluated so far, each with whether it is private.
+    definitions: Vec<(String, bool)>,
     /// Definitions the interpreter could not evaluate, each with its reason,
     /// reported on failures.
     skipped: Vec<String>,
@@ -28,9 +39,10 @@ impl NamespaceMacros {
     /// Returns the core's evaluation failure message.
     pub(super) fn new(gensym: &GensymCounter) -> Result<Self, String> {
         Ok(Self {
-            interp: Interp::with_core_and_gensym(gensym.clone())?,
+            interp: Rc::new(RefCell::new(Interp::with_core_and_gensym(gensym.clone())?)),
             macros: HashMap::new(),
             private: HashSet::new(),
+            definitions: Vec::new(),
             skipped: Vec::new(),
         })
     }
@@ -46,7 +58,11 @@ impl NamespaceMacros {
         private: bool,
         function: &SForm,
     ) -> Result<(), String> {
-        let value = self.interp.eval_top(function).map_err(|error| error.msg)?;
+        let value = self
+            .interp
+            .borrow_mut()
+            .eval_top(function)
+            .map_err(|error| error.msg)?;
         self.macros.insert(name.to_owned(), value);
         if private {
             self.private.insert(name.to_owned());
@@ -81,8 +97,9 @@ impl NamespaceMacros {
             .get(name)
             .cloned()
             .ok_or_else(|| format!("macro {name} não definida"))?;
-        self.interp.set_namespace(caller);
-        self.interp
+        let mut interp = self.interp.borrow_mut();
+        interp.set_namespace(caller);
+        interp
             .invoke_pub(&function, args)
             .map_err(|error| error.msg)
     }
@@ -91,7 +108,7 @@ impl NamespaceMacros {
     /// `:require … :as` aliases (`str/replace`, #429).
     pub(super) fn enter_namespace(&mut self, form: &SForm) {
         // An `ns` form only records names; the interpreter never rejects it.
-        let _ = self.interp.eval_top(form);
+        let _ = self.interp.borrow_mut().eval_top(form);
     }
 
     /// Evaluates a top-level definition so later macro bodies can call it.
@@ -99,8 +116,45 @@ impl NamespaceMacros {
     /// A definition the interpreter rejects is recorded with the reason
     /// instead of failing the build; the compiled program still receives it.
     pub(super) fn remember(&mut self, form: &SForm, name: String) {
-        if let Err(error) = self.interp.eval_top(form) {
-            self.skipped.push(format!("{name} ({})", error.msg));
+        match self.interp.borrow_mut().eval_top(form) {
+            Ok(_) => self.definitions.extend(defined_var(form)),
+            Err(error) => self.skipped.push(format!("{name} ({})", error.msg)),
+        }
+    }
+
+    /// Makes the definitions of this namespace, `namespace`, callable from
+    /// `target`'s interpreter under `namespace/name`, and also under their
+    /// simple name when `referred` accepts it.
+    ///
+    /// A public definition runs here when called. A private one is installed
+    /// only under its qualified name, as a native that fails with the JVM's
+    /// `var: #'ns/name is not public`, and is never referred. A name `target`
+    /// already defines, such as a native `clojure.string/join` or a core
+    /// function, is kept.
+    pub(super) fn export_to(
+        &self,
+        namespace: &str,
+        target: &mut NamespaceMacros,
+        referred: impl Fn(&str) -> bool,
+    ) {
+        let mut into = target.interp.borrow_mut();
+        let mut define = |name: &str, value: Value| {
+            if into.get_global(name).is_none() {
+                into.define(name, value);
+            }
+        };
+        for (name, private) in &self.definitions {
+            let qualified = format!("{namespace}/{name}");
+            if *private {
+                let message = format!("var: #'{qualified} is not public");
+                define(&qualified, failing_native(&qualified, message));
+                continue;
+            }
+            let native = forwarding_native(&qualified, &self.interp, name);
+            if referred(name) {
+                define(name, native.clone());
+            }
+            define(&qualified, native);
         }
     }
 
@@ -113,4 +167,40 @@ impl NamespaceMacros {
             )
         })
     }
+}
+
+/// A native named `qualified` that calls the global `name` of `interp` with
+/// its arguments unchanged, metadata included.
+///
+/// # Errors
+///
+/// The native fails with the function's message, or when `interp` is already
+/// running, which acyclic requires rule out.
+fn forwarding_native(qualified: &str, interp: &Rc<RefCell<Interp>>, name: &str) -> Value {
+    let interp = Rc::clone(interp);
+    let name = name.to_owned();
+    let call = move |args: &[Value]| {
+        let mut interp = interp
+            .try_borrow_mut()
+            .map_err(|_| format!("chamada reentrante de {name} em build-time"))?;
+        let function = interp
+            .get_global(&name)
+            .cloned()
+            .ok_or_else(|| format!("símbolo não resolvido: {name}"))?;
+        interp
+            .invoke_pub(&function, args.to_vec())
+            .map_err(|error| error.msg)
+    };
+    Value::Native(Rc::new(NativeFn {
+        name: qualified.to_owned(),
+        f: Box::new(call),
+        keeps_meta: true,
+    }))
+}
+
+/// A native named `qualified` that always fails with `message`.
+fn failing_native(qualified: &str, message: String) -> Value {
+    Value::Native(NativeFn::new(qualified, move |_: &[Value]| {
+        Err(message.clone())
+    }))
 }
