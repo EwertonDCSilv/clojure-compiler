@@ -98,6 +98,10 @@ pub enum QueryOp {
     /// `__cljn-math`: the `java.lang.Math` operation numbered by its first
     /// argument over the double values of the other two (#996).
     Math,
+    /// `__cljn-process-control`: `System/exit` with the status of its second
+    /// argument, or `Thread/sleep` for its second argument's milliseconds,
+    /// as numbered by the first (#606).
+    ProcessControl,
     /// `__cljn-not-fn-hook!`: installs the one-argument function that throws
     /// the exception of calling a value that is not a function; returns nil
     /// (#963).
@@ -141,7 +145,11 @@ impl QueryOp {
             | QueryOp::IntegerToString
             | QueryOp::DoubleToInteger
             | QueryOp::RatioPart => 2,
-            QueryOp::BigIntParse | QueryOp::PromotingArith | QueryOp::Math | QueryOp::Bits => 3,
+            QueryOp::BigIntParse
+            | QueryOp::PromotingArith
+            | QueryOp::Math
+            | QueryOp::ProcessControl
+            | QueryOp::Bits => 3,
         }
     }
 }

@@ -1,0 +1,15 @@
+id = "c.clojure_core.system_exit"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "System/exit ends the process with its status after the output already printed, and neither the enclosing finally nor the code after the call runs, as on the JVM (#606)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/606"
+namespace = "clojure.core"
+
+[run]
+expected_exit = 3

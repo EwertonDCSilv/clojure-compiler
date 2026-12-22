@@ -1,0 +1,10 @@
+-2147483648 2147483647
+2147483648 -2147483649
+true true
+nil
+true
+nil nil
+true
+"timeout value is negative"
+"nanosecond timeout value out of range"
+"nanosecond timeout value out of range"

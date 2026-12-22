@@ -238,8 +238,8 @@ const MATH: HostClass = HostClass {
 };
 
 /// `java.lang.Integer`: decimal and radix parsing and the `byteValue`
-/// truncation of ring.util.codec (#452). Integers are fixnums, so `byteValue`
-/// applies to every native integer.
+/// truncation of ring.util.codec (#452), and the int range constants (#606).
+/// Integers are fixnums, so `byteValue` applies to every native integer.
 const INTEGER: HostClass = HostClass {
     name: "java.lang.Integer",
     constructors: &[],
@@ -250,7 +250,7 @@ const INTEGER: HostClass = HostClass {
         ("toString", 1),
         ("toString", 2),
     ],
-    fields: &[],
+    fields: &["MIN_VALUE", "MAX_VALUE"],
     methods: &[("byteValue", 0)],
     superclass: None,
     constructor_family: None,
@@ -412,7 +412,8 @@ const CLASS_LOADER: HostClass = HostClass {
 const THREAD: HostClass = HostClass {
     name: "java.lang.Thread",
     constructors: &[],
-    statics: &[("currentThread", 0)],
+    // `sleep` suspends the single runtime thread (#606).
+    statics: &[("currentThread", 0), ("sleep", 1), ("sleep", 2)],
     fields: &[],
     methods: &[
         ("getName", 0),
@@ -697,8 +698,11 @@ pub(crate) const REGISTRY: &[HostClass] = &[
             ("getProperty", 1),
             ("getProperty", 2),
             ("console", 0),
-            // The monotonic clock of `time` (#999).
+            // The clock of `time` (#999).
             ("nanoTime", 0),
+            // The wall clock and process exit (#606).
+            ("currentTimeMillis", 0),
+            ("exit", 1),
         ],
     ),
     // The running process, as rewrite-clj's reader-leak test reads its pid (#993).

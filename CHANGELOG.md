@@ -276,6 +276,14 @@ tags.
 
 ### Added
 
+- `System/currentTimeMillis`, `System/exit`, `Thread/sleep` with one or two
+  arguments, and `Integer/MIN_VALUE` and `Integer/MAX_VALUE`. `System/exit`
+  ends the process with its status without running `finally`, as on the JVM,
+  but flushes pending standard output, which the JVM drops; `Thread/sleep`
+  rejects negative or out-of-range durations with the JVM's messages and
+  rounds nanoseconds up to a millisecond. The Integer constants are Longs
+  (#606).
+
 - `Long/bitCount`, `Long/numberOfLeadingZeros`, `Long/numberOfTrailingZeros`,
   `Long/reverse` and `(Long. x)` of an integer or decimal text, with the JVM's
   results over the whole 64-bit range, and `Byte/MIN_VALUE` and

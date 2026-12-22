@@ -219,7 +219,9 @@ MVP:
   and `mod` of Longs by zero are still fatal (#939).
 - Ponto flutuante → `f64`, semântica IEEE-754.
 - `byte` and `unchecked-byte` return native `java.lang.Byte` values (#461), immediates
-  holding -128..127, as are `Byte/MIN_VALUE` and `Byte/MAX_VALUE` (#997). Arithmetic and comparison widen them to Longs; `=`, hashed
+  holding -128..127, as are `Byte/MIN_VALUE` and `Byte/MAX_VALUE` (#997).
+  `Integer/MIN_VALUE` and `Integer/MAX_VALUE` are Longs, where the JVM gives
+  Integers (#606). Arithmetic and comparison widen them to Longs; `=`, hashed
   collections and `compare` treat a Byte as the Long of the same value; `class` is
   `java.lang.Byte` and `integer?`/`int?`/`number?` are true. `format` renders a negative
   Byte in 8-bit and a Long in 64-bit two's complement under `%x`, `%X` and `%o`.

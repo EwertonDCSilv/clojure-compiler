@@ -47,7 +47,13 @@ mista fixnum/float.
 `__cljn-math`: one libm operation over the double values of two numbers, with Java's
 results for NaN, the infinities and -0.0 (`max`/`min`, `signum`, `abs`), `round` to a
 Long and `getExponent` to an integer. `Math/random` is a splitmix64 sequence seeded by
-the clock and process id, not the JVM's. `cljn_math` is the runtime's only libm client,
+the clock and process id, not the JVM's. `System/nanoTime` (#999) and
+`System/currentTimeMillis` (#606) are `cljn_math` operations too, over the C11
+calendar clock (`timespec_get`), since strict C11 hides the monotonic `clock_gettime`.
+`System/exit` and `Thread/sleep` (#606) reach `cljn_process_control` (`170_process.c`)
+through `__cljn-process-control`: exit flushes stdout and stderr and calls `exit`
+without unwinding, so no `finally` runs; sleep waits with `poll(2)` in whole
+milliseconds. `cljn_math` is the runtime's only libm client,
 so the default Linux link adds `-lm` only when the program keeps it after
 `--gc-sections`; custom `CC`, JVM and non-Linux builds always add `-lm`.
 

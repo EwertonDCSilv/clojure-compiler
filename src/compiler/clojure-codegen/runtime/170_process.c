@@ -13,8 +13,12 @@
  * malloc'd and freed here; every descriptor is closed before return.
  * GC: no Value is allocated between the copies of the arguments and the exit of
  * the child; the result is then built in a no-GC region.
+ *
+ * cljn_process_control ends the process for System/exit and suspends it for
+ * Thread/sleep (#606); neither allocates.
  */
 #include <fcntl.h>
+#include <limits.h>
 #include <poll.h>
 #include <signal.h>
 #include <sys/wait.h>
@@ -328,4 +332,62 @@ Value cljn_process_info(void) {
     v = cljn_conj(v, cljn_str_from(os_arch, (long)strlen(os_arch)));
     gc_disabled--;
     return v;
+}
+
+/* The operation codes of `__cljn-process-control`, matching the compiled core. */
+enum {
+    PROC_EXIT = 0,
+    PROC_SLEEP = 1
+};
+/* Nanoseconds in one millisecond. */
+#define PROC_NANOS_PER_MILLI 1000000
+
+/* Suspends the process for at least `millis` milliseconds with poll(2), in
+ * chunks that fit its int timeout. An interrupted wait resumes for the time
+ * left on the clock of `System/nanoTime`; a deadline past that clock's range
+ * saturates. A failed poll other than EINTR is
+ * fatal. Allocates nothing. */
+static void proc_sleep_millis(int64_t millis) {
+    int64_t now = java_nano_time();
+    int64_t span = millis > (INT64_MAX - now) / PROC_NANOS_PER_MILLI
+                       ? INT64_MAX - now
+                       : millis * PROC_NANOS_PER_MILLI;
+    int64_t deadline = now + span;
+    int64_t left = millis;
+    while (left > 0) {
+        int chunk = left > INT_MAX ? INT_MAX : (int)left;
+        if (poll(NULL, 0, chunk) < 0 && errno != EINTR) {
+            die("Thread/sleep: falha ao suspender o processo");
+        }
+        int64_t remaining = deadline - java_nano_time();
+        left = remaining <= 0 ? 0 : (remaining + PROC_NANOS_PER_MILLI - 1) / PROC_NANOS_PER_MILLI;
+    }
+}
+
+/*
+ * `(__cljn-process-control op a b)`: PROC_EXIT flushes stdout and stderr and
+ * ends the process with status `a`, an int, without unwinding, so no `finally`
+ * runs, as System/exit does on the JVM. PROC_SLEEP suspends the process for `a`
+ * milliseconds, a non-negative fixnum or boxed Long, and returns nil; `b` is ignored, since the
+ * compiled core rounds Thread/sleep's nanoseconds up to a millisecond. The core
+ * validates both operands; a non-fixnum code or non-Long operand is fatal. Allocates
+ * nothing. ABI: counterpart `process_control` in
+ * clojure-codegen/src/runtime_abi.rs (ternary).
+ */
+Value cljn_process_control(Value op, Value a, Value b) {
+    (void)b;
+    if (!IS_FIX(op) || !num_is_int64(a)) {
+        die("controle de processo: operando inválido");
+    }
+    int64_t n = num_int64(a);
+    if (FIX(op) == PROC_EXIT) {
+        fflush(stdout);
+        fflush(stderr);
+        exit((int)n);
+    }
+    if (FIX(op) != PROC_SLEEP || n < 0) {
+        die("controle de processo: operação inválida");
+    }
+    proc_sleep_millis(n);
+    return NIL;
 }

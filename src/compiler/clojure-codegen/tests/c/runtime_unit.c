@@ -1891,6 +1891,8 @@ static int test_math_statics_follow_java_special_cases(void) {
     int64_t before = java_nano_time();
     CHECK(before > 0 && java_nano_time() >= before);
     CHECK(IS_FIX(cljn_math(MK_FIX(MATH_NANO_TIME), NIL, NIL)));
+    /* 2026-01-01T00:00:00Z: a calendar clock reads later than this. */
+    CHECK(FIX(cljn_math(MK_FIX(MATH_CURRENT_TIME_MILLIS), NIL, NIL)) > INT64_C(1767225600000));
     return 0;
 }
 
@@ -3245,8 +3247,19 @@ static int test_long_coercions_follow_clojure_rt(void) {
     return 0;
 }
 
+/* `Thread/sleep` (#606) returns at once for zero and waits at least the
+ * requested milliseconds otherwise. */
+static int test_process_sleep_waits_the_requested_time(void) {
+    int64_t start = java_nano_time();
+    proc_sleep_millis(0);
+    CHECK(cljn_process_control(MK_FIX(PROC_SLEEP), MK_FIX(5), NIL) == NIL);
+    CHECK(java_nano_time() - start >= 5 * PROC_NANOS_PER_MILLI);
+    return 0;
+}
+
 int main(void) {
     CHECK(test_tagged_values_and_truthiness() == 0);
+    CHECK(test_process_sleep_waits_the_requested_time() == 0);
     CHECK(test_bit_and_on_tagged_fixnums() == 0);
     CHECK(test_long_bits_cover_the_64_bit_range() == 0);
     CHECK(test_long_coercions_follow_clojure_rt() == 0);

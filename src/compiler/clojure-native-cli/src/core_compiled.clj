@@ -1010,7 +1010,7 @@
 ;; `__cljn-str-sub`, `__cljn-gensym-next`, `__cljn-random-uuid`, `__cljn-uuid-parse` and `__cljn-sb-*` are internal
 ;; primitives (runtime fragments 95, 60, 81, 82, 97 and 98). Primitives resolve before vars
 ;; in call position; the declaration only informs linters.
-(declare __cljn-bit-and __cljn-jvm __cljn-str-sub __cljn-str-index-of __cljn-gensym-next __cljn-random-uuid __cljn-math __cljn-bits
+(declare __cljn-bit-and __cljn-jvm __cljn-str-sub __cljn-str-index-of __cljn-gensym-next __cljn-random-uuid __cljn-math __cljn-process-control __cljn-bits
          __cljn-uuid-parse __cljn-type-key
          __cljn-class-isa?
          __cljn-ref-new __cljn-ref-get __cljn-ref-put __cljn-ref-kind
@@ -3386,6 +3386,18 @@
   [n]
   (__cljn-host-Integer-toString-2 n 10))
 
+(defn __cljn-host-Integer-MIN_VALUE
+  "Returns `Integer/MIN_VALUE`, -2^31, as a Long, where the JVM gives an
+  Integer (#606)."
+  []
+  -2147483648)
+
+(defn __cljn-host-Integer-MAX_VALUE
+  "Returns `Integer/MAX_VALUE`, 2^31 - 1, as a Long, where the JVM gives an
+  Integer (#606)."
+  []
+  2147483647)
+
 (defn __cljn-host-Long-MIN_VALUE
   "Returns `Long/MIN_VALUE`, -2^63, a boxed Long (ADR-0026)."
   []
@@ -4066,6 +4078,46 @@
   measured interval."
   []
   (__cljn-math 16 0 0))
+
+(defn __cljn-host-System-currentTimeMillis-0
+  "`(System/currentTimeMillis)`: the Long milliseconds since the Unix epoch on
+  the calendar clock (#606)."
+  []
+  (__cljn-math 17 0 0))
+
+(defn __cljn-host-System-exit-1
+  "`(System/exit status)`: ends the process with int `status`, without running
+  `finally` blocks or the code after the call, as on the JVM (#606). Output
+  already written to standard output and error is flushed first, where the
+  JVM drops the unflushed buffer of `*out*`. A status outside the int range
+  throws, as `int` does. Never returns."
+  [status]
+  (__cljn-process-control 0 (int status) 0))
+
+(defn- sleep-argument!
+  "Throws IllegalArgumentException with `message` unless `valid?` holds."
+  [valid? message]
+  (when-not valid?
+    (throw (host-throwable 'java.lang.IllegalArgumentException message nil nil))))
+
+(defn __cljn-host-Thread-sleep-1
+  "`(Thread/sleep millis)`: suspends the program for at least `millis`
+  milliseconds and returns nil (#606). The runtime is single-threaded, so
+  nothing else runs meanwhile. A negative `millis` throws
+  IllegalArgumentException `timeout value is negative`, as on the JVM."
+  [millis]
+  (sleep-argument! (>= millis 0) "timeout value is negative")
+  (__cljn-process-control 1 (long millis) 0))
+
+(defn __cljn-host-Thread-sleep-2
+  "`(Thread/sleep millis nanos)`: as the one-argument form, for `millis` plus
+  `nanos` nanoseconds, rounded up to a whole millisecond (#606). `nanos`
+  outside 0..999999 throws IllegalArgumentException `nanosecond timeout value
+  out of range`, as on the JVM."
+  [millis nanos]
+  (sleep-argument! (>= millis 0) "timeout value is negative")
+  (sleep-argument! (<= 0 nanos 999999) "nanosecond timeout value out of range")
+  (__cljn-process-control 1 (if (pos? nanos) (inc (long millis)) (long millis)) 0))
 
 ;; java.lang.Object, java.lang.Class and java.lang.Thread (#358). Class values
 ;; are class name symbols; the runtime's single thread is a host object whose

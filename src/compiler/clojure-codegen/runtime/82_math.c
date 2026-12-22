@@ -7,7 +7,8 @@
  * handles the long overloads of `abs`, `max` and `min` itself. `cljn_math` is
  * the runtime's only libm client: the default Linux link adds `-lm` only when
  * the program keeps this function, and other builds always add it. Operation
- * MATH_NANO_TIME also reads the clock for `System/nanoTime` (#999).
+ * MATH_NANO_TIME and MATH_CURRENT_TIME_MILLIS also read the calendar clock for
+ * `System/nanoTime` (#999) and `System/currentTimeMillis` (#606).
  */
 #include <math.h>
 #include <time.h>
@@ -18,7 +19,8 @@ enum {
     MATH_POW = 0, MATH_LOG = 1, MATH_EXP = 2, MATH_SQRT = 3, MATH_FLOOR = 4,
     MATH_CEIL = 5, MATH_RINT = 6, MATH_ABS = 7, MATH_LOG10 = 8, MATH_SCALB = 9,
     MATH_GET_EXPONENT = 10, MATH_SIGNUM = 11, MATH_MAX = 12, MATH_MIN = 13,
-    MATH_ROUND = 14, MATH_RANDOM = 15, MATH_NANO_TIME = 16
+    MATH_ROUND = 14, MATH_RANDOM = 15, MATH_NANO_TIME = 16,
+    MATH_CURRENT_TIME_MILLIS = 17
 };
 
 /* `Math.max(double, double)`: NaN when either is NaN, and 0.0 above -0.0. Pure. */
@@ -122,9 +124,10 @@ static double math_double(intptr_t op, double x, double y) {
 /*
  * `(__cljn-math op x y)`: `Math` operation number `op` (MATH_*) of the double
  * values of numbers `x` and `y`; unary operations ignore `y`, and MATH_RANDOM
- * and MATH_NANO_TIME both operands. Returns a double, or an integer for
- * MATH_GET_EXPONENT and a Long for MATH_ROUND and MATH_NANO_TIME
- * (`System/nanoTime`, #999). A non-numeric
+ * and the clocks both operands. Returns a double, or an integer for
+ * MATH_GET_EXPONENT and a Long for MATH_ROUND, MATH_NANO_TIME
+ * (`System/nanoTime`, #999) and MATH_CURRENT_TIME_MILLIS
+ * (`System/currentTimeMillis`, the milliseconds since the Unix epoch, #606). A non-numeric
  * operand is fatal; the compiled core checks operands first. GC: allocates the
  * result once, after reading the operands. O(1).
  * ABI: counterpart `math` in clojure-codegen/src/runtime_abi.rs.
@@ -133,6 +136,7 @@ Value cljn_math(Value op, Value x, Value y) {
     if (!IS_FIX(op)) die("Math: código de operação não-inteiro");
     intptr_t code = FIX(op);
     if (code == MATH_NANO_TIME) return num_long(java_nano_time());
+    if (code == MATH_CURRENT_TIME_MILLIS) return num_long(java_nano_time() / 1000000);
     double a = code == MATH_RANDOM ? 0.0 : num_to_double(x, "Math");
     double b = code == MATH_SCALB || code == MATH_POW || code == MATH_MAX || code == MATH_MIN
                    ? num_to_double(y, "Math")
