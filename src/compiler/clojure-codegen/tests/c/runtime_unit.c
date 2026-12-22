@@ -5,6 +5,18 @@
 #include <malloc.h>
 #endif
 
+#include <sys/epoll.h>
+
+/* Counts the runtime's epoll_ctl calls, so HTTP tests can assert when a
+ * connection is (re)registered (#1053). Defined before the macro below, so it
+ * calls the real function. */
+static int epoll_ctl_calls;
+static int counted_epoll_ctl(int epfd, int op, int fd, struct epoll_event *event) {
+    epoll_ctl_calls++;
+    return epoll_ctl(epfd, op, fd, event);
+}
+#define epoll_ctl counted_epoll_ctl
+
 /*
  * Unidade de tradução única: permite testar invariantes internos estáticos sem
  * expô-los na ABI de produção.
@@ -687,6 +699,37 @@ static int test_http_keep_alive_rules(void) {
     CHECK(http_request_keeps_alive(other, (int64_t)sizeof other - 1));
     CHECK(http_request_end(body, (int64_t)sizeof body - 1) == (int64_t)sizeof body - 1 - 3);
     CHECK(http_request_end(v11, 10) == -1);
+    return 0;
+}
+
+/* #1053: a persistent client joins the epoll set once. Answering a request
+ * and waiting for the next one on the same connection cost no epoll_ctl. */
+static int test_http_conns_register_clients_once(void) {
+    static const char request[] = "GET / HTTP/1.1\r\nHost: x\r\n\r\n";
+    const size_t n = sizeof request - 1;
+    HttpConns *cs = http_conns_new();
+    CHECK(cs != NULL);
+    int sv[2];
+    CHECK(socketpair(AF_UNIX, SOCK_STREAM, 0, sv) == 0);
+    int i = http_conns_add(cs, sv[0], 0);
+    epoll_ctl_calls = 0;
+    http_conn_receive(cs, i, 0); /* nothing received yet: joins the set */
+    CHECK(epoll_ctl_calls == 1);
+    for (int round = 0; round < 3; round++) {
+        CHECK(write(sv[1], request, n) == (ssize_t)n);
+        struct epoll_event event;
+        CHECK(epoll_wait(cs->epfd, &event, 1, 1000) == 1);
+        CHECK(event.data.u64 == (uint64_t)i);
+        http_conn_receive(cs, i, 0);
+        CHECK(http_conns_dequeue(cs) == i);
+        cs->conn[i].state = HTTP_CONN_CURRENT;
+        http_conn_consume(&cs->conn[i], n);
+        http_conn_continue(cs, i); /* answered: reading again */
+        CHECK(cs->conn[i].state == HTTP_CONN_READING);
+    }
+    CHECK(epoll_ctl_calls == 1);
+    close(sv[1]);
+    http_conns_free(cs);
     return 0;
 }
 
@@ -3087,6 +3130,7 @@ int main(void) {
     CHECK(test_str_concat_joins_surrogates_at_the_seam() == 0);
     CHECK(test_listener_queues_more_than_sixteen_handshakes() == 0);
     CHECK(test_http_keep_alive_rules() == 0);
+    CHECK(test_http_conns_register_clients_once() == 0);
     CHECK(test_server_keeps_connections_open() == 0);
     CHECK(test_server_open_collects_startup_garbage() == 0);
     CHECK(test_const_cache_keeps_sparse_registered_constants() == 0);

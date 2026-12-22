@@ -122,7 +122,9 @@ connecting. The listener is level-triggered, so further pending connections rais
 the next event. A client joins the epoll set only when that first receive finds no
 complete request. A client that connects, sends one request and asks to close
 (`Connection: close`) therefore costs `epoll_wait`, `accept`, `recv`, `send` and
-`close`, which is no more than the blocking provider spent.
+`close`, which is no more than the blocking provider spent. A client stays in the set
+until it closes and is never rearmed, so each further request on a persistent
+connection costs one `recv` and one `send`, plus a share of `epoll_wait` (#1053).
 
 ### 6. Writes
 

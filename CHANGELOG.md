@@ -851,6 +851,11 @@ tags.
 
 ### Performance
 
+- A persistent HTTP connection joins the server's epoll set once,
+  level-triggered, and is no longer rearmed with `epoll_ctl` after each
+  response, as ADR-0025 prescribes. A keep-alive request now costs one `recv`
+  and one `send`; the rearm accounted for 4.2% of the Protobuf server's time
+  under 128 connections (#1053).
 - A vector literal of more than 32 dynamic items fills one transient with
   `conj!` and freezes it with `persistent!`, instead of one persistent `conj`
   per item that copied the tail and left a vector behind for every item. The

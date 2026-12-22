@@ -7,12 +7,15 @@
  * table; 160_server.c waits on the set, raises categorized errors and writes
  * responses. Nothing here throws or allocates a Value.
  *
- * INVARIANT: a client is armed in the epoll set (EPOLLONESHOT) only while it is
- * reading, never while it is queued or being answered, so one connection yields
- * at most one request per turn and an idle peer never delays a ready one. A new
- * client joins the set only when its first receive finds no complete request:
- * a client that sends right after connecting costs no epoll_ctl. Sockets stay
- * blocking; every receive and send passes MSG_DONTWAIT.
+ * INVARIANT: a client joins the epoll set once, level-triggered, when a receive
+ * first finds no complete request, and stays there until it closes (#1053).
+ * The server waits only when no connection is queued or being answered, so
+ * every event it handles belongs to a reading connection; an event for any other
+ * state is ignored. The FIFO queue, not the epoll registration, yields at most
+ * one request per connection per turn, so an idle peer never delays a ready one.
+ * A client that sends right after connecting costs no epoll_ctl, and answering
+ * a persistent client never rearms it. Sockets stay blocking; every receive and
+ * send passes MSG_DONTWAIT.
  * Ownership: every descriptor and buffer belongs to the table; http_conns_free
  * closes and frees them all.
  */
@@ -135,15 +138,15 @@ static int http_request_keeps_alive(const char *buf, int64_t n) {
     return !http_ascii_case_equal(buf, v, "close", 5);
 }
 
-/* Arm slot `i` for one readiness event, adding it to the epoll set on first use.
- * Returns the epoll_ctl result. */
+/* Add slot `i` to the epoll set for level-triggered input on first use; a slot
+ * already registered keeps its registration. Returns 0 or the epoll_ctl result. */
 static int http_conn_arm(HttpConns *cs, int i) {
+    if (cs->conn[i].registered) return 0;
     struct epoll_event ev;
-    ev.events = EPOLLIN | EPOLLONESHOT;
+    ev.events = EPOLLIN;
     ev.data.u64 = (uint64_t)i;
-    int op = cs->conn[i].registered ? EPOLL_CTL_MOD : EPOLL_CTL_ADD;
     cs->conn[i].registered = 1;
-    return epoll_ctl(cs->epfd, op, cs->conn[i].fd, &ev);
+    return epoll_ctl(cs->epfd, EPOLL_CTL_ADD, cs->conn[i].fd, &ev);
 }
 
 /* Register a descriptor that is not a client (listener or stop pipe) for
@@ -234,8 +237,8 @@ static int http_conn_has_request(const HttpConn *c) {
     return c->len >= HTTP_MAX_REQUEST;
 }
 
-/* Queue slot `i` if it holds a request, otherwise arm it to read more. Closes the
- * connection when rearming fails. */
+/* Queue slot `i` if it holds a request, otherwise return it to reading, joining
+ * the epoll set on first use. Closes the connection when registration fails. */
 static void http_conn_continue(HttpConns *cs, int i) {
     if (cs->conn[i].len > 0 && http_conn_has_request(&cs->conn[i])) {
         http_conns_enqueue(cs, i);
@@ -260,7 +263,7 @@ static int http_conn_grow(HttpConn *c) {
  * Read what slot `i` has received, after a readiness event or speculatively
  * right after accept. A peer that closed,
  * a receive error or a full buffer without a request ends or queues the
- * connection; otherwise it is queued when a request is complete, or rearmed.
+ * connection; otherwise it is queued when a request is complete, or reads again.
  */
 static void http_conn_receive(HttpConns *cs, int i, int64_t now) {
     HttpConn *c = &cs->conn[i];
