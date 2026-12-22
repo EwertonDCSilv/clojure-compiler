@@ -376,8 +376,8 @@ impl<'a> Analyzer<'a> {
 
     /// Resolves a top-level reference to its mangled linker symbol (ADR-0013).
     ///
-    /// Unqualified names try the current namespace, project-global protocol,
-    /// multimethod and record names, explicit refers, then `clojure.core`.
+    /// Unqualified names try the current namespace, project-global protocol
+    /// and record names, explicit refers, then `clojure.core`.
     /// Qualified names are mangled using the target namespace of any alias.
     pub(crate) fn resolve_top(&self, ns: Option<&str>, name: &str) -> Option<String> {
         if let Some(q) = ns {
@@ -401,7 +401,7 @@ impl<'a> Analyzer<'a> {
         if self.globals.contains_key(&own) || self.sigs.contains_key(&own) {
             return Some(own);
         }
-        // Project-global protocol/multimethod/record-constructor name.
+        // Project-global protocol or record-constructor name.
         if self.sigs.contains_key(name) {
             return Some(name.to_string());
         }

@@ -10,6 +10,11 @@ tags.
 
 ### Fixed
 
+- Two namespaces may define a multimethod of the same name, as meander and
+  zprint do, and a program may define its own `report` multimethod beside
+  `clojure.test/report`; the build failed with E0120 `Duplicate definition of
+  identifier`. A `defmethod` now reaches another namespace's multimethod only
+  through `:refer`, an alias or the namespace name, as on the JVM (#1069).
 - Macro bodies and their helpers can use `throw`, `try` with `catch` by class
   or superclass, and `finally` at expansion time, with exceptions built by
   `ex-info` or by the constructors of the common `java.lang` exception classes,

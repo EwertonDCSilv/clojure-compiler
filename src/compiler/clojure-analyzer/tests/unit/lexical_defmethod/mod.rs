@@ -16,14 +16,15 @@ fn diagnostics(source: &str) -> Vec<String> {
 
 /// A program whose namespace `lib.rep` declares the multimethod `report`.
 const LIBRARY: &str = "(ns lib.rep) (defmulti report :type) \
-                       (ns user (:require [lib.rep :as r])) ";
+                       (ns user (:require [lib.rep :as r :refer [report]])) ";
 
 #[test]
-fn defmethod_accepts_a_multimethod_qualified_by_alias_or_namespace() {
+fn defmethod_accepts_a_multimethod_referred_or_qualified_by_alias_or_namespace() {
     for method in [
         "(defmethod r/report :x [m] m)",
         "(defmethod lib.rep/report :y [m] m)",
         "(defmethod report :z [m] m)",
+        "(let [k :w] (defmethod report k [m] m))",
     ] {
         let source = format!("{LIBRARY}{method}");
         assert_eq!(diagnostics(&source), Vec::<String>::new(), "{method}");
@@ -36,5 +37,23 @@ fn defmethod_rejects_a_qualified_name_that_is_no_multimethod() {
     assert_eq!(
         diagnostics(&source),
         vec!["E0100 defmethod para multimethod desconhecido: r/missing"]
+    );
+}
+
+#[test]
+fn namespaces_may_define_multimethods_of_the_same_name() {
+    let source = "(ns a) (defmulti f :k) (defmethod f :x [_] :a) \
+                  (ns b) (defmulti f :k) (defmethod f :x [_] :b) \
+                  (ns user (:require [a] [b])) (defmethod a/f :y [_] :ay)";
+    assert_eq!(diagnostics(source), Vec::<String>::new());
+}
+
+#[test]
+fn defmethod_does_not_reach_an_unreferred_multimethod_of_another_namespace() {
+    let source = "(ns lib.rep) (defmulti report :type) (ns user) \
+                  (defmethod report :x [m] m)";
+    assert_eq!(
+        diagnostics(source),
+        vec!["E0100 defmethod para multimethod desconhecido: report"]
     );
 }

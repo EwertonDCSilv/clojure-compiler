@@ -135,8 +135,9 @@ pub(crate) fn analyze_expanded(
                 next_mid += 1;
             }
         } else if let Some((name, _df)) = match_defmulti(f) {
-            multis.insert(name.clone(), next_mid);
-            sigs.insert(name, vec![(0, true)]); // variádico: encaminha qualquer aridade
+            // Mangled by namespace like `defn` (#1069), so namesakes do not clash.
+            multis.insert(mangle(&cur_ns, &name), next_mid);
+            sigs.insert(mangle(&cur_ns, &name), vec![(0, true)]); // variadic stub
             next_mid += 1;
         }
     }
@@ -274,6 +275,7 @@ pub(crate) fn analyze_expanded(
                 }
             }
         } else if let Some((name, df_form)) = match_defmulti(f) {
+            let name = mangle(&an.cur_ns, &name);
             let mid = multis[&name];
             // The top-level symbol is a multimethod dispatch stub.
             an.functions.push(Function {
@@ -292,7 +294,8 @@ pub(crate) fn analyze_expanded(
                 Err(d) => diags.push(d),
             }
         } else if let Some((name, dv_form, params, body_forms)) = match_defmethod(f) {
-            let Some(&mid) = multis.get(&name) else {
+            let target = an.resolve_top(None, &name);
+            let Some(&mid) = target.and_then(|sym| multis.get(&sym)) else {
                 diags.push(unsupported(
                     format!("defmethod para multimethod desconhecido: {name}"),
                     f.span,
@@ -381,8 +384,8 @@ pub(crate) fn match_defn(f: &SForm) -> Option<(String, Vec<MethodDecl>)> {
 /// Mangles a namespace-qualified top-level name into a unique linker symbol, e.g.
 /// `cljn.http.request` + `valid?` -> `cljn_http_request__valid?` (ADR-0013). Dots
 /// become underscores; the `__` separator keeps names from distinct namespaces
-/// disjoint. `def`/`defn` names are namespaced; protocol/multimethod/record names
-/// stay global (project-wide unique) in the current P1 subset.
+/// disjoint. `def`/`defn`/`defmulti` names are namespaced; protocol and record
+/// names stay global (project-wide unique) in the current P1 subset.
 pub(crate) fn mangle(ns: &str, name: &str) -> String {
     format!("{}__{}", ns.replace('.', "_"), name)
 }

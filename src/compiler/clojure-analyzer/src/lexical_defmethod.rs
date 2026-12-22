@@ -11,8 +11,8 @@ use clojure_syntax::{Form, SForm};
 impl Analyzer<'_> {
     /// Registers a closure with the evaluated dispatch key and returns its
     /// multimethod. Uses the same method IDs as top-level registration. The
-    /// target may be qualified by any namespace or alias (`t/report`), as a call
-    /// of the multimethod may.
+    /// target resolves as a call of the multimethod does: unqualified, referred,
+    /// or through a namespace or alias (`t/report`).
     pub(crate) fn analyze_lexical_defmethod(
         &mut self,
         args: &[SForm],
@@ -30,9 +30,11 @@ impl Analyzer<'_> {
                 target.span,
             ));
         };
-        // Multimethod names are project-global (ADR-0013), so a qualified target
-        // such as `t/report` resolves as its calls do: by the bare name.
-        let id = self.multis.get(&name.name).copied().ok_or_else(|| {
+        // The target resolves as a call of it does (#1069): unqualified,
+        // referred, or through an alias or namespace such as `t/report`.
+        let symbol = self.resolve_top(name.ns.as_deref(), &name.name);
+        let multi = symbol.and_then(|sym| Some((self.multis.get(&sym).copied()?, sym)));
+        let (id, symbol) = multi.ok_or_else(|| {
             unsupported(
                 format!("defmethod para multimethod desconhecido: {name}"),
                 target.span,
@@ -52,7 +54,7 @@ impl Analyzer<'_> {
                 key: Box::new(key),
                 impl_fn: Box::new(closure),
             },
-            Ast::FnRef(name.name.clone()),
+            Ast::FnRef(symbol),
         ]))
     }
 }
