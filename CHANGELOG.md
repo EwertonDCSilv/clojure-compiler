@@ -779,6 +779,9 @@ tags.
 
 ### Changed
 
+- The agent book references in `AGENTS.md` add *Computer Architecture: A
+  Quantitative Approach* (Hennessy and Patterson, 5th edition) for processor
+  design, memory hierarchy, parallelism and performance modeling.
 - `make pre-release-check` no longer runs the Clojure/JVM side again: each Native ×
   JVM round reuses the JVM columns published in production through the new
   `compare-clojure.sh --jvm-reference CSV` option, which still checks the native
