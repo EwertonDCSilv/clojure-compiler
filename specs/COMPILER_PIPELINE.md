@@ -109,6 +109,12 @@ Macro bodies and helpers can also use `condp` (with `:>>` and a default),
 `(re-find re s)` over the build-time regex subset, `Integer/parseInt` with an
 optional radix, and keyword, map, set and vector values called as functions
 (#1055). The one-argument `re-find` of a matcher is not available.
+They can also `throw` exceptions built with `ex-info` or a constructor of the
+common `java.lang` exception classes, catch them with `try`/`catch` by class or
+superclass, and run `finally` (#921); `ex-message`, `ex-data` and `ex-cause`
+read them. An error of the interpreter itself is caught as a
+`java.lang.RuntimeException`, whatever the JVM class would be. An uncaught
+exception fails the expansion with E0130 and the exception's message.
 A top-level `do`, written or returned by a macro, is replaced by its forms, which
 are handled as top-level forms in order. A top-level macro call expands one step
 at a time, so a definition in a returned `do` is available to the macros of its

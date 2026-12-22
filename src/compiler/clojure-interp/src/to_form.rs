@@ -73,6 +73,9 @@ pub fn value_to_form_from(value: &Value, span: Span, origins: &Origins) -> Resul
             ))
         }
         Value::Atom(_) => return Err("um atom não tem representação como forma".to_string()),
+        Value::Exception(_) => {
+            return Err("uma exceção não tem representação como forma".to_string())
+        }
     };
     Ok(Spanned::new(node, span))
 }

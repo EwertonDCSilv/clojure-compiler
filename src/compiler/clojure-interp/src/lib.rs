@@ -17,6 +17,7 @@ mod callable_data;
 mod condp;
 mod core_regex;
 mod destructure;
+mod exceptions;
 mod expansion_state;
 mod gensym;
 mod host;
@@ -25,6 +26,7 @@ mod pattern;
 mod primitives;
 mod strings;
 mod to_form;
+mod try_form;
 pub use gensym::GensymCounter;
 pub use to_form::{form_to_value, value_to_form, value_to_form_from, Origins};
 
@@ -57,13 +59,15 @@ impl EvalError {
     }
 }
 
-/// Internal non-local control flow for an error or `recur`.
+/// Internal non-local control flow for an error, a thrown exception or `recur`.
 ///
 /// INVARIANT: only loop and function invocation boundaries consume `Recur`.
 /// Reaching a top-level boundary is converted into an [`EvalError`].
 enum Control {
     Err(EvalError),
     Recur(Vec<Value>),
+    /// An exception raised by `throw`, with the span of that `throw` (#921).
+    Thrown(Value, Option<Span>),
 }
 
 impl From<EvalError> for Control {
@@ -130,6 +134,7 @@ impl Interp {
         strings::install(&mut it);
         core_regex::install(&mut it);
         condp::install(&mut it);
+        exceptions::install(&mut it);
         it.set_namespace("user");
         it
     }
@@ -213,11 +218,8 @@ impl Interp {
     /// Returns evaluation failures and rejects a `recur` that escapes its legal
     /// loop or function boundary.
     pub fn eval_top(&mut self, form: &SForm) -> Result<Value, EvalError> {
-        match self.eval(form, &None) {
-            Ok(v) => Ok(v),
-            Err(Control::Err(e)) => Err(e),
-            Err(Control::Recur(_)) => Err(EvalError::at("`recur` fora de loop/fn", form.span)),
-        }
+        self.eval(form, &None)
+            .map_err(|c| c.into_error(|| EvalError::at("`recur` fora de loop/fn", form.span)))
     }
 
     /// Invokes global `-main` with no arguments when it is defined.
@@ -229,10 +231,8 @@ impl Interp {
     /// Returns invocation, arity, or evaluation errors from `-main`.
     pub fn call_main(&mut self) -> Result<Value, EvalError> {
         if let Some(f) = self.globals.get("-main").cloned() {
-            self.invoke(&f, vec![], None).map_err(|c| match c {
-                Control::Err(e) => e,
-                Control::Recur(_) => EvalError::new("`recur` inválido em -main"),
-            })
+            self.invoke(&f, vec![], None)
+                .map_err(|c| c.into_error(|| EvalError::new("`recur` inválido em -main")))
         } else {
             Ok(Value::Nil)
         }
@@ -323,6 +323,8 @@ impl Interp {
                     "var" => return self.sf_var(args, span),
                     "apply" => return self.sf_apply(args, env, span),
                     "binding" => return self.sf_binding(args, env, span),
+                    "try" => return self.sf_try(args, env, span),
+                    "throw" => return self.sf_throw(args, env, span),
                     "resolve" => return self.sf_resolve(args, env, span),
                     "assert" => return self.sf_assert(args, env, span),
                     "quote*" => return self.sf_quote(args, span),
@@ -584,10 +586,8 @@ impl Interp {
     /// Returns an arity, callability, primitive, or body-evaluation failure.
     /// An escaping `recur` is rejected as invalid.
     pub fn invoke_pub(&mut self, f: &Value, args: Vec<Value>) -> Result<Value, EvalError> {
-        self.invoke(f, args, None).map_err(|c| match c {
-            Control::Err(e) => e,
-            Control::Recur(_) => EvalError::new("recur inválido"),
-        })
+        self.invoke(f, args, None)
+            .map_err(|c| c.into_error(|| EvalError::new("recur inválido")))
     }
 
     /// Calls `f` with `args`: a native directly, a keyword or collection as a lookup, a closure

@@ -18,7 +18,7 @@
    "issue": "#1072"
   },
   {
-   "pattern": "\\|(if-let|when-let|if-some|when-some|ex-info|ex-data|ex-message|macroexpand-1|macroexpand|ns-resolve)\\|-?\\d+\\|macro-time",
+   "pattern": "\\|(if-let|when-let|if-some|when-some|macroexpand-1|macroexpand|ns-resolve)\\|-?\\d+\\|macro-time",
    "issue": "#1073"
   },
   {
