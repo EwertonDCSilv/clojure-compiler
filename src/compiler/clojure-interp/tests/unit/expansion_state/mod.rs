@@ -30,6 +30,23 @@ fn metadata_survives_with_meta_vary_meta_and_quote() {
 }
 
 #[test]
+fn list_and_vector_elements_keep_their_metadata() {
+    assert_eq!(
+        printed("(meta (first (list (with-meta 'a {:x 1}))))"),
+        "{:x 1}"
+    );
+    assert_eq!(
+        printed("(meta (second (vector 0 (vary-meta 'a assoc :x 1))))"),
+        "{:x 1}"
+    );
+    assert_eq!(
+        printed("(meta (second `(f ~(vary-meta 'a assoc :test 1))))"),
+        "{:test 1}"
+    );
+    assert_eq!(printed("(count (list (with-meta [1] {:a 1}) 2))"), "2");
+}
+
+#[test]
 fn atoms_hold_the_values_swap_and_reset_store() {
     assert_eq!(
         printed("(let [a (atom 1)] (swap! a + 2) (swap! a * 10) @a)"),

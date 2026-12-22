@@ -7,7 +7,9 @@
 ;; assertions.` summary.
 ;;
 ;; Native Vars carry no metadata yet (#920), so tests live in the `registry` atom
-;; instead of a `:test` Var key. `is` records the line of its own form and the
+;; instead of a `:test` Var key. A `def` or `defn` whose name has `:test`
+;; metadata, as test.check's `defspec` writes, registers that test there too
+;; (#1093). `is` records the line of its own form and the
 ;; basename of `*file*` when it expands, in place of the JVM's stack-trace lookup.
 ;;
 ;; Differences from Clojure/JVM 1.12.5, all explicit:
@@ -67,10 +69,12 @@
 
 ;; INVARIANT: `registry` holds one entry per defined test, in definition order:
 ;; {:ns ns-symbol :name symbol :var var :test fn :file path :line n}. A redefined
-;; test replaces its entry in place, so reloading keeps the order.
+;; test replaces its entry in place, so reloading keeps the order. It is the
+;; core's Var test store, which also receives the tests of `def`/`defn` forms
+;; whose name has `:test` metadata (#1093).
 (def registry
   "Atom of the registered test entries, in definition order."
-  (atom []))
+  __cljn-var-tests)
 
 ;; INVARIANT: `fixtures` maps a namespace symbol to `{:once [f...] :each [f...]}`;
 ;; `use-fixtures` replaces the vector of its kind.
@@ -86,24 +90,11 @@
      dotimes doseq for comment assert locking delay lazy-seq time with-out-str
      with-redefs ..})
 
-(defn- same-test?
-  "True when entries `a` and `b` name the same test."
-  [a b]
-  (and (= (:ns a) (:ns b)) (= (:name a) (:name b))))
-
-(defn- upsert-entry
-  "Returns `entries` with `entry` replacing the entry of the same test, or added."
-  [entries entry]
-  (if (some (fn [e] (same-test? e entry)) entries)
-    (mapv (fn [e] (if (same-test? e entry) entry e)) entries)
-    (conj entries entry)))
-
 (defn register-test!
   "Records the test `entry` (`:ns`, `:name`, `:var`, `:test`, `:file`, `:line`)
   and returns its Var. Native-only: the JVM keeps the test fn in Var metadata."
   [entry]
-  (swap! registry upsert-entry entry)
-  (:var entry))
+  (__cljn-register-var-test! entry))
 
 (defn- entry-of
   "Registered entry whose Var is `v`, or nil."

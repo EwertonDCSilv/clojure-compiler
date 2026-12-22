@@ -10,6 +10,12 @@ tags.
 
 ### Fixed
 
+- A `def` or `defn` whose name has `:test` metadata is a test that
+  `clojure.test/run-tests` runs and counts, as on the JVM, including the ones a
+  macro defines through `vary-meta`, such as test.check's `defspec`; the
+  native `clojure.test` only knew `deftest` and `with-test`. In macro bodies,
+  `list` and `vector` keep the metadata of their elements, so a symbol
+  annotated with `vary-meta` keeps it inside a syntax-quoted form (#1093).
 - Arithmetic (`+ - * /` and their `'` variants, `inc`, `dec`, `quot`, `rem`,
   `mod`), the comparisons, `min`, `max` and `==` given a non-number throw the
   JVM's catchable `ClassCastException` to `java.lang.Number`, with the JVM's

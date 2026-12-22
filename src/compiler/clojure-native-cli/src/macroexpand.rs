@@ -43,6 +43,7 @@ mod foreign_methods;
 mod helpers;
 mod namespace;
 mod requires;
+mod var_tests;
 
 use clojure_diagnostics::Diagnostic;
 use clojure_interp::{value_to_form_from, GensymCounter, Origins};
@@ -128,6 +129,7 @@ impl Build<'_> {
         let refs = Refs::from_forms(&forms);
         let defines = forms.iter().any(|form| head_is(form, &["defmacro"]));
         if !defines && !refs.required().any(|t| self.registry.contains_key(t)) {
+            let forms = var_tests::lift_all(forms, namespace);
             self.helpers.record(namespace, &forms);
             return Ok(forms);
         }
@@ -290,9 +292,14 @@ impl GroupExpander<'_> {
         Ok(())
     }
 
-    /// Replaces macro calls in `form` until no resolvable call remains.
+    /// Replaces macro calls in `form` until no resolvable call remains. A
+    /// definition with `:test` name metadata is first lifted into its
+    /// registration (#1093), so the test form expands like any other.
     fn expand(&mut self, form: SForm, depth: usize) -> Result<SForm, Diagnostic> {
         let span = form.span;
+        if let Some(lifted) = var_tests::lift(&form, &self.namespace) {
+            return self.expand(lifted, depth + 1);
+        }
         let node = match form.node {
             Form::List(items) => {
                 if let Some((owner, name)) = self.resolve(&items, span)? {

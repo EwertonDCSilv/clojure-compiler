@@ -29,6 +29,17 @@ fn install_fn(
     it.define(name, Value::Native(NativeFn::new(name, f)));
 }
 
+/// Defines native `name`, which stores its arguments as collection elements and
+/// so receives them with their metadata: a symbol that a macro annotated with
+/// `vary-meta` keeps it inside the list that syntax-quote builds (#1093).
+fn install_element_fn(
+    it: &mut Interp,
+    name: &'static str,
+    f: impl Fn(&[Value]) -> Result<Value, String> + 'static,
+) {
+    it.define(name, Value::Native(NativeFn::keeping_meta(name, f)));
+}
+
 /// Installs the arithmetic, comparison, collection, printing and `range` natives.
 pub(crate) fn install(it: &mut Interp) {
     numbers::install(it);
@@ -159,8 +170,8 @@ pub(crate) fn install(it: &mut Interp) {
     });
 
     // -- Collection constructors -----------------------------------------
-    install_fn(it, "list", |a| Ok(Value::List(List::from_vec(a.to_vec()))));
-    install_fn(it, "vector", |a| Ok(Value::Vector(Rc::new(a.to_vec()))));
+    install_element_fn(it, "list", |a| Ok(Value::List(List::from_vec(a.to_vec()))));
+    install_element_fn(it, "vector", |a| Ok(Value::Vector(Rc::new(a.to_vec()))));
     install_fn(it, "vec", |a| {
         Ok(Value::Vector(Rc::new(seq_or_err(one(a)?)?)))
     });

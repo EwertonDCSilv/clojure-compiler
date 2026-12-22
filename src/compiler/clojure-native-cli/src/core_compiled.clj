@@ -1193,6 +1193,35 @@
   ([a f x y] (reset! a (f (deref a) x y)))
   ([a f x y & more] (reset! a (apply f (deref a) x y more))))
 
+;; INVARIANT: `__cljn-var-tests` holds one entry per Var test, in definition
+;; order: {:ns ns-symbol :name symbol :var var :test fn}, plus `:file` and
+;; `:line` for a `deftest`. A redefined test replaces its entry in place.
+(def __cljn-var-tests
+  "Atom of the tests attached to Vars: the native stand-in for the `:test`
+  metadata of a Var (#920). `clojure.test` uses it as its `registry`."
+  (atom []))
+
+(defn- same-var-test?
+  "True when test entries `a` and `b` name the same Var."
+  [a b]
+  (and (= (:ns a) (:ns b)) (= (:name a) (:name b))))
+
+(defn- upsert-var-test
+  "Returns `entries` with `entry` replacing the entry of the same Var, or added."
+  [entries entry]
+  (if (some (fn [e] (same-var-test? e entry)) entries)
+    (mapv (fn [e] (if (same-var-test? e entry) entry e)) entries)
+    (conj entries entry)))
+
+(defn __cljn-register-var-test!
+  "Records the test `entry` (`:ns`, `:name`, `:var`, `:test`, optional `:file`
+  and `:line`) and returns its Var. A `def` or `defn` whose name has `:test`
+  metadata calls it (#1093), as does `clojure.test/deftest`. Native-only: the
+  JVM keeps the test fn in the Var's metadata."
+  [entry]
+  (swap! __cljn-var-tests upsert-var-test entry)
+  (:var entry))
+
 (defn vswap!
   "Sets volatile `v` to `(apply f @v args)` and returns the new value."
   [v f & args]

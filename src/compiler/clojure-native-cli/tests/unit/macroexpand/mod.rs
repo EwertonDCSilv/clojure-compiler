@@ -233,3 +233,17 @@ fn a_call_passed_through_a_macro_keeps_its_own_line() {
                   (wrap\n  (where)\n  [(where)])";
     assert_eq!(expanded(source), "[4 [5]]");
 }
+
+#[test]
+fn a_macro_definition_with_test_metadata_registers_its_test() {
+    let out = expanded(
+        "(ns demo) (defmacro defcheck [name expr] \
+         `(defn ~(vary-meta name assoc :test `(fn [] ~expr)) [] :checked)) \
+         (defcheck mc (= 1 1))",
+    );
+    assert!(out.contains("(clojure.core/defn mc [] :checked)"), "{out}");
+    assert!(
+        out.contains("(clojure.core/__cljn-register-var-test! {:ns (quote demo), :name (quote mc), :var (var mc), :test (clojure.core/fn [] (= 1 1))})"),
+        "{out}"
+    );
+}
