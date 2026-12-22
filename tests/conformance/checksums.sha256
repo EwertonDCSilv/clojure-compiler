@@ -2846,6 +2846,12 @@ c9032fc0a319bfafe1c72f348c2334183da72661ed212befb42a1c4f83a6f535  level-c-stdlib
 324cd50a3b615274a8ecc183d174042e006b4b5a79795ac67272b0d72cb2269c  level-c-stdlib/clojure-test/deftest/case.toml
 34956c3c5c4176079d2911bf26ba3d8b155c051a24fd6961cd0704346fc22bf9  level-c-stdlib/clojure-test/deftest/expected.stdout
 235b07d01e2a0fec6cd164a1f7ffc3ae63aef2376654a075ae5540c17364c0bb  level-c-stdlib/clojure-test/deftest/input.clj
+7ac1fcdf59e20056749dbce57894b8664def3952d657ad537b52d8db4b387397  level-c-stdlib/clojure-test/fixtures-errors/case.toml
+2c6f3ea37b94842ced3be19ff066b6bdecb0d73aa1f26b1fd7b561a0c045e1cc  level-c-stdlib/clojure-test/fixtures-errors/expected.stdout
+bc03ff4ddf287303b71a0e0f941b0ea0665481c323475123ebfff6b45384585a  level-c-stdlib/clojure-test/fixtures-errors/input.clj
+c7b43b90a24da8ef48c8f4fec956863ec938541aee847e86a65f8b878bc7dc52  level-c-stdlib/clojure-test/fixtures/case.toml
+fcfd930b0b27cd65742b53e52406f7614c130cdce3ff0ea6422cdad6b7dcddd0  level-c-stdlib/clojure-test/fixtures/expected.stdout
+b3cb7774d67a23676477976a13678417409f470bbe8ebab4821ed00e03853b53  level-c-stdlib/clojure-test/fixtures/input.clj
 4858dcb51f0e38b56f7ef8ea572f7aaa7f5882ebefac36bd0f906b53ad0c2b49  level-c-stdlib/clojure-test/is/case.toml
 58bc4ddecb3ba0189d94fc3aa283e90126d6a3452e62ad09b71bb079b6494259  level-c-stdlib/clojure-test/is/expected.stdout
 22217131846e6b1da3ad73c790e51c9c4b3eb6662c1d971d518c66d2892e52f8  level-c-stdlib/clojure-test/is/input.clj

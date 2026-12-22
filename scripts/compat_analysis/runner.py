@@ -26,16 +26,18 @@ FAIL_RE = re.compile(r"^(FAIL|ERROR) in ")
 
 NATIVE_MAIN = """(ns cljcompat.main (:require [clojure.test :as t] [clojure.string :as str] {requires}))
 (def skip (set (remove empty? (str/split (or (System/getenv "CLJCOMPAT_SKIP") "") #","))))
-(defn run-one [entry]
+(defn run-one [each entry]
   (let [n (str (:ns entry) "/" (:name entry))]
     (when-not (skip n)
       (println "CLJCOMPAT-START" n) (flush)
       (binding [t/*report-counters* (atom {{:test 0 :pass 0 :fail 0 :error 0}})]
-        (t/test-var (:var entry))
+        (each (fn [] (t/test-var (:var entry))))
         (let [c @t/*report-counters*]
           (println "CLJCOMPAT-END" n (:pass c) (:fail c) (:error c)) (flush))))))
 (doseq [ns '[{namespaces}]]
-  (doseq [entry @t/registry :when (= (:ns entry) ns)] (run-one entry)))
+  ((t/join-fixtures (get-in @t/fixtures [ns :once]))
+   (fn [] (doseq [entry @t/registry :when (= (:ns entry) ns)]
+            (run-one (t/join-fixtures (get-in @t/fixtures [ns :each])) entry)))))
 """
 JVM_MAIN = """(ns cljcompat.main (:require [clojure.test :as t] [clojure.string :as str] {requires}))
 (def skip (set (remove empty? (str/split (or (System/getenv "CLJCOMPAT_SKIP") "") #","))))

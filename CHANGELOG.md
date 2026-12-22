@@ -270,6 +270,11 @@ tags.
 
 ### Added
 
+- `clojure.test/use-fixtures` with `:once` and `:each`, `compose-fixtures` and
+  `join-fixtures`, in the JVM's order. `test-ns` and `test-vars` run tests inside
+  their namespace's fixtures, and an exception thrown by a fixture propagates
+  out of `run-tests`, as on the JVM. `use-fixtures` is a macro that records the
+  fixtures of the namespace it expands in (#1067).
 - `clojure.test/are` and a compiler-owned `clojure.template` namespace with
   `apply-template` and `do-template`. `are` expands like the JVM's: one `is` per
   row, failures at the line of the `are` form, and the JVM's
@@ -281,8 +286,8 @@ tags.
   `FAIL in`, `expected:`/`actual:` and summary output and its summary map match
   the JVM. Differences: tests run in definition order, an `ERROR` prints no
   stack frames, and `(run-tests)` runs the namespaces that registered tests,
-  since the runtime `*ns*` is `user` (#1087). Fixtures and the `report`
-  extension API are still missing (#1067, #1068). `compat-analysis` now runs
+  since the runtime `*ns*` is `user` (#1087). The `report` extension API is
+  still missing (#1068). `compat-analysis` now runs
   test namespaces through it, and its `clojure.test` shim and `use_shim`
   option are removed (#1065).
 - A build-time macro sees its call's position in `(meta &form)`, as

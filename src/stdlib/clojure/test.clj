@@ -23,9 +23,13 @@
 ;; - `is` treats any list whose head is not a special form, a listed core macro or
 ;;   a Java member as a predicate call; the JVM asks whether the head resolves to
 ;;   a function Var;
-;; - there is no `report` multimethod, `assert-expr` or fixtures yet
-;;   (#1067, #1068); `*report-counters*` holds an atom, not a ref.
-;; Exceptions thrown by a test are reported, never propagated out of `run-tests`.
+;; - `use-fixtures` is a macro that records the fixtures of the namespace it
+;;   expands in, because the runtime `*ns*` is `user` (#1087); the JVM's is a
+;;   multimethod storing them in namespace metadata;
+;; - there is no `report` multimethod or `assert-expr` yet (#1068);
+;;   `*report-counters*` holds an atom, not a ref.
+;; Exceptions thrown by a test are reported; an exception thrown by a fixture
+;; propagates out of `run-tests`, as on the JVM.
 (ns clojure.test
   (:require [clojure.string :as str]
             [clojure.template]))
@@ -49,6 +53,12 @@
 (def registry
   "Atom of the registered test entries, in definition order."
   (atom []))
+
+;; INVARIANT: `fixtures` maps a namespace symbol to `{:once [f...] :each [f...]}`;
+;; `use-fixtures` replaces the vector of its kind.
+(def fixtures
+  "Atom of the fixtures each namespace registered with `use-fixtures`."
+  (atom {}))
 
 (def ^:private core-macros
   "Special forms and core macros that `is` evaluates as one value."
@@ -341,22 +351,82 @@
   (when-let [entry (entry-of v)]
     (run-entry entry)))
 
-(defn test-vars
-  "Runs the registered tests of the Vars in `vars`, in order. Returns nil."
+(defn- default-fixture
+  "The fixture that only runs the test fn `f`."
+  [f]
+  (f))
+
+(defn compose-fixtures
+  "Returns a fixture that runs fixture `f1` around fixture `f2` around the test
+  fn it receives; the result is `f1`'s."
+  [f1 f2]
+  (fn [g] (f1 (fn [] (f2 g)))))
+
+(defn join-fixtures
+  "Composes the fixtures of `fixture-fns` in order into one fixture; an empty
+  collection gives the fixture that only runs the test fn."
+  [fixture-fns]
+  (reduce compose-fixtures default-fixture fixture-fns))
+
+(defn register-fixtures!
+  "Replaces the `kind` fixtures of namespace symbol `ns-sym` with the vector
+  `fixture-fns` and returns the fixtures map. `kind` is `:once` or `:each`;
+  any other kind throws the JVM's IllegalArgumentException. Native-only helper
+  of `use-fixtures`."
+  [ns-sym kind fixture-fns]
+  (when-not (contains? #{:once :each} kind)
+    (throw (IllegalArgumentException.
+            (str "No method in multimethod 'use-fixtures' for dispatch value: " kind))))
+  (swap! fixtures assoc-in [ns-sym kind] fixture-fns))
+
+(defmacro use-fixtures
+  "Makes `fixture-fns` the `:once` fixtures (run once around all the tests of
+  this namespace) or the `:each` fixtures (run around every test) of the
+  namespace it expands in. A fixture takes the test fn and calls it. A later
+  call replaces the fixtures of its kind."
+  [kind & fixture-fns]
+  `(register-fixtures! '~(symbol (str *ns*)) ~kind [~@fixture-fns]))
+
+(defn- fixture-of
+  "The joined `kind` fixtures of namespace symbol `ns-sym`."
+  [ns-sym kind]
+  (join-fixtures (get-in @fixtures [ns-sym kind])))
+
+(defn- run-with-fixtures
+  "Runs the registered `entries` of namespace `ns-sym` inside its `:once`
+  fixture, each inside its `:each` fixture."
+  [ns-sym entries]
+  (let [each (fixture-of ns-sym :each)]
+    ((fixture-of ns-sym :once)
+     (fn []
+       (doseq [entry entries]
+         (each (fn [] (run-entry entry))))))))
+
+(defn- by-namespace
+  "The entries of `vars`' registered tests grouped by namespace, in order of
+  first appearance, as `[ns-sym entries]` pairs."
   [vars]
-  (doseq [v vars]
-    (test-var v)))
+  (let [entries (keep entry-of vars)]
+    (map (fn [ns-sym] [ns-sym (filter (fn [e] (= ns-sym (:ns e))) entries)])
+         (distinct (map :ns entries)))))
+
+(defn test-vars
+  "Runs the registered tests of the Vars in `vars`, in order, grouped by
+  namespace inside its `:once` and `:each` fixtures. Returns nil; an exception
+  from a fixture propagates."
+  [vars]
+  (doseq [[ns-sym entries] (by-namespace vars)]
+    (run-with-fixtures ns-sym entries)))
 
 (defn test-ns
   "Prints `Testing ns`, runs the tests of namespace `ns-ref` (a symbol or
-  namespace) in definition order and returns the `{:test :pass :fail :error}`
-  counts. An unknown namespace runs no tests."
+  namespace) in definition order inside its fixtures and returns the
+  `{:test :pass :fail :error}` counts. An unknown namespace runs no tests."
   [ns-ref]
   (let [ns-sym (ns-symbol ns-ref)]
     (binding [*report-counters* (atom {:test 0 :pass 0 :fail 0 :error 0})]
       (println (str "\nTesting " ns-sym))
-      (doseq [entry (ns-entries ns-sym)]
-        (run-entry entry))
+      (run-with-fixtures ns-sym (ns-entries ns-sym))
       @*report-counters*)))
 
 (defn- print-summary
