@@ -1821,6 +1821,27 @@ static int test_non_number_operands_throw_through_the_cast_hook(void) {
     return 0;
 }
 
+/* A protocol lookup fills its cache entry with the resolved implementation,
+ * fallbacks and "no implementation" included, and registering a method
+ * empties the cache, so an `extend` after a lookup is seen (#1106). */
+static int test_protocol_lookup_cache(void) {
+    Value mid = (Value)9101;
+    Value record = cljn_kw("CachedPoint", 11);
+    cljn_register_method(mid, MK_FIX(1020), MK_FIX(1));
+    CHECK(cljn_lookup_protocol(mid, record) == MK_FIX(1));
+    const ProtocolCacheEntry *entry = &protocol_cache[protocol_cache_slot(mid, record)];
+    CHECK(entry->method_id == mid && entry->key == record && entry->impl == MK_FIX(1));
+    CHECK(cljn_lookup_protocol(mid, MK_FIX(1010)) == NIL);
+    entry = &protocol_cache[protocol_cache_slot(mid, MK_FIX(1010))];
+    CHECK(entry->key == MK_FIX(1010) && entry->impl == NIL);
+    cljn_register_method(mid, record, MK_FIX(2));
+    CHECK(protocol_cache[protocol_cache_slot(mid, record)].key == 0);
+    CHECK(cljn_lookup_protocol(mid, record) == MK_FIX(2));
+    cljn_gc_force();
+    CHECK(cljn_lookup_protocol(mid, record) == MK_FIX(2));
+    return 0;
+}
+
 /* A stack-overflow hook that throws :overflow; the limit must be lowered to
  * the floor while it runs. */
 static Value throwing_overflow_hook(Value self, int64_t argc, Value *argv) {
@@ -3707,6 +3728,7 @@ int main(void) {
     CHECK(test_symbol_metadata_copies_the_symbol() == 0);
     CHECK(test_set_metadata() == 0);
     CHECK(test_sorted_comparator() == 0);
+    CHECK(test_protocol_lookup_cache() == 0);
     CHECK(test_stack_guard_maps_scan() == 0);
     CHECK(test_stack_guard() == 0);
     CHECK(test_list_metadata_copies_the_first_cell() == 0);

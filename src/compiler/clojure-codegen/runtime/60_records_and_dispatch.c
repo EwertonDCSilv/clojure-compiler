@@ -4,7 +4,8 @@
  *
  * Protocol entries are process-lifetime allocations keyed by raw method ID and
  * structural type key. The GC treats keys and implementations as permanent
- * roots. Generic collection functions select built-in tags before consulting
+ * roots. A direct-mapped cache in front of the table holds protocol lookup
+ * results until the next registration (#1106). Generic collection functions select built-in tags before consulting
  * registered capabilities.
  */
 /* Allocate a record from rooted type-name and backing-map Values. O(1). */
@@ -101,6 +102,32 @@ typedef struct MethodEntry {
 } MethodEntry;
 static MethodEntry *method_table = NULL;
 
+/* Entries of the protocol lookup cache; a power of two. */
+#define PROTOCOL_CACHE_SIZE 1024
+/* One cached cljn_lookup_protocol result: `impl` for method `method_id` and
+ * type key `key`, NIL when none applies. */
+typedef struct {
+    Value method_id;
+    Value key;
+    Value impl;
+} ProtocolCacheEntry;
+/* Direct-mapped cache in front of the method table (#1106), compared by key
+ * identity: an equal key in another object only misses.
+ * INVARIANT: an entry whose key is not 0 holds the result of the full lookup
+ * since the last cljn_register_method, which empties the cache; an empty entry
+ * never matches, as no Value is 0. The class hierarchy that the lookup also
+ * reads is static.
+ * GC: cached keys and implementations are roots, marked with the method table. */
+static ProtocolCacheEntry protocol_cache[PROTOCOL_CACHE_SIZE];
+
+/* The cache slot of (`method_id`, `key`): the top bits of both words, each
+ * multiplied by its own odd constant and combined by xor, so the small consecutive
+ * method IDs of one type key spread over different slots. Pure. */
+static size_t protocol_cache_slot(Value method_id, Value key) {
+    uint64_t mixed = (uint64_t)key * 0x9E3779B97F4A7C15ULL ^ (uint64_t)method_id * 0xC2B2AE3D27D4EB4FULL;
+    return (size_t)(mixed >> 54) & (PROTOCOL_CACHE_SIZE - 1);
+}
+
 /* Return the stable dispatch key for a Value.
  * ABI: fixnum keys must match analyzer key_for and core capability IDs. */
 Value cljn_type_key(Value v) {
@@ -130,11 +157,13 @@ Value cljn_type_key(Value v) {
 /*
  * Register an implementation for the raw method ID and boxed key. Replaces
  * an equal key's implementation in place, or allocates one malloc-owned entry.
- * Entries live until process exit. Allocation failure is fatal. O(entries).
+ * Entries live until process exit. Empties the protocol lookup cache.
+ * Allocation failure is fatal. O(entries).
  * GC: the caller roots key and impl. Only current entries are permanent roots.
  * ABI: counterpart register_method. No returned value.
  */
 void cljn_register_method(Value method_id, Value key, Value impl) {
+    memset(protocol_cache, 0, sizeof protocol_cache);
     for (MethodEntry *current = method_table; current; current = current->next) {
         if (current->method_id == (int64_t)method_id && cljn_equal_raw(current->key, key)) {
             current->key = key;
@@ -200,6 +229,17 @@ static Value protocol_parent_key(Value key) {
 static Value protocol_ancestor_impl(Value method_id, Value key); /* fwd (105) */
 static Value protocol_fallback_impl(Value method_id, Value key);
 
+/* The implementation of method `method_id` for type key `key` through the
+ * method table: the exact key, then the fallbacks of cljn_lookup_protocol.
+ * Does not allocate. O(entries), or O(ancestors * entries). */
+static Value protocol_resolve(Value method_id, Value key) {
+    Value impl = cljn_lookup_method(method_id, key);
+    if (impl != NIL || key == MK_FIX(TYPE_KEY_NIL)) {
+        return impl;
+    }
+    return protocol_fallback_impl(method_id, key);
+}
+
 /*
  * Look up the protocol implementation of method `method_id` for type key `key`
  * (from cljn_type_key), as the JVM resolves extend-protocol (#462): the exact
@@ -208,16 +248,21 @@ static Value protocol_fallback_impl(Value method_id, Value key);
  * `clojure.lang.ISeq` one (#977); for a host class, the one of its nearest
  * ancestor class (#1056); then, for any key but nil's, the `Object` one.
  * Returns NIL when none applies. Multimethods and core capabilities keep the
- * exact cljn_lookup_method. Does not allocate. O(entries), or
- * O(ancestors * entries) when a host class falls back to an ancestor.
+ * exact cljn_lookup_method. Does not allocate. O(1) when the result is in the
+ * protocol cache (#1106); otherwise O(entries), or O(ancestors * entries) when
+ * a host class falls back to an ancestor, and the result replaces its slot.
  * ABI: counterpart `lookup_protocol` in clojure-codegen/src/runtime_abi.rs.
  */
 Value cljn_lookup_protocol(Value method_id, Value key) {
-    Value impl = cljn_lookup_method(method_id, key);
-    if (impl != NIL || key == MK_FIX(TYPE_KEY_NIL)) {
-        return impl;
+    ProtocolCacheEntry *entry = &protocol_cache[protocol_cache_slot(method_id, key)];
+    if (entry->key == key && entry->method_id == method_id) {
+        return entry->impl;
     }
-    return protocol_fallback_impl(method_id, key);
+    Value impl = protocol_resolve(method_id, key);
+    entry->method_id = method_id;
+    entry->key = key;
+    entry->impl = impl;
+    return impl;
 }
 
 /* The fallbacks of cljn_lookup_protocol after the exact key: the parent key,
@@ -303,12 +348,18 @@ static const char NOT_SEQABLE_PREFIX[] = "Don't know how to create ISeq from: ";
 static const char NTH_UNSUPPORTED_PREFIX[] = "nth not supported on this type: ";
 /* JVM message prefix of `count` on a scalar, which is not countable (#1063). */
 static const char COUNT_UNSUPPORTED_PREFIX[] = "count not supported on this type: ";
-/* Mark the type key and implementation of every protocol method entry, and
- * the installed missing-method hook. */
+/* Mark the type key and implementation of every protocol method entry and
+ * protocol cache entry (#1106), and the installed missing-method hook. */
 static void gc_mark_method_table(void) {
     for (MethodEntry *e = method_table; e; e = e->next) {
         gc_mark(e->key);
         gc_mark(e->impl);
+    }
+    for (size_t i = 0; i < PROTOCOL_CACHE_SIZE; i++) {
+        if (protocol_cache[i].key != 0) {
+            gc_mark(protocol_cache[i].key);
+            gc_mark(protocol_cache[i].impl);
+        }
     }
     if (no_method_hook != 0) {
         gc_mark(no_method_hook);

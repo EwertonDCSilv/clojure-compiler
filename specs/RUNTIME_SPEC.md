@@ -315,6 +315,11 @@ O subconjunto atual implementa:
   `Object` (chave 1020), como na JVM (#462). The fallbacks run out of line, so the
   exact-key path is unchanged; multimétodos e
   capacidades do core usam o lookup exato (`cljn_lookup_method`);
+- a direct-mapped cache of 1024 entries holds the full result of each protocol
+  lookup, fallbacks and "no implementation" included, keyed by method and type key
+  identity (#1106). A hit costs O(1) instead of a walk of the method table;
+  `cljn_register_method` empties the cache, and its keys and implementations are GC
+  roots;
 - a method without an implementation for its receiver calls
   `cljn_no_method(missing, receiver)`. `missing` is the JVM message up to the class
   name, which the analyzer builds for each dispatch stub. The runtime hands both to

@@ -1093,6 +1093,11 @@ tags.
 
 ### Performance
 
+- Cache protocol dispatch results by method and type (#1106). Every protocol
+  call used to walk the linked method table, and again for each fallback
+  (`java.util.Map`, `clojure.lang.ISeq`, host ancestors, `Object`); a hit now
+  costs one slot comparison. Extending a protocol empties the cache. The
+  rewrite-clj harness case `huge-map-20k` drops from 9.7 s to about 7.4 s.
 - Scale the collector's byte budget by the bytes that survived the last
   collection, instead of by the number of surviving objects (#1105). Objects
   averaging more than 31 bytes made the byte budget fire first, so a large
