@@ -9,6 +9,10 @@
 //! so no source refers to its own primitive as a value. The `print` family keeps
 //! its E0100 diagnostic: its spacing and nil printing differ from `str`. A
 //! fixed-arity primitive used as a value becomes a lambda calling it directly.
+//!
+//! INVARIANT: the sources name every primitive through `clojure.core/`. They
+//! are analyzed in the namespace that uses the value, where a program may
+//! define its own `list` or `+` (ADR-0028 G2, #982).
 
 use crate::analysis::Analyzer;
 use crate::ast::{Ast, Callee, Dispatch, FnMethod, Function, MethodOptimization, Prim};
@@ -20,22 +24,22 @@ use clojure_syntax::{Form, Name, SForm};
 /// `None` when the primitive keeps its fixed-arity wrapper or has no value form.
 pub(crate) fn variadic_value_source(prim: Prim) -> Option<&'static str> {
     Some(match prim {
-        Prim::Add => "(fn ([] 0) ([a] (+ a)) ([a b] (+ a b)) ([a b & more] (clojure.core/reduce (fn [x y] (+ x y)) (+ a b) more)))",
-        Prim::Mul => "(fn ([] 1) ([a] (* a)) ([a b] (* a b)) ([a b & more] (clojure.core/reduce (fn [x y] (* x y)) (* a b) more)))",
-        Prim::Sub => "(fn ([a] (- a)) ([a b] (- a b)) ([a b & more] (clojure.core/reduce (fn [x y] (- x y)) (- a b) more)))",
-        Prim::Str => "(fn ([] \"\") ([a] (str a)) ([a b] (str a b)) ([a b & more] (clojure.core/reduce (fn [x y] (str x y)) (str a b) more)))",
+        Prim::Add => "(fn ([] 0) ([a] (clojure.core/+ a)) ([a b] (clojure.core/+ a b)) ([a b & more] (clojure.core/reduce (fn [x y] (clojure.core/+ x y)) (clojure.core/+ a b) more)))",
+        Prim::Mul => "(fn ([] 1) ([a] (clojure.core/* a)) ([a b] (clojure.core/* a b)) ([a b & more] (clojure.core/reduce (fn [x y] (clojure.core/* x y)) (clojure.core/* a b) more)))",
+        Prim::Sub => "(fn ([a] (clojure.core/- a)) ([a b] (clojure.core/- a b)) ([a b & more] (clojure.core/reduce (fn [x y] (clojure.core/- x y)) (clojure.core/- a b) more)))",
+        Prim::Str => "(fn ([] \"\") ([a] (clojure.core/str a)) ([a b] (clojure.core/str a b)) ([a b & more] (clojure.core/reduce (fn [x y] (clojure.core/str x y)) (clojure.core/str a b) more)))",
         Prim::Vector => "(fn [& xs] (clojure.core/vec xs))",
-        Prim::List => "(fn [& xs] (if xs xs (list)))",
+        Prim::List => "(fn [& xs] (if xs xs (clojure.core/list)))",
         Prim::HashMap => "(fn [& kvs] (clojure.core/apply clojure.core/array-map kvs))",
         Prim::HashSet => "(fn [& xs] (clojure.core/into #{} xs))",
-        Prim::Conj => "(fn ([] []) ([c] c) ([c x] (conj c x)) ([c x & xs] (clojure.core/reduce (fn [acc y] (conj acc y)) (conj c x) xs)))",
+        Prim::Conj => "(fn ([] []) ([c] c) ([c x] (clojure.core/conj c x)) ([c x & xs] (clojure.core/reduce (fn [acc y] (clojure.core/conj acc y)) (clojure.core/conj c x) xs)))",
         // `(apply dissoc m ks)` in clj-commons.format.exceptions (#365).
-        Prim::Dissoc => "(fn ([m] m) ([m k] (dissoc m k)) ([m k & ks] (clojure.core/reduce (fn [acc x] (dissoc acc x)) (dissoc m k) ks)))",
-        Prim::Eq => "(fn ([a] true) ([a b] (= a b)) ([a b & more] (if (= a b) (clojure.core/every? (fn [x] (= a x)) more) false)))",
-        Prim::Lt => "(fn ([a] true) ([a b] (< a b)) ([a b & more] (loop [x a y b r more] (if (< x y) (if r (recur y (first r) (clojure.core/next r)) true) false))))",
-        Prim::Le => "(fn ([a] true) ([a b] (<= a b)) ([a b & more] (loop [x a y b r more] (if (<= x y) (if r (recur y (first r) (clojure.core/next r)) true) false))))",
-        Prim::Gt => "(fn ([a] true) ([a b] (> a b)) ([a b & more] (loop [x a y b r more] (if (> x y) (if r (recur y (first r) (clojure.core/next r)) true) false))))",
-        Prim::Ge => "(fn ([a] true) ([a b] (>= a b)) ([a b & more] (loop [x a y b r more] (if (>= x y) (if r (recur y (first r) (clojure.core/next r)) true) false))))",
+        Prim::Dissoc => "(fn ([m] m) ([m k] (clojure.core/dissoc m k)) ([m k & ks] (clojure.core/reduce (fn [acc x] (clojure.core/dissoc acc x)) (clojure.core/dissoc m k) ks)))",
+        Prim::Eq => "(fn ([a] true) ([a b] (clojure.core/= a b)) ([a b & more] (if (clojure.core/= a b) (clojure.core/every? (fn [x] (clojure.core/= a x)) more) false)))",
+        Prim::Lt => "(fn ([a] true) ([a b] (clojure.core/< a b)) ([a b & more] (loop [x a y b r more] (if (clojure.core/< x y) (if r (recur y (clojure.core/first r) (clojure.core/next r)) true) false))))",
+        Prim::Le => "(fn ([a] true) ([a b] (clojure.core/<= a b)) ([a b & more] (loop [x a y b r more] (if (clojure.core/<= x y) (if r (recur y (clojure.core/first r) (clojure.core/next r)) true) false))))",
+        Prim::Gt => "(fn ([a] true) ([a b] (clojure.core/> a b)) ([a b & more] (loop [x a y b r more] (if (clojure.core/> x y) (if r (recur y (clojure.core/first r) (clojure.core/next r)) true) false))))",
+        Prim::Ge => "(fn ([a] true) ([a b] (clojure.core/>= a b)) ([a b & more] (loop [x a y b r more] (if (clojure.core/>= x y) (if r (recur y (clojure.core/first r) (clojure.core/next r)) true) false))))",
         _ => return None,
     })
 }

@@ -1,0 +1,10 @@
+:seq
+:seq
+:seq
+:seq
+true :seq
+:seq :seq
+:seq :object :object
+true
+:lazy :lazy :seq :object
+false true

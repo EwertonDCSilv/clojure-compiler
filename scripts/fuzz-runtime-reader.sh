@@ -31,7 +31,7 @@ printf '{:a (1 2) :b #{3}}' >"$corpus/seed-map"
 printf ';c\r\xe3\x80\x80[\xe2\x80\x83:x\xc2\xa0y]' >"$corpus/seed-unicode-trivia"
 
 "$cc" -std=c11 -g -O1 -fsanitize=fuzzer,address,undefined -fno-omit-frame-pointer \
-  -I "src/compiler/clojure-codegen" "$src" -o "$work/edn_reader_fuzz"
+  -I "src/compiler/clojure-codegen" "$src" -o "$work/edn_reader_fuzz" -lm
 
 leaks="${FUZZ_DETECT_LEAKS:-0}"
 ASAN_OPTIONS="${ASAN_OPTIONS:-detect_leaks=${leaks}}" \

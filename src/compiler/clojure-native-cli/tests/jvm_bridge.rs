@@ -71,7 +71,9 @@ fn stdout(output: &Output) -> String {
 #[test]
 fn default_build_keeps_unregistered_classes_as_e0140() {
     let dir = scratch("default");
-    let output = build(&dir, DATES, &[]);
+    // `SimpleDateFormat` and `Date` are emulated JDK classes by default (#898),
+    // so the native registry lacks them only when the emulation is disabled.
+    let output = build(&dir, DATES, &["--no-emulated-jdk-classes"]);
     assert!(!output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("E0140"), "{stderr}");
@@ -387,7 +389,7 @@ fn unsupported_handle_operations_are_catchable() {
 /// interface is `:jvm-unsupported-operation` (#602), where the JVM throws an
 /// exception without `ex-data`.
 const COLLECTIONS: &str = r#"(ns app.collections
-  (:import (java.math BigInteger) (java.util ArrayList HashMap HashSet LinkedList)))
+  (:import (java.math BigInteger) (java.util ArrayDeque ArrayList HashMap HashSet)))
 
 (defn failure [f]
   (try (f) :no-error
@@ -404,7 +406,7 @@ const COLLECTIONS: &str = r#"(ns app.collections
   (println (contains? m "k") (contains? m "z") (contains? s "x") (contains? s "y")
            (contains? bytes 1) (contains? bytes 2))
   (println (empty? e) (empty? l) (empty? m) (empty? (HashMap.)))
-  (doseq [f [#(count BigInteger/ONE) #(nth (LinkedList.) 0) #(contains? l 0)
+  (doseq [f [#(count BigInteger/ONE) #(nth (ArrayDeque.) 0) #(contains? l 0)
              #(empty? BigInteger/TEN)]]
     (println (failure f))))
 "#;
@@ -413,7 +415,7 @@ const COLLECTIONS: &str = r#"(ns app.collections
 const COLLECTIONS_EXPECTED: &str = "2 2 1 2 0\n1 nil nil :nf nil :nf\nb :nf 1 2\n\
 true false true false true false\ntrue false false true\n\
 [:jvm-unsupported-operation count java.math.BigInteger]\n\
-[:jvm-unsupported-operation nth java.util.LinkedList]\n\
+[:jvm-unsupported-operation nth java.util.ArrayDeque]\n\
 [:jvm-unsupported-operation contains? java.util.ArrayList]\n\
 [:jvm-unsupported-operation empty? java.math.BigInteger]\n";
 
@@ -421,7 +423,12 @@ true false true false true false\ntrue false false true\n\
 #[ignore = "needs a JDK (javac and libjvm); run with make test-jvm-bridge"]
 fn core_collection_functions_reach_java_collections() {
     let dir = scratch("collections");
-    stdout(&build(&dir, COLLECTIONS, &["--jvm-interop"]));
+    // Exercise the generic bridge for BigInteger, including its byte array.
+    stdout(&build(
+        &dir,
+        COLLECTIONS,
+        &["--jvm-interop", "--no-emulated-jdk-classes"],
+    ));
     for stress in ["0", "1"] {
         let run = Command::new(dir.join("app"))
             .env("CLJN_GC_STRESS", stress)
@@ -576,22 +583,21 @@ fn java_arrays_are_built_and_indexed() {
     }
 }
 
-/// Without `--jvm-interop` there are no Java arrays (#597): `into-array`,
-/// `to-array` and `make-array` throw the catchable `:unsupported`, naming the
-/// function, and never start a JVM.
+/// Without a bridge, to-array uses native Object[] and other Java-specific
+/// array builders throw catchable :unsupported.
 #[test]
-fn java_array_builders_without_the_bridge_are_unsupported() {
+fn to_array_without_the_bridge_uses_native_storage() {
     let dir = scratch("arrays-native");
     let source = "(defn kind [f] (try (f) (catch Exception e [(:kind (ex-data e)) (ex-message e)])))\n\
                   (println (kind #(into-array [\"a\"])))\n\
-                  (println (kind #(to-array [])))\n\
+                  (println (vec (to-array [:a nil])))\n\
                   (println (map first [(kind #(make-array String 1)) (kind #(into-array String []))]))\n";
     stdout(&build(&dir, source, &[]));
     let run = Command::new(dir.join("app")).output().unwrap();
     assert_eq!(
         stdout(&run),
         "[:unsupported into-array não é suportado em código nativo: não há arrays Java]\n\
-         [:unsupported to-array não é suportado em código nativo: não há arrays Java]\n\
+         [:a nil]\n\
          (:unsupported :unsupported)\n"
     );
 }
@@ -644,5 +650,82 @@ fn handles_compare_by_java_equality() {
             HANDLE_EQUALITY_EXPECTED,
             "CLJN_GC_STRESS={stress}"
         );
+    }
+}
+
+/// Classes as values (#604): an imported or qualified class name evaluates to
+/// its class name symbol, as registered classes do, and the bridge passes such
+/// a symbol to Java as its `Class` (`Enum/valueOf`, `EnumSet/noneOf`, a
+/// receiver of `.getName`). A `Class` result, and `class` of a handle, come
+/// back as the symbol, so they compare equal to the literal. The output is the
+/// JVM's.
+const CLASS_VALUES: &str = r#"(ns app.class-values
+  (:import (java.math RoundingMode) (java.util ArrayList EnumSet)))
+
+(println java.util.Date RoundingMode (.getName RoundingMode) (.getSimpleName java.util.Date))
+(println (= (class (ArrayList.)) ArrayList) (= (.getClass (ArrayList.)) java.util.ArrayList)
+         (class (ArrayList.)) (= ArrayList RoundingMode))
+(println (str (Enum/valueOf RoundingMode "HALF_UP")) (count (EnumSet/noneOf RoundingMode))
+         (count (EnumSet/allOf RoundingMode)) (.isInstance ArrayList (ArrayList.))
+         (.isEnum RoundingMode) (.getName (.getSuperclass ArrayList)))
+"#;
+
+/// The JVM output of [`CLASS_VALUES`] (Clojure 1.12.5, OpenJDK 21).
+const CLASS_VALUES_EXPECTED: &str =
+    "java.util.Date java.math.RoundingMode java.math.RoundingMode Date\n\
+true true java.util.ArrayList false\nHALF_UP 0 8 true true java.util.AbstractList\n";
+
+#[test]
+#[ignore = "needs a JDK (javac and libjvm); run with make test-jvm-bridge"]
+fn class_names_are_values_that_reach_java_as_classes() {
+    let dir = scratch("class-values");
+    stdout(&build(&dir, CLASS_VALUES, &["--jvm-interop"]));
+    for stress in ["0", "1"] {
+        let run = Command::new(dir.join("app"))
+            .env("CLJN_GC_STRESS", stress)
+            .output()
+            .unwrap();
+        assert_eq!(
+            stdout(&run),
+            CLASS_VALUES_EXPECTED,
+            "CLJN_GC_STRESS={stress}"
+        );
+    }
+}
+
+/// Instance fields and `bean` (#603): `(.-f obj)` and `(. obj -f)` read a
+/// public field, `(.f obj)` without a method `f` falls back to it as
+/// Clojure's Reflector does, `set!` writes it and returns the value, a missing
+/// field names its class, a static final field refuses the write, and `bean`
+/// of a handle is a native map of its JavaBean properties. The output is the
+/// JVM's.
+const FIELDS: &str = r#"(ns app.fields
+  (:import (java.awt Point) (java.math RoundingMode)))
+
+(let [p (Point. 1 2)]
+  (println (.-x p) (. p -y) (.x p))
+  (println (set! (.-x p) 10) (set! (. p -y) 20) (.-x p) (.-y p) (str p)))
+(println (try (.-z (Point. 1 2)) (catch IllegalArgumentException e (.getMessage e))))
+(println (try (set! RoundingMode/UP nil) :set (catch Throwable _ :refused)))
+(let [b (bean (Point. 3 4))]
+  (println (:x b) (:y b) (:class b) (sort (keys b)) (str (:location b))))
+"#;
+
+/// The JVM output of [`FIELDS`] (Clojure 1.12.5, OpenJDK 21).
+const FIELDS_EXPECTED: &str = "1 2 1\n10 20 10 20 java.awt.Point[x=10,y=20]\n\
+No matching field found: z for class java.awt.Point\n:refused\n\
+3.0 4.0 java.awt.Point (:class :location :x :y) java.awt.Point[x=3,y=4]\n";
+
+#[test]
+#[ignore = "needs a JDK (javac and libjvm); run with make test-jvm-bridge"]
+fn instance_fields_and_beans_of_handles() {
+    let dir = scratch("fields");
+    stdout(&build(&dir, FIELDS, &["--jvm-interop"]));
+    for stress in ["0", "1"] {
+        let run = Command::new(dir.join("app"))
+            .env("CLJN_GC_STRESS", stress)
+            .output()
+            .unwrap();
+        assert_eq!(stdout(&run), FIELDS_EXPECTED, "CLJN_GC_STRESS={stress}");
     }
 }

@@ -72,6 +72,8 @@ type names to dispatch codes (`key_for` in `clojure-analyzer/src/top_level.rs`).
      `get`, `subs`, `clojure.string/index-of`, string seqs) agree, so
      `(subs s 0 (.length s))` and `(count s)` behave as on the JVM for every text.
      This reconciles #216, delivered with scalar-value indices, through #322.
+   - `String.trim()` removes edge units through U+0020 and reuses an unchanged
+     receiver (#844).
    - Strings are stored as generalized UTF-8 (WTF-8): valid UTF-8, plus the 3-byte
      encoding of an unpaired surrogate. A character outside the BMP is one 4-byte
      sequence counting two units; indexing either unit yields the corresponding
@@ -165,6 +167,10 @@ types:
    with `$n` replacements, and `toLowerCase`/`toUpperCase`/`equalsIgnoreCase`
    map ASCII letters only. `Long/valueOf` parses like `Long/parseLong`.
 2. Mutable `StringBuilder` (`append`, `length`, `toString`, `capacity`) (#324).
+   `deleteCharAt` and `setLength` edit the buffer in UTF-16 units (#838).
+   Native `java.util.LinkedList` supports the zero-argument constructor,
+   `addAll(int, Collection)` on native vectors, seqs, sets or LinkedLists,
+   `remove(int)`, and a snapshot sequence view (#840).
 3. `Throwable` hierarchy, class-based `catch`, `getMessage`/`getCause`/
    `getStackTrace`/`StackTraceElement` (#325).
 4. Number and `System` statics; `AtomicLong` (#326).
@@ -187,6 +193,9 @@ types:
    the classes `type` reports are class values, from a parent table generated
    from Clojure 1.12.5 on JDK 21 (`runtime/105_class_hierarchy.c`); multimethods
    and a run-time `instance?` compare class names through it, as `isa?` does.
+   *Implementation note (#810):* `(Object.)` and `(new java.lang.Object)` construct
+   fresh native objects that compare by identity. Their text uses the class name
+   and omits the JVM identity hash suffix.
 6. `java.io`/`java.nio` stream views over `cljn.io`; then URL encoding and, after
    a native regex engine, `Pattern` (#327).
    *Implementation note (#413):* the `java.io` byte-stream views are registered in
@@ -217,6 +226,32 @@ types:
    string, a delimiter set and a position; `(MapEntry. k v)` is the native
    `[k v]` entry vector, so `map-entry?` is not provided; `String.contains`
    takes a string and `String.indexOf` also takes an integer code point.
+   *Implementation note (#747):* `java.util.UUID` registers the static
+   `randomUUID`, for `ring.middleware.session.memory`. It returns the `#uuid`
+   host object (#91) of a version-4, IETF-variant UUID whose random bits come
+   from `getentropy(3)`; the process terminates if the system supplies none.
+   Since #896, `java.util.UUID` is an emulated JDK class that also registers
+   `fromString`, which parses in the runtime (`98_host_objects.c`) with the
+   reader's JDK 21 `#uuid` grammar.
+   *Implementation note (#970):* `File/createTempFile` and `.toPath` extend
+   `java.io.File`; the emulated `java.io.StringWriter` is the native string
+   writer (class code 1025 in `105_class_hierarchy.c`), and the emulated
+   `java.nio.file.Path` is a `sun.nio.fs.UnixPath` host object over a path
+   with `java.nio.file.Files/delete` (IO_SPEC).
+   *Implementation note (#897):* the emulated `GregorianCalendar` is a host
+   object over its field vector, its `TimeZone` and the cached instant; the
+   compiled core computes instants with the hybrid Julian/Gregorian calendar of
+   `#inst`. A computed instant survives `.setTimeZone`, and `.set` reads the
+   stored fields in the current zone, as on the JVM. `TimeZone` holds an id and
+   a fixed offset only, so region ids are rejected.
+
+*Implementation note (#803):* `Character/digit`, `isDigit`, and
+`isWhitespace` accept chars or signed 32-bit code point arguments. The
+decimal digit blocks and Java whitespace characters were verified against
+JDK 21.0.9. `digit` also accepts ASCII and fullwidth Latin letters and returns
+`-1` for an invalid radix or digit. `Character/valueOf` returns a Native char
+from a UTF-16-sized char input. Invalid argument types use
+`:unsupported-host-call`.
 
 On acceptance, slice 1 also rewrites the superseded specification rows.
 
@@ -237,6 +272,33 @@ On acceptance, slice 1 also rewrites the superseded specification rows.
   of WTF-8: `(seq "😀")` and `(subs s 0 1)` would throw where the JVM succeeds;
   rejected.
 
+For reader numeric diagnostics (#816), `Integer/toString` formats a native
+integer in Java's signed 32-bit range. Radices 2 through 36 use lowercase
+digits, and other Java int radices use decimal. `Double/POSITIVE_INFINITY`,
+`Double/NEGATIVE_INFINITY`, and `Double/NaN` are native double constants.
+
+The reader factories in #822 use native collections. `PersistentList/create`
+preserves input order, `PersistentHashSet/createWithCheck` rejects duplicate
+elements, and `RT/map` consumes alternating keys and values in a native
+Object[]. A duplicate key or missing value is rejected during construction.
+`RT/nextID` and `gensym` share a runtime counter.
+
+`Class/forName` (#907) resolves only the build's classes. The analyzer appends a
+synthesized `name -> class value` table, holding the registered classes that the
+build's JDK emulation admits, the value-hierarchy classes, deftypes and records,
+and passes it to the compiled-core function as an extra argument. An unknown
+name throws `ClassNotFoundException`. `RT/baseLoader` returns one opaque
+`clojure.lang.DynamicClassLoader` object, because native programs load no
+classes.
+
+Constructor reflection (#933) covers program records and deftypes only. A second
+synthesized table maps each class value to its JVM name, its arity and its
+positional factory. `.getConstructors` lists only the positional constructor;
+the record extension constructors are not listed. `.getParameterTypes` holds one
+`java.lang.Object` per field. `Reflector/invokeConstructor` calls the factory.
+`Reflector/invokeStaticMethod` supports only a record's `create` with one map.
+Other classes and members throw `IllegalArgumentException` with the JVM message.
+
 ## Consequences
 
 - Pinned sources that use only registered members compile unchanged; anything else
@@ -246,6 +308,15 @@ On acceptance, slice 1 also rewrites the superseded specification rows.
   switch per untyped call, which a later typed slice can remove.
 - The documentation contract changes from "no Java interop" to "a closed, listed
   subset of basic JDK classes", which compatibility tables must enumerate.
+- Emulated JDK classes (#893): classes that mimic the JDK for libraries rather
+  than for the compiled core, such as the date and time classes tools.reader
+  uses, register in a separate group (`host_classes/emulated_jdk.rs`). `build
+  --emulated-jdk-classes`, the default, resolves them; `--no-emulated-jdk-classes`
+  leaves their names and members unresolved, so their use is E0140/E0141 or,
+  under `--jvm-interop`, a bridge call (ADR-0024). `--jvm-interop` disables the
+  group unless `--emulated-jdk-classes` is given, so bridged programs keep the
+  JVM's classes instead of a partial emulation. The classes the compiled core
+  relies on (`String`, `StringBuilder`, exceptions, I/O) stay outside the group.
 
 No book section was consulted for this decision; the registry is a compile-time
 name table, and dispatch on runtime type follows the existing protocol mechanism.

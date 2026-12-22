@@ -1,0 +1,11 @@
+id = "a.official_reader.numbers"
+level = "A"
+area = "syntax/official-reader"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "Ported from reader.cljc deftest `Numbers` (Clojure 1.12.5, lines 128-153): the native build prints what the JVM prints."
+tracking = "tests/upstream/clojure/1.12.5/test/clojure/test_clojure/reader.cljc"

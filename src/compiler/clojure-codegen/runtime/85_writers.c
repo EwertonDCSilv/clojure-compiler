@@ -9,8 +9,17 @@
  * GC: initialized dynamic Var values are permanent roots.
  */
 
-/* ABI: built-in dynamic Var IDs shared with the analyzer. */
-enum { VAR_OUT = 0, VAR_ERR = 1, VAR_FLUSH = 2, VAR_IN = 3, VAR_ARGS = 4, NDYNVAR = 5 };
+/* ABI: built-in dynamic Var IDs shared with the analyzer. VAR_PRINT_NS_MAPS is
+ * *print-namespace-maps* (#642). */
+enum {
+    VAR_OUT = 0,
+    VAR_ERR = 1,
+    VAR_FLUSH = 2,
+    VAR_IN = 3,
+    VAR_ARGS = 4,
+    VAR_PRINT_NS_MAPS = 5,
+    NDYNVAR = 6
+};
 static Value dyn_vars[NDYNVAR];
 /* Mark the values of the built-in dynamic Vars. */
 static void gc_mark_dynvars(void) {
@@ -91,6 +100,8 @@ static Value dynvar_get(int id) {
         if (id == VAR_OUT) dyn_vars[VAR_OUT] = mk_std_writer(WR_STDOUT);
         else if (id == VAR_ERR) dyn_vars[VAR_ERR] = mk_std_writer(WR_STDERR);
         else if (id == VAR_FLUSH) dyn_vars[VAR_FLUSH] = TRUEV;
+        /* clojure.main, which runs the JVM oracle, binds it to true. */
+        else if (id == VAR_PRINT_NS_MAPS) dyn_vars[VAR_PRINT_NS_MAPS] = TRUEV;
         else if (id == VAR_IN) dyn_vars[VAR_IN] = mk_reader(RD_STDIN, NIL);
         else dyn_vars[id] = NIL;
     }

@@ -11,3 +11,15 @@
   "Returns `x` doubled."
   [x]
   (* 2 x))
+
+(defprotocol Reader
+  (read-char [reader] "Returns the reader's next character."))
+
+(defrecord FixedReader [ch]
+  Reader
+  (read-char [_] ch))
+
+(defn read-line
+  "Returns the supplied line unchanged."
+  [line]
+  line)

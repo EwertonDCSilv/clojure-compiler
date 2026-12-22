@@ -1,0 +1,11 @@
+id = "b.records_protocols.deftype_star"
+level = "B"
+area = "semantics/records-protocols"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "The deftype* special form as the JVM deftype macro emits it: qualified tag, class, fields, :implements with the protocol interface and clojure.lang.IType, inline methods reading the field, construction by class name, identity equality."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/731"

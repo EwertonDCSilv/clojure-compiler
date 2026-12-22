@@ -74,6 +74,7 @@ material needed for the task, rather than loading complete books into context.
 | *Engineering a Compiler*, Keith D. Cooper and Linda Torczon, second edition | [PDF](<books/Engineering a Compiler.pdf>) | Frontend design, intermediate representations, control/data-flow analysis, instruction selection, scheduling, and register allocation |
 | *Writing a C Compiler*, Nora Sandler (2024) | [PDF](<books/Sandler Nora - Writing a C Compiler - 2024.pdf>) | Incremental compiler construction, parsing, semantic analysis, lowering, function calls, and optimization |
 | *Modern X86 Assembly Language Programming*, Kusswurm | [PDF](books/Modern-X86-Assembly-Language-Programming_-32-bit-64-bit-SSE-and-AVX-Kusswurm-2014_compressed.pdf) | x86/x86-64 instructions, addressing, registers, SIMD, and assembly-level performance investigation |
+| *Computer Architecture: A Quantitative Approach*, Hennessy and Patterson, 5th edition | [PDF](<books/Computer Architecture A Quantitative Approach (5th edition).pdf>) | Processor design, memory hierarchy, parallelism, and performance modeling |
 
 - Cite the title and consulted chapter or section when a book informs a design,
   review finding, or technical explanation. Include page numbers only after checking

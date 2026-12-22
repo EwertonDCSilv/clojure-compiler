@@ -57,36 +57,132 @@ enum print_mode {
     PRINT_READABLE = 2, /* pr/prn/pr-str: quoted strings and named chars */
 };
 static void write_val(SB *b, Value v, int mode);
-/* Append the entries of HAMT subtree `node` as `k v` pairs separated by `, `;
- * `*first` records across recursive calls whether a separator is due. */
-static void sb_write_hmap(SB *b, Value node, int mode, int *first) {
+/* -- Map entries and namespace maps (#642) -------------------------------- */
+
+/* Visitor over one map entry; a nonzero result stops the traversal. */
+typedef int (*MapVisit)(void *ctx, Value k, Value v);
+
+/* Visit the entries of HAMT subtree `node` in print order; returns 1 when `f`
+ * stopped the traversal. Does not allocate. */
+static int map_visit_hamt(Value node, MapVisit f, void *ctx) {
     if (obj_type(node) == T_MCOLL) {
         MColl *c = (MColl *)node;
         for (int64_t i = 0; i < c->n; i++) {
-            if (!*first) sb_str(b, ", ");
-            *first = 0;
-            write_val(b, c->pairs[2 * i], mode);
-            sb_putc(b, ' ');
-            write_val(b, c->pairs[2 * i + 1], mode);
+            if (f(ctx, c->pairs[2 * i], c->pairs[2 * i + 1])) return 1;
         }
-        return;
+        return 0;
     }
     MNode *nd = (MNode *)node;
     int cnt = __builtin_popcount(nd->bitmap);
     for (int idx = 0; idx < cnt; idx++) {
         Value k = nd->arr[2 * idx];
-        if (k == MNODEKEY) { sb_write_hmap(b, nd->arr[2 * idx + 1], mode, first); }
-        else {
-            if (!*first) sb_str(b, ", ");
-            *first = 0;
-            write_val(b, k, mode);
-            sb_putc(b, ' ');
-            write_val(b, nd->arr[2 * idx + 1], mode);
+        int stop = k == MNODEKEY ? map_visit_hamt(nd->arr[2 * idx + 1], f, ctx)
+                                 : f(ctx, k, nd->arr[2 * idx + 1]);
+        if (stop) return 1;
+    }
+    return 0;
+}
+
+/* Visit the entries of sorted-map subtree `node` in ascending key order. */
+static int map_visit_tree(Value node, MapVisit f, void *ctx) {
+    if (node == NIL) return 0;
+    TNode *h = (TNode *)node;
+    if (map_visit_tree(h->left, f, ctx)) return 1;
+    if (f(ctx, h->key, h->val)) return 1;
+    return map_visit_tree(h->right, f, ctx);
+}
+
+/* Visit the entries of map `m` (T_MAP, T_HMAP or T_SMAP) in print order;
+ * returns 1 when `f` stopped the traversal. Does not allocate. O(n). */
+static int map_visit(Value m, MapVisit f, void *ctx) {
+    switch (obj_type(m)) {
+        case T_MAP: {
+            Map *x = (Map *)m;
+            for (int64_t i = 0; i < x->n; i++) {
+                if (f(ctx, x->kv[2 * i], x->kv[2 * i + 1])) return 1;
+            }
+            return 0;
         }
+        case T_HMAP: return map_visit_hamt(((HMap *)m)->root, f, ctx);
+        default: return map_visit_tree(((Sorted *)m)->root, f, ctx);
     }
 }
-/* Append the elements of HAMT subtree `node` separated by spaces; `*first` as
- * in sb_write_hmap. */
+
+/* The namespace that every key of a map shares, collected by lift_visit_key:
+ * `ns` is the first qualified key and `slash` the length of its namespace. */
+typedef struct { const Str *ns; size_t slash; } NsLift;
+
+/* Record key `k` in the NsLift `ctx`; stops (returns 1) at a key that is not a
+ * namespaced keyword or symbol, or whose namespace differs, as `lift-ns` does. */
+static int lift_visit_key(void *ctx, Value k, Value v) {
+    (void)v;
+    NsLift *l = (NsLift *)ctx;
+    if (!is_named(k)) return 1;
+    const Str *s = (const Str *)k;
+    size_t slash = named_slash(s);
+    if (slash >= s->len) return 1;
+    if (l->ns == NULL) {
+        l->ns = s;
+        l->slash = slash;
+        return 0;
+    }
+    return slash != l->slash || memcmp(s->data, l->ns->data, slash) != 0;
+}
+
+/* When *print-namespace-maps* is true and every key of non-empty map `m` is a
+ * keyword or symbol of one namespace, store that namespace's key in `*ns` and
+ * return the byte length of its `ns/` prefix; otherwise return 0. As Clojure
+ * 1.12.5 `lift-ns`, the entries keep the map's own order. Does not allocate. */
+static size_t map_lift_prefix(Value m, const Str **ns) {
+    Value on = dynvar_get(VAR_PRINT_NS_MAPS);
+    if (on == NIL || on == FALSEV) return 0;
+    NsLift l = {NULL, 0};
+    if (map_visit(m, lift_visit_key, &l) || l.ns == NULL) return 0;
+    *ns = l.ns;
+    return l.slash + 1;
+}
+
+/* Output state of one map's entries: `strip` is the shared `ns/` prefix length
+ * removed from every key (0 keeps keys whole); `first` is 1 before any entry. */
+typedef struct { SB *b; int mode; size_t strip; int first; } MapOut;
+
+/* Append entry `k v` of the MapOut `ctx`, after a `, ` separator when due.
+ * A stripped key is a keyword or symbol printed without its namespace. */
+static int map_out_entry(void *ctx, Value k, Value v) {
+    MapOut *o = (MapOut *)ctx;
+    if (!o->first) sb_str(o->b, ", ");
+    o->first = 0;
+    if (o->strip == 0) {
+        write_val(o->b, k, o->mode);
+    } else {
+        const Str *s = (const Str *)k;
+        if (obj_type(k) == T_KW) sb_putc(o->b, ':');
+        sb_write(o->b, s->data + o->strip, s->len - o->strip);
+    }
+    sb_putc(o->b, ' ');
+    write_val(o->b, v, o->mode);
+    return 0;
+}
+
+/* Append map `m` as `{k v, ...}`, or as `#:ns{...}` when `lift` is set and
+ * map_lift_prefix finds a shared namespace (#642). A record body passes
+ * `lift` 0: the JVM prints records through print-map, which never lifts.
+ * GC: values may run print-method hooks that collect; `m` must be rooted by the
+ * caller, which also keeps alive the key that `ns` points into. */
+static void write_map(SB *b, Value m, int mode, int lift) {
+    MapOut o = {b, mode, 0, 1};
+    const Str *ns = NULL;
+    if (lift) o.strip = map_lift_prefix(m, &ns);
+    if (o.strip) {
+        sb_str(b, "#:");
+        sb_write(b, ns->data, o.strip - 1);
+    }
+    sb_putc(b, '{');
+    map_visit(m, map_out_entry, &o);
+    sb_putc(b, '}');
+}
+/* Append the elements of HAMT subtree `node` separated by spaces; `*first`
+ * records across recursive calls whether a separator is due. */
 static void sb_write_hset(SB *b, Value node, int mode, int *first) {
     if (obj_type(node) == T_MCOLL) {
         MColl *c = (MColl *)node;
@@ -109,16 +205,15 @@ static void sb_write_hset(SB *b, Value node, int mode, int *first) {
         }
     }
 }
-/* In-order traversal prints sorted collections in ascending order. */
-static void sb_write_tree(SB *b, Value node, int is_map, int mode, int *first) {
+/* In-order traversal prints a sorted set in ascending order. */
+static void sb_write_tree(SB *b, Value node, int mode, int *first) {
     if (node == NIL) return;
     TNode *h = (TNode *)node;
-    sb_write_tree(b, h->left, is_map, mode, first);
-    if (!*first) sb_str(b, is_map ? ", " : " ");
+    sb_write_tree(b, h->left, mode, first);
+    if (!*first) sb_putc(b, ' ');
     *first = 0;
     write_val(b, h->key, mode);
-    if (is_map) { sb_putc(b, ' '); write_val(b, h->val, mode); }
-    sb_write_tree(b, h->right, is_map, mode, first);
+    sb_write_tree(b, h->right, mode, first);
 }
 /* Render a StringBuilder (#324): `str` yields its content; print shows a JVM-like
  * #object without the identity hash, which has no native counterpart. Appends to
@@ -245,8 +340,9 @@ static void write_throwable(SB *b, const HostObject *x, int mode) {
 }
 
 /* Render a host object shown as `#object[cls "text"]` (#326, #358): AtomicLong
- * (slot 0: its value), Thread (slot 0: its toString text) and java.io.File
- * (#431, slot 0: its path). `str` gives the
+ * (slot 0: its value), Thread (slot 0: its toString text), java.io.File
+ * (#431, slot 0: its path), its Path sun.nio.fs.UnixPath (#970, slot 0: the
+ * same path) and clojure.lang.Namespace (#901, slot 0: its name). `str` gives the
  * slot alone; print adds the JVM-like frame without the identity hash. Appends to
  * `b` only. */
 static void write_object_form(SB *b, const HostObject *x, int mode) {
@@ -261,23 +357,82 @@ static void write_object_form(SB *b, const HostObject *x, int mode) {
     }
 }
 
+/* Render native writer `w`: a string writer (#970) is a java.io.StringWriter, so
+ * `str` gives its text and print the `#object[java.io.StringWriter "text"]` frame
+ * without the identity hash; other writers keep `#<obj>`. Appends to `b` only. */
+static void write_writer(SB *b, const Writer *w, int mode) {
+    if (w->kind != WR_STRING) {
+        sb_str(b, "#<obj>");
+        return;
+    }
+    if (mode != PRINT_STR) {
+        sb_str(b, "#object[java.io.StringWriter \"");
+    }
+    sb_write(b, w->buf, w->len);
+    if (mode != PRINT_STR) {
+        sb_str(b, "\"]");
+    }
+}
+
+/* Append a host object's class name as text, or the readable object form.
+ * The JVM includes an identity hash in these forms. No GC allocation. */
+static void write_class_object(SB *b, Value cls, int mode) {
+    if (mode == PRINT_STR) {
+        write_val(b, cls, PRINT_STR);
+        return;
+    }
+    sb_str(b, "#object[");
+    write_val(b, cls, PRINT_STR);
+    sb_str(b, " \"");
+    write_val(b, cls, PRINT_STR);
+    sb_str(b, "\"]");
+}
+
 /* Append the text of the instant at epoch milliseconds `millis` (#90). */
 static void write_instant(SB *b, int64_t millis, int mode); /* fwd: 98_host_objects.c */
 
+/* Prints reader value classes, returning 1 if handled. The caller keeps x
+ * rooted while recursively rendering its form to the borrowed buffer. */
+static int write_host_reader_value(SB *b, const HostObject *x, int mode) {
+    if (print_class_is(x->cls, "clojure.lang.ReaderConditional")) {
+        if (mode == PRINT_STR) {
+            sb_str(b, "clojure.lang.ReaderConditional");
+            return 1;
+        }
+        sb_str(b, x->slots[1] == TRUEV ? "#?@" : "#?");
+        write_val(b, x->slots[0], mode);
+        return 1;
+    }
+    if (!print_class_is(x->cls, "clojure.lang.TaggedLiteral")) {
+        return 0;
+    }
+    if (mode == PRINT_STR) {
+        sb_str(b, "clojure.lang.TaggedLiteral");
+        return 1;
+    }
+    sb_putc(b, '#');
+    write_val(b, x->slots[0], mode);
+    sb_putc(b, ' ');
+    write_val(b, x->slots[1], mode);
+    return 1;
+}
+
 /* Render host object `x` (#325) in print mode `mode`. A Var (#366)
- * prints as #'ns/name; a PersistentQueue (#363) as its class, as the JVM's
- * toString does without the hash; a Pattern (ADR-0022) as #"source", or its
+ * prints as #'ns/name; Object (#810) and PersistentQueue (#363) omit the
+ * JVM identity hash; a Pattern (ADR-0022) as #"source", or its
  * source for str; an instant (#90) and a UUID (#91) as their #inst and #uuid
- * literals, or Date.toString and the UUID text for str. */
+ * literals, or Date.toString and the UUID text for str; a tagged literal
+ * (#752) or reader conditional (#851) with its reader syntax, or its class
+ * name for str. */
 static void write_host_object(SB *b, const HostObject *x, int mode) {
     if (print_class_is(x->cls, "clojure.lang.Var")) {
         sb_str(b, "#'"); /* a Var (#366) prints #'ns/name for str and print */
         write_val(b, x->slots[0], 1);
         return;
     }
-    if (print_class_is(x->cls, "clojure.lang.PersistentQueue")) {
-        sb_str(b, mode == PRINT_STR ? "clojure.lang.PersistentQueue"
-                          : "#object[clojure.lang.PersistentQueue \"clojure.lang.PersistentQueue\"]");
+    if (host_object_array_p((Value)x) || print_class_is(x->cls, "java.lang.Object") ||
+        print_class_is(x->cls, "clojure.lang.PersistentQueue")) {
+        write_class_object(b, x->cls, mode);
         return;
     }
     if (print_class_is(x->cls, "java.util.regex.Pattern")) {
@@ -291,6 +446,9 @@ static void write_host_object(SB *b, const HostObject *x, int mode) {
         write_instant(b, FIX(x->slots[0]), mode); /* #90 */
         return;
     }
+    if (write_host_reader_value(b, x, mode)) {
+        return;
+    }
     if (print_class_is(x->cls, "java.util.UUID")) {
         /* A UUID (#91): str gives the text; pr and print the #uuid literal. */
         sb_str(b, mode == PRINT_STR ? "" : "#uuid \"");
@@ -301,7 +459,7 @@ static void write_host_object(SB *b, const HostObject *x, int mode) {
     if (print_class_is(x->cls, "clojure.lang.Repeat")) {
         /* An infinite repeat (#415) never finishes printing on the JVM. The
          * throw leaks the temporary buffer `b`, as a throwing print-method does. */
-        host_repeat_infinite("print");
+        host_infinite_sequence("print");
     }
     if (print_class_is(x->cls, "java.lang.StackTraceElement")) {
         write_stack_frame(b, x, mode);
@@ -310,6 +468,8 @@ static void write_host_object(SB *b, const HostObject *x, int mode) {
     if (print_class_is(x->cls, "java.util.concurrent.atomic.AtomicLong")
         || print_class_is(x->cls, "java.lang.Thread")
         || print_class_is(x->cls, "java.io.File")
+        || print_class_is(x->cls, "sun.nio.fs.UnixPath")
+        || print_class_is(x->cls, "clojure.lang.Namespace")
         || print_class_is(x->cls, "sun.nio.cs.UTF_8")) {
         write_object_form(b, x, mode);
         return;
@@ -388,7 +548,8 @@ static void write_char(SB *b, uint32_t cp, int mode) {
  * User print-method support (#391).
  *
  * The compiled core installs one hook function. The printer calls it with each
- * record or host object it meets, and the string the hook returns (what the
+ * record or host object it meets, except at the top level of `str` (#931), and
+ * the string the hook returns (what the
  * value's print-method wrote to a string Writer) replaces the native form. The
  * core's :default print-method calls cljn_print_native, which writes the native
  * form of that value without the hook, so each value is formatted once and its
@@ -413,9 +574,13 @@ static void gc_mark_print_hook(void) {
     if (print_hook) gc_mark(print_hook);
 }
 
-/* Whether `v` is formatted by the hook: a record or host object, once installed. */
-static int print_hooked(Value v) {
-    if (print_hook == 0 || !IS_PTR(v) || v == 0) return 0;
+/* Whether `v` printed in `mode` is formatted by the hook: a record or host
+ * object, once installed, except at the top level of `str` (#931). There the
+ * JVM calls toString, never print-method, so a print-method that calls `str`
+ * on its own value does not recurse; nested values print readably and still
+ * reach the hook. */
+static int print_hooked(Value v, int mode) {
+    if (print_hook == 0 || mode == PRINT_STR || !IS_PTR(v) || v == 0) return 0;
     int t = obj_type(v);
     return t == T_RECORD || t == T_HOST;
 }
@@ -433,7 +598,7 @@ static void write_hooked(SB *b, Value v, int mode) {
  * the installed print-method hook, which runs Clojure code and may allocate;
  * every other value is formatted natively. */
 static void write_val(SB *b, Value v, int mode) {
-    if (print_hooked(v)) { write_hooked(b, v, mode); return; }
+    if (print_hooked(v, mode)) { write_hooked(b, v, mode); return; }
     write_native(b, v, mode);
 }
 
@@ -457,12 +622,27 @@ static int write_special_double(SB *b, double d) {
     return 0;
 }
 
+/* Print a list or lazy seq with the given mode for its items. The caller
+ * roots the input across realization and nested print hooks. */
+static void write_sequence(SB *b, Value v, int inner) {
+    sb_putc(b, '(');
+    int first = 1;
+    for (v = host_lazy_force(v); obj_type(v) == T_CONS;
+         v = host_lazy_force(((Cons *)v)->tail)) {
+        if (!first) sb_putc(b, ' ');
+        first = 0;
+        write_val(b, ((Cons *)v)->head, inner);
+    }
+    if (host_repeat_p(v) || host_iterate_p(v)) host_infinite_sequence("print");
+    sb_putc(b, ')');
+}
+
 /* Native formatting of `v` in print mode `mode`; nested values go through
  * write_val (and the hook), readably under PRINT_STR. */
 static void write_native(SB *b, Value v, int mode) {
     int inner = mode == PRINT_STR ? PRINT_READABLE : mode;
     v = num_unbyte(v); /* a Byte prints its decimal value (#461) */
-    if (IS_FIX(v)) { char t[32]; int n=snprintf(t,sizeof t,"%ld",(long)FIX(v)); sb_write(b,t,(size_t)n); return; }
+    if (num_is_exact(v)) { sb_str(b, exact_print_text(v, mode != PRINT_STR)); return; } /* ADR-0027 §5 */
     if (IS_CHAR(v)) { write_char(b, CHAR_CP(v), mode); return; }
     if (v == NIL) { if (mode != PRINT_STR) sb_str(b,"nil"); return; }
     if (v == TRUEV) { sb_str(b,"true"); return; }
@@ -472,15 +652,7 @@ static void write_native(SB *b, Value v, int mode) {
         case T_STR: write_string(b, (const Str *)v, mode); return;
         case T_KW: { Str *s=(Str*)v; sb_putc(b,':'); sb_write(b,s->data,s->len); return; }
         case T_SYM: { Str *s = (Str *)v; sb_write(b, s->data, s->len); return; }
-        case T_CONS: {
-            sb_putc(b,'('); int first=1;
-            while (v != EMPTY && obj_type(v)==T_CONS) {
-                if(!first) sb_putc(b,' '); first=0;
-                write_val(b,((Cons*)v)->head,inner);
-                v=((Cons*)v)->tail;
-            }
-            sb_putc(b,')'); return;
-        }
+        case T_CONS: write_sequence(b, v, inner); return;
         case T_VEC: {
             PVec *x=(PVec*)v; sb_putc(b,'[');
             for (int64_t i=0;i<x->count;i++){ if(i) sb_putc(b,' '); write_val(b,pv_nth(x,i),inner); }
@@ -494,19 +666,11 @@ static void write_native(SB *b, Value v, int mode) {
         case T_HSET: {
             sb_str(b,"#{"); int first=1; sb_write_hset(b, ((HMap*)v)->root, inner, &first); sb_putc(b,'}'); return;
         }
-        case T_MAP: {
-            Map *m=(Map*)v; sb_putc(b,'{');
-            for (int64_t i=0;i<m->n;i++){ if(i) sb_str(b,", "); write_val(b,m->kv[2*i],inner); sb_putc(b,' '); write_val(b,m->kv[2*i+1],inner); }
-            sb_putc(b,'}'); return;
-        }
-        case T_HMAP: {
-            sb_putc(b,'{'); int first=1; sb_write_hmap(b, ((HMap*)v)->root, inner, &first); sb_putc(b,'}'); return;
-        }
+        case T_MAP:
+        case T_HMAP:
+        case T_SMAP: write_map(b, v, inner, 1); return;
         case T_SSET: {
-            sb_str(b,"#{"); int first=1; sb_write_tree(b, ((Sorted*)v)->root, 0, inner, &first); sb_putc(b,'}'); return;
-        }
-        case T_SMAP: {
-            sb_putc(b,'{'); int first=1; sb_write_tree(b, ((Sorted*)v)->root, 1, inner, &first); sb_putc(b,'}'); return;
+            sb_str(b,"#{"); int first=1; sb_write_tree(b, ((Sorted*)v)->root, inner, &first); sb_putc(b,'}'); return;
         }
         case T_BYTES: { char t[32]; int n=snprintf(t,sizeof t,"#bytes[%ld]",(long)((Bytes*)v)->len); sb_write(b,t,(size_t)n); return; }
         case T_FLOAT: {
@@ -519,7 +683,11 @@ static void write_native(SB *b, Value v, int mode) {
         }
         case T_FN: sb_str(b, "#<fn>"); return;
         case T_SBUILDER: write_string_builder(b, (StrBuilder *)v, mode); return;
-        case T_HOST: write_host_object(b, (HostObject *)v, mode); return;
+        case T_HOST:
+            if (host_iterate_p(v)) host_infinite_sequence("print");
+            else if (host_lazy_p(v)) write_sequence(b, v, inner);
+            else write_host_object(b, (HostObject *)v, mode);
+            return;
         case T_JAVA:
             if (jvm_hooks.write) { jvm_hooks.write(b, ((JavaHandle *)v)->ref, mode); return; }
             sb_str(b, "#object[java]");
@@ -528,9 +696,10 @@ static void write_native(SB *b, Value v, int mode) {
             Record *r = (Record *)v;
             sb_putc(b, '#');
             if (obj_type(r->type_name) == T_KW) { Str *n = (Str *)r->type_name; sb_write(b, n->data, n->len); }
-            write_val(b, r->map, inner);
+            write_map(b, r->map, inner, 0);
             return;
         }
+        case T_WRITER: write_writer(b, (const Writer *)v, mode); return;
         default: sb_str(b,"#<obj>");
     }
 }
@@ -586,29 +755,67 @@ void cljn_pr(Value v) {
 }
 /* The str-style text of `v`. A string is returned unchanged, as
  * `String.toString` on the JVM, so `(identical? s (str s))` holds (#653); any
- * other Value is formatted into a newly allocated string. GC: a non-string `v`
- * is rooted by the caller across the allocation. ABI: `RuntimeAbi::to_str`. */
+ * inline record override returns a string or nil and may throw. Other values
+ * are formatted into a newly allocated string. GC: v is rooted by the caller,
+ * the method table roots the implementation, and call_fn1 roots its receiver.
+ * ABI: RuntimeAbi::to_str and analyzer core_capability_mid (-4). */
 Value cljn_to_str(Value v) {
     if (obj_type(v) == T_STR) {
         return v;
+    }
+    if (obj_type(v) == T_RECORD) {
+        Value method = cljn_lookup_method(CORE_RECORD_TO_STRING, cljn_type_key(v));
+        if (method != NIL) return call_fn1(method, v);
     }
     SB b; sb_init(&b); write_val(&b,v,1);
     Value r = cljn_str_from(b.p, (long)b.len);
     free(b.p); return r;
 }
-/* Concatenate two runtime strings into a newly allocated string. O(a+b). */
+/* Concatenate str results in O(a+b). A nil result from an override appends
+ * "null", as a Java StringBuilder does. GC: callers root both arguments across
+ * allocation. ABI: RuntimeAbi::str_concat. Other values are fatal. */
 Value cljn_str_concat(Value a, Value b) {
-    if (obj_type(a)!=T_STR || obj_type(b)!=T_STR) die("str_concat: esperava strings");
-    Str *x=(Str*)a,*y=(Str*)b;
-    size_t total = x->len + y->len;
-    /* GC: a and b are rooted by generated code across obj_alloc. */
-    Str *s=str_obj_alloc(T_STR,total);
-    x=(Str*)a; y=(Str*)b;
-    memcpy(s->data,x->data,x->len);
-    memcpy(s->data+x->len,y->data,y->len);
+    if ((a != NIL && obj_type(a) != T_STR) || (b != NIL && obj_type(b) != T_STR))
+        die("str_concat: esperava strings");
+    size_t left = a == NIL ? 4 : ((Str *)a)->len;
+    size_t right = b == NIL ? 4 : ((Str *)b)->len;
+    size_t total = left + right;
+    Str *s = str_obj_alloc(T_STR, total);
+    memcpy(s->data, a == NIL ? "null" : ((Str *)a)->data, left);
+    memcpy(s->data + left, b == NIL ? "null" : ((Str *)b)->data, right);
     /* INVARIANT: a high half ending `a` joins a low half starting `b` (#322);
      * canonical operands cannot form a pair anywhere else (#653). */
-    s->len = str_join_seam(s->data, x->len, total);
+    s->len = str_join_seam(s->data, left, total);
+    return (Value)s;
+}
+/* Concatenate three str results with one allocation in O(a+b+c). A nil result
+ * from an override appends "null". Each seam is normalized after copying its
+ * piece, including the seam across an empty middle string. GC: the caller roots
+ * all inputs; the collector never moves their text.
+ * SAFETY: each non-nil part has been checked as T_STR before using its buffer. ABI: RuntimeAbi::str_concat3. */
+Value cljn_str_concat3(Value a, Value b, Value c) {
+    Value parts[] = {a, b, c};
+    size_t lengths[3], total = 0;
+    for (size_t i = 0; i < 3; i++) {
+        if (parts[i] != NIL && obj_type(parts[i]) != T_STR) {
+            die("str_concat: esperava strings");
+        }
+        lengths[i] = parts[i] == NIL ? 4 : ((Str *)parts[i])->len;
+        if (lengths[i] > SIZE_MAX - total) {
+            die("str_concat: tamanho excedido");
+        }
+        total += lengths[i];
+    }
+    Str *s = str_obj_alloc(T_STR, total);
+    size_t len = 0;
+    for (size_t i = 0; i < 3; i++) {
+        const char *data = parts[i] == NIL ? "null" : ((Str *)parts[i])->data;
+        if (lengths[i]) {
+            memcpy(s->data + len, data, lengths[i]);
+        }
+        len = str_join_seam(s->data, len, len + lengths[i]);
+    }
+    s->len = len;
     return (Value)s;
 }
 /* Split `s` on the single-byte ASCII separator char `sep` into a vector of

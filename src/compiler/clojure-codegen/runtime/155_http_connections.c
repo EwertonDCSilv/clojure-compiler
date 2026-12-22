@@ -7,14 +7,17 @@
  * table; 160_server.c waits on the set, raises categorized errors and writes
  * responses. Nothing here throws or allocates a Value.
  *
- * INVARIANT: a client is armed in the epoll set (EPOLLONESHOT) only while it is
- * reading, never while it is queued or being answered, so one connection yields
- * at most one request per turn and an idle peer never delays a ready one. A new
- * client joins the set only when its first receive finds no complete request:
- * a client that sends right after connecting costs no epoll_ctl. Sockets stay
- * blocking; every receive and send passes MSG_DONTWAIT.
- * Ownership: every descriptor and buffer belongs to the table; http_conns_free
- * closes and frees them all.
+ * INVARIANT: a client joins the epoll set once, level-triggered, when a receive
+ * first finds no complete request, and stays there until it closes (#1053).
+ * The server waits only when no connection is queued or being answered, so
+ * every event it handles belongs to a reading connection; an event for any other
+ * state is ignored. The FIFO queue, not the epoll registration, yields at most
+ * one request per connection per turn, so an idle peer never delays a ready one.
+ * A client that sends right after connecting costs no epoll_ctl, and answering
+ * a persistent client never rearms it. Sockets stay blocking; every receive and
+ * send passes MSG_DONTWAIT.
+ * Ownership: every descriptor and buffer belongs to the table, the response
+ * output buffer included; http_conns_free closes and frees them all.
  */
 #include <sys/socket.h>
 #include <sys/epoll.h>
@@ -24,6 +27,9 @@
 #define HTTP_MAX_REQUESTS_PER_CONNECTION 1000
 #define HTTP_KEEPALIVE_IDLE_MS 30000
 #define HTTP_CONN_BUF_MIN 4096
+/* Largest response buffer kept between responses; a larger one is freed after
+ * its send so one big response does not pin its memory (#672). */
+#define HTTP_RESP_RETAIN_MAX (64 * 1024)
 /* Direct accepts tried before one epoll_wait while connections keep arriving. */
 #define HTTP_EAGER_ACCEPTS 16
 /* epoll user data of the two non-client descriptors; clients use their slot. */
@@ -60,6 +66,7 @@ struct HttpConns {
     int queue[HTTP_MAX_CONNECTIONS];   /* FIFO ring of queued slots */
     int head;
     int queued;
+    SB out;                            /* response bytes, reused across responses */
     HttpConn conn[HTTP_MAX_CONNECTIONS];
 };
 
@@ -135,15 +142,15 @@ static int http_request_keeps_alive(const char *buf, int64_t n) {
     return !http_ascii_case_equal(buf, v, "close", 5);
 }
 
-/* Arm slot `i` for one readiness event, adding it to the epoll set on first use.
- * Returns the epoll_ctl result. */
+/* Add slot `i` to the epoll set for level-triggered input on first use; a slot
+ * already registered keeps its registration. Returns 0 or the epoll_ctl result. */
 static int http_conn_arm(HttpConns *cs, int i) {
+    if (cs->conn[i].registered) return 0;
     struct epoll_event ev;
-    ev.events = EPOLLIN | EPOLLONESHOT;
+    ev.events = EPOLLIN;
     ev.data.u64 = (uint64_t)i;
-    int op = cs->conn[i].registered ? EPOLL_CTL_MOD : EPOLL_CTL_ADD;
     cs->conn[i].registered = 1;
-    return epoll_ctl(cs->epfd, op, cs->conn[i].fd, &ev);
+    return epoll_ctl(cs->epfd, EPOLL_CTL_ADD, cs->conn[i].fd, &ev);
 }
 
 /* Register a descriptor that is not a client (listener or stop pipe) for
@@ -181,13 +188,35 @@ static void http_conn_close(HttpConns *cs, int i) {
     cs->count--;
 }
 
-/* Close every connection and the epoll descriptor, then free the table.
- * Accepts NULL. */
+/* Close every connection and the epoll descriptor, then free the response
+ * buffer and the table. Accepts NULL. Runs once per table: from
+ * http-server-close or from the server's GC finalizer, whichever comes first. */
 static void http_conns_free(HttpConns *cs) {
     if (cs == NULL) return;
     for (int i = 0; i < HTTP_MAX_CONNECTIONS; i++) http_conn_close(cs, i);
     close(cs->epfd);
+    free(cs->out.p);
     free(cs);
+}
+
+/* Serialize `r` into the table's output buffer, replacing the previous response,
+ * and return it. After the first response, one that fits the retained capacity
+ * costs no malloc, realloc or free (#672). Ownership: the buffer stays with `cs`;
+ * the caller sends it and then calls http_conns_release_out. Fatal on OOM. */
+static const SB *http_conns_render(HttpConns *cs, const HttpResp *r) {
+    cs->out.len = 0;
+    http_resp_write(r, &cs->out);
+    return &cs->out;
+}
+
+/* Mark the output buffer empty after a send, whether it completed or failed.
+ * A buffer grown past HTTP_RESP_RETAIN_MAX is freed instead of retained. */
+static void http_conns_release_out(HttpConns *cs) {
+    cs->out.len = 0;
+    if (cs->out.cap <= HTTP_RESP_RETAIN_MAX) return;
+    free(cs->out.p);
+    cs->out.p = NULL;
+    cs->out.cap = 0;
 }
 
 /* Take ownership of the accepted descriptor `fd` in a free slot, in the reading
@@ -234,8 +263,8 @@ static int http_conn_has_request(const HttpConn *c) {
     return c->len >= HTTP_MAX_REQUEST;
 }
 
-/* Queue slot `i` if it holds a request, otherwise arm it to read more. Closes the
- * connection when rearming fails. */
+/* Queue slot `i` if it holds a request, otherwise return it to reading, joining
+ * the epoll set on first use. Closes the connection when registration fails. */
 static void http_conn_continue(HttpConns *cs, int i) {
     if (cs->conn[i].len > 0 && http_conn_has_request(&cs->conn[i])) {
         http_conns_enqueue(cs, i);
@@ -260,7 +289,7 @@ static int http_conn_grow(HttpConn *c) {
  * Read what slot `i` has received, after a readiness event or speculatively
  * right after accept. A peer that closed,
  * a receive error or a full buffer without a request ends or queues the
- * connection; otherwise it is queued when a request is complete, or rearmed.
+ * connection; otherwise it is queued when a request is complete, or reads again.
  */
 static void http_conn_receive(HttpConns *cs, int i, int64_t now) {
     HttpConn *c = &cs->conn[i];

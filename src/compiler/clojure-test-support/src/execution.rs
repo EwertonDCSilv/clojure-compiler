@@ -588,11 +588,7 @@ pub(crate) fn execute_build_error(
     };
     let stderr = output_text(&output.stderr);
     let actual = normalize_text(&stderr, case);
-    let missing = expected
-        .lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty() && !actual.contains(line))
-        .collect::<Vec<_>>();
+    let missing = missing_diagnostic_fragments(&expected, &actual);
     if missing.is_empty() {
         MatchResult::Match(format!(
             "build failed in category {}",
@@ -607,6 +603,20 @@ pub(crate) fn execute_build_error(
             error_category(&actual),
         )
     }
+}
+
+/// Returns the non-empty, trimmed lines of `expected` that `actual` lacks.
+///
+/// `actual` is stderr already passed through [`normalize_text`], which turns
+/// every `\` into `/`. Each expected line gets the same separator rewrite
+/// before the search, so a fragment that quotes a reader escape such as `\o`
+/// still matches. Missing lines are returned verbatim, as written in the fixture.
+pub(crate) fn missing_diagnostic_fragments<'a>(expected: &'a str, actual: &str) -> Vec<&'a str> {
+    expected
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !actual.contains(&line.replace('\\', "/")))
+        .collect()
 }
 
 /// Runs `command` with closed stdin; see [`run_process_with_stdin`].

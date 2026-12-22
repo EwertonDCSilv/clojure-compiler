@@ -1,0 +1,11 @@
+id = "c.clojure_core.transduce"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "transduce with and without init over vectors, lists, sorted collections and lazy prefixes; the completion arity runs once, also after an early reduced stop, and each call starts fresh transducer state (#879)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/879"

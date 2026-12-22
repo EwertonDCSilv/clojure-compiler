@@ -213,6 +213,23 @@ fundamental deve criar uma nova ADR que substitua explicitamente a anterior.
   connections in the native provider through a private epoll set, with FIFO fairness,
   an idle timeout and a per-connection request limit; the `accept`/`respond` API does
   not change; amends ADR-0013 §3 and §5 (#485, #678, #679).
+- [0026](adr/0026-boxed-64-bit-longs.md) — **Proposed**: integers outside the
+  63-bit fixnum range become heap-boxed 64-bit Longs, normalized so a value in the
+  fixnum range is always a fixnum; overflow moves from 2^62 to 2^63 as on the JVM,
+  without changing the generated fixnum fast path (#526, #886–#889).
+- [0027](adr/0027-numeric-tower.md) — **Proposed**: the full numeric tower:
+  - `T_BIGINT` with inline 32-bit limbs, shared by `clojure.lang.BigInt` and
+    `java.math.BigInteger` through a flavor byte;
+  - `T_RATIO` and `T_BIGDEC`;
+  - JVM contagion and `=`/`==`/`hash` rules;
+  - `BigInteger`/`BigDecimal` interop as emulated JDK classes (#528, #908–#917).
+- [0028](adr/0028-rewrite-clj-suite-gaps.md) — **Proposed**: the register of gaps
+  between the native rewrite-clj test suite and the JVM:
+  - silent-correctness fixes come first: regex literal identity across macro
+    expansion, fixed `clojure.core/` references, hygienic core macros, and lazy,
+    iterative sequence functions;
+  - then metadata on symbols and lists, run-time `read-string` parity,
+    interpreter parity, and host members registered by kind (#979–#1005).
 
 ## Resumo das decisões
 
@@ -243,6 +260,9 @@ no código e nas fixtures atuais, não em itens aspiracionais.
 
 The [reader span contract](READER_SPAN_SPEC.md) (#85) fixes the byte ranges of forms
 that reader macros build.
+
+The [reader resource limits](READER_LIMITS_SPEC.md) (#93) bound form nesting in the
+compiler and runtime readers and explain why sizes are not limited.
 
 The [explicit reader context API](READER_CONTEXT_SPEC.md) (#70) supplies immutable
 namespace/alias/Var/class snapshots. Auto-keywords consume it in #10 through

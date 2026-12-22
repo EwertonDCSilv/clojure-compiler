@@ -46,6 +46,16 @@ auditoria das demais soluções não é benchmark: ela alimenta o catálogo de
 conformidade. Origem, licença e mapeamento estão registrados em
 [`exercism/UPSTREAM.md`](exercism/UPSTREAM.md).
 
+## Native compilation cache
+
+Default native builds reuse the C runtime object after the first successful
+compilation. Compilation times measured after the correctness gates therefore
+include a warm runtime cache; earlier measurements compiled the C runtime for
+every executable. For a cold measurement use a fresh private
+`CLJN_RUNTIME_CACHE_DIR`; an empty value disables the cache. Record the mode
+when comparing compile-time measurements. Execution workloads and checksums
+are independent of the cache mode.
+
 ## Execute os benchmarks
 
 Os comandos abaixo partem da raiz do repositório.
@@ -124,6 +134,18 @@ make pre-release-check PRE_RELEASE_ARGS="--rounds 1 --skip-http --no-publish"
 `make release` it compiles the Exercism `references`, `concepts` and `all` scopes with
 `benchmarks/exercism/compile-all.sh` (`--skip-exercism` omits them), then measures ten
 Native × JVM rounds and the Protobuf HTTP benchmark, one step at a time.
+
+The JVM side is not run again by default. The Clojure/JVM reference does not depend
+on the compiler, so each round reuses the JVM columns published in production:
+`work/jvm-reference/<suite>.csv` holds production's `OK` rows, and
+`compare-clojure.sh --jvm-reference` copies their JVM columns and still checks the
+native checksum against the recorded JVM checksum. A case missing from production,
+or whose source changed since that measurement, still runs on the JVM. The HTTP
+benchmark keeps the equivalence gate, which starts both servers once, but measures
+only the native server under load and takes the `jvm-512` rows from production.
+`report.md` and the provenance JSON record where the JVM data came from and which
+cases were measured. `--measure-jvm` restores the full Native × JVM measurement, for
+example after a JVM, Clojure or machine change.
 Use bounded validation jobs while keeping the official measurements serial:
 
 ```bash
@@ -164,8 +186,8 @@ A change counts only when it exceeds `max(rel × production, abs)` for its metri
 For example, a case's native wall or CPU time must change by more than 10% and
 0.02 s, and a suite total by more than 3%. The tolerances are listed in
 `NATIVE_METRICS` and `HTTP_METRICS`; `--tolerance-factor` scales them, and `0` makes
-the comparison strict. JVM drift above 10% is reported as environment noise, not as
-a compiler regression. Cases whose source differs from the measured production input
+the comparison strict. With `--measure-jvm`, JVM drift above 10% is reported as
+environment noise, not as a compiler regression. Cases whose source differs from the measured production input
 are listed but not judged.
 
 When the verdict is `APROVADO` after ten rounds, the check publishes the CSVs,
@@ -459,21 +481,23 @@ make benchmarks-compare-exercism EXERCISM_COMPARE_ARGS="--scale 5"
 
 ## Consulte os resultados
 
-Snapshot medido em 2026-12-11 no compilador `74b43d6`, com medianas por caso de dez
+Snapshot medido em 2026-12-22 no compilador `1200b86`, com medianas por caso de dez
 rodadas completas:
 
 | Suíte | Parede nativo/JVM | CPU nativo/JVM | RSS mediano nativo/JVM |
 | --- | ---: | ---: | ---: |
-| Cracking | 3,30 / 22,39 s | 3,22 / 47,79 s | 1,9 / 120,1 MiB |
-| Cormen/CLRS | 9,36 / 16,20 s | 9,26 / 30,45 s | 5,7 / 273,0 MiB |
-| Exercism | 9,08 / 8,16 s | 9,06 / 11,88 s | 5,3 / 428,9 MiB |
+| Cracking | 2,94 / 22,39 s | 2,88 / 47,79 s | 1,9 / 120,1 MiB |
+| Cormen/CLRS | 8,86 / 16,20 s | 8,82 / 30,45 s | 4,7 / 273,0 MiB |
+| Exercism | 7,51 / 8,16 s | 7,49 / 11,88 s | 4,7 / 428,9 MiB |
 
 All 98 cases have matching Native/JVM checksums across ten complete rounds
 (980 comparisons). The official `make pre-release-check` publication rebuilt
 the three CSVs, Pages dataset and all 18 SVGs. Raw rounds remain under
-`target/pre-release-check/20261211T201033Z/`; source/compiler/input hashes and
+`target/pre-release-check/20261222T013229Z/`; source/compiler/input hashes and
 all 30 raw CSV hashes are recorded in
-[measurement provenance](results/native-jvm-metadata.json). These Native/JVM medians
+[measurement provenance](results/native-jvm-metadata.json). The [individual production
+comparison](results/pre-release-comparison.md) records the four native metrics
+and verdict for every program and each judged HTTP concurrency. These Native/JVM medians
 do not establish a cross-commit causal optimization gain.
 
 | Suíte | Relatório comentado | CSV comparativo de referência |

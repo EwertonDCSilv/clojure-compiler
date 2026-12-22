@@ -1,0 +1,15 @@
+{:exit 0, :out "hello world\n", :err ""}
+{:exit 0, :out "line 1\nlinha 2 ✓\n", :err ""}
+"/\n"
+"1-dois\n"
+"[]\n"
+{:exit 3, :out "out\n", :err "err\n"}
+0 1
+200000
+200000
+"Cannot run program \"cljn-no-such-command\": error=2, No such file or directory"
+true true
+true
+"Linux" "\n"
+true
+true true

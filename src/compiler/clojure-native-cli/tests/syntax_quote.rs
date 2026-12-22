@@ -81,3 +81,34 @@ fn compiled_scalar_templates_and_unquote_execute_with_gc_stress() {
     }
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+/// #961: a macro whose template holds `#(...)`, as rewrite-clj's `subedit->`,
+/// expands to a function whose parameters are template gensyms; the output is
+/// the Clojure 1.12.5 oracle output.
+#[test]
+fn anonymous_function_templates_expand_to_callable_functions() {
+    let dir = std::env::temp_dir().join(format!("cljn-syntax-quote-anon-{}", std::process::id()));
+    std::fs::create_dir(&dir).unwrap();
+    let input = dir.join("main.clj");
+    std::fs::write(
+        &input,
+        "(defmacro th-> [x & body] `((fn [f#] (f# ~x)) #(-> % ~@body)))\n\
+         (println (th-> 1 inc (* 10)))\n(println (#(th-> % inc) 5))\n",
+    )
+    .unwrap();
+    let built = Command::new(env!("CARGO_BIN_EXE_clojure-native"))
+        .arg("build")
+        .arg(&input)
+        .arg("-o")
+        .arg(dir.join("app"))
+        .output()
+        .unwrap();
+    assert!(
+        built.status.success(),
+        "{}",
+        String::from_utf8_lossy(&built.stderr)
+    );
+    let output = Command::new(dir.join("app")).output().unwrap();
+    assert_eq!(String::from_utf8(output.stdout).unwrap(), "20\n6\n");
+    std::fs::remove_dir_all(dir).unwrap();
+}

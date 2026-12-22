@@ -10,45 +10,162 @@ tags.
 
 ### Fixed
 
+- Exercise the generic JVM collection bridge with emulation disabled and an
+  unsupported deque receiver, keeping the bridge assertions independent of
+  native JDK class registrations.
+- Structural form comparison length-prefixes collection children so symbol
+  text cannot imitate a boundary and hide a reader mismatch (#770).
+- `bit-or`, `bit-xor`, `bit-and-not`, `bit-not`, `bit-shift-left`,
+  `bit-shift-right`, `unsigned-bit-shift-right`, `bit-test`, `bit-set`,
+  `bit-clear` and `bit-flip` compile, and they and `bit-and` work on the full
+  64-bit Long range, keeping the low six bits of a shift distance as the JVM
+  does (ADR-0026, #890). `long`, `int`, `unchecked-long` and `unchecked-int`
+  follow `clojure.lang.RT`: `long` gives 0 for NaN and throws `Value out of range
+  for long` past 2^63, `int` throws `integer overflow` outside 32 bits, and the
+  unchecked casts keep the low bits. `long` no longer claims a fixnum result, so
+  a boxed Long it returns stays rooted. The runtime gains `81_long_bits.c`.
+- `java.lang.Math` compiles natively: the fields `PI` and `E` and the static
+  methods `pow`, `log`, `log10`, `exp`, `sqrt`, `floor`, `ceil`, `rint`,
+  `round`, `signum`, `scalb`, `getExponent`, `random`, `abs`, `max` and `min`, with the JVM's long and double overloads and
+  its NaN, infinity and -0.0 results (ADR-0028 G16, #996). The runtime gains
+  `cljn_math` over libm, and native builds link with `-lm`. The ecosystem case
+  `e.java_interop.static_method` (`Math/abs`) is now active, so the level E
+  inventory test expects at least five xfail gap cases instead of six.
+- `apply` can be passed as a value, as in `(map apply fs argss)` or
+  `(partial apply max)`, where it used to fail with `símbolo não resolvido:
+  apply`; rewrite-clj's `node/generators` does this (#956).
+- An explicit `(:require [clojure.core :as c])` or `(:use [clojure.core ...])`
+  no longer fails with `namespace não encontrado no source-path: clojure.core`.
+  `c/inc`, `c/map` as a value and core macros such as `c/when-not` resolve to
+  `clojure.core`, as meander and xforms write (#924). `:rename {orig new}` in
+  `:require`/`:use` now works for functions of any namespace: `new` calls or
+  passes `orig` unless a local shadows it.
+- Build-time macros can call `seq?`, `partition` (2, 3 and 4 arguments),
+  `zipmap`, `nnext` and `nthnext` while they expand, unqualified or as
+  `clojure.core/...`, as `clojure.test/is` and `clojure.template/do-template`
+  do (#968). `partition` is eager, and a nonpositive size or step is an error
+  where the JVM returns an infinite lazy sequence.
+- Build-time macros can compute with 64-bit constants and BigInts while they
+  expand, as test.check's `longify`, `mix-64` and `mix-gamma` do (ADR-0028
+  G15, #995). The interpreter evaluates BigInt literals such as
+  `18446744073709551616N`, and arithmetic with a BigInt operand yields a BigInt
+  within the 128-bit range. Integer comparison is exact, and `(= 5N 5)` is
+  true. The interpreter also gains `Long/MAX_VALUE`, `Long/MIN_VALUE`, the
+  `bit-*` operations on longs, `long`, `double`, `num`, `repeat` with a count,
+  single-collection `mapcat`, and `butlast`.
+- Build-time macros can use metadata, atoms and dynamic bindings while they
+  expand (ADR-0028 G14, #994). Interpreter values carry metadata: `with-meta`,
+  `vary-meta` and `meta` work on symbols and collections, and a macro's
+  arguments keep their reader metadata, so `'^:m (4 5 6)` passed to a macro
+  keeps `{:m true}`. The interpreter also gains `atom`, `deref`/`@`, `swap!`,
+  `reset!`, `binding`, `assert`, `resolve` and `*clojure-version*`, and
+  `System/getProperty` answers `os.name`, `os.arch` and `java.version` as
+  compiled code does.
+- `with-meta`, `vary-meta` and `meta` keep metadata on non-empty lists and
+  cons cells, and a quoted list keeps its reader metadata, as `'^:m (4 5 6)`
+  does on the JVM; equality, hashing and printing ignore it. Seqs are
+  instances of `clojure.lang.IObj` and `clojure.lang.IMeta`. The official
+  reader case `a.official_reader.explicit_line_column` is now active
+  (ADR-0028, #978).
+- Protocol dispatch treats lazy seqs, `iterate` and `repeat` as
+  `clojure.lang.ISeq` instead of falling back to `Object`, and
+  `extend-type`/`extend-protocol` accept `clojure.lang.LazySeq`, which takes
+  precedence over `ISeq` (ADR-0028, #977).
+- Core macros expand only to special forms and `clojure.core/`-qualified names.
+  `cond->`, `cond->>`, `some->` and `some->>` no longer stop with E0134 in a
+  namespace that excludes `let` and defines its own `let` macro, as
+  test.check's `generators` does. `case`, `assert`, `when-let`, `if-let` and
+  destructuring no longer call a program function named `=`, `ex-info`,
+  `nth`, `get`, `first` or `rest` (ADR-0028 G3, #983).
+- A program function named like a core primitive no longer changes
+  `clojure.core/x`. `clojure.core/list`, `+`, `str`, `=`, `conj` and the other
+  variadic primitives keep their arities when passed as values, even in a
+  namespace that excludes them and defines its own. An entry file without an
+  `ns` form now defines its vars in `user`, as on the JVM, instead of in
+  `clojure.core`. Before, it could replace a private core helper of the same
+  name. At macro expansion, `clojure.core/x` (as syntax-quote writes it) also
+  keeps denoting the core function when the namespace defines its own `x`.
+  This removes the E0103 at test.check `generators.cljc:652`
+  (ADR-0028 G2, #982).
+- Regex literals passed through a user macro keep their own pattern. Before,
+  every literal of one expansion got the pattern of its first literal, because
+  the cache key was the macro call's position. The key now also holds the
+  pattern text. The 21 regex failures of the rewrite-clj `parser-test`
+  disappear; two equal literals in one expansion share a Pattern (ADR-0028
+  G1, #981).
+- `(nth coll i)` past the bounds throws the JVM's catchable
+  IndexOutOfBoundsException, StringIndexOutOfBoundsException with the JDK
+  message for a string, or ArrayIndexOutOfBoundsException for an array, instead
+  of terminating with `nth: índice fora dos limites` (#966).
+
+- Calling a value that is not a function throws the JVM's catchable
+  ClassCastException, `class java.lang.Long cannot be cast to class
+  clojure.lang.IFn (...)`, or a NullPointerException for nil, instead of
+  terminating with `valor chamado não é uma função` (#963).
+
+- A `#(...)` inside a syntax-quote template, as in rewrite-clj's
+  `subedit->`, expands to a function whose parameters are template
+  auto-gensyms; its `%N` parameters were qualified with the current namespace
+  and the macro's expansion failed with E0100 (#961).
+
+- Invoking a Var, as `(#'f x)`, `((var f) x)`, `(apply #'f args)` or a Var
+  passed to `map`, calls its current value, binding included, as the JVM's
+  `Var.invoke` does; it was fatal with `valor chamado não é uma função` (#956).
+
+- `conj` onto a hash, array or sorted map accepts another map, nil, or a
+  sequence of entries such as `(seq m)`, as `APersistentMap.cons` does; it was
+  fatal with `conj em mapa requer [k v]`. With #956 the rewrite-clj package
+  smoke program runs (#957).
+
+- `zero?` is true for `0.0`, `-0.0` and a BigDecimal zero at any scale, as on
+  the JVM; it compared with the Long 0 through `=` and returned false (#914).
+
+- `compare` and the sorted collections order doubles numerically, against
+  each other and against integers of any size, as `Numbers.compare`: `(compare
+  2.5 1.5)` was -1 and a double sorted after every integer (#911).
+
+- `str` of a record or host object at the top level no longer calls
+  `print-method`, as the JVM calls toString; a print-method that calls `str`
+  on its own value, such as tools.reader's UUID method, no longer recurses
+  until the stack overflows. `pr`, `print` and nested values still use
+  `print-method` (#931).
+
+- Resolve deftype dot constructors by namespace and imports so an unrelated
+  type cannot shadow an imported Java constructor (#823).
+
+- Preserve symbol namespaces in the build-time interpreter, including
+  `(symbol "namespace" "name")` calls used to construct macro operators.
+
+- Resolve unqualified calls to local and namespace bindings before core primitives.
+  This lets a library refer its own `read-char` protocol and `read-line` function.
+  Bundled I/O wrappers explicitly qualify the primitives they delegate to.
+
+- Restore the reader coverage gate with tests for nesting-limit diagnostics after
+  line comments, including end of input and multibyte form spans.
+- An integer literal outside the 63-bit fixnum range, `[-2^62, 2^62 - 1]`, is now
+  build error `E0114`, in code and in quoted data, instead of compiling to a different
+  value (`4611686018427387904` used to print `-4611686018427387904`) (#733). The JVM
+  reads such literals as longs, so the new conformance case is a declared
+  `expected-diff`; full longs and BigInt remain planned in #14.
+- The empty list literal `()` evaluates to the empty list, like `'()`, instead of
+  failing with `E0100 lista vazia não é compilável` (#734). The official
+  `t-Syntax-quote` reader case becomes active.
+- `build-error` conformance cases can quote reader escapes such as `\o` in
+  `expected.stderr`. The runner rewrites `\` to `/` in compiler stderr, and it now
+  applies the same rewrite to each expected fragment before matching it.
+- CI installs Rust 1.97.1 again: a Dependabot update had pinned
+  `dtolnay/rust-toolchain@1.120.0`, a Rust version that does not exist, so every
+  CI job failed before building. Dependabot now ignores that action, whose tags
+  name Rust versions.
 - Avoid intermittent `Text file busy` errors when parallel tests launch temporary
   executable fixtures.
-
-### Added
-
-- Record Docker Hub distribution discovery (#610), including verified host build
-  probes, native toolchain requirements, proposed container/release gates and six
-  delivery slices. Keep the GHCR epic (#95) separate; no image is published yet.
-
-- `pre-release-check` accepts `--check-jobs` for concurrent validation and
-  `--benchmark-cpus` for CPU-pinned diagnostic benchmark suites (#723).
-
-- `format` supports the floating-point conversions `%f` and `%e` with a precision
-  (`%.2f`, `%10.3f`, `%.0e`), the `-` and `0` flags and a width. They round half up
-  over the double's shortest decimal digits, as `java.util.Formatter` does, so
-  `(format "%.2f" 2.675)` is `"2.68"`. The text does not depend on the process
-  locale. NaN and infinities print as `NaN` and `Infinity`. A non-double argument,
-  and a precision on another conversion, throw `:invalid-input`; `%g`, `%a` and
-  `%,f` stay unsupported (#649).
-- With `--jvm-interop`, `seq`, `first`, `rest`, `next` and the functions built on
-  them (`reduce`, `into`, `doseq`, `vec`, `map`) walk a Java `Iterable`, such as an
-  `ArrayList`, a `keySet` or a `java.nio.file.Path`, and a Java `Map`, whose entries
-  become `[k v]` vectors, as `RT.seq` does. Before, they ended the process with
-  "first: não é uma sequência". The items are read eagerly, so an infinite
-  `Iterable` does not terminate (#599).
-- With `--jvm-interop`, `into-array`, `to-array` and `make-array` build Java
-  arrays, so an explicit varargs call such as
-  `(Paths/get "a" (into-array String ["b" "c"]))` works. `alength`, `aget`, `aset`
-  and the sequence functions read and write a Java array handle in place, of any
-  component type: `(alength (.toCharArray "abc"))` is 3. Without the bridge the
-  three builders throw the catchable `:unsupported`, as `make-array` already
-  did (#597).
-
-- Both READMEs open with the project logo (`docs/assets/logo.svg`, the site's favicon
-  mark) and a badge row: CI and compiler-image workflow status, latest release, the
-  GHCR image, active conformance cases, minimum Rust version, Clojure 1.12.5, license
-  and the project website.
-
-### Fixed
+- Adversarial nesting no longer crashes the compiler or a compiled program with a
+  stack overflow (#93). A form nested more than 2048 levels deep is reader error
+  `E0046 aninhamento acima do limite de 2048 níveis do reader`, and in the runtime
+  `read-string` it is `{:kind :invalid-input}`. The CLI runs each command on a
+  thread with a 1 GiB stack, so forms within the limit, including syntax-quote,
+  build and run. Sizes and form counts stay unlimited because reading is linear;
+  see [reader resource limits](specs/READER_LIMITS_SPEC.md).
 
 - With `--jvm-interop`, a receiver or argument without a Java counterpart (a vector,
   map, set, keyword or function, for example) no longer reaches Java as `null`. The
@@ -107,8 +224,611 @@ tags.
 - `nth`, `get` and `contains?` read a byte array by index, as on the JVM:
   `(nth (byte-array [1 -2]) 1)` is `-2`, where it used to end the process (#596).
 
+### Added
+
+- Reduce reader divergences with the structural comparator and replay saved
+  reduction steps from their original grammar case (#794).
+
+- Exercise compiled protocol dispatch and transducer composition, and shrink
+  and replay divergences inside fixed core profiles (#793).
+
+- Add a Linux isolation profile for differential fuzzing with private
+  networking, read-only inputs, temporary scratch, and CPU limits (#792).
+
+- Run semantic fuzz cases through Native compilation and execution, with
+  replayable closure, macro, and protocol profiles (#789).
+
+- Shrink semantic acceptance divergences and replay known rejection
+  signatures, including the unresolved transduce case (#788).
+
+- Document Native and JVM transducer compatibility probes and the planned
+  implementation slices (#553).
+
+- Prioritize semantic fuzz cases that add grammar coverage within a fixed
+  execution budget, with deterministic scheduling and replay (#785).
+
+- Report deterministic semantic grammar coverage by production and
+  parent-child pair, with replay indexes for observed examples (#783).
+
+- Add opt-in semantic fuzz grammar v2 for integer `reduce` and `transduce`,
+  with versioned replay and reduction of input vectors (#781).
+
+- Validate and replay a versioned corpus of reduced semantic fuzz cases, with
+  issue provenance and replay by regression ID (#779).
+
+- Reduce indexed semantic fuzz cases while preserving their value divergence
+  category and the affected engines (#777).
+
+- Run semantic fuzz cases through Native interpretation and pinned Clojure/JVM
+  evaluation under an aggregate 4 GB limit, retaining integer verdicts and
+  replay parameters (#775).
+
+- Add replayable semantic fuzz cases for integer expressions with lexical
+  bindings, conditionals, and binary arithmetic, each with an expected value
+  (#773).
+
+- The fuzz reader report can be compared structurally with the existing
+  conformance normalizer while preserving case replay parameters and
+  distinguishing reader failures from differences in forms (#770).
+
+- The deterministic fuzzing corpus can run through Native and the pinned JVM
+  reader with isolated inputs, bounded parallelism, and replayable JSON reports
+  of reader acceptance and process failures. JVM diagnostics avoid shared
+  HotSpot performance-data files (#769).
+
+- The optional version 2 of the deterministic reader grammar generates quote,
+  deref, var quote, regex literals, metadata-bearing vectors, and more literal
+  spellings while preserving version 1 replay (#766).
+
+- Add a versioned grammar and deterministic generator for bounded reader cases.
+  Each JSON Lines record carries the seed, index, limits, and versions for replay.
+  A fixture checksum verifies the emitted bytes (#765).
+- `enumeration-seq` walks a `java.util.StringTokenizer`, which gains
+  `.hasMoreElements`, `.nextElement`, `instance? java.util.Enumeration` and the
+  one-argument constructor; these new members are emulated JDK members
+  (ADR-0028, #976).
+- Record class constructors `(Name. args)` and `(new Name args)` build the
+  record `->Name` builds, and `(new Type args)` builds a deftype as
+  `(Type. args)` does (ADR-0028, #975).
+- `clojure.java.shell/sh` runs a child process with `:in`, `:dir` and `:env`
+  and returns `{:exit :out :err}`, `(ProcessHandle/current)` has a `.pid`, and
+  `System/getProperty` defines `os.name`, `os.arch` and `java.version`
+  (ADR-0028 G13, #993). The new runtime module `170_process.c` forks, execs and
+  pipes the child's standard streams.
+- `Double/isNaN`, `Double/isInfinite`, `Double/MAX_VALUE` and `Double/MIN_VALUE`
+  are always available, as on the JVM (ADR-0028 G12, #992).
+- `java.io.StringReader` is an emulated JDK class (ADR-0028 G11, #991): `.read`
+  returns UTF-16 units, `.ready` and `.close` behave as on the JVM, and it can
+  be wrapped in `LineNumberingPushbackReader` and `PushbackReader`.
+  `--no-emulated-jdk-classes` leaves it unresolved (E0140).
+- `*read-eval*` is a dynamic runtime Var with root value true, so code can
+  bind it around `read-string` (ADR-0028 G10, #990). The runtime reader still
+  rejects `#=` whatever the binding.
+- `frequencies` counts the equal items of a collection, as on the JVM
+  (ADR-0028 G9, #989).
+- Runtime `read-string` and `read` read Clojure forms (ADR-0028 G8, #988):
+  symbols, lists of symbols, the reader macros `'x`, `@x`, `~x`, `~@x` and
+  `#'x`, and regex literals, as the JVM reader does. `clojure.edn` now reads
+  symbols too and still rejects the reader macros and regex literals.
+- Symbols carry metadata (ADR-0028 G7, #987): `with-meta`, `vary-meta` and `meta`
+  work on symbols, and a quoted symbol keeps its reader metadata, so
+  `(meta '^:private foo)` is `{:private true}`. `=`, `hash`, map lookup and
+  printing ignore the metadata, and interned symbol constants stay plain.
+- `doall` and `dorun`, with and without a count, force a lazy seq; with `n` they
+  realize at most `n` + 1 items, as on the JVM (#984).
+- BigDecimal literals: `3.14M`, `1e3M` and `7M` read as exact
+  `java.math.BigDecimal` values with their scale instead of E0021, also inside
+  `quote` and syntax-quote; `1.0.0M` is E0022, and the reader no longer emits
+  E0021. The Exercism `interest-is-interesting` exemplar is now an active
+  conformance case, so the level D inventory guard expects four xfail gap
+  cases (#15).
+- Ratio literals: `22/7` reads as an exact `clojure.lang.Ratio`, normalized
+  as on the JVM (`4/2` is `2`), instead of E0020, also inside `quote` and
+  syntax-quote; a zero denominator is E0020 and `1/2N` is E0022 (#16).
+- BigInt literals: `42N`, `0x1FN`, octal with `N` and integers beyond
+  `i64` read as exact `clojure.lang.BigInt` values instead of E0021, also
+  inside `quote` and syntax-quote; `clojure-native read` prints them back as
+  `42N`, and `10NN` is E0022 (#14).
+- `java.io.StringWriter`, `File/createTempFile`, `.toPath`, `.toFile` and
+  `java.nio.file.Files/delete` follow the JVM, so rewrite-clj's test files and
+  `(z/print loc writer)` work. Files and Paths compare by path, `slurp` and
+  `spit` accept a File, `Files/delete` throws NoSuchFileException for a
+  missing path, and the new classes sit behind `--emulated-jdk-classes`
+  (#970).
+- Quoted regex literals (`'#"a+"`, regexes inside quoted collections and
+  syntax-quote templates) evaluate to the same Pattern as an unquoted literal
+  instead of failing with E0100; E0150/E0151 still reject patterns outside
+  the dialect, so `'#"(?=a)"` is E0150 (#404).
+- `meta`, `with-meta` and `vary-meta` work on array, hash and sorted maps and
+  on records. Updates keep the metadata, map literals evaluate it, and it never
+  affects equality. Records hold it in their backing map. With it the
+  rewrite-clj zipper `{:track-position? true}` and its nodes' `:row`/`:col`
+  work, and the rewrite-clj paredit, insert and zip test suites match the JVM
+  (#962).
+
+- Arithmetic past the fixnum range continues in boxed 64-bit Longs and throws
+  the catchable ArithmeticException "long overflow" only past 2^63, as on the
+  JVM; comparisons, `==`, numeric predicates, `max`, `min` and `format` accept
+  boxed Longs, `Long/parseLong` and `Long/valueOf` parse the whole 64-bit range,
+  and `rem`, `abs` and `parse-long` are available (ADR-0026, #889).
+- Integer literals in the whole 64-bit Long range compile, quoted or not, as do
+  `Long/MIN_VALUE` and `Long/MAX_VALUE`; `read-string` and `clojure.edn` read the
+  same range. Values outside the fixnum range are boxed Longs, so E0114 no longer
+  occurs (ADR-0026, #888).
+- The runtime represents integers outside the fixnum range as boxed 64-bit
+  Longs that compare, hash, order and print as the Long of the same value, with
+  class `java.lang.Long`; a value in the fixnum range is always a fixnum
+  (ADR-0026, #887).
+- The emulated numeric-tower interop of tools.reader and rewrite-clj
+  (ADR-0027 §8, #917), under `--emulated-jdk-classes`: `(BigInteger. s)` and
+  `(BigInteger. s radix)` with the JDK's NumberFormatException messages,
+  `.negate`, `.bitLength`, `.longValue`, `.toString` with a radix,
+  `BigInt/fromBigInteger`, `Numbers/reduceBigInt` and `(BigDecimal. s)`;
+  `BigInteger` and `BigDecimal` resolve by their short names. `Double/parseDouble`
+  reads decimal text as the JVM does. tools.reader's `impl/commons.clj`, and
+  with it the rewrite-clj package smoke program, now compile.
+- `java.math.BigDecimal` and `bigdec` (ADR-0027, #914):
+  - `bigdec` converts strings as `new BigDecimal(String)`, with the JDK 21
+    NumberFormatException messages, doubles through `Double.toString`,
+    integers at scale 0 and Ratios through their exact expansion;
+  - `+ - * inc dec` follow the JVM scale rules, and `/` returns the exact
+    quotient at the preferred scale or throws "Non-terminating decimal
+    expansion; no exact representable decimal result."; integer and Ratio
+    operands become BigDecimals and a double operand gives a double;
+  - comparisons, `==`, `compare` and sorted collections order BigDecimals by
+    value; `=` and hashing ignore the scale (`1.0M` equals `1.00M`) but never
+    equal a Long or Ratio;
+  - BigDecimals print as `BigDecimal.toString`, with `M` under `pr`;
+    `decimal?` is new, `rational?` and `number?` accept them, `bigint` and
+    `biginteger` truncate them, and `java.math.BigDecimal` is a class value.
+- `clojure.lang.Ratio` and exact `/` (ADR-0027, #912):
+  - `/` between rationals returns a reduced Ratio, or the integer quotient
+    when exact; `(/ 1 2)` is `1/2` instead of `0.5`, as on the JVM;
+  - `+ - * inc dec`, comparisons, `==`, `compare`, `max` and `min` accept
+    Ratios, with double contagion through `Ratio.doubleValue`'s 16 digits;
+  - Ratios print as `num/den`, are `=` and hash by value, and work as
+    collection keys;
+  - `numerator`, `denominator` and `ratio?` are new, `rational?` and
+    `number?` accept Ratios, and `bigint`/`biginteger` truncate them;
+  - `/` by zero throws the catchable ArithmeticException "Divide by zero"
+    instead of terminating, and `(/ Long/MIN_VALUE -1)` is
+    9223372036854775808N.
+- BigInt coercions, promoting arithmetic and contagion (ADR-0027, #911):
+  - `bigint` and `biginteger` convert integers, strings and doubles (from
+    their shortest decimal digits, as `BigDecimal/valueOf`), with the JVM's
+    NumberFormatException, NullPointerException and IllegalArgumentException;
+  - `+' -' *' inc' dec'` return a BigInt where a Long result would overflow;
+  - comparisons, `==`, `max`, `min`, `double` and the double contagion of
+    `+ - *` accept BigInts, rounding them to the nearest double;
+  - `/` of integers returns the exact BigInt quotient when either operand is
+    a BigInt;
+  - `long` of a BigInt checks the Long range and throws
+    IllegalArgumentException "Value out of range for long";
+  - `integer?`, `number?` and the new `rational?` are true for BigInts, and
+    `int?` and the new `nat-int?`, `pos-int?` and `neg-int?` are not;
+  - `(instance? clojure.lang.BigInt x)` and `(instance? Number x)` recognize
+    BigInts, and `java.lang.NullPointerException` joins the Throwable family.
+- `quot`, `rem` and `mod` accept BigInts (ADR-0027, #910):
+  - division uses Knuth's algorithm D;
+  - a zero divisor with a BigInt operand throws the catchable
+    ArithmeticException "Divide by zero";
+  - `(rem x -1)` keeps the class of its operands.
+
+  The internal `__cljn-integer-to-string` writes any integer in radix 2 to 36.
+  Under `--ir-opt safe`, `mod` is a proven fixnum only when both operands are,
+  because the `mod` of a BigInt is a BigInt.
+- The runtime has arbitrary-precision integers (`T_BIGINT`, ADR-0027, #909):
+  - one representation serves `clojure.lang.BigInt` and `java.math.BigInteger`:
+    a sign, a flavor byte and inline 32-bit limbs, with no new dependency;
+  - `=`, `hash` and `compare` treat a BigInt as the Long of the same value, so
+    it works as a collection key;
+  - `pr` appends `N`, and `class` names the class;
+  - `+ - * inc dec` with a BigInt operand return a BigInt.
+
+  The internal `__cljn-bigint-parse` builds them for the later literal, reader
+  and interop slices. `=` with a fixnum literal now calls the runtime for heap
+  operands, because a BigInt of the same value is equal to it.
+- ADR-0028 records the gaps that keep the rewrite-clj test suite from matching
+  the JVM, measured past every build stage, and the decisions that guide them:
+  - literal identity survives macro expansion;
+  - qualified `clojure.core/` references are fixed;
+  - core macro expansions are hygienic;
+  - sequence functions are lazy and iterative;
+  - symbols and lists carry metadata;
+  - run-time `read-string` reads every form;
+  - host members are registered by kind.
+
+  Its register lists 25 new gaps, four of them returning wrong values silently
+  (regex literals inside user macros, core-name clashes, `cond->` hygiene and
+  eager `map`/`filter`), each with its own issue (#979, #980, #981–#1005).
+- ADR-0027 proposes the full numeric tower:
+  - `T_BIGINT`, with inline 32-bit limbs shared by `clojure.lang.BigInt` and
+    `java.math.BigInteger`;
+  - `T_RATIO` and `T_BIGDEC`;
+  - the JVM contagion, `=`/`==`/`hash` and printing rules;
+  - `BigInteger`/`BigDecimal` interop as emulated JDK classes behind
+    `--emulated-jdk-classes`.
+
+  It also corrects the language scope: `/` between integers currently returns a
+  double for an inexact division (#908).
+- ADR-0026 proposes boxed 64-bit Longs for integers outside the 63-bit fixnum
+  range, with the normalization invariant, runtime contract and delivery slices
+  (#886).
+- Read public immutable deftype fields when the receiver has an explicit
+  class hint (#836).
+- Native StringBuilder supports `.deleteCharAt` and `.setLength` with UTF-16
+  indices and lengths (#838).
+- Native LinkedList supports indexed insertion and removal and a sequence view
+  for tools.reader pending forms (#840).
+- Public deftype field access resolves type hints on function parameters and
+  local bindings within their lexical scope (#842).
+- Native String.trim removes leading and trailing units through U+0020 (#844).
+- Compiled global Var bindings support `thread-bound?` and assign their active
+  values with `set!` (#846).
+- A top-level `def` without an initializer creates an unbound Var. A later
+  initializer can install the root, and `bound?` distinguishes it from nil (#847).
+- Added `rseq` for native vectors, sorted maps and sorted sets (#849).
+- Added native `reader-conditional` values with field lookup, equality,
+  hashing for collection keys, and reader-syntax printing (#851).
+- Added the Clojure 1.12.5 `special-symbol?` predicate (#852).
+- `instance?` recognizes compiled deftypes by local, imported or qualified class name (#854).
+- Lexical `defmethod` evaluates dispatch keys and installs closures at runtime (#855).
+- `completing` builds a reducing function with init, completion and step arities
+  (#878).
+- `transduce` with and without an initial value; the completion arity runs once,
+  also after an early `reduced` stop (#879).
+- `map` and `filter` called without a collection return transducers (#880).
+- `take`, `drop`, `remove` and `keep` called without a collection return
+  transducers (#881).
+- Added the `print-dup` multimethod: maps and sorted sets print as
+  `#=(Class/create ...)`, Bytes as a constructor call and other values as `pr`
+  (#894).
+- Atoms carry metadata: `(atom x :meta m)`, `meta`, `reset-meta!` and
+  `alter-meta!` (#903). The runtime reference gains a GC-traced metadata slot,
+  and `java.lang.ClassCastException` joins the registered exception classes.
+- Added `with-local-vars`, `var-get`, `var-set` and `alter-var-root` for
+  global `def` Vars and anonymous Vars (#904).
+- `build --no-emulated-jdk-classes` disables the JDK classes emulated for
+  libraries, such as the date classes; `--emulated-jdk-classes` is the default
+  (#893), except under `--jvm-interop`, which keeps the JVM's classes unless
+  `--emulated-jdk-classes` is given.
+- Emulated JDK date classes: `java.util.Date` (the class of `#inst` values, with
+  `.getTime`), `java.util.Calendar`, `java.util.GregorianCalendar`,
+  `java.util.TimeZone` and `java.sql.Timestamp` resolve as class values for
+  `:import`, `instance?` and multimethod dispatch (#895). Only `Date` has
+  instances; the others gain them with later slices. The official reader case
+  `instants-class` is promoted from `xfail` to `active`.
+- `java.util.UUID/fromString` reads UUID text with the lenient JDK 21 grammar of
+  `#uuid` literals and throws the JVM's IllegalArgumentException or
+  NumberFormatException with its message (#896). The runtime gains
+  `cljn_uuid_parse` in `98_host_objects.c`. `java.util.UUID`, including
+  `randomUUID` (#747), is now an emulated JDK class, disabled by
+  `--no-emulated-jdk-classes`.
+- The emulated date classes build instants as tools.reader's
+  `default_data_readers.clj` does (#897): `(GregorianCalendar. y m d [h mi [s]])`
+  with lenient fields in the hybrid Julian/Gregorian calendar, `.set` of the
+  `Calendar` field constants, `.setTimeZone`, `.getTimeInMillis` and `.getTime`;
+  `TimeZone/getTimeZone` for `GMT`, `UTC` and custom `GMT±hh:mm` ids, with
+  `.getID` and `.getRawOffset`; and `(Timestamp. millis)` with `.getNanos` and
+  `.setNanos`. Timestamps are `inst?`. Region zone ids throw, and the default
+  zone is UTC.
+- Emulated `java.text.SimpleDateFormat` for tools.reader's patterns (#898):
+  `(SimpleDateFormat. pattern)`, `.setTimeZone` and `.format` of a Date,
+  Timestamp or epoch milliseconds, with the letters `y M d H m s S`, quoted
+  literals and `''`. Illegal letters and unterminated quotes throw the JVM's
+  IllegalArgumentException; other pattern letters and textual months throw
+  IllegalArgumentException instead of formatting. The JVM-bridge test of
+  unregistered classes builds with `--no-emulated-jdk-classes`, since its
+  `SimpleDateFormat` is now emulated by default.
+- Emulated `java.lang.ThreadLocal` (#899): `(ThreadLocal.)`,
+  `ThreadLocal/withInitial`, `.get`, `.set` and `.remove` over a
+  single-threaded cell whose initial value is computed once, at the first
+  `.get`. `(proxy [ThreadLocal] [] (initialValue [] ...))` expands to
+  `withInitial`; other `proxy` forms remain unresolved (E0101).
+- `format` takes explicit argument indexes (`%2$s`) and the date conversions
+  `%t`/`%T` with the suffixes `F T L z Y m d H M S` over an emulated Calendar in
+  its zone, or a Date, Timestamp or epoch milliseconds in UTC (#900). Calendars
+  and Timestamps print as `#inst` literals, as clojure.instant prints them.
+  With #897–#899, tools.reader's `default_data_readers.clj` compiles without
+  diagnostics.
+- Namespaces are `clojure.lang.Namespace` objects (#901): `*ns*`, `find-ns`
+  and the new `the-ns` return interned objects that `ns-name`, `str`, `class`
+  and `instance?` accept, and `ns-aliases` maps each `require :as` alias
+  recorded at build time to its Namespace. An unknown namespace throws
+  `No namespace: x found`, as on the JVM.
+- Namespace mappings from build-time tables (#902): `ns-interns`,
+  `ns-publics`, `ns-refers` and `ns-map` map names to Var objects, `java.lang`
+  and imported classes and records; Vars answer `.ns` and `.sym`. New `class?`,
+  `coll?`, `(instance? clojure.lang.IRecord x)` and
+  `java.lang.UnsupportedOperationException`, as tools.reader's syntax-quote
+  uses them. Record factories and core primitives are not Vars natively.
+- `Class/forName` with one or three arguments looks a class name up in the
+  build's classes: registered and value-hierarchy classes, the emulated JDK
+  classes the build admits, deftypes and records (#907). An unknown name throws
+  `ClassNotFoundException`, and `clojure.lang.RT/baseLoader` returns an opaque
+  loader object.
+- Constructor reflection over program records and deftypes (#933):
+  `.getConstructors` and `.getParameterTypes` describe the positional
+  constructor, `Reflector/invokeConstructor` calls it and
+  `Reflector/invokeStaticMethod` builds a record with `create`, as
+  tools.reader's `read-ctor` does. With #901–#907, tools.reader's `reader.clj`
+  compiles without diagnostics.
+- The `extend` function with literal method maps for program protocols, a
+  protocol interface in `instance?` (true for inline record and deftype
+  implementors) and a protocol's `:impls` map of external extensions (#905).
+- `clojure.lang.LineNumberingPushbackReader` over native readers, with
+  `.read`/`.unread` (CR, LF and CRLF read as one LF), `.getLineNumber`,
+  `.getColumnNumber` and `.readLine` as on JDK 21, and `java.io.BufferedReader`
+  as a class value (#906). `*in*` stays the native standard input (#934).
+- The concrete JVM seq classes `clojure.lang.Cons`, `LazySeq`,
+  `PersistentVector$ChunkedSeq`, `PersistentArrayMap$Seq` and
+  `PersistentHashMap$NodeSeq` are class values, as tools.reader's `inspect*`
+  dispatches on them; native seqs never have these classes (#866).
+- `bit-and` for two or more native integers, including Bytes; a non-integer
+  operand throws IllegalArgumentException, as on the JVM (#859).
+- Native persistent vectors support `meta`, `with-meta` and `vary-meta` (#857);
+  the `d.metadata.metadata_api` conformance case is now active.
+
+- Compile Pattern.matcher, Matcher.matches and numbered captures for
+  tools.reader using the existing native regex engine (#834).
+
+- Add native `clojure.java.io/file` and UTF-8 `reader` for rewrite-clj
+  file input (#832).
+
+- Support Java-style InputStream reads into byte arrays and Writer string
+  slices used by tools.reader (#830).
+
+- Compile sized Java PushbackReader views with UTF-16 units and nominal
+  protocol dispatch (#827).
+
+- Compile zero-argument `range` and both `repeatedly` arities as incremental
+  sequence generators (#826).
+
+- Register the persistent collection factories and RT IDs used by
+  tools.reader (#822).
+
+- Accept InputStream, byte array and Object array field hints in `deftype`
+  and `deftype*` for the tools.reader reader types (#820).
+
+- Support native Object[] buffers with `object-array`, `to-array`, and
+  indexed reads and writes (#818).
+
+- Register integer radix formatting and Double non-finite constants used by
+  tools.reader (#816).
+
+- Compile infinite `iterate` sequences and preserve delayed traversal in
+  `take`, `take-while`, and `drop-while` over incremental sequences (#814).
+
+- Compile `lazy-seq` with deferred, memoized realization and incremental
+  traversal from native sequence operations (#812).
+
+- Compile the zero-argument `java.lang.Object` constructor for fresh identity
+  sentinels such as those in tools.reader (#810).
+
+- Compile direct `defn` and `defn-` forms in top-level `let` bodies so
+  namespace functions can share lexical state (#808).
+
+- Add `ensure-reduced` to preserve existing reduced values and wrap other
+  values once for early reduction termination (#807).
+
+- Compile inline `Object.toString` overrides on records and dispatch them
+  through `.toString` and `str`, including nullable results (#806).
+
+- Register `Character/digit`, `isDigit`, `isWhitespace`, and `valueOf` for
+  tools.reader and rewrite-clj, using JDK 21 digit and whitespace tables
+  and returning native characters from `valueOf` (#803).
+
+- Add `clojure.core/==` for exact integer equality and mixed numeric
+  comparison in native compiled programs (#801).
+
+- Dispatch inline `deftype` Closeable methods through `.close` and
+  `with-open`, and recognize their instances (#800).
+
+- Compile String- and long-hinted `deftype` fields, including mutable reader
+  positions used by tools.reader (#798).
+
+- `deftype` and `deftype*` support unhinted `^:unsynchronized-mutable`
+  fields and lexical `set!` inside protocol methods (#761).
+
+- Native builds accept top-level boolean `(set! *warn-on-reflection* ...)`
+  directives without emitting code or JVM compiler reflection warnings (#754).
+
+- Compiled `mapcat` accepts multiple input collections and stops at the shortest
+  one (#750).
+
+- Top-level `defonce` initializes a namespace binding once, in source order.
+  A preceding `def`, `defn`, or `defonce` suppresses the initializer (#749).
+
+- Compiled core provides variadic predicate negation with `complement` and
+  eager sampling of finite collections with `take-nth` (#748).
+
+- The build-time interpreter supports eager `(repeatedly n f)` and binary
+  `interleave` for sequence construction in macros (#745).
+
+- The offline build loader resolves local `.cljc` dependencies (#744). Each
+  source root is searched in order and prefers `.clj` over `.cljc`.
+- `java.util.UUID/randomUUID` (#747) returns a version-4, IETF-variant UUID whose
+  random bits come from the operating system (`getentropy`), so
+  `ring.middleware.session.memory` builds natively. The UUID compares, hashes and
+  prints like a `#uuid` literal. If the system supplies no entropy, the process
+  stops with a fatal error instead of throwing.
+
+- The `deftype*` special form (#731):
+  `(deftype* ns/Name class [fields] :implements [interfaces] methods...)`, the shape
+  the JVM `deftype` macro emits, shares the `deftype` lowering. It keeps the class it
+  names and, as on the JVM, defines no `->Name` factory. Options other than
+  `:implements` and unsupported field metadata are `E0100 deftype* não suportado` instead of
+  `E0101 função não resolvida: deftype*`.
+- `deftype` with inline protocol implementations (#433), in the shape of Ring's
+  `MemoryStore`: instances are host objects of class `munged.ns.Name`, equal only to
+  themselves and not maps; methods read the fields as locals; `(Name. args)`,
+  `(ns.Name. args)` and `->Name` construct them; and a top-level
+  `(ns-unmap *ns* '->Name)` drops the factory at build time. Unsupported field
+  metadata, options and Java interfaces are reported as `E0100`.
+- The `reify*` special form (#730) for the subset `reify` supports:
+  `(reify* [clojure.lang.IReduceInit] (reduce [this f init] ...))`, the shape the JVM
+  `reify` macro emits, shares the `reify` lowering. Another interface vector or method
+  is `E0100 reify* não suportado para [...]` instead of
+  `E0101 função não resolvida: reify*`.
+- Data readers for compiled code (#753): `build` reads `data_readers.clj` and
+  `data_readers.cljc` at the root of every source path, and a custom tagged
+  literal calls its Var while the file is read, so `quote`, syntax quote and
+  collections see the returned form, as on the JVM. The Var's namespace must be
+  required first; a failing or nil data reader is `E0047`, and a malformed or
+  conflicting `data_readers` file is `E0136`. The three
+  `a.reader_macros.tagged_custom_*` cases become active (reader catalog: 39 of
+  46 capabilities complete, strict JVM parity 79.07%).
+- Runtime tagged literals (#752): `clojure.edn/read-string` and `clojure.edn/read`
+  call the `:readers` function of a tag, or the `:default` function of the tag and
+  value, while they read, and throw RuntimeException `No reader function for tag
+  ...` for an unknown tag. `tagged-literal` and `tagged-literal?` build and
+  recognize a `clojure.lang.TaggedLiteral` value that compares by tag and form and
+  prints as `#tag form`. `#inst` and `#uuid` still need a `:readers` entry at run
+  time (#756). The `c.clojure_edn.read_string.boundary` case becomes active.
+- `*print-namespace-maps*` (#642): a built-in dynamic Var, true by default as
+  `clojure.main` binds it. `print`, `pr` and `str` now write a map whose keys are all
+  keywords or symbols of one namespace as `#:ns{...}`, as Clojure 1.12.5 does
+  (`{:a.b/x 1}` prints `#:a.b{:x 1}`), nested maps included and record bodies
+  excluded; `(binding [*print-namespace-maps* false] ...)` keeps `{:a.b/x 1}`. The
+  runtime `read-string` and `clojure.edn/read-string` read `#:ns{...}` back, so
+  `pr-str` output stays readable. New conformance case
+  `c.clojure_core.print_namespace_maps`, equal to the JVM oracle.
+- The `case*` special form (#729), in the exact shape the JVM `case` macro emits:
+  `:int`, `:hash-equiv` and `:hash-identity` tests, both switch types, and hash
+  collision buckets listed in `skip-check`. It lowers to an equality chain over the
+  local, so the JVM hash keys are not needed. A malformed `case*` is `E0116` at the
+  offending operand instead of `E0101 função não resolvida: case*`.
+- The `letfn*` special form (#728): `(letfn* [name (fn name? ...) ...] body...)`, the
+  shape the JVM `letfn` macro emits, shares the `letfn` lowering, including mutual
+  recursion, multiple arities, closures, `fn*` values and a function name that
+  differs from its binding. A malformed `letfn*` is `E0115` at the offending binding
+  instead of `E0101 função não resolvida: letfn*`.
+- Negative JVM oracle for build errors (#88): `clojure-conformance oracle` now runs
+  `build-error` cases through the new `reject` mode of `tests/conformance/oracle/runner.clj`.
+  The JVM must reject the input in the phase the native diagnostic names: a read
+  failure for an `E00xx` reader code and a compile failure otherwise (ADR-0016
+  amendment). After the JVM agreed, 74 active level-A build-error cases moved from
+  `oracle = "not-applicable"` to `equal`. `regex-native-execution` and
+  `record-constructor-arity-error` became declared `expected-diff` cases, because the
+  JVM accepts the first and rejects the second while reading. Strict JVM parity
+  evidence of the reader catalog rises from 48.84% to 78.29% of the scenarios.
+- The official Clojure 1.12.5 reader tests (`test/clojure/test_clojure/reader.cljc`,
+  tag `clojure-1.12.5`, commit `3bc2b3e9`) are pinned byte for byte under
+  `tests/upstream/clojure/1.12.5/`, with the EPL 1.0 text and a manifest whose hashes
+  a unit test checks (#88).
+- The pinned reader tests are ported to 74 conformance cases (#88):
+  - 69 level-A `official-reader` cases: 51 rejection cases, 11 active positive cases
+    (one of them the declared `expected-diff` for lone surrogate escapes) and 7 `xfail`;
+  - 5 level-B `xfail` cases for assertions whose subject is not the reader.
+
+  The JVM oracle agrees on all of them. The port exposed gaps that are now tracked:
+  #733 to #738. Its cases are cataloged honestly, so three scenarios that the reader
+  catalog reported as complete became `xfail`: the integer-decimal boundary (64-bit
+  longs, #14), the syntax-quote boundary (restored by the `()` fix, #734) and the
+  metadata normal scenario (#735, which needs runtime value metadata from #529).
+  Complete capabilities went from 40 to 37 with the port and back to 38 with #734;
+  strict JVM parity went from 78.29% to 76.74%. The conformance README lists the
+  deftests that are not ported and why.
+
+- Record Docker Hub distribution discovery (#610), including verified host build
+  probes, native toolchain requirements, proposed container/release gates and six
+  delivery slices. Keep the GHCR epic (#95) separate; no image is published yet.
+
+- `pre-release-check` accepts `--check-jobs` for concurrent validation and
+  `--benchmark-cpus` for CPU-pinned diagnostic benchmark suites (#723).
+
+- `format` supports the floating-point conversions `%f` and `%e` with a precision
+  (`%.2f`, `%10.3f`, `%.0e`), the `-` and `0` flags and a width. They round half up
+  over the double's shortest decimal digits, as `java.util.Formatter` does, so
+  `(format "%.2f" 2.675)` is `"2.68"`. The text does not depend on the process
+  locale. NaN and infinities print as `NaN` and `Infinity`. A non-double argument,
+  and a precision on another conversion, throw `:invalid-input`; `%g`, `%a` and
+  `%,f` stay unsupported (#649).
+- With `--jvm-interop`, `seq`, `first`, `rest`, `next` and the functions built on
+  them (`reduce`, `into`, `doseq`, `vec`, `map`) walk a Java `Iterable`, such as an
+  `ArrayList`, a `keySet` or a `java.nio.file.Path`, and a Java `Map`, whose entries
+  become `[k v]` vectors, as `RT.seq` does. Before, they ended the process with
+  "first: não é uma sequência". The items are read eagerly, so an infinite
+  `Iterable` does not terminate (#599).
+- With `--jvm-interop`, public fields of Java objects can be read and written:
+  `(.-x point)` and `(. point -x)` read a field, `(.x point)` falls back to the
+  field when there is no method `x`, as on the JVM, and `set!` writes an instance
+  field or a non-final static field and returns the value. A missing field throws
+  "No matching field found: f for class C". `bean` of a Java object returns a map
+  of its JavaBean properties; it is eager, where the JVM's is lazy (#603).
+- With `--jvm-interop`, an imported or package-qualified class name can be used as
+  a value, such as `(EnumSet/noneOf RoundingMode)` or `(println java.util.Date)`,
+  where it was E0101. It evaluates to its class name symbol, as registered
+  classes do; the bridge passes it to Java as its `Class`, and a `Class` result,
+  like `(class handle)`, comes back as that symbol, so
+  `(= (class (ArrayList.)) ArrayList)` holds (#604).
+- With `--jvm-interop`, `into-array`, `to-array` and `make-array` build Java
+  arrays, so an explicit varargs call such as
+  `(Paths/get "a" (into-array String ["b" "c"]))` works. `alength`, `aget`, `aset`
+  and the sequence functions read and write a Java array handle in place, of any
+  component type: `(alength (.toCharArray "abc"))` is 3. Without the bridge the
+  three builders throw the catchable `:unsupported`, as `make-array` already
+  did (#597).
+
+- Both READMEs open with the project logo (`docs/assets/logo.svg`, the site's favicon
+  mark) and a badge row: CI and compiler-image workflow status, latest release, the
+  GHCR image, active conformance cases, minimum Rust version, Clojure 1.12.5, license
+  and the project website.
+
 ### Changed
 
+- The agent book references in `AGENTS.md` add *Computer Architecture: A
+  Quantitative Approach* (Hennessy and Patterson, 5th edition) for processor
+  design, memory hierarchy, parallelism and performance modeling.
+- `make pre-release-check` no longer runs the Clojure/JVM side again: each Native ×
+  JVM round reuses the JVM columns published in production through the new
+  `compare-clojure.sh --jvm-reference CSV` option, which still checks the native
+  checksum against the recorded JVM checksum and runs on the JVM only the cases
+  production lacks or whose source changed. The HTTP benchmark keeps the
+  equivalence gate but measures only the native server and takes production's
+  `jvm-512` rows (`HTTP_BENCH_SKIP_JVM`). The report and provenance record where the
+  JVM data came from; `--measure-jvm` restores the full measurement.
+- Refresh conformance and reader-coverage documentation from the passing
+  pre-release gate on `9fb3240b` (913 active, 23 expected failures, 23 pending;
+  124/129 reader scenarios active).
+
+- The build-time interpreter's unit test for `repeat`, `mapcat` and `butlast`
+  lives in `tests/unit/tests/mod.rs`, the module the crate compiles, so it runs
+  (#995).
+- The build-time interpreter's arithmetic and numeric comparison natives moved
+  from `primitives.rs` (788 lines, near the 800-line limit) to
+  `primitives/numbers.rs`, unchanged (tidy for #995).
+- The build-time interpreter's `form_to_value` moved from `clojure-interp`'s
+  `lib.rs` to `to_form.rs`, next to its inverse `value_to_form`; the public
+  `clojure_interp::form_to_value` path and behavior are unchanged (tidy for #994).
+- `map`, `filter`, `remove`, `keep`, `map-indexed`, `mapcat` and `take-nth`
+  return lazy seqs built on `lazy-seq` (ADR-0028 G4, #984). They work on
+  infinite sources such as `(range)` and `iterate`, realize a million items
+  without exhausting the native stack, and call their functions only as cells
+  are realized, one item at a time: there is no chunking, so side effects on a
+  vector or range source happen later than on the JVM. Transducer arities are
+  unchanged.
+- `clojure.walk/walk`, and so `prewalk` and `postwalk`, apply their function to
+  every element of a list or seq before returning, as on the JVM: a list is
+  rebuilt with `apply list` and another seq realized with `doall`, so the lazy
+  `map` no longer defers the walk to printing (#984).
+- `concat`, `interleave`, `interpose`, `partition`, `partition-by`, `distinct`,
+  `flatten` and `drop-last` return lazy seqs (ADR-0028 G5, #985). They work on
+  infinite sources and realize millions of items without exhausting the native
+  stack; `concat` keeps a constant nesting depth however many collections it
+  joins. `partition-by` returns lazy runs and calls `f` again on the item that
+  ends a run, as on the JVM.
+- `for` returns a lazy seq at every binding level, with `:let`, `:when` and
+  `:while` (ADR-0028 G6, #986): each level is a generator over `lazy-seq`, so
+  `(for [i (range)] ...)` terminates when only a prefix is used and the body
+  runs only as items are realized. `doseq` stays eager. Two-collection `concat`
+  continues as its second collection once the first is exhausted, as on the
+  JVM, so the chain `for` builds across outer items never deepens.
+- `reduced` returns a `clojure.lang.Reduced` value instead of the marker map
+  `{:cljn-reduced x}`: it is not a map, `deref`/`@` unwrap it, `instance?` and
+  `class` recognize it, and a map with that key is an ordinary value (#877).
+- The analyzer's runtime query operations (`QueryOp`) live in `ast/query_op.rs`,
+  keeping `ast.rs` within its size limit; behavior is unchanged (#859).
 - Agent instructions require new GitHub issues to belong to an existing epic via
   the native sub-issue hierarchy.
 
@@ -128,6 +848,93 @@ tags.
 
 - The Portuguese `DECISOES_ARQUITETURAIS_DE_ALTO_RISCO.md` high-risk decision
   survey is removed from the repository root.
+
+### Performance
+
+- Publish the ten-round Native × JVM and Protobuf HTTP measurements of
+  compiler `1200b86` (2026-12-22, `make pre-release-check`, APROVADO), with 980
+  matching checksums and updated provenance, inventories, charts, the
+  individual production comparison and documentation. Against production
+  (`74b43d6`), Cormen/CLRS CPU falls 4.8% and its median RSS 18.0%, Cracking
+  CPU falls 10.7%, and native HTTP throughput at 32 connections rises from
+  136,445 to 151,364 req/s with CPU per request from 7.3 to 6.6 µs.
+
+- `cljn.pedestal.chain/execute` tracks the entered interceptors as a prefix
+  index of the interceptor vector and runs the leave phase from it, so a
+  successful chain no longer builds a wrapper map per `:enter`, a list of
+  entered interceptors or a result map. Stage order, response termination,
+  error exclusion, recovery and rethrow are unchanged (#673).
+
+- The HTTP server serializes each response into one output buffer it owns
+  and reuses, instead of a malloc, realloc and free per response. A buffer
+  grown past 64 KiB by a large response is freed after its send, and the
+  buffer is released with the server on close or GC finalization (#672).
+
+- The HTTP response writer formats the status code and `Content-Length` with
+  a pure digit writer instead of two `snprintf` calls per response (#676).
+
+- A persistent HTTP connection joins the server's epoll set once,
+  level-triggered, and is no longer rearmed with `epoll_ctl` after each
+  response, as ADR-0025 prescribes. A keep-alive request now costs one `recv`
+  and one `send`; the rearm accounted for 4.2% of the Protobuf server's time
+  under 128 connections (#1053).
+- A vector literal of more than 32 dynamic items fills one transient with
+  `conj!` and freezes it with `persistent!`, instead of one persistent `conj`
+  per item that copied the tail and left a vector behind for every item. The
+  compiled core's 67-entry `character-digit-blocks` table was built that way
+  at startup in every program; a 64-item literal now allocates about 1.5 KiB
+  instead of 23 KiB, and small Cracking programs return to the production
+  peak RSS.
+- The default Linux link adds libm (`-lm`) only when the program reaches a
+  `java.lang.Math` operation. Since #996 every executable mapped libm at
+  startup, adding about 350 KiB of RSS to each small program; Cracking's
+  `02-bit-parity` rose from 1754 to 2272 KiB and failed the pre-release memory
+  gate. A first link without libm succeeds whenever `--gc-sections` drops
+  `cljn_math`; an undefined libm reference retries with `-lm` and reports that
+  attempt's diagnostics. Custom `CC`, JVM and non-Linux builds still always
+  link libm.
+- Publish the ten-round Native × JVM and Protobuf HTTP measurements of
+  compiler `83651dc` (2026-12-18, `make pre-release-check`, APROVADO), with 980
+  matching checksums and updated provenance, inventories, charts and documentation.
+  The Exercism compiler inventory is 68/101 practice references, 11/13
+  concept exemplars and 213/493 checkout files. Native HTTP throughput at
+  32 connections is 136,374 req/s and P99 is 0.42 ms.
+- Branch on fixnum-literal equality without materializing a tagged boolean,
+  preserving equality with boxed numeric values.
+- Specialize literal-key `get` and keyword invocation for flat maps using
+  interned-key pointer comparisons, with the usual fallback for other receivers.
+- Lower `quot` and `mod` by positive power-of-two literals to guarded shifts
+  and masks, preserving truncation, floored modulus and boxed-number fallback.
+- Short-circuit unequal fixnums and concrete cons operations in the runtime,
+  simplify array-map dispatch and use a single unsigned vector bounds check.
+- Concatenate three converted strings with a literal final argument in one
+  allocation, retaining surrogate normalization and conversion order.
+- Lower compiled-core `zero?` and `seq` through native runtime predicates and
+  sequence conversion, avoiding repeated numeric class dispatch and lazy
+  sequence class lookups while retaining numeric and realization semantics.
+- Construct compiled lazy sequences directly from their original thunk, avoiding
+  the wrapper closure and temporary fields vector, share the rooted class-name
+  symbol, and return cached concrete sequences without rebuilding root frames.
+- Keep deferred filter cursors in native lazy objects, eliminating per-cell
+  predicate wrappers while preserving lazy realization and callable dispatch.
+- Reuse compiled native runtime objects for default builds, keyed by effective C
+  source and toolchain identity, with atomic cache publication and a direct
+  compilation fallback.
+- Place native functions and data in separate Linux object sections and remove
+  unreferenced sections at the default native link, reducing the executable
+  footprint while keeping reachable code and constants.
+- Inline count and indexed reads on both persistent and transient vector
+  layouts, and compare tagged fixnums directly using their signed order.
+- Precompute live-heap-scaled GC limits at collection boundaries and reduce the
+  base byte budget from 4 MiB to 3 MiB. Five paired scale-25 hotspot runs
+  preserve checksums and reduce peak RSS without a material execution-time
+  regression in the measured workloads.
+
+- The garbage collector's object and byte budgets scale with the objects that
+  survived the previous collection (#1010). A program whose live heap keeps
+  growing, such as one holding a long realized sequence, now pays amortized
+  linear rather than quadratic collection time; small heaps keep the 100 000
+  object and 4 MiB budgets. The heap can peak near twice its live objects.
 
 ## [0.0.4] - 2026-12-11
 

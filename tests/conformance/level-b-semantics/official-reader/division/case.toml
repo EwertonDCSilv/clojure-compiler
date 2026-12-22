@@ -1,0 +1,11 @@
+id = "b.official_reader.division"
+level = "B"
+area = "semantics/official-reader"
+status = "xfail"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "Ported from reader.cljc deftest `division` (Clojure 1.12.5, lines 495). Expected failure until #737: two references to a core function are not equal."
+tracking = "tests/upstream/clojure/1.12.5/test/clojure/test_clojure/reader.cljc"

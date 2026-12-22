@@ -24,6 +24,7 @@ is_exact_fixture_or_external() {
       benchmarks/exercism/02-concept/* | \
       tests/upstream/pedestal/*/io/pedestal/*.clj | \
       tests/upstream/pedestal/*/ring/*.clj | \
+      tests/upstream/clojure/*/test/clojure/*/*.cljc | \
       tests/conformance/*/input.* | \
       tests/conformance/*/expected.* | \
       tests/conformance/*/stdin.* | \

@@ -16,7 +16,7 @@
 //! GC: the test reads the header and does not allocate; the operand stays rooted
 //! by [`FnGen::operand`] until the condition is computed.
 
-use crate::constants::{type_test_tags, FALSEV, TRUEV};
+use crate::constants::{type_test_tags, FALSEV, PV_COUNT, TRUEV, VECTOR_LAYOUT_TYPES};
 use crate::{CValue, FnGen};
 use clojure_analyzer::{Ast, Callee, Prim};
 use clojure_diagnostics::Diagnostic;
@@ -24,6 +24,50 @@ use cranelift_codegen::ir::condcodes::IntCC;
 use cranelift_codegen::ir::{types, InstBuilder, MemFlagsData as M};
 
 impl FnGen<'_> {
+    /// ABI: both vector types share count and indexed storage in runtime/00_types.c.
+    pub(crate) fn vector_layout_guard(&mut self, ty: CValue) -> CValue {
+        self.type_byte_in(ty, &VECTOR_LAYOUT_TYPES)
+    }
+
+    /// Reads the tagged count directly for either vector layout. The runtime
+    /// handles all other types, including lazy realization or error paths.
+    /// GC: roots the operand until the allocating fallback has returned.
+    /// # Errors
+    /// Propagates argument lowering failures.
+    pub(crate) fn gen_count_fast(&mut self, args: &[Ast]) -> Result<CValue, Diagnostic> {
+        let (value, pushed) = self.operand(&args[0])?;
+        let header = self.builder.create_block();
+        let vector = self.builder.create_block();
+        let slow = self.builder.create_block();
+        let merge = self.builder.create_block();
+        self.builder.append_block_param(merge, types::I64);
+        let pointer = self.is_heap_pointer(value);
+        self.builder.ins().brif(pointer, header, &[], slow, &[]);
+        self.builder.switch_to_block(header);
+        self.builder.seal_block(header);
+        let ty = self.builder.ins().load(types::I8, M::trusted(), value, 0);
+        let is_vector = self.vector_layout_guard(ty);
+        self.builder.ins().brif(is_vector, vector, &[], slow, &[]);
+
+        self.builder.switch_to_block(vector);
+        self.builder.seal_block(vector);
+        let count = self
+            .builder
+            .ins()
+            .load(types::I64, M::trusted(), value, PV_COUNT);
+        let tagged = self.fix_retag(count);
+        self.builder.ins().jump(merge, &[tagged.into()]);
+
+        self.builder.switch_to_block(slow);
+        self.builder.seal_block(slow);
+        let result = self.call1(self.rt.count, value);
+        self.builder.ins().jump(merge, &[result.into()]);
+        self.builder.switch_to_block(merge);
+        self.builder.seal_block(merge);
+        self.gc_popn(pushed as usize);
+        Ok(self.builder.block_params(merge)[0])
+    }
+
     /// Lowers a call of the inline type-test primitive `prim` to `true` or
     /// `false` without a runtime call.
     ///

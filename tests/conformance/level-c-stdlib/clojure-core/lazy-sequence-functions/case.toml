@@ -1,0 +1,12 @@
+id = "c.clojure_core.lazy_sequence_functions"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 20000
+gc_stress = true
+reason = "map, filter, remove, keep, map-indexed, mapcat and take-nth return unchunked lazy seqs (ADR-0028 G4): infinite sources, empty and nil inputs, side effects only on realization and unchanged transducer arities, plus doall and dorun."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/984"
+namespace = "clojure.core"

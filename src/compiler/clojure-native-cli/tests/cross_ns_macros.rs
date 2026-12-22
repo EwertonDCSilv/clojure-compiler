@@ -96,3 +96,43 @@ fn private_macros_and_calls_before_definition_are_rejected() {
         std::fs::remove_dir_all(dir).unwrap();
     }
 }
+
+#[test]
+fn build_time_sequences_generate_parameters_and_binding_pairs() {
+    let main = r#"(ns app.macro-seqs)
+(defmacro paired [names]
+  (let [params (repeatedly (count names) gensym)]
+    `((fn [~@params] (let [~@(interleave names params)] [~@names])) 10 20)))
+(println (paired [a b]))
+"#;
+    let dir = project("macro-seqs", main);
+    let built = build(&dir);
+    assert!(
+        built.status.success(),
+        "{}",
+        String::from_utf8_lossy(&built.stderr)
+    );
+    let run = Command::new(dir.join("app")).output().unwrap();
+    assert!(run.status.success(), "{run:?}");
+    assert_eq!(run.stdout, b"[10 20]\n");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn macro_can_construct_a_qualified_operator_from_two_strings() {
+    let main = r#"(ns app.macro-symbol)
+(defmacro increment [x] (list (symbol "clojure.core" "inc") x))
+(println (increment 41))
+"#;
+    let dir = project("macro-symbol", main);
+    let built = build(&dir);
+    assert!(
+        built.status.success(),
+        "{}",
+        String::from_utf8_lossy(&built.stderr)
+    );
+    let run = Command::new(dir.join("app")).output().unwrap();
+    assert!(run.status.success(), "{run:?}");
+    assert_eq!(run.stdout, b"42\n");
+    std::fs::remove_dir_all(dir).unwrap();
+}

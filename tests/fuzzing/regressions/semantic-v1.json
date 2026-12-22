@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "unresolved-transduce",
+      "issue": 553,
+      "origin": {
+        "case_id": "semantic-v2-d4-n64-42-4",
+        "expected_value": -2,
+        "index": 4,
+        "max_depth": 4,
+        "max_nodes": 64,
+        "seed": 42,
+        "semantic_version": 2,
+        "source": "(- 8 (let [y -9] (transduce (map inc) + 0 [y 9 7])))"
+      },
+      "form": [
+        "transduce",
+        [
+          "map",
+          "inc"
+        ],
+        "+",
+        0,
+        {
+          "vector": []
+        }
+      ],
+      "expected_value": 0,
+      "known_rejection": {
+        "diagnostic": "erro: símbolo não resolvido: transduce",
+        "engine": "native"
+      }
+    },
+    {
+      "id": "unresolved-transduce-compiled",
+      "issue": 553,
+      "native_mode": "build",
+      "origin": {
+        "case_id": "semantic-v2-d4-n64-42-4",
+        "expected_value": -2,
+        "index": 4,
+        "max_depth": 4,
+        "max_nodes": 64,
+        "seed": 42,
+        "semantic_version": 2,
+        "source": "(- 8 (let [y -9] (transduce (map inc) + 0 [y 9 7])))"
+      },
+      "form": [
+        "transduce",
+        [
+          "map",
+          "inc"
+        ],
+        "+",
+        0,
+        {
+          "vector": []
+        }
+      ],
+      "expected_value": 0,
+      "known_rejection": {
+        "diagnostic": "error[E0101]: função não resolvida: transduce",
+        "engine": "native",
+        "stage": "build"
+      }
+    },
+    {
+      "id": "unresolved-transducer-composition",
+      "issue": 553,
+      "native_mode": "build",
+      "origin": {
+        "case_id": "semantic-v1-d4-n64-42-0",
+        "expected_value": 7,
+        "index": 0,
+        "max_depth": 4,
+        "max_nodes": 64,
+        "seed": 42,
+        "semantic_version": 1,
+        "source": "(+ 1 6)"
+      },
+      "core_profile": "composition",
+      "profile_version": 1,
+      "form": 0,
+      "expected_value": 1,
+      "known_rejection": {
+        "diagnostic": "error[E0101]: função não resolvida: transduce",
+        "engine": "native",
+        "stage": "build"
+      }
+    }
+  ]
+}

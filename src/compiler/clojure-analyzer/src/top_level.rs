@@ -5,9 +5,10 @@
 use crate::analysis::*;
 use crate::ast::*;
 use crate::core_names::names_form;
+use crate::global_defs::{self, match_def, GlobalDefs};
 use crate::optimizations::*;
 use crate::primitives::*;
-use clojure_diagnostics::{Diagnostic, Diagnostics};
+use clojure_diagnostics::Diagnostics;
 use clojure_syntax::{Form, SForm};
 use std::collections::HashMap;
 
@@ -32,6 +33,10 @@ pub struct AnalyzeOptions {
     /// or members outside the host-class registry lowers to the generic JVM
     /// bridge (see `jvm_interop`) instead of E0140/E0141.
     pub jvm_interop: bool,
+    /// `build --emulated-jdk-classes` (the default) or
+    /// `--no-emulated-jdk-classes` (#893): whether the emulated JDK classes
+    /// resolve natively.
+    pub jdk_emulation: crate::JdkEmulation,
 }
 
 /// [`analyze`] with explicit build `options`.
@@ -40,6 +45,7 @@ pub struct AnalyzeOptions {
 ///
 /// As [`analyze`].
 pub fn analyze_with(forms: &[SForm], options: &AnalyzeOptions) -> Result<Program, Diagnostics> {
+    let forms = &crate::core_aliases::canonicalize(forms);
     let expanded = crate::expand_all(forms);
     let expanded = crate::go_blocks::rewrite_program(&expanded)?;
     analyze_expanded(&expanded, options)
@@ -55,13 +61,20 @@ pub(crate) fn analyze_expanded(
 ) -> Result<Program, Diagnostics> {
     let mut diags = Diagnostics::new();
     // Inline record methods become extend-type forms (#303) and records get their
-    // map factories (#313); programs using
-    // resolve/find-ns get a synthesized var table (#266, #281).
+    // map factories (#313); resolve/find-ns use a synthesized var table (#266, #281).
     // Protocol-interface targets expand before the inline split erases which
     // records implement a protocol inline (#416).
-    let interfaces = crate::protocol_interfaces::expand_interface_targets(forms);
-    let split = crate::records::with_map_factories(crate::records::split_inline_impls(&interfaces));
-    let extra = crate::reflection::table_forms(&split);
+    // `deftype` lowers first, to host-object constructors and extend-type (#433).
+    // Protocol interfaces and `:impls` need the inline implementors (#905).
+    let forms = &crate::protocol_values::rewrite(forms);
+    let (lowered, deftypes) = crate::deftypes::lower(forms);
+    let interfaces = crate::protocol_interfaces::expand_interface_targets(&lowered);
+    let split = normalize_top_level(&interfaces, &mut diags);
+    let classes = crate::class_names::BuildClasses {
+        deftypes: &deftypes,
+        emulation: options.jdk_emulation,
+    };
+    let extra = crate::reflection::table_forms(&split, &classes);
     let with_table: Vec<SForm> = split.into_iter().chain(extra).collect();
     let forms = &with_table[..];
 
@@ -77,8 +90,7 @@ pub(crate) fn analyze_expanded(
     let mut record_fields: std::collections::HashSet<String> = std::collections::HashSet::new();
     // Multimethod names share the positive runtime method-ID namespace.
     let mut multis: HashMap<String, i64> = HashMap::new();
-    // Top-level `def` globals: mangled name -> permanent-root index, source order.
-    let mut globals: HashMap<String, u32> = HashMap::new();
+    let mut globals = GlobalDefs::default();
     // Per-namespace alias -> target-namespace, for qualified reference resolution.
     let mut aliases: HashMap<String, HashMap<String, String>> = HashMap::new();
     // Per-namespace `:refer`/`:use` names, for unqualified resolution (#244).
@@ -96,16 +108,9 @@ pub(crate) fn analyze_expanded(
             cur_ns = ns;
             continue;
         }
-        if let Some((name, _)) = match_def(f) {
-            let sym = mangle(&cur_ns, &name);
-            if globals.contains_key(&sym) {
-                diags.push(
-                    Diagnostic::error("E0113", format!("redefinição de def não suportada: {name}"))
-                        .with_span(f.span),
-                );
-            } else {
-                let idx = globals.len() as u32;
-                globals.insert(sym, idx);
+        if let Some(decl) = match_def(f) {
+            if let Err(d) = globals.register(&cur_ns, decl, f.span) {
+                diags.push(d);
             }
         } else if let Some((name, decls)) = match_defn(f) {
             sigs.insert(
@@ -140,8 +145,10 @@ pub(crate) fn analyze_expanded(
         protos: &protos,
         protocols: &protocols,
         records: &records,
+        deftypes: &deftypes,
         record_fields: &record_fields,
-        globals: &globals,
+        globals: globals.indices(),
+        multis: &multis,
         aliases: &aliases,
         refers: &refers,
         cur_ns: String::from("user"),
@@ -149,8 +156,10 @@ pub(crate) fn analyze_expanded(
         functions: Vec::new(),
         lam: 0,
         jvm_interop: options.jvm_interop,
+        jdk_emulation: options.jdk_emulation,
     };
     let mut main_body = Vec::new();
+    let mut emitted_globals = std::collections::HashSet::new();
 
     // The synthetic main frame remains at the bottom while function frames are
     // pushed and popped above it.
@@ -161,13 +170,9 @@ pub(crate) fn analyze_expanded(
             an.cur_ns = ns; // subsequent def/defn names are mangled by this namespace
             continue;
         }
-        if let Some((name, value_form)) = match_def(f) {
-            let index = an.globals[&mangle(&an.cur_ns, &name)];
-            match an.analyze(&value_form, false) {
-                Ok(value) => main_body.push(Ast::DefGlobal {
-                    index,
-                    value: Box::new(value),
-                }),
+        if let Some(decl) = match_def(f) {
+            match global_defs::emit(&mut an, &mut emitted_globals, decl, f.span) {
+                Ok(value) => main_body.extend(value),
                 Err(d) => diags.push(d),
             }
         } else if let Some((name, decls)) = match_defn(f) {
@@ -233,7 +238,7 @@ pub(crate) fn analyze_expanded(
                         mid
                     }
                 };
-                let Some(key) = key_for(&typename, an.records) else {
+                let Some(key) = key_for(&typename, an.records, an.deftypes) else {
                     diags.push(unsupported(
                         format!("tipo desconhecido em extend-type: {typename}"),
                         f.span,
@@ -343,8 +348,17 @@ pub(crate) fn analyze_expanded(
         functions,
         main_body,
         main_local_count: main_frame.max_slots,
-        global_count: globals.len() as u32,
+        global_count: globals.indices().len() as u32,
     })
+}
+
+/// Normalizes namespace initialization before collecting signatures and globals.
+fn normalize_top_level(forms: &[SForm], diags: &mut Diagnostics) -> Vec<SForm> {
+    let mut forms = crate::records::with_map_factories(crate::records::split_inline_impls(forms));
+    crate::compiler_control::strip_reflection_controls(&mut forms, diags);
+    let mut forms = crate::lexical_defn::lower(forms);
+    crate::defonce::normalize(&mut forms, diags);
+    forms
 }
 
 /// One `defn` arity: its fixed parameter names, its rest parameter and its body.
@@ -358,40 +372,8 @@ pub(crate) type ProtocolMethods = (String, Vec<(String, Vec<usize>)>);
 
 /// Recognizes single- and multi-arity `defn` and returns its declarations.
 pub(crate) fn match_defn(f: &SForm) -> Option<(String, Vec<MethodDecl>)> {
-    let Form::List(items) = f.node.strip_meta() else {
-        return None;
-    };
-    let head = items.first()?;
-    let Form::Symbol(n) = head.node.strip_meta() else {
-        return None;
-    };
-    if !(names_form(n, "defn") || names_form(n, "defn-")) {
-        return None;
-    }
-    let name = match items.get(1).map(|f| f.node.strip_meta()) {
-        Some(Form::Symbol(nm)) if nm.ns.is_none() => nm.name.clone(),
-        _ => return None,
-    };
-    // Docstrings and attribute maps affect documentation and metadata, not the
-    // compiled methods: skip `doc? attr-map?` and a trailing multi-arity attr-map.
-    let mut rest = &items[2..];
-    if rest.len() > 1 && matches!(rest[0].node.strip_meta(), Form::Str(_)) {
-        rest = &rest[1..];
-    }
-    if rest.len() > 1 && matches!(rest[0].node.strip_meta(), Form::Map(_)) {
-        rest = &rest[1..];
-    }
-    // Only multi-arity forms (methods as lists) take a trailing attribute map; a
-    // single-arity body may legitimately end with a map literal.
-    let multi_arity = matches!(
-        rest.first().map(|f| f.node.strip_meta()),
-        Some(Form::List(_))
-    );
-    if multi_arity && matches!(rest.last().map(|f| f.node.strip_meta()), Some(Form::Map(_))) {
-        rest = &rest[..rest.len() - 1];
-    }
-    let methods = parse_methods(rest)?;
-    Some((name, methods))
+    let (_, name, methods) = crate::lexical_defn::defn_parts(f)?;
+    Some((name.name.clone(), parse_methods(methods)?))
 }
 
 /// Mangles a namespace-qualified top-level name into a unique linker symbol, e.g.
@@ -478,31 +460,6 @@ pub(crate) fn keyword_text(n: &clojure_syntax::Name) -> String {
         Some(ns) => format!("{ns}/{}", n.name),
         None => n.name.clone(),
     }
-}
-
-/// Recognizes `(def name value)` (top-level data). Returns the name and the
-/// initializer form. A docstring between name and value is ignored.
-pub(crate) fn match_def(f: &SForm) -> Option<(String, SForm)> {
-    let Form::List(items) = f.node.strip_meta() else {
-        return None;
-    };
-    let head = items.first()?;
-    let Form::Symbol(n) = head.node.strip_meta() else {
-        return None;
-    };
-    if !names_form(n, "def") {
-        return None;
-    }
-    let name = match items.get(1).map(|f| f.node.strip_meta()) {
-        Some(Form::Symbol(nm)) if nm.ns.is_none() => nm.name.clone(),
-        _ => return None,
-    };
-    let mut rest = &items[2..];
-    if rest.len() > 1 && matches!(rest[0].node.strip_meta(), Form::Str(_)) {
-        rest = &rest[1..]; // skip docstring
-    }
-    let value = rest.first()?.clone();
-    Some((name, value))
 }
 
 /// Recognizes `(defrecord Name [fields...])`.
@@ -672,13 +629,14 @@ pub(crate) fn match_defmethod(f: &SForm) -> Option<(String, SForm, Vec<String>, 
 
 /// Maps core capability names to reserved negative method IDs.
 ///
-/// ABI: values must match `CORE_ASSOC_ONE`, `CORE_NTH`, and `CORE_NTH_OR` in the
-/// C runtime. These IDs are deliberately separate from program protocol IDs.
+/// ABI: values must match `CORE_ASSOC_ONE`, `CORE_NTH`, `CORE_NTH_OR`, and
+/// `CORE_RECORD_TO_STRING` in the C runtime. Program protocols use separate IDs.
 pub(crate) fn core_capability_mid(mname: &str) -> Option<i64> {
     match mname {
         "-assoc" => Some(-1),
         "-nth" => Some(-2),
         "-nth-not-found" => Some(-3),
+        crate::records::TO_STRING_METHOD => Some(-4),
         _ => None,
     }
 }
@@ -690,14 +648,44 @@ pub(crate) fn core_capability_mid(mname: &str) -> Option<i64> {
 /// ABI: record types use keywords, built-in types use fixnums and host-object
 /// classes their class name symbol, matching `cljn_type_key` in
 /// `runtime/60_records_and_dispatch.c`.
-pub(crate) fn key_for(typename: &str, records: &std::collections::HashSet<String>) -> Option<Ast> {
+pub(crate) fn key_for(
+    typename: &str,
+    records: &std::collections::HashSet<String>,
+    deftypes: &HashMap<String, String>,
+) -> Option<Ast> {
     if let Some(record) = crate::type_names::record_name(typename, records) {
         return Some(Ast::Keyword(record.to_string()));
+    }
+    if let Some(class) = deftype_class(typename, deftypes) {
+        return Some(Ast::Symbol(class.to_string()));
     }
     if let Some(code) = crate::type_names::dispatch_code(typename) {
         return Some(Ast::Int(code));
     }
     crate::type_names::host_object_key(typename).map(|class| Ast::Symbol(class.to_string()))
+}
+
+impl Analyzer<'_> {
+    /// The value of the record or `deftype` that the unqualified `name` names:
+    /// the record's keyword or the type's class symbol, as `type` returns them.
+    pub(crate) fn type_value(&self, name: &str) -> Option<Ast> {
+        if self.records.contains(name) {
+            return Some(Ast::Keyword(name.to_string()));
+        }
+        deftype_class(name, self.deftypes).map(|class| Ast::Symbol(class.to_string()))
+    }
+}
+
+/// The class of the `deftype` that `typename` names, by its short name or its
+/// class name (#433).
+pub(crate) fn deftype_class<'t>(
+    typename: &str,
+    deftypes: &'t HashMap<String, String>,
+) -> Option<&'t str> {
+    deftypes
+        .get(typename)
+        .or_else(|| deftypes.values().find(|class| *class == typename))
+        .map(String::as_str)
 }
 
 /// Parses either `[params] body...` or multi-arity method lists.

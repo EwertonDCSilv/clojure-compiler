@@ -13,6 +13,11 @@
 //! the JVM. Unreferenced factories are not generated, so programs that do not use
 //! them compile exactly as before.
 
+mod object_methods;
+
+pub(crate) use object_methods::TO_STRING_METHOD;
+
+use crate::core_names::core_symbol;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 use std::collections::HashSet;
@@ -80,7 +85,7 @@ fn map_factory(name: &str, fields: &[String], span: Span) -> SForm {
     }));
     let [r, k, v] = ["r", "k", "v"].map(|local| sym(local, span));
     let assoc = list(vec![core("assoc"), r.clone(), k.clone(), v.clone()]);
-    let step = list(vec![sym("fn", span), vector(vec![r, k, v]), assoc]);
+    let step = list(vec![core_symbol("fn", span), vector(vec![r, k, v]), assoc]);
     let body = list(vec![
         core("reduce-kv"),
         step,
@@ -112,14 +117,35 @@ fn split(form: &SForm) -> Option<(SForm, SForm)> {
     };
     let span = form.span;
     let mut extension = vec![sym("extend-type", span), name.clone()];
-    for item in &items[3..] {
-        match item.node.strip_meta() {
-            Form::List(method) => extension.push(method_with_fields(method, field_names, span)?),
-            _ => extension.push(item.clone()),
-        }
-    }
+    extension.extend(inline_methods(&items[3..], field_names, span)?);
     let record = Spanned::new(Form::List(items[..3].to_vec()), span);
     Some((record, Spanned::new(Form::List(extension), span)))
+}
+
+/// Binds record fields for each inline method, handling Object overrides separately.
+fn inline_methods(items: &[SForm], fields: &[SForm], span: Span) -> Option<Vec<SForm>> {
+    let mut object_section = false;
+    let mut lowered = Vec::with_capacity(items.len());
+    for item in items {
+        match item.node.strip_meta() {
+            Form::Symbol(name) => {
+                object_section = object_methods::is_object_section(name);
+                lowered.push(item.clone());
+            }
+            Form::List(method) => {
+                let normalized;
+                let method = if object_section {
+                    normalized = object_methods::normalize(method)?;
+                    normalized.as_slice()
+                } else {
+                    method
+                };
+                lowered.push(method_with_fields(method, fields, span, &record_field)?);
+            }
+            _ => lowered.push(item.clone()),
+        }
+    }
+    Some(lowered)
 }
 
 /// Unqualified symbol at `span`.
@@ -127,8 +153,24 @@ fn sym(text: &str, span: Span) -> SForm {
     Spanned::new(Form::sym(text), span)
 }
 
-/// `(m [this args] body)` → `(m [p0 p1] (let [field (get p0 :field) ... this p0 args p1] body))`.
-fn method_with_fields(method: &[SForm], fields: &[SForm], span: Span) -> Option<SForm> {
+/// Reads record field `name` of `this` as `(clojure.core/get this :name)`.
+fn record_field(_index: usize, name: &Name, this: &SForm, span: Span) -> SForm {
+    let key = Spanned::new(Form::Keyword(Name::simple(name.name.clone())), span);
+    let get = Spanned::new(Form::Symbol(Name::qualified("clojure.core", "get")), span);
+    Spanned::new(Form::List(vec![get, this.clone(), key]), span)
+}
+
+/// Builds the read of field `index`, named `name`, of the object `this`.
+pub(crate) type FieldReader = dyn Fn(usize, &Name, &SForm, Span) -> SForm;
+
+/// `(m [this args] body)` → `(m [p0 p1] (let [field (read p0) ... this p0 args p1]
+/// body))`, where `read` builds each field read.
+pub(crate) fn method_with_fields(
+    method: &[SForm],
+    fields: &[SForm],
+    span: Span,
+    read: &FieldReader,
+) -> Option<SForm> {
     let (name, rest) = method.split_first()?;
     let (params, body) = rest.split_first()?;
     let Form::Vector(params) = params.node.strip_meta() else {
@@ -139,19 +181,19 @@ fn method_with_fields(method: &[SForm], fields: &[SForm], span: Span) -> Option<
         .map(|i| sym(&format!("__cljn_rec_p{i}"), span))
         .collect();
     let mut bindings = Vec::new();
-    for field in fields {
+    for (index, field) in fields.iter().enumerate() {
         let Form::Symbol(field_name) = field.node.strip_meta() else {
             return None;
         };
-        let key = Spanned::new(Form::Keyword(Name::simple(field_name.name.clone())), span);
-        let get = Spanned::new(Form::Symbol(Name::qualified("clojure.core", "get")), span);
-        let read = Spanned::new(Form::List(vec![get, fresh[0].clone(), key]), span);
-        bindings.extend([field.clone(), read]);
+        bindings.extend([field.clone(), read(index, field_name, &fresh[0], span)]);
     }
     for (param, local) in params.iter().zip(&fresh) {
         bindings.extend([param.clone(), local.clone()]);
     }
-    let mut let_form = vec![sym("let", span), Spanned::new(Form::Vector(bindings), span)];
+    let mut let_form = vec![
+        core_symbol("let", span),
+        Spanned::new(Form::Vector(bindings), span),
+    ];
     let_form.extend(body.iter().cloned());
     Some(Spanned::new(
         Form::List(vec![

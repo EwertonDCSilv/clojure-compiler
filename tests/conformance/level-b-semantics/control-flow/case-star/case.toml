@@ -1,0 +1,11 @@
+id = "b.control_flow.case_star"
+level = "B"
+area = "semantics/control-flow"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "The case* special form, written exactly as the JVM case macro expands it, dispatches :int keys under the compact and sparse switches, keywords under :hash-identity and structural constants under :hash-equiv, falling back to the default."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/729"

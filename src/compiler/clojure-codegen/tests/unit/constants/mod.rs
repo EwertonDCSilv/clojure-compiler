@@ -137,3 +137,8 @@ fn integer_outside_the_fixnum_range_is_not_a_literal() {
     assert_eq!(fixnum_literal_equals(FIX_MIN - 1), None);
     assert_eq!(fixnum_literal_equals(i64::MIN), None);
 }
+
+#[test]
+fn vector_access_accepts_persistent_and_transient_layouts() {
+    assert_eq!(VECTOR_LAYOUT_TYPES, [5, 17]);
+}

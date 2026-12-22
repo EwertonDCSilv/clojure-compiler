@@ -1,0 +1,11 @@
+id = "e.java_interop.uuid_from_string"
+level = "E"
+area = "ecosystem/java-interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "java.util.UUID as an emulated JDK class value and UUID/fromString with the lenient JDK 21 grammar (case, short, signed and wide groups); invalid text throws IllegalArgumentException or NumberFormatException with the JVM message; class, =, set membership, instance? and multimethod dispatch (#896)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/896"

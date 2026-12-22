@@ -1,0 +1,3 @@
+E0008
+escape unicode com 1 dígitos; esperado \uXXXX
+input.clj:1:2

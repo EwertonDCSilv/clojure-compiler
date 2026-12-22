@@ -1,0 +1,11 @@
+id = "a.official_reader.unknown_tag_612"
+level = "A"
+area = "syntax/official-reader"
+status = "active"
+class = "official"
+target = "build-error"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "Ported from reader.cljc deftest `unknown-tag` (Clojure 1.12.5, line 612): the reader rejects `#foo [1 2]`, and so does the JVM."
+tracking = "tests/upstream/clojure/1.12.5/test/clojure/test_clojure/reader.cljc"

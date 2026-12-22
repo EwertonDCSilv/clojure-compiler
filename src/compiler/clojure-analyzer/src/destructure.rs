@@ -27,6 +27,7 @@
 mod associative;
 mod pattern;
 
+use crate::core_names::core_symbol;
 use crate::primitives::unsupported;
 use clojure_diagnostics::Diagnostic;
 use clojure_span::{Span, Spanned};
@@ -95,13 +96,17 @@ pub(crate) fn expand_loop(
         inner.extend([pattern.clone(), local]);
     }
     let vector = |items| Spanned::new(Form::Vector(items), args[0].span);
-    let inner_let = with_body(vec![symbol("let", span), vector(inner)], &args[1..], span);
+    let inner_let = with_body(
+        vec![core_symbol("let", span), vector(inner)],
+        &args[1..],
+        span,
+    );
     let looped = list(
         vec![symbol("loop*", span), vector(iterated), inner_let],
         span,
     );
     Ok(Some(list(
-        vec![symbol("let", span), vector(outer), looped],
+        vec![core_symbol("let", span), vector(outer), looped],
         span,
     )))
 }
@@ -225,7 +230,7 @@ fn rewrite_method(
         simple.push(local);
     }
     let vector = Spanned::new(Form::Vector(bindings), params.span);
-    let inner = with_body(vec![symbol("let", span), vector], body, span);
+    let inner = with_body(vec![core_symbol("let", span), vector], body, span);
     Ok(Some((
         Spanned::new(Form::Vector(simple), params.span),
         vec![inner],

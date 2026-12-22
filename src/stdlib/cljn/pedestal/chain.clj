@@ -10,55 +10,68 @@
 ;; há preguiça, threads ou async neste subconjunto P1.
 (ns cljn.pedestal.chain)
 
-(defn- enter-all
-  "Fase :enter: encadeia `ctx` pelos :enter de `interceptors` a partir do índice
-  `i`, empilhando cada interceptor entrado em `stack` (ordem inversa). Para quando
-  um :response está presente, quando um :enter lança (captura o erro no contexto) ou
-  ao fim. Devolve {:ctx ... :stack ...}."
-  [ctx interceptors i n stack]
-  (if (or (>= i n) (get ctx :response))
-    {:ctx ctx :stack stack}
-    (let [ic (nth interceptors i)
-          f (get ic :enter)]
-      (if (nil? f)
-        (recur ctx interceptors (inc i) n (cons ic stack))
-        (let [r (try {:ctx (f ctx)} (catch Throwable e {:err e}))]
-          (if (get r :err)
-            ;; O interceptor que lançou NÃO entra na pilha; seu próprio :error não
-            ;; trata o próprio :enter (semântica do Pedestal).
-            {:ctx (assoc ctx :cljn.chain/error (get r :err)) :stack stack}
-            (recur (get r :ctx) interceptors (inc i) n (cons ic stack))))))))
+;; INVARIANT: the interceptors entered so far are always the prefix [0, k) of the
+;; interceptor vector: every interceptor reached by the :enter phase joins it,
+;; whether or not it has an :enter, except one whose :enter throws, which also
+;; ends the phase. The :leave/:error phase therefore walks indices k-1 down to 0
+;; instead of a list of entered interceptors, and a successful chain builds no
+;; control object (#673). The keys :cljn.chain/error, :cljn.chain/thrown and
+;; :cljn.chain/ctx are reserved for the chain; an :enter result carrying
+;; :cljn.chain/thrown is read as that :enter having thrown.
 
-(defn- leave-all
-  "Fase :leave/:error: consome a `stack` (já em ordem inversa). Sem erro no
-  contexto, roda o :leave de cada interceptor; com erro, roda o :error (que recebe
-  [contexto erro] e pode recuperar devolvendo um contexto sem erro). Exceções em
-  :leave/:error viram o erro do contexto."
-  [ctx stack]
-  (if (empty? stack)
+(defn- unwind
+  "Fase :leave/:error: percorre os interceptors entrados, de `k`-1 até 0. Sem
+  erro no contexto, roda o :leave de cada interceptor; com erro, roda o :error
+  (que recebe [contexto erro] e pode recuperar devolvendo um contexto sem erro).
+  Exceções em :leave/:error viram o erro do contexto. Devolve o contexto final."
+  [ctx interceptors k]
+  (if (zero? k)
     ctx
-    (let [ic (first stack)
+    (let [j (dec k)
+          ic (nth interceptors j)
           err (get ctx :cljn.chain/error)]
       (if (nil? err)
-        (let [h (get ic :leave)
-              nctx (if (nil? h)
-                     ctx
-                     (try (h ctx) (catch Throwable e (assoc ctx :cljn.chain/error e))))]
-          (recur nctx (rest stack)))
+        (let [h (get ic :leave)]
+          (recur (if (nil? h)
+                   ctx
+                   (try (h ctx) (catch Throwable e (assoc ctx :cljn.chain/error e))))
+                 interceptors j))
         (let [g (get ic :error)]
-          (if (nil? g)
-            (recur ctx (rest stack))
-            (recur (try (g (dissoc ctx :cljn.chain/error) err)
-                        (catch Throwable e (assoc ctx :cljn.chain/error e)))
-                   (rest stack))))))))
+          (recur (if (nil? g)
+                   ctx
+                   (try (g (dissoc ctx :cljn.chain/error) err)
+                        (catch Throwable e (assoc ctx :cljn.chain/error e))))
+                 interceptors j))))))
+
+(defn- enter-one
+  "Roda o :enter `f` sobre `ctx`. Devolve o novo contexto ou, se `f` lançar, o
+  contexto original com a exceção em :cljn.chain/thrown; só o caminho de erro
+  aloca."
+  [f ctx]
+  (try (f ctx) (catch Throwable e {:cljn.chain/thrown e :cljn.chain/ctx ctx})))
+
+(defn- enter-all
+  "Fase :enter: encadeia `ctx` pelos :enter de `interceptors` a partir do índice
+  `i`. Para quando um :response está presente, quando um :enter lança (o erro vai
+  para o contexto e o interceptor que lançou não entra; seu próprio :error não
+  trata o próprio :enter, como no Pedestal) ou ao fim, e então roda a fase
+  :leave/:error sobre os `i` interceptors entrados."
+  [ctx interceptors i n]
+  (if (or (>= i n) (get ctx :response))
+    (unwind ctx interceptors i)
+    (let [f (get (nth interceptors i) :enter)
+          r (if (nil? f) ctx (enter-one f ctx))
+          thrown (get r :cljn.chain/thrown)]
+      (if (nil? thrown)
+        (recur r interceptors (inc i) n)
+        (unwind (assoc (get r :cljn.chain/ctx) :cljn.chain/error thrown) interceptors i)))))
 
 (defn execute
   "Executa a `interceptors` (vetor) sobre o `context` (mapa). Devolve o contexto
   final. Se um erro permanecer não-recuperado ao fim, ele é relançado."
   [context interceptors]
-  (let [n (count interceptors)
-        entered (enter-all context interceptors 0 n (list))
-        ctx (leave-all (get entered :ctx) (get entered :stack))]
-    (if (get ctx :cljn.chain/error)
-      (throw (get ctx :cljn.chain/error))
+  (let [ctx (enter-all context interceptors 0 (count interceptors))
+        err (get ctx :cljn.chain/error)]
+    (if err
+      (throw err)
       ctx)))

@@ -19,6 +19,7 @@ void cljn_gc_force(void);
 
 Value cljn_str_from(const char *bytes, long length);
 Value cljn_str_concat(Value left, Value right);
+Value cljn_str_concat3(Value a, Value b, Value c);
 Value cljn_to_str(Value value);
 Value cljn_kw(const char *bytes, long length);
 Value cljn_sym(const char *bytes, long length);
@@ -39,6 +40,7 @@ Value cljn_empty(void);
 Value cljn_cons(Value head, Value tail);
 Value cljn_first(Value value);
 Value cljn_seqp(Value value);
+Value cljn_seq(Value value);
 Value cljn_compare(Value left, Value right);
 Value cljn_rest(Value value);
 Value cljn_count(Value value);
@@ -58,6 +60,8 @@ Value cljn_map_keys(Value map);
 Value cljn_map_vals(Value map);
 Value cljn_get(Value collection, Value key);
 Value cljn_get_or(Value collection, Value key, Value not_found);
+Value cljn_get_keyword(Value collection, Value key);
+Value cljn_get_keyword_or(Value collection, Value key, Value not_found);
 Value cljn_contains(Value collection, Value key);
 
 Value cljn_set_alloc(Value capacity);
@@ -85,6 +89,8 @@ Value cljn_ref_new(Value kind, Value value);
 Value cljn_ref_get(Value ref);
 Value cljn_ref_put(Value ref, Value kind, Value value);
 Value cljn_ref_kind(Value value);
+Value cljn_ref_meta(Value ref);
+Value cljn_ref_set_meta(Value ref, Value meta);
 Value cljn_lookup_method(Value method_id, Value key);
 void cljn_multi_register(Value multimethod_id, Value dispatch_function);
 Value cljn_multi_call(Value multimethod_id, Value argc, Value argv);
@@ -117,6 +123,7 @@ Value cljn_bset(Value bytes, Value index, Value octet);
 Value cljn_emptyp(Value value);
 Value cljn_lookup_protocol(Value method_id, Value key);
 Value cljn_intp(Value value);
+Value cljn_zerop(Value value);
 Value cljn_int(Value value);
 uint32_t cljn_hash(Value value);
 int cljn_truthy(Value value);
@@ -152,6 +159,25 @@ static int test_arithmetic_and_predicates(void) {
     return 0;
 }
 
+/* Literal-key get distinguishes absent keys from present nil values. */
+static int test_literal_keyword_lookup(void) {
+    Value base = cljn_gc_enter(3);
+    Value key = cljn_kw("a", 1);
+    cljn_gc_set(base, key);
+    Value missing = cljn_kw("missing", 7);
+    cljn_gc_set(base + 1, missing);
+    Value map = cljn_map_alloc(0);
+    cljn_gc_set(base + 2, map);
+    map = cljn_map_assoc(map, key, NIL);
+    cljn_gc_set(base + 2, map);
+    CHECK(cljn_get_keyword(map, key) == NIL);
+    CHECK(cljn_get_keyword_or(map, key, MK_FIX(7)) == NIL);
+    CHECK(cljn_get_keyword_or(map, missing, MK_FIX(7)) == MK_FIX(7));
+    CHECK(cljn_get_keyword_or(NIL, key, MK_FIX(7)) == MK_FIX(7));
+    cljn_gc_leave(base);
+    return 0;
+}
+
 static int test_heap_values_and_collections(void) {
     Value base = cljn_gc_enter(26);
 
@@ -165,6 +191,9 @@ static int test_heap_values_and_collections(void) {
     cljn_gc_set(base + 3, expected);
     CHECK(cljn_equal_raw(joined, expected));
     CHECK(FIX(cljn_count(joined)) == 13);
+    Value triplet = cljn_str_concat3(hello, suffix, hello);
+    cljn_gc_set(base + 2, triplet);
+    CHECK(FIX(cljn_count(triplet)) == 18);
 
     Value number_string = cljn_to_str(MK_FIX(-42));
     cljn_gc_set(base + 4, number_string);
@@ -445,6 +474,27 @@ static int test_mutable_references(void) {
     return 0;
 }
 
+/* A reference starts without metadata and keeps a stored metadata value
+ * reachable across collections, independently of its value (#903). */
+static int test_reference_metadata(void) {
+    Value base = cljn_gc_enter(2);
+    Value ref = cljn_ref_new(MK_FIX(0), MK_FIX(1));
+    cljn_gc_set(base + 0, ref);
+    CHECK(cljn_ref_meta(ref) == NIL);
+    Value text = cljn_str_from("meta", 4);
+    cljn_gc_set(base + 1, text);
+    CHECK(cljn_ref_set_meta(ref, text) == text);
+    cljn_gc_set(base + 1, NIL); /* only the reference keeps `text` alive now */
+    cljn_gc_force();
+    CHECK(FIX(cljn_count(cljn_ref_meta(ref))) == 4);
+    CHECK(cljn_ref_put(ref, MK_FIX(0), MK_FIX(2)) == MK_FIX(2));
+    CHECK(FIX(cljn_count(cljn_ref_meta(ref))) == 4);
+    CHECK(cljn_ref_set_meta(ref, NIL) == NIL);
+    CHECK(cljn_ref_meta(ref) == NIL);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* `cons` onto a vector turns the tail into its seq (issue #287). */
 static int test_cons_onto_collection_tail(void) {
     Value base = cljn_gc_enter(4);
@@ -721,6 +771,42 @@ static int test_protocol_fallbacks(void) {
     return 0;
 }
 
+/* The native seq classes (#977) are clojure.lang.ISeq on the JVM: their class
+ * name keys fall back to the seq key (1002) before `Object`, while an exact
+ * class extension still wins and another host class skips the seq key. */
+static int test_protocol_seq_class_fallback(void) {
+    Value base = cljn_gc_enter(2);
+    Value mid = (Value)9003;
+    Value lazy = cljn_sym("clojure.lang.LazySeq", 20);
+    cljn_gc_set(base, lazy);
+    Value other = cljn_sym("java.util.UUID", 14);
+    cljn_gc_set(base + 1, other);
+    cljn_register_method(mid, MK_FIX(1020), MK_FIX(1));
+    CHECK(cljn_lookup_protocol(mid, lazy) == MK_FIX(1));
+    cljn_register_method(mid, MK_FIX(1002), MK_FIX(2));
+    CHECK(cljn_lookup_protocol(mid, lazy) == MK_FIX(2));
+    CHECK(cljn_lookup_protocol(mid, cljn_sym("clojure.lang.Iterate", 20)) == MK_FIX(2));
+    CHECK(cljn_lookup_protocol(mid, cljn_sym("clojure.lang.Repeat", 19)) == MK_FIX(2));
+    CHECK(cljn_lookup_protocol(mid, other) == MK_FIX(1));
+    cljn_register_method(mid, lazy, MK_FIX(3));
+    CHECK(cljn_lookup_protocol(mid, lazy) == MK_FIX(3));
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* Check the public native predicate and sequence-conversion signatures. */
+static int test_native_seq_and_zero_abi(void) {
+    CHECK(cljn_zerop(MK_FIX(0)) == TRUEV);
+    CHECK(cljn_zerop(NIL) == FALSEV);
+    CHECK(cljn_seq(NIL) == NIL);
+    Value base = cljn_gc_enter(1);
+    Value list = cljn_cons(MK_FIX(9), cljn_empty());
+    cljn_gc_set(base, list);
+    CHECK(cljn_seq(list) == list);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* max/min slow paths follow JVM Numbers.max/min(Object, Object) (#471). */
 static int test_numeric_extremes(void) {
     Value base = cljn_gc_enter(2);
@@ -744,11 +830,13 @@ static int test_numeric_extremes(void) {
 int main(void) {
     CHECK(test_arithmetic_and_predicates() == 0);
     CHECK(test_heap_values_and_collections() == 0);
+    CHECK(test_literal_keyword_lookup() == 0);
     CHECK(test_transient_round_trip() == 0);
     CHECK(test_functions_protocols_and_multimethods() == 0);
     CHECK(test_keywords_and_substrings() == 0);
     CHECK(test_cons_onto_collection_tail() == 0);
     CHECK(test_mutable_references() == 0);
+    CHECK(test_reference_metadata() == 0);
     CHECK(test_strings_as_character_seqs() == 0);
     CHECK(test_maps_and_records_as_entry_seqs() == 0);
     CHECK(test_callable_keys_and_collections() == 0);
@@ -756,7 +844,9 @@ int main(void) {
     CHECK(test_byte_values() == 0);
     CHECK(test_byte_arrays() == 0);
     CHECK(test_protocol_fallbacks() == 0);
+    CHECK(test_protocol_seq_class_fallback() == 0);
     CHECK(test_numeric_extremes() == 0);
+    CHECK(test_native_seq_and_zero_abi() == 0);
     puts("runtime C ABI integration: ok");
     return 0;
 }

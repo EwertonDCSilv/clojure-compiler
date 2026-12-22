@@ -142,6 +142,17 @@ Além do baseline de saída, o gate ativa:
 são opções explícitas. Nenhuma dessas funções substitui as APIs de streaming para
 arquivos grandes.
 
+Native state (#988): runtime `read-string` and `read` read the EDN forms below
+plus symbols, the reader macros `'x`, `@x`, `~x`, `~@x` and `#'x` as
+`(quote x)`, `(clojure.core/deref x)`, `(clojure.core/unquote x)`,
+`(clojure.core/unquote-splicing x)` and `(var x)`, and regex literals `#"..."` as
+`java.util.regex.Pattern` values. Symbol spellings follow `LispReader`: `a:`,
+`a::b`, `/a`, `a/` and `ns:/a` are invalid, and `@`, `~`, `^`, backquote and
+backslash end a token. Floats, ratios, syntax-quote, metadata `^`, `#(...)`,
+`#_`, reader conditionals and `#=` throw `{:kind :invalid-input}`, as does a
+regex outside the ADR-0022 dialect, where the JVM throws
+PatternSyntaxException.
+
 ## API de `clojure.edn`
 
 `clojure.edn/read` e `read-string` aceitam:
@@ -154,6 +165,19 @@ O reader EDN rejeita forms exclusivas de código, símbolos inválidos e `#=`. E
 form por chamada, preservando o restante do stream. Erros incluem localização em
 linha, coluna e offset de byte nos dados da exceção.
 
+Native state (#752): `:readers` and `:default` are implemented as above. Symbols
+are EDN values; the Clojure reader macros, regex literals and tokens holding `@`
+or `~` are `{:kind :invalid-input}`, as in `clojure.lang.EdnReader` (#988). The
+runtime reader calls the function while it reads, innermost tag first, before
+the enclosing collection takes the result. A tag without either throws
+RuntimeException `No reader function for tag <tag>`, and an exception from the
+function propagates unchanged. `#inst` and `#uuid` have no built-in runtime
+reader: without a `:readers` entry they are `{:kind :invalid-input}`
+(built-in readers are **Planned** in
+[#756](https://github.com/EwertonDCSilv/clojure-compiler/issues/756)). Duplicate
+set elements and map keys still collapse where the JVM rejects them. Errors
+carry no source location yet.
+
 ## Native `clojure.java.io` bridge (#232)
 
 `clojure-native build` embeds `src/stdlib/clojure/java/io.clj` and its native
@@ -162,6 +186,11 @@ dependencies offline, via `:require` or qualified references. It adds no C ABI.
 - `as-file` takes one argument and performs no I/O: nil stays nil, strings keep
   their spelling, and `[:cljn-path string]` unwraps to a string. Other shapes throw
   `ex-info` with `:kind :invalid-input`. The result is not a Java File.
+- `file` returns a native File from a path, preserves an existing File, and
+  resolves relative child components without I/O. `reader` opens a UTF-8 File
+  or path, decodes a registered InputStream, or reuses an existing reader.
+  It accepts an optional UTF-8 `:encoding`; other options throw `:unsupported`
+  before opening. The caller owns explicit close (#832).
 - `writer` eagerly opens a string/native path as a UTF-8, truncating file writer,
   or returns an existing native writer/output handle unchanged. It rejects nil,
   bad types and embedded NUL before opening. The caller or `with-open` closes the
@@ -188,7 +217,7 @@ no Java BufferedWriter wrapper or automatic flush/close at construction.
 The [Clojure/JVM 1.12.5 source](https://github.com/clojure/clojure/blob/clojure-1.12.5/src/clj/clojure/java/io.clj)
 is the reference for the portable path spelling, UTF-8 output and `with-open`
 lifecycle; Java object representation, options and classloader lookup deliberately
-differ. Six active level-C cases and native CLI tests cover these boundaries,
+differ. Level-C cases and native CLI tests cover these boundaries,
 including GC stress, missing parents, NUL paths, truncation and unwind.
 
 ## `java.io` stream views (#413) and `java.nio` buffers (#422)
@@ -208,11 +237,29 @@ classes, and `instance?` follows their JVM superclasses (`runtime/105_class_hier
 - `PushbackInputStream.` wraps an input stream with a one-byte pushback buffer:
   `.unread` pushes a byte back, and a second unread before a read throws
   `java.io.IOException` `Push back buffer is full`.
+- `InputStream.read(byte[])` fills the destination up to its length, returns
+  the number of bytes written, and preserves the destination tail after a short
+  read. It returns -1 at EOF with a nonempty buffer and 0 for an empty buffer.
+  `Writer.write(String, offset, length)` uses UTF-16 bounds (#830).
 - `InputStreamReader.` (UTF-8 by default or as its charset) reads the rest of the
   stream **eagerly** and returns a native string reader. Malformed UTF-8 becomes
   U+FFFD.
-- `PushbackReader.` returns the native reader itself, which already pushes back
+- The single-argument `PushbackReader.` returns the native reader itself, which already pushes back
   one character.
+- `(PushbackReader. reader size)` wraps a reader with a LIFO buffer of the given
+  positive UTF-16 capacity. `.read` returns a UTF-16 unit or -1 at EOF, and
+  `.unread` throws IOException when the buffer is full. `.close` closes the
+  wrapped reader. `extend-type` can target the wrapper's nominal class (#827).
+- `(clojure.lang.LineNumberingPushbackReader. reader)` (#906) wraps a native
+  reader as on the JVM: a one-unit pushback buffer over a line-numbering reader.
+  `.read` returns CR, LF and CRLF as one LF. `.getLineNumber` and
+  `.getColumnNumber` count from 1; EOF after text ends a line (JDK 21), and
+  unreading a LF decrements the column but not the line. `.readLine` returns
+  the rest of the line or nil at EOF. `extend-type` can target the class, but
+  dispatch is by exact class, so an extension of `java.io.PushbackReader` does
+  not reach it. `*in*` stays the native standard input, and `read-line` cannot
+  read from one (**Planned**, #934). `java.io.BufferedReader` is a class value
+  only; no native reader is one.
 - `OutputStreamWriter.` returns the byte output stream itself. Text written through
   it, including `binding [*out* writer]`, is appended as UTF-8, and `.flush` has
   nothing to flush. An integer `.write` through this view writes a byte, not a
@@ -237,10 +284,55 @@ classes, and `instance?` follows their JVM superclasses (`runtime/105_class_hier
     lexical, while the JVM resolves links in its existing prefix.
   - `File/separator` and `File/separatorChar` are `/`. `clojure.java.io/as-file`
     still returns a path string (#455).
+  - Files compare and hash by path, and `slurp` and `spit` accept a File (#970).
+  - `File/createTempFile prefix suffix [dir]` creates an empty file named by the
+    prefix, a random decimal number and the suffix (`.tmp` when nil) in `dir` or
+    `/tmp` (#970). A prefix shorter than three characters throws
+    IllegalArgumentException and a missing directory IOException, with the JVM
+    messages. Differences: the number has 60 random bits, and `java.io.tmpdir`
+    cannot be changed.
+  - `.toPath` returns a `sun.nio.fs.UnixPath` host object over the same path,
+    whose `str` is the path, `.toFile` the File back, and which compares by path.
+    `java.nio.file.Files/delete` deletes it or throws `NoSuchFileException` with
+    the path as message (#970). Path and Files are emulated JDK classes
+    (`--no-emulated-jdk-classes` leaves them unresolved).
+- `java.io.StringWriter` (#970, an emulated JDK class) is the native string
+  writer that `with-out-str` binds: `.write`, `.flush` and `.close` come from
+  `java.io.Writer`, `str` and `.toString` return its text, `type` names
+  `java.io.StringWriter`, and it prints as `#object[java.io.StringWriter "text"]`
+  without the identity hash.
+- `clojure.java.shell/sh` (#993) runs a program from the leading strings and
+  waits for it: `:in` is a string fed to stdin (stdin is closed at once without
+  it), `:dir` the working directory and `:env` a map that replaces the whole
+  environment. It returns `{:exit :out :err}` with UTF-8 text; a program killed
+  by a signal exits with 128 plus the signal. A program that cannot start throws
+  IOException `Cannot run program "x": error=2, No such file or directory`, with
+  `(in directory "d")` after the name when `:dir` is given, as the JVM words it.
+  The runtime (`runtime/170_process.c`) forks and execs the program and drains
+  its stdout and stderr with poll while it writes stdin, so no pipe deadlocks;
+  output is buffered in memory and the call blocks. Other `:in` types and
+  encodings throw `{:kind :unsupported}`; `*sh-dir*`, `*sh-env*`,
+  `with-sh-dir` and `with-sh-env` are not provided.
+- `(ProcessHandle/current)` (#993) is a handle whose `.pid` is the process id.
+  `System/getProperty` defines `os.name` and `os.arch` with the JVM's names for
+  the build platform (`Linux`, `Mac OS X`; `amd64`, `aarch64`) and
+  `java.version` as `"21"`, the JDK whose behavior the runtime follows. The
+  build-time macro interpreter answers the same three properties for the build
+  host (#994); any other property is nil there.
+- `java.io.StringReader` (#991, an emulated JDK class) reads a string:
+  `(StringReader. s)` builds it (nil throws NullPointerException), `.read`
+  returns its UTF-16 units, a supplementary character as a surrogate pair, and
+  then -1, and `.ready` is true while it is open. `.close` may repeat; after it
+  `.read` and `.ready` throw IOException `Stream closed`. It is a source for
+  `LineNumberingPushbackReader` and both `PushbackReader` constructors, and
+  `instance?` of `java.io.Reader` holds. The three-argument `.read` is not
+  provided: there are no native char arrays.
 - `instance? java.io.Closeable` is true for native streams, readers and writers,
-  PushbackInputStream and PipedInputStream objects and channels.
-- `.close` closes the native handle, or the stream under a `PushbackInputStream`.
-  `with-open` closes native handles directly. On a PushbackInputStream it leaves
+  PushbackInputStream and PipedInputStream objects, channels, and types with
+  an inline `java.io.Closeable` method (#800).
+- `.close` closes the native handle, closes the stream under a `PushbackInputStream`,
+  or calls the inline Closeable method and returns nil.
+  `with-open` calls the inline Closeable method or closes native handles directly. On a PushbackInputStream it leaves
   the underlying stream open, while the JVM closes it.
 - `java.io.IOException` and `java.io.EOFException` are registered Throwable
   classes, distinct from the native I/O error maps that `cljn.io/IOException`

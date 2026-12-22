@@ -1,0 +1,11 @@
+id = "b.macros.core_macro_hygiene"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 20000
+gc_stress = true
+reason = "Core macros expand only to special forms and clojure.core-qualified names (ADR-0028 G3): cond->, cond->>, some->, some->>, when-let, if-let, if-some, condp, case, assert, cond, for, doseq, dotimes, loop, letfn, delay, future, threading, while, binding and destructuring keep their meaning in a namespace that excludes and redefines the macro let and the functions nil?, str, ex-info, =, nth, get, first, rest and the other names they use."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/983"

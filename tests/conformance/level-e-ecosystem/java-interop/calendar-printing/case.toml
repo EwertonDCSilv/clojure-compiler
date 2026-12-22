@@ -1,0 +1,11 @@
+id = "e.java_interop.calendar_printing"
+level = "E"
+area = "ecosystem/java-interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "tools.reader's print-calendar: format with explicit argument indexes and the %tF %tT %tL %tz conversions over an emulated GregorianCalendar in its zone, Writer .write with offset and length, and pr of calendars and Timestamps as #inst literals, as clojure.instant prints them (#900)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/900"

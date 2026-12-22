@@ -1,0 +1,6 @@
+java.util.Date true true
+true true false false false false
+[java.util.Date java.util.Calendar java.util.GregorianCalendar java.util.TimeZone java.sql.Timestamp java.sql.Timestamp]
+1577934245006 true -1
+:date :other
+#date 1577934245006 [#date 1577934245006]

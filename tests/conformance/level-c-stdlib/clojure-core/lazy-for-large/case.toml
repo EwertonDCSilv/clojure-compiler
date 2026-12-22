@@ -1,0 +1,12 @@
+id = "c.clojure_core.lazy_for_large"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "official"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 30000
+gc_stress = false
+reason = "for realizes a million filtered items, a 1000 x 100 product and 100 000 outer items joined by concat with bounded stack (ADR-0028 G6); without GC stress, which would collect at each of millions of allocations."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/986"
+namespace = "clojure.core"

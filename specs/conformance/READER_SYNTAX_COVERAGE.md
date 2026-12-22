@@ -87,7 +87,7 @@ At the catalog introduction:
 The live command is authoritative; this baseline records the initial denominator and
 is not a substitute for rerunning the report.
 
-## Current measured state — 2026-11-28
+## Measured state — 2026-11-28
 
 The denominator remains 46 capabilities and 129 applicable scenarios. Traceability
 is 129/129 (100%); native support is 63/129 (48.84%). Strict equal-oracle evidence is
@@ -98,6 +98,15 @@ Issue #10 completes auto-keyword normal/boundary/error scenarios and activates t
 context namespace/unknown-alias cases. The context capability remains partial until
 its #11 syntax quote boundary works. Error targets remain outside the JVM runner;
 the active alias case executes normally and under native GC stress.
+
+## Current measured state — 2026-12-22 (UTC)
+
+Pre-release candidate `1200b86b` passes the full conformance gate. Traceability
+is 129/129 (100%). Native support is 124/129 (96.12%) and strict equal-oracle
+evidence is 113/129 (87.60%). Five applicable scenarios remain pending; six
+active scenarios have expected differences and five have no applicable oracle.
+The 46 capabilities are 44 complete, zero partial and two missing. Sixteen
+scenarios remain for strict JVM parity.
 
 ## Commands and reports
 

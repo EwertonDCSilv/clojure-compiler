@@ -11,7 +11,7 @@
   <a href="https://github.com/EwertonDCSilv/clojure-compiler/actions/workflows/container.yml"><img alt="Imagem do compilador" src="https://github.com/EwertonDCSilv/clojure-compiler/actions/workflows/container.yml/badge.svg?branch=master"></a>
   <a href="https://github.com/EwertonDCSilv/clojure-compiler/releases"><img alt="Release" src="https://img.shields.io/github/v/release/EwertonDCSilv/clojure-compiler?include_prereleases&sort=semver&label=release&color=b8f34b&labelColor=0b1612"></a>
   <a href="https://github.com/EwertonDCSilv/clojure-compiler/pkgs/container/clojure-compiler"><img alt="GHCR" src="https://img.shields.io/badge/ghcr.io-clojure--compiler-2496ED?logo=docker&logoColor=white&labelColor=0b1612"></a>
-  <a href="tests/conformance"><img alt="Conformidade" src="https://img.shields.io/badge/conformidade-711%20ativos-b8f34b?labelColor=0b1612"></a>
+  <a href="tests/conformance"><img alt="Conformidade" src="https://img.shields.io/badge/conformidade-913%20ativos-b8f34b?labelColor=0b1612"></a>
   <a href="Cargo.toml"><img alt="Rust" src="https://img.shields.io/badge/rust-1.74%2B-orange?logo=rust&labelColor=0b1612"></a>
   <a href="https://clojure.org/releases/downloads"><img alt="Clojure" src="https://img.shields.io/badge/Clojure-1.12.5-5881D8?logo=clojure&logoColor=white&labelColor=0b1612"></a>
   <a href="Cargo.toml"><img alt="Licença" src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue?labelColor=0b1612"></a>
@@ -254,8 +254,8 @@ outras plataformas, instale `clj-kondo` e exponha o executável no `PATH` ou em
 dois cores de bootstrap, exemplos, benchmarks de algoritmos e o oracle JVM são
 verificados com warnings tratados como erro.
 
-A matriz executável de compatibilidade contém 670 casos nos níveis A–E:
-556 ativos, 35 falhas esperadas e 79 pendentes. As contagens são verificadas por
+A matriz executável de compatibilidade contém 959 casos nos níveis A–E:
+913 ativos, 23 falhas esperadas e 23 pendentes. As contagens são verificadas por
 `make compatibility`. Os níveis D e E
 agora incluem recortes executáveis de bibliotecas puras e aplicações autônomas, além de
 lacunas esperadas concretas e inventário de projetos, incluindo uma API HTTP Hello
@@ -267,8 +267,8 @@ offline e sem JVM, confere a integridade das fixtures e grava relatórios em
 
 O progresso da sintaxe do Reader usa um denominador separado e congelado do Clojure
 1.12.5, impedindo que uma sintaxe sem fixture desapareça do cálculo. O catálogo inicial
-possui 46 capacidades e 129 cenários aplicáveis de caso normal, limite e erro: 48,84%
-têm evidência nativa ativa e 29,46% têm igualdade estrita comprovada com a JVM.
+possui 46 capacidades e 129 cenários aplicáveis de caso normal, limite e erro: 96,12%
+têm evidência nativa ativa e 87,60% têm igualdade estrita comprovada com a JVM.
 
 ```bash
 make reader-syntax-coverage
@@ -307,15 +307,15 @@ make benchmarks-cracking CRACKING_ARGS="--chapter 08 --scale 10"
   cargas determinísticas Native × JVM. O inventário mais amplo de suporte às 114
   soluções é mantido separadamente pela suíte de conformidade.
 
-A referência Native × JVM publicada usa o compilador `74b43d6`, medido em
-2026-12-11 na escala 25×, com medianas por caso de dez rodadas completas. Exercism
+A referência Native × JVM publicada usa o compilador `1200b86`, medido em
+2026-12-22 na escala 25×, com medianas por caso de dez rodadas completas. Exercism
 fixa a revisão upstream `4a4c4fd`.
 
 | Suíte | Parede nativo/JVM | CPU nativo/JVM | RSS mediano nativo/JVM |
 | --- | ---: | ---: | ---: |
-| Cracking | 3,30 / 22,39 s | 3,22 / 47,79 s | 1,9 / 120,1 MiB |
-| Cormen/CLRS | 9,36 / 16,20 s | 9,26 / 30,45 s | 5,7 / 273,0 MiB |
-| Exercism | 9,08 / 8,16 s | 9,06 / 11,88 s | 5,3 / 428,9 MiB |
+| Cracking | 2,94 / 22,39 s | 2,88 / 47,79 s | 1,9 / 120,1 MiB |
+| Cormen/CLRS | 8,86 / 16,20 s | 8,82 / 30,45 s | 4,7 / 273,0 MiB |
+| Exercism | 7,51 / 8,16 s | 7,49 / 11,88 s | 4,7 / 428,9 MiB |
 
 Os 98 checksums coincidem. As medições foram refeitas com `make pre-release-check`: dez rodadas completas,
 980 comparações Native/JVM validadas, novos dados e 18 SVGs regenerados. A

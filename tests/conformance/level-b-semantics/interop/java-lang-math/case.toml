@@ -1,0 +1,11 @@
+id = "b.interop.java_lang_math"
+level = "B"
+area = "semantics/interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "java.lang.Math statics with the JVM's long and double overloads and its NaN, infinity and -0.0 results, as test.check's generators use them (ADR-0028 G16, #996)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/996"

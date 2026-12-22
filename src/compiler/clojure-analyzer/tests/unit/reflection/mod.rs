@@ -1,14 +1,25 @@
 //! Unit tests for reflection.rs.
 
 use super::*;
+use crate::JdkEmulation;
+use std::collections::HashMap;
 
 fn forms(source: &str) -> Vec<SForm> {
     clojure_reader::read_all(0, source).expect("reader")
 }
 
+fn tables(source: &str) -> Vec<SForm> {
+    let deftypes = HashMap::new();
+    let classes = BuildClasses {
+        deftypes: &deftypes,
+        emulation: JdkEmulation::Enabled,
+    };
+    table_forms(&forms(source), &classes)
+}
+
 #[test]
 fn programs_without_reflection_get_no_table() {
-    assert!(table_forms(&forms("(ns a) (defn f [] 1) (f)")).is_empty());
+    assert!(tables("(ns a) (defn f [] 1) (f)").is_empty());
 }
 
 #[test]
@@ -23,7 +34,20 @@ fn the_table_lists_every_namespace_and_top_level_definition() {
         source.contains("#{(quote a.b) (quote c) (quote clojure.core) (quote user)}"),
         "{source}"
     );
-    assert_eq!(table_forms(&forms("(ns c) (resolve 'x)")).len(), 3);
+    // `(ns clojure.core)`, the var table, the namespaces, the aliases (#901), the
+    // namespace mappings and the record classes (#902), the class table (#907)
+    // and the constructor table (#933).
+    assert_eq!(tables("(ns c) (resolve 'x)").len(), 8);
+    assert_eq!(tables("(ns c) (Class/forName \"c.R\")").len(), 8);
+    assert_eq!(tables("(ns c) (.getConstructors c)").len(), 8);
+}
+
+#[test]
+fn the_alias_table_lists_only_require_as_aliases() {
+    let source = alias_table_source(&forms(
+        "(ns a (:require [x.y :as y] [z.w] p.q)) (ns b) (ns-aliases 'a)",
+    ));
+    assert_eq!(source, "{(quote a) {(quote y) (quote x.y)} (quote b) {}}");
 }
 
 #[test]

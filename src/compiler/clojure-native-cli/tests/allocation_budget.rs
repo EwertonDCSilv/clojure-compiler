@@ -1,4 +1,4 @@
-//! Allocation budgets of hot operations (#470, #471, #472, #484, #653).
+//! Allocation budgets of hot operations (#470, #471, #472, #484, #653, #673).
 //!
 //! Each test compiles a program that runs one operation in a loop with the
 //! collector disabled (`CLJN_GC_OFF=1`) and prints the growth of the process
@@ -27,12 +27,22 @@ const PRELUDE: &str = "(defn hwm-kb []\n  \
 ///
 /// Panics when the build or the run fails, or the output is malformed.
 fn growth_kib(name: &str, body: &str) -> i64 {
+    growth_kib_in(name, "", body)
+}
+
+/// Like [`growth_kib`], with `header` (such as an `ns` form that requires a
+/// library) placed before the prelude.
+///
+/// # Panics
+///
+/// Panics when the build or the run fails, or the output is malformed.
+fn growth_kib_in(name: &str, header: &str, body: &str) -> i64 {
     let dir: PathBuf =
         std::env::temp_dir().join(format!("cljn-alloc-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let source = format!(
-        "{PRELUDE}{body}\n(let [before (hwm-kb) _ (spin {ITERATIONS}) after (hwm-kb)]\n  \
+        "{header}{PRELUDE}{body}\n(let [before (hwm-kb) _ (spin {ITERATIONS}) after (hwm-kb)]\n  \
          (println (- after before)))\n"
     );
     std::fs::write(dir.join("main.clj"), source).unwrap();
@@ -140,5 +150,75 @@ fn capture_free_functions_passed_to_reduce_do_not_allocate() {
     assert!(
         growth < BUDGET_KIB,
         "function values passed to reduce grew {growth} KiB"
+    );
+}
+
+#[test]
+fn long_vector_literals_build_through_one_transient() {
+    // 1,000 literals of 64 dynamic items. A persistent `conj` per item copies
+    // the tail and allocates a vector for each item, about 20 KiB per literal;
+    // one transient allocates only the trie nodes, about 1.5 KiB per literal.
+    let items = vec!["i"; 64].join(" ");
+    let growth = growth_kib(
+        "long-vector-literal",
+        &format!(
+            "(defn spin [n]\n  \
+               (loop [i 0 acc 0]\n    \
+                 (if (< i n)\n      \
+                   (recur (+ i 200) (+ acc (nth [{items}] 63)))\n      \
+                   acc)))"
+        ),
+    );
+    assert!(
+        growth < 4 * BUDGET_KIB,
+        "64-item vector literals grew {growth} KiB"
+    );
+}
+
+/// Header of the chain budgets: an `ns` form that requires the chain.
+const CHAIN_NS: &str = "(ns bench (:require [cljn.pedestal.chain :as chain]))\n";
+
+/// #673: walking a chain allocates no control objects: no list of entered
+/// interceptors and no result map. Stage-less interceptors run no `try`.
+#[test]
+fn interceptor_chain_control_does_not_allocate() {
+    let growth = growth_kib_in(
+        "chain-control",
+        CHAIN_NS,
+        "(def interceptors [{:name :a} {:name :b} {:name :c}])\n\
+         (def context {:request {}})\n\
+         (defn spin [n]\n  \
+           (loop [i 0] (when (< i n) (chain/execute context interceptors) (recur (inc i)))))",
+    );
+    assert!(growth < BUDGET_KIB, "VmHWM grew {growth} KiB");
+}
+
+/// #673: a successful chain with two :enter and three :leave stages allocates
+/// no more than its five `try` forms alone, so no wrapper map per :enter. The
+/// `try` closures themselves are #675.
+#[test]
+fn successful_interceptor_stages_allocate_only_their_try_forms() {
+    let chain = growth_kib_in(
+        "chain-stages",
+        CHAIN_NS,
+        "(def same {:enter (fn [ctx] ctx) :leave (fn [ctx] ctx)})\n\
+         (def interceptors [same {:leave (fn [ctx] ctx)} same])\n\
+         (def context {:request {}})\n\
+         (defn spin [n]\n  \
+           (loop [i 0] (when (< i n) (chain/execute context interceptors) (recur (inc i)))))",
+    );
+    let tries = growth_kib(
+        "chain-tries",
+        "(defn guarded [f x] (try (f x) (catch Throwable e x)))\n\
+         (def context {:request {}})\n\
+         (defn spin [n]\n  \
+           (loop [i 0]\n    \
+             (when (< i n)\n      \
+               (dotimes [_ 5] (guarded identity context))\n      \
+               (recur (inc i)))))",
+    );
+    assert!(
+        chain < tries + BUDGET_KIB,
+        "chain grew {chain} KiB, its try forms alone {tries} KiB"
     );
 }

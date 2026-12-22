@@ -1,0 +1,45 @@
+;; #912: clojure.lang.Ratio, exact / and its contagion. Ratio literals are not
+;; read natively yet (#16), so ratios come from /.
+(defn r [n d] (/ n d))
+(def half (r 1 2))
+(def third (r 1 3))
+(def long-min -9223372036854775808)
+(def two64 (bigint "18446744073709551616"))
+(defn divide-error [f] (try (f) (catch ArithmeticException e (ex-message e))))
+;; Exact division: reduced ratios, integer quotients and their classes.
+(prn half (r 2 4) (r -6 4) (r 6 -4) (r 4 2) (r 1 (bigint 3)) (r (bigint 4) 2) (r 0 5)
+     (r 9223372036854775807 -1) (r long-min -1) (r 1 two64) (r 6 (biginteger 4)))
+(prn (map class [half (r 4 2) (r (bigint 4) 2) (r long-min -1) (r 0 5) (r 0 (bigint 5))]))
+(prn (divide-error #(r 1 0)) (divide-error #(r 0 0)) (divide-error #(/ half 0))
+     (divide-error #(r (bigint 1) 0)))
+;; Arithmetic: ratios with integers stay exact; whole results are BigInts.
+(prn (+ half half) (+ half third) (- half half) (* (r 2 3) (r 3 2)) (* half 2) (+ half 1)
+     (- half) (inc half) (dec half) (+ half (bigint 1)) (+' half 1) (*' half 3) (/ half (r 1 4))
+     (* two64 (r 1 two64)) (reduce + (map #(r 1 %) (range 1 11))))
+(prn (map class [(+ half half) (* half 2) (- half half) (/ half (r 1 4)) (+ half third)]))
+;; Contagion with doubles, through 16 significant digits as Ratio.doubleValue.
+(prn (+ half 0.5) (* third 3.0) (/ half 0.25) (- 1.5 half) (= (double (r 2 3)) 0.6666666666666667)
+     (= (double third) 0.3333333333333333) (= (double (r 123456789012345678 7)) 1.763668414462081E16)
+     (= (double (r 1 (*' two64 two64 two64))) 1.593091911132452E-58)
+     (= (+ (r 2 3) 0.0) 0.6666666666666667) (double (r 7 2)) (double (r -7 8)))
+;; Equality, comparison and ordering.
+(prn (= half (r 2 4)) (= half 0.5) (== half 0.5) (= (r 2 2) 1) (< third half) (< half 1)
+     (> half 0.4) (<= half (r 1 2)) (>= (r -1 2) -1) (compare half 0.4) (compare third half)
+     (compare (r 3 2) (bigint 1)) (max half third) (min half 0.4) (max half 1)
+     (sort [1 half 0.4 (bigint 2) third]) (sorted-set (r 3 4) half 1 0.6))
+(prn (zero? (- half half)) (pos? half) (neg? (r -1 2)) (abs (r -1 2)) (abs half)
+     (== half (r 2 4) 0.5) (not= half third))
+;; Parts, predicates and classes.
+(prn (numerator (r 3 4)) (denominator (r 3 4)) (numerator (r -3 4)) (class (numerator (r 3 4)))
+     (numerator (r 6 (biginteger 4))) (denominator (r 1 two64)))
+(prn (try (numerator 5) (catch ClassCastException e (ex-message e)))
+     (try (denominator (bigint 2)) (catch ClassCastException e (ex-message e))))
+(prn (ratio? half) (ratio? 1) (ratio? (r 4 2)) (rational? half) (rational? 0.5) (number? half)
+     (integer? half) (float? half) (instance? clojure.lang.Ratio half) (instance? Number half)
+     (type half) (class (r 1 3)))
+;; Printing, strings and collection keys.
+(prn (str half) (pr-str [half (r -7 3)]) (format "%s" half) [half])
+(println half (r 22 7) {:k third})
+(prn (get {half :half} (r 2 4)) (contains? #{half} 0.5) (contains? (set (map #(r 1 %) (range 2 30))) third)
+     (get (zipmap (map #(r 1 %) (range 2 30)) (range)) (r 2 6)) (count (set [half (r 2 4) third])))
+(prn (bigint (r 7 2)) (biginteger (r -7 2)) (bigint (r 1 3)))

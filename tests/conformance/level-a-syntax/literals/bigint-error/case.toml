@@ -1,11 +1,11 @@
 id = "a.literals.bigint_error"
 level = "A"
 area = "syntax/literals"
-status = "pending"
-class = "unsupported"
+status = "active"
+class = "spec"
 target = "build-error"
-oracle = "not-applicable"
+oracle = "equal"
 timeout_ms = 10000
 gc_stress = false
-reason = "Pending: reader support for capability literal.bigint (error scenario) is not yet implemented; fixture provides executable traceability."
+reason = "A second N after a BigInt is no number: E0022 over the whole token, like Clojure 1.12.5 Invalid number (#14)."
 tracking = "specs/conformance/clojure-1.12.5-reader.toml"

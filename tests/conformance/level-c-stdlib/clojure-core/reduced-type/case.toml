@@ -1,0 +1,11 @@
+id = "c.clojure_core.reduced_type"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "reduced returns a clojure.lang.Reduced value that is not a map and derefs to its value; reduced?, unreduced, ensure-reduced, reduce and reduce-kv use it, and a map shaped like the old marker is an ordinary value (#877)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/877"

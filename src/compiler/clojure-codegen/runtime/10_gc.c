@@ -42,17 +42,30 @@ void cljn_gc_set(Value idx, Value v) { gc_stack[(size_t)idx] = v; }
 
 /* ---------- heap + coletor ---------- */
 static Obj *all_objs = NULL;
+/* INVARIANT: LazySeq constructors share the class-name symbol that the compiled
+ * core formerly held in its constant cache. Initialized on first construction;
+ * it is a permanent root after that assignment. */
+static Value gc_lazy_class = NIL;
 /*
  * Collection budget (#474): an allocation safepoint collects once either
  * budget has been spent since the previous collection. The object budget
  * bounds mark/sweep frequency under small garbage; the byte budget bounds
  * peak memory when objects are large (vector nodes, string text, byte arrays).
- * INVARIANT: both counters are reset only by gc_collect.
+ * Both budgets scale with the live heap (#1010): a collection that keeps `live`
+ * objects multiplies them by `live / GC_OBJECT_BUDGET + 1`, so the work of each
+ * mark and sweep is paid for by as many new allocations, and a growing live
+ * heap (a long realized lazy seq) costs amortized linear rather than quadratic
+ * collection time. The heap peaks near twice the live objects plus the base.
+ * INVARIANT: both counters are reset, and the scale recomputed, only by gc_collect.
  */
 #define GC_OBJECT_BUDGET ((size_t)100000)
-#define GC_BYTE_BUDGET ((size_t)4 << 20) /* 4 MiB */
+#define GC_BYTE_BUDGET ((size_t)3 << 20) /* 3 MiB */
 static size_t alloc_since_gc = 0;
 static size_t alloc_bytes_since_gc = 0;
+/* Precomputed limits from the survivors of the last collection. Both limits
+ * are immutable between collections, so allocation safepoints only compare. */
+typedef struct { size_t objects, bytes; } GcBudget;
+static GcBudget gc_budget = {GC_OBJECT_BUDGET, GC_BYTE_BUDGET};
 static int gc_stress = -1;
 
 static void gc_collect(void);
@@ -82,9 +95,27 @@ static void *gc_owned_alloc(size_t n) {
     alloc_bytes_since_gc += n;
     return xalloc(n);
 }
-/* Pure policy: whether the counts since the last collection spend a budget. */
-static int gc_budget_spent(size_t objects, size_t bytes) {
-    return objects >= GC_OBJECT_BUDGET || bytes >= GC_BYTE_BUDGET;
+/* Pure policy: scale one budget with saturation rather than wraparound. */
+static size_t gc_scaled_limit(size_t base, size_t scale) {
+    return scale > SIZE_MAX / base ? SIZE_MAX : base * scale;
+}
+
+/* Pure policy: calculate both next-collection limits once at a safepoint. */
+static GcBudget gc_budget_for_scale(size_t scale) {
+    return (GcBudget){
+        gc_scaled_limit(GC_OBJECT_BUDGET, scale),
+        gc_scaled_limit(GC_BYTE_BUDGET, scale)
+    };
+}
+
+/* Pure policy: whether either precomputed limit has been reached. */
+static int gc_budget_spent(size_t objects, size_t bytes, GcBudget budget) {
+    return objects >= budget.objects || bytes >= budget.bytes;
+}
+/* Pure policy: the budget multiplier after a collection that kept `live`
+ * objects, 1 for a heap smaller than one object budget (#1010). */
+static size_t gc_budget_scale_after(size_t live) {
+    return live / GC_OBJECT_BUDGET + 1;
 }
 /* Print "erro: <m>" to stderr and exit with status 1: the fatal path for runtime
  * errors that are not catchable Clojure exceptions. */
@@ -139,7 +170,7 @@ static void gc_init_env(void) {
 static void maybe_gc(void) {
     if (gc_stress < 0) gc_init_env();
     if (gc_off || gc_disabled) return;
-    if (gc_stress || gc_budget_spent(alloc_since_gc, alloc_bytes_since_gc)) gc_collect();
+    if (gc_stress || gc_budget_spent(alloc_since_gc, alloc_bytes_since_gc, gc_budget)) gc_collect();
 }
 /*
  * Collect now, whatever budget remains, at a phase boundary such as the end of
@@ -161,7 +192,7 @@ static void gc_collect_at_phase_boundary(void) {
 static Obj *obj_alloc(size_t size, int type) {
     /* Allocation is a safepoint unless a bounded no-GC region is active. */
     if (gc_stress < 0) gc_init_env();
-    if (!gc_disabled && !gc_off && (gc_stress || gc_budget_spent(alloc_since_gc, alloc_bytes_since_gc))) {
+    if (!gc_disabled && !gc_off && (gc_stress || gc_budget_spent(alloc_since_gc, alloc_bytes_since_gc, gc_budget))) {
         gc_collect();
     }
     size_t asz = (size + (SZC_GRAN - 1)) & ~(size_t)(SZC_GRAN - 1);
@@ -178,6 +209,7 @@ static Obj *obj_alloc(size_t size, int type) {
     }
     o->type = (uint8_t)type;
     o->mark = 0;
+    o->hash = 0; /* A recycled keyword or MetaSym must not leak its tag (#987). */
     o->szc = (uint16_t)c; /* Zero denotes a direct allocation. */
     o->next_all = all_objs;
     all_objs = o;
@@ -190,7 +222,33 @@ static Obj *obj_alloc(size_t size, int type) {
  * the largest small size class, so short text costs no malloc and no free. */
 #define STR_INLINE_MAX (SZC_MAX - sizeof(Str))
 /* Whether `s` keeps its text inside the object rather than in an owned buffer. */
-static int str_text_inline(const Str *s) { return s->data == (const char *)(s + 1); }
+/* Whether symbol, string or keyword `o` is a MetaSym (#987). Pure. */
+static int sym_meta_p(const Obj *o) { return o->type == T_SYM && o->hash == SYM_META_FLAG; }
+/* Whether `o` is a MetaCons, a cons cell with metadata (#978). Pure. */
+static int cons_meta_p(const Obj *o) { return o->type == T_CONS && o->hash == CONS_META_FLAG; }
+/*
+ * Return a copy of cons cell `cell` carrying metadata `meta` (#978): a MetaCons
+ * with the same head and tail, so the rest of the list is shared and the copy
+ * compares, hashes and prints as `cell`. GC: the caller roots `cell` and `meta`.
+ * Allocates one object. O(1).
+ */
+static Value cons_with_meta(Value cell, Value meta) {
+    MetaCons *mc = (MetaCons *)obj_alloc(sizeof(MetaCons), T_CONS);
+    mc->c.head = ((const Cons *)cell)->head;
+    mc->c.tail = ((const Cons *)cell)->tail;
+    mc->c.h.hash = CONS_META_FLAG;
+    mc->meta = meta;
+    return (Value)mc;
+}
+/* Whether the text of `s` lives inside its object rather than in an owned
+ * buffer: right after the Str header, or after the MetaSym of a symbol with
+ * metadata (#987). Pure. */
+static int str_text_inline(const Str *s) {
+    if (sym_meta_p(&s->h)) {
+        return s->data == (const char *)((const MetaSym *)s + 1);
+    }
+    return s->data == (const char *)(s + 1);
+}
 /*
  * Allocate a T_STR, T_SYM or T_KW object with room for `len` bytes of text,
  * which the caller fills. Text up to STR_INLINE_MAX bytes lives in the object;
@@ -210,6 +268,47 @@ static Str *str_obj_alloc(int type, size_t len) {
     s->len = len;
     return s;
 }
+/*
+ * Return a copy of symbol `sym` carrying metadata `meta` (#987): a MetaSym with
+ * the same text, which compares, hashes and prints as `sym`. Text that fits the
+ * largest size class is stored after the MetaSym; longer text gets an owned
+ * buffer that the sweep frees. GC: the caller roots `sym` and `meta`; the
+ * collector never moves objects, so the text of `sym` stays valid across the
+ * allocation. O(length of the text).
+ */
+static Value sym_with_meta(Value sym, Value meta) {
+    size_t len = ((const Str *)sym)->len;
+    MetaSym *ms;
+    if (len <= SZC_MAX - sizeof(MetaSym)) {
+        ms = (MetaSym *)obj_alloc(sizeof(MetaSym) + len, T_SYM);
+        ms->s.data = (char *)(ms + 1);
+    } else {
+        ms = (MetaSym *)obj_alloc(sizeof(MetaSym), T_SYM);
+        ms->s.data = gc_owned_alloc(len);
+    }
+    ms->s.len = len;
+    if (len > 0) {
+        memcpy(ms->s.data, ((const Str *)sym)->data, len);
+    }
+    ms->s.h.hash = SYM_META_FLAG;
+    ms->meta = meta;
+    return (Value)ms;
+}
+
+static void gc_mark(Value v);
+
+/* Follow the cached lazy tail iteratively, just like a cons tail. Pending
+ * thunks reach their closure in slot 0; pending filters reach their predicate
+ * in slot 0 and input collection in slot 1. The state marker is immediate. */
+static Value gc_mark_host_tail(HostObject *h) {
+    if (host_lazy_p((Value)h) || host_iterate_p((Value)h)) {
+        gc_mark(h->cls);
+        gc_mark(h->slots[0]);
+        return h->slots[1];
+    }
+    for (int i = 0; i < HOST_SLOTS; i++) gc_mark(h->slots[i]);
+    return h->cls;
+}
 
 /* Mark `v` and every object reachable from it. Children are marked recursively,
  * except that a list tail is followed in a loop so that long lists do not
@@ -220,6 +319,9 @@ static void gc_mark(Value v) {
         if (o->mark) return;
         o->mark = 1;
         if (o->type == T_CONS) {
+            if (cons_meta_p(o)) {
+                gc_mark(((MetaCons *)v)->meta); /* List metadata (#978). */
+            }
             gc_mark(((Cons *)v)->head);
             v = ((Cons *)v)->tail; /* Iterate the tail to bound recursion. */
         } else if (o->type == T_FN) {
@@ -237,17 +339,21 @@ static void gc_mark(Value v) {
             return;
         } else if (o->type == T_VEC) {
             PVec *pv = (PVec *)v;
+            gc_mark(pv->meta);
             gc_mark(pv->root);
             gc_mark(pv->tail);
             return;
         } else if (o->type == T_MAP) {
             Map *m = (Map *)v;
+            gc_mark(m->meta);
             for (int64_t i = 0; i < m->n * 2; i++) gc_mark(m->kv[i]);
             return;
         } else if (o->type == T_HMAP || o->type == T_HSET) {
+            gc_mark(((HMap *)v)->meta);
             gc_mark(((HMap *)v)->root);
             return;
         } else if (o->type == T_SMAP || o->type == T_SSET) {
+            gc_mark(((Sorted *)v)->meta);
             gc_mark(((Sorted *)v)->root);
             return;
         } else if (o->type == T_TVEC) {
@@ -258,6 +364,7 @@ static void gc_mark(Value v) {
         } else if (o->type == T_TBOX) {
             v = ((TBox *)v)->inner;
         } else if (o->type == T_REF) {
+            gc_mark(((Ref *)v)->meta); /* the atom's metadata map (#903) */
             v = ((Ref *)v)->value; /* the referenced value or delay thunk (#280) */
         } else if (o->type == T_READER) {
             v = ((Reader *)v)->src;
@@ -282,9 +389,14 @@ static void gc_mark(Value v) {
             gc_mark(r->map);
             return;
         } else if (o->type == T_HOST) {
-            HostObject *h = (HostObject *)v;
-            for (int i = 0; i < HOST_SLOTS; i++) gc_mark(h->slots[i]);
-            v = h->cls; /* Iterate the class name symbol. */
+            v = gc_mark_host_tail((HostObject *)v);
+        } else if (o->type == T_RATIO) {
+            gc_mark(((Ratio *)v)->num); /* ADR-0027 (#912) */
+            v = ((Ratio *)v)->den;
+        } else if (o->type == T_BIGDEC) {
+            v = ((BigDec *)v)->unscaled; /* ADR-0027 (#914) */
+        } else if (sym_meta_p(o)) {
+            v = ((MetaSym *)v)->meta; /* Symbol metadata (#987). */
         } else {
             return; /* Remaining object types are leaves. */
         }
@@ -342,12 +454,14 @@ static void gc_finalize(Obj *o) {
 /* Unlink every unmarked object from the all-objects list, finalize it when its
  * type owns external resources, and recycle it: a size-class object returns to
  * its free list, a direct allocation is freed. Survivors have their mark
- * cleared for the next collection. */
-static void gc_sweep(void) {
+ * cleared for the next collection; returns how many survived. */
+static size_t gc_sweep(void) {
     Obj **pp = &all_objs;
+    size_t live = 0;
     while (*pp) {
         Obj *o = *pp;
         if (o->mark) {
+            live++;
             o->mark = 0;
             pp = &o->next_all;
         } else {
@@ -361,6 +475,7 @@ static void gc_sweep(void) {
             }
         }
     }
+    return live;
 }
 
 /* Literals and capture-free function values are cached after first construction.
@@ -425,18 +540,20 @@ static void gc_mark_print_hook(void);   /* fwd */
 /* Stop-the-world mark and sweep. Roots: the shadow stack `gc_stack[0..gc_sp)`,
  * the protocol method table, the exception in flight, multimethods, cached
  * constants, built-in dynamic Vars, the print hook and the globals. Dead
- * keywords leave the intern table before the sweep; both budgets restart. */
+ * keywords leave the intern table before the sweep; both budgets restart,
+ * scaled by the survivors (#1010). */
 static void gc_collect(void) {
     for (int64_t i = 0; i < gc_sp; i++) gc_mark(gc_stack[i]);
     gc_mark_method_table(); /* Permanent protocol keys and implementations. */
     gc_mark_exceptions();   /* Exception value currently in flight. */
     gc_mark_multi();        /* Multimethod dispatch functions and :default. */
     gc_mark_consts();       /* Cached constant vector literals. */
+    gc_mark(gc_lazy_class); /* Shared LazySeq class-name symbol. */
     gc_mark_dynvars();      /* Built-in dynamic Vars. */
     gc_mark_print_hook();   /* Installed print-method hook (#391). */
     gc_mark_globals();      /* Top-level def globals (ADR-0013). */
     kw_intern_sweep();      /* Drop dead keywords from the weak table (#478). */
-    gc_sweep();
+    gc_budget = gc_budget_for_scale(gc_budget_scale_after(gc_sweep()));
     alloc_since_gc = 0;
     alloc_bytes_since_gc = 0;
 }

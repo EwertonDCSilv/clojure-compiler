@@ -1,0 +1,8 @@
+true false :root
+true nil :root
+:outer :outer
+true :changed :changed
+true :outer
+false :root
+:outside
+:root

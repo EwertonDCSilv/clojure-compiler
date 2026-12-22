@@ -175,19 +175,14 @@ fn metadata_quote_unquote_and_symbolic_prefixes_at_end_of_file_report_e0033() {
 
 #[test]
 fn arbitrary_precision_suffixes_follow_the_clojure_number_grammar() {
-    // `N` only follows an integer and `M` follows an integer or a float;
-    // supported shapes are E0021 until #14/#15, anything else is E0022.
+    // `N` only follows an integer and `M` follows an integer or a float
+    // (#14, #15); anything else is E0022.
     let cases = [
         ("1E1N", "E0022"),
         ("1.5N", "E0022"),
         ("1.N", "E0022"),
         ("1e1.5M", "E0022"),
         ("1.5MM", "E0022"),
-        ("12N", "E0021"),
-        ("-0N", "E0021"),
-        ("1.5M", "E0021"),
-        ("1e1M", "E0021"),
-        ("7M", "E0021"),
     ];
     for (source, code) in cases {
         let error = read_all(0, source).unwrap_err().items.remove(0);
@@ -346,14 +341,12 @@ fn radix_integers_read_as_i64_values() {
 #[test]
 fn invalid_radix_integers_report_over_the_whole_token() {
     // (source, code, start, end): a leading zero before 8 or 9, a radix
-    // outside 2..=36, a digit outside the radix, a value beyond i64 and a
-    // BigInt suffix are errors over the whole token.
+    // outside 2..=36 and a digit outside the radix are errors over the whole
+    // token.
     let cases = [
         ("[1 08]", "E0022", 3, 5),
         ("37r1", "E0022", 0, 4),
         ("2r123", "E0022", 0, 5),
-        ("0x8000000000000000", "E0021", 0, 18),
-        ("0x2aN", "E0021", 0, 5),
     ];
     for (source, code, start, end) in cases {
         let error = read_all(0, source).unwrap_err().items.remove(0);
@@ -404,9 +397,58 @@ fn prefix_reader_macros_at_end_of_file_report_e0033_at_the_prefix() {
 }
 
 #[test]
+fn bigint_literals_read_as_exact_constructor_forms() {
+    for (source, printed) in [
+        ("42N", "42N"),
+        ("-0N", "0N"),
+        ("0x1FN", "31N"),
+        ("9223372036854775808", "9223372036854775808N"),
+        ("-0x8000000000000001", "-9223372036854775809N"),
+        ("[1 2N]", "[1 2N]"),
+    ] {
+        assert_eq!(dump(source), printed, "{source}");
+    }
+    let form = read1("  12N");
+    assert_eq!(form.span, Span::new(0, 2, 5));
+    let Form::List(items) = &form.node else {
+        panic!("expected the constructor call");
+    };
+    assert!(items.iter().all(|item| item.span == form.span));
+    assert_eq!(dump("`[1N ~x]"), dump("(clojure.core/apply clojure.core/vector (clojure.core/seq (clojure.core/concat (clojure.core/list (quote 1N)) (clojure.core/list x))))"));
+}
+
+#[test]
+fn ratio_literals_read_as_exact_constructor_forms() {
+    for (source, printed) in [
+        ("22/7", "22/7"),
+        ("-04/2", "-4/2"),
+        ("+1/3", "1/3"),
+        ("[1 2/3]", "[1 2/3]"),
+    ] {
+        assert_eq!(dump(source), printed, "{source}");
+    }
+    let form = read1(" 1/2");
+    assert_eq!(form.span, Span::new(0, 1, 4));
+}
+
+#[test]
+fn bigdecimal_literals_read_as_exact_constructor_forms() {
+    for (source, printed) in [
+        ("3.14M", "3.14M"),
+        ("+1e3M", "1e3M"),
+        ("-0.0M", "-0.0M"),
+        ("7M", "7M"),
+        ("[1.M]", "[1.M]"),
+    ] {
+        assert_eq!(dump(source), printed, "{source}");
+    }
+    assert_eq!(read1(" 2M").span, Span::new(0, 1, 3));
+}
+
+#[test]
 fn unsupported_are_diagnosed() {
-    assert_eq!(read_all(0, "1/2").unwrap_err().items[0].code, "E0020");
-    assert_eq!(read_all(0, "42N").unwrap_err().items[0].code, "E0021");
+    assert_eq!(read_all(0, "1/0").unwrap_err().items[0].code, "E0020");
+    assert_eq!(read_all(0, "1/2N").unwrap_err().items[0].code, "E0022");
     assert_eq!(dump("`x"), "(quote x)");
 }
 

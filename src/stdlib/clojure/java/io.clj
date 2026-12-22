@@ -1,7 +1,7 @@
 ;; Compiler-owned native clojure.java.io bridge (issue #232).
 ;;
-;; Required namespaces and qualified references load this module offline. File
-;; values are path strings, not Java objects; [:cljn-path string] is also accepted.
+;; Required namespaces and qualified references load this module offline.
+;; as-file keeps path strings, while file constructs a native File host object.
 ;; Existing native writer/output handles keep their identity and ownership.
 ;; The caller or with-open closes a writer; construction never closes one.
 ;; Invalid arguments throw :invalid-input. Writer options throw :unsupported; no
@@ -43,6 +43,49 @@
     (string? value) value
     (native-path? value) (nth value 1)
     :else (invalid-input :as-file)))
+
+(defn- file-child
+  "Returns a native File for a relative child of parent."
+  [parent child]
+  (let [path (if (instance? java.io.File child) (.getPath child) (as-file child))]
+    (when (or (nil? path) (text/starts-with? path "/"))
+      (invalid-input :file))
+    (java.io.File. parent path)))
+
+(defn file
+  "Returns a native File from a path or File. Nil stays nil. Additional
+  arguments are relative children, resolved in order without filesystem I/O."
+  ([value]
+   (if (instance? java.io.File value)
+     value
+     (when-let [path (as-file value)] (java.io.File. path))))
+  ([parent child & children]
+   (reduce file-child (file-child (file parent) child) children)))
+
+(defn- reader-options!
+  "Accepts the default UTF-8 reader or an explicit UTF-8 encoding option."
+  [options]
+  (when-not (or (empty? options)
+                (and (= 2 (count options))
+                     (= :encoding (first options))
+                     (string? (second options))
+                     (contains? #{"utf-8" "utf8"} (text/lower-case (second options)))))
+    (unsupported :reader)))
+
+(defn reader
+  "Opens a UTF-8 reader over a File, path or input stream. Existing readers
+  retain their identity. The caller or with-open owns the result. Native
+  supports only UTF-8 and performs no JVM URL or classloader coercion."
+  [value & options]
+  (reader-options! options)
+  (cond
+    (instance? java.io.InputStream value) (java.io.InputStreamReader. value "UTF-8")
+    (or (reader? value) (instance? java.io.Reader value)) value
+    :else
+    (let [path (if (instance? java.io.File value) (.getPath value) (as-file value))]
+      (if (and (string? path) (not (text/includes? path "\u0000")))
+        (native/reader path)
+        (invalid-input :reader)))))
 
 (defn writer
   "Returns an existing writer `value` unchanged or eagerly opens its file path.

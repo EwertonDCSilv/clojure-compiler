@@ -1,0 +1,11 @@
+id = "b.closures.native_lazy_seq"
+level = "B"
+area = "semantics/closures"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "Lazy sequence bodies realize incrementally and memoize successful results."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/812"
