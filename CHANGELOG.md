@@ -167,6 +167,63 @@ tags.
   build and run. Sizes and form counts stay unlimited because reading is linear;
   see [reader resource limits](specs/READER_LIMITS_SPEC.md).
 
+- With `--jvm-interop`, a receiver or argument without a Java counterpart (a vector,
+  map, set, keyword or function, for example) no longer reaches Java as `null`. The
+  bridge rejects it before any Java code runs, so `(.add list [1 2])` leaves the list
+  unchanged, and a constructor no longer fails with a Java `NullPointerException`.
+  The `:jvm-unsupported-value` error now names the operand: `:index` (its argument
+  position, or `:receiver`) and `:native-type` (such as `:vector`). An explicit `nil`
+  still passes as `null` (#594).
+- With `--jvm-interop`, a public interface method implemented by a non-public JDK
+  class no longer fails with `IllegalAccessException`. The bridge looks for the
+  public declaration from the receiver's class, as Clojure's `Reflector` does, so
+  `hasNext`/`next` on the iterators of `LinkedHashMap`, `HashMap` and
+  `Collections/unmodifiableList`, and Jackson's `fieldNames()`, work (#595).
+- With `--jvm-interop`, doubles no longer print with the process locale after the
+  first bridge call: under `LC_NUMERIC=pt_BR.UTF-8`, `12.5` printed as `12,5.0` once
+  the JVM had started, because the JVM sets the C locale from the environment. The
+  bridge restores the C numeric locale right after starting the JVM (#607).
+- `(set coll)` returns a set of the items of `coll`, as on the JVM, instead of a
+  one-item set holding the collection: `(set [1 2 2])` is `#{1 2}`, not `#{[1 2 2]}`,
+  and `(set nil)` is `#{}`. A set argument comes back without its metadata, so a
+  sorted set stays sorted. `hash-set` is unchanged (#609).
+- With `--jvm-interop`, overload selection no longer depends on the order of
+  `Class.getMethods()`. A call with one most specific overload keeps it. An
+  `int`/`long` tie takes the exact `long` overload. A tie without an exact overload,
+  such as `(.print writer nil)`, is the catchable `:jvm-ambiguous-member`, with
+  `:class`, `:member` and the sorted `:candidates`, before any Java runs. Before,
+  the same binary could call a different overload on each run (#598).
+- With `--jvm-interop`, arithmetic, numeric comparison, `first`, `rest`, `count` and
+  `nth` on a Java handle they do not support, such as `(+ (BigDecimal. "1.5") 1)`,
+  no longer end the process with "argumento não-numérico". They throw the catchable
+  `:jvm-unsupported-operation`, with `:op` and the handle's `:class`, so `catch`,
+  `finally` and `with-open` run. `close`, and so `with-open`, now call `.close` on
+  a Java handle, which they used to skip (#602).
+- With `--jvm-interop`, `count`, `get`, `nth`, `contains?` and `empty?` on Java
+  collections, maps and arrays ask the object, as Clojure's `RT` does, instead of
+  returning 0, nil or false: `(count array-list)` is its size and `(get hash-map
+  "k")` its value. `get` reads a `Map` (on a `List` it is nil, as on the JVM), `nth`
+  a `RandomAccess` list or an array, `contains?` a `Map` or a `Set`. A handle
+  without the interface throws `:jvm-unsupported-operation` (#600).
+- With `--jvm-interop`, byte arrays, bytes and keywords cross the bridge, as
+  ADR-0020 §3 promised. A native byte array reaches Java as a `byte[]` copy, and
+  Java's writes to it are copied back after the call, so `(.nextBytes rng buf)`
+  fills `buf`. A Java `byte[]` result becomes a native byte array, where it used to
+  be an opaque handle with `count` 0. A keyword passes as the string of its text
+  without the colon (`:a/b` → `"a/b"`). Before, all three were
+  `:jvm-unsupported-value`. A Java `long` outside the fixnum range stays a handle,
+  as documented in ADR-0024 (#596).
+- With `--jvm-interop`, `=`, `identical?`, hashing and `compare` treat handles as
+  Java values, where they used to compare native references, which differ for
+  every result even of the same object. `=` uses `equals` with Clojure's numeric
+  categories, so `(= (List/of "a") (List/of "a"))` is true, a `BigInteger` 5
+  equals 5 and `1.0M` equals `1.00M`. `identical?` is the same Java object. A
+  handle works as a hash-map key or set item, and `compare` uses `Comparable`;
+  a non-comparable object throws ClassCastException. Against a fixnum literal,
+  `=` still compares native integers only: `(= big-integer 5)` is false (#601).
+- `nth`, `get` and `contains?` read a byte array by index, as on the JVM:
+  `(nth (byte-array [1 -2]) 1)` is `-2`, where it used to end the process (#596).
+
 ### Added
 
 - Reduce reader divergences with the structural comparator and replay saved
@@ -717,65 +774,6 @@ tags.
   mark) and a badge row: CI and compiler-image workflow status, latest release, the
   GHCR image, active conformance cases, minimum Rust version, Clojure 1.12.5, license
   and the project website.
-
-### Fixed
-
-- With `--jvm-interop`, a receiver or argument without a Java counterpart (a vector,
-  map, set, keyword or function, for example) no longer reaches Java as `null`. The
-  bridge rejects it before any Java code runs, so `(.add list [1 2])` leaves the list
-  unchanged, and a constructor no longer fails with a Java `NullPointerException`.
-  The `:jvm-unsupported-value` error now names the operand: `:index` (its argument
-  position, or `:receiver`) and `:native-type` (such as `:vector`). An explicit `nil`
-  still passes as `null` (#594).
-- With `--jvm-interop`, a public interface method implemented by a non-public JDK
-  class no longer fails with `IllegalAccessException`. The bridge looks for the
-  public declaration from the receiver's class, as Clojure's `Reflector` does, so
-  `hasNext`/`next` on the iterators of `LinkedHashMap`, `HashMap` and
-  `Collections/unmodifiableList`, and Jackson's `fieldNames()`, work (#595).
-- With `--jvm-interop`, doubles no longer print with the process locale after the
-  first bridge call: under `LC_NUMERIC=pt_BR.UTF-8`, `12.5` printed as `12,5.0` once
-  the JVM had started, because the JVM sets the C locale from the environment. The
-  bridge restores the C numeric locale right after starting the JVM (#607).
-- `(set coll)` returns a set of the items of `coll`, as on the JVM, instead of a
-  one-item set holding the collection: `(set [1 2 2])` is `#{1 2}`, not `#{[1 2 2]}`,
-  and `(set nil)` is `#{}`. A set argument comes back without its metadata, so a
-  sorted set stays sorted. `hash-set` is unchanged (#609).
-- With `--jvm-interop`, overload selection no longer depends on the order of
-  `Class.getMethods()`. A call with one most specific overload keeps it. An
-  `int`/`long` tie takes the exact `long` overload. A tie without an exact overload,
-  such as `(.print writer nil)`, is the catchable `:jvm-ambiguous-member`, with
-  `:class`, `:member` and the sorted `:candidates`, before any Java runs. Before,
-  the same binary could call a different overload on each run (#598).
-- With `--jvm-interop`, arithmetic, numeric comparison, `first`, `rest`, `count` and
-  `nth` on a Java handle they do not support, such as `(+ (BigDecimal. "1.5") 1)`,
-  no longer end the process with "argumento não-numérico". They throw the catchable
-  `:jvm-unsupported-operation`, with `:op` and the handle's `:class`, so `catch`,
-  `finally` and `with-open` run. `close`, and so `with-open`, now call `.close` on
-  a Java handle, which they used to skip (#602).
-- With `--jvm-interop`, `count`, `get`, `nth`, `contains?` and `empty?` on Java
-  collections, maps and arrays ask the object, as Clojure's `RT` does, instead of
-  returning 0, nil or false: `(count array-list)` is its size and `(get hash-map
-  "k")` its value. `get` reads a `Map` (on a `List` it is nil, as on the JVM), `nth`
-  a `RandomAccess` list or an array, `contains?` a `Map` or a `Set`. A handle
-  without the interface throws `:jvm-unsupported-operation` (#600).
-- With `--jvm-interop`, byte arrays, bytes and keywords cross the bridge, as
-  ADR-0020 §3 promised. A native byte array reaches Java as a `byte[]` copy, and
-  Java's writes to it are copied back after the call, so `(.nextBytes rng buf)`
-  fills `buf`. A Java `byte[]` result becomes a native byte array, where it used to
-  be an opaque handle with `count` 0. A keyword passes as the string of its text
-  without the colon (`:a/b` → `"a/b"`). Before, all three were
-  `:jvm-unsupported-value`. A Java `long` outside the fixnum range stays a handle,
-  as documented in ADR-0024 (#596).
-- With `--jvm-interop`, `=`, `identical?`, hashing and `compare` treat handles as
-  Java values, where they used to compare native references, which differ for
-  every result even of the same object. `=` uses `equals` with Clojure's numeric
-  categories, so `(= (List/of "a") (List/of "a"))` is true, a `BigInteger` 5
-  equals 5 and `1.0M` equals `1.00M`. `identical?` is the same Java object. A
-  handle works as a hash-map key or set item, and `compare` uses `Comparable`;
-  a non-comparable object throws ClassCastException. Against a fixnum literal,
-  `=` still compares native integers only: `(= big-integer 5)` is false (#601).
-- `nth`, `get` and `contains?` read a byte array by index, as on the JVM:
-  `(nth (byte-array [1 -2]) 1)` is `-2`, where it used to end the process (#596).
 
 ### Changed
 
