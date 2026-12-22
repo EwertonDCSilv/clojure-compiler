@@ -149,3 +149,7 @@ pub(super) static CLASSES: [HostClass; 20] = [
         "java.lang.Exception",
     ),
 ];
+
+#[cfg(test)]
+#[path = "../../tests/unit/host_classes/throwables/mod.rs"]
+mod tests;

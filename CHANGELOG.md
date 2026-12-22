@@ -1000,6 +1000,9 @@ tags.
   from `host_classes.rs` (797 lines, near the 800-line limit) to
   `host_classes/throwables.rs`, unchanged; all 30 Cormen binaries stay
   byte-identical (tidy for #1002).
+- `host_classes/throwables.rs` has its own unit tests, which build a class of
+  the family at run time and check that every superclass it names is
+  registered there, so the module meets the per-file coverage floor (#1002).
 - The build-time interpreter's unit test for `repeat`, `mapcat` and `butlast`
   lives in `tests/unit/tests/mod.rs`, the module the crate compiles, so it runs
   (#995).
