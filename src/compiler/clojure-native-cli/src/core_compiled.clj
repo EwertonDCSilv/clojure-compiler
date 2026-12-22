@@ -6813,14 +6813,22 @@
 
 (defn array-map
   "Returns a map of the alternating keys and values `kvs`, later keys winning.
+  A key without a value throws the JVM's IllegalArgumentException
+  `No value supplied for key: k` (#1102); `hash-map` with an odd number of
+  arguments calls this function.
 
   Native maps are hash maps; small maps print in insertion order like the JVM's
   array maps, but larger ones need not."
   [& kvs]
   (loop [m {} pairs kvs]
-    (if (empty? pairs)
-      m
-      (recur (assoc m (first pairs) (second pairs)) (rest (rest pairs))))))
+    (cond
+      (empty? pairs) m
+      (empty? (rest pairs))
+      (let [k (first pairs)]
+        (throw (host-throwable 'java.lang.IllegalArgumentException
+                               (str "No value supplied for key: " (if (nil? k) "null" k))
+                               nil nil)))
+      :else (recur (assoc m (first pairs) (second pairs)) (rest (rest pairs))))))
 
 (defn tap>
   "Sends a value to the tap set and returns true. Natively there is no tap set, so

@@ -67,6 +67,26 @@ pub(crate) fn conj_call_form(args: &[SForm], span: Span) -> SForm {
     })
 }
 
+/// The form that a call of primitive `prim` with `args` stands for when the
+/// primitive itself cannot take them, or `None` when it can: `conj` without
+/// exactly a collection and one item (#381), and `hash-map` with an odd number
+/// of arguments, which calls `array-map` so that the call compiles and throws
+/// the JVM's IllegalArgumentException when it runs (#1102).
+pub(crate) fn rewritten_call_form(prim: Prim, args: &[SForm], span: Span) -> Option<SForm> {
+    match prim {
+        Prim::Conj if args.len() != 2 => Some(conj_call_form(args, span)),
+        Prim::HashMap if args.len() % 2 == 1 => {
+            let array_map = Name::qualified("clojure.core", "array-map");
+            let call = std::iter::once(Spanned::new(Form::Symbol(array_map), span));
+            Some(Spanned::new(
+                Form::List(call.chain(args.iter().cloned()).collect()),
+                span,
+            ))
+        }
+        _ => None,
+    }
+}
+
 /// Returns `form` with every node's span replaced by `span`, so diagnostics of
 /// generated code point at the primitive's use site.
 fn respan(form: SForm, span: Span) -> SForm {

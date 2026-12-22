@@ -484,8 +484,7 @@ impl<'a> Analyzer<'a> {
                 if let Some(form) = self.unchecked_math_call(name, args, span) {
                     return self.analyze(&form, false);
                 }
-                if prim == Prim::Conj && args.len() != 2 {
-                    let form = crate::prim_values::conj_call_form(args, span);
+                if let Some(form) = crate::prim_values::rewritten_call_form(prim, args, span) {
                     return self.analyze(&form, false);
                 }
                 if let Some(call) = self.comparison_call(prim, args, span)? {

@@ -2440,6 +2440,9 @@ ffddb6a848bfc3fd9fff8b94804dfae13c63dcd6ec3117320af41dea43304662  level-c-stdlib
 fe14bc3e34f79c984711f44526c6332a1093c8f611391106090ce640eb6a5868  level-c-stdlib/clojure-core/numeric-cast-errors/case.toml
 ac9f486dfbe9cba275f69cd1f18384c17bd313b985b1309b35c8e33b58c148ba  level-c-stdlib/clojure-core/numeric-cast-errors/expected.stdout
 e1f6922fd7efbad6dfb92273aa97478faf3641c44a123a2e87dc51484e04a522  level-c-stdlib/clojure-core/numeric-cast-errors/input.clj
+dccdcbc87bdb84f18259c9c9bc36c6a8be8949a4062973a5daba8188ffd9a982  level-c-stdlib/clojure-core/odd-map-constructor-args/case.toml
+23f5399f76f14500c0a338d799574b2edcddbafb2d8f7a0ea6a1166a862a00fd  level-c-stdlib/clojure-core/odd-map-constructor-args/expected.stdout
+c9c940bc742d29f642fd934fc4dc9a2aaff476ed9552a164bc6d1b5b95177351  level-c-stdlib/clojure-core/odd-map-constructor-args/input.clj
 99ba39aed7a100cffabbebe2883eda3ac8982b069a298b4c1b93c00406681bbe  level-c-stdlib/clojure-core/odd-q-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/odd-q-invalid-arity/expected.stderr
 7f31f4fc9cca43b8c27a92ffa46b8babe246a0a4ecc4b86f80dcd0b83b7e0548  level-c-stdlib/clojure-core/odd-q-invalid-arity/input.clj

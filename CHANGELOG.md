@@ -10,6 +10,11 @@ tags.
 
 ### Fixed
 
+- Throw the JVM's IllegalArgumentException `No value supplied for key: k` from
+  `hash-map` and `array-map` when a key has no value (#1102), where `array-map`
+  paired it with nil and a direct `hash-map` call with an odd number of
+  arguments failed to compile with E0105. rewrite-clj's `sexpr` of `{:a}` now
+  throws as on the JVM. `c.clojure_core.odd_map_constructor_args` covers it.
 - Give hash sets, sorted sets and non-empty lazy seqs metadata through
   `with-meta`, `vary-meta` and `meta` (#1101), where they used to drop it
   silently and `vary-meta` threw on a set. `conj` and `into` keep a set's

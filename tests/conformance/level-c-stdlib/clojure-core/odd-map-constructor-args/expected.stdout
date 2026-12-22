@@ -1,0 +1,6 @@
+[java.lang.IllegalArgumentException No value supplied for key: :a]
+[java.lang.IllegalArgumentException No value supplied for key: :b]
+[java.lang.IllegalArgumentException No value supplied for key: x]
+[java.lang.IllegalArgumentException No value supplied for key: [1 2]]
+[java.lang.IllegalArgumentException No value supplied for key: null]
+{} {} {:a nil} {:a 1, :b 2}

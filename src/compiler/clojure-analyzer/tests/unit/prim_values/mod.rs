@@ -104,6 +104,31 @@ fn conj_outside_arity_two_rewrites_to_binary_calls() {
 }
 
 #[test]
+fn calls_a_primitive_cannot_take_become_core_function_calls() {
+    let span = Span::point(0, 0);
+    let args = |source: &str| clojure_reader::read_all(0, source).expect("reader");
+    let text = |prim, source: &str| {
+        rewritten_call_form(prim, &args(source), span).map(|form| form.node.to_string())
+    };
+    assert_eq!(
+        text(Prim::HashMap, ":a"),
+        Some("(clojure.core/array-map :a)".into())
+    );
+    assert_eq!(
+        text(Prim::HashMap, ":a 1 :b"),
+        Some("(clojure.core/array-map :a 1 :b)".into())
+    );
+    assert_eq!(text(Prim::HashMap, ":a 1"), None);
+    assert_eq!(text(Prim::HashMap, ""), None);
+    assert_eq!(
+        text(Prim::Conj, "c a b"),
+        Some("(clojure.core/conj (clojure.core/conj c a) b)".into())
+    );
+    assert_eq!(text(Prim::Conj, "c a"), None);
+    assert_eq!(text(Prim::Vector, "a"), None);
+}
+
+#[test]
 fn only_chained_comparisons_outside_arity_two_call_the_variadic_function() {
     for prim in [Prim::Eq, Prim::Lt, Prim::Le, Prim::Gt, Prim::Ge] {
         for argc in [1, 3, 4, 9] {
