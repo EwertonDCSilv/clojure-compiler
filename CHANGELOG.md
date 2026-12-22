@@ -296,6 +296,10 @@ tags.
 
 ### Added
 
+- `meta` of a named Var returns `:name`, its unqualified symbol, and `:ns`,
+  the Namespace object `the-ns` returns, so test.check's default reporter can
+  name the running `defspec`; the JVM's other Var keys stay absent (#1096).
+
 - A truthy top-level `(set! *unchecked-math* v)`, such as test.check's
   `:warn-on-boxed`, makes the `+ - * inc dec` calls of the following forms of
   the file wrap around 64 bits as on the JVM, including the calls the

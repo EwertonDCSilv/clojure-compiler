@@ -6,8 +6,8 @@
 ;; `ERROR in ...`, `expected:`/`  actual:` and the `Ran N tests containing M
 ;; assertions.` summary.
 ;;
-;; Native Vars carry no metadata yet (#920), so tests live in the `registry` atom
-;; instead of a `:test` Var key. A `def` or `defn` whose name has `:test`
+;; Native Var metadata holds only `:name` and `:ns` (#1096, #920), so tests live in
+;; the `registry` atom instead of a `:test` Var key. A `def` or `defn` whose name has `:test`
 ;; metadata, as test.check's `defspec` writes, registers that test there too
 ;; (#1093). `is` records the line of its own form and the
 ;; basename of `*file*` when it expands, in place of the JVM's stack-trace lookup.

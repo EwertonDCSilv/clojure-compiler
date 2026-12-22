@@ -2710,6 +2710,9 @@ def6c2672066f5f86847f690f19e243321b9e80a82f242aaae401dfba0de1c9e  level-c-stdlib
 5c75ec088c7d8937754a4c13e32de268e9d7b21c848362976e1c6d0fb0c97fa5  level-c-stdlib/clojure-core/update/case.toml
 54c033acf93ffcc89e53fc483eed7682f15b9c1230f9f758765e2b4fb4d49423  level-c-stdlib/clojure-core/update/expected.stdout
 c9a01c43f93327f5876dd9614e7f59f24bb47d880eefa61748aa77f7e41b52a1  level-c-stdlib/clojure-core/update/input.clj
+ca817922968433fb78e467fc75460b1a9025b63a25cb40482de3139d86585b1f  level-c-stdlib/clojure-core/var-metadata/case.toml
+dc46c7adad57a47dbcc5dd3081f6a481834bd26981bc413f7803a35561dc2705  level-c-stdlib/clojure-core/var-metadata/expected.stdout
+97d0d0f75441976ee55dac8083080571b1c55f228f4f674a35812947a8e4e5c6  level-c-stdlib/clojure-core/var-metadata/input.clj
 a2503a8e74483cbde9f3db118c3b1cef80fd4682c264cf92edf76b19c889912b  level-c-stdlib/clojure-core/variadic-comparison-calls/case.toml
 b4d3d1ef0479ebfe2ae9f85b81bb9e1b356224588d1c74a980756889d733ffc3  level-c-stdlib/clojure-core/variadic-comparison-calls/expected.stdout
 35bc3b0499821f6d1382c13d78f78ff58e88eb7fe7a4bac7db3e1691e6606b71  level-c-stdlib/clojure-core/variadic-comparison-calls/input.clj

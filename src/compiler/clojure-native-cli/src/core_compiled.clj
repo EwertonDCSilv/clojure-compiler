@@ -1527,18 +1527,29 @@
   [x]
   (and (seq? x) (not (incremental-sequence? x))))
 
-(declare __cljn-vec-meta __cljn-vec-with-meta)
+(declare __cljn-vec-meta __cljn-vec-with-meta __cljn-namespace)
+
+(defn- var-meta
+  "Returns the metadata derived from the qualified name of Var `v` (#1096):
+  `:name`, its unqualified symbol, and `:ns`, the interned Namespace object.
+  An anonymous `with-local-vars` Var has no name and gives nil."
+  [v]
+  (when-let [sym (__cljn-host-object-slot v 0)]
+    {:name (symbol (name sym)) :ns (__cljn-namespace (symbol (namespace sym)))}))
 
 (defn meta
   "Returns the metadata of a native persistent vector, of an array, hash or
   sorted map or record (#962), of a symbol (#987), of a non-empty list or cons
-  cell (#978), or of an atom (#903), or nil for other values. Unlike the JVM,
-  Vars, the empty list, lazy seqs, sets and functions have no metadata natively
-  (#920, #529)."
+  cell (#978), of an atom (#903), or of a named Var, or nil for other values.
+  A Var's metadata holds only `:name` and `:ns` (#1096): the JVM's `:doc`,
+  `:arglists`, `:file`, `:line` and the Var's own keys are absent (#920).
+  Unlike the JVM, the empty list, lazy seqs, sets and functions have no
+  metadata natively (#529)."
   [x]
-  (if (= 0 (__cljn-ref-kind x))
-    (__cljn-ref-meta x)
-    (__cljn-vec-meta x)))
+  (cond
+    (= 0 (__cljn-ref-kind x)) (__cljn-ref-meta x)
+    (var? x) (var-meta x)
+    :else (__cljn-vec-meta x)))
 
 (defn- metadata-reference
   "Returns atom `iref`, or throws as the JVM does for a value that is not a

@@ -1,0 +1,11 @@
+id = "c.clojure_core.var_metadata"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "the metadata of a named Var holds :name, its unqualified symbol, and :ns, the interned Namespace object identical to the-ns, for defn, dynamic and clojure.core Vars (#1096)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1096"
