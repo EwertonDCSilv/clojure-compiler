@@ -276,6 +276,15 @@ tags.
 
 ### Added
 
+- `clojure.test/assert-expr` is a multimethod that `is` calls at expansion
+  time, as on the JVM, with the built-in methods for `thrown?`,
+  `thrown-with-msg?`, nil and the default. A `defmethod` of `t/assert-expr` in
+  the test namespace or in a namespace it requires, such as test.check's
+  `check?` assertion, serves the `is` forms expanded after it. Generally, a
+  top-level `defmethod` of another macro namespace's multimethod is registered
+  in that namespace's build-time interpreter, and runs with its own
+  namespace's helpers (#1091).
+
 - Macro bodies and their helpers can dispatch through a `defmulti` and its
   `defmethod`s defined earlier in the namespace, at expansion time, with
   `:default`, `methods`, `get-method`, `remove-method` and the JVM's

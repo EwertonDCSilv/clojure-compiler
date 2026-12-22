@@ -121,6 +121,12 @@ its `defmethod`s, `:default` or a custom default, `methods`, `get-method` and
 for vectors; there are no hierarchies (`derive`, `isa?`, `prefer-method`). A
 missing method throws the JVM's IllegalArgumentException `No method in
 multimethod 'name' for dispatch value: v`.
+A top-level `defmethod` of a multimethod that another macro namespace defined,
+such as `(defmethod t/assert-expr 'roughly ...)` for `clojure.test/is`, is also
+registered in that namespace's interpreter (#1091): its method and dispatch
+value are evaluated in the defining namespace's interpreter, or in a scratch one
+with its preceding definitions when it defines no macros, and the multimethod
+runs the method there.
 A top-level `do`, written or returned by a macro, is replaced by its forms, which
 are handled as top-level forms in order. A top-level macro call expands one step
 at a time, so a definition in a returned `do` is available to the macros of its

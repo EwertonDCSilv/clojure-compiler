@@ -9,7 +9,7 @@
 //! [`NamespaceMacros::export_to`] installs: each native runs the function in
 //! the interpreter that defined it, where its own references resolve.
 
-use super::definition::defined_var;
+use super::definition::{defined_var, head_is};
 use clojure_interp::{GensymCounter, Interp};
 use clojure_syntax::SForm;
 use clojure_value::{NativeFn, Value};
@@ -28,6 +28,11 @@ pub(super) struct NamespaceMacros {
     /// Definitions the interpreter could not evaluate, each with its reason,
     /// reported on failures.
     skipped: Vec<String>,
+    /// Names this namespace defined with `defmulti` (#1091).
+    multimethods: HashSet<String>,
+    /// Methods evaluated here for another namespace's multimethod, which
+    /// numbers their hidden globals.
+    foreign_methods: usize,
 }
 
 impl NamespaceMacros {
@@ -44,6 +49,8 @@ impl NamespaceMacros {
             private: HashSet::new(),
             definitions: Vec::new(),
             skipped: Vec::new(),
+            multimethods: HashSet::new(),
+            foreign_methods: 0,
         })
     }
 
@@ -120,7 +127,13 @@ impl NamespaceMacros {
     /// instead of failing the build; the compiled program still receives it.
     pub(super) fn remember(&mut self, form: &SForm, name: String) {
         match self.interp.borrow_mut().eval_top(form) {
-            Ok(_) => self.definitions.extend(defined_var(form)),
+            Ok(_) => {
+                if head_is(form, &["defmulti"]) {
+                    self.multimethods
+                        .extend(defined_var(form).map(|(name, _)| name));
+                }
+                self.definitions.extend(defined_var(form));
+            }
             Err(error) => self.skipped.push(format!("{name} ({})", error.msg)),
         }
     }
@@ -159,6 +172,59 @@ impl NamespaceMacros {
             }
             define(&qualified, native);
         }
+    }
+
+    /// Whether this namespace defined `name` with `defmulti`.
+    pub(super) fn is_multimethod(&self, name: &str) -> bool {
+        self.multimethods.contains(name)
+    }
+
+    /// Evaluates here the `dispatch` value and the `method` fn of a
+    /// `defmethod` that this namespace makes for another namespace's
+    /// multimethod, and returns the value with a native named `label` that
+    /// runs the method here, where its helpers resolve (#1091).
+    ///
+    /// # Errors
+    ///
+    /// Returns the interpreter's message when either form fails.
+    pub(super) fn foreign_method(
+        &mut self,
+        dispatch: &SForm,
+        method: &SForm,
+        label: &str,
+    ) -> Result<(Value, Value), String> {
+        let hidden = format!("__foreign-method-{}", self.foreign_methods);
+        self.foreign_methods += 1;
+        let mut interp = self.interp.borrow_mut();
+        let value = interp.eval_top(dispatch).map_err(|error| error.msg)?;
+        let function = interp.eval_top(method).map_err(|error| error.msg)?;
+        interp.define(hidden.as_str(), function);
+        drop(interp);
+        Ok((value, forwarding_native(label, &self.interp, &hidden)))
+    }
+
+    /// Adds `method` for `dispatch` to this namespace's multimethod `name`,
+    /// as a `defmethod` evaluated here would.
+    ///
+    /// # Errors
+    ///
+    /// Returns the interpreter's message when the multimethod rejects it.
+    pub(super) fn add_method(
+        &mut self,
+        name: &str,
+        dispatch: Value,
+        method: Value,
+    ) -> Result<(), String> {
+        let mut interp = self.interp.borrow_mut();
+        let multi = interp.get_global(name).cloned();
+        let add = interp.get_global("__add-method").cloned();
+        let (Some(multi), Some(add)) = (multi, add) else {
+            return Err(format!("multimethod {name} não definido em build-time"));
+        };
+        interp
+            .invoke_pub(&add, vec![multi, dispatch, method])
+            .map(|_| ())
+            .map_err(|error| error.msg)
     }
 
     /// Names of definitions that could not be evaluated, if any.

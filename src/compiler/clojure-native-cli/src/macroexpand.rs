@@ -39,6 +39,7 @@
 
 mod call_site;
 mod definition;
+mod foreign_methods;
 mod helpers;
 mod namespace;
 mod requires;
@@ -142,6 +143,7 @@ impl Build<'_> {
             sources: self.sources,
             pending: pending_macros(&forms),
             threading_locals: 0,
+            gensym: self.gensym,
         };
         let output = group.run(forms)?;
         match group.own {
@@ -199,6 +201,8 @@ struct GroupExpander<'r> {
     pending: HashSet<String>,
     /// Numbers the locals of threading macros expanded here (#379).
     threading_locals: u64,
+    /// The build's shared counter, for scratch interpreters (#1091).
+    gensym: &'r GensymCounter,
 }
 
 impl GroupExpander<'_> {
@@ -207,7 +211,9 @@ impl GroupExpander<'_> {
     /// A top-level `do`, written or returned by a macro, is replaced by its
     /// forms, each handled here as a top-level form (#967). As on the JVM, a
     /// top-level macro call is expanded one step at a time, so the definitions
-    /// of a returned `do` are remembered before its next form expands.
+    /// of a returned `do` are remembered before its next form expands. A
+    /// `defmethod` of another macro namespace's multimethod is registered
+    /// there before the next form expands (#1091).
     fn run(&mut self, forms: Vec<SForm>) -> Result<Vec<SForm>, Diagnostic> {
         let mut output = Vec::with_capacity(forms.len());
         let mut pending: VecDeque<(SForm, usize)> = forms.into_iter().map(|f| (f, 0)).collect();
@@ -231,6 +237,7 @@ impl GroupExpander<'_> {
                 continue;
             }
             self.record(&form);
+            self.add_foreign_method(&form, &output)?;
             output.push(form);
         }
         Ok(output)

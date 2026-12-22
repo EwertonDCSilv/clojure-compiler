@@ -29,7 +29,9 @@
 ;; - `report` maps of `:begin-test-ns`/`:end-test-ns` carry the namespace symbol
 ;;   in `:ns`, not a Namespace; `do-report` takes the `:file` and `:line` of a
 ;;   `:fail` or `:error` from the `is` form or the running `deftest` instead of a
-;;   stack frame; `assert-expr` cannot be extended yet (#1091);
+;;   stack frame;
+;; - `assert-expr` dispatches at expansion time: a `defmethod` of it in another
+;;   namespace reaches later `is` forms through the expander (#1091);
 ;; - `*report-counters*` holds an atom, not a ref.
 ;; Exceptions thrown by a test are reported; an exception thrown by a fixture
 ;; propagates out of `run-tests`, as on the JVM.
@@ -53,6 +55,11 @@
 (def ^:dynamic *initial-report-counters*
   "The counts each `test-ns` starts from."
   {:test 0 :pass 0 :fail 0 :error 0})
+
+(def ^:dynamic *assertion-site*
+  "The `{:file :line}` of the running `is` form, or nil. Native-only: the JVM
+  reads the site of a report from the stack trace."
+  nil)
 
 (def ^:dynamic *test-out*
   "The writer `with-test-out` binds `*out*` to: the program's `*out*` at load."
@@ -159,10 +166,12 @@
   (select-keys (entry-of (first *testing-vars*)) [:file :line]))
 
 (defn- located
-  "Report `m` with the site keys first, defaulting to the running test's site,
-  and `:file` reduced to the basename JVM stack frames print."
+  "Report `m` with the site keys first, defaulting to the running `is` form's
+  site, else the running test's, and `:file` reduced to the basename JVM stack
+  frames print."
   [m]
-  (let [m (merge (running-site) (select-keys m [:file :line]) m)]
+  (let [site (or *assertion-site* (running-site))
+        m (merge site (select-keys m [:file :line]) m)]
     (if (contains? m :file) (update m :file file-name) m)))
 
 (defmulti report
@@ -173,8 +182,8 @@
 
 (defn do-report
   "Calls `report` on `m`; a `:fail` or `:error` report gets the `:file` and
-  `:line` of the running test when it has none. The JVM reads them from the
-  stack trace instead."
+  `:line` of the running `is` form, or of the running test, when it has none.
+  The JVM reads them from the stack trace instead."
   [m]
   (report (if (contains? #{:fail :error} (:type m)) (located m) m)))
 
@@ -253,84 +262,97 @@
        (not (host-symbol? (first form)))))
 
 (defn- report-form
-  "Form of the `do-report` call of assertion `a` (`:site`, `:msg`, `:form`) with
-  report type `kind` and `actual`, the form of its actual value. A `:fail` or
-  `:error` report names the `is` site."
-  [kind a actual]
-  (let [expected (list 'quote (:form a))]
-    (if (= kind :pass)
-      `(do-report {:type ~kind :message ~(:msg a) :expected ~expected :actual ~actual})
-      `(do-report {:type ~kind :message ~(:msg a) :expected ~expected :actual ~actual
-                   :file ~(:file (:site a)) :line ~(:line (:site a))}))))
+  "Form of the `do-report` call of `is` with message `msg` for `form`, with
+  report type `kind` and `actual`, the form of its actual value."
+  [kind msg form actual]
+  `(do-report {:type ~kind :message ~msg :expected '~form :actual ~actual}))
 
 (defn- thrown-form
   "Expansion of `(thrown? class body...)`: passes when body throws `class`."
-  [a]
-  (let [[_ klass & body] (:form a)
+  [msg form]
+  (let [[_ klass & body] form
         e (gensym "e")]
     `(try ~@body
-          ~(report-form :fail a nil)
+          ~(report-form :fail msg form nil)
           (catch ~klass ~e
-            ~(report-form :pass a e)
+            ~(report-form :pass msg form e)
             ~e))))
 
 (defn- thrown-with-msg-form
   "Expansion of `(thrown-with-msg? class re body...)`: also matches the message."
-  [a]
-  (let [[_ klass re & body] (:form a)
+  [msg form]
+  (let [[_ klass re & body] form
         e (gensym "e")]
     `(try ~@body
-          ~(report-form :fail a nil)
+          ~(report-form :fail msg form nil)
           (catch ~klass ~e
             (if (re-find ~re (str (ex-message ~e)))
-              ~(report-form :pass a e)
-              ~(report-form :fail a e))
+              ~(report-form :pass msg form e)
+              ~(report-form :fail msg form e))
             ~e))))
 
 (defn- predicate-form
   "Expansion of a predicate call: the failure shows `(not (pred values...))`."
-  [a]
-  (let [pred (first (:form a))
+  [msg form]
+  (let [pred (first form)
         values (gensym "values")
         result (gensym "result")]
-    `(let [~values (list ~@(rest (:form a)))
+    `(let [~values (list ~@(rest form))
            ~result (apply ~pred ~values)]
        (if ~result
-         ~(report-form :pass a `(cons ~pred ~values))
-         ~(report-form :fail a `(list '~'not (cons '~pred ~values))))
+         ~(report-form :pass msg form `(cons ~pred ~values))
+         ~(report-form :fail msg form `(list '~'not (cons '~pred ~values))))
        ~result)))
 
 (defn- value-form
   "Expansion of any other form: passes when its value is truthy."
-  [a]
+  [msg form]
   (let [value (gensym "value")]
-    `(let [~value ~(:form a)]
+    `(let [~value ~form]
        (if ~value
-         ~(report-form :pass a value)
-         ~(report-form :fail a value))
+         ~(report-form :pass msg form value)
+         ~(report-form :fail msg form value))
        ~value)))
 
-(defn- assertion-form
-  "Expansion of `is` for assertion `a`, without the surrounding error handler."
-  [a]
-  (let [form (:form a)
-        head (when (seq? form) (first form))]
+(defmulti assert-expr
+  "Returns the code that asserts `form`, reports through `do-report` with
+  message `msg` and yields the value of `form`. Called by `is` at expansion
+  time and dispatched on the head symbol of `form` as written, `:always-fail`
+  for nil or `:default` for any other non-list. Built-in methods cover
+  `thrown?`, `thrown-with-msg?`, nil and, by default, predicate calls and plain
+  values. A `defmethod` in any namespace that requires `clojure.test` adds a
+  form for the `is` forms expanded after it."
+  (fn [_msg form]
     (cond
-      (= 'thrown? head) (thrown-form a)
-      (= 'thrown-with-msg? head) (thrown-with-msg-form a)
-      (predicate-call? form) (predicate-form a)
-      :else (value-form a))))
+      (nil? form) :always-fail
+      (seq? form) (first form)
+      :else :default)))
+
+(defmethod assert-expr :always-fail [msg _form]
+  `(do-report {:type :fail :message ~msg}))
+
+(defmethod assert-expr :default [msg form]
+  (if (predicate-call? form)
+    (predicate-form msg form)
+    (value-form msg form)))
+
+(defmethod assert-expr 'thrown? [msg form]
+  (thrown-form msg form))
+
+(defmethod assert-expr 'thrown-with-msg? [msg form]
+  (thrown-with-msg-form msg form))
 
 (defn- try-expr
-  "Expansion of `is`: the assertion, with a thrown exception reported as an error."
+  "Expansion of `is` at `site`: the assertion, with a thrown exception reported
+  as an error, while `*assertion-site*` names the site for `do-report`."
   [site msg form]
-  (let [a {:site site :msg msg :form form}
-        t (gensym "t")]
-    `(try
-       ~(assertion-form a)
-       (catch Throwable ~t
-         ~(report-form :error a t)
-         nil))))
+  (let [t (gensym "t")]
+    `(binding [*assertion-site* '~site]
+       (try
+         ~(assert-expr msg form)
+         (catch Throwable ~t
+           ~(report-form :error msg form t)
+           nil)))))
 
 (defmacro is
   "Asserts `form` and returns its value; counts and prints a failure or error.

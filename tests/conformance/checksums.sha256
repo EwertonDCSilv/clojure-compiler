@@ -2851,6 +2851,10 @@ c9032fc0a319bfafe1c72f348c2334183da72661ed212befb42a1c4f83a6f535  level-c-stdlib
 57776a310b730ee5075220eed34bc1abf101677a398d824472ee448346b61027  level-c-stdlib/clojure-test/are/case.toml
 9ae564e8a90a79588794aad3c3fddc73878b31e3a3aab7defa55d3f1483b194b  level-c-stdlib/clojure-test/are/expected.stdout
 86eb98788b1a14cb88ffc43120f0350c9d5016ba00e70fb2c5a15bf16b6100e0  level-c-stdlib/clojure-test/are/input.clj
+863260dbe6944441b3b9b218afc06ec9ca09a56d68deddfb454cf731ba6438f2  level-c-stdlib/clojure-test/assert-expr/case.toml
+c51e23f4bb4105dd4791662d36be58df8c76f040d5bbc13ef92f8079a83080ca  level-c-stdlib/clojure-test/assert-expr/expected.stdout
+dd5c53426bf470b0c2ab5fbb222cb95850e147b427521903d67b4e0e23b2f273  level-c-stdlib/clojure-test/assert-expr/ext/approx.clj
+a0d7b2ab2f8818a484a6550401b2d9bc94ef6cc7de9fee8d2fd41a9219a84cc4  level-c-stdlib/clojure-test/assert-expr/input.clj
 324cd50a3b615274a8ecc183d174042e006b4b5a79795ac67272b0d72cb2269c  level-c-stdlib/clojure-test/deftest/case.toml
 34956c3c5c4176079d2911bf26ba3d8b155c051a24fd6961cd0704346fc22bf9  level-c-stdlib/clojure-test/deftest/expected.stdout
 235b07d01e2a0fec6cd164a1f7ffc3ae63aef2376654a075ae5540c17364c0bb  level-c-stdlib/clojure-test/deftest/input.clj
