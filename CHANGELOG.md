@@ -851,6 +851,12 @@ tags.
 
 ### Performance
 
+- `cljn.pedestal.chain/execute` tracks the entered interceptors as a prefix
+  index of the interceptor vector and runs the leave phase from it, so a
+  successful chain no longer builds a wrapper map per `:enter`, a list of
+  entered interceptors or a result map. Stage order, response termination,
+  error exclusion, recovery and rethrow are unchanged (#673).
+
 - The HTTP server serializes each response into one output buffer it owns
   and reuses, instead of a malloc, realloc and free per response. A buffer
   grown past 64 KiB by a large response is freed after its send, and the
