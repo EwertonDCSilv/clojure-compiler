@@ -2026,6 +2026,9 @@ e11d2239ccf51a5433904808d09d679bb0c4f66fb11c68c022d73cb29a7e5c91  level-c-stdlib
 fde58fdd3cb533184bfadcda8b9464f90dd4b88db90d08e67a59ae895c18ed62  level-c-stdlib/clojure-core/comp/case.toml
 7e2c0ef16212cd56629a568aab32b2ebc8da2eb4faf1ac944f72d89fb2d483f4  level-c-stdlib/clojure-core/comp/expected.stdout
 220d8d8c246b264cc91833538eab2164c4a669fa9c24aab6bd2c3e0c75a8e2d5  level-c-stdlib/clojure-core/comp/input.clj
+64d36996d238d0d58e2e33b65a0c3bcf946e543f94b8705cb4a477556120ea9a  level-c-stdlib/clojure-core/compare-nil/case.toml
+26a0e167f3f4b4b7500389a9263c20fce6be288475618274451c29dda019dcc4  level-c-stdlib/clojure-core/compare-nil/expected.stdout
+37df5a65ea7677453bb2b5537b03a39c9d8ecd0c48476d67d54c1393fa25dfe3  level-c-stdlib/clojure-core/compare-nil/input.clj
 d3060c85d95e36f6ce15f23f9a0039c6f8df1210bc9eeae36b31b70b1ef965b9  level-c-stdlib/clojure-core/completing/case.toml
 c1147ca16db801586e4068ad4640bb56c7bbb1977d3a1d00fdb1d61e06722303  level-c-stdlib/clojure-core/completing/expected.stdout
 6a10ce5dfafb9fd700f5474e391d5ccc139b2bfa0756829cdb6a95f04e0b46ee  level-c-stdlib/clojure-core/completing/input.clj

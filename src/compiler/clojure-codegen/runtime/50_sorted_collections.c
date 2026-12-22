@@ -1,8 +1,9 @@
 /*
  * Persistent sorted maps and sets implemented as LLRB trees.
  *
- * The current total order is numbers, strings, keywords, symbols, vectors, then
- * other Values. Rationals and BigDecimals compare exactly (#914) and a pair
+ * The current total order is nil, numbers, strings, keywords, symbols, vectors,
+ * then other Values; nil precedes everything, as clojure.lang.Util.compare
+ * (#1059). Rationals and BigDecimals compare exactly (#914) and a pair
  * with a double as doubles,
  * NaN equal to every number, as clojure.lang.Numbers.compare (#911); strings,
  * keywords and symbols
@@ -64,6 +65,9 @@ static int compare_vectors(PVec *a, PVec *b) {
  * in the order described in the file header. Bytes compare as the equal Longs.
  * Does not allocate. */
 static int compare_raw(Value a, Value b) {
+    if (a == NIL || b == NIL) {
+        return (b == NIL) - (a == NIL); /* nil sorts first (#1059) */
+    }
     a = num_unbyte(a); /* Bytes order as the equal Longs (#461) */
     b = num_unbyte(b);
     if (num_is_exact(a) && num_is_exact(b)) return exact_compare(a, b); /* ADR-0026, ADR-0027 */

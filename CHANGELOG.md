@@ -10,6 +10,8 @@ tags.
 
 ### Fixed
 
+- `compare` orders `nil` before every other value, so `sort`, `sort-by`,
+  `sorted-set` and `sorted-map` put `nil` first, as on the JVM (#1059).
 - An empty list equals any other empty sequential collection, so `(= () [])`
   and `(= [] (take 0 [1]))` are true and `()` and `[]` are one map or set key,
   as on the JVM (#1058).
