@@ -1074,6 +1074,10 @@ tags.
 
 ### Performance
 
+- Join with `clojure.string/join` in one StringBuilder (#405), where every item
+  used to copy the whole accumulated string. Joining 200 000 numbers and
+  300 000 strings drops from over 30 s to 0.1 s.
+  `c.clojure_string.join_linear` covers it.
 - Build the result of `str` with three or more arguments, including
   `(apply str coll)`, in one StringBuilder (#1104), where each argument used to
   copy the whole accumulated string. `(apply str (repeat 1000000 "a"))` drops

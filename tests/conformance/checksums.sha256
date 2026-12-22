@@ -2869,6 +2869,9 @@ b933e5ef9e5562b773dcd766205320bc8107006cad7e3f6581d5ed2cfac03567  level-c-stdlib
 4b92dd849404552b8819b3f2cd08284d09ad0969c3472c194c27e20aecd00aaa  level-c-stdlib/clojure-string/index-of/case.toml
 e51565ee074a256440698a78c7c6b8b53e3ce849b5656c6d653649c788f4e49a  level-c-stdlib/clojure-string/index-of/expected.stdout
 22ec3e48c6f9412183448845b5185b339ffa429264eb8c5d8ef88abfa90bb291  level-c-stdlib/clojure-string/index-of/input.clj
+02d648f097e6f701907b6296bd22d43307e44bb226f3205f66c77f87571991ef  level-c-stdlib/clojure-string/join-linear/case.toml
+409ed1e20aefd4c531f986abd8aa89ee2cf4c74f78c2e246b40a1efe9cb3ad11  level-c-stdlib/clojure-string/join-linear/expected.stdout
+e5b4a412d2b81da04370d85d5f96beaf8ed9ff2c91c37074fedbf54498d847a9  level-c-stdlib/clojure-string/join-linear/input.clj
 ace6fcc7f5ea8467b9831ec0ec92f19a8bdeb3ea8b9a8d48fb72d99cccf092dd  level-c-stdlib/clojure-string/join/case.toml
 67365d8027fd4e3665ded9691f2374bc41d40be792dab5da7c3bd8bc578d8373  level-c-stdlib/clojure-string/join/expected.stdout
 60b57418768b1059216456d3134b72744ca7ef8c20c73bd130564eb95c9561e0  level-c-stdlib/clojure-string/join/input.clj

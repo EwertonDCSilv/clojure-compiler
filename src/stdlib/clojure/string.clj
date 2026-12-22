@@ -30,11 +30,22 @@
 (defn join
   "Returns the items of `coll` converted with `str` and joined, eagerly.
 
-  With `separator`, it is placed between consecutive items; nil items become
-  empty strings, as on the JVM."
+  With `separator`, converted with `str` too, it is placed between consecutive
+  items; nil items become empty strings, as on the JVM. The text accumulates in
+  one native StringBuilder, so the cost is linear in the result length (#405)."
   ([coll] (join "" coll))
   ([separator coll]
-   (reduce (fn [acc item] (str acc item)) "" (interpose separator coll))))
+   (let [sep (str separator)
+         sb (__cljn-sb-new 16)]
+     (loop [items (seq coll)
+            first? true]
+       (if items
+         (do
+           (when-not first?
+             (__cljn-sb-append sb sep))
+           (__cljn-sb-append sb (str (first items)))
+           (recur (next items) false))
+         (__cljn-sb-to-string sb))))))
 
 (defn starts-with?
   "Returns true when string `s` begins with string `substr`."
