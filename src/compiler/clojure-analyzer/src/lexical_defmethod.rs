@@ -2,7 +2,6 @@
 
 use crate::analysis::Analyzer;
 use crate::ast::Ast;
-use crate::core_names::is_core;
 use crate::primitives::unsupported;
 use crate::top_level::parse_params;
 use clojure_diagnostics::Diagnostic;
@@ -11,7 +10,9 @@ use clojure_syntax::{Form, SForm};
 
 impl Analyzer<'_> {
     /// Registers a closure with the evaluated dispatch key and returns its
-    /// multimethod. Uses the same method IDs as top-level registration.
+    /// multimethod. Uses the same method IDs as top-level registration. The
+    /// target may be qualified by any namespace or alias (`t/report`), as a call
+    /// of the multimethod may.
     pub(crate) fn analyze_lexical_defmethod(
         &mut self,
         args: &[SForm],
@@ -29,17 +30,14 @@ impl Analyzer<'_> {
                 target.span,
             ));
         };
-        let id = self
-            .multis
-            .get(&name.name)
-            .filter(|_| name.ns.is_none() || is_core(name.ns.as_deref()))
-            .copied()
-            .ok_or_else(|| {
-                unsupported(
-                    format!("defmethod para multimethod desconhecido: {name}"),
-                    target.span,
-                )
-            })?;
+        // Multimethod names are project-global (ADR-0013), so a qualified target
+        // such as `t/report` resolves as its calls do: by the bare name.
+        let id = self.multis.get(&name.name).copied().ok_or_else(|| {
+            unsupported(
+                format!("defmethod para multimethod desconhecido: {name}"),
+                target.span,
+            )
+        })?;
         if !matches!(parse_params(params), Some((_, None))) {
             return Err(unsupported(
                 "defmethod requer parâmetros simples de aridade fixa",
@@ -58,3 +56,7 @@ impl Analyzer<'_> {
         ]))
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/lexical_defmethod/mod.rs"]
+mod tests;

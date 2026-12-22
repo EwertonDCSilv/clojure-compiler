@@ -270,6 +270,13 @@ tags.
 
 ### Added
 
+- `clojure.test/report` is a multimethod on `:type`, with the JVM's methods.
+  `is`, `test-var`, `test-ns` and `run-tests` report through `do-report`, so a
+  user `defmethod` of `report` replaces a built-in report or adds a type.
+  `inc-report-counter`, `testing-vars-str`, `testing-contexts-str`,
+  `with-test-out`, `*test-out*` and `*initial-report-counters*` are public, as
+  on the JVM. A `defmethod` may name its multimethod through a namespace or an
+  alias, such as `(defmethod t/report ...)` (#1068).
 - `clojure.test/use-fixtures` with `:once` and `:each`, `compose-fixtures` and
   `join-fixtures`, in the JVM's order. `test-ns` and `test-vars` run tests inside
   their namespace's fixtures, and an exception thrown by a fixture propagates

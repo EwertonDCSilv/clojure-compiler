@@ -26,8 +26,11 @@
 ;; - `use-fixtures` is a macro that records the fixtures of the namespace it
 ;;   expands in, because the runtime `*ns*` is `user` (#1087); the JVM's is a
 ;;   multimethod storing them in namespace metadata;
-;; - there is no `report` multimethod or `assert-expr` yet (#1068);
-;;   `*report-counters*` holds an atom, not a ref.
+;; - `report` maps of `:begin-test-ns`/`:end-test-ns` carry the namespace symbol
+;;   in `:ns`, not a Namespace; `do-report` takes the `:file` and `:line` of a
+;;   `:fail` or `:error` from the `is` form or the running `deftest` instead of a
+;;   stack frame; `assert-expr` cannot be extended yet (#1091);
+;; - `*report-counters*` holds an atom, not a ref.
 ;; Exceptions thrown by a test are reported; an exception thrown by a fixture
 ;; propagates out of `run-tests`, as on the JVM.
 (ns clojure.test
@@ -44,8 +47,16 @@
 
 (def ^:dynamic *report-counters*
   "Atom of the `:test`, `:pass`, `:fail` and `:error` counts of the running
-  `test-ns`, or nil outside one."
+  `test-ns`, or nil outside one. The JVM holds a ref."
   nil)
+
+(def ^:dynamic *initial-report-counters*
+  "The counts each `test-ns` starts from."
+  {:test 0 :pass 0 :fail 0 :error 0})
+
+(def ^:dynamic *test-out*
+  "The writer `with-test-out` binds `*out*` to: the program's `*out*` at load."
+  *out*)
 
 ;; INVARIANT: `registry` holds one entry per defined test, in definition order:
 ;; {:ns ns-symbol :name symbol :var var :test fn :file path :line n}. A redefined
@@ -112,25 +123,70 @@
   [path]
   (last (str/split (str path) #"/")))
 
-(defn- inc-report-counter
-  "Increments counter `kind` of the running `test-ns`, if any."
+;; Reporting: `is`, `test-var`, `test-ns` and `run-tests` call `do-report`, which
+;; dispatches on `:type` through the `report` multimethod. A user `defmethod` of
+;; `report` replaces a built-in method or adds a type.
+
+(defn inc-report-counter
+  "Increments counter `kind` of the running `test-ns`, counting from 0 for a new
+  kind, and returns the new counts; returns nil outside a `test-ns`."
   [kind]
   (when *report-counters*
-    (swap! *report-counters* update kind inc)))
+    (swap! *report-counters* update kind (fnil inc 0))))
 
-(defn- testing-vars-str
-  "The `(names) (file:line)` location printed after FAIL in and ERROR in."
-  [site]
+(defmacro with-test-out
+  "Evaluates `body` with `*out*` bound to `*test-out*` and returns its last value."
+  [& body]
+  `(binding [*out* *test-out*]
+     ~@body))
+
+(defn testing-vars-str
+  "The `(names) (file:line)` location of report `m`: the names of the running
+  tests, outermost first, and the `:file` and `:line` of `m`."
+  [m]
   (let [names (map (fn [v] (:name (entry-of v))) *testing-vars*)]
-    (str (reverse names) " (" (file-name (:file site)) ":" (:line site) ")")))
+    (str (reverse names) " (" (:file m) ":" (:line m) ")")))
 
-(defn- print-context
-  "Prints the location line, the testing contexts and the message of a report."
-  [label site msg]
-  (println (str "\n" label " in") (testing-vars-str site))
+(defn testing-contexts-str
+  "The descriptions of the enclosing `testing` forms, outermost first, joined
+  by spaces."
+  []
+  (apply str (interpose " " (reverse *testing-contexts*))))
+
+(defn- running-site
+  "The `:file` and `:line` of the innermost running test, or an empty map."
+  []
+  (select-keys (entry-of (first *testing-vars*)) [:file :line]))
+
+(defn- located
+  "Report `m` with the site keys first, defaulting to the running test's site,
+  and `:file` reduced to the basename JVM stack frames print."
+  [m]
+  (let [m (merge (running-site) (select-keys m [:file :line]) m)]
+    (if (contains? m :file) (update m :file file-name) m)))
+
+(defmulti report
+  "Prints and counts test event `m`, dispatched on its `:type`: `:pass`,
+  `:fail`, `:error`, `:summary`, `:begin-test-ns`, `:end-test-ns`,
+  `:begin-test-var` and `:end-test-var`; any other type prints `m`. Returns nil."
+  :type)
+
+(defn do-report
+  "Calls `report` on `m`; a `:fail` or `:error` report gets the `:file` and
+  `:line` of the running test when it has none. The JVM reads them from the
+  stack trace instead."
+  [m]
+  (report (if (contains? #{:fail :error} (:type m)) (located m) m)))
+
+(defn- print-location
+  "Prints the `label in` location line, the testing contexts and the message of
+  report `m`."
+  [label m]
+  (println (str "\n" label " in") (testing-vars-str m))
   (when (seq *testing-contexts*)
-    (println (apply str (interpose " " (reverse *testing-contexts*)))))
-  (when msg (println msg)))
+    (println (testing-contexts-str)))
+  (when-let [message (:message m)]
+    (println message)))
 
 (defn- print-throwable
   "Prints exception `e` as `class: message`, its `ex-data` and its causes."
@@ -144,31 +200,43 @@
     (print "Caused by: ")
     (print-throwable cause)))
 
-(defn report-pass
-  "Counts one passing assertion. Native-only helper of `is`."
-  []
-  (inc-report-counter :pass))
+(defmethod report :default [m]
+  (with-test-out (prn m)))
 
-(defn report-fail
-  "Counts and prints a failed assertion of `form` at `site`, with message `msg`
-  and the `actual` value. Native-only helper of `is`."
-  [site msg form actual]
-  (inc-report-counter :fail)
-  (print-context "FAIL" site msg)
-  (println "expected:" (pr-str form))
-  (println "  actual:" (pr-str actual)))
+(defmethod report :pass [_m]
+  (with-test-out (inc-report-counter :pass)))
 
-(defn report-error
-  "Counts and prints assertion `form` at `site` that threw `actual`, with message
-  `msg`. Native-only helper of `is`."
-  [site msg form actual]
-  (inc-report-counter :error)
-  (print-context "ERROR" site msg)
-  (println "expected:" (pr-str form))
-  (print "  actual: ")
-  (if (instance? Throwable actual)
-    (print-throwable actual)
-    (prn actual)))
+(defmethod report :fail [m]
+  (with-test-out
+    (inc-report-counter :fail)
+    (print-location "FAIL" m)
+    (println "expected:" (pr-str (:expected m)))
+    (println "  actual:" (pr-str (:actual m)))))
+
+(defmethod report :error [m]
+  (with-test-out
+    (inc-report-counter :error)
+    (print-location "ERROR" m)
+    (println "expected:" (pr-str (:expected m)))
+    (print "  actual: ")
+    (if (instance? Throwable (:actual m))
+      (print-throwable (:actual m))
+      (prn (:actual m)))))
+
+(defmethod report :summary [m]
+  (with-test-out
+    (println "\nRan" (:test m) "tests containing"
+             (+ (:pass m) (:fail m) (:error m)) "assertions.")
+    (println (:fail m) "failures," (:error m) "errors.")))
+
+(defmethod report :begin-test-ns [m]
+  (with-test-out (println "\nTesting" (ns-name (:ns m)))))
+
+(defmethod report :end-test-ns [_m] nil)
+
+(defmethod report :begin-test-var [_m] nil)
+
+(defmethod report :end-test-var [_m] nil)
 
 (defn- host-symbol?
   "True when symbol `sym` names Java interop: `Class/member`, `.method` or
@@ -184,66 +252,85 @@
        (not (contains? core-macros (first form)))
        (not (host-symbol? (first form)))))
 
+(defn- report-form
+  "Form of the `do-report` call of assertion `a` (`:site`, `:msg`, `:form`) with
+  report type `kind` and `actual`, the form of its actual value. A `:fail` or
+  `:error` report names the `is` site."
+  [kind a actual]
+  (let [expected (list 'quote (:form a))]
+    (if (= kind :pass)
+      `(do-report {:type ~kind :message ~(:msg a) :expected ~expected :actual ~actual})
+      `(do-report {:type ~kind :message ~(:msg a) :expected ~expected :actual ~actual
+                   :file ~(:file (:site a)) :line ~(:line (:site a))}))))
+
 (defn- thrown-form
   "Expansion of `(thrown? class body...)`: passes when body throws `class`."
-  [site msg form]
-  (let [[_ klass & body] form]
+  [a]
+  (let [[_ klass & body] (:form a)
+        e (gensym "e")]
     `(try ~@body
-          (report-fail '~site ~msg '~form nil)
-          (catch ~klass e#
-            (report-pass)
-            e#))))
+          ~(report-form :fail a nil)
+          (catch ~klass ~e
+            ~(report-form :pass a e)
+            ~e))))
 
 (defn- thrown-with-msg-form
   "Expansion of `(thrown-with-msg? class re body...)`: also matches the message."
-  [site msg form]
-  (let [[_ klass re & body] form]
+  [a]
+  (let [[_ klass re & body] (:form a)
+        e (gensym "e")]
     `(try ~@body
-          (report-fail '~site ~msg '~form nil)
-          (catch ~klass e#
-            (if (re-find ~re (str (ex-message e#)))
-              (report-pass)
-              (report-fail '~site ~msg '~form e#))
-            e#))))
+          ~(report-form :fail a nil)
+          (catch ~klass ~e
+            (if (re-find ~re (str (ex-message ~e)))
+              ~(report-form :pass a e)
+              ~(report-form :fail a e))
+            ~e))))
 
 (defn- predicate-form
   "Expansion of a predicate call: the failure shows `(not (pred values...))`."
-  [site msg form]
-  (let [pred (first form)]
-    `(let [values# (list ~@(rest form))
-           result# (apply ~pred values#)]
-       (if result#
-         (report-pass)
-         (report-fail '~site ~msg '~form (list '~'not (cons '~pred values#))))
-       result#)))
+  [a]
+  (let [pred (first (:form a))
+        values (gensym "values")
+        result (gensym "result")]
+    `(let [~values (list ~@(rest (:form a)))
+           ~result (apply ~pred ~values)]
+       (if ~result
+         ~(report-form :pass a `(cons ~pred ~values))
+         ~(report-form :fail a `(list '~'not (cons '~pred ~values))))
+       ~result)))
 
 (defn- value-form
   "Expansion of any other form: passes when its value is truthy."
-  [site msg form]
-  `(let [value# ~form]
-     (if value#
-       (report-pass)
-       (report-fail '~site ~msg '~form value#))
-     value#))
+  [a]
+  (let [value (gensym "value")]
+    `(let [~value ~(:form a)]
+       (if ~value
+         ~(report-form :pass a value)
+         ~(report-form :fail a value))
+       ~value)))
 
 (defn- assertion-form
-  "Expansion of `is` for `form`, without the surrounding error handler."
-  [site msg form]
-  (let [head (when (seq? form) (first form))]
+  "Expansion of `is` for assertion `a`, without the surrounding error handler."
+  [a]
+  (let [form (:form a)
+        head (when (seq? form) (first form))]
     (cond
-      (= 'thrown? head) (thrown-form site msg form)
-      (= 'thrown-with-msg? head) (thrown-with-msg-form site msg form)
-      (predicate-call? form) (predicate-form site msg form)
-      :else (value-form site msg form))))
+      (= 'thrown? head) (thrown-form a)
+      (= 'thrown-with-msg? head) (thrown-with-msg-form a)
+      (predicate-call? form) (predicate-form a)
+      :else (value-form a))))
 
 (defn- try-expr
   "Expansion of `is`: the assertion, with a thrown exception reported as an error."
   [site msg form]
-  `(try
-     ~(assertion-form site msg form)
-     (catch Throwable t#
-       (report-error '~site ~msg '~form t#)
-       nil)))
+  (let [a {:site site :msg msg :form form}
+        t (gensym "t")]
+    `(try
+       ~(assertion-form a)
+       (catch Throwable ~t
+         ~(report-form :error a t)
+         nil))))
 
 (defmacro is
   "Asserts `form` and returns its value; counts and prints a failure or error.
@@ -328,21 +415,24 @@
                     {:file *file* :line (:line (meta &form))}
                     body)))
 
-(defn- uncaught-error
-  "Reports exception `e` that escaped the test of `entry`."
-  [entry e]
-  (report-error entry "Uncaught exception, not in assertion." nil e))
+(defn- call-test
+  "Calls the test fn of `entry`; an escaping exception is reported as an error."
+  [entry]
+  (try
+    ((:test entry))
+    (catch Throwable e
+      (do-report {:type :error :message "Uncaught exception, not in assertion."
+                  :expected nil :actual e}))))
 
 (defn- run-entry
-  "Runs the test of `entry` once, counting it; an escaping exception is an error."
+  "Runs the test of `entry` once between its `:begin-test-var` and
+  `:end-test-var` reports, counting it."
   [entry]
   (binding [*testing-vars* (conj *testing-vars* (:var entry))]
+    (do-report {:type :begin-test-var :var (:var entry)})
     (inc-report-counter :test)
-    (try
-      ((:test entry))
-      (catch Throwable e
-        (uncaught-error entry e)))
-    nil))
+    (call-test entry)
+    (do-report {:type :end-test-var :var (:var entry)})))
 
 (defn test-var
   "Runs the registered test of Var `v`, if any, counting and reporting it in the
@@ -419,30 +509,25 @@
     (run-with-fixtures ns-sym entries)))
 
 (defn test-ns
-  "Prints `Testing ns`, runs the tests of namespace `ns-ref` (a symbol or
-  namespace) in definition order inside its fixtures and returns the
-  `{:test :pass :fail :error}` counts. An unknown namespace runs no tests."
+  "Runs the tests of namespace `ns-ref` (a symbol or namespace) in definition
+  order inside its fixtures, between `:begin-test-ns` (which prints `Testing
+  ns`) and `:end-test-ns` reports, and returns the counts, starting from
+  `*initial-report-counters*`. An unknown namespace runs no tests."
   [ns-ref]
   (let [ns-sym (ns-symbol ns-ref)]
-    (binding [*report-counters* (atom {:test 0 :pass 0 :fail 0 :error 0})]
-      (println (str "\nTesting " ns-sym))
+    (binding [*report-counters* (atom *initial-report-counters*)]
+      (do-report {:type :begin-test-ns :ns ns-sym})
       (run-with-fixtures ns-sym (ns-entries ns-sym))
+      (do-report {:type :end-test-ns :ns ns-sym})
       @*report-counters*)))
 
-(defn- print-summary
-  "Prints the `Ran ...` and `... failures, ... errors.` summary lines."
-  [summary]
-  (println "\nRan" (:test summary) "tests containing"
-           (+ (:pass summary) (:fail summary) (:error summary)) "assertions.")
-  (println (:fail summary) "failures," (:error summary) "errors."))
-
 (defn- run-namespaces
-  "Runs `test-ns` on each of `namespaces`, prints and returns the summary."
+  "Runs `test-ns` on each of `namespaces`, reports the `:summary` and returns it."
   [namespaces]
   (let [counts (map test-ns namespaces)
-        summary (assoc (apply merge-with + {:test 0 :pass 0 :fail 0 :error 0} counts)
+        summary (assoc (apply merge-with + *initial-report-counters* counts)
                        :type :summary)]
-    (print-summary summary)
+    (do-report summary)
     summary))
 
 (defn run-tests
