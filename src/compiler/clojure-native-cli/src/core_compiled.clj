@@ -697,6 +697,203 @@
   [coll]
   (distinct-from #{} coll))
 
+;; Sequence helpers of issue #998. The ones the JVM makes lazy (`cycle`,
+;; `reductions`, `keep-indexed`, `partition-all`, `tree-seq`, `dedupe`) build
+;; unchunked `lazy-seq` cells, so infinite sources work (ADR-0028 decision 5).
+
+(defn ffirst
+  "Returns the first item of the first item of `x`: `(first (first x))`; nil
+  when either is missing."
+  [x]
+  (first (first x)))
+
+(defn find
+  "Returns the entry `[k v]` of key `k` in the map or vector `m`, or nil when
+  `m` has no such key or is nil. An entry with a nil value is found."
+  [m k]
+  (when (and (some? m) (contains? m k))
+    [k (get m k)]))
+
+(defn- all-distinct?
+  "Whether no item of `items` equals another, given the set `seen` of earlier
+  items. Stops at the first repeat."
+  [seen items]
+  (loop [seen seen
+         s (seq items)]
+    (cond
+      (nil? s) true
+      (contains? seen (first s)) false
+      :else (recur (conj seen (first s)) (next s)))))
+
+(defn distinct?
+  "Returns true when no two of the arguments are equal (`=`). One argument is
+  always distinct; with more, stops at the first repeated value. Requires at
+  least one argument."
+  ([_x] true)
+  ([x y] (not= x y))
+  ([x y & more]
+   (if (= x y) false (all-distinct? #{x y} more))))
+
+(defn not-empty
+  "Returns `coll` when it has items, else nil; nil and an empty string, map,
+  set or seq give nil."
+  [coll]
+  (when (seq coll) coll))
+
+(defn- cycle-from
+  "The lazy cycle that continues at seq `s` and restarts at seq `all`."
+  [s all]
+  (lazy-seq
+    (if s
+      (cons (first s) (cycle-from (next s) all))
+      (cycle-from all all))))
+
+(defn cycle
+  "Returns a lazy infinite seq repeating the items of `coll` in order; an empty
+  or nil `coll` gives `()`. `coll` is traversed again on each repetition."
+  [coll]
+  (if-let [s (seq coll)]
+    (cycle-from s s)
+    ()))
+
+(defn reductions
+  "Returns a lazy seq of the intermediate values of `(reduce f init coll)`,
+  starting with `init`. Without `init`, starts with the first item, or returns
+  `(f)` alone for an empty `coll`. A `reduced` value ends the seq with its
+  contents. Each value is computed when its cell is read."
+  ([f coll]
+   (lazy-seq
+     (if-let [s (seq coll)]
+       (reductions f (first s) (rest s))
+       (list (f)))))
+  ([f init coll]
+   (if (reduced? init)
+     (list (deref init))
+     (cons init
+           (lazy-seq
+             (when-let [s (seq coll)]
+               (reductions f (f init (first s)) (rest s))))))))
+
+(defn- keep-indexed-from
+  "The lazy seq of the non-nil `(f i item)` for the items of `coll`, indices
+  starting at `i`."
+  [f i coll]
+  (lazy-seq
+    (loop [i i
+           s (seq coll)]
+      (when s
+        (let [v (f i (first s))]
+          (if (nil? v)
+            (recur (inc i) (next s))
+            (cons v (keep-indexed-from f (inc i) (rest s)))))))))
+
+(defn keep-indexed
+  "Returns a lazy seq of the non-nil results of `(f index item)` for the items
+  of `coll`, with indices from 0; `false` results are kept. Items are read one
+  at a time, without chunking. No transducer arity."
+  [f coll]
+  (keep-indexed-from f 0 coll))
+
+(defn partition-all
+  "Returns a lazy seq of lists of `n` items of `coll`, each `step` items (default
+  `n`) after the previous one; the last lists may hold fewer items. A nil or
+  empty `coll` gives `()`. Each list is realized when its cell is read. No
+  transducer arity; a non-positive `step` repeats the first list forever, as on
+  the JVM."
+  ([n coll] (partition-all n n coll))
+  ([n step coll]
+   (lazy-seq
+     (when-let [s (seq coll)]
+       (cons (doall (take n s)) (partition-all n step (nthrest s step)))))))
+
+(defn nthrest
+  "Returns the items of `coll` after its first `n`, as `rest` would after `n`
+  calls: `()` once they run out, even for nil. A non-positive `n` returns `coll`
+  itself. Traverses iteratively."
+  [coll n]
+  (if (pos? n)
+    (loop [n n
+           xs coll]
+      (if (and (pos? n) (seq xs))
+        (recur (dec n) (rest xs))
+        (if (nil? xs) () xs)))
+    coll))
+
+(defn nthnext
+  "Returns the seq of the items of `coll` after its first `n`, as `next` would
+  after `n` calls, or nil once they run out. A non-positive `n` returns
+  `(seq coll)`. Traverses iteratively."
+  [coll n]
+  (loop [n n
+         xs (seq coll)]
+    (if (and xs (pos? n))
+      (recur (dec n) (next xs))
+      xs)))
+
+(defn split-at
+  "Returns `[(take n coll) (drop n coll)]`, both as seqs: `[() (seq of coll)]`
+  for a non-positive `n` and `[(items) ()]` past the end."
+  [n coll]
+  [(take n coll) (lazy-seq (drop n coll))])
+
+(defn tree-seq
+  "Returns a lazy seq of the nodes of the tree at `root`, depth first and
+  parents before children: `(children node)` gives the children of each node
+  for which `(branch? node)` is truthy. Nodes are visited as cells are read, so
+  an infinite tree yields its first nodes."
+  [branch? children root]
+  (lazy-seq
+    (cons root
+          (when (branch? root)
+            (mapcat (fn [node] (tree-seq branch? children node)) (children root))))))
+
+(defn- dedupe-from
+  "The lazy seq of the items of `coll` that differ from the item before them,
+  where `prev` is a vector holding the item before `coll`, or empty."
+  [prev coll]
+  (lazy-seq
+    (loop [s (seq coll)]
+      (when s
+        (let [x (first s)]
+          (if (and (seq prev) (= x (nth prev 0)))
+            (recur (next s))
+            (cons x (dedupe-from [x] (rest s)))))))))
+
+(defn- dedupe-step
+  "Passes `input` to `rf` unless it equals the input before it, held in
+  volatile `prev`."
+  [rf prev result input]
+  (let [before (deref prev)]
+    (vreset! prev [input])
+    (if (and (seq before) (= input (nth before 0)))
+      result
+      (rf result input))))
+
+(defn dedupe
+  "Returns a lazy seq of the items of `coll` without consecutive duplicates
+  (`=`); nil or an empty `coll` gives `()`. `(dedupe)` returns a stateful
+  transducer that does the same; each application to a reducing function starts
+  afresh. The JVM's `(dedupe coll)` goes through `sequence`."
+  ([]
+   (fn [rf]
+     (let [prev (volatile! [])]
+       (fn
+         ([] (rf))
+         ([result] (rf result))
+         ([result input] (dedupe-step rf prev result input))))))
+  ([coll] (dedupe-from [] coll)))
+
+(defn trampoline
+  "Calls `f` with `args`, then keeps calling the result without arguments while
+  it is a function, and returns the first value that is not one. Iterates, so
+  mutual recursion through returned fns costs no stack; to return a fn, wrap
+  it in a data structure."
+  ([f]
+   (let [r (f)]
+     (if (fn? r) (recur r) r)))
+  ([f & args]
+   (trampoline (fn [] (apply f args)))))
+
 (defn constantly
   "Returns a function that accepts any arguments and always returns `x`."
   [x]

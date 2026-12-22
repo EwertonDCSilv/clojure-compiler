@@ -2590,6 +2590,9 @@ e4b677911d9d64a211b3cc81ef7a9622968cb34dea46f5984e4eb16393e7ea1c  level-c-stdlib
 d573ea697081d7e0d0f6693a526de2bde23367b954d3de7d0d6732dba16ddf7f  level-c-stdlib/clojure-core/sequence-generators/case.toml
 fff98ac2a1ef822027c6340914c44397e2c6361a4a65fd96fd3c441f3d815bf2  level-c-stdlib/clojure-core/sequence-generators/expected.stdout
 94839d2a8a43c06538a89aa33dba90958bdfe9e807759162f50292f4d781db4c  level-c-stdlib/clojure-core/sequence-generators/input.clj
+7d3e25aeee8508d96d0fa2b5b428e4abbb46291e6ab45635f6a3efafd57c40fe  level-c-stdlib/clojure-core/sequence-helpers/case.toml
+0e73ecc7a8570d0704fd33be27a0987934d4884c57727e2d8dcc60137e5bca26  level-c-stdlib/clojure-core/sequence-helpers/expected.stdout
+ce23e8e1c30ca2c51ece187e67239e96d17247d458a0dfa839af5c2083e4c11c  level-c-stdlib/clojure-core/sequence-helpers/input.clj
 de49eb780cff5f1a24f2f35751c0c248bf3f08b5bcb6ae5be21c151adbd4d1d9  level-c-stdlib/clojure-core/sequential-q-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/sequential-q-invalid-arity/expected.stderr
 2665de06cc72862517d7bfeaecaa92456389c88bb43435eab15f3b1b36af3a1e  level-c-stdlib/clojure-core/sequential-q-invalid-arity/input.clj

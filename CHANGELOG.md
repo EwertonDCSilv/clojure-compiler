@@ -276,6 +276,12 @@ tags.
 
 ### Added
 
+- `ffirst`, `find`, `distinct?`, `not-empty`, `cycle`, `reductions`,
+  `keep-indexed`, `partition-all`, `nthrest`, `nthnext`, `split-at`,
+  `tree-seq`, `dedupe` and `trampoline` in the compiled core, with the JVM's
+  results on nil, empty and infinite sources; the ones the JVM makes lazy build
+  unchunked lazy seqs (#998).
+
 - A `deftype` or `defrecord` that implements `clojure.lang.Indexed` inline, as
   test.check's `RoseTree` does, serves `nth` with and without a not-found value
   and sequential destructuring; it failed with E0100 `método de protocolo
