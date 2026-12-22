@@ -1333,6 +1333,9 @@ b221446afdb2a23a467ea47fff75603ebbe02a20d6f5b7dbea42049fdc361d7a  level-b-semant
 6e65ed55e731fd23868e52e62d321aa39d3ddce38bfeb44eb303dbfb87a06d56  level-b-semantics/special-forms/unbound-def-vars/case.toml
 1739fc9053ec020fa509259f1cb1aaa77a892e7792fa838893138b163658b080  level-b-semantics/special-forms/unbound-def-vars/expected.stdout
 99d6a88ae9358fb078ef6ed853ab81345173acc6c07170d7ddd87e158d080562  level-b-semantics/special-forms/unbound-def-vars/input.clj
+5dc786d5d4fa7b2d63e6e71fc610c01e6ecbec91e1efbf3c292e997a456a1152  level-b-semantics/special-forms/unchecked-math-namespace/case.toml
+43f2404f811d5d384b608e09506dff201b71d7a5461a81d22039aacd9cab3d51  level-b-semantics/special-forms/unchecked-math-namespace/expected.stdout
+37fda08b2f72c34868b7ec9e6ff5ed91ea801accaa36d1124c6e390fb360988f  level-b-semantics/special-forms/unchecked-math-namespace/input.clj
 993c5bcb3132aa9c7dfe3beab3a5673b9fdbc3989912d9c81295a6cd61ba7200  level-b-semantics/symbols/literal-identity/case.toml
 9755bcf4b9adb0421711823d47fe721d2346656a9acd45cccfbf91a32694c986  level-b-semantics/symbols/literal-identity/expected.stdout
 4bb09baaef6fa1907dc44891fb2ccf6ae8b72f114c59e5a5f939ee183ed0a7b1  level-b-semantics/symbols/literal-identity/input.clj

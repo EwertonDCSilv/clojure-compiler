@@ -159,6 +159,7 @@ pub(crate) fn analyze_expanded(
         lam: 0,
         jvm_interop: options.jvm_interop,
         jdk_emulation: options.jdk_emulation,
+        unchecked_math: Default::default(),
     };
     let mut main_body = Vec::new();
     let mut emitted_globals = std::collections::HashSet::new();
@@ -168,6 +169,7 @@ pub(crate) fn analyze_expanded(
     an.frames.push(Frame::new(false));
 
     for f in forms {
+        an.unchecked_math.track(f);
         if let Some(ns) = form_ns(f) {
             an.cur_ns = ns; // subsequent def/defn names are mangled by this namespace
             continue;

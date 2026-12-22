@@ -296,6 +296,12 @@ tags.
 
 ### Added
 
+- A truthy top-level `(set! *unchecked-math* v)`, such as test.check's
+  `:warn-on-boxed`, makes the `+ - * inc dec` calls of the following forms of
+  the file wrap around 64 bits as on the JVM, including the calls the
+  threading macros build; `+` passed as a value stays checked, and a later
+  `false` or `nil` assignment restores checked arithmetic (#1095).
+
 - `max-key` and `min-key`, with the JVM 1.12 rule that the last tied argument
   wins; `print-str` and `println-str`; and `unchecked-add`,
   `unchecked-subtract`, `unchecked-multiply`, `unchecked-inc`, `unchecked-dec`

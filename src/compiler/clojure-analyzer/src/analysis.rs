@@ -79,6 +79,8 @@ pub(crate) struct Analyzer<'a> {
     pub(crate) jvm_interop: bool,
     /// Whether the emulated JDK classes resolve (#893).
     pub(crate) jdk_emulation: crate::JdkEmulation,
+    /// The top-level `*unchecked-math*` setting of the current file (#1095).
+    pub(crate) unchecked_math: crate::unchecked_math::UncheckedMath,
 }
 
 /// Returns whether any declared arity accepts `n` arguments.
@@ -200,7 +202,7 @@ impl<'a> Analyzer<'a> {
         if let Some(prim) = prim_of(name) {
             // A variadic primitive stands for a multi-arity function (#233).
             if let Some(source) = crate::prim_values::variadic_value_source(prim) {
-                return self.analyze_prim_value(source, span);
+                return self.checked_math(|an| an.analyze_prim_value(source, span));
             }
             // Other primitives used as values get a synthesized callable wrapper.
             if let Some(arity) = prim_value_arity(prim) {
@@ -479,6 +481,9 @@ impl<'a> Analyzer<'a> {
                         .resolve_top(ns, name)
                         .is_none_or(|sym| sym == mangle("clojure.core", name))
             }) {
+                if let Some(form) = self.unchecked_math_call(name, args, span) {
+                    return self.analyze(&form, false);
+                }
                 if prim == Prim::Conj && args.len() != 2 {
                     let form = crate::prim_values::conj_call_form(args, span);
                     return self.analyze(&form, false);

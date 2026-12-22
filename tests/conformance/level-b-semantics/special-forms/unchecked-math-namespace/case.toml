@@ -1,0 +1,11 @@
+id = "b.special-forms.unchecked_math_namespace"
+level = "B"
+area = "semantics/special-forms"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "A truthy top-level set! of *unchecked-math* makes the + - * inc dec calls of the following forms wrap around 64 bits, threading macros included, while + as a value stays checked, until set! to false (#1095)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1095"

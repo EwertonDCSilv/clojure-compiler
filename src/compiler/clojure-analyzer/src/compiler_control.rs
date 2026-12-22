@@ -4,7 +4,8 @@
 //! compiler. Native builds consume a top-level `(set! *warn-on-reflection*
 //! bool)` before collecting bindings or emitting code. Elsewhere, and for
 //! `*unchecked-math*` everywhere, `(set! flag value)` evaluates to `value`, as on
-//! the JVM, without changing the generated code (#1001).
+//! the JVM (#1001). A top-level `*unchecked-math*` assignment also selects the
+//! unchecked arithmetic of the following forms, in `unchecked_math` (#1095).
 
 use crate::core_names::names_form;
 use clojure_diagnostics::{Diagnostic, Diagnostics};

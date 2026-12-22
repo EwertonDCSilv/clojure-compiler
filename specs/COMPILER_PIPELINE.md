@@ -159,7 +159,11 @@ the JVM's `var: #'ns/name is not public`.
   `false` directive before code generation (#754). The native build does not
   issue the JVM compiler's reflection warnings. Elsewhere, and for
   `*unchecked-math*` everywhere, `(set! flag value)` is analyzed as `value`
-  (#1001).
+  (#1001). The top-level forms are analyzed in order with the file's
+  `*unchecked-math*` setting: while a truthy top-level assignment is in effect,
+  a call of `+ - * inc dec` resolving to the core primitive is analyzed as the
+  `unchecked-*` call of the compiled core, after the analyzer's own macros
+  expand; `+` as a value stays checked (#1095).
 - resolves deftype dot constructors in the current namespace and its imports.
   An imported host class stays available for normal interop lowering (#823).
   Explicit receiver hints resolve immutable public deftype fields in `(.field r)`

@@ -76,6 +76,7 @@ mod threading;
 mod top_level;
 mod top_level_do;
 mod type_names;
+mod unchecked_math;
 mod var_objects;
 
 pub use ast::{
