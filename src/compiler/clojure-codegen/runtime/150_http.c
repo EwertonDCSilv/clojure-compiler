@@ -190,12 +190,6 @@ static const char *http_reason(int64_t s) {
         default: return "";
     }
 }
-/* Append the decimal digits of `x` to `b`. */
-static void sb_num(SB *b, int64_t x) {
-    char t[24];
-    int n = snprintf(t, sizeof t, "%ld", (long)x);
-    sb_write(b, t, (size_t)n);
-}
 /* Throw the categorized serialize error map for `kind`.
  * GC: builds the map in a no-GC region, because its keyword arguments are
  * unrooted between allocations; the unwind restores `gc_disabled`. */
@@ -351,6 +345,27 @@ static size_t http_decimal_width(uint64_t x) {
     return n;
 }
 
+/* Decimal characters of the widest uint64_t, 18446744073709551615. */
+#define HTTP_DECIMAL_MAX 20
+
+/* Write the decimal digits of `x` to `out`, which holds HTTP_DECIMAL_MAX bytes,
+ * without a terminator, and return their count. Status codes and body lengths
+ * take this path instead of printf (#676). Pure; O(digits). */
+static size_t http_decimal_digits(char *out, uint64_t x) {
+    size_t n = http_decimal_width(x);
+    for (size_t i = n; i > 0; i--) {
+        out[i - 1] = (char)('0' + x % 10);
+        x /= 10;
+    }
+    return n;
+}
+
+/* Append the decimal digits of `x` to `b`. */
+static void sb_decimal(SB *b, uint64_t x) {
+    char digits[HTTP_DECIMAL_MAX];
+    sb_write(b, digits, http_decimal_digits(digits, x));
+}
+
 static const char HTTP_STATUS_PREFIX[] = "HTTP/1.1 ";
 static const char HTTP_LENGTH_PREFIX[] = "content-length: ";
 static const char HTTP_CLOSE_TRAILER[] = "\r\nconnection: close\r\n\r\n";
@@ -390,7 +405,7 @@ static size_t http_resp_size(const HttpResp *r) {
 static void http_resp_write(const HttpResp *r, SB *b) {
     sb_reserve(b, http_resp_size(r));
     sb_write(b, HTTP_STATUS_PREFIX, sizeof HTTP_STATUS_PREFIX - 1);
-    sb_num(b, r->status);
+    sb_decimal(b, (uint64_t)r->status);
     sb_putc(b, ' ');
     sb_str(b, r->reason);
     sb_write(b, "\r\n", 2);
@@ -407,7 +422,7 @@ static void http_resp_write(const HttpResp *r, SB *b) {
         }
     }
     sb_write(b, HTTP_LENGTH_PREFIX, sizeof HTTP_LENGTH_PREFIX - 1);
-    sb_num(b, (int64_t)r->body_len);
+    sb_decimal(b, r->body_len);
     size_t trailer;
     const char *end = http_resp_trailer(r, &trailer);
     sb_write(b, end, trailer);

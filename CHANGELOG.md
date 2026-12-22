@@ -851,6 +851,9 @@ tags.
 
 ### Performance
 
+- The HTTP response writer formats the status code and `Content-Length` with
+  a pure digit writer instead of two `snprintf` calls per response (#676).
+
 - A persistent HTTP connection joins the server's epoll set once,
   level-triggered, and is no longer rearmed with `epoll_ctl` after each
   response, as ADR-0025 prescribes. A keep-alive request now costs one `recv`

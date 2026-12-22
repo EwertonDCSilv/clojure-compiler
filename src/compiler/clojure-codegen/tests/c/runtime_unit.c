@@ -122,6 +122,22 @@ static int http_test_render(Value resp, const char *expected, size_t expected_le
     return 0;
 }
 
+/* #676: status and content-length digits match printf at every digit-count
+ * boundary, up to the widest 64-bit value, without calling it in production. */
+static int test_http_decimal_digits_match_printf(void) {
+    static const uint64_t values[] = {0, 9, 10, 99, 100, 599, 999, 1000, 65535, 999999999,
+                                      1000000000, 9999999999999999999ULL, UINT64_MAX};
+    for (size_t k = 0; k < sizeof values / sizeof values[0]; k++) {
+        char got[HTTP_DECIMAL_MAX], want[24];
+        size_t n = http_decimal_digits(got, values[k]);
+        int m = snprintf(want, sizeof want, "%llu", (unsigned long long)values[k]);
+        CHECK(n == (size_t)m);
+        CHECK(n == http_decimal_width(values[k]));
+        CHECK(memcmp(got, want, n) == 0);
+    }
+    return 0;
+}
+
 static int test_http_response_render_has_exact_size(void) {
     Value frame = cljn_gc_enter(4);
     gc_disabled++; /* Unrooted values below live in a no-GC region. */
@@ -3130,6 +3146,7 @@ int main(void) {
     CHECK(test_str_concat_joins_surrogates_at_the_seam() == 0);
     CHECK(test_listener_queues_more_than_sixteen_handshakes() == 0);
     CHECK(test_http_keep_alive_rules() == 0);
+    CHECK(test_http_decimal_digits_match_printf() == 0);
     CHECK(test_http_conns_register_clients_once() == 0);
     CHECK(test_server_keeps_connections_open() == 0);
     CHECK(test_server_open_collects_startup_garbage() == 0);
