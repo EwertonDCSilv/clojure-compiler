@@ -614,7 +614,8 @@ static int64_t count_seq(Value v) {
  * Return a tagged fixnum count.
  *
  * Flat and tree collections are O(1); cons lists are O(n). A string counts its
- * UTF-16 units, as on the JVM (#216, #322), by scanning its bytes, O(n). An
+ * UTF-16 units, as on the JVM (#216, #322): O(n) on the first call, which
+ * caches the count in the string header, and O(1) afterwards (#1099). An
  * infinite repeat (#415) throws the catchable :infinite-sequence error, where
  * the JVM never returns. A number, boolean, keyword or symbol throws the JVM's
  * UnsupportedOperationException (#1063).

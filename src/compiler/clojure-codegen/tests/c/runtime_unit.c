@@ -522,6 +522,46 @@ static int test_string_trim_rules(void) {
 }
 
 
+/* The UTF-16 unit cache of a string (#1099): the first query records the unit
+ * count and whether the text is ASCII in `h.hash`; ASCII text then maps unit i
+ * to byte i without scanning. Keywords keep their interned text hash. */
+static int test_string_unit_cache(void) {
+    Value base = cljn_gc_enter(3);
+    Value ascii = cljn_str_from("hello", 5);
+    cljn_gc_set(base, ascii);
+    const Str *s = (const Str *)ascii;
+    int low = 1;
+    CHECK(s->h.hash == 0);
+    CHECK(str_unit_cache(s) == (STR_UNITS_KNOWN | STR_UNITS_ASCII | 5));
+    CHECK(s->h.hash == (STR_UNITS_KNOWN | STR_UNITS_ASCII | 5));
+    CHECK(str_units_before(s, 3) == 3 && str_units_before(s, s->len) == 5);
+    CHECK(str_unit_offset(s, 2, &low) == 2 && !low);
+    CHECK(str_unit_offset(s, 5, &low) == s->len);
+    CHECK(str_unit_offset(s, 6, &low) == s->len + 1);
+    CHECK(str_unit_at(s, 4) == MK_CHAR('o') && str_unit_at(s, 5) == MNOTFOUND);
+
+    Value wide = cljn_str_from("a\xce\xbb\xc3\xa9", 5);
+    cljn_gc_set(base + 1, wide);
+    const Str *w = (const Str *)wide;
+    CHECK(str_unit_cache(w) == (STR_UNITS_KNOWN | 3));
+    CHECK(str_units_before(w, w->len) == 3 && str_units_before(w, 3) == 2);
+    CHECK(str_unit_offset(w, 2, &low) == 3 && !low);
+    Value stray = cljn_str_from("\xa9z", 2);
+    cljn_gc_set(base + 1, stray);
+    CHECK(str_unit_cache((const Str *)stray) == (STR_UNITS_KNOWN | 1));
+    Value empty = cljn_str_from("", 0);
+    cljn_gc_set(base + 1, empty);
+    CHECK(str_unit_cache((const Str *)empty) == (STR_UNITS_KNOWN | STR_UNITS_ASCII));
+
+    Value kw = cljn_kw("unit-cache", 10);
+    cljn_gc_set(base + 2, kw);
+    uint32_t text_hash = ((const Str *)kw)->h.hash;
+    CHECK(str_units_before((const Str *)kw, 10) == 10);
+    CHECK(((const Str *)kw)->h.hash == text_hash);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* UTF-16 unit indexing over WTF-8 strings (#216, #322): "aλé" is 1 + 2 + 2 bytes and
  * "a😀b" is 1 + 4 + 1 bytes, the emoji counting two units (D83D DE00). */
 static int test_string_utf16_units(void) {
@@ -3440,6 +3480,7 @@ int main(void) {
     CHECK(test_sorted_map_llrb_invariants() == 0);
     CHECK(test_exception_unwind_restores_runtime_state() == 0);
     CHECK(test_string_utf16_units() == 0);
+    CHECK(test_string_unit_cache() == 0);
     CHECK(test_string_trim_rules() == 0);
     CHECK(test_to_str_reuses_an_existing_string() == 0);
     CHECK(test_str_concat_joins_surrogates_at_the_seam() == 0);

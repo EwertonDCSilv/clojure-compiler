@@ -209,7 +209,7 @@ static Obj *obj_alloc(size_t size, int type) {
     }
     o->type = (uint8_t)type;
     o->mark = 0;
-    o->hash = 0; /* A recycled keyword or MetaSym must not leak its tag (#987). */
+    o->hash = 0; /* A recycled keyword, MetaSym or string must not leak its tag or unit cache (#987, #1099). */
     o->szc = (uint16_t)c; /* Zero denotes a direct allocation. */
     o->next_all = all_objs;
     all_objs = o;

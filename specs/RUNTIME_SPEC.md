@@ -390,7 +390,12 @@ character outside the BMP is one 4-byte sequence and two units; reading either
 unit yields its surrogate half as a Char, its seq yields both halves, and `subs`
 may split the pair. `cljn_str_from` and `cljn_str_concat` join an adjacent
 high/low surrogate pair into its 4-byte character, so `(apply str (seq s))`
-round-trips and equal texts have equal bytes. Because every runtime string already
+round-trips and equal texts have equal bytes. Converting a unit index to a byte
+offset scans the text, except in ASCII text, where unit `i` is byte `i` (#1099).
+The first index query on a string records its unit count and an ASCII flag in
+the otherwise unused `h.hash` header word. After that, `count` is O(1) for any
+string, and `nth`, `get`, `.charAt` and `subs` are O(1) for an ASCII string.
+Because every runtime string already
 holds no adjacent pair, `cljn_str_concat` checks only the seam between its operands
 (#653). For a three-argument `str` whose final argument is a string literal,
 `cljn_str_concat3` concatenates the converted values in one allocation and

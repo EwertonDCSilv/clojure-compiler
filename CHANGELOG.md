@@ -1062,6 +1062,13 @@ tags.
 
 ### Performance
 
+- Make `count`, `nth`, `get`, `.charAt` and `subs` constant-time on ASCII
+  strings (#1099). The first query records a string's UTF-16 unit count and an
+  ASCII flag in its unused header hash, so ASCII unit `i` maps straight to byte
+  `i` and `count` stays O(1) for any cached string. Reading every unit of a
+  200 000-character string drops from over 60 s to 0.17 s, which unblocks the
+  tools.reader string reader that rewrite-clj uses on long input.
+  `c.clojure_core.string_ascii_index_linear` covers it.
 - Publish the ten-round Native × JVM and Protobuf HTTP measurements of
   compiler `1200b86` (2026-12-22, `make pre-release-check`, APROVADO), with 980
   matching checksums and updated provenance, inventories, charts, the
