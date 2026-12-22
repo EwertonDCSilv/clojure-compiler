@@ -276,6 +276,12 @@ tags.
 
 ### Added
 
+- Macro bodies and their helpers can dispatch through a `defmulti` and its
+  `defmethod`s defined earlier in the namespace, at expansion time, with
+  `:default`, `methods`, `get-method`, `remove-method` and the JVM's
+  missing-method IllegalArgumentException; dispatch uses `=`, without
+  hierarchies (#1090).
+
 - `clojure.test/report` is a multimethod on `:type`, with the JVM's methods.
   `is`, `test-var`, `test-ns` and `run-tests` report through `do-report`, so a
   user `defmethod` of `report` replaces a built-in report or adds a type.

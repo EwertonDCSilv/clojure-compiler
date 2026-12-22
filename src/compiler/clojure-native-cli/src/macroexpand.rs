@@ -50,7 +50,7 @@ use clojure_syntax::{Form, Name, SForm};
 use clojure_value::Value;
 use definition::{
     declared_namespace, definition_name, head_is, head_is_quote, macro_arity, parse_defmacro,
-    symbol,
+    symbol, DEFINITION_HEADS,
 };
 use helpers::Helpers;
 use namespace::NamespaceMacros;
@@ -245,7 +245,7 @@ impl GroupExpander<'_> {
         if head_is(form, &["ns"]) {
             own.enter_namespace(form);
         }
-        if head_is(form, &["def", "defn", "defn-"]) {
+        if head_is(form, &DEFINITION_HEADS) {
             own.remember(form, definition_name(form));
         }
     }

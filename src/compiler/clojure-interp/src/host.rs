@@ -124,12 +124,13 @@ fn parse_int(text: &str, radix: i64) -> Result<i64, String> {
         .map_err(|_| invalid())
 }
 
-/// Expands the build-time macros this module owns, or returns `None`.
+/// Expands the build-time macros this module owns, or the multimethod macros
+/// of [`crate::multimethods`], or returns `None`.
 ///
 /// `(when-let [b v] body...)` becomes `(let* [t v] (if t (let [b t] body...) nil))`.
 pub(crate) fn expand_macro(name: &str, args: &[SForm], span: Span, temp: String) -> Option<SForm> {
     if name != "when-let" {
-        return None;
+        return crate::multimethods::expand(name, args, span);
     }
     let (binding, body) = args.split_first()?;
     let Form::Vector(pair) = binding.node.strip_meta() else {

@@ -18,7 +18,7 @@
 //! evaluate is skipped, as for the macro namespace's own helpers; calling it
 //! fails with E0130.
 
-use super::definition::{definition_name, head_is};
+use super::definition::{definition_name, head_is, DEFINITION_HEADS};
 use super::namespace::NamespaceMacros;
 use super::requires::Refs;
 use super::Registry;
@@ -47,7 +47,7 @@ impl Helpers {
     pub(super) fn record(&mut self, namespace: &str, forms: &[SForm]) {
         let kept = clojure_analyzer::splice_top_level_do(forms)
             .into_iter()
-            .filter(|form| head_is(form, &["ns", "def", "defn", "defn-"]));
+            .filter(|form| head_is(form, &["ns"]) || head_is(form, &DEFINITION_HEADS));
         self.sources
             .entry(namespace.to_owned())
             .or_default()

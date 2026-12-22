@@ -194,3 +194,69 @@
   bootstrap is single-threaded, so `f` runs exactly once."
   [a f & args]
   (reset! a (apply f (deref a) args)))
+
+;; Multimethods (#1090). `defmulti` and `defmethod` expand to `__multi-fn` and
+;; `__add-method` (see multimethods.rs).
+;; INVARIANT: a multimethod is a fn closing over an atom of
+;; `{:name :default :methods}`; called with the single argument
+;; `__multi-table` it returns that atom instead of dispatching.
+
+(def __multi-table :clojure.core/__multi-table)
+
+(defn __multi-method
+  "The method of multimethod state `state` for `dispatch-value`, else its
+  default method, else nil. Bootstrap helper."
+  [state dispatch-value]
+  (let [table (:methods state)]
+    (if (contains? table dispatch-value)
+      (get table dispatch-value)
+      (get table (:default state)))))
+
+(defn __multi-call
+  "Calls the method of multimethod state `state` for `args`; without one,
+  throws the JVM's IllegalArgumentException. Bootstrap helper."
+  [state dispatch args]
+  (let [dispatch-value (apply dispatch args)
+        method (__multi-method state dispatch-value)]
+    (if method
+      (apply method args)
+      (throw (IllegalArgumentException.
+              (str "No method in multimethod '" (:name state)
+                   "' for dispatch value: " dispatch-value))))))
+
+(defn __multi-fn
+  "A multimethod named `mname` that dispatches on `(apply dispatch args)`;
+  `default` is the dispatch value of its fallback method. Bootstrap helper
+  of `defmulti`."
+  [mname dispatch default]
+  (let [state (atom {:name mname :default default :methods {}})]
+    (fn [& args]
+      (if (= args (list __multi-table))
+        state
+        (__multi-call (deref state) dispatch args)))))
+
+(defn __add-method
+  "Makes `method` the method of `multifn` for `dispatch-value` and returns
+  `multifn`. Bootstrap helper of `defmethod`."
+  [multifn dispatch-value method]
+  (swap! (multifn __multi-table)
+         (fn [state] (assoc state :methods (assoc (:methods state) dispatch-value method))))
+  multifn)
+
+(defn methods
+  "The map of dispatch values to methods of multimethod `multifn`."
+  [multifn]
+  (:methods (deref (multifn __multi-table))))
+
+(defn get-method
+  "The method of `multifn` for `dispatch-value`, else its default method, else
+  nil. Dispatch values compare with `=`; there are no hierarchies."
+  [multifn dispatch-value]
+  (__multi-method (deref (multifn __multi-table)) dispatch-value))
+
+(defn remove-method
+  "Removes the method of `multifn` for `dispatch-value` and returns `multifn`."
+  [multifn dispatch-value]
+  (swap! (multifn __multi-table)
+         (fn [state] (assoc state :methods (dissoc (:methods state) dispatch-value))))
+  multifn)

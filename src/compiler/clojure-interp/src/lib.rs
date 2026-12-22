@@ -21,6 +21,7 @@ mod exceptions;
 mod expansion_state;
 mod gensym;
 mod host;
+mod multimethods;
 mod namespace;
 mod pattern;
 mod primitives;
@@ -122,6 +123,7 @@ impl Interp {
                 "->>", "when-let", "condp",
             ]
             .into_iter()
+            .chain(multimethods::MACROS)
             .collect(),
             current_ns: "user".to_string(),
             aliases: HashMap::new(),
