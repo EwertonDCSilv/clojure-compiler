@@ -1540,6 +1540,74 @@ static int test_missing_protocol_methods_throw_through_the_hook(void) {
     return 0;
 }
 
+/* A type-error hook that throws the message prefix it receives, checking that
+ * the receiver is the fixnum 5. */
+static Value throwing_type_error_hook(Value self, int64_t argc, Value *argv) {
+    (void)self;
+    CHECK(argc == 2);
+    CHECK(argv[1] == MK_FIX(5));
+    return cljn_throw(argv[0]);
+}
+
+/* The exception value `operation` throws for the receiver 5 through the
+ * installed type-error hook, with the shadow stack restored. */
+static Value thrown_for_five(Value (*operation)(Value)) {
+    Handler outer;
+    outer.prev = handler_top;
+    outer.saved_sp = gc_sp;
+    outer.saved_gc_disabled = gc_disabled;
+    if (setjmp(outer.env) == 0) {
+        handler_top = &outer;
+        operation(MK_FIX(5));
+        return NIL;
+    }
+    try_restore(&outer);
+    CHECK((size_t)gc_sp == outer.saved_sp);
+    return exception_value;
+}
+
+/* `(nth 5 0)` as a one-argument operation. */
+static Value nth_zero(Value coll) {
+    return cljn_nth(coll, MK_FIX(0));
+}
+
+/* True when `v` is a string with exactly the NUL-terminated bytes `text`. */
+static int str_is(Value v, const char *text) {
+    const Str *s = (const Str *)v;
+    return obj_type(v) == T_STR && s->len == strlen(text) && memcmp(s->data, text, s->len) == 0;
+}
+
+/* first, rest and nth of a value that is neither seqable nor indexed throw
+ * through the type-error hook with the JVM message prefix, instead of
+ * terminating (#1061). */
+static int test_seq_coercion_of_a_non_seqable_throws_through_the_hook(void) {
+    CHECK(cljn_set_no_method_hook(cljn_make_fn((Value)(intptr_t)&throwing_type_error_hook, 2, 0)) == NIL);
+    cljn_gc_force();
+    CHECK(str_is(thrown_for_five(cljn_first), "Don't know how to create ISeq from: "));
+    CHECK(str_is(thrown_for_five(cljn_rest), "Don't know how to create ISeq from: "));
+    CHECK(str_is(thrown_for_five(cljn_seq), "Don't know how to create ISeq from: "));
+    CHECK(str_is(thrown_for_five(nth_zero), "nth not supported on this type: "));
+    no_method_hook = 0;
+    return 0;
+}
+
+/* apply spreads a string, which is not a cons chain, through seq: its UTF-16
+ * units become the pushed argument roots, and nil pushes nothing (#1061). */
+static int test_apply_spreads_a_string_through_seq(void) {
+    Value base = cljn_gc_enter(1);
+    cljn_gc_set(base, cljn_str_from("ab", 2));
+    Value s = gc_stack[base];
+    int64_t sp = gc_sp;
+    cljn_gc_force();
+    CHECK((int64_t)cljn_spread_args((Value)1, s) == 3);
+    CHECK(gc_sp == sp + 2);
+    CHECK(gc_stack[sp] == MK_CHAR('a') && gc_stack[sp + 1] == MK_CHAR('b'));
+    cljn_gc_popn(2);
+    CHECK((int64_t)cljn_spread_args((Value)0, NIL) == 0 && gc_sp == sp);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* A host object built from symbol class `name` and the strings `fields`. */
 static Value host_object_from(Value base, const char *name, const char **fields, int n) {
     cljn_gc_set(base, cljn_sym(name, (long)strlen(name)));
@@ -3312,6 +3380,8 @@ int main(void) {
     CHECK(test_throwing_catch_runs_finally() == 0);
     CHECK(test_non_function_calls_throw_through_the_hook() == 0);
     CHECK(test_missing_protocol_methods_throw_through_the_hook() == 0);
+    CHECK(test_seq_coercion_of_a_non_seqable_throws_through_the_hook() == 0);
+    CHECK(test_apply_spreads_a_string_through_seq() == 0);
     CHECK(test_map_metadata_follows_updates() == 0);
     CHECK(test_host_objects_keep_slots_and_print() == 0);
     CHECK(test_embedded_resource_slurps_its_content() == 0);

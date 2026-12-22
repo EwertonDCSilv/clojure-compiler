@@ -3039,15 +3039,29 @@
 
 (declare __cljn-no-method-hook!)
 
+(defn- simple-class-name
+  "The part of class name string `n` after its last dot."
+  [n]
+  (loop [i (dec (count n))]
+    (cond
+      (neg? i) n
+      (= \. (nth n i)) (subs n (inc i))
+      :else (recur (dec i)))))
+
 (defn- throw-no-method
-  "Throws the JVM's IllegalArgumentException for a protocol method called on
-  `x`, which has no implementation (#1057): `missing` is the message up to the
-  class name, which is `nil` for nil. The runtime calls it as its hook; never
-  returns."
+  "Throws the JVM's type error of `x`, whose message is `missing` followed by
+  the class name of `x`, `nil` for nil. A protocol method without an
+  implementation (#1057) and a seq coercion of a value that is not seqable
+  (#1061) throw IllegalArgumentException with the fully qualified name; `nth`
+  on an unindexed value throws UnsupportedOperationException with the simple
+  name. The runtime calls it as its hook; never returns."
   [missing x]
-  (throw (host-throwable 'java.lang.IllegalArgumentException
-                         (str missing (if (nil? x) "nil" (str (class x))))
-                         nil nil)))
+  (let [c (if (nil? x) "nil" (str (class x)))]
+    (throw (if (= missing "nth not supported on this type: ")
+             (host-throwable 'java.lang.UnsupportedOperationException
+                             (str missing (simple-class-name c)) nil nil)
+             (host-throwable 'java.lang.IllegalArgumentException
+                             (str missing c) nil nil)))))
 
 (__cljn-no-method-hook! throw-no-method)
 
@@ -4175,15 +4189,6 @@
   instead of throwing the JVM's NullPointerException."
   [x]
   (class x))
-
-(defn- simple-class-name
-  "The part of class name string `n` after its last dot."
-  [n]
-  (loop [i (dec (count n))]
-    (cond
-      (neg? i) n
-      (= \. (nth n i)) (subs n (inc i))
-      :else (recur (dec i)))))
 
 (defn __cljn-host-getSimpleName-0
   "`(.getSimpleName c)`: the name of class `c` without its package. Receivers

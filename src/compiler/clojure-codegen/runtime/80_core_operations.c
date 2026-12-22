@@ -483,7 +483,8 @@ Value cljn_first(Value v) {
             return items == EMPTY ? NIL : ((Cons *)items)->head;
         }
     }
-    die("first: não é uma sequência"); return NIL;
+    throw_type_error(NOT_SEQABLE_PREFIX, v, "first: não é uma sequência");
+    return NIL;
 }
 /*
  * Return the remaining items as a sequence, or EMPTY when no items remain.
@@ -492,7 +493,8 @@ Value cljn_first(Value v) {
  * #316) and byte arrays (signed Bytes, #452) are eagerly materialized as lists and therefore allocate O(n) cells;
  * `v` must be rooted by the caller. An infinite repeat (#415) is its own rest.
  * A Java Iterable or Map handle is materialized the same way, through the
- * bridge (#599). Other invalid receivers terminate through the fatal path.
+ * bridge (#599). Any other receiver throws the JVM's catchable
+ * IllegalArgumentException "Don't know how to create ISeq from: <class>" (#1061).
  */
 Value cljn_rest(Value v) {
     if (obj_type(v) == T_CONS) {
@@ -542,7 +544,8 @@ Value cljn_rest(Value v) {
         Value items = java_items(v, -1, "rest"); /* Iterable or Map (#599) */
         return items == EMPTY ? EMPTY : ((Cons *)items)->tail;
     }
-    die("rest: não é uma sequência"); return EMPTY;
+    throw_type_error(NOT_SEQABLE_PREFIX, v, "rest: não é uma sequência");
+    return EMPTY;
 }
 /* Convert a rooted, nonempty value to its seq. A realized lazy cell's cached
  * result stays reachable through v. GC: root a freshly obtained head across

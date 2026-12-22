@@ -249,6 +249,20 @@ Value cljn_set_no_method_hook(Value f) {
 
 static Value call_fn2(Value f, Value a, Value b); /* fwd (100_exceptions.c) */
 
+/* Throw the type error of `receiver` through the installed hook, which receives
+ * `missing`, the JVM message up to the receiver's class name, and `receiver`.
+ * Before installation, or if the hook returns, the call is fatal with the
+ * Portuguese diagnostic `fatal`. GC: roots both operands while the hook runs;
+ * the throw unwinds the shadow stack. Does not return. */
+static void type_error_through_hook(Value missing, Value receiver, const char *fatal) {
+    if (no_method_hook != 0) {
+        cljn_gc_push(missing);
+        cljn_gc_push(receiver);
+        call_fn2(no_method_hook, missing, receiver);
+    }
+    die(fatal);
+}
+
 /*
  * Throw the exception of calling a protocol method on `receiver`, which has no
  * implementation: the installed hook receives `missing`, the JVM message up to
@@ -259,13 +273,27 @@ static Value call_fn2(Value f, Value a, Value b); /* fwd (100_exceptions.c) */
  * ABI: counterpart `no_method` in clojure-codegen/src/runtime_abi.rs.
  */
 void cljn_no_method(Value missing, Value receiver) {
-    if (no_method_hook != 0) {
-        cljn_gc_push(missing);
-        cljn_gc_push(receiver);
-        call_fn2(no_method_hook, missing, receiver);
-    }
-    die("protocolo não implementado para o tipo");
+    type_error_through_hook(missing, receiver, "protocolo não implementado para o tipo");
 }
+
+/* Throw the JVM's catchable type error of `receiver` whose message starts with
+ * the NUL-terminated `missing` (#1061): the hook names the receiver's class
+ * after it, as an UnsupportedOperationException for the `nth` prefix and an
+ * IllegalArgumentException otherwise. Before the core installs the hook the
+ * call is fatal with `fatal`. Allocates the message string.
+ * GC: the caller need not root `receiver`; it is rooted across the allocation.
+ * Does not return. */
+static void throw_type_error(const char *missing, Value receiver, const char *fatal) {
+    cljn_gc_push(receiver);
+    Value message = cljn_str_from(missing, (long)strlen(missing));
+    cljn_gc_popn(1);
+    type_error_through_hook(message, receiver, fatal);
+}
+
+/* JVM message prefix of a seq coercion of a value that is not seqable. */
+static const char NOT_SEQABLE_PREFIX[] = "Don't know how to create ISeq from: ";
+/* JVM message prefix of `nth` on a value that is neither indexed nor sequential. */
+static const char NTH_UNSUPPORTED_PREFIX[] = "nth not supported on this type: ";
 /* Mark the type key and implementation of every protocol method entry, and
  * the installed missing-method hook. */
 static void gc_mark_method_table(void) {
@@ -566,7 +594,7 @@ Value cljn_nth(Value coll, Value idx) {
     }
     Value impl = cljn_lookup_method(CORE_NTH, cljn_type_key(coll));
     if (impl != NIL) return call_fn2(impl, coll, idx);
-    die("nth: receptor não indexado nem sequencial");
+    throw_type_error(NTH_UNSUPPORTED_PREFIX, coll, "nth: receptor não indexado nem sequencial");
     return NIL;
 }
 /* Indexed lookup returning `nf` only for a valid out-of-bounds index. */
@@ -579,7 +607,7 @@ Value cljn_nth_or(Value coll, Value idx, Value nf) {
     if (r != MNODEKEY) return (r == MNOTFOUND) ? nf : r;
     Value impl = cljn_lookup_method(CORE_NTH_OR, cljn_type_key(coll));
     if (impl != NIL) return call_fn3(impl, coll, idx, nf);
-    die("nth: receptor não indexado nem sequencial");
+    throw_type_error(NTH_UNSUPPORTED_PREFIX, coll, "nth: receptor não indexado nem sequencial");
     return nf;
 }
 

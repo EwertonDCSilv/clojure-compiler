@@ -258,8 +258,41 @@ Value cljn_collect_rest(Value argc, Value argv, Value nfixed) {
 }
 static int64_t hnode_push_keys(Value node); /* fwd (spread sobre T_HSET) */
 static int64_t tn_push_spread(Value node, int entries); /* fwd (spread sobre sorted) */
+Value cljn_seq(Value v); /* fwd (80_core_operations.c) */
+/* Push the items of `rest`, the part of an apply collection that is not a
+ * chain of cons cells, and return how many were pushed. Nil and the empty
+ * list push nothing; an infinite sequence throws its usual error; another
+ * value is converted by `seq`, so a string, map, byte array or queue spreads
+ * its items and a value that is not seqable throws the JVM's catchable
+ * IllegalArgumentException (#1061). Allocates the seq.
+ * GC: `rest` is held in the first pushed slot while `seq` allocates; the
+ * items are then moved down over it, so only argument roots remain. */
+static int64_t spread_seq_items(Value rest) {
+    if (rest == NIL || rest == EMPTY) {
+        return 0;
+    }
+    if (host_iterate_p(rest) || host_repeat_p(rest)) {
+        host_infinite_sequence("apply");
+    }
+    int64_t base = gc_sp;
+    cljn_gc_push(rest);
+    Value s = cljn_seq(rest);
+    gc_stack[base] = s;
+    int64_t n = 0;
+    for (Value c = s; obj_type(c) == T_CONS; c = ((Cons *)c)->tail) {
+        cljn_gc_push(((Cons *)c)->head);
+        n++;
+    }
+    memmove(&gc_stack[base], &gc_stack[base + 1], (size_t)n * sizeof(Value));
+    gc_sp--;
+    return n;
+}
 /* Push `coll` elements after fixed arguments and return total raw argc.
- * GC: `coll` is rooted by the caller; pushed elements become argument roots. */
+ * Vectors, object arrays, sets and cons chains spread without allocating;
+ * another value spreads through `spread_seq_items`.
+ * GC: the caller need not root `coll` (generated code pops its temporary
+ * before the call): only the `seq` fallback allocates, and it roots what it
+ * reads. Pushed elements become argument roots. */
 Value cljn_spread_args(Value fixed_argc, Value coll) {
     int64_t extra = 0;
     int t = obj_type(coll);
@@ -280,7 +313,7 @@ Value cljn_spread_args(Value fixed_argc, Value coll) {
             cljn_gc_push(((Cons *)c)->head);
             extra++;
         }
-        if (host_iterate_p(c)) host_infinite_sequence("apply");
+        extra += spread_seq_items(c);
     }
     return (Value)((int64_t)fixed_argc + extra);
 }

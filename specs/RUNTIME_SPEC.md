@@ -300,6 +300,15 @@ O subconjunto atual implementa:
   `No implementation of method: :m of protocol: #'ns/P found for class: C`, with
   `nil` for nil (#1057). Before the hook is installed the call exits with
   `protocolo não implementado para o tipo`;
+- the same hook throws the type errors of seq coercion (#1061): `first`, `rest`
+  and `seq` of a value that is not seqable, which `concat`, `reduce`, `into`,
+  `map` and `apply` reach, throw `IllegalArgumentException`
+  `Don't know how to create ISeq from: <class>`, and `nth` of a value that is
+  neither indexed nor sequential throws `UnsupportedOperationException`
+  `nth not supported on this type: <simple class name>`. Before the core installs
+  the hook these calls keep their fatal diagnostics. `apply` spreads a last
+  argument that is not a vector, set or cons chain through `seq`, so strings,
+  maps, byte arrays and queues spread their items;
 - tabela de métodos mantida como root permanente do GC.
 
 `extend-protocol` expands into ordered `extend-type` declarations before analysis.

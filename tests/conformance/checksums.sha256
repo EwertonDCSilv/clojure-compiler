@@ -2590,6 +2590,9 @@ c6498bc9930a269c6a174761ce012860fd6281d21a7694cf4fe726ff679a1579  level-c-stdlib
 6bc794e9acdc1cea9c24f2b10ffeb2f8760c48eae8c369c4838666bfecf952dc  level-c-stdlib/clojure-core/select-keys/case.toml
 3f577d907fe325e94d4529cecd022c4aac9bc4540ba74d41d86a4ae4dcf7d6dc  level-c-stdlib/clojure-core/select-keys/expected.stdout
 51f0a63570f15c17a925f8a1bea90d73acd4efd60c5e1839934674e60a0f2d3f  level-c-stdlib/clojure-core/select-keys/input.clj
+467742be56b8a2c2beb84a778b00d970055356e5212b9e200fd8e03409a587ae  level-c-stdlib/clojure-core/seq-coercion-errors/case.toml
+6980002c20296f58cc2a8c6185ad9191ba6722de952d2fc9e55306e9ce848c67  level-c-stdlib/clojure-core/seq-coercion-errors/expected.stdout
+cc4ff3d4c4f0e9a90e76d83c2b1882d21ea93c16b619911caa8989033f5648c2  level-c-stdlib/clojure-core/seq-coercion-errors/input.clj
 ce3e6d938941993b6434487bf247b3bd035ffedc18166d4c1d29d4a6d729449a  level-c-stdlib/clojure-core/seq-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/seq-invalid-arity/expected.stderr
 f76d13c701d4f9e336e9361544f93442fd4475ed585df036b11383d63e51cb28  level-c-stdlib/clojure-core/seq-invalid-arity/input.clj

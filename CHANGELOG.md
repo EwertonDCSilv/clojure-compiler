@@ -10,6 +10,13 @@ tags.
 
 ### Fixed
 
+- `first`, `rest`, `seq`, `concat`, `reduce`, `into`, `map` and `apply` given a
+  value that is not seqable throw the JVM's catchable `IllegalArgumentException`
+  `Don't know how to create ISeq from: <class>`, and `nth` of a value that is
+  neither indexed nor sequential its `UnsupportedOperationException`
+  `nth not supported on this type: <class>`; the process used to end with
+  `first: não é uma sequência`. `apply` also spreads a string, map, byte array
+  or queue given as its last argument, which it used to treat as empty (#1061).
 - Two namespaces may define a multimethod of the same name, as meander and
   zprint do, and a program may define its own `report` multimethod beside
   `clojure.test/report`; the build failed with E0120 `Duplicate definition of
