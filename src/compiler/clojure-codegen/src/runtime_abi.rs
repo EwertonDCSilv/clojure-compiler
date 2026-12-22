@@ -120,6 +120,8 @@ pub(crate) struct Runtime {
     pub(crate) double_to_integer: FuncId, // (d,java?)->BigInt|nil (cljn_double_to_integer)
     // ABI: runtime/28_ratio.c `cljn_ratio_part` (ADR-0027, #912).
     pub(crate) ratio_part: FuncId, // (ratio,part)->BigInteger|nil (cljn_ratio_part)
+    // ABI: runtime/50_sorted_collections.c `cljn_sorted_empty_by` (#1103).
+    pub(crate) sorted_empty_by: FuncId, // (kind|sorted,comparator)->sorted coll
     // ABI: runtime/29_bigdec.c `cljn_to_bigdec` (ADR-0027, #914).
     pub(crate) to_bigdec: FuncId, // (x)->BigDecimal|nil (cljn_to_bigdec)
     // ABI: runtime/29_bigdec.c `cljn_bigdec_integer` (ADR-0027, #914).
@@ -516,6 +518,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         process_control: ternary(m, "cljn_process_control"),
         multi_method: bin(m, "cljn_multi_method"),
         ratio_part: bin(m, "cljn_ratio_part"),
+        sorted_empty_by: bin(m, "cljn_sorted_empty_by"),
         to_bigdec: una(m, "cljn_to_bigdec"),
         bigdec_integer: una(m, "cljn_bigdec_integer"),
         set_not_fn_hook: una(m, "cljn_set_not_fn_hook"),

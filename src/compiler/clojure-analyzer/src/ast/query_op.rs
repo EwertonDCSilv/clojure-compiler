@@ -88,6 +88,10 @@ pub enum QueryOp {
     /// a `clojure.lang.Ratio` as a `java.math.BigInteger`; nil for any other
     /// value (ADR-0027, #912).
     RatioPart,
+    /// `__cljn-sorted-empty-by`: an empty sorted map (kind 0) or set (kind 1)
+    /// ordered by a comparator function, or naturally for nil, or an empty
+    /// copy of a sorted collection's type and comparator (#1103).
+    SortedEmptyBy,
     /// `__cljn-to-bigdec`: a number or string as a `java.math.BigDecimal`, as
     /// `bigdec` converts it; nil for any other value (ADR-0027, #914).
     ToBigDec,
@@ -153,7 +157,8 @@ impl QueryOp {
             | QueryOp::IntegerToString
             | QueryOp::DoubleToInteger
             | QueryOp::MultiMethod
-            | QueryOp::RatioPart => 2,
+            | QueryOp::RatioPart
+            | QueryOp::SortedEmptyBy => 2,
             QueryOp::BigIntParse
             | QueryOp::PromotingArith
             | QueryOp::Math

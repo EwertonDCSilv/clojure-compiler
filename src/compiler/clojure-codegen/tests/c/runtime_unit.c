@@ -1326,6 +1326,59 @@ static int test_symbol_metadata_copies_the_symbol(void) {
     return 0;
 }
 
+/* A boolean comparator, as `>`: true when the first fixnum is greater. */
+static Value greater_comparator(Value self, int64_t argc, Value *argv) {
+    (void)self;
+    CHECK(argc == 2);
+    return FIX(argv[0]) > FIX(argv[1]) ? TRUEV : FALSEV;
+}
+
+/* A numeric comparator, as `(fn [a b] (compare b a))`: descending order. */
+static Value reverse_comparator(Value self, int64_t argc, Value *argv) {
+    (void)self;
+    CHECK(argc == 2);
+    return MK_FIX(FIX(argv[1]) - FIX(argv[0]));
+}
+
+/* Sorted collections built with a comparator (#1103) order, find and update
+ * entries through it, and every copy keeps it: assoc, conj, with-meta and
+ * dissoc. A boolean comparator follows AFunction.compare. */
+static int test_sorted_comparator(void) {
+    Value base = cljn_gc_enter(5);
+    cljn_gc_set(base, cljn_make_fn((Value)(intptr_t)&greater_comparator, 2, 0));
+    cljn_gc_set(base + 1, cljn_make_fn((Value)(intptr_t)&reverse_comparator, 2, 0));
+    CHECK(sorted_cmp(NIL, MK_FIX(1), MK_FIX(2)) == -1);
+    CHECK(sorted_cmp(gc_stack[base], MK_FIX(3), MK_FIX(2)) == -1);
+    CHECK(sorted_cmp(gc_stack[base], MK_FIX(2), MK_FIX(3)) == 1);
+    CHECK(sorted_cmp(gc_stack[base], MK_FIX(2), MK_FIX(2)) == 0);
+    CHECK(sorted_cmp(gc_stack[base + 1], MK_FIX(9), MK_FIX(4)) == -1);
+
+    cljn_gc_set(base + 2, cljn_sorted_empty_by(MK_FIX(1), gc_stack[base]));
+    CHECK(obj_type(gc_stack[base + 2]) == T_SSET && ((Sorted *)gc_stack[base + 2])->cmp == gc_stack[base]);
+    for (int64_t i = 1; i <= 5; i++) {
+        cljn_gc_set(base + 2, cljn_sorted_set_conj(gc_stack[base + 2], MK_FIX(i)));
+    }
+    cljn_gc_force();
+    CHECK(cljn_sorted_first(gc_stack[base + 2]) == MK_FIX(5));
+    CHECK(cljn_sorted_contains(gc_stack[base + 2], MK_FIX(3)) == TRUEV);
+    CHECK(((Sorted *)gc_stack[base + 2])->cmp == gc_stack[base]);
+    cljn_gc_set(base + 3, coll_with_meta(gc_stack[base + 2], cljn_kw("m", 1)));
+    CHECK(((Sorted *)gc_stack[base + 3])->cmp == gc_stack[base]);
+
+    cljn_gc_set(base + 4, cljn_sorted_empty_by(MK_FIX(0), gc_stack[base + 1]));
+    cljn_gc_set(base + 4, cljn_sorted_assoc(gc_stack[base + 4], MK_FIX(1), MK_FIX(10)));
+    cljn_gc_set(base + 4, cljn_sorted_assoc(gc_stack[base + 4], MK_FIX(7), MK_FIX(70)));
+    cljn_gc_set(base + 4, cljn_sorted_assoc(gc_stack[base + 4], MK_FIX(4), MK_FIX(40)));
+    CHECK(cljn_sorted_get(gc_stack[base + 4], MK_FIX(7)) == MK_FIX(70));
+    cljn_gc_set(base + 4, cljn_sorted_dissoc(gc_stack[base + 4], MK_FIX(7)));
+    CHECK(obj_type(gc_stack[base + 4]) == T_SMAP && ((Sorted *)gc_stack[base + 4])->count == 2);
+    CHECK(((Sorted *)gc_stack[base + 4])->cmp == gc_stack[base + 1]);
+    CHECK(cljn_sorted_get(gc_stack[base + 4], MK_FIX(7)) == NIL);
+    CHECK(cljn_sorted_get(gc_stack[base + 4], MK_FIX(4)) == MK_FIX(40));
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* Sets carry metadata (#1101): a flat set becomes a hash set with the same
  * members, a hash or sorted set gets a copy sharing its tree, and conj keeps
  * the metadata of a hash or sorted set. Equality ignores metadata. */
@@ -3537,6 +3590,7 @@ int main(void) {
     CHECK(test_short_text_is_stored_inline() == 0);
     CHECK(test_symbol_metadata_copies_the_symbol() == 0);
     CHECK(test_set_metadata() == 0);
+    CHECK(test_sorted_comparator() == 0);
     CHECK(test_list_metadata_copies_the_first_cell() == 0);
     CHECK(test_sweep_finalizes_only_owning_types() == 0);
     CHECK(test_string_builder_appends_and_grows() == 0);

@@ -354,6 +354,7 @@ static void gc_mark(Value v) {
             return;
         } else if (o->type == T_SMAP || o->type == T_SSET) {
             gc_mark(((Sorted *)v)->meta);
+            gc_mark(((Sorted *)v)->cmp);
             gc_mark(((Sorted *)v)->root);
             return;
         } else if (o->type == T_TVEC) {

@@ -35,6 +35,9 @@ pub(crate) fn variadic_value_source(prim: Prim) -> Option<&'static str> {
         Prim::List => "(fn [& xs] (if xs xs (clojure.core/list)))",
         Prim::HashMap => "(fn [& kvs] (clojure.core/apply clojure.core/array-map kvs))",
         Prim::HashSet => "(fn [& xs] (clojure.core/into #{} xs))",
+        // A nil comparator is the natural order (#1103).
+        Prim::SortedMap => "(fn [& kvs] (clojure.core/apply clojure.core/sorted-map-by nil kvs))",
+        Prim::SortedSet => "(fn [& xs] (clojure.core/apply clojure.core/sorted-set-by nil xs))",
         Prim::Conj => "(fn ([] []) ([c] c) ([c x] (clojure.core/conj c x)) ([c x & xs] (clojure.core/reduce (fn [acc y] (clojure.core/conj acc y)) (clojure.core/conj c x) xs)))",
         // `(apply dissoc m ks)` in clj-commons.format.exceptions (#365).
         Prim::Dissoc => "(fn ([m] m) ([m k] (clojure.core/dissoc m k)) ([m k & ks] (clojure.core/reduce (fn [acc x] (clojure.core/dissoc acc x)) (clojure.core/dissoc m k) ks)))",
@@ -72,22 +75,29 @@ pub(crate) fn conj_call_form(args: &[SForm], span: Span) -> SForm {
 
 /// The form that a call of primitive `prim` with `args` stands for when the
 /// primitive itself cannot take them, or `None` when it can: `conj` without
-/// exactly a collection and one item (#381), and `hash-map` with an odd number
-/// of arguments, which calls `array-map` so that the call compiles and throws
-/// the JVM's IllegalArgumentException when it runs (#1102).
+/// exactly a collection and one item (#381), and `hash-map` (#1102) or
+/// `sorted-map` (#1103) with an odd number of arguments, which call
+/// `array-map` and `sorted-map-by` so that the call compiles and throws the
+/// JVM's IllegalArgumentException when it runs.
 pub(crate) fn rewritten_call_form(prim: Prim, args: &[SForm], span: Span) -> Option<SForm> {
     match prim {
         Prim::Conj if args.len() != 2 => Some(conj_call_form(args, span)),
-        Prim::HashMap if args.len() % 2 == 1 => {
-            let array_map = Name::qualified("clojure.core", "array-map");
-            let call = std::iter::once(Spanned::new(Form::Symbol(array_map), span));
-            Some(Spanned::new(
-                Form::List(call.chain(args.iter().cloned()).collect()),
-                span,
-            ))
+        Prim::HashMap if args.len() % 2 == 1 => Some(core_call("array-map", &[], args, span)),
+        Prim::SortedMap if args.len() % 2 == 1 => {
+            let natural = Spanned::new(Form::Nil, span);
+            Some(core_call("sorted-map-by", &[natural], args, span))
         }
         _ => None,
     }
+}
+
+/// The call `(clojure.core/name lead... args...)` at `span`.
+fn core_call(name: &str, lead: &[SForm], args: &[SForm], span: Span) -> SForm {
+    let callee = Spanned::new(Form::Symbol(Name::qualified("clojure.core", name)), span);
+    let items = std::iter::once(callee)
+        .chain(lead.iter().cloned())
+        .chain(args.iter().cloned());
+    Spanned::new(Form::List(items.collect()), span)
 }
 
 /// Returns `form` with every node's span replaced by `span`, so diagnostics of

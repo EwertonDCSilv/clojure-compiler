@@ -51,6 +51,7 @@ static Value map_with_meta(Value m, Value meta) {
         Sorted *nm = sorted_obj(type);
         nm->count = ((Sorted *)m)->count;
         nm->root = ((Sorted *)m)->root;
+        nm->cmp = ((Sorted *)m)->cmp;
         copy = (Value)nm;
     }
     *map_meta_slot(copy) = meta;
@@ -334,7 +335,7 @@ Value cljn_get(Value coll, Value key) {
         case T_SET: return set_member((Vec *)coll, key) ? key : NIL;
         case T_HSET: return (node_get(((HMap *)coll)->root, 0, cljn_hash(key), key) != MNOTFOUND) ? key : NIL;
         case T_SMAP: return cljn_sorted_get(coll, key);
-        case T_SSET: return (tn_get(((Sorted *)coll)->root, key) != MNOTFOUND) ? key : NIL;
+        case T_SSET: return (tn_get(((Sorted *)coll)->root, ((Sorted *)coll)->cmp, key) != MNOTFOUND) ? key : NIL;
         case T_TVEC: { PVec *tv = (PVec *)coll; if (IS_FIX(key)) { int64_t i = FIX(key); if (i >= 0 && i < tv->count) return pv_nth(tv, i); } return NIL; }
         case T_TBOX: return cljn_get(((TBox *)coll)->inner, key);
         case T_STR: {

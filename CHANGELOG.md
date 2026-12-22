@@ -317,6 +317,14 @@ tags.
 
 ### Added
 
+- Compile `sorted-map-by` and `sorted-set-by`, and `sorted-map` and
+  `sorted-set` as values for `apply`, `map` and `comp` (#1103). A comparator is
+  any function of two arguments, read as `clojure.lang.AFunction` does, so
+  `compare`, `>` and `fn`s work. Sorted collections order, find, update and
+  remove keys through it, and `conj`, `assoc`, `dissoc`, `into`, `empty` and
+  `with-meta` keep it. A direct `sorted-map` call with an odd number of
+  arguments compiles and throws the JVM's IllegalArgumentException.
+  `c.clojure_core.sorted_constructors_as_values` covers it.
 - `meta` of a named Var returns `:name`, its unqualified symbol, and `:ns`,
   the Namespace object `the-ns` returns, so test.check's default reporter can
   name the running `defspec`; the JVM's other Var keys stay absent (#1096).

@@ -1522,15 +1522,17 @@
                                                (if index (nth args (dec index)) (first remaining))))
                    (if index remaining (rest remaining)))))))))
 
+(declare __cljn-sorted-empty-by)
+
 (defn empty
-  "Returns an empty collection of the same kind as `coll` (sorted collections stay
-  sorted), or nil for nil and non-collections. Vectors and maps keep the
-  metadata of `coll` (#962)."
+  "Returns an empty collection of the same kind as `coll`, or nil for nil and
+  non-collections. Sorted collections stay sorted by the same comparator
+  (#1103). Vectors, maps (#962) and sets (#1101) keep the metadata of `coll`."
   [coll]
   (cond
     (nil? coll) nil
-    (map? coll) (with-meta (if (sorted? coll) (sorted-map) {}) (meta coll))
-    (set? coll) (if (sorted? coll) (sorted-set) #{})
+    (map? coll) (with-meta (if (sorted? coll) (__cljn-sorted-empty-by coll nil) {}) (meta coll))
+    (set? coll) (with-meta (if (sorted? coll) (__cljn-sorted-empty-by coll nil) #{}) (meta coll))
     (vector? coll) (with-meta [] (meta coll))
     (seq? coll) (list)
     :else nil))
@@ -6829,6 +6831,35 @@
                                (str "No value supplied for key: " (if (nil? k) "null" k))
                                nil nil)))
       :else (recur (assoc m (first pairs) (second pairs)) (rest (rest pairs))))))
+
+(defn sorted-map-by
+  "Returns a sorted map of the alternating keys and values `keyvals`, ordered by
+  comparator `cmp`, a function of two arguments read as clojure.lang.AFunction
+  does: a true result means the first argument sorts first and a number gives
+  the order by its sign, so `compare`, `>` and `<` all work (#1103). Keys that
+  the comparator finds equal are the same key, later values winning. A key
+  without a value throws the JVM's IllegalArgumentException
+  `No value supplied for key: k`. A nil comparator gives the natural order of
+  `sorted-map`, where the JVM throws. Eager; O(n log n) comparisons."
+  [cmp & keyvals]
+  (loop [m (__cljn-sorted-empty-by 0 cmp)
+         pairs keyvals]
+    (cond
+      (empty? pairs) m
+      (empty? (rest pairs))
+      (let [k (first pairs)]
+        (throw (host-throwable 'java.lang.IllegalArgumentException
+                               (str "No value supplied for key: " (if (nil? k) "null" k))
+                               nil nil)))
+      :else (recur (assoc m (first pairs) (second pairs)) (rest (rest pairs))))))
+
+(defn sorted-set-by
+  "Returns a sorted set of `ks` ordered by comparator `cmp`, read as in
+  `sorted-map-by` (#1103); keys that the comparator finds equal keep the first.
+  A nil comparator gives the natural order of `sorted-set`, where the JVM
+  throws. Eager; O(n log n) comparisons."
+  [cmp & ks]
+  (reduce conj (__cljn-sorted-empty-by 1 cmp) ks))
 
 (defn tap>
   "Sends a value to the tap set and returns true. Natively there is no tap set, so

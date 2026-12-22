@@ -180,6 +180,7 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "__cljn-process-control" => Prim::Query(QueryOp::ProcessControl),
         "__cljn-multi-method" => Prim::Query(QueryOp::MultiMethod),
         "__cljn-ratio-part" => Prim::Query(QueryOp::RatioPart),
+        "__cljn-sorted-empty-by" => Prim::Query(QueryOp::SortedEmptyBy),
         "__cljn-to-bigdec" => Prim::Query(QueryOp::ToBigDec),
         "__cljn-bigdec-integer" => Prim::Query(QueryOp::BigDecInteger),
         "__cljn-not-fn-hook!" => Prim::Query(QueryOp::SetNotFnHook),

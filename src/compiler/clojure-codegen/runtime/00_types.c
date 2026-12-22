@@ -115,7 +115,9 @@ typedef struct { Obj h; uint32_t hash; int64_t n; Value pairs[]; } MColl; /* 2n 
 /* Persistent left-leaning red-black tree. Sorted sets store value == key and
  * ordering is defined by cljn_compare. */
 typedef struct { Obj h; Value key; Value val; Value left; Value right; int64_t red; } TNode;
-typedef struct { Obj h; int64_t count; Value root; Value meta; } Sorted; /* T_SMAP / T_SSET, metadata (#962) */
+/* T_SMAP / T_SSET: count, LLRB root, metadata (#962) and comparator (#1103),
+ * NIL for the natural order of compare_raw or a function of two arguments. */
+typedef struct { Obj h; int64_t count; Value root; Value meta; Value cmp; } Sorted;
 /* Structural vector transients own editable trie nodes through a unique token.
  * Map/set transients are mutable boxes around persistent values. */
 typedef struct { Obj h; } Edit;

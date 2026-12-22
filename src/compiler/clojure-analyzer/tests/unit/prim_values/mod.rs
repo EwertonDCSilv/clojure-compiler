@@ -13,6 +13,8 @@ fn every_variadic_source_reads_as_one_fn_form() {
         Prim::List,
         Prim::HashMap,
         Prim::HashSet,
+        Prim::SortedMap,
+        Prim::SortedSet,
         Prim::Conj,
         Prim::Dissoc,
         Prim::Eq,
@@ -119,6 +121,11 @@ fn calls_a_primitive_cannot_take_become_core_function_calls() {
         Some("(clojure.core/array-map :a 1 :b)".into())
     );
     assert_eq!(text(Prim::HashMap, ":a 1"), None);
+    assert_eq!(
+        text(Prim::SortedMap, ":a"),
+        Some("(clojure.core/sorted-map-by nil :a)".into())
+    );
+    assert_eq!(text(Prim::SortedMap, ":a 1"), None);
     assert_eq!(text(Prim::HashMap, ""), None);
     assert_eq!(
         text(Prim::Conj, "c a b"),

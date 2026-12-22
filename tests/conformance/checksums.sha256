@@ -2662,6 +2662,9 @@ ac3d13e26a20753c3d48422510ee2e3e79601480fabe0ed75125015d099298b8  level-c-stdlib
 1b011a0f4cf0b09bd5e0644f217c67720db4f1839312d9cfaf143c0c1504e594  level-c-stdlib/clojure-core/sort/case.toml
 cd6b0518a5ac4a1e3a2407cb124193831f633609000f23ea7dc1ea093eac001a  level-c-stdlib/clojure-core/sort/expected.stdout
 d29e135ac63210eadfe3dd8d28e32a50c3b8eefd1ef0b8adf1a9ee3de3a9b102  level-c-stdlib/clojure-core/sort/input.clj
+41a414134e257efae3c253dacfdd891b3c50efedda8961a92a8a6b08202153a3  level-c-stdlib/clojure-core/sorted-constructors-as-values/case.toml
+8df6e5176a1b3121f8d739e51bb5c8f477c97639799400d5e3b894a024275e24  level-c-stdlib/clojure-core/sorted-constructors-as-values/expected.stdout
+1ad4c04ec2cf668c5f045cdaddddae3d14c76302fd67f8d5d0c4d132828e9d15  level-c-stdlib/clojure-core/sorted-constructors-as-values/input.clj
 e6ce15bcd86f08c513d18843ce9700b7fe605d8adf5bf3d7d5df9c1102d87ee0  level-c-stdlib/clojure-core/special-symbol/case.toml
 db3025f41568da3411c12ee0a9b2d9a2b462a0645d1e4d3dfdaf96286852fcd6  level-c-stdlib/clojure-core/special-symbol/expected.stdout
 541138070da83048a694b4e08a92085e7ada5f296d386c81658ed524f7b80c24  level-c-stdlib/clojure-core/special-symbol/input.clj

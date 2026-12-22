@@ -74,6 +74,7 @@ impl FnGen<'_> {
             Prim::Query(QueryOp::MultiMethod) => self.bin(self.rt.multi_method, args),
             Prim::Query(QueryOp::DoubleToInteger) => self.bin(self.rt.double_to_integer, args),
             Prim::Query(QueryOp::RatioPart) => self.bin(self.rt.ratio_part, args),
+            Prim::Query(QueryOp::SortedEmptyBy) => self.bin(self.rt.sorted_empty_by, args),
             Prim::Query(QueryOp::ToBigDec) => self.una(self.rt.to_bigdec, args),
             Prim::Query(QueryOp::BigDecInteger) => self.una(self.rt.bigdec_integer, args),
             Prim::Query(QueryOp::SetNotFnHook) => self.una(self.rt.set_not_fn_hook, args),
