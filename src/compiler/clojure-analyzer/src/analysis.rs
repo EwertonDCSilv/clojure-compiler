@@ -303,6 +303,9 @@ impl<'a> Analyzer<'a> {
             )),
             "deftype" | "deftype*" => Err(crate::deftypes::unsupported(&op.name, span)),
             "try" => self.analyze_try(args, span),
+            "set!" if crate::compiler_control::is_flag_assignment(args) => {
+                self.analyze(&args[1], tail)
+            }
             "set!" if self.jvm_interop && crate::jvm_interop::field_set(args, span).is_some() => {
                 let write = crate::jvm_interop::field_set(args, span).expect("field place");
                 self.analyze(&write, tail)

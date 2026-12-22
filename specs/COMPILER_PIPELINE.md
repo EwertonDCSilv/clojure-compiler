@@ -157,8 +157,9 @@ the JVM's `var: #'ns/name is not public`.
   namespace binding. This applies to static source initialization (#749).
 - consumes top-level `(set! *warn-on-reflection* true)` and the corresponding
   `false` directive before code generation (#754). The native build does not
-  issue the JVM compiler's reflection warnings. Other assignments are outside
-  this directive's scope.
+  issue the JVM compiler's reflection warnings. Elsewhere, and for
+  `*unchecked-math*` everywhere, `(set! flag value)` is analyzed as `value`
+  (#1001).
 - resolves deftype dot constructors in the current namespace and its imports.
   An imported host class stays available for normal interop lowering (#823).
   Explicit receiver hints resolve immutable public deftype fields in `(.field r)`

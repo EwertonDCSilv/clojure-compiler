@@ -1321,6 +1321,9 @@ b8f25aa850d9579f14333e9844a8612a5bc3a02bdd06dc2841215c83c1f95307  level-b-semant
 0f8a75c5c19f369c37629a2a3b714c591e8f163ecc395752d0d3d349e0fe075f  level-b-semantics/special-forms/lexical-defmethod/case.toml
 f53ca9a1d789920b73dc2ad62d59298293c073862b0905fb7bbd9e0f1b86c6bc  level-b-semantics/special-forms/lexical-defmethod/expected.stdout
 0b421abbdae493557a1b5027af0f7cb8f1c68c603fca652f532e35e0a8749fae  level-b-semantics/special-forms/lexical-defmethod/input.clj
+b221446afdb2a23a467ea47fff75603ebbe02a20d6f5b7dbea42049fdc361d7a  level-b-semantics/special-forms/set-compiler-flags/case.toml
+4c3a680599ad19f4bdf1878b4cef66224317605be252d054fd6b642b10720f55  level-b-semantics/special-forms/set-compiler-flags/expected.stdout
+4e08e61ba26c314fa2e725678a983bb5ae5089ded1cc7a9fd9adbb336d8e5db4  level-b-semantics/special-forms/set-compiler-flags/input.clj
 9658f7d299d37e4277ed22acd374d77c11e5cb858fc9bffc985c99e512b82edf  level-b-semantics/special-forms/thread-bound-vars/case.toml
 4367b775acf677d5ddeeff5453a84e59ca35bd8c319a09792130cb7b1533255f  level-b-semantics/special-forms/thread-bound-vars/expected.stdout
 6314738fedcbe2aee77c0e289c76c43fd7f9cb38e2509a71afda1f6000da531e  level-b-semantics/special-forms/thread-bound-vars/input.clj

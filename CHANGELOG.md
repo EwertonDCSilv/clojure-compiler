@@ -276,6 +276,11 @@ tags.
 
 ### Added
 
+- `(set! *unchecked-math* value)` anywhere, and `(set! *warn-on-reflection*
+  value)` inside expressions and function bodies, return `value` as on the
+  JVM, without changing the generated code; both failed with E0101 `função não
+  resolvida: set!` (#1001).
+
 - `java.lang.Error` and `java.lang.ThreadDeath` for `throw` and `catch`,
   BigInteger's `.shiftLeft`, `(java.util.UUID. msb lsb)`, `get-method` and
   `(instance? clojure.lang.MultiFn x)`, as test.check uses them. `get-method`
