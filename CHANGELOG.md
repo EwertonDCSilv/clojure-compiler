@@ -851,6 +851,11 @@ tags.
 
 ### Performance
 
+- The HTTP server serializes each response into one output buffer it owns
+  and reuses, instead of a malloc, realloc and free per response. A buffer
+  grown past 64 KiB by a large response is freed after its send, and the
+  buffer is released with the server on close or GC finalization (#672).
+
 - The HTTP response writer formats the status code and `Content-Length` with
   a pure digit writer instead of two `snprintf` calls per response (#676).
 

@@ -368,9 +368,10 @@ static void http_finish_current(HttpServer *s, int sent) {
     http_conn_continue(cs, i);
 }
 
-/* (http-server-respond server response) -> nil. Serializes into one buffer of
- * the exact size and sends it to the connection of the current request without
- * an intermediate GC string (#476). The response carries `connection: close`
+/* (http-server-respond server response) -> nil. Serializes into the server's
+ * reusable output buffer, reserved once for the exact size, and sends it to the
+ * connection of the current request without an intermediate GC string (#476)
+ * or a per-response malloc once the buffer fits (#672). The response carries `connection: close`
  * and the connection closes unless it persists (ADR-0025 §3). Does nothing
  * without a current request. Throws the categorized serialize error for an
  * invalid response before any byte is sent; the request stays current.
@@ -382,11 +383,9 @@ Value cljn_http_server_respond(Value sv, Value response) {
     http_resp_read(response, &r); /* throws on invalid */
     if (s->conns == NULL || s->conns->current < 0) return NIL;
     r.keep_alive = !s->conns->close_current;
-    SB b;
-    sb_init(&b);
-    http_resp_write(&r, &b);
-    int sent = http_send_all(s->conn_fd, b.p, b.len);
-    free(b.p);
+    const SB *out = http_conns_render(s->conns, &r);
+    int sent = http_send_all(s->conn_fd, out->p, out->len);
+    http_conns_release_out(s->conns);
     http_finish_current(s, sent);
     return NIL;
 }

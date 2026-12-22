@@ -16,8 +16,8 @@
  * A client that sends right after connecting costs no epoll_ctl, and answering
  * a persistent client never rearms it. Sockets stay blocking; every receive and
  * send passes MSG_DONTWAIT.
- * Ownership: every descriptor and buffer belongs to the table; http_conns_free
- * closes and frees them all.
+ * Ownership: every descriptor and buffer belongs to the table, the response
+ * output buffer included; http_conns_free closes and frees them all.
  */
 #include <sys/socket.h>
 #include <sys/epoll.h>
@@ -27,6 +27,9 @@
 #define HTTP_MAX_REQUESTS_PER_CONNECTION 1000
 #define HTTP_KEEPALIVE_IDLE_MS 30000
 #define HTTP_CONN_BUF_MIN 4096
+/* Largest response buffer kept between responses; a larger one is freed after
+ * its send so one big response does not pin its memory (#672). */
+#define HTTP_RESP_RETAIN_MAX (64 * 1024)
 /* Direct accepts tried before one epoll_wait while connections keep arriving. */
 #define HTTP_EAGER_ACCEPTS 16
 /* epoll user data of the two non-client descriptors; clients use their slot. */
@@ -63,6 +66,7 @@ struct HttpConns {
     int queue[HTTP_MAX_CONNECTIONS];   /* FIFO ring of queued slots */
     int head;
     int queued;
+    SB out;                            /* response bytes, reused across responses */
     HttpConn conn[HTTP_MAX_CONNECTIONS];
 };
 
@@ -184,13 +188,35 @@ static void http_conn_close(HttpConns *cs, int i) {
     cs->count--;
 }
 
-/* Close every connection and the epoll descriptor, then free the table.
- * Accepts NULL. */
+/* Close every connection and the epoll descriptor, then free the response
+ * buffer and the table. Accepts NULL. Runs once per table: from
+ * http-server-close or from the server's GC finalizer, whichever comes first. */
 static void http_conns_free(HttpConns *cs) {
     if (cs == NULL) return;
     for (int i = 0; i < HTTP_MAX_CONNECTIONS; i++) http_conn_close(cs, i);
     close(cs->epfd);
+    free(cs->out.p);
     free(cs);
+}
+
+/* Serialize `r` into the table's output buffer, replacing the previous response,
+ * and return it. After the first response, one that fits the retained capacity
+ * costs no malloc, realloc or free (#672). Ownership: the buffer stays with `cs`;
+ * the caller sends it and then calls http_conns_release_out. Fatal on OOM. */
+static const SB *http_conns_render(HttpConns *cs, const HttpResp *r) {
+    cs->out.len = 0;
+    http_resp_write(r, &cs->out);
+    return &cs->out;
+}
+
+/* Mark the output buffer empty after a send, whether it completed or failed.
+ * A buffer grown past HTTP_RESP_RETAIN_MAX is freed instead of retained. */
+static void http_conns_release_out(HttpConns *cs) {
+    cs->out.len = 0;
+    if (cs->out.cap <= HTTP_RESP_RETAIN_MAX) return;
+    free(cs->out.p);
+    cs->out.p = NULL;
+    cs->out.cap = 0;
 }
 
 /* Take ownership of the accepted descriptor `fd` in a free slot, in the reading

@@ -749,6 +749,54 @@ static int test_http_conns_register_clients_once(void) {
     return 0;
 }
 
+/* Render `resp` into the server-owned output buffer of `cs` and compare it with
+ * `expected`. Releases the buffer for the next response afterwards. */
+static int http_test_render_owned(HttpConns *cs, Value resp, const char *expected, size_t len) {
+    HttpResp r;
+    http_resp_read(resp, &r);
+    const SB *out = http_conns_render(cs, &r);
+    CHECK(out == &cs->out);
+    CHECK(out->len == len);
+    CHECK(memcmp(out->p, expected, len) == 0);
+    http_conns_release_out(cs);
+    CHECK(cs->out.len == 0);
+    return 0;
+}
+
+/* #672: repeated responses reuse the server's output buffer without growing it;
+ * an unusually large response is not retained, and a new server starts empty. */
+static int test_http_conns_reuse_the_response_buffer(void) {
+    Value frame = cljn_gc_enter(2);
+    static const char text[] = "HTTP/1.1 200 OK\r\ncontent-length: 3\r\nconnection: close\r\n\r\nxyz";
+    Value small = http_test_response(frame, 0, 200, NIL, cljn_str_from("xyz", 3));
+    HttpConns *cs = http_conns_new();
+    CHECK(cs != NULL && cs->out.p == NULL && cs->out.cap == 0);
+    CHECK(http_test_render_owned(cs, small, text, sizeof text - 1) == 0);
+    const char *storage = cs->out.p;
+    size_t cap = cs->out.cap;
+    for (int round = 0; round < 3; round++) {
+        CHECK(http_test_render_owned(cs, small, text, sizeof text - 1) == 0);
+        CHECK(cs->out.p == storage && cs->out.cap == cap);
+    }
+    char *big = malloc(HTTP_RESP_RETAIN_MAX + 1);
+    CHECK(big != NULL);
+    memset(big, 'b', HTTP_RESP_RETAIN_MAX + 1);
+    Value large = http_test_response(frame, 1, 200, NIL, cljn_str_from(big, HTTP_RESP_RETAIN_MAX + 1));
+    free(big);
+    HttpResp r;
+    http_resp_read(large, &r);
+    CHECK(http_conns_render(cs, &r)->len > HTTP_RESP_RETAIN_MAX);
+    http_conns_release_out(cs);
+    CHECK(cs->out.p == NULL && cs->out.cap == 0 && cs->out.len == 0);
+    CHECK(http_test_render_owned(cs, small, text, sizeof text - 1) == 0);
+    http_conns_free(cs);
+    cs = http_conns_new();
+    CHECK(cs != NULL && cs->out.p == NULL);
+    http_conns_free(cs);
+    cljn_gc_leave(frame);
+    return 0;
+}
+
 /* ADR-0025: one connection serves several requests, keeping its own buffer; a
  * keep-alive response omits `connection: close` and `Connection: close` ends it. */
 static int test_server_keeps_connections_open(void) {
@@ -3148,6 +3196,7 @@ int main(void) {
     CHECK(test_http_keep_alive_rules() == 0);
     CHECK(test_http_decimal_digits_match_printf() == 0);
     CHECK(test_http_conns_register_clients_once() == 0);
+    CHECK(test_http_conns_reuse_the_response_buffer() == 0);
     CHECK(test_server_keeps_connections_open() == 0);
     CHECK(test_server_open_collects_startup_garbage() == 0);
     CHECK(test_const_cache_keeps_sparse_registered_constants() == 0);
