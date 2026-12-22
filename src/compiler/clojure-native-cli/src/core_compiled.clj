@@ -5468,6 +5468,46 @@
   [x]
   (= native-object-array-class (__cljn-host-object-class x)))
 
+(def ^:private native-long-array-class
+  "The JVM binary class name for long[] (#1092)."
+  (symbol "[J"))
+
+(defn- native-long-array?
+  "Returns true for the native long[] representation, without JVM interop."
+  [x]
+  (= native-long-array-class (__cljn-host-object-class x)))
+
+(defn- native-array?
+  "Whether `x` is a native Object[] or long[], whose slot 0 holds its items."
+  [x]
+  (or (native-object-array? x) (native-long-array? x)))
+
+(defn- long-array-of
+  "A native long[] holding vector `items`, all Longs."
+  [items]
+  (__cljn-host-object native-long-array-class [(transient items)]))
+
+(defn long-array
+  "Returns a fixed-length, mutable native long[] (#1092). `(long-array size)`
+  holds `size` zeros; `(long-array coll)` the items of `coll` as `long` coerces
+  them, so doubles truncate; `(long-array size init)` `size` copies of number
+  `init`, or the first `size` items of collection `init` followed by zeros.
+  Eager, O(n). `aget`, `aset`, `alength`, `aclone` and the sequence functions
+  read it; a `^longs` hint has no effect. A negative size throws
+  `:unsupported-host-call`, where the JVM throws NegativeArraySizeException."
+  ([size-or-coll]
+   (if (number? size-or-coll)
+     (long-array size-or-coll 0)
+     (long-array-of (mapv long size-or-coll))))
+  ([size init]
+   (let [n (long size)]
+     (when (neg? n) (host-unsupported "long-array" size))
+     (long-array-of
+      (if (number? init)
+        (vec (repeat n (long init)))
+        (let [items (mapv long (take n init))]
+          (into items (repeat (- n (count items)) 0))))))))
+
 (defn- make-object-buffer
   "Builds the private transient storage of a size-based object array."
   [size]
@@ -5503,17 +5543,25 @@
   (cond
     (and (bytes? array) (integer? i)) (do (array-index! array i)
                                           (unchecked-byte (bget array i)))
-    (and (native-object-array? array) (integer? i))
+    (and (native-array? array) (integer? i))
     (do (array-index! array i) (nth (__cljn-host-object-slot array 0) i))
     (__cljn-jvm 5 array nil) (__cljn-jvm 2 "java.lang.reflect.Array" ["get" array i])
     :else (host-unsupported "aget" array)))
 
 (defn aset
   "Stores and returns v at index i of a native array or Java array handle.
-  Native byte arrays require Bytes. Invalid indices throw
-  ArrayIndexOutOfBoundsException."
+  Native byte arrays require Bytes, and long arrays a Long or Byte, as on the
+  JVM, which throws IllegalArgumentException for another value. Invalid
+  indices throw ArrayIndexOutOfBoundsException."
   [array i v]
   (cond
+    (and (native-long-array? array) (integer? i))
+    (do (array-index! array i)
+        (when-not (or (int? v) (__cljn-byte? v))
+          (throw (host-throwable 'java.lang.IllegalArgumentException
+                                 "No matching method aset found taking 3 args" nil nil)))
+        (assoc! (__cljn-host-object-slot array 0) i (long v))
+        v)
     (and (bytes? array) (integer? i) (__cljn-byte? v)) (do (array-index! array i)
                                                            (__cljn-bset! array i (byte-octet v))
                                                            v)
@@ -5526,11 +5574,11 @@
     :else (host-unsupported "aset" array)))
 
 (defn alength
-  "Returns the length of a byte array, native Object[] or Java array handle.
-  Other values throw `:unsupported-host-call`. O(1)."
+  "Returns the length of a byte array, native Object[] or long[], or Java
+  array handle. Other values throw `:unsupported-host-call`. O(1)."
   [array]
   (cond
-    (or (bytes? array) (native-object-array? array)) (count array)
+    (or (bytes? array) (native-array? array)) (count array)
     (__cljn-jvm 5 array nil) (__cljn-jvm 2 "java.lang.reflect.Array" ["getLength" array])
     :else (host-unsupported "alength" array)))
 
@@ -5540,13 +5588,14 @@
   (mapv #(aget array %) (range (alength array))))
 
 (defn aclone
-  "Returns a shallow copy of a byte array or native Object[] of the same length
-  (#999). Eager, O(n). A Java array handle or another value throws
+  "Returns a shallow copy of a byte array or native Object[] (#999) or long[]
+  (#1092) of the same length. Eager, O(n). A Java array handle or another value throws
   `:unsupported-host-call`, where the JVM clones every array type."
   [array]
   (cond
     (bytes? array) (byte-array (array-items array))
     (native-object-array? array) (object-array (array-items array))
+    (native-long-array? array) (long-array-of (array-items array))
     :else (host-unsupported "aclone" array)))
 
 (defn- fill-java-array

@@ -2353,6 +2353,9 @@ da9a6543075426a31b270009b3c7d40b7e742ad4d66f743713421f9d1e59158a  level-c-stdlib
 500d0d13b7635f0bd832a5391c86cb3463a4b234fdeebbc3765945fcd5844731  level-c-stdlib/clojure-core/list-star/case.toml
 702b25c68138708db6b578dc73094406b9126fb85c08f0ce6ab46e3dcf25cb43  level-c-stdlib/clojure-core/list-star/expected.stdout
 9a11c0756e5197b619fa226ef12dcef81b8dfd4d28af9ce2edb32e25f1551c3f  level-c-stdlib/clojure-core/list-star/input.clj
+57eee6f62fb6a1a7ec8b47cf42fc9cda07dfc4203e0efc36c0f3a44830a9702b  level-c-stdlib/clojure-core/long-array/case.toml
+2bf3f1e2d2a925a59b1fef293d1b83ad801be1933178596c12414960d7f9604e  level-c-stdlib/clojure-core/long-array/expected.stdout
+a975752fbaaaa1f659516b1412e7c78a256c0bf61ed26f40c8ed03ddee1ba71e  level-c-stdlib/clojure-core/long-array/input.clj
 0d2f726ce66e7eff597ffdd26cd799ea4230d1588a129e368cfe7e556957f679  level-c-stdlib/clojure-core/long-bit-operations/case.toml
 0e7736e80ff27b64528d8046372d69edd572f6981abec958e6b6e4d41f2359ab  level-c-stdlib/clojure-core/long-bit-operations/expected.stdout
 7b6db6bb251831434e1e69c5b4a3d47265cd8bcf9af0e7b7ddf1228d90663b19  level-c-stdlib/clojure-core/long-bit-operations/input.clj

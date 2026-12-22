@@ -276,6 +276,12 @@ tags.
 
 ### Added
 
+- `long-array` with a size, a collection, or a size and an initial value or
+  collection, as test.check's `shrink-long` uses it. `aget`, `aset`,
+  `alength`, `aclone`, `areduce`, `amap` and the sequence functions read the
+  native long[]; `aset` of a value other than a Long or Byte throws the JVM's
+  IllegalArgumentException (#1092).
+
 - `(set! *unchecked-math* value)` anywhere, and `(set! *warn-on-reflection*
   value)` inside expressions and function bodies, return `value` as on the
   JVM, without changing the generated code; both failed with E0101 `função não
