@@ -1093,6 +1093,14 @@ tags.
 
 ### Performance
 
+- Scale the collector's byte budget by the bytes that survived the last
+  collection, instead of by the number of surviving objects (#1105). Objects
+  averaging more than 31 bytes made the byte budget fire first, so a large
+  live heap was collected after allocating only about 0.65 times its size.
+  The rewrite-clj harness cases `long-line-positions` and `huge-map-20k` take
+  116 and 119 collections instead of 194 and 196; heaps under 3 MiB, such as
+  every Cormen benchmark, are unchanged. The marker counts the live bytes, so
+  the sweep loop is the same as before.
 - Join with `clojure.string/join` in one StringBuilder (#405), where every item
   used to copy the whole accumulated string. Joining 200 000 numbers and
   300 000 strings drops from over 30 s to 0.1 s.

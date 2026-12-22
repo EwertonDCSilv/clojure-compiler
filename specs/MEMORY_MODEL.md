@@ -126,7 +126,10 @@ descrito acima:
   4 MiB (#474). Charged bytes include object storage, owned text and byte-array
   payloads; writer and string-builder buffers remain outside this counter.
   Both limits scale with the live heap (#1010): a collection retaining `live`
-  objects multiplies each base limit by `live / 100000 + 1`. The limits are
+  objects multiplies the object limit by `live / 100000 + 1` and the byte limit
+  by `live bytes / 3 MiB + 1` (#1105). Live bytes count the size classes of the
+  surviving objects; direct allocations and owned text are left out, so the
+  byte limit never exceeds one scaled from exact bytes. The limits are
   calculated once after sweep, with saturated multiplication, and allocation
   safepoints compare the counters against the stored limits. This preserves
   amortized linear collection work for a growing live heap.

@@ -204,28 +204,71 @@ static int test_string_buffer_appends_blocks(void) {
 
 /* Either budget alone triggers a collection; neither does below its limit (#474). */
 static int test_gc_budget_is_spent_by_objects_or_bytes(void) {
-    GcBudget budget = gc_budget_for_scale(1);
+    GcBudget budget = gc_budget_after(0, 0);
     CHECK(!gc_budget_spent(GC_OBJECT_BUDGET - 1, GC_BYTE_BUDGET - 1, budget));
     CHECK(gc_budget_spent(GC_OBJECT_BUDGET, 0, budget));
     CHECK(gc_budget_spent(0, GC_BYTE_BUDGET, budget));
     return 0;
 }
 
-/* A small live heap keeps the base budgets; a live heap of k base budgets
- * scales both budgets by k + 1, so the next collection waits for at least as
+/* Each budget scales with its own measure of the live heap (#1105): the
+ * object budget with the surviving objects, the byte budget with their bytes,
+ * so a heap of objects larger than the byte budget per object allows (31 bytes)
+ * waits for as many allocated bytes as survived. */
+static int test_gc_budgets_scale_with_live_objects_and_bytes(void) {
+    GcBudget base = gc_budget_after(0, 0);
+    CHECK(base.objects == GC_OBJECT_BUDGET && base.bytes == GC_BYTE_BUDGET);
+    GcBudget objects_only = gc_budget_after(GC_OBJECT_BUDGET, 0);
+    CHECK(objects_only.objects == 2 * GC_OBJECT_BUDGET && objects_only.bytes == GC_BYTE_BUDGET);
+    GcBudget bytes_only = gc_budget_after(0, 10 * GC_BYTE_BUDGET + 5);
+    CHECK(bytes_only.objects == GC_OBJECT_BUDGET && bytes_only.bytes == 11 * GC_BYTE_BUDGET);
+    GcBudget both = gc_budget_after(14 * GC_OBJECT_BUDGET, 22 * GC_BYTE_BUDGET);
+    CHECK(both.objects == 15 * GC_OBJECT_BUDGET && both.bytes == 23 * GC_BYTE_BUDGET);
+    return 0;
+}
+
+/* A collection that keeps fewer objects than the object budget but more bytes
+ * of small objects than the byte budget raises the byte budget by the marked
+ * bytes, where scaling by the object count kept it at the base, and leaves the
+ * mark counter at zero for the next collection (#1105). */
+static int test_gc_marked_bytes_scale_the_byte_budget(void) {
+    int saved_stress = gc_stress;
+    gc_stress = 0; /* 60 000 collections of a growing list would be quadratic. */
+    char text[400];
+    memset(text, 'x', sizeof text);
+    Value base = cljn_gc_enter(1);
+    cljn_gc_set(base, NIL);
+    for (int i = 0; i < 30000; i++) {
+        Value item = cljn_str_from(text, (long)sizeof text);
+        cljn_gc_set(base, cljn_cons(item, gc_stack[base]));
+    }
+    cljn_gc_force();
+    CHECK(gc_marked_granules == 0);
+    CHECK(gc_budget.objects == GC_OBJECT_BUDGET);
+    CHECK(gc_budget.bytes >= 4 * GC_BYTE_BUDGET);
+    cljn_gc_set(base, NIL);
+    cljn_gc_force();
+    CHECK(gc_budget.bytes < 2 * GC_BYTE_BUDGET);
+    cljn_gc_leave(base);
+    gc_stress = saved_stress;
+    return 0;
+}
+
+/* A small live heap keeps the base budgets; a live heap of k base budgets of
+ * objects and bytes scales both budgets by k + 1, so the next collection waits for at least as
  * many allocations as survived (#1010). */
 static int test_gc_budget_scales_with_the_live_heap(void) {
     CHECK(gc_budget_scale_after(0) == 1);
     CHECK(gc_budget_scale_after(GC_OBJECT_BUDGET - 1) == 1);
     CHECK(gc_budget_scale_after(GC_OBJECT_BUDGET) == 2);
     CHECK(gc_budget_scale_after(10 * GC_OBJECT_BUDGET + 5) == 11);
-    GcBudget budget = gc_budget_for_scale(2);
+    GcBudget budget = gc_budget_after(GC_OBJECT_BUDGET, GC_BYTE_BUDGET);
     CHECK(budget.objects == 2 * GC_OBJECT_BUDGET);
     CHECK(budget.bytes == 2 * GC_BYTE_BUDGET);
     CHECK(!gc_budget_spent(2 * GC_OBJECT_BUDGET - 1, 2 * GC_BYTE_BUDGET - 1, budget));
     CHECK(gc_budget_spent(2 * GC_OBJECT_BUDGET, 0, budget));
     CHECK(gc_budget_spent(0, 2 * GC_BYTE_BUDGET, budget));
-    GcBudget saturated = gc_budget_for_scale(SIZE_MAX);
+    GcBudget saturated = gc_budget_after(SIZE_MAX, SIZE_MAX);
     CHECK(saturated.objects == SIZE_MAX && saturated.bytes == SIZE_MAX);
     return 0;
 }
@@ -3628,6 +3671,8 @@ int main(void) {
     CHECK(test_http_response_render_has_exact_size() == 0);
     CHECK(test_gc_budget_is_spent_by_objects_or_bytes() == 0);
     CHECK(test_gc_budget_scales_with_the_live_heap() == 0);
+    CHECK(test_gc_budgets_scale_with_live_objects_and_bytes() == 0);
+    CHECK(test_gc_marked_bytes_scale_the_byte_budget() == 0);
     CHECK(test_large_garbage_triggers_collection_by_bytes() == 0);
     CHECK(test_gc_marks_cycles_and_reclaims_them() == 0);
     CHECK(test_vector_trie_boundaries_and_persistence() == 0);
