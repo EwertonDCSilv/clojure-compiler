@@ -13,6 +13,11 @@
  * precise shadow stack. CLJN_GC_STRESS=1 collects at every allocation to test
  * rooting contracts.
  */
+/* POSIX and BSD declarations (sigaction, sigaltstack) under strict -std=c11.
+ * Harnesses that include system headers first define it themselves. */
+#ifndef _DEFAULT_SOURCE
+#define _DEFAULT_SOURCE
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

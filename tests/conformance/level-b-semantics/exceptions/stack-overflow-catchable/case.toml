@@ -1,0 +1,11 @@
+id = "b.exceptions.stack_overflow_catchable"
+level = "B"
+area = "semantics/exceptions"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "Unbounded recursion in compiled code throws java.lang.StackOverflowError, an Error caught by StackOverflowError, VirtualMachineError, Error and Throwable but not by Exception; finally runs and the program recurses again afterwards (#1100)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1100"

@@ -2106,6 +2106,7 @@
   [c]
   (contains? '#{java.lang.Throwable java.lang.Exception java.lang.RuntimeException
                 java.lang.Error java.lang.ThreadDeath
+                java.lang.VirtualMachineError java.lang.StackOverflowError
                 java.lang.IllegalArgumentException java.lang.IllegalStateException
                 java.lang.ClassCastException java.lang.UnsupportedOperationException
                 java.lang.ArithmeticException clojure.lang.ExceptionInfo
@@ -3236,6 +3237,17 @@
                            nil nil))))
 
 (__cljn-cast-hook! throw-cast-error)
+
+(declare __cljn-stack-overflow-hook!)
+
+(defn- throw-stack-overflow
+  "Throws the JVM's java.lang.StackOverflowError, without a message. The
+  runtime calls it as its stack-overflow hook when a compiled function entry
+  finds the native stack below its limit (#1100); never returns."
+  []
+  (throw (host-throwable 'java.lang.StackOverflowError nil nil nil)))
+
+(__cljn-stack-overflow-hook! throw-stack-overflow)
 
 (defn- integer-argument-error
   "Throws the JVM's IllegalArgumentException of `even?` or `odd?` given `n`,

@@ -1,3 +1,5 @@
+/* Runtime POSIX declarations: see 00_types.c. */
+#define _DEFAULT_SOURCE
 #include <stdint.h>
 #include <locale.h>
 #include <stdio.h>
@@ -1773,6 +1775,75 @@ static int test_non_number_operands_throw_through_the_cast_hook(void) {
     CHECK(str_is(pv_nth((PVec *)thrown, 0), "Cannot invoke \"Object.getClass()\" because \"x\" is null"));
     cast_hook = 0;
     cljn_gc_leave(base);
+    return 0;
+}
+
+/* A stack-overflow hook that throws :overflow; the limit must be lowered to
+ * the floor while it runs. */
+static Value throwing_overflow_hook(Value self, int64_t argc, Value *argv) {
+    (void)self;
+    (void)argv;
+    CHECK(argc == 0);
+    CHECK(cljn_stack_limit == stack_guard_floor);
+    return cljn_throw(cljn_kw("overflow", 8));
+}
+
+/* The throw of a generated prologue that found the stack below its limit. */
+static Value overflow_now(Value unused) {
+    (void)unused;
+    cljn_throw_stack_overflow();
+    return NIL;
+}
+
+/* The `[stack]` end found by scanning `text` through a pipe, as the guard
+ * scans /proc/self/maps. */
+static uintptr_t stack_top_of_maps_text(const char *text) {
+    int ends[2];
+    CHECK(pipe(ends) == 0);
+    CHECK(write(ends[1], text, strlen(text)) == (ssize_t)strlen(text));
+    close(ends[1]);
+    uintptr_t top = stack_guard_scan_maps(ends[0], 0);
+    close(ends[0]);
+    return top;
+}
+
+/* The maps scanner keeps an unfinished line for the next chunk and drops a
+ * line longer than its buffer without losing the lines after it (#1100). */
+static int test_stack_guard_maps_scan(void) {
+    char buffer[STACK_GUARD_MAPS_CHUNK + 1];
+    const char *chunk = "1000-2000 r--p 0 0 0 /x\n7ff0-7ff8 rw-p 0 0 0 [stack]\npart";
+    memcpy(buffer, chunk, strlen(chunk));
+    uintptr_t top = 0;
+    CHECK(stack_guard_scan_lines(buffer, strlen(chunk), &top) == 4);
+    CHECK(top == 0x7ff8 && memcmp(buffer, "part", 4) == 0);
+    static char text[3 * STACK_GUARD_MAPS_CHUNK];
+    memset(text, 'p', 2 * STACK_GUARD_MAPS_CHUNK);
+    strcpy(text + 2 * STACK_GUARD_MAPS_CHUNK, "\n7ffd0000-7ffe0000 rw-p 0 0 0  [stack]\n");
+    CHECK(stack_top_of_maps_text(text) == (uintptr_t)0x7ffe0000ULL);
+    CHECK(stack_top_of_maps_text("1000-2000 r--p 0 0 0 /x\n") == 0);
+    return 0;
+}
+
+/* The stack guard parses the `[stack]` mapping, computes its limit, arms
+ * below the current frame, and throws through the hook; the handler that
+ * catches the error raises the limit again (#1100). */
+static int test_stack_guard(void) {
+    CHECK(stack_guard_maps_top("7ffd1c3e1000-7ffd1c402000 rw-p 00000000 00:00 0  [stack]\n")
+          == (uintptr_t)0x7ffd1c402000ULL);
+    CHECK(stack_guard_maps_top("55d000-56d000 r-xp 00000000 08:01 1  /bin/true\n") == 0);
+    CHECK(stack_guard_maps_top("garbage [stack]\n") == 0);
+    CHECK(stack_guard_limit_for(0x1000000, 0x800000) == 0x800000 + STACK_GUARD_RESERVE);
+    CHECK(stack_guard_limit_for(0x1000000, 2 * STACK_GUARD_RESERVE) == 0);
+    CHECK(stack_guard_limit_for(0x1000, 0x800000) == 0);
+    CHECK(cljn_set_stack_overflow_hook(cljn_make_fn((Value)(intptr_t)&throwing_overflow_hook, 0, 0)) == NIL);
+    /* The frame address, not a local's: sanitizers may move locals off the
+     * machine stack. */
+    CHECK(cljn_stack_limit < (uintptr_t)__builtin_frame_address(0));
+    uintptr_t armed = cljn_stack_limit;
+    cljn_gc_force();
+    CHECK(thrown_for(overflow_now, NIL) == cljn_kw("overflow", 8));
+    CHECK(cljn_stack_limit == armed);
+    stack_overflow_hook = 0;
     return 0;
 }
 
@@ -3591,6 +3662,8 @@ int main(void) {
     CHECK(test_symbol_metadata_copies_the_symbol() == 0);
     CHECK(test_set_metadata() == 0);
     CHECK(test_sorted_comparator() == 0);
+    CHECK(test_stack_guard_maps_scan() == 0);
+    CHECK(test_stack_guard() == 0);
     CHECK(test_list_metadata_copies_the_first_cell() == 0);
     CHECK(test_sweep_finalizes_only_owning_types() == 0);
     CHECK(test_string_builder_appends_and_grows() == 0);

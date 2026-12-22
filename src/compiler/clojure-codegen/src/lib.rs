@@ -60,6 +60,7 @@ mod options;
 mod runtime_abi;
 mod runtime_calls;
 mod shadow_stack;
+mod stack_guard;
 mod stats;
 mod strings;
 mod symbols;
@@ -132,6 +133,7 @@ embed_runtime_modules!(
     ("regex-program", "../runtime/99_regex_program.c"),
     ("regex-match", "../runtime/99_regex_match.c"),
     ("exceptions", "../runtime/100_exceptions.c"),
+    ("stack-guard", "../runtime/102_stack_guard.c"),
     ("class-hierarchy", "../runtime/105_class_hierarchy.c"),
     ("multimethods", "../runtime/110_multimethods.c"),
     ("test-introspection", "../runtime/120_test_introspection.c"),
@@ -1072,12 +1074,8 @@ impl<'a> FnGen<'a> {
         dispatch: &Dispatch,
     ) -> Result<(), Diagnostic> {
         self.stats.borrow_mut().generic_entries += 1;
-        let entry = self.builder.create_block();
-        self.builder.append_block_params_for_function_params(entry);
-        self.builder.switch_to_block(entry);
-        self.builder.seal_block(entry);
         // ABI: function block parameters are [self, argc, argv].
-        let block_vals: Vec<CValue> = self.builder.block_params(entry).to_vec();
+        let block_vals = self.begin_checked_entry();
         let self_v = self.builder.declare_var(types::I64);
         self.builder.def_var(self_v, block_vals[0]);
         self.self_var = Some(self_v);
@@ -1155,10 +1153,7 @@ impl<'a> FnGen<'a> {
         debug_assert!(method.rest.is_none());
         self.stats.borrow_mut().specialized_entries += 1;
 
-        let entry = self.builder.create_block();
-        self.builder.append_block_params_for_function_params(entry);
-        self.builder.switch_to_block(entry);
-        self.builder.seal_block(entry);
+        let parameters = self.begin_checked_entry();
 
         let mut environment = HashMap::new();
         for slot in 0..method.params.len() {
@@ -1174,7 +1169,6 @@ impl<'a> FnGen<'a> {
         let rooted = self.expr_pushes(&method.body, &environment);
         self.enter_planned_frame(rooted);
 
-        let parameters = self.builder.block_params(entry).to_vec();
         let mut parameter_slots = Vec::with_capacity(parameters.len());
         for (slot, raw) in parameters.into_iter().enumerate() {
             self.bind_raw_fixnum(slot as u32, raw);

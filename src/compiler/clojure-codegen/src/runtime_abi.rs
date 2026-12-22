@@ -132,7 +132,13 @@ pub(crate) struct Runtime {
     pub(crate) set_no_method_hook: FuncId, // (f)->nil
     // ABI: runtime/100_exceptions.c `cljn_set_cast_hook` (#1062).
     pub(crate) set_cast_hook: FuncId, // (f)->nil
-    pub(crate) gensym_next: FuncId,   // ()->fixnum (cljn_gensym_next)
+    // ABI: runtime/102_stack_guard.c `cljn_set_stack_overflow_hook` (#1100).
+    pub(crate) set_stack_overflow_hook: FuncId, // (f)->nil
+    // ABI: runtime/102_stack_guard.c `cljn_throw_stack_overflow`; never returns.
+    pub(crate) throw_stack_overflow: FuncId, // ()->void
+    // ABI: runtime/102_stack_guard.c `uintptr_t cljn_stack_limit`.
+    pub(crate) stack_limit_data: DataId,
+    pub(crate) gensym_next: FuncId, // ()->fixnum (cljn_gensym_next)
     // ABI: runtime/98_host_objects.c `cljn_random_uuid` (#747).
     pub(crate) random_uuid: FuncId, // ()->string (cljn_random_uuid)
     // ABI: string builders match runtime/97_string_builder.c (#324).
@@ -524,6 +530,11 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         set_not_fn_hook: una(m, "cljn_set_not_fn_hook"),
         set_no_method_hook: una(m, "cljn_set_no_method_hook"),
         set_cast_hook: una(m, "cljn_set_cast_hook"),
+        set_stack_overflow_hook: una(m, "cljn_set_stack_overflow_hook"),
+        throw_stack_overflow: voidfn(m, "cljn_throw_stack_overflow", false),
+        stack_limit_data: m
+            .declare_data("cljn_stack_limit", Linkage::Import, true, false)
+            .unwrap(),
         ref_new: bin(m, "cljn_ref_new"),
         ref_get: una(m, "cljn_ref_get"),
         ref_put: ternary(m, "cljn_ref_put"),

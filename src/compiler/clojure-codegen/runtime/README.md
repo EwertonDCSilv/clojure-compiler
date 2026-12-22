@@ -40,6 +40,7 @@ The order is dependency-sensitive:
 | `99_regex_program.c` | Thompson construction of regex programs serialized as T_BYTES (`cljn_regex_compile`) |
 | `99_regex_match.c` | priority NFA (Pike VM) matching with captures (`cljn_regex_find`, `cljn_regex_matches`) |
 | `100_exceptions.c` | native throw, catch and finally |
+| `102_stack_guard.c` | native stack limit, catchable `StackOverflowError` and the SIGSEGV fallback (`cljn_set_stack_overflow_hook`, `cljn_throw_stack_overflow`) |
 | `105_class_hierarchy.c` | JVM class parents of native values and `isa?` over class names (`cljn_class_isa`, `cljn_class_code`) |
 | `110_multimethods.c` | multimethod registration and invocation, and the `get-method` lookup (`cljn_multi_method`, #1002) |
 | `120_test_introspection.c` | GC observations used only by tests |

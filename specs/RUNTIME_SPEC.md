@@ -447,6 +447,21 @@ frames are not reported. Values thrown directly (data maps, keywords) have no cl
 `catch Exception` and `catch Throwable` select them, narrower classes do not. A class
 name outside the registry (for example `cljn.io/IOException`) still catches every value.
 
+Unbounded recursion in compiled code throws `java.lang.StackOverflowError`
+(`runtime/102_stack_guard.c`, #1100), registered under `java.lang.VirtualMachineError`
+→ `Error`, so `catch Exception` does not select it. The entry of every generated
+function compares the machine stack pointer with `cljn_stack_limit` and, below it,
+calls `cljn_throw_stack_overflow`, which throws the error built by the compiled core's
+hook (`__cljn-stack-overflow-hook!`) through the normal `cljn_throw` path; the handler
+that catches it restores the limit. The core arms the guard at startup from the
+`[stack]` mapping of `/proc/self/maps` and `RLIMIT_STACK`, keeping 256 KiB for C runtime
+frames; an unlimited stack leaves it disabled. Recursion inside the C runtime (printing,
+equality, hashing or GC marking of deeply nested values) is not checked: a SIGSEGV
+handler on an alternate signal stack recognizes a fault in the stack guard zone and exits
+1 with `erro: java.lang.StackOverflowError: estouro da pilha nativa dentro do runtime`,
+which is not catchable. Only the main thread is guarded. Exhausting the shadow stack
+(`GC_STACK_CAP` slots) stays a fatal diagnostic.
+
 Erros de tipo, aridade, overflow, divisão por zero e índices inválidos continuam
 diagnósticos fatais e não são convertidos em valores capturáveis. Source stack traces
 remain planned. `ex-info` returns an `ExceptionInfo` (a nil data map throws

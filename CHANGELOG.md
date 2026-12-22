@@ -10,6 +10,17 @@ tags.
 
 ### Fixed
 
+- Throw a catchable `java.lang.StackOverflowError` from unbounded recursion in
+  compiled code (#1100), where the process died with SIGSEGV. The entry of
+  every generated function checks the native stack against a limit derived
+  from `RLIMIT_STACK`; `catch StackOverflowError`, `VirtualMachineError`,
+  `Error` and `Throwable` select the error, `catch Exception` does not,
+  `finally` runs and the program can recurse again. Recursion inside the C
+  runtime, such as printing a deeply nested value, now exits 1 with
+  `erro: java.lang.StackOverflowError: estouro da pilha nativa dentro do runtime`
+  instead of a raw SIGSEGV; that path is not catchable. The guard reads
+  `/proc/self/maps` once at startup without stdio, so a program's resident
+  size does not grow. `b.exceptions.stack_overflow_catchable` covers it.
 - Throw the JVM's IllegalArgumentException `No value supplied for key: k` from
   `hash-map` and `array-map` when a key has no value (#1102), where `array-map`
   paired it with nil and a direct `hash-map` call with an odd number of

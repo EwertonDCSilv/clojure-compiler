@@ -121,6 +121,10 @@ pub enum QueryOp {
     /// the exception of using a value as an instance of a class it does not
     /// belong to, given the class name and the value; returns nil (#1062).
     SetCastHook,
+    /// `__cljn-stack-overflow-hook!`: installs the function of no arguments
+    /// that throws `java.lang.StackOverflowError` and arms the native stack
+    /// guard; returns nil (#1100).
+    SetStackOverflowHook,
 }
 
 impl QueryOp {
@@ -146,7 +150,8 @@ impl QueryOp {
             | QueryOp::UncheckedInt
             | QueryOp::SetNotFnHook
             | QueryOp::SetNoMethodHook
-            | QueryOp::SetCastHook => 1,
+            | QueryOp::SetCastHook
+            | QueryOp::SetStackOverflowHook => 1,
             QueryOp::Satisfies
             | QueryOp::LazyFilter
             | QueryOp::Identical

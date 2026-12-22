@@ -81,12 +81,15 @@ static Value try_finally_rethrow(Value finally, Value ex) {
     return cljn_throw(ex);
 }
 
-/* Unwind bookkeeping after a longjmp to handler `h`: pop it and restore the
- * shadow-stack depth and no-GC nesting saved when it was installed. */
+static void stack_guard_rearm(void); /* fwd: 102_stack_guard.c */
+/* Unwind bookkeeping after a longjmp to handler `h`: pop it, restore the
+ * shadow-stack depth and no-GC nesting saved when it was installed, and raise
+ * a stack limit lowered by an overflow back to its armed value (#1100). */
 static void try_restore(const Handler *h) {
     handler_top = h->prev;
     gc_sp = h->saved_sp;
     gc_disabled = h->saved_gc_disabled;
+    stack_guard_rearm();
 }
 
 /*

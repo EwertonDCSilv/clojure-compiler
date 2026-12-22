@@ -538,11 +538,12 @@ static void gc_mark_exceptions(void);   /* fwd */
 static void gc_mark_multi(void);        /* fwd */
 static void gc_mark_dynvars(void);      /* fwd */
 static void gc_mark_print_hook(void);   /* fwd */
+static void gc_mark_stack_guard(void);  /* fwd */
 /* Stop-the-world mark and sweep. Roots: the shadow stack `gc_stack[0..gc_sp)`,
  * the protocol method table, the exception in flight, multimethods, cached
- * constants, built-in dynamic Vars, the print hook and the globals. Dead
- * keywords leave the intern table before the sweep; both budgets restart,
- * scaled by the survivors (#1010). */
+ * constants, built-in dynamic Vars, the print and stack-overflow hooks and the
+ * globals. Dead keywords leave the intern table before the sweep; both
+ * budgets restart, scaled by the survivors (#1010). */
 static void gc_collect(void) {
     for (int64_t i = 0; i < gc_sp; i++) gc_mark(gc_stack[i]);
     gc_mark_method_table(); /* Permanent protocol keys and implementations. */
@@ -552,6 +553,7 @@ static void gc_collect(void) {
     gc_mark(gc_lazy_class); /* Shared LazySeq class-name symbol. */
     gc_mark_dynvars();      /* Built-in dynamic Vars. */
     gc_mark_print_hook();   /* Installed print-method hook (#391). */
+    gc_mark_stack_guard();  /* Installed StackOverflowError hook (#1100). */
     gc_mark_globals();      /* Top-level def globals (ADR-0013). */
     kw_intern_sweep();      /* Drop dead keywords from the weak table (#478). */
     gc_budget = gc_budget_for_scale(gc_budget_scale_after(gc_sweep()));

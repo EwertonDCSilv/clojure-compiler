@@ -1,6 +1,7 @@
 //! The `java.lang` Throwable family of the host registry (#325): `Throwable`,
 //! the `Exception` and `RuntimeException` branches the native runtime throws,
-//! the `Error` branch with `ThreadDeath` (#1002),
+//! the `Error` branch with `ThreadDeath` (#1002) and `StackOverflowError`
+//! (#1100),
 //! `clojure.lang.ExceptionInfo`, the reflective-operation exceptions and
 //! `StackTraceElement`.
 //!
@@ -87,7 +88,7 @@ const NUMBER_FORMAT_EXCEPTION: HostClass = HostClass {
 };
 
 /// The Throwable family of the registry, roots before subclasses.
-pub(super) static CLASSES: [HostClass; 20] = [
+pub(super) static CLASSES: [HostClass; 22] = [
     THROWABLE,
     throwable_class("java.lang.Exception", "java.lang.Throwable"),
     throwable_class("java.lang.RuntimeException", "java.lang.Exception"),
@@ -97,6 +98,12 @@ pub(super) static CLASSES: [HostClass; 20] = [
         constructors: &[0],
         ..throwable_class("java.lang.ThreadDeath", "java.lang.Error")
     },
+    // Thrown when generated code exhausts the native stack (#1100).
+    throwable_class("java.lang.VirtualMachineError", "java.lang.Error"),
+    throwable_class(
+        "java.lang.StackOverflowError",
+        "java.lang.VirtualMachineError",
+    ),
     throwable_class(
         "java.lang.IllegalArgumentException",
         "java.lang.RuntimeException",
