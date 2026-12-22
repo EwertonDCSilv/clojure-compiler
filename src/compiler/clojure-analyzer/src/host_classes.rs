@@ -257,11 +257,30 @@ const INTEGER: HostClass = HostClass {
 };
 
 /// `java.lang.Long`: decimal parsing and the 64-bit range constants that
-/// tools.reader compares parsed numbers against (ADR-0026, #888).
+/// tools.reader compares parsed numbers against (ADR-0026, #888), and the
+/// constructor and bit statics of test.check's random numbers (#997).
 const LONG: HostClass = HostClass {
     name: "java.lang.Long",
+    constructors: &[1],
+    statics: &[
+        ("parseLong", 1),
+        ("valueOf", 1),
+        ("bitCount", 1),
+        ("numberOfLeadingZeros", 1),
+        ("numberOfTrailingZeros", 1),
+        ("reverse", 1),
+    ],
+    fields: &["MIN_VALUE", "MAX_VALUE"],
+    methods: &[],
+    superclass: None,
+    constructor_family: None,
+};
+
+/// `java.lang.Byte`: the range constants test.check generates bytes within (#997).
+const BYTE: HostClass = HostClass {
+    name: "java.lang.Byte",
     constructors: &[],
-    statics: &[("parseLong", 1), ("valueOf", 1)],
+    statics: &[],
     fields: &["MIN_VALUE", "MAX_VALUE"],
     methods: &[],
     superclass: None,
@@ -656,6 +675,7 @@ pub(crate) const REGISTRY: &[HostClass] = &[
     INTEGER,
     DOUBLE,
     LONG,
+    BYTE,
     static_class("java.lang.Boolean", &[("valueOf", 1)]),
     static_class(
         "java.lang.Character",

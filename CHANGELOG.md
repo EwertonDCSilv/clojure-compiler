@@ -276,6 +276,11 @@ tags.
 
 ### Added
 
+- `Long/bitCount`, `Long/numberOfLeadingZeros`, `Long/numberOfTrailingZeros`,
+  `Long/reverse` and `(Long. x)` of an integer or decimal text, with the JVM's
+  results over the whole 64-bit range, and `Byte/MIN_VALUE` and
+  `Byte/MAX_VALUE` as Bytes, as test.check's random numbers use them (#997).
+
 - The core macros `as->`, `when-first`, `lazy-cat`, `time`, `memfn`,
   `with-redefs`, `locking`, `areduce` and `amap`, with `with-redefs-fn`,
   `aclone` and `System/nanoTime` beneath them. `lazy-cat` evaluates each

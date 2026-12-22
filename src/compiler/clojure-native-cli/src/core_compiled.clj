@@ -3396,6 +3396,40 @@
   []
   9223372036854775807)
 
+(defn __cljn-host-Byte-MIN_VALUE
+  "Returns `Byte/MIN_VALUE`, the Byte -128 (#997)."
+  []
+  (unchecked-byte -128))
+
+(defn __cljn-host-Byte-MAX_VALUE
+  "Returns `Byte/MAX_VALUE`, the Byte 127 (#997)."
+  []
+  (unchecked-byte 127))
+
+(defn __cljn-host-Long-bitCount-1
+  "`(Long/bitCount x)`: the number of one bits in the 64-bit two's complement
+  of integer `x` (#997). A non-integer throws IllegalArgumentException."
+  [x]
+  (__cljn-bits 12 (bit-operand x) 0))
+
+(defn __cljn-host-Long-numberOfLeadingZeros-1
+  "`(Long/numberOfLeadingZeros x)`: the zero bits above the highest one bit of
+  the 64-bit integer `x`; 64 for 0 and 0 for a negative `x` (#997)."
+  [x]
+  (__cljn-bits 13 (bit-operand x) 0))
+
+(defn __cljn-host-Long-numberOfTrailingZeros-1
+  "`(Long/numberOfTrailingZeros x)`: the zero bits below the lowest one bit of
+  the 64-bit integer `x`; 64 for 0 (#997)."
+  [x]
+  (__cljn-bits 14 (bit-operand x) 0))
+
+(defn __cljn-host-Long-reverse-1
+  "`(Long/reverse x)`: the 64-bit integer `x` with its bits in the opposite
+  order (#997)."
+  [x]
+  (__cljn-bits 15 (bit-operand x) 0))
+
 (defn __cljn-host-Double-POSITIVE_INFINITY
   "Returns the native double value for Java's positive infinity."
   []
@@ -3611,6 +3645,17 @@
   `__cljn-host-Long-parseLong-1` (the JVM boxes the same value)."
   [s]
   (parse-decimal "valueOf" s -9223372036854775808 9223372036854775807))
+
+(defn __cljn-host-new-Long-1
+  "`(Long. x)`: integer `x` itself, or decimal text `x` read as
+  `Long/parseLong` does, throwing NumberFormatException outside the Long range
+  (#997). Another value throws `:unsupported-host-call`, where the JVM's
+  reflection throws IllegalArgumentException."
+  [x]
+  (cond
+    (int? x) x
+    (string? x) (__cljn-host-Long-parseLong-1 x)
+    :else (host-unsupported "Long." x)))
 
 (defn parse-long
   "Returns the 64-bit Long of string `s`, an optional sign and decimal digits,

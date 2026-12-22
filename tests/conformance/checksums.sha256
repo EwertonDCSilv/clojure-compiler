@@ -2350,6 +2350,9 @@ da9a6543075426a31b270009b3c7d40b7e742ad4d66f743713421f9d1e59158a  level-c-stdlib
 0d2f726ce66e7eff597ffdd26cd799ea4230d1588a129e368cfe7e556957f679  level-c-stdlib/clojure-core/long-bit-operations/case.toml
 0e7736e80ff27b64528d8046372d69edd572f6981abec958e6b6e4d41f2359ab  level-c-stdlib/clojure-core/long-bit-operations/expected.stdout
 7b6db6bb251831434e1e69c5b4a3d47265cd8bcf9af0e7b7ddf1228d90663b19  level-c-stdlib/clojure-core/long-bit-operations/input.clj
+ae6759d8713bcfa7dcbba6c54aa18e4effafe95608fbdc5233c1be1ed907098d  level-c-stdlib/clojure-core/long-byte-statics/case.toml
+2be2a214249cfa33d65e41a1d08500e825f6395065af56e261f1e81ba5070ac1  level-c-stdlib/clojure-core/long-byte-statics/expected.stdout
+94ed77e89d9fe52afd11fd383cabcbd07b3ee0742e0fc39b1a482f09c9b7e420  level-c-stdlib/clojure-core/long-byte-statics/input.clj
 c47eeb823784e92d68710b96b4939398b06cb80046902ccf10d54a7dca444dc3  level-c-stdlib/clojure-core/map-filter-transducers/case.toml
 c63fa914433bf30efceba1cdbede5c508b54da5752bac2f9e35b2e445d508c95  level-c-stdlib/clojure-core/map-filter-transducers/expected.stdout
 8df2ee2139d90e2355decd9730503490a94306ca5cbb675ee325166c695ae730  level-c-stdlib/clojure-core/map-filter-transducers/input.clj

@@ -3210,6 +3210,13 @@ static int test_long_bits_cover_the_64_bit_range(void) {
     CHECK(cljn_bits(MK_FIX(BITS_TEST), MK_FIX(1), MK_FIX(65)) == FALSEV);
     CHECK(num_int64(cljn_bit_and(num_long(INT64_MIN), MK_FIX(-1))) == INT64_MIN);
     CHECK(num_int64(cljn_bits(MK_FIX(BITS_OR), cljn_unchecked_byte(MK_FIX(-1)), MK_FIX(0))) == -1);
+    CHECK(bits_count(0) == 0 && bits_count(UINT64_MAX) == 64 && bits_count(UINT64_C(1) << 63) == 1);
+    CHECK(bits_leading_zeros(0) == 64 && bits_leading_zeros(1) == 63 && bits_leading_zeros(UINT64_MAX) == 0);
+    CHECK(bits_trailing_zeros(0) == 64 && bits_trailing_zeros(1) == 0);
+    CHECK(bits_trailing_zeros(UINT64_C(1) << 63) == 63);
+    CHECK(bits_reverse(1) == UINT64_C(1) << 63 && bits_reverse(UINT64_MAX) == UINT64_MAX);
+    CHECK(bits_of(BITS_REVERSE, INT64_MAX, 0) == -2 && bits_of(BITS_BIT_COUNT, -1, 0) == 64);
+    CHECK(cljn_bits(MK_FIX(BITS_LEADING_ZEROS), MK_FIX(0), NIL) == MK_FIX(64));
     return 0;
 }
 

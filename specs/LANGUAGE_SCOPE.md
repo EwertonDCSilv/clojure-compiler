@@ -202,8 +202,10 @@ MVP:
   fixnum; one in the rest of the 64-bit range, quoted or not, is a boxed Long
   (ADR-0026, #888), as are `Long/MIN_VALUE`, `Long/MAX_VALUE` and integers that
   `read-string` and `clojure.edn/read-string` read. Both representations are
-  `java.lang.Long` for `=`, hashing, ordering, printing, `class` and dispatch. A
-  token beyond the 64-bit range reads as a double, where the JVM reads a `BigInt`.
+  `java.lang.Long` for `=`, hashing, ordering, printing, `class` and dispatch.
+  `Long/bitCount`, `Long/numberOfLeadingZeros`, `Long/numberOfTrailingZeros` and
+  `Long/reverse` work on the 64-bit two's complement, and `(Long. x)` takes an
+  integer or decimal text (#997). A token beyond the 64-bit range reads as a double, where the JVM reads a `BigInt`.
   `+ - * inc dec`, unary `-`, `quot rem mod abs max min`, the comparisons, `==`,
   `zero? pos? neg? even? odd?`, `Long/parseLong`, `parse-long` and `format` accept
   boxed Longs (#889).
@@ -217,7 +219,7 @@ MVP:
   and `mod` of Longs by zero are still fatal (#939).
 - Ponto flutuante → `f64`, semântica IEEE-754.
 - `byte` and `unchecked-byte` return native `java.lang.Byte` values (#461), immediates
-  holding -128..127. Arithmetic and comparison widen them to Longs; `=`, hashed
+  holding -128..127, as are `Byte/MIN_VALUE` and `Byte/MAX_VALUE` (#997). Arithmetic and comparison widen them to Longs; `=`, hashed
   collections and `compare` treat a Byte as the Long of the same value; `class` is
   `java.lang.Byte` and `integer?`/`int?`/`number?` are true. `format` renders a negative
   Byte in 8-bit and a Long in 64-bit two's complement under `%x`, `%X` and `%o`.
