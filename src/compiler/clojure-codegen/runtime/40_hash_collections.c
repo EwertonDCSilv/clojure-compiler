@@ -102,6 +102,11 @@ Value cljn_set_contains(Value set, Value x) {
     return b2v(set_member((Vec *)set, x));
 }
 
+/* Shared hash of composite and host values that have no structural hash yet;
+ * equality resolves the collisions. INVARIANT: every sequential collection,
+ * the empty list included, hashes to it, as they may be equal (#1058). */
+#define COMPOSITE_HASH 7u
+
 /* Hash one Value consistently with cljn_equal_raw; does not allocate. */
 static uint32_t hash_bytes(const char *p, size_t n) {
     uint32_t h = 2166136261u;
@@ -128,7 +133,9 @@ uint32_t cljn_hash(Value v) {
     if (v == NIL) return 0;
     if (v == TRUEV) return 1;
     if (v == FALSEV) return 2;
-    if (v == EMPTY) return 3;
+    /* The empty list shares the fallback hash of the sequential collections it
+     * equals, such as [] and an empty lazy seq (#1058). */
+    if (v == EMPTY) return COMPOSITE_HASH;
     switch (obj_type(v)) {
         case T_STR: { Str *s = (Str *)v; return hash_bytes(s->data, s->len); }
         case T_KW:  return ((Obj *)v)->hash ^ 0x9e3779b9u; /* cached at interning (#478) */
@@ -137,7 +144,7 @@ uint32_t cljn_hash(Value v) {
             /* Host value classes hash their first two slots. A nil slot 1
              * contributes nothing. */
             if (!host_value_class_p(v)) {
-                return 7;
+                return COMPOSITE_HASH;
             }
             const HostObject *o = (const HostObject *)v;
             uint32_t h = cljn_hash(o->slots[0]) ^ 0x5bd1e995u;
@@ -146,7 +153,7 @@ uint32_t cljn_hash(Value v) {
         case T_JAVA: return (uint32_t)jvm_hooks.relate(JAVA_HASH, v, NIL); /* hashCode (#601) */
         case T_RATIO: return cljn_hash(((Ratio *)v)->num) * 31u + cljn_hash(((Ratio *)v)->den); /* #912 */
         case T_BIGDEC: return dec_hash((const BigDec *)v); /* #914 */
-        default: return 7;
+        default: return COMPOSITE_HASH;
     }
 }
 

@@ -10,6 +10,9 @@ tags.
 
 ### Fixed
 
+- An empty list equals any other empty sequential collection, so `(= () [])`
+  and `(= [] (take 0 [1]))` are true and `()` and `[]` are one map or set key,
+  as on the JVM (#1058).
 - Exercise the generic JVM collection bridge with emulation disabled and an
   unsupported deque receiver, keeping the bridge assertions independent of
   native JDK class registrations.

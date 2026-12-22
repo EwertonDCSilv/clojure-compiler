@@ -134,10 +134,12 @@ Value cljn_min2(Value a, Value b) {
     return cljn_lt(a, b) == TRUEV ? a : b;
 }
 
-/* Whether v participates in sequential equality as a vector or sequence. */
+/* Whether v participates in sequential equality as a vector or sequence. The
+ * empty list is sequential, so it equals any other empty sequential value
+ * (#1058). */
 static int is_sequential(Value v) {
     int type = obj_type(v);
-    return type == T_CONS || type == T_VEC || host_lazy_p(v) || host_iterate_p(v);
+    return v == EMPTY || type == T_CONS || type == T_VEC || host_lazy_p(v) || host_iterate_p(v);
 }
 
 /* Walks a list or lazy seq using its tail, or a vector by index. The caller
@@ -205,8 +207,7 @@ int cljn_equal_raw(Value a, Value b) {
     /* Floats compare by value; fixnum vs float is unequal, matching Clojure =. */
     if (ta == T_FLOAT && tb == T_FLOAT) return ((Float *)a)->d == ((Float *)b)->d;
     if (num_is_exact(a) && num_is_exact(b)) return exact_equal(a, b); /* ADR-0026, ADR-0027 */
-    if ((is_sequential(a) && is_sequential(b)) ||
-        (a == EMPTY && host_lazy_p(b)) || (b == EMPTY && host_lazy_p(a)))
+    if (is_sequential(a) && is_sequential(b))
         return sequential_equal(a, b);
     {
         int as = (ta == T_SET || ta == T_HSET || ta == T_SSET);
