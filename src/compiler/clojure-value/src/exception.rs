@@ -36,3 +36,7 @@ impl Thrown {
         text
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/exception/mod.rs"]
+mod tests;

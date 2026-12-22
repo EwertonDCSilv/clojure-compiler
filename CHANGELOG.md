@@ -15,7 +15,8 @@ tags.
   `ex-info` or by the constructors of the common `java.lang` exception classes,
   read by `ex-message`, `ex-data` and `ex-cause`, as core.logic's `compile-when`
   and `clojure.test/are` do. An uncaught exception fails the expansion with
-  its message (#921).
+  its message (#921). Unit tests cover the exception values' printing and
+  identity, which the coverage gate reported at 0%.
 - At build time, `(def name "docstring" value)` in a macro's namespace binds
   `value`; it bound the docstring, so a macro helper read a string instead of
   the defined data (#1065).
