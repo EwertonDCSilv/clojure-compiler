@@ -745,10 +745,24 @@
   [x]
   (first (first x)))
 
+(declare number? boolean?)
+
+(defn- require-findable
+  "Throws the JVM's IllegalArgumentException of `find` when `m` is a number,
+  string, keyword, symbol, boolean or set, none of which is associative
+  (#1063). Other receivers, such as maps, vectors, records and transients,
+  pass."
+  [m]
+  (when (or (number? m) (string? m) (keyword? m) (symbol? m) (boolean? m) (set? m))
+    (throw (host-throwable 'java.lang.IllegalArgumentException
+                           (str "find not supported on type: " (class m)) nil nil))))
+
 (defn find
   "Returns the entry `[k v]` of key `k` in the map or vector `m`, or nil when
-  `m` has no such key or is nil. An entry with a nil value is found."
+  `m` has no such key or is nil. An entry with a nil value is found. A
+  scalar or set receiver throws the JVM's IllegalArgumentException (#1063)."
   [m k]
+  (require-findable m)
   (when (and (some? m) (contains? m k))
     [k (get m k)]))
 
@@ -3226,20 +3240,31 @@
       (= \. (nth n i)) (subs n (inc i))
       :else (recur (dec i)))))
 
+(defn- message-ends-with?
+  "Whether string `s` ends with string `suffix`."
+  [s suffix]
+  (let [n (count s) k (count suffix)]
+    (and (<= k n) (= suffix (subs s (- n k))))))
+
 (defn- throw-no-method
-  "Throws the JVM's type error of `x`, whose message is `missing` followed by
-  the class name of `x`, `nil` for nil. A protocol method without an
-  implementation (#1057) and a seq coercion of a value that is not seqable
-  (#1061) throw IllegalArgumentException with the fully qualified name; `nth`
-  on an unindexed value throws UnsupportedOperationException with the simple
-  name. The runtime calls it as its hook; never returns."
+  "Throws the JVM's type error of `x`. A `missing` that ends with `: ` is
+  followed by the class name of `x`, `nil` for nil; another is the whole
+  message, as `symbol`'s `no conversion to symbol` (#1063). A protocol method
+  without an implementation (#1057), a seq coercion of a value that is not
+  seqable (#1061) and `symbol` throw IllegalArgumentException with the fully
+  qualified name; `nth` and `count` on an unsupported value throw
+  UnsupportedOperationException with the simple name. The runtime calls it as
+  its hook; never returns."
   [missing x]
   (let [c (if (nil? x) "nil" (str (class x)))]
-    (throw (if (= missing "nth not supported on this type: ")
+    (throw (cond
+             (message-ends-with? missing "on this type: ")
              (host-throwable 'java.lang.UnsupportedOperationException
                              (str missing (simple-class-name c)) nil nil)
+             (message-ends-with? missing ": ")
              (host-throwable 'java.lang.IllegalArgumentException
-                             (str missing c) nil nil)))))
+                             (str missing c) nil nil)
+             :else (host-throwable 'java.lang.IllegalArgumentException missing nil nil)))))
 
 (__cljn-no-method-hook! throw-no-method)
 
@@ -5348,8 +5373,10 @@
 
   Offsets count UTF-16 units, as on the JVM (#322); a bound inside a character
   outside the BMP keeps its surrogate half. Offsets out of range are fatal, where
-  the JVM throws StringIndexOutOfBoundsException."
-  ([s start] (__cljn-str-sub s start (count s)))
+  the JVM throws StringIndexOutOfBoundsException; a non-string `s` or a
+  non-number offset throws the JVM's ClassCastException, or for nil its
+  NullPointerException (#1063)."
+  ([s start] (__cljn-str-sub s start (when (string? s) (count s))))
   ([s start end] (__cljn-str-sub s start end)))
 
 (defn pr-str
@@ -6981,17 +7008,29 @@
                       m))
             maps)))
 
+(defn- conj-merged?
+  "Whether `merge` adds the next map to accumulator `acc` with `conj`, as the
+  JVM does for every value: true for a vector, seq or set, which gains the map
+  as an item, and for a scalar, which throws ClassCastException (#1063). Maps,
+  records and deftypes keep the entry-by-entry `assoc` path."
+  [acc]
+  (or (vector? acc) (seq? acc) (set? acc) (number? acc) (string? acc)
+      (keyword? acc) (symbol? acc) (boolean? acc)))
+
 (defn merge
   "Returns a map with the entries of each map in `maps`, later keys winning.
 
   Nil maps are skipped; with no non-nil map the result is nil, as on the JVM.
   The first non-nil map is the starting value, so the result keeps its
-  metadata (#962). Eager; copies the later entries with `assoc`."
+  metadata (#962). Eager; copies the later entries with `assoc`. A first
+  vector, seq, set or scalar is `conj`ed onto, as on the JVM, so a vector gains
+  the map as an item and a scalar throws ClassCastException (#1063)."
   [& maps]
   (reduce (fn [acc m]
             (cond
               (nil? m) acc
               (nil? acc) m
+              (conj-merged? acc) (conj acc m)
               :else (reduce (fn [a k] (assoc a k (get m k))) acc (keys m))))
           nil
           maps))
@@ -6999,8 +7038,10 @@
 (defn select-keys
   "Returns a map with the entries of `m` whose keys are in `ks`.
 
-  Keys present with nil values are kept; absent keys are omitted."
+  Keys present with nil values are kept; absent keys are omitted. A scalar or
+  set receiver throws the JVM's IllegalArgumentException of `find` (#1063)."
   [m ks]
+  (require-findable m)
   (reduce (fn [acc k] (if (contains? m k) (assoc acc k (get m k)) acc)) {} ks))
 
 (defn zipmap

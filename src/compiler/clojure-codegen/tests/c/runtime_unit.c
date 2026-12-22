@@ -1650,6 +1650,40 @@ static int test_non_number_operands_throw_through_the_cast_hook(void) {
     return 0;
 }
 
+/* `(conj x 1)` as a one-argument operation. */
+static Value conj_one(Value coll) {
+    return cljn_conj(coll, MK_FIX(1));
+}
+
+/* The class name or NullPointerException message the cast hook received when
+ * `operation` failed on `operand`, which it must also have received. */
+static Value cast_detail_for(Value (*operation)(Value), Value operand) {
+    Value thrown = thrown_for(operation, operand);
+    CHECK(obj_type(thrown) == T_VEC && ((PVec *)thrown)->count == 2);
+    CHECK(pv_nth((PVec *)thrown, 1) == operand);
+    return pv_nth((PVec *)thrown, 0);
+}
+
+/* Wrong receivers of collection, transient and name operations reach the cast
+ * hook with the JVM's target class, or for nil its NullPointerException
+ * message, and `count` and `symbol` of a fixnum reach the type-error hook,
+ * instead of terminating (#1063). */
+static int test_wrong_receivers_throw_through_the_hooks(void) {
+    CHECK(cljn_set_cast_hook(cljn_make_fn((Value)(intptr_t)&throwing_cast_hook, 2, 0)) == NIL);
+    CHECK(cljn_set_no_method_hook(cljn_make_fn((Value)(intptr_t)&throwing_type_error_hook, 2, 0)) == NIL);
+    cljn_gc_force();
+    CHECK(str_is(cast_detail_for(conj_one, MK_FIX(5)), "clojure.lang.IPersistentCollection"));
+    CHECK(str_is(cast_detail_for(cljn_name, MK_FIX(5)), "clojure.lang.Named"));
+    CHECK(str_is(cast_detail_for(cljn_persistent_bang, NIL),
+                 "Cannot invoke \"clojure.lang.ITransientCollection.persistent()\" because \"coll\" is null"));
+    CHECK(str_is(thrown_for(cljn_count, MK_FIX(5)), "count not supported on this type: "));
+    CHECK(str_is(thrown_for(cljn_symbol, MK_FIX(5)), "no conversion to symbol"));
+    CHECK(cljn_keyword(MK_FIX(5)) == NIL);
+    cast_hook = 0;
+    no_method_hook = 0;
+    return 0;
+}
+
 /* A host object built from symbol class `name` and the strings `fields`. */
 static Value host_object_from(Value base, const char *name, const char **fields, int n) {
     cljn_gc_set(base, cljn_sym(name, (long)strlen(name)));
@@ -3438,6 +3472,7 @@ int main(void) {
     CHECK(test_seq_coercion_of_a_non_seqable_throws_through_the_hook() == 0);
     CHECK(test_apply_spreads_a_string_through_seq() == 0);
     CHECK(test_non_number_operands_throw_through_the_cast_hook() == 0);
+    CHECK(test_wrong_receivers_throw_through_the_hooks() == 0);
     CHECK(test_map_metadata_follows_updates() == 0);
     CHECK(test_host_objects_keep_slots_and_print() == 0);
     CHECK(test_embedded_resource_slurps_its_content() == 0);

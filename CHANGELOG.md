@@ -10,6 +10,15 @@ tags.
 
 ### Fixed
 
+- A wrong receiver of `subs`, `keys`, `vals`, `dissoc`, `assoc`, `assoc-in`,
+  `conj`, `conj!`, `assoc!`, `dissoc!`, `persistent!`, `symbol`, `keyword`,
+  `name`, `namespace` or `char` throws the JVM's catchable ClassCastException,
+  NullPointerException or IllegalArgumentException with its message instead of
+  ending the process. `count` of a number, boolean, keyword or symbol throws
+  UnsupportedOperationException, so `(subvec 1 0)` no longer returns `[]`;
+  `find` and `select-keys` of a scalar or set throw IllegalArgumentException;
+  `(keyword 1)` returns nil; `merge` onto a vector, seq or set `conj`s the map,
+  as on the JVM; and a double bound of `subs` truncates (#1063).
 - A `def` or `defn` whose name has `:test` metadata is a test that
   `clojure.test/run-tests` runs and counts, as on the JVM, including the ones a
   macro defines through `vary-meta`, such as test.check's `defspec`; the

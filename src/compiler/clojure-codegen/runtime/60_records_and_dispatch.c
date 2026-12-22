@@ -294,6 +294,8 @@ static void throw_type_error(const char *missing, Value receiver, const char *fa
 static const char NOT_SEQABLE_PREFIX[] = "Don't know how to create ISeq from: ";
 /* JVM message prefix of `nth` on a value that is neither indexed nor sequential. */
 static const char NTH_UNSUPPORTED_PREFIX[] = "nth not supported on this type: ";
+/* JVM message prefix of `count` on a scalar, which is not countable (#1063). */
+static const char COUNT_UNSUPPORTED_PREFIX[] = "count not supported on this type: ";
 /* Mark the type key and implementation of every protocol method entry, and
  * the installed missing-method hook. */
 static void gc_mark_method_table(void) {
@@ -471,7 +473,8 @@ static Value map_conj(Value coll, Value x) {
  * Add `x` according to the collection's semantics.
  *
  * May allocate. Transient receivers are mutated only on the analyzer's unique
- * threading path. Invalid map entries or unsupported receivers are fatal.
+ * threading path. An unsupported receiver throws the JVM's ClassCastException
+ * (#1063).
  */
 Value cljn_conj(Value coll, Value x) {
     switch (obj_type(coll)) {
@@ -486,13 +489,13 @@ Value cljn_conj(Value coll, Value x) {
             if (host_queue_p(coll)) {
                 return host_queue_conj(coll, x);
             }
-            die("conj: coleção não suportada");
+            die_cast("clojure.lang.IPersistentCollection", NULL, coll, "conj: coleção não suportada");
             return coll;
         case T_MAP: case T_HMAP: case T_SMAP:
             return map_conj(coll, x);
         default:
             if (coll == EMPTY || coll == NIL) return cljn_cons(x, EMPTY);
-            die("conj: coleção não suportada");
+            die_cast("clojure.lang.IPersistentCollection", NULL, coll, "conj: coleção não suportada");
             return coll;
     }
 }
@@ -504,7 +507,8 @@ Value cljn_conj(Value coll, Value x) {
 static Value call_fn3(Value f, Value a, Value b, Value c); /* fwd */
 
 /* Associate one key/value pair through built-in or registered capability.
- * NIL creates a map. Unsupported receivers terminate through the fatal path. */
+ * NIL creates a map. An unsupported receiver throws the JVM's
+ * ClassCastException (#1063). */
 Value cljn_assoc(Value coll, Value k, Value v) {
     switch (obj_type(coll)) {
         case T_RECORD: {
@@ -526,7 +530,7 @@ Value cljn_assoc(Value coll, Value k, Value v) {
                 Value impl = cljn_lookup_method(CORE_ASSOC_ONE, cljn_type_key(coll));
                 if (impl != NIL) return call_fn3(impl, coll, k, v);
             }
-            die("assoc: receptor sem suporte");
+            die_cast("clojure.lang.Associative", NULL, coll, "assoc: receptor sem suporte");
             return coll;
     }
 }

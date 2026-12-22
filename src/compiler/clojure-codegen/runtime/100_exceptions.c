@@ -195,10 +195,11 @@ Value cljn_set_cast_hook(Value f) {
  * an instance of class `target`: the hook receives `null_message` for nil, the
  * NullPointerException message of the failing JVM operation, and the class
  * name otherwise, for its ClassCastException (#1062). Returns only when the
- * core has not installed the hook, so the caller keeps its fatal diagnostic.
+ * core has not installed the hook, or when `v` is nil and `null_message` is
+ * NULL, so the caller keeps its fatal diagnostic.
  * GC: roots `v` while the detail string is allocated and the hook runs. */
 static void throw_cast_error(const char *target, const char *null_message, Value v) {
-    if (cast_hook == 0) {
+    if (cast_hook == 0 || (v == NIL && null_message == NULL)) {
         return;
     }
     const char *detail = v == NIL ? null_message : target;
@@ -218,6 +219,12 @@ static void throw_not_number(Value v, const char *op) {
     throw_cast_error("java.lang.Number", "Cannot invoke \"Object.getClass()\" because \"x\" is null", v);
     fprintf(stderr, "erro: argumento não-numérico em %s\n", op);
     exit(1);
+}
+
+/* Contract in 00_types.c (#1063). GC: as throw_cast_error; does not return. */
+static void die_cast(const char *target, const char *null_message, Value v, const char *fatal) {
+    throw_cast_error(target, null_message, v);
+    die(fatal);
 }
 
 static void gc_mark_exceptions(void) {

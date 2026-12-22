@@ -284,6 +284,17 @@ the NullPointerException it throws, `Cannot invoke "Object.getClass()" because
 `argumento não-numérico em <op>`. The class name of a character is still
 `java.lang.Object` (#1094).
 
+The same hook, through `die_cast(target, null_message, v, fatal)`, throws the
+JVM's exception of a wrong receiver (#1063): `conj` (`IPersistentCollection`),
+`assoc` (`Associative`), `dissoc` (`IPersistentMap`), `conj!`, `assoc!`,
+`dissoc!` and `persistent!` (their transient interfaces), `name` and
+`namespace` (`Named`), `subs`, `symbol` and `keyword` (`String`), and the
+bounds of `subs` and the argument of `char` (`Number`). A nil receiver gets
+the JVM's NullPointerException message of the operation where the JVM throws
+one; where it is not verified the call keeps its fatal diagnostic, as every
+such call does before the hook is installed. A double bound of `subs`
+truncates, as on the JVM.
+
 Chamadas em tail que não usam `recur` ainda consomem a pilha nativa. TCO geral,
 stack traces de linguagem e conversão portátil de stack overflow permanecem futuros.
 
@@ -322,6 +333,13 @@ O subconjunto atual implementa:
   the hook these calls keep their fatal diagnostics. `apply` spreads a last
   argument that is not a vector, set or cons chain through `seq`, so strings,
   maps, byte arrays and queues spread their items;
+- the same hook throws the remaining type errors of a wrong receiver (#1063):
+  `keys` and `vals` of a value that is not seqable reach `first`; `count` of a
+  number, boolean, keyword or symbol throws `UnsupportedOperationException`
+  `count not supported on this type: <simple class name>`; `symbol` of a value
+  it cannot convert throws `IllegalArgumentException`
+  `no conversion to symbol`. A `missing` that does not end with `: ` is the
+  whole message;
 - tabela de métodos mantida como root permanente do GC.
 
 `extend-protocol` expands into ordered `extend-type` declarations before analysis.

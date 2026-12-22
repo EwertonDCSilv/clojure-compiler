@@ -472,10 +472,17 @@ Value cljn_map_assoc(Value map, Value k, Value v) {
     gc_disabled--;
     return map_keep_meta(map, result);
 }
-/* Abort with `message` unless `map` uses a native map representation. */
-static void require_map(Value map, const char *message) {
+/* Whether `map` is an array, hash or sorted map. Pure. */
+static int is_map(Value map) {
     int t = obj_type(map);
-    if (t != T_MAP && t != T_HMAP && t != T_SMAP) {
+    return t == T_MAP || t == T_HMAP || t == T_SMAP;
+}
+/* Require the receiver of `keys` or `vals` to be a map: a value that is not
+ * seqable throws the JVM's IllegalArgumentException through `cljn_first`
+ * (#1063); a seqable non-map keeps the fatal `message`. */
+static void require_entry_source(Value map, const char *message) {
+    if (!is_map(map)) {
+        cljn_first(map);
         die(message);
     }
 }
@@ -487,13 +494,16 @@ static Value empty_as_nil(Value seq) {
  * Return a persistent map without key `k`.
  *
  * HAMT removal currently rebuilds through association. Missing keys return the
- * original map. GC: rebuild keeps its accumulator rooted.
+ * original map. A receiver that is not a map throws the JVM's
+ * ClassCastException (#1063). GC: rebuild keeps its accumulator rooted.
  */
 Value cljn_map_dissoc(Value map, Value k) {
     if (map == NIL) {
         return NIL;
     }
-    require_map(map, "dissoc: esperava mapa");
+    if (!is_map(map)) {
+        die_cast("clojure.lang.IPersistentMap", NULL, map, "dissoc: esperava mapa");
+    }
     if (obj_type(map) == T_SMAP) return cljn_sorted_dissoc(map, k);
     if (obj_type(map) == T_HMAP) {
         HMap *m = (HMap *)map;
@@ -548,14 +558,16 @@ void hmap_dissoc_walk(Value node, Value skip) {
 /*
  * Materialize map or record keys as a list, or nil for nil and empty maps.
  *
- * Non-map receivers are fatal. O(n), allocates n cons cells; `map` must be rooted.
+ * A receiver that is not seqable throws the JVM's IllegalArgumentException
+ * (#1063); another non-map is fatal. O(n), allocates n cons cells; `map` must
+ * be rooted.
  */
 Value cljn_map_keys(Value map) {
     if (map == NIL) {
         return NIL;
     }
     if (obj_type(map) == T_RECORD) map = ((Record *)map)->map;
-    require_map(map, "keys: esperava mapa");
+    require_entry_source(map, "keys: esperava mapa");
     if (obj_type(map) == T_SMAP) return empty_as_nil(sorted_seq(map, 0));
     Value acc = EMPTY;
     cljn_gc_push(acc);
@@ -591,14 +603,16 @@ static int hmap_node_subset(Value node, Value other) {
 /*
  * Materialize map or record values as a list, or nil for nil and empty maps.
  *
- * Non-map receivers are fatal. O(n), allocates n cons cells; `map` must be rooted.
+ * A receiver that is not seqable throws the JVM's IllegalArgumentException
+ * (#1063); another non-map is fatal. O(n), allocates n cons cells; `map` must
+ * be rooted.
  */
 Value cljn_map_vals(Value map) {
     if (map == NIL) {
         return NIL;
     }
     if (obj_type(map) == T_RECORD) map = ((Record *)map)->map;
-    require_map(map, "vals: esperava mapa");
+    require_entry_source(map, "vals: esperava mapa");
     if (obj_type(map) == T_SMAP) return empty_as_nil(sorted_seq(map, 1));
     Value acc = EMPTY;
     cljn_gc_push(acc);

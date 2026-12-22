@@ -187,6 +187,14 @@ static void java_unsupported_check(Value v, const char *op);
 /* Throw the JVM's exception of operand `v` of numeric operation `op`, which is
  * not a number (100_exceptions.c, #1062). Does not return. */
 static void throw_not_number(Value v, const char *op);
+/* Throw the JVM's ClassCastException of using `v` as an instance of class
+ * `target`, or for nil the NullPointerException `null_message`, through the
+ * core's cast hook (100_exceptions.c, #1063). A NULL `null_message` keeps the
+ * fatal diagnostic `fatal` for nil, as does a missing hook. Does not return. */
+static void die_cast(const char *target, const char *null_message, Value v, const char *fatal);
+/* Throw the JVM's catchable type error of `receiver` whose message starts with
+ * `missing` (60_records_and_dispatch.c, #1061). Does not return. */
+static void throw_type_error(const char *missing, Value receiver, const char *fatal);
 /* Core collection operations on a Java handle (#600), defined in
  * 98_host_objects.c. ABI: the operation codes of Invoke.collection. */
 enum { JAVA_COUNT = 0, JAVA_GET = 1, JAVA_NTH = 2, JAVA_CONTAINS = 3, JAVA_EMPTY = 4 };

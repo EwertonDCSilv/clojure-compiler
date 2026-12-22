@@ -432,22 +432,46 @@ static char *str_put_half(char *out, const Str *s, size_t at, int low) {
     return out + utf8_encode(str_surrogate(str_code_at(s, at), low), out);
 }
 
+/* A `subs` bound as an integer: a fixnum as is, a double truncated if it fits
+ * an int. A nil bound throws the JVM's NullPointerException and another
+ * non-number its ClassCastException through the cast hook (#1063); without the
+ * hook, or for a number of another kind, the call is fatal. */
+static int64_t subs_bound(Value v) {
+    if (IS_FIX(v)) return FIX(v);
+    if (obj_type(v) == T_FLOAT) {
+        double d = ((Float *)v)->d;
+        if (d >= -2147483648.0 && d < 2147483648.0) return (int64_t)d; /* NaN fails both tests */
+        die("subs: índices devem ser inteiros");
+    }
+    if (num_is_exact(v)) die("subs: índices devem ser inteiros");
+    die_cast("java.lang.Number",
+             "Cannot invoke \"java.lang.Character.charValue()\" because \"x\" is null", v,
+             "subs: índices devem ser inteiros");
+    return 0;
+}
 /*
  * `(subs s start end)`: the UTF-16 units of `s` from `start` (inclusive) to `end`
  * (exclusive), both tagged fixnums, as on the JVM.
  *
  * They must satisfy 0 <= start <= end <= (count s); otherwise the call is fatal,
  * where the JVM throws StringIndexOutOfBoundsException. A bound inside a
- * character outside the BMP keeps its surrogate half (WTF-8). Allocates the
- * result; `s` must be rooted by the caller. O(len). ABI: counterpart `str_sub`.
+ * character outside the BMP keeps its surrogate half (WTF-8). A double bound
+ * truncates. A non-string `s` or non-number bound throws the JVM's
+ * ClassCastException, or for nil its NullPointerException (#1063); the core's
+ * two-argument `subs` passes a nil `end` for a non-string `s`, naming the
+ * one-argument `substring`. Allocates the result; `s` must be rooted by the
+ * caller. O(len). ABI: counterpart `str_sub`.
  */
 Value cljn_str_sub(Value s, Value start, Value end) {
-    Str *text = str_require(s, "subs: esperava string");
-    if (!IS_FIX(start) || !IS_FIX(end)) {
-        die("subs: índices devem ser inteiros");
+    if (obj_type(s) != T_STR) {
+        die_cast("java.lang.String",
+                 end == NIL ? "Cannot invoke \"String.substring(int)\" because \"s\" is null"
+                            : "Cannot invoke \"String.substring(int, int)\" because \"s\" is null",
+                 s, "subs: esperava string");
     }
-    int64_t from = FIX(start);
-    int64_t to = FIX(end);
+    Str *text = (Str *)s;
+    int64_t from = subs_bound(start);
+    int64_t to = subs_bound(end);
     if (from < 0 || to < from) {
         die("subs: índices fora dos limites");
     }

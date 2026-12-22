@@ -2737,6 +2737,9 @@ ef3b5d25574bd8d15092d02adfbd413f2d291aec82d3b50189c7967d0ec8f774  level-c-stdlib
 946e6d0b6eca28ebdf6680f68dd5eee641e9e8d7345e9a7914d5e20238c40dfb  level-c-stdlib/clojure-core/with-local-vars/case.toml
 6f3788d797b037c2077a3816cea0d660cb9880b32d7a58c045552813d7e93f09  level-c-stdlib/clojure-core/with-local-vars/expected.stdout
 1b02a41e2ecefe07854dd637527cc3c4c338428c0f31493c534d38d6b9f41052  level-c-stdlib/clojure-core/with-local-vars/input.clj
+1749c06464773661761e037731e442df90276eedebec16e7410319ff36dfbc42  level-c-stdlib/clojure-core/wrong-receiver-errors/case.toml
+f0983a0581dc23053aedb857888d8cecbb593f93fd3c803b8be7e9ee504144e9  level-c-stdlib/clojure-core/wrong-receiver-errors/expected.stdout
+15ecb395e356674fc532536b81f9073a7efeb21377a36b2af14a47a6d763b431  level-c-stdlib/clojure-core/wrong-receiver-errors/input.clj
 429e61e58de7456ff92f54b039b3765afa06536d887657fe566b6df09ca92356  level-c-stdlib/clojure-core/zero-q-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/zero-q-invalid-arity/expected.stderr
 fd23f4a4ae6d7547b37ec7bf0a643f5ab704ea01031857ae9a5464ac516b47b7  level-c-stdlib/clojure-core/zero-q-invalid-arity/input.clj
