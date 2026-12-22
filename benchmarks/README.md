@@ -481,19 +481,19 @@ make benchmarks-compare-exercism EXERCISM_COMPARE_ARGS="--scale 5"
 
 ## Consulte os resultados
 
-Snapshot medido em 2026-12-18 no compilador `83651dc`, com medianas por caso de dez
+Snapshot medido em 2026-12-22 no compilador `1200b86`, com medianas por caso de dez
 rodadas completas:
 
 | Suíte | Parede nativo/JVM | CPU nativo/JVM | RSS mediano nativo/JVM |
 | --- | ---: | ---: | ---: |
-| Cracking | 2,95 / 22,09 s | 2,90 / 47,37 s | 2,2 / 120,9 MiB |
-| Cormen/CLRS | 8,77 / 16,14 s | 8,75 / 30,40 s | 5,1 / 270,2 MiB |
-| Exercism | 7,51 / 8,13 s | 7,50 / 11,86 s | 5,1 / 429,4 MiB |
+| Cracking | 2,94 / 22,39 s | 2,88 / 47,79 s | 1,9 / 120,1 MiB |
+| Cormen/CLRS | 8,86 / 16,20 s | 8,82 / 30,45 s | 4,7 / 273,0 MiB |
+| Exercism | 7,51 / 8,16 s | 7,49 / 11,88 s | 4,7 / 428,9 MiB |
 
 All 98 cases have matching Native/JVM checksums across ten complete rounds
 (980 comparisons). The official `make pre-release-check` publication rebuilt
 the three CSVs, Pages dataset and all 18 SVGs. Raw rounds remain under
-`target/pre-release-check/20261218T150721Z/`; source/compiler/input hashes and
+`target/pre-release-check/20261222T013229Z/`; source/compiler/input hashes and
 all 30 raw CSV hashes are recorded in
 [measurement provenance](results/native-jvm-metadata.json). The [individual production
 comparison](results/pre-release-comparison.md) records the four native metrics

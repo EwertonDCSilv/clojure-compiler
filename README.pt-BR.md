@@ -307,15 +307,15 @@ make benchmarks-cracking CRACKING_ARGS="--chapter 08 --scale 10"
   cargas determinísticas Native × JVM. O inventário mais amplo de suporte às 114
   soluções é mantido separadamente pela suíte de conformidade.
 
-A referência Native × JVM publicada usa o compilador `83651dc`, medido em
-2026-12-18 na escala 25×, com medianas por caso de dez rodadas completas. Exercism
+A referência Native × JVM publicada usa o compilador `1200b86`, medido em
+2026-12-22 na escala 25×, com medianas por caso de dez rodadas completas. Exercism
 fixa a revisão upstream `4a4c4fd`.
 
 | Suíte | Parede nativo/JVM | CPU nativo/JVM | RSS mediano nativo/JVM |
 | --- | ---: | ---: | ---: |
-| Cracking | 2,95 / 22,09 s | 2,90 / 47,37 s | 2,2 / 120,9 MiB |
-| Cormen/CLRS | 8,77 / 16,14 s | 8,75 / 30,40 s | 5,1 / 270,2 MiB |
-| Exercism | 7,51 / 8,13 s | 7,50 / 11,86 s | 5,1 / 429,4 MiB |
+| Cracking | 2,94 / 22,39 s | 2,88 / 47,79 s | 1,9 / 120,1 MiB |
+| Cormen/CLRS | 8,86 / 16,20 s | 8,82 / 30,45 s | 4,7 / 273,0 MiB |
+| Exercism | 7,51 / 8,16 s | 7,49 / 11,88 s | 4,7 / 428,9 MiB |
 
 Os 98 checksums coincidem. As medições foram refeitas com `make pre-release-check`: dez rodadas completas,
 980 comparações Native/JVM validadas, novos dados e 18 SVGs regenerados. A

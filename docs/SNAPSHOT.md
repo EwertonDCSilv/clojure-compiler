@@ -3,9 +3,9 @@
 [Documentation index](README.md) · [Overview](overview.md) ·
 [Benchmark catalog](../benchmarks/README.md)
 
-## Pre-release validation — 2026-12-18 (UTC)
+## Pre-release validation — 2026-12-22 (UTC)
 
-Commit `83651dc5` passes `make pre-release-check`, including `make quality`,
+Commit `1200b86b` passes `make pre-release-check`, including `make quality`,
 `make test-runtime-sanitize`, `make compatibility`, ten benchmark rounds and
 the HTTP equivalence and performance checks. The verdict is APROVADO with
 zero failures or regressions. The native conformance matrix contains 959 cases:
@@ -304,15 +304,15 @@ record methodology, hashes, dispersion, individual cases, limitations and reprod
 
 ## Published Native × JVM reference
 
-The fresh Native × JVM reference uses compiler **`83651dc`**, measured on
-**2026-12-18**. All suites use scale 25, Clojure 1.12.5/Java 21, and per-case
+The fresh Native × JVM reference uses compiler **`1200b86`**, measured on
+**2026-12-22**. All suites use scale 25, Clojure 1.12.5/Java 21, and per-case
 medians from ten complete Native × JVM rounds.
 
 | Suite | Native/JVM wall | Native/JVM CPU | Native/JVM median RSS |
 | --- | ---: | ---: | ---: |
-| Cracking | 2.95 / 22.09 s | 2.90 / 47.37 s | 2.2 / 120.9 MiB |
-| Cormen/CLRS | 8.77 / 16.14 s | 8.75 / 30.40 s | 5.1 / 270.2 MiB |
-| Exercism | 7.51 / 8.13 s | 7.50 / 11.86 s | 5.1 / 429.4 MiB |
+| Cracking | 2.94 / 22.39 s | 2.88 / 47.79 s | 1.9 / 120.1 MiB |
+| Cormen/CLRS | 8.86 / 16.20 s | 8.82 / 30.45 s | 4.7 / 273.0 MiB |
+| Exercism | 7.51 / 8.16 s | 7.49 / 11.88 s | 4.7 / 428.9 MiB |
 
 All 98 checksums match across ten complete rounds (980 Native/JVM comparisons).
 `make pre-release-check` remeasured both runtimes and regenerated all three

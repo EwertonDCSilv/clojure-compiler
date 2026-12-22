@@ -18,11 +18,13 @@ after the load.
 > open (#335, #336, #343). Do not extrapolate the numbers to production
 > cost or to other workloads.
 
-## Run of 2026-12-18 (compiler 83651dc, `fix/pre-release`)
+## Run of 2026-12-22 (compiler 1200b86, `pre-release`)
 
-Compiler `83651dc` was measured by `make pre-release-check` after the native
-runtime and compiler regression corrections. Both runtimes used persistent
-HTTP/1.1 connections (ADR-0025, #678).
+Compiler `1200b86` was measured by `make pre-release-check` after the HTTP
+request-path work of #1053, #676, #672 and #673. Both runtimes used persistent
+HTTP/1.1 connections (ADR-0025, #678). The JVM rounds are reused from the
+production reference measurement (`74b43d6`); only the native server was
+remeasured.
 
 - **Environment:** AMD Ryzen 5 8600G (6 cores/12 threads), `performance`
   governor, Linux 6.14.0-37, cgroup v2. The server is pinned to cores 2–3 and
@@ -44,44 +46,45 @@ HTTP/1.1 connections (ADR-0025, #678).
 
 | Metric | Native | JVM (512 MiB heap) |
 | --- | ---: | ---: |
-| Throughput (req/s) | 136,374 [136,203–136,723] | 36,902 [36,037–37,018] |
-| P50 / P90 latency (ms) | 0.22 / 0.25 | 0.57 / 1.09 |
-| P99 latency (ms) | 0.42 [0.42–0.42] | 2.08 [2.01–2.23] |
-| CPU per request (µs, cgroup `cpu.stat`) | 7.3 [7.3–7.3] | 40.9 [40.8–41.3] |
-| Cores used | 1.00 | 1.51 |
-| Peak anonymous memory (MiB, cgroup) | 3.5 | 165.5 |
-| Peak cgroup memory (MiB) | 6.1 | 169.8 |
-| Idle RSS (MiB) | 4.8 | 114.4 |
+| Throughput (req/s) | 151,364 [150,871–151,804] | 35,061 [33,952–36,496] |
+| P50 / P90 latency (ms) | 0.19 / 0.24 | 0.57 / 1.23 |
+| P99 latency (ms) | 0.40 [0.40–0.40] | 2.19 [2.06–2.37] |
+| CPU per request (µs, cgroup `cpu.stat`) | 6.6 [6.6–6.6] | 40.8 [40.5–41.1] |
+| Cores used | 1.00 | 1.43 |
+| Peak anonymous memory (MiB, cgroup) | 3.4 | 164.3 |
+| Peak cgroup memory (MiB) | 5.6 | 168.4 |
+| Idle RSS (MiB) | 4.5 | 116.9 |
 | Threads | 1 | 22 |
-| Startup to `/health` / first Protobuf (ms) | 32 / 38 | 685 / 692 |
+| Startup to `/health` / first Protobuf (ms) | 31 / 37 | 677 / 684 |
 
 Paired per-round ratios (median [min–max], n=5):
 
-- throughput: Native/JVM 3.70 [3.68–3.79];
-- CPU per request: JVM/Native 5.59 [5.56–5.64];
-- peak anonymous memory: JVM/Native 47.40 [46.14–51.71];
-- P99: JVM/Native 4.91 [4.79–5.27].
+- throughput: Native/JVM 4.30 [4.15–4.45];
+- CPU per request: JVM/Native 6.19 [6.14–6.22];
+- peak anonymous memory: JVM/Native 48.46 [47.90–54.68];
+- P99: JVM/Native 5.49 [5.16–5.91].
 
 ### Concurrency sweep (1 round, 20 s)
 
 | Connections | Native req/s | JVM req/s | Native P99 (ms) | JVM P99 (ms) | Native CPU µs/req | JVM CPU µs/req |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 54,885 | 14,041 | 0.10 | 0.28 | 10.4 | 58.3 |
-| 8 | 136,399 | 24,854 | 0.23 | 0.87 | 7.3 | 45.1 |
-| 32 | 136,374 | 36,902 | 0.42 | 2.08 | 7.3 | 40.9 |
-| 128 | 134,686 | 38,515 | 1.16 | 6.68 | 7.4 | 41.1 |
+| 1 | 54,924 | 14,081 | 0.11 | 0.25 | 10.1 | 58.4 |
+| 8 | 146,562 | 24,925 | 0.22 | 0.84 | 6.8 | 44.8 |
+| 32 | 151,364 | 35,061 | 0.40 | 2.19 | 6.6 | 40.8 |
+| 128 | 149,869 | 39,053 | 1.13 | 6.75 | 6.7 | 40.5 |
 
 The 32-connection row repeats the paired medians.
 
 ## Reading
 
-- At 32 connections, Native serves 136,374 requests/s versus 36,902 on
-  JVM, with P99 0.42 ms versus 2.08 ms.
-- Native uses 7.3 µs CPU per request versus 40.9 µs on JVM.
-  Peak anonymous memory is 3.5 MiB versus 165.5 MiB.
+- At 32 connections, Native serves 151,364 requests/s versus 35,061 on
+  JVM, with P99 0.40 ms versus 2.19 ms.
+- Native uses 6.6 µs CPU per request versus 40.8 µs on JVM.
+  Peak anonymous memory is 3.4 MiB versus 164.3 MiB.
 - Compared with the previous production measurement (`74b43d6`), native throughput
-  at 32 connections moved from 136,445 to 136,374 requests/s
-  (-0.1%). The pre-release check approved the measurements.
+  at 32 connections moved from 136,445 to 151,364 requests/s
+  (+10.9%), and CPU per request from 7.3 to 6.6 µs. The pre-release check
+  approved the measurements.
 - The concurrency sweep uses one round per setting. The results describe the
   measured closed-loop workload and its hardware environment.
 - Earlier latency tails came from GC pauses (#345), improved by the byte budget

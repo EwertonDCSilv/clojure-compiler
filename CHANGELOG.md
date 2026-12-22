@@ -851,6 +851,14 @@ tags.
 
 ### Performance
 
+- Publish the ten-round Native × JVM and Protobuf HTTP measurements of
+  compiler `1200b86` (2026-12-22, `make pre-release-check`, APROVADO), with 980
+  matching checksums and updated provenance, inventories, charts, the
+  individual production comparison and documentation. Against production
+  (`74b43d6`), Cormen/CLRS CPU falls 4.8% and its median RSS 18.0%, Cracking
+  CPU falls 10.7%, and native HTTP throughput at 32 connections rises from
+  136,445 to 151,364 req/s with CPU per request from 7.3 to 6.6 µs.
+
 - `cljn.pedestal.chain/execute` tracks the entered interceptors as a prefix
   index of the interceptor vector and runs the leave phase from it, so a
   successful chain no longer builds a wrapper map per `:enter`, a list of
