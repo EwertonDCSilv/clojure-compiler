@@ -171,18 +171,6 @@ class ScanTests(ProjectCase):
 
 
 class LintTests(ProjectCase):
-    def test_top_level_do_with_definition(self):
-        self.write("demo.core", """
-            (ns demo.core)
-            (defmacro wrap [& body] `(do ~@body))
-            (do (def a 1))
-            (wrap (defn b [] 2))
-        """)
-        proj, namespaces, refs = self.refs("demo.core")
-        rules = [(f.rule, f.line) for f in lint.run_rules(proj, namespaces, refs)]
-        self.assertIn(("top-level-do-def", 4), rules)
-        self.assertIn(("top-level-do-def", 5), rules)
-
     def test_transforming_template_is_not_a_do_wrapper(self):
         macro = read_one("(defmacro lazy [& body] `(do ~@(map f body)))")
         self.assertFalse(lint.template_is_do(macro))

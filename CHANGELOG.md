@@ -10,6 +10,13 @@ tags.
 
 ### Fixed
 
+- A top-level `do`, written or produced by a macro, compiles each of its forms
+  as a top-level form, in order, as on the JVM. `def`, `defn`, `defprotocol` and
+  `extend-protocol` inside it compile and are visible to the following forms,
+  and a helper defined in it is available to later macros. Macros such as
+  `deftest` that expand to `(do (def ...) ...)` now build (#967). The
+  `compat-analysis` rule `top-level-do-def`, which reported this gap, is
+  retired.
 - A protocol method called on a value without an implementation, including
   nil and a type extended with only some of the methods, throws the JVM's
   catchable `IllegalArgumentException` (`No implementation of method: :m of

@@ -3,8 +3,6 @@
 Probes test one capability in isolation. These rules look at how capabilities
 combine in the analysed source, which a probe cannot see:
 
-- `top-level-do-def`: a definition inside a top-level `do`, written directly
-  or produced by a macro whose template is `(do ~@body)`;
 - `macro-cross-ns-call`: a used macro calls, during expansion, a function of
   another namespace;
 - `protocol-subclass-dispatch`: a protocol is extended to a JDK class while
@@ -20,15 +18,14 @@ Each finding names the rule, the position and, when known, the tracking issue
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Iterable, Optional
+from typing import Iterable
 
-from project import DEF_HEADS, Namespace, Project
+from project import Namespace, Project
 from reader import Node, walk
 from scan import Ref
 
 # Rule -> tracking issue in EwertonDCSilv/clojure-compiler, when one exists.
 KNOWN_ISSUES = {
-    "top-level-do-def": "#967",
     "macro-cross-ns-call": "#923",
     "protocol-subclass-dispatch": "#1056",
     "macro-time-callable-literal": "#1055",
@@ -104,51 +101,6 @@ def template_is_do(macro: Node) -> bool:
     return False
 
 
-def has_definition(nodes: Iterable[Node]) -> Optional[Node]:
-    """First definition form among `nodes`, looking into nested `do`s."""
-    for node in nodes:
-        head = node.head_name()
-        if head in DEF_HEADS or (head or "").rsplit("/", 1)[-1] in ("deftest", "defspec"):
-            return node
-        if head == "do":
-            inner = has_definition(node.items[1:])
-            if inner is not None:
-                return inner
-    return None
-
-
-def resolve_macro(ns: Namespace, head: str) -> str:
-    """Qualified name a call head would denote if it is a project macro."""
-    if "/" in head:
-        alias, name = head.split("/", 1)
-        return f"{ns.aliases.get(alias, alias)}/{name}"
-    if head in ns.refers:
-        target = ns.refers[head]
-        return target if "/" in target else f"{target}/{head}"
-    return f"{ns.name}/{head}"
-
-
-def rule_top_level_do_def(namespaces: list[Namespace]) -> list[Finding]:
-    """Definitions inside a top-level `do`, direct or produced by a `(do ~@body)` macro."""
-    wrappers = do_wrapping_macros(namespaces)
-    findings: list[Finding] = []
-    for ns in namespaces:
-        for form in ns.forms:
-            head = form.head_name()
-            if head is None:
-                continue
-            definition = has_definition(form.items[1:])
-            if definition is None:
-                continue
-            if head == "do":
-                findings.append(finding("top-level-do-def", ns, form,
-                                        "definição dentro de do de nível de topo"))
-            elif resolve_macro(ns, head) in wrappers:
-                findings.append(finding("top-level-do-def", ns, form,
-                                        f"a macro {head} expande para (do ...) com definição"))
-    return findings
-
-
 def rule_macro_cross_ns(refs: list[Ref]) -> list[Finding]:
     """Macro-time calls to functions of another namespace from macros that are used."""
     used = {r.name for r in refs if r.kind == "project-call"}
@@ -208,6 +160,6 @@ def rule_callable_literal(refs: list[Ref]) -> list[Finding]:
 
 def run_rules(project: Project, namespaces: list[Namespace], refs: list[Ref]) -> list[Finding]:
     """Every rule over the analysed namespaces, sorted by position."""
-    findings = (rule_top_level_do_def(namespaces) + rule_macro_cross_ns(refs)
-                + rule_protocol_subclass_dispatch(refs) + rule_callable_literal(refs))
+    findings = (rule_macro_cross_ns(refs) + rule_protocol_subclass_dispatch(refs)
+                + rule_callable_literal(refs))
     return sorted(set(findings), key=lambda f: (f.file, f.line, f.col, f.rule))

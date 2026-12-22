@@ -70,10 +70,6 @@
    "issue": "#923"
   },
   {
-   "pattern": "def/defn só é permitido no nível de topo",
-   "issue": "#967"
-  },
-  {
    "pattern": "tipo desconhecido em extend-type: java\\.io\\.Reader|extend-class\\|java\\.io\\.Reader\\|",
    "issue": "#1056"
   },

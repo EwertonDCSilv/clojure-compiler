@@ -101,6 +101,10 @@ namespace. Calls before a `defmacro` report E0134 and calls to another namespace
 private macro report E0135. The bootstrap interpreter provides eager finite
 `(repeatedly n f)` and two-collection `interleave` to build lists in macros (#745).
 Macros can construct qualified operators with `(symbol "ns" "name")`.
+A top-level `do`, written or returned by a macro, is replaced by its forms, which
+are handled as top-level forms in order. A top-level macro call expands one step
+at a time, so a definition in a returned `do` is available to the macros of its
+later forms (#967).
 **Planned:** a non-nil `&env` and helper functions of
 another namespace inside a macro body.
 
@@ -108,6 +112,10 @@ another namespace inside a macro body.
 
 [`clojure-analyzer`](../src/compiler/clojure-analyzer/src/lib.rs):
 
+- splices each top-level `do` into its forms before core-macro expansion, so
+  `def`, `defn`, `defprotocol` and `extend-protocol` inside it are top-level
+  forms, as on the JVM. A `def` inside a `do` in any other position still
+  reports E0100 (#967).
 - resolves local slots and direct or transitive lexical captures;
 - registers direct `defn` and `defn-` forms in a top-level `let` as namespace
   functions backed by global slots. Each closure is installed at its original

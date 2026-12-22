@@ -35,7 +35,6 @@ GitHub issue.
 
 | Rule | Detects |
 | --- | --- |
-| `top-level-do-def` | A definition inside a top-level `do`, or inside a project macro whose template is exactly `(do ~@param)`. |
 | `macro-cross-ns-call` | A macro that is used and calls a function of another namespace during expansion, directly or through helpers. |
 | `protocol-subclass-dispatch` | Code that constructs a JDK class, such as `PushbackReader`, while a protocol is extended only to a superclass, such as `java.io.Reader`. |
 | `macro-time-callable-literal` | A map, set, vector or keyword literal called as a function in macro-time code. |

@@ -30,6 +30,7 @@ fn reflection_warning_directives_compile_in_entry_and_portable_dependencies() {
         dir.path(),
         "(ns app (:require [library :as lib]))
          (clojure.core/set! clojure.core/*warn-on-reflection* false)
+         (do (set! *warn-on-reflection* true))
          (println lib/value)",
     );
     assert!(
@@ -50,7 +51,7 @@ fn malformed_directives_and_runtime_assignments_are_distinguished() {
         ("(set! *warn-on-reflection* true false)", "E0100"),
         ("(set! other/*warn-on-reflection* true)", "E0101"),
         ("(let [field 0] (set! field 1))", "E0100"),
-        ("(do (set! *warn-on-reflection* true))", "E0101"),
+        ("(when true (set! *warn-on-reflection* true))", "E0101"),
     ] {
         let dir = tempfile::tempdir().unwrap();
         let built = build(dir.path(), source);

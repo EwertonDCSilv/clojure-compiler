@@ -135,3 +135,19 @@ fn threading_forms_thread_before_their_user_macro_steps_expand() {
         "a user macro named -> wins over the core threading"
     );
 }
+
+#[test]
+fn top_level_do_forms_are_spliced_and_handled_in_order() {
+    let source = "(defmacro two [n] `(do (def ~n 2) (do ~n))) (do (two b) (do)) b";
+    assert_eq!(expanded(source), "(def b 2)\nb\nb");
+}
+
+#[test]
+fn a_definition_returned_in_a_do_serves_the_next_macro_of_that_do() {
+    let source = "(defmacro uses [] (list 'quote (helper))) \
+                  (defmacro defines [] `(do (defn ~'helper [] 7) (uses))) (defines)";
+    assert_eq!(
+        expanded(source),
+        "(clojure.core/defn helper [] 7)\n(quote 7)"
+    );
+}

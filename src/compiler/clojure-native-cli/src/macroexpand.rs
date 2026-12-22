@@ -14,6 +14,10 @@
 //! neither defines macros nor requires a namespace that does passes through
 //! untouched, so programs without user macros reach the analyzer unchanged.
 //!
+//! A top-level `do` is replaced by its forms, which are then handled as
+//! top-level forms in order (#967); the analyzer splices the forms of programs
+//! that skip this stage the same way.
+//!
 //! Forms are expanded to a fixed point. A list head names a macro when it is:
 //! an unqualified macro of the current namespace; a name referred through
 //! `:refer` or `:use`; or a name qualified by an alias or by the full name of a
@@ -46,7 +50,7 @@ use definition::{
 };
 use namespace::NamespaceMacros;
 use requires::Refs;
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 /// Maximum chain of nested expansions of one call before E0131.
 const MAX_EXPANSION_DEPTH: usize = 256;
@@ -155,27 +159,62 @@ struct GroupExpander<'r> {
 
 impl GroupExpander<'_> {
     /// Defines macros and expands every other form, in source order.
+    ///
+    /// A top-level `do`, written or returned by a macro, is replaced by its
+    /// forms, each handled here as a top-level form (#967). As on the JVM, a
+    /// top-level macro call is expanded one step at a time, so the definitions
+    /// of a returned `do` are remembered before its next form expands.
     fn run(&mut self, forms: Vec<SForm>) -> Result<Vec<SForm>, Diagnostic> {
         let mut output = Vec::with_capacity(forms.len());
-        for form in forms {
+        let mut pending: VecDeque<(SForm, usize)> = forms.into_iter().map(|f| (f, 0)).collect();
+        while let Some((form, depth)) = pending.pop_front() {
+            if let Some(body) = clojure_analyzer::top_level_do_body(&form) {
+                let body = body.iter().rev().map(|item| (item.clone(), depth));
+                body.for_each(|item| pending.push_front(item));
+                continue;
+            }
             if head_is(&form, &["defmacro"]) {
                 self.define(&form)?;
                 continue;
             }
-            let form = self.expand(form, 0)?;
-            if head_is(&form, &["ns"]) {
-                if let Some(own) = self.own.as_mut() {
-                    own.enter_namespace(&form);
-                }
+            if let Some(step) = self.expand_call(&form, depth)? {
+                pending.push_front((step, depth + 1));
+                continue;
             }
-            if head_is(&form, &["def", "defn", "defn-"]) {
-                if let Some(own) = self.own.as_mut() {
-                    own.remember(&form, definition_name(&form));
-                }
+            let form = self.expand(form, depth)?;
+            if clojure_analyzer::top_level_do_body(&form).is_some() {
+                pending.push_front((form, depth));
+                continue;
             }
+            self.record(&form);
             output.push(form);
         }
         Ok(output)
+    }
+
+    /// Updates the interpreter after the top-level `form`: enters its namespace
+    /// or remembers its definition, so later macro bodies can use them.
+    fn record(&mut self, form: &SForm) {
+        let Some(own) = self.own.as_mut() else {
+            return;
+        };
+        if head_is(form, &["ns"]) {
+            own.enter_namespace(form);
+        }
+        if head_is(form, &["def", "defn", "defn-"]) {
+            own.remember(form, definition_name(form));
+        }
+    }
+
+    /// One expansion step of `form` when its head names a macro, else `None`.
+    fn expand_call(&mut self, form: &SForm, depth: usize) -> Result<Option<SForm>, Diagnostic> {
+        let Form::List(items) = &form.node else {
+            return Ok(None);
+        };
+        match self.resolve(items, form.span)? {
+            Some((owner, name)) => self.call(&owner, &name, form, depth).map(Some),
+            None => Ok(None),
+        }
     }
 
     /// Evaluates one `defmacro` in this namespace's interpreter.

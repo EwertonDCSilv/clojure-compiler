@@ -71,6 +71,7 @@ mod regex_dialect;
 mod reify;
 mod threading;
 mod top_level;
+mod top_level_do;
 mod type_names;
 mod var_objects;
 
@@ -80,6 +81,7 @@ pub use ast::{
 };
 pub use host_classes::JdkEmulation;
 pub use top_level::{analyze, analyze_with, AnalyzeOptions};
+pub use top_level_do::{splice_top_level_do, top_level_do_body};
 
 #[cfg(test)]
 pub(crate) use clojure_diagnostics::Diagnostics;

@@ -1298,6 +1298,9 @@ f53ca9a1d789920b73dc2ad62d59298293c073862b0905fb7bbd9e0f1b86c6bc  level-b-semant
 9658f7d299d37e4277ed22acd374d77c11e5cb858fc9bffc985c99e512b82edf  level-b-semantics/special-forms/thread-bound-vars/case.toml
 4367b775acf677d5ddeeff5453a84e59ca35bd8c319a09792130cb7b1533255f  level-b-semantics/special-forms/thread-bound-vars/expected.stdout
 6314738fedcbe2aee77c0e289c76c43fd7f9cb38e2509a71afda1f6000da531e  level-b-semantics/special-forms/thread-bound-vars/input.clj
+71a2fa62ed9b078e4f3aaa423a6d3365a21ca41b19eb64d3625ef82b50bee68d  level-b-semantics/special-forms/top-level-do-defs/case.toml
+25211471fe065ae4432869d966290f167c40b2ea250a2fc7edd67c7de3c870e8  level-b-semantics/special-forms/top-level-do-defs/expected.stdout
+47b4b9a89ab45866f24994f9f5fd4052c241e58f44add6ca225197799180e547  level-b-semantics/special-forms/top-level-do-defs/input.clj
 6e65ed55e731fd23868e52e62d321aa39d3ddce38bfeb44eb303dbfb87a06d56  level-b-semantics/special-forms/unbound-def-vars/case.toml
 1739fc9053ec020fa509259f1cb1aaa77a892e7792fa838893138b163658b080  level-b-semantics/special-forms/unbound-def-vars/expected.stdout
 99d6a88ae9358fb078ef6ed853ab81345173acc6c07170d7ddd87e158d080562  level-b-semantics/special-forms/unbound-def-vars/input.clj
