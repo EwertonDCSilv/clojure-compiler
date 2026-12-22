@@ -4,8 +4,9 @@
  * `(__cljn-math op x y)` applies one libm operation to the double values of
  * numbers `x` and `y`, with Java's results for NaN, the infinities and -0.0.
  * The compiled core names each `Math` static after its operation code and
- * handles the long overloads of `abs`, `max` and `min` itself. The runtime is
- * linked with libm (`-lm`).
+ * handles the long overloads of `abs`, `max` and `min` itself. `cljn_math` is
+ * the runtime's only libm client: the default Linux link adds `-lm` only when
+ * the program keeps this function, and other builds always add it.
  */
 #include <math.h>
 #include <time.h>

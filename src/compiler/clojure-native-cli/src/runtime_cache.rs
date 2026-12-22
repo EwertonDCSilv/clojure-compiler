@@ -4,6 +4,7 @@
 //! Only the default, non-JVM runtime uses the cache; custom CC and JVM builds
 //! retain their original compilation path. Entries are published atomically in
 //! a private cache directory, and a cache failure falls back to a normal link.
+//! The default Linux link adds libm only when the collected executable needs it.
 
 use sha2::{Digest, Sha256};
 use std::ffi::OsStr;
@@ -37,6 +38,26 @@ pub(crate) fn link(
     link_input(cc, object, runtime, output, extra_args)
 }
 
+/// How the host driver links the runtime into an executable.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LinkPlan {
+    /// Default Linux build: discard unreferenced sections and add libm only when
+    /// a kept section still needs it.
+    CollectedSections,
+    /// Custom compiler, JVM bridge or non-Linux host: keep the whole runtime and
+    /// always link libm.
+    WholeRuntime,
+}
+
+/// Choose the link plan from the build's extra driver arguments and `CC`.
+fn link_plan(extra_args: &[String], cc_override: Option<&OsStr>) -> LinkPlan {
+    if cfg!(target_os = "linux") && extra_args.is_empty() && cc_override.is_none() {
+        LinkPlan::CollectedSections
+    } else {
+        LinkPlan::WholeRuntime
+    }
+}
+
 /// Invokes the host driver with either C source or a precompiled runtime object.
 fn link_input(
     cc: &str,
@@ -45,20 +66,38 @@ fn link_input(
     output: &str,
     extra_args: &[String],
 ) -> io::Result<ExitStatus> {
+    let plan = link_plan(extra_args, std::env::var_os("CC").as_deref());
     let mut command = Command::new(cc);
-    if cfg!(target_os = "linux") && extra_args.is_empty() && std::env::var_os("CC").is_none() {
-        command.args(RUNTIME_FLAGS).arg("-Wl,--gc-sections");
-    } else {
-        command.arg("-O3");
-    }
+    match plan {
+        LinkPlan::CollectedSections => command.args(RUNTIME_FLAGS).arg("-Wl,--gc-sections"),
+        LinkPlan::WholeRuntime => command.arg("-O3"),
+    };
     command
         .arg(object)
         .arg(runtime)
         .arg("-o")
         .arg(output)
-        .args(extra_args)
-        .arg("-lm")
-        .status()
+        .args(extra_args);
+    if plan == LinkPlan::CollectedSections {
+        let status = link_without_libm(&mut command)?;
+        if status.success() {
+            return Ok(status);
+        }
+    }
+    command.arg("-lm").status()
+}
+
+/// Links without libm, discarding the driver's diagnostics.
+///
+/// With `--gc-sections`, `cljn_math` is the runtime's only libm client, and the
+/// linker drops it unless the program reaches a `java.lang.Math` operation, so
+/// most executables do not map libm at startup. An undefined libm reference
+/// fails this attempt; the caller then relinks with `-lm` and reports that
+/// attempt's diagnostics, so an unrelated failure stays visible.
+fn link_without_libm(command: &mut Command) -> io::Result<ExitStatus> {
+    let status = command.stderr(Stdio::null()).status();
+    command.stderr(Stdio::inherit());
+    status
 }
 
 /// Resolve the cache location. An explicitly empty override disables caching.

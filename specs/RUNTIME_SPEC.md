@@ -47,7 +47,9 @@ mista fixnum/float.
 `__cljn-math`: one libm operation over the double values of two numbers, with Java's
 results for NaN, the infinities and -0.0 (`max`/`min`, `signum`, `abs`), `round` to a
 Long and `getExponent` to an integer. `Math/random` is a splitmix64 sequence seeded by
-the clock and process id, not the JVM's. The native link step adds `-lm`.
+the clock and process id, not the JVM's. `cljn_math` is the runtime's only libm client,
+so the default Linux link adds `-lm` only when the program keeps it after
+`--gc-sections`; custom `CC`, JVM and non-Linux builds always add `-lm`.
 
 **`T_BIGINT`** ([ADR-0027](adr/0027-numeric-tower.md), #909) holds
 arbitrary-precision integers for both `clojure.lang.BigInt` and

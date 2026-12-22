@@ -850,6 +850,14 @@ tags.
 
 ### Performance
 
+- The default Linux link adds libm (`-lm`) only when the program reaches a
+  `java.lang.Math` operation. Since #996 every executable mapped libm at
+  startup, adding about 350 KiB of RSS to each small program; Cracking's
+  `02-bit-parity` rose from 1754 to 2272 KiB and failed the pre-release memory
+  gate. A first link without libm succeeds whenever `--gc-sections` drops
+  `cljn_math`; an undefined libm reference retries with `-lm` and reports that
+  attempt's diagnostics. Custom `CC`, JVM and non-Linux builds still always
+  link libm.
 - Publish the ten-round Native × JVM and Protobuf HTTP measurements of
   compiler `83651dc` (2026-12-18, `make pre-release-check`, APROVADO), with 980
   matching checksums and updated provenance, inventories, charts and documentation.

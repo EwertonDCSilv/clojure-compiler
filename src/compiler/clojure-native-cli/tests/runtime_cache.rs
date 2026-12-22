@@ -78,6 +78,45 @@ fn explicit_c_compiler_preserves_direct_compilation() {
     assert_eq!(Command::new(output).output().unwrap().stdout, b"42\n");
 }
 
+/// Builds `program` with the default cached link and returns the executable's
+/// dynamic-section listing and its standard output.
+#[cfg(target_os = "linux")]
+fn linked_libraries_and_output(program: &str) -> (String, Vec<u8>) {
+    let project = tempfile::tempdir().unwrap();
+    let dir = project.path();
+    let source = dir.join("source.clj");
+    let output = dir.join("app");
+    std::fs::write(&source, program).unwrap();
+    let cache = dir.join("runtime-cache");
+    assert!(build(&source, &output, &cache).wait().unwrap().success());
+    let dynamic = Command::new("readelf")
+        .arg("-d")
+        .arg(&output)
+        .output()
+        .unwrap();
+    assert!(dynamic.status.success(), "{dynamic:?}");
+    let run = Command::new(&output).output().unwrap();
+    assert!(run.status.success(), "{run:?}");
+    (String::from_utf8(dynamic.stdout).unwrap(), run.stdout)
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn native_link_omits_libm_when_no_math_operation_is_reachable() {
+    let (libraries, stdout) = linked_libraries_and_output("(println (+ 20 22))");
+    assert!(!libraries.contains("libm.so"), "{libraries}");
+    assert_eq!(stdout, b"42\n");
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn native_link_adds_libm_when_a_math_operation_is_reachable() {
+    let (libraries, stdout) =
+        linked_libraries_and_output("(println (Math/round (Math/sqrt 16.0)))");
+    assert!(libraries.contains("libm.so"), "{libraries}");
+    assert_eq!(stdout, b"4\n");
+}
+
 #[test]
 #[cfg(target_os = "linux")]
 fn native_link_discards_unreferenced_functions_and_constants() {
