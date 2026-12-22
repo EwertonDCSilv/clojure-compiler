@@ -172,9 +172,60 @@ static void throw_not_fn(Value f) {
     die("valor chamado não é uma função");
 }
 
+/* Compiled-core function that throws the exception of using a value as an
+ * instance of a class it does not belong to (#1062), or 0 before the core
+ * installs it. GC: a permanent root once installed, marked with
+ * exception_value. */
+static Value cast_hook = 0;
+
+/*
+ * `(__cljn-cast-hook! f)`: installs `f`, a two-argument function taking a
+ * detail string and a value, as the thrower of the runtime's cast errors;
+ * returns nil. For a nil value the detail is the JVM's NullPointerException
+ * message; otherwise it is the name of the class the value is not an instance
+ * of. Does not allocate. ABI: counterpart `set_cast_hook` in
+ * clojure-codegen/src/runtime_abi.rs.
+ */
+Value cljn_set_cast_hook(Value f) {
+    cast_hook = f;
+    return NIL;
+}
+
+/* Throw, through the installed cast hook, the JVM's exception of using `v` as
+ * an instance of class `target`: the hook receives `null_message` for nil, the
+ * NullPointerException message of the failing JVM operation, and the class
+ * name otherwise, for its ClassCastException (#1062). Returns only when the
+ * core has not installed the hook, so the caller keeps its fatal diagnostic.
+ * GC: roots `v` while the detail string is allocated and the hook runs. */
+static void throw_cast_error(const char *target, const char *null_message, Value v) {
+    if (cast_hook == 0) {
+        return;
+    }
+    const char *detail = v == NIL ? null_message : target;
+    cljn_gc_push(v);
+    Value text = cljn_str_from(detail, (long)strlen(detail));
+    call_fn2(cast_hook, text, gc_stack[gc_sp - 1]);
+}
+
+/* Throw the exception of using `v` as a java.lang.Number in operation `op`:
+ * a Java handle throws its catchable unsupported-operation error (#602);
+ * another value throws the JVM's ClassCastException, or for nil the
+ * NullPointerException of `Object.getClass()`, through the cast hook (#1062).
+ * Before the core installs the hook the call is fatal with the Portuguese
+ * diagnostic. Does not return. */
+static void throw_not_number(Value v, const char *op) {
+    java_unsupported_check(v, op);
+    throw_cast_error("java.lang.Number", "Cannot invoke \"Object.getClass()\" because \"x\" is null", v);
+    fprintf(stderr, "erro: argumento não-numérico em %s\n", op);
+    exit(1);
+}
+
 static void gc_mark_exceptions(void) {
     gc_mark(exception_value);
     if (not_fn_hook != 0) {
         gc_mark(not_fn_hook);
+    }
+    if (cast_hook != 0) {
+        gc_mark(cast_hook);
     }
 }

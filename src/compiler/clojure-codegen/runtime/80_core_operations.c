@@ -3,8 +3,10 @@
  *
  * Numeric operations accept fixnums, boxed Longs (ADR-0026), boxed doubles and
  * Bytes (#461), which widen to the Long of the same value. Long overflow throws
- * the catchable ArithmeticException; type and divide-by-zero errors terminate
- * with Portuguese diagnostics. A Java handle operand instead throws the catchable
+ * the catchable ArithmeticException; a non-number operand throws the JVM's
+ * ClassCastException, or NullPointerException for nil, through the core's cast
+ * hook (#1062); divide-by-zero errors terminate with Portuguese diagnostics. A
+ * Java handle operand instead throws the catchable
  * :jvm-unsupported-operation (#602), checked only on the failure path.
  * Equality is structural
  * across compatible collection representations and does not allocate.
@@ -12,8 +14,7 @@
 static intptr_t need_fix(Value v, const char *op) {
     v = num_unbyte(v);
     if (!IS_FIX(v)) {
-        java_unsupported_check(v, op);
-        fprintf(stderr, "erro: argumento não-numérico em %s\n", op); exit(1);
+        throw_not_number(v, op);
     }
     return FIX(v);
 }
@@ -30,14 +31,14 @@ Value cljn_float_from_bits(Value bits) {
     memcpy(&d, &raw, sizeof d);
     return mk_float(d);
 }
-/* Coerce a numeric Value to double, a BigInt correctly rounded (#911); type
- * errors are fatal, except the catchable error of a Java handle (#602). */
+/* Coerce a numeric Value to double, a BigInt correctly rounded (#911); a
+ * non-number throws through throw_not_number (#1062, #602). */
 static double num_to_double(Value v, const char *op) {
     if (num_is_exact(v)) return exact_to_double(v);
     if (IS_BYTE(v)) return (double)BYTE_VAL(v);
     if (obj_type(v) == T_FLOAT) return ((Float *)v)->d;
-    java_unsupported_check(v, op);
-    fprintf(stderr, "erro: argumento não-numérico em %s\n", op); exit(1);
+    throw_not_number(v, op);
+    return 0.0;
 }
 /* Add: exact for rationals and BigDecimals (#912, #914), otherwise promote to double. */
 Value cljn_add(Value a, Value b) {

@@ -1549,16 +1549,16 @@ static Value throwing_type_error_hook(Value self, int64_t argc, Value *argv) {
     return cljn_throw(argv[0]);
 }
 
-/* The exception value `operation` throws for the receiver 5 through the
- * installed type-error hook, with the shadow stack restored. */
-static Value thrown_for_five(Value (*operation)(Value)) {
+/* The exception value `operation` throws for `operand`, with the shadow stack
+ * restored. */
+static Value thrown_for(Value (*operation)(Value), Value operand) {
     Handler outer;
     outer.prev = handler_top;
     outer.saved_sp = gc_sp;
     outer.saved_gc_disabled = gc_disabled;
     if (setjmp(outer.env) == 0) {
         handler_top = &outer;
-        operation(MK_FIX(5));
+        operation(operand);
         return NIL;
     }
     try_restore(&outer);
@@ -1583,10 +1583,10 @@ static int str_is(Value v, const char *text) {
 static int test_seq_coercion_of_a_non_seqable_throws_through_the_hook(void) {
     CHECK(cljn_set_no_method_hook(cljn_make_fn((Value)(intptr_t)&throwing_type_error_hook, 2, 0)) == NIL);
     cljn_gc_force();
-    CHECK(str_is(thrown_for_five(cljn_first), "Don't know how to create ISeq from: "));
-    CHECK(str_is(thrown_for_five(cljn_rest), "Don't know how to create ISeq from: "));
-    CHECK(str_is(thrown_for_five(cljn_seq), "Don't know how to create ISeq from: "));
-    CHECK(str_is(thrown_for_five(nth_zero), "nth not supported on this type: "));
+    CHECK(str_is(thrown_for(cljn_first, MK_FIX(5)), "Don't know how to create ISeq from: "));
+    CHECK(str_is(thrown_for(cljn_rest, MK_FIX(5)), "Don't know how to create ISeq from: "));
+    CHECK(str_is(thrown_for(cljn_seq, MK_FIX(5)), "Don't know how to create ISeq from: "));
+    CHECK(str_is(thrown_for(nth_zero, MK_FIX(5)), "nth not supported on this type: "));
     no_method_hook = 0;
     return 0;
 }
@@ -1604,6 +1604,48 @@ static int test_apply_spreads_a_string_through_seq(void) {
     CHECK(gc_stack[sp] == MK_CHAR('a') && gc_stack[sp + 1] == MK_CHAR('b'));
     cljn_gc_popn(2);
     CHECK((int64_t)cljn_spread_args((Value)0, NIL) == 0 && gc_sp == sp);
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* A cast hook that throws a vector of the class name and the operand. */
+static Value throwing_cast_hook(Value self, int64_t argc, Value *argv) {
+    (void)self;
+    CHECK(argc == 2);
+    Value pair = cljn_vec_empty();
+    cljn_gc_push(pair);
+    gc_stack[gc_sp - 1] = cljn_conj(gc_stack[gc_sp - 1], argv[0]);
+    gc_stack[gc_sp - 1] = cljn_conj(gc_stack[gc_sp - 1], argv[1]);
+    return cljn_throw(gc_stack[gc_sp - 1]);
+}
+
+/* `(+ 1 kw)` with a keyword operand. */
+static Value add_to_one(Value operand) {
+    return cljn_add(MK_FIX(1), operand);
+}
+
+/* `(< 1 x)` as a one-argument operation. */
+static Value less_than_one(Value operand) {
+    return cljn_lt(MK_FIX(1), operand);
+}
+
+/* A non-number operand of arithmetic and comparison reaches the installed
+ * cast hook with the class name java.lang.Number, or for nil the JVM's
+ * NullPointerException message, and the operand, instead of terminating
+ * (#1062). */
+static int test_non_number_operands_throw_through_the_cast_hook(void) {
+    Value base = cljn_gc_enter(1);
+    CHECK(cljn_set_cast_hook(cljn_make_fn((Value)(intptr_t)&throwing_cast_hook, 2, 0)) == NIL);
+    cljn_gc_force();
+    cljn_gc_set(base, cljn_kw("k", 1));
+    Value thrown = thrown_for(add_to_one, gc_stack[base]);
+    CHECK(obj_type(thrown) == T_VEC && ((PVec *)thrown)->count == 2);
+    CHECK(str_is(pv_nth((PVec *)thrown, 0), "java.lang.Number"));
+    CHECK(pv_nth((PVec *)thrown, 1) == gc_stack[base]);
+    thrown = thrown_for(less_than_one, NIL);
+    CHECK(obj_type(thrown) == T_VEC && pv_nth((PVec *)thrown, 1) == NIL);
+    CHECK(str_is(pv_nth((PVec *)thrown, 0), "Cannot invoke \"Object.getClass()\" because \"x\" is null"));
+    cast_hook = 0;
     cljn_gc_leave(base);
     return 0;
 }
@@ -3382,6 +3424,7 @@ int main(void) {
     CHECK(test_missing_protocol_methods_throw_through_the_hook() == 0);
     CHECK(test_seq_coercion_of_a_non_seqable_throws_through_the_hook() == 0);
     CHECK(test_apply_spreads_a_string_through_seq() == 0);
+    CHECK(test_non_number_operands_throw_through_the_cast_hook() == 0);
     CHECK(test_map_metadata_follows_updates() == 0);
     CHECK(test_host_objects_keep_slots_and_print() == 0);
     CHECK(test_embedded_resource_slurps_its_content() == 0);

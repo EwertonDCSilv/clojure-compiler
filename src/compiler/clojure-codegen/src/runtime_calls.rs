@@ -78,6 +78,7 @@ impl FnGen<'_> {
             Prim::Query(QueryOp::BigDecInteger) => self.una(self.rt.bigdec_integer, args),
             Prim::Query(QueryOp::SetNotFnHook) => self.una(self.rt.set_not_fn_hook, args),
             Prim::Query(QueryOp::SetNoMethodHook) => self.una(self.rt.set_no_method_hook, args),
+            Prim::Query(QueryOp::SetCastHook) => self.una(self.rt.set_cast_hook, args),
             Prim::Query(QueryOp::VecMeta) => self.una(self.rt.vec_meta, args),
             Prim::Query(QueryOp::VecWithMeta) => self.bin(self.rt.vec_with_meta, args),
             Prim::Query(QueryOp::PersistentVectorP) | Prim::HostObject(HostObjectOp::IsHost) => {

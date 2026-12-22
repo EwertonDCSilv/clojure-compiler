@@ -70,12 +70,18 @@
   "Returns true when `x` is a Long or Byte (`int?`) below zero."
   [x]
   (and (int? x) (neg? x)))
+(declare integer-argument-error)
 (defn even?
-  "Returns true when integer `n`, a fixnum, boxed Long or BigInt, is evenly
-  divisible by two."
-  [n] (= (mod n 2) 0))
+  "Returns true when integer `n`, a fixnum, boxed Long, Byte or BigInt, is
+  evenly divisible by two. Any other value, a double included, throws the
+  JVM's IllegalArgumentException `Argument must be an integer: n` (#1062)."
+  [n]
+  (if (integer? n)
+    (= (mod n 2) 0)
+    (integer-argument-error n)))
 (defn odd?
-  "Returns true when integer `n`, a fixnum, boxed Long or BigInt, is not even."
+  "Returns true when integer `n`, a fixnum, boxed Long, Byte or BigInt, is not
+  even. A non-integer throws as `even?` does."
   [n] (not (even? n)))
 (defn max
   "Returns the greatest of `x`, `y` and the eagerly reduced `more` arguments.
@@ -948,19 +954,27 @@
   [x]
   (or (integer? x) (float? x) (ratio? x) (decimal? x)))
 
+(def ^:private object-get-class-npe
+  "The JVM's NullPointerException message of a numeric operation on nil."
+  "Cannot invoke \"Object.getClass()\" because \"x\" is null")
+
+(declare throw-cast-error)
+
 (defn ==
   "Compares adjacent numeric values. A single argument returns true. Integer
   pairs compare exactly; other pairs compare by value, exactly between
   integers, Ratios and BigDecimals (#912, #914) and as doubles when a double is
-  involved, as on the JVM. Comparison stops at the first mismatch. Nonnumbers reached by a
-  comparison throw ExceptionInfo; the JVM uses ClassCastException."
+  involved, as on the JVM. Comparison stops at the first mismatch. A
+  non-number reached by a comparison throws the JVM's ClassCastException, or
+  NullPointerException for nil (#1062)."
   ([_] true)
   ([x y]
    (if (and (number? x) (number? y))
      (if (and (integer? x) (integer? y))
        (= x y)
        (and (<= x y) (<= y x)))
-     (throw (ex-info "== requer argumentos numéricos" {:kind :invalid-argument}))))
+     (let [bad (if (number? x) y x)]
+       (throw-cast-error (if (nil? bad) object-get-class-npe "java.lang.Number") bad))))
   ([x y & more]
    (if (== x y)
      (loop [previous y remaining more]
@@ -3036,6 +3050,50 @@
                            nil nil))))
 
 (__cljn-not-fn-hook! throw-not-fn)
+
+(defn- class-module
+  "The module text of the JVM's ClassCastException message for class name `c`:
+  the java.base module for a java.* class, the application loader otherwise."
+  [c]
+  (if (= "java." (subs c 0 (min 5 (count c))))
+    "module java.base of loader 'bootstrap'"
+    "unnamed module of loader 'app'"))
+
+(defn- class-cast-message
+  "The JVM's message of casting an instance of class name `c` to class name
+  `target`, naming the module of each class or their shared module."
+  [c target]
+  (let [from (class-module c)
+        to (class-module target)]
+    (str "class " c " cannot be cast to class " target " ("
+         (if (= from to)
+           (str c " and " target " are in " from)
+           (str c " is in " from "; " target " is in " to))
+         ")")))
+
+(declare __cljn-cast-hook!)
+
+(defn- throw-cast-error
+  "Throws the exception of using `x` as an instance of a class (#1062): for
+  nil, the NullPointerException whose message is `detail`; otherwise the JVM's
+  ClassCastException to the class named `detail`. The runtime calls it as its
+  cast hook; never returns."
+  [detail x]
+  (throw (if (nil? x)
+           (host-throwable 'java.lang.NullPointerException detail nil nil)
+           (host-throwable 'java.lang.ClassCastException
+                           (class-cast-message (str (class x)) detail)
+                           nil nil))))
+
+(__cljn-cast-hook! throw-cast-error)
+
+(defn- integer-argument-error
+  "Throws the JVM's IllegalArgumentException of `even?` or `odd?` given `n`,
+  which is not an integer."
+  [n]
+  (throw (host-throwable 'java.lang.IllegalArgumentException
+                         (str "Argument must be an integer: " n)
+                         nil nil)))
 
 (declare __cljn-no-method-hook!)
 

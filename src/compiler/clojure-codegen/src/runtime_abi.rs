@@ -128,7 +128,9 @@ pub(crate) struct Runtime {
     pub(crate) set_not_fn_hook: FuncId, // (f)->nil (cljn_set_not_fn_hook)
     // ABI: runtime/60_records_and_dispatch.c `cljn_set_no_method_hook` (#1057).
     pub(crate) set_no_method_hook: FuncId, // (f)->nil
-    pub(crate) gensym_next: FuncId,        // ()->fixnum (cljn_gensym_next)
+    // ABI: runtime/100_exceptions.c `cljn_set_cast_hook` (#1062).
+    pub(crate) set_cast_hook: FuncId, // (f)->nil
+    pub(crate) gensym_next: FuncId,   // ()->fixnum (cljn_gensym_next)
     // ABI: runtime/98_host_objects.c `cljn_random_uuid` (#747).
     pub(crate) random_uuid: FuncId, // ()->string (cljn_random_uuid)
     // ABI: string builders match runtime/97_string_builder.c (#324).
@@ -518,6 +520,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         bigdec_integer: una(m, "cljn_bigdec_integer"),
         set_not_fn_hook: una(m, "cljn_set_not_fn_hook"),
         set_no_method_hook: una(m, "cljn_set_no_method_hook"),
+        set_cast_hook: una(m, "cljn_set_cast_hook"),
         ref_new: bin(m, "cljn_ref_new"),
         ref_get: una(m, "cljn_ref_get"),
         ref_put: ternary(m, "cljn_ref_put"),

@@ -184,6 +184,9 @@ static JvmBridgeHooks jvm_hooks;
  * catchable :jvm-unsupported-operation for a Java handle and returns for any
  * other value, which keeps its fatal diagnostic. Defined in 98_host_objects.c. */
 static void java_unsupported_check(Value v, const char *op);
+/* Throw the JVM's exception of operand `v` of numeric operation `op`, which is
+ * not a number (100_exceptions.c, #1062). Does not return. */
+static void throw_not_number(Value v, const char *op);
 /* Core collection operations on a Java handle (#600), defined in
  * 98_host_objects.c. ABI: the operation codes of Invoke.collection. */
 enum { JAVA_COUNT = 0, JAVA_GET = 1, JAVA_NTH = 2, JAVA_CONTAINS = 3, JAVA_EMPTY = 4 };

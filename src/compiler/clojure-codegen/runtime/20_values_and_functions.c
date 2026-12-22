@@ -528,14 +528,14 @@ static Value long_mul(int64_t a, int64_t b) {
     return num_long(r);
 }
 /* The 64-bit value of integer `v`, a fixnum, boxed Long or Byte, for operation
- * `op`. Any other Value is the fatal "argumento não-numérico em <op>", or the
- * catchable error of a Java handle (#602). Does not allocate. */
+ * `op`. Any other Value throws through throw_not_number: the JVM's
+ * ClassCastException, NullPointerException for nil (#1062), or the catchable
+ * error of a Java handle (#602). Does not allocate on success. */
 static int64_t num_need_int64(Value v, const char *op) {
     v = num_unbyte(v);
     if (num_is_int64(v)) {
         return num_int64(v);
     }
-    java_unsupported_check(v, op);
-    fprintf(stderr, "erro: argumento não-numérico em %s\n", op);
-    exit(1);
+    throw_not_number(v, op);
+    return 0;
 }

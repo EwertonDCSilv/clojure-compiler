@@ -10,6 +10,13 @@ tags.
 
 ### Fixed
 
+- Arithmetic (`+ - * /` and their `'` variants, `inc`, `dec`, `quot`, `rem`,
+  `mod`), the comparisons, `min`, `max` and `==` given a non-number throw the
+  JVM's catchable `ClassCastException` to `java.lang.Number`, with the JVM's
+  message, or `NullPointerException` for nil; the process used to end with
+  `argumento não-numérico em <op>`, and `==` threw an `ex-info`. `even?` and
+  `odd?` of a non-integer, a double included, throw `IllegalArgumentException`
+  `Argument must be an integer: n` instead of answering (#1062).
 - `first`, `rest`, `seq`, `concat`, `reduce`, `into`, `map` and `apply` given a
   value that is not seqable throw the JVM's catchable `IllegalArgumentException`
   `Don't know how to create ISeq from: <class>`, and `nth` of a value that is

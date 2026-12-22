@@ -184,6 +184,7 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "__cljn-bigdec-integer" => Prim::Query(QueryOp::BigDecInteger),
         "__cljn-not-fn-hook!" => Prim::Query(QueryOp::SetNotFnHook),
         "__cljn-no-method-hook!" => Prim::Query(QueryOp::SetNoMethodHook),
+        "__cljn-cast-hook!" => Prim::Query(QueryOp::SetCastHook),
         "__cljn-persistent-vector?" => Prim::Query(QueryOp::PersistentVectorP),
         "__cljn-vec-meta" => Prim::Query(QueryOp::VecMeta),
         "__cljn-vec-with-meta" => Prim::Query(QueryOp::VecWithMeta),

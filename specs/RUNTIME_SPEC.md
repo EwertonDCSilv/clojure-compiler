@@ -271,6 +271,19 @@ throws the JVM's catchable ClassCastException to `clojure.lang.IFn`, or a
 NullPointerException for nil (#963). Before the hook is installed the call
 exits with `valor chamado não é uma função`.
 
+A numeric operation (`+ - * /` and their `'` variants, `inc`, `dec`, `quot`,
+`rem`, `mod`, the comparisons, `min` and `max`) given an operand that is not a
+number calls `throw_not_number`. A Java handle keeps its catchable
+unsupported-operation error (#602); any other value goes to the hook that the
+compiled core installs with `__cljn-cast-hook!` (`cljn_set_cast_hook`, a
+permanent GC root), which receives a detail string and the operand: the class
+name `java.lang.Number`, for the JVM's catchable ClassCastException with the
+JVM's message naming both classes and their modules, or for nil the message of
+the NullPointerException it throws, `Cannot invoke "Object.getClass()" because
+"x" is null` (#1062). Before the hook is installed the operation exits with
+`argumento não-numérico em <op>`. The class name of a character is still
+`java.lang.Object` (#1094).
+
 Chamadas em tail que não usam `recur` ainda consomem a pilha nativa. TCO geral,
 stack traces de linguagem e conversão portátil de stack overflow permanecem futuros.
 

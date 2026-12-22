@@ -1,0 +1,12 @@
+id = "c.clojure_core.numeric_cast_errors"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Arithmetic, comparison, min, max, mod, quot, rem, inc, dec and == given a non-number throw the JVM's catchable ClassCastException, or NullPointerException for nil, and even? and odd? of a non-integer its IllegalArgumentException, with the JVM's messages (#1062)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1062"
+namespace = "clojure.core"
