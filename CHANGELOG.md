@@ -1236,6 +1236,12 @@ tags.
   the CLI's threading macros and its definition heads use its
   `builtin_name` instead of comparing the `clojure.core` qualifier
   themselves.
+- The core-macro expanders for conditionals (`when`, `cond`, `and`, `or`,
+  `if-let`, `condp`, `case`, ...), threading (`->`, `->>`, `cond->`,
+  `some->`, `doto`, ...) and loops (`dotimes`, `while`, `areduce`, `amap`)
+  moved from the analyzer to `clojure_expand::macros`, unchanged (#1148,
+  epic #1143). The CLI's user-macro stage threads through
+  `clojure_expand::expand_threading`; the generated binaries are identical.
 - The runtime fragment `40_hash_collections.c` split by responsibility,
   unchanged, into hashing and the HAMT shared by both collections
   (`40_hash_collections.c`), flat and hash sets (`41_hash_sets.c`) and array

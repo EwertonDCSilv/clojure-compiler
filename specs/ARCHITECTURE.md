@@ -45,7 +45,7 @@ de topo; ausência de prova mantém o caminho persistente.
 | `clojure-span` | `SourceId`, posições e spans |
 | `clojure-diagnostics` | diagnósticos estruturados e renderização |
 | `clojure-syntax` | forms, símbolos, keywords e metadata de leitura |
-| `clojure-expand` | vocabulário de formas comum ao analyzer, ao interpretador e à expansão de macros da CLI (`core_names`), épico #1143 |
+| `clojure-expand` | vocabulário de formas comum ao analyzer, ao interpretador e à expansão de macros da CLI (`core_names`, `head`, `scope`) e expansores das macros do core (`macros`), épico #1143 |
 | `clojure-reader` | tokenizer, reader macros e parser |
 | `clojure-value` | representação de valores do interpretador |
 | `clojure-interp` | interpretador tree-walking de bootstrap |

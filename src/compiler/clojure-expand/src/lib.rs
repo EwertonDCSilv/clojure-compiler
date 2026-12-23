@@ -14,15 +14,20 @@
 //! - [`head`]: [`classify_head`], what an operator symbol names given the
 //!   visible locals and the namespace's mappings, in the JVM's order;
 //! - [`scope`]: the locals each binding form makes visible to its operands
-//!   while a pass rewrites them.
+//!   while a pass rewrites them;
+//! - [`macros`]: the core-macro expanders for conditionals, threading and
+//!   loops (#1148).
 //!
-//! **Planned** (ADR-0029): the core-macro expanders and one macro-expansion
-//! engine for both engines move here (#1148 to #1153).
+//! **Planned** (ADR-0029): the remaining core-macro expanders and one
+//! macro-expansion engine for both engines move here (#1149 to #1153).
 
 pub mod core_names;
 pub mod head;
+pub mod macros;
 pub mod scope;
 
 pub use core_names::{builtin_name, core_symbol, is_core, names_form, CORE_NS};
 pub use head::{classify_head, Head, LexicalView, NsEnv, SpecialForm};
+pub use macros::threading::{expand_threading, THREADING_MACROS};
+pub use macros::Gensym;
 pub use scope::{binder, pattern_names, rewrite_operands, Binder, LexicalScope, ScopedRewrite};

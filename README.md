@@ -385,7 +385,7 @@ Listed in pipeline order. Component contracts are indexed by
 | `clojure-span` | UTF-8 source storage, byte spans, and display locations |
 | `clojure-diagnostics` | Stable diagnostic codes and deterministic rendering |
 | `clojure-syntax` | Spanned reader forms and metadata representation |
-| `clojure-expand` | Form vocabulary shared by the compiler and the bootstrap interpreter: how a symbol spells a `clojure.core` form or macro |
+| `clojure-expand` | Form vocabulary shared by the compiler and the bootstrap interpreter: how a symbol spells a `clojure.core` form or macro, and the core-macro expanders |
 | `clojure-reader` | Tokenization, reader macros, syntax quote, and form parsing |
 | `clojure-value` | Bootstrap-interpreter values |
 | `clojure-interp` | Bootstrap interpreter used by `eval`, `run`, and macro infrastructure |

@@ -1,9 +1,10 @@
 //! Deterministic core-macro expansion for the compiled pipeline.
 //!
 //! AOT compilation does not execute a general macro interpreter. This module
-//! expands the supported `clojure.core` macros (`when`, `when-not`, `if-not`,
-//! `cond`, `and`, `or`, `->`, `->>`, and `doto`) into forms handled directly by
-//! semantic analysis. Top-level `extend-protocol` becomes ordered `extend-type`
+//! expands the supported `clojure.core` macros into forms handled directly by
+//! semantic analysis. The conditional, threading and loop macros come from the
+//! shared expanders in [`clojure_expand::macros`] (#1148); the others are still
+//! rewritten by analyzer modules. Top-level `extend-protocol` becomes ordered `extend-type`
 //! declarations, and so does `extend` with literal method maps
 //! ([`crate::extend_maps`], #905). `let`, `loop`, `fn`, `defn`, and `defn-` with vector or map binding
 //! patterns are rewritten by [`crate::destructure`]; without patterns they remain
@@ -22,7 +23,7 @@
 //! Generated symbols use a deterministic per-call counter.
 
 use crate::destructure;
-use clojure_expand::{core_symbol, names_form, LexicalScope, NsEnv};
+use clojure_expand::{names_form, LexicalScope, NsEnv};
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, SForm};
 
@@ -193,14 +194,12 @@ impl Expander {
 
     /// Performs one supported macro rewrite, or returns `None`.
     fn try_expand(&mut self, name: &str, args: &[SForm], span: Span) -> Option<SForm> {
-        let sym = |s: &str| Spanned::new(Form::sym(s), span);
-        let list = |v: Vec<SForm>| Spanned::new(Form::List(v), span);
-        let nilf = || Spanned::new(Form::Nil, span);
-
         // Malformed patterns stay unexpanded; the analyzer reports them through
         // the same grammar in `destructure`, so the error is not lost here.
         let mut gensym = |prefix: &str| self.gensym(prefix);
-        if let Some(expanded) = crate::conditional::expand(name, args, span, &mut gensym) {
+        if let Some(expanded) =
+            clojure_expand::macros::conditional::expand(name, args, span, &mut gensym)
+        {
             return Some(expanded);
         }
         if let Some(expanded) = crate::comprehension::expand(name, args, span, &mut gensym) {
@@ -221,7 +220,8 @@ impl Expander {
         if let Some(expanded) = crate::reify::expand(name, args, span, &mut gensym) {
             return Some(expanded);
         }
-        if let Some(expanded) = crate::loops::expand(name, args, span, &mut gensym) {
+        if let Some(expanded) = clojure_expand::macros::loops::expand(name, args, span, &mut gensym)
+        {
             return Some(expanded);
         }
         if let Some(expanded) = crate::host_macros::expand(name, args, span, &mut gensym) {
@@ -242,137 +242,7 @@ impl Expander {
         if let Ok(Some(expanded)) = destructured {
             return Some(expanded);
         }
-        match name {
-            "when" => {
-                let test = args.first()?.clone();
-                let mut body = vec![sym("do")];
-                body.extend(args[1..].iter().cloned());
-                Some(list(vec![sym("if"), test, list(body)]))
-            }
-            "when-not" => {
-                let test = args.first()?.clone();
-                let mut body = vec![sym("do")];
-                body.extend(args[1..].iter().cloned());
-                Some(list(vec![sym("if"), test, nilf(), list(body)]))
-            }
-            "if-not" => {
-                let test = args.first()?.clone();
-                let then = args.get(1)?.clone();
-                let els = args.get(2).cloned().unwrap_or_else(nilf);
-                Some(list(vec![sym("if"), test, els, then]))
-            }
-            "cond" => {
-                if args.len() & 1 != 0 {
-                    return None; // Let semantic analysis report malformed cond.
-                }
-                let mut result = nilf();
-                for pair in args.chunks_exact(2).rev() {
-                    let test = pair[0].clone();
-                    let expr = pair[1].clone();
-                    let is_else = matches!(&test.node, Form::Keyword(n) if n.ns.is_none() && n.name == "else");
-                    result = if is_else {
-                        expr
-                    } else {
-                        list(vec![sym("if"), test, expr, result])
-                    };
-                }
-                Some(result)
-            }
-            "and" => match args.len() {
-                0 => Some(Spanned::new(Form::Bool(true), span)),
-                1 => Some(args[0].clone()),
-                _ => {
-                    let g = self.gensym("and");
-                    let gsym = Spanned::new(Form::sym(&g), span);
-                    let mut rest = vec![core_symbol("and", span)];
-                    rest.extend(args[1..].iter().cloned());
-                    let binding =
-                        Spanned::new(Form::Vector(vec![gsym.clone(), args[0].clone()]), span);
-                    Some(list(vec![
-                        sym("let*"),
-                        binding,
-                        list(vec![sym("if"), gsym.clone(), list(rest), gsym]),
-                    ]))
-                }
-            },
-            "or" => match args.len() {
-                0 => Some(nilf()),
-                1 => Some(args[0].clone()),
-                _ => {
-                    let g = self.gensym("or");
-                    let gsym = Spanned::new(Form::sym(&g), span);
-                    let mut rest = vec![core_symbol("or", span)];
-                    rest.extend(args[1..].iter().cloned());
-                    let binding =
-                        Spanned::new(Form::Vector(vec![gsym.clone(), args[0].clone()]), span);
-                    Some(list(vec![
-                        sym("let*"),
-                        binding,
-                        list(vec![sym("if"), gsym.clone(), gsym, list(rest)]),
-                    ]))
-                }
-            },
-            "->" => {
-                let mut expr = args.first()?.clone();
-                for step in &args[1..] {
-                    expr = thread_into(step, expr, true, span);
-                }
-                Some(expr)
-            }
-            "->>" => {
-                let mut expr = args.first()?.clone();
-                for step in &args[1..] {
-                    expr = thread_into(step, expr, false, span);
-                }
-                Some(expr)
-            }
-            // The `dissoc` primitive removes one key (issue #274): `(dissoc m)` is
-            // `m`, and several keys nest, `(dissoc (dissoc m k1) k2)`.
-            "dissoc" if args.len() == 1 => Some(args[0].clone()),
-            "dissoc" if args.len() > 2 => {
-                let mut form = list(vec![
-                    core_symbol("dissoc", span),
-                    args[0].clone(),
-                    args[1].clone(),
-                ]);
-                for key in &args[2..] {
-                    form = list(vec![core_symbol("dissoc", span), form, key.clone()]);
-                }
-                Some(form)
-            }
-            "doto" => {
-                let obj = args.first()?.clone();
-                let g = self.gensym("doto");
-                let gsym = Spanned::new(Form::sym(&g), span);
-                let binding = Spanned::new(Form::Vector(vec![gsym.clone(), obj]), span);
-                let mut body = vec![sym("let*"), binding];
-                for step in &args[1..] {
-                    body.push(thread_into(step, gsym.clone(), true, span));
-                }
-                body.push(gsym.clone());
-                Some(list(body))
-            }
-            _ => None,
-        }
-    }
-}
-
-/// Inserts `expr` first for `->` or last for `->>` in one threading step.
-pub(crate) fn thread_into(step: &SForm, expr: SForm, first: bool, span: Span) -> SForm {
-    match step.node.strip_meta() {
-        Form::List(items) if !items.is_empty() => {
-            let head = items[0].clone();
-            let mut v = vec![head];
-            if first {
-                v.push(expr);
-                v.extend(items[1..].iter().cloned());
-            } else {
-                v.extend(items[1..].iter().cloned());
-                v.push(expr);
-            }
-            Spanned::new(Form::List(v), span)
-        }
-        _ => Spanned::new(Form::List(vec![step.clone(), expr]), span),
+        clojure_expand::macros::basic::expand(name, args, span, &mut gensym)
     }
 }
 

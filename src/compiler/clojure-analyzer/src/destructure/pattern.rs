@@ -13,8 +13,7 @@ use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, SForm};
 use std::fmt::Display;
 
-/// Supplies a fresh local name for a prefix; the expander keeps it deterministic.
-pub(crate) type Gensym<'a> = dyn FnMut(&str) -> String + 'a;
+pub(crate) use clojure_expand::Gensym;
 
 /// One element of a vector pattern, in source order.
 enum Element<'f> {

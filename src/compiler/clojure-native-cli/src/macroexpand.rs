@@ -387,10 +387,10 @@ impl GroupExpander<'_> {
             return None;
         };
         let builtin = clojure_expand::builtin_name(name)?;
-        if !clojure_analyzer::THREADING_MACROS.contains(&builtin) {
+        if !clojure_expand::THREADING_MACROS.contains(&builtin) {
             return None;
         }
-        clojure_analyzer::expand_threading(&name.name, args, span, &mut self.threading_locals)
+        clojure_expand::expand_threading(&name.name, args, span, &mut self.threading_locals)
     }
 
     /// Expands each of `items` at `depth`.

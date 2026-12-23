@@ -368,7 +368,7 @@ Listados na ordem do pipeline. Os contratos de cada componente estão indexados 
 | `clojure-span` | Armazenamento de fonte UTF-8, spans em bytes e posições de exibição |
 | `clojure-diagnostics` | Códigos de diagnóstico estáveis e renderização determinística |
 | `clojure-syntax` | Formas do reader com spans e representação de metadados |
-| `clojure-expand` | Vocabulário de formas compartilhado pelo compilador e pelo interpretador de bootstrap: como um símbolo nomeia uma forma ou macro de `clojure.core` |
+| `clojure-expand` | Vocabulário de formas compartilhado pelo compilador e pelo interpretador de bootstrap: como um símbolo nomeia uma forma ou macro de `clojure.core`, e os expansores das macros do core |
 | `clojure-reader` | Tokenização, reader macros, syntax quote e parsing de formas |
 | `clojure-value` | Valores do interpretador de bootstrap |
 | `clojure-interp` | Interpretador de bootstrap usado por `eval`, `run` e pela infraestrutura de macros |

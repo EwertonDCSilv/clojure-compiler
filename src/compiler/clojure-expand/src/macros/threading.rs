@@ -11,7 +11,7 @@
 //! analyzer's own `__cljn_<prefix>_<n>` names, so the two stages cannot capture
 //! each other's bindings.
 
-use crate::expand::thread_into;
+use super::basic::thread_into;
 use clojure_span::Span;
 use clojure_syntax::SForm;
 
@@ -41,12 +41,12 @@ pub fn expand_threading(
                 *counter += 1;
                 format!("__cljn_mx_{prefix}_{counter}")
             };
-            crate::conditional::expand(name, args, span, &mut gensym)
+            super::conditional::expand(name, args, span, &mut gensym)
         }
         _ => None,
     }
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/threading/mod.rs"]
+#[path = "../../tests/unit/macros/threading/mod.rs"]
 mod tests;

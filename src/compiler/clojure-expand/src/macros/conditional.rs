@@ -34,17 +34,12 @@
 //! code has no `pr-str`. Assertions are always enabled (no `*assert*`), and the
 //! thrown value is an `ex-info` rather than `java.lang.AssertionError`.
 
-use crate::destructure::Gensym;
+use super::Gensym;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 
 /// Expands one supported macro call, or returns `None`.
-pub(crate) fn expand(
-    name: &str,
-    args: &[SForm],
-    span: Span,
-    gensym: &mut Gensym<'_>,
-) -> Option<SForm> {
+pub fn expand(name: &str, args: &[SForm], span: Span, gensym: &mut Gensym<'_>) -> Option<SForm> {
     let mut b = Builder { span, gensym };
     match name {
         "when-let" => b.binding_conditional(args, Test::Truthy, false),
@@ -333,7 +328,7 @@ impl Builder<'_, '_> {
 
     /// The core symbol `clojure.core/name` at the expansion span.
     fn core(&self, name: &str) -> SForm {
-        clojure_expand::core_symbol(name, self.span)
+        crate::core_symbol(name, self.span)
     }
 
     /// `nil` at the expansion span.
@@ -358,5 +353,5 @@ fn is_arrow_marker(form: &SForm) -> bool {
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/conditional/mod.rs"]
+#[path = "../../tests/unit/macros/conditional/mod.rs"]
 mod tests;

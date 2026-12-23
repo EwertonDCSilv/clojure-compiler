@@ -21,18 +21,13 @@
 //! A malformed call returns `None` and stays unexpanded, so the analyzer reports
 //! it as an unresolved call.
 
-use crate::destructure::Gensym;
+use super::Gensym;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 
 /// Expands `dotimes` or `while`, or returns `None` for any other name or a
 /// malformed call.
-pub(crate) fn expand(
-    name: &str,
-    args: &[SForm],
-    span: Span,
-    gensym: &mut Gensym<'_>,
-) -> Option<SForm> {
+pub fn expand(name: &str, args: &[SForm], span: Span, gensym: &mut Gensym<'_>) -> Option<SForm> {
     match name {
         "dotimes" => dotimes(args, span, gensym),
         "while" => while_loop(args, span),
@@ -218,5 +213,5 @@ fn amap(args: &[SForm], span: Span, gensym: &mut Gensym<'_>) -> Option<SForm> {
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/loops/mod.rs"]
+#[path = "../../tests/unit/macros/loops/mod.rs"]
 mod tests;
