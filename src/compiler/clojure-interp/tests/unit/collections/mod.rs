@@ -116,3 +116,11 @@ fn tree_seq_walks_depth_first_in_pre_order() {
     );
     assert_eq!(printed("(tree-seq vector? seq 7)"), "(7)");
 }
+
+#[test]
+fn get_returns_the_default_only_for_an_absent_key() {
+    assert_eq!(printed("(get {:a nil} :a 9)"), "nil");
+    assert_eq!(printed("(get {:a 1} :b 9)"), "9");
+    assert_eq!(printed("(get nil :a 9)"), "9");
+    assert_eq!(printed("(get [1 2] 5 :none)"), ":none");
+}

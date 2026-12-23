@@ -8,7 +8,7 @@
 //!
 //! A namespace that defines `defmacro` gets its own bootstrap interpreter (see
 //! `namespace`): each macro becomes an interpreted function of `&form`, `&env`
-//! (always `nil`) and its parameters, and the namespace's `def`/`defn`/`defn-`/`defonce`
+//! (the call site's visible locals) and its parameters, and the namespace's `def`/`defn`/`defn-`/`defonce`
 //! forms are evaluated in source order so macro bodies can call earlier helpers.
 //! `defmacro` forms are removed from the compiled program. A namespace that
 //! neither defines macros nor requires a namespace that does passes through
@@ -27,8 +27,9 @@
 //! `quote` and `ns` forms are never traversed. A core threading macro (`->`, `->>`,
 //! `some->`, `some->>`, `cond->`, `cond->>`) is threaded before its steps are
 //! expanded, as the JVM expands the outer form first, so a user macro used as a
-//! step receives the threaded argument (#379). Expansion does not track lexical locals,
-//! so a local that shadows a macro name in operator position is still expanded.
+//! step receives the threaded argument (#379). Expansion tracks lexical locals
+//! (see `scoped`, #1152): a local that shadows a macro name in operator
+//! position is called, and `&env` maps the visible local symbols to `nil`.
 //!
 //! The interpreter has no file, network, environment or process primitives, so
 //! expansion cannot perform I/O. Helpers the interpreter cannot evaluate are
@@ -43,13 +44,14 @@ mod foreign_methods;
 mod helpers;
 mod namespace;
 mod requires;
+mod scoped;
 mod var_tests;
 
 use clojure_diagnostics::Diagnostic;
+use clojure_expand::LexicalScope;
 use clojure_interp::{value_to_form_from, GensymCounter, Origins};
 use clojure_span::{SourceMap, Spanned};
 use clojure_syntax::{Form, Name, SForm};
-use clojure_value::Value;
 use definition::{
     declared_namespace, definition_name, head_is, head_is_unexpanded, macro_arity, parse_defmacro,
     symbol, DEFINITION_HEADS,
@@ -251,7 +253,7 @@ impl GroupExpander<'_> {
                 pending.push_front((step, depth + 1));
                 continue;
             }
-            let form = self.expand(form, depth)?;
+            let form = self.expand(form, depth, &mut LexicalScope::default())?;
             if clojure_analyzer::top_level_do_body(&form).is_some() {
                 pending.push_front((form, depth));
                 continue;
@@ -309,8 +311,9 @@ impl GroupExpander<'_> {
         let Form::List(items) = &form.node else {
             return Ok(None);
         };
-        match self.resolve(items, form.span)? {
-            Some((owner, name)) => self.call(&owner, &name, form, depth).map(Some),
+        let scope = LexicalScope::default();
+        match self.resolve(items, form.span, &scope)? {
+            Some((owner, name)) => self.call(&owner, &name, form, depth, &scope).map(Some),
             None => Ok(None),
         }
     }
@@ -320,9 +323,11 @@ impl GroupExpander<'_> {
         let definition = parse_defmacro(form)?;
         let mut arities = vec![symbol("fn", form)];
         for (params, body) in definition.methods {
+            let mut scope = LexicalScope::default();
+            scope.bind_pattern(params);
             let mut expanded = Vec::with_capacity(body.len());
             for item in body {
-                expanded.push(self.expand(item.clone(), 0)?);
+                expanded.push(self.expand(item.clone(), 0, &mut scope)?);
             }
             arities.push(macro_arity(params, expanded, form));
         }
@@ -342,50 +347,74 @@ impl GroupExpander<'_> {
         Ok(())
     }
 
-    /// Replaces macro calls in `form` until no resolvable call remains. A
-    /// definition with `:test` name metadata is first lifted into its
-    /// registration (#1093), so the test form expands like any other.
-    fn expand(&mut self, form: SForm, depth: usize) -> Result<SForm, Diagnostic> {
+    /// Replaces macro calls in `form` until no resolvable call remains, with
+    /// `scope` as the visible locals (#1152). A definition with `:test` name
+    /// metadata is first lifted into its registration (#1093), so the test
+    /// form expands like any other.
+    fn expand(
+        &mut self,
+        form: SForm,
+        depth: usize,
+        scope: &mut LexicalScope,
+    ) -> Result<SForm, Diagnostic> {
         let span = form.span;
         if let Some(lifted) = var_tests::lift(&form, &self.namespace) {
-            return self.expand(lifted, depth + 1);
+            return self.expand(lifted, depth + 1, scope);
         }
         let node = match form.node {
-            Form::List(items) => {
-                if let Some((owner, name)) = self.resolve(&items, span)? {
-                    let call = Spanned::new(Form::List(items), span);
-                    let expanded = self.call(&owner, &name, &call, depth)?;
-                    return self.expand(expanded, depth + 1);
-                }
-                if let Some(threaded) = self.thread(&items, span) {
-                    return self.expand(threaded, depth + 1);
-                }
-                if head_is_unexpanded(&items) {
-                    Form::List(items)
-                } else {
-                    Form::List(self.expand_all(items, depth)?)
-                }
-            }
-            Form::Vector(items) => Form::Vector(self.expand_all(items, depth)?),
-            Form::Set(items) => Form::Set(self.expand_all(items, depth)?),
-            Form::Map(pairs) => Form::Map(self.expand_pairs(pairs, depth)?),
+            Form::List(items) => return self.expand_list(items, span, depth, scope),
+            Form::Vector(items) => Form::Vector(self.expand_all(items, depth, scope)?),
+            Form::Set(items) => Form::Set(self.expand_all(items, depth, scope)?),
+            Form::Map(pairs) => Form::Map(self.expand_pairs(pairs, depth, scope)?),
             Form::Meta { meta, form } => Form::Meta {
                 meta,
-                form: Box::new(self.expand(*form, depth)?),
+                form: Box::new(self.expand(*form, depth, scope)?),
             },
             other => other,
         };
         Ok(Spanned::new(node, span))
     }
 
+    /// Expands list `items`: a macro call, then a core threading macro, expand
+    /// and are expanded again; `quote` and `ns` are kept; any other list has
+    /// its operands expanded in the scope its head sets up.
+    fn expand_list(
+        &mut self,
+        items: Vec<SForm>,
+        span: clojure_span::Span,
+        depth: usize,
+        scope: &mut LexicalScope,
+    ) -> Result<SForm, Diagnostic> {
+        if let Some((owner, name)) = self.resolve(&items, span, scope)? {
+            let call = Spanned::new(Form::List(items), span);
+            let expanded = self.call(&owner, &name, &call, depth, scope)?;
+            return self.expand(expanded, depth + 1, scope);
+        }
+        if let Some(threaded) = self.thread(&items, span, scope) {
+            return self.expand(threaded, depth + 1, scope);
+        }
+        if head_is_unexpanded(&items) {
+            return Ok(Spanned::new(Form::List(items), span));
+        }
+        self.expand_operands(items, span, depth, scope)
+    }
+
     /// Threads a core threading-macro call before its steps are expanded, as the
     /// JVM expands the outer form first (#379), so a user macro used as a step
     /// receives the threaded argument. `None` for any other call.
-    fn thread(&mut self, items: &[SForm], span: clojure_span::Span) -> Option<SForm> {
+    fn thread(
+        &mut self,
+        items: &[SForm],
+        span: clojure_span::Span,
+        scope: &LexicalScope,
+    ) -> Option<SForm> {
         let (head, args) = items.split_first()?;
         let Form::Symbol(name) = head.node.strip_meta() else {
             return None;
         };
+        if scoped::is_local_head(name, scope) {
+            return None;
+        }
         let builtin = clojure_expand::builtin_name(name)?;
         if !clojure_expand::THREADING_MACROS.contains(&builtin) {
             return None;
@@ -394,10 +423,15 @@ impl GroupExpander<'_> {
     }
 
     /// Expands each of `items` at `depth`.
-    fn expand_all(&mut self, items: Vec<SForm>, depth: usize) -> Result<Vec<SForm>, Diagnostic> {
+    fn expand_all(
+        &mut self,
+        items: Vec<SForm>,
+        depth: usize,
+        scope: &mut LexicalScope,
+    ) -> Result<Vec<SForm>, Diagnostic> {
         items
             .into_iter()
-            .map(|item| self.expand(item, depth))
+            .map(|item| self.expand(item, depth, scope))
             .collect()
     }
 
@@ -406,26 +440,42 @@ impl GroupExpander<'_> {
         &mut self,
         pairs: Vec<(SForm, SForm)>,
         depth: usize,
+        scope: &mut LexicalScope,
     ) -> Result<Vec<(SForm, SForm)>, Diagnostic> {
         pairs
             .into_iter()
-            .map(|(key, value)| Ok((self.expand(key, depth)?, self.expand(value, depth)?)))
+            .map(|(key, value)| {
+                Ok((
+                    self.expand(key, depth, scope)?,
+                    self.expand(value, depth, scope)?,
+                ))
+            })
             .collect()
     }
 
     /// Resolves the macro named by a call's head, if any.
     ///
-    /// An unqualified head tries this namespace, then referred namespaces; a
-    /// qualified head tries the namespace its qualifier or alias names.
+    /// An unqualified head that names a visible local in `scope` is a call of
+    /// that local (#1152). Any other unqualified head tries this namespace,
+    /// then referred namespaces; a qualified head tries the namespace its
+    /// qualifier or alias names.
     ///
     /// # Errors
     ///
     /// Returns E0134 for a call to a macro of this namespace defined later and
     /// E0135 for a call to another namespace's private macro.
-    fn resolve(&self, items: &[SForm], span: clojure_span::Span) -> Result<Resolved, Diagnostic> {
+    fn resolve(
+        &self,
+        items: &[SForm],
+        span: clojure_span::Span,
+        scope: &LexicalScope,
+    ) -> Result<Resolved, Diagnostic> {
         let Some(Form::Symbol(head)) = items.first().map(|head| head.node.strip_meta()) else {
             return Ok(None);
         };
+        if scoped::is_local_head(head, scope) {
+            return Ok(None);
+        }
         let target = head
             .ns
             .as_deref()
@@ -485,13 +535,15 @@ impl GroupExpander<'_> {
         .with_span(span))
     }
 
-    /// Invokes a resolved macro with `&form`, `&env` and its unevaluated arguments.
+    /// Invokes a resolved macro with `&form`, `&env` (the locals of `scope`)
+    /// and its unevaluated arguments.
     fn call(
         &mut self,
         owner: &Owner,
         name: &str,
         call: &SForm,
         depth: usize,
+        scope: &LexicalScope,
     ) -> Result<SForm, Diagnostic> {
         if depth >= MAX_EXPANSION_DEPTH {
             return Err(Diagnostic::error(
@@ -502,7 +554,7 @@ impl GroupExpander<'_> {
         }
         let mut origins = Origins::default();
         let site = call_site::of(self.sources, call, &mut origins);
-        let mut args = vec![site.form, Value::Nil];
+        let mut args = vec![site.form, scoped::env_value(scope)];
         if let Form::List(items) = &call.node {
             args.extend(items[1..].iter().map(|item| origins.value_of(item)));
         }

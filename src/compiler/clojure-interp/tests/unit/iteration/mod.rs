@@ -1,4 +1,4 @@
-//! Unit tests for iteration.rs: `for`, `doseq` and `letfn` expansion.
+//! Unit tests for iteration.rs: `for` and `doseq` expansion.
 
 use super::*;
 
@@ -61,21 +61,6 @@ fn an_empty_binding_vector_is_rejected() {
         parse_bindings("for", &items("[]")).unwrap_err(),
         "for requer ao menos um binding"
     );
-}
-
-#[test]
-fn a_letfn_spec_names_a_function_with_methods() {
-    let spec = form("(f [x] x)");
-    let (name, methods) = letfn_spec(&spec).unwrap();
-    assert_eq!(name.node.to_string(), "f");
-    assert_eq!(methods.len(), 2);
-}
-
-#[test]
-fn a_letfn_spec_needs_an_unqualified_name_and_a_method() {
-    for bad in ["f", "(f)", "(a/f [x] x)", "([x] x)"] {
-        assert!(letfn_spec(&form(bad)).is_err(), "{bad}");
-    }
 }
 
 #[test]

@@ -97,6 +97,10 @@ impl Builder<'_, '_> {
             true => self.list(vec![self.core("let"), bound, body[0].clone()]),
             false => self.list([vec![self.core("let"), bound], body.to_vec()].concat()),
         };
+        if !has_else && matches!(test, Test::Truthy) {
+            let when = self.list(vec![self.core("when"), temp.clone(), then]);
+            return Some(self.let_one(temp, value.clone(), when));
+        }
         let otherwise = if has_else { body.get(1).cloned() } else { None };
         let check = match test {
             Test::Truthy => temp.clone(),
@@ -117,36 +121,51 @@ impl Builder<'_, '_> {
             return None;
         }
         let value = self.local("cond");
-        let mut bindings = vec![value.clone(), start.clone()];
-        for clause in clauses.chunks_exact(2) {
-            let threaded = self.list(vec![self.sym(arrow), value.clone(), clause[1].clone()]);
-            let step = self.list(vec![
-                self.sym("if"),
-                clause[0].clone(),
-                threaded,
-                value.clone(),
-            ]);
-            bindings.extend([value.clone(), step]);
-        }
-        Some(self.list(vec![self.core("let"), self.vector(bindings), value]))
+        let steps = clauses
+            .chunks_exact(2)
+            .map(|clause| {
+                let threaded = self.list(vec![self.core(arrow), value.clone(), clause[1].clone()]);
+                self.list(vec![
+                    self.sym("if"),
+                    clause[0].clone(),
+                    threaded,
+                    value.clone(),
+                ])
+            })
+            .collect();
+        Some(self.rebinding(value, start, steps))
     }
 
     /// `(some-> x form ...)`: thread `x` until a step yields nil.
     fn some_thread(&mut self, args: &[SForm], arrow: &str) -> Option<SForm> {
         let (start, forms) = args.split_first()?;
         let value = self.local("some");
+        let steps = forms
+            .iter()
+            .map(|form| {
+                let threaded = self.list(vec![self.core(arrow), value.clone(), form.clone()]);
+                let is_nil = self.list(vec![self.core("nil?"), value.clone()]);
+                self.list(vec![self.sym("if"), is_nil, self.nil(), threaded])
+            })
+            .collect();
+        Some(self.rebinding(value, start, steps))
+    }
+
+    /// `(clojure.core/let [value start value step ...] last-step)`, as the
+    /// JVM's conditional threading macros build it: every step but the last
+    /// rebinds `value`, and the last one, or `value` without steps, is the body.
+    fn rebinding(&self, value: SForm, start: &SForm, mut steps: Vec<SForm>) -> SForm {
+        let body = steps.pop().unwrap_or_else(|| value.clone());
         let mut bindings = vec![value.clone(), start.clone()];
-        for form in forms {
-            let threaded = self.list(vec![self.sym(arrow), value.clone(), form.clone()]);
-            let is_nil = self.list(vec![self.core("nil?"), value.clone()]);
-            let step = self.list(vec![self.sym("if"), is_nil, self.nil(), threaded]);
+        for step in steps {
             bindings.extend([value.clone(), step]);
         }
-        Some(self.list(vec![self.core("let"), self.vector(bindings), value]))
+        self.list(vec![self.core("let"), self.vector(bindings), body])
     }
 
     /// `(when-first [x xs] body...)`: `body` with `x` bound to the first item of
-    /// a non-empty `(seq xs)`, else nil.
+    /// a non-empty `(seq xs)`, else nil, as `(clojure.core/when-let [xs#
+    /// (seq xs)] (clojure.core/let [x (first xs#)] body...))`.
     fn when_first(&mut self, args: &[SForm]) -> Option<SForm> {
         let (binding, body) = args.split_first()?;
         let Form::Vector(binding) = binding.node.strip_meta() else {
@@ -155,13 +174,13 @@ impl Builder<'_, '_> {
         let [pattern, coll] = binding.as_slice() else {
             return None;
         };
-        let items = self.local("first");
+        let items = self.local("xs");
         let head = self.list(vec![self.core("first"), items.clone()]);
         let bound = self.vector(vec![pattern.clone(), head]);
         let then = self.list([vec![self.core("let"), bound], body.to_vec()].concat());
-        let test = self.list(vec![self.sym("if"), items.clone(), then, self.nil()]);
         let seq = self.list(vec![self.core("seq"), coll.clone()]);
-        Some(self.let_one(items, seq, test))
+        let tested = self.vector(vec![items, seq]);
+        Some(self.list(vec![self.core("when-let"), tested, then]))
     }
 
     /// `(as-> expr name form...)`: rebinds `name` to each form in turn.

@@ -278,3 +278,39 @@ fn a_namespace_whose_expansions_define_no_macro_keeps_no_macro_table() {
         "(ns p)\n(ns app (:require [p :as p]))\n(defn f [] 1)"
     );
 }
+
+#[test]
+fn locals_and_parameters_shadow_user_macros_in_operator_position() {
+    let source = "(defmacro twice [x] `(do ~x ~x)) \
+                  [(let [twice inc] (twice 1)) ((fn [twice] (twice 2)) inc) \
+                  (letfn [(twice [x] x)] (twice 3)) (twice 4)]";
+    assert_eq!(
+        expanded(source),
+        "[(let [twice inc] (twice 1)) ((fn [twice] (twice 2)) inc) \
+         (letfn [(twice [x] x)] (twice 3)) (do 4 4)]"
+    );
+    let binding = "(defmacro twice [x] `(do ~x ~x)) (let [a (twice 1) twice inc] [a (twice 2)])";
+    assert_eq!(
+        expanded(binding),
+        "(let [a (do 1 1) twice inc] [a (twice 2)])",
+        "a binding's own init still sees the macro"
+    );
+}
+
+#[test]
+fn macro_parameters_and_locals_shadow_threading_and_user_macros() {
+    let source = "(defmacro twice [x] `(do ~x ~x)) \
+                  (defmacro apply-twice [twice] (list twice 1)) (apply-twice inc) \
+                  (let [-> list] (-> 1 2))";
+    assert_eq!(expanded(source), "(inc 1)\n(let [-> list] (-> 1 2))");
+}
+
+#[test]
+fn env_maps_the_visible_locals_and_is_nil_at_the_top_level() {
+    let source = "(defmacro env [] (if &env [(count &env) (contains? &env 'a)] :none)) \
+                  [(env) (let [a 1 {:keys [b]} {} a 2] (env)) ((fn f [x] (env)) 1)]";
+    assert_eq!(
+        expanded(source),
+        "[:none (let [a 1 {:keys [b]} {} a 2] [2 true]) ((fn f [x] [2 false]) 1)]"
+    );
+}

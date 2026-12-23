@@ -459,3 +459,16 @@
         (recur (if (branch? node) (concat (children node) more) more)
                (conj nodes node)))
       (apply list nodes))))
+
+(defn macroexpand-1
+  "The form one expansion of the macro call `form` yields, or `form` itself.
+  The reflective form of the same name does the work; this definition makes
+  it a value, for `map` or `comp` (#1153)."
+  [form]
+  (macroexpand-1 form))
+
+(defn macroexpand
+  "`form` expanded with `macroexpand-1` until its head is not a macro. A
+  value for the reflective form of the same name (#1153)."
+  [form]
+  (macroexpand form))

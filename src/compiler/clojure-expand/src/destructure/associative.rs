@@ -4,23 +4,21 @@
 //! and, in source order, every binding target with the key form it reads and
 //! its `:or` default. It follows the Clojure 1.12.5 `destructure` grammar:
 //!
-//! - `:keys`, `:strs`, and their namespaced forms (`:x/keys`) take a vector of
-//!   symbols (`:keys` also accepts keywords); each becomes a simple local read
-//!   with a keyword or string key;
+//! - `:keys`, `:strs`, `:syms` and their namespaced forms (`:x/keys`) take a
+//!   vector of symbols (`:keys` also accepts keywords); each becomes a simple
+//!   local read with a keyword, string or quoted-symbol key;
 //! - `:as` takes a simple symbol and `:or` a map from simple symbols to default
 //!   forms; each may appear once;
 //! - any other entry is `binding-form key-form`, recursing through the caller.
 //!
-//! `:syms` needs native symbol values and is rejected with E0100 until issue
-//! #214. Other keywords on the left side are rejected with E0110, as the JVM
-//! spec rejects them. Defaults are plain forms: the emitter passes them as the
+//! Other keywords on the left side are rejected with E0110, as the JVM spec
+//! rejects them. Defaults are plain forms: the emitter passes them as the
 //! third argument of `get`, so they are evaluated even when the key is present,
 //! exactly as on the JVM.
 
 use super::pattern::{is_keyword, is_local_name, malformed};
-use crate::subset::unsupported;
 use clojure_diagnostics::Diagnostic;
-use clojure_span::Spanned;
+use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 
 /// The resolved reads of one map pattern.
@@ -46,14 +44,14 @@ pub(super) struct MapEntry {
 enum Family {
     Keys,
     Strs,
+    Syms,
 }
 
 /// Parses `entries` of a map pattern into a [`MapPlan`].
 ///
 /// # Errors
 ///
-/// Returns E0110 at the offending entry for a malformed pattern and E0100 at
-/// `:syms` entries.
+/// Returns E0110 at the offending entry for a malformed pattern.
 pub(super) fn parse(entries: &[(SForm, SForm)]) -> Result<MapPlan<'_>, Diagnostic> {
     let mut whole = None;
     let mut defaults: Option<&[(SForm, SForm)]> = None;
@@ -63,7 +61,7 @@ pub(super) fn parse(entries: &[(SForm, SForm)]) -> Result<MapPlan<'_>, Diagnosti
             whole = Some(once(left, whole, as_name(right)?)?);
         } else if is_keyword(left, "or") {
             defaults = Some(once(left, defaults, or_map(right)?)?);
-        } else if let Some(family) = family(left)? {
+        } else if let Some(family) = family(left) {
             planned.extend(named_entries(left, family, right)?);
         } else if let Form::Keyword(name) = left.node.strip_meta() {
             return Err(malformed(
@@ -132,23 +130,20 @@ fn or_map(operand: &SForm) -> Result<&[(SForm, SForm)], Diagnostic> {
     }
 }
 
-/// Classifies `:keys`/`:strs` (optionally namespaced); `:syms` is unsupported.
-fn family(left: &SForm) -> Result<Option<Family>, Diagnostic> {
+/// Classifies `:keys`/`:strs`/`:syms`, optionally namespaced.
+fn family(left: &SForm) -> Option<Family> {
     let Form::Keyword(name) = left.node.strip_meta() else {
-        return Ok(None);
+        return None;
     };
     match name.name.as_str() {
-        "keys" => Ok(Some(Family::Keys)),
-        "strs" => Ok(Some(Family::Strs)),
-        "syms" => Err(unsupported(
-            "destructuring com :syms requer símbolos nativos, ainda não compiláveis",
-            left.span,
-        )),
-        _ => Ok(None),
+        "keys" => Some(Family::Keys),
+        "strs" => Some(Family::Strs),
+        "syms" => Some(Family::Syms),
+        _ => None,
     }
 }
 
-/// Expands one `:keys`/`:strs` vector into simple-local entries.
+/// Expands one `:keys`/`:strs`/`:syms` vector into simple-local entries.
 fn named_entries(left: &SForm, family: Family, right: &SForm) -> Result<Vec<MapEntry>, Diagnostic> {
     let Form::Vector(items) = right.node.strip_meta() else {
         return Err(malformed(
@@ -166,7 +161,7 @@ fn named_entries(left: &SForm, family: Family, right: &SForm) -> Result<Vec<MapE
         .collect()
 }
 
-/// Builds the local and key for one `:keys`/`:strs` element.
+/// Builds the local and key for one `:keys`/`:strs`/`:syms` element.
 ///
 /// A qualified element keeps its own namespace; otherwise a namespaced family
 /// (`:x/keys`) supplies the key namespace. The local is always the simple name.
@@ -174,6 +169,7 @@ fn named_entry(item: &SForm, family: Family, group: Option<&str>) -> Result<MapE
     let name = match (family, item.node.strip_meta()) {
         (Family::Keys, Form::Symbol(name) | Form::Keyword(name)) => name,
         (Family::Strs, Form::Symbol(name)) if name.ns.is_none() => name,
+        (Family::Syms, Form::Symbol(name)) => name,
         (Family::Keys, _) => {
             return Err(malformed(
                 item,
@@ -184,6 +180,12 @@ fn named_entry(item: &SForm, family: Family, group: Option<&str>) -> Result<MapE
             return Err(malformed(
                 item,
                 format!("`:strs` aceita apenas símbolos simples: {}", item.node),
+            ))
+        }
+        (Family::Syms, _) => {
+            return Err(malformed(
+                item,
+                format!("`:syms` aceita apenas símbolos: {}", item.node),
             ))
         }
     };
@@ -199,12 +201,27 @@ fn named_entry(item: &SForm, family: Family, group: Option<&str>) -> Result<MapE
             name: name.name.clone(),
         }),
         Family::Strs => Form::Str(name.name.clone()),
+        Family::Syms => quoted_symbol(
+            Name {
+                ns: name.ns.clone().or_else(|| group.map(str::to_owned)),
+                name: name.name.clone(),
+            },
+            item.span,
+        ),
     };
     Ok(MapEntry {
         target: Spanned::new(Form::Symbol(Name::simple(&name.name)), item.span),
         key: Spanned::new(key, item.span),
         default: None,
     })
+}
+
+/// The form `(quote name)`, the key a `:syms` element at `span` reads.
+fn quoted_symbol(name: Name, span: Span) -> Form {
+    Form::List(vec![
+        Spanned::new(Form::sym("quote"), span),
+        Spanned::new(Form::Symbol(name), span),
+    ])
 }
 
 /// An explicit `binding-form key-form` entry; the caller validates the target.

@@ -24,7 +24,7 @@ fn expanded(source: &str) -> Option<String> {
 fn binding_conditionals_bind_the_test_once_then_destructure() {
     assert_eq!(
         expanded("(when-let [[a] v] a b)").unwrap(),
-        "(clojure.core/let [temp1 v] (if temp1 (clojure.core/let [[a] temp1] a b) nil))"
+        "(clojure.core/let [temp1 v] (clojure.core/when temp1 (clojure.core/let [[a] temp1] a b)))"
     );
     assert_eq!(
         expanded("(if-let [x v] t e)").unwrap(),
@@ -44,11 +44,16 @@ fn binding_conditionals_bind_the_test_once_then_destructure() {
 fn threading_conditionals_rebind_one_local_per_step() {
     assert_eq!(
         expanded("(cond-> x a f b (g 1))").unwrap(),
-        "(clojure.core/let [cond1 x cond1 (if a (-> cond1 f) cond1) cond1 (if b (-> cond1 (g 1)) cond1)] cond1)"
+        "(clojure.core/let [cond1 x cond1 (if a (clojure.core/-> cond1 f) cond1)] \
+         (if b (clojure.core/-> cond1 (g 1)) cond1))"
     );
     assert_eq!(
         expanded("(some->> x f)").unwrap(),
-        "(clojure.core/let [some1 x some1 (if (clojure.core/nil? some1) nil (->> some1 f))] some1)"
+        "(clojure.core/let [some1 x] (if (clojure.core/nil? some1) nil (clojure.core/->> some1 f)))"
+    );
+    assert_eq!(
+        expanded("(cond-> x)").unwrap(),
+        "(clojure.core/let [cond1 x] cond1)"
     );
 }
 
@@ -136,8 +141,8 @@ fn delay_and_future_wrap_their_body_in_a_thunk() {
 fn when_first_binds_the_first_item_of_a_non_empty_seq() {
     assert_eq!(
         expanded("(when-first [[k v] m] k v)").unwrap(),
-        "(clojure.core/let [first1 (clojure.core/seq m)] \
-         (if first1 (clojure.core/let [[k v] (clojure.core/first first1)] k v) nil))"
+        "(clojure.core/when-let [xs1 (clojure.core/seq m)] \
+         (clojure.core/let [[k v] (clojure.core/first xs1)] k v))"
     );
     assert_eq!(expanded("(when-first [x] x)"), None);
     assert_eq!(expanded("(when-first x x)"), None);

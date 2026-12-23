@@ -18,7 +18,7 @@
 //!
 //! A map pattern coerces its value as the JVM does (issue #275): a seq of keyword
 //! arguments, as after `&`, becomes a map, and a one-item seq yields that item.
-//! `:syms` is rejected with E0100. Malformed patterns are left unexpanded; the
+//! `:syms` reads quoted-symbol keys (#1150). Malformed patterns are left unexpanded; the
 //! analyzer then calls [`binding_error`], [`fn_form_error`], or
 //! [`definition_error`], which rerun the same grammar and report E0110 at the
 //! offending element. Positional patterns over a string bind its UTF-16 units

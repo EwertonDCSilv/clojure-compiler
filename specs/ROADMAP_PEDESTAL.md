@@ -406,7 +406,8 @@ pinned native-source namespaces call (34 of them are absent natively):
 - Full conformance: 425 active pass, 40 expected failures, 92 pending (557 total);
   `b.macros.user_defmacro` and `d.macros.user_macro_api` are promoted. All 98
   benchmark objects and the embedded runtime are byte-identical to `345f4b6`.
-- **Planned:** non-nil `&env`, `macroexpand`.
+- Later work delivered `macroexpand` in macro bodies (#1114, #1153) and an
+  `&env` of the visible locals (#1152).
 
 ### Cross-namespace macros (#213)
 

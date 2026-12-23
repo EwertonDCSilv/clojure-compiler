@@ -1,11 +1,11 @@
 id = "b.macros.local_shadows_user_macro"
 level = "B"
 area = "semantics/macros"
-status = "xfail"
+status = "active"
 class = "spec"
 target = "build-run"
 oracle = "equal"
 timeout_ms = 15000
 gc_stress = false
-reason = "Expected failure until #1152: build-time user-macro expansion does not track locals, so a local or parameter that shadows a user macro is still expanded."
+reason = "A let local and a fn parameter that shadow a user macro in operator position are called, as on the JVM; build-time user-macro expansion tracks lexical locals with clojure_expand::rewrite_operands (#1152)."
 tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1152"

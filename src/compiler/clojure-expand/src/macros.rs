@@ -25,6 +25,10 @@
 //! - [`host_macros`]: `time`, `memfn`, `locking` and `with-redefs`;
 //! - [`proxy`]: `proxy` of a `ThreadLocal`;
 //! - [`threading`]: one threading step for the user-macro stage.
+//!
+//! [`expand`] tries every family in one fixed order, and [`CORE_MACROS`] names
+//! the core macros it owns. Consumers expand those names only through it:
+//! a gate test fails when a consumer crate matches one of them by name (#1154).
 
 pub mod basic;
 pub mod case_star;
@@ -39,7 +43,75 @@ pub mod proxy;
 pub mod reify;
 pub mod threading;
 
+use clojure_span::Span;
 use clojure_syntax::{Form, SForm};
+
+/// The core macros whose expansion this module owns (#1154). `fn`, `defn` and
+/// `defn-`, which [`expand`] rewrites only for a name or condition map, and the
+/// `dissoc` function are not listed: their other forms belong to
+/// [`crate::destructure`] and to the analyzer's primitives.
+pub const CORE_MACROS: [&str; 43] = [
+    "when",
+    "when-not",
+    "if-not",
+    "cond",
+    "and",
+    "or",
+    "->",
+    "->>",
+    "doto",
+    "for",
+    "doseq",
+    "when-let",
+    "if-let",
+    "when-some",
+    "if-some",
+    "cond->",
+    "cond->>",
+    "some->",
+    "some->>",
+    "condp",
+    "when-first",
+    "as->",
+    "lazy-cat",
+    "declare",
+    "comment",
+    "assert",
+    "case",
+    "delay",
+    "lazy-seq",
+    "future",
+    "time",
+    "memfn",
+    "locking",
+    "with-redefs",
+    "letfn",
+    "letfn*",
+    "dotimes",
+    "while",
+    "areduce",
+    "amap",
+    "case*",
+    "reify",
+    "proxy",
+];
+
+/// One expansion step of core form `name` with operands `args`, from the
+/// first family that rewrites it, or `None` for another name or a malformed
+/// call. `gensym` names the generated locals.
+pub fn expand(name: &str, args: &[SForm], span: Span, gensym: &mut Gensym<'_>) -> Option<SForm> {
+    conditional::expand(name, args, span, gensym)
+        .or_else(|| comprehension::expand(name, args, span, gensym))
+        .or_else(|| fn_conditions::expand(name, args, span))
+        .or_else(|| named_fn::expand(name, args, span, gensym))
+        .or_else(|| case_star::expand(name, args, span))
+        .or_else(|| letfn::expand(name, args, span, gensym))
+        .or_else(|| reify::expand(name, args, span, gensym))
+        .or_else(|| loops::expand(name, args, span, gensym))
+        .or_else(|| host_macros::expand(name, args, span, gensym))
+        .or_else(|| proxy::expand(name, args, span))
+        .or_else(|| basic::expand(name, args, span, gensym))
+}
 
 /// A source of fresh local names: called with a prefix, it returns a name no
 /// other call of the same expansion stage returns.

@@ -1,0 +1,11 @@
+id = "b.macros.macroexpand_core_macro_forms"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "macroexpand-1 of 25 shared core macro calls, macroexpand and clojure.walk/macroexpand-all in a macro body return the JVM's forms, with generated names normalized (#1153)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1153"

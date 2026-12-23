@@ -197,48 +197,10 @@ impl Expander {
         // Malformed patterns stay unexpanded; the analyzer reports them through
         // the same grammar in `destructure`, so the error is not lost here.
         let mut gensym = |prefix: &str| self.gensym(prefix);
-        if let Some(expanded) =
-            clojure_expand::macros::conditional::expand(name, args, span, &mut gensym)
-        {
-            return Some(expanded);
-        }
-        if let Some(expanded) =
-            clojure_expand::macros::comprehension::expand(name, args, span, &mut gensym)
-        {
-            return Some(expanded);
-        }
-        if let Some(expanded) = clojure_expand::macros::fn_conditions::expand(name, args, span) {
-            return Some(expanded);
-        }
-        if let Some(expanded) =
-            clojure_expand::macros::named_fn::expand(name, args, span, &mut gensym)
-        {
-            return Some(expanded);
-        }
-        if let Some(expanded) = clojure_expand::macros::case_star::expand(name, args, span) {
-            return Some(expanded);
-        }
-        if let Some(expanded) = clojure_expand::macros::letfn::expand(name, args, span, &mut gensym)
-        {
-            return Some(expanded);
-        }
-        if let Some(expanded) = clojure_expand::macros::reify::expand(name, args, span, &mut gensym)
-        {
-            return Some(expanded);
-        }
-        if let Some(expanded) = clojure_expand::macros::loops::expand(name, args, span, &mut gensym)
-        {
-            return Some(expanded);
-        }
-        if let Some(expanded) =
-            clojure_expand::macros::host_macros::expand(name, args, span, &mut gensym)
-        {
+        if let Some(expanded) = clojure_expand::macros::expand(name, args, span, &mut gensym) {
             return Some(expanded);
         }
         if let Some(expanded) = crate::var_objects::expand(name, args, span) {
-            return Some(expanded);
-        }
-        if let Some(expanded) = clojure_expand::macros::proxy::expand(name, args, span) {
             return Some(expanded);
         }
         let destructured = match name {
@@ -247,10 +209,7 @@ impl Expander {
             "fn" | "defn" | "defn-" => destructure::expand_fn(name, args, span, &mut gensym),
             _ => Ok(None),
         };
-        if let Ok(Some(expanded)) = destructured {
-            return Some(expanded);
-        }
-        clojure_expand::macros::basic::expand(name, args, span, &mut gensym)
+        destructured.ok().flatten()
     }
 }
 

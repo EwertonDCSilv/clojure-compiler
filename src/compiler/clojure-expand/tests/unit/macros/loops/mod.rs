@@ -24,8 +24,8 @@ fn dotimes_counts_from_zero_below_a_long_limit() {
     assert_eq!(
         expanded("(dotimes [i (f)] (a i) (b))").as_deref(),
         Some(
-            "(let* [dotimes__1 (clojure.core/long (f))] (loop* [i 0] \
-             (if (clojure.core/< i dotimes__1) (do (a i) (b) (recur (clojure.core/inc i))))))"
+            "(clojure.core/let [dotimes__1 (clojure.core/long (f))] (clojure.core/loop [i 0] \
+             (clojure.core/when (clojure.core/< i dotimes__1) (a i) (b) (recur (clojure.core/inc i)))))"
         )
     );
 }
@@ -34,11 +34,11 @@ fn dotimes_counts_from_zero_below_a_long_limit() {
 fn while_repeats_its_body_while_the_test_holds() {
     assert_eq!(
         expanded("(while (p) (a))").as_deref(),
-        Some("(loop* [] (if (p) (do (a) (recur))))")
+        Some("(clojure.core/loop [] (clojure.core/when (p) (a) (recur)))")
     );
     assert_eq!(
         expanded("(while (p))").as_deref(),
-        Some("(loop* [] (if (p) (do (recur))))")
+        Some("(clojure.core/loop [] (clojure.core/when (p) (recur)))")
     );
 }
 

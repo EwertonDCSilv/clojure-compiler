@@ -18,15 +18,27 @@ fn expands_conditional_macros() {
         "(if ready (do (print 1) (print 2)))"
     );
     assert_eq!(expanded("(when-not ready 1)"), "(if ready nil (do 1))");
-    assert_eq!(expanded("(if-not ready 1 2)"), "(if ready 2 1)");
-    assert_eq!(expanded("(if-not ready 1)"), "(if ready nil 1)");
-    assert_eq!(expanded("(cond a 1 b 2 :else 3)"), "(if a 1 (if b 2 3))");
+    assert_eq!(
+        expanded("(if-not ready 1 2)"),
+        "(if (clojure.core/not ready) 1 2)"
+    );
+    assert_eq!(
+        expanded("(if-not ready 1)"),
+        "(if (clojure.core/not ready) 1 nil)"
+    );
+    assert_eq!(
+        expanded("(cond a 1 b 2 :else 3)"),
+        "(if a 1 (if b 2 (if :else 3 nil)))"
+    );
 }
 
 #[test]
 fn expands_doto_threading_the_object_and_returning_it() {
     let out = expanded("(doto (mk) (f 1) g)");
-    assert!(out.contains("let*"), "doto uses let*: {out}");
+    assert!(
+        out.starts_with("(clojure.core/let ["),
+        "doto binds with let: {out}"
+    );
     assert!(
         out.contains("(f __cljn_doto_1 1)"),
         "threads object first: {out}"
@@ -61,7 +73,10 @@ fn expands_both_threading_directions_and_symbol_steps() {
 fn preserves_quote_and_expands_inside_collections_and_metadata() {
     assert_eq!(expanded("'(when true 1)"), "(quote (when true 1))");
     assert_eq!(expanded("[(when true 1)]"), "[(if true (do 1))]");
-    assert_eq!(expanded("#{(if-not false 1 2)}"), "#{(if false 2 1)}");
+    assert_eq!(
+        expanded("#{(if-not false 1 2)}"),
+        "#{(if (clojure.core/not false) 1 2)}"
+    );
     assert_eq!(expanded("{:x (when true 1)}"), "{:x (if true (do 1))}");
     assert_eq!(expanded("^:m (when true 1)"), "^{:m true} (if true (do 1))");
 }
@@ -256,7 +271,7 @@ fn namespace_exclusions_renames_and_definitions_shadow_core_macros_in_order() {
             "(ns a (:refer-clojure :exclude [when] :rename {cond c}))\n\
              (when 1 2) (c :else 3) (cond 4 5)"
         ),
-        "(ns a (:refer-clojure :exclude [when] :rename {cond c}))\n(when 1 2)\n3\n(cond 4 5)"
+        "(ns a (:refer-clojure :exclude [when] :rename {cond c}))\n(when 1 2)\n(if :else 3 nil)\n(cond 4 5)"
     );
     assert_eq!(
         expanded("(ns b) (when 1 2) (defn when [a b] (when a b)) (when 3 4)"),

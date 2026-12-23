@@ -16,9 +16,7 @@ use std::rc::Rc;
 
 mod callable_data;
 mod compiler_vars;
-mod condp;
 mod core_regex;
-mod destructure;
 mod exceptions;
 mod expansion_state;
 mod fn_method;
@@ -136,16 +134,12 @@ impl Interp {
     pub(crate) fn with_gensym(counter: GensymCounter) -> Interp {
         let mut it = Interp {
             globals: HashMap::new(),
-            macros: [
-                "defn", "defn-", "let", "when", "when-not", "if-not", "cond", "and", "or", "->",
-                "->>", "condp",
-            ]
-            .into_iter()
-            .chain(host::BINDING_MACROS)
-            .chain(multimethods::MACROS)
-            .chain(iteration::MACROS)
-            .chain(shared_macros::SHARED_MACROS)
-            .collect(),
+            macros: ["defn", "defn-"]
+                .into_iter()
+                .chain(multimethods::MACROS)
+                .chain(iteration::MACROS)
+                .chain(shared_macros::SHARED_MACROS)
+                .collect(),
             current_ns: "user".to_string(),
             aliases: HashMap::new(),
             referrals: namespace::Referrals::default(),
@@ -161,7 +155,6 @@ impl Interp {
         expansion_state::install(&mut it);
         strings::install(&mut it);
         core_regex::install(&mut it);
-        condp::install(&mut it);
         exceptions::install(&mut it);
         reading::install(&mut it);
         compiler_vars::install(&mut it);
@@ -345,7 +338,10 @@ impl Interp {
         // Symbols in operator position select special forms and bootstrap
         // macros before ordinary value evaluation.
         if let Form::Symbol(name) = head.node.strip_meta() {
-            if let Some(builtin) = clojure_expand::builtin_name(name) {
+            if let Some(builtin) = core_head(name, env) {
+                if let Some(expanded) = self.expand_destructuring(builtin, args, span)? {
+                    return self.eval(&expanded, env);
+                }
                 match builtin {
                     "quote" => return self.sf_quote(args, span),
                     "if" => return self.sf_if(args, env, span),
@@ -364,7 +360,6 @@ impl Interp {
                     "try" => return self.sf_try(args, env, span),
                     "throw" => return self.sf_throw(args, env, span),
                     n if expansion_state::reflective(n) => return self.reflect(n, args, env, span),
-                    "assert" => return self.sf_assert(args, env, span),
                     "quote*" => return self.sf_quote(args, span),
                     n if self.macros.contains(n) => {
                         let expanded = self.expand_macro(n, args, span)?;
@@ -418,8 +413,9 @@ impl Interp {
         Ok(last)
     }
 
-    /// `(let [pattern init ...] body...)`: binds each pair in order, destructuring
-    /// patterns, then evaluates the body.
+    /// `(let* [name init ...] body...)`: binds each simple symbol in order, then
+    /// evaluates the body. Patterns were rewritten by
+    /// [`Interp::expand_destructuring`]; one left here is malformed.
     fn sf_let(&mut self, args: &[SForm], env: &Option<Rc<Scope>>, span: Span) -> E {
         let bindings = match args.first().map(|f| &f.node) {
             Some(Form::Vector(b)) => b,
@@ -430,8 +426,9 @@ impl Interp {
         }
         let mut scope_env = env.clone();
         for pair in bindings.chunks_exact(2) {
+            let name = local_name("let*", &pair[0])?;
             let val = self.eval(&pair[1], &scope_env)?;
-            scope_env = self.bind_pattern(&pair[0], val, scope_env)?;
+            scope_env = Some(Scope::child(scope_env, vec![(name, val)]));
         }
         let mut last = Value::Nil;
         for b in &args[1..] {
@@ -509,14 +506,7 @@ impl Interp {
         let mut vals = Vec::new();
         let mut scope_env = env.clone();
         for pair in bindings.chunks_exact(2) {
-            let name = match pair[0].node.strip_meta() {
-                Form::Symbol(n) if n.ns.is_none() => n.name.clone(),
-                _ => {
-                    return Err(
-                        EvalError::at("loop: binding deve ser símbolo", pair[0].span).into(),
-                    )
-                }
-            };
+            let name = local_name("loop*", &pair[0])?;
             let val = self.eval(&pair[1], &scope_env)?;
             scope_env = Some(Scope::child(
                 scope_env.clone(),
@@ -690,10 +680,10 @@ impl Interp {
 
     // -- Rust bootstrap macro expansion (ADR-0004) ------------------------
 
-    /// Expands a Rust bootstrap macro (`defn`, `when`, `cond`, `and`, `->`, ...) or a
-    /// `host` macro to a form; an unknown name is an error.
+    /// Expands a bootstrap macro to a form: `defn`, `for`/`doseq`, a core macro
+    /// of the shared engine ([`Interp::expand_shared`]) or a multimethod macro;
+    /// an unknown name is an error.
     fn expand_macro(&mut self, name: &str, args: &[SForm], span: Span) -> Result<SForm, Control> {
-        let mk = |node| Spanned::new(node, span);
         let sym = |s: &str| Spanned::new(Form::sym(s), span);
         let list = |v: Vec<SForm>| Spanned::new(Form::List(v), span);
 
@@ -713,136 +703,17 @@ impl Interp {
                 if rest.len() > 1 && matches!(rest[0].node.strip_meta(), Form::Map(_)) {
                     rest.remove(0);
                 }
-                let mut fn_form = vec![sym("fn*"), nm.clone()];
+                let mut fn_form = vec![sym("fn"), nm.clone()];
                 fn_form.extend(rest);
                 Ok(list(vec![sym("def"), nm, list(fn_form)]))
             }
-            "let" => {
-                let mut v = vec![sym("let*")];
-                v.extend(args.iter().cloned());
-                Ok(list(v))
-            }
-            "when" => {
-                let test = arg(args, 0, "when", span)?;
-                let mut do_form = vec![sym("do")];
-                do_form.extend(args[1..].iter().cloned());
-                Ok(list(vec![sym("if"), test, list(do_form)]))
-            }
-            "when-not" => {
-                let test = arg(args, 0, "when-not", span)?;
-                let mut do_form = vec![sym("do")];
-                do_form.extend(args[1..].iter().cloned());
-                Ok(list(vec![sym("if"), test, mk(Form::Nil), list(do_form)]))
-            }
-            "if-not" => {
-                let test = arg(args, 0, "if-not", span)?;
-                let then = arg(args, 1, "if-not", span)?;
-                let els = args.get(2).cloned().unwrap_or_else(|| mk(Form::Nil));
-                Ok(list(vec![sym("if"), test, els, then]))
-            }
-            "cond" => {
-                if args.len() & 1 != 0 {
-                    return Err(Control::Err(EvalError::at("cond requer pares", span)));
-                }
-                let mut result = mk(Form::Nil);
-                for pair in args.chunks_exact(2).rev() {
-                    let test = pair[0].clone();
-                    let expr = pair[1].clone();
-                    let is_else = matches!(&test.node, Form::Keyword(n) if n.ns.is_none() && n.name == "else");
-                    result = if is_else {
-                        expr
-                    } else {
-                        list(vec![sym("if"), test, expr, result])
-                    };
-                }
-                Ok(result)
-            }
-            "and" => match args.len() {
-                0 => Ok(mk(Form::Bool(true))),
-                1 => Ok(args[0].clone()),
-                _ => {
-                    let g = self.next_gensym("and");
-                    let gsym = Spanned::new(Form::sym(&g), span);
-                    let mut rest_and = vec![sym("and")];
-                    rest_and.extend(args[1..].iter().cloned());
-                    let binding =
-                        Spanned::new(Form::Vector(vec![gsym.clone(), args[0].clone()]), span);
-                    Ok(list(vec![
-                        sym("let*"),
-                        binding,
-                        list(vec![sym("if"), gsym.clone(), list(rest_and), gsym]),
-                    ]))
-                }
-            },
-            "or" => match args.len() {
-                0 => Ok(mk(Form::Nil)),
-                1 => Ok(args[0].clone()),
-                _ => {
-                    let g = self.next_gensym("or");
-                    let gsym = Spanned::new(Form::sym(&g), span);
-                    let mut rest_or = vec![sym("or")];
-                    rest_or.extend(args[1..].iter().cloned());
-                    let binding =
-                        Spanned::new(Form::Vector(vec![gsym.clone(), args[0].clone()]), span);
-                    Ok(list(vec![
-                        sym("let*"),
-                        binding,
-                        list(vec![sym("if"), gsym.clone(), gsym, list(rest_or)]),
-                    ]))
-                }
-            },
-            "->" => {
-                let mut expr = arg(args, 0, "->", span)?;
-                for step in &args[1..] {
-                    expr = thread_into(step, expr, true, span);
-                }
-                Ok(expr)
-            }
-            "->>" => {
-                let mut expr = arg(args, 0, "->>", span)?;
-                for step in &args[1..] {
-                    expr = thread_into(step, expr, false, span);
-                }
-                Ok(expr)
-            }
-            "for" | "doseq" | "letfn" => {
-                iteration::expand(name, args, span, &self.next_gensym(name))
-                    .map_err(|msg| Control::Err(EvalError::at(msg, span)))
-            }
+            "for" | "doseq" => iteration::expand(name, args, span, &self.next_gensym(name))
+                .map_err(|msg| Control::Err(EvalError::at(msg, span))),
             n if shared_macros::SHARED_MACROS.contains(&n) => self.expand_shared(n, args, span),
-            "condp" => condp::expand(self, args, span)
-                .ok_or_else(|| Control::Err(EvalError::at("condp requer pred e expr", span))),
-            _ => host::expand_macro(name, args, span, self.next_gensym(name)).ok_or_else(|| {
+            _ => multimethods::expand(name, args, span).ok_or_else(|| {
                 Control::Err(EvalError::at(format!("macro desconhecida: {name}"), span))
             }),
         }
-    }
-}
-
-/// Argument `i` of a macro call, or an error naming `who`.
-fn arg(args: &[SForm], i: usize, who: &str, span: Span) -> Result<SForm, Control> {
-    args.get(i)
-        .cloned()
-        .ok_or_else(|| Control::Err(EvalError::at(format!("{who}: argumento {i} ausente"), span)))
-}
-
-/// Inserts `expr` as the first (`->`) or last (`->>`) argument of `step`.
-fn thread_into(step: &SForm, expr: SForm, first: bool, span: Span) -> SForm {
-    match step.node.strip_meta() {
-        Form::List(items) => {
-            let head = items[0].clone();
-            let mut v = vec![head];
-            if first {
-                v.push(expr);
-                v.extend(items[1..].iter().cloned());
-            } else {
-                v.extend(items[1..].iter().cloned());
-                v.push(expr);
-            }
-            Spanned::new(Form::List(v), span)
-        }
-        // A symbol step such as (-> x f) becomes (f x).
-        _ => Spanned::new(Form::List(vec![step.clone(), expr]), span),
     }
 }
 
@@ -858,6 +729,31 @@ pub fn seq_items(v: &Value) -> Option<Vec<Value>> {
         Value::Set(s) => Some(s.as_ref().clone()),
         Value::Str(s) => Some(s.chars().map(Value::Char).collect()),
         _ => None,
+    }
+}
+
+/// The `clojure.core` form, macro or function the operator `name` names, or
+/// `None` when it names none or a local of `env` shadows it, as
+/// [`clojure_expand::classify_head`] decides for the analyzer (#1151).
+fn core_head<'n>(name: &'n Name, env: &Option<Rc<Scope>>) -> Option<&'n str> {
+    let local = |n: &str| env.as_ref().is_some_and(|scope| scope.lookup(n).is_some());
+    let ns = clojure_expand::NsEnv::default();
+    match clojure_expand::classify_head(name, &local, &ns) {
+        clojure_expand::Head::Local => None,
+        _ => clojure_expand::builtin_name(name),
+    }
+}
+
+/// The simple symbol a `let*` or `loop*` binding names, or the analyzer's
+/// diagnostic for a malformed pattern or a pattern under a star form.
+fn local_name(form: &str, binding: &SForm) -> Result<String, Control> {
+    match binding.node.strip_meta() {
+        Form::Symbol(n) if n.ns.is_none() => Ok(n.name.clone()),
+        _ => {
+            let diagnostic = clojure_expand::destructure::binding_error(form, binding);
+            let at = diagnostic.span.unwrap_or(binding.span);
+            Err(EvalError::at(diagnostic.message, at).into())
+        }
     }
 }
 

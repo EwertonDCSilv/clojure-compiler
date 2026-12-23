@@ -5,13 +5,14 @@
 //! and binds the arguments of every call through [`bind_params`] after
 //! selecting the method by arity.
 
-use crate::{destructure, EvalError};
+use crate::EvalError;
 use clojure_span::Span;
 use clojure_syntax::{Form, SForm};
 use clojure_value::{FnMethod, List, Value};
 
-/// Parses `([params] body...)`. Pattern parameters become generated names
-/// destructured around the body; `& rest` names the variadic parameter.
+/// Parses `([params] body...)` of `fn*`: every parameter is a simple symbol,
+/// since `fn` patterns were rewritten by the shared destructuring (#1150);
+/// `& rest` names the variadic parameter.
 pub(crate) fn parse_method(items: &[SForm], span: Span) -> Result<FnMethod, EvalError> {
     let params_form = items
         .first()
@@ -27,8 +28,6 @@ pub(crate) fn parse_method(items: &[SForm], span: Span) -> Result<FnMethod, Eval
     };
     let mut params = Vec::new();
     let mut rest = None;
-    // Pattern parameters become generated names destructured around the body.
-    let mut patterns = destructure::ParameterPatterns::default();
     let mut it = params_vec.iter();
     while let Some(p) = it.next() {
         match p.node.strip_meta() {
@@ -36,16 +35,28 @@ pub(crate) fn parse_method(items: &[SForm], span: Span) -> Result<FnMethod, Eval
                 let r = it
                     .next()
                     .ok_or_else(|| EvalError::at("fn: `&` sem símbolo de rest", p.span))?;
-                rest = Some(patterns.name(r));
+                rest = Some(parameter_name(r)?);
             }
-            _ => params.push(patterns.name(p)),
+            _ => params.push(parameter_name(p)?),
         }
     }
     Ok(FnMethod {
         params,
         rest,
-        body: patterns.wrap(&items[1..], span),
+        body: items[1..].to_vec(),
     })
+}
+
+/// The simple symbol `param` names; a pattern under `fn*` is an error, as on
+/// the JVM.
+fn parameter_name(param: &SForm) -> Result<String, EvalError> {
+    match param.node.strip_meta() {
+        Form::Symbol(n) if n.ns.is_none() => Ok(n.name.clone()),
+        _ => Err(EvalError::at(
+            format!("fn* não faz destructuring; use fn: {}", param.node),
+            param.span,
+        )),
+    }
 }
 
 /// Pairs `args` with the parameters of `method` after the arity check; the rest

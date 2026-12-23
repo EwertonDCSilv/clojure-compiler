@@ -38,4 +38,7 @@
    "postwalk-replace" (fn [smap form] (postwalk (replacer smap) form))
    "prewalk-replace" (fn [smap form] (prewalk (replacer smap) form))
    "keywordize-keys" keywordize-keys
-   "stringify-keys" stringify-keys})
+   "stringify-keys" stringify-keys
+   ;; As on the JVM: every seq form, outermost first, is macroexpanded (#1153).
+   "macroexpand-all" (fn [form]
+                       (prewalk #(if (seq? %) (macroexpand %) %) form))})

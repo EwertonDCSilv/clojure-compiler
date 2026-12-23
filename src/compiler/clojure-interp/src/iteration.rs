@@ -1,4 +1,4 @@
-//! `for`, `doseq` and `letfn` of the bootstrap interpreter (#1122, #873).
+//! `for` and `doseq` of the bootstrap interpreter (#1122, #873).
 //!
 //! Each macro expands to special forms the interpreter already evaluates.
 //! The interpreter has no lazy sequences, so `for` is eager: every binding
@@ -9,29 +9,24 @@
 //! elements as a list; `doseq` runs the same loops for their effects and
 //! returns nil.
 //!
-//! `letfn` binds each name to a forwarding function that calls the real one
-//! through a cell, then stores the real functions, so the bodies can call
-//! each other in any order. A function calls itself directly through the name
-//! of its own `fn*`.
+//! The compiled pipeline's shared `for` is lazy and `doseq` folds with
+//! `reduced`; this module stays until the interpreter has both (#1198,
+//! #1199). `letfn` comes from the shared engine (#1151).
 
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 
 /// The macros this module expands.
-pub(crate) const MACROS: [&str; 3] = ["for", "doseq", "letfn"];
+pub(crate) const MACROS: [&str; 2] = ["for", "doseq"];
 
-/// Expands the `for`, `doseq` or `letfn` call with `args`, naming its locals
-/// after the fresh `temp`.
+/// Expands the `for` or `doseq` call with `args`, naming its locals after the
+/// fresh `temp`.
 ///
 /// # Errors
 ///
-/// Returns the Portuguese message for a malformed binding vector or letfn spec.
+/// Returns the Portuguese message for a malformed binding vector.
 pub(crate) fn expand(name: &str, args: &[SForm], span: Span, temp: &str) -> Result<SForm, String> {
-    let build = Builder { span, temp };
-    match name {
-        "letfn" => build.letfn(args),
-        _ => build.comprehension(name, args),
-    }
+    Builder { span, temp }.comprehension(name, args)
 }
 
 /// A `:let`, `:when` or `:while` modifier and its form.
@@ -212,58 +207,6 @@ impl Builder<'_> {
             self.list(vec![self.sym("if"), seq, element, acc]),
         ])
     }
-
-    /// The expansion of `(letfn [(name [params] body...)...] body...)`:
-    /// `(let* [cell (atom nil)... name (fn* [& a] (apply @cell a))...]
-    /// (reset! cell (fn* name [params] body...))... body...)`.
-    fn letfn(&self, args: &[SForm]) -> Result<SForm, String> {
-        let (specs, body) = args.split_first().ok_or_else(spec_error)?;
-        let Form::Vector(specs) = specs.node.strip_meta() else {
-            return Err(spec_error());
-        };
-        let rest = self.sym(&format!("{}_args", self.temp));
-        let mut cells = Vec::new();
-        let mut forwards = Vec::new();
-        let mut stores = Vec::new();
-        for (index, spec) in specs.iter().enumerate() {
-            let (name, function) = letfn_spec(spec)?;
-            let cell = self.sym(&format!("{}_{index}", self.temp));
-            cells.extend([cell.clone(), self.call("atom", vec![self.node(Form::Nil)])]);
-            let target = self.call("deref", vec![cell.clone()]);
-            let call = self.call("apply", vec![target, rest.clone()]);
-            let params = self.vector(vec![self.sym("&"), rest.clone()]);
-            forwards.extend([name.clone(), self.list(vec![self.sym("fn*"), params, call])]);
-            let real = self.wrap("fn*", vec![name.clone()], function);
-            stores.push(self.call("reset!", vec![cell, real]));
-        }
-        cells.extend(forwards);
-        stores.extend(body.iter().cloned());
-        Ok(self.wrap("let*", vec![self.vector(cells)], &stores))
-    }
-}
-
-/// The message for a malformed letfn binding vector.
-fn spec_error() -> String {
-    "letfn requer especificações (nome [params] corpo...)".to_string()
-}
-
-/// The name of a `(name [params] body...)` letfn spec and the method forms
-/// after it.
-fn letfn_spec(spec: &SForm) -> Result<(&SForm, &[SForm]), String> {
-    let Form::List(items) = spec.node.strip_meta() else {
-        return Err(spec_error());
-    };
-    match items.split_first() {
-        Some((name, function)) if is_local_name(name) && !function.is_empty() => {
-            Ok((name, function))
-        }
-        _ => Err(spec_error()),
-    }
-}
-
-/// Whether `form` is an unqualified symbol.
-fn is_local_name(form: &SForm) -> bool {
-    matches!(form.node.strip_meta(), Form::Symbol(name) if name.ns.is_none())
 }
 
 #[cfg(test)]

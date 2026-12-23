@@ -97,6 +97,10 @@ macro; otherwise the symbol resolves through the namespace's mappings, which
   `Core` head, and calls a local or a namespace definition of the same name.
 - The analyzer's namespace definitions do not shadow those functions there yet;
   core-macro expansion handles definitions in source order.
+- Delivered without the `MacroRuntime` trait: the CLI calls the interpreter
+  directly (#1152). The interpreter keeps its own `for` and `doseq` until it has
+  lazy sequences and `reduced` (#1198, #1199), and some one-step forms still
+  differ from the JVM's (#1232).
 - The size and nesting limits of the code-quality rules apply to the moved
   modules; the moves in #1148 and #1149 are tidies that change no generated code.
 

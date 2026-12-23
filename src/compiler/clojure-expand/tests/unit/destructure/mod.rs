@@ -90,7 +90,8 @@ fn validate_reports_the_offending_element() {
         ("{1 :a}", "E0110", "1"),
         ("{:foo [a]}", "E0110", ":foo"),
         ("{[x 1] :k}", "E0110", "1"),
-        ("{:syms [a]}", "E0100", ":syms"),
+        ("{:syms [1]}", "E0110", "1"),
+        ("{:syms [:a]}", "E0110", ":a"),
     ] {
         let error = validate(&form(pattern)).expect_err(pattern);
         assert_eq!(
@@ -204,10 +205,10 @@ fn expansions_propagate_the_first_pattern_error() {
         expand_let(&let_args, span, &mut gensym).unwrap_err().code,
         "E0110"
     );
-    let loop_args = items("([{:syms [b]} v] 1)");
+    let loop_args = items("([{:keys [1]} v] 1)");
     assert_eq!(
         expand_loop(&loop_args, span, &mut gensym).unwrap_err().code,
-        "E0100"
+        "E0110"
     );
     let fn_args = items("(f [[a] :as b] a)");
     assert_eq!(
@@ -311,4 +312,26 @@ fn keyword_arguments_after_rest_are_accepted_and_coerced() {
         expanded,
         "(fn [a & p1] (clojure.core/let [{:keys [b]} p1] b))"
     );
+}
+
+#[test]
+fn syms_read_quoted_symbol_keys_with_the_family_namespace() {
+    let mut counter = 0;
+    let mut gensym = |prefix: &str| {
+        counter += 1;
+        format!("{prefix}{counter}")
+    };
+    let args = items("([{:syms [a x/b] :y/syms [c] :or {a 1}} v] a)");
+    let expanded = expand_let(&args, form("x").span, &mut gensym)
+        .unwrap()
+        .unwrap()
+        .node
+        .to_string();
+    for read in [
+        "a (clojure.core/get map2 (quote a) 1)",
+        "b (clojure.core/get map2 (quote x/b))",
+        "c (clojure.core/get map2 (quote y/c))",
+    ] {
+        assert!(expanded.contains(read), "{read} in {expanded}");
+    }
 }

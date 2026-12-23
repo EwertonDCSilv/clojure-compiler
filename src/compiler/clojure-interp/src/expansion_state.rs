@@ -3,8 +3,8 @@
 //!
 //! Macros that compute while they expand use these: `with-meta`, `meta` (with
 //! `vary-meta` in the bootstrap core), `atom`, `deref`, `reset!` (with
-//! `swap!`), `*clojure-version*`, and the special forms `binding`, `resolve`
-//! and `assert`, which need the interpreter's globals, as the reflective forms
+//! `swap!`), `*clojure-version*`, and the special forms `binding` and `resolve`,
+//! which need the interpreter's globals, as the reflective forms
 //! of the `reflection` submodule (`eval`, `macroexpand`, `ns-resolve`,
 //! `instance?`) do. Natives see plain values: [`call_native`] strips the
 //! metadata of their arguments unless the native reads or keeps it.
@@ -12,7 +12,7 @@
 use crate::{Control, EvalError, Interp, E};
 use clojure_span::Span;
 use clojure_syntax::{Form, Name, SForm};
-use clojure_value::{pr_str, print_str, unmeta_all, NativeFn, Scope, Value};
+use clojure_value::{unmeta_all, NativeFn, Scope, Value};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -162,25 +162,6 @@ impl Interp {
             .qualified_global(&name)
             .or_else(|| self.globals.get(&name.name));
         Ok(global.cloned().unwrap_or(Value::Nil))
-    }
-
-    /// `(assert test message?)`: nil when `test` is truthy; otherwise fails with
-    /// the JVM's AssertionError text, `Assert failed: message` and the test form.
-    pub(crate) fn sf_assert(&mut self, args: &[SForm], env: &Option<Rc<Scope>>, span: Span) -> E {
-        let (test, message) = match args {
-            [test] => (test, None),
-            [test, message] => (test, Some(message)),
-            _ => return Err(EvalError::at("assert requer teste e mensagem opcional", span).into()),
-        };
-        if self.eval(test, env)?.is_truthy() {
-            return Ok(Value::Nil);
-        }
-        let form = pr_str(&crate::form_to_value(test));
-        let text = match message {
-            Some(message) => format!("{}\n{form}", print_str(&self.eval(message, env)?)),
-            None => form,
-        };
-        Err(EvalError::at(format!("Assert failed: {text}"), span).into())
     }
 }
 

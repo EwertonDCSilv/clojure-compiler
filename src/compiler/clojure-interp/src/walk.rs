@@ -2,8 +2,8 @@
 //!
 //! cats' `mlet`, which state-flow uses, rewrites its bindings with
 //! `walk/prewalk` while it expands. [`WALK_CLJ`] defines `walk`, `prewalk`,
-//! `postwalk`, `prewalk-replace`, `postwalk-replace`, `keywordize-keys` and
-//! `stringify-keys` in the interpreted subset; [`load_bootstrap`] stores each
+//! `postwalk`, `prewalk-replace`, `postwalk-replace`, `keywordize-keys`,
+//! `stringify-keys` and `macroexpand-all` (#1153) in the interpreted subset; [`load_bootstrap`] stores each
 //! under its qualified name, which [`crate::Interp`] resolves through the
 //! current namespace's aliases, as it does for [`crate::strings`]. Walks are
 //! eager, and the compiled program's own `clojure.walk` is a separate,

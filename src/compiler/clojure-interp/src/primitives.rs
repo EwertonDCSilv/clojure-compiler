@@ -267,11 +267,16 @@ pub(crate) fn install(it: &mut Interp) {
         };
         nth(&a[0], idx, a.get(2).cloned())
     });
+    // The default replaces only an absent key: `(get {:a nil} :a 9)` is nil.
     install_fn(it, "get", |a| {
         two(a)?;
-        let d = a.get(2).cloned().unwrap_or(Value::Nil);
-        let r = get(&a[0], &a[1]);
-        Ok(if matches!(r, Value::Nil) { d } else { r })
+        let found = get(&a[0], &a[1]);
+        match a.get(2) {
+            Some(default) if matches!(found, Value::Nil) && !contains(&a[0], &a[1]) => {
+                Ok(default.clone())
+            }
+            _ => Ok(found),
+        }
     });
     install_fn(it, "assoc", |a| {
         if a.len() < 3 || a.len() % 2 == 0 {

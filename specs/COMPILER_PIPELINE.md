@@ -79,8 +79,9 @@ to same-named user definitions (issue #218). `and` and `or`
 preserve short-circuiting and single evaluation. Vector and map binding patterns in
 `let`, `loop`, `fn`, `defn` and `defn-` are rewritten into simple bindings with
 `nth`, `rest`, `empty?` and `get` (issues #210/#211); malformed patterns stay
-unexpanded and the analyzer reports E0110 through the same grammar. `:syms` and
-keyword arguments (`& {...}`) are rejected with E0100.
+unexpanded and the analyzer reports E0110 through the same grammar. `:syms`
+reads quoted-symbol keys and keyword arguments (`& {...}`) coerce their seq as
+the JVM does (#275, #1150).
 
 Before macro expansion, the CLI applies data readers to custom tagged literals
 (issue #753). It reads `data_readers.clj` and `data_readers.cljc` at the root of
@@ -100,7 +101,14 @@ E0137.
 Before that analysis, the CLI expands same-namespace user macros at build time
 (issue #212, ADR-0004): each source file and `ns` group that defines `defmacro`
 gets its own bootstrap interpreter, which evaluates the macros as functions of
-`&form`, `&env` (`nil`) and their parameters, plus earlier `def`/`defn` helpers.
+`&form`, `&env` and their parameters, plus earlier `def`/`defn` helpers.
+The expansion tracks lexical locals with the binding rules of
+`clojure_expand::rewrite_operands` (#1152): a local or parameter that shadows
+a user macro in operator position is called, and `&env` maps each visible
+local symbol to `nil` (the JVM maps it to a `LocalBinding`), or is `nil` where
+no local is visible. User-macro expansion runs before core macros and
+destructuring expand, so `&env` holds the names a pattern binds but not the
+JVM's generated `vec__N`/`map__N` locals.
 Calls are expanded to a fixed point (at most 256 nested expansions, E0131),
 `quote` and `ns` forms are not traversed (#871), and results are converted back to forms with the call's
 span (functions are rejected with E0132). A list, vector, map or set that the
@@ -136,6 +144,22 @@ start with the JVM's values and `set!` changes them, as the compiler binds
 them while a file compiles; `set!` of another Var works only inside a
 `binding` of it and otherwise throws `Can't change/establish root binding of:
 <name> with set` (#1223).
+Binding patterns in `let`, `loop`, `fn` and `defn` inside macro bodies and
+helpers go through the compiled pipeline's destructuring
+(`clojure_expand::destructure`, #1150): the interpreter evaluates the same
+`let*`/`loop*` rewrite, so vectors read with `nth`, maps with `get`, `:or`
+defaults are evaluated as on the JVM and `loop` accepts patterns; `let*`,
+`loop*` and `fn*` bind only simple symbols.
+`clojure_expand::macros::expand` is the one expander of the core macros that
+`clojure_expand::macros::CORE_MACROS` lists; the analyzer and the interpreter
+call it, and a gate test fails when either, or the CLI, matches one of those
+names itself (#1154). The interpreter's `assert` is the shared expansion.
+Core macro heads in macro bodies resolve through the same
+`clojure_expand::classify_head` as the compiled pipeline (#1151): a local
+named like a core macro is called, and the shared core macros expand with
+the `clojure_expand::macros` expanders. `for` and `doseq` still use the
+interpreter's own expansion, because the shared one needs lazy sequences and
+`reduced` (#1198, #1199).
 They can also `throw` exceptions built with `ex-info` or a constructor of the
 common `java.lang` exception classes, catch them with `try`/`catch` by class or
 superclass, and run `finally` (#921); `ex-message`, `ex-data` and `ex-cause`
@@ -182,7 +206,16 @@ A macro expansion whose interpreter recursion uses more than half the command
 thread's stack fails with E0130 and `java.lang.StackOverflowError`, which a
 `catch` of `StackOverflowError`, `Error` or `Throwable` in the macro body can
 handle, instead of aborting the compiler (#1126).
-**Planned:** a non-nil `&env`.
+`macroexpand-1` and `macroexpand` are also values in a macro body, for `map`
+or `comp`, and the build-time `clojure.walk` has `macroexpand-all` (#1153).
+Each shared core macro takes the one step the JVM's macro takes and returns
+its form: `and`, `or`, `doto`, `dotimes` and `while` use `clojure.core/let`,
+`loop` and `when`, `cond` recurs on `clojure.core/cond`, `if-not` tests
+`clojure.core/not`, `when-let` and `when-first` use `when` and `when-let`, and
+the conditional threading macros keep the last step as the body; a `let`,
+`loop` or `fn` of simple symbols is `let*`, `loop*` or `fn*`. `case` (no
+`case*`), `letfn` (no `letfn*`), `declare` (nil), the step of `dotimes` (`inc`,
+not `unchecked-inc`) and the names of generated locals still differ (#1232).
 
 ## 3. Analyzer
 

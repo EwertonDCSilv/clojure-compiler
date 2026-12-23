@@ -1,0 +1,26 @@
+(if a (do b c))
+(if a nil (do b))
+(if (clojure.core/not a) b c)
+(clojure.core/if-not a b nil)
+(if a b (clojure.core/cond c d))
+(if a b (clojure.core/cond :else d))
+nil
+true
+a
+(clojure.core/let [and# a] (if and# (clojure.core/and b c) and#))
+nil
+(clojure.core/let [or# a] (if or# or# (clojure.core/or b)))
+(d (b a c))
+(d (b c a))
+(clojure.core/let [temp# a] (if temp# (clojure.core/let [x temp#] b) c))
+(clojure.core/let [temp# a] (clojure.core/when temp# (clojure.core/let [x temp#] b c)))
+(clojure.core/let [temp# a] (if (clojure.core/nil? temp#) c (clojure.core/let [x temp#] b)))
+(clojure.core/let [temp# a] (if (clojure.core/nil? temp#) nil (clojure.core/let [x temp#] b c)))
+(clojure.core/let [x a x (b x)] (c x))
+(clojure.core/when-let [xs# (clojure.core/seq a)] (clojure.core/let [x (clojure.core/first xs#)] b))
+(clojure.core/loop [] (clojure.core/when a b (recur)))
+(let* [a 1] a)
+(loop* [a 1] a)
+(fn* ([a] a))
+(fn* f ([a] a) ([a b] b))
+[(let* [temp# 1] (clojure.core/when temp# (clojure.core/let [x temp#] x))) nil (if (let* [and# a] (if and# nil and#)) (do (c b)))]

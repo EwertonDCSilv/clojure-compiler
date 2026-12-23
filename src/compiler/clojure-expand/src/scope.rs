@@ -38,6 +38,12 @@ impl LexicalScope {
         self.names.truncate(depth);
     }
 
+    /// The visible names, innermost last; a shadowed name appears once per
+    /// binding.
+    pub fn names(&self) -> impl DoubleEndedIterator<Item = &str> {
+        self.names.iter().map(String::as_str)
+    }
+
     /// Binds every name of destructuring `pattern`.
     pub fn bind_pattern(&mut self, pattern: &SForm) {
         for name in pattern_names(pattern) {

@@ -1,0 +1,11 @@
+id = "b.macros.macro_body_destructuring"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "Compiled code and macro bodies share one destructuring: vector, nested, string, :keys/:strs/:syms with namespaces, :or defaults evaluated as the JVM does, keyword arguments, fn parameters and loop patterns give the same results at run time and while a macro expands (#1150)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1150"

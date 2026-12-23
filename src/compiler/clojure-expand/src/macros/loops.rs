@@ -5,10 +5,14 @@
 //! the Clojure 1.12.5 macro; `dotimes` and `while` return nil:
 //!
 //! - `(dotimes [i n] body...)` evaluates `n` once, coerced with `long`, and runs
-//!   the body for `i` from 0 below it: `(let* [n# (long n)] (loop* [i 0] (if (<
-//!   i n#) (do body... (recur (inc i))))))`. The binding name must be a symbol, as
-//!   in Clojure (no destructuring).
-//! - `(while test body...)` is `(loop* [] (if test (do body... (recur))))`.
+//!   the body for `i` from 0 below it: `(let [n# (long n)] (loop [i 0] (when (<
+//!   i n#) body... (recur (inc i)))))`, with `clojure.core/` heads. The binding
+//!   name must be a symbol, as in Clojure (no destructuring). The JVM steps with
+//!   `unchecked-inc`; `inc` gives the same values below `Long/MAX_VALUE`.
+//! - `(while test body...)` is `(clojure.core/loop [] (clojure.core/when test
+//!   body... (recur)))`.
+//!
+//! `dotimes` and `while` take the one step the JVM's macro takes (#1153).
 //! - `(areduce a idx ret init expr)` evaluates `a` once and loops `idx` over its
 //!   `alength`, rebinding `ret` to `expr` from `init`: `(let* [a# a l# (alength
 //!   a#)] (loop* [idx 0 ret init] (if (< idx l#) (recur (inc idx) expr) ret)))`.
@@ -52,12 +56,13 @@ fn core(name: &str, span: Span) -> SForm {
     Spanned::new(Form::Symbol(Name::qualified("clojure.core", name)), span)
 }
 
-/// `(if test (do body... step))`: run `body` then `step` while `test` holds.
+/// `(clojure.core/when test body... step)`: run `body` then `step` while
+/// `test` holds.
 fn repeat_while(test: SForm, body: &[SForm], step: SForm, span: Span) -> SForm {
-    let mut block = vec![symbol("do", span)];
+    let mut block = vec![core("when", span), test];
     block.extend(body.iter().cloned());
     block.push(step);
-    list(vec![symbol("if", span), test, list(block, span)], span)
+    list(block, span)
 }
 
 /// Expands `(dotimes [i n] body...)`; `None` unless the bindings are a vector of
@@ -81,14 +86,14 @@ fn dotimes(args: &[SForm], span: Span, gensym: &mut Gensym<'_>) -> Option<SForm>
     let start = Spanned::new(Form::Int(0), span);
     let looped = list(
         vec![
-            symbol("loop*", span),
+            core("loop", span),
             Spanned::new(Form::Vector(vec![index.clone(), start]), span),
             repeat_while(test, body, step, span),
         ],
         span,
     );
     let outer = Spanned::new(Form::Vector(vec![limit, coerced]), span);
-    Some(list(vec![symbol("let*", span), outer, looped], span))
+    Some(list(vec![core("let", span), outer, looped], span))
 }
 
 /// Expands `(while test body...)`; `None` without a test.
@@ -97,7 +102,7 @@ fn while_loop(args: &[SForm], span: Span) -> Option<SForm> {
     let step = list(vec![symbol("recur", span)], span);
     Some(list(
         vec![
-            symbol("loop*", span),
+            core("loop", span),
             Spanned::new(Form::Vector(Vec::new()), span),
             repeat_while(test.clone(), body, step, span),
         ],

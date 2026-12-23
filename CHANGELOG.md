@@ -9,6 +9,34 @@ tags.
 ## [Unreleased]
 
 ### Fixed
+- Macro bodies and the helpers they call destructure with the compiled
+  pipeline's own expansion (#1150): `loop` accepts binding patterns, which
+  failed with `loop: binding deve ser símbolo`; `:or` defaults are evaluated
+  as on the JVM; qualified `:x/keys` work; and `(get m k default)` returns
+  nil for a key present with a nil value. Compiled code gains `:syms`, which
+  failed with E0100. `b.macros.macro_body_destructuring` covers it.
+- A local or parameter that shadows a user macro in operator position is
+  called instead of expanded, and a macro's `&env` maps the locals visible at
+  its call site to `nil`, or is `nil` at the top level, as on the JVM (#1152).
+  `&env` was always nil. `b.macros.local_shadows_user_macro` is active and
+  `b.macros.macro_env_visible_locals` covers `&env`.
+- `macroexpand-1` of a shared core macro in a macro body returns the form the
+  JVM's macro returns (#1153): `and`, `or` and `doto` bind with
+  `clojure.core/let`, `cond` recurs on `clojure.core/cond`, `if-not` tests
+  `clojure.core/not`, `when-let` uses `when`, and `fn` of simple parameters is
+  `fn*`. `macroexpand-1` and `macroexpand` are also values, for `map` or
+  `comp`, and the build-time `clojure.walk` has `macroexpand-all`.
+  `b.macros.macroexpand_core_macro_shape` is active and
+  `b.macros.macroexpand_core_macro_forms` covers 25 forms; `case`, `letfn`,
+  `declare` and generated names still differ (#1232).
+- Macro bodies and helpers resolve core macro heads against their locals
+  (#1151): a local or parameter named like a core macro, such as `when` or
+  `->`, is called instead of expanded, as on the JVM. The interpreter expands
+  `when`, `cond`, `and`, `or`, the threading macros, `if-let`, `condp`,
+  `case`, `dotimes`, `while`, `letfn` and the other shared core macros with
+  the compiled pipeline's own expanders; `for` and `doseq` keep their
+  interpreter expansion until it has lazy sequences and `reduced`
+  (#1198, #1199). `b.macros.macro_body_local_shadows_core_macro` is active.
 - `(.setStackTrace e frames)` compiles on native exceptions (#1230), as
   slingshot uses it; it failed with E0141 `membro do host não suportado`.
   It returns nil and discards the frames, since `.getStackTrace` stays
@@ -1283,6 +1311,13 @@ tags.
   and the project website.
 
 ### Changed
+- The analyzer and the macro interpreter expand core macros through one
+  dispatcher, `clojure_expand::macros::expand`, and the interpreter's
+  `assert` is its shared expansion (#1154). A gate test fails when the
+  analyzer, the interpreter or the CLI matches a name of
+  `clojure_expand::macros::CORE_MACROS` itself. Compiled code now calls
+  `not` for `(if-not t a b)` and tests `:else` at run time for `cond`, as the
+  JVM's forms do.
 - The vector and map destructuring of `let`, `loop`, `fn` and `defn` moved
   from `clojure-analyzer` into `clojure-expand` (`destructure`), with the
   shared E0100 diagnostic (`subset`), so the bootstrap interpreter can use

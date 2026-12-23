@@ -1,25 +1,64 @@
 //! Core macros the interpreter expands through the shared expanders of
-//! `clojure-expand` (ADR-0029, #1220).
+//! `clojure-expand` (ADR-0029, #1220), and the shared destructuring of `let`,
+//! `loop` and `fn` (#1150).
 //!
 //! The compiled pipeline and the interpreter must expand a core macro to the
 //! same form. [`SHARED_MACROS`] lists the macros this interpreter takes from
 //! [`clojure_expand::macros`] instead of a copy of its own; the list grows as
-//! the interpreter moves onto the shared engine (#1151). The expansion is then
-//! evaluated like any other form, so it must use only forms the interpreter
-//! evaluates: `case` becomes a `let` of the tested value and a chain of `if`
-//! over `=` against quoted constants, ending in the default or in
-//! `(throw (ex-info "No matching clause: ..." {}))`.
+//! the interpreter moves onto the shared engine (#1151): the conditionals,
+//! threading, `cond`/`and`/`or`, `condp`, `case`, `dotimes`, `while` and
+//! `letfn` and `assert` (#1154). The expansion is then evaluated like any other form, so it must use
+//! only forms the interpreter evaluates: `case` becomes a `let` of the tested
+//! value and a chain of `if` over `=` against quoted constants, ending in the
+//! default or in `(throw (ex-info "No matching clause: ..." {}))`. `for` and
+//! `doseq` stay in [`crate::iteration`] until the interpreter has lazy
+//! sequences and `reduced` (#1198, #1199), which their shared expansions use.
+//!
+//! [`Interp::expand_destructuring`] rewrites a `let`, `loop` or `fn` whose
+//! bindings or parameters hold patterns with
+//! [`clojure_expand::destructure`], the expansion the analyzer uses, so both
+//! engines read vectors with `nth`, maps with `get` and evaluate `:or`
+//! defaults the same way. The star forms then bind only simple symbols.
 
 use crate::{Control, EvalError, Interp};
 use clojure_span::Span;
 use clojure_syntax::SForm;
 
-/// The core macros expanded by [`Interp::expand_shared`].
-pub(crate) const SHARED_MACROS: [&str; 1] = ["case"];
+/// The core macros expanded by [`Interp::expand_shared`] (#1220, #1151).
+pub(crate) const SHARED_MACROS: [&str; 27] = [
+    "when",
+    "when-not",
+    "if-not",
+    "cond",
+    "and",
+    "or",
+    "->",
+    "->>",
+    "doto",
+    "if-let",
+    "when-let",
+    "if-some",
+    "when-some",
+    "cond->",
+    "cond->>",
+    "some->",
+    "some->>",
+    "as->",
+    "condp",
+    "when-first",
+    "declare",
+    "comment",
+    "case",
+    "dotimes",
+    "while",
+    "letfn",
+    "assert",
+];
 
 impl Interp {
-    /// Expands shared core macro `name` with its operands `args`. Generated
-    /// locals come from this interpreter's gensym counter.
+    /// Expands shared core macro `name` with its operands `args`, trying the
+    /// expanders in the analyzer's order. Generated locals come from this
+    /// interpreter's gensym counter.
     ///
     /// # Errors
     ///
@@ -32,8 +71,45 @@ impl Interp {
     ) -> Result<SForm, Control> {
         let counter = self.gensym.clone();
         let mut gensym = |prefix: &str| format!("{prefix}__{}__auto", counter.next());
-        clojure_expand::macros::conditional::expand(name, args, span, &mut gensym)
-            .ok_or_else(|| Control::Err(EvalError::at(format!("{name}: chamada malformada"), span)))
+        clojure_expand::macros::expand(name, args, span, &mut gensym)
+            .ok_or_else(|| Control::Err(EvalError::at(malformed_message(name), span)))
+    }
+
+    /// The destructuring expansion of `(name args...)` when `name` is `let`,
+    /// `loop` or `fn` and a binding or parameter is a pattern, or `None` when
+    /// the form binds only simple symbols or is another form.
+    ///
+    /// # Errors
+    ///
+    /// The diagnostic of the first malformed pattern, with its message and
+    /// span, as the analyzer reports it.
+    pub(crate) fn expand_destructuring(
+        &mut self,
+        name: &str,
+        args: &[SForm],
+        span: Span,
+    ) -> Result<Option<SForm>, Control> {
+        use clojure_expand::destructure;
+        let counter = self.gensym.clone();
+        let mut gensym = |prefix: &str| format!("{prefix}__{}__auto", counter.next());
+        let expanded = match name {
+            "let" => destructure::expand_let(args, span, &mut gensym),
+            "loop" => destructure::expand_loop(args, span, &mut gensym),
+            "fn" => destructure::expand_fn(name, args, span, &mut gensym),
+            _ => return Ok(None),
+        };
+        expanded.map_err(|diagnostic| {
+            let at = diagnostic.span.unwrap_or(span);
+            Control::Err(EvalError::at(diagnostic.message, at))
+        })
+    }
+}
+
+/// The error of a call to shared macro `name` that its expander rejects.
+fn malformed_message(name: &str) -> String {
+    match name {
+        "letfn" => "letfn requer especificações (nome [params] corpo...)".to_owned(),
+        _ => format!("{name}: chamada malformada"),
     }
 }
 

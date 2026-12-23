@@ -1,0 +1,30 @@
+;; macroexpand-1 of the shared core macros returns the JVM's one-step forms
+;; (#1153). Generated locals are renamed `name#`, since their numbers differ.
+(ns macroexpand-forms
+  (:require [clojure.walk :as walk]))
+
+(defn- generated [sym]
+  (when (symbol? sym)
+    (second (re-find #"^(.+?)__\d+__auto(?:__)?$" (name sym)))))
+
+(defn- normalize [form]
+  (walk/postwalk #(if-let [base (generated %)] (symbol (str base "#")) %) form))
+
+(defmacro shapes []
+  (list 'quote
+        (mapv (comp normalize macroexpand-1)
+              ['(when a b c) '(when-not a b) '(if-not a b c) '(if-not a b)
+               '(cond a b c d) '(cond a b :else d) '(cond) '(and) '(and a) '(and a b c)
+               '(or) '(or a b) '(-> a (b c) d) '(->> a (b c) d)
+               '(if-let [x a] b c) '(when-let [x a] b c) '(if-some [x a] b c)
+               '(when-some [x a] b c) '(as-> a x (b x) (c x))
+               '(when-first [x a] b) '(while a b) '(let [a 1] a) '(loop [a 1] a)
+               '(fn [a] a) '(fn f ([a] a) ([a b] b))])))
+
+(doseq [form (shapes)] (prn form))
+
+(defmacro full []
+  (list 'quote (normalize [(macroexpand '(when-let [x 1] x)) (macroexpand '(or))
+                          (walk/macroexpand-all '(when (and a (or)) (-> b c)))])))
+
+(prn (full))

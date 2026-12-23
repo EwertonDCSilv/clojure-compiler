@@ -4,16 +4,22 @@
 //! [`expand`] rewrites one call into special forms and core calls, following the
 //! Clojure 1.12.5 macro:
 //!
-//! - `when`/`when-not` wrap the body in `do` under `if`; `if-not` swaps the
-//!   branches, with a nil else branch when it is omitted;
-//! - `cond` nests `if` from its last pair, and an `:else` test yields its
-//!   expression directly; an odd number of operands stays unexpanded;
-//! - `and`/`or` bind the first operand once to a generated local and recur on
-//!   `clojure.core/and`/`or` with the rest;
+//! - `when`/`when-not` wrap the body in `do` under `if`; `if-not` tests
+//!   `(clojure.core/not test)`, and without an else branch is the
+//!   three-operand `clojure.core/if-not` with a nil one;
+//! - `cond` tests its first pair and recurs on `clojure.core/cond` with the
+//!   rest, and `(cond)` is nil; an odd number of operands stays unexpanded;
+//! - `and`/`or` bind the first operand once to a generated local with
+//!   `clojure.core/let` and recur on `clojure.core/and`/`or` with the rest;
 //! - `->`/`->>` insert the value first or last in each step ([`thread_into`]);
-//! - `doto` binds the object once, threads it first into each step and returns it;
+//! - `doto` binds the object once with `clojure.core/let`, threads it first
+//!   into each step and returns it;
 //! - `(dissoc m)` is `m`, and several keys nest one-key `dissoc` calls, because
 //!   the `dissoc` primitive removes one key (issue #274).
+//!
+//! Each expansion is the one step the JVM's macro takes, so `macroexpand-1`
+//! in a macro body returns the JVM's form (#1153); the consumers expand the
+//! result again until no core macro remains.
 //!
 //! Every generated form takes the span of the call. A malformed call returns
 //! `None` and stays unexpanded, so semantic analysis reports it.
@@ -114,39 +120,54 @@ fn when(args: &[SForm], negated: bool, span: Span) -> Option<SForm> {
     Some(list(items, span))
 }
 
-/// `(if-not test then else?)` as `(if test else then)`.
+/// `(if-not test then else)` as `(if (clojure.core/not test) then else)`,
+/// and `(if-not test then)` as `(clojure.core/if-not test then nil)`.
 fn if_not(args: &[SForm], span: Span) -> Option<SForm> {
-    let test = args.first()?.clone();
-    let then = args.get(1)?.clone();
-    let els = args.get(2).cloned().unwrap_or_else(|| nil(span));
-    Some(list(vec![sym("if", span), test, els, then], span))
+    match args {
+        [test, then] => Some(list(
+            vec![
+                core_symbol("if-not", span),
+                test.clone(),
+                then.clone(),
+                nil(span),
+            ],
+            span,
+        )),
+        [test, then, els] => {
+            let negated = list(vec![core_symbol("not", span), test.clone()], span);
+            Some(list(
+                vec![sym("if", span), negated, then.clone(), els.clone()],
+                span,
+            ))
+        }
+        _ => None,
+    }
 }
 
-/// `(cond test expr ...)` as nested `if`, built from the last pair.
+/// `(cond test expr rest...)` as `(if test expr (clojure.core/cond rest...))`,
+/// and `(cond)` as nil.
 fn cond(args: &[SForm], span: Span) -> Option<SForm> {
     if args.len() & 1 != 0 {
         return None; // Let semantic analysis report malformed cond.
     }
-    let mut result = nil(span);
-    for pair in args.chunks_exact(2).rev() {
-        let test = pair[0].clone();
-        let expr = pair[1].clone();
-        result = if is_else(&test) {
-            expr
-        } else {
-            list(vec![sym("if", span), test, expr, result], span)
-        };
-    }
-    Some(result)
-}
-
-/// Whether `test` is the unqualified keyword `:else`.
-fn is_else(test: &SForm) -> bool {
-    matches!(&test.node, Form::Keyword(n) if n.ns.is_none() && n.name == "else")
+    let [test, expr, rest @ ..] = args else {
+        return Some(nil(span));
+    };
+    let mut remaining = vec![core_symbol("cond", span)];
+    remaining.extend(rest.iter().cloned());
+    Some(list(
+        vec![
+            sym("if", span),
+            test.clone(),
+            expr.clone(),
+            list(remaining, span),
+        ],
+        span,
+    ))
 }
 
 /// `(and ...)` or `(or ...)`: the identity for no operands, the operand itself
-/// for one, otherwise a `let*` that tests the first operand once.
+/// for one, otherwise a `clojure.core/let` that tests the first operand once.
 fn short_circuit(
     args: &[SForm],
     connective: Connective,
@@ -170,7 +191,7 @@ fn short_circuit(
         Connective::Or => (local.clone(), rest),
     };
     let test = list(vec![sym("if", span), local, then, els], span);
-    Some(list(vec![sym("let*", span), binding, test], span))
+    Some(list(vec![core_symbol("let", span), binding, test], span))
 }
 
 /// `(-> x steps...)` when `first`, otherwise `(->> x steps...)`.
@@ -212,7 +233,7 @@ fn doto(args: &[SForm], span: Span, gensym: &mut Gensym<'_>) -> Option<SForm> {
     let g = gensym("doto");
     let local = Spanned::new(Form::sym(&g), span);
     let binding = Spanned::new(Form::Vector(vec![local.clone(), obj]), span);
-    let mut body = vec![sym("let*", span), binding];
+    let mut body = vec![core_symbol("let", span), binding];
     for step in &args[1..] {
         body.push(thread_into(step, local.clone(), true, span));
     }

@@ -24,7 +24,7 @@
 //!   classes in [`classes`], because the interpreter has no class values.
 
 use crate::{form_to_value, value_to_form, Control, EvalError, Interp, E};
-use clojure_span::Span;
+use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 use clojure_value::{Scope, Value};
 use std::rc::Rc;
@@ -199,10 +199,16 @@ impl Interp {
         let Some(builtin) = clojure_expand::builtin_name(head) else {
             return Ok(None);
         };
-        if !self.macros.contains(builtin) {
+        let name = builtin.to_owned();
+        if let Some(expanded) = self.expand_destructuring(&name, &items[1..], span)? {
+            return Ok(Some(expanded));
+        }
+        if let Some(star) = star_form(&name, items, span) {
+            return Ok(Some(star));
+        }
+        if !self.macros.contains(name.as_str()) {
             return Ok(None);
         }
-        let name = builtin.to_owned();
         self.expand_macro(&name, &items[1..], span).map(Some)
     }
 
@@ -244,6 +250,35 @@ fn one_arg<'a>(name: &str, args: &'a [SForm], span: Span) -> Result<&'a SForm, C
         [arg] => Ok(arg),
         _ => Err(EvalError::at(format!("{name} requer 1 argumento"), span).into()),
     }
+}
+
+/// `(let* ...)`, `(loop* ...)` or `(fn* ...)` for a `let`, `loop` or `fn`
+/// that binds only simple symbols, as the JVM's macros expand them; `None`
+/// for other names. A single-arity `fn` gets its arity wrapped in a list.
+fn star_form(name: &str, items: &[SForm], span: Span) -> Option<SForm> {
+    let star = match name {
+        "let" => "let*",
+        "loop" => "loop*",
+        "fn" => "fn*",
+        _ => return None,
+    };
+    let mut expanded = vec![Spanned::new(Form::sym(star), span)];
+    let operands = &items[1..];
+    if name != "fn" {
+        expanded.extend(operands.iter().cloned());
+        return Some(Spanned::new(Form::List(expanded), span));
+    }
+    let named = matches!(
+        operands.first().map(|f| f.node.strip_meta()),
+        Some(Form::Symbol(_))
+    );
+    let (fn_name, arities) = operands.split_at(usize::from(named));
+    expanded.extend(fn_name.iter().cloned());
+    match arities.first().map(|f| f.node.strip_meta()) {
+        Some(Form::Vector(_)) => expanded.push(Spanned::new(Form::List(arities.to_vec()), span)),
+        _ => expanded.extend(arities.iter().cloned()),
+    }
+    Some(Spanned::new(Form::List(expanded), span))
 }
 
 #[cfg(test)]

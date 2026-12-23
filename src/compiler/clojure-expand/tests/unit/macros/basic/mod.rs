@@ -31,25 +31,32 @@ fn when_forms_wrap_the_body_in_do() {
 }
 
 #[test]
-fn if_not_swaps_branches_and_defaults_else_to_nil() {
-    assert_eq!(expanded("(if-not t a b)").as_deref(), Some("(if t b a)"));
-    assert_eq!(expanded("(if-not t a)").as_deref(), Some("(if t nil a)"));
+fn if_not_tests_the_negation_and_defaults_else_to_nil() {
+    assert_eq!(
+        expanded("(if-not t a b)").as_deref(),
+        Some("(if (clojure.core/not t) a b)")
+    );
+    assert_eq!(
+        expanded("(if-not t a)").as_deref(),
+        Some("(clojure.core/if-not t a nil)")
+    );
+    assert_eq!(expanded("(if-not t a b c)"), None);
     assert_eq!(expanded("(if-not t)"), None);
 }
 
 #[test]
-fn cond_nests_from_the_last_pair_and_rejects_odd_operands() {
+fn cond_tests_its_first_pair_and_rejects_odd_operands() {
     assert_eq!(
         expanded("(cond a 1 :else 2)").as_deref(),
-        Some("(if a 1 2)")
+        Some("(if a 1 (clojure.core/cond :else 2))")
     );
-    assert_eq!(expanded("(cond a 1)").as_deref(), Some("(if a 1 nil)"));
+    assert_eq!(
+        expanded("(cond a 1)").as_deref(),
+        Some("(if a 1 (clojure.core/cond))")
+    );
     assert_eq!(expanded("(cond)").as_deref(), Some("nil"));
     assert_eq!(expanded("(cond a)"), None);
-    assert_eq!(
-        expanded("(cond a 1 :other/else 2)").as_deref(),
-        Some("(if a 1 (if :other/else 2 nil))")
-    );
+    assert_eq!(expanded("(cond a 1 b)"), None);
 }
 
 #[test]
@@ -59,11 +66,11 @@ fn and_or_bind_the_first_operand_once() {
     assert_eq!(expanded("(and x)").as_deref(), Some("x"));
     assert_eq!(
         expanded("(and (f) y)").as_deref(),
-        Some("(let* [and__1 (f)] (if and__1 (clojure.core/and y) and__1))")
+        Some("(clojure.core/let [and__1 (f)] (if and__1 (clojure.core/and y) and__1))")
     );
     assert_eq!(
         expanded("(or (f) y)").as_deref(),
-        Some("(let* [or__1 (f)] (if or__1 or__1 (clojure.core/or y)))")
+        Some("(clojure.core/let [or__1 (f)] (if or__1 or__1 (clojure.core/or y)))")
     );
 }
 
@@ -90,7 +97,7 @@ fn dissoc_nests_one_key_calls_and_keeps_the_primitive() {
 fn doto_threads_the_bound_object_and_returns_it() {
     assert_eq!(
         expanded("(doto (o) (f a) g)").as_deref(),
-        Some("(let* [doto__1 (o)] (f doto__1 a) (g doto__1) doto__1)")
+        Some("(clojure.core/let [doto__1 (o)] (f doto__1 a) (g doto__1) doto__1)")
     );
     assert_eq!(expanded("(doto)"), None);
 }

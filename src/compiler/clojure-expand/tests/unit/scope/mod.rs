@@ -145,3 +145,15 @@ fn catch_records_and_methods_bind_their_names() {
 fn malformed_binders_keep_the_enclosing_scope() {
     assert_eq!(probes("(let x ?x) (catch E) (defmethod m)"), [hidden("x")]);
 }
+
+#[test]
+fn names_list_each_binding_innermost_last_until_restored() {
+    let mut scope = LexicalScope::default();
+    scope.bind("a");
+    let mark = scope.depth();
+    scope.bind("b");
+    scope.bind("a");
+    assert_eq!(scope.names().collect::<Vec<_>>(), ["a", "b", "a"]);
+    scope.restore(mark);
+    assert_eq!(scope.names().collect::<Vec<_>>(), ["a"]);
+}
