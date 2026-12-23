@@ -101,14 +101,25 @@ of at most eight items becomes a hash set when it receives metadata. A non-empty
 lazy seq, iterate or repeat realizes its first item and becomes a cons cell with
 the metadata over its unrealized rest; an empty lazy seq returns unchanged.
 `disj` keeps the set's kind, sort order and metadata (#1074); it rebuilds the
-set, O(n) like `dissoc` of a hash map, where the JVM is O(log n).
+set, O(n) where the JVM is O(log n).
 Their metadata survives `conj`, `assoc`, `pop` and `empty`, with no effect on
 equality or hashing. Vector literals evaluate explicit metadata in lexical
 scope, while quoted vectors keep it as data. Transients discard metadata.
 
+Hash sets and hash maps iterate, print and seq in the JVM's order (#1112):
+the PersistentHashMap trie of Clojure's hasheq, read by 5-bit chunks from the
+lowest, with nil first and keys of equal hash in insertion order. Every set
+follows it, including literals and sets of at most eight members; a map is an
+array map in insertion order up to eight entries and a hash map past them, or
+whatever its size when `hash-map` builds it. `dissoc` keeps a hash map one,
+O(log n) as on the JVM. Collections, BigDecimals and host objects as members
+or keys share fallback hashes, so their relative order can differ from the
+JVM's; `array-map` past eight pairs gives a hash map, where the JVM keeps an
+array map.
+
 Array, hash and sorted maps and records support the same three functions (#962).
 `assoc`, `dissoc`, `conj`, `merge`, `update`, `into` and `empty` keep a map's
-metadata, also across the promotion to a hash map and back, and a record's
+metadata, also across the promotion to a hash map, and a record's
 metadata survives field updates. Map literals evaluate explicit metadata like
 vector literals, and quoted maps keep it as data. Metadata never affects
 equality or hashing. Unlike the JVM, a transient of a map keeps the map's

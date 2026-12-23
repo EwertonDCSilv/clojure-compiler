@@ -33,7 +33,8 @@ pub(crate) fn variadic_value_source(prim: Prim) -> Option<&'static str> {
         Prim::Str => "(fn ([] \"\") ([a] (clojure.core/str a)) ([a b] (clojure.core/str a b)) ([a b & more] (let [sb (clojure.core/__cljn-sb-new 16)] (clojure.core/__cljn-sb-append sb (clojure.core/str a b)) (clojure.core/reduce (fn [_ y] (clojure.core/__cljn-sb-append sb (clojure.core/str y))) nil more) (clojure.core/__cljn-sb-to-string sb))))",
         Prim::Vector => "(fn [& xs] (clojure.core/vec xs))",
         Prim::List => "(fn [& xs] (if xs xs (clojure.core/list)))",
-        Prim::HashMap => "(fn [& kvs] (clojure.core/apply clojure.core/array-map kvs))",
+        // `(hash-map)` is an empty hash map, so every result is one (#1112).
+        Prim::HashMap => "(fn [& kvs] (clojure.core/__cljn-assoc-pairs (clojure.core/hash-map) kvs))",
         Prim::HashSet => "(fn [& xs] (clojure.core/into #{} xs))",
         // A nil comparator is the natural order (#1103).
         Prim::SortedMap => "(fn [& kvs] (clojure.core/apply clojure.core/sorted-map-by nil kvs))",

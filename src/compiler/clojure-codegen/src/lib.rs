@@ -38,7 +38,7 @@
 
 use clojure_analyzer::{Ast, Callee, Dispatch, FnMethod, Prim, Program};
 use clojure_diagnostics::{Diagnostic, Diagnostics};
-use collection_literals::DuplicateKeys;
+use collection_literals::{DuplicateKeys, MapLayout};
 use cranelift_codegen::ir::condcodes::IntCC;
 use cranelift_codegen::ir::MemFlagsData as M;
 use cranelift_codegen::ir::{types, AbiParam, Block, InstBuilder, Value as CValue};
@@ -1574,7 +1574,7 @@ impl<'a> FnGen<'a> {
                 Flow::Val(v)
             }
             Ast::MapLit(pairs) => {
-                let v = self.gen_map(pairs, DuplicateKeys::Throw)?;
+                let v = self.gen_map(pairs, DuplicateKeys::Throw, MapLayout::Literal)?;
                 self.gc_push_val(v);
                 Flow::Val(v)
             }
@@ -1858,7 +1858,7 @@ impl<'a> FnGen<'a> {
             .iter()
             .map(|(fname, val)| (Ast::Keyword(fname.clone()), val.clone()))
             .collect();
-        let map_val = self.gen_map(&pairs, DuplicateKeys::LastWins)?;
+        let map_val = self.gen_map(&pairs, DuplicateKeys::LastWins, MapLayout::Fields)?;
         self.gc_push_val(map_val);
         let tn = self.make_kw_value(type_name);
         self.gc_push_val(tn);
@@ -2798,7 +2798,7 @@ impl<'a> FnGen<'a> {
                     .chunks_exact(2)
                     .map(|c| (c[0].clone(), c[1].clone()))
                     .collect();
-                self.gen_map(&pairs, DuplicateKeys::LastWins)
+                self.gen_map(&pairs, DuplicateKeys::LastWins, MapLayout::Hash)
             }
             Prim::SortedSet => self.gen_sorted_set(args),
             Prim::SortedMap => {

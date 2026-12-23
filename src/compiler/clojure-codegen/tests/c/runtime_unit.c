@@ -412,7 +412,7 @@ static int test_vec_of_fills_one_tail(void) {
     return 0;
 }
 
-static int test_hamt_promotion_update_and_demotion(void) {
+static int test_hamt_promotion_update_and_removal(void) {
     Value base = cljn_gc_enter(4);
     Value map = cljn_map_alloc(0);
     cljn_gc_set(base, map);
@@ -438,11 +438,19 @@ static int test_hamt_promotion_update_and_demotion(void) {
     CHECK(FIX(cljn_map_get(map_at_eight, MK_FIX(0))) == 0);
     CHECK(FIX(cljn_map_get(changed, MK_FIX(0))) == 999);
 
-    Value demoted = cljn_map_dissoc(map, MK_FIX(4));
-    cljn_gc_set(base + 3, demoted);
-    CHECK(obj_type(demoted) == T_MAP);
-    CHECK(((Map *)demoted)->n == 8);
-    CHECK(cljn_map_contains(demoted, MK_FIX(4)) == FALSEV);
+    /* A hash map stays one after a removal, as on the JVM (#1112). */
+    Value removed = cljn_map_dissoc(map, MK_FIX(4));
+    cljn_gc_set(base + 3, removed);
+    CHECK(obj_type(removed) == T_HMAP);
+    CHECK(((HMap *)removed)->count == 8);
+    CHECK(cljn_map_contains(removed, MK_FIX(4)) == FALSEV);
+    CHECK(FIX(cljn_map_get(removed, MK_FIX(5))) == 50);
+    CHECK(cljn_map_dissoc(removed, MK_FIX(4)) == removed);
+    for (int64_t i = 0; i < 9; i++) {
+        cljn_gc_set(base + 3, cljn_map_dissoc(gc_stack[base + 3], MK_FIX(i)));
+    }
+    CHECK(obj_type(gc_stack[base + 3]) == T_HMAP && ((HMap *)gc_stack[base + 3])->count == 0);
+    CHECK(cljn_equal_raw(gc_stack[base + 3], cljn_map_alloc(0)));
 
     cljn_gc_force();
     CHECK(FIX(cljn_map_get(map, MK_FIX(8))) == 80);
@@ -1612,7 +1620,8 @@ static int test_throwing_catch_runs_finally(void) {
 }
 
 /* Map metadata (#962) survives collections, assoc past the array-map limit,
- * dissoc back below it and sorted updates, and never affects equality. */
+ * dissoc back below it, where the map stays a hash map as on the JVM (#1112),
+ * and sorted updates, and never affects equality. */
 static int test_map_metadata_follows_updates(void) {
     Value base = cljn_gc_enter(3);
     cljn_gc_set(base, cljn_map_alloc(0));
@@ -1630,7 +1639,7 @@ static int test_map_metadata_follows_updates(void) {
         cljn_gc_set(base, cljn_map_dissoc(gc_stack[base], MK_FIX(i)));
     }
     cljn_gc_force();
-    CHECK(obj_type(gc_stack[base]) == T_MAP);
+    CHECK(obj_type(gc_stack[base]) == T_HMAP && ((HMap *)gc_stack[base])->count == 2);
     CHECK(cljn_vec_meta(gc_stack[base]) == gc_stack[base + 1]);
     cljn_gc_set(base + 2, cljn_vec_with_meta(gc_stack[base], NIL));
     CHECK(cljn_vec_meta(gc_stack[base + 2]) == NIL);
@@ -1959,12 +1968,81 @@ static int test_hasheq_matches_the_jvm(void) {
     CHECK(cljn_hasheq(scalar, cljn_kw("a", 1), NIL) == MK_FIX(-2123407586));
     CHECK(cljn_hasheq(scalar, cljn_kw("b/c", 3), NIL) == MK_FIX(-1763191981));
     CHECK(cljn_hasheq(scalar, cljn_sym("b/c", 3), NIL) == MK_FIX(-122660454));
+    CHECK(cljn_hasheq(scalar, cljn_kw("ab", 2), NIL) == MK_FIX(-839573926));
+    CHECK(cljn_hasheq(scalar, cljn_kw("abc", 3), NIL) == MK_FIX(-1232035677));
+    CHECK(cljn_hasheq(scalar, cljn_kw("n/5", 3), NIL) == MK_FIX(538910858));
+    CHECK(cljn_hasheq(scalar, cljn_sym("xy/zw", 5), NIL) == MK_FIX(1873819605));
     CHECK(cljn_hasheq(MK_FIX(1), MK_FIX(2147483647), MK_FIX(1)) == MK_FIX(2147483618));
     CHECK(cljn_hasheq(MK_FIX(2), MK_FIX(2147483647), MK_FIX(1)) == MK_FIX(-2147483647 - 1));
     CHECK(cljn_hasheq(MK_FIX(3), MK_FIX(1), MK_FIX(2)) == MK_FIX(1734656966));
     CHECK(cljn_hasheq(MK_FIX(4), NIL, NIL) == MK_FIX(0));
     Value kw = cljn_kw("x", 1);
     CHECK(cljn_hasheq(MK_FIX(4), kw, NIL) == cljn_hasheq(MK_FIX(4), kw, NIL));
+    return 0;
+}
+
+/* The HAMT hash of every scalar is the JVM's hasheq (#1112), ASCII and
+ * non-ASCII text, cached keyword hashes and floats included, so hash sets and
+ * maps iterate in the JVM's order. */
+static int test_collection_hash_is_the_jvm_hasheq(void) {
+    Value base = cljn_gc_enter(1);
+    Value scalar = MK_FIX(0);
+    Value fixed[] = {MK_FIX(1), MK_FIX(-7), MK_FIX(0), TRUEV, FALSEV, NIL, MK_CHAR('d'), MK_BYTE(3)};
+    for (size_t i = 0; i < sizeof fixed / sizeof fixed[0]; i++) {
+        CHECK((int32_t)cljn_hash(fixed[i]) == FIX(cljn_hasheq(scalar, fixed[i], NIL)));
+    }
+    cljn_gc_set(base, cljn_str_from("Aa", 2));
+    CHECK((int32_t)cljn_hash(gc_stack[base]) == -506449132);
+    cljn_gc_set(base, cljn_str_from("\xc3\xa9t\xc3\xa9", 5));
+    CHECK((int32_t)cljn_hash(gc_stack[base]) == FIX(cljn_hasheq(scalar, gc_stack[base], NIL)));
+    cljn_gc_set(base, cljn_kw("n/5", 3));
+    CHECK((int32_t)cljn_hash(gc_stack[base]) == FIX(cljn_hasheq(scalar, gc_stack[base], NIL)));
+    CHECK(cljn_kw("n/5", 3) == gc_stack[base]);
+    cljn_gc_set(base, cljn_sym("c", 1));
+    CHECK((int32_t)cljn_hash(gc_stack[base]) == FIX(cljn_hasheq(scalar, gc_stack[base], NIL)));
+    cljn_gc_set(base, cljn_double(MK_FIX(2)));
+    CHECK((int32_t)cljn_hash(gc_stack[base]) == FIX(cljn_hasheq(scalar, gc_stack[base], NIL)));
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* The iteration rank of a hash reads its 5-bit chunks from the lowest, as the
+ * JVM's trie does: the first chunk decides, the two top bits come last. */
+static int test_hamt_order_key_follows_the_trie(void) {
+    CHECK(hamt_order_key(0) == 0);
+    CHECK(hamt_order_key(1) == 1u << 27);
+    CHECK(hamt_order_key(32) == 1u << 22);
+    CHECK(hamt_order_key(0x40000000u) == 1);
+    CHECK(hamt_order_key(31) > hamt_order_key(31u << 5));
+    CHECK(hamt_order_key(2) > hamt_order_key(0xffffffe1u));
+    return 0;
+}
+
+/* A flat set keeps its members in the JVM's hash order (#1112): conj of 0..7
+ * gives #{0 7 1 4 6 3 2 5}, nil precedes "" of the same hash, and a
+ * construction-time set is sorted the same way by cljn_set_unique. */
+static int test_flat_set_iterates_in_jvm_order(void) {
+    Value base = cljn_gc_enter(2);
+    cljn_gc_set(base, cljn_set_alloc((Value)0));
+    for (int64_t i = 0; i < 8; i++) {
+        cljn_gc_set(base, cljn_set_conj(gc_stack[base], MK_FIX(i)));
+    }
+    static const int64_t order[] = {0, 7, 1, 4, 6, 3, 2, 5};
+    Vec *flat = (Vec *)gc_stack[base];
+    CHECK(obj_type(gc_stack[base]) == T_SET && flat->len == 8);
+    for (int64_t i = 0; i < 8; i++) {
+        CHECK(flat->items[i] == MK_FIX(order[i]));
+    }
+    cljn_gc_set(base, cljn_set_alloc((Value)2));
+    cljn_gc_set(base + 1, cljn_str_from("", 0));
+    cljn_set_push(gc_stack[base], gc_stack[base + 1]);
+    cljn_set_push(gc_stack[base], NIL);
+    cljn_gc_set(base, cljn_set_unique(gc_stack[base], (Value)0));
+    CHECK(((Vec *)gc_stack[base])->items[0] == NIL);
+    cljn_gc_set(base, cljn_set_conj(cljn_set_alloc((Value)0), gc_stack[base + 1]));
+    cljn_gc_set(base, cljn_set_conj(gc_stack[base], NIL));
+    CHECK(((Vec *)gc_stack[base])->items[0] == NIL);
+    cljn_gc_leave(base);
     return 0;
 }
 
@@ -3854,7 +3932,7 @@ int main(void) {
     CHECK(test_vector_trie_boundaries_and_persistence() == 0);
     CHECK(test_vec_of_fills_one_tail() == 0);
     CHECK(test_persistent_vector_metadata() == 0);
-    CHECK(test_hamt_promotion_update_and_demotion() == 0);
+    CHECK(test_hamt_promotion_update_and_removal() == 0);
     CHECK(test_sorted_map_llrb_invariants() == 0);
     CHECK(test_exception_unwind_restores_runtime_state() == 0);
     CHECK(test_string_utf16_units() == 0);
@@ -3900,6 +3978,9 @@ int main(void) {
     CHECK(test_construction_makes_keys_unique() == 0);
     CHECK(test_readers_report_their_jvm_class() == 0);
     CHECK(test_hasheq_matches_the_jvm() == 0);
+    CHECK(test_collection_hash_is_the_jvm_hasheq() == 0);
+    CHECK(test_hamt_order_key_follows_the_trie() == 0);
+    CHECK(test_flat_set_iterates_in_jvm_order() == 0);
     CHECK(test_wrong_receivers_throw_through_the_hooks() == 0);
     CHECK(test_map_metadata_follows_updates() == 0);
     CHECK(test_host_objects_keep_slots_and_print() == 0);

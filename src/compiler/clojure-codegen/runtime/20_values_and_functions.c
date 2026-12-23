@@ -391,13 +391,13 @@ typedef struct {
     size_t used; /* keyword entries plus tombstones */
 } KwTable;
 static KwTable kw_table;
-static uint32_t hash_bytes(const char *p, size_t n); /* fwd (40_hash_collections.c) */
+static uint32_t keyword_text_hasheq(const char *p, size_t n); /* fwd (86_hasheq.c, #1112) */
 
 /* The live keyword whose text is `p[0..len)`, or 0 when none exists. Does not
  * allocate, so it serves lookups that must not create keywords. O(len) expected. */
 static Value kw_intern_find(const char *p, size_t len) {
     if (kw_table.cap == 0) return 0;
-    uint32_t h = hash_bytes(p, len);
+    uint32_t h = keyword_text_hasheq(p, len);
     size_t mask = kw_table.cap - 1;
     for (size_t i = h & mask;; i = (i + 1) & mask) {
         Str *k = kw_table.slots[i];
@@ -466,7 +466,7 @@ Value cljn_kw(const char *p, long len) {
     if (found) return found;
     Str *s = str_obj_alloc(T_KW, n);
     if (n > 0) memcpy(s->data, p, n);
-    s->h.hash = hash_bytes(s->data, n);
+    s->h.hash = keyword_text_hasheq(s->data, n);
     kw_intern_insert(s);
     return (Value)s;
 }

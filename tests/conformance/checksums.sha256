@@ -801,8 +801,8 @@ ba1f8397aad9eb369b128d9707c03cb9f7912dc765743d74d9fb537ccc251610  level-b-semant
 cd0b6bbe22830d1ac2e33e071e9c0d0ee7647a3b0b7ef7e96edc3828278159b6  level-b-semantics/collections/sequence-ops/case.toml
 dfa4ba94270f2fa2f9eb4ff5deaed4ecf789adbd3c87a8de609c3dc08c8f7981  level-b-semantics/collections/sequence-ops/expected.stdout
 1af090198601048e5faf91e4175ba2f2ca4f7356f4decc3d401d5b057f01848b  level-b-semantics/collections/sequence-ops/input.clj
-32549f96edb3585ede6442f66fc3366f7cbfd07695c472cd780ed7552f4d87c2  level-b-semantics/collections/sets/case.toml
-25c78db49deaad06ae06dc0d811703f91b20b907f0b3cf2fa98db04c28c7b749  level-b-semantics/collections/sets/expected.stdout
+5b8583368a0ef36ee70b8bbdf827058cc7858c62a3204ea183c91480559d01f1  level-b-semantics/collections/sets/case.toml
+ce64ab5a40ae554b300ad940a54cfee5de41dc41af891f312c096545b8898122  level-b-semantics/collections/sets/expected.stdout
 6569264606a2b4208f6aac979757cf30af7b89f7ea1e98fd8ae8d736a2ababd5  level-b-semantics/collections/sets/input.clj
 7625b5b6561708b53529a200c3f15220800339461d8c3ccc55e8cb9358f9d445  level-b-semantics/collections/structural-equality/case.toml
 00e8ebbf49bbcdac139d2f06ae82bfa898690eb863502d8886eb80c7a234ee34  level-b-semantics/collections/structural-equality/expected.stdout
@@ -813,8 +813,8 @@ f0dd56d6495a64c3ea1e3ddee14c7b7cc95c7ea37de90a1699d392379bbc83ba  level-b-semant
 8048e75cfc9de67031fd9bae8bd3967f3014f4c60e72a168611ad8184a54868b  level-b-semantics/collections/transients/disj-bang/case.toml
 daee70728850eeec309de33f57effe9ceba923c3ba7cc36b3dc6ee08e27cb774  level-b-semantics/collections/transients/disj-bang/expected.stdout
 a0ce533c5b14e502773fcdc965363e40a8c087d01c5c78dc76a0ce8c267e9987  level-b-semantics/collections/transients/disj-bang/input.clj
-11a27ed3fbd87f4afec164529ad9fed0516ef8bf9022348348ba88a74e1d1b75  level-b-semantics/collections/transients/map-and-set-operations/case.toml
-6341e650368e4eaf021f2070b6a945192b403fb747fd0c2eab06f69f208caa51  level-b-semantics/collections/transients/map-and-set-operations/expected.stdout
+e5d0a49e50eb44b47840b0c64cbff86a8f0ab367959ba540f35f142e772d279a  level-b-semantics/collections/transients/map-and-set-operations/case.toml
+ee8d880126034a894c6d9ed2b18fe5b56b8030757070bab7cd9643c32d3a56d2  level-b-semantics/collections/transients/map-and-set-operations/expected.stdout
 8a93d5b85b584a89eeac00c176ba953a082d6822a5860ab219f21005f1dbc760  level-b-semantics/collections/transients/map-and-set-operations/input.clj
 633500a6b88546e448bcfd7d7f8e192f6f7b7109dded0d7f190243cf50cd7706  level-b-semantics/collections/transients/use-after-persistent/case.toml
 b28b28de84f346940bb68777b6411affbbcb24fe36e26f7744313ff7de44428d  level-b-semantics/collections/transients/use-after-persistent/expected.stdout
@@ -2283,6 +2283,9 @@ b24ba776b02470566cf2bf4c6a5b3c8443362fa925e546e52c7b833938e008ff  level-c-stdlib
 37164658bb2b3a006bd522e36884b9eba319844ea68c2c95bd2de5818fd86307  level-c-stdlib/clojure-core/group-by/case.toml
 cb27dd09080b07ff55d658cf1aa54a0f8014fe5a0b9050e5565a5d769ed887c4  level-c-stdlib/clojure-core/group-by/expected.stdout
 3b3ee9761485da77723babca39d8e0d39a82b37c3876185706494f6da8ae9e9c  level-c-stdlib/clojure-core/group-by/input.clj
+995e585047eac4ab552cab1560723552854cb3af02ea7d5cf15886e866fa3973  level-c-stdlib/clojure-core/hash-collection-order/case.toml
+4d95c2c5208ba83e741b376242a5574484dbe9f4219c381857d206f43321e8e4  level-c-stdlib/clojure-core/hash-collection-order/expected.stdout
+d417406fc4096b84e860eb0ea239704f066d3a5fe350fd23141bb82f2ebf9af7  level-c-stdlib/clojure-core/hash-collection-order/input.clj
 d0bc5ceec0edf96b23d3ce55ca6e69e4f9c3399f8b5d901440c93dcbdefbf507  level-c-stdlib/clojure-core/hashes-and-disj/case.toml
 464c1e3acdc04fa20540fb7bb72a1986bc444c22395f14f300d6db8c8aaed085  level-c-stdlib/clojure-core/hashes-and-disj/expected.stdout
 52af0e88ccf53dcd84209b13b65bdbae922789a21a6b712fc31fea6d7fc0cab6  level-c-stdlib/clojure-core/hashes-and-disj/input.clj

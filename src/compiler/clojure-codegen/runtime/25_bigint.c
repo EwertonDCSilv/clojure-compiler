@@ -303,17 +303,6 @@ static int int_as_int64(Value v, int64_t *out) {
     *out = b->sign < 0 ? (int64_t)(0 - mag) : (int64_t)mag;
     return 1;
 }
-/* The hash of a BigInt outside the 64-bit range, mixing its sign and limbs.
- * cljn_hash hashes a BigInt inside that range as the Long of the same value,
- * so hashing stays consistent with `=`. Pure. */
-static uint32_t big_hash_wide(const BigInt *b) {
-    uint64_t h = (uint64_t)(b->sign < 0);
-    for (uint32_t i = 0; i < b->len; i++) {
-        h = (h ^ b->limbs[i]) * 0x9e3779b97f4a7c15ull;
-        h ^= h >> 29;
-    }
-    return (uint32_t)(h ^ (h >> 32));
-}
 
 /* -- Text ------------------------------------------------------------------- */
 

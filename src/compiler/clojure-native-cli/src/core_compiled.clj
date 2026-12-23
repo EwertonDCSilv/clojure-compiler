@@ -7325,16 +7325,13 @@
   [x]
   (and (keyword? x) (some? (namespace x))))
 
-(defn array-map
-  "Returns a map of the alternating keys and values `kvs`, later keys winning.
-  A key without a value throws the JVM's IllegalArgumentException
-  `No value supplied for key: k` (#1102); `hash-map` with an odd number of
-  arguments calls this function.
-
-  Native maps are hash maps; small maps print in insertion order like the JVM's
-  array maps, but larger ones need not."
-  [& kvs]
-  (loop [m {} pairs kvs]
+(defn __cljn-assoc-pairs
+  "Internal: returns map `m` with the alternating keys and values `kvs`
+  associated in order, later keys winning; eager. A key without a value
+  throws the JVM's IllegalArgumentException `No value supplied for key: k`
+  (#1102). The first-class `hash-map` starts from an empty hash map (#1112)."
+  [m kvs]
+  (loop [m m pairs kvs]
     (cond
       (empty? pairs) m
       (empty? (rest pairs))
@@ -7343,6 +7340,17 @@
                                (str "No value supplied for key: " (if (nil? k) "null" k))
                                nil nil)))
       :else (recur (assoc m (first pairs) (second pairs)) (rest (rest pairs))))))
+
+(defn array-map
+  "Returns a map of the alternating keys and values `kvs`, later keys winning.
+  A key without a value throws the JVM's IllegalArgumentException
+  `No value supplied for key: k` (#1102); `hash-map` with an odd number of
+  arguments calls this function.
+
+  Up to 8 pairs give an array map in insertion order, as on the JVM; more give
+  a hash map, where the JVM keeps an array map of any size."
+  [& kvs]
+  (__cljn-assoc-pairs {} kvs))
 
 (defn sorted-map-by
   "Returns a sorted map of the alternating keys and values `keyvals`, ordered by

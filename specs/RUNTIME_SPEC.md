@@ -219,8 +219,8 @@ de keyword e símbolo; depois dele o codegen volta a construir o valor a cada av
 | Lista/Cons | lista ligada imutável | ✅ |
 | Vetor | trie bitmap de 32 vias, tail e path-copying | ✅ |
 | Mapa pequeno | array-map em ordem de inserção, até 8 entradas | ✅ |
-| Mapa grande | HAMT bitmap de 32 vias com nós de colisão | ✅ |
-| Set pequeno | array-set compacto | ✅ |
+| Mapa grande | HAMT bitmap de 32 vias com nós de colisão; hash escalar = hasheq da JVM, iteração na ordem do trie da JVM, `dissoc` por path-copy (#1112) | ✅ |
+| Set pequeno | array-set compacto, membros na ordem de iteração da JVM (#1112) | ✅ |
 | Set grande | HAMT de 32 vias | ✅ |
 | Record | nome nominal + mapa persistente de campos | ✅ |
 | Queue | duas sequências | futuro |

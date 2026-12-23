@@ -1,7 +1,8 @@
 /*
  * Hash sets: flat sets of at most MAP_ARRAY_MAX members and HAMT sets.
  *
- * A flat set is a Vec of distinct members; conj promotes it past
+ * A flat set is a Vec of distinct members in the JVM's iteration order
+ * (#1112), so every set iterates as a PersistentHashSet; conj promotes it past
  * MAP_ARRAY_MAX members to a T_HSET whose HAMT (40_hash_collections.c)
  * stores each member as key and value. Construction fills flat storage and
  * finishes it with cljn_set_unique.
@@ -58,6 +59,18 @@ static Value set_promote(Value set) {
     gc_disabled--;
     return (Value)hs;
 }
+/* The index at which `x` joins the `n` leading members of flat set `s` in
+ * iteration order: after the members it does not precede. Pure; hashes each
+ * member, O(n) with n <= MAP_ARRAY_MAX. */
+static int64_t flat_set_position(const Vec *s, int64_t n, Value x) {
+    uint32_t kx = hamt_order_key(cljn_hash(x));
+    for (int64_t i = 0; i < n; i++) {
+        if (hamt_before(kx, x, hamt_order_key(cljn_hash(s->items[i])))) {
+            return i;
+        }
+    }
+    return n;
+}
 /* Return a persistent set containing `x`, promoting to HAMT as needed. A hash
  * set keeps its metadata (#1101); a flat set has none. */
 Value cljn_set_conj(Value set, Value x) {
@@ -85,10 +98,16 @@ Value cljn_set_conj(Value set, Value x) {
             result = (Value)cur;
         } else {
             int64_t n = o->len;
+            int64_t at = flat_set_position(o, n, x);
             Vec *ns = (Vec *)obj_alloc(sizeof(Vec) + (size_t)(n + 1) * sizeof(Value), T_SET);
             ns->len = n + 1;
-            for (int64_t i = 0; i < n; i++) ns->items[i] = o->items[i];
-            ns->items[n] = x;
+            for (int64_t i = 0; i < at; i++) {
+                ns->items[i] = o->items[i];
+            }
+            ns->items[at] = x;
+            for (int64_t i = at; i < n; i++) {
+                ns->items[i + 1] = o->items[i];
+            }
             result = (Value)ns;
         }
     }
@@ -120,17 +139,10 @@ void cljn_set_push(Value set, Value x) {
     s->items[s->len++] = x;
 }
 
-/*
- * Make the members of flat set `set`, filled by cljn_set_push, distinct
- * (#1082). A nonzero raw `literal` throws `Duplicate key: x` at the first
- * repeated member, as a JVM set literal does; zero keeps the first of equal
- * members, as `hash-set` does. Compacts in place and returns `set`.
- * GC: roots `set` while equality realizes lazy members. ABI: counterpart
- * `set_unique` in clojure-codegen/src/runtime_abi.rs. O(n^2) in the members.
- */
-Value cljn_set_unique(Value set, Value literal) {
-    Vec *s = (Vec *)set; /* the collector does not move objects */
-    cljn_gc_push(set);
+/* Compact the members of flat set `s` to the first of equal members, or
+ * throw `Duplicate key: x` under `throw_repeats`. GC: the caller roots `s`,
+ * as equality may realize lazy members. O(n^2) in the members. */
+static void set_compact(Vec *s, int throw_repeats) {
     int64_t kept = 0;
     /* INVARIANT: s->len stays n during the scan, so the collector marks the
      * members not yet compared. */
@@ -140,7 +152,7 @@ Value cljn_set_unique(Value set, Value literal) {
             s->items[kept++] = x;
             continue;
         }
-        if (literal != 0) {
+        if (throw_repeats) {
             cljn_gc_push(x);
             throw_duplicate_key(x);
         }
@@ -149,6 +161,47 @@ Value cljn_set_unique(Value set, Value literal) {
         s->items[i] = NIL;
     }
     s->len = kept;
+}
+/* Sort the at most MAP_ARRAY_MAX members of flat set `s` into iteration order
+ * (#1112), stably, so members of equal hash keep their order. Does not
+ * allocate. O(n^2) with n <= MAP_ARRAY_MAX. */
+static void flat_set_sort(Vec *s) {
+    uint32_t keys[MAP_ARRAY_MAX];
+    for (int64_t i = 0; i < s->len; i++) {
+        Value x = s->items[i];
+        uint32_t kx = hamt_order_key(cljn_hash(x));
+        int64_t j = i;
+        while (j > 0 && hamt_before(kx, x, keys[j - 1])) {
+            s->items[j] = s->items[j - 1];
+            keys[j] = keys[j - 1];
+            j--;
+        }
+        s->items[j] = x;
+        keys[j] = kx;
+    }
+}
+/*
+ * Finish flat set `set`, filled by cljn_set_push, under the UNIQUE_* raw
+ * `flags`. Unless UNIQUE_DISTINCT, equal members keep the first, as
+ * `hash-set` does, or throw `Duplicate key: x` under UNIQUE_THROW, as a JVM
+ * set literal does (#1082). Returns `set`, compacted and sorted in place into
+ * the JVM's iteration order, or a new hash set past MAP_ARRAY_MAX members
+ * (#1112).
+ * GC: roots `set` while equality realizes lazy members. ABI: counterpart
+ * `set_unique` in clojure-codegen/src/runtime_abi.rs. O(n^2) in the members.
+ */
+Value cljn_set_unique(Value set, Value flags) {
+    Vec *s = (Vec *)set; /* the collector does not move objects */
+    cljn_gc_push(set);
+    if (!(flags & UNIQUE_DISTINCT)) {
+        set_compact(s, (flags & UNIQUE_THROW) != 0);
+    }
+    Value result = set;
+    if (s->len > MAP_ARRAY_MAX) {
+        result = set_promote(set);
+    } else {
+        flat_set_sort(s);
+    }
     cljn_gc_popn(1);
-    return set;
+    return result;
 }

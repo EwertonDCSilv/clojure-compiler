@@ -136,9 +136,9 @@ Define **precisamente** o subconjunto suportado. Legenda das colunas:
 | --- | :-: | :-: | :-: | --- |
 | Persistent list / cons | ✅ | | | |
 | Persistent vector (bitmapped trie) | ✅ | | | 32-way (ver RUNTIME_SPEC) |
-| Persistent array-map (pequeno) | ✅ | | | ordem de inserção; promove p/ hash-map |
-| Persistent hash-map (HAMT) | ✅ | | | migrar p/ CHAMP depois |
-| Persistent hash-set | ✅ | | | sobre hash-map |
+| Persistent array-map (pequeno) | ✅ | | | ordem de inserção; promove p/ hash-map após 8 entradas |
+| Persistent hash-map (HAMT) | ✅ | | | ordem de iteração da JVM pelo hasheq (#1112); `dissoc` e `hash-map` mantêm hash-map |
+| Persistent hash-set | ✅ | | | sobre hash-map; todo set itera na ordem da JVM, inclusive até 8 membros (#1112) |
 | `seq` / `ISeq` | ✅ | | | abstração central |
 | Lazy seq | ✅ | | | realização preguiçosa + memoização |
 | Chunked seq | | ✅ | | otimização de throughput |

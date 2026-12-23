@@ -76,13 +76,13 @@ enum { T_STR = 1, T_CONS = 2, T_FN = 3, T_KW = 4, T_VEC = 5, T_MAP = 6, T_SET = 
 
 /* Header of every heap object: `type` is its T_* tag, `mark` the mark bit of the
  * running collection, `szc` the size class whose free list recycles it (0 for a
- * direct allocation), `hash` the cached text hash of a keyword, and `next_all`
+ * direct allocation), `hash` the cached hasheq of a keyword, and `next_all`
  * links all allocated objects for the sweep. */
 typedef struct Obj {
     uint8_t type;
     uint8_t mark;
     uint16_t szc;         /* classe de tamanho (para reciclar no free-list) */
-    uint32_t hash;        /* T_KW: text hash cached at interning (#478); T_STR: UTF-16 unit cache (#1099); MetaSym/MetaCons: meta flag */
+    uint32_t hash;        /* T_KW: JVM hasheq cached at interning (#478, #1112); T_STR: UTF-16 unit cache (#1099); MetaSym/MetaCons: meta flag */
     struct Obj *next_all; /* lista global de objetos, para o sweep */
 } Obj;
 /* Text object for T_STR, T_SYM and T_KW. `data` points just past the header
@@ -105,7 +105,7 @@ typedef struct { Cons c; Value meta; } MetaCons;
 /* First-class function: entry address, canonical arity, and captured Values. */
 typedef struct { Obj h; void *code; int64_t arity; int64_t nfree; Value freev[]; } Fn;
 /* Small immutable collections stored as flat arrays. */
-typedef struct { Obj h; int64_t len; Value items[]; } Vec;    /* set (array simples) */
+typedef struct { Obj h; int64_t len; Value items[]; } Vec;    /* flat set, members in the JVM iteration order (#1112) */
 /* `meta` (#962) is the map's metadata or NIL; it never takes part in equality or hash. */
 typedef struct { Obj h; int64_t n; Value meta; Value kv[]; } Map; /* array-map: kv[2n] (mantém ordem, <=8) */
 typedef struct { Obj h; Value type_name; Value map; } Record; /* defrecord: nome + mapa */

@@ -2,7 +2,8 @@
  * Hash maps: insertion-ordered array maps and HAMT maps.
  *
  * An array map holds at most MAP_ARRAY_MAX pairs in insertion order and
- * promotes past it to a T_HMAP over the HAMT of 40_hash_collections.c.
+ * promotes past it to a T_HMAP over the HAMT of 40_hash_collections.c; a
+ * hash map stays one when keys are removed, as on the JVM (#1112).
  * Lookup, association, removal, `keys`, `vals` and entry seqs serve both
  * representations and keep a map's metadata (#962).
  *
@@ -67,19 +68,33 @@ static int64_t map_prefix_index(Map *m, int64_t n, Value k) {
     }
     return -1;
 }
-
-/*
- * Make the keys of flat map `map`, freshly filled by cljn_map_set, distinct
- * (#1082). A nonzero raw `literal` throws `Duplicate key: k` at the first
- * repeated key, as a JVM map literal does; zero keeps the first position of
- * each key with its last value, as `hash-map` does. Compacts in place and
- * returns `map`.
- * GC: roots `map` while key equality realizes lazy keys. ABI: counterpart
- * `map_unique` in clojure-codegen/src/runtime_abi.rs. O(n^2) in the pairs.
- */
-Value cljn_map_unique(Value map, Value literal) {
-    Map *m = (Map *)map; /* the collector does not move objects */
-    cljn_gc_push(map);
+/* A hash map of the pairs of flat map `o`, inserted in their order, which
+ * orders keys of equal hash. GC: the caller roots `o`; the nodes are built in
+ * a no-GC region, so the partial tree needs no roots. O(n log n). */
+static Value hmap_of_pairs(const Map *o) {
+    maybe_gc();
+    gc_disabled++;
+    MNode *root = mnode_alloc(0);
+    root->bitmap = 0;
+    Value tree = (Value)root;
+    int64_t count = 0;
+    for (int64_t i = 0; i < o->n; i++) {
+        int added;
+        Value k = o->kv[2 * i];
+        tree = node_assoc(tree, 0, cljn_hash(k), k, o->kv[2 * i + 1], &added);
+        count += added;
+    }
+    HMap *m = hmap_obj(T_HMAP);
+    m->count = count;
+    m->root = tree;
+    gc_disabled--;
+    return (Value)m;
+}
+/* Compact the pairs of flat map `m` to one per key, keeping the first position
+ * of each key with its last value, or throwing `Duplicate key: k` under
+ * `throw_repeats`. GC: the caller roots `m`, as equality may realize lazy
+ * keys. O(n^2) in the pairs. */
+static void map_compact(Map *m, int throw_repeats) {
     int64_t kept = 0;
     /* INVARIANT: m->n stays the pair count during the scan, so the collector
      * marks the pairs not yet compared. */
@@ -91,7 +106,7 @@ Value cljn_map_unique(Value map, Value literal) {
             kept++;
             continue;
         }
-        if (literal != 0) {
+        if (throw_repeats) {
             throw_duplicate_key(m->kv[2 * i]);
         }
         m->kv[2 * j + 1] = m->kv[2 * i + 1];
@@ -101,8 +116,29 @@ Value cljn_map_unique(Value map, Value literal) {
         m->kv[2 * i + 1] = NIL;
     }
     m->n = kept;
+}
+/*
+ * Finish flat map `map`, freshly filled by cljn_map_set, under the UNIQUE_*
+ * raw `flags`. Unless UNIQUE_DISTINCT, repeated keys keep the first position
+ * of the key with its last value, as `hash-map` does, or throw `Duplicate
+ * key: k` under UNIQUE_THROW, as a JVM map literal does (#1082). Returns
+ * `map`, compacted in place, or under UNIQUE_HASH a new hash map, as the
+ * JVM's `hash-map` and its reader past MAP_ARRAY_MAX pairs build (#1112).
+ * GC: roots `map` while key equality realizes lazy keys. ABI: counterpart
+ * `map_unique` in clojure-codegen/src/runtime_abi.rs. O(n^2) in the pairs.
+ */
+Value cljn_map_unique(Value map, Value flags) {
+    Map *m = (Map *)map; /* the collector does not move objects */
+    cljn_gc_push(map);
+    if (!(flags & UNIQUE_DISTINCT)) {
+        map_compact(m, (flags & UNIQUE_THROW) != 0);
+    }
+    Value result = map;
+    if (flags & UNIQUE_HASH) {
+        result = hmap_of_pairs(m);
+    }
     cljn_gc_popn(1);
-    return map;
+    return result;
 }
 
 /* Index of the pair whose key equals `k` in array-map `m`, or -1. An interned
@@ -239,12 +275,59 @@ static void require_entry_source(Value map, const char *message) {
 static Value empty_as_nil(Value seq) {
     return seq == EMPTY ? NIL : seq;
 }
+/* Hash map `map` without key `k`, still a hash map when it empties, as the
+ * JVM's PersistentHashMap.without is (#1112); `map` itself when `k` is
+ * absent. Keeps the metadata. GC: the caller roots `map`; the path copy runs
+ * in a no-GC region. O(log n). */
+static Value hmap_without(Value map, Value k) {
+    maybe_gc();
+    gc_disabled++;
+    const HMap *m = (const HMap *)map;
+    Value root = node_dissoc(m->root, 0, cljn_hash(k), k);
+    Value result = map;
+    if (root != m->root) {
+        if (root == NIL) {
+            MNode *empty = mnode_alloc(0);
+            empty->bitmap = 0;
+            root = (Value)empty;
+        }
+        HMap *nm = hmap_obj(T_HMAP);
+        nm->count = m->count - 1;
+        nm->root = root;
+        result = (Value)nm;
+    }
+    gc_disabled--;
+    return map_keep_meta(map, result);
+}
+/* Flat map `map` without key `k`, the other pairs in order; `map` itself
+ * when `k` is absent. Keeps the metadata. GC: the caller roots `map`. O(n). */
+static Value arraymap_without(Value map, Value k) {
+    Map *o = (Map *)map;
+    int64_t at = map_index(o, k);
+    if (at < 0) {
+        return map;
+    }
+    int64_t n = o->n;
+    Map *nm = map_obj(n - 1);
+    o = (Map *)map;
+    int64_t j = 0;
+    for (int64_t i = 0; i < n; i++) {
+        if (i == at) {
+            continue;
+        }
+        nm->kv[2 * j] = o->kv[2 * i];
+        nm->kv[2 * j + 1] = o->kv[2 * i + 1];
+        j++;
+    }
+    return map_keep_meta(map, (Value)nm);
+}
 /*
  * Return a persistent map without key `k`.
  *
- * HAMT removal currently rebuilds through association. Missing keys return the
- * original map. A receiver that is not a map throws the JVM's
- * ClassCastException (#1063). GC: rebuild keeps its accumulator rooted.
+ * A hash map path-copies the removal and stays a hash map, as on the JVM
+ * (#1112); an array map keeps its other pairs in order. Missing keys return
+ * the original map. A receiver that is not a map throws the JVM's
+ * ClassCastException (#1063). GC: the caller roots `map` and `k`.
  */
 Value cljn_map_dissoc(Value map, Value k) {
     if (map == NIL) {
@@ -253,55 +336,10 @@ Value cljn_map_dissoc(Value map, Value k) {
     if (!is_map(map)) {
         die_cast("clojure.lang.IPersistentMap", NULL, map, "dissoc: esperava mapa");
     }
-    if (obj_type(map) == T_SMAP) return cljn_sorted_dissoc(map, k);
-    if (obj_type(map) == T_HMAP) {
-        HMap *m = (HMap *)map;
-        if (node_get(m->root, 0, cljn_hash(k), k) == MNOTFOUND) return map;
-        /* Rebuild every entry except k, allowing representation selection. */
-        maybe_gc();
-        Value acc = cljn_map_alloc(0);
-        cljn_gc_push(acc);
-        /* The recursive walk updates the rooted accumulator at gc_sp - 1. */
-        extern void hmap_dissoc_walk(Value node, Value skip);
-        hmap_dissoc_walk(m->root, k);
-        Value r = gc_stack[gc_sp - 1];
-        cljn_gc_popn(1);
-        return map_keep_meta(map, r);
-    }
-    Map *o = (Map *)map;
-    int64_t at = map_index(o, k);
-    if (at < 0) return map;
-    int64_t n = o->n;
-    Map *nm = map_obj(n - 1);
-    o = (Map *)map;
-    int64_t j = 0;
-    for (int64_t i = 0; i < n; i++) {
-        if (i == at) continue;
-        nm->kv[2 * j] = o->kv[2 * i];
-        nm->kv[2 * j + 1] = o->kv[2 * i + 1];
-        j++;
-    }
-    return map_keep_meta(map, (Value)nm);
-}
-/* Reassociate all HAMT entries except `skip` into the rooted accumulator. */
-void hmap_dissoc_walk(Value node, Value skip) {
-    if (obj_type(node) == T_MCOLL) {
-        MColl *c = (MColl *)node;
-        for (int64_t i = 0; i < c->n; i++) if (!cljn_equal_raw(c->pairs[2 * i], skip)) {
-            Value a = cljn_map_assoc(gc_stack[gc_sp - 1], c->pairs[2 * i], c->pairs[2 * i + 1]);
-            gc_stack[gc_sp - 1] = a;
-        }
-        return;
-    }
-    MNode *nd = (MNode *)node;
-    int cnt = __builtin_popcount(nd->bitmap);
-    for (int idx = 0; idx < cnt; idx++) {
-        Value k = nd->arr[2 * idx];
-        if (k == MNODEKEY) hmap_dissoc_walk(nd->arr[2 * idx + 1], skip);
-        else if (!cljn_equal_raw(k, skip)) {
-            Value a = cljn_map_assoc(gc_stack[gc_sp - 1], k, nd->arr[2 * idx + 1]);
-            gc_stack[gc_sp - 1] = a;
-        }
+    switch (obj_type(map)) {
+        case T_SMAP: return cljn_sorted_dissoc(map, k);
+        case T_HMAP: return hmap_without(map, k);
+        default: return arraymap_without(map, k);
     }
 }
 /*

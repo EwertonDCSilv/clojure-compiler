@@ -10,6 +10,19 @@ tags.
 
 ### Fixed
 
+- Hash sets and hash maps iterate, print and seq in the JVM's order (#1112).
+  The HAMT now hashes numbers, characters, strings, keywords, symbols,
+  booleans and nil with Clojure's hasheq, and its seqs follow the trie, nil
+  first and equal hashes in insertion order; `keys`/`vals`/`seq` ran in the
+  reverse of the printed order. Every set keeps that order, sets of at most
+  eight members and literals included, where small sets kept insertion order.
+  Map literals past eight pairs and every `hash-map` result are hash maps,
+  where they kept insertion order, and `dissoc` keeps a hash map one,
+  path-copying in O(log n) where it rebuilt the map and turned it back into
+  an array map at eight entries. `c.clojure_core.hash_collection_order`
+  covers it; `b.collections.sets` and
+  `b.collections_transients.map_and_set_operations` are no longer declared
+  divergences.
 - `resolve`, `requiring-resolve` and `ns-resolve` return Vars, as on the JVM,
   and look an unqualified symbol up in the namespace where the call is
   compiled: its own definitions, then its refers and `:rename` names, then
