@@ -88,7 +88,7 @@ const NUMBER_FORMAT_EXCEPTION: HostClass = HostClass {
 };
 
 /// The Throwable family of the registry, roots before subclasses.
-pub(super) static CLASSES: [HostClass; 22] = [
+pub(super) static CLASSES: [HostClass; 23] = [
     THROWABLE,
     throwable_class("java.lang.Exception", "java.lang.Throwable"),
     throwable_class("java.lang.RuntimeException", "java.lang.Exception"),
@@ -107,6 +107,11 @@ pub(super) static CLASSES: [HostClass; 22] = [
     throwable_class(
         "java.lang.IllegalArgumentException",
         "java.lang.RuntimeException",
+    ),
+    // Thrown by a call with an argument count no arity accepts (#1064).
+    throwable_class(
+        "clojure.lang.ArityException",
+        "java.lang.IllegalArgumentException",
     ),
     throwable_class(
         "java.lang.IllegalStateException",

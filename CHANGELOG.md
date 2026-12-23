@@ -10,6 +10,13 @@ tags.
 
 ### Fixed
 
+- Throw the JVM's catchable `clojure.lang.ArityException` from a run-time call
+  that no arity accepts (#1064), where the process exited with
+  `erro: aridade errada`. It is an `IllegalArgumentException` whose message
+  names the defn (`Wrong number of args (1) passed to: user/f`), a called
+  keyword, or the class of a called map, set, vector or symbol, as on the JVM;
+  `catch clojure.lang.ArityException` compiles instead of failing with E0140.
+  `b.exceptions.arity_exception` covers it.
 - Throw a catchable `java.lang.StackOverflowError` from unbounded recursion in
   compiled code (#1100), where the process died with SIGSEGV. The entry of
   every generated function checks the native stack against a limit derived

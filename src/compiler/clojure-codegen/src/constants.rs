@@ -209,13 +209,16 @@ impl ConstSites {
 
 /// Every string, keyword and symbol text the program's code materializes, in
 /// traversal order and with duplicates: the literals of each method body and of
-/// the main body, and the missing-implementation message of each protocol
-/// dispatch stub (#1057).
+/// the main body, the missing-implementation message of each protocol
+/// dispatch stub (#1057), and the arity-error name of each other function
+/// (#1064).
 pub(crate) fn program_strings(program: &Program) -> Vec<String> {
     let mut strings = Vec::new();
     for function in &program.functions {
-        if let Dispatch::Protocol { missing, .. } = &function.dispatch {
-            strings.push(missing.clone());
+        match &function.dispatch {
+            Dispatch::Protocol { missing, .. } => strings.push(missing.clone()),
+            Dispatch::None => strings.push(crate::arity_error::jvm_fn_name(&function.name)),
+            Dispatch::Multi(_) => {}
         }
         for method in &function.methods {
             collect_strings(&method.body, &mut strings);

@@ -1821,6 +1821,42 @@ static int test_non_number_operands_throw_through_the_cast_hook(void) {
     return 0;
 }
 
+/* Call target `f` with no arguments through its callable wrapper. */
+static Value call_without_args(Value f) {
+    Value wrapper = cljn_as_fn(f);
+    return ((FnCode)((Fn *)wrapper)->code)(wrapper, 0, &gc_stack[gc_sp]);
+}
+
+/* A wrong-arity call to a generated entry named `user/f`, with 3 arguments. */
+static Value entry_with_three_args(Value name) {
+    (void)name;
+    cljn_throw_arity((Value)3, (Value)(intptr_t)"user/f", (Value)6);
+    return NIL;
+}
+
+/* A wrong-arity call reaches the installed arity hook with the argument count
+ * and the target: the called keyword or collection, or the function's name
+ * string from a generated entry (#1064). The hook survives a collection. */
+static int test_wrong_arity_calls_throw_through_the_arity_hook(void) {
+    Value base = cljn_gc_enter(1);
+    CHECK(cljn_set_arity_hook(cljn_make_fn((Value)(intptr_t)&throwing_cast_hook, 2, 0)) == NIL);
+    cljn_gc_force();
+    cljn_gc_set(base, cljn_kw("k", 1));
+    Value thrown = thrown_for(call_without_args, gc_stack[base]);
+    CHECK(obj_type(thrown) == T_VEC && ((PVec *)thrown)->count == 2);
+    CHECK(pv_nth((PVec *)thrown, 0) == MK_FIX(0));
+    CHECK(pv_nth((PVec *)thrown, 1) == gc_stack[base]);
+    cljn_gc_set(base, cljn_vec_empty());
+    thrown = thrown_for(call_without_args, gc_stack[base]);
+    CHECK(pv_nth((PVec *)thrown, 1) == gc_stack[base]);
+    thrown = thrown_for(entry_with_three_args, NIL);
+    CHECK(pv_nth((PVec *)thrown, 0) == MK_FIX(3));
+    CHECK(str_is(pv_nth((PVec *)thrown, 1), "user/f"));
+    arity_hook = 0;
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* A protocol lookup fills its cache entry with the resolved implementation,
  * fallbacks and "no implementation" included, and registering a method
  * empties the cache, so an `extend` after a lookup is seen (#1106). */
@@ -3741,6 +3777,7 @@ int main(void) {
     CHECK(test_seq_coercion_of_a_non_seqable_throws_through_the_hook() == 0);
     CHECK(test_apply_spreads_a_string_through_seq() == 0);
     CHECK(test_non_number_operands_throw_through_the_cast_hook() == 0);
+    CHECK(test_wrong_arity_calls_throw_through_the_arity_hook() == 0);
     CHECK(test_wrong_receivers_throw_through_the_hooks() == 0);
     CHECK(test_map_metadata_follows_updates() == 0);
     CHECK(test_host_objects_keep_slots_and_print() == 0);

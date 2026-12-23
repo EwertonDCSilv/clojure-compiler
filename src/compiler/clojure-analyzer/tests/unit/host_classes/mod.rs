@@ -111,6 +111,7 @@ fn subclasses_follow_the_registered_superclass_chain() {
         vec![
             "java.lang.RuntimeException",
             "java.lang.IllegalArgumentException",
+            "clojure.lang.ArityException",
             "java.lang.IllegalStateException",
             "java.lang.UnsupportedOperationException",
             "java.lang.ClassCastException",

@@ -24,12 +24,19 @@ impl FnGen<'_> {
     /// emitted as object data, with `cljn_str_from`. The result is not rooted:
     /// the caller roots it or passes it straight to a runtime call that does.
     pub(crate) fn str_literal(&mut self, text: &str) -> CValue {
+        let (bytes, len_v) = self.str_bytes(text);
+        self.call2(self.rt.str_from, bytes, len_v)
+    }
+
+    /// The address and byte length of the object data holding `text`, one of
+    /// the texts [`crate::constants::program_strings`] emitted. Emits no call.
+    pub(crate) fn str_bytes(&mut self, text: &str) -> (CValue, CValue) {
         // INVARIANT: program_strings collected every text a method lowers.
         let (data_id, len) = self.str_data[text];
         let gv = self.module.declare_data_in_func(data_id, self.builder.func);
         let bytes = self.builder.ins().symbol_value(self.ptr, gv);
         let len_v = self.builder.ins().iconst(types::I64, len as i64);
-        self.call2(self.rt.str_from, bytes, len_v)
+        (bytes, len_v)
     }
 
     /// Loads the keyword or symbol literal `name`, pushing it as a temporary root

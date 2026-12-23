@@ -263,7 +263,7 @@ set or vector gets a fresh wrapper function whose C entry looks up as Clojure's
 `IFn` does: keywords and symbols look themselves up in their argument and maps
 look up their argument, both with an optional not-found; sets take one argument
 and vectors index with `nth`. The wrapper is not rooted, so generated code calls it
-before any further allocation; its entry does not allocate. A Var calls its
+before any further allocation; its entry allocates only to throw a wrong-arity error. A Var calls its
 current value (#956). Records and other values stay non-callable, as on the JVM:
 `cljn_as_fn` calls the hook that the compiled core installs with
 `__cljn-not-fn-hook!` (`cljn_set_not_fn_hook`, a permanent GC root), which
@@ -467,7 +467,18 @@ handler on an alternate signal stack recognizes a fault in the stack guard zone 
 which is not catchable. Only the main thread is guarded. Exhausting the shadow stack
 (`GC_STACK_CAP` slots) stays a fatal diagnostic.
 
-Erros de tipo, aridade, overflow, divisão por zero e índices inválidos continuam
+A call that no arity accepts throws the JVM's catchable `clojure.lang.ArityException`,
+an `IllegalArgumentException` (#1064). The fallthrough of a generated entry's arity
+dispatch calls `cljn_throw_arity` with the argument count and the static bytes of the
+function's JVM name (`ns/name`, or `fn` for a lambda); a key or collection wrapper
+passes the called value. Both reach the hook that the compiled core installs with
+`__cljn-arity-hook!` (`cljn_set_arity_hook`, a permanent GC root), which builds
+`Wrong number of args (n) passed to: <target>`, naming a keyword by itself and a
+collection or symbol by its class. Before the hook is installed the call exits with
+`erro: aridade errada (recebeu n argumentos)`. A call with a wrong arity that the
+analyzer sees statically is still E0103.
+
+Erros de tipo, overflow, divisão por zero e índices inválidos continuam
 diagnósticos fatais e não são convertidos em valores capturáveis. Source stack traces
 remain planned. `ex-info` returns an `ExceptionInfo` (a nil data map throws
 `IllegalArgumentException`); `ex-message` and `ex-cause` read any throwable; `ex-data`

@@ -121,6 +121,10 @@ pub enum QueryOp {
     /// the exception of using a value as an instance of a class it does not
     /// belong to, given the class name and the value; returns nil (#1062).
     SetCastHook,
+    /// `__cljn-arity-hook!`: installs the two-argument function that throws
+    /// `clojure.lang.ArityException`, given the argument count and the called
+    /// function's name or the called keyword or collection; returns nil (#1064).
+    SetArityHook,
     /// `__cljn-stack-overflow-hook!`: installs the function of no arguments
     /// that throws `java.lang.StackOverflowError` and arms the native stack
     /// guard; returns nil (#1100).
@@ -151,6 +155,7 @@ impl QueryOp {
             | QueryOp::SetNotFnHook
             | QueryOp::SetNoMethodHook
             | QueryOp::SetCastHook
+            | QueryOp::SetArityHook
             | QueryOp::SetStackOverflowHook => 1,
             QueryOp::Satisfies
             | QueryOp::LazyFilter

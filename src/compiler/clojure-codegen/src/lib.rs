@@ -50,6 +50,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use target_lexicon::Triple;
 
+mod arity_error;
 mod constants;
 mod diagnostics;
 mod function_constants;
@@ -329,7 +330,7 @@ pub fn compile_object_with_options_and_stats(
                 enable_adr15,
                 &stats,
             );
-            fg.build_entry(&f.methods, f.local_count, &f.dispatch)
+            fg.build_entry(&f.name, &f.methods, f.local_count, &f.dispatch)
         };
         match res {
             Ok(()) => {
@@ -1069,6 +1070,7 @@ impl<'a> FnGen<'a> {
     /// Returns the diagnostic of the first body expression that cannot be lowered.
     fn build_entry(
         mut self,
+        name: &str,
         methods: &[FnMethod],
         _local_count: u32,
         dispatch: &Dispatch,
@@ -1132,8 +1134,7 @@ impl<'a> FnGen<'a> {
             self.builder.seal_block(next);
         }
         // No declared arity matched.
-        let bad = self.builder.ins().iconst(types::I64, -1);
-        self.call_void(self.rt.check_arity, &[argc_v, bad]); // sempre falha (exit)
+        self.gen_arity_error(name, argc_v);
         let z = self.konst(NIL);
         self.builder.ins().return_(&[z]);
 

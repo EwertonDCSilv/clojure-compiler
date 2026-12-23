@@ -66,7 +66,8 @@ pub(crate) struct Runtime {
     pub(crate) fn_code: FuncId,  // (fn)->code
     pub(crate) as_fn: FuncId,    // (v)->fn: v itself or a key/collection wrapper (#317)
     // ABI: uniform entry convention is (self, argc, argv).
-    pub(crate) check_arity: FuncId,  // (argc,expected)->void
+    // ABI: runtime/100_exceptions.c `cljn_throw_arity` (#1064); never returns.
+    pub(crate) throw_arity: FuncId,  // (argc,bytes,len)->void
     pub(crate) collect_rest: FuncId, // (argc,argv,nfixed)->list
     pub(crate) spread_args: FuncId,  // (fixed_argc,coll)->argc_total
     // Collections and runtime facilities.
@@ -132,6 +133,8 @@ pub(crate) struct Runtime {
     pub(crate) set_no_method_hook: FuncId, // (f)->nil
     // ABI: runtime/100_exceptions.c `cljn_set_cast_hook` (#1062).
     pub(crate) set_cast_hook: FuncId, // (f)->nil
+    // ABI: runtime/100_exceptions.c `cljn_set_arity_hook` (#1064).
+    pub(crate) set_arity_hook: FuncId, // (f)->nil
     // ABI: runtime/102_stack_guard.c `cljn_set_stack_overflow_hook` (#1100).
     pub(crate) set_stack_overflow_hook: FuncId, // (f)->nil
     // ABI: runtime/102_stack_guard.c `cljn_throw_stack_overflow`; never returns.
@@ -486,7 +489,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         fn_free: bin(m, "cljn_fn_free"),
         fn_code: una(m, "cljn_fn_code"),
         as_fn: una(m, "cljn_as_fn"),
-        check_arity: bin_void(m, "cljn_check_arity"),
+        throw_arity: ternary_void(m, "cljn_throw_arity"),
         collect_rest: ternary(m, "cljn_collect_rest"),
         spread_args: bin(m, "cljn_spread_args"),
         kw: bytes_constructor(m, "cljn_kw"),
@@ -530,6 +533,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         set_not_fn_hook: una(m, "cljn_set_not_fn_hook"),
         set_no_method_hook: una(m, "cljn_set_no_method_hook"),
         set_cast_hook: una(m, "cljn_set_cast_hook"),
+        set_arity_hook: una(m, "cljn_set_arity_hook"),
         set_stack_overflow_hook: una(m, "cljn_set_stack_overflow_hook"),
         throw_stack_overflow: voidfn(m, "cljn_throw_stack_overflow", false),
         stack_limit_data: m

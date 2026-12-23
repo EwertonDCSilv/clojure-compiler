@@ -2107,7 +2107,8 @@
   (contains? '#{java.lang.Throwable java.lang.Exception java.lang.RuntimeException
                 java.lang.Error java.lang.ThreadDeath
                 java.lang.VirtualMachineError java.lang.StackOverflowError
-                java.lang.IllegalArgumentException java.lang.IllegalStateException
+                java.lang.IllegalArgumentException clojure.lang.ArityException
+                java.lang.IllegalStateException
                 java.lang.ClassCastException java.lang.UnsupportedOperationException
                 java.lang.ArithmeticException clojure.lang.ExceptionInfo
                 java.lang.NumberFormatException java.lang.ReflectiveOperationException
@@ -3237,6 +3238,23 @@
                            nil nil))))
 
 (__cljn-cast-hook! throw-cast-error)
+
+(declare __cljn-arity-hook!)
+
+(defn- throw-arity-error
+  "Throws the JVM's clojure.lang.ArityException of passing `n` arguments to
+  `target`: the JVM name string of a compiled function, or the keyword,
+  symbol or collection called as a function, named by itself or by its class
+  (#1064). The runtime calls it as its arity hook; never returns."
+  [n target]
+  (throw (host-throwable 'clojure.lang.ArityException
+                         (str "Wrong number of args (" n ") passed to: "
+                              (cond (string? target) target
+                                    (keyword? target) target
+                                    :else (.getName (class target))))
+                         nil nil)))
+
+(__cljn-arity-hook! throw-arity-error)
 
 (declare __cljn-stack-overflow-hook!)
 

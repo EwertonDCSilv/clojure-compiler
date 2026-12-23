@@ -143,13 +143,14 @@ Value cljn_get(Value coll, Value key);              /* fwd (60_records_and_dispa
 Value cljn_get_or(Value coll, Value key, Value nf); /* fwd */
 Value cljn_nth(Value coll, Value idx);              /* fwd */
 
-/* Exit through the fatal path unless a key or collection call passes 1 to `max`
- * arguments, as the JVM's IFn implementations accept. */
-static void lookup_check_arity(int64_t argc, int64_t max) {
+static void throw_arity(int64_t argc, Value target); /* fwd (100_exceptions.c) */
+
+/* Throw the ArityException of calling `target` unless a key or collection call
+ * passes 1 to `max` arguments, as the JVM's IFn implementations accept (#1064).
+ * Fatal before the core installs its arity hook. */
+static void lookup_check_arity(int64_t argc, int64_t max, Value target) {
     if (argc < 1 || argc > max) {
-        fprintf(stderr, "erro: aridade errada (esperava %s, recebeu %ld)\n",
-                max == 1 ? "1" : "1 ou 2", (long)argc);
-        exit(1);
+        throw_arity(argc, target);
     }
 }
 
@@ -158,24 +159,25 @@ static void lookup_check_arity(int64_t argc, int64_t max) {
  * convention: calls the target in freev[0] as Clojure's IFn does. A keyword or
  * symbol looks itself up in its argument and a map looks its argument up, both
  * with an optional not-found; a set returns the member or nil; a vector indexes
- * with `nth`, whose bounds error is fatal. Does not allocate; wrong arity is fatal.
+ * with `nth`, whose bounds error is fatal. Does not allocate, except that a wrong
+ * arity throws the core's ArityException.
  */
 static Value lookup_invoke(Value self, int64_t argc, Value *argv) {
     Value target = ((Fn *)self)->freev[0];
     int type = obj_type(target);
     if (type == T_KW || type == T_SYM) {
-        lookup_check_arity(argc, 2);
+        lookup_check_arity(argc, 2, target);
         return argc == 1 ? cljn_get(argv[0], target) : cljn_get_or(argv[0], target, argv[1]);
     }
     if (type == T_SET || type == T_HSET || type == T_SSET) {
-        lookup_check_arity(argc, 1);
+        lookup_check_arity(argc, 1, target);
         return cljn_get(target, argv[0]);
     }
     if (type == T_VEC) {
-        lookup_check_arity(argc, 1);
+        lookup_check_arity(argc, 1, target);
         return cljn_nth(target, argv[0]);
     }
-    lookup_check_arity(argc, 2);
+    lookup_check_arity(argc, 2, target);
     return argc == 1 ? cljn_get(target, argv[0]) : cljn_get_or(target, argv[0], argv[1]);
 }
 
@@ -200,7 +202,8 @@ static Value host_var_value(Value v); /* fwd */
  * vector (#317). A Var resolves to its current value, binding included (#956).
  * Other values throw the JVM's exception through the core's hook (#963).
  * GC: `f` must be rooted by the caller. The wrapper is not rooted: generated code
- * calls it before any further allocation, and lookup_invoke does not allocate.
+ * calls it before any further allocation, and lookup_invoke allocates only to
+ * throw a wrong-arity error.
  * ABI: counterpart `as_fn` in clojure-codegen/src/runtime_abi.rs; replaces the
  * former void check `cljn_check_fn`. O(1); allocates only for non-functions.
  */
