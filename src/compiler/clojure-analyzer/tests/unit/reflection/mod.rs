@@ -55,6 +55,19 @@ fn the_alias_table_lists_only_require_as_aliases() {
 }
 
 #[test]
+fn the_alias_table_adds_top_level_alias_calls_to_the_namespace_they_follow() {
+    let source = alias_table_source(&forms(
+        "(alias 'u 'u.ns) (ns a) (try (alias 's 'clojure.string) (catch Exception _)) \
+         (alias x 'not.quoted) (ns b) (do (alias 'w 'clojure.walk))",
+    ));
+    assert_eq!(
+        source,
+        "{(quote a) {(quote s) (quote clojure.string)} (quote b) {(quote w) (quote clojure.walk)} \
+         (quote user) {(quote u) (quote u.ns)}}"
+    );
+}
+
+#[test]
 fn substitute_replaces_only_the_placeholder() {
     let template = forms("(let [s __cljn_arg] (g __cljn_arg other))").remove(0);
     let arg = forms("(quote s)").remove(0);

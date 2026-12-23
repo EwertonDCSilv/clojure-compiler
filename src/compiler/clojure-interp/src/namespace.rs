@@ -20,11 +20,12 @@
 //! referred `lib/name` entry, so `(:require [clojure.string :refer [join]])`
 //! makes `join` reach the interpreter's `clojure.string/join`.
 
-use crate::Interp;
-use clojure_span::Spanned;
+use crate::{EvalError, Interp, E};
+use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
-use clojure_value::Value;
+use clojure_value::{Scope, Value};
 use std::collections::HashMap;
+use std::rc::Rc;
 
 /// The namespace of the bootstrap core.
 const CORE_NS: &str = "clojure.core";
@@ -74,6 +75,26 @@ impl Interp {
                 .insert(format!("{CORE_NS}/{name}"), value.clone());
         }
         self.globals.insert(name, value);
+    }
+
+    /// `(defonce name init)`: evaluates `init` and defines `name` the first
+    /// time this namespace evaluates a `defonce` of it; later ones return nil
+    /// without evaluating `init`, as the JVM keeps the bound Var (#1113).
+    ///
+    /// A `defonce` after a plain `def` of the same name still redefines it,
+    /// since the flat global table cannot tell the namespace's definitions
+    /// from the core's.
+    pub(crate) fn sf_defonce(&mut self, args: &[SForm], env: &Option<Rc<Scope>>, span: Span) -> E {
+        let Some(Form::Symbol(name)) = args.first().map(|f| f.node.strip_meta()) else {
+            return Err(EvalError::at("defonce requer um símbolo", span).into());
+        };
+        if !self
+            .onces
+            .insert(format!("{}/{}", self.current_ns, name.name))
+        {
+            return Ok(Value::Nil);
+        }
+        self.sf_def(args, env, span)
     }
 
     /// The global stored under `n`'s qualified name, its qualifier resolved
@@ -200,7 +221,7 @@ impl Referrals {
 
     /// The namespaces that may provide the unqualified `name`, the one that
     /// refers it by name first.
-    fn sources<'r>(&'r self, name: &str) -> impl Iterator<Item = &'r str> {
+    pub(crate) fn sources<'r>(&'r self, name: &str) -> impl Iterator<Item = &'r str> {
         self.names
             .get(name)
             .map(String::as_str)

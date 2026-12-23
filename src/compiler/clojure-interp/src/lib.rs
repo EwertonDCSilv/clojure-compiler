@@ -98,6 +98,10 @@ pub struct Interp {
     aliases: HashMap<String, String>,
     /// Names the current `ns` form refers from other namespaces.
     referrals: namespace::Referrals,
+    /// `ns/name` of each `defonce` evaluated so far (#1113).
+    onces: std::collections::HashSet<String>,
+    /// User macros `macroexpand` may call, by `name` and `ns/name` (#1114).
+    user_macros: HashMap<String, Value>,
     /// Output buffer shared with the installed `print` and `println` primitives.
     ///
     /// Prefer [`Self::take_output`] or [`Self::peek_output`] unless a primitive
@@ -139,6 +143,8 @@ impl Interp {
             current_ns: "user".to_string(),
             aliases: HashMap::new(),
             referrals: namespace::Referrals::default(),
+            onces: std::collections::HashSet::new(),
+            user_macros: HashMap::new(),
             output: Rc::new(RefCell::new(String::new())),
             gensym: counter,
             stack: stack_guard::StackGuard::new(stack_guard::DEFAULT_STACK_BUDGET),
@@ -339,6 +345,7 @@ impl Interp {
                     "let*" | "let" => return self.sf_let(args, env, span),
                     "fn*" | "fn" => return self.sf_fn(args, env, span),
                     "def" => return self.sf_def(args, env, span),
+                    "defonce" => return self.sf_defonce(args, env, span),
                     "loop*" | "loop" => return self.sf_loop(args, env, span),
                     "recur" => return self.sf_recur(args, env),
                     "ns" => return self.sf_ns(args),

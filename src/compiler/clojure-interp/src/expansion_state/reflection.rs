@@ -9,9 +9,11 @@
 //!
 //! - `eval` evaluates a data form in the session's global environment, without
 //!   the namespace's user macros; compiled programs have no `eval` (#539);
-//! - `macroexpand-1` and `macroexpand` expand the interpreter's bootstrap
-//!   macros, whose expansion can differ from the JVM's (`defn`, `if-not`,
-//!   `cond`); any other form, a user macro call included, returns unchanged;
+//! - `macroexpand-1` and `macroexpand` expand the user macros the embedder
+//!   registered with [`Interp::define_macro`] (#1114), by simple name, alias
+//!   or full namespace, and the interpreter's bootstrap macros, whose
+//!   expansion can differ from the JVM's (`defn`, `if-not`, `cond`); any other
+//!   form returns unchanged;
 //! - `ns-resolve` and `resolve` return the global's value, since the bootstrap
 //!   has no Var objects, or nil;
 //! - `instance?` and `class?` take a class name written as a symbol, from the
@@ -19,7 +21,7 @@
 
 use crate::{form_to_value, value_to_form, Control, EvalError, Interp, E};
 use clojure_span::Span;
-use clojure_syntax::{Form, SForm};
+use clojure_syntax::{Form, Name, SForm};
 use clojure_value::{Scope, Value};
 use std::rc::Rc;
 
@@ -114,7 +116,53 @@ impl Interp {
         value_to_form(&value, span).map_err(|msg| EvalError::at(msg, span).into())
     }
 
-    /// One expansion of `form` when it calls a bootstrap macro, else `None`.
+    /// Registers `function`, a macro taking `&form`, `&env` and its argument
+    /// forms, under `key`, a simple name or `ns/name`, so `macroexpand` and
+    /// `macroexpand-1` expand calls whose head names it (#1114).
+    pub fn define_macro(&mut self, key: impl Into<String>, function: Value) {
+        self.user_macros.insert(key.into(), function);
+    }
+
+    /// The user macro `head` names: by its qualifier, resolved through the
+    /// current aliases, or unqualified by its simple name, then through the
+    /// current `ns` form's referrals.
+    fn user_macro(&self, head: &Name) -> Option<Value> {
+        let found = match head.ns.as_deref() {
+            Some(qualifier) => {
+                let ns = self
+                    .aliases
+                    .get(qualifier)
+                    .map_or(qualifier, String::as_str);
+                self.user_macros.get(&format!("{ns}/{}", head.name))
+            }
+            None => self.user_macros.get(&head.name).or_else(|| {
+                self.referrals
+                    .sources(&head.name)
+                    .find_map(|ns| self.user_macros.get(&format!("{ns}/{}", head.name)))
+            }),
+        };
+        found.cloned()
+    }
+
+    /// One expansion of the user macro call `form` with `macro_fn`, which
+    /// receives `&form`, a nil `&env` and the argument forms as data.
+    fn expand_user(
+        &mut self,
+        macro_fn: &Value,
+        form: &SForm,
+        span: Span,
+    ) -> Result<SForm, Control> {
+        let Form::List(items) = form.node.strip_meta() else {
+            return Ok(form.clone());
+        };
+        let mut args = vec![form_to_value(form), Value::Nil];
+        args.extend(items[1..].iter().map(form_to_value));
+        let value = self.invoke(macro_fn, args, Some(span))?;
+        value_to_form(&value, span).map_err(|msg| EvalError::at(msg, span).into())
+    }
+
+    /// One expansion of `form` when it calls a user macro or a bootstrap
+    /// macro, the user's first, else `None`.
     fn expand_once(&mut self, form: &SForm, span: Span) -> Result<Option<SForm>, Control> {
         let Form::List(items) = form.node.strip_meta() else {
             return Ok(None);
@@ -122,6 +170,9 @@ impl Interp {
         let Some(Form::Symbol(head)) = items.first().map(|head| head.node.strip_meta()) else {
             return Ok(None);
         };
+        if let Some(macro_fn) = self.user_macro(head) {
+            return self.expand_user(&macro_fn, form, span).map(Some);
+        }
         let core = head.ns.is_none() || head.ns.as_deref() == Some("clojure.core");
         if !core || !self.macros.contains(head.name.as_str()) {
             return Ok(None);

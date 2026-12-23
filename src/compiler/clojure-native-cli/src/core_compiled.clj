@@ -884,6 +884,12 @@
       (recur (dec n) (next xs))
       xs)))
 
+(defn nnext
+  "Returns `(next (next coll))`: the seq after the first two items of `coll`,
+  or nil when it has fewer than three (#1128)."
+  [coll]
+  (next (next coll)))
+
 (defn split-at
   "Returns `[(take n coll) (drop n coll)]`, both as seqs: `[() (seq of coll)]`
   for a non-positive `n` and `[(items) ()]` past the end."
@@ -1317,6 +1323,21 @@
   "Maximum nesting depth the printer shows; nil (unlimited). The native printer
   does not consult it; it exists so code can bind it (#293)."
   nil)
+
+(def ^:dynamic *clojure-version*
+  "The Clojure version this compiler follows, as the map of the JVM's
+  Clojure 1.12.5: `{:major 1 :minor 12 :incremental 5 :qualifier nil}`
+  (#1128)."
+  {:major 1 :minor 12 :incremental 5 :qualifier nil})
+
+(defn clojure-version
+  "Returns `*clojure-version*` as a string, `\"1.12.5\"`: major, minor and the
+  incremental and `-qualifier` parts when present, as on the JVM (#1128)."
+  []
+  (let [{:keys [major minor incremental qualifier]} *clojure-version*]
+    (str major "." minor
+         (when incremental (str "." incremental))
+         (when qualifier (str "-" qualifier)))))
 
 (def ^:dynamic *read-eval*
   "Whether the reader evaluates `#=` forms; true at the root, as on the JVM.
@@ -5428,6 +5449,15 @@
   (reduce-kv (fn [m short-name target] (assoc m short-name (__cljn-namespace target)))
              {}
              (get table (ns-name n) {})))
+
+(defn alias
+  "`(alias alias-sym namespace-sym)`: nil. A top-level call with quoted
+  symbols, also inside a top-level `do`, `try`, `when` or `when-not`, adds
+  the alias at build time for the later forms' `::alias/k` keywords and for
+  `ns-aliases` (#1127). Any other call has no effect: compiled namespaces
+  cannot change their aliases at run time, and the namespace is not loaded."
+  [_alias-sym _namespace-sym]
+  nil)
 
 (defn __cljn-host-ns-0
   "`(.ns v)`: the Namespace of Var `v` (#902). An anonymous Var of

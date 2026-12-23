@@ -273,6 +273,12 @@
   [coll]
   (when (seq coll) coll))
 
+(defn update
+  "`m` with the value at `k` replaced by `(apply f (get m k) args)`; works on
+  maps, nil and vectors by index, as `assoc` does (#1113)."
+  [m k f & args]
+  (assoc m k (apply f (get m k) args)))
+
 (defn complement
   "A function returning the logical negation of `f` (#1072)."
   [f]

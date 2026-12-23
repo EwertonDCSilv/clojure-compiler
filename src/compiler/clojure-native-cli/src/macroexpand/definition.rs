@@ -153,15 +153,16 @@ pub(super) fn definition_name(form: &SForm) -> String {
 /// Heads of the top-level forms a macro namespace's interpreter evaluates, so
 /// later macro bodies and helpers can use them: definitions, and the methods
 /// of a multimethod (#1090).
-pub(super) const DEFINITION_HEADS: [&str; 5] = ["def", "defn", "defn-", "defmulti", "defmethod"];
+pub(super) const DEFINITION_HEADS: [&str; 6] =
+    ["def", "defn", "defn-", "defmulti", "defonce", "defmethod"];
 
-/// The simple name and privacy of a top-level `def`, `defn`, `defn-` or
-/// `defmulti`.
+/// The simple name and privacy of a top-level `def`, `defn`, `defn-`,
+/// `defmulti` or `defonce`.
 ///
 /// `defn-` and a name marked `^:private` or `^{:private true}` are private.
 /// `None` for any other form or a definition without a simple name.
 pub(super) fn defined_var(form: &SForm) -> Option<(String, bool)> {
-    if !head_is(form, &DEFINITION_HEADS[..4]) {
+    if !head_is(form, &DEFINITION_HEADS[..5]) {
         return None;
     }
     let Form::List(items) = form.node.strip_meta() else {

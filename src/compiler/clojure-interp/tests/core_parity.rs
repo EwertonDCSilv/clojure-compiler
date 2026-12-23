@@ -1,7 +1,7 @@
 //! Clojure forms that the compiled core has and the bootstrap interpreter
 //! lacked, so macros that use them failed to expand (#1118): `for` and `doseq`
 //! (#1122), `letfn` (#873), core functions and host members (#1123), and the
-//! diagnostic for runaway recursion (#1126).
+//! diagnostic for runaway recursion (#1126), and `update` (#1113).
 
 use clojure_interp::Interp;
 use clojure_value::Value;
@@ -221,4 +221,12 @@ fn a_stack_overflow_is_an_error_not_an_exception() {
     );
     let message = error(&format!("{deep} (try (f 1000000) (catch Exception _ :e))"));
     assert_eq!(message, "java.lang.StackOverflowError");
+}
+
+#[test]
+fn update_applies_a_function_to_the_value_at_a_key() {
+    assert_eq!(printed("(update {:a 1} :a + 10)"), "{:a 11}");
+    assert_eq!(printed("(update {:s #{1}} :s conj 2)"), "{:s #{1 2}}");
+    assert_eq!(printed("(update nil :n vector)"), "{:n [nil]}");
+    assert_eq!(printed("(update [1 2] 1 inc)"), "[1 3]");
 }

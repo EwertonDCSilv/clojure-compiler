@@ -79,14 +79,26 @@ fn uses_reflection(form: &SForm) -> bool {
 }
 
 /// The `{(quote ns) {(quote alias) (quote target) ...} ...}` source of the
-/// `require :as` aliases of each namespace form in `forms` (#901). A require
-/// without `:as` names its namespace by itself and is not an alias.
+/// `require :as` aliases of each namespace form in `forms` (#901), and of the
+/// top-level `alias` calls that the reader also honors, for the namespace
+/// they follow (#1127). A require without `:as` names its namespace by
+/// itself and is not an alias.
 fn alias_table_source(forms: &[SForm]) -> String {
     let mut table: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut current = String::from("user");
     for form in forms {
-        let Some(ns) = form_ns(form) else { continue };
-        let entries = table.entry(ns).or_default();
-        for (alias, target) in form_aliases(form) {
+        let aliases = match form_ns(form) {
+            Some(ns) => {
+                current = ns;
+                form_aliases(form)
+            }
+            None => match clojure_reader::top_level_aliases(form) {
+                aliases if aliases.is_empty() => continue,
+                aliases => aliases,
+            },
+        };
+        let entries = table.entry(current.clone()).or_default();
+        for (alias, target) in aliases {
             if alias != target {
                 entries.insert(format!("(quote {alias}) (quote {target})"));
             }

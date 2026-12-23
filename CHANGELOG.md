@@ -10,6 +10,11 @@ tags.
 
 ### Fixed
 
+- A `defmacro` returned by another macro's expansion, as macrovich's
+  `deftime` returns, defines the macro in a namespace that writes no
+  `defmacro` of its own; it failed with E0130 `interpretador de macros
+  indisponível: namespace sem tabela de macros` and no source position
+  (#1125). `b.macros.defmacro_from_expansion` covers it.
 - A macro whose expansion recurses without bound fails the build with E0130
   and `java.lang.StackOverflowError` at the macro call, as the JVM reports
   `Unexpected error (StackOverflowError) macroexpanding`, instead of aborting
@@ -410,6 +415,20 @@ tags.
 
 ### Added
 
+- Macro bodies read the data definitions of required namespaces, such as a
+  map or a `defonce` atom that macros update as a build-time registry, and
+  `defonce` and `update` run at build time (#1113); a data `def` arrived as
+  `#<native ns/name>`. `macroexpand-1` and `macroexpand` in a macro body expand
+  user macros of the namespace, of required namespaces and referred ones
+  (#1114). `b.macros.build_time_data_definitions` and
+  `b.macros.macroexpand_user_macros` cover them.
+- A top-level `(alias 'a 'ns.name)` call, also inside a top-level `do`, `try`,
+  `when` or `when-not`, names the namespace of later `::a/k` keywords and
+  appears in `ns-aliases`; `alias` returns nil (#1127).
+  `b.namespaces.top_level_alias_keywords` covers it.
+- `nnext`, `clojure.string/escape`, `*clojure-version*` and `clojure-version`
+  in compiled code (#1128). `c.clojure_core.nnext_escape_clojure_version`
+  covers them.
 - Macro bodies run more of clojure.core at build time (#1122, #1123, #873):
   `for` and `doseq` with `:let`, `:when` and `:while`, `letfn` with mutually
   recursive functions, `juxt`, `not-empty`, `int`, `read-string`, the

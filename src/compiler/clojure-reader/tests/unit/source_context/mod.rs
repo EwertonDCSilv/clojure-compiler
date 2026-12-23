@@ -1,0 +1,48 @@
+//! Unit tests for source_context.rs: top-level `alias` calls (#1127).
+
+use super::*;
+
+fn aliases(source: &str) -> Vec<(String, String)> {
+    let form = crate::read_all(0, source).expect("reader").remove(0);
+    top_level_aliases(&form)
+}
+
+fn pair(alias: &str, ns: &str) -> (String, String) {
+    (alias.to_owned(), ns.to_owned())
+}
+
+#[test]
+fn a_quoted_alias_call_names_its_pair_also_nested_in_top_level_bodies() {
+    assert_eq!(
+        aliases("(alias 's 'clojure.string)"),
+        [pair("s", "clojure.string")]
+    );
+    assert_eq!(aliases("(clojure.core/alias 's 'a.b)"), [pair("s", "a.b")]);
+    assert_eq!(
+        aliases("(try (alias 'a 'x) (catch Exception e (alias 'b 'y)) (finally (alias 'c 'z)))"),
+        [pair("a", "x"), pair("b", "y"), pair("c", "z")]
+    );
+    assert_eq!(
+        aliases("(do (when ok (alias 'd 'w)) (when-not ok (alias 'e 'v)))"),
+        [pair("d", "w"), pair("e", "v")]
+    );
+}
+
+#[test]
+fn other_forms_and_unquoted_or_qualified_arguments_name_no_alias() {
+    assert!(aliases("(alias s 'clojure.string)").is_empty());
+    assert!(aliases("(alias 'a/s 'clojure.string)").is_empty());
+    assert!(aliases("(alias 's)").is_empty());
+    assert!(aliases("(other/alias 's 'x)").is_empty());
+    assert!(aliases("(let [x 1] (alias 's 'x))").is_empty());
+    assert!(aliases("(when)").is_empty());
+    assert!(aliases("[alias 's 'x]").is_empty());
+}
+
+#[test]
+fn a_later_keyword_resolves_through_a_top_level_alias() {
+    let resolver = Resolver::new("main");
+    let forms =
+        crate::read_source(0, "(alias 'st 'clojure.string) ::st/k", &resolver).expect("reader");
+    assert_eq!(forms[1].node.to_string(), ":clojure.string/k");
+}

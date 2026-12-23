@@ -7,7 +7,8 @@
 //!
 //! Another namespace's interpreter calls these functions through natives that
 //! [`NamespaceMacros::export_to`] installs: each native runs the function in
-//! the interpreter that defined it, where its own references resolve.
+//! the interpreter that defined it, where its own references resolve. Data
+//! definitions are shared as values instead (#1113).
 
 use super::definition::{defined_var, head_is};
 use clojure_interp::{GensymCounter, Interp};
@@ -56,22 +57,25 @@ impl NamespaceMacros {
         })
     }
 
-    /// Evaluates a macro's `fn` form and registers it under `name`.
+    /// Evaluates a macro's `fn` form and registers it under `name`, also in
+    /// the interpreter under `name` and `namespace/name`, so this namespace's
+    /// macro bodies can `macroexpand` its calls (#1114).
     ///
     /// # Errors
     ///
     /// Returns the interpreter's message when the function cannot be built.
     pub(super) fn install(
         &mut self,
+        namespace: &str,
         name: &str,
         private: bool,
         function: &SForm,
     ) -> Result<(), String> {
-        let value = self
-            .interp
-            .borrow_mut()
-            .eval_top(function)
-            .map_err(|error| error.msg)?;
+        let mut interp = self.interp.borrow_mut();
+        let value = interp.eval_top(function).map_err(|error| error.msg)?;
+        interp.define_macro(name, value.clone());
+        interp.define_macro(format!("{namespace}/{name}"), value.clone());
+        drop(interp);
         self.macros.insert(name.to_owned(), value);
         if private {
             self.private.insert(name.to_owned());
@@ -168,11 +172,52 @@ impl NamespaceMacros {
                 define(&qualified, failing_native(&qualified, message));
                 continue;
             }
-            let native = forwarding_native(&qualified, &self.interp, name);
+            let native = self.exported_value(&qualified, name);
             if referred(name) {
                 define(name, native.clone());
             }
             define(&qualified, native);
+        }
+        drop(into);
+        self.export_macros_to(namespace, target, &referred);
+    }
+
+    /// Registers this namespace's public macros in `target`'s interpreter
+    /// under `namespace/name`, and under the simple name when `referred`
+    /// accepts it, as natives that run them here, so `target`'s macro bodies
+    /// can `macroexpand` their calls (#1114).
+    fn export_macros_to(
+        &self,
+        namespace: &str,
+        target: &mut NamespaceMacros,
+        referred: &impl Fn(&str) -> bool,
+    ) {
+        let mut into = target.interp.borrow_mut();
+        let public = self
+            .macros
+            .iter()
+            .filter(|(name, _)| !self.private.contains(*name));
+        for (name, function) in public {
+            let qualified = format!("{namespace}/{name}");
+            let native = forwarding_call(&qualified, &self.interp, function.clone());
+            if referred(name) {
+                into.define_macro(name.as_str(), native.clone());
+            }
+            into.define_macro(qualified, native);
+        }
+    }
+
+    /// The value another interpreter sees for the public definition `name`,
+    /// qualified as `qualified`: a function, which must run here where its
+    /// references resolve, becomes a forwarding native; data, such as a map
+    /// or a `defonce` atom used as a build-time registry, is shared as is, so
+    /// a swap in any interpreter is seen by all (#1113).
+    fn exported_value(&self, qualified: &str, name: &str) -> Value {
+        match self.interp.borrow().get_global(name) {
+            Some(value) if !matches!(value.unmeta(), Value::Fn(_) | Value::Native(_)) => {
+                value.clone()
+            }
+            _ => forwarding_native(qualified, &self.interp, name),
         }
     }
 
@@ -258,6 +303,31 @@ fn forwarding_native(qualified: &str, interp: &Rc<RefCell<Interp>>, name: &str) 
             .get_global(&name)
             .cloned()
             .ok_or_else(|| format!("símbolo não resolvido: {name}"))?;
+        interp
+            .invoke_pub(&function, args.to_vec())
+            .map_err(|error| error.msg)
+    };
+    Value::Native(Rc::new(NativeFn {
+        name: qualified.to_owned(),
+        f: Box::new(call),
+        keeps_meta: true,
+    }))
+}
+
+/// A native named `qualified` that calls `function` in `interp`, where its
+/// references resolve, with its arguments unchanged.
+///
+/// # Errors
+///
+/// The native fails with the function's message, or when `interp` is already
+/// running, which acyclic requires rule out.
+fn forwarding_call(qualified: &str, interp: &Rc<RefCell<Interp>>, function: Value) -> Value {
+    let interp = Rc::clone(interp);
+    let name = qualified.to_owned();
+    let call = move |args: &[Value]| {
+        let mut interp = interp
+            .try_borrow_mut()
+            .map_err(|_| format!("chamada reentrante de {name} em build-time"))?;
         interp
             .invoke_pub(&function, args.to_vec())
             .map_err(|error| error.msg)

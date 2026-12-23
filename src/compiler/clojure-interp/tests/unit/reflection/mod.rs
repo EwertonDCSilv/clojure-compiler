@@ -27,7 +27,7 @@ fn eval_evaluates_data_in_the_global_environment() {
 }
 
 #[test]
-fn macroexpand_expands_only_bootstrap_macros() {
+fn macroexpand_expands_bootstrap_macros_and_leaves_unknown_calls() {
     assert_eq!(printed("(macroexpand-1 '(when a b))"), "(if a (do b))");
     assert_eq!(
         printed("(macroexpand-1 '(clojure.core/let [x 1] x))"),
@@ -40,6 +40,47 @@ fn macroexpand_expands_only_bootstrap_macros() {
         "(other.ns/when 1)"
     );
     assert_eq!(printed("[(macroexpand 'x) (macroexpand-1 ())]"), "[x ()]");
+}
+
+/// An interpreter with the user macro `twice`, registered as `twice` and
+/// `lib/twice`, in a namespace that aliases `lib` as `l` and refers `twice`
+/// from `lib` and `other`.
+fn with_user_macro() -> Interp {
+    let mut it = Interp::with_core().expect("core deve carregar");
+    let twice = it
+        .eval_source("test", "(fn [&form &env x] (list '* 2 x))")
+        .expect("macro fn");
+    it.define_macro("lib/twice", twice.clone());
+    it.define_macro("other/thrice", twice);
+    it.eval_source(
+        "test",
+        "(ns m (:require [lib :as l] [other :refer [thrice]]))",
+    )
+    .expect("ns");
+    it
+}
+
+#[test]
+fn macroexpand_calls_registered_user_macros_by_alias_name_or_referral() {
+    let mut it = with_user_macro();
+    let mut printed = |src: &str| pr_str(&it.eval_source("test", src).expect("deve avaliar"));
+    assert_eq!(printed("(macroexpand-1 '(l/twice 3))"), "(* 2 3)");
+    assert_eq!(printed("(macroexpand '(lib/twice 4))"), "(* 2 4)");
+    assert_eq!(printed("(macroexpand-1 '(thrice 5))"), "(* 2 5)");
+    assert_eq!(printed("(macroexpand-1 '(twice 6))"), "(twice 6)");
+    assert_eq!(
+        printed("(macroexpand-1 '(when (l/twice 1) 2))"),
+        "(if (l/twice 1) (do 2))"
+    );
+}
+
+#[test]
+fn a_user_macro_returning_a_function_fails_macroexpand() {
+    let mut it = with_user_macro();
+    let bad = it.eval_source("test", "(fn [&form &env] inc)").expect("fn");
+    it.define_macro("bad", bad);
+    let error = it.eval_source("test", "(macroexpand '(bad))").unwrap_err();
+    assert!(!error.msg.is_empty());
 }
 
 #[test]

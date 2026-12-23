@@ -1,0 +1,5 @@
+(clojure.core/inc 1) (clojure.core/inc 1)
+(main/inc-of 2) (clojure.core/inc 2)
+(clojure.core/* 2 3) (clojure.core/* 2 3)
+(app.macros/twice (app.macros/twice 4)) (clojure.core/* 2 (app.macros/twice 4))
+(+ 1 2) (+ 1 2)

@@ -146,7 +146,14 @@ A required `clojure.*` namespace that the interpreter does not embed, such as
 the same way; `clojure.core` and the compiler's embedded modules keep the
 interpreter's bootstrap definitions, whose names a `:refer`, `:refer :all`,
 `:use` or `:use … :only` of the macro's namespace makes resolve unqualified
-(#1124).
+(#1124). A data definition, such as a map or a `defonce` atom, is shared
+with the requiring interpreters as its value, so a build-time registry that
+one macro updates is seen by every macro (#1113). A namespace that writes no
+`defmacro` gets its macro table when another macro's expansion returns one,
+as macrovich's `deftime` does; the table replays the namespace's `ns` form and
+earlier definitions (#1125). Each table also registers its macros, and the
+public macros of the namespaces it requires, in its interpreter, so a macro
+body's `macroexpand` expands them (#1114).
 A macro expansion whose interpreter recursion uses more than half the command
 thread's stack fails with E0130 and `java.lang.StackOverflowError`, which a
 `catch` of `StackOverflowError`, `Error` or `Throwable` in the macro body can

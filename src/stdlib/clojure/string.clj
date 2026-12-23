@@ -163,6 +163,13 @@
       (recur (dec n))
       (subvec lines 0 n))))
 
+(defn escape
+  "Returns `s` with each character `c` for which `(cmap c)` is truthy replaced
+  by `(str (cmap c))`; other characters are kept. `cmap` is usually a map
+  from characters to strings, but any function works (#1128). Eager."
+  [s cmap]
+  (apply str (map (fn [c] (if-let [replacement (cmap c)] (str replacement) c)) s)))
+
 (defn split-lines
   "Returns a vector of the lines of `s`, split on `\\n` or `\\r\\n`.
 

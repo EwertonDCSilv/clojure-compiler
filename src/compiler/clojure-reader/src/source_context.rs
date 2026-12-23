@@ -2,8 +2,11 @@
 //!
 //! This source-file policy neither evaluates forms nor loads namespaces/classes.
 //! Literal aliases, named refers, imports and core exclusions/renames are visible
-//! to later forms. Dynamic declarations and `:refer :all` require evaluation and
-//! are deliberately outside this reader boundary.
+//! to later forms. So is a top-level `(alias 'a 'ns.name)` call with quoted
+//! symbols, also inside a top-level `do`, `try` (its body, `catch` and
+//! `finally`), `when` or `when-not` (#1127), as the JVM reads and evaluates a
+//! file form by form. Other dynamic declarations and `:refer :all` require
+//! evaluation and are deliberately outside this reader boundary.
 
 use crate::Resolver;
 use clojure_syntax::{Form, Name, SForm};
@@ -18,6 +21,16 @@ pub(super) fn after_form(
     let Form::List(items) = form.node.strip_meta() else {
         return None;
     };
+    let aliases = top_level_aliases(form);
+    if !aliases.is_empty() {
+        let resolver = aliases
+            .into_iter()
+            .fold(current.clone(), |resolver, (alias, ns)| {
+                resolver.with_alias(alias, ns)
+            });
+        namespaces.insert(resolver.current_namespace().to_string(), resolver.clone());
+        return Some(resolver);
+    }
     let Form::Symbol(head) = items.first()?.node.strip_meta() else {
         return None;
     };
@@ -97,6 +110,55 @@ pub(super) fn after_form(
     // INVARIANT: namespace history contains independent owned snapshots.
     namespaces.insert(resolver.current_namespace().to_string(), resolver.clone());
     Some(resolver)
+}
+
+/// The `(alias, namespace)` pairs of the top-level `(alias 'a 'ns.name)`
+/// calls in `form`: the form itself, or one nested in the body of a `do`,
+/// `try` (with its `catch` and `finally` clauses), `when` or `when-not`.
+/// Arguments other than quoted simple symbols are skipped (#1127).
+pub fn top_level_aliases(form: &SForm) -> Vec<(String, String)> {
+    let Form::List(items) = form.node.strip_meta() else {
+        return Vec::new();
+    };
+    let Some(Form::Symbol(head)) = items.first().map(|f| f.node.strip_meta()) else {
+        return Vec::new();
+    };
+    if head.ns.as_deref().is_some_and(|ns| ns != "clojure.core") {
+        return Vec::new();
+    }
+    let body = match head.name.as_str() {
+        "alias" => return alias_call(&items[1..]).into_iter().collect(),
+        "do" | "try" | "finally" => &items[1..],
+        "when" | "when-not" => items.get(2..).unwrap_or_default(),
+        "catch" => items.get(3..).unwrap_or_default(),
+        _ => return Vec::new(),
+    };
+    body.iter().flat_map(top_level_aliases).collect()
+}
+
+/// The pair of `(alias 'a 'ns.name)` arguments `args`, when both are quoted
+/// simple symbols.
+fn alias_call(args: &[SForm]) -> Option<(String, String)> {
+    let [alias, namespace] = args else {
+        return None;
+    };
+    Some((quoted_symbol(alias)?, quoted_symbol(namespace)?))
+}
+
+/// The name of `form` when it is `(quote sym)` with a simple `sym`.
+fn quoted_symbol(form: &SForm) -> Option<String> {
+    let Form::List(items) = form.node.strip_meta() else {
+        return None;
+    };
+    match items.as_slice() {
+        [quote, symbol] => match (quote.node.strip_meta(), symbol.node.strip_meta()) {
+            (Form::Symbol(q), Form::Symbol(name)) if q.ns.is_none() && q.name == "quote" => {
+                name.ns.is_none().then(|| name.name.clone())
+            }
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 /// The value after keyword option `key` in a libspec.
@@ -199,3 +261,7 @@ fn import(form: &SForm, mut resolver: Resolver) -> Resolver {
     }
     resolver
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/source_context/mod.rs"]
+mod tests;

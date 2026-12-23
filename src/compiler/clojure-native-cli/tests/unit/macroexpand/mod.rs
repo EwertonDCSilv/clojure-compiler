@@ -174,7 +174,7 @@ fn a_definition_returned_in_a_do_serves_the_next_macro_of_that_do() {
 fn defined_var_reports_simple_names_and_privacy() {
     let forms = read(
         "(defn f [] 1) (defn- g [] 2) (def ^:private h 3) (def ^{:private true} i 4) \
-         (def j 5) (def x/k 6) (defmacro m [] 7)",
+         (def j 5) (def x/k 6) (defmacro m [] 7) (defonce ^:private o (atom 8))",
     );
     let vars: Vec<_> = forms.iter().map(definition::defined_var).collect();
     assert_eq!(vars[0], Some(("f".into(), false)));
@@ -184,6 +184,7 @@ fn defined_var_reports_simple_names_and_privacy() {
     assert_eq!(vars[4], Some(("j".into(), false)));
     assert_eq!(vars[5], None);
     assert_eq!(vars[6], None);
+    assert_eq!(vars[7], Some(("o".into(), true)));
 }
 
 #[test]
@@ -255,5 +256,25 @@ fn a_macro_definition_with_test_metadata_registers_its_test() {
     assert!(
         out.contains("(clojure.core/__cljn-register-var-test! {:ns (quote demo), :name (quote mc), :var (var mc), :test (clojure.core/fn [] (= 1 1))})"),
         "{out}"
+    );
+}
+
+#[test]
+fn a_defmacro_returned_by_another_macro_defines_a_macro_here() {
+    let source = "(ns p) (defmacro deftime [& body] `(do ~@body)) \
+                  (ns app (:require [p :as p])) (defn k [] 3) \
+                  (p/deftime (defmacro scaled [x] `(* ~(k) ~x))) (scaled 2)";
+    assert_eq!(
+        expanded(source),
+        "(ns p)\n(ns app (:require [p :as p]))\n(defn k [] 3)\n(clojure.core/* 3 2)"
+    );
+}
+
+#[test]
+fn a_namespace_whose_expansions_define_no_macro_keeps_no_macro_table() {
+    let source = "(ns p) (defmacro id [x] x) (ns app (:require [p :as p])) (p/id (defn f [] 1))";
+    assert_eq!(
+        expanded(source),
+        "(ns p)\n(ns app (:require [p :as p]))\n(defn f [] 1)"
     );
 }

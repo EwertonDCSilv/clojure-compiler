@@ -47,3 +47,18 @@ fn a_referred_name_resolves_to_the_qualified_global_unless_defined() {
         .expect("eval");
     assert_eq!(clojure_value::pr_str(&defined), ":own");
 }
+
+#[test]
+fn defonce_defines_a_name_once_per_namespace() {
+    let mut interp = crate::Interp::with_core().expect("core");
+    let source = "(defonce n (atom 1)) (defonce n (do (reset! n 5) (atom 9))) @n";
+    let kept = interp.eval_source("t.clj", source).expect("eval");
+    assert_eq!(clojure_value::pr_str(&kept), "1");
+    let other = "(ns other) (defonce n 2) n";
+    let redefined = interp.eval_source("t.clj", other).expect("eval");
+    assert_eq!(clojure_value::pr_str(&redefined), "2");
+    let error = interp
+        .eval_source("t.clj", "(defonce \"x\" 1)")
+        .unwrap_err();
+    assert_eq!(error.msg, "defonce requer um símbolo");
+}

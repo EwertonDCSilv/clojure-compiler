@@ -1114,6 +1114,10 @@ f269df64f2f8a502a008be737cf2438eb135a1faa33feca15f16b6a186d30e36  level-b-semant
 edf3f26acc61828ce5af6afc96e3f96a29ea661cacdcbd9352057e88c1d80068  level-b-semantics/lexical/macro-boundaries/case.toml
 defe2f35d7cec4bc53d88ff27205b34c770d8c1a61ed11c5b21fa786388ce8e8  level-b-semantics/lexical/macro-boundaries/expected.stdout
 73d6a4acb121316659971744f580fd6e393ba0b4458da19a1ea9d116b6d63611  level-b-semantics/lexical/macro-boundaries/input.clj
+5dbd60efbe9558c8c33c63224ef0120b8ecb161beb440c058186a4888f9c4bcf  level-b-semantics/macros/build-time-data-definitions/app/registry.clj
+914187f239008f4defab0d92da5227055a6f6752cb7c147fcf25074fc4e723ea  level-b-semantics/macros/build-time-data-definitions/case.toml
+1b8bc41044959165cd6599259c449064080c8909b710a3183d6c279844de4a0b  level-b-semantics/macros/build-time-data-definitions/expected.stdout
+7fcb6f7a0bbadd3dc3ff24f0bfd89a4aca32ec9ac2a4ffc2768314b6bf629ef7  level-b-semantics/macros/build-time-data-definitions/input.clj
 7041aec0c7638fb4256c18b37abe34f524eb05e9a243109b739e03d46973cfb6  level-b-semantics/macros/buildtime-clojure-string/case.toml
 4635458a86bc4cfc8a28c724d436a633e423497d04d80dfbd95c9994414a9dc0  level-b-semantics/macros/buildtime-clojure-string/expected.stdout
 88d5a0e7dc95e2c4d86307b2c7236e4e717cd64dcfc3f0a62b817fdd2f0bca87  level-b-semantics/macros/buildtime-clojure-string/input.clj
@@ -1146,6 +1150,10 @@ ced75b4d480c2133f62ef5125b898598e381ff33f6394bc24f2ffd25f7d509c9  level-b-semant
 637b55cabef77fca0b559571fc3e912cff79ffeb6b66221a096a6bc9c2be7832  level-b-semantics/macros/current-core-macros/case.toml
 084c799cd551dd1d8d5c5f9a5d593b2e931f5e36122ee5c793c1d08a19839cc0  level-b-semantics/macros/current-core-macros/expected.stdout
 3244c6829bbfd46ea627793ea0ccae108ec8224f8e4ffeb09e2e5b5b89868b54  level-b-semantics/macros/current-core-macros/input.clj
+9d8143f6c54d0e8e541c07ee1953b8a74a5ae00041f44593a0502ce83bdb6d9c  level-b-semantics/macros/defmacro-from-expansion/case.toml
+aa78e40a34b37d79e1d1ea2f2ddc5a7e13206a0d30d0c226a0d417b28e44a1ce  level-b-semantics/macros/defmacro-from-expansion/expected.stdout
+32a0679aed841b8326ec6ba69039a2bebe62bba0ac29dbfa7c7c187f38c2c642  level-b-semantics/macros/defmacro-from-expansion/input.clj
+67035e814cc91fe67750861cd7a018b4d551fe9e3166b2f9e5a1d9c83aedebfa  level-b-semantics/macros/defmacro-from-expansion/mv/platform.clj
 1ee0392cc4ff47cca08ed1bc9666f0a58e3c35b7ef532e85c2591017143622a9  level-b-semantics/macros/destructured-parameters/case.toml
 1f25ec92c93d5b49d61827a69dfe72e70a58fcf153130f6102d7fd56fbca7bae  level-b-semantics/macros/destructured-parameters/expected.stdout
 19d121ae85a867ba14c49afb6dcfc12d97f8e8267f541cc69b6cac128d2d44fb  level-b-semantics/macros/destructured-parameters/input.clj
@@ -1205,6 +1213,10 @@ d35bcb0627fe287d497005a516f9436a45008c39fc6d96a5994d12dc005b2c50  level-b-semant
 c2c6d44bf0320f3e5894b8b748d93055eb1e7ffc19fad99c1aa5c095c8ea7a8d  level-b-semantics/macros/macro-stack-overflow/case.toml
 1817f721b2e5ce542ea09fc6da42d00f813d18578e36dcb0bbdbd8227dd035e8  level-b-semantics/macros/macro-stack-overflow/expected.stderr
 ebb9429024d6a0fa886ec2fceec8348cef4f6f8ba9a070d26d0e51df2da204c6  level-b-semantics/macros/macro-stack-overflow/input.clj
+4a3e1aa217fec2509dcd263e45e1e445c7ded90def38e7dd5c2447b42c1d616d  level-b-semantics/macros/macroexpand-user-macros/app/macros.clj
+02a517b0340f0e5b445baafa874c8653fd7f919c0ee9d56eb059d515e2bfc057  level-b-semantics/macros/macroexpand-user-macros/case.toml
+9c99d239c870d8dc1005d721a9e8f7198ebc50501c2830bdbccbe6b5d1436ca7  level-b-semantics/macros/macroexpand-user-macros/expected.stdout
+ddd3f1fb94fd9990737e299c08a588bfa0f5a75128231cb07499620dc657995d  level-b-semantics/macros/macroexpand-user-macros/input.clj
 6bcad38fca48019eedadf7a9ab229bd22291e022bef63a371a07345b0f88fd5d  level-b-semantics/macros/ns-during-expansion/case.toml
 27df47a6d7c2180a5e97b4883e28b2dd30016eabf4745d707229ba81859a805c  level-b-semantics/macros/ns-during-expansion/expected.stdout
 fa47559aefa1b2c921661a9817a1d152fcc6943f9f8cacae97f963854b953bbf  level-b-semantics/macros/ns-during-expansion/input.clj
@@ -1281,6 +1293,9 @@ e61bec508adbfa9e3a41dfadec1591dd61af711b124ef62548b92085b4169dec  level-b-semant
 b53770c271e27a04d41dd251e42ab2a18813c9936476e17cfd7367f85ef0744e  level-b-semantics/namespaces/require-prefix-lists/case.toml
 5c76c767c3c444137f69969130371e6f75f01a2e30a3cbc5a330cf4b701d601c  level-b-semantics/namespaces/require-prefix-lists/expected.stdout
 72bd16ed9ee53f3a49e3383ca62a3c6a45631be857a8702c29f317a90adaa0e4  level-b-semantics/namespaces/require-prefix-lists/input.clj
+db39801f76d85a05e3dc9e582effb39fe3bf1335f915c65356b2f02c3fa2f026  level-b-semantics/namespaces/top-level-alias-keywords/case.toml
+8101c60ea40ae10c00d6d598c65d242d7d32d43f94fca73b01dfe12016538c36  level-b-semantics/namespaces/top-level-alias-keywords/expected.stdout
+1a4689d46f7faf4ea6b14395a67e5ac1e8841ede2d07117d53a7290e2906e849  level-b-semantics/namespaces/top-level-alias-keywords/input.clj
 8bb9b87a76e6a1e557a6c6a776e024443d7a780c82e5a5cdf399e3f2a3ab921b  level-b-semantics/namespaces/top-level-ns-unmap/case.toml
 3d280cbe3fa5ee83d210057619b1ca843b0b0d19daab1ae3c81f0bc0c791d3cd  level-b-semantics/namespaces/top-level-ns-unmap/expected.stdout
 60f37dddb73dbe48dcafe22a9f3095e9747d2967bdb6a3ed0b20ae27d14481b7  level-b-semantics/namespaces/top-level-ns-unmap/input.clj
@@ -2505,6 +2520,9 @@ f000ed1d1ff066203a70215ad62c22c2706c3f730369193e553c9c97b8463b89  level-c-stdlib
 9b12f1d710acce56dfed788e5cfe7165a9e5ded5541b411db6ad5c9d7ff0eebd  level-c-stdlib/clojure-core/next-drop-last-drop-while/case.toml
 5a1e330aad54e0b2402d4b1f155d8b7c270c0e18d2ba5ca68600943816e2c7d8  level-c-stdlib/clojure-core/next-drop-last-drop-while/expected.stdout
 661876c806ffaeb8617edb28bf829be575871fc94b9baa064cceb26e7d6eb01f  level-c-stdlib/clojure-core/next-drop-last-drop-while/input.clj
+bdc980b9c5b6b3c8152941de711d380f0bd091e27108a43a9d3b9fa598216b4a  level-c-stdlib/clojure-core/nnext-escape-clojure-version/case.toml
+c5b6c98ea09f816757898dbdc8d7af33ed0d69c7190eb019e500d51eddd42841  level-c-stdlib/clojure-core/nnext-escape-clojure-version/expected.stdout
+e1031ede424510542b292aa04f806032c5550b033065c44d1c3d5a92028a3c3c  level-c-stdlib/clojure-core/nnext-escape-clojure-version/input.clj
 3520af048e03e197b29b723953586bebb2118caf5ba62e9d2b0453e213427744  level-c-stdlib/clojure-core/not-eq/case.toml
 379fa7320e18374232323e61f98221e573f1e55c0e673a961d76b9cba6e5e9e3  level-c-stdlib/clojure-core/not-eq/expected.stdout
 ffddb6a848bfc3fd9fff8b94804dfae13c63dcd6ec3117320af41dea43304662  level-c-stdlib/clojure-core/not-eq/input.clj

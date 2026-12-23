@@ -8,7 +8,7 @@
 //!
 //! A namespace that defines `defmacro` gets its own bootstrap interpreter (see
 //! `namespace`): each macro becomes an interpreted function of `&form`, `&env`
-//! (always `nil`) and its parameters, and the namespace's `def`/`defn`/`defn-`
+//! (always `nil`) and its parameters, and the namespace's `def`/`defn`/`defn-`/`defonce`
 //! forms are evaluated in source order so macro bodies can call earlier helpers.
 //! `defmacro` forms are removed from the compiled program. A namespace that
 //! neither defines macros nor requires a namespace that does passes through
@@ -141,6 +141,7 @@ impl Build<'_> {
             namespace: namespace.to_owned(),
             refs,
             own,
+            helpers: &mut self.helpers,
             registry: &mut self.registry,
             sources: self.sources,
             pending: pending_macros(&forms),
@@ -148,7 +149,8 @@ impl Build<'_> {
             gensym: self.gensym,
         };
         let output = group.run(forms)?;
-        match group.own {
+        let own = group.own;
+        match own {
             Some(own) => {
                 self.registry.insert(namespace.to_owned(), own);
             }
@@ -164,12 +166,25 @@ impl Build<'_> {
         forms: &[SForm],
         refs: &Refs,
     ) -> Result<NamespaceMacros, Diagnostic> {
-        let mut own = NamespaceMacros::new(self.gensym).map_err(unavailable)?;
-        self.helpers
-            .import(&mut own, forms, refs, &self.registry, self.gensym)
-            .map_err(unavailable)?;
-        Ok(own)
+        new_macro_table(&mut self.helpers, forms, refs, &self.registry, self.gensym)
     }
+}
+
+/// A new macro table for a namespace with `forms` and `refs`, with the
+/// functions of its required namespaces in `registry` and `helpers`
+/// imported (#923).
+fn new_macro_table(
+    helpers: &mut Helpers,
+    forms: &[SForm],
+    refs: &Refs,
+    registry: &Registry,
+    gensym: &GensymCounter,
+) -> Result<NamespaceMacros, Diagnostic> {
+    let mut own = NamespaceMacros::new(gensym).map_err(unavailable)?;
+    helpers
+        .import(&mut own, forms, refs, registry, gensym)
+        .map_err(unavailable)?;
+    Ok(own)
 }
 
 /// Names of the macros `forms` define, so earlier calls to them are rejected.
@@ -194,8 +209,10 @@ type Resolved = Option<(Owner, String)>;
 struct GroupExpander<'r> {
     namespace: String,
     refs: Refs,
-    /// This namespace's macros; `None` when it defines none.
+    /// This namespace's macros; `None` until it defines one.
     own: Option<NamespaceMacros>,
+    /// Definitions of the build's namespaces without macros (#923).
+    helpers: &'r mut Helpers,
     registry: &'r mut Registry,
     /// Resolves call spans to the file and line a macro's `&form` reports.
     sources: &'r SourceMap,
@@ -226,6 +243,7 @@ impl GroupExpander<'_> {
                 continue;
             }
             if head_is(&form, &["defmacro"]) {
+                self.ensure_own(&output, &form, &pending)?;
                 self.define(&form)?;
                 continue;
             }
@@ -243,6 +261,33 @@ impl GroupExpander<'_> {
             output.push(form);
         }
         Ok(output)
+    }
+
+    /// Creates this namespace's macro table when `defmacro`, the next form,
+    /// came from a macro's expansion in a namespace that wrote none, as
+    /// macrovich's `deftime` returns (#1125). The table imports the helpers
+    /// that the group's forms name, then replays the `ns` form and the
+    /// definitions already in `output`, so the new macros see them.
+    fn ensure_own(
+        &mut self,
+        output: &[SForm],
+        defmacro: &SForm,
+        pending: &VecDeque<(SForm, usize)>,
+    ) -> Result<(), Diagnostic> {
+        if self.own.is_some() {
+            return Ok(());
+        }
+        let group: Vec<SForm> = output
+            .iter()
+            .chain(std::iter::once(defmacro))
+            .chain(pending.iter().map(|(form, _)| form))
+            .cloned()
+            .collect();
+        let own = new_macro_table(self.helpers, &group, &self.refs, self.registry, self.gensym)
+            .map_err(|diagnostic| diagnostic.with_span(defmacro.span))?;
+        self.own = Some(own);
+        output.iter().for_each(|form| self.record(form));
+        Ok(())
     }
 
     /// Updates the interpreter after the top-level `form`: enters its namespace
@@ -286,8 +331,13 @@ impl GroupExpander<'_> {
         let Some(own) = self.own.as_mut() else {
             return Err(unavailable("namespace sem tabela de macros".into()));
         };
-        own.install(&definition.name, definition.private, &function)
-            .map_err(|message| expansion_failure(form, &definition.name, &message, own))?;
+        own.install(
+            &self.namespace,
+            &definition.name,
+            definition.private,
+            &function,
+        )
+        .map_err(|message| expansion_failure(form, &definition.name, &message, own))?;
         self.pending.remove(&definition.name);
         Ok(())
     }
