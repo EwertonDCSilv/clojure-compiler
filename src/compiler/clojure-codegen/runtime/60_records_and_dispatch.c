@@ -147,7 +147,7 @@ Value cljn_type_key(Value v) {
         case T_RATIO: return MK_FIX(1023); /* clojure.lang.Ratio (#912) */
         case T_BIGDEC: return MK_FIX(1024); /* java.math.BigDecimal (#914) */
         case T_HOST: return ((HostObject *)v)->cls; /* class name symbol (#325) */
-        case T_VEC: return MK_FIX(1005);
+        case T_VEC: return MK_FIX(map_entry_p(v) ? 1027 : 1005); /* clojure.lang.MapEntry (#1116) */
         case T_MAP: case T_HMAP: case T_SMAP: return MK_FIX(1006);
         case T_SET: case T_HSET: case T_SSET: return MK_FIX(1007);
         case T_RECORD: return ((Record *)v)->type_name;
@@ -189,10 +189,12 @@ Value cljn_lookup_method(Value method_id, Value key) {
 /* Protocol dispatch keys with a fallback role (#462). ABI: they match
  * `dispatch_code` in clojure-analyzer/src/type_names.rs. */
 enum {
-    TYPE_KEY_SEQ = 1002,    /* lists and seqs; seq host classes fall back to it */
-    TYPE_KEY_MAP = 1006,    /* every native map; records fall back to it */
-    TYPE_KEY_NIL = 1010,    /* nil, never covered by Object */
-    TYPE_KEY_OBJECT = 1020, /* extend-type Object: every non-nil value */
+    TYPE_KEY_SEQ = 1002,       /* lists and seqs; seq host classes fall back to it */
+    TYPE_KEY_VECTOR = 1005,    /* vectors; map entries fall back to it */
+    TYPE_KEY_MAP = 1006,       /* every native map; records fall back to it */
+    TYPE_KEY_NIL = 1010,       /* nil, never covered by Object */
+    TYPE_KEY_OBJECT = 1020,    /* extend-type Object: every non-nil value */
+    TYPE_KEY_MAP_ENTRY = 1027, /* map entries: MapEntry, IMapEntry, Map$Entry (#1116) */
 };
 /* Host classes of native seqs, which are clojure.lang.ISeq on the JVM (#977).
  * INVARIANT: the same classes that cljn_seqp accepts as host objects. */
@@ -218,10 +220,14 @@ static int seq_class_key_p(Value key) {
 
 /* The fallback key that type key `key` tries before `Object`: the
  * `java.util.Map` key for a record (#462), the seq key for a native seq host
- * class (#977), or NIL when there is none. Does not allocate. */
+ * class (#977), the vector key for a map entry, an APersistentVector on the
+ * JVM (#1116), or NIL when there is none. Does not allocate. */
 static Value protocol_parent_key(Value key) {
     if (obj_type(key) == T_KW) {
         return MK_FIX(TYPE_KEY_MAP);
+    }
+    if (key == MK_FIX(TYPE_KEY_MAP_ENTRY)) {
+        return MK_FIX(TYPE_KEY_VECTOR);
     }
     if (seq_class_key_p(key)) {
         return MK_FIX(TYPE_KEY_SEQ);

@@ -37,10 +37,15 @@ const NATIVE_PACKAGES: [&str; 2] = ["clojure.lang.", "java.lang."];
 /// `IPersistentList`/`ISeq` share the key of lists and seqs. `java.util.Map`
 /// shares the map key and `Object` has the default key 1020; the protocol
 /// lookup (`cljn_lookup_protocol`) falls back from a record to the map key and
-/// from any non-nil value to the `Object` key (#462).
+/// from any non-nil value to the `Object` key (#462). `MapEntry`, `AMapEntry`,
+/// `IMapEntry` and `java.util.Map$Entry` share the key 1027 of the entries
+/// that maps produce, which fall back to the vector key (#1116).
 pub(crate) fn dispatch_code(typename: &str) -> Option<i64> {
     if typename == "java.util.Map" {
         return Some(1006); // every native map; a record falls back to it (#462)
+    }
+    if typename == "java.util.Map$Entry" {
+        return Some(1027); // map entries; they fall back to the vector key (#1116)
     }
     let short = NATIVE_PACKAGES
         .iter()
@@ -53,6 +58,7 @@ pub(crate) fn dispatch_code(typename: &str) -> Option<i64> {
         "Fn" | "IFn" | "Function" => 1003,
         "Keyword" => 1004,
         "Vector" | "PersistentVector" | "APersistentVector" | "IPersistentVector" => 1005,
+        "MapEntry" | "AMapEntry" | "IMapEntry" => 1027,
         "Map" | "PersistentArrayMap" | "PersistentHashMap" | "APersistentMap"
         | "IPersistentMap" => 1006,
         "Set" | "PersistentHashSet" | "APersistentSet" | "IPersistentSet" => 1007,
@@ -164,8 +170,11 @@ fn type_predicate(full: &str) -> Option<&'static str> {
         "clojure.lang.IPersistentSet" => "set?",
         "clojure.lang.ISeq" => "seq?",
         "clojure.lang.Fn" => "fn?",
-        // Native map entries are `[k v]` vectors (#1079).
-        "java.util.Map$Entry" => "__cljn-map-entry-instance?",
+        // The entries that maps produce, marked vectors natively (#1116).
+        "java.util.Map$Entry"
+        | "clojure.lang.IMapEntry"
+        | "clojure.lang.AMapEntry"
+        | "clojure.lang.MapEntry" => "map-entry?",
         "java.io.Closeable" => "__cljn-closeable-instance?",
         // Native comparators are functions, as AFunctions are on the JVM (#1132).
         "java.util.Comparator" => "fn?",
@@ -186,8 +195,9 @@ fn type_predicate(full: &str) -> Option<&'static str> {
 /// #917 registers, and the Throwable family of the host registry, #1131),
 /// generated
 /// from Clojure 1.12.5 on JDK 21.
-pub(crate) const HIERARCHY_CLASSES: [&str; 65] = [
+pub(crate) const HIERARCHY_CLASSES: [&str; 69] = [
     "clojure.lang.AFn",
+    "clojure.lang.AMapEntry",
     "clojure.lang.APersistentMap",
     "clojure.lang.APersistentSet",
     "clojure.lang.APersistentVector",
@@ -200,6 +210,7 @@ pub(crate) const HIERARCHY_CLASSES: [&str; 65] = [
     "clojure.lang.IHashEq",
     "clojure.lang.IKVReduce",
     "clojure.lang.ILookup",
+    "clojure.lang.IMapEntry",
     "clojure.lang.IMapIterable",
     "clojure.lang.IMeta",
     "clojure.lang.Indexed",
@@ -213,6 +224,7 @@ pub(crate) const HIERARCHY_CLASSES: [&str; 65] = [
     "clojure.lang.IReduceInit",
     "clojure.lang.ISeq",
     "clojure.lang.Keyword",
+    "clojure.lang.MapEntry",
     "clojure.lang.MapEquivalence",
     "clojure.lang.Named",
     "clojure.lang.PersistentArrayMap",
@@ -249,6 +261,7 @@ pub(crate) const HIERARCHY_CLASSES: [&str; 65] = [
     "java.util.concurrent.Callable",
     "java.util.List",
     "java.util.Map",
+    "java.util.Map$Entry",
     "java.util.RandomAccess",
     "java.util.SequencedCollection",
     "java.util.Set",

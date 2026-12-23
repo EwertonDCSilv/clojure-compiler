@@ -38,6 +38,9 @@ pub enum QueryOp {
     /// `__cljn-class-isa?`: whether one class name symbol is another or one of
     /// its JVM superclasses or interfaces (#417).
     ClassIsa,
+    /// `__cljn-map-entry`: the map entry `[k v]`, a clojure.lang.MapEntry for
+    /// `class` and protocol dispatch, as `find` and `MapEntry.` return (#1116).
+    MapEntry,
     /// `identical?`: reference identity, or value for immediates and keywords (#349).
     Identical,
     /// `__cljn-persistent-vector?`: whether a value is a persistent vector, not a
@@ -173,6 +176,7 @@ impl QueryOp {
             | QueryOp::LazyFilter
             | QueryOp::Identical
             | QueryOp::ClassIsa
+            | QueryOp::MapEntry
             | QueryOp::VecWithMeta
             | QueryOp::BitAnd
             | QueryOp::LongFromHalves

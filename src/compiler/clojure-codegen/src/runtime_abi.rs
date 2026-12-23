@@ -334,6 +334,7 @@ pub(crate) struct Runtime {
     /// Lazy filter cursor (cljn_lazy_filter, runtime/99_lazy_filter.c).
     pub(crate) lazy_filter: FuncId,
     pub(crate) class_isa: FuncId, // (child,ancestor)->bool (#417)
+    pub(crate) map_entry: FuncId, // ABI: 50_sorted_collections.c `cljn_map_entry` (#1116)
     // ABI: runtime/85_writers.c `cljn_reader_class` (#1085).
     pub(crate) reader_class: FuncId, // (reader,class symbol)->reader
     pub(crate) register_method: FuncId, // (mid,key,impl)->void
@@ -784,6 +785,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         lazy_seq: una(m, "cljn_lazy_seq"),
         lazy_filter: bin(m, "cljn_lazy_filter"),
         class_isa: bin(m, "cljn_class_isa"),
+        map_entry: bin(m, "cljn_map_entry"),
         reader_class: bin(m, "cljn_reader_class"),
         register_method: ternary_void(m, "cljn_register_method"),
         lookup_protocol: bin(m, "cljn_lookup_protocol"),

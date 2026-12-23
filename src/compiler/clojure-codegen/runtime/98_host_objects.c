@@ -398,7 +398,7 @@ static int uuid_group_starts(const char *s, size_t n, size_t start[UUID_GROUPS +
 static Value uuid_parse_failure(int class_code, const char *message, int length) {
     long bounded = length < 0 ? 0 : (length >= UUID_MESSAGE_MAX ? UUID_MESSAGE_MAX - 1 : length);
     Value text = cljn_str_from(message, bounded);
-    return cljn_vec_pair(MK_FIX(class_code), text);
+    return vec_two(MK_FIX(class_code), text);
 }
 
 /* Write the canonical text of the UUID whose groups hold `values` into `out`,

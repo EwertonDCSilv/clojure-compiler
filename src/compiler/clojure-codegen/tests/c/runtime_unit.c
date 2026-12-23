@@ -2067,6 +2067,29 @@ static int test_protocol_lookup_cache(void) {
     return 0;
 }
 
+/* A map entry (#1116) is a two-item vector with type key 1027 that equals
+ * the plain vector [k v]; conj returns a plain vector, and protocol lookup for
+ * the entry falls back to the vector implementation. */
+static int test_map_entry_is_a_marked_vector(void) {
+    size_t base = gc_sp;
+    Value entry = cljn_map_entry(cljn_kw("a", 1), MK_FIX(1));
+    cljn_gc_push(entry);
+    Value plain = vec_two(cljn_kw("a", 1), MK_FIX(1));
+    cljn_gc_push(plain);
+    CHECK(cljn_type_key(entry) == MK_FIX(1027) && cljn_type_key(plain) == MK_FIX(1005));
+    CHECK(cljn_equal_raw(entry, plain) && cljn_hash(entry) == cljn_hash(plain));
+    Value longer = cljn_vec_conj(entry, MK_FIX(2));
+    CHECK(cljn_type_key(longer) == MK_FIX(1005));
+    Value mid = (Value)9103;
+    cljn_register_method(mid, MK_FIX(1005), MK_FIX(7));
+    CHECK(cljn_lookup_protocol(mid, cljn_type_key(entry)) == MK_FIX(7));
+    cljn_register_method(mid, MK_FIX(1027), MK_FIX(8));
+    CHECK(cljn_lookup_protocol(mid, cljn_type_key(entry)) == MK_FIX(8));
+    CHECK(cljn_lookup_protocol(mid, cljn_type_key(plain)) == MK_FIX(7));
+    cljn_gc_popn((int64_t)(gc_sp - base));
+    return 0;
+}
+
 /* A stack-overflow hook that throws :overflow; the limit must be lowered to
  * the floor while it runs. */
 static Value throwing_overflow_hook(Value self, int64_t argc, Value *argv) {
@@ -3962,6 +3985,7 @@ int main(void) {
     CHECK(test_set_metadata() == 0);
     CHECK(test_sorted_comparator() == 0);
     CHECK(test_protocol_lookup_cache() == 0);
+    CHECK(test_map_entry_is_a_marked_vector() == 0);
     CHECK(test_stack_guard_maps_scan() == 0);
     CHECK(test_stack_guard() == 0);
     CHECK(test_list_metadata_copies_the_first_cell() == 0);

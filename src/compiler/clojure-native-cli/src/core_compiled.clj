@@ -18,7 +18,8 @@
 ;; below; the declaration only informs linters.
 (declare __cljn-class-code __cljn-bigint-parse __cljn-integer-to-string
          __cljn-double-to-integer __cljn-promoting-arith __cljn-ratio-part
-         __cljn-to-bigdec __cljn-bigdec-integer __cljn-zero? __cljn-seq)
+         __cljn-to-bigdec __cljn-bigdec-integer __cljn-zero? __cljn-seq
+         __cljn-map-entry)
 (defn __cljn-bigint?
   "Whether `x` is a clojure.lang.BigInt (ADR-0027), whose class code is 1021;
   backs `(instance? clojure.lang.BigInt x)`."
@@ -173,9 +174,10 @@
         (recur f next-acc (rest coll))))))
 
 (defn- map-entries
-  "Returns the `[k v]` entries of map `m` as a vector, in its iteration order."
+  "Returns the map entries `[k v]` of map `m` as a vector, in its iteration
+  order; each is a clojure.lang.MapEntry (#1116)."
   [m]
-  (reduce-kv (fn [acc k v] (conj acc [k v])) [] m))
+  (reduce-kv (fn [acc k v] (conj acc (__cljn-map-entry k v))) [] m))
 
 (declare __cljn-host-object? __cljn-host-object-class __cljn-host-object-slot
          __cljn-persistent-vector? __cljn-host-object volatile! vreset! deref
@@ -804,13 +806,14 @@
                            (str "find not supported on type: " (class m)) nil nil))))
 
 (defn find
-  "Returns the entry `[k v]` of key `k` in the map or vector `m`, or nil when
-  `m` has no such key or is nil. An entry with a nil value is found. A
-  scalar or set receiver throws the JVM's IllegalArgumentException (#1063)."
+  "Returns the map entry `[k v]` of key `k` in the map or vector `m`, a
+  clojure.lang.MapEntry (#1116), or nil when `m` has no such key or is nil.
+  An entry with a nil value is found. A scalar or set receiver throws the
+  JVM's IllegalArgumentException (#1063)."
   [m k]
   (require-findable m)
   (when (and (some? m) (contains? m k))
-    [k (get m k)]))
+    (__cljn-map-entry k (get m k))))
 
 (defn- all-distinct?
   "Whether no item of `items` equals another, given the set `seen` of earlier
@@ -1816,7 +1819,8 @@
   to 1018 match CLASS_CODE_* in runtime/105_class_hierarchy.c (#417, #413),
   1019 is the Byte key of cljn_type_key (#461), 1021 to 1024 are its BigInt,
   BigInteger, Ratio and BigDecimal keys (ADR-0027), 1025 is
-  CLASS_CODE_STRING_WRITER (#970) and 1026 CLASS_CODE_CHARACTER (#1094)."
+  CLASS_CODE_STRING_WRITER (#970), 1026 CLASS_CODE_CHARACTER (#1094) and 1027
+  the map entry key of cljn_type_key (#1116)."
   [k]
   (case k
     1000 'java.lang.Long
@@ -1842,6 +1846,7 @@
     1024 'java.math.BigDecimal
     1025 'java.io.StringWriter
     1026 'java.lang.Character
+    1027 'clojure.lang.MapEntry
     'java.lang.Object))
 
 (defn type
@@ -4989,12 +4994,14 @@
     (__cljn-host-object-set! it 0 (next s))
     (first s)))
 
-(defn __cljn-map-entry-instance?
-  "`(instance? java.util.Map$Entry x)`: whether `x` is a map entry, natively a
-  `[k v]` vector, so any two-item vector is one, where the JVM's literal
-  vectors are not (#1079)."
+(defn map-entry?
+  "Returns true when `x` is a map entry: an entry that a map's `seq`, `first`,
+  `find`, `reduce` or `(MapEntry. k v)` produced, as `instance?` of
+  java.util.Map$Entry, clojure.lang.IMapEntry and clojure.lang.MapEntry tests
+  (#1079, #1116). A two-item vector literal is not one, nor is the vector that
+  `conj`, `assoc`, `pop` or `with-meta` makes from an entry, as on the JVM."
   [x]
-  (and (vector? x) (= 2 (count x))))
+  (= 1027 (__cljn-type-key x)))
 
 ;; clojure.lang.PersistentQueue (#363) is a host object whose slot 0 holds its
 ;; items as a persistent vector, front first. The runtime's conj, count, empty?,
@@ -6683,11 +6690,11 @@
     (cons (__cljn-host-nextElement-0 e) (lazy-seq (enumeration-seq e)))))
 
 (defn __cljn-host-new-MapEntry-2
-  "`(MapEntry. k v)`: the native map entry `[k v]`, a two-item vector as map
-  entries are natively (RUNTIME_SPEC), so `key` and `val` read it. Unlike the
-  JVM, its class is the vector class and `map-entry?` is not provided."
+  "`(MapEntry. k v)`: the map entry `[k v]`, a clojure.lang.MapEntry for
+  `class`, `map-entry?` and protocol dispatch, equal to the vector `[k v]`
+  (#1116)."
   [k v]
-  [k v])
+  (__cljn-map-entry k v))
 
 (defn __cljn-host-new-ByteArrayInputStream-1
   "`(ByteArrayInputStream. b)`: a native byte input stream over byte array `b`.
@@ -7775,13 +7782,15 @@
     (host-unsupported "rseq" coll)))
 
 (defn key
-  "Returns the key of map entry `e`. Entries are `[k v]` vectors natively (there
-  is no MapEntry type), so any two-item vector is accepted."
+  "Returns the key of map entry `e`, item 0. Entries are marked two-item
+  vectors natively (clojure.lang.MapEntry, #1116); unlike the JVM, which throws
+  ClassCastException, a plain vector is accepted too."
   [e]
   (nth e 0))
 
 (defn val
-  "Returns the value of map entry `e`, a `[k v]` vector natively."
+  "Returns the value of map entry `e`, item 1; like `key`, a plain vector is
+  accepted too."
   [e]
   (nth e 1))
 

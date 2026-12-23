@@ -1,0 +1,11 @@
+id = "b.records_protocols.map_entry_protocols"
+level = "B"
+area = "semantics/records-protocols"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "The entries that maps produce (seq, first, find, sorted maps, records, reverse, group-by and MapEntry. construction) are clojure.lang.MapEntry values (#1116): extend-type and extend-protocol on Map$Entry, IMapEntry or MapEntry dispatch on them before the vector implementation, a two-item vector stays a PersistentVector, and conj, assoc, pop or into turn an entry into a plain vector."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1116"

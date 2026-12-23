@@ -46,6 +46,11 @@ fn dispatch_codes_accept_short_and_native_package_names() {
     assert_eq!(dispatch_code("java.util.Map"), Some(1006));
     assert_eq!(dispatch_code("Object"), Some(1020));
     assert_eq!(dispatch_code("java.lang.Object"), Some(1020));
+    // #1116: the entries a map produces have their own key, 1027.
+    assert_eq!(dispatch_code("java.util.Map$Entry"), Some(1027));
+    assert_eq!(dispatch_code("clojure.lang.IMapEntry"), Some(1027));
+    assert_eq!(dispatch_code("AMapEntry"), Some(1027));
+    assert_eq!(dispatch_code("clojure.lang.MapEntry"), Some(1027));
     assert_eq!(dispatch_code("java.util.List"), None);
     assert_eq!(dispatch_code("Var"), None);
 }
@@ -357,6 +362,9 @@ fn jvm_only_seq_classes_are_values_tested_at_run_time() {
     assert!(run_time_class("clojure.lang.Ratio"));
     // BigDecimal likewise, by its java.math name (ADR-0027, #914).
     assert_eq!(type_predicate("java.math.BigDecimal"), Some("decimal?"));
+    // Map entries test with map-entry? (#1116).
+    assert_eq!(type_predicate("java.util.Map$Entry"), Some("map-entry?"));
+    assert_eq!(type_predicate("clojure.lang.MapEntry"), Some("map-entry?"));
     assert!(run_time_class("java.math.BigDecimal"));
     assert_eq!(
         codes("(defn instance? [c x] c) (defn f [x] (instance? clojure.lang.Cons x))"),

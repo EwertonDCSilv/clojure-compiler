@@ -10,6 +10,16 @@ tags.
 
 ### Fixed
 
+- Map entries are `clojure.lang.MapEntry` values, distinct from vectors
+  (#1116). The entries that `seq`, `first`, `find`, sorted maps, records,
+  `group-by`, `reverse` and `(MapEntry. k v)` produce have type key 1027, so
+  `extend-type` and `extend-protocol` on `java.util.Map$Entry`,
+  `clojure.lang.IMapEntry`, `AMapEntry` or `MapEntry` dispatch on them before
+  the vector implementation, where the build failed with E0100; `class`
+  reports `clojure.lang.MapEntry`, and `map-entry?` and `instance?` reject a
+  literal two-item vector, which they accepted. Entries still equal and hash
+  as `[k v]`, and `conj`, `assoc`, `pop` or `into` return plain vectors.
+  `b.records_protocols.map_entry_protocols` covers it.
 - Hash sets and hash maps iterate, print and seq in the JVM's order (#1112).
   The HAMT now hashes numbers, characters, strings, keywords, symbols,
   booleans and nil with Clojure's hasheq, and its seqs follow the trie, nil

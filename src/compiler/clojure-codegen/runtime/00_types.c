@@ -82,7 +82,7 @@ typedef struct Obj {
     uint8_t type;
     uint8_t mark;
     uint16_t szc;         /* classe de tamanho (para reciclar no free-list) */
-    uint32_t hash;        /* T_KW: JVM hasheq cached at interning (#478, #1112); T_STR: UTF-16 unit cache (#1099); MetaSym/MetaCons: meta flag */
+    uint32_t hash;        /* T_KW: JVM hasheq cached at interning (#478, #1112); T_STR: UTF-16 unit cache (#1099); MetaSym/MetaCons: meta flag; T_VEC: VEC_ENTRY_FLAG */
     struct Obj *next_all; /* lista global de objetos, para o sweep */
 } Obj;
 /* Text object for T_STR, T_SYM and T_KW. `data` points just past the header
@@ -271,6 +271,12 @@ typedef struct { Obj h; int64_t kind; Value value; Value meta; Value watches; } 
 typedef struct { Obj h; Value edit; Value slots[VWIDTH]; } VNode; /* T_VNODE: children or elements. */
 /* Persistent vector (T_VEC): element count, bit shift of the root level, root
  * and tail VNodes, the number of tail elements, and metadata (a GC edge). */
+/* `h.hash` of a two-item vector that a map produced as an entry, the JVM's
+ * clojure.lang.MapEntry (#1116): its class and dispatch key differ from a
+ * vector's, its value and `=` do not. INVARIANT: only map_entry_new sets it;
+ * every vector operation allocates an unmarked vector, as obj_alloc clears
+ * `h.hash`, so conj, assoc, pop and with-meta give a plain vector. */
+#define VEC_ENTRY_FLAG 1u
 typedef struct {
     Obj h;
     int64_t count, shift;

@@ -94,14 +94,41 @@ static int compare_raw(Value a, Value b) {
 /* Compare two Values and return tagged fixnum -1, 0, or 1; does not allocate. */
 Value cljn_compare(Value a, Value b) { return MK_FIX(compare_raw(a, b)); }
 
-/* Build a two-element map-entry vector inside an existing no-GC context. */
-static Value cljn_vec_pair(Value k, Value v) {
+/* The plain vector `[a b]`, built in a no-GC region so `a` and `b` need no
+ * roots while it is allocated. */
+static Value vec_two(Value a, Value b) {
     gc_disabled++;
     Value e = cljn_vec_empty();
-    e = cljn_vec_conj(e, k);
-    e = cljn_vec_conj(e, v);
+    e = cljn_vec_conj(e, a);
+    e = cljn_vec_conj(e, b);
     gc_disabled--;
     return e;
+}
+/* The map entry `[k v]` that maps produce, a vector marked with
+ * VEC_ENTRY_FLAG (#1116). GC: as vec_two; `k` and `v` need no roots. */
+static Value map_entry_new(Value k, Value v) {
+    Value e = vec_two(k, v);
+    ((Obj *)e)->hash = VEC_ENTRY_FLAG;
+    return e;
+}
+/* Build a two-element map-entry vector inside an existing no-GC context. */
+static Value cljn_vec_pair(Value k, Value v) {
+    return map_entry_new(k, v);
+}
+/*
+ * `(__cljn-map-entry k v)`: the map entry `[k v]`, a clojure.lang.MapEntry
+ * for `class`, `map-entry?`, `instance?` and protocol dispatch (#1116), as
+ * `find` and `(MapEntry. k v)` return. Allocates the vector; may collect
+ * first. GC: the caller roots `k` and `v`.
+ * ABI: counterpart `map_entry` in clojure-codegen/src/runtime_abi.rs.
+ */
+Value cljn_map_entry(Value k, Value v) {
+    maybe_gc();
+    return map_entry_new(k, v);
+}
+/* Whether `v` is a map entry, a vector marked by map_entry_new. Pure. */
+static int map_entry_p(Value v) {
+    return obj_type(v) == T_VEC && ((const Obj *)v)->hash == VEC_ENTRY_FLAG;
 }
 
 /* Whether `n` is a red node; NIL leaves are black. */

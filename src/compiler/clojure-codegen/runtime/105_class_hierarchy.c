@@ -9,8 +9,9 @@
  *
  * The table lists the superclass and the directly implemented interfaces of each
  * class reachable from the classes `type` reports, including the java.io stream
- * views (#413), the emulated reader classes (#1056) and the integer classes of
- * ADR-0027 and the Throwable family of the host registry (#1131), generated
+ * views (#413), the map entry classes (#1116), the emulated reader classes
+ * (#1056) and the integer classes of ADR-0027 and the Throwable family of the
+ * host registry (#1131), generated
  * from Clojure 1.12.5 on JDK 21 with
  * `Class.getSuperclass`/`getInterfaces`. Classes without
  * parents are omitted, and so is java.lang.Object: every class name descends from
@@ -65,6 +66,8 @@ typedef struct {
 static const ClassParents class_parents[] = {
     {"clojure.lang.AFn",
      "clojure.lang.IFn"},
+    {"clojure.lang.AMapEntry",
+     "clojure.lang.APersistentVector clojure.lang.IMapEntry"},
     {"clojure.lang.APersistentMap",
      "clojure.lang.AFn clojure.lang.IPersistentMap java.util.Map "
      "java.lang.Iterable java.io.Serializable clojure.lang.MapEquivalence "
@@ -82,6 +85,8 @@ static const ClassParents class_parents[] = {
      "java.lang.Number clojure.lang.IHashEq"},
     {"clojure.lang.IFn",
      "java.util.concurrent.Callable java.lang.Runnable"},
+    {"clojure.lang.IMapEntry",
+     "java.util.Map$Entry"},
     {"clojure.lang.IObj",
      "clojure.lang.IMeta"},
     {"clojure.lang.IPersistentCollection",
@@ -107,6 +112,8 @@ static const ClassParents class_parents[] = {
      "java.io.Serializable clojure.lang.IHashEq"},
     {"clojure.lang.LineNumberingPushbackReader",
      "java.io.PushbackReader"},
+    {"clojure.lang.MapEntry",
+     "clojure.lang.AMapEntry"},
     {"clojure.lang.PersistentArrayMap",
      "clojure.lang.APersistentMap clojure.lang.IObj "
      "clojure.lang.IEditableCollection clojure.lang.IMapIterable "
