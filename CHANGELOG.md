@@ -10,6 +10,20 @@ tags.
 
 ### Fixed
 
+- A macro whose expansion recurses without bound fails the build with E0130
+  and `java.lang.StackOverflowError` at the macro call, as the JVM reports
+  `Unexpected error (StackOverflowError) macroexpanding`, instead of aborting
+  the compiler with a native stack overflow (#1126). A macro body can catch
+  the error as `StackOverflowError`, `Error` or `Throwable`.
+  `b.macros.macro_stack_overflow` covers it.
+- Macro bodies can call functions of required `clojure.*` libraries that the
+  interpreter does not embed, such as `clojure.tools.logging` or a project's
+  `clojure.parity.helpers`; they failed with `símbolo não resolvido` (#1124).
+  A macro namespace whose `:use` lists a prefix list before the helper library,
+  as potemkin.types does, reaches the helper's functions too, and `:refer`,
+  `:refer :all`, `:use` and `:use … :only` make the names of the interpreter's
+  own `clojure.string` and `clojure.set` resolve unqualified.
+  `b.macros.clojure_library_helpers` covers it.
 - `read-string` of a namespaced map with a bare `:_` key, as `#:a{:_ 1}`, reads
   `{:a/_ 1}` as the JVM does; it read past the keyword text, which the runtime
   reader fuzzer reported as a heap-buffer-overflow in CI. The fuzzer seeds now
@@ -396,6 +410,12 @@ tags.
 
 ### Added
 
+- Macro bodies run more of clojure.core at build time (#1122, #1123, #873):
+  `for` and `doseq` with `:let`, `:when` and `:while`, `letfn` with mutually
+  recursive functions, `juxt`, `not-empty`, `int`, `read-string`, the
+  promoting `+'`, `-'`, `*'`, `inc'` and `dec'`, `Compiler/CHAR_MAP` and
+  `catch` of the index, array-store, stack-overflow, class-not-found and
+  execution exception classes. `b.macros.interpreter_core_parity` covers them.
 - The compiler image workflow publishes `ghcr.io/ewertondcsilv/clojure-compiler:latest`
   for the newest stable release tag (`vMAJOR.MINOR.PATCH`), after the pulled
   image passes the smoke test; pre-releases, other tag names, older releases and

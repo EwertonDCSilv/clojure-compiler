@@ -1,0 +1,11 @@
+id = "b.macros.clojure_library_helpers"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "A macro body calls, by alias, :refer and full name, the functions of a library namespace under clojure.* that the compiler does not embed, as algo.monads calls clojure.tools.macro (#1124)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1124"

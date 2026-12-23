@@ -1,0 +1,49 @@
+//! Unit tests for namespace.rs: `ns` referrals of other namespaces' names.
+
+use super::*;
+
+fn referrals(ns: &str) -> Referrals {
+    let forms = clojure_reader::read_all(0, ns).expect("reader");
+    let Form::List(items) = &forms[0].node else {
+        panic!("ns form expected");
+    };
+    Referrals::from_clauses(&items[2..])
+}
+
+fn sources(referrals: &Referrals, name: &str) -> Vec<String> {
+    referrals.sources(name).map(str::to_owned).collect()
+}
+
+#[test]
+fn refer_lists_and_only_refer_the_listed_names() {
+    let r = referrals("(ns m (:require [s :refer [join]]) (:use [t :only (union)]))");
+    assert_eq!(sources(&r, "join"), ["s"]);
+    assert_eq!(sources(&r, "union"), ["t"]);
+    assert!(sources(&r, "split").is_empty());
+}
+
+#[test]
+fn refer_all_and_bare_use_refer_every_name() {
+    let r = referrals("(ns m (:require [s :refer :all] [a :as x] b) (:use u [v :as w]))");
+    assert_eq!(sources(&r, "anything"), ["s", "u", "v"]);
+}
+
+#[test]
+fn clauses_other_than_require_and_use_refer_nothing() {
+    let r = referrals("(ns m (:import (java.util Date)) (:refer-clojure :exclude [map]))");
+    assert!(sources(&r, "map").is_empty());
+}
+
+#[test]
+fn a_referred_name_resolves_to_the_qualified_global_unless_defined() {
+    let mut interp = crate::Interp::with_core().expect("core");
+    let ns = "(ns m (:require [clojure.string :refer [join]]))";
+    let joined = interp
+        .eval_source("t.clj", &format!("{ns} (join \",\" [1 2])"))
+        .expect("eval");
+    assert_eq!(clojure_value::pr_str(&joined), "\"1,2\"");
+    let defined = interp
+        .eval_source("t.clj", "(defn join [& _] :own) (join 1)")
+        .expect("eval");
+    assert_eq!(clojure_value::pr_str(&defined), ":own");
+}

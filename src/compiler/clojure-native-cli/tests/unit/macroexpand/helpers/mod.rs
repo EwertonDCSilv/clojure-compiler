@@ -50,3 +50,38 @@ fn record_keeps_the_ns_form_and_definitions_of_spliced_do_forms() {
     assert!(kept[0].starts_with("(ns a"));
     assert!(kept[1].starts_with("(defn f"));
 }
+
+#[test]
+fn only_embedded_clojure_namespaces_are_owned_by_the_interpreter() {
+    for owned in [
+        "clojure.core",
+        "clojure.string",
+        "clojure.java.io",
+        "clojure.walk",
+    ] {
+        assert!(interpreter_owned(owned), "{owned}");
+    }
+    for library in [
+        "clojure.tools.macro",
+        "clojure.zip",
+        "cljn.io",
+        "lib.support",
+        "clojurex.a",
+    ] {
+        assert!(!interpreter_owned(library), "{library}");
+    }
+}
+
+#[test]
+fn every_used_namespace_that_may_provide_a_name_is_named() {
+    let ns = "(ns m (:use [clojure.set :only (union)] [a :only (twice)] b))";
+    assert_eq!(
+        named(&format!("{ns} (defmacro m [] (twice 1))")),
+        ["a", "b"]
+    );
+    assert_eq!(
+        named(&format!("{ns} (defmacro m [] (union 1))")),
+        ["b", "clojure.set"]
+    );
+    assert_eq!(named(&format!("{ns} (defmacro m [] (other 1))")), ["b"]);
+}

@@ -7,12 +7,17 @@
 //! (`(* 3N 4)` is `12N`), and one with a double operand yields a double. BigInts
 //! are limited to 128 bits, so overflow past that range is an error too.
 //! Integer comparison is exact; it does not round through doubles (#995).
-//! An inexact integer division fails, since ratios are unsupported.
+//! An inexact integer division fails, since ratios are unsupported. The
+//! promoting `+'`, `-'`, `*'`, `inc'` and `dec'` turn a long overflow into a
+//! BigInt instead (#1123).
 
 use super::{install_fn, one, two};
 use crate::Interp;
 use clojure_value::Value;
 use std::cmp::Ordering;
+
+#[path = "promoting.rs"]
+mod promoting;
 
 /// Internal numeric classification for mixed long/BigInt/double arithmetic.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -148,6 +153,7 @@ pub(super) fn install(it: &mut Interp) {
             }
         })
     });
+    promoting::install(it);
     install_fn(it, "max", |a| fold_cmp(a, true));
     install_fn(it, "min", |a| fold_cmp(a, false));
     install_fn(it, "abs", |a| match as_num(one(a)?)? {
@@ -302,10 +308,11 @@ fn num_chain(a: &[Value], pred: fn(Ordering) -> bool) -> Result<Value, String> {
     Ok(Value::Bool(true))
 }
 
-/// Installs `long`, `double`, `num`, the BigInt literal constructor, and the
+/// Installs `long`, `int`, `double`, `num`, the BigInt literal constructor, and the
 /// `Long` range constants (#995).
 fn install_conversions(it: &mut Interp) {
     install_fn(it, "long", |a| long_of(one(a)?).map(Value::Int));
+    install_fn(it, "int", |a| int_of(one(a)?).map(Value::Int));
     install_fn(it, "double", |a| Ok(Value::Float(to_f(as_num(one(a)?)?))));
     install_fn(it, "num", |a| as_num(one(a)?).map(num_val));
     install_fn(it, "__cljn-bigint-literal", |a| match one(a)? {
@@ -342,6 +349,19 @@ fn long_of(v: &Value) -> Result<i64, String> {
         // Truncation saturates at the bounds and maps NaN to 0, as the JVM does.
         Num::F(f) => Ok(f as i64),
     }
+}
+
+/// `(int v)`: [`long_of`] `v`, which must fit a 32-bit int, as on the JVM;
+/// the interpreter keeps it as a long.
+///
+/// # Errors
+///
+/// Fails when `v` is out of the int range or not a number or character.
+fn int_of(v: &Value) -> Result<i64, String> {
+    let n = long_of(v)?;
+    i32::try_from(n)
+        .map(i64::from)
+        .map_err(|_| format!("valor fora do intervalo de int: {n}"))
 }
 
 /// The BigInt that the reader's canonical decimal `text` denotes.

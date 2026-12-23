@@ -1,0 +1,11 @@
+id = "b.macros.interpreter_core_parity"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Macro bodies use, at expansion time, for and doseq with :let/:when/:while (#1122), mutually recursive letfn (#873), juxt, not-empty, int, read-string, the promoting +' *' -', catch of a JDK exception class the body never throws, and Compiler/CHAR_MAP (#1123)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1118"

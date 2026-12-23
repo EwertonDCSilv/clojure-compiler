@@ -99,7 +99,8 @@ fn build_interpreter(
     forms: &[SForm],
     gensym: &GensymCounter,
 ) -> Result<Interp, String> {
-    let mut interpreter = Interp::with_core_and_gensym(gensym.clone())?;
+    let mut interpreter =
+        crate::command_thread::budgeted(Interp::with_core_and_gensym(gensym.clone())?);
     interpreter.set_namespace(namespace);
     for form in forms.iter().filter(|form| is_definition(form)) {
         let _ = interpreter.eval_top(form);

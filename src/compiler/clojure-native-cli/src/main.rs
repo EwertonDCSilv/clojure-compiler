@@ -125,7 +125,7 @@ fn cmd_eval(args: &[String]) -> ExitCode {
         return ExitCode::FAILURE;
     }
     let src = args.join(" ");
-    let mut it = match Interp::with_core() {
+    let mut it = match Interp::with_core().map(crate::command_thread::budgeted) {
         Ok(it) => it,
         Err(e) => {
             eprintln!("erro ao carregar core: {e}");
@@ -158,7 +158,7 @@ fn cmd_run(args: &[String]) -> ExitCode {
         Ok(t) => t,
         Err(c) => return c,
     };
-    let mut it = match Interp::with_core() {
+    let mut it = match Interp::with_core().map(crate::command_thread::budgeted) {
         Ok(it) => it,
         Err(e) => {
             eprintln!("erro ao carregar core: {e}");

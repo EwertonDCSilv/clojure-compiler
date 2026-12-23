@@ -3,9 +3,11 @@
 //! [`Refs::from_forms`] reads the literal `(ns name (:require ...) (:use ...))`
 //! declaration of a namespace group. A require spec is a bare namespace symbol
 //! or a vector `[target & options]` with `:as`/`:as-alias` aliases and `:refer`
-//! (a vector of names or `:all`); `(:use target)` refers every name. Prefix
-//! lists and dynamic `require` calls are not recognized, so their macros are
-//! reachable only through the full namespace name.
+//! (a vector of names or `:all`); `(:use target)` refers every name, and
+//! `(:use [target :only (names)])` the listed ones. Prefix lists arrive
+//! flattened by [`crate::libspecs`]; dynamic `require` calls are not
+//! recognized, so their macros are reachable only through the full namespace
+//! name.
 
 use super::definition::head_is;
 use clojure_syntax::{Form, SForm};
@@ -86,7 +88,7 @@ impl Refs {
             },
             _ => return,
         };
-        if use_all {
+        if use_all && !has_only(options) {
             self.refer_all.push(target.clone());
         }
         for pair in options.chunks_exact(2) {
@@ -95,7 +97,8 @@ impl Refs {
         self.required.push(target);
     }
 
-    /// Applies one `:as`, `:as-alias` or `:refer` option of a require spec.
+    /// Applies one `:as`, `:as-alias`, `:refer` or `:use`'s `:only` option of a
+    /// require spec.
     fn add_option(&mut self, target: &str, key: &SForm, value: &SForm) {
         let Form::Keyword(key) = key.node.strip_meta() else {
             return;
@@ -107,7 +110,7 @@ impl Refs {
             ("refer", Form::Keyword(all)) if all.name == "all" => {
                 self.refer_all.push(target.to_owned())
             }
-            ("refer", Form::Vector(names)) => {
+            ("refer" | "only", Form::Vector(names) | Form::List(names)) => {
                 for name in names {
                     if let Form::Symbol(name) = name.node.strip_meta() {
                         self.referred.insert(name.name.clone(), target.to_owned());
@@ -117,4 +120,12 @@ impl Refs {
             _ => {}
         }
     }
+}
+
+/// Whether the `options` of a `:use` spec carry `:only`, which refers the
+/// listed names instead of every name.
+fn has_only(options: &[SForm]) -> bool {
+    options
+        .chunks_exact(2)
+        .any(|pair| matches!(pair[0].node.strip_meta(), Form::Keyword(k) if k.name == "only"))
 }

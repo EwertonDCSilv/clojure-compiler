@@ -260,6 +260,19 @@
    (let [g (apply comp fs)]
      (fn [& args] (f (apply g args))))))
 
+(defn juxt
+  "A function that returns the vector of the results of applying each of `fs`
+  to its arguments, in order; eager, at least one function (#1123)."
+  [f & fs]
+  (let [all (cons f fs)]
+    (fn [& args]
+      (reduce (fn [acc g] (conj acc (apply g args))) [] all))))
+
+(defn not-empty
+  "`coll` when it has an element, else nil; works on any seqable (#1123)."
+  [coll]
+  (when (seq coll) coll))
+
 (defn complement
   "A function returning the logical negation of `f` (#1072)."
   [f]

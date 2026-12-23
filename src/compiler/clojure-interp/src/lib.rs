@@ -23,10 +23,13 @@ mod expansion_state;
 mod fn_method;
 mod gensym;
 mod host;
+mod iteration;
 mod multimethods;
 mod namespace;
 mod pattern;
 mod primitives;
+mod reading;
+mod stack_guard;
 mod strings;
 mod to_form;
 mod try_form;
@@ -93,12 +96,16 @@ pub struct Interp {
     current_ns: String,
     /// `:require … :as` aliases of the current `ns` form, alias to namespace.
     aliases: HashMap<String, String>,
+    /// Names the current `ns` form refers from other namespaces.
+    referrals: namespace::Referrals,
     /// Output buffer shared with the installed `print` and `println` primitives.
     ///
     /// Prefer [`Self::take_output`] or [`Self::peek_output`] unless a primitive
     /// needs direct shared access.
     pub output: Rc<RefCell<String>>,
     gensym: GensymCounter,
+    /// Stack budget of interpreted calls (#1126).
+    stack: stack_guard::StackGuard,
 }
 
 impl Default for Interp {
@@ -127,11 +134,14 @@ impl Interp {
             .into_iter()
             .chain(host::BINDING_MACROS)
             .chain(multimethods::MACROS)
+            .chain(iteration::MACROS)
             .collect(),
             current_ns: "user".to_string(),
             aliases: HashMap::new(),
+            referrals: namespace::Referrals::default(),
             output: Rc::new(RefCell::new(String::new())),
             gensym: counter,
+            stack: stack_guard::StackGuard::new(stack_guard::DEFAULT_STACK_BUDGET),
         };
         primitives::install(&mut it);
         host::install_natives(&mut it);
@@ -140,8 +150,16 @@ impl Interp {
         core_regex::install(&mut it);
         condp::install(&mut it);
         exceptions::install(&mut it);
+        reading::install(&mut it);
         it.set_namespace("user");
         it
+    }
+
+    /// Allows interpreted calls `bytes` of stack below the first call before
+    /// they throw `java.lang.StackOverflowError`, replacing the 1 MiB default.
+    /// The thread must have that much stack to spare (#1126).
+    pub fn set_stack_budget(&mut self, bytes: usize) {
+        self.stack = stack_guard::StackGuard::new(bytes);
     }
 
     /// Removes and returns all captured program output.
@@ -600,6 +618,7 @@ impl Interp {
         match f {
             Value::Native(n) => expansion_state::call_native(n, &args)
                 .map_err(|msg| Control::Err(EvalError { msg, span })),
+            Value::Fn(_) if self.stack.exhausted() => Err(stack_guard::overflow(span)),
             Value::Fn(closure) => {
                 let method = closure.method_for(args.len()).ok_or_else(|| {
                     Control::Err(EvalError {
@@ -769,6 +788,10 @@ impl Interp {
                     expr = thread_into(step, expr, false, span);
                 }
                 Ok(expr)
+            }
+            "for" | "doseq" | "letfn" => {
+                iteration::expand(name, args, span, &self.next_gensym(name))
+                    .map_err(|msg| Control::Err(EvalError::at(msg, span)))
             }
             "condp" => condp::expand(self, args, span)
                 .ok_or_else(|| Control::Err(EvalError::at("condp requer pred e expr", span))),

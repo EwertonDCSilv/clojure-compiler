@@ -1124,6 +1124,11 @@ defe2f35d7cec4bc53d88ff27205b34c770d8c1a61ed11c5b21fa786388ce8e8  level-b-semant
 09f5e25e895b62bde7485cab11a171ebd12a53ddf3dfccabdb2b57a8a2fc8c8b  level-b-semantics/macros/class-members-and-user-names/case.toml
 67fe1cb7315963cddacb19f2367e589a16178cdd004b613f52c5e988af11d0ea  level-b-semantics/macros/class-members-and-user-names/expected.stdout
 18c1a816f031e3423f3a1f86aac4d360711c02063c83f0bd400033abbebaface  level-b-semantics/macros/class-members-and-user-names/input.clj
+f5f6e20b6f71ab1497f74235ae465ac08dad739e84bfff1fdd07da3ab8c82ea0  level-b-semantics/macros/clojure-library-helpers/case.toml
+326526fd5695e5379588b72e948d089ccab2bd715243f038d497166d4435dad5  level-b-semantics/macros/clojure-library-helpers/clojure/parity/helpers.clj
+463af10a634fdc666933185055c5e9d539d4889a43a27cccb1a530b409b3ad7e  level-b-semantics/macros/clojure-library-helpers/clojure/parity/macros.clj
+d8503a99d4015b363b53cad6de759f0e957eeeeaf823d4f1a4200e592c5e1c75  level-b-semantics/macros/clojure-library-helpers/expected.stdout
+e7390636b6df3c0da7262d3306b0a1ccf57cce40baa798afb8d893bde2552046  level-b-semantics/macros/clojure-library-helpers/input.clj
 a4c39094abd6bf5cba6a36452d21974c903bad87a4a0c600e30f8cc9ee7dc55e  level-b-semantics/macros/core-macro-hygiene/case.toml
 c344753a3606038a683522879615fd3c1e8bda899c44be6fda0931ee74373599  level-b-semantics/macros/core-macro-hygiene/expected.stdout
 62787f559d6fcebcba42dca92205d8121be6c01c53cdd5f31bbd5c5d8924f2fc  level-b-semantics/macros/core-macro-hygiene/input.clj
@@ -1191,9 +1196,15 @@ d97271282481d2d65e5185e7fe349e7d2deb749c173a2cfc8797d713faef7be4  level-b-semant
 8cbdfe599e0c1b84c40fd2c600158f9f18706d3f9d1ad04d0b19244ee4342ad3  level-b-semantics/macros/hinted-expansions/case.toml
 07a5857977713e223507a30f4795737c4f2d754a47009299fdd89d6f19302c23  level-b-semantics/macros/hinted-expansions/expected.stdout
 71b41102d1c03a495ed869afc56377fa213e0cce6235d57237d4e6d75e016ae0  level-b-semantics/macros/hinted-expansions/input.clj
+d35bcb0627fe287d497005a516f9436a45008c39fc6d96a5994d12dc005b2c50  level-b-semantics/macros/interpreter-core-parity/case.toml
+233080d5dfc1018339754fcdbed9b248b9b865e7504cabe194dfdf04f3b2764a  level-b-semantics/macros/interpreter-core-parity/expected.stdout
+2f4db2cf0a917758534a0c81951c06630da0248c66e2f2ed48f7036eed8a1d00  level-b-semantics/macros/interpreter-core-parity/input.clj
 1829030c62765d07f29fd2203026bebfe1919fc96bd0985e58f66ed5d71f7981  level-b-semantics/macros/local-macros/case.toml
 6aa45427c2ae9cd56d5944ad50e2a19fa3d3cab94578df6babdf5dd4dabf5a3a  level-b-semantics/macros/local-macros/expected.stdout
 5d41d6632a297fc889d9d63e4e16daa514ed5ef4afb31a71950a4bdf5891b40e  level-b-semantics/macros/local-macros/input.clj
+c2c6d44bf0320f3e5894b8b748d93055eb1e7ffc19fad99c1aa5c095c8ea7a8d  level-b-semantics/macros/macro-stack-overflow/case.toml
+1817f721b2e5ce542ea09fc6da42d00f813d18578e36dcb0bbdbd8227dd035e8  level-b-semantics/macros/macro-stack-overflow/expected.stderr
+ebb9429024d6a0fa886ec2fceec8348cef4f6f8ba9a070d26d0e51df2da204c6  level-b-semantics/macros/macro-stack-overflow/input.clj
 6bcad38fca48019eedadf7a9ab229bd22291e022bef63a371a07345b0f88fd5d  level-b-semantics/macros/ns-during-expansion/case.toml
 27df47a6d7c2180a5e97b4883e28b2dd30016eabf4745d707229ba81859a805c  level-b-semantics/macros/ns-during-expansion/expected.stdout
 fa47559aefa1b2c921661a9817a1d152fcc6943f9f8cacae97f963854b953bbf  level-b-semantics/macros/ns-during-expansion/input.clj

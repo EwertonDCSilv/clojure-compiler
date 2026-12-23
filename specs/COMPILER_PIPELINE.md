@@ -141,6 +141,16 @@ first use, built from its `ns` form and top-level definitions with its own
 requires imported first; only required namespaces that a symbol names are
 built. Calling a private function of another namespace fails with E0130 and
 the JVM's `var: #'ns/name is not public`.
+A required `clojure.*` namespace that the interpreter does not embed, such as
+`clojure.tools.logging` or a project's own `clojure.parity.helpers`, is built
+the same way; `clojure.core` and the compiler's embedded modules keep the
+interpreter's bootstrap definitions, whose names a `:refer`, `:refer :all`,
+`:use` or `:use … :only` of the macro's namespace makes resolve unqualified
+(#1124).
+A macro expansion whose interpreter recursion uses more than half the command
+thread's stack fails with E0130 and `java.lang.StackOverflowError`, which a
+`catch` of `StackOverflowError`, `Error` or `Throwable` in the macro body can
+handle, instead of aborting the compiler (#1126).
 **Planned:** a non-nil `&env`.
 
 ## 3. Analyzer

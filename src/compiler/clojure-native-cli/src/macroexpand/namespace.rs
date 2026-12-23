@@ -44,7 +44,9 @@ impl NamespaceMacros {
     /// Returns the core's evaluation failure message.
     pub(super) fn new(gensym: &GensymCounter) -> Result<Self, String> {
         Ok(Self {
-            interp: Rc::new(RefCell::new(Interp::with_core_and_gensym(gensym.clone())?)),
+            interp: Rc::new(RefCell::new(crate::command_thread::budgeted(
+                Interp::with_core_and_gensym(gensym.clone())?,
+            ))),
             macros: HashMap::new(),
             private: HashSet::new(),
             definitions: Vec::new(),

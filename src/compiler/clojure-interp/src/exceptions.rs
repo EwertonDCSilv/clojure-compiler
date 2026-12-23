@@ -1,7 +1,8 @@
 //! Exception classes, constructors and `ex-*` functions of the build-time
 //! interpreter (#921).
 //!
-//! The interpreter knows the JVM `Throwable` classes in [`PARENTS`] and their
+//! The interpreter knows the JVM `Throwable` classes in [`PARENTS`], the
+//! ones the analyzer's host-class registry knows (#1123), and their
 //! superclass chain, which `catch` uses to match. `(C.)`, `(C. msg)` and
 //! `(C. msg cause)` build a [`Thrown`] for each class, under its short and its
 //! fully qualified name; `ex-info` builds a `clojure.lang.ExceptionInfo` with
@@ -48,6 +49,35 @@ const PARENTS: &[(&str, &str)] = &[
     (
         "java.lang.IndexOutOfBoundsException",
         "java.lang.RuntimeException",
+    ),
+    (
+        "java.lang.StringIndexOutOfBoundsException",
+        "java.lang.IndexOutOfBoundsException",
+    ),
+    (
+        "java.lang.ArrayIndexOutOfBoundsException",
+        "java.lang.IndexOutOfBoundsException",
+    ),
+    (
+        "java.lang.ArrayStoreException",
+        "java.lang.RuntimeException",
+    ),
+    ("java.lang.VirtualMachineError", "java.lang.Error"),
+    (
+        "java.lang.StackOverflowError",
+        "java.lang.VirtualMachineError",
+    ),
+    (
+        "java.lang.ReflectiveOperationException",
+        "java.lang.Exception",
+    ),
+    (
+        "java.lang.ClassNotFoundException",
+        "java.lang.ReflectiveOperationException",
+    ),
+    (
+        "java.util.concurrent.ExecutionException",
+        "java.lang.Exception",
     ),
 ];
 

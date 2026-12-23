@@ -1,0 +1,11 @@
+id = "b.macros.macro_stack_overflow"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-error"
+oracle = "equal"
+timeout_ms = 30000
+gc_stress = false
+reason = "Runaway recursion in a macro body fails the expansion with java.lang.StackOverflowError at the macro call, as the JVM's 'Unexpected error (StackOverflowError) macroexpanding deep', instead of aborting the compiler (#1126)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1126"

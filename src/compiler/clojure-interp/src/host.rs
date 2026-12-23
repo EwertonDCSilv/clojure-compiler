@@ -13,7 +13,9 @@
 //! - `System/getenv`: the build process's environment variable, or nil;
 //! - `resource`: nil, since no classpath resources are bundled;
 //! - `Boolean/valueOf`: true only for `"true"` ignoring case;
-//! - `Integer/parseInt`: of a string, in radix 10 or the given one.
+//! - `Integer/parseInt`: of a string, in radix 10 or the given one;
+//! - `Compiler/CHAR_MAP`: Clojure 1.12.5's map from characters to munged
+//!   name text (#1123).
 //!
 //! Configuration is therefore read at build time, once, from the build environment.
 //! The module also provides `boolean?`, `qualified-symbol?` and the conditional
@@ -123,6 +125,47 @@ pub(crate) fn install_natives(it: &mut Interp) {
             matches!(one("qualified-symbol?", a)?, Value::Symbol(n) if n.ns.is_some()),
         ))
     });
+    for name in ["Compiler/CHAR_MAP", "clojure.lang.Compiler/CHAR_MAP"] {
+        it.define(name, compiler_char_map());
+    }
+}
+
+/// The munged name text of each character that is not valid in a JVM name,
+/// the 24 entries of Clojure 1.12.5's `Compiler/CHAR_MAP` (#1123).
+const CHAR_MAP: [(char, &str); 24] = [
+    ('-', "_"),
+    (':', "_COLON_"),
+    ('+', "_PLUS_"),
+    ('>', "_GT_"),
+    ('<', "_LT_"),
+    ('=', "_EQ_"),
+    ('~', "_TILDE_"),
+    ('!', "_BANG_"),
+    ('@', "_CIRCA_"),
+    ('#', "_SHARP_"),
+    ('\'', "_SINGLEQUOTE_"),
+    ('"', "_DOUBLEQUOTE_"),
+    ('%', "_PERCENT_"),
+    ('^', "_CARET_"),
+    ('&', "_AMPERSAND_"),
+    ('*', "_STAR_"),
+    ('|', "_BAR_"),
+    ('{', "_LBRACE_"),
+    ('}', "_RBRACE_"),
+    ('[', "_LBRACK_"),
+    (']', "_RBRACK_"),
+    ('/', "_SLASH_"),
+    ('\\', "_BSLASH_"),
+    ('?', "_QMARK_"),
+];
+
+/// [`CHAR_MAP`] as a map from characters to strings.
+fn compiler_char_map() -> Value {
+    let entries = CHAR_MAP
+        .iter()
+        .map(|(c, text)| (Value::Char(*c), Value::str(*text)))
+        .collect();
+    Value::Map(std::rc::Rc::new(entries))
 }
 
 /// `Integer/parseInt`: an optional sign followed by digits of `radix`, within
