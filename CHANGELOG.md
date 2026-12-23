@@ -433,7 +433,8 @@ tags.
   `.isArray` of it is false.
 - `extend-protocol`, `extend-type` and `instance?` accept the registered
   Throwable classes, such as `Exception`, `ExceptionInfo` or `IOException`,
-  and dispatch through their superclasses (#1131); they failed with E0140.
+  and dispatch through their superclasses (#1131); `extend-type` failed with
+  E0100 `tipo desconhecido em extend-type`.
   `b.records_protocols.extend_exception_classes` covers it.
 - `.comparator` of sorted maps and sets, `.compare` of a comparator and
   `.entryKey` of a sorted map, with `clojure.lang.Sorted` and
