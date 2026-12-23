@@ -91,6 +91,8 @@ Value cljn_ref_put(Value ref, Value kind, Value value);
 Value cljn_ref_kind(Value value);
 Value cljn_ref_meta(Value ref);
 Value cljn_ref_set_meta(Value ref, Value meta);
+Value cljn_ref_watches(Value ref);
+Value cljn_ref_set_watches(Value ref, Value watches);
 Value cljn_lookup_method(Value method_id, Value key);
 void cljn_multi_register(Value multimethod_id, Value dispatch_function);
 Value cljn_multi_call(Value multimethod_id, Value argc, Value argv);
@@ -495,6 +497,29 @@ static int test_reference_metadata(void) {
     return 0;
 }
 
+/* A reference starts without watches and keeps a stored watch map reachable
+ * across collections, independently of its value and metadata (#1129). */
+static int test_reference_watches(void) {
+    Value base = cljn_gc_enter(2);
+    Value ref = cljn_ref_new(MK_FIX(0), MK_FIX(1));
+    cljn_gc_set(base + 0, ref);
+    CHECK(cljn_ref_watches(ref) == NIL);
+    CHECK(cljn_ref_watches(MK_FIX(3)) == NIL); /* not a reference */
+    Value watches = cljn_str_from("watches", 7);
+    cljn_gc_set(base + 1, watches);
+    CHECK(cljn_ref_set_watches(ref, watches) == watches);
+    cljn_gc_set(base + 1, NIL); /* only the reference keeps `watches` alive now */
+    cljn_gc_force();
+    CHECK(FIX(cljn_count(cljn_ref_watches(ref))) == 7);
+    CHECK(cljn_ref_put(ref, MK_FIX(0), MK_FIX(2)) == MK_FIX(2));
+    CHECK(cljn_ref_meta(ref) == NIL);
+    CHECK(FIX(cljn_count(cljn_ref_watches(ref))) == 7);
+    CHECK(cljn_ref_set_watches(ref, NIL) == NIL);
+    CHECK(cljn_ref_watches(ref) == NIL);
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* `cons` onto a vector turns the tail into its seq (issue #287). */
 static int test_cons_onto_collection_tail(void) {
     Value base = cljn_gc_enter(4);
@@ -837,6 +862,7 @@ int main(void) {
     CHECK(test_cons_onto_collection_tail() == 0);
     CHECK(test_mutable_references() == 0);
     CHECK(test_reference_metadata() == 0);
+    CHECK(test_reference_watches() == 0);
     CHECK(test_strings_as_character_seqs() == 0);
     CHECK(test_maps_and_records_as_entry_seqs() == 0);
     CHECK(test_callable_keys_and_collections() == 0);

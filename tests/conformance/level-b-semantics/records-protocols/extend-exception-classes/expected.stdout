@@ -1,0 +1,7 @@
+false "ok: 1"
+true "exception: a"
+true "exception: b"
+true "exception: c"
+"illegal: d" "illegal: e"
+:throwable "throwable"
+true true

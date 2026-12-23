@@ -254,6 +254,20 @@ Value cljn_sorted_empty_by(Value kind, Value cmp) {
     return (Value)s;
 }
 
+/*
+ * `__cljn-sorted-comparator` (#1132): the comparator function of sorted map or
+ * set `coll`, or NIL for one in natural order and for any other Value, which
+ * `.comparator` reports as an unsupported receiver. Accepts any Value; does
+ * not allocate or throw. O(1). ABI: sorted_comparator.
+ */
+Value cljn_sorted_comparator(Value coll) {
+    int type = obj_type(coll);
+    if (type != T_SMAP && type != T_SSET) {
+        return NIL;
+    }
+    return ((Sorted *)coll)->cmp;
+}
+
 /* Associate a key/value pair and return a persistent sorted collection. O(log n). */
 Value cljn_sorted_assoc(Value m, Value k, Value v) {
     maybe_gc();

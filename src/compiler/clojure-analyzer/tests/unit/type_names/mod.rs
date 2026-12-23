@@ -123,6 +123,33 @@ fn test_forms_call_predicates_or_compare_types() {
         ])),
         "(clojure.core/contains? (quote #{java.lang.IllegalStateException}) (clojure.core/type x))"
     );
+    assert_eq!(
+        render(InstanceTest::Deftypes(vec!["a.T".into(), "b.U".into()])),
+        "(clojure.core/contains? (quote #{a.T b.U}) (clojure.core/type x))"
+    );
+    assert_eq!(
+        render(InstanceTest::Deftypes(Vec::new())),
+        "(clojure.core/contains? (quote #{}) (clojure.core/type x))"
+    );
+}
+
+/// `clojure.lang.IType` (#1130) is a literal class with or without deftypes,
+/// written by its full name only, as `clojure.lang` is not imported.
+#[test]
+fn itype_instance_tests_name_every_deftype_class() {
+    for source in [
+        "(ns clojure.core) (defn type [x] x) (ns user) (defn f [x] (instance? clojure.lang.IType x))",
+        "(ns clojure.core) (defn type [x] x) (ns user) (deftype T [a]) (ns b) (deftype U [a]) \
+         (defn f [x] (instance? clojure.lang.IType x))",
+    ] {
+        assert_eq!(codes(source), Vec::<String>::new(), "{source}");
+    }
+    let unknown =
+        codes("(ns clojure.core) (defn type [x] x) (ns user) (defn f [x] (instance? IType x))");
+    assert!(
+        unknown.len() == 1 && unknown[0].starts_with("E0140"),
+        "{unknown:?}"
+    );
 }
 
 #[test]

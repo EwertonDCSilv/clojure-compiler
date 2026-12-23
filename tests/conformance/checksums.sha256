@@ -1005,6 +1005,9 @@ a78008994fb392ec257250ca8f3349edb42ffd66ec4193e4efb32c0ed11be8e9  level-b-semant
 25ffa0b5389d9d17fd9f8efb933c8644b5628fa70b3c08729204217492ea85f2  level-b-semantics/interop/deftype-reader-fields/case.toml
 e678167a5d741d9dbe6ceaf5ea83e404543f7e698a1689e8c6a935b5d109bfd3  level-b-semantics/interop/deftype-reader-fields/expected.stdout
 77a1dbd172f9a4f31200fd4b7053a039d541436677823109c42878bdd1a84842  level-b-semantics/interop/deftype-reader-fields/input.clj
+e47076415c6e945d6f55a5aadf3dd6087e57a8c37da60fc6f5210146392c9fb5  level-b-semantics/interop/host-parse-arrays-itype/case.toml
+f0ac2d98600ae2ef9367453675e7ca48c2fc9eef250b1ed9073d27d2d9fcb0b2  level-b-semantics/interop/host-parse-arrays-itype/expected.stdout
+c4512521b46aa1f6a728838b55093b01f8e495976edab37e1ef006c0ad089278  level-b-semantics/interop/host-parse-arrays-itype/input.clj
 dc7cf027b99e651884bf35595697733a0cec84eabf5e802f1a639966979d1cad  level-b-semantics/interop/host-string-trim/case.toml
 bd073a7746d36fca2c4a586701b03c5452117d5d5b6e7093039720d76a7ccc61  level-b-semantics/interop/host-string-trim/expected.stdout
 565439f39715577e20003c3b208cbc43acf97bf16fde06adb889d5c0092d8ab1  level-b-semantics/interop/host-string-trim/input.clj
@@ -1338,6 +1341,9 @@ a589e6c26ecd3881e6937f02c3735b4b8561cd54bf6ed7114129e7b34abcca83  level-b-semant
 6b726ac5b3ff5569809f41f23d2c4ee5f66f389bc14f890359a37ec955db8d08  level-b-semantics/records-protocols/deftype-star/case.toml
 2f49e06891034285f0025f91bdd27812d46985a80684cd7c8850e9b0ae23fc75  level-b-semantics/records-protocols/deftype-star/expected.stdout
 77a2f43be51ad7b0070e32fb58e2225c6a721c04ed7dc676764373506d8fae4c  level-b-semantics/records-protocols/deftype-star/input.clj
+fb62223de591e87973b846547f769f7436aab69f162af84ab6e13c75532af289  level-b-semantics/records-protocols/extend-exception-classes/case.toml
+5c9755788cf74f058b0fd21849fe7f577c6ec2eb50d0ad86975e0515e650a162  level-b-semantics/records-protocols/extend-exception-classes/expected.stdout
+91fd13a3b002e0a1701a7db2a2690748e011b5b7c4e02169835f1d1843b3bd07  level-b-semantics/records-protocols/extend-exception-classes/input.clj
 923184b3894a146cd5d32e8df9ae3f6c8ae905469990c5d6aef0eaacd7f81363  level-b-semantics/records-protocols/extend-list/case.toml
 350195e792e3f97da28b8c02fe2f90f2c128d5713ea1414caa32c5c3c98c64cf  level-b-semantics/records-protocols/extend-list/expected.stdout
 54e0ee7334152380ce3b75c08f2fa42d267fb75a921be29c1adb2d5c0da75e3e  level-b-semantics/records-protocols/extend-list/input.clj
@@ -2120,6 +2126,9 @@ c494f1c38e109fa5d3ecc535842f418713709f6de1ee1282b35e2e0e07d30dc6  level-c-stdlib
 4f42d8c178d862f1632bbdded3fee84b13e46ba98fd102e7a7134e7b4f17914f  level-c-stdlib/clojure-core/assoc-in/case.toml
 54f2146060d0dc30c0d527a2301d25a5520bbec8806f122f5b2fdd5f5305c7cf  level-c-stdlib/clojure-core/assoc-in/expected.stdout
 3f635e900e23ff722899f4d96c46f69bea0d2ee59feaec4bcdbc54beec4c1a2f  level-c-stdlib/clojure-core/assoc-in/input.clj
+cc00f87e904162043235fa992a6458399a8e0d44f574bb5c37af15103b87e222  level-c-stdlib/clojure-core/atom-watches/case.toml
+a6b8016ceaccb64a48ff4be8039c018bb64e18c464fafc27c1f5d3814aa0f409  level-c-stdlib/clojure-core/atom-watches/expected.stdout
+fd309fe76e6136b5ebb9f9edc9a9a1cc6b16de3bb2fb70ea601175f7313bda53  level-c-stdlib/clojure-core/atom-watches/input.clj
 098151349ff3e2a69ccda20a063060593e96173d6d49cccf836ec39a037b90a4  level-c-stdlib/clojure-core/bit-and/case.toml
 0de5ee231c799d3ecdfdc77468e031d4a39a571bbf11a840aee8dda88c4e2216  level-c-stdlib/clojure-core/bit-and/expected.stdout
 35cc2050d194749027770441ae4779d168ee2c0241dc7cd48d9563e561dcf903  level-c-stdlib/clojure-core/bit-and/input.clj
@@ -2760,6 +2769,9 @@ ac3d13e26a20753c3d48422510ee2e3e79601480fabe0ed75125015d099298b8  level-c-stdlib
 1b011a0f4cf0b09bd5e0644f217c67720db4f1839312d9cfaf143c0c1504e594  level-c-stdlib/clojure-core/sort/case.toml
 cd6b0518a5ac4a1e3a2407cb124193831f633609000f23ea7dc1ea093eac001a  level-c-stdlib/clojure-core/sort/expected.stdout
 d29e135ac63210eadfe3dd8d28e32a50c3b8eefd1ef0b8adf1a9ee3de3a9b102  level-c-stdlib/clojure-core/sort/input.clj
+94f2e1d5f9a148accceefd9b4e36840de2e1a8d053af8fae04095a85437d386b  level-c-stdlib/clojure-core/sorted-comparator-members/case.toml
+8694658a1d30652aedbc149116c14b9bbf013ac1e32859ca0369f26f4d1bddb0  level-c-stdlib/clojure-core/sorted-comparator-members/expected.stdout
+27bf536b6ae0d8c78ef2bd07dfc64ee4fd26ee1577555fda7c18ee42a495e5c8  level-c-stdlib/clojure-core/sorted-comparator-members/input.clj
 41a414134e257efae3c253dacfdd891b3c50efedda8961a92a8a6b08202153a3  level-c-stdlib/clojure-core/sorted-constructors-as-values/case.toml
 8df6e5176a1b3121f8d739e51bb5c8f477c97639799400d5e3b894a024275e24  level-c-stdlib/clojure-core/sorted-constructors-as-values/expected.stdout
 1ad4c04ec2cf668c5f045cdaddddae3d14c76302fd67f8d5d0c4d132828e9d15  level-c-stdlib/clojure-core/sorted-constructors-as-values/input.clj

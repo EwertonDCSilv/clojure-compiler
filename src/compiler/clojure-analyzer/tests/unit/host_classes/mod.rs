@@ -119,6 +119,7 @@ fn subclasses_follow_the_registered_superclass_chain() {
             "java.lang.StringIndexOutOfBoundsException",
             "java.lang.ArrayIndexOutOfBoundsException",
             "java.lang.ArrayStoreException",
+            "java.lang.NegativeArraySizeException",
             "java.lang.NullPointerException",
             "java.lang.ArithmeticException",
             "clojure.lang.ExceptionInfo",
@@ -614,4 +615,63 @@ fn emulated_thread_local_registers_its_cell_members() {
         JdkEmulation::Disabled
     ));
     assert!(super::find_class("ThreadLocal", JdkEmulation::Disabled).is_none());
+}
+
+/// The runtime's class parent table, which protocol dispatch walks (#1056).
+const CLASS_HIERARCHY_C: &str =
+    include_str!("../../../../clojure-codegen/runtime/105_class_hierarchy.c");
+
+#[test]
+fn the_runtime_hierarchy_lists_every_registered_throwable_superclass() {
+    let throwables = registry().filter(|class| inherits_from(class, "java.lang.Throwable"));
+    for class in throwables {
+        let Some(superclass) = class.superclass else {
+            continue;
+        };
+        let row = format!("{{\"{}\",\n     \"{superclass}", class.name);
+        assert!(
+            CLASS_HIERARCHY_C.contains(&row),
+            "105_class_hierarchy.c lacks {row}"
+        );
+    }
+}
+
+#[test]
+fn throwable_class_names_resolve_by_full_or_short_name() {
+    assert_eq!(
+        throwable_class_name("Exception"),
+        Some("java.lang.Exception")
+    );
+    assert_eq!(
+        throwable_class_name("clojure.lang.ExceptionInfo"),
+        Some("clojure.lang.ExceptionInfo")
+    );
+    assert_eq!(
+        throwable_class_name("java.io.IOException"),
+        Some("java.io.IOException")
+    );
+    assert_eq!(throwable_class_name("String"), None);
+    assert_eq!(throwable_class_name("Missing"), None);
+}
+
+/// The #1130 members: `Float/parseFloat`, the radix `parseInt` and
+/// `parseLong`, `java.util.Arrays/copyOf` and `Class.isArray`, beside the
+/// one-argument parsers they extend.
+#[test]
+fn parsing_array_copy_and_is_array_members_are_registered() {
+    let statics = |class: &str| find_class(class).map(|c| c.statics).unwrap_or(&[]);
+    assert!(statics("Float").contains(&("parseFloat", 1)));
+    assert!(!statics("Float").contains(&("parseFloat", 2)));
+    for (class, member) in [("Integer", "parseInt"), ("Long", "parseLong")] {
+        assert!(statics(class).contains(&(member, 1)), "{class}/{member}");
+        assert!(statics(class).contains(&(member, 2)), "{class}/{member}");
+    }
+    assert!(statics("java.util.Arrays").contains(&("copyOf", 2)));
+    assert!(find_class("Arrays").is_none(), "java.util is not implicit");
+    assert!(has_instance_method("isArray", 0));
+    assert!(!has_instance_method("isArray", 1));
+    assert_eq!(
+        throwable_class_name("NegativeArraySizeException"),
+        Some("java.lang.NegativeArraySizeException")
+    );
 }

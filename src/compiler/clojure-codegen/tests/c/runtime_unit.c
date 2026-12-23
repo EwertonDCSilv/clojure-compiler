@@ -1420,6 +1420,11 @@ static int test_sorted_comparator(void) {
     CHECK(((Sorted *)gc_stack[base + 4])->cmp == gc_stack[base + 1]);
     CHECK(cljn_sorted_get(gc_stack[base + 4], MK_FIX(7)) == NIL);
     CHECK(cljn_sorted_get(gc_stack[base + 4], MK_FIX(4)) == MK_FIX(40));
+    /* `.comparator` reads the comparator back (#1132); natural order is NIL. */
+    CHECK(cljn_sorted_comparator(gc_stack[base + 4]) == gc_stack[base + 1]);
+    CHECK(cljn_sorted_comparator(gc_stack[base + 3]) == gc_stack[base]);
+    CHECK(cljn_sorted_comparator(cljn_sorted_map_empty()) == NIL);
+    CHECK(cljn_sorted_comparator(MK_FIX(3)) == NIL);
     cljn_gc_leave(base);
     return 0;
 }

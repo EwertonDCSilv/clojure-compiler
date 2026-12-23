@@ -377,7 +377,8 @@ static void gc_mark(Value v) {
         } else if (o->type == T_TBOX) {
             v = ((TBox *)v)->inner;
         } else if (o->type == T_REF) {
-            gc_mark(((Ref *)v)->meta); /* the atom's metadata map (#903) */
+            gc_mark(((Ref *)v)->meta);    /* the atom's metadata map (#903) */
+            gc_mark(((Ref *)v)->watches); /* the atom's watch map (#1129) */
             v = ((Ref *)v)->value; /* the referenced value or delay thunk (#280) */
         } else if (o->type == T_READER) {
             gc_mark(((Reader *)v)->jclass); /* class name symbol (#1085) */

@@ -1,5 +1,5 @@
 //! `java.util` classes of ring.util.codec (#452, #453): the `Base64` basic
-//! encoder and decoder and `StringTokenizer`.
+//! encoder and decoder and `StringTokenizer`, and `Arrays/copyOf` (#1130).
 //!
 //! Also registers the mutable LinkedList used by the tools.reader queue.
 //!
@@ -27,8 +27,10 @@ const fn method_class(name: &'static str, methods: &'static [(&'static str, usiz
 }
 
 /// The `java.util` members of the registry, roots before subclasses.
-pub(super) static CLASSES: [HostClass; 6] = [
+pub(super) static CLASSES: [HostClass; 7] = [
     static_class("java.util.Base64", &[("getEncoder", 0), ("getDecoder", 0)]),
+    // `copyOf` of the native long, byte and Object arrays (#1130).
+    static_class("java.util.Arrays", &[("copyOf", 2)]),
     method_class("java.util.Base64$Encoder", &[("encode", 1)]),
     method_class("java.util.Base64$Decoder", &[("decode", 1)]),
     HostClass {

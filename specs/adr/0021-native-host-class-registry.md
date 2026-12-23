@@ -296,6 +296,26 @@ for a native map entry, a `[k v]` vector, so also for any two-item vector, where
 the JVM's literal vectors are not entries. `extend` of `java.util.Map$Entry` is
 not supported, since it would dispatch every vector.
 
+The registered Throwable classes are dispatch keys and run-time classes
+(#1131): `extend-protocol`, `extend-type` and `instance?` accept them, and the
+runtime class table `class_parents` lists their superclass chains, so a
+protocol extended to `Exception` dispatches an `ExceptionInfo`. `.comparator`
+of a sorted collection (#1132) returns its comparator function, or `compare`
+for natural order; `.compare` calls a comparator and `.entryKey` of a sorted
+map gives an entry's key. `clojure.lang.Sorted` is tested at run time, and
+`java.util.Comparator` is `fn?`, since native comparators are functions.
+
+`Float/parseFloat` (#1130) reads the double `Double/parseDouble` reads, since
+native floats are doubles. `Integer/parseInt` and `Long/parseLong` take a radix
+from 2 to 36, with the JDK's NumberFormatException messages.
+`java.util.Arrays/copyOf` copies a native long, byte or Object array into a
+fresh array of the same type, truncated or padded with 0 or nil, and throws
+NegativeArraySizeException for a negative length. `Class.isArray` is true for a
+class whose binary name starts with `[`; the class of a native byte array is
+`java.lang.Object`, so it answers false there. `(instance? clojure.lang.IType
+x)` tests `x` against the program's deftype classes, so records and other
+values fail it.
+
 The reader factories in #822 use native collections. `PersistentList/create`
 preserves input order, `PersistentHashSet/createWithCheck` rejects duplicate
 elements, and `RT/map` consumes alternating keys and values in a native

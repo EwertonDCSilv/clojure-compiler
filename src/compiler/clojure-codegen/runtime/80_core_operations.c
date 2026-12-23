@@ -800,7 +800,9 @@ Value cljn_keyword2(Value ns, Value name) {
  *
  * One `Ref` type carries a kind tag and one value. The runtime is single-threaded,
  * so atom updates need no synchronization; the compiled core builds `swap!`,
- * `deref`, `force` and `memoize` on these four entries. No validators or watches.
+ * `deref`, `force` and `memoize` on these four entries. An atom also holds its
+ * metadata (#903) and its watch map (#1129); the compiled core calls the
+ * watches. No validators.
  */
 
 /* Return the Ref behind `ref`, or terminate with the Portuguese `message`. */
@@ -818,6 +820,7 @@ Value cljn_ref_new(Value kind, Value value) {
     r->kind = FIX(kind);
     r->value = value;
     r->meta = NIL;
+    r->watches = NIL;
     return (Value)r;
 }
 
@@ -848,4 +851,18 @@ Value cljn_ref_meta(Value ref) { return ref_require(ref, "meta: esperava uma ref
 Value cljn_ref_set_meta(Value ref, Value meta) {
     ref_require(ref, "reset-meta!: esperava uma referência")->meta = meta;
     return meta;
+}
+
+/* The watch map of a reference (#1129): the map of watch keys to functions
+ * stored by `cljn_ref_set_watches`, or nil, also for any other value, so the
+ * caller's own check reports a non-reference. Pure. ABI: counterpart
+ * `ref_watches`. */
+Value cljn_ref_watches(Value x) { return obj_type(x) == T_REF ? ((Ref *)x)->watches : NIL; }
+
+/* Store `watches`, a map or nil, as the watch map of a reference and return it
+ * (#1129). Does not allocate; non-references are fatal. GC: `watches` stays
+ * reachable through the reference. ABI: counterpart `ref_set_watches`. */
+Value cljn_ref_set_watches(Value ref, Value watches) {
+    ref_require(ref, "add-watch: esperava um atom")->watches = watches;
+    return watches;
 }

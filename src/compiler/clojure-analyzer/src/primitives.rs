@@ -183,6 +183,7 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "__cljn-multi-method" => Prim::Query(QueryOp::MultiMethod),
         "__cljn-ratio-part" => Prim::Query(QueryOp::RatioPart),
         "__cljn-sorted-empty-by" => Prim::Query(QueryOp::SortedEmptyBy),
+        "__cljn-sorted-comparator" => Prim::Query(QueryOp::SortedComparator),
         "__cljn-to-bigdec" => Prim::Query(QueryOp::ToBigDec),
         "__cljn-bigdec-integer" => Prim::Query(QueryOp::BigDecInteger),
         "__cljn-not-fn-hook!" => Prim::Query(QueryOp::SetNotFnHook),
@@ -199,6 +200,8 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "__cljn-ref-kind" => Prim::Ref(RefOp::Kind),
         "__cljn-ref-meta" => Prim::Ref(RefOp::Meta),
         "__cljn-ref-set-meta!" => Prim::Ref(RefOp::SetMeta),
+        "__cljn-ref-watches" => Prim::Ref(RefOp::Watches),
+        "__cljn-ref-set-watches!" => Prim::Ref(RefOp::SetWatches),
         // Native java.lang.StringBuilder behind host interop (#324).
         "__cljn-sb-new" => Prim::Builder(BuilderOp::New),
         "__cljn-sb-append" => Prim::Builder(BuilderOp::Append),

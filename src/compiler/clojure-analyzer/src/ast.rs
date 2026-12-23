@@ -622,6 +622,10 @@ pub enum RefOp {
     Meta,
     /// `__cljn-ref-set-meta!`: store a reference's metadata map (#903).
     SetMeta,
+    /// `__cljn-ref-watches`: the watch map of a reference, or nil (#1129).
+    Watches,
+    /// `__cljn-ref-set-watches!`: store a reference's watch map (#1129).
+    SetWatches,
 }
 
 /// Operations on native string builders, `java.lang.StringBuilder` (#324).
@@ -754,8 +758,8 @@ impl RefOp {
     /// The fixed number of arguments the operation takes.
     pub fn arity(self) -> usize {
         match self {
-            RefOp::Get | RefOp::Kind | RefOp::Meta => 1,
-            RefOp::New | RefOp::SetMeta => 2,
+            RefOp::Get | RefOp::Kind | RefOp::Meta | RefOp::Watches => 1,
+            RefOp::New | RefOp::SetMeta | RefOp::SetWatches => 2,
             RefOp::Put => 3,
         }
     }

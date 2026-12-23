@@ -92,6 +92,9 @@ pub enum QueryOp {
     /// ordered by a comparator function, or naturally for nil, or an empty
     /// copy of a sorted collection's type and comparator (#1103).
     SortedEmptyBy,
+    /// `__cljn-sorted-comparator`: the comparator function of a sorted map or
+    /// set, or nil for natural order and for any other value (#1132).
+    SortedComparator,
     /// `__cljn-to-bigdec`: a number or string as a `java.math.BigDecimal`, as
     /// `bigdec` converts it; nil for any other value (ADR-0027, #914).
     ToBigDec,
@@ -156,6 +159,7 @@ impl QueryOp {
             | QueryOp::UuidParse
             | QueryOp::VecMeta
             | QueryOp::ToBigDec
+            | QueryOp::SortedComparator
             | QueryOp::BigDecInteger
             | QueryOp::LongOf
             | QueryOp::UncheckedLong

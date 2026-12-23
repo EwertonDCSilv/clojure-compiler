@@ -1092,9 +1092,9 @@
 ;; in call position; the declaration only informs linters.
 (declare __cljn-bit-and __cljn-jvm __cljn-str-sub __cljn-str-index-of __cljn-gensym-next __cljn-random-uuid __cljn-math __cljn-hasheq __cljn-process-control __cljn-bits
          __cljn-uuid-parse __cljn-type-key
-         __cljn-class-isa?
+         __cljn-class-isa? __cljn-sorted-comparator
          __cljn-ref-new __cljn-ref-get __cljn-ref-put __cljn-ref-kind
-         __cljn-ref-meta __cljn-ref-set-meta!
+         __cljn-ref-meta __cljn-ref-set-meta! __cljn-ref-watches __cljn-ref-set-watches!
          __cljn-sb-new __cljn-sb-append __cljn-sb-delete __cljn-sb-resize __cljn-sb-length __cljn-sb-capacity __cljn-sb?
          __cljn-host-object-set! __cljn-str-trim __cljn-str-lower __cljn-str-upper __cljn-str-replace
          __cljn-str-format-float
@@ -1105,13 +1105,14 @@
 
 ;; Mutable references (issue #280): atoms (kind 0), volatiles (1) and delays,
 ;; pending (2, holding their thunk) or realized (3), over one runtime Ref type.
-;; The runtime is single-threaded; there are no validators or watches.
+;; The runtime is single-threaded; there are no validators. Atoms keep a watch
+;; map, nil until `add-watch` (#1129).
 
 (defn atom
   "Returns an atom holding `x`. The `:meta` option sets its metadata map (#903);
   other options are ignored, as on the JVM, except `:validator`, which throws
   `ex-info` with `{:kind :unsupported}` because validators are not native
-  (#536). No watches natively."
+  (#536). Watches are added with `add-watch`."
   ([x] (__cljn-ref-new 0 x))
   ([x & options]
    (let [opts (apply hash-map options)
@@ -1241,10 +1242,30 @@
   [x]
   (if (delay? x) (deref x) x))
 
+(defn- notify-watches
+  "Calls each watch of atom `a` as `(f key a old new)` and returns nil."
+  [a old-value new-value]
+  (reduce-kv (fn [_ k f] (f k a old-value new-value) nil) nil (__cljn-ref-watches a)))
+
 (defn reset!
-  "Sets atom `a` to `v` and returns `v`."
+  "Sets atom `a` to `v`, calls its watches with the old and new values (#1129)
+  and returns `v`. A watch's exception propagates after the store.
+
+  Watches run in the order of the native watch map, insertion order for a
+  few keys, where the JVM uses hash order."
   [a v]
-  (__cljn-ref-put a 0 v))
+  (if (nil? (__cljn-ref-watches a))
+    (__cljn-ref-put a 0 v)
+    (let [old (__cljn-ref-get a)]
+      (__cljn-ref-put a 0 v)
+      (notify-watches a old v)
+      v)))
+
+(defn reset-vals!
+  "Sets atom `a` to `v` like `reset!` and returns `[old v]`."
+  [a v]
+  (let [old (deref a)]
+    [old (reset! a v)]))
 
 (defn vreset!
   "Sets volatile `v` to `x` and returns `x`."
@@ -1258,6 +1279,13 @@
   ([a f x] (reset! a (f (deref a) x)))
   ([a f x y] (reset! a (f (deref a) x y)))
   ([a f x y & more] (reset! a (apply f (deref a) x y more))))
+
+(defn swap-vals!
+  "Sets atom `a` to `(apply f @a args)` like `swap!` and returns `[old new]`.
+  Single-threaded: `f` runs exactly once."
+  ([a f] (let [old (deref a)] [old (reset! a (f old))]))
+  ([a f x] (let [old (deref a)] [old (reset! a (f old x))]))
+  ([a f x & more] (let [old (deref a)] [old (reset! a (apply f old x more))])))
 
 ;; INVARIANT: `__cljn-var-tests` holds one entry per Var test, in definition
 ;; order: {:ns ns-symbol :name symbol :var var :test fn}, plus `:file` and
@@ -1302,6 +1330,38 @@
   (if (= (deref a) old)
     (do (reset! a replacement) true)
     false))
+
+(defn- require-atom
+  "Returns `r` when it is an atom; otherwise throws `ex-info` with
+  `{:kind :unsupported}` naming the operation `op`."
+  [op r]
+  (if (= 0 (__cljn-ref-kind r))
+    r
+    (throw (ex-info (str op ": só atoms têm watches nativamente")
+                    {:kind :unsupported :operation op}))))
+
+(defn add-watch
+  "Adds the watch function `f` to atom `r` under `watch-key`, replacing a watch of
+  the same key, and returns `r`. `f` runs as `(f key r old new)` after every
+  successful `reset!`, `swap!`, `swap-vals!`, `reset-vals!` and
+  `compare-and-set!`, also when the value is unchanged (#1129).
+
+  Only atoms: a Var, ref, agent or volatile throws `ex-info` with
+  `{:kind :unsupported}`, where the JVM watches Vars, refs and agents too."
+  [r watch-key f]
+  (require-atom "add-watch" r)
+  (__cljn-ref-set-watches! r (assoc (__cljn-ref-watches r) watch-key f))
+  r)
+
+(defn remove-watch
+  "Removes the watch of `watch-key` from atom `r`, if any, and returns `r`. The
+  watch map becomes nil again with its last key, so later updates of `r` skip
+  the notification. A non-atom throws like `add-watch`."
+  [r watch-key]
+  (require-atom "remove-watch" r)
+  (let [ws (dissoc (__cljn-ref-watches r) watch-key)]
+    (__cljn-ref-set-watches! r (when (seq ws) ws))
+    r))
 
 (defn memoize
   "Returns a function that caches the results of `f` by argument list, eagerly."
@@ -2174,7 +2234,7 @@
                 java.lang.IndexOutOfBoundsException java.io.IOException
                 java.io.EOFException java.util.concurrent.ExecutionException
                 java.lang.ArrayIndexOutOfBoundsException java.lang.StringIndexOutOfBoundsException
-                java.lang.ArrayStoreException
+                java.lang.ArrayStoreException java.lang.NegativeArraySizeException
                 java.lang.NullPointerException
                 java.io.UnsupportedEncodingException
                 java.nio.charset.UnsupportedCharsetException java.util.NoSuchElementException
@@ -4013,18 +4073,55 @@
   [s]
   (parse-decimal "valueOf" s -2147483648 2147483647))
 
-(defn __cljn-host-Integer-valueOf-2
-  "`(Integer/valueOf s radix)`: string `s` in base `radix` (2..36) as an integer
-  in the 32-bit range, as ring.util.codec parses `%XX` escapes (#452). Malformed
-  or out-of-range text, nil, or a radix outside 2..36 throws NumberFormatException
-  with the JVM's message; a non-string `s` throws `:unsupported-host-call`."
-  [s radix]
+(def ^:private int-range
+  "The inclusive bounds of a Java int, `[lo hi]`."
+  [-2147483648 2147483647])
+
+(def ^:private long-range
+  "The inclusive bounds of a Java long, `[lo hi]`."
+  [-9223372036854775808 9223372036854775807])
+
+(defn- parse-radix
+  "Parses string `s` in base `radix` (2..36) within `[lo hi]` for static
+  `member`, as Integer.parseInt and Long.parseLong do. Malformed or
+  out-of-range text, nil, or a radix outside 2..36 throws
+  NumberFormatException with the JVM's message; a non-string `s` throws
+  `:unsupported-host-call`."
+  [member s radix [lo hi]]
   (cond
     (nil? s) (number-format-error "Cannot parse null string")
-    (not (and (string? s) (integer? radix))) (host-unsupported "valueOf" s)
+    (not (and (string? s) (integer? radix))) (host-unsupported member s)
     (< radix 2) (number-format-error (str "radix " radix " less than Character.MIN_RADIX"))
     (> radix 36) (number-format-error (str "radix " radix " greater than Character.MAX_RADIX"))
-    :else (parse-radix-digits s radix -2147483648 2147483647)))
+    :else (parse-radix-digits s radix lo hi)))
+
+(defn __cljn-host-Integer-valueOf-2
+  "`(Integer/valueOf s radix)`: string `s` in base `radix` (2..36) as an integer
+  in the 32-bit range, as ring.util.codec parses `%XX` escapes (#452). Failures
+  as `parse-radix`."
+  [s radix]
+  (parse-radix "valueOf" s radix int-range))
+
+(defn __cljn-host-Integer-parseInt-2
+  "`(Integer/parseInt s radix)`: string `s` in base `radix` (2..36), with an
+  optional sign, as an integer in the 32-bit range (#1130). Failures as
+  `parse-radix`."
+  [s radix]
+  (parse-radix "parseInt" s radix int-range))
+
+(defn __cljn-host-Long-parseLong-2
+  "`(Long/parseLong s radix)`: string `s` in base `radix` (2..36), with an
+  optional sign, as a 64-bit Long (#1130). Failures as `parse-radix`."
+  [s radix]
+  (parse-radix "parseLong" s radix long-range))
+
+(defn __cljn-host-Float-parseFloat-1
+  "`(Float/parseFloat s)`: the double that `Double/parseDouble` reads from `s`,
+  with its NumberFormatException messages (#1130). Native floats are doubles,
+  as `float` returns them, where the JVM rounds to a 32-bit float: text that
+  no float represents exactly keeps its double precision."
+  [s]
+  (__cljn-host-Double-parseDouble-1 s))
 
 (defn __cljn-host-byteValue-0
   "`(.byteValue n)`: the low 8 bits of integer `n` as a signed Byte (two's
@@ -4524,6 +4621,17 @@
   instead of throwing the JVM's NullPointerException."
   [x]
   (class x))
+
+(defn __cljn-host-isArray-0
+  "`(.isArray c)`: true when class `c` is an array class, whose binary name
+  starts with `[`, as the class of a native long[] or Object[] (#1130).
+  Receivers other than a class value throw `:unsupported-host-call`. The class
+  of a native byte[] is `java.lang.Object`, so it answers false, where the
+  JVM's `[B` answers true."
+  [c]
+  (if (ident? c)
+    (= \[ (first (name c)))
+    (host-unsupported "isArray" c)))
 
 (defn __cljn-host-getSimpleName-0
   "`(.getSimpleName c)`: the name of class `c` without its package. Receivers
@@ -6099,6 +6207,26 @@
       (aset dest (+ dest-pos i) (nth items i))))
   nil)
 
+(defn- padded-items
+  "The first `n` items of native array `array`, followed by `fill` up to `n`."
+  [array n fill]
+  (vec (take n (concat (array-items array) (repeat fill)))))
+
+(defn __cljn-host-Arrays-copyOf-2
+  "`(java.util.Arrays/copyOf array n)`: a fresh native array of the type of
+  `array`, a byte[], long[] or Object[], holding its first `n` items, padded
+  with 0 or nil (#1130). Eager, O(n). A negative `n` throws
+  NegativeArraySizeException with the JVM's message; another array or a
+  non-integer `n` throws `:unsupported-host-call`."
+  [array n]
+  (cond
+    (not (integer? n)) (host-unsupported "copyOf" n)
+    (neg? n) (throw (host-throwable 'java.lang.NegativeArraySizeException (str n) nil nil))
+    (bytes? array) (byte-array (padded-items array n 0))
+    (native-object-array? array) (object-array (padded-items array n nil))
+    (native-long-array? array) (long-array-of (padded-items array n 0))
+    :else (host-unsupported "copyOf" array)))
+
 (defn __cljn-host-System-identityHashCode-1
   "`(System/identityHashCode x)`: a nonnegative int stable for `x`, 0 for nil;
   objects hash by address, since the native GC does not move them (#1078)."
@@ -7585,6 +7713,34 @@
     (if (= r true)
       -1
       (if (= r false) (if (c b a) 1 0) r))))
+
+(defn __cljn-host-comparator-0
+  "`(.comparator coll)` of a sorted map or set (#1132): the function its `-by`
+  constructor received, or `compare` for natural order, where the JVM returns
+  its default comparator object. Other receivers throw
+  `:unsupported-host-call`."
+  [coll]
+  (if (sorted? coll)
+    (or (__cljn-sorted-comparator coll) compare)
+    (host-unsupported "comparator" coll)))
+
+(defn __cljn-host-entryKey-1
+  "`(.entryKey m entry)` of a sorted map (#1132): the key of map entry `entry`.
+  Other receivers throw `:unsupported-host-call`."
+  [m entry]
+  (if (and (sorted? m) (map? m))
+    (key entry)
+    (host-unsupported "entryKey" m)))
+
+(defn __cljn-host-compare-2
+  "`(.compare c a b)` of comparator function `c` (#1132), as the JVM's
+  `AFunction.compare`: a boolean result orders `a` first when true and asks
+  `(c b a)` when false; a number is returned unchanged. Other receivers throw
+  `:unsupported-host-call`."
+  [c a b]
+  (if (fn? c)
+    (compare-with c a b)
+    (host-unsupported "compare" c)))
 
 (defn- merge-sorted
   "Merges sorted vectors `xs` and `ys` under `c`, keeping `xs` first on ties."

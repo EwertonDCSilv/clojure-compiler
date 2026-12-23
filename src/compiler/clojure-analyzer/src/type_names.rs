@@ -128,6 +128,9 @@ pub(crate) enum InstanceTest {
     Record(String),
     /// `x` has this exact compiled deftype class.
     Deftype(String),
+    /// `x` has one of these compiled deftype classes: the program's deftypes,
+    /// for `clojure.lang.IType` (#1130).
+    Deftypes(Vec<String>),
     /// `(type x)` is one of these fully qualified class names (a registered host
     /// class and its registered subclasses).
     Classes(Vec<&'static str>),
@@ -164,6 +167,8 @@ fn type_predicate(full: &str) -> Option<&'static str> {
         // Native map entries are `[k v]` vectors (#1079).
         "java.util.Map$Entry" => "__cljn-map-entry-instance?",
         "java.io.Closeable" => "__cljn-closeable-instance?",
+        // Native comparators are functions, as AFunctions are on the JVM (#1132).
+        "java.util.Comparator" => "fn?",
         _ => return None,
     };
     Some(predicate)
@@ -178,7 +183,8 @@ fn type_predicate(full: &str) -> Option<&'static str> {
 /// ABI: the same names as the parent table `class_parents` in
 /// `runtime/105_class_hierarchy.c` (which omits parentless classes and also
 /// lists `java.math.BigInteger`, whose class name the emulated-class slice
-/// #917 registers), generated
+/// #917 registers, and the Throwable family of the host registry, #1131),
+/// generated
 /// from Clojure 1.12.5 on JDK 21.
 pub(crate) const HIERARCHY_CLASSES: [&str; 65] = [
     "clojure.lang.AFn",
@@ -293,8 +299,9 @@ pub(crate) fn class_value(name: &str, full: &str, resolve: ClassResolver<'_>) ->
 
 /// The test for `(instance? name x)`, where `full` is `name` after `:import`
 /// resolution: a record first, then a built-in type, then a registered host
-/// class (by `resolve`, which applies the same imports). `None` for a class the
-/// native subset does not know.
+/// class (by `resolve`, which applies the same imports) outside the run-time
+/// class hierarchy. `None` for a class the native subset does not know and
+/// for a hierarchy class, which `instance?` tests at run time.
 pub(crate) fn instance_test(
     name: &str,
     full: &str,
@@ -306,6 +313,11 @@ pub(crate) fn instance_test(
     }
     if let Some(predicate) = type_predicate(full) {
         return Some(InstanceTest::Predicate(predicate));
+    }
+    // A class of the native value hierarchy is tested at run time even when the
+    // registry also lists its members, as `clojure.lang.Sorted` (#1132).
+    if run_time_class(&qualified_class(full)) {
+        return None;
     }
     resolve(name).map(|class| InstanceTest::Classes(subclasses_of(class)))
 }
@@ -319,6 +331,7 @@ fn test_form(test: InstanceTest, x: &SForm, span: Span) -> SForm {
         InstanceTest::Predicate(predicate) => return list(vec![core(predicate), x.clone()]),
         InstanceTest::Record(name) => vec![form(Form::Keyword(Name::simple(&name)))],
         InstanceTest::Deftype(name) => vec![form(Form::sym(&name))],
+        InstanceTest::Deftypes(names) => names.iter().map(|n| form(Form::sym(n))).collect(),
         InstanceTest::Classes(classes) => classes.iter().map(|c| form(Form::sym(c))).collect(),
     };
     list(vec![
@@ -374,6 +387,16 @@ impl Analyzer<'_> {
             .then_some(InstanceTest::Deftype(class))
     }
 
+    /// `clojure.lang.IType`, the marker interface of every `deftype` class
+    /// (#1130): a test against all the program's deftype classes, sorted and
+    /// without duplicates, so records and other values fail it.
+    fn itype_instance(&self, full: &str) -> Option<InstanceTest> {
+        (full == "clojure.lang.IType").then(|| {
+            let classes: std::collections::BTreeSet<&String> = self.deftypes.values().collect();
+            InstanceTest::Deftypes(classes.into_iter().cloned().collect())
+        })
+    }
+
     /// Lowers `(instance? Class x)` when `Class` is a literal class name: a
     /// record, a compiled deftype, a built-in type or a registered host
     /// class. Returns `None` when `Class` is an expression, a local or another
@@ -396,7 +419,9 @@ impl Analyzer<'_> {
             return None;
         };
         let full = self.imported_name(name);
-        let deftype = self.deftype_instance(name, &full);
+        let deftype = self
+            .deftype_instance(name, &full)
+            .or_else(|| self.itype_instance(&full));
         let literal = deftype.is_some()
             || looks_like_class(&full)
             || record_name(&full, self.records).is_some();

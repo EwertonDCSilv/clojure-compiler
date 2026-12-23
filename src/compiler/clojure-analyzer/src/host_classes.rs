@@ -164,13 +164,15 @@ const MATH: HostClass = HostClass {
 
 /// `java.lang.Integer`: decimal and radix parsing and the `byteValue`
 /// truncation of ring.util.codec (#452), the int range constants (#606) and
-/// the unsigned hexadecimal, binary and octal texts (#1078).
+/// the unsigned hexadecimal, binary and octal texts (#1078), and `parseInt`
+/// with a radix (#1130).
 /// Integers are fixnums, so `byteValue` applies to every native integer.
 const INTEGER: HostClass = HostClass {
     name: "java.lang.Integer",
     constructors: &[],
     statics: &[
         ("parseInt", 1),
+        ("parseInt", 2),
         ("valueOf", 1),
         ("valueOf", 2),
         ("toString", 1),
@@ -187,12 +189,14 @@ const INTEGER: HostClass = HostClass {
 
 /// `java.lang.Long`: decimal parsing and the 64-bit range constants that
 /// tools.reader compares parsed numbers against (ADR-0026, #888), and the
-/// constructor and bit statics of test.check's random numbers (#997).
+/// constructor and bit statics of test.check's random numbers (#997), and
+/// `parseLong` with a radix (#1130).
 const LONG: HostClass = HostClass {
     name: "java.lang.Long",
     constructors: &[1],
     statics: &[
         ("parseLong", 1),
+        ("parseLong", 2),
         ("valueOf", 1),
         ("bitCount", 1),
         ("numberOfLeadingZeros", 1),
@@ -235,6 +239,18 @@ const DOUBLE: HostClass = HostClass {
     constructor_family: None,
 };
 
+/// `java.lang.Float` (#1130): `parseFloat` reads the double that native
+/// floats are, as `float` returns it.
+const FLOAT: HostClass = HostClass {
+    name: "java.lang.Float",
+    constructors: &[],
+    statics: &[("parseFloat", 1)],
+    fields: &[],
+    methods: &[],
+    superclass: None,
+    constructor_family: None,
+};
+
 /// `clojure.lang.MapEntry`: `(MapEntry. k v)` is the native `[k v]` entry
 /// vector (RUNTIME_SPEC), so `key` and `val` apply (#453).
 const MAP_ENTRY: HostClass = HostClass {
@@ -243,6 +259,33 @@ const MAP_ENTRY: HostClass = HostClass {
     statics: &[],
     fields: &[],
     methods: &[],
+    superclass: None,
+    constructor_family: None,
+};
+
+/// `clojure.lang.Sorted` (#1132): `.comparator` of a sorted map or set, the
+/// function a `-by` constructor received or `compare` for natural order, and
+/// `.entryKey` of a sorted map, the key of a map entry. Its instance test stays
+/// the run-time class hierarchy (#417).
+const SORTED: HostClass = HostClass {
+    name: "clojure.lang.Sorted",
+    constructors: &[],
+    statics: &[],
+    fields: &[],
+    methods: &[("comparator", 0), ("entryKey", 1)],
+    superclass: None,
+    constructor_family: None,
+};
+
+/// `java.util.Comparator` (#1132): native comparators are functions, as every
+/// JVM `clojure.lang.AFunction` is a Comparator, so `.compare` applies one as
+/// `AFunction.compare` does and `instance?` is `fn?`.
+const COMPARATOR: HostClass = HostClass {
+    name: "java.util.Comparator",
+    constructors: &[],
+    statics: &[],
+    fields: &[],
+    methods: &[("compare", 2)],
     superclass: None,
     constructor_family: None,
 };
@@ -313,7 +356,7 @@ const OBJECT: HostClass = HostClass {
 /// name symbols that `class` and `type` return, so these members read the name.
 /// `forName` (#907) looks the name up in the build's class table, and
 /// `getConstructors` (#933) lists the positional constructor of a record or
-/// deftype.
+/// deftype; `isArray` (#1130) holds for the array class names.
 const CLASS: HostClass = HostClass {
     name: "java.lang.Class",
     constructors: &[],
@@ -324,6 +367,7 @@ const CLASS: HostClass = HostClass {
         ("getSimpleName", 0),
         ("getMethod", 2),
         ("getConstructors", 0),
+        ("isArray", 0),
     ],
     superclass: None,
     constructor_family: None,
@@ -563,6 +607,8 @@ pub(crate) const REGISTRY: &[HostClass] = &[
     ),
     REFLECT_CONSTRUCTOR,
     MAP_ENTRY,
+    SORTED,
+    COMPARATOR,
     VAR,
     // `clojure.lang.Namespace` (#901): what `*ns*`, `find-ns` and `the-ns` return.
     marker_class("clojure.lang.Namespace", None),
@@ -590,6 +636,7 @@ pub(crate) const REGISTRY: &[HostClass] = &[
     MATH,
     INTEGER,
     DOUBLE,
+    FLOAT,
     LONG,
     BYTE,
     static_class("java.lang.Boolean", &[("valueOf", 1)]),
@@ -672,6 +719,17 @@ pub(crate) fn find_class(name: &str, emulation: JdkEmulation) -> Option<&'static
 /// classes happens at run time.
 pub(crate) fn has_instance_method(method: &str, arity: usize, emulation: JdkEmulation) -> bool {
     available(emulation).any(|class| class.methods.contains(&(method, arity)))
+}
+
+/// The fully qualified name of the registered class of the Throwable family
+/// that `name` names, by full or implicitly imported short name (#1131).
+/// Instances of these classes are host objects whose dispatch key is that
+/// name, so `extend-type` on one reaches its subclasses through the runtime's
+/// class hierarchy table.
+pub(crate) fn throwable_class_name(name: &str) -> Option<&'static str> {
+    find_registered(name)
+        .filter(|class| inherits_from(class, "java.lang.Throwable"))
+        .map(|class| class.name)
 }
 
 /// Whether registered class `class` is `ancestor` or inherits from it, both by

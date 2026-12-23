@@ -680,7 +680,8 @@ pub(crate) fn core_capability_mid(mname: &str) -> Option<i64> {
 
 /// Builds the runtime dispatch key for a declared type name: a record (short or
 /// fully qualified name), a built-in type (`type_names::dispatch_code`) or a
-/// host-object class (`type_names::host_object_key`).
+/// host-object class (`type_names::host_object_key`) or a registered class of
+/// the Throwable family (`host_classes::throwable_class_name`, #1131).
 ///
 /// ABI: record types use keywords, built-in types use fixnums and host-object
 /// classes their class name symbol, matching `cljn_type_key` in
@@ -699,7 +700,9 @@ pub(crate) fn key_for(
     if let Some(code) = crate::type_names::dispatch_code(typename) {
         return Some(Ast::Int(code));
     }
-    crate::type_names::host_object_key(typename).map(|class| Ast::Symbol(class.to_string()))
+    crate::type_names::host_object_key(typename)
+        .or_else(|| crate::host_classes::throwable_class_name(typename))
+        .map(|class| Ast::Symbol(class.to_string()))
 }
 
 impl Analyzer<'_> {

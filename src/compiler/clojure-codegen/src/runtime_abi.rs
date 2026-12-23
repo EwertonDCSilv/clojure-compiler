@@ -125,6 +125,8 @@ pub(crate) struct Runtime {
     pub(crate) ratio_part: FuncId, // (ratio,part)->BigInteger|nil (cljn_ratio_part)
     // ABI: runtime/50_sorted_collections.c `cljn_sorted_empty_by` (#1103).
     pub(crate) sorted_empty_by: FuncId, // (kind|sorted,comparator)->sorted coll
+    // ABI: runtime/50_sorted_collections.c `cljn_sorted_comparator` (#1132).
+    pub(crate) sorted_comparator: FuncId, // (coll)->comparator fn|nil
     // ABI: runtime/29_bigdec.c `cljn_to_bigdec` (ADR-0027, #914).
     pub(crate) to_bigdec: FuncId, // (x)->BigDecimal|nil (cljn_to_bigdec)
     // ABI: runtime/29_bigdec.c `cljn_bigdec_integer` (ADR-0027, #914).
@@ -338,8 +340,10 @@ pub(crate) struct Runtime {
     // ABI: runtime/60_records_and_dispatch.c `cljn_no_method` (#1057).
     pub(crate) no_method: FuncId, // (missing, receiver)->noreturn
     // ABI: reference metadata matches runtime/80_core_operations.c (#903).
-    pub(crate) ref_meta: FuncId,     // (ref)->meta (cljn_ref_meta)
-    pub(crate) ref_set_meta: FuncId, // (ref,meta)->meta (cljn_ref_set_meta)
+    pub(crate) ref_meta: FuncId,        // (ref)->meta (cljn_ref_meta)
+    pub(crate) ref_set_meta: FuncId,    // (ref,meta)->meta (cljn_ref_set_meta)
+    pub(crate) ref_watches: FuncId,     // (ref)->watches (cljn_ref_watches, #1129)
+    pub(crate) ref_set_watches: FuncId, // (ref,watches)->watches (cljn_ref_set_watches)
     // ABI: runtime/98_host_objects.c `cljn_uuid_parse` (#896).
     pub(crate) uuid_parse: FuncId, // (text)->canonical|[class-code message]
 }
@@ -537,6 +541,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         multi_method: bin(m, "cljn_multi_method"),
         ratio_part: bin(m, "cljn_ratio_part"),
         sorted_empty_by: bin(m, "cljn_sorted_empty_by"),
+        sorted_comparator: una(m, "cljn_sorted_comparator"),
         to_bigdec: una(m, "cljn_to_bigdec"),
         bigdec_integer: una(m, "cljn_bigdec_integer"),
         set_not_fn_hook: una(m, "cljn_set_not_fn_hook"),
@@ -554,6 +559,8 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         ref_kind: una(m, "cljn_ref_kind"),
         ref_meta: una(m, "cljn_ref_meta"),
         ref_set_meta: bin(m, "cljn_ref_set_meta"),
+        ref_watches: una(m, "cljn_ref_watches"),
+        ref_set_watches: bin(m, "cljn_ref_set_watches"),
         uuid_parse: una(m, "cljn_uuid_parse"),
         sb_new: una(m, "cljn_sb_new"),
         sb_append: bin(m, "cljn_sb_append"),

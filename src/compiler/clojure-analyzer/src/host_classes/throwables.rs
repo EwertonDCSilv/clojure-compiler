@@ -88,7 +88,7 @@ const NUMBER_FORMAT_EXCEPTION: HostClass = HostClass {
 };
 
 /// The Throwable family of the registry, roots before subclasses.
-pub(super) static CLASSES: [HostClass; 24] = [
+pub(super) static CLASSES: [HostClass; 25] = [
     THROWABLE,
     throwable_class("java.lang.Exception", "java.lang.Throwable"),
     throwable_class("java.lang.RuntimeException", "java.lang.Exception"),
@@ -141,6 +141,11 @@ pub(super) static CLASSES: [HostClass; 24] = [
     // Thrown by `System/arraycopy` between arrays of different types (#1078).
     throwable_class(
         "java.lang.ArrayStoreException",
+        "java.lang.RuntimeException",
+    ),
+    // Thrown by `java.util.Arrays/copyOf` with a negative length (#1130).
+    throwable_class(
+        "java.lang.NegativeArraySizeException",
         "java.lang.RuntimeException",
     ),
     // Thrown by `bigint`/`biginteger` of nil (ADR-0027, #911).

@@ -415,6 +415,30 @@ tags.
 
 ### Added
 
+- `add-watch` and `remove-watch` on atoms (#1129): a watch runs as
+  `(f key ref old new)` after every successful `reset!`, `swap!`,
+  `compare-and-set!` and the new `swap-vals!` and `reset-vals!`, also when the
+  value is unchanged, and its exception propagates after the store. The runtime
+  `Ref` holds the watch map as a GC edge (`cljn_ref_watches`,
+  `cljn_ref_set_watches`). Watches run in the native map's order, where the JVM
+  uses hash order; a Var, ref, agent or volatile throws `ex-info`
+  `{:kind :unsupported}`. `c.clojure_core.atom_watches` covers it.
+- Host members of pure libraries (#1130): `Float/parseFloat` (a double, as
+  native floats are), `Integer/parseInt` and `Long/parseLong` with a radix and
+  the JVM's NumberFormatException messages, `java.util.Arrays/copyOf` of native
+  long, byte and Object arrays, `Class.isArray`, and
+  `(instance? clojure.lang.IType x)`, true for deftype values only.
+  `NegativeArraySizeException` is registered. `b.interop.host_parse_arrays_itype`
+  covers them; the class of a native byte array is still `java.lang.Object`, so
+  `.isArray` of it is false.
+- `extend-protocol`, `extend-type` and `instance?` accept the registered
+  Throwable classes, such as `Exception`, `ExceptionInfo` or `IOException`,
+  and dispatch through their superclasses (#1131); they failed with E0140.
+  `b.records_protocols.extend_exception_classes` covers it.
+- `.comparator` of sorted maps and sets, `.compare` of a comparator and
+  `.entryKey` of a sorted map, with `clojure.lang.Sorted` and
+  `java.util.Comparator` as `instance?` classes (#1132), as data.priority-map
+  needs. `c.clojure_core.sorted_comparator_members` covers them.
 - Macro bodies read the data definitions of required namespaces, such as a
   map or a `defonce` atom that macros update as a build-time registry, and
   `defonce` and `update` run at build time (#1113); a data `def` arrived as
