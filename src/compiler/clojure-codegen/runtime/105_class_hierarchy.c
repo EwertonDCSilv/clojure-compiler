@@ -36,7 +36,8 @@ enum {
     CLASS_CODE_TREE_SET = 1016,     /* clojure.lang.PersistentTreeSet */
     CLASS_CODE_BYTES_INPUT = 1017,  /* java.io.ByteArrayInputStream (#413) */
     CLASS_CODE_BYTES_OUTPUT = 1018, /* java.io.ByteArrayOutputStream (#413) */
-    CLASS_CODE_STRING_WRITER = 1025 /* java.io.StringWriter (#970) */
+    CLASS_CODE_STRING_WRITER = 1025, /* java.io.StringWriter (#970) */
+    CLASS_CODE_CHARACTER = 1026      /* java.lang.Character (#1094) */
 };
 
 /* The class code of byte stream or string writer `v` (#413, #970), or 0 for
@@ -167,6 +168,8 @@ static const ClassParents class_parents[] = {
      "java.io.Serializable java.lang.Comparable java.lang.constant.Constable"},
     {"java.lang.Byte",
      "java.lang.Number java.lang.Comparable java.lang.constant.Constable"},
+    {"java.lang.Character",
+     "java.io.Serializable java.lang.Comparable java.lang.constant.Constable"},
     {"java.lang.Double",
      "java.lang.Number java.lang.Comparable java.lang.constant.Constable "
      "java.lang.constant.ConstantDesc"},
@@ -307,13 +310,17 @@ Value cljn_class_isa(Value child, Value ancestor) {
 /*
  * `(__cljn-class-code x)`: cljn_type_key of `x`, except for the concrete map and
  * set classes the JVM distinguishes and the byte streams (#413): a hash or
- * sorted map, a sorted set, a byte input or output stream and a string writer
- * (#970) get their
+ * sorted map, a sorted set, a byte input or output stream, a string writer
+ * (#970) and a character (#1094) get their
  * CLASS_CODE_* code, while array maps and hash sets keep the 1006/1007 keys.
+ * Protocol dispatch keys (cljn_type_key) are unchanged.
  * Any Value is accepted; does not allocate or throw.
  * ABI: counterpart `class_code` in clojure-codegen/src/runtime_abi.rs.
  */
 Value cljn_class_code(Value v) {
+    if (IS_CHAR(v)) {
+        return MK_FIX(CLASS_CODE_CHARACTER);
+    }
     int64_t stream = class_code_of_stream(v);
     if (stream != 0) {
         return MK_FIX(stream);

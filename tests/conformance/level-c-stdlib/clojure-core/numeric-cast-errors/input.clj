@@ -45,4 +45,6 @@
 (prn (outcome #(* 1.5 :k)))
 (prn (outcome #(< 1 2 :k)))
 (prn (outcome #(- nil)))
+(prn (outcome #(/ 2 \a)))
+(prn (outcome #(+ \a 1)))
 (prn (outcome #(even? 4)) (outcome #(odd? 3N)) (outcome #(== 1 1.0)) (outcome #(+ 1 2.5)))

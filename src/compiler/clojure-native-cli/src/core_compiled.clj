@@ -1690,8 +1690,8 @@
   `__cljn-class-code`, or `java.lang.Object` for a type without one. Codes 1014
   to 1018 match CLASS_CODE_* in runtime/105_class_hierarchy.c (#417, #413),
   1019 is the Byte key of cljn_type_key (#461), 1021 to 1024 are its BigInt,
-  BigInteger, Ratio and BigDecimal keys (ADR-0027), and 1025 is
-  CLASS_CODE_STRING_WRITER (#970)."
+  BigInteger, Ratio and BigDecimal keys (ADR-0027), 1025 is
+  CLASS_CODE_STRING_WRITER (#970) and 1026 CLASS_CODE_CHARACTER (#1094)."
   [k]
   (case k
     1000 'java.lang.Long
@@ -1716,6 +1716,7 @@
     1023 'clojure.lang.Ratio
     1024 'java.math.BigDecimal
     1025 'java.io.StringWriter
+    1026 'java.lang.Character
     'java.lang.Object))
 
 (defn type
@@ -1728,8 +1729,9 @@
   `PersistentTreeSet`. Native `:type` metadata is never consulted, and types are not classes: a record's type prints as `:Name`
   rather than `ns.Name`, lists and seqs report `clojure.lang.ISeq`, functions
   `clojure.lang.IFn` and subvectors and map entries
-  `clojure.lang.PersistentVector`. Instances of registered host classes such as
-  the Throwable family return their class name symbol (#325)."
+  `clojure.lang.PersistentVector`. Characters report `java.lang.Character`
+  (#1094). Instances of registered host classes such as the Throwable family
+  return their class name symbol (#325)."
   [x]
   (let [k (__cljn-class-code x)]
     (cond

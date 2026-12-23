@@ -2783,6 +2783,11 @@ static int test_class_hierarchy_isa_and_codes(void) {
     CHECK(cljn_class_code(cljn_byte_output_stream()) == MK_FIX(CLASS_CODE_BYTES_OUTPUT));
     CHECK(cljn_class_code(cljn_string_writer()) == MK_FIX(CLASS_CODE_STRING_WRITER));
     CHECK(class_isa_text("java.io.StringWriter", 20, "java.io.Closeable", 17));
+    /* Characters report java.lang.Character, a Comparable (#1094); their
+     * protocol dispatch key stays the default one. */
+    CHECK(cljn_class_code(MK_CHAR('a')) == MK_FIX(CLASS_CODE_CHARACTER));
+    CHECK(cljn_type_key(MK_CHAR('a')) == MK_FIX(1099));
+    CHECK(class_isa_text("java.lang.Character", 19, "java.lang.Comparable", 20));
     /* Emulated readers (#1056) descend from java.io.Reader. */
     const char *line = "clojure.lang.LineNumberingPushbackReader";
     CHECK(class_isa_text(line, strlen(line), "java.io.FilterReader", 20));

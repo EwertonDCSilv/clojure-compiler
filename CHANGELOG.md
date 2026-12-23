@@ -10,6 +10,11 @@ tags.
 
 ### Fixed
 
+- `class` and `type` of a character return `java.lang.Character` instead of
+  `java.lang.Object` (#1094), so multimethods dispatch on `Character` and the
+  ClassCastException of `(/ 2 \a)` names the right class;
+  `b.interop.character_class` and `c.clojure_core.numeric_cast_errors` cover
+  it. Protocol dispatch on characters is unchanged.
 - `ns` forms accept prefix lists in `:require` and `:use`, as
   `[clojure [set :as set] [string :as str]]` or `(clojure walk)` (#872),
   which failed with `namespace não encontrado no source-path: clojure`; a bare
