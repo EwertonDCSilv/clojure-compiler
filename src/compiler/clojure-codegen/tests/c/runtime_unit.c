@@ -3186,6 +3186,9 @@ static int test_reader_namespaced_maps(void) {
     CHECK(printed_as(form, PRINT_READABLE, "{:a/x 1, :y 2, :b/z {:c/w 3}}"));
     CHECK(read_string_error("[#:a.b{} #:a.b{:x 1}]", &form) == NIL);
     CHECK(printed_as(form, PRINT_READABLE, "[{} {:a.b/x 1}]"));
+    /* `:_` alone is a simple keyword, not the `:_/` marker (fuzzer crash). */
+    CHECK(read_string_error("#:a{:_ 1}", &form) == NIL);
+    CHECK(printed_as(form, PRINT_READABLE, "{:a/_ 1}"));
     dyn_vars[VAR_PRINT_NS_MAPS] = TRUEV;
     CHECK(read_string_error("#:a{:x 1 \"s\" 2}", &form) == NIL);
     CHECK(printed_as(form, PRINT_READABLE, "{:a/x 1, \"s\" 2}"));

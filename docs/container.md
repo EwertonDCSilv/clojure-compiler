@@ -81,7 +81,12 @@ Master builds publish `sha-<full-commit>` and then advance `edge` after pull and
 smoke verification. A pushed Git tag also builds/tests an image and publishes it
 under the same name: `v1.2.3` becomes
 `ghcr.io/ewertondcsilv/clojure-compiler:v1.2.3`. Tag runs do not advance `edge` or
-create a competing SHA reference. Tag deletion skips image generation.
+create a competing SHA reference. A stable release tag, `vMAJOR.MINOR.PATCH`,
+then advances `latest` after the same pull and smoke verification, when it is the
+highest stable release among the repository tags; a pre-release such as
+`v1.2.3-rc.1`, any other tag name, and an older release published later leave
+`latest` unchanged. Master never moves `latest`. Tag deletion skips image
+generation.
 
 Tag publication requires a commit reachable from `origin/master`, checked with
 the complete history before registry authentication. Protect release tags in
@@ -94,8 +99,9 @@ build artifact, but publication fails with a name-validation diagnostic.
 The publisher rejects a SHA or Git-tag image reference that already points to a
 different image, verifies the pulled image ID and reruns container smoke tests.
 A rebuild with changed packages must use a new revision/tag. Network/authentication
-failures are not treated as missing tags. This publishes exact Git tag names;
-it does not interpret SemVer ranges or create `latest` automatically.
+failures are not treated as missing tags. This publishes exact Git tag names and
+compares versions only to decide whether `latest` moves; it does not interpret
+SemVer ranges.
 
 For example, after the workflow has been merged and the tagged commit is in master:
 
@@ -104,6 +110,7 @@ git tag v1.2.3
 git push origin v1.2.3
 # After that tag's image workflow succeeds:
 docker pull ghcr.io/ewertondcsilv/clojure-compiler:v1.2.3
+docker pull ghcr.io/ewertondcsilv/clojure-compiler:latest  # newest stable release
 ```
 
 This slice exports a single-platform image without BuildKit provenance so that
@@ -125,6 +132,6 @@ GHCR packages are initially private by default; making the repository public doe
 not by itself prove anonymous package pulls work. See
 [package visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility).
 
-Automatic SemVer range aliases/`latest`, SBOM/provenance attestations, signing, vulnerability policy,
+SemVer range aliases (such as `1.2`), SBOM/provenance attestations, signing, vulnerability policy,
 retention and distribution-license inventories remain follow-ups under #95. This
 first workflow does not claim that the full epic is complete.

@@ -315,7 +315,7 @@ static Value rs_ns_key(Value k, const RsNs *ns) {
     }
     const Str *s = (const Str *)k;
     size_t slash = named_slash(s);
-    if (slash == 1 && s->data[0] == '_') {
+    if (slash == 1 && slash < s->len && s->data[0] == '_') {
         return cljn_kw(s->data + 2, (long)(s->len - 2));
     }
     if (slash < s->len) {

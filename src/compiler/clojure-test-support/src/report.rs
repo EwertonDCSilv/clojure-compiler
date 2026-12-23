@@ -101,6 +101,23 @@ pub(crate) fn write_report(
         .map_err(|error| format!("cannot write text report: {error}"))
 }
 
+/// One line per case that makes a run fail, in report order: `FAIL <id>:
+/// <first message line>` or `UNEXPECTED PASS <id>`. Printed before the summary
+/// so a CI log names the blocking cases without the JSON report.
+pub fn blocking_case_lines(cases: &[CaseReport]) -> Vec<String> {
+    cases
+        .iter()
+        .filter_map(|case| match case.result {
+            ResultKind::Fail => {
+                let first = case.message.lines().next().unwrap_or("");
+                Some(format!("FAIL {}: {first}", case.id))
+            }
+            ResultKind::UnexpectedPass => Some(format!("UNEXPECTED PASS {}", case.id)),
+            _ => None,
+        })
+        .collect()
+}
+
 /// Formats a one-line, stable human summary of a verification report.
 pub fn human_summary(report: &VerifyReport) -> String {
     let summary = &report.summary;

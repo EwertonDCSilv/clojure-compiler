@@ -10,6 +10,10 @@ tags.
 
 ### Fixed
 
+- `read-string` of a namespaced map with a bare `:_` key, as `#:a{:_ 1}`, reads
+  `{:a/_ 1}` as the JVM does; it read past the keyword text, which the runtime
+  reader fuzzer reported as a heap-buffer-overflow in CI. The fuzzer seeds now
+  include a namespaced map (#1119).
 - `class` and `type` of a character return `java.lang.Character` instead of
   `java.lang.Object` (#1094), so multimethods dispatch on `Character` and the
   ClassCastException of `(/ 2 \a)` names the right class;
@@ -392,6 +396,13 @@ tags.
 
 ### Added
 
+- The compiler image workflow publishes `ghcr.io/ewertondcsilv/clojure-compiler:latest`
+  for the newest stable release tag (`vMAJOR.MINOR.PATCH`), after the pulled
+  image passes the smoke test; pre-releases, other tag names, older releases and
+  master builds leave `latest` unchanged (#1121).
+- `scripts/conformance.sh verify` and `oracle` print one `FAIL <id>: <reason>`
+  or `UNEXPECTED PASS <id>` line per blocking case before the summary, so a CI
+  log names the failing cases without the JSON report (#1120).
 - `.append` on `java.io.Writer` (#1080), chainable, of a character, a
   CharSequence or a CharSequence range, as clojure.data.json writes, and
   top-level `ns-unmap` of the current namespace (#1077), as tools.reader hides
