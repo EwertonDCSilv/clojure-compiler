@@ -23,6 +23,10 @@ pub(crate) const BUILTIN_MODULES: &[(&str, &str)] = &[
         include_str!("../../../stdlib/clojure/core/async.clj"),
     ),
     (
+        "clojure.core.protocols",
+        include_str!("../../../stdlib/clojure/core/protocols.clj"),
+    ),
+    (
         "clojure.edn",
         include_str!("../../../stdlib/clojure/edn.clj"),
     ),

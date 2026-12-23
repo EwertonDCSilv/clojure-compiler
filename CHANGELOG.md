@@ -10,6 +10,15 @@ tags.
 
 ### Fixed
 
+- `resolve`, `requiring-resolve` and `ns-resolve` return Vars, as on the JVM,
+  and look an unqualified symbol up in the namespace where the call is
+  compiled: its own definitions, then its refers and `:rename` names, then
+  clojure.core without the `:refer-clojure :exclude` names; a qualified symbol
+  resolves through the namespace's aliases (#1115). An unqualified symbol
+  resolved only in clojure.core, so a definition of the namespace gave nil,
+  and the result was the value. `ns-refers` and `ns-map` now apply
+  `:refer-clojure :exclude` and `:rename`.
+  `b.namespaces.resolve_current_namespace` covers it.
 - A `defmacro` returned by another macro's expansion, as macrovich's
   `deftime` returns, defines the macro in a namespace that writes no
   `defmacro` of its own; it failed with E0130 `interpretador de macros
@@ -415,6 +424,14 @@ tags.
 
 ### Added
 
+- The embedded `clojure.core.protocols` namespace (#1133): `CollReduce`,
+  `InternalReduce`, `IKVReduce`, `Datafiable` and `Navigable`, extended to
+  nil and every native value, so `coll-reduce`, `kv-reduce`, `datafy` and
+  `nav` work on them; it failed with `namespace não encontrado no
+  source-path`. Once it is loaded, `reduce`, `reduce-kv`, `transduce` and
+  `into` fold a host object, such as a deftype extending `CollReduce` or
+  `IKVReduce`, through the protocol; native collections never consult it.
+  `c.clojure_core_protocols.reduce_protocols` covers it.
 - `add-watch` and `remove-watch` on atoms (#1129): a watch runs as
   `(f key ref old new)` after every successful `reset!`, `swap!`,
   `compare-and-set!` and the new `swap-vals!` and `reset-vals!`, also when the

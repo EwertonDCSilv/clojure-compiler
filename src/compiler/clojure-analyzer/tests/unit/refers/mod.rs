@@ -79,3 +79,17 @@ fn refer_clojure_rename_maps_new_names_to_clojure_core() {
     let excluded = refers_of("(ns a (:refer-clojure :exclude (update)))");
     assert!(excluded.renames.is_empty());
 }
+
+/// `(:refer-clojure :exclude [...])` names are recorded for the mapping
+/// tables (#1115), in a vector or a list; other options record none.
+#[test]
+fn refer_clojure_excludes_are_recorded() {
+    let refers = refers_of("(ns a (:refer-clojure :exclude [filter map] :rename {remove r}))");
+    assert_eq!(refers.core_excludes, ["filter", "map"]);
+    assert!(refers.renames.contains_key("r"));
+    let listed = refers_of("(ns a (:refer-clojure :exclude (into)))");
+    assert_eq!(listed.core_excludes, ["into"]);
+    assert!(refers_of("(ns a (:refer-clojure :only [map]))")
+        .core_excludes
+        .is_empty());
+}

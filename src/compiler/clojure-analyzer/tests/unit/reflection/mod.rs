@@ -31,19 +31,28 @@ fn the_table_lists_every_namespace_and_top_level_definition() {
     let source = table_source_of(&forms(
         "(ns a.b) (defn f [] 1) (def x 2) (ns c) (defn- g [] (resolve 'a.b/f))",
     ));
-    assert!(source.contains("(quote a.b/f) a.b/f"), "{source}");
-    assert!(source.contains("(quote a.b/x) a.b/x"), "{source}");
-    assert!(source.contains("(quote c/g) c/g"), "{source}");
+    // The definitions are Vars of the mapping table, which `resolve` reads
+    // (#1115); no separate table of values is generated.
+    assert!(source.contains("(quote f) (var a.b/f)"), "{source}");
+    assert!(source.contains("(quote x) (var a.b/x)"), "{source}");
+    assert!(source.contains("(quote g) (var c/g)"), "{source}");
+    assert!(!source.contains("__cljn-var-table"), "{source}");
     assert!(
         source.contains("#{(quote a.b) (quote c) (quote clojure.core) (quote user)}"),
         "{source}"
     );
-    // `(ns clojure.core)`, the var table, the namespaces, the aliases (#901), the
-    // namespace mappings and the record classes (#902), the class table (#907)
-    // and the constructor table (#933).
-    assert_eq!(tables("(ns c) (resolve 'x)").len(), 8);
-    assert_eq!(tables("(ns c) (Class/forName \"c.R\")").len(), 8);
-    assert_eq!(tables("(ns c) (.getConstructors c)").len(), 8);
+    // `(ns clojure.core)`, the namespaces, the aliases (#901), the namespace
+    // mappings and the record classes (#902), the class table (#907) and the
+    // constructor table (#933).
+    assert_eq!(tables("(ns c) (resolve 'x)").len(), 7);
+    assert_eq!(tables("(ns c) (Class/forName \"c.R\")").len(), 7);
+    assert_eq!(tables("(ns c) (.getConstructors c)").len(), 7);
+}
+
+#[test]
+fn resolve_reads_the_namespace_it_is_compiled_in() {
+    let span = Span::point(0, 0);
+    assert_eq!(current_ns_form("a.b", span).node.to_string(), "(quote a.b)");
 }
 
 #[test]
@@ -78,10 +87,9 @@ fn substitute_replaces_only_the_placeholder() {
 }
 
 #[test]
-fn unmapped_definitions_leave_the_var_table() {
+fn unmapped_definitions_leave_the_mapping_table() {
     let unmapped = BTreeSet::from(["a/f".to_string()]);
     let source = table_source(&forms("(ns a) (defn f [] 1) (def x 2)"), &unmapped);
-    assert!(!source.contains("(quote a/f) a/f"), "{source}");
     assert!(!source.contains("(var a/f)"), "{source}");
-    assert!(source.contains("(quote a/x) a/x"), "{source}");
+    assert!(source.contains("(quote x) (var a/x)"), "{source}");
 }

@@ -14,7 +14,9 @@
 //! `(:refer-clojure :rename {orig new})` does the same for `clojure.core/orig`
 //! (#871). Renaming a core macro is not supported: core macros expand before
 //! analysis. `:exclude` and `:only` are not interpreted: a namespace's own
-//! definitions already take precedence over `clojure.core`.
+//! definitions already take precedence over `clojure.core`. The `:exclude`
+//! names are recorded for the namespace mapping tables of `ns-map` and
+//! `resolve` (#1115).
 //!
 //! The same pass records `(:import pkg.Class)`, `(:import (pkg A B))` and
 //! `[pkg A B]` specs as short class names of that namespace, which
@@ -40,6 +42,9 @@ pub(crate) struct NamespaceRefers {
     pub(crate) imports: HashMap<String, String>,
     /// `:rename` new name -> its target namespace and original name.
     pub(crate) renames: HashMap<String, (String, String)>,
+    /// The `(:refer-clojure :exclude [names])` names, which only the namespace
+    /// mapping tables read (#1115).
+    pub(crate) core_excludes: Vec<String>,
 }
 
 /// Whether `form` is the unqualified keyword `name`.
@@ -97,6 +102,18 @@ impl NamespaceRefers {
         }
     }
 
+    /// Records the `:exclude [names]` of one `(:refer-clojure ...)` clause.
+    fn add_core_excludes(&mut self, clause: &[SForm]) {
+        let excludes = clause[1..]
+            .chunks_exact(2)
+            .find(|pair| keyword_is(&pair[0], "exclude"))
+            .map(|pair| pair[1].node.strip_meta());
+        if let Some(Form::Vector(names) | Form::List(names)) = excludes {
+            self.core_excludes
+                .extend(names.iter().filter_map(symbol_text));
+        }
+    }
+
     /// Records one `:import` spec: `pkg.Class`, or `(pkg A B)`/`[pkg A B]`.
     fn add_import(&mut self, spec: &SForm) {
         let classes: Vec<String> = match spec.node.strip_meta() {
@@ -137,6 +154,7 @@ impl NamespaceRefers {
             .is_some_and(|head| keyword_is(head, "refer-clojure"))
         {
             self.add_renames(clause, "clojure.core");
+            self.add_core_excludes(clause);
             return;
         }
         let names_key = match clause.first() {

@@ -201,6 +201,50 @@
   [x]
   (= 'clojure.lang.IReduceInit (__cljn-host-object-class x)))
 
+;; INVARIANT: nil until the embedded clojure.core.protocols loads; then the
+;; map `{:coll-reduce f :kv-reduce g}` of its protocol functions, which
+;; `reduce` and `reduce-kv` call for host objects only (#1133).
+(def ^:private reduce-protocols
+  "The reduction protocol functions of clojure.core.protocols, or nil."
+  (atom nil))
+
+(defn __cljn-install-reduce-protocols!
+  "Internal: records the `{:coll-reduce f :kv-reduce g}` protocol functions
+  that clojure.core.protocols calls this with when it loads (#1133), and
+  returns nil."
+  [fns]
+  (reset! reduce-protocols fns)
+  nil)
+
+(defn- reduce-host-native
+  "The native fold of host object `coll`: a reified IReduceInit through its
+  method, which needs `acc`, any other through its seq."
+  ([f coll]
+   (cond
+     (reduce-init-object? coll)
+     (throw (ex-info "reduce sem valor inicial: o objeto só implementa IReduceInit"
+                     {:kind :unsupported-host-call :member "reduce"
+                      :type "clojure.lang.IReduceInit"}))
+     (empty? coll) (f)
+     :else (reduce-items f (first coll) (rest coll))))
+  ([f acc coll]
+   (if (reduce-init-object? coll)
+     ((__cljn-host-object-slot coll 0) f acc)
+     (reduce-items f acc coll))))
+
+(defn- reduce-host
+  "The fold of host object `coll`: `coll-reduce` once clojure.core.protocols
+  is loaded (#1133), so a deftype's own `CollReduce` method runs, else
+  `reduce-host-native`."
+  ([f coll]
+   (if-let [protocols (deref reduce-protocols)]
+     ((:coll-reduce protocols) coll f)
+     (reduce-host-native f coll)))
+  ([f acc coll]
+   (if-let [protocols (deref reduce-protocols)]
+     ((:coll-reduce protocols) coll f acc)
+     (reduce-host-native f acc coll))))
+
 (defn reduce
   "Eagerly folds `coll` from left to right, starting with `acc`.
 
@@ -211,7 +255,9 @@
   reified
   `clojure.lang.IReduceInit` (#462) folds through its own `reduce` method, whose
   result is returned as is; it has no items, so reducing it without `acc` throws
-  `:unsupported-host-call`, where the JVM fails to make a seq of it."
+  `:unsupported-host-call`, where the JVM fails to make a seq of it. Once
+  clojure.core.protocols is loaded, a host object folds through `coll-reduce`
+  (#1133); native collections never consult it."
   ;; Hot path: `reduce` runs once per call of many core functions, so the
   ;; dispatch stays in this body (each extra function layer costs more than a
   ;; short fold saves), and `__cljn-persistent-vector?`, `map?` and
@@ -223,25 +269,23 @@
      (map? coll)
      (let [entries (map-entries coll)]
        (if (< 0 (count entries)) (reduce-vector f (nth entries 0) entries 1) (f)))
-     (__cljn-host-object? coll)
-     (cond
-       (reduce-init-object? coll)
-       (throw (ex-info "reduce sem valor inicial: o objeto só implementa IReduceInit"
-                       {:kind :unsupported-host-call :member "reduce"
-                        :type "clojure.lang.IReduceInit"}))
-       (empty? coll) (f)
-       :else (reduce-items f (first coll) (rest coll)))
+     (__cljn-host-object? coll) (reduce-host f coll)
      (empty? coll) (f)
      :else (reduce-items f (first coll) (rest coll))))
   ([f acc coll]
    (cond
      (__cljn-persistent-vector? coll) (reduce-vector f acc coll 0)
      (map? coll) (reduce-vector f acc (map-entries coll) 0)
-     (__cljn-host-object? coll)
-     (if (reduce-init-object? coll)
-       ((__cljn-host-object-slot coll 0) f acc)
-       (reduce-items f acc coll))
+     (__cljn-host-object? coll) (reduce-host f acc coll)
      :else (reduce-items f acc coll))))
+
+(defn __cljn-reduce-native
+  "Internal: `reduce` without `coll-reduce`, the fold of the Object
+  implementations of clojure.core.protocols (#1133)."
+  ([f coll]
+   (if (__cljn-host-object? coll) (reduce-host-native f coll) (reduce f coll)))
+  ([f acc coll]
+   (if (__cljn-host-object? coll) (reduce-host-native f acc coll) (reduce f acc coll))))
 
 (defn reduced
   "Wraps `x` in a `clojure.lang.Reduced` value (#877) so that `reduce`,
@@ -5619,14 +5663,26 @@
                {}
                (interns-in table ns-sym))))
 
+(defn- referred-publics
+  "The public vars of namespace symbol `target` in `table` that namespace
+  `entry` refers wholesale: those whose `target/sym` its `:exclude` set does
+  not list (#1115)."
+  [table entry target]
+  (let [excluded (:exclude entry #{})]
+    (reduce-kv (fn [m sym v]
+                 (if (contains? excluded (symbol (name target) (name sym))) m (assoc m sym v)))
+               {}
+               (publics-in table target))))
+
 (defn- refers-in
   "The `{sym var}` mappings namespace symbol `ns-sym` refers in `table`: the public
   clojure.core vars, the publics of each `:refer :all`/`:use` namespace and the
-  explicitly referred names that their namespace defines."
+  explicitly referred and renamed names that their namespace defines. The
+  `:refer-clojure :exclude` names and renamed originals are left out (#1115)."
   [table ns-sym]
   (let [entry (get-in table [:namespaces ns-sym])
-        wholesale (reduce (fn [m target] (merge m (publics-in table target)))
-                          (if (= 'clojure.core ns-sym) {} (publics-in table 'clojure.core))
+        wholesale (reduce (fn [m target] (merge m (referred-publics table entry target)))
+                          (if (= 'clojure.core ns-sym) {} (referred-publics table entry 'clojure.core))
                           (:refer-all entry))]
     (reduce-kv (fn [m short-name target]
                  (if-let [v (get (interns-in table (symbol (namespace target)))
@@ -5652,8 +5708,9 @@
 (defn __cljn-ns-refers-of
   "Internal: `(ns-refers n)` (#902): the Vars Namespace `n` refers from other
   namespaces. clojure.core vars are those the compiled core defines; its
-  primitives, such as `inc`, are not Vars natively and are missing, and
-  `:exclude`/`:rename` are not applied."
+  primitives, such as `inc`, are not Vars natively and are missing.
+  `:refer-clojure :exclude` and `:rename` apply (#1115); a `:rename` of a name
+  that a `:require` does not refer still maps it, where the JVM ignores it."
   [n table-fn]
   (cached-mapping [:refers (ns-name n)] table-fn #(refers-in % (ns-name n))))
 
@@ -5668,6 +5725,24 @@
                             (get-in % [:namespaces ns-sym :classes])
                             (refers-in % ns-sym)
                             (interns-in % ns-sym)))))
+
+(defn __cljn-resolve-in
+  "Internal: `(ns-resolve n s)`, and `(resolve s)` with the namespace that
+  the call is written in (#1115). An unqualified `s` is looked up in
+  `(ns-map n)`, so it gives the namespace's own Var, a referred or renamed
+  Var, a clojure.core Var or a class value; a qualified `s` names a Var of
+  the namespace its prefix is an alias of in `aliases`, the alias table of
+  every namespace, or of the namespace the prefix names. Returns nil
+  otherwise, also for core primitives such as `inc`, which are not Vars.
+
+  The JVM's `resolve` reads `*ns*` at run time; natively, the namespace is
+  fixed where the call is compiled."
+  [n s table-fn aliases]
+  (if-let [prefix (namespace s)]
+    (let [target (get-in aliases [(ns-name n) (symbol prefix)] (symbol prefix))]
+      (get (cached-mapping [:interns target] table-fn #(interns-in % target))
+           (symbol (name s))))
+    (get (__cljn-ns-map-of n table-fn) s)))
 
 (defn __cljn-class-value?
   "Internal: `(class? x)` (#902): whether `x` is a class value, a symbol such as
@@ -7546,11 +7621,9 @@
       acc
       (recur (assoc acc (first ks) (first vs)) (rest ks) (rest vs)))))
 
-(defn reduce-kv
-  "Folds `(f acc k v)` over the entries of map `m`, or the index/value pairs of a vector.
-
-  Nil folds to `init`. Map entries follow the map's iteration order; a step
-  returning `(reduced x)` stops the fold with `x`."
+(defn __cljn-reduce-kv-native
+  "Internal: `reduce-kv` without `kv-reduce`, the fold of the Object
+  implementation of clojure.core.protocols/IKVReduce (#1133)."
   [f init m]
   (if (vector? m)
     (loop [acc init i 0]
@@ -7559,6 +7632,17 @@
           (if (reduced? next-acc) (unreduced next-acc) (recur next-acc (inc i))))
         acc))
     (reduce (fn [acc k] (f acc k (get m k))) init (keys m))))
+
+(defn reduce-kv
+  "Folds `(f acc k v)` over the entries of map `m`, or the index/value pairs of a vector.
+
+  Nil folds to `init`. Map entries follow the map's iteration order; a step
+  returning `(reduced x)` stops the fold with `x`. Once clojure.core.protocols
+  is loaded, a host object folds through `kv-reduce` (#1133)."
+  [f init m]
+  (if-let [protocols (and (__cljn-host-object? m) (deref reduce-protocols))]
+    ((:kv-reduce protocols) m f init)
+    (__cljn-reduce-kv-native f init m)))
 
 (defn group-by
   "Returns a map from each value of `(f x)` to the vector of items `x` that produced it.

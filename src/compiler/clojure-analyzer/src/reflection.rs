@@ -3,17 +3,18 @@
 //! `ns-aliases` (#901), and the namespace mappings and `class?` (#902).
 //!
 //! Namespaces and vars are fixed at build time. When a program uses one of these
-//! forms, [`table_forms`] appends synthesized `clojure.core` functions: a var
-//! table mapping every top-level `def`/`defn` symbol `ns/name` to its current value,
-//! the set of the program's namespace symbols (plus `user` and `clojure.core`),
-//! and each namespace's `require :as` aliases. The forms then lower to lookups in
-//! them:
+//! forms, [`table_forms`] appends synthesized `clojure.core` functions: the set
+//! of the program's namespace symbols (plus `user` and `clojure.core`), each
+//! namespace's `require :as` aliases and the namespace mapping table of
+//! [`crate::ns_mappings`]. The forms then lower to lookups in them:
 //!
-//! - `(resolve s)` / `(requiring-resolve s)`: the value of `s` (an unqualified
-//!   symbol resolves in `clojure.core`, as from the JVM's `user` namespace), or nil.
-//!   The value itself is returned, not a Var object, so `((resolve 'f))` works but
-//!   printing differs; nothing is loaded at run time. Core primitives such as
-//!   `inc` are not vars natively and resolve to nil.
+//! - `(resolve s)` / `(requiring-resolve s)` / `(ns-resolve ns s)` (#1115): the
+//!   Var or class value `s` names in the namespace where the call is compiled
+//!   (or `ns`), as `__cljn-resolve-in` looks it up: an unqualified symbol in
+//!   the namespace's `ns-map` (its definitions, refers, renames and
+//!   clojure.core without the excluded names), a qualified one through the
+//!   namespace's aliases; or nil. Nothing is loaded at run time. Core
+//!   primitives such as `inc` are not vars natively and resolve to nil.
 //! - `(find-ns s)`: the interned `clojure.lang.Namespace` object of `s` when it
 //!   names a program namespace, else nil (#901). `(the-ns x)` returns a Namespace
 //!   `x` itself, or finds a symbol's namespace and throws `No namespace: x found`
@@ -36,9 +37,8 @@
 use crate::analysis::Analyzer;
 use crate::ast::Ast;
 use crate::class_names::BuildClasses;
-use crate::global_defs::match_def;
 use crate::primitives::unsupported;
-use crate::top_level::{form_aliases, form_ns, match_defn};
+use crate::top_level::{form_aliases, form_ns};
 use clojure_diagnostics::Diagnostic;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, SForm};
@@ -117,26 +117,12 @@ fn alias_table_source(forms: &[SForm]) -> String {
 /// The Clojure source of the synthesized table functions for `forms`, without
 /// the `ns/name` definitions in `unmapped` ([`crate::ns_unmap`]).
 fn table_source(forms: &[SForm], unmapped: &BTreeSet<String>) -> String {
-    let mut namespace = String::from("user");
     let mut namespaces: BTreeSet<String> = ["user", "clojure.core"].map(String::from).into();
-    let mut vars: BTreeSet<String> = BTreeSet::new();
-    for form in forms {
-        if let Some(ns) = form_ns(form) {
-            namespaces.insert(ns.clone());
-            namespace = ns;
-        } else if let Some((name, _)) = match_defn(form) {
-            vars.insert(format!("{namespace}/{name}"));
-        } else if let Some(decl) = match_def(form) {
-            vars.insert(format!("{namespace}/{}", decl.name));
-        }
-    }
-    vars.retain(|var| !unmapped.contains(var));
-    let entries: Vec<String> = vars.iter().map(|v| format!("(quote {v}) {v}")).collect();
+    namespaces.extend(forms.iter().filter_map(form_ns));
     let names: Vec<String> = namespaces.iter().map(|n| format!("(quote {n})")).collect();
     format!(
-        "(ns clojure.core)\n(defn __cljn-var-table [] {{{}}})\n(defn __cljn-namespaces [] #{{{}}})\n\
+        "(ns clojure.core)\n(defn __cljn-namespaces [] #{{{}}})\n\
          (defn __cljn-ns-alias-table [] {})\n{}",
-        entries.join(" "),
         names.join(" "),
         alias_table_source(forms),
         crate::ns_mappings::table_source(forms, unmapped)
@@ -212,7 +198,7 @@ impl Analyzer<'_> {
             "ns-aliases" => "(clojure.core/__cljn-ns-aliases-of (clojure.core/__cljn-the-ns __cljn_arg (clojure.core/__cljn-namespaces)) (clojure.core/__cljn-ns-alias-table))",
             "ns-interns" | "ns-publics" | "ns-refers" | "ns-map" => mapping_template(name),
             "class?" => "(clojure.core/__cljn-class-value? __cljn_arg (clojure.core/__cljn-record-classes))",
-            _ => "(clojure.core/get (clojure.core/__cljn-var-table) (let [s __cljn_arg] (if (clojure.core/namespace s) s (clojure.core/symbol \"clojure.core\" (clojure.core/name s)))))",
+            _ => return self.analyze_resolve_in(&current_ns_form(&self.cur_ns, span), arg, span),
         };
         // INVARIANT: the templates above are fixed, valid forms.
         let form = clojure_reader::read_all(span.source, template)
@@ -233,7 +219,23 @@ impl Analyzer<'_> {
         let [ns, sym] = args else {
             return Err(unsupported("ns-resolve requer namespace e símbolo", span));
         };
-        let template = "(let [n __cljn_arg s __cljn_sym t (clojure.core/__cljn-var-table) v (clojure.core/get t (if (clojure.core/namespace s) s (clojure.core/symbol (clojure.core/name (clojure.core/ns-name n)) (clojure.core/name s))))] (if (clojure.core/nil? v) (clojure.core/get t (clojure.core/symbol \"clojure.core\" (clojure.core/name s))) v))";
+        self.analyze_resolve_in(ns, sym, span)
+    }
+
+    /// Lowers the resolution of symbol form `sym` in namespace form `ns`, a
+    /// Namespace or its symbol, to the compiled-core `__cljn-resolve-in` over
+    /// the mapping and alias tables (#1115).
+    ///
+    /// # Errors
+    ///
+    /// Analysis errors of `ns` and `sym` propagate.
+    fn analyze_resolve_in(
+        &mut self,
+        ns: &SForm,
+        sym: &SForm,
+        span: Span,
+    ) -> Result<Ast, Diagnostic> {
+        let template = "(clojure.core/__cljn-resolve-in (clojure.core/__cljn-the-ns __cljn_arg (clojure.core/__cljn-namespaces)) __cljn_sym clojure.core/__cljn-ns-mapping-table (clojure.core/__cljn-ns-alias-table))";
         // INVARIANT: the template above is a fixed, valid form.
         let form = clojure_reader::read_all(span.source, template)
             .expect("ns-resolve template reads")
@@ -241,6 +243,16 @@ impl Analyzer<'_> {
         let with_sym = substitute_named(form, "__cljn_sym", sym);
         self.analyze(&substitute(with_sym, ns), false)
     }
+}
+
+/// The form `(quote ns)` naming namespace `ns`, where a `resolve` call is
+/// compiled.
+fn current_ns_form(ns: &str, span: Span) -> SForm {
+    let form = |node| Spanned::new(node, span);
+    form(Form::List(vec![
+        form(Form::sym("quote")),
+        form(Form::sym(ns)),
+    ]))
 }
 
 /// Replaces the placeholder symbol `placeholder` in `template` by `arg`.

@@ -1,0 +1,12 @@
+id = "c.clojure_core_protocols.reduce_protocols"
+level = "C"
+area = "stdlib/clojure-core-protocols"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "The embedded clojure.core.protocols declares CollReduce, InternalReduce, IKVReduce, Datafiable and Navigable, extended to nil and native values; a deftype extending CollReduce or IKVReduce folds through its method in reduce, reduce-kv, transduce and into (#1133)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1133"
+namespace = "clojure.core.protocols"

@@ -1296,6 +1296,10 @@ e61bec508adbfa9e3a41dfadec1591dd61af711b124ef62548b92085b4169dec  level-b-semant
 b53770c271e27a04d41dd251e42ab2a18813c9936476e17cfd7367f85ef0744e  level-b-semantics/namespaces/require-prefix-lists/case.toml
 5c76c767c3c444137f69969130371e6f75f01a2e30a3cbc5a330cf4b701d601c  level-b-semantics/namespaces/require-prefix-lists/expected.stdout
 72bd16ed9ee53f3a49e3383ca62a3c6a45631be857a8702c29f317a90adaa0e4  level-b-semantics/namespaces/require-prefix-lists/input.clj
+17705f05c75fc8ad1f5963b66f9b04caa832ce0b80af6b3401e45429c43827fd  level-b-semantics/namespaces/resolve-current-namespace/app/lib.clj
+29c1764a4c74c64ba28ae40f9e42b5fa9aaf5a7a04cecc4de0ef02939434cf81  level-b-semantics/namespaces/resolve-current-namespace/case.toml
+3e3c5715d1b8de741075ac56bc8e74f7f6ad613a419fe56c8f3445976f497827  level-b-semantics/namespaces/resolve-current-namespace/expected.stdout
+904c78855655e67cd28e098e6b4ffc1d99150c0ce6cb08ad4ea892cf614a0bc1  level-b-semantics/namespaces/resolve-current-namespace/input.clj
 db39801f76d85a05e3dc9e582effb39fe3bf1335f915c65356b2f02c3fa2f026  level-b-semantics/namespaces/top-level-alias-keywords/case.toml
 8101c60ea40ae10c00d6d598c65d242d7d32d43f94fca73b01dfe12016538c36  level-b-semantics/namespaces/top-level-alias-keywords/expected.stdout
 1a4689d46f7faf4ea6b14395a67e5ac1e8841ede2d07117d53a7290e2906e849  level-b-semantics/namespaces/top-level-alias-keywords/input.clj
@@ -2117,6 +2121,9 @@ c333ba7d8c2d524eb2100ffd6df8e008c32a7d232455812d23e8cd63910d3c37  level-c-stdlib
 2d57647fc5fa20990181e98140f2ac2e9a6e77ee512979bb8adca71e2248ac93  level-c-stdlib/clojure-core-async/channels-and-go/case.toml
 8adbf2efd27024674aeabddf584c0c736cba1e9fc4ac56112bc90ce8e4fd271b  level-c-stdlib/clojure-core-async/channels-and-go/expected.stdout
 66e6fac361ae176f331cd4ccbd2c14b1f89c0610cfb41324d35e51568661b9c7  level-c-stdlib/clojure-core-async/channels-and-go/input.clj
+a40121f2ab91103c9405552a15aacf5ad6f7c6fcce6a00ff18282f51b2b2d6dc  level-c-stdlib/clojure-core-protocols/reduce-protocols/case.toml
+53b54e4be963a0e46a59175e1bad8119e0a60dabdeda6cd58cbbef8350ca65b4  level-c-stdlib/clojure-core-protocols/reduce-protocols/expected.stdout
+39a2493267f30b26beb41d1503b07d1e8985839c6331887d8697cf756a9f9ed9  level-c-stdlib/clojure-core-protocols/reduce-protocols/input.clj
 39c67bd84a82998b86e1d7f7a854c79b8101c89a6c55de52241a7c9c1da3d9e8  level-c-stdlib/clojure-core/assert/case.toml
 c872aba75558027c65e4f8a00526fb357dc19eda42205f3ea5b9f70b8ec88430  level-c-stdlib/clojure-core/assert/expected.stdout
 589fa7f4e97e0ad0e519736b4eb6a5ef02aaea2cf9320aa832b127881d663759  level-c-stdlib/clojure-core/assert/input.clj
