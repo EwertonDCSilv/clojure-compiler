@@ -129,6 +129,15 @@
   [s]
   (__cljn-str-trim s 2))
 
+(defn trim-newline
+  "Returns `s` without its trailing newline and carriage-return characters
+  (#1229); other trailing whitespace is kept."
+  [s]
+  (loop [end (count s)]
+    (if (and (pos? end) (contains? #{\newline \return} (nth s (dec end))))
+      (recur (dec end))
+      (subs s 0 end))))
+
 (defn blank?
   "Returns true when `s` is nil, empty, or only ASCII whitespace."
   [s]

@@ -149,6 +149,7 @@ fn throwable_constructors_share_a_family_and_members_are_inherited() {
     );
     assert!(has_instance_method("getMessage", 0));
     assert!(has_instance_method("getStackTrace", 0));
+    assert!(has_instance_method("setStackTrace", 1));
     assert!(has_instance_method("getData", 0));
     assert!(has_instance_method("getLineNumber", 0));
     assert!(!has_instance_method("getSuppressed", 0));

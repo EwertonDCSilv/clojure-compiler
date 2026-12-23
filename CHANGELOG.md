@@ -9,6 +9,10 @@ tags.
 ## [Unreleased]
 
 ### Fixed
+- `(.setStackTrace e frames)` compiles on native exceptions (#1230), as
+  slingshot uses it; it failed with E0141 `membro do host não suportado`.
+  It returns nil and discards the frames, since `.getStackTrace` stays
+  empty. `b.exceptions.stack_trace_accessors` covers it.
 
 - Macro bodies, and the helpers they call while they expand, can call
   `disj`, `format`, `partition-by` and `tree-seq` (#1221), as core.logic,
@@ -488,6 +492,28 @@ tags.
   Clojure 1.12.5 are available, with the JVM's location layout, so
   rewrite-clj, core.unify and data.zip build and run.
   `c.clojure_zip.navigation_and_editing` covers it.
+- `clojure.data` is embedded (#1218): `diff` returns the JVM's
+  `[only-a only-b both]` results for atoms, sets, maps, records, sequentials
+  and nested values, as zprint, expound, kaocha and expectations require.
+  `c.clojure_data.diff_structures` covers it.
+- `clojure.core.reducers` is embedded (#1217): the `map`, `mapcat`,
+  `filter`, `remove`, `flatten`, `take-while`, `take` and `drop` views,
+  `reduce`, `fold`, `foldcat`, `cat`, `append!` and `monoid`. `fold` runs
+  sequentially and `foldcat` builds a vector, with the JVM's results.
+  `c.clojure_core_reducers.views_and_fold` covers it.
+- `clojure.java.browse` is embedded (#1229), as midje requires:
+  `browse-url` runs the opener held in `*open-url-script*` through
+  `clojure.java.shell`. `clojure.string/trim-newline` is added for it.
+  `c.clojure_java_browse.open_url_script` covers it.
+- `clojure.stacktrace`, `clojure.main` and `clojure.repl` are embedded with
+  their error-reporting functions (#1219): `root-cause`, `print-throwable`,
+  `print-cause-trace`, `demunge`, `ex-triage`, `ex-str`, `err->msg`,
+  `repl-caught`, `pst`, `dir` and `doc`. The compiled core gains
+  `Throwable->map`, `printf` and `prn-str`. Native exceptions carry no stack
+  frames, and `doc` prints only what Var metadata holds (#920).
+  `c.clojure_stacktrace.throwable_printing`, `c.clojure_main.error_triage`,
+  `c.clojure_repl.dir_and_pst` and
+  `c.clojure_core.throwable_map_and_printing` cover them.
 
 - ADR-0029 unifies form resolution and macro expansion in the `clojure-expand`
   crate (#1144, epic #1143). The crate now classifies list heads

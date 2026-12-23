@@ -1,0 +1,11 @@
+id = "c.clojure_main.error_triage"
+level = "C"
+area = "stdlib/clojure-main"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "clojure.main demunges class names and turns Throwable->map data into the JVM's ex-triage maps and ex-str messages for every phase (#1219)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1219"

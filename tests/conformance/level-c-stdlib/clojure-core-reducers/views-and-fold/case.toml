@@ -1,0 +1,11 @@
+id = "c.clojure_core_reducers.views_and_fold"
+level = "C"
+area = "stdlib/clojure-core-reducers"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "clojure.core.reducers map/filter/remove/mapcat/flatten/take/drop/take-while views reduce eagerly with early termination; fold, foldcat, cat and monoid give the JVM's results sequentially (#1217)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1217"

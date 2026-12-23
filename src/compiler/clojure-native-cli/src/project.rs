@@ -59,6 +59,30 @@ pub(crate) const BUILTIN_MODULES: &[(&str, &str)] = &[
         include_str!("../../../stdlib/clojure/zip.clj"),
     ),
     (
+        "clojure.data",
+        include_str!("../../../stdlib/clojure/data.clj"),
+    ),
+    (
+        "clojure.core.reducers",
+        include_str!("../../../stdlib/clojure/core/reducers.clj"),
+    ),
+    (
+        "clojure.java.browse",
+        include_str!("../../../stdlib/clojure/java/browse.clj"),
+    ),
+    (
+        "clojure.stacktrace",
+        include_str!("../../../stdlib/clojure/stacktrace.clj"),
+    ),
+    (
+        "clojure.main",
+        include_str!("../../../stdlib/clojure/main.clj"),
+    ),
+    (
+        "clojure.repl",
+        include_str!("../../../stdlib/clojure/repl.clj"),
+    ),
+    (
         "clojure.java.io",
         include_str!("../../../stdlib/clojure/java/io.clj"),
     ),

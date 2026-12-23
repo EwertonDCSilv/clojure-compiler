@@ -1,0 +1,11 @@
+id = "c.clojure_core.throwable_map_and_printing"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "Throwable->map gives the JVM's :via, :cause, :data and :phase apart from stack frames; printf prints format output without a newline and prn-str ends the pr form with one (#1219)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1219"

@@ -3121,6 +3121,13 @@
   [t]
   (if (or (throwable? t) (thread? t)) [] (host-unsupported "getStackTrace" t)))
 
+(defn __cljn-host-setStackTrace-1
+  "`(.setStackTrace t frames)` of a Throwable `t`: returns nil and discards
+  `frames`, since native exceptions report no frames (#1230); `getStackTrace`
+  stays empty, where the JVM returns the given frames."
+  [t _frames]
+  (if (throwable? t) nil (host-unsupported "setStackTrace" t)))
+
 (defn __cljn-host-getData-0
   "`(.getData e)`: the data map of ExceptionInfo `e`."
   [e]
@@ -5810,6 +5817,18 @@
   [& xs]
   (str (apply print-str xs) "\n"))
 
+(defn prn-str
+  "Returns the `prn` form of the arguments as one string: `pr-str` followed by a
+  newline (#1219). Eager."
+  [& xs]
+  (str (apply pr-str xs) "\n"))
+
+(defn printf
+  "Prints `(format fmt & args)` to `*out*` without a newline and returns nil
+  (#1219). Accepts the `format` directives this runtime supports."
+  [fmt & args]
+  (print (apply format fmt args)))
+
 ;; print-method (#391): the native printer calls the installed hook for each
 ;; record and host object it formats (also inside collections) and uses the text
 ;; the value's method wrote to a string Writer. The :default method writes the
@@ -7522,6 +7541,28 @@
   "Returns the cause of throwable `e`, or nil for other values."
   [e]
   (if (throwable? e) (__cljn-host-object-slot e 1) nil))
+
+(defn- throwable-entry
+  "The `:via` entry of `t` in `Throwable->map`: its class, message and data."
+  [t]
+  (cond-> {:type (if (throwable? t) (__cljn-host-object-class t) 'clojure.lang.ExceptionInfo)}
+    (ex-message t) (assoc :message (ex-message t))
+    (ex-data t) (assoc :data (ex-data t))))
+
+(defn Throwable->map
+  "Returns the data of throwable `o` (#1219): `:via`, one entry of `:type`,
+  `:message` and `:data` per exception of the cause chain; `:trace`; `:cause`
+  and `:data` of the root cause; and the `:clojure.error/phase` of `o` as
+  `:phase`. Eager. Native exceptions have no frames, so `:trace` is empty and
+  no entry has `:at`; a data map thrown as itself reads as an ExceptionInfo."
+  [o]
+  (let [via (loop [chain [] t o] (if t (recur (conj chain t) (ex-cause t)) chain))
+        root (peek via)
+        phase (:clojure.error/phase (ex-data o))]
+    (cond-> {:via (mapv throwable-entry via) :trace []}
+      (ex-message root) (assoc :cause (ex-message root))
+      (ex-data root) (assoc :data (ex-data root))
+      phase (assoc :phase phase))))
 
 ;; `read-from`/`reader-eof?` are native compiler primitives and the invalid-input
 ;; payload is a plain data map, both resolved by the native compiler, not clj-kondo.

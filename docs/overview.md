@@ -49,7 +49,8 @@ and require no JVM or Java bytecode at runtime.
   strings, references (`atom`, `volatile!`, `delay`, `memoize`), user `^:dynamic`
   Vars with `binding`, and namespace reflection.
 - Compiler-owned `clojure.string` (with Pattern `split`/`replace`), `clojure.set`, `clojure.walk`,
-  `clojure.zip`, a `clojure.pprint` subset, `clojure.edn/read-string` and `clojure.java.io` over
+  `clojure.zip`, `clojure.data`, `clojure.core.reducers` (sequential `fold`), `clojure.java.browse`,
+  the error-reporting parts of `clojure.repl`, `clojure.main` and `clojure.stacktrace`, a `clojure.pprint` subset, `clojure.edn/read-string` and `clojure.java.io` over
   `cljn.io`; `ns` forms support `:require` aliases, `:refer` and `:use`.
 - Native I/O slices for text, bytes, streams, random-access files, symlinks,
   path algebra and recursive/attribute filesystem operations. The active manifests
