@@ -22,6 +22,7 @@
 #include "81_long_bits.c"
 #include "82_math.c"
 #include "85_writers.c"
+#include "86_hasheq.c"
 #include "90_print.c"
 #include "95_strings.c"
 #include "97_string_builder.c"

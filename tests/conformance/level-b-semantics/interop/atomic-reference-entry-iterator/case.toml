@@ -1,0 +1,11 @@
+id = "b.interop.atomic_reference_entry_iterator"
+level = "B"
+area = "semantics/interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "AtomicReference get, set, getAndSet and identity compareAndSet; map entries are java.util.Map$Entry instances; clojure.lang.SeqIterator walks a seq with hasNext and next (#1079)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1079"

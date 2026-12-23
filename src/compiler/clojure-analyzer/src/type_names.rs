@@ -77,7 +77,7 @@ pub(crate) fn dispatch_code(typename: &str) -> Option<i64> {
 /// `InputStreamReader.` report the same class name symbols (#1085). A `clojure.lang.LazySeq` extension is tried
 /// before a `clojure.lang.ISeq` one (#977), whose fixnum key the runtime lookup
 /// falls back to for lazy seqs.
-const HOST_OBJECT_CLASSES: [&str; 17] = [
+const HOST_OBJECT_CLASSES: [&str; 19] = [
     "clojure.lang.Var",
     "java.util.regex.Pattern",
     "clojure.core.async.impl.channels.ManyToManyChannel",
@@ -87,6 +87,8 @@ const HOST_OBJECT_CLASSES: [&str; 17] = [
     "java.lang.Thread",
     "java.lang.StackTraceElement",
     "java.util.concurrent.atomic.AtomicLong",
+    "java.util.concurrent.atomic.AtomicReference",
+    "clojure.lang.SeqIterator",
     "java.io.Reader",
     "java.io.FilterReader",
     "java.io.StringReader",
@@ -159,6 +161,8 @@ fn type_predicate(full: &str) -> Option<&'static str> {
         "clojure.lang.IPersistentSet" => "set?",
         "clojure.lang.ISeq" => "seq?",
         "clojure.lang.Fn" => "fn?",
+        // Native map entries are `[k v]` vectors (#1079).
+        "java.util.Map$Entry" => "__cljn-map-entry-instance?",
         "java.io.Closeable" => "__cljn-closeable-instance?",
         _ => return None,
     };

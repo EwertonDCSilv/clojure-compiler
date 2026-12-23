@@ -1064,6 +1064,18 @@
     (let [r (pred (first coll))]
       (if r r (some pred (rest coll))))))
 
+(defn not-any?
+  "Returns true when `pred` is falsey for every item of `coll`, the negation
+  of `some`; true for an empty `coll` (#1075). Stops at the first truthy
+  result."
+  [pred coll]
+  (not (some pred coll)))
+
+(defn any?
+  "Returns true for any argument, nil and false included (#1075)."
+  [_x]
+  true)
+
 (defn some?
   "Returns true when `x` is not nil; `false` is a value, so `(some? false)` is true."
   [x]
@@ -1072,7 +1084,7 @@
 ;; `__cljn-str-sub`, `__cljn-gensym-next`, `__cljn-random-uuid`, `__cljn-uuid-parse` and `__cljn-sb-*` are internal
 ;; primitives (runtime fragments 95, 60, 81, 82, 97 and 98). Primitives resolve before vars
 ;; in call position; the declaration only informs linters.
-(declare __cljn-bit-and __cljn-jvm __cljn-str-sub __cljn-str-index-of __cljn-gensym-next __cljn-random-uuid __cljn-math __cljn-process-control __cljn-bits
+(declare __cljn-bit-and __cljn-jvm __cljn-str-sub __cljn-str-index-of __cljn-gensym-next __cljn-random-uuid __cljn-math __cljn-hasheq __cljn-process-control __cljn-bits
          __cljn-uuid-parse __cljn-type-key
          __cljn-class-isa?
          __cljn-ref-new __cljn-ref-get __cljn-ref-put __cljn-ref-kind
@@ -1655,6 +1667,24 @@
   (or (map? x) (vector? x) (set? x) (seq? x) (record? x)
       (= 'clojure.lang.PersistentQueue (__cljn-host-object-class x))))
 
+(defn indexed?
+  "Returns true when `coll` supports `nth` in constant time, as
+  clojure.lang.Indexed: a vector, a subvector or a map entry (#1075)."
+  [coll]
+  (instance? clojure.lang.Indexed coll))
+
+(defn associative?
+  "Returns true when `coll` supports `assoc` by key, as clojure.lang.Associative:
+  a map, sorted map, vector, map entry or record (#1075)."
+  [coll]
+  (or (instance? clojure.lang.Associative coll) (record? coll)))
+
+(defn double?
+  "Returns true when `x` is a Double. Native floating-point numbers are all
+  doubles, so it agrees with `float?`; a BigDecimal is not a Double (#1075)."
+  [x]
+  (float? x))
+
 (defn- builtin-type
   "Returns the JVM class name symbol for the built-in class code `k` of
   `__cljn-class-code`, or `java.lang.Object` for a type without one. Codes 1014
@@ -2118,6 +2148,7 @@
                 java.lang.IndexOutOfBoundsException java.io.IOException
                 java.io.EOFException java.util.concurrent.ExecutionException
                 java.lang.ArrayIndexOutOfBoundsException java.lang.StringIndexOutOfBoundsException
+                java.lang.ArrayStoreException
                 java.lang.NullPointerException
                 java.io.UnsupportedEncodingException
                 java.nio.charset.UnsupportedCharsetException java.util.NoSuchElementException
@@ -3691,6 +3722,33 @@
   [n]
   (__cljn-host-Integer-toString-2 n 10))
 
+(defn- unsigned-int-text
+  "Formats Java int `n` as the unsigned 32-bit value in `radix`, as
+  `Integer/toHexString` and its siblings do (#1078); a negative int gives its
+  two's complement. A value outside the int range throws
+  IllegalArgumentException, naming host member `member`."
+  [member n radix]
+  (if (java-int? n)
+    (signed-radix-text (if (neg? n) (+ n 4294967296) n) radix)
+    (throw (host-throwable 'java.lang.IllegalArgumentException
+                           (str "Integer/" member " requer inteiros de 32 bits") nil nil))))
+
+(defn __cljn-host-Integer-toHexString-1
+  "`(Integer/toHexString n)`: the unsigned hexadecimal text of int `n`, in
+  lowercase."
+  [n]
+  (unsigned-int-text "toHexString" n 16))
+
+(defn __cljn-host-Integer-toBinaryString-1
+  "`(Integer/toBinaryString n)`: the unsigned binary text of int `n`."
+  [n]
+  (unsigned-int-text "toBinaryString" n 2))
+
+(defn __cljn-host-Integer-toOctalString-1
+  "`(Integer/toOctalString n)`: the unsigned octal text of int `n`."
+  [n]
+  (unsigned-int-text "toOctalString" n 8))
+
 (defn __cljn-host-Integer-MIN_VALUE
   "Returns `Integer/MIN_VALUE`, -2^31, as a Long, where the JVM gives an
   Integer (#606)."
@@ -4593,6 +4651,28 @@
   [a member]
   (if (atomic-long? a) (__cljn-host-object-slot a 0) (host-unsupported member a)))
 
+(defn- atomic-reference?
+  "Whether `x` is a native AtomicReference (#1079)."
+  [x]
+  (= 'java.util.concurrent.atomic.AtomicReference (__cljn-host-object-class x)))
+
+(defn __cljn-host-new-AtomicReference-0
+  "`(AtomicReference.)`: a mutable box holding nil (#1079). The runtime is
+  single-threaded, so every update is trivially atomic."
+  []
+  (__cljn-host-object 'java.util.concurrent.atomic.AtomicReference [nil]))
+
+(defn __cljn-host-new-AtomicReference-1
+  "`(AtomicReference. x)`: a mutable box holding `x` (#1079)."
+  [x]
+  (__cljn-host-object 'java.util.concurrent.atomic.AtomicReference [x]))
+
+(defn- atomic-cell-value
+  "The value of AtomicLong or AtomicReference `a` for host member `member`;
+  other receivers throw `:unsupported-host-call`."
+  [a member]
+  (if (atomic-reference? a) (__cljn-host-object-slot a 0) (atomic-value a member)))
+
 ;; -- Emulated ThreadLocal (#899) ----------------------------------------------
 ;; java.lang.ThreadLocal behind `build --emulated-jdk-classes` (#893). The
 ;; runtime has one thread, so a ThreadLocal is a cell: a host object with slots
@@ -4639,21 +4719,22 @@
   nil)
 
 (defn __cljn-host-get-0
-  "`(.get a)`: the value of AtomicLong `a`, or of ThreadLocal `a` (#899), whose
-  supplier runs at the first `.get` without a value."
+  "`(.get a)`: the value of AtomicLong or AtomicReference `a` (#1079), or of
+  ThreadLocal `a` (#899), whose supplier runs at the first `.get` without a
+  value."
   [a]
   (if (thread-local? a)
     (thread-local-get a)
-    (atomic-value a "get")))
+    (atomic-cell-value a "get")))
 
 (defn __cljn-host-set-1
-  "`(.set a n)`: stores `n` in AtomicLong `a` or ThreadLocal `a` (#899); returns
-  nil, as the JVM's void."
+  "`(.set a n)`: stores `n` in AtomicLong, AtomicReference (#1079) or
+  ThreadLocal `a` (#899); returns nil, as the JVM's void."
   [a n]
   (if (thread-local? a)
     (do (__cljn-host-object-set! a 1 n)
         (__cljn-host-object-set! a 2 true))
-    (do (atomic-value a "set")
+    (do (atomic-cell-value a "set")
         (__cljn-host-object-set! a 0 n)))
   nil)
 
@@ -4681,19 +4762,61 @@
   (__cljn-host-object-set! a 0 (+ (atomic-value a "addAndGet") n)))
 
 (defn __cljn-host-getAndSet-1
-  "`(.getAndSet a n)`: stores `n` in AtomicLong `a` and returns the old value."
+  "`(.getAndSet a n)`: stores `n` in AtomicLong or AtomicReference `a` and
+  returns the old value."
   [a n]
-  (let [old (atomic-value a "getAndSet")]
+  (let [old (atomic-cell-value a "getAndSet")]
     (__cljn-host-object-set! a 0 n)
     old))
 
 (defn __cljn-host-compareAndSet-2
   "`(.compareAndSet a expected n)`: stores `n` in AtomicLong `a` and returns true
-  when its value equals `expected`; otherwise returns false."
+  when its value equals `expected`, or in AtomicReference `a` when its value is
+  `expected` itself, as the JVM's `==` (#1079); otherwise returns false."
   [a expected n]
-  (if (= expected (atomic-value a "compareAndSet"))
-    (do (__cljn-host-object-set! a 0 n) true)
-    false))
+  (let [current (atomic-cell-value a "compareAndSet")]
+    (if (if (atomic-reference? a) (identical? expected current) (= expected current))
+      (do (__cljn-host-object-set! a 0 n) true)
+      false)))
+
+;; clojure.lang.SeqIterator (#1079) is a host object whose slot 0 holds the
+;; seq of the items not yet returned, nil at the end.
+
+(defn- seq-iterator?
+  "Whether `x` is a native clojure.lang.SeqIterator."
+  [x]
+  (= 'clojure.lang.SeqIterator (__cljn-host-object-class x)))
+
+(defn __cljn-host-new-SeqIterator-1
+  "`(clojure.lang.SeqIterator. s)`: an iterator over the items of `s`; reading
+  its seq realizes the first item of a lazy one."
+  [s]
+  (__cljn-host-object 'clojure.lang.SeqIterator [(seq s)]))
+
+(defn __cljn-host-hasNext-0
+  "`(.hasNext it)`: whether SeqIterator `it` has items left."
+  [it]
+  (if (seq-iterator? it)
+    (some? (__cljn-host-object-slot it 0))
+    (host-unsupported "hasNext" it)))
+
+(defn __cljn-host-next-0
+  "`(.next it)`: the next item of SeqIterator `it`, which it then passes; at
+  the end it throws java.util.NoSuchElementException, as the JVM does."
+  [it]
+  (when-not (seq-iterator? it) (host-unsupported "next" it))
+  (let [s (__cljn-host-object-slot it 0)]
+    (when (nil? s)
+      (throw (host-throwable 'java.util.NoSuchElementException nil nil nil)))
+    (__cljn-host-object-set! it 0 (next s))
+    (first s)))
+
+(defn __cljn-map-entry-instance?
+  "`(instance? java.util.Map$Entry x)`: whether `x` is a map entry, natively a
+  `[k v]` vector, so any two-item vector is one, where the JVM's literal
+  vectors are not (#1079)."
+  [x]
+  (and (vector? x) (= 2 (count x))))
 
 ;; clojure.lang.PersistentQueue (#363) is a host object whose slot 0 holds its
 ;; items as a persistent vector, front first. The runtime's conj, count, empty?,
@@ -5763,6 +5886,13 @@
   [x]
   (or (native-object-array? x) (native-long-array? x)))
 
+(defn seqable?
+  "Returns true when `seq` accepts `x`: nil, a persistent collection, seq or
+  record, a string or StringBuilder, or a native array (#1075). A Java
+  Iterable under `--jvm-interop` is not recognized."
+  [x]
+  (or (nil? x) (coll? x) (string? x) (__cljn-sb? x) (native-array? x)))
+
 (defn- long-array-of
   "A native long[] holding vector `items`, all Longs."
   [items]
@@ -5878,6 +6008,67 @@
     (native-object-array? array) (object-array (array-items array))
     (native-long-array? array) (long-array-of (array-items array))
     :else (host-unsupported "aclone" array)))
+
+(defn- array-type-text
+  "The JVM's text for the type of native array `array` in `System/arraycopy`
+  messages: `object array` for Object[], else its component type."
+  [array]
+  (cond
+    (native-object-array? array) "object array"
+    (native-long-array? array) "long"
+    :else "byte"))
+
+(defn- arraycopy-failure
+  "Throws `exception-class` with the `arraycopy: ` message `text`, as the JVM
+  does."
+  [exception-class text]
+  (throw (host-throwable exception-class (str "arraycopy: " text) nil nil)))
+
+(defn- check-arraycopy
+  "Throws the JVM's exception unless `length` items from index `src-pos` of
+  `src` fit at `dest-pos` of `dest`, two native arrays of the same type, in
+  the order HotSpot checks them."
+  [src src-pos dest dest-pos length]
+  (doseq [[array role] [[src "source"] [dest "destination"]]]
+    (when-not (or (bytes? array) (native-array? array))
+      (arraycopy-failure 'java.lang.ArrayStoreException
+                         (str role " type " (.getName (class array)) " is not an array"))))
+  (let [src-type (array-type-text src)
+        dest-type (array-type-text dest)
+        bounds (fn [what index array]
+                 (arraycopy-failure 'java.lang.ArrayIndexOutOfBoundsException
+                                    (str what " " index " out of bounds for "
+                                         (array-type-text array) "[" (alength array) "]")))]
+    (when-not (= src-type dest-type)
+      (arraycopy-failure 'java.lang.ArrayStoreException
+                         (str "type mismatch: can not copy " src-type "[] into " dest-type "[]")))
+    (cond
+      (neg? src-pos) (bounds "source index" src-pos src)
+      (neg? dest-pos) (bounds "destination index" dest-pos dest)
+      (neg? length) (arraycopy-failure 'java.lang.ArrayIndexOutOfBoundsException
+                                       (str "length " length " is negative"))
+      (> (+ src-pos length) (alength src)) (bounds "last source index" (+ src-pos length) src)
+      (> (+ dest-pos length) (alength dest)) (bounds "last destination index" (+ dest-pos length) dest))))
+
+(defn __cljn-host-System-arraycopy-5
+  "`(System/arraycopy src src-pos dest dest-pos length)`: copies `length` items
+  of native array `src` from `src-pos` into native array `dest` from
+  `dest-pos`, as if through a temporary copy, so overlapping ranges of one
+  array copy correctly (#1078). Both arrays must have the same type; returns
+  nil. Throws the JVM's ArrayStoreException and ArrayIndexOutOfBoundsException.
+  A Java array handle is unsupported. O(length)."
+  [src src-pos dest dest-pos length]
+  (check-arraycopy src src-pos dest dest-pos length)
+  (let [items (mapv #(aget src %) (range src-pos (+ src-pos length)))]
+    (dotimes [i length]
+      (aset dest (+ dest-pos i) (nth items i))))
+  nil)
+
+(defn __cljn-host-System-identityHashCode-1
+  "`(System/identityHashCode x)`: a nonnegative int stable for `x`, 0 for nil;
+  objects hash by address, since the native GC does not move them (#1078)."
+  [x]
+  (__cljn-hasheq 4 x nil))
 
 (defn- fill-java-array
   "Stores the items of `coll` in Java array handle `array` from index 0 and
@@ -7193,6 +7384,72 @@
 (defn sequential?
   "Returns true for vectors and native seqs, including lazy seqs."
   [x] (if (vector? x) true (seq? x)))
+
+;; JVM hashes (#1074). `__cljn-hasheq` numbers its operations as HASHEQ_* in
+;; runtime/86_hasheq.c: 0 the hasheq of a scalar, 1 and 2 the ordered and
+;; unordered accumulation steps, 3 Murmur3.mixCollHash and 4
+;; System/identityHashCode.
+
+(declare hash)
+
+(defn mix-collection-hash
+  "Returns the Murmur3 mix of `hash-basis` accumulated over `n` items, as the
+  JVM's clojure.lang.Murmur3/mixCollHash; both are read as 32-bit ints."
+  [hash-basis n]
+  (__cljn-hasheq 3 hash-basis n))
+
+(defn hash-ordered-coll
+  "Returns the JVM's hash of the items of `coll` in order: `31 * h + (hash x)`
+  from 1, mixed with the count. Realizes `coll`; an infinite one does not
+  terminate."
+  [coll]
+  (loop [h 1 n 0 xs (seq coll)]
+    (if xs
+      (recur (__cljn-hasheq 1 h (hash (first xs))) (inc n) (next xs))
+      (mix-collection-hash h n))))
+
+(defn hash-unordered-coll
+  "Returns the JVM's hash of the items of `coll` regardless of order: the sum
+  of their hashes, mixed with the count."
+  [coll]
+  (loop [h 0 n 0 xs (seq coll)]
+    (if xs
+      (recur (__cljn-hasheq 2 h (hash (first xs))) (inc n) (next xs))
+      (mix-collection-hash h n))))
+
+(defn hash
+  "Returns the JVM's `hash` (clojure.lang.Util/hasheq) of `x`, an int: Murmur3
+  of longs, strings, keywords and symbols; Double, Character and Boolean
+  `hashCode`; BigInteger `hashCode` of a BigInt beyond the long range and of a
+  ratio's parts; an ordered collection hash of vectors, lists, seqs and queues
+  and an unordered one of maps (over `[k v]` entries) and sets. A function
+  hashes by identity. A record hashes as a map without the JVM's type mix, and
+  a BigDecimal, UUID, instant or host object by the native hash, which `=`
+  values share but the JVM does not give."
+  [x]
+  (cond
+    (or (sequential? x) (= 'clojure.lang.PersistentQueue (__cljn-host-object-class x)))
+    (hash-ordered-coll x)
+    (or (map? x) (set? x)) (hash-unordered-coll x)
+    :else (__cljn-hasheq 0 x nil)))
+
+(defn ifn?
+  "Returns true when `x` can be called, as clojure.lang.IFn: functions,
+  keywords, symbols, maps, sets, vectors and vars. A record is not."
+  [x]
+  (instance? clojure.lang.IFn x))
+
+(defn disj
+  "Returns set `s` without the keys `ks`, keeping its kind, sort order and
+  metadata; nil gives nil. Each removal rebuilds the set, O(n) as `dissoc` of
+  a hash map is natively, where the JVM is O(log n)."
+  ([s] s)
+  ([s k]
+   (if (contains? s k)
+     (let [kept (into (empty s) (remove (fn [x] (= x k)) s))]
+       (if (meta s) (with-meta kept (meta s)) kept))
+     s))
+  ([s k & ks] (reduce disj (disj s k) ks)))
 
 (defn __cljn-lazy-seq
   "Internal: delays the body until sequence traversal and caches its result.

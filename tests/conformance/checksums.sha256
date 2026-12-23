@@ -987,6 +987,9 @@ ab1d7a207f3a3a37d30e783946e0c9d3817a824a8a089f0fb841d3f6bd66976b  level-b-semant
 d5b2d16e10125c8111d629f879c52ae33648870e3f77d4c954097e111ba31330  level-b-semantics/gc/loop-garbage/case.toml
 0be508172e87a2af98f344d18610bbaaa0e6bbfcef0c7804b24457f839e129c9  level-b-semantics/gc/loop-garbage/expected.stdout
 4d44350735e75bc2934f0a4fba9a27cf76eb1d9f7de591ab80f35d2157cb8da3  level-b-semantics/gc/loop-garbage/input.clj
+f50cbdf99517533bc339c202f590ad96e9c1057a9da56ef7c17a842c056e0683  level-b-semantics/interop/atomic-reference-entry-iterator/case.toml
+5eacad81ec06487a65581c6dbb50c0b4425e9af75b8d42449fa299a859849472  level-b-semantics/interop/atomic-reference-entry-iterator/expected.stdout
+c04edf227d716a8d3d5987aeddea28b815f61cc9cf49dc0184f1e4e5ce127635  level-b-semantics/interop/atomic-reference-entry-iterator/input.clj
 27c44a2644d19c925a92c6ec398ca8b82d12f745a4f90dc0b3427c5092a42fe2  level-b-semantics/interop/deftype-constructor-scope/case.toml
 4fae45c17dc416bffac16ae18e63f194f264d99bb9d9eceb1da233bde83d26f8  level-b-semantics/interop/deftype-constructor-scope/expected.stdout
 be9fd352b357bf3d0b51f14ce16f4e8fd5281a380054f8eae68ed3e27b10faa2  level-b-semantics/interop/deftype-constructor-scope/input.clj
@@ -1002,6 +1005,9 @@ e678167a5d741d9dbe6ceaf5ea83e404543f7e698a1689e8c6a935b5d109bfd3  level-b-semant
 dc7cf027b99e651884bf35595697733a0cec84eabf5e802f1a639966979d1cad  level-b-semantics/interop/host-string-trim/case.toml
 bd073a7746d36fca2c4a586701b03c5452117d5d5b6e7093039720d76a7ccc61  level-b-semantics/interop/host-string-trim/expected.stdout
 565439f39715577e20003c3b208cbc43acf97bf16fde06adb889d5c0092d8ab1  level-b-semantics/interop/host-string-trim/input.clj
+e5cd9c713539e6d17d221fceaf4d6d44b1efdc9333f28d585cc5ddbc85e272c6  level-b-semantics/interop/integer-text-and-system/case.toml
+b4f90407503c21ef62cfe3abf669939e44ccaf9b3a01d81d4afd151434cfe4d4  level-b-semantics/interop/integer-text-and-system/expected.stdout
+a0258d9927b2e0558a013d12da56b48dfa5961ddcd8587c3b947d01a70f547c4  level-b-semantics/interop/integer-text-and-system/input.clj
 5f2bd8316eebcda0c253e2b8fccfe3a8d6672921d12e689d0c7deb02fd3313db  level-b-semantics/interop/java-lang-math/case.toml
 950bfd2ef5476e79274dbe203db3a0d4ed9429c63020a8a627b46c24fa1548e0  level-b-semantics/interop/java-lang-math/expected.stdout
 49cb4558381f30ca2e83535bb958d28bb255d33292306f48a1a4fef48001d4d6  level-b-semantics/interop/java-lang-math/input.clj
@@ -1156,6 +1162,9 @@ edb55b639f1c80344a3ccda547a0419e9995a7e6b95b62219b7c0dc5ec47ab03  level-b-semant
 c8c39484381fefcb0beba2e8a390ddcdb8d581671f172e57e1f635fa01bcddcd  level-b-semantics/macros/expansion-predicates/case.toml
 2fcfa8bc839c3409ed77966e902b7147d4c45a50e52cf4f431109202ec3e8bc2  level-b-semantics/macros/expansion-predicates/expected.stdout
 7c82b3c3a0019b5b361998d44e1d3cbbbbb5550589edcf820bf8ccff30315ab7  level-b-semantics/macros/expansion-predicates/input.clj
+67e00107b7cb6102cdf6cdc89851fc6003e2fe526677b0ddecb4faed31697fa0  level-b-semantics/macros/expansion-realizing-helpers/case.toml
+413bfa25ca1bdf180e3b2e8bc9f8a2258cf09eb974af3c5b117360acdd0ef998  level-b-semantics/macros/expansion-realizing-helpers/expected.stdout
+46fe6d494c7c656d445c38f6e71e3d88646a5fd8aab595731636d69253ba4d95  level-b-semantics/macros/expansion-realizing-helpers/input.clj
 16af6a43231c170d8c3034dc603f5b1dce140331877c1184e469b731a2115a47  level-b-semantics/macros/expansion-seq-helpers/case.toml
 6fe0eccd5b8e82ab6d603f1494a088eedf4e614353e043f91c1f5f29a184b992  level-b-semantics/macros/expansion-seq-helpers/expected.stdout
 bf130e3a43c516df7d9c7128949d1b97dcc92313a206a019ddfc6fc41f7b5ae3  level-b-semantics/macros/expansion-seq-helpers/input.clj
@@ -2208,6 +2217,9 @@ b24ba776b02470566cf2bf4c6a5b3c8443362fa925e546e52c7b833938e008ff  level-c-stdlib
 37164658bb2b3a006bd522e36884b9eba319844ea68c2c95bd2de5818fd86307  level-c-stdlib/clojure-core/group-by/case.toml
 cb27dd09080b07ff55d658cf1aa54a0f8014fe5a0b9050e5565a5d769ed887c4  level-c-stdlib/clojure-core/group-by/expected.stdout
 3b3ee9761485da77723babca39d8e0d39a82b37c3876185706494f6da8ae9e9c  level-c-stdlib/clojure-core/group-by/input.clj
+d0bc5ceec0edf96b23d3ce55ca6e69e4f9c3399f8b5d901440c93dcbdefbf507  level-c-stdlib/clojure-core/hashes-and-disj/case.toml
+464c1e3acdc04fa20540fb7bb72a1986bc444c22395f14f300d6db8c8aaed085  level-c-stdlib/clojure-core/hashes-and-disj/expected.stdout
+52af0e88ccf53dcd84209b13b65bdbae922789a21a6b712fc31fea6d7fc0cab6  level-c-stdlib/clojure-core/hashes-and-disj/input.clj
 79aea13afa6605d36b41aebc1faf32ee2cafc1290cf0a5f1d91e4bc8182ef0b3  level-c-stdlib/clojure-core/ident-predicates-array-map-tap/case.toml
 dfad02b41f6042d9ca25b3339710f319b025f05099b952f59e440b7cbc65e193  level-c-stdlib/clojure-core/ident-predicates-array-map-tap/expected.stdout
 3bdc187bb346d07e834ae560d662d20fa814510ad03e887f12a275e2c02b8d7f  level-c-stdlib/clojure-core/ident-predicates-array-map-tap/input.clj
@@ -2740,6 +2752,9 @@ c3374b7941db349d221360a33b7f402abd63d64652b6401e84d7c5bbf31dbf43  level-c-stdlib
 ec7e4bb679531dec8d99caece72feae18249d31f741870d769df77eb69423346  level-c-stdlib/clojure-core/transduce/case.toml
 7f8a0a2aa5ef87b888f8affe15402770b6cf2c3ba4e80e90913fd929f870bd11  level-c-stdlib/clojure-core/transduce/expected.stdout
 7c4f29f7240ab6d0c36dd84313d16d653e42c8b3415681a6c72db4ec1a863a25  level-c-stdlib/clojure-core/transduce/input.clj
+a3af5c5456bbf25d5785a4187e12d911b126b723d202ce282e4cb1fab6842ff3  level-c-stdlib/clojure-core/type-predicates/case.toml
+4cb6bae4a42aa6b9ee1bdba917d9f5a92a2eba0510c52f7e89145c4e8834d2c9  level-c-stdlib/clojure-core/type-predicates/expected.stdout
+c246f5d2bd73c12f6591f59d374f04e3f0adba739d5f8cf52d7a6aea3595e33c  level-c-stdlib/clojure-core/type-predicates/input.clj
 df532a9cdd6b64ed6d786a7ca4eb4ff6a44da9340563685eb5b09eaad114b871  level-c-stdlib/clojure-core/type-queries-gensym/case.toml
 47aa79fd11c7e763645a9616be76a8de510a0535edbd6549d4ed7df6764a3d5f  level-c-stdlib/clojure-core/type-queries-gensym/expected.stdout
 6bcdaa902ae964d09aaf12a9b9848fa2c3de65a50c7ccc65319b0f8dc278bce2  level-c-stdlib/clojure-core/type-queries-gensym/input.clj

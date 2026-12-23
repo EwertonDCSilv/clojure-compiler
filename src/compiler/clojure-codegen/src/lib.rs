@@ -126,6 +126,7 @@ embed_runtime_modules!(
     ("long-bits", "../runtime/81_long_bits.c"),
     ("math", "../runtime/82_math.c"),
     ("writers", "../runtime/85_writers.c"),
+    ("hasheq", "../runtime/86_hasheq.c"),
     ("print", "../runtime/90_print.c"),
     ("strings", "../runtime/95_strings.c"),
     ("string-builder", "../runtime/97_string_builder.c"),

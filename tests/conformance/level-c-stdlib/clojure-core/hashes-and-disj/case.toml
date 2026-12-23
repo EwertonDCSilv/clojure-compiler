@@ -1,0 +1,12 @@
+id = "c.clojure_core.hashes_and_disj"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "disj removes keys from hash and sorted sets keeping metadata; hash gives the JVM's Murmur3 values for scalars and collections, as hash-ordered-coll, hash-unordered-coll and mix-collection-hash do; ifn? follows clojure.lang.IFn (#1074)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1074"
+namespace = "clojure.core"

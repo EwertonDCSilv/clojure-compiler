@@ -298,6 +298,33 @@
       (recur (nthnext xs n) (conj acc (first xs)))
       (apply list acc))))
 
+;; Realizing and chunking helpers (#922). Bootstrap sequences are already
+;; eager, so doall and dorun only return.
+
+(defn doall
+  "Returns `coll`, already realized in the eager bootstrap; the count `n` is
+  ignored (#922)."
+  ([coll] coll)
+  ([_n coll] coll))
+
+(defn dorun
+  "Returns nil; bootstrap sequences are already realized (#922)."
+  ([_coll] nil)
+  ([_n _coll] nil))
+
+(defn partition-all
+  "A list of lists of `n` items each, starting every `step` items (default
+  `n`); the last ones may be shorter. Eager; a nonpositive size or step, an
+  infinite sequence on the JVM, fails here (#922)."
+  ([n coll] (partition-all n n coll))
+  ([n step coll]
+   (assert (pos? n) "partition-all requer tamanho positivo no bootstrap")
+   (assert (pos? step) "partition-all requer passo positivo no bootstrap")
+   (loop [xs (seq coll) acc []]
+     (if xs
+       (recur (nthnext xs step) (conj acc (take n xs)))
+       (apply list acc)))))
+
 ;; Multimethods (#1090). `defmulti` and `defmethod` expand to `__multi-fn` and
 ;; `__add-method` (see multimethods.rs).
 ;; INVARIANT: a multimethod is a fn closing over an atom of

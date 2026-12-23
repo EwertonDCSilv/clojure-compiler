@@ -163,7 +163,8 @@ const MATH: HostClass = HostClass {
 };
 
 /// `java.lang.Integer`: decimal and radix parsing and the `byteValue`
-/// truncation of ring.util.codec (#452), and the int range constants (#606).
+/// truncation of ring.util.codec (#452), the int range constants (#606) and
+/// the unsigned hexadecimal, binary and octal texts (#1078).
 /// Integers are fixnums, so `byteValue` applies to every native integer.
 const INTEGER: HostClass = HostClass {
     name: "java.lang.Integer",
@@ -174,6 +175,9 @@ const INTEGER: HostClass = HostClass {
         ("valueOf", 2),
         ("toString", 1),
         ("toString", 2),
+        ("toHexString", 1),
+        ("toBinaryString", 1),
+        ("toOctalString", 1),
     ],
     fields: &["MIN_VALUE", "MAX_VALUE"],
     methods: &[("byteValue", 0)],
@@ -260,6 +264,36 @@ const ATOMIC_LONG: HostClass = HostClass {
         ("getAndSet", 1),
         ("compareAndSet", 2),
     ],
+    superclass: None,
+    constructor_family: None,
+};
+
+/// `java.util.concurrent.atomic.AtomicReference`: a mutable native box like
+/// [`ATOMIC_LONG`] whose `compareAndSet` compares by identity (#1079); needs
+/// `:import` or its full name.
+const ATOMIC_REFERENCE: HostClass = HostClass {
+    name: "java.util.concurrent.atomic.AtomicReference",
+    constructors: &[0, 1],
+    statics: &[],
+    fields: &[],
+    methods: &[
+        ("get", 0),
+        ("set", 1),
+        ("getAndSet", 1),
+        ("compareAndSet", 2),
+    ],
+    superclass: None,
+    constructor_family: None,
+};
+
+/// `clojure.lang.SeqIterator`: a `java.util.Iterator` over a seq, with
+/// `hasNext` and `next` (#1079); written by its full name.
+const SEQ_ITERATOR: HostClass = HostClass {
+    name: "clojure.lang.SeqIterator",
+    constructors: &[1],
+    statics: &[],
+    fields: &[],
+    methods: &[("hasNext", 0), ("next", 0)],
     superclass: None,
     constructor_family: None,
 };
@@ -499,6 +533,8 @@ pub(crate) const REGISTRY: &[HostClass] = &[
     STRING,
     STRING_BUILDER,
     ATOMIC_LONG,
+    ATOMIC_REFERENCE,
+    SEQ_ITERATOR,
     OBJECT,
     CLASS,
     THREAD,
@@ -574,6 +610,9 @@ pub(crate) const REGISTRY: &[HostClass] = &[
             // The wall clock and process exit (#606).
             ("currentTimeMillis", 0),
             ("exit", 1),
+            // Identity hashes and array copies (#1078).
+            ("identityHashCode", 1),
+            ("arraycopy", 5),
         ],
     ),
     // The running process, as rewrite-clj's reader-leak test reads its pid (#993).

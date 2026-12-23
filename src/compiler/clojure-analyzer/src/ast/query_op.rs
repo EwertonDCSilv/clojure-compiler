@@ -102,6 +102,10 @@ pub enum QueryOp {
     /// `__cljn-math`: the `java.lang.Math` operation numbered by its first
     /// argument over the double values of the other two (#996).
     Math,
+    /// `__cljn-hasheq`: the JVM hash operation numbered by its first argument
+    /// over the other two: a scalar's hasheq, the steps and final mix of a
+    /// collection hash, or `System/identityHashCode` (#1074, #1078).
+    HashEq,
     /// `__cljn-process-control`: `System/exit` with the status of its second
     /// argument, or `Thread/sleep` for its second argument's milliseconds,
     /// as numbered by the first (#606).
@@ -177,6 +181,7 @@ impl QueryOp {
             QueryOp::BigIntParse
             | QueryOp::PromotingArith
             | QueryOp::Math
+            | QueryOp::HashEq
             | QueryOp::ProcessControl
             | QueryOp::Bits => 3,
         }

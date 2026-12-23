@@ -88,7 +88,7 @@ const NUMBER_FORMAT_EXCEPTION: HostClass = HostClass {
 };
 
 /// The Throwable family of the registry, roots before subclasses.
-pub(super) static CLASSES: [HostClass; 23] = [
+pub(super) static CLASSES: [HostClass; 24] = [
     THROWABLE,
     throwable_class("java.lang.Exception", "java.lang.Throwable"),
     throwable_class("java.lang.RuntimeException", "java.lang.Exception"),
@@ -137,6 +137,11 @@ pub(super) static CLASSES: [HostClass; 23] = [
     throwable_class(
         "java.lang.ArrayIndexOutOfBoundsException",
         "java.lang.IndexOutOfBoundsException",
+    ),
+    // Thrown by `System/arraycopy` between arrays of different types (#1078).
+    throwable_class(
+        "java.lang.ArrayStoreException",
+        "java.lang.RuntimeException",
     ),
     // Thrown by `bigint`/`biginteger` of nil (ADR-0027, #911).
     throwable_class(

@@ -178,6 +178,7 @@ pub(crate) fn prim_of(name: &str) -> Option<Prim> {
         "__cljn-promoting-arith" => Prim::Query(QueryOp::PromotingArith),
         "__cljn-double-to-integer" => Prim::Query(QueryOp::DoubleToInteger),
         "__cljn-math" => Prim::Query(QueryOp::Math),
+        "__cljn-hasheq" => Prim::Query(QueryOp::HashEq),
         "__cljn-process-control" => Prim::Query(QueryOp::ProcessControl),
         "__cljn-multi-method" => Prim::Query(QueryOp::MultiMethod),
         "__cljn-ratio-part" => Prim::Query(QueryOp::RatioPart),

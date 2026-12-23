@@ -71,6 +71,7 @@ impl FnGen<'_> {
             Prim::Query(QueryOp::IntegerToString) => self.bin(self.rt.integer_to_string, args),
             Prim::Query(QueryOp::PromotingArith) => self.tern(self.rt.promoting_arith, args),
             Prim::Query(QueryOp::Math) => self.tern(self.rt.math, args),
+            Prim::Query(QueryOp::HashEq) => self.tern(self.rt.hasheq, args),
             Prim::Query(QueryOp::ProcessControl) => self.tern(self.rt.process_control, args),
             Prim::Query(QueryOp::MultiMethod) => self.bin(self.rt.multi_method, args),
             Prim::Query(QueryOp::DoubleToInteger) => self.bin(self.rt.double_to_integer, args),

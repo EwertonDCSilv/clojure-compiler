@@ -113,6 +113,8 @@ pub(crate) struct Runtime {
     pub(crate) promoting_arith: FuncId, // (op,a,b)->number (cljn_promoting_arith)
     // ABI: runtime/82_math.c `cljn_math` (#996).
     pub(crate) math: FuncId, // (op,x,y)->number (cljn_math)
+    // ABI: runtime/86_hasheq.c `cljn_hasheq` (#1074).
+    pub(crate) hasheq: FuncId, // (op,x,y)->int fixnum (cljn_hasheq)
     // ABI: runtime/170_process.c `cljn_process_control` (#606).
     pub(crate) process_control: FuncId, // (op,a,b)->nil (cljn_process_control)
     // ABI: runtime/110_multimethods.c `cljn_multi_method` (#1002).
@@ -530,6 +532,7 @@ pub(crate) fn declare_runtime(m: &mut ObjectModule, ptr: types::Type) -> Runtime
         promoting_arith: ternary(m, "cljn_promoting_arith"),
         double_to_integer: bin(m, "cljn_double_to_integer"),
         math: ternary(m, "cljn_math"),
+        hasheq: ternary(m, "cljn_hasheq"),
         process_control: ternary(m, "cljn_process_control"),
         multi_method: bin(m, "cljn_multi_method"),
         ratio_part: bin(m, "cljn_ratio_part"),

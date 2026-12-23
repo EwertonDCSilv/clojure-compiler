@@ -1939,6 +1939,30 @@ static int test_readers_report_their_jvm_class(void) {
     return 0;
 }
 
+/* `cljn_hasheq` gives the JVM's hasheq of scalars, Murmur3 over UTF-16 text
+ * (a supplementary character as two units), the collection steps with int
+ * wraparound and an identity hash of 0 for nil (#1074, #1078). The expected
+ * values are Clojure 1.12.5's. */
+static int test_hasheq_matches_the_jvm(void) {
+    Value scalar = MK_FIX(0);
+    CHECK(cljn_hasheq(scalar, MK_FIX(1), NIL) == MK_FIX(1392991556));
+    CHECK(cljn_hasheq(scalar, MK_FIX(-1), NIL) == MK_FIX(1651860712));
+    CHECK(cljn_hasheq(scalar, TRUEV, NIL) == MK_FIX(1231));
+    CHECK(cljn_hasheq(scalar, MK_CHAR(0xe9), NIL) == MK_FIX(233));
+    CHECK(cljn_hasheq(scalar, cljn_str_from("a", 1), NIL) == MK_FIX(1455541201));
+    CHECK(cljn_hasheq(scalar, cljn_str_from("\xf0\x9f\x98\x80", 4), NIL) == MK_FIX(-1934073014));
+    CHECK(cljn_hasheq(scalar, cljn_kw("a", 1), NIL) == MK_FIX(-2123407586));
+    CHECK(cljn_hasheq(scalar, cljn_kw("b/c", 3), NIL) == MK_FIX(-1763191981));
+    CHECK(cljn_hasheq(scalar, cljn_sym("b/c", 3), NIL) == MK_FIX(-122660454));
+    CHECK(cljn_hasheq(MK_FIX(1), MK_FIX(2147483647), MK_FIX(1)) == MK_FIX(2147483618));
+    CHECK(cljn_hasheq(MK_FIX(2), MK_FIX(2147483647), MK_FIX(1)) == MK_FIX(-2147483647 - 1));
+    CHECK(cljn_hasheq(MK_FIX(3), MK_FIX(1), MK_FIX(2)) == MK_FIX(1734656966));
+    CHECK(cljn_hasheq(MK_FIX(4), NIL, NIL) == MK_FIX(0));
+    Value kw = cljn_kw("x", 1);
+    CHECK(cljn_hasheq(MK_FIX(4), kw, NIL) == cljn_hasheq(MK_FIX(4), kw, NIL));
+    return 0;
+}
+
 /* A protocol lookup fills its cache entry with the resolved implementation,
  * fallbacks and "no implementation" included, and registering a method
  * empties the cache, so an `extend` after a lookup is seen (#1106). */
@@ -3862,6 +3886,7 @@ int main(void) {
     CHECK(test_wrong_arity_calls_throw_through_the_arity_hook() == 0);
     CHECK(test_construction_makes_keys_unique() == 0);
     CHECK(test_readers_report_their_jvm_class() == 0);
+    CHECK(test_hasheq_matches_the_jvm() == 0);
     CHECK(test_wrong_receivers_throw_through_the_hooks() == 0);
     CHECK(test_map_metadata_follows_updates() == 0);
     CHECK(test_host_objects_keep_slots_and_print() == 0);

@@ -374,6 +374,21 @@ tags.
 
 ### Added
 
+- `disj`, `hash` with the JVM's values (Murmur3 hasheq of numbers, strings,
+  keywords, symbols and collections), `hash-ordered-coll`,
+  `hash-unordered-coll`, `mix-collection-hash` and `ifn?` (#1074);
+  `c.clojure_core.hashes_and_disj` covers them.
+- `any?`, `seqable?`, `indexed?`, `associative?`, `double?` and `not-any?`
+  (#1075); `c.clojure_core.type_predicates` covers them.
+- `Integer/toHexString`, `toBinaryString` and `toOctalString`,
+  `System/identityHashCode` and `System/arraycopy` over native arrays with the
+  JVM's exceptions (#1078); `b.interop.integer_text_and_system` covers them.
+- `java.util.concurrent.atomic.AtomicReference`, `clojure.lang.SeqIterator`
+  and `instance?` of `java.util.Map$Entry` for native map entries (#1079);
+  `b.interop.atomic_reference_entry_iterator` covers them.
+- `doall`, `dorun` and `partition-all` in build-time macros (#922);
+  `b.macros.expansion_realizing_helpers` covers them.
+
 - Compile `sorted-map-by` and `sorted-set-by`, and `sorted-map` and
   `sorted-set` as values for `apply`, `map` and `comp` (#1103). A comparator is
   any function of two arguments, read as `clojure.lang.AFunction` does, so

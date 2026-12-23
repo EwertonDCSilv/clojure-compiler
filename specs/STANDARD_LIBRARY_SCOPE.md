@@ -100,7 +100,8 @@ Hash and sorted sets carry metadata (#1101), and `conj` and `into` keep it. A se
 of at most eight items becomes a hash set when it receives metadata. A non-empty
 lazy seq, iterate or repeat realizes its first item and becomes a cons cell with
 the metadata over its unrealized rest; an empty lazy seq returns unchanged.
-`disj` is not native yet (#1074).
+`disj` keeps the set's kind, sort order and metadata (#1074); it rebuilds the
+set, O(n) like `dissoc` of a hash map, where the JVM is O(log n).
 Their metadata survives `conj`, `assoc`, `pop` and `empty`, with no effect on
 equality or hashing. Vector literals evaluate explicit metadata in lexical
 scope, while quoted vectors keep it as data. Transients discard metadata.

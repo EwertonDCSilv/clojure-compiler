@@ -183,7 +183,7 @@ fn typed_catches_test_the_host_class_and_rethrow_otherwise() {
              java.lang.RuntimeException java.lang.IllegalArgumentException clojure.lang.ArityException \
              java.lang.IllegalStateException java.lang.UnsupportedOperationException \
              java.lang.ClassCastException \
-             java.lang.IndexOutOfBoundsException java.lang.StringIndexOutOfBoundsException java.lang.ArrayIndexOutOfBoundsException java.lang.NullPointerException java.lang.ArithmeticException \
+             java.lang.IndexOutOfBoundsException java.lang.StringIndexOutOfBoundsException java.lang.ArrayIndexOutOfBoundsException java.lang.ArrayStoreException java.lang.NullPointerException java.lang.ArithmeticException \
              clojure.lang.ExceptionInfo java.lang.NumberFormatException \
              java.lang.ReflectiveOperationException java.lang.ClassNotFoundException \
              java.util.concurrent.ExecutionException \

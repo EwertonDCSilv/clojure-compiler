@@ -1,0 +1,11 @@
+id = "b.interop.integer_text_and_system"
+level = "B"
+area = "semantics/interop"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Integer/toHexString, toBinaryString and toOctalString format the unsigned 32-bit value; System/identityHashCode is a stable int; System/arraycopy copies between native arrays, overlapping included, and throws the JVM's exceptions (#1078)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1078"
