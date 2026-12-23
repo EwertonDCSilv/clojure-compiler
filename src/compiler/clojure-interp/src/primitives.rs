@@ -13,6 +13,8 @@ use std::rc::Rc;
 mod bits;
 #[path = "primitives/collections.rs"]
 mod collections;
+#[path = "primitives/format.rs"]
+mod format;
 #[path = "primitives/numbers.rs"]
 mod numbers;
 #[path = "primitives/partition.rs"]
@@ -45,6 +47,7 @@ fn install_element_fn(
 /// Installs the arithmetic, comparison, collection, printing and `range` natives.
 pub(crate) fn install(it: &mut Interp) {
     numbers::install(it);
+    format::install(it);
     bits::install(it);
     partition::install(it);
     collections::install(it);
@@ -81,6 +84,12 @@ pub(crate) fn install(it: &mut Interp) {
     });
     install_fn(it, "even?", |a| Ok(Value::Bool(int1(a)? % 2 == 0)));
     install_fn(it, "odd?", |a| Ok(Value::Bool(int1(a)? % 2 != 0)));
+    install_fn(it, "number?", |a| {
+        Ok(Value::Bool(matches!(
+            one(a)?,
+            Value::Int(_) | Value::BigInt(_) | Value::Float(_)
+        )))
+    });
     install_fn(it, "int?", |a| {
         Ok(Value::Bool(matches!(one(a)?, Value::Int(_))))
     });

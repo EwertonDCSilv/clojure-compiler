@@ -119,6 +119,23 @@ Macro bodies and helpers can also use `condp` (with `:>>` and a default),
 `(re-find re s)` over the build-time regex subset, `Integer/parseInt` with an
 optional radix, and keyword, map, set and vector values called as functions
 (#1055). The one-argument `re-find` of a matcher is not available.
+Macro bodies and helpers can use `case`: the interpreter expands it with the
+compiled pipeline's own expander from `clojure_expand::macros` (#1220), so
+both engines bind the tested value once, compare it with `=` against each
+quoted constant or list of constants, and throw `No matching clause: <value>`
+without a default.
+They can also call `disj`, `format` (the `java.util.Formatter` subset with
+the `-`, `0`, `+` and space flags, width, precision and the `s S d x X o f e
+E c b B n %` conversions; no argument indexes and no `%g`), `partition-by`
+and `tree-seq` (#1221), `map` and `mapv` over several collections, `set`,
+`number?`, `ns-aliases` of the namespace being expanded and `clojure.walk`
+(`walk`, `prewalk`, `postwalk`, the two `-replace` and the two key
+conversions) through an alias or the full name (#1227). The sequence
+functions are eager. `*warn-on-reflection*`, `*unchecked-math*` and `*assert*`
+start with the JVM's values and `set!` changes them, as the compiler binds
+them while a file compiles; `set!` of another Var works only inside a
+`binding` of it and otherwise throws `Can't change/establish root binding of:
+<name> with set` (#1223).
 They can also `throw` exceptions built with `ex-info` or a constructor of the
 common `java.lang` exception classes, catch them with `try`/`catch` by class or
 superclass, and run `finally` (#921); `ex-message`, `ex-data` and `ex-cause`

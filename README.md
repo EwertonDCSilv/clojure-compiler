@@ -118,7 +118,8 @@ compatibility boundaries, implementation plans, and architectural decisions live
   `group-by`, ...), map and string functions (`subs`, a `format` subset), references
   (`atom`, `swap!`, `volatile!`, `delay`, `memoize`), user `^:dynamic` Vars with
   `binding`, and namespace reflection (`resolve`, `ns-resolve`, `find-ns`).
-- Compiler-owned `clojure.string` (regex-free), `clojure.set`, `clojure.walk`, a
+- Compiler-owned `clojure.string` (regex-free), `clojure.set`, `clojure.walk`,
+  `clojure.zip`, a
   `clojure.pprint` subset, `clojure.edn/read-string`, and `clojure.java.io` over the
   native `cljn.io` (files, directories, text and byte streams, random access,
   symlinks) and `cljn.process` (`getenv`, `cwd`).

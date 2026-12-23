@@ -115,7 +115,8 @@ arquiteturais ficam em [`specs/`](specs/README.md).
   `group-by`, ...), de mapas e strings (`subs`, subconjunto de `format`), referências
   (`atom`, `swap!`, `volatile!`, `delay`, `memoize`), Vars `^:dynamic` do usuário com
   `binding` e reflexão de namespaces (`resolve`, `ns-resolve`, `find-ns`).
-- `clojure.string` (sem regex), `clojure.set`, `clojure.walk`, subconjunto de
+- `clojure.string` (sem regex), `clojure.set`, `clojure.walk`, `clojure.zip`,
+  subconjunto de
   `clojure.pprint`, `clojure.edn/read-string` e `clojure.java.io` sobre o `cljn.io`
   nativo (arquivos, diretórios, streams de texto e bytes, acesso aleatório, symlinks)
   e `cljn.process` (`getenv`, `cwd`).

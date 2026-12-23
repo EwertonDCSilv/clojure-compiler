@@ -117,3 +117,16 @@ fn instance_and_class_take_class_names() {
     assert!(eval("(instance? \"String\" 1)").is_err());
     assert!(eval("(class? no-such-symbol)").is_err());
 }
+
+#[test]
+fn ns_aliases_lists_the_current_require_aliases_sorted() {
+    let mut it = Interp::with_core().expect("core");
+    let source = "(ns t (:require [clojure.walk :as w] [clojure.string :as s])) (ns-aliases *ns*)";
+    let value = it.eval_source("t.clj", source).expect("evaluates");
+    assert_eq!(
+        clojure_value::pr_str(&value),
+        "{s clojure.string, w clojure.walk}"
+    );
+    let error = it.eval_source("t.clj", "(ns-aliases)").unwrap_err();
+    assert_eq!(error.msg, "ns-aliases requer 1 argumento");
+}

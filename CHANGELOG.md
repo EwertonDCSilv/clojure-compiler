@@ -10,6 +10,29 @@ tags.
 
 ### Fixed
 
+- Macro bodies, and the helpers they call while they expand, can call
+  `disj`, `format`, `partition-by` and `tree-seq` (#1221), as core.logic,
+  algo.monads, slingshot and state-flow do; each failed with E0130
+  `símbolo não resolvido`. `format` covers the `java.util.Formatter` flags,
+  width, precision and the `s S d x X o f e E c b B n %` conversions.
+  `b.macros.macro_body_collection_helpers` covers it.
+- Macro bodies read `*warn-on-reflection*`, `*unchecked-math*` and `*assert*`
+  and can `set!` them, as gloss and camel-snake-kebab do (#1223); `set!`
+  failed with E0130. `set!` of a user dynamic Var works inside its `binding`
+  and otherwise throws the JVM's `Can't change/establish root binding`
+  message. `b.macros.macro_body_compiler_vars` covers it.
+- Macro bodies can call `map` and `mapv` over several collections, `set`,
+  `number?`, `ns-aliases` and the `clojure.walk` functions through an alias
+  (#1227), as algo.monads, core.logic, meander and state-flow do; they failed
+  with E0130. `b.macros.macro_body_walk_and_seq_helpers` covers it.
+- A macro body, and a helper function it calls while it expands, can use
+  `case`, as meander, state-flow and camel-snake-kebab do; the expansion
+  failed with E0130 `símbolo não resolvido: case` (#1220). The interpreter
+  now takes `case` from the compiled pipeline's shared expander
+  (`clojure_expand::macros`), so both engines expand it to the same form:
+  constants, lists of constants, strings and `nil` match with `=`, and a
+  value without a clause throws `No matching clause: <value>`.
+  `b.macros.macro_body_case` covers it.
 - A local, a parameter, a named `fn`, a destructured name, a `loop`,
   `letfn` or `for` binding, a record field or a method parameter named like a
   core macro (`when`, `->`, `and`, `cond`, ...) or a core function the
@@ -459,6 +482,12 @@ tags.
   `(nth (byte-array [1 -2]) 1)` is `-2`, where it used to end the process (#596).
 
 ### Added
+
+- `clojure.zip` is embedded (#1216): `(:require [clojure.zip :as z])` failed
+  with `namespace não encontrado no source-path`. All 28 functions of
+  Clojure 1.12.5 are available, with the JVM's location layout, so
+  rewrite-clj, core.unify and data.zip build and run.
+  `c.clojure_zip.navigation_and_editing` covers it.
 
 - ADR-0029 unifies form resolution and macro expansion in the `clojure-expand`
   crate (#1144, epic #1143). The crate now classifies list heads

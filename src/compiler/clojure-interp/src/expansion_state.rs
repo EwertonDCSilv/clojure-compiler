@@ -135,7 +135,11 @@ impl Interp {
             .into_iter()
             .map(|(name, value)| (name.clone(), self.globals.insert(name, value)))
             .collect();
+        let depth = self.bound_vars.len();
+        self.bound_vars
+            .extend(saved.iter().map(|(name, _)| name.clone()));
         let result = self.sf_do(&args[1..], env);
+        self.bound_vars.truncate(depth);
         for (name, previous) in saved.into_iter().rev() {
             if let Some(value) = previous {
                 self.globals.insert(name, value);

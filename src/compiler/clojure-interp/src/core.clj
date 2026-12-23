@@ -25,17 +25,32 @@
   (reduce (fn [acc x] (cons x acc)) (list) coll))
 
 (defn map
-  "Eager, recursive single-collection map returning a list. Not lazy: the
-  stack depth grows with the input."
-  [f coll]
-  (if (empty? coll)
-    (list)
-    (cons (f (first coll)) (map f (rest coll)))))
+  "Eager map returning a list. With one collection it recurses, so the stack
+  depth grows with the input; with several (#1227) it applies `f` to their
+  first items, then to their second ones, until any collection is exhausted.
+  Not lazy, and the transducer arity `(map f)` is not available."
+  ([f coll]
+   (if (empty? coll)
+     (list)
+     (cons (f (first coll)) (map f (rest coll)))))
+  ([f c1 c2 & colls]
+   (loop [cs (cons c1 (cons c2 colls)) acc []]
+     (if (some empty? cs)
+       (apply list acc)
+       (recur (map rest cs) (conj acc (apply f (map first cs))))))))
 
 (defn mapv
-  "Eager single-collection map returning a vector."
-  [f coll]
-  (reduce (fn [acc x] (conj acc (f x))) [] coll))
+  "Eager map returning a vector, over one collection or several (#1227)."
+  ([f coll]
+   (reduce (fn [acc x] (conj acc (f x))) [] coll))
+  ([f c1 c2 & colls]
+   (vec (apply map f c1 c2 colls))))
+
+(defn set
+  "A set of the distinct items of `coll`, in first-seen order; `(set nil)` is
+  `#{}` (#1227)."
+  [coll]
+  (apply hash-set coll))
 
 (defn filter
   "Eager, recursive filter: a list of the items for which `pred` is truthy."
@@ -409,3 +424,38 @@
   (swap! (multifn __multi-table)
          (fn [state] (assoc state :methods (dissoc (:methods state) dispatch-value))))
   multifn)
+
+;; Set, partition and tree helpers that macros call while they expand (#1221).
+
+(defn disj
+  "The set `s` without the keys `ks`; `(disj nil k)` is nil. Interpreter sets
+  keep insertion order (#1221)."
+  ([s] s)
+  ([s & ks]
+   (when s
+     (let [gone (set ks)] (set (remove #(contains? gone %) s))))))
+
+(defn partition-by
+  "A list of lists, one per run of consecutive items of `coll` for which `f`
+  returns the same value. Eager, unlike the JVM's lazy sequence (#1221)."
+  [f coll]
+  (loop [xs (seq coll) runs [] run [] run-key nil]
+    (if xs
+      (let [x (first xs) k (f x)]
+        (if (or (empty? run) (= k run-key))
+          (recur (next xs) runs (conj run x) k)
+          (recur (next xs) (conj runs (apply list run)) [x] k)))
+      (apply list (if (empty? run) runs (conj runs (apply list run)))))))
+
+(defn tree-seq
+  "The nodes of the tree at `root` in depth-first pre-order: `children` gives
+  the children of each node for which `branch?` is true. Eager, unlike the
+  JVM's lazy sequence (#1221)."
+  [branch? children root]
+  (loop [stack (list root) nodes []]
+    (if (seq stack)
+      (let [node (first stack)
+            more (rest stack)]
+        (recur (if (branch? node) (concat (children node) more) more)
+               (conj nodes node)))
+      (apply list nodes))))

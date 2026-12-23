@@ -1,6 +1,6 @@
 //! Forms that let a build-time macro inspect the build session (#874, #1071,
-//! #1073): `resolve`, `ns-resolve`, `eval`, `macroexpand-1`, `macroexpand`,
-//! `instance?` and `class?`.
+//! #1073, #1227): `resolve`, `ns-aliases`, `ns-resolve`, `eval`,
+//! `macroexpand-1`, `macroexpand`, `instance?` and `class?`.
 //!
 //! On the JVM these are functions. The interpreter dispatches them as special
 //! forms, because they read the interpreter's globals and bootstrap macros,
@@ -16,6 +16,10 @@
 //!   form returns unchanged;
 //! - `ns-resolve` and `resolve` return the global's value, since the bootstrap
 //!   has no Var objects, or nil;
+//! - `ns-aliases` returns the `:require ... :as` aliases of the namespace being
+//!   expanded, whatever namespace it is given, as a map from alias symbol to
+//!   namespace symbol, sorted by alias; namespaces are symbols here, so
+//!   `ns-name` of a value returns it;
 //! - `instance?` and `class?` take a class name written as a symbol, from the
 //!   classes in [`classes`], because the interpreter has no class values.
 
@@ -29,8 +33,9 @@ use std::rc::Rc;
 mod classes;
 
 /// The names this module dispatches, unqualified or as `clojure.core/...`.
-const REFLECTIVE: [&str; 7] = [
+const REFLECTIVE: [&str; 8] = [
     "resolve",
+    "ns-aliases",
     "ns-resolve",
     "eval",
     "macroexpand-1",
@@ -45,6 +50,23 @@ pub(crate) fn reflective(name: &str) -> bool {
 }
 
 impl Interp {
+    /// `(ns-aliases ns)`: the current namespace's require aliases, alias
+    /// symbol to namespace symbol, sorted by alias. `ns` is evaluated and
+    /// otherwise ignored: macros pass `*ns*`, the namespace being expanded.
+    fn ns_aliases(&mut self, args: &[SForm], env: &Option<Rc<Scope>>, span: Span) -> E {
+        self.eval(one_arg("ns-aliases", args, span)?, env)?;
+        let mut aliases: Vec<(&String, &String)> = self.aliases.iter().collect();
+        aliases.sort();
+        let entries = aliases
+            .into_iter()
+            .map(|(alias, ns)| {
+                let symbol = |name: &str| Value::symbol(Name::simple(name.to_string()));
+                (symbol(alias), symbol(ns))
+            })
+            .collect();
+        Ok(Value::Map(Rc::new(entries)))
+    }
+
     /// Evaluates the reflective form `name` with its unevaluated `args`.
     ///
     /// # Errors
@@ -60,6 +82,7 @@ impl Interp {
     ) -> E {
         match name {
             "resolve" => self.sf_resolve(args, env, span),
+            "ns-aliases" => self.ns_aliases(args, env, span),
             "ns-resolve" => self.ns_resolve(args, env, span),
             "eval" => {
                 let form = self.data_form(one_arg(name, args, span)?, env, span)?;

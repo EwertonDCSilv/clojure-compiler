@@ -85,3 +85,34 @@ fn maps_are_seqs_of_entry_vectors() {
         "[:k :v [[:a 1]]]"
     );
 }
+
+#[test]
+fn disj_removes_keys_and_keeps_nil() {
+    assert_eq!(printed("(disj #{1 2 3} 2)"), "#{1 3}");
+    assert_eq!(printed("(disj #{1 2} 3)"), "#{1 2}");
+    assert_eq!(printed("(disj #{:a :b :c} :a :c)"), "#{:b}");
+    assert_eq!(printed("(disj #{1})"), "#{1}");
+    assert_eq!(printed("(disj nil 1)"), "nil");
+}
+
+#[test]
+fn partition_by_splits_runs_of_equal_keys() {
+    assert_eq!(
+        printed("(partition-by odd? [1 1 2 4 3])"),
+        "((1 1) (2 4) (3))"
+    );
+    assert_eq!(
+        printed("(partition-by identity [nil nil 1])"),
+        "((nil nil) (1))"
+    );
+    assert_eq!(printed("(partition-by odd? [])"), "()");
+}
+
+#[test]
+fn tree_seq_walks_depth_first_in_pre_order() {
+    assert_eq!(
+        printed("(tree-seq vector? seq [1 [2 [3]] 4])"),
+        "([1 [2 [3]] 4] 1 [2 [3]] 2 [3] 3 4)"
+    );
+    assert_eq!(printed("(tree-seq vector? seq 7)"), "(7)");
+}

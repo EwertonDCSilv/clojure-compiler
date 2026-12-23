@@ -1,0 +1,5 @@
+[true false true]
+[false :warn-on-boxed]
+false
+"Can't change/establish root binding of: *depth* with set"
+2 0

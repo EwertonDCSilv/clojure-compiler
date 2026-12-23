@@ -58,12 +58,13 @@ fn only_embedded_clojure_namespaces_are_owned_by_the_interpreter() {
         "clojure.string",
         "clojure.java.io",
         "clojure.walk",
+        "clojure.zip",
     ] {
         assert!(interpreter_owned(owned), "{owned}");
     }
     for library in [
         "clojure.tools.macro",
-        "clojure.zip",
+        "clojure.tools.reader",
         "cljn.io",
         "lib.support",
         "clojurex.a",

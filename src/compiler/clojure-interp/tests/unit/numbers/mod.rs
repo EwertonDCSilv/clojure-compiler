@@ -80,3 +80,18 @@ fn long_constants_resolve_with_and_without_package() {
         "[9223372036854775807 -9223372036854775808]"
     );
 }
+
+#[test]
+fn number_predicate_accepts_every_numeric_kind() {
+    let mut it = crate::Interp::with_core().expect("core");
+    let value = it
+        .eval_source(
+            "t.clj",
+            "[(number? 1) (number? 1.5) (number? 1N) (number? \\a) (number? nil)]",
+        )
+        .expect("evaluates");
+    assert_eq!(
+        clojure_value::pr_str(&value),
+        "[true true true false false]"
+    );
+}
