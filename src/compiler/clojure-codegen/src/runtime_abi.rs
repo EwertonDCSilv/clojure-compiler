@@ -189,7 +189,7 @@ pub(crate) struct Runtime {
     pub(crate) set_push: FuncId,  // (set,x)->void, no membership check
     pub(crate) map_alloc: FuncId, // (n)->map
     pub(crate) map_set: FuncId,   // (map,i,k,v)->void
-    // ABI: runtime/40_hash_collections.c `cljn_set_unique`/`cljn_map_unique`
+    // ABI: runtime/41_hash_sets.c `cljn_set_unique`, 42_hash_maps.c `cljn_map_unique`
     // (#1082): (coll, raw literal flag)->coll, throwing on a literal repeat.
     pub(crate) set_unique: FuncId,
     pub(crate) map_unique: FuncId,

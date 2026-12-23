@@ -23,7 +23,9 @@ The order is dependency-sensitive:
 | `28_ratio.c` | `clojure.lang.Ratio` (ADR-0027): exact `/`, rational arithmetic, comparison, equality, the DECIMAL64 double value and `a/b` text |
 | `29_bigdec.c` | `java.math.BigDecimal` (ADR-0027): `bigdec`, scaled arithmetic, exact `/`, comparison, equality, hashing, `BigDecimal.toString` text and the exact dispatch of the numeric slow paths |
 | `30_vector.c` | persistent vector trie |
-| `40_hash_collections.c` | sets, hashing, HAMT and maps |
+| `40_hash_collections.c` | hashing, HAMT nodes and walkers shared by sets and maps |
+| `41_hash_sets.c` | flat and hash sets |
+| `42_hash_maps.c` | array and hash maps |
 | `50_sorted_collections.c` | persistent LLRB maps and sets |
 | `60_records_and_dispatch.c` | records, protocols and generic collection dispatch |
 | `70_transients.c` | transient vectors and boxed transient maps/sets |

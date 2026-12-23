@@ -15,6 +15,8 @@
 #include "29_bigdec.c"
 #include "30_vector.c"
 #include "40_hash_collections.c"
+#include "41_hash_sets.c"
+#include "42_hash_maps.c"
 #include "50_sorted_collections.c"
 #include "60_records_and_dispatch.c"
 #include "70_transients.c"

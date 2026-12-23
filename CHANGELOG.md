@@ -1188,6 +1188,12 @@ tags.
 
 ### Changed
 
+- The runtime fragment `40_hash_collections.c` split by responsibility,
+  unchanged, into hashing and the HAMT shared by both collections
+  (`40_hash_collections.c`), flat and hash sets (`41_hash_sets.c`) and array
+  and hash maps (`42_hash_maps.c`), so the JVM-order work of #1112 keeps each
+  fragment under the 800-line limit; the runtime C tests are unchanged (tidy
+  for #1112).
 - The bootstrap interpreter's closure-method parsing and argument binding
   (`parse_method`, `bind_params`) moved unchanged from `clojure-interp`'s
   `lib.rs` (896 of its 897 allowed lines) to `fn_method.rs`, leaving room for

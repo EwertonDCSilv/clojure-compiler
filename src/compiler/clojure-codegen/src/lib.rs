@@ -116,6 +116,8 @@ embed_runtime_modules!(
     ("bigdec", "../runtime/29_bigdec.c"),
     ("vector", "../runtime/30_vector.c"),
     ("hash-collections", "../runtime/40_hash_collections.c"),
+    ("hash-sets", "../runtime/41_hash_sets.c"),
+    ("hash-maps", "../runtime/42_hash_maps.c"),
     ("sorted-collections", "../runtime/50_sorted_collections.c"),
     (
         "records-and-dispatch",

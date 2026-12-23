@@ -7,8 +7,8 @@
 //! literal throws the JVM's IllegalArgumentException `Duplicate key: k`, and
 //! `hash-set`/`hash-map` keep one entry per key, the last value winning.
 //!
-//! ABI: the construction functions are defined in
-//! runtime/40_hash_collections.c and declared in [`crate::runtime_abi`].
+//! ABI: the construction functions are defined in runtime/41_hash_sets.c
+//! and runtime/42_hash_maps.c and declared in [`crate::runtime_abi`].
 //! GC: the filled collection holds every item before the check runs, and the
 //! check roots it, so equality may realize lazy keys.
 
