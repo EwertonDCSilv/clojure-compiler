@@ -1211,6 +1211,13 @@ tags.
 
 ### Changed
 
+- The new `clojure-expand` crate holds the form vocabulary that the analyzer,
+  the bootstrap interpreter and build-time macro expansion share (#1146,
+  epic #1143). `core_names` moved there from the analyzer, unchanged, and
+  the interpreter's special-form and macro dispatch, its reflection macros,
+  the CLI's threading macros and its definition heads use its
+  `builtin_name` instead of comparing the `clojure.core` qualifier
+  themselves.
 - The runtime fragment `40_hash_collections.c` split by responsibility,
   unchanged, into hashing and the HAMT shared by both collections
   (`40_hash_collections.c`), flat and hash sets (`41_hash_sets.c`) and array

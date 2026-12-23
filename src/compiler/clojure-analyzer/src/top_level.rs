@@ -4,11 +4,11 @@
 
 use crate::analysis::*;
 use crate::ast::*;
-use crate::core_names::names_form;
 use crate::global_defs::{self, match_def, GlobalDefs};
 use crate::optimizations::*;
 use crate::primitives::*;
 use clojure_diagnostics::Diagnostics;
+use clojure_expand::names_form;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 use std::collections::HashMap;

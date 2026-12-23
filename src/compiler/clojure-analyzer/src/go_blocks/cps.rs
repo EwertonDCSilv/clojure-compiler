@@ -9,9 +9,9 @@
 //! positions.
 
 use super::{head_is, head_symbol, list_items, Rewriter, ASYNC_NS, OPAQUE_FORMS};
-use crate::core_names::builtin_name;
 use crate::primitives::unsupported;
 use clojure_diagnostics::Diagnostic;
+use clojure_expand::builtin_name;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 

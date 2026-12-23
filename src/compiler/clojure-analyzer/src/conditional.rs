@@ -333,7 +333,7 @@ impl Builder<'_, '_> {
 
     /// The core symbol `clojure.core/name` at the expansion span.
     fn core(&self, name: &str) -> SForm {
-        crate::core_names::core_symbol(name, self.span)
+        clojure_expand::core_symbol(name, self.span)
     }
 
     /// `nil` at the expansion span.

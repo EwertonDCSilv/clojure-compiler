@@ -386,8 +386,8 @@ impl GroupExpander<'_> {
         let Form::Symbol(name) = head.node.strip_meta() else {
             return None;
         };
-        let core = name.ns.is_none() || name.ns.as_deref() == Some("clojure.core");
-        if !core || !clojure_analyzer::THREADING_MACROS.contains(&name.name.as_str()) {
+        let builtin = clojure_expand::builtin_name(name)?;
+        if !clojure_analyzer::THREADING_MACROS.contains(&builtin) {
             return None;
         }
         clojure_analyzer::expand_threading(&name.name, args, span, &mut self.threading_locals)

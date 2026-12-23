@@ -17,8 +17,8 @@
 //! dependency on it; destructuring is implemented only for the compiled pipeline.
 //! Generated symbols use a deterministic per-call counter.
 
-use crate::core_names::{builtin_name, core_symbol, names_form};
 use crate::destructure;
+use clojure_expand::{builtin_name, core_symbol, names_form};
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, SForm};
 

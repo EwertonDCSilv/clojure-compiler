@@ -7,8 +7,8 @@
 //! builders shared with the parent module's `let`/`loop`/`fn` rewrites.
 
 use super::associative;
-use crate::core_names::core_symbol;
 use clojure_diagnostics::Diagnostic;
+use clojure_expand::core_symbol;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, SForm};
 use std::fmt::Display;

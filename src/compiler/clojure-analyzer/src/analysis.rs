@@ -5,13 +5,13 @@
 
 use crate::ast::*;
 use crate::catch_clauses::{catch_handler, split_try};
-use crate::core_names::is_core;
 use crate::destructure;
 use crate::int_literal::int_literal;
 use crate::primitives::*;
 use crate::regex_dialect;
 use crate::top_level::*;
 use clojure_diagnostics::Diagnostic;
+use clojure_expand::is_core;
 use clojure_span::Span;
 use clojure_syntax::{Form, SForm};
 use std::collections::HashMap;

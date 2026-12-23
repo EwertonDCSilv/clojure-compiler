@@ -21,9 +21,9 @@
 //! Any other interface, method or arity stays unexpanded; the analyzer then
 //! reports the unsupported `reify` or `reify*` by its interface.
 
-use crate::core_names::core_symbol;
 use crate::destructure::Gensym;
 use crate::named_fn::mentions;
+use clojure_expand::core_symbol;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 

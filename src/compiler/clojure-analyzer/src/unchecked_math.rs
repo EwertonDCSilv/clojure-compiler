@@ -25,7 +25,7 @@ use clojure_span::{SourceId, Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 
 use crate::analysis::Analyzer;
-use crate::core_names::names_form;
+use clojure_expand::names_form;
 
 /// Whether unchecked math is on, and the source file the setting belongs to.
 #[derive(Debug, Default)]

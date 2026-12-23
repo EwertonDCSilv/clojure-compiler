@@ -2,7 +2,7 @@
 //!
 //! meander and xforms write `(:require [clojure.core :as c])` and then call
 //! `c/inc` or `c/when-not`. The pipeline recognizes core forms, macros and
-//! primitives only by the `clojure.core` qualifier ([`crate::core_names`]), so
+//! primitives only by the `clojure.core` qualifier ([`clojure_expand::core_names`]), so
 //! [`canonicalize`] rewrites every `c/x` in code to `clojure.core/x` before
 //! core-macro expansion. Each namespace's aliases come from its `ns` form.
 //!
@@ -11,8 +11,8 @@
 //! here a syntax-quote template that is evaluated as data at run time keeps
 //! `c/x`, while one expanded by a build-time macro reaches this pass as code.
 
-use crate::core_names::{names_form, CORE_NS};
 use crate::top_level::{form_aliases, form_ns};
+use clojure_expand::{names_form, CORE_NS};
 use clojure_span::Spanned;
 use clojure_syntax::{Form, Name, SForm};
 use std::collections::HashSet;

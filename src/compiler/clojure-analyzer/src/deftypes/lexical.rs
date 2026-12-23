@@ -4,7 +4,7 @@
 //! let, loop, and function forms. A binding without a tag hides any outer tag.
 
 use super::{fields, interop::DeftypeScope};
-use crate::core_names::names_form;
+use clojure_expand::names_form;
 use clojure_span::Spanned;
 use clojure_syntax::{Form, Name, SForm};
 

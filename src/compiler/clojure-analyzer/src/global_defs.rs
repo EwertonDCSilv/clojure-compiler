@@ -5,9 +5,9 @@
 
 use crate::analysis::Analyzer;
 use crate::ast::Ast;
-use crate::core_names::names_form;
 use crate::top_level::mangle;
 use clojure_diagnostics::Diagnostic;
+use clojure_expand::names_form;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 use std::collections::{HashMap, HashSet};

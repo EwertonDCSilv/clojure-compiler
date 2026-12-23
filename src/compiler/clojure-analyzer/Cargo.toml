@@ -7,6 +7,7 @@ license.workspace = true
 [dependencies]
 clojure-span.workspace = true
 clojure-syntax.workspace = true
+clojure-expand.workspace = true
 clojure-diagnostics.workspace = true
 # Reads the fixed sources of variadic primitives used as values (issue #233).
 clojure-reader.workspace = true

@@ -123,8 +123,8 @@ pub(super) fn head_is(form: &SForm, names: &[&str]) -> bool {
     };
     matches!(
         items.first().map(|head| head.node.strip_meta()),
-        Some(Form::Symbol(Name { ns, name }))
-            if (ns.is_none() || ns.as_deref() == Some("clojure.core")) && names.contains(&name.as_str())
+        Some(Form::Symbol(name))
+            if clojure_expand::builtin_name(name).is_some_and(|builtin| names.contains(&builtin))
     )
 }
 

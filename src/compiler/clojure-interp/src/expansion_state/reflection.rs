@@ -173,11 +173,13 @@ impl Interp {
         if let Some(macro_fn) = self.user_macro(head) {
             return self.expand_user(&macro_fn, form, span).map(Some);
         }
-        let core = head.ns.is_none() || head.ns.as_deref() == Some("clojure.core");
-        if !core || !self.macros.contains(head.name.as_str()) {
+        let Some(builtin) = clojure_expand::builtin_name(head) else {
+            return Ok(None);
+        };
+        if !self.macros.contains(builtin) {
             return Ok(None);
         }
-        let name = head.name.clone();
+        let name = builtin.to_owned();
         self.expand_macro(&name, &items[1..], span).map(Some)
     }
 

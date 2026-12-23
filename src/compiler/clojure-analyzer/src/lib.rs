@@ -35,7 +35,6 @@ mod comprehension;
 mod conditional;
 mod constructor_table;
 mod core_aliases;
-mod core_names;
 mod defonce;
 mod deftypes;
 mod destructure;

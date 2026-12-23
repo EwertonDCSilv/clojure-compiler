@@ -7,8 +7,8 @@
 //! the JVM (#1001). A top-level `*unchecked-math*` assignment also selects the
 //! unchecked arithmetic of the following forms, in `unchecked_math` (#1095).
 
-use crate::core_names::names_form;
 use clojure_diagnostics::{Diagnostic, Diagnostics};
+use clojure_expand::names_form;
 use clojure_syntax::{Form, SForm};
 
 /// Removes top-level reflection controls and reports malformed directives.

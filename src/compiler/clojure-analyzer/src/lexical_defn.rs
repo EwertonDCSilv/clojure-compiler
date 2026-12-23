@@ -3,8 +3,8 @@
 //! Each generated global owns its closure. Installation stays in the original
 //! let body, where fn captures share the let bindings and evaluation order.
 
-use crate::core_names::{names_form, CORE_NS};
 use crate::top_level::parse_methods;
+use clojure_expand::{names_form, CORE_NS};
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 

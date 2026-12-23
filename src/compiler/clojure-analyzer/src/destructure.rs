@@ -27,9 +27,9 @@
 mod associative;
 mod pattern;
 
-use crate::core_names::core_symbol;
 use crate::primitives::unsupported;
 use clojure_diagnostics::Diagnostic;
+use clojure_expand::core_symbol;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, SForm};
 use pattern::{

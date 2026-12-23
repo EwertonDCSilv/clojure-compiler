@@ -45,6 +45,7 @@ de topo; ausência de prova mantém o caminho persistente.
 | `clojure-span` | `SourceId`, posições e spans |
 | `clojure-diagnostics` | diagnósticos estruturados e renderização |
 | `clojure-syntax` | forms, símbolos, keywords e metadata de leitura |
+| `clojure-expand` | vocabulário de formas comum ao analyzer, ao interpretador e à expansão de macros da CLI (`core_names`), épico #1143 |
 | `clojure-reader` | tokenizer, reader macros e parser |
 | `clojure-value` | representação de valores do interpretador |
 | `clojure-interp` | interpretador tree-walking de bootstrap |
@@ -58,6 +59,8 @@ de topo; ausência de prova mantém o caminho persistente.
 
 - `span`, `diagnostics` e `syntax` são crates de dados.
 - O reader não depende do analyzer nem do codegen.
+- `clojure-expand` depende só de `span` e `syntax`; o analyzer, o interpretador e a CLI
+  dependem dele, e ele não depende de nenhum dos três.
 - O interpretador usa `clojure-value`; ele não compartilha a ABI de `Value` do runtime C.
 - O analyzer recebe forms e produz a representação consumida pelo codegen.
 - O codegen incorpora os fragmentos de `clojure-codegen/runtime/` na ordem declarada,
