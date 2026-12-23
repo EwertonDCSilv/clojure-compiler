@@ -55,7 +55,10 @@ pub(super) fn after_form(
                     }
                 }
                 "refer-clojure" => {
-                    if let Some(Form::Vector(excluded)) = option(&parts[1..], "exclude") {
+                    // The JVM takes any sequential collection of symbols (#871).
+                    if let Some(Form::Vector(excluded) | Form::List(excluded)) =
+                        option(&parts[1..], "exclude")
+                    {
                         for name in excluded {
                             if let Form::Symbol(name) = name.node.strip_meta() {
                                 snapshot = snapshot.without_var(name);
@@ -104,10 +107,34 @@ fn option<'a>(parts: &'a [SForm], key: &str) -> Option<&'a Form> {
     })
 }
 
+/// Whether libspec vector `parts` is a prefix list `[prefix lib...]`, as
+/// `clojure.core/require` decides: its second element is neither absent nor
+/// an option keyword (#872).
+fn is_prefix_vector(parts: &[SForm]) -> bool {
+    parts
+        .get(1)
+        .is_some_and(|second| !matches!(second.node.strip_meta(), Form::Keyword(_)))
+}
+
+/// Records each libspec of prefix list `parts`, `(prefix lib...)` or
+/// `[prefix lib...]`, under the namespace `prefix` + `prefix.`.
+fn require_prefixed(parts: &[SForm], prefix: &str, mut resolver: Resolver) -> Resolver {
+    if let Some(Form::Symbol(namespace)) = parts.first().map(|f| f.node.strip_meta()) {
+        let prefix = format!("{prefix}{namespace}.");
+        for spec in &parts[1..] {
+            resolver = require(spec, &prefix, resolver);
+        }
+    }
+    resolver
+}
+
 /// Records the aliases (`:as`, `:as-alias`) and referred names (`:refer`, with
 /// `:rename`) of a `:require` libspec, including prefix lists.
 fn require(form: &SForm, prefix: &str, mut resolver: Resolver) -> Resolver {
     match form.node.strip_meta() {
+        Form::Vector(parts) if is_prefix_vector(parts) => {
+            return require_prefixed(parts, prefix, resolver)
+        }
         Form::Vector(parts) => {
             let Some(Form::Symbol(target)) = parts.first().map(|f| f.node.strip_meta()) else {
                 return resolver;
@@ -143,14 +170,7 @@ fn require(form: &SForm, prefix: &str, mut resolver: Resolver) -> Resolver {
                 }
             }
         }
-        Form::List(parts) => {
-            if let Some(Form::Symbol(namespace)) = parts.first().map(|f| f.node.strip_meta()) {
-                let prefix = format!("{prefix}{namespace}.");
-                for spec in &parts[1..] {
-                    resolver = require(spec, &prefix, resolver);
-                }
-            }
-        }
+        Form::List(parts) => return require_prefixed(parts, prefix, resolver),
         _ => {}
     }
     resolver

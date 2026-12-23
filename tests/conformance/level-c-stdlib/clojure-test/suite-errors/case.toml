@@ -1,0 +1,12 @@
+id = "c.clojure_test.suite_errors"
+level = "C"
+area = "stdlib/clojure-test"
+status = "active"
+class = "expected-diff"
+target = "build-run"
+oracle = "expected-diff"
+timeout_ms = 15000
+gc_stress = true
+reason = "Deliberate native/JVM difference: tests run in definition order (the JVM uses ns-interns hash order), an ERROR prints the exception, ex-data and causes without stack frames, and an uncaught error names the deftest line instead of the throwing frame (#1065)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1065"
+namespace = "clojure.test"

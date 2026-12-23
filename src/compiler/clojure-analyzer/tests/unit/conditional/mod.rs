@@ -131,3 +131,37 @@ fn delay_and_future_wrap_their_body_in_a_thunk() {
         "(clojure.core/future-call (clojure.core/fn []))"
     );
 }
+
+#[test]
+fn when_first_binds_the_first_item_of_a_non_empty_seq() {
+    assert_eq!(
+        expanded("(when-first [[k v] m] k v)").unwrap(),
+        "(clojure.core/let [first1 (clojure.core/seq m)] \
+         (if first1 (clojure.core/let [[k v] (clojure.core/first first1)] k v) nil))"
+    );
+    assert_eq!(expanded("(when-first [x] x)"), None);
+    assert_eq!(expanded("(when-first x x)"), None);
+    assert_eq!(expanded("(when-first)"), None);
+}
+
+#[test]
+fn as_thread_rebinds_the_name_to_each_step() {
+    assert_eq!(
+        expanded("(as-> 1 x (inc x) (* x 2))").unwrap(),
+        "(clojure.core/let [x 1 x (inc x)] (* x 2))"
+    );
+    assert_eq!(
+        expanded("(as-> 1 x)").unwrap(),
+        "(clojure.core/let [x 1] x)"
+    );
+    assert_eq!(expanded("(as-> 1)"), None);
+}
+
+#[test]
+fn lazy_cat_defers_each_collection_with_lazy_seq() {
+    assert_eq!(
+        expanded("(lazy-cat a (b))").unwrap(),
+        "(clojure.core/concat (clojure.core/lazy-seq a) (clojure.core/lazy-seq (b)))"
+    );
+    assert_eq!(expanded("(lazy-cat)").unwrap(), "(clojure.core/concat)");
+}

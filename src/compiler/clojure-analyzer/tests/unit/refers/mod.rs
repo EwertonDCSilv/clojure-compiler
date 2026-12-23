@@ -67,3 +67,15 @@ fn rename_maps_new_names_and_hides_the_original() {
     assert_eq!(refers.renames.len(), 2);
     assert!(refers.names.contains_key("inc") && !refers.names.contains_key("dec"));
 }
+
+#[test]
+fn refer_clojure_rename_maps_new_names_to_clojure_core() {
+    let refers = refers_of("(ns a (:refer-clojure :only (inc println) :rename {inc plus-one}))");
+    assert_eq!(
+        refers.renames.get("plus-one"),
+        Some(&("clojure.core".to_string(), "inc".to_string()))
+    );
+    assert!(refers.names.is_empty() && refers.all.is_empty());
+    let excluded = refers_of("(ns a (:refer-clojure :exclude (update)))");
+    assert!(excluded.renames.is_empty());
+}

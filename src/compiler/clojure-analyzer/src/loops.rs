@@ -1,13 +1,22 @@
-//! Imperative loop macros `dotimes` and `while` (issue #349).
+//! Imperative loop macros `dotimes` and `while` (issue #349), and the array
+//! loops `areduce` and `amap` (#999).
 //!
-//! Core-macro expansion calls [`expand`] before semantic analysis. Both follow
-//! the Clojure 1.12.5 macros and return nil:
+//! Core-macro expansion calls [`expand`] before semantic analysis. Each follows
+//! the Clojure 1.12.5 macro; `dotimes` and `while` return nil:
 //!
 //! - `(dotimes [i n] body...)` evaluates `n` once, coerced with `long`, and runs
 //!   the body for `i` from 0 below it: `(let* [n# (long n)] (loop* [i 0] (if (<
 //!   i n#) (do body... (recur (inc i))))))`. The binding name must be a symbol, as
 //!   in Clojure (no destructuring).
 //! - `(while test body...)` is `(loop* [] (if test (do body... (recur))))`.
+//! - `(areduce a idx ret init expr)` evaluates `a` once and loops `idx` over its
+//!   `alength`, rebinding `ret` to `expr` from `init`: `(let* [a# a l# (alength
+//!   a#)] (loop* [idx 0 ret init] (if (< idx l#) (recur (inc idx) expr) ret)))`.
+//! - `(amap a idx ret expr)` binds `ret` to `(aclone a#)`, stores `expr` at each
+//!   `idx` with `aset` and returns `ret`.
+//!
+//! The index and result names must be simple symbols. As on the JVM, `expr`
+//! sees the array through the caller's own `a` form, not through `a#`.
 //!
 //! A malformed call returns `None` and stays unexpanded, so the analyzer reports
 //! it as an unresolved call.
@@ -27,6 +36,8 @@ pub(crate) fn expand(
     match name {
         "dotimes" => dotimes(args, span, gensym),
         "while" => while_loop(args, span),
+        "areduce" => areduce(args, span, gensym),
+        "amap" => amap(args, span, gensym),
         _ => None,
     }
 }
@@ -97,6 +108,113 @@ fn while_loop(args: &[SForm], span: Span) -> Option<SForm> {
         ],
         span,
     ))
+}
+
+/// Whether `form` is a simple, unqualified symbol.
+fn simple_symbol(form: &SForm) -> bool {
+    matches!(form.node.strip_meta(), Form::Symbol(n) if n.ns.is_none())
+}
+
+/// The array of an array loop bound once, with its length.
+struct ArrayLoop {
+    /// The local holding the array.
+    array: SForm,
+    /// The local holding `(alength array)`.
+    length: SForm,
+    /// `[array# a length# (alength array#)]`, the head of the outer `let*`.
+    bindings: Vec<SForm>,
+}
+
+impl ArrayLoop {
+    /// Binds array form `source` and its length to fresh locals.
+    fn new(source: &SForm, span: Span, gensym: &mut Gensym<'_>) -> Self {
+        let array = symbol(&gensym("array"), span);
+        let length = symbol(&gensym("length"), span);
+        let measured = list(vec![core("alength", span), array.clone()], span);
+        let bindings = vec![array.clone(), source.clone(), length.clone(), measured];
+        Self {
+            array,
+            length,
+            bindings,
+        }
+    }
+
+    /// `(< idx length#)`.
+    fn in_bounds(&self, index: &SForm, span: Span) -> SForm {
+        list(
+            vec![core("<", span), index.clone(), self.length.clone()],
+            span,
+        )
+    }
+
+    /// `(let* [bindings...] body)`.
+    fn wrap(self, body: SForm, span: Span) -> SForm {
+        let head = Spanned::new(Form::Vector(self.bindings), span);
+        list(vec![symbol("let*", span), head, body], span)
+    }
+}
+
+/// Expands `(areduce a idx ret init expr)`; `None` unless it has five arguments
+/// and `idx` and `ret` are simple symbols.
+fn areduce(args: &[SForm], span: Span, gensym: &mut Gensym<'_>) -> Option<SForm> {
+    let [source, index, result, init, expr] = args else {
+        return None;
+    };
+    if !simple_symbol(index) || !simple_symbol(result) {
+        return None;
+    }
+    let array = ArrayLoop::new(source, span, gensym);
+    let next = list(vec![core("inc", span), index.clone()], span);
+    let step = list(vec![symbol("recur", span), next, expr.clone()], span);
+    let test = array.in_bounds(index, span);
+    let start = Spanned::new(Form::Int(0), span);
+    let state = vec![index.clone(), start, result.clone(), init.clone()];
+    let looped = list(
+        vec![
+            symbol("loop*", span),
+            Spanned::new(Form::Vector(state), span),
+            list(vec![symbol("if", span), test, step, result.clone()], span),
+        ],
+        span,
+    );
+    Some(array.wrap(looped, span))
+}
+
+/// Expands `(amap a idx ret expr)`; `None` unless it has four arguments and
+/// `idx` and `ret` are simple symbols.
+fn amap(args: &[SForm], span: Span, gensym: &mut Gensym<'_>) -> Option<SForm> {
+    let [source, index, result, expr] = args else {
+        return None;
+    };
+    if !simple_symbol(index) || !simple_symbol(result) {
+        return None;
+    }
+    let mut array = ArrayLoop::new(source, span, gensym);
+    let copy = list(vec![core("aclone", span), array.array.clone()], span);
+    array.bindings.extend([result.clone(), copy]);
+    let store = list(
+        vec![
+            core("aset", span),
+            result.clone(),
+            index.clone(),
+            expr.clone(),
+        ],
+        span,
+    );
+    let next = list(vec![core("inc", span), index.clone()], span);
+    let step = list(vec![symbol("recur", span), next], span);
+    let test = array.in_bounds(index, span);
+    let body = list(vec![symbol("do", span), store, step], span);
+    let start = Spanned::new(Form::Int(0), span);
+    let looped = list(
+        vec![
+            symbol("loop*", span),
+            Spanned::new(Form::Vector(vec![index.clone(), start]), span),
+            list(vec![symbol("if", span), test, body, result.clone()], span),
+        ],
+        span,
+    );
+    Some(array.wrap(looped, span))
 }
 
 #[cfg(test)]

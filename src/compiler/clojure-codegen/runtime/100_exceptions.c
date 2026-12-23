@@ -81,12 +81,15 @@ static Value try_finally_rethrow(Value finally, Value ex) {
     return cljn_throw(ex);
 }
 
-/* Unwind bookkeeping after a longjmp to handler `h`: pop it and restore the
- * shadow-stack depth and no-GC nesting saved when it was installed. */
+static void stack_guard_rearm(void); /* fwd: 102_stack_guard.c */
+/* Unwind bookkeeping after a longjmp to handler `h`: pop it, restore the
+ * shadow-stack depth and no-GC nesting saved when it was installed, and raise
+ * a stack limit lowered by an overflow back to its armed value (#1100). */
 static void try_restore(const Handler *h) {
     handler_top = h->prev;
     gc_sp = h->saved_sp;
     gc_disabled = h->saved_gc_disabled;
+    stack_guard_rearm();
 }
 
 /*
@@ -172,9 +175,114 @@ static void throw_not_fn(Value f) {
     die("valor chamado não é uma função");
 }
 
+/* Compiled-core function that throws the exception of using a value as an
+ * instance of a class it does not belong to (#1062), or 0 before the core
+ * installs it. GC: a permanent root once installed, marked with
+ * exception_value. */
+static Value cast_hook = 0;
+
+/*
+ * `(__cljn-cast-hook! f)`: installs `f`, a two-argument function taking a
+ * detail string and a value, as the thrower of the runtime's cast errors;
+ * returns nil. For a nil value the detail is the JVM's NullPointerException
+ * message; otherwise it is the name of the class the value is not an instance
+ * of. Does not allocate. ABI: counterpart `set_cast_hook` in
+ * clojure-codegen/src/runtime_abi.rs.
+ */
+Value cljn_set_cast_hook(Value f) {
+    cast_hook = f;
+    return NIL;
+}
+
+/* Throw, through the installed cast hook, the JVM's exception of using `v` as
+ * an instance of class `target`: the hook receives `null_message` for nil, the
+ * NullPointerException message of the failing JVM operation, and the class
+ * name otherwise, for its ClassCastException (#1062). Returns only when the
+ * core has not installed the hook, or when `v` is nil and `null_message` is
+ * NULL, so the caller keeps its fatal diagnostic.
+ * GC: roots `v` while the detail string is allocated and the hook runs. */
+static void throw_cast_error(const char *target, const char *null_message, Value v) {
+    if (cast_hook == 0 || (v == NIL && null_message == NULL)) {
+        return;
+    }
+    const char *detail = v == NIL ? null_message : target;
+    cljn_gc_push(v);
+    Value text = cljn_str_from(detail, (long)strlen(detail));
+    call_fn2(cast_hook, text, gc_stack[gc_sp - 1]);
+}
+
+/* Compiled-core function that throws clojure.lang.ArityException (#1064), or
+ * 0 before the core installs it. GC: a permanent root once installed, marked
+ * with exception_value. */
+static Value arity_hook = 0;
+
+/*
+ * `(__cljn-arity-hook! f)`: installs `f`, a two-argument function taking the
+ * argument count and the called target, as the thrower of wrong-arity calls;
+ * returns nil. The target is the JVM name string of a compiled function, or
+ * the keyword, symbol or collection called as a function. Does not allocate.
+ * ABI: counterpart `set_arity_hook` in clojure-codegen/src/runtime_abi.rs.
+ */
+Value cljn_set_arity_hook(Value f) {
+    arity_hook = f;
+    return NIL;
+}
+
+/* Throw, through the installed arity hook, the ArityException of passing
+ * `argc` arguments to `target` (#1064). Before installation, or if the hook
+ * returns, the call is fatal with the Portuguese diagnostic.
+ * GC: `target` need not be rooted; call_fn2 roots it before the hook
+ * allocates. Does not return. */
+static void throw_arity(int64_t argc, Value target) {
+    if (arity_hook != 0) {
+        call_fn2(arity_hook, MK_FIX(argc), target);
+    }
+    fprintf(stderr, "erro: aridade errada (recebeu %ld argumentos)\n", (long)argc);
+    exit(1);
+}
+
+/*
+ * Throw the ArityException of a compiled function entry whose declared
+ * arities do not accept raw count `argc` (#1064). `bytes` and `len` are the
+ * UTF-8 JVM name of the function, static object data of the program; the
+ * runtime allocates the name string. Fatal before the core installs its hook.
+ * ABI: counterpart `throw_arity` in clojure-codegen/src/runtime_abi.rs;
+ * replaces `cljn_check_arity` in generated entries. Does not return.
+ */
+void cljn_throw_arity(Value argc, Value bytes, Value len) {
+    /* SAFETY: generated code passes the address of `len` bytes of object data. */
+    Value name = cljn_str_from((const char *)bytes, (long)len);
+    throw_arity((int64_t)argc, name);
+}
+
+/* Throw the exception of using `v` as a java.lang.Number in operation `op`:
+ * a Java handle throws its catchable unsupported-operation error (#602);
+ * another value throws the JVM's ClassCastException, or for nil the
+ * NullPointerException of `Object.getClass()`, through the cast hook (#1062).
+ * Before the core installs the hook the call is fatal with the Portuguese
+ * diagnostic. Does not return. */
+static void throw_not_number(Value v, const char *op) {
+    java_unsupported_check(v, op);
+    throw_cast_error("java.lang.Number", "Cannot invoke \"Object.getClass()\" because \"x\" is null", v);
+    fprintf(stderr, "erro: argumento não-numérico em %s\n", op);
+    exit(1);
+}
+
+/* Contract in 00_types.c (#1063). GC: as throw_cast_error; does not return. */
+static void die_cast(const char *target, const char *null_message, Value v, const char *fatal) {
+    throw_cast_error(target, null_message, v);
+    die(fatal);
+}
+
 static void gc_mark_exceptions(void) {
     gc_mark(exception_value);
     if (not_fn_hook != 0) {
         gc_mark(not_fn_hook);
+    }
+    if (cast_hook != 0) {
+        gc_mark(cast_hook);
+    }
+    if (arity_hook != 0) {
+        gc_mark(arity_hook);
     }
 }

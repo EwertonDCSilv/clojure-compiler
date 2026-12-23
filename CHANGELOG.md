@@ -10,6 +10,176 @@ tags.
 
 ### Fixed
 
+- `read-string` of a namespaced map with a bare `:_` key, as `#:a{:_ 1}`, reads
+  `{:a/_ 1}` as the JVM does; it read past the keyword text, which the runtime
+  reader fuzzer reported as a heap-buffer-overflow in CI. The fuzzer seeds now
+  include a namespaced map (#1119).
+- `class` and `type` of a character return `java.lang.Character` instead of
+  `java.lang.Object` (#1094), so multimethods dispatch on `Character` and the
+  ClassCastException of `(/ 2 \a)` names the right class;
+  `b.interop.character_class` and `c.clojure_core.numeric_cast_errors` cover
+  it. Protocol dispatch on characters is unchanged.
+- `ns` forms accept prefix lists in `:require` and `:use`, as
+  `[clojure [set :as set] [string :as str]]` or `(clojure walk)` (#872),
+  which failed with `namespace não encontrado no source-path: clojure`; a bare
+  lib name with a period inside one is E0137, as on the JVM.
+  `(:refer-clojure :exclude (update))` written as a list no longer counts as a
+  call of a later `defmacro update` (E0134), and `:refer-clojure :rename`
+  renames core functions (#871). In the build-time interpreter, `Math/pow` no
+  longer calls a namespace's own `pow`, which overflowed the compiler's stack
+  (#870). Fixtures `b.namespaces.require_prefix_lists`,
+  `b.namespaces.require_prefix_list_period`,
+  `b.namespaces.refer_clojure_exclude_list`,
+  `b.namespaces.refer_clojure_only_rename_lists` and
+  `b.macros.class_members_and_user_names` cover them.
+- Run more of clojure.core while user macros expand at build time
+  (#1070, #1071, #1072, #1073, #874), where these calls failed with
+  `símbolo não resolvido`: `into`, `list*`, `merge`, `empty`, `key`, `val`,
+  `flatten`, `group-by`, `clojure.set/union`, `difference` and
+  `intersection`; `sequential?`, `instance?`, `class?`, `identical?`,
+  `boolean` and `namespace`; `partial`, `comp`, `complement`, `map-indexed`,
+  `filterv`, `drop-while`, `take-nth` and `ffirst`; `if-let`, `if-some`,
+  `when-some`, `macroexpand-1`, `macroexpand` and `ns-resolve`; and `eval`,
+  so `compile-if` of clojure.data.priority-map expands. Maps are now
+  sequences of entries in the interpreter. The `b.macros.expansion_*`
+  cases `collection_helpers`, `predicates`, `function_helpers`,
+  `conditional_bindings` and `eval_resolve` cover them.
+- Bind `*ns*` to the namespace whose top-level forms are running (#1087),
+  where it was always `user` at run time; each `ns` form sets it, as `in-ns`
+  does while the JVM loads a file, so `(run-tests)` without arguments runs
+  that namespace as on the JVM. `c.clojure_test.run_tests_current_namespace`
+  covers it.
+- Evaluate every argument of `print`, `println`, `pr` and `prn` before
+  printing (#1086), where a later argument's output appeared in the middle of
+  the line. `c.clojure_core.print_evaluates_arguments_first` covers it.
+- Report the JVM class of native character readers (#1085): `*in*` is a
+  `clojure.lang.LineNumberingPushbackReader`, `clojure.java.io/reader` a
+  `java.io.BufferedReader` and `InputStreamReader.` an
+  `java.io.InputStreamReader`, for `class`, `instance?` and protocol dispatch,
+  where they were `java.lang.Object`; `extend-type java.io.BufferedReader` and
+  `java.io.InputStreamReader` compile. `c.clojure_core.reader_jvm_classes`
+  covers it.
+- Keep one entry per key in `hash-map` and `hash-set` when keys are equal
+  only at run time, the last value winning, and throw the JVM's
+  IllegalArgumentException `Duplicate key: k` from such a map or set literal
+  (#1082), where the map kept both pairs and the literal built it silently.
+  Literals whose keys are distinct constants, such as keyword keys, skip the
+  check. `c.clojure_core.runtime_duplicate_keys` covers it.
+- Return a seq from `drop`, `()` when nothing remains, where it returned a
+  string, vector or nil unchanged; truncate a fractional count in
+  `(repeat n x)` and accept a fractional or non-positive `take-nth` step as
+  the JVM does; and `conj` a later nil onto a seq or vector accumulator in
+  `merge` (#1060). `list?` and `ex-data` of a map still differ (#1109, #1110).
+  `c.clojure_core.drop_repeat_take_nth_merge_values` covers it.
+- Throw the JVM's catchable `clojure.lang.ArityException` from a run-time call
+  that no arity accepts (#1064), where the process exited with
+  `erro: aridade errada`. It is an `IllegalArgumentException` whose message
+  names the defn (`Wrong number of args (1) passed to: user/f`), a called
+  keyword, or the class of a called map, set, vector or symbol, as on the JVM;
+  `catch clojure.lang.ArityException` compiles instead of failing with E0140.
+  `b.exceptions.arity_exception` covers it.
+- Throw a catchable `java.lang.StackOverflowError` from unbounded recursion in
+  compiled code (#1100), where the process died with SIGSEGV. The entry of
+  every generated function checks the native stack against a limit derived
+  from `RLIMIT_STACK`; `catch StackOverflowError`, `VirtualMachineError`,
+  `Error` and `Throwable` select the error, `catch Exception` does not,
+  `finally` runs and the program can recurse again. Recursion inside the C
+  runtime, such as printing a deeply nested value, now exits 1 with
+  `erro: java.lang.StackOverflowError: estouro da pilha nativa dentro do runtime`
+  instead of a raw SIGSEGV; that path is not catchable. The guard reads
+  `/proc/self/maps` once at startup without stdio, so a program's resident
+  size does not grow. `b.exceptions.stack_overflow_catchable` covers it.
+- Throw the JVM's IllegalArgumentException `No value supplied for key: k` from
+  `hash-map` and `array-map` when a key has no value (#1102), where `array-map`
+  paired it with nil and a direct `hash-map` call with an odd number of
+  arguments failed to compile with E0105. rewrite-clj's `sexpr` of `{:a}` now
+  throws as on the JVM. `c.clojure_core.odd_map_constructor_args` covers it.
+- Give hash sets, sorted sets and non-empty lazy seqs metadata through
+  `with-meta`, `vary-meta` and `meta` (#1101), where they used to drop it
+  silently and `vary-meta` threw on a set. `conj` and `into` keep a set's
+  metadata. A set of at most eight items becomes a hash set when it receives
+  metadata, and a lazy seq becomes a cons cell over its unrealized rest. This
+  fixes rewrite-clj's `sexpr` of `^:m #{...}`.
+  `c.clojure_core.metadata_sets_and_seqs` covers it.
+- A wrong receiver of `subs`, `keys`, `vals`, `dissoc`, `assoc`, `assoc-in`,
+  `conj`, `conj!`, `assoc!`, `dissoc!`, `persistent!`, `symbol`, `keyword`,
+  `name`, `namespace` or `char` throws the JVM's catchable ClassCastException,
+  NullPointerException or IllegalArgumentException with its message instead of
+  ending the process. `count` of a number, boolean, keyword or symbol throws
+  UnsupportedOperationException, so `(subvec 1 0)` no longer returns `[]`;
+  `find` and `select-keys` of a scalar or set throw IllegalArgumentException;
+  `(keyword 1)` returns nil; `merge` onto a vector, seq or set `conj`s the map,
+  as on the JVM; and a double bound of `subs` truncates (#1063).
+- A `def` or `defn` whose name has `:test` metadata is a test that
+  `clojure.test/run-tests` runs and counts, as on the JVM, including the ones a
+  macro defines through `vary-meta`, such as test.check's `defspec`; the
+  native `clojure.test` only knew `deftest` and `with-test`. In macro bodies,
+  `list` and `vector` keep the metadata of their elements, so a symbol
+  annotated with `vary-meta` keeps it inside a syntax-quoted form (#1093).
+- Arithmetic (`+ - * /` and their `'` variants, `inc`, `dec`, `quot`, `rem`,
+  `mod`), the comparisons, `min`, `max` and `==` given a non-number throw the
+  JVM's catchable `ClassCastException` to `java.lang.Number`, with the JVM's
+  message, or `NullPointerException` for nil; the process used to end with
+  `argumento não-numérico em <op>`, and `==` threw an `ex-info`. `even?` and
+  `odd?` of a non-integer, a double included, throw `IllegalArgumentException`
+  `Argument must be an integer: n` instead of answering (#1062).
+- `first`, `rest`, `seq`, `concat`, `reduce`, `into`, `map` and `apply` given a
+  value that is not seqable throw the JVM's catchable `IllegalArgumentException`
+  `Don't know how to create ISeq from: <class>`, and `nth` of a value that is
+  neither indexed nor sequential its `UnsupportedOperationException`
+  `nth not supported on this type: <class>`; the process used to end with
+  `first: não é uma sequência`. `apply` also spreads a string, map, byte array
+  or queue given as its last argument, which it used to treat as empty (#1061).
+- Two namespaces may define a multimethod of the same name, as meander and
+  zprint do, and a program may define its own `report` multimethod beside
+  `clojure.test/report`; the build failed with E0120 `Duplicate definition of
+  identifier`. A `defmethod` now reaches another namespace's multimethod only
+  through `:refer`, an alias or the namespace name, as on the JVM (#1069).
+- Macro bodies and their helpers can use `throw`, `try` with `catch` by class
+  or superclass, and `finally` at expansion time, with exceptions built by
+  `ex-info` or by the constructors of the common `java.lang` exception classes,
+  read by `ex-message`, `ex-data` and `ex-cause`, as core.logic's `compile-when`
+  and `clojure.test/are` do. An uncaught exception fails the expansion with
+  its message (#921). Unit tests cover the exception values' printing and
+  identity, which the coverage gate reported at 0%.
+- At build time, `(def name "docstring" value)` in a macro's namespace binds
+  `value`; it bound the docstring, so a macro helper read a string instead of
+  the defined data (#1065).
+- A protocol method without an implementation for the exact emulated JDK
+  reader class uses the one of its nearest superclass, as on the JVM: an
+  extension of `java.io.PushbackReader` reaches
+  `clojure.lang.LineNumberingPushbackReader`, and `java.io.Reader`, now accepted
+  by `extend-type`, `extend-protocol` and `extend`, reaches `StringReader` and
+  `PushbackReader`. The exact class keeps precedence, and `isa?` knows the
+  reader hierarchy (#1056).
+- A macro body, and the helpers it calls, can call at expansion time the
+  public functions of the namespaces its namespace requires, by alias,
+  `:refer` or full name, including their own requires, as slingshot's `try+`
+  and rewrite-clj's test macros do. A private function of another namespace
+  fails with the JVM's `var: #'ns/name is not public` (#923). The
+  `compat-analysis` rule `macro-cross-ns-call` is retired.
+- Macro bodies and the helpers they call at build time can use `condp`
+  (including `:>>` clauses and a default, and the JVM's `No matching clause`
+  error), `(re-find re s)` with and without groups, `Integer/parseInt` with an
+  optional radix, and map, set and vector literals called as functions, as
+  rewrite-clj's test helpers do (#1055). The `compat-analysis` rule
+  `macro-time-callable-literal` is retired.
+- A top-level `do`, written or produced by a macro, compiles each of its forms
+  as a top-level form, in order, as on the JVM. `def`, `defn`, `defprotocol` and
+  `extend-protocol` inside it compile and are visible to the following forms,
+  and a helper defined in it is available to later macros. Macros such as
+  `deftest` that expand to `(do (def ...) ...)` now build (#967). The
+  `compat-analysis` rule `top-level-do-def`, which reported this gap, is
+  retired.
+- A protocol method called on a value without an implementation, including
+  nil and a type extended with only some of the methods, throws the JVM's
+  catchable `IllegalArgumentException` (`No implementation of method: :m of
+  protocol: #'ns/P found for class: C`), where it used to end the process (#1057).
+- `compare` orders `nil` before every other value, so `sort`, `sort-by`,
+  `sorted-set` and `sorted-map` put `nil` first, as on the JVM (#1059).
+- An empty list equals any other empty sequential collection, so `(= () [])`
+  and `(= [] (take 0 [1]))` are true and `()` and `[]` are one map or set key,
+  as on the JVM (#1058).
 - Exercise the generic JVM collection bridge with emulation disabled and an
   unsupported deque receiver, keeping the bridge assertions independent of
   native JDK class registrations.
@@ -225,6 +395,166 @@ tags.
   `(nth (byte-array [1 -2]) 1)` is `-2`, where it used to end the process (#596).
 
 ### Added
+
+- The compiler image workflow publishes `ghcr.io/ewertondcsilv/clojure-compiler:latest`
+  for the newest stable release tag (`vMAJOR.MINOR.PATCH`), after the pulled
+  image passes the smoke test; pre-releases, other tag names, older releases and
+  master builds leave `latest` unchanged (#1121).
+- `scripts/conformance.sh verify` and `oracle` print one `FAIL <id>: <reason>`
+  or `UNEXPECTED PASS <id>` line per blocking case before the summary, so a CI
+  log names the failing cases without the JSON report (#1120).
+- `.append` on `java.io.Writer` (#1080), chainable, of a character, a
+  CharSequence or a CharSequence range, as clojure.data.json writes, and
+  top-level `ns-unmap` of the current namespace (#1077), as tools.reader hides
+  its record factories; `b.interop.string_writer_append` and
+  `b.namespaces.top_level_ns_unmap` cover them.
+- `disj`, `hash` with the JVM's values (Murmur3 hasheq of numbers, strings,
+  keywords, symbols and collections), `hash-ordered-coll`,
+  `hash-unordered-coll`, `mix-collection-hash` and `ifn?` (#1074);
+  `c.clojure_core.hashes_and_disj` covers them.
+- `any?`, `seqable?`, `indexed?`, `associative?`, `double?` and `not-any?`
+  (#1075); `c.clojure_core.type_predicates` covers them.
+- `Integer/toHexString`, `toBinaryString` and `toOctalString`,
+  `System/identityHashCode` and `System/arraycopy` over native arrays with the
+  JVM's exceptions (#1078); `b.interop.integer_text_and_system` covers them.
+- `java.util.concurrent.atomic.AtomicReference`, `clojure.lang.SeqIterator`
+  and `instance?` of `java.util.Map$Entry` for native map entries (#1079);
+  `b.interop.atomic_reference_entry_iterator` covers them.
+- `doall`, `dorun` and `partition-all` in build-time macros (#922);
+  `b.macros.expansion_realizing_helpers` covers them.
+
+- Compile `sorted-map-by` and `sorted-set-by`, and `sorted-map` and
+  `sorted-set` as values for `apply`, `map` and `comp` (#1103). A comparator is
+  any function of two arguments, read as `clojure.lang.AFunction` does, so
+  `compare`, `>` and `fn`s work. Sorted collections order, find, update and
+  remove keys through it, and `conj`, `assoc`, `dissoc`, `into`, `empty` and
+  `with-meta` keep it. A direct `sorted-map` call with an odd number of
+  arguments compiles and throws the JVM's IllegalArgumentException.
+  `c.clojure_core.sorted_constructors_as_values` covers it.
+- `meta` of a named Var returns `:name`, its unqualified symbol, and `:ns`,
+  the Namespace object `the-ns` returns, so test.check's default reporter can
+  name the running `defspec`; the JVM's other Var keys stay absent (#1096).
+
+- A truthy top-level `(set! *unchecked-math* v)`, such as test.check's
+  `:warn-on-boxed`, makes the `+ - * inc dec` calls of the following forms of
+  the file wrap around 64 bits as on the JVM, including the calls the
+  threading macros build; `+` passed as a value stays checked, and a later
+  `false` or `nil` assignment restores checked arithmetic (#1095).
+
+- `max-key` and `min-key`, with the JVM 1.12 rule that the last tied argument
+  wins; `print-str` and `println-str`; and `unchecked-add`,
+  `unchecked-subtract`, `unchecked-multiply`, `unchecked-inc`, `unchecked-dec`
+  and `unchecked-negate`, which wrap Longs around 64 bits and otherwise compute
+  as `+ - *` do (#1076).
+
+- `long-array` with a size, a collection, or a size and an initial value or
+  collection, as test.check's `shrink-long` uses it. `aget`, `aset`,
+  `alength`, `aclone`, `areduce`, `amap` and the sequence functions read the
+  native long[]; `aset` of a value other than a Long or Byte throws the JVM's
+  IllegalArgumentException (#1092).
+
+- `(set! *unchecked-math* value)` anywhere, and `(set! *warn-on-reflection*
+  value)` inside expressions such as `when` and function bodies, return `value`
+  as on the JVM, without changing the generated code; both failed with E0101
+  `função não resolvida: set!` (#1001). The CLI reflection-control test now
+  expects the nested form to build, where it still pinned the old rejection.
+
+- `java.lang.Error` and `java.lang.ThreadDeath` for `throw` and `catch`,
+  BigInteger's `.shiftLeft`, `(java.util.UUID. msb lsb)`, `get-method` and
+  `(instance? clojure.lang.MultiFn x)`, as test.check uses them. `get-method`
+  returns the method a call would run, `:default` included, or nil; both
+  multimethod queries need the multimethod named directly, referred or
+  through an alias, and the UUID constructor and `.shiftLeft` are emulated JDK
+  members (#1002).
+
+- `System/currentTimeMillis`, `System/exit`, `Thread/sleep` with one or two
+  arguments, and `Integer/MIN_VALUE` and `Integer/MAX_VALUE`. `System/exit`
+  ends the process with its status without running `finally`, as on the JVM,
+  but flushes pending standard output, which the JVM drops; `Thread/sleep`
+  rejects negative or out-of-range durations with the JVM's messages and
+  rounds nanoseconds up to a millisecond. The Integer constants are Longs
+  (#606).
+
+- `Long/bitCount`, `Long/numberOfLeadingZeros`, `Long/numberOfTrailingZeros`,
+  `Long/reverse` and `(Long. x)` of an integer or decimal text, with the JVM's
+  results over the whole 64-bit range, and `Byte/MIN_VALUE` and
+  `Byte/MAX_VALUE` as Bytes, as test.check's random numbers use them (#997).
+
+- The core macros `as->`, `when-first`, `lazy-cat`, `time`, `memfn`,
+  `with-redefs`, `locking`, `areduce` and `amap`, with `with-redefs-fn`,
+  `aclone` and `System/nanoTime` beneath them. `lazy-cat` evaluates each
+  collection only when the items before it run out, `with-redefs` restores the
+  previous values after a throw, and `locking` evaluates its lock once without
+  taking a monitor, since the runtime is single-threaded. `with-redefs` of a
+  `defn` throws `{:kind :unsupported}`, as `alter-var-root` does, and
+  `System/nanoTime` reads the calendar clock rather than a monotonic one
+  (#999).
+
+- `ffirst`, `find`, `distinct?`, `not-empty`, `cycle`, `reductions`,
+  `keep-indexed`, `partition-all`, `nthrest`, `nthnext`, `split-at`,
+  `tree-seq`, `dedupe` and `trampoline` in the compiled core, with the JVM's
+  results on nil, empty and infinite sources; the ones the JVM makes lazy build
+  unchunked lazy seqs (#998).
+
+- A `deftype` or `defrecord` that implements `clojure.lang.Indexed` inline, as
+  test.check's `RoseTree` does, serves `nth` with and without a not-found value
+  and sequential destructuring; it failed with E0100 `método de protocolo
+  desconhecido: nth` (#1000).
+
+- `clojure.test/assert-expr` is a multimethod that `is` calls at expansion
+  time, as on the JVM, with the built-in methods for `thrown?`,
+  `thrown-with-msg?`, nil and the default. A `defmethod` of `t/assert-expr` in
+  the test namespace or in a namespace it requires, such as test.check's
+  `check?` assertion, serves the `is` forms expanded after it. Generally, a
+  top-level `defmethod` of another macro namespace's multimethod is registered
+  in that namespace's build-time interpreter, and runs with its own
+  namespace's helpers (#1091).
+
+- Macro bodies and their helpers can dispatch through a `defmulti` and its
+  `defmethod`s defined earlier in the namespace, at expansion time, with
+  `:default`, `methods`, `get-method`, `remove-method` and the JVM's
+  missing-method IllegalArgumentException; dispatch uses `=`, without
+  hierarchies (#1090).
+
+- `clojure.test/report` is a multimethod on `:type`, with the JVM's methods.
+  `is`, `test-var`, `test-ns` and `run-tests` report through `do-report`, so a
+  user `defmethod` of `report` replaces a built-in report or adds a type.
+  `inc-report-counter`, `testing-vars-str`, `testing-contexts-str`,
+  `with-test-out`, `*test-out*` and `*initial-report-counters*` are public, as
+  on the JVM. A `defmethod` may name its multimethod through a namespace or an
+  alias, such as `(defmethod t/report ...)` (#1068).
+- `clojure.test/use-fixtures` with `:once` and `:each`, `compose-fixtures` and
+  `join-fixtures`, in the JVM's order. `test-ns` and `test-vars` run tests inside
+  their namespace's fixtures, and an exception thrown by a fixture propagates
+  out of `run-tests`, as on the JVM. `use-fixtures` is a macro that records the
+  fixtures of the namespace it expands in (#1067).
+- `clojure.test/are` and a compiler-owned `clojure.template` namespace with
+  `apply-template` and `do-template`. `are` expands like the JVM's: one `is` per
+  row, failures at the line of the `are` form, and the JVM's
+  `The number of args doesn't match are's argv.` error at expansion (#1066).
+- A compiler-owned `clojure.test` namespace, embedded like `clojure.walk`:
+  `deftest`, `deftest-`, `with-test`, `testing`, `is` (with `thrown?`,
+  `thrown-with-msg?` and an optional message), `test-var`, `test-vars`,
+  `test-ns`, `run-tests`, `run-all-tests` and `successful?`. Its `Testing`,
+  `FAIL in`, `expected:`/`actual:` and summary output and its summary map match
+  the JVM. Differences: tests run in definition order, an `ERROR` prints no
+  stack frames, and `(run-tests)` runs the namespaces that registered tests,
+  since the runtime `*ns*` is `user` (#1087). The `report` extension API is
+  still missing (#1068). `compat-analysis` now runs
+  test namespaces through it, and its `clojure.test` shim and `use_shim`
+  option are removed (#1065).
+- A build-time macro sees its call's position in `(meta &form)`, as
+  `{:line l :column c}`, and the source file name in `*file*`. A form that a
+  macro returns unchanged from its arguments keeps its source position, so a
+  macro call nested in another macro's body reports its own line, and errors
+  inside it point at its source (#1065).
+- `scripts/compat-analysis.py` and the `compat-analysis` agent skill. The tool
+  is a stdlib-only static and differential compatibility analyser for external
+  Clojure code. It scans with a position-preserving reader and lexical
+  resolution, and probes capabilities in batches. It masks failing forms and
+  continues, so one run reports every blocker. It compares tests or program
+  output with the JVM and runs a core-function value differential. Its unit
+  contracts run in `make test-compat-analysis`, which is part of `make test`.
 
 - Reduce reader divergences with the structural comparator and replay saved
   reduction steps from their original grammar case (#794).
@@ -792,6 +1122,13 @@ tags.
   pre-release gate on `9fb3240b` (913 active, 23 expected failures, 23 pending;
   124/129 reader scenarios active).
 
+- The `java.lang` Throwable family of the analyzer's host-class registry moved
+  from `host_classes.rs` (797 lines, near the 800-line limit) to
+  `host_classes/throwables.rs`, unchanged; all 30 Cormen binaries stay
+  byte-identical (tidy for #1002).
+- `host_classes/throwables.rs` has its own unit tests, which build a class of
+  the family at run time and check that every superclass it names is
+  registered there, so the module meets the per-file coverage floor (#1002).
 - The build-time interpreter's unit test for `repeat`, `mapcat` and `butlast`
   lives in `tests/unit/tests/mod.rs`, the module the crate compiles, so it runs
   (#995).
@@ -851,6 +1188,34 @@ tags.
 
 ### Performance
 
+- Cache protocol dispatch results by method and type (#1106). Every protocol
+  call used to walk the linked method table, and again for each fallback
+  (`java.util.Map`, `clojure.lang.ISeq`, host ancestors, `Object`); a hit now
+  costs one slot comparison. Extending a protocol empties the cache. The
+  rewrite-clj harness case `huge-map-20k` drops from 9.7 s to about 7.4 s.
+- Scale the collector's byte budget by the bytes that survived the last
+  collection, instead of by the number of surviving objects (#1105). Objects
+  averaging more than 31 bytes made the byte budget fire first, so a large
+  live heap was collected after allocating only about 0.65 times its size.
+  The rewrite-clj harness cases `long-line-positions` and `huge-map-20k` take
+  116 and 119 collections instead of 194 and 196; heaps under 3 MiB, such as
+  every Cormen benchmark, are unchanged. The marker counts the live bytes, so
+  the sweep loop is the same as before.
+- Join with `clojure.string/join` in one StringBuilder (#405), where every item
+  used to copy the whole accumulated string. Joining 200 000 numbers and
+  300 000 strings drops from over 30 s to 0.1 s.
+  `c.clojure_string.join_linear` covers it.
+- Build the result of `str` with three or more arguments, including
+  `(apply str coll)`, in one StringBuilder (#1104), where each argument used to
+  copy the whole accumulated string. `(apply str (repeat 1000000 "a"))` drops
+  from over 30 s to 0.1 s. `c.clojure_core.variadic_str_linear` covers it.
+- Make `count`, `nth`, `get`, `.charAt` and `subs` constant-time on ASCII
+  strings (#1099). The first query records a string's UTF-16 unit count and an
+  ASCII flag in its unused header hash, so ASCII unit `i` maps straight to byte
+  `i` and `count` stays O(1) for any cached string. Reading every unit of a
+  200 000-character string drops from over 60 s to 0.17 s, which unblocks the
+  tools.reader string reader that rewrite-clj uses on long input.
+  `c.clojure_core.string_ascii_index_linear` covers it.
 - Publish the ten-round Native × JVM and Protobuf HTTP measurements of
   compiler `1200b86` (2026-12-22, `make pre-release-check`, APROVADO), with 980
   matching checksums and updated provenance, inventories, charts, the

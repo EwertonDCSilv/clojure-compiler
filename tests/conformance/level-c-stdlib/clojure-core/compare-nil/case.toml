@@ -1,0 +1,11 @@
+id = "c.clojure_core.compare_nil"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "nil compares below every other value, as clojure.lang.Util.compare, so sort, sort-by, sorted-set and sorted-map put nil first (#1059)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1059"

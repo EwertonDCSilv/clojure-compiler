@@ -340,7 +340,7 @@ static void write_throwable(SB *b, const HostObject *x, int mode) {
 }
 
 /* Render a host object shown as `#object[cls "text"]` (#326, #358): AtomicLong
- * (slot 0: its value), Thread (slot 0: its toString text), java.io.File
+ * and AtomicReference (#1079) (slot 0: its value), Thread (slot 0: its toString text), java.io.File
  * (#431, slot 0: its path), its Path sun.nio.fs.UnixPath (#970, slot 0: the
  * same path) and clojure.lang.Namespace (#901, slot 0: its name). `str` gives the
  * slot alone; print adds the JVM-like frame without the identity hash. Appends to
@@ -466,6 +466,7 @@ static void write_host_object(SB *b, const HostObject *x, int mode) {
         return;
     }
     if (print_class_is(x->cls, "java.util.concurrent.atomic.AtomicLong")
+        || print_class_is(x->cls, "java.util.concurrent.atomic.AtomicReference")
         || print_class_is(x->cls, "java.lang.Thread")
         || print_class_is(x->cls, "java.io.File")
         || print_class_is(x->cls, "sun.nio.fs.UnixPath")

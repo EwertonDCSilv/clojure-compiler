@@ -88,6 +88,10 @@ pub enum QueryOp {
     /// a `clojure.lang.Ratio` as a `java.math.BigInteger`; nil for any other
     /// value (ADR-0027, #912).
     RatioPart,
+    /// `__cljn-sorted-empty-by`: an empty sorted map (kind 0) or set (kind 1)
+    /// ordered by a comparator function, or naturally for nil, or an empty
+    /// copy of a sorted collection's type and comparator (#1103).
+    SortedEmptyBy,
     /// `__cljn-to-bigdec`: a number or string as a `java.math.BigDecimal`, as
     /// `bigdec` converts it; nil for any other value (ADR-0027, #914).
     ToBigDec,
@@ -98,10 +102,41 @@ pub enum QueryOp {
     /// `__cljn-math`: the `java.lang.Math` operation numbered by its first
     /// argument over the double values of the other two (#996).
     Math,
+    /// `__cljn-hasheq`: the JVM hash operation numbered by its first argument
+    /// over the other two: a scalar's hasheq, the steps and final mix of a
+    /// collection hash, or `System/identityHashCode` (#1074, #1078).
+    HashEq,
+    /// `__cljn-process-control`: `System/exit` with the status of its second
+    /// argument, or `Thread/sleep` for its second argument's milliseconds,
+    /// as numbered by the first (#606).
+    ProcessControl,
+    /// `__cljn-multi-method`: the method of the multimethod whose ID is the
+    /// first argument for the dispatch value of the second, or nil (#1002).
+    MultiMethod,
     /// `__cljn-not-fn-hook!`: installs the one-argument function that throws
     /// the exception of calling a value that is not a function; returns nil
     /// (#963).
     SetNotFnHook,
+    /// `__cljn-no-method-hook!`: installs the two-argument function that throws
+    /// the exception of a protocol method without an implementation for its
+    /// receiver; returns nil (#1057).
+    SetNoMethodHook,
+    /// `__cljn-cast-hook!`: installs the two-argument function that throws
+    /// the exception of using a value as an instance of a class it does not
+    /// belong to, given the class name and the value; returns nil (#1062).
+    SetCastHook,
+    /// `__cljn-arity-hook!`: installs the two-argument function that throws
+    /// `clojure.lang.ArityException`, given the argument count and the called
+    /// function's name or the called keyword or collection; returns nil (#1064).
+    SetArityHook,
+    /// `__cljn-stack-overflow-hook!`: installs the function of no arguments
+    /// that throws `java.lang.StackOverflowError` and arms the native stack
+    /// guard; returns nil (#1100).
+    SetStackOverflowHook,
+    /// `__cljn-reader-class!`: makes the class name symbol its second argument
+    /// the JVM class of the native reader its first argument, and returns the
+    /// reader (#1085).
+    SetReaderClass,
 }
 
 impl QueryOp {
@@ -125,7 +160,11 @@ impl QueryOp {
             | QueryOp::LongOf
             | QueryOp::UncheckedLong
             | QueryOp::UncheckedInt
-            | QueryOp::SetNotFnHook => 1,
+            | QueryOp::SetNotFnHook
+            | QueryOp::SetNoMethodHook
+            | QueryOp::SetCastHook
+            | QueryOp::SetArityHook
+            | QueryOp::SetStackOverflowHook => 1,
             QueryOp::Satisfies
             | QueryOp::LazyFilter
             | QueryOp::Identical
@@ -135,8 +174,16 @@ impl QueryOp {
             | QueryOp::LongFromHalves
             | QueryOp::IntegerToString
             | QueryOp::DoubleToInteger
-            | QueryOp::RatioPart => 2,
-            QueryOp::BigIntParse | QueryOp::PromotingArith | QueryOp::Math | QueryOp::Bits => 3,
+            | QueryOp::MultiMethod
+            | QueryOp::RatioPart
+            | QueryOp::SortedEmptyBy
+            | QueryOp::SetReaderClass => 2,
+            QueryOp::BigIntParse
+            | QueryOp::PromotingArith
+            | QueryOp::Math
+            | QueryOp::HashEq
+            | QueryOp::ProcessControl
+            | QueryOp::Bits => 3,
         }
     }
 }

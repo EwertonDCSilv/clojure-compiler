@@ -17,7 +17,9 @@ use std::sync::Arc;
 /// Backwards-compatible exported name for syntax-level names.
 pub use clojure_syntax::Name as SymName;
 
+mod exception;
 mod meta;
+pub use exception::Thrown;
 pub use meta::{unmeta_all, Annotated};
 
 /// Runtime value understood by the bootstrap interpreter.
@@ -65,6 +67,8 @@ pub enum Value {
     Meta(Rc<Annotated>),
     /// A mutable reference cell created by `atom`, equal only to itself (#994).
     Atom(Rc<RefCell<Value>>),
+    /// An exception built by a constructor or `ex-info`, equal only to itself (#921).
+    Exception(Rc<Thrown>),
 }
 
 /// Persistent list built from immutable cons cells.
@@ -301,6 +305,7 @@ impl Value {
             Value::Native(_) => "function",
             Value::Meta(annotated) => annotated.value.type_name(),
             Value::Atom(_) => "atom",
+            Value::Exception(_) => "exception",
         }
     }
 
@@ -319,7 +324,7 @@ impl Value {
 /// lists and vectors compare sequentially, and map or set insertion order is
 /// ignored. Opaque regex values compare by shared literal
 /// identity, preserving the distinction between separately read patterns.
-/// Metadata is ignored, and atoms compare by identity.
+/// Metadata is ignored, and atoms and exceptions compare by identity.
 impl PartialEq for Value {
     fn eq(&self, other: &Value) -> bool {
         use Value::*;
@@ -347,6 +352,7 @@ impl PartialEq for Value {
             (List(a), Vector(b)) => a.iter().eq(b.iter()),
             (Vector(a), List(b)) => a.iter().eq(b.iter()),
             (Atom(a), Atom(b)) => Rc::ptr_eq(a, b),
+            (Exception(a), Exception(b)) => Rc::ptr_eq(a, b),
             _ => false,
         }
     }
@@ -482,6 +488,11 @@ fn write_value(out: &mut String, v: &Value, readable: bool) {
             write_value(out, &cell.borrow(), readable);
             out.push('>');
         }
+        Value::Exception(thrown) if readable => {
+            out.push_str("#error ");
+            write_value(out, &Value::str(thrown.describe().as_str()), true);
+        }
+        Value::Exception(thrown) => out.push_str(&thrown.describe()),
     }
 }
 

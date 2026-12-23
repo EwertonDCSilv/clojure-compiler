@@ -1,0 +1,62 @@
+subs
+[:cce "class java.lang.Long cannot be cast to class java.lang.String (java.lang.Long and java.lang.String are in module java.base of loader 'bootstrap')"]
+[:npe "Cannot invoke \"String.substring(int)\" because \"s\" is null"]
+[:npe "Cannot invoke \"String.substring(int, int)\" because \"s\" is null"]
+[:cce "class clojure.lang.Keyword cannot be cast to class java.lang.Number (clojure.lang.Keyword is in unnamed module of loader 'app'; java.lang.Number is in module java.base of loader 'bootstrap')"]
+[:npe "Cannot invoke \"java.lang.Character.charValue()\" because \"x\" is null"]
+[:cce "class clojure.lang.Keyword cannot be cast to class java.lang.Number (clojure.lang.Keyword is in unnamed module of loader 'app'; java.lang.Number is in module java.base of loader 'bootstrap')"]
+"bc"
+maps
+[:iae "Don't know how to create ISeq from: java.lang.Long"]
+[:iae "Don't know how to create ISeq from: java.lang.Long"]
+[:cce "class java.lang.Long cannot be cast to class clojure.lang.IPersistentMap (java.lang.Long is in module java.base of loader 'bootstrap'; clojure.lang.IPersistentMap is in unnamed module of loader 'app')"]
+[:cce "class clojure.lang.PersistentVector cannot be cast to class clojure.lang.IPersistentMap (clojure.lang.PersistentVector and clojure.lang.IPersistentMap are in unnamed module of loader 'app')"]
+[:cce "class java.lang.String cannot be cast to class clojure.lang.IPersistentMap (java.lang.String is in module java.base of loader 'bootstrap'; clojure.lang.IPersistentMap is in unnamed module of loader 'app')"]
+[:cce "class java.lang.Long cannot be cast to class clojure.lang.Associative (java.lang.Long is in module java.base of loader 'bootstrap'; clojure.lang.Associative is in unnamed module of loader 'app')"]
+[:cce "class java.lang.String cannot be cast to class clojure.lang.Associative (java.lang.String is in module java.base of loader 'bootstrap'; clojure.lang.Associative is in unnamed module of loader 'app')"]
+[:cce "class java.lang.Long cannot be cast to class clojure.lang.Associative (java.lang.Long is in module java.base of loader 'bootstrap'; clojure.lang.Associative is in unnamed module of loader 'app')"]
+[:cce "class java.lang.Long cannot be cast to class clojure.lang.Associative (java.lang.Long is in module java.base of loader 'bootstrap'; clojure.lang.Associative is in unnamed module of loader 'app')"]
+[:cce "class java.lang.Long cannot be cast to class clojure.lang.IPersistentCollection (java.lang.Long is in module java.base of loader 'bootstrap'; clojure.lang.IPersistentCollection is in unnamed module of loader 'app')"]
+[:iae "Don't know how to create ISeq from: java.lang.Long"]
+[1 {:a 1}]
+[:iae "find not supported on type: java.lang.Long"]
+{}
+[:iae "find not supported on type: java.lang.Long"]
+[:iae "find not supported on type: clojure.lang.PersistentHashSet"]
+conj and count
+[:cce "class java.lang.Long cannot be cast to class clojure.lang.IPersistentCollection (java.lang.Long is in module java.base of loader 'bootstrap'; clojure.lang.IPersistentCollection is in unnamed module of loader 'app')"]
+[:cce "class java.lang.String cannot be cast to class clojure.lang.IPersistentCollection (java.lang.String is in module java.base of loader 'bootstrap'; clojure.lang.IPersistentCollection is in unnamed module of loader 'app')"]
+[:cce "class clojure.lang.Keyword cannot be cast to class clojure.lang.IPersistentCollection (clojure.lang.Keyword and clojure.lang.IPersistentCollection are in unnamed module of loader 'app')"]
+[:uoe "count not supported on this type: Long"]
+[:uoe "count not supported on this type: Keyword"]
+[:uoe "count not supported on this type: Boolean"]
+[:uoe "count not supported on this type: Double"]
+[:uoe "count not supported on this type: Long"]
+transients
+[:cce "class clojure.lang.PersistentVector cannot be cast to class clojure.lang.ITransientCollection (clojure.lang.PersistentVector and clojure.lang.ITransientCollection are in unnamed module of loader 'app')"]
+[:npe "Cannot invoke \"clojure.lang.ITransientCollection.conj(Object)\" because \"coll\" is null"]
+[:cce "class clojure.lang.PersistentArrayMap cannot be cast to class clojure.lang.ITransientAssociative (clojure.lang.PersistentArrayMap and clojure.lang.ITransientAssociative are in unnamed module of loader 'app')"]
+[:npe "Cannot invoke \"clojure.lang.ITransientAssociative.assoc(Object, Object)\" because \"coll\" is null"]
+[:cce "class clojure.lang.PersistentArrayMap cannot be cast to class clojure.lang.ITransientMap (clojure.lang.PersistentArrayMap and clojure.lang.ITransientMap are in unnamed module of loader 'app')"]
+[:npe "Cannot invoke \"clojure.lang.ITransientMap.without(Object)\" because \"map\" is null"]
+[:cce "class clojure.lang.PersistentVector cannot be cast to class clojure.lang.ITransientCollection (clojure.lang.PersistentVector and clojure.lang.ITransientCollection are in unnamed module of loader 'app')"]
+[:npe "Cannot invoke \"clojure.lang.ITransientCollection.persistent()\" because \"coll\" is null"]
+names
+[:iae "no conversion to symbol"]
+[:iae "no conversion to symbol"]
+[:cce "class java.lang.Long cannot be cast to class java.lang.String (java.lang.Long and java.lang.String are in module java.base of loader 'bootstrap')"]
+[:cce "class java.lang.Long cannot be cast to class java.lang.String (java.lang.Long and java.lang.String are in module java.base of loader 'bootstrap')"]
+a
+nil
+[:cce "class java.lang.Long cannot be cast to class java.lang.String (java.lang.Long and java.lang.String are in module java.base of loader 'bootstrap')"]
+[:cce "class java.lang.Long cannot be cast to class java.lang.String (java.lang.Long and java.lang.String are in module java.base of loader 'bootstrap')"]
+:a
+[:cce "class java.lang.Long cannot be cast to class clojure.lang.Named (java.lang.Long is in module java.base of loader 'bootstrap'; clojure.lang.Named is in unnamed module of loader 'app')"]
+[:cce "class clojure.lang.PersistentVector cannot be cast to class clojure.lang.Named (clojure.lang.PersistentVector and clojure.lang.Named are in unnamed module of loader 'app')"]
+[:npe "Cannot invoke \"clojure.lang.Named.getName()\" because \"x\" is null"]
+[:cce "class java.lang.Long cannot be cast to class clojure.lang.Named (java.lang.Long is in module java.base of loader 'bootstrap'; clojure.lang.Named is in unnamed module of loader 'app')"]
+[:npe "Cannot invoke \"clojure.lang.Named.getNamespace()\" because \"x\" is null"]
+char
+[:cce "class java.lang.String cannot be cast to class java.lang.Number (java.lang.String and java.lang.Number are in module java.base of loader 'bootstrap')"]
+[:cce "class clojure.lang.Keyword cannot be cast to class java.lang.Number (clojure.lang.Keyword is in unnamed module of loader 'app'; java.lang.Number is in module java.base of loader 'bootstrap')"]
+[:npe "Cannot invoke \"java.lang.Number.longValue()\" because \"x\" is null"]

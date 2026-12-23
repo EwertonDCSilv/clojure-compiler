@@ -43,7 +43,7 @@ pub use manifest::{
     CaseStatus, Filters, Level, Oracle, RunConfig, SymlinkFixture, Target,
 };
 pub use oracle::{run_oracle, OracleMode, OracleOptions};
-pub use report::{human_summary, VerifyReport};
+pub use report::{blocking_case_lines, human_summary, VerifyReport};
 
 /// Maximum number of case workers accepted by [`verify`].
 pub const MAX_JOBS: usize = 4;

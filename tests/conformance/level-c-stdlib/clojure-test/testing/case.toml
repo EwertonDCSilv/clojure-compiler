@@ -1,12 +1,12 @@
 id = "c.clojure_test.testing"
 level = "C"
 area = "stdlib/clojure-test"
-status = "pending"
-class = "unsupported"
+status = "active"
+class = "spec"
 target = "build-run"
 oracle = "equal"
-timeout_ms = 10000
+timeout_ms = 15000
 gc_stress = false
-reason = "The namespace is documented but is not loadable through the compiled path yet."
-tracking = "specs/STANDARD_LIBRARY_SCOPE.md#namespaces-avaliados"
+reason = "testing returns its body value and prints the enclosing descriptions, outermost first, above a failure (#1065)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1065"
 namespace = "clojure.test"

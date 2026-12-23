@@ -111,12 +111,14 @@ fn subclasses_follow_the_registered_superclass_chain() {
         vec![
             "java.lang.RuntimeException",
             "java.lang.IllegalArgumentException",
+            "clojure.lang.ArityException",
             "java.lang.IllegalStateException",
             "java.lang.UnsupportedOperationException",
             "java.lang.ClassCastException",
             "java.lang.IndexOutOfBoundsException",
             "java.lang.StringIndexOutOfBoundsException",
             "java.lang.ArrayIndexOutOfBoundsException",
+            "java.lang.ArrayStoreException",
             "java.lang.NullPointerException",
             "java.lang.ArithmeticException",
             "clojure.lang.ExceptionInfo",
@@ -167,7 +169,7 @@ fn every_throwable_class_is_known_to_the_compiled_core() {
 fn class_object_and_thread_members_are_registered() {
     assert_eq!(
         find_class("Thread").map(|c| c.statics),
-        Some(&[("currentThread", 0)][..])
+        Some(&[("currentThread", 0), ("sleep", 1), ("sleep", 2)][..])
     );
     assert!(has_instance_method("getName", 0));
     assert!(has_instance_method("getSimpleName", 0));
@@ -241,11 +243,18 @@ fn pattern_registers_the_adr_0022_members_and_its_exception() {
 }
 
 #[test]
-fn writer_registers_write_flush_close_and_needs_an_import() {
+fn writer_registers_write_append_flush_close_and_needs_an_import() {
     let writer = find_class("java.io.Writer").expect("registered");
     assert_eq!(
         writer.methods,
-        &[("write", 1), ("write", 3), ("flush", 0), ("close", 0)]
+        &[
+            ("write", 1),
+            ("write", 3),
+            ("append", 1),
+            ("append", 3),
+            ("flush", 0),
+            ("close", 0)
+        ]
     );
     assert!(writer.constructors.is_empty() && writer.statics.is_empty());
     assert!(
@@ -467,12 +476,14 @@ fn emulated_date_classes_resolve_only_with_emulation_enabled() {
 }
 
 /// `java.util.UUID` is emulated (#896): its `randomUUID` (#747) and
-/// `fromString` statics resolve only with the emulation enabled.
+/// `fromString` statics and its `(msb, lsb)` constructor (#1002) resolve only
+/// with the emulation enabled.
 #[test]
 fn emulated_uuid_registers_its_two_statics_behind_the_emulation() {
     let uuid = super::find_class("java.util.UUID", JdkEmulation::Enabled).expect("registered");
     assert_eq!(uuid.statics, &[("randomUUID", 0), ("fromString", 1)]);
-    assert!(uuid.constructors.is_empty() && uuid.methods.is_empty());
+    assert_eq!(uuid.constructors, &[2]);
+    assert!(uuid.methods.is_empty());
     assert_eq!(uuid.short_name(), "UUID");
     assert!(super::find_class("java.util.UUID", JdkEmulation::Disabled).is_none());
 }

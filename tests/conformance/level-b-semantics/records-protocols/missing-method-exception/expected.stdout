@@ -1,0 +1,8 @@
+"hello ana"
+[:iae "No implementation of method: :hello of protocol: #'user/Greet found for class: java.lang.Long"]
+[:iae "No implementation of method: :hello of protocol: #'user/Greet found for class: nil"]
+[:iae "No implementation of method: :hello of protocol: #'user/Greet found for class: clojure.lang.Keyword"]
+[:iae "No implementation of method: :pair of protocol: #'user/Greet found for class: java.lang.String"]
+:exception
+:throwable
+:depois

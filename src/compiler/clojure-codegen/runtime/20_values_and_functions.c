@@ -143,13 +143,14 @@ Value cljn_get(Value coll, Value key);              /* fwd (60_records_and_dispa
 Value cljn_get_or(Value coll, Value key, Value nf); /* fwd */
 Value cljn_nth(Value coll, Value idx);              /* fwd */
 
-/* Exit through the fatal path unless a key or collection call passes 1 to `max`
- * arguments, as the JVM's IFn implementations accept. */
-static void lookup_check_arity(int64_t argc, int64_t max) {
+static void throw_arity(int64_t argc, Value target); /* fwd (100_exceptions.c) */
+
+/* Throw the ArityException of calling `target` unless a key or collection call
+ * passes 1 to `max` arguments, as the JVM's IFn implementations accept (#1064).
+ * Fatal before the core installs its arity hook. */
+static void lookup_check_arity(int64_t argc, int64_t max, Value target) {
     if (argc < 1 || argc > max) {
-        fprintf(stderr, "erro: aridade errada (esperava %s, recebeu %ld)\n",
-                max == 1 ? "1" : "1 ou 2", (long)argc);
-        exit(1);
+        throw_arity(argc, target);
     }
 }
 
@@ -158,24 +159,25 @@ static void lookup_check_arity(int64_t argc, int64_t max) {
  * convention: calls the target in freev[0] as Clojure's IFn does. A keyword or
  * symbol looks itself up in its argument and a map looks its argument up, both
  * with an optional not-found; a set returns the member or nil; a vector indexes
- * with `nth`, whose bounds error is fatal. Does not allocate; wrong arity is fatal.
+ * with `nth`, whose bounds error is fatal. Does not allocate, except that a wrong
+ * arity throws the core's ArityException.
  */
 static Value lookup_invoke(Value self, int64_t argc, Value *argv) {
     Value target = ((Fn *)self)->freev[0];
     int type = obj_type(target);
     if (type == T_KW || type == T_SYM) {
-        lookup_check_arity(argc, 2);
+        lookup_check_arity(argc, 2, target);
         return argc == 1 ? cljn_get(argv[0], target) : cljn_get_or(argv[0], target, argv[1]);
     }
     if (type == T_SET || type == T_HSET || type == T_SSET) {
-        lookup_check_arity(argc, 1);
+        lookup_check_arity(argc, 1, target);
         return cljn_get(target, argv[0]);
     }
     if (type == T_VEC) {
-        lookup_check_arity(argc, 1);
+        lookup_check_arity(argc, 1, target);
         return cljn_nth(target, argv[0]);
     }
-    lookup_check_arity(argc, 2);
+    lookup_check_arity(argc, 2, target);
     return argc == 1 ? cljn_get(target, argv[0]) : cljn_get_or(target, argv[0], argv[1]);
 }
 
@@ -200,7 +202,8 @@ static Value host_var_value(Value v); /* fwd */
  * vector (#317). A Var resolves to its current value, binding included (#956).
  * Other values throw the JVM's exception through the core's hook (#963).
  * GC: `f` must be rooted by the caller. The wrapper is not rooted: generated code
- * calls it before any further allocation, and lookup_invoke does not allocate.
+ * calls it before any further allocation, and lookup_invoke allocates only to
+ * throw a wrong-arity error.
  * ABI: counterpart `as_fn` in clojure-codegen/src/runtime_abi.rs; replaces the
  * former void check `cljn_check_fn`. O(1); allocates only for non-functions.
  */
@@ -258,8 +261,41 @@ Value cljn_collect_rest(Value argc, Value argv, Value nfixed) {
 }
 static int64_t hnode_push_keys(Value node); /* fwd (spread sobre T_HSET) */
 static int64_t tn_push_spread(Value node, int entries); /* fwd (spread sobre sorted) */
+Value cljn_seq(Value v); /* fwd (80_core_operations.c) */
+/* Push the items of `rest`, the part of an apply collection that is not a
+ * chain of cons cells, and return how many were pushed. Nil and the empty
+ * list push nothing; an infinite sequence throws its usual error; another
+ * value is converted by `seq`, so a string, map, byte array or queue spreads
+ * its items and a value that is not seqable throws the JVM's catchable
+ * IllegalArgumentException (#1061). Allocates the seq.
+ * GC: `rest` is held in the first pushed slot while `seq` allocates; the
+ * items are then moved down over it, so only argument roots remain. */
+static int64_t spread_seq_items(Value rest) {
+    if (rest == NIL || rest == EMPTY) {
+        return 0;
+    }
+    if (host_iterate_p(rest) || host_repeat_p(rest)) {
+        host_infinite_sequence("apply");
+    }
+    int64_t base = gc_sp;
+    cljn_gc_push(rest);
+    Value s = cljn_seq(rest);
+    gc_stack[base] = s;
+    int64_t n = 0;
+    for (Value c = s; obj_type(c) == T_CONS; c = ((Cons *)c)->tail) {
+        cljn_gc_push(((Cons *)c)->head);
+        n++;
+    }
+    memmove(&gc_stack[base], &gc_stack[base + 1], (size_t)n * sizeof(Value));
+    gc_sp--;
+    return n;
+}
 /* Push `coll` elements after fixed arguments and return total raw argc.
- * GC: `coll` is rooted by the caller; pushed elements become argument roots. */
+ * Vectors, object arrays, sets and cons chains spread without allocating;
+ * another value spreads through `spread_seq_items`.
+ * GC: the caller need not root `coll` (generated code pops its temporary
+ * before the call): only the `seq` fallback allocates, and it roots what it
+ * reads. Pushed elements become argument roots. */
 Value cljn_spread_args(Value fixed_argc, Value coll) {
     int64_t extra = 0;
     int t = obj_type(coll);
@@ -280,7 +316,7 @@ Value cljn_spread_args(Value fixed_argc, Value coll) {
             cljn_gc_push(((Cons *)c)->head);
             extra++;
         }
-        if (host_iterate_p(c)) host_infinite_sequence("apply");
+        extra += spread_seq_items(c);
     }
     return (Value)((int64_t)fixed_argc + extra);
 }
@@ -495,14 +531,14 @@ static Value long_mul(int64_t a, int64_t b) {
     return num_long(r);
 }
 /* The 64-bit value of integer `v`, a fixnum, boxed Long or Byte, for operation
- * `op`. Any other Value is the fatal "argumento não-numérico em <op>", or the
- * catchable error of a Java handle (#602). Does not allocate. */
+ * `op`. Any other Value throws through throw_not_number: the JVM's
+ * ClassCastException, NullPointerException for nil (#1062), or the catchable
+ * error of a Java handle (#602). Does not allocate on success. */
 static int64_t num_need_int64(Value v, const char *op) {
     v = num_unbyte(v);
     if (num_is_int64(v)) {
         return num_int64(v);
     }
-    java_unsupported_check(v, op);
-    fprintf(stderr, "erro: argumento não-numérico em %s\n", op);
-    exit(1);
+    throw_not_number(v, op);
+    return 0;
 }

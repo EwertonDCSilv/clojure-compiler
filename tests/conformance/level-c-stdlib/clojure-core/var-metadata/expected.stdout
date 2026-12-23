@@ -1,0 +1,7 @@
+f "demo" "f"
+*d* "demo"
+true
+true
+"f"
+true map "clojure.core"
+(f plain)

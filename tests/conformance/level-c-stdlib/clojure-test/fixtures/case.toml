@@ -1,0 +1,12 @@
+id = "c.clojure_test.fixtures"
+level = "C"
+area = "stdlib/clojure-test"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "use-fixtures :once runs around a namespace's tests and :each around every test, in registration order, with bindings visible to the test and restored after; test-vars applies them, and compose-fixtures and join-fixtures nest as on the JVM (#1067)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1067"
+namespace = "clojure.test"

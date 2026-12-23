@@ -49,7 +49,31 @@ static Value hset_node_assoc(Value root, int64_t count, Value x, int64_t *out_co
     *out_count = count + added;
     return nr;
 }
-/* Return a persistent set containing `x`, promoting to HAMT as needed. */
+/*
+ * A hash set with the members of flat set `set` and no metadata: the promotion
+ * that conj applies past MAP_ARRAY_MAX members, and with-meta on a flat set,
+ * which has no metadata slot (#1101). GC: the caller roots `set`; the nodes are
+ * built in a no-GC region, so the partial tree needs no roots. O(n).
+ */
+static Value set_promote(Value set) {
+    maybe_gc();
+    gc_disabled++;
+    const Vec *o = (const Vec *)set;
+    MNode *root = mnode_alloc(0);
+    root->bitmap = 0;
+    Value tree = (Value)root;
+    int64_t count = 0;
+    for (int64_t i = 0; i < o->len; i++) {
+        tree = hset_node_assoc(tree, count, o->items[i], &count);
+    }
+    HMap *hs = hmap_obj(T_HSET);
+    hs->count = count;
+    hs->root = tree;
+    gc_disabled--;
+    return (Value)hs;
+}
+/* Return a persistent set containing `x`, promoting to HAMT as needed. A hash
+ * set keeps its metadata (#1101); a flat set has none. */
 Value cljn_set_conj(Value set, Value x) {
     maybe_gc();
     gc_disabled++;
@@ -59,7 +83,7 @@ Value cljn_set_conj(Value set, Value x) {
         int64_t c;
         Value nr = hset_node_assoc(o->root, o->count, x, &c);
         HMap *ns = hmap_obj(T_HSET);
-        ns->count = c; ns->root = nr;
+        ns->count = c; ns->root = nr; ns->meta = o->meta;
         result = (Value)ns;
     } else {
         Vec *o = (Vec *)set;
@@ -67,23 +91,12 @@ Value cljn_set_conj(Value set, Value x) {
             result = set;
         } else if (o->len + 1 > MAP_ARRAY_MAX) {
             /* Promote flat set to HAMT set, storing value == key. */
-            MNode *root = mnode_alloc(0); root->bitmap = 0;
-            HMap *hs = hmap_obj(T_HSET); hs->count = 0; hs->root = (Value)root;
-            cljn_gc_push((Value)hs);
-            for (int64_t i = 0; i < o->len; i++) {
-                HMap *cur = (HMap *)gc_stack[gc_sp - 1];
-                int64_t c;
-                Value nr = hset_node_assoc(cur->root, cur->count, o->items[i], &c);
-                HMap *nm = hmap_obj(T_HSET); nm->count = c; nm->root = nr;
-                gc_stack[gc_sp - 1] = (Value)nm;
-            }
-            HMap *cur = (HMap *)gc_stack[gc_sp - 1];
+            HMap *cur = (HMap *)set_promote(set);
             int64_t c;
             Value nr = hset_node_assoc(cur->root, cur->count, x, &c);
-            HMap *nm = hmap_obj(T_HSET); nm->count = c; nm->root = nr;
-            gc_stack[gc_sp - 1] = (Value)nm;
-            result = gc_stack[gc_sp - 1];
-            cljn_gc_popn(1);
+            cur->count = c;
+            cur->root = nr;
+            result = (Value)cur;
         } else {
             int64_t n = o->len;
             Vec *ns = (Vec *)obj_alloc(sizeof(Vec) + (size_t)(n + 1) * sizeof(Value), T_SET);
@@ -101,6 +114,11 @@ Value cljn_set_contains(Value set, Value x) {
     if (obj_type(set) == T_HSET) return b2v(node_get(((HMap *)set)->root, 0, cljn_hash(x), x) != MNOTFOUND);
     return b2v(set_member((Vec *)set, x));
 }
+
+/* Shared hash of composite and host values that have no structural hash yet;
+ * equality resolves the collisions. INVARIANT: every sequential collection,
+ * the empty list included, hashes to it, as they may be equal (#1058). */
+#define COMPOSITE_HASH 7u
 
 /* Hash one Value consistently with cljn_equal_raw; does not allocate. */
 static uint32_t hash_bytes(const char *p, size_t n) {
@@ -128,7 +146,9 @@ uint32_t cljn_hash(Value v) {
     if (v == NIL) return 0;
     if (v == TRUEV) return 1;
     if (v == FALSEV) return 2;
-    if (v == EMPTY) return 3;
+    /* The empty list shares the fallback hash of the sequential collections it
+     * equals, such as [] and an empty lazy seq (#1058). */
+    if (v == EMPTY) return COMPOSITE_HASH;
     switch (obj_type(v)) {
         case T_STR: { Str *s = (Str *)v; return hash_bytes(s->data, s->len); }
         case T_KW:  return ((Obj *)v)->hash ^ 0x9e3779b9u; /* cached at interning (#478) */
@@ -137,7 +157,7 @@ uint32_t cljn_hash(Value v) {
             /* Host value classes hash their first two slots. A nil slot 1
              * contributes nothing. */
             if (!host_value_class_p(v)) {
-                return 7;
+                return COMPOSITE_HASH;
             }
             const HostObject *o = (const HostObject *)v;
             uint32_t h = cljn_hash(o->slots[0]) ^ 0x5bd1e995u;
@@ -146,7 +166,7 @@ uint32_t cljn_hash(Value v) {
         case T_JAVA: return (uint32_t)jvm_hooks.relate(JAVA_HASH, v, NIL); /* hashCode (#601) */
         case T_RATIO: return cljn_hash(((Ratio *)v)->num) * 31u + cljn_hash(((Ratio *)v)->den); /* #912 */
         case T_BIGDEC: return dec_hash((const BigDec *)v); /* #914 */
-        default: return 7;
+        default: return COMPOSITE_HASH;
     }
 }
 
@@ -350,6 +370,135 @@ void cljn_map_set(Value map, Value i, Value k, Value v) {
     m->kv[2 * idx] = k;
     m->kv[2 * idx + 1] = v;
 }
+Value cljn_to_str(Value v); /* fwd (90_print.c) */
+
+/* The message buffer of throw_duplicate_key, grown on demand and reused.
+ * INVARIANT: NULL or a malloc-owned NUL-terminated string of the last message;
+ * it lives until process exit. */
+static char *duplicate_key_text = NULL;
+
+/* Throw the JVM's IllegalArgumentException `Duplicate key: k` of a map or
+ * set literal whose run-time keys repeat (#1082); a nil key prints as
+ * `null`, as Java's string concatenation does. The message goes through
+ * host_exception, which copies it, so this cold path adds no allocation call
+ * site to the hot allocator. GC: `k` is rooted by the caller. Fatal when the
+ * buffer cannot grow. Does not return. */
+static void throw_duplicate_key(Value k) {
+    static const char prefix[] = "Duplicate key: ";
+    Str *text = k == NIL ? NULL : (Str *)cljn_to_str(k);
+    size_t len = text == NULL ? 4 : text->len;
+    char *buf = realloc(duplicate_key_text, sizeof prefix + len);
+    if (buf == NULL) {
+        die("sem memória para a mensagem de chave duplicada");
+    }
+    duplicate_key_text = buf;
+    memcpy(buf, prefix, sizeof prefix - 1);
+    memcpy(buf + sizeof prefix - 1, text == NULL ? "null" : text->data, len);
+    buf[sizeof prefix - 1 + len] = '\0';
+    host_exception("java.lang.IllegalArgumentException", buf);
+}
+
+/* Index of the first of the `n` leading pairs of flat map `m` whose key
+ * equals `k`, or -1. GC: equality may realize lazy keys; the caller roots
+ * `m`. O(n). */
+static int64_t map_prefix_index(Map *m, int64_t n, Value k) {
+    for (int64_t i = 0; i < n; i++) {
+        if (cljn_equal_raw(m->kv[2 * i], k)) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+/*
+ * Make the keys of flat map `map`, freshly filled by cljn_map_set, distinct
+ * (#1082). A nonzero raw `literal` throws `Duplicate key: k` at the first
+ * repeated key, as a JVM map literal does; zero keeps the first position of
+ * each key with its last value, as `hash-map` does. Compacts in place and
+ * returns `map`.
+ * GC: roots `map` while key equality realizes lazy keys. ABI: counterpart
+ * `map_unique` in clojure-codegen/src/runtime_abi.rs. O(n^2) in the pairs.
+ */
+Value cljn_map_unique(Value map, Value literal) {
+    Map *m = (Map *)map; /* the collector does not move objects */
+    cljn_gc_push(map);
+    int64_t kept = 0;
+    /* INVARIANT: m->n stays the pair count during the scan, so the collector
+     * marks the pairs not yet compared. */
+    for (int64_t i = 0; i < m->n; i++) {
+        int64_t j = map_prefix_index(m, kept, m->kv[2 * i]);
+        if (j < 0) {
+            m->kv[2 * kept] = m->kv[2 * i];
+            m->kv[2 * kept + 1] = m->kv[2 * i + 1];
+            kept++;
+            continue;
+        }
+        if (literal != 0) {
+            throw_duplicate_key(m->kv[2 * i]);
+        }
+        m->kv[2 * j + 1] = m->kv[2 * i + 1];
+    }
+    for (int64_t i = kept; i < m->n; i++) {
+        m->kv[2 * i] = NIL;
+        m->kv[2 * i + 1] = NIL;
+    }
+    m->n = kept;
+    cljn_gc_popn(1);
+    return map;
+}
+
+/* Whether one of the `n` leading members of flat set `s` equals `x`.
+ * GC: equality may realize lazy members; the caller roots `s`. O(n). */
+static int set_prefix_member(Vec *s, int64_t n, Value x) {
+    for (int64_t i = 0; i < n; i++) {
+        if (cljn_equal_raw(s->items[i], x)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* Append `x` to construction-time flat set storage without checking
+ * membership; cljn_set_unique then removes or rejects repeats. Does not
+ * allocate. ABI: counterpart `set_push` in clojure-codegen/src/runtime_abi.rs. */
+void cljn_set_push(Value set, Value x) {
+    Vec *s = (Vec *)set;
+    s->items[s->len++] = x;
+}
+
+/*
+ * Make the members of flat set `set`, filled by cljn_set_push, distinct
+ * (#1082). A nonzero raw `literal` throws `Duplicate key: x` at the first
+ * repeated member, as a JVM set literal does; zero keeps the first of equal
+ * members, as `hash-set` does. Compacts in place and returns `set`.
+ * GC: roots `set` while equality realizes lazy members. ABI: counterpart
+ * `set_unique` in clojure-codegen/src/runtime_abi.rs. O(n^2) in the members.
+ */
+Value cljn_set_unique(Value set, Value literal) {
+    Vec *s = (Vec *)set; /* the collector does not move objects */
+    cljn_gc_push(set);
+    int64_t kept = 0;
+    /* INVARIANT: s->len stays n during the scan, so the collector marks the
+     * members not yet compared. */
+    for (int64_t i = 0; i < s->len; i++) {
+        Value x = s->items[i];
+        if (!set_prefix_member(s, kept, x)) {
+            s->items[kept++] = x;
+            continue;
+        }
+        if (literal != 0) {
+            cljn_gc_push(x);
+            throw_duplicate_key(x);
+        }
+    }
+    for (int64_t i = kept; i < s->len; i++) {
+        s->items[i] = NIL;
+    }
+    s->len = kept;
+    cljn_gc_popn(1);
+    return set;
+}
+
 /* Index of the pair whose key equals `k` in array-map `m`, or -1. An interned
  * keyword (#478) is found by pointer alone. Pure; O(n). */
 static int64_t map_index(Map *m, Value k) {
@@ -409,13 +558,14 @@ Value cljn_map_contains(Value map, Value k) {
     if (obj_type(map) == T_SMAP) return cljn_sorted_contains(map, k);
     return b2v(obj_type(map) == T_MAP && map_index((Map *)map, k) >= 0);
 }
-/* The metadata slot of array, hash or sorted map `m` (#962), or NULL for any
- * other Value. Does not allocate. */
+/* The metadata slot of array, hash or sorted map `m` (#962), or of hash or
+ * sorted set `m` (#1101); NULL for any other Value, including a flat set.
+ * Does not allocate. */
 static Value *map_meta_slot(Value m) {
     switch (obj_type(m)) {
         case T_MAP: return &((Map *)m)->meta;
-        case T_HMAP: return &((HMap *)m)->meta;
-        case T_SMAP: return &((Sorted *)m)->meta;
+        case T_HMAP: case T_HSET: return &((HMap *)m)->meta;
+        case T_SMAP: case T_SSET: return &((Sorted *)m)->meta;
     }
     return NULL;
 }
@@ -465,10 +615,17 @@ Value cljn_map_assoc(Value map, Value k, Value v) {
     gc_disabled--;
     return map_keep_meta(map, result);
 }
-/* Abort with `message` unless `map` uses a native map representation. */
-static void require_map(Value map, const char *message) {
+/* Whether `map` is an array, hash or sorted map. Pure. */
+static int is_map(Value map) {
     int t = obj_type(map);
-    if (t != T_MAP && t != T_HMAP && t != T_SMAP) {
+    return t == T_MAP || t == T_HMAP || t == T_SMAP;
+}
+/* Require the receiver of `keys` or `vals` to be a map: a value that is not
+ * seqable throws the JVM's IllegalArgumentException through `cljn_first`
+ * (#1063); a seqable non-map keeps the fatal `message`. */
+static void require_entry_source(Value map, const char *message) {
+    if (!is_map(map)) {
+        cljn_first(map);
         die(message);
     }
 }
@@ -480,13 +637,16 @@ static Value empty_as_nil(Value seq) {
  * Return a persistent map without key `k`.
  *
  * HAMT removal currently rebuilds through association. Missing keys return the
- * original map. GC: rebuild keeps its accumulator rooted.
+ * original map. A receiver that is not a map throws the JVM's
+ * ClassCastException (#1063). GC: rebuild keeps its accumulator rooted.
  */
 Value cljn_map_dissoc(Value map, Value k) {
     if (map == NIL) {
         return NIL;
     }
-    require_map(map, "dissoc: esperava mapa");
+    if (!is_map(map)) {
+        die_cast("clojure.lang.IPersistentMap", NULL, map, "dissoc: esperava mapa");
+    }
     if (obj_type(map) == T_SMAP) return cljn_sorted_dissoc(map, k);
     if (obj_type(map) == T_HMAP) {
         HMap *m = (HMap *)map;
@@ -541,14 +701,16 @@ void hmap_dissoc_walk(Value node, Value skip) {
 /*
  * Materialize map or record keys as a list, or nil for nil and empty maps.
  *
- * Non-map receivers are fatal. O(n), allocates n cons cells; `map` must be rooted.
+ * A receiver that is not seqable throws the JVM's IllegalArgumentException
+ * (#1063); another non-map is fatal. O(n), allocates n cons cells; `map` must
+ * be rooted.
  */
 Value cljn_map_keys(Value map) {
     if (map == NIL) {
         return NIL;
     }
     if (obj_type(map) == T_RECORD) map = ((Record *)map)->map;
-    require_map(map, "keys: esperava mapa");
+    require_entry_source(map, "keys: esperava mapa");
     if (obj_type(map) == T_SMAP) return empty_as_nil(sorted_seq(map, 0));
     Value acc = EMPTY;
     cljn_gc_push(acc);
@@ -584,14 +746,16 @@ static int hmap_node_subset(Value node, Value other) {
 /*
  * Materialize map or record values as a list, or nil for nil and empty maps.
  *
- * Non-map receivers are fatal. O(n), allocates n cons cells; `map` must be rooted.
+ * A receiver that is not seqable throws the JVM's IllegalArgumentException
+ * (#1063); another non-map is fatal. O(n), allocates n cons cells; `map` must
+ * be rooted.
  */
 Value cljn_map_vals(Value map) {
     if (map == NIL) {
         return NIL;
     }
     if (obj_type(map) == T_RECORD) map = ((Record *)map)->map;
-    require_map(map, "vals: esperava mapa");
+    require_entry_source(map, "vals: esperava mapa");
     if (obj_type(map) == T_SMAP) return empty_as_nil(sorted_seq(map, 1));
     Value acc = EMPTY;
     cljn_gc_push(acc);

@@ -69,6 +69,38 @@ fn uuid_from_string_follows_the_emulation_option() {
 }
 
 #[test]
+fn uuid_construction_and_big_integer_shifts_follow_the_emulation_option() {
+    for (source, stdout, code, member) in [
+        (
+            "(println (str (java.util.UUID. 1 2)))",
+            &b"00000000-0000-0001-0000-000000000002\n"[..],
+            "E0140",
+            "java.util.UUID",
+        ),
+        (
+            "(println (.shiftLeft (biginteger 1) 3))",
+            &b"8\n"[..],
+            "E0141",
+            ".shiftLeft",
+        ),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let built = build(dir.path(), source, &[]);
+        assert!(
+            built.status.success(),
+            "{}",
+            String::from_utf8_lossy(&built.stderr)
+        );
+        let run = Command::new(dir.path().join("app")).output().unwrap();
+        assert_eq!(run.stdout, stdout, "{source}");
+        let disabled = build(dir.path(), source, &["--no-emulated-jdk-classes"]);
+        assert_eq!(disabled.status.code(), Some(1), "{source}");
+        let stderr = String::from_utf8_lossy(&disabled.stderr);
+        assert!(stderr.contains(code) && stderr.contains(member), "{stderr}");
+    }
+}
+
+#[test]
 fn calendar_construction_follows_the_emulation_option() {
     let source = "(let [c (doto (java.util.GregorianCalendar. 2024 1 29 12 0 0)
                             (.setTimeZone (java.util.TimeZone/getTimeZone \"GMT+05:30\")))]

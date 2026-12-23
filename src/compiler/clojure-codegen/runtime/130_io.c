@@ -582,8 +582,10 @@ Value cljn_reader(Value path) {
     r->fp = f;
     r->pushback = NIL;
     r->closed = 0;
+    r->jclass = NIL;
     cljn_gc_popn(1);
-    return (Value)r;
+    /* `io/reader` of a file is a java.io.BufferedReader (#1085). */
+    return reader_with_class((Value)r, "java.io.BufferedReader");
 }
 /* Idempotently close a Reader/Writer and mark it closed; closing releases any
    file descriptor and gates further stream I/O. A Java handle runs its

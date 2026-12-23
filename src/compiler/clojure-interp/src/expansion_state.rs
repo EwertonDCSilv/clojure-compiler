@@ -4,9 +4,10 @@
 //! Macros that compute while they expand use these: `with-meta`, `meta` (with
 //! `vary-meta` in the bootstrap core), `atom`, `deref`, `reset!` (with
 //! `swap!`), `*clojure-version*`, and the special forms `binding`, `resolve`
-//! and `assert`, which need the interpreter's globals. Natives see plain values:
-//! [`call_native`] strips the metadata of their arguments unless the native
-//! reads or keeps it.
+//! and `assert`, which need the interpreter's globals, as the reflective forms
+//! of the `reflection` submodule (`eval`, `macroexpand`, `ns-resolve`,
+//! `instance?`) do. Natives see plain values: [`call_native`] strips the
+//! metadata of their arguments unless the native reads or keeps it.
 
 use crate::{Control, EvalError, Interp, E};
 use clojure_span::Span;
@@ -14,6 +15,9 @@ use clojure_syntax::{Form, Name, SForm};
 use clojure_value::{pr_str, print_str, unmeta_all, NativeFn, Scope, Value};
 use std::cell::RefCell;
 use std::rc::Rc;
+
+mod reflection;
+pub(crate) use reflection::reflective;
 
 /// Calls native `native` on `args`, without their metadata unless it keeps it.
 ///

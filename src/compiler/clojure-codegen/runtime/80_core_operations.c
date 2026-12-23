@@ -3,8 +3,10 @@
  *
  * Numeric operations accept fixnums, boxed Longs (ADR-0026), boxed doubles and
  * Bytes (#461), which widen to the Long of the same value. Long overflow throws
- * the catchable ArithmeticException; type and divide-by-zero errors terminate
- * with Portuguese diagnostics. A Java handle operand instead throws the catchable
+ * the catchable ArithmeticException; a non-number operand throws the JVM's
+ * ClassCastException, or NullPointerException for nil, through the core's cast
+ * hook (#1062); divide-by-zero errors terminate with Portuguese diagnostics. A
+ * Java handle operand instead throws the catchable
  * :jvm-unsupported-operation (#602), checked only on the failure path.
  * Equality is structural
  * across compatible collection representations and does not allocate.
@@ -12,8 +14,7 @@
 static intptr_t need_fix(Value v, const char *op) {
     v = num_unbyte(v);
     if (!IS_FIX(v)) {
-        java_unsupported_check(v, op);
-        fprintf(stderr, "erro: argumento não-numérico em %s\n", op); exit(1);
+        throw_not_number(v, op);
     }
     return FIX(v);
 }
@@ -30,14 +31,14 @@ Value cljn_float_from_bits(Value bits) {
     memcpy(&d, &raw, sizeof d);
     return mk_float(d);
 }
-/* Coerce a numeric Value to double, a BigInt correctly rounded (#911); type
- * errors are fatal, except the catchable error of a Java handle (#602). */
+/* Coerce a numeric Value to double, a BigInt correctly rounded (#911); a
+ * non-number throws through throw_not_number (#1062, #602). */
 static double num_to_double(Value v, const char *op) {
     if (num_is_exact(v)) return exact_to_double(v);
     if (IS_BYTE(v)) return (double)BYTE_VAL(v);
     if (obj_type(v) == T_FLOAT) return ((Float *)v)->d;
-    java_unsupported_check(v, op);
-    fprintf(stderr, "erro: argumento não-numérico em %s\n", op); exit(1);
+    throw_not_number(v, op);
+    return 0.0;
 }
 /* Add: exact for rationals and BigDecimals (#912, #914), otherwise promote to double. */
 Value cljn_add(Value a, Value b) {
@@ -134,10 +135,12 @@ Value cljn_min2(Value a, Value b) {
     return cljn_lt(a, b) == TRUEV ? a : b;
 }
 
-/* Whether v participates in sequential equality as a vector or sequence. */
+/* Whether v participates in sequential equality as a vector or sequence. The
+ * empty list is sequential, so it equals any other empty sequential value
+ * (#1058). */
 static int is_sequential(Value v) {
     int type = obj_type(v);
-    return type == T_CONS || type == T_VEC || host_lazy_p(v) || host_iterate_p(v);
+    return v == EMPTY || type == T_CONS || type == T_VEC || host_lazy_p(v) || host_iterate_p(v);
 }
 
 /* Walks a list or lazy seq using its tail, or a vector by index. The caller
@@ -205,8 +208,7 @@ int cljn_equal_raw(Value a, Value b) {
     /* Floats compare by value; fixnum vs float is unequal, matching Clojure =. */
     if (ta == T_FLOAT && tb == T_FLOAT) return ((Float *)a)->d == ((Float *)b)->d;
     if (num_is_exact(a) && num_is_exact(b)) return exact_equal(a, b); /* ADR-0026, ADR-0027 */
-    if ((is_sequential(a) && is_sequential(b)) ||
-        (a == EMPTY && host_lazy_p(b)) || (b == EMPTY && host_lazy_p(a)))
+    if (is_sequential(a) && is_sequential(b))
         return sequential_equal(a, b);
     {
         int as = (ta == T_SET || ta == T_HSET || ta == T_SSET);
@@ -273,11 +275,18 @@ Value cljn_identical(Value a, Value b) {
     return b2v(obj_type(a) == T_JAVA && obj_type(b) == T_JAVA && jvm_hooks.relate(JAVA_SAME, a, b));
 }
 
-/* Convert a fixnum to a character, or return a character unchanged. */
+/* Convert a fixnum to a character, or return a character unchanged. Another
+ * number is fatal; a non-number throws the JVM's ClassCastException, or for
+ * nil its NullPointerException, through the cast hook (#1063). */
 Value cljn_char(Value x) {
     x = num_unbyte(x);
     if (IS_CHAR(x)) return x;
     if (IS_FIX(x)) return MK_CHAR((uint32_t)FIX(x));
+    if (obj_type(x) != T_FLOAT && !num_is_exact(x)) {
+        die_cast("java.lang.Number",
+                 "Cannot invoke \"java.lang.Number.longValue()\" because \"x\" is null", x,
+                 "char: esperava inteiro ou char");
+    }
     die("char: esperava inteiro ou char");
     return NIL;
 }
@@ -482,7 +491,8 @@ Value cljn_first(Value v) {
             return items == EMPTY ? NIL : ((Cons *)items)->head;
         }
     }
-    die("first: não é uma sequência"); return NIL;
+    throw_type_error(NOT_SEQABLE_PREFIX, v, "first: não é uma sequência");
+    return NIL;
 }
 /*
  * Return the remaining items as a sequence, or EMPTY when no items remain.
@@ -491,7 +501,8 @@ Value cljn_first(Value v) {
  * #316) and byte arrays (signed Bytes, #452) are eagerly materialized as lists and therefore allocate O(n) cells;
  * `v` must be rooted by the caller. An infinite repeat (#415) is its own rest.
  * A Java Iterable or Map handle is materialized the same way, through the
- * bridge (#599). Other invalid receivers terminate through the fatal path.
+ * bridge (#599). Any other receiver throws the JVM's catchable
+ * IllegalArgumentException "Don't know how to create ISeq from: <class>" (#1061).
  */
 Value cljn_rest(Value v) {
     if (obj_type(v) == T_CONS) {
@@ -541,7 +552,8 @@ Value cljn_rest(Value v) {
         Value items = java_items(v, -1, "rest"); /* Iterable or Map (#599) */
         return items == EMPTY ? EMPTY : ((Cons *)items)->tail;
     }
-    die("rest: não é uma sequência"); return EMPTY;
+    throw_type_error(NOT_SEQABLE_PREFIX, v, "rest: não é uma sequência");
+    return EMPTY;
 }
 /* Convert a rooted, nonempty value to its seq. A realized lazy cell's cached
  * result stays reachable through v. GC: root a freshly obtained head across
@@ -572,8 +584,17 @@ Value cljn_seq(Value v) {
     return result;
 }
 
+/* Whether `v` is a long, double, boolean, keyword or symbol, which the JVM's
+ * `count` rejects. Characters are left out until their class is native
+ * (#1094). Pure. */
+static int count_unsupported(Value v) {
+    int t = obj_type(v);
+    return IS_FIX(v) || v == TRUEV || v == FALSEV || t == T_FLOAT || t == T_KW || t == T_SYM;
+}
+
 /* Count list cells, realizing lazy tails on demand. The original input remains
- * rooted by the caller. An infinite repeat tail throws the usual count error. */
+ * rooted by the caller. An infinite repeat tail throws the usual count error;
+ * a scalar throws the JVM's UnsupportedOperationException (#1063). */
 static int64_t count_seq(Value v) {
     int64_t n = 0;
     for (;;) {
@@ -583,6 +604,9 @@ static int64_t count_seq(Value v) {
         v = ((Cons *)v)->tail;
     }
     if (host_repeat_p(v) || host_iterate_p(v)) host_infinite_sequence("count");
+    if (n == 0 && count_unsupported(v)) {
+        throw_type_error(COUNT_UNSUPPORTED_PREFIX, v, "count: tipo sem contagem");
+    }
     return n;
 }
 
@@ -590,9 +614,11 @@ static int64_t count_seq(Value v) {
  * Return a tagged fixnum count.
  *
  * Flat and tree collections are O(1); cons lists are O(n). A string counts its
- * UTF-16 units, as on the JVM (#216, #322), by scanning its bytes, O(n). An
+ * UTF-16 units, as on the JVM (#216, #322): O(n) on the first call, which
+ * caches the count in the string header, and O(1) afterwards (#1099). An
  * infinite repeat (#415) throws the catchable :infinite-sequence error, where
- * the JVM never returns.
+ * the JVM never returns. A number, boolean, keyword or symbol throws the JVM's
+ * UnsupportedOperationException (#1063).
  */
 Value cljn_count(Value v) {
     if (host_object_array_p(v)) return MK_FIX(object_array_size(v));
@@ -639,8 +665,9 @@ static int is_named(Value x) {
 /*
  * `(name x)`: the name part of a keyword or symbol, or a string unchanged.
  *
- * Accepts strings, keywords and symbols; other Values are fatal. Allocates the
- * result string for keywords and symbols; `x` must be rooted by the caller.
+ * Accepts strings, keywords and symbols; another Value throws the JVM's
+ * ClassCastException, or for nil its NullPointerException (#1063). Allocates
+ * the result string for keywords and symbols; `x` must be rooted by the caller.
  * ABI: counterpart `name` in clojure-codegen/src/runtime_abi.rs. O(len).
  */
 Value cljn_name(Value x) {
@@ -648,7 +675,9 @@ Value cljn_name(Value x) {
         return x;
     }
     if (!is_named(x)) {
-        die("name: esperava string, keyword ou símbolo");
+        die_cast("clojure.lang.Named",
+                 "Cannot invoke \"clojure.lang.Named.getName()\" because \"x\" is null", x,
+                 "name: esperava string, keyword ou símbolo");
     }
     Str *s = (Str *)x;
     size_t slash = named_slash(s);
@@ -658,22 +687,39 @@ Value cljn_name(Value x) {
 /*
  * `(namespace x)`: the namespace string of a keyword or symbol, or nil.
  *
- * Other Values are fatal. Allocates the result; `x` must be rooted by the caller.
- * ABI: counterpart `namespace` in clojure-codegen/src/runtime_abi.rs. O(len).
+ * Another Value throws the JVM's ClassCastException, or for nil its
+ * NullPointerException (#1063). Allocates the result; `x` must be rooted by
+ * the caller. ABI: counterpart `namespace` in clojure-codegen/src/runtime_abi.rs. O(len).
  */
 Value cljn_namespace(Value x) {
     if (!is_named(x)) {
-        die("namespace: esperava keyword ou símbolo");
+        die_cast("clojure.lang.Named",
+                 "Cannot invoke \"clojure.lang.Named.getNamespace()\" because \"x\" is null", x,
+                 "namespace: esperava keyword ou símbolo");
     }
     Str *s = (Str *)x;
     size_t slash = named_slash(s);
     return (slash < s->len) ? cljn_str_from(s->data, (long)slash) : NIL;
 }
+/* JVM message of `symbol` given a value it cannot convert. */
+static const char NO_SYMBOL_CONVERSION[] = "no conversion to symbol";
+/* Require `ns` (nil or a string) and `name` (a string) of `symbol` or
+ * `keyword`: a non-string throws the JVM's ClassCastException (#1063); a nil
+ * name keeps the fatal `fatal`. */
+static void require_name_parts(Value ns, Value name, const char *fatal) {
+    if (ns != NIL && obj_type(ns) != T_STR) {
+        die_cast("java.lang.String", NULL, ns, fatal);
+    }
+    if (obj_type(name) != T_STR) {
+        die_cast("java.lang.String", NULL, name, fatal);
+    }
+}
 /*
  * `(symbol x)`: a symbol with the text of a string or keyword; a symbol unchanged.
  *
- * Other Values are fatal. Allocates; `x` must be rooted by the caller.
- * ABI: counterpart `symbol` in clojure-codegen/src/runtime_abi.rs. O(len).
+ * Another Value throws the JVM's IllegalArgumentException "no conversion to
+ * symbol" (#1063); unlike the JVM, a Var is not converted. Allocates; `x` must
+ * be rooted by the caller. ABI: counterpart `symbol` in clojure-codegen/src/runtime_abi.rs. O(len).
  */
 Value cljn_symbol(Value x) {
     int t = obj_type(x);
@@ -681,7 +727,7 @@ Value cljn_symbol(Value x) {
         return x;
     }
     if (t != T_STR && t != T_KW) {
-        die("symbol: esperava string, keyword ou símbolo");
+        throw_type_error(NO_SYMBOL_CONVERSION, x, "symbol: esperava string, keyword ou símbolo");
     }
     Str *s = (Str *)x;
     return cljn_sym(s->data, (long)s->len);
@@ -689,13 +735,12 @@ Value cljn_symbol(Value x) {
 /*
  * `(symbol ns name)`: a symbol from a namespace string (or nil) and a name string.
  *
- * Non-string arguments are fatal. Allocates; inputs must be rooted by the caller.
- * ABI: counterpart `symbol2` in clojure-codegen/src/runtime_abi.rs. O(len).
+ * A non-string argument throws the JVM's ClassCastException (#1063); a nil name
+ * is fatal. Allocates; inputs must be rooted by the caller. ABI: counterpart
+ * `symbol2` in clojure-codegen/src/runtime_abi.rs. O(len).
  */
 Value cljn_symbol2(Value ns, Value name) {
-    if ((ns != NIL && obj_type(ns) != T_STR) || obj_type(name) != T_STR) {
-        die("symbol: namespace e nome devem ser strings");
-    }
+    require_name_parts(ns, name, "symbol: namespace e nome devem ser strings");
     Str *n = (Str *)name;
     if (ns == NIL) {
         return sym_from_parts(NULL, 0, n->data, n->len);
@@ -705,9 +750,10 @@ Value cljn_symbol2(Value ns, Value name) {
 }
 /*
  * `(keyword x)`: a keyword with the text of a string or symbol; a keyword is
- * returned unchanged and nil gives nil, as on the JVM (issue #229).
+ * returned unchanged, and nil or any other Value gives nil, as on the JVM
+ * (issue #229, #1063).
  *
- * Other Values are fatal. Allocates; `x` must be rooted by the caller.
+ * Allocates; `x` must be rooted by the caller.
  * ABI: counterpart `keyword` in clojure-codegen/src/runtime_abi.rs. O(len).
  */
 Value cljn_keyword(Value x) {
@@ -715,7 +761,7 @@ Value cljn_keyword(Value x) {
         return x;
     }
     if (obj_type(x) != T_STR && obj_type(x) != T_SYM) {
-        die("keyword: esperava string, símbolo ou keyword");
+        return NIL;
     }
     Str *s = (Str *)x;
     return cljn_kw(s->data, (long)s->len);
@@ -723,14 +769,13 @@ Value cljn_keyword(Value x) {
 /*
  * `(keyword ns name)`: the keyword `:ns/name`, or `:name` when `ns` is nil.
  *
- * Non-string arguments are fatal. Builds the text in malloc'd memory and
+ * A non-string argument throws the JVM's ClassCastException (#1063); a nil name
+ * is fatal. Builds the text in malloc'd memory and
  * allocates the keyword once; inputs must be rooted by the caller.
  * ABI: counterpart `keyword2` in clojure-codegen/src/runtime_abi.rs. O(len).
  */
 Value cljn_keyword2(Value ns, Value name) {
-    if ((ns != NIL && obj_type(ns) != T_STR) || obj_type(name) != T_STR) {
-        die("keyword: namespace e nome devem ser strings");
-    }
+    require_name_parts(ns, name, "keyword: namespace e nome devem ser strings");
     Str *n = (Str *)name;
     if (ns == NIL) {
         return cljn_kw(n->data, (long)n->len);

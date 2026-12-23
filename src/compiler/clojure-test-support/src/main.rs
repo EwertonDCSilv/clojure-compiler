@@ -7,9 +7,9 @@
 //! `clojure_test_support`.
 
 use clojure_test_support::{
-    human_summary, list_cases, load_reader_coverage, parse_level, parse_status,
-    reader_coverage_summary, run_oracle, verify, Filters, OracleMode, OracleOptions, VerifyOptions,
-    MAX_JOBS,
+    blocking_case_lines, human_summary, list_cases, load_reader_coverage, parse_level,
+    parse_status, reader_coverage_summary, run_oracle, verify, Filters, OracleMode, OracleOptions,
+    VerifyOptions, MAX_JOBS,
 };
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -69,6 +69,9 @@ fn run(args: Vec<String>) -> Result<bool, String> {
                 ir_optimization: common.ir_optimization,
                 ir_experiment: common.ir_experiment,
             })?;
+            for line in blocking_case_lines(&report.cases) {
+                println!("{line}");
+            }
             println!("{}", human_summary(&report));
             Ok(report.success)
         }
@@ -115,6 +118,9 @@ fn run(args: Vec<String>) -> Result<bool, String> {
                 helper,
                 filters: common.filters,
             })?;
+            for line in blocking_case_lines(&report.cases) {
+                println!("{line}");
+            }
             println!("{}", human_summary(&report));
             Ok(report.success)
         }

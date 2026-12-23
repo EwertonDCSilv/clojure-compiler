@@ -28,6 +28,7 @@ mkdir -p "$corpus"
 # Seeds cover every form the runtime reader accepts and its trivia.
 printf '[1 -2 :k "s\\n" \\a \\u00e9 nil true]' >"$corpus/seed-vector"
 printf '{:a (1 2) :b #{3}}' >"$corpus/seed-map"
+printf '#:a{:x 1 :_ 2 :_/y 3 :b/z #:c{}}' >"$corpus/seed-namespaced-map"
 printf ';c\r\xe3\x80\x80[\xe2\x80\x83:x\xc2\xa0y]' >"$corpus/seed-unicode-trivia"
 
 "$cc" -std=c11 -g -O1 -fsanitize=fuzzer,address,undefined -fno-omit-frame-pointer \

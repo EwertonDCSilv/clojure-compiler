@@ -1,0 +1,11 @@
+id = "b.macros.expansion_function_helpers"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Build-time macros call partial, comp, complement, map-indexed, filterv, drop-while, take-nth and ffirst, unqualified and as clojure.core/..., while they expand (#1072)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1072"

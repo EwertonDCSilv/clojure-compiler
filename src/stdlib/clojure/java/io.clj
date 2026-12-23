@@ -73,13 +73,16 @@
     (unsupported :reader)))
 
 (defn reader
-  "Opens a UTF-8 reader over a File, path or input stream. Existing readers
-  retain their identity. The caller or with-open owns the result. Native
+  "Opens a UTF-8 reader over a File, path or input stream, of class
+  java.io.BufferedReader as on the JVM (#1085). Existing readers retain their
+  identity. The caller or with-open owns the result. Native
   supports only UTF-8 and performs no JVM URL or classloader coercion."
   [value & options]
   (reader-options! options)
   (cond
-    (instance? java.io.InputStream value) (java.io.InputStreamReader. value "UTF-8")
+    ;; The JVM wraps the InputStreamReader in a BufferedReader (#1085).
+    (instance? java.io.InputStream value)
+    (__cljn-reader-class! (java.io.InputStreamReader. value "UTF-8") 'java.io.BufferedReader)
     (or (reader? value) (instance? java.io.Reader value)) value
     :else
     (let [path (if (instance? java.io.File value) (.getPath value) (as-file value))]

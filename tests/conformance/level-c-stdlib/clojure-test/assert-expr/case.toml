@@ -1,0 +1,12 @@
+id = "c.clojure_test.assert_expr"
+level = "C"
+area = "stdlib/clojure-test"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "is expands through the assert-expr multimethod at build time: a defmethod of t/assert-expr in the test namespace, or in a namespace it requires, whose helper builds the code, is used by later is forms; thrown?, predicates and nil keep the JVM's reports (#1091)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1091"
+namespace = "clojure.test"

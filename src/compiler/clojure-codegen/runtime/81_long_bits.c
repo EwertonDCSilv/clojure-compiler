@@ -3,7 +3,9 @@
  *
  * `cljn_bits` implements bit-and, bit-or, bit-xor, bit-and-not, bit-not, the
  * three shifts and bit-test/set/clear/flip on the 64-bit two's complement of
- * fixnums, boxed Longs and Bytes, as clojure.lang.Numbers does. The bits are
+ * fixnums, boxed Longs and Bytes, as clojure.lang.Numbers does, and the
+ * `Long/bitCount`, `numberOfLeadingZeros`, `numberOfTrailingZeros` and
+ * `reverse` statics (#997). The bits are
  * computed in uint64_t, so no operation overflows a signed integer or shifts
  * by 64 or more (no C undefined behavior). A shift distance or bit index
  * keeps only its low six bits, as Java's long shifts do, so a shift by 64 is a
@@ -37,8 +39,18 @@ enum {
     BITS_TEST = 8,
     BITS_SET = 9,
     BITS_CLEAR = 10,
-    BITS_FLIP = 11
+    BITS_FLIP = 11,
+    BITS_BIT_COUNT = 12,
+    BITS_LEADING_ZEROS = 13,
+    BITS_TRAILING_ZEROS = 14,
+    BITS_REVERSE = 15,
+    /* Two's-complement arithmetic modulo 2^64, the `unchecked-*` family (#1076). */
+    BITS_WRAPPING_ADD = 16,
+    BITS_WRAPPING_SUBTRACT = 17,
+    BITS_WRAPPING_MULTIPLY = 18
 };
+/* The width of a Java long, the count of `Long/numberOfLeadingZeros` of 0. */
+#define BITS_LONG_WIDTH 64u
 /* Java keeps the low six bits of a long shift distance. */
 #define BITS_SHIFT_MASK 63u
 /* The JVM message of `int` on a Long outside the int range (Math.toIntExact). */
@@ -70,6 +82,43 @@ static uint64_t bits_shift_right(uint64_t x, unsigned n) {
     }
     return shifted | ~(UINT64_MAX >> n);
 }
+/* `Long.bitCount`: the number of one bits of `x`. Pure; O(number of ones). */
+static uint64_t bits_count(uint64_t x) {
+    uint64_t count = 0;
+    for (; x != 0; x &= x - 1) {
+        count++;
+    }
+    return count;
+}
+/* `Long.numberOfLeadingZeros`: the zero bits above the highest one bit of
+ * `x`, 64 for 0. Pure; O(64). */
+static uint64_t bits_leading_zeros(uint64_t x) {
+    uint64_t count = 0;
+    for (uint64_t mask = UINT64_C(1) << 63; mask != 0 && (x & mask) == 0; mask >>= 1) {
+        count++;
+    }
+    return count;
+}
+/* `Long.numberOfTrailingZeros`: the zero bits below the lowest one bit of
+ * `x`, 64 for 0. Pure; O(64). */
+static uint64_t bits_trailing_zeros(uint64_t x) {
+    if (x == 0) {
+        return BITS_LONG_WIDTH;
+    }
+    return BITS_LONG_WIDTH - 1 - bits_leading_zeros(x & (~x + 1));
+}
+/* `Long.reverse`: the 64 bits of `x` in the opposite order. Pure; O(64). */
+static uint64_t bits_reverse(uint64_t x) {
+    uint64_t reversed = 0;
+    for (unsigned i = 0; i < BITS_LONG_WIDTH; i++) {
+        reversed = (reversed << 1) | ((x >> i) & 1u);
+    }
+    return reversed;
+}
+/* Whether `__cljn-bits` operation `op` reads only its first operand. Pure. */
+static int bits_unary(int64_t op) {
+    return op == BITS_NOT || (op >= BITS_BIT_COUNT && op <= BITS_REVERSE);
+}
 /* The result bits of `__cljn-bits` operation `op` on `x` and `y`, where `y`
  * is the second operand, the shift distance or the bit index; bit-test gives
  * 1 or 0. Fatal for an unknown code, which the compiled core never passes.
@@ -89,6 +138,13 @@ static uint64_t bits_compute(int64_t op, uint64_t x, uint64_t y) {
     case BITS_SET: return x | (UINT64_C(1) << n);
     case BITS_CLEAR: return x & ~(UINT64_C(1) << n);
     case BITS_FLIP: return x ^ (UINT64_C(1) << n);
+    case BITS_BIT_COUNT: return bits_count(x);
+    case BITS_LEADING_ZEROS: return bits_leading_zeros(x);
+    case BITS_TRAILING_ZEROS: return bits_trailing_zeros(x);
+    case BITS_REVERSE: return bits_reverse(x);
+    case BITS_WRAPPING_ADD: return x + y;
+    case BITS_WRAPPING_SUBTRACT: return x - y;
+    case BITS_WRAPPING_MULTIPLY: return x * y;
     default: break;
     }
     die("operação de bits desconhecida");
@@ -106,7 +162,7 @@ static uint64_t bits_operand(Value v) {
 }
 /*
  * `(__cljn-bits op x y)`: bit operation `op` (BITS_*) on Longs or Bytes `x`
- * and `y`; `y` is ignored by bit-not. Returns a Long, a fixnum or a box
+ * and `y`; `y` is ignored by bit-not and the four `Long` statics. Returns a Long, a fixnum or a box
  * (ADR-0026), or a Boolean for bit-test. GC: allocates only a box outside the
  * fixnum range. Fatal for a non-fixnum `op` or a non-integer operand.
  * ABI: counterpart `bits` in clojure-codegen/src/runtime_abi.rs.
@@ -117,7 +173,7 @@ Value cljn_bits(Value op, Value x, Value y) {
     }
     int64_t code = FIX(op);
     uint64_t a = bits_operand(x);
-    uint64_t b = code == BITS_NOT ? 0 : bits_operand(y);
+    uint64_t b = bits_unary(code) ? 0 : bits_operand(y);
     uint64_t r = bits_compute(code, a, b);
     if (code == BITS_TEST) {
         return b2v(r != 0);

@@ -1,13 +1,16 @@
 /*
  * Persistent sorted maps and sets implemented as LLRB trees.
  *
- * The current total order is numbers, strings, keywords, symbols, vectors, then
- * other Values. Rationals and BigDecimals compare exactly (#914) and a pair
+ * The current total order is nil, numbers, strings, keywords, symbols, vectors,
+ * then other Values; nil precedes everything, as clojure.lang.Util.compare
+ * (#1059). Rationals and BigDecimals compare exactly (#914) and a pair
  * with a double as doubles,
  * NaN equal to every number, as clojure.lang.Numbers.compare (#911); strings,
  * keywords and symbols
  * bytewise; vectors by length and then element by element; unequal remaining
- * values use stable identity order. Updates path-copy and
+ * values use stable identity order. A collection built by `sorted-map-by` or
+ * `sorted-set-by` (#1103) orders, finds and removes keys through its own
+ * comparator instead, and every copy keeps it. Updates path-copy and
  * rebalance O(log n) nodes.
  */
 static int cmp_bytes(const char *a, size_t la, const char *b, size_t lb) {
@@ -64,6 +67,9 @@ static int compare_vectors(PVec *a, PVec *b) {
  * in the order described in the file header. Bytes compare as the equal Longs.
  * Does not allocate. */
 static int compare_raw(Value a, Value b) {
+    if (a == NIL || b == NIL) {
+        return (b == NIL) - (a == NIL); /* nil sorts first (#1059) */
+    }
     a = num_unbyte(a); /* Bytes order as the equal Longs (#461) */
     b = num_unbyte(b);
     if (num_is_exact(a) && num_is_exact(b)) return exact_compare(a, b); /* ADR-0026, ADR-0027 */
@@ -140,22 +146,49 @@ static Value tn_fixup(Value hv) {
     if (tn_red(h->left) && tn_red(h->right)) { hv = tn_flip(h); }
     return hv;
 }
-/* Insert or update (key, value), returning a rebalanced copied subtree. */
-static Value tn_insert(Value hv, Value key, Value val, int *added) {
+static Value call_fn2(Value f, Value a, Value b); /* fwd (100_exceptions.c) */
+/*
+ * Order of `a` and `b` under comparator `cmp` (#1103): compare_raw when `cmp` is
+ * NIL; otherwise its result, as clojure.lang.AFunction.compare reads it. A true
+ * result means a < b; false or nil asks `(cmp b a)`, true meaning a > b and
+ * anything else equality; a number gives its sign. GC: the caller keeps `cmp`,
+ * `a` and `b` reachable; a comparator runs Clojure code, which may allocate,
+ * collect and throw.
+ */
+static int sorted_cmp(Value cmp, Value a, Value b) {
+    if (cmp == NIL) {
+        return compare_raw(a, b);
+    }
+    Value r = call_fn2(cmp, a, b);
+    if (r == TRUEV) {
+        return -1;
+    }
+    if (r == FALSEV || r == NIL) {
+        return cljn_truthy(call_fn2(cmp, b, a)) ? 1 : 0;
+    }
+    if (IS_FIX(r)) {
+        return FIX(r) < 0 ? -1 : (FIX(r) > 0 ? 1 : 0);
+    }
+    return compare_raw(r, MK_FIX(0));
+}
+/* Insert or update (key, value) under comparator `cmp`, returning a rebalanced
+ * copied subtree. GC: runs in the caller's no-GC region. */
+static Value tn_insert(Value hv, Value cmp, Value key, Value val, int *added) {
     if (hv == NIL) { *added = 1; return (Value)tn_alloc(key, val, NIL, NIL, 1); }
     TNode *h = (TNode *)hv;
-    int c = compare_raw(key, h->key);
+    int c = sorted_cmp(cmp, key, h->key);
     if (c == 0) hv = (Value)tn_copy(h, h->left, h->right), ((TNode *)hv)->val = val;
-    else if (c < 0) hv = (Value)tn_copy(h, tn_insert(h->left, key, val, added), h->right);
-    else hv = (Value)tn_copy(h, h->left, tn_insert(h->right, key, val, added));
+    else if (c < 0) hv = (Value)tn_copy(h, tn_insert(h->left, cmp, key, val, added), h->right);
+    else hv = (Value)tn_copy(h, h->left, tn_insert(h->right, cmp, key, val, added));
     return tn_fixup(hv);
 }
-/* Value stored under `key` in the tree `hv`, or MNOTFOUND. O(log n); does not
- * allocate. */
-static Value tn_get(Value hv, Value key) {
+/* Value stored under `key` in the tree `hv` ordered by `cmp`, or MNOTFOUND.
+ * O(log n) comparisons; allocates only through a comparator. GC: the caller
+ * roots the collection that holds `hv`; the collector does not move nodes. */
+static Value tn_get(Value hv, Value cmp, Value key) {
     while (hv != NIL) {
         TNode *h = (TNode *)hv;
-        int c = compare_raw(key, h->key);
+        int c = sorted_cmp(cmp, key, h->key);
         if (c == 0) return h->val;
         hv = c < 0 ? h->left : h->right;
     }
@@ -186,6 +219,7 @@ static void tn_walk_desc(Value hv, int mode) {
 static Sorted *sorted_obj(int type) {
     Sorted *s = (Sorted *)obj_alloc(sizeof(Sorted), type);
     s->meta = NIL;
+    s->cmp = NIL;
     return s;
 }
 /* Allocate an empty sorted collection of type T_SMAP or T_SSET. */
@@ -198,6 +232,27 @@ static Value sorted_alloc(int type) {
 Value cljn_sorted_map_empty(void) { return sorted_alloc(T_SMAP); }
 /* Allocate an empty persistent sorted set. O(1). */
 Value cljn_sorted_set_empty(void) { return sorted_alloc(T_SSET); }
+/*
+ * `sorted-map-by` / `sorted-set-by` (#1103): an empty sorted map (`kind` the
+ * fixnum 0) or set (1) ordered by comparator `cmp`, a function of two
+ * arguments, or naturally when `cmp` is NIL. When `kind` is a sorted map or
+ * set, the result is an empty collection of its type and comparator, for
+ * `empty`, and `cmp` is ignored. GC: the caller roots `kind` and `cmp`.
+ * Allocates one object. Fatal for another `kind`. O(1). ABI: sorted_empty_by.
+ */
+Value cljn_sorted_empty_by(Value kind, Value cmp) {
+    int type = obj_type(kind);
+    if (type == T_SMAP || type == T_SSET) {
+        cmp = ((Sorted *)kind)->cmp;
+    } else if (kind == MK_FIX(0) || kind == MK_FIX(1)) {
+        type = kind == MK_FIX(0) ? T_SMAP : T_SSET;
+    } else {
+        die("sorted-by: tipo de coleção ordenada inválido");
+    }
+    Sorted *s = (Sorted *)sorted_alloc(type);
+    s->cmp = cmp;
+    return (Value)s;
+}
 
 /* Associate a key/value pair and return a persistent sorted collection. O(log n). */
 Value cljn_sorted_assoc(Value m, Value k, Value v) {
@@ -205,11 +260,11 @@ Value cljn_sorted_assoc(Value m, Value k, Value v) {
     gc_disabled++;
     Sorted *o = (Sorted *)m;
     int added = 0;
-    Value nr = tn_insert(o->root, k, v, &added);
+    Value nr = tn_insert(o->root, o->cmp, k, v, &added);
     /* INVARIANT: an LLRB root is black. */
     if (nr != NIL) ((TNode *)nr)->red = 0;
     Sorted *ns = sorted_obj(obj_type(m));
-    ns->count = o->count + added; ns->root = nr;
+    ns->count = o->count + added; ns->root = nr; ns->cmp = o->cmp;
     gc_disabled--;
     return map_keep_meta(m, (Value)ns);
 }
@@ -217,12 +272,12 @@ Value cljn_sorted_assoc(Value m, Value k, Value v) {
 Value cljn_sorted_set_conj(Value s, Value x) { return cljn_sorted_assoc(s, x, x); }
 /* Return the value for `k`, or NIL when absent. O(log n), no allocation. */
 Value cljn_sorted_get(Value m, Value k) {
-    Value r = tn_get(((Sorted *)m)->root, k);
+    Value r = tn_get(((Sorted *)m)->root, ((Sorted *)m)->cmp, k);
     return r == MNOTFOUND ? NIL : r;
 }
 /* Return tagged boolean key membership. O(log n), no allocation. */
 Value cljn_sorted_contains(Value m, Value k) {
-    return b2v(tn_get(((Sorted *)m)->root, k) != MNOTFOUND);
+    return b2v(tn_get(((Sorted *)m)->root, ((Sorted *)m)->cmp, k) != MNOTFOUND);
 }
 /* Return the least set item or [key value] map entry. O(log n). */
 Value cljn_sorted_first(Value m) {
@@ -269,25 +324,26 @@ static int64_t tn_push_spread(Value node, int entries) {
     n += tn_push_spread(h->right, entries);
     return n;
 }
-/* Rebuild by reinserting every entry except `skip`, avoiding LLRB deletion. */
-static void tn_reassoc_walk(Value node, Value skip) {
+/* Rebuild by reinserting every entry except `skip`, avoiding LLRB deletion;
+ * `cmp` decides which key is `skip`, as it decided where keys went. */
+static void tn_reassoc_walk(Value node, Value cmp, Value skip) {
     if (node == NIL) return;
     TNode *h = (TNode *)node;
-    tn_reassoc_walk(h->left, skip);
-    if (!cljn_equal_raw(h->key, skip)) {
+    tn_reassoc_walk(h->left, cmp, skip);
+    if (sorted_cmp(cmp, h->key, skip) != 0) {
         Value a = cljn_sorted_assoc(gc_stack[gc_sp - 1], h->key, h->val);
         gc_stack[gc_sp - 1] = a;
     }
-    tn_reassoc_walk(h->right, skip);
+    tn_reassoc_walk(h->right, cmp, skip);
 }
 /* Remove key `k` by rebuilding the map; missing keys return `m`. O(n log n). */
 Value cljn_sorted_dissoc(Value m, Value k) {
     Sorted *o = (Sorted *)m;
-    if (tn_get(o->root, k) == MNOTFOUND) return m;
+    if (tn_get(o->root, o->cmp, k) == MNOTFOUND) return m;
     maybe_gc();
-    Value acc = cljn_sorted_map_empty();
+    Value acc = cljn_sorted_empty_by(m, NIL);
     cljn_gc_push(acc);
-    tn_reassoc_walk(o->root, k);
+    tn_reassoc_walk(o->root, o->cmp, k);
     Value r = gc_stack[gc_sp - 1];
     cljn_gc_popn(1);
     return map_keep_meta(m, r);

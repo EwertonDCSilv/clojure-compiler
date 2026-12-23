@@ -9,7 +9,8 @@ use crate::global_defs::{self, match_def, GlobalDefs};
 use crate::optimizations::*;
 use crate::primitives::*;
 use clojure_diagnostics::Diagnostics;
-use clojure_syntax::{Form, SForm};
+use clojure_span::{Span, Spanned};
+use clojure_syntax::{Form, Name, SForm};
 use std::collections::HashMap;
 
 /// Expands and analyzes top-level forms into a compilable program.
@@ -46,6 +47,7 @@ pub struct AnalyzeOptions {
 /// As [`analyze`].
 pub fn analyze_with(forms: &[SForm], options: &AnalyzeOptions) -> Result<Program, Diagnostics> {
     let forms = &crate::core_aliases::canonicalize(forms);
+    let forms = &crate::splice_top_level_do(forms);
     let expanded = crate::expand_all(forms);
     let expanded = crate::go_blocks::rewrite_program(&expanded)?;
     analyze_expanded(&expanded, options)
@@ -68,13 +70,14 @@ pub(crate) fn analyze_expanded(
     // Protocol interfaces and `:impls` need the inline implementors (#905).
     let forms = &crate::protocol_values::rewrite(forms);
     let (lowered, deftypes) = crate::deftypes::lower(forms);
+    let (lowered, unmapped) = crate::ns_unmap::apply(&lowered);
     let interfaces = crate::protocol_interfaces::expand_interface_targets(&lowered);
     let split = normalize_top_level(&interfaces, &mut diags);
     let classes = crate::class_names::BuildClasses {
         deftypes: &deftypes,
         emulation: options.jdk_emulation,
     };
-    let extra = crate::reflection::table_forms(&split, &classes);
+    let extra = crate::reflection::table_forms(&split, &classes, &unmapped);
     let with_table: Vec<SForm> = split.into_iter().chain(extra).collect();
     let forms = &with_table[..];
 
@@ -134,8 +137,9 @@ pub(crate) fn analyze_expanded(
                 next_mid += 1;
             }
         } else if let Some((name, _df)) = match_defmulti(f) {
-            multis.insert(name.clone(), next_mid);
-            sigs.insert(name, vec![(0, true)]); // variádico: encaminha qualquer aridade
+            // Mangled by namespace like `defn` (#1069), so namesakes do not clash.
+            multis.insert(mangle(&cur_ns, &name), next_mid);
+            sigs.insert(mangle(&cur_ns, &name), vec![(0, true)]); // variadic stub
             next_mid += 1;
         }
     }
@@ -157,6 +161,7 @@ pub(crate) fn analyze_expanded(
         lam: 0,
         jvm_interop: options.jvm_interop,
         jdk_emulation: options.jdk_emulation,
+        unchecked_math: Default::default(),
     };
     let mut main_body = Vec::new();
     let mut emitted_globals = std::collections::HashSet::new();
@@ -166,8 +171,15 @@ pub(crate) fn analyze_expanded(
     an.frames.push(Frame::new(false));
 
     for f in forms {
+        an.unchecked_math.track(f);
         if let Some(ns) = form_ns(f) {
             an.cur_ns = ns; // subsequent def/defn names are mangled by this namespace
+            if sigs.contains_key(ENTER_NS) && an.cur_ns != "clojure.core" {
+                match an.analyze(&enter_ns_form(&an.cur_ns, f.span), false) {
+                    Ok(a) => main_body.push(a),
+                    Err(d) => diags.push(d),
+                }
+            }
             continue;
         }
         if let Some(decl) = match_def(f) {
@@ -209,16 +221,17 @@ pub(crate) fn analyze_expanded(
                 is_lambda: false,
                 dispatch: Dispatch::None,
             });
-        } else if let Some((_pname, methods)) = match_defprotocol(f) {
+        } else if let Some((pname, methods)) = match_defprotocol(f) {
             // Each protocol method becomes a body-less dispatch stub.
             for (mname, _arities) in methods {
                 let mid = an.protos[&mname].0;
+                let missing = missing_method_message(&an.cur_ns, &pname, &mname);
                 an.functions.push(Function {
                     name: mname,
                     methods: vec![],
                     local_count: 0,
                     is_lambda: false,
-                    dispatch: Dispatch::Protocol(mid),
+                    dispatch: Dispatch::Protocol { mid, missing },
                 });
             }
         } else if let Some((typename, impls)) = match_extend_type(f) {
@@ -272,6 +285,7 @@ pub(crate) fn analyze_expanded(
                 }
             }
         } else if let Some((name, df_form)) = match_defmulti(f) {
+            let name = mangle(&an.cur_ns, &name);
             let mid = multis[&name];
             // The top-level symbol is a multimethod dispatch stub.
             an.functions.push(Function {
@@ -290,7 +304,8 @@ pub(crate) fn analyze_expanded(
                 Err(d) => diags.push(d),
             }
         } else if let Some((name, dv_form, params, body_forms)) = match_defmethod(f) {
-            let Some(&mid) = multis.get(&name) else {
+            let target = an.resolve_top(None, &name);
+            let Some(&mid) = target.and_then(|sym| multis.get(&sym)) else {
                 diags.push(unsupported(
                     format!("defmethod para multimethod desconhecido: {name}"),
                     f.span,
@@ -354,7 +369,9 @@ pub(crate) fn analyze_expanded(
 
 /// Normalizes namespace initialization before collecting signatures and globals.
 fn normalize_top_level(forms: &[SForm], diags: &mut Diagnostics) -> Vec<SForm> {
-    let mut forms = crate::records::with_map_factories(crate::records::split_inline_impls(forms));
+    let split =
+        crate::indexed_methods::rename_indexed_nth(crate::records::split_inline_impls(forms));
+    let mut forms = crate::records::with_map_factories(split);
     crate::compiler_control::strip_reflection_controls(&mut forms, diags);
     let mut forms = crate::lexical_defn::lower(forms);
     crate::defonce::normalize(&mut forms, diags);
@@ -379,10 +396,30 @@ pub(crate) fn match_defn(f: &SForm) -> Option<(String, Vec<MethodDecl>)> {
 /// Mangles a namespace-qualified top-level name into a unique linker symbol, e.g.
 /// `cljn.http.request` + `valid?` -> `cljn_http_request__valid?` (ADR-0013). Dots
 /// become underscores; the `__` separator keeps names from distinct namespaces
-/// disjoint. `def`/`defn` names are namespaced; protocol/multimethod/record names
-/// stay global (project-wide unique) in the current P1 subset.
+/// disjoint. `def`/`defn`/`defmulti` names are namespaced; protocol and record
+/// names stay global (project-wide unique) in the current P1 subset.
 pub(crate) fn mangle(ns: &str, name: &str) -> String {
     format!("{}__{}", ns.replace('.', "_"), name)
+}
+
+/// Linkage name of the compiled-core function that makes a namespace the root
+/// value of `*ns*` (#1087).
+const ENTER_NS: &str = "clojure_core____cljn-enter-ns";
+
+/// `(clojure.core/__cljn-enter-ns 'ns)` at `span`: the run-time effect of a
+/// `(ns ns ...)` form on `*ns*`, as `in-ns` has on the JVM while the forms
+/// that follow load (#1087).
+fn enter_ns_form(ns: &str, span: Span) -> SForm {
+    let symbol = |name: Name| Spanned::new(Form::Symbol(name), span);
+    let quoted = Spanned::new(
+        Form::List(vec![
+            symbol(Name::simple("quote")),
+            symbol(Name::simple(ns)),
+        ]),
+        span,
+    );
+    let head = symbol(Name::qualified("clojure.core", "__cljn-enter-ns"));
+    Spanned::new(Form::List(vec![head, quoted]), span)
 }
 
 /// The namespace name declared by a `(ns name ...)` form, if this form is one.

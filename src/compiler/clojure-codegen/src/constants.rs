@@ -2,7 +2,7 @@
 //! literal string/keyword constants a program references (materialized as
 //! local object data by `compile_object_with_options_and_stats`).
 
-use clojure_analyzer::{Ast, HostObjectOp, Prim, QueryOp};
+use clojure_analyzer::{Ast, Dispatch, HostObjectOp, Prim, Program, QueryOp};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
@@ -205,6 +205,29 @@ impl ConstSites {
         self.functions.borrow_mut().insert(name.to_string(), id);
         Some(id)
     }
+}
+
+/// Every string, keyword and symbol text the program's code materializes, in
+/// traversal order and with duplicates: the literals of each method body and of
+/// the main body, the missing-implementation message of each protocol
+/// dispatch stub (#1057), and the arity-error name of each other function
+/// (#1064).
+pub(crate) fn program_strings(program: &Program) -> Vec<String> {
+    let mut strings = Vec::new();
+    for function in &program.functions {
+        match &function.dispatch {
+            Dispatch::Protocol { missing, .. } => strings.push(missing.clone()),
+            Dispatch::None => strings.push(crate::arity_error::jvm_fn_name(&function.name)),
+            Dispatch::Multi(_) => {}
+        }
+        for method in &function.methods {
+            collect_strings(&method.body, &mut strings);
+        }
+    }
+    for ast in &program.main_body {
+        collect_strings(ast, &mut strings);
+    }
+    strings
 }
 
 /// Appends every string, keyword and symbol literal reachable from `ast` to `out`,

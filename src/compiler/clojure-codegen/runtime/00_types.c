@@ -13,6 +13,11 @@
  * precise shadow stack. CLJN_GC_STRESS=1 collects at every allocation to test
  * rooting contracts.
  */
+/* POSIX and BSD declarations (sigaction, sigaltstack) under strict -std=c11.
+ * Harnesses that include system headers first define it themselves. */
+#ifndef _DEFAULT_SOURCE
+#define _DEFAULT_SOURCE
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -77,7 +82,7 @@ typedef struct Obj {
     uint8_t type;
     uint8_t mark;
     uint16_t szc;         /* classe de tamanho (para reciclar no free-list) */
-    uint32_t hash;        /* T_KW: hash do texto, guardado no interning (#478); demais tipos não usam */
+    uint32_t hash;        /* T_KW: text hash cached at interning (#478); T_STR: UTF-16 unit cache (#1099); MetaSym/MetaCons: meta flag */
     struct Obj *next_all; /* lista global de objetos, para o sweep */
 } Obj;
 /* Text object for T_STR, T_SYM and T_KW. `data` points just past the header
@@ -115,7 +120,9 @@ typedef struct { Obj h; uint32_t hash; int64_t n; Value pairs[]; } MColl; /* 2n 
 /* Persistent left-leaning red-black tree. Sorted sets store value == key and
  * ordering is defined by cljn_compare. */
 typedef struct { Obj h; Value key; Value val; Value left; Value right; int64_t red; } TNode;
-typedef struct { Obj h; int64_t count; Value root; Value meta; } Sorted; /* T_SMAP / T_SSET, metadata (#962) */
+/* T_SMAP / T_SSET: count, LLRB root, metadata (#962) and comparator (#1103),
+ * NIL for the natural order of compare_raw or a function of two arguments. */
+typedef struct { Obj h; int64_t count; Value root; Value meta; Value cmp; } Sorted;
 /* Structural vector transients own editable trie nodes through a unique token.
  * Map/set transients are mutable boxes around persistent values. */
 typedef struct { Obj h; } Edit;
@@ -124,8 +131,13 @@ enum { WR_STDOUT = 0, WR_STDERR = 1, WR_STRING = 2, WR_FILE = 3, WR_BYTES = 4 };
 typedef struct { Obj h; int64_t kind; char *buf; size_t len; size_t cap; void *fp; int64_t closed; } Writer; /* T_WRITER; fp=FILE* p/ WR_FILE */
 /* Reader source for stdin, an in-memory Str cursor, or FILE*. */
 enum { RD_STDIN = 0, RD_STRING = 1, RD_FILE = 2, RD_BYTES = 3 };
-/* `pushback` holds one unread immediate Char (or NIL); `closed` gates further I/O. */
-typedef struct { Obj h; int64_t kind; Value src; int64_t pos; void *fp; Value pushback; int64_t closed; } Reader; /* T_READER; fp=FILE* p/ RD_FILE */
+/* `pushback` holds one unread immediate Char (or NIL); `closed` gates further I/O.
+ * `jclass` is the JVM class name symbol that `class`, `instance?` and protocol
+ * dispatch report for a character reader (#1085), or NIL for java.lang.Object;
+ * a GC edge. `kind` and `closed` share one word, keeping the 64-byte layout:
+ * a larger Reader changed GCC's constant-propagation clones of obj_alloc and
+ * slowed allocation-heavy programs by up to 4% (#1085). */
+typedef struct { Obj h; int32_t kind; int32_t closed; Value src; int64_t pos; void *fp; Value pushback; Value jclass; } Reader; /* T_READER; fp=FILE* p/ RD_FILE */
 /* Binary array, mutable only through `aset` (#452). GC treats it as a leaf and
  * sweep frees `data`. */
 typedef struct { Obj h; int64_t len; uint8_t *data; } Bytes; /* T_BYTES */
@@ -184,6 +196,17 @@ static JvmBridgeHooks jvm_hooks;
  * catchable :jvm-unsupported-operation for a Java handle and returns for any
  * other value, which keeps its fatal diagnostic. Defined in 98_host_objects.c. */
 static void java_unsupported_check(Value v, const char *op);
+/* Throw the JVM's exception of operand `v` of numeric operation `op`, which is
+ * not a number (100_exceptions.c, #1062). Does not return. */
+static void throw_not_number(Value v, const char *op);
+/* Throw the JVM's ClassCastException of using `v` as an instance of class
+ * `target`, or for nil the NullPointerException `null_message`, through the
+ * core's cast hook (100_exceptions.c, #1063). A NULL `null_message` keeps the
+ * fatal diagnostic `fatal` for nil, as does a missing hook. Does not return. */
+static void die_cast(const char *target, const char *null_message, Value v, const char *fatal);
+/* Throw the JVM's catchable type error of `receiver` whose message starts with
+ * `missing` (60_records_and_dispatch.c, #1061). Does not return. */
+static void throw_type_error(const char *missing, Value receiver, const char *fatal);
 /* Core collection operations on a Java handle (#600), defined in
  * 98_host_objects.c. ABI: the operation codes of Invoke.collection. */
 enum { JAVA_COUNT = 0, JAVA_GET = 1, JAVA_NTH = 2, JAVA_CONTAINS = 3, JAVA_EMPTY = 4 };

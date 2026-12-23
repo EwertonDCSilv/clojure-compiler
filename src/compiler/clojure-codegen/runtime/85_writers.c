@@ -82,8 +82,9 @@ static uint32_t utf8_decode(const char *p, int64_t avail, int *nout) {
     return cp;
 }
 
-/* Allocate an open Reader of kind `kind` over `src`, with no FILE* and no
- * pushback. GC: a safepoint; the caller roots `src`. */
+/* Allocate an open Reader of kind `kind` over `src`, with no FILE*, no
+ * pushback and the class java.lang.Object. GC: a safepoint; the caller roots
+ * `src`. */
 static Value mk_reader(int kind, Value src) {
     Reader *r = (Reader *)obj_alloc(sizeof(Reader), T_READER);
     r->kind = kind;
@@ -92,7 +93,33 @@ static Value mk_reader(int kind, Value src) {
     r->fp = NULL;
     r->pushback = NIL;
     r->closed = 0;
+    r->jclass = NIL;
     return (Value)r;
+}
+
+/* Set the JVM class of reader `r`, which the caller roots, to the class named
+ * by NUL-terminated `name` (#1085) and return `r`. GC: allocates the
+ * symbol. */
+static Value reader_with_class(Value r, const char *name) {
+    cljn_gc_push(r);
+    Value cls = cljn_sym(name, (long)strlen(name));
+    ((Reader *)gc_stack[gc_sp - 1])->jclass = cls;
+    cljn_gc_popn(1);
+    return r;
+}
+
+/*
+ * `(__cljn-reader-class! r c)`: makes class name symbol `c` the JVM class of
+ * native reader `r` (#1085), as a reader constructor that returns a native
+ * reader does, and returns `r`. Another `r` is returned unchanged. Does not
+ * allocate. ABI: counterpart `reader_class` in
+ * clojure-codegen/src/runtime_abi.rs.
+ */
+Value cljn_reader_class(Value r, Value c) {
+    if (obj_type(r) == T_READER && obj_type(c) == T_SYM) {
+        ((Reader *)r)->jclass = c;
+    }
+    return r;
 }
 /* Read a dynamic Var, lazily constructing standard stream wrappers. */
 static Value dynvar_get(int id) {
@@ -102,7 +129,10 @@ static Value dynvar_get(int id) {
         else if (id == VAR_FLUSH) dyn_vars[VAR_FLUSH] = TRUEV;
         /* clojure.main, which runs the JVM oracle, binds it to true. */
         else if (id == VAR_PRINT_NS_MAPS) dyn_vars[VAR_PRINT_NS_MAPS] = TRUEV;
-        else if (id == VAR_IN) dyn_vars[VAR_IN] = mk_reader(RD_STDIN, NIL);
+        else if (id == VAR_IN) {
+            dyn_vars[VAR_IN] = mk_reader(RD_STDIN, NIL);
+            reader_with_class(dyn_vars[VAR_IN], "clojure.lang.LineNumberingPushbackReader");
+        }
         else dyn_vars[id] = NIL;
     }
     return dyn_vars[id];
@@ -179,10 +209,15 @@ void cljn_set_args(int64_t argc, char **argv) {
     dyn_vars[VAR_ARGS] = v;
 }
 
-/* Allocate a Reader positioned at the start of a runtime string. */
+/* Allocate a Reader positioned at the start of a runtime string. Its class is
+ * clojure.lang.LineNumberingPushbackReader, the class of `with-in-str`'s
+ * `*in*` (#1085). GC: roots `s` while the reader and its class are built. */
 Value cljn_string_reader(Value s) {
     if (obj_type(s) != T_STR) die("with-in-str: esperava string");
-    return mk_reader(RD_STRING, s);
+    cljn_gc_push(s);
+    Value r = mk_reader(RD_STRING, gc_stack[gc_sp - 1]);
+    cljn_gc_popn(1);
+    return reader_with_class(r, "clojure.lang.LineNumberingPushbackReader");
 }
 /* Read one line from *in* without newline, returning NIL at EOF.
  * Ownership: temporary FILE buffers are freed after the result is copied. */

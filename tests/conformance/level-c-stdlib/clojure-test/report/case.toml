@@ -1,0 +1,12 @@
+id = "c.clojure_test.report"
+level = "C"
+area = "stdlib/clojure-test"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "report is a multimethod on :type: is, test-var, test-ns and run-tests report through do-report, so a user defmethod of t/report replaces :pass, :fail, :begin-test-var, :end-test-var and :end-test-ns and adds new types; inc-report-counter, testing-vars-str, testing-contexts-str, with-test-out, *test-out* and *initial-report-counters* behave as on the JVM (#1068)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1068"
+namespace = "clojure.test"

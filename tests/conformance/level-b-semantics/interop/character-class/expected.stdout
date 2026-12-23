@@ -1,0 +1,6 @@
+java.lang.Character java.lang.Character java.lang.Character true
+true true false true true
+[:char \z] [:object 1] [:object "s"]
+[:object \q]
+"class java.lang.Character cannot be cast to class java.lang.Number (java.lang.Character and java.lang.Number are in module java.base of loader 'bootstrap')"
+[java.lang.Character java.lang.Long java.lang.String clojure.lang.Keyword]

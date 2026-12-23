@@ -79,6 +79,8 @@ pub(crate) struct Analyzer<'a> {
     pub(crate) jvm_interop: bool,
     /// Whether the emulated JDK classes resolve (#893).
     pub(crate) jdk_emulation: crate::JdkEmulation,
+    /// The top-level `*unchecked-math*` setting of the current file (#1095).
+    pub(crate) unchecked_math: crate::unchecked_math::UncheckedMath,
 }
 
 /// Returns whether any declared arity accepts `n` arguments.
@@ -200,7 +202,7 @@ impl<'a> Analyzer<'a> {
         if let Some(prim) = prim_of(name) {
             // A variadic primitive stands for a multi-arity function (#233).
             if let Some(source) = crate::prim_values::variadic_value_source(prim) {
-                return self.analyze_prim_value(source, span);
+                return self.checked_math(|an| an.analyze_prim_value(source, span));
             }
             // Other primitives used as values get a synthesized callable wrapper.
             if let Some(arity) = prim_value_arity(prim) {
@@ -303,6 +305,9 @@ impl<'a> Analyzer<'a> {
             )),
             "deftype" | "deftype*" => Err(crate::deftypes::unsupported(&op.name, span)),
             "try" => self.analyze_try(args, span),
+            "set!" if crate::compiler_control::is_flag_assignment(args) => {
+                self.analyze(&args[1], tail)
+            }
             "set!" if self.jvm_interop && crate::jvm_interop::field_set(args, span).is_some() => {
                 let write = crate::jvm_interop::field_set(args, span).expect("field place");
                 self.analyze(&write, tail)
@@ -360,7 +365,14 @@ impl<'a> Analyzer<'a> {
             }
             "quote" => crate::quote::quote_operands(args, span),
             "satisfies?" => self.analyze_satisfies(args, span),
-            "instance?" => match self.analyze_instance(args, span) {
+            "get-method" => match self.analyze_get_method(args) {
+                Some(lowered) => lowered,
+                None => self.resolve_call(op.ns.as_deref(), "get-method", args, span),
+            },
+            "instance?" => match self
+                .analyze_multi_fn_instance(args)
+                .or_else(|| self.analyze_instance(args, span))
+            {
                 Some(lowered) => lowered,
                 None => self.resolve_call(op.ns.as_deref(), "instance?", args, span),
             },
@@ -370,14 +382,18 @@ impl<'a> Analyzer<'a> {
                 self.analyze_reflection(name, args, span)
             }
             "def" | "defn" | "defn-" => Err(destructure::definition_error(args, span)),
+            "ns-unmap" => Err(crate::primitives::unsupported(
+                crate::ns_unmap::UNSUPPORTED,
+                span,
+            )),
             name => self.call_named(op.ns.as_deref(), name, args, span),
         }
     }
 
     /// Resolves a top-level reference to its mangled linker symbol (ADR-0013).
     ///
-    /// Unqualified names try the current namespace, project-global protocol,
-    /// multimethod and record names, explicit refers, then `clojure.core`.
+    /// Unqualified names try the current namespace, project-global protocol
+    /// and record names, explicit refers, then `clojure.core`.
     /// Qualified names are mangled using the target namespace of any alias.
     pub(crate) fn resolve_top(&self, ns: Option<&str>, name: &str) -> Option<String> {
         if let Some(q) = ns {
@@ -401,7 +417,7 @@ impl<'a> Analyzer<'a> {
         if self.globals.contains_key(&own) || self.sigs.contains_key(&own) {
             return Some(own);
         }
-        // Project-global protocol/multimethod/record-constructor name.
+        // Project-global protocol or record-constructor name.
         if self.sigs.contains_key(name) {
             return Some(name.to_string());
         }
@@ -469,8 +485,10 @@ impl<'a> Analyzer<'a> {
                         .resolve_top(ns, name)
                         .is_none_or(|sym| sym == mangle("clojure.core", name))
             }) {
-                if prim == Prim::Conj && args.len() != 2 {
-                    let form = crate::prim_values::conj_call_form(args, span);
+                if let Some(form) = self.unchecked_math_call(name, args, span) {
+                    return self.analyze(&form, false);
+                }
+                if let Some(form) = crate::prim_values::rewritten_call_form(prim, args, span) {
                     return self.analyze(&form, false);
                 }
                 if let Some(call) = self.comparison_call(prim, args, span)? {

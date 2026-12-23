@@ -6,6 +6,8 @@
  * Built only by scripts/test-jvm-bridge.sh, which needs the JDK's JNI headers;
  * these tests never start a JVM.
  */
+/* Runtime POSIX declarations: see 00_types.c. */
+#define _DEFAULT_SOURCE
 #include <stdint.h>
 #include <stdio.h>
 

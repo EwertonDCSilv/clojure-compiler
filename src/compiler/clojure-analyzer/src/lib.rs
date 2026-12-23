@@ -43,6 +43,8 @@ mod fn_conditions;
 mod global_defs;
 mod go_blocks;
 mod host_classes;
+mod host_macros;
+mod indexed_methods;
 mod int_literal;
 mod interop;
 mod jvm_interop;
@@ -51,9 +53,11 @@ mod lexical_defmethod;
 mod lexical_defn;
 mod literal_meta;
 mod loops;
+mod multi_queries;
 mod mutable_fields;
 mod named_fn;
 mod ns_mappings;
+mod ns_unmap;
 mod optimizations;
 mod prim_values;
 mod primitives;
@@ -71,7 +75,9 @@ mod regex_dialect;
 mod reify;
 mod threading;
 mod top_level;
+mod top_level_do;
 mod type_names;
+mod unchecked_math;
 mod var_objects;
 
 pub use ast::{
@@ -80,6 +86,7 @@ pub use ast::{
 };
 pub use host_classes::JdkEmulation;
 pub use top_level::{analyze, analyze_with, AnalyzeOptions};
+pub use top_level_do::{splice_top_level_do, top_level_do_body};
 
 #[cfg(test)]
 pub(crate) use clojure_diagnostics::Diagnostics;

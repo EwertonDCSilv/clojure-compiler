@@ -52,10 +52,12 @@ static Value gc_lazy_class = NIL;
  * bounds mark/sweep frequency under small garbage; the byte budget bounds
  * peak memory when objects are large (vector nodes, string text, byte arrays).
  * Both budgets scale with the live heap (#1010): a collection that keeps `live`
- * objects multiplies them by `live / GC_OBJECT_BUDGET + 1`, so the work of each
- * mark and sweep is paid for by as many new allocations, and a growing live
- * heap (a long realized lazy seq) costs amortized linear rather than quadratic
- * collection time. The heap peaks near twice the live objects plus the base.
+ * objects multiplies the object budget by `live / GC_OBJECT_BUDGET + 1` and
+ * the byte budget by `live bytes / GC_BYTE_BUDGET + 1` (#1105), so the work of
+ * each mark and sweep is paid for by as many new allocations, and a growing
+ * live heap (a long realized lazy seq) costs amortized linear rather than
+ * quadratic collection time. Every object allocation charges both budgets.
+ * The heap peaks near twice the live heap plus the base.
  * INVARIANT: both counters are reset, and the scale recomputed, only by gc_collect.
  */
 #define GC_OBJECT_BUDGET ((size_t)100000)
@@ -100,14 +102,6 @@ static size_t gc_scaled_limit(size_t base, size_t scale) {
     return scale > SIZE_MAX / base ? SIZE_MAX : base * scale;
 }
 
-/* Pure policy: calculate both next-collection limits once at a safepoint. */
-static GcBudget gc_budget_for_scale(size_t scale) {
-    return (GcBudget){
-        gc_scaled_limit(GC_OBJECT_BUDGET, scale),
-        gc_scaled_limit(GC_BYTE_BUDGET, scale)
-    };
-}
-
 /* Pure policy: whether either precomputed limit has been reached. */
 static int gc_budget_spent(size_t objects, size_t bytes, GcBudget budget) {
     return objects >= budget.objects || bytes >= budget.bytes;
@@ -116,6 +110,16 @@ static int gc_budget_spent(size_t objects, size_t bytes, GcBudget budget) {
  * objects, 1 for a heap smaller than one object budget (#1010). */
 static size_t gc_budget_scale_after(size_t live) {
     return live / GC_OBJECT_BUDGET + 1;
+}
+/* Pure policy: both next-collection limits after a collection that kept
+ * `live_objects` objects of `live_bytes` bytes, each budget scaled by its own
+ * measure of the live heap (#1010, #1105). Computed once per collection, so
+ * allocation safepoints only compare. */
+static GcBudget gc_budget_after(size_t live_objects, size_t live_bytes) {
+    return (GcBudget){
+        gc_scaled_limit(GC_OBJECT_BUDGET, gc_budget_scale_after(live_objects)),
+        gc_scaled_limit(GC_BYTE_BUDGET, live_bytes / GC_BYTE_BUDGET + 1)
+    };
 }
 /* Print "erro: <m>" to stderr and exit with status 1: the fatal path for runtime
  * errors that are not catchable Clojure exceptions. */
@@ -209,7 +213,7 @@ static Obj *obj_alloc(size_t size, int type) {
     }
     o->type = (uint8_t)type;
     o->mark = 0;
-    o->hash = 0; /* A recycled keyword or MetaSym must not leak its tag (#987). */
+    o->hash = 0; /* A recycled keyword, MetaSym or string must not leak its tag or unit cache (#987, #1099). */
     o->szc = (uint16_t)c; /* Zero denotes a direct allocation. */
     o->next_all = all_objs;
     all_objs = o;
@@ -296,6 +300,13 @@ static Value sym_with_meta(Value sym, Value meta) {
 }
 
 static void gc_mark(Value v);
+/* Size-class granules of the objects marked by the current collection: the
+ * live bytes that scale the byte budget (#1105). Direct allocations (granule
+ * class 0) and owned text buffers are not counted, so that budget never
+ * exceeds one scaled from exact bytes. Counted while marking, where the header
+ * is already in cache, rather than in the latency-bound sweep loop.
+ * INVARIANT: zero outside gc_collect. */
+static size_t gc_marked_granules = 0;
 
 /* Follow the cached lazy tail iteratively, just like a cons tail. Pending
  * thunks reach their closure in slot 0; pending filters reach their predicate
@@ -318,6 +329,7 @@ static void gc_mark(Value v) {
         Obj *o = (Obj *)v;
         if (o->mark) return;
         o->mark = 1;
+        gc_marked_granules += o->szc;
         if (o->type == T_CONS) {
             if (cons_meta_p(o)) {
                 gc_mark(((MetaCons *)v)->meta); /* List metadata (#978). */
@@ -354,6 +366,7 @@ static void gc_mark(Value v) {
             return;
         } else if (o->type == T_SMAP || o->type == T_SSET) {
             gc_mark(((Sorted *)v)->meta);
+            gc_mark(((Sorted *)v)->cmp);
             gc_mark(((Sorted *)v)->root);
             return;
         } else if (o->type == T_TVEC) {
@@ -367,6 +380,7 @@ static void gc_mark(Value v) {
             gc_mark(((Ref *)v)->meta); /* the atom's metadata map (#903) */
             v = ((Ref *)v)->value; /* the referenced value or delay thunk (#280) */
         } else if (o->type == T_READER) {
+            gc_mark(((Reader *)v)->jclass); /* class name symbol (#1085) */
             v = ((Reader *)v)->src;
         } else if (o->type == T_TNODE) {
             TNode *nd = (TNode *)v;
@@ -537,11 +551,12 @@ static void gc_mark_exceptions(void);   /* fwd */
 static void gc_mark_multi(void);        /* fwd */
 static void gc_mark_dynvars(void);      /* fwd */
 static void gc_mark_print_hook(void);   /* fwd */
+static void gc_mark_stack_guard(void);  /* fwd */
 /* Stop-the-world mark and sweep. Roots: the shadow stack `gc_stack[0..gc_sp)`,
  * the protocol method table, the exception in flight, multimethods, cached
- * constants, built-in dynamic Vars, the print hook and the globals. Dead
- * keywords leave the intern table before the sweep; both budgets restart,
- * scaled by the survivors (#1010). */
+ * constants, built-in dynamic Vars, the print and stack-overflow hooks and the
+ * globals. Dead keywords leave the intern table before the sweep; both
+ * budgets restart, scaled by the survivors (#1010). */
 static void gc_collect(void) {
     for (int64_t i = 0; i < gc_sp; i++) gc_mark(gc_stack[i]);
     gc_mark_method_table(); /* Permanent protocol keys and implementations. */
@@ -551,9 +566,12 @@ static void gc_collect(void) {
     gc_mark(gc_lazy_class); /* Shared LazySeq class-name symbol. */
     gc_mark_dynvars();      /* Built-in dynamic Vars. */
     gc_mark_print_hook();   /* Installed print-method hook (#391). */
+    gc_mark_stack_guard();  /* Installed StackOverflowError hook (#1100). */
     gc_mark_globals();      /* Top-level def globals (ADR-0013). */
     kw_intern_sweep();      /* Drop dead keywords from the weak table (#478). */
-    gc_budget = gc_budget_for_scale(gc_budget_scale_after(gc_sweep()));
+    size_t live = gc_sweep();
+    gc_budget = gc_budget_after(live, gc_marked_granules * SZC_GRAN);
+    gc_marked_granules = 0;
     alloc_since_gc = 0;
     alloc_bytes_since_gc = 0;
 }

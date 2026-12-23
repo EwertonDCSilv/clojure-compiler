@@ -30,6 +30,7 @@ The order is dependency-sensitive:
 | `80_core_operations.c` | arithmetic, equality, predicates and sequence operations |
 | `81_long_bits.c` | 64-bit Long bit operations and the `long`, `int`, `unchecked-long` and `unchecked-int` coercions of clojure.lang.RT (`cljn_bits`, #890) |
 | `82_math.c` | `java.lang.Math` statics over libm doubles with Java's NaN, infinity and -0.0 results (`cljn_math`, #996) |
+| `86_hasheq.c` | the JVM's `hash` (Clojure's hasheq with Murmur3) of scalars, the integer steps of collection hashes and `System/identityHashCode` (`cljn_hasheq`, #1074, #1078) |
 | `90_print.c` | value rendering and string conversion; the `print-method` hook for records and host objects (#391) |
 | `95_strings.c` | string search, replacement, ASCII case and trimming for `clojure.string` |
 | `97_string_builder.c` | mutable `java.lang.StringBuilder` buffers with UTF-16 lengths |
@@ -40,13 +41,14 @@ The order is dependency-sensitive:
 | `99_regex_program.c` | Thompson construction of regex programs serialized as T_BYTES (`cljn_regex_compile`) |
 | `99_regex_match.c` | priority NFA (Pike VM) matching with captures (`cljn_regex_find`, `cljn_regex_matches`) |
 | `100_exceptions.c` | native throw, catch and finally |
+| `102_stack_guard.c` | native stack limit, catchable `StackOverflowError` and the SIGSEGV fallback (`cljn_set_stack_overflow_hook`, `cljn_throw_stack_overflow`) |
 | `105_class_hierarchy.c` | JVM class parents of native values and `isa?` over class names (`cljn_class_isa`, `cljn_class_code`) |
-| `110_multimethods.c` | multimethod registration and invocation |
+| `110_multimethods.c` | multimethod registration and invocation, and the `get-method` lookup (`cljn_multi_method`, #1002) |
 | `120_test_introspection.c` | GC observations used only by tests |
 | `150_http.c` | strict HTTP/1.x request parser and response serializer |
 | `155_http_connections.c` | persistent connections of the HTTP provider: epoll set, connection table, request framing and FIFO queue (ADR-0025) |
 | `160_server.c` | loopback HTTP provider: listener, accept and respond over persistent connections, stop signals |
-| `170_process.c` | child processes of `clojure.java.shell/sh` (fork, exec, piped stdin/stdout/stderr) and the process id and platform names (#993) |
+| `170_process.c` | child processes of `clojure.java.shell/sh` (fork, exec, piped stdin/stdout/stderr) the process id and platform names (#993), and `System/exit` and `Thread/sleep` (`cljn_process_control`, #606) |
 
 Fragments are not independent libraries and must not define duplicate runtime state.
 When adding or moving a module, update both `runtime_all.c` and the

@@ -1,0 +1,11 @@
+
+Testing demo.fixtures-test
+
+Ran 2 tests containing 2 assertions.
+0 failures, 0 errors.
+{:test 2, :pass 2, :fail 0, :error 0, :type :summary}
+[:once-in :a-in :b-in :t1 :b-out :a-out :a-in :b-in :t2 :b-out :a-out :once-out]
+nil
+[:once-in :a-in :b-in :t2 :b-out :a-out :once-out]
+[:a-in :b-in :body :b-out :a-out] [:a-in :b-in :body :b-out :a-out]
+:solo [:a-in :b-in :body :b-out :a-out :b-in :b-out]

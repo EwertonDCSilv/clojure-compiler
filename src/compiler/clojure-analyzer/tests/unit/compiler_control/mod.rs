@@ -21,3 +21,32 @@ fn consumes_only_top_level_assignments_to_the_core_control() {
     assert!(diags.is_empty());
     assert_eq!(forms, ordinary);
 }
+
+/// The operands of the `set!` call `source`.
+fn set_operands(source: &str) -> Vec<SForm> {
+    let form = clojure_reader::read_all(0, source).unwrap().remove(0);
+    let Form::List(items) = form.node else {
+        panic!("call");
+    };
+    items[1..].to_vec()
+}
+
+#[test]
+fn flag_assignments_name_a_compiler_flag_with_one_value() {
+    for source in [
+        "(set! *warn-on-reflection* (f))",
+        "(set! *unchecked-math* :warn-on-boxed)",
+        "(set! clojure.core/*unchecked-math* true)",
+    ] {
+        assert!(is_flag_assignment(&set_operands(source)), "{source}");
+    }
+    for source in [
+        "(set! *unchecked-math*)",
+        "(set! *unchecked-math* true false)",
+        "(set! other/*unchecked-math* true)",
+        "(set! *print-length* 3)",
+        "(set! (.-x p) 3)",
+    ] {
+        assert!(!is_flag_assignment(&set_operands(source)), "{source}");
+    }
+}

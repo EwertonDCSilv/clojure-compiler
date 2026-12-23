@@ -1,0 +1,11 @@
+small {:m :small} (1 2 3) 3
+big {:m :big} (0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19) 20
+sorted {:m :sorted} #{1 2 3}
+lazy {:m :lazy} (2 3 4) true
+varied {:n 1} #{1}
+conj {:m :small} {:m :big} {:m :sorted} #{0 1 2 3}
+into {:m :small} {:m :sorted}
+equal true true true true
+member true 3 19 2 false
+nil-meta nil nil
+iterate {:m :it} (0 1 2)

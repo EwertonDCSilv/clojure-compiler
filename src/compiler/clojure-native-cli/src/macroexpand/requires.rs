@@ -64,6 +64,13 @@ impl Refs {
             .chain(self.refer_all.iter().map(String::as_str))
     }
 
+    /// Whether `name` of namespace `target` is referred here, by name or by
+    /// `:refer :all`/`:use`.
+    pub(super) fn refers(&self, target: &str, name: &str) -> bool {
+        self.referred.get(name).is_some_and(|from| from == target)
+            || self.refer_all.iter().any(|from| from == target)
+    }
+
     /// Every namespace this declaration requires or uses.
     pub(super) fn required(&self) -> impl Iterator<Item = &str> {
         self.required.iter().map(String::as_str)

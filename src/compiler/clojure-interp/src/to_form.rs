@@ -3,9 +3,10 @@
 //! [`form_to_value`] turns quoted syntax and macro arguments into data.
 //! Build-time macro expansion (ADR-0004) evaluates a macro in this interpreter
 //! and hands its result to the compiled pipeline as syntax. [`value_to_form`] is
-//! the inverse of [`form_to_value`] for data: every generated form gets
-//! the span of the macro call, because bootstrap values carry no source
-//! positions. Metadata becomes a `^` wrapper again (#994); functions and atoms
+//! the inverse of [`form_to_value`] for data: a generated form gets the span
+//! of the macro call, because bootstrap values carry no source positions,
+//! while [`value_to_form_from`] gives the collections a macro received back
+//! their own spans through [`Origins`]. Metadata becomes a `^` wrapper again (#994); functions and atoms
 //! have no source representation and are rejected. A BigInt literal within the
 //! 128-bit range becomes a [`Value::BigInt`] and back (#995); ratio and
 //! BigDecimal literals stay the reader's constructor calls.
@@ -14,6 +15,9 @@ use clojure_span::{Span, Spanned};
 use clojure_syntax::{big_number_form, BigNumber, BigNumberKind, Form, Name, SForm};
 use clojure_value::{List, Value};
 use std::rc::Rc;
+
+mod origins;
+pub use origins::Origins;
 
 /// Converts `value` and every nested element into a form spanning `span`.
 ///
@@ -25,6 +29,19 @@ use std::rc::Rc;
 /// Returns a user-facing message naming the value type when `value` contains an
 /// interpreted or native function.
 pub fn value_to_form(value: &Value, span: Span) -> Result<SForm, String> {
+    value_to_form_from(value, span, &Origins::default())
+}
+
+/// Converts `value` like [`value_to_form`], except that a collection recorded
+/// in `origins` keeps its recorded span, and the values inside it default to
+/// that span instead of `span`.
+///
+/// # Errors
+///
+/// As [`value_to_form`].
+pub fn value_to_form_from(value: &Value, span: Span, origins: &Origins) -> Result<SForm, String> {
+    let span = origins.span_of(value).unwrap_or(span);
+    let to_form = |value: &Value| value_to_form_from(value, span, origins);
     let node = match value {
         Value::Nil => Form::Nil,
         Value::Bool(b) => Form::Bool(*b),
@@ -36,18 +53,18 @@ pub fn value_to_form(value: &Value, span: Span) -> Result<SForm, String> {
         Value::Regex(pattern) => Form::Regex(pattern.clone()),
         Value::Symbol(name) => Form::Symbol(name.as_ref().clone()),
         Value::Keyword(name) => Form::Keyword(name.as_ref().clone()),
-        Value::List(list) => Form::List(all_to_forms(list.iter(), span)?),
-        Value::Vector(items) => Form::Vector(all_to_forms(items.iter(), span)?),
-        Value::Set(items) => Form::Set(all_to_forms(items.iter(), span)?),
+        Value::List(list) => Form::List(list.iter().map(to_form).collect::<Result<_, _>>()?),
+        Value::Vector(items) => Form::Vector(items.iter().map(to_form).collect::<Result<_, _>>()?),
+        Value::Set(items) => Form::Set(items.iter().map(to_form).collect::<Result<_, _>>()?),
         Value::Map(pairs) => Form::Map(
             pairs
                 .iter()
-                .map(|(k, v)| Ok((value_to_form(k, span)?, value_to_form(v, span)?)))
+                .map(|(k, v)| Ok((to_form(k)?, to_form(v)?)))
                 .collect::<Result<_, String>>()?,
         ),
         Value::Meta(annotated) => Form::Meta {
-            meta: Box::new(value_to_form(&annotated.meta, span)?),
-            form: Box::new(value_to_form(&annotated.value, span)?),
+            meta: Box::new(to_form(&annotated.meta)?),
+            form: Box::new(to_form(&annotated.value)?),
         },
         Value::Fn(_) | Value::Native(_) => {
             return Err(format!(
@@ -56,16 +73,11 @@ pub fn value_to_form(value: &Value, span: Span) -> Result<SForm, String> {
             ))
         }
         Value::Atom(_) => return Err("um atom não tem representação como forma".to_string()),
+        Value::Exception(_) => {
+            return Err("uma exceção não tem representação como forma".to_string())
+        }
     };
     Ok(Spanned::new(node, span))
-}
-
-/// Converts each value of a sequence, stopping at the first error.
-fn all_to_forms<'v>(
-    values: impl Iterator<Item = &'v Value>,
-    span: Span,
-) -> Result<Vec<SForm>, String> {
-    values.map(|value| value_to_form(value, span)).collect()
 }
 
 /// Converts source syntax to bootstrap data for `quote` and macro arguments.

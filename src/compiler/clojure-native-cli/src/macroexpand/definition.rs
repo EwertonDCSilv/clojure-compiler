@@ -128,12 +128,15 @@ pub(super) fn head_is(form: &SForm, names: &[&str]) -> bool {
     )
 }
 
-/// Whether a list is a `quote` form.
-pub(super) fn head_is_quote(items: &[SForm]) -> bool {
-    matches!(
-        items.first().map(|head| head.node.strip_meta()),
-        Some(Form::Symbol(Name { ns: None, name })) if name == "quote"
-    )
+/// Whether a list is a form whose operands are never expanded: `quote`, or an
+/// `ns` declaration, whose clauses are data, so `(:refer-clojure :exclude
+/// (update))` is no call of a macro `update` (#871).
+pub(super) fn head_is_unexpanded(items: &[SForm]) -> bool {
+    match items.first().map(|head| head.node.strip_meta()) {
+        Some(Form::Symbol(Name { ns: None, name })) => name == "quote" || name == "ns",
+        Some(Form::Symbol(Name { ns: Some(ns), name })) => ns == "clojure.core" && name == "ns",
+        _ => false,
+    }
 }
 
 /// The defined name of a `def`/`defn` form, for diagnostics.
@@ -145,6 +148,31 @@ pub(super) fn definition_name(form: &SForm) -> String {
             .unwrap_or_default(),
         _ => String::new(),
     }
+}
+
+/// Heads of the top-level forms a macro namespace's interpreter evaluates, so
+/// later macro bodies and helpers can use them: definitions, and the methods
+/// of a multimethod (#1090).
+pub(super) const DEFINITION_HEADS: [&str; 5] = ["def", "defn", "defn-", "defmulti", "defmethod"];
+
+/// The simple name and privacy of a top-level `def`, `defn`, `defn-` or
+/// `defmulti`.
+///
+/// `defn-` and a name marked `^:private` or `^{:private true}` are private.
+/// `None` for any other form or a definition without a simple name.
+pub(super) fn defined_var(form: &SForm) -> Option<(String, bool)> {
+    if !head_is(form, &DEFINITION_HEADS[..4]) {
+        return None;
+    }
+    let Form::List(items) = form.node.strip_meta() else {
+        return None;
+    };
+    let target = items.get(1)?;
+    let Form::Symbol(name) = target.node.strip_meta() else {
+        return None;
+    };
+    let private = head_is(form, &["defn-"]) || marked_private(target);
+    name.ns.is_none().then(|| (name.name.clone(), private))
 }
 
 /// Whether `form` is a vector.

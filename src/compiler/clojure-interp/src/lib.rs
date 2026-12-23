@@ -13,17 +13,23 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
+mod callable_data;
+mod condp;
+mod core_regex;
 mod destructure;
+mod exceptions;
 mod expansion_state;
 mod gensym;
 mod host;
+mod multimethods;
 mod namespace;
 mod pattern;
 mod primitives;
 mod strings;
 mod to_form;
+mod try_form;
 pub use gensym::GensymCounter;
-pub use to_form::{form_to_value, value_to_form};
+pub use to_form::{form_to_value, value_to_form, value_to_form_from, Origins};
 
 /// Minimal bootstrap `clojure.core` written in the interpreted subset.
 pub const CORE_CLJ: &str = include_str!("core.clj");
@@ -54,13 +60,15 @@ impl EvalError {
     }
 }
 
-/// Internal non-local control flow for an error or `recur`.
+/// Internal non-local control flow for an error, a thrown exception or `recur`.
 ///
 /// INVARIANT: only loop and function invocation boundaries consume `Recur`.
 /// Reaching a top-level boundary is converted into an [`EvalError`].
 enum Control {
     Err(EvalError),
     Recur(Vec<Value>),
+    /// An exception raised by `throw`, with the span of that `throw` (#921).
+    Thrown(Value, Option<Span>),
 }
 
 impl From<EvalError> for Control {
@@ -112,9 +120,11 @@ impl Interp {
             globals: HashMap::new(),
             macros: [
                 "defn", "defn-", "let", "when", "when-not", "if-not", "cond", "and", "or", "->",
-                "->>", "when-let",
+                "->>", "condp",
             ]
             .into_iter()
+            .chain(host::BINDING_MACROS)
+            .chain(multimethods::MACROS)
             .collect(),
             current_ns: "user".to_string(),
             aliases: HashMap::new(),
@@ -125,6 +135,9 @@ impl Interp {
         host::install_natives(&mut it);
         expansion_state::install(&mut it);
         strings::install(&mut it);
+        core_regex::install(&mut it);
+        condp::install(&mut it);
+        exceptions::install(&mut it);
         it.set_namespace("user");
         it
     }
@@ -208,11 +221,8 @@ impl Interp {
     /// Returns evaluation failures and rejects a `recur` that escapes its legal
     /// loop or function boundary.
     pub fn eval_top(&mut self, form: &SForm) -> Result<Value, EvalError> {
-        match self.eval(form, &None) {
-            Ok(v) => Ok(v),
-            Err(Control::Err(e)) => Err(e),
-            Err(Control::Recur(_)) => Err(EvalError::at("`recur` fora de loop/fn", form.span)),
-        }
+        self.eval(form, &None)
+            .map_err(|c| c.into_error(|| EvalError::at("`recur` fora de loop/fn", form.span)))
     }
 
     /// Invokes global `-main` with no arguments when it is defined.
@@ -224,10 +234,8 @@ impl Interp {
     /// Returns invocation, arity, or evaluation errors from `-main`.
     pub fn call_main(&mut self) -> Result<Value, EvalError> {
         if let Some(f) = self.globals.get("-main").cloned() {
-            self.invoke(&f, vec![], None).map_err(|c| match c {
-                Control::Err(e) => e,
-                Control::Recur(_) => EvalError::new("`recur` inválido em -main"),
-            })
+            self.invoke(&f, vec![], None)
+                .map_err(|c| c.into_error(|| EvalError::new("`recur` inválido em -main")))
         } else {
             Ok(Value::Nil)
         }
@@ -283,8 +291,7 @@ impl Interp {
                 }
             }
         }
-        let qualified = self.qualified_global(n);
-        if let Some(v) = qualified.or_else(|| self.globals.get(&n.name)) {
+        if let Some(v) = self.global(n) {
             return Ok(v.clone());
         }
         Err(Control::Err(EvalError::at(
@@ -318,7 +325,9 @@ impl Interp {
                     "var" => return self.sf_var(args, span),
                     "apply" => return self.sf_apply(args, env, span),
                     "binding" => return self.sf_binding(args, env, span),
-                    "resolve" => return self.sf_resolve(args, env, span),
+                    "try" => return self.sf_try(args, env, span),
+                    "throw" => return self.sf_throw(args, env, span),
+                    n if expansion_state::reflective(n) => return self.reflect(n, args, env, span),
                     "assert" => return self.sf_assert(args, env, span),
                     "quote*" => return self.sf_quote(args, span),
                     n if self.macros.contains(n) => {
@@ -436,12 +445,13 @@ impl Interp {
 
     /// `(def name init?)`: stores the value in the flat global table and returns the
     /// name as a symbol, since the bootstrap has no Var objects.
+    /// `(def name init)` or `(def name "doc" init)`; a docstring is skipped.
     fn sf_def(&mut self, args: &[SForm], env: &Option<Rc<Scope>>, span: Span) -> E {
         let name = match args.first().map(|f| f.node.strip_meta()) {
             Some(Form::Symbol(n)) => n.name.clone(),
             _ => return Err(EvalError::at("def requer um símbolo", span).into()),
         };
-        let val = match args.get(1) {
+        let val = match args.get(if args.len() > 2 { 2 } else { 1 }) {
             Some(init) => self.eval(init, env)?,
             None => Value::Nil,
         };
@@ -578,27 +588,16 @@ impl Interp {
     /// Returns an arity, callability, primitive, or body-evaluation failure.
     /// An escaping `recur` is rejected as invalid.
     pub fn invoke_pub(&mut self, f: &Value, args: Vec<Value>) -> Result<Value, EvalError> {
-        self.invoke(f, args, None).map_err(|c| match c {
-            Control::Err(e) => e,
-            Control::Recur(_) => EvalError::new("recur inválido"),
-        })
+        self.invoke(f, args, None)
+            .map_err(|c| c.into_error(|| EvalError::new("recur inválido")))
     }
 
-    /// Calls `f` with `args`: a native directly, a keyword as a map lookup, a closure
+    /// Calls `f` with `args`: a native directly, a keyword or collection as a lookup, a closure
     /// by arity with `recur` looping in the selected method. `span` locates errors.
     fn invoke(&mut self, f: &Value, mut args: Vec<Value>, span: Option<Span>) -> E {
         match f {
             Value::Native(n) => expansion_state::call_native(n, &args)
                 .map_err(|msg| Control::Err(EvalError { msg, span })),
-            Value::Keyword(_) => {
-                // Keywords are unary map/set lookup functions.
-                if args.len() != 1 {
-                    return Err(
-                        EvalError::new("keyword como fn requer 1 argumento (o mapa)").into(),
-                    );
-                }
-                Ok(primitives::get(args[0].unmeta(), f))
-            }
             Value::Fn(closure) => {
                 let method = closure.method_for(args.len()).ok_or_else(|| {
                     Control::Err(EvalError {
@@ -646,11 +645,9 @@ impl Interp {
                     }
                 }
             }
-            other => Err(EvalError {
-                msg: format!("{} não é chamável", other.type_name()),
-                span,
-            }
-            .into()),
+            other => callable_data::invoke(other, &args)
+                .unwrap_or_else(|| Err(format!("{} não é chamável", other.type_name())))
+                .map_err(|msg| Control::Err(EvalError { msg, span })),
         }
     }
 
@@ -771,9 +768,11 @@ impl Interp {
                 }
                 Ok(expr)
             }
-            _ => host::expand_macro(name, args, span, self.next_gensym("when-let")).ok_or_else(
-                || Control::Err(EvalError::at(format!("macro desconhecida: {name}"), span)),
-            ),
+            "condp" => condp::expand(self, args, span)
+                .ok_or_else(|| Control::Err(EvalError::at("condp requer pred e expr", span))),
+            _ => host::expand_macro(name, args, span, self.next_gensym(name)).ok_or_else(|| {
+                Control::Err(EvalError::at(format!("macro desconhecida: {name}"), span))
+            }),
         }
     }
 }

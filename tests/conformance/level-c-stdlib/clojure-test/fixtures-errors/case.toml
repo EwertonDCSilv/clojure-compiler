@@ -1,0 +1,12 @@
+id = "c.clojure_test.fixtures_errors"
+level = "C"
+area = "stdlib/clojure-test"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "An exception thrown by a fixture in setup or teardown propagates out of run-tests with its bindings restored, and an unknown fixture kind throws the JVM's IllegalArgumentException (#1067)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1067"
+namespace = "clojure.test"

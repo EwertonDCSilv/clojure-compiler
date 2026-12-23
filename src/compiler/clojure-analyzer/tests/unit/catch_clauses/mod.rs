@@ -108,6 +108,7 @@ fn catch_classes_select_by_registered_hierarchy() {
         Some(CatchMatch::Classes {
             classes: vec![
                 "java.lang.IllegalArgumentException",
+                "clojure.lang.ArityException",
                 "java.lang.NumberFormatException",
                 "java.util.regex.PatternSyntaxException",
                 "java.nio.charset.UnsupportedCharsetException"
@@ -179,10 +180,10 @@ fn typed_catches_test_the_host_class_and_rethrow_otherwise() {
         handler("(try a (catch Exception e 1))").as_deref(),
         Some(
             "__cljn-caught => (if (clojure.core/contains? (quote #{java.lang.Exception \
-             java.lang.RuntimeException java.lang.IllegalArgumentException \
+             java.lang.RuntimeException java.lang.IllegalArgumentException clojure.lang.ArityException \
              java.lang.IllegalStateException java.lang.UnsupportedOperationException \
              java.lang.ClassCastException \
-             java.lang.IndexOutOfBoundsException java.lang.StringIndexOutOfBoundsException java.lang.ArrayIndexOutOfBoundsException java.lang.NullPointerException java.lang.ArithmeticException \
+             java.lang.IndexOutOfBoundsException java.lang.StringIndexOutOfBoundsException java.lang.ArrayIndexOutOfBoundsException java.lang.ArrayStoreException java.lang.NullPointerException java.lang.ArithmeticException \
              clojure.lang.ExceptionInfo java.lang.NumberFormatException \
              java.lang.ReflectiveOperationException java.lang.ClassNotFoundException \
              java.util.concurrent.ExecutionException \

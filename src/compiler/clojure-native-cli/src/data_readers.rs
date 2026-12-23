@@ -58,11 +58,13 @@ impl DataReaders for Probe<'_> {
 
 /// Reads source `src` of `text` in namespace `user` with the core identity
 /// profile, as every project file is read, and reports whether it uses a tag
-/// of `registry`, so that [`resolve_tags`] must read it again.
+/// of `registry`, so that [`resolve_tags`] must read it again. Prefix lists of
+/// its `ns` form are flattened ([`crate::libspecs`]).
 ///
 /// # Errors
 ///
-/// The reader's diagnostics, including E0034 for a tag outside `registry`.
+/// The reader's diagnostics, including E0034 for a tag outside `registry`, and
+/// E0137 for a malformed prefix list.
 pub(crate) fn read_project_source(
     src: SourceId,
     text: &str,
@@ -70,14 +72,15 @@ pub(crate) fn read_project_source(
 ) -> Result<(Vec<SForm>, bool), Diagnostics> {
     let initial = Resolver::new("user").with_clojure_core();
     if registry.is_empty() {
-        return clojure_reader::read_source(src, text, &initial).map(|forms| (forms, false));
+        let forms = clojure_reader::read_source(src, text, &initial)?;
+        return Ok((crate::libspecs::flatten(forms)?, false));
     }
     let mut probe = Probe {
         registry,
         used: false,
     };
     let forms = clojure_reader::read_source_with(src, text, &initial, &mut probe)?;
-    Ok((forms, probe.used))
+    Ok((crate::libspecs::flatten(forms)?, probe.used))
 }
 
 /// Re-reads the files of `forms` listed in `tagged` with the data readers of
@@ -110,12 +113,9 @@ pub(crate) fn resolve_tags(
         }
         runner.set_loaded(&output);
         let initial = Resolver::new("user").with_clojure_core();
-        output.extend(clojure_reader::read_source_with(
-            source,
-            sm.text(source),
-            &initial,
-            &mut runner,
-        )?);
+        let file =
+            clojure_reader::read_source_with(source, sm.text(source), &initial, &mut runner)?;
+        output.extend(crate::libspecs::flatten(file)?);
     }
     Ok(output)
 }

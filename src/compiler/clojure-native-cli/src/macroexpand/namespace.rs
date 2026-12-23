@@ -2,21 +2,37 @@
 //!
 //! Each namespace that defines macros owns one bootstrap [`Interp`]; its macros
 //! are interpreted closures that must run in that interpreter, so they keep
-//! seeing the namespace's own helpers when another namespace calls them.
+//! seeing the namespace's own helpers when another namespace calls them. A
+//! namespace whose functions a macro body calls gets one too (#923).
+//!
+//! Another namespace's interpreter calls these functions through natives that
+//! [`NamespaceMacros::export_to`] installs: each native runs the function in
+//! the interpreter that defined it, where its own references resolve.
 
+use super::definition::{defined_var, head_is};
 use clojure_interp::{GensymCounter, Interp};
 use clojure_syntax::SForm;
-use clojure_value::Value;
+use clojure_value::{NativeFn, Value};
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 /// The interpreter state and macro table of one namespace.
 pub(super) struct NamespaceMacros {
-    interp: Interp,
+    /// Shared with the natives that other namespaces call it through.
+    interp: Rc<RefCell<Interp>>,
     macros: HashMap<String, Value>,
     private: HashSet<String>,
+    /// Definitions evaluated so far, each with whether it is private.
+    definitions: Vec<(String, bool)>,
     /// Definitions the interpreter could not evaluate, each with its reason,
     /// reported on failures.
     skipped: Vec<String>,
+    /// Names this namespace defined with `defmulti` (#1091).
+    multimethods: HashSet<String>,
+    /// Methods evaluated here for another namespace's multimethod, which
+    /// numbers their hidden globals.
+    foreign_methods: usize,
 }
 
 impl NamespaceMacros {
@@ -28,10 +44,13 @@ impl NamespaceMacros {
     /// Returns the core's evaluation failure message.
     pub(super) fn new(gensym: &GensymCounter) -> Result<Self, String> {
         Ok(Self {
-            interp: Interp::with_core_and_gensym(gensym.clone())?,
+            interp: Rc::new(RefCell::new(Interp::with_core_and_gensym(gensym.clone())?)),
             macros: HashMap::new(),
             private: HashSet::new(),
+            definitions: Vec::new(),
             skipped: Vec::new(),
+            multimethods: HashSet::new(),
+            foreign_methods: 0,
         })
     }
 
@@ -46,7 +65,11 @@ impl NamespaceMacros {
         private: bool,
         function: &SForm,
     ) -> Result<(), String> {
-        let value = self.interp.eval_top(function).map_err(|error| error.msg)?;
+        let value = self
+            .interp
+            .borrow_mut()
+            .eval_top(function)
+            .map_err(|error| error.msg)?;
         self.macros.insert(name.to_owned(), value);
         if private {
             self.private.insert(name.to_owned());
@@ -65,7 +88,8 @@ impl NamespaceMacros {
     }
 
     /// Calls the macro `name` with `&form`, `&env` and argument values while
-    /// `*ns*` names `caller`, the namespace being compiled, as on the JVM.
+    /// `*ns*` names `caller`, the namespace being compiled, and `*file*` the
+    /// `file` that contains the call, as on the JVM (#1065).
     ///
     /// # Errors
     ///
@@ -74,6 +98,7 @@ impl NamespaceMacros {
         &mut self,
         name: &str,
         caller: &str,
+        file: &str,
         args: Vec<Value>,
     ) -> Result<Value, String> {
         let function = self
@@ -81,8 +106,10 @@ impl NamespaceMacros {
             .get(name)
             .cloned()
             .ok_or_else(|| format!("macro {name} não definida"))?;
-        self.interp.set_namespace(caller);
-        self.interp
+        let mut interp = self.interp.borrow_mut();
+        interp.set_namespace(caller);
+        interp.define("*file*", Value::str(file));
+        interp
             .invoke_pub(&function, args)
             .map_err(|error| error.msg)
     }
@@ -91,7 +118,7 @@ impl NamespaceMacros {
     /// `:require … :as` aliases (`str/replace`, #429).
     pub(super) fn enter_namespace(&mut self, form: &SForm) {
         // An `ns` form only records names; the interpreter never rejects it.
-        let _ = self.interp.eval_top(form);
+        let _ = self.interp.borrow_mut().eval_top(form);
     }
 
     /// Evaluates a top-level definition so later macro bodies can call it.
@@ -99,9 +126,105 @@ impl NamespaceMacros {
     /// A definition the interpreter rejects is recorded with the reason
     /// instead of failing the build; the compiled program still receives it.
     pub(super) fn remember(&mut self, form: &SForm, name: String) {
-        if let Err(error) = self.interp.eval_top(form) {
-            self.skipped.push(format!("{name} ({})", error.msg));
+        match self.interp.borrow_mut().eval_top(form) {
+            Ok(_) => {
+                if head_is(form, &["defmulti"]) {
+                    self.multimethods
+                        .extend(defined_var(form).map(|(name, _)| name));
+                }
+                self.definitions.extend(defined_var(form));
+            }
+            Err(error) => self.skipped.push(format!("{name} ({})", error.msg)),
         }
+    }
+
+    /// Makes the definitions of this namespace, `namespace`, callable from
+    /// `target`'s interpreter under `namespace/name`, and also under their
+    /// simple name when `referred` accepts it.
+    ///
+    /// A public definition runs here when called. A private one is installed
+    /// only under its qualified name, as a native that fails with the JVM's
+    /// `var: #'ns/name is not public`, and is never referred. A name `target`
+    /// already defines, such as a native `clojure.string/join` or a core
+    /// function, is kept.
+    pub(super) fn export_to(
+        &self,
+        namespace: &str,
+        target: &mut NamespaceMacros,
+        referred: impl Fn(&str) -> bool,
+    ) {
+        let mut into = target.interp.borrow_mut();
+        let mut define = |name: &str, value: Value| {
+            if into.get_global(name).is_none() {
+                into.define(name, value);
+            }
+        };
+        for (name, private) in &self.definitions {
+            let qualified = format!("{namespace}/{name}");
+            if *private {
+                let message = format!("var: #'{qualified} is not public");
+                define(&qualified, failing_native(&qualified, message));
+                continue;
+            }
+            let native = forwarding_native(&qualified, &self.interp, name);
+            if referred(name) {
+                define(name, native.clone());
+            }
+            define(&qualified, native);
+        }
+    }
+
+    /// Whether this namespace defined `name` with `defmulti`.
+    pub(super) fn is_multimethod(&self, name: &str) -> bool {
+        self.multimethods.contains(name)
+    }
+
+    /// Evaluates here the `dispatch` value and the `method` fn of a
+    /// `defmethod` that this namespace makes for another namespace's
+    /// multimethod, and returns the value with a native named `label` that
+    /// runs the method here, where its helpers resolve (#1091).
+    ///
+    /// # Errors
+    ///
+    /// Returns the interpreter's message when either form fails.
+    pub(super) fn foreign_method(
+        &mut self,
+        dispatch: &SForm,
+        method: &SForm,
+        label: &str,
+    ) -> Result<(Value, Value), String> {
+        let hidden = format!("__foreign-method-{}", self.foreign_methods);
+        self.foreign_methods += 1;
+        let mut interp = self.interp.borrow_mut();
+        let value = interp.eval_top(dispatch).map_err(|error| error.msg)?;
+        let function = interp.eval_top(method).map_err(|error| error.msg)?;
+        interp.define(hidden.as_str(), function);
+        drop(interp);
+        Ok((value, forwarding_native(label, &self.interp, &hidden)))
+    }
+
+    /// Adds `method` for `dispatch` to this namespace's multimethod `name`,
+    /// as a `defmethod` evaluated here would.
+    ///
+    /// # Errors
+    ///
+    /// Returns the interpreter's message when the multimethod rejects it.
+    pub(super) fn add_method(
+        &mut self,
+        name: &str,
+        dispatch: Value,
+        method: Value,
+    ) -> Result<(), String> {
+        let mut interp = self.interp.borrow_mut();
+        let multi = interp.get_global(name).cloned();
+        let add = interp.get_global("__add-method").cloned();
+        let (Some(multi), Some(add)) = (multi, add) else {
+            return Err(format!("multimethod {name} não definido em build-time"));
+        };
+        interp
+            .invoke_pub(&add, vec![multi, dispatch, method])
+            .map(|_| ())
+            .map_err(|error| error.msg)
     }
 
     /// Names of definitions that could not be evaluated, if any.
@@ -113,4 +236,40 @@ impl NamespaceMacros {
             )
         })
     }
+}
+
+/// A native named `qualified` that calls the global `name` of `interp` with
+/// its arguments unchanged, metadata included.
+///
+/// # Errors
+///
+/// The native fails with the function's message, or when `interp` is already
+/// running, which acyclic requires rule out.
+fn forwarding_native(qualified: &str, interp: &Rc<RefCell<Interp>>, name: &str) -> Value {
+    let interp = Rc::clone(interp);
+    let name = name.to_owned();
+    let call = move |args: &[Value]| {
+        let mut interp = interp
+            .try_borrow_mut()
+            .map_err(|_| format!("chamada reentrante de {name} em build-time"))?;
+        let function = interp
+            .get_global(&name)
+            .cloned()
+            .ok_or_else(|| format!("símbolo não resolvido: {name}"))?;
+        interp
+            .invoke_pub(&function, args.to_vec())
+            .map_err(|error| error.msg)
+    };
+    Value::Native(Rc::new(NativeFn {
+        name: qualified.to_owned(),
+        f: Box::new(call),
+        keeps_meta: true,
+    }))
+}
+
+/// A native named `qualified` that always fails with `message`.
+fn failing_native(qualified: &str, message: String) -> Value {
+    Value::Native(NativeFn::new(qualified, move |_: &[Value]| {
+        Err(message.clone())
+    }))
 }

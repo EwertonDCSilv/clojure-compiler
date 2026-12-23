@@ -1,0 +1,11 @@
+id = "b.macros.expansion_conditional_bindings"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Build-time macros use if-let, when-let, if-some, when-some, the ex-info functions, macroexpand-1, macroexpand and ns-resolve while they expand (#1073)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1073"

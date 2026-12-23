@@ -119,81 +119,6 @@ const STRING_BUILDER: HostClass = HostClass {
     constructor_family: None,
 };
 
-/// A class of the Throwable family (#325): constructors `()`, `(message)` or
-/// `(cause)`, and `(message cause)`; the members are inherited from `Throwable`.
-const fn throwable_class(name: &'static str, superclass: &'static str) -> HostClass {
-    HostClass {
-        name,
-        constructors: &[0, 1, 2],
-        statics: &[],
-        fields: &[],
-        methods: &[],
-        superclass: Some(superclass),
-        constructor_family: Some("throwable"),
-    }
-}
-
-/// `java.lang.Throwable`, the root of the exception hierarchy over native host
-/// objects holding a message, a cause and, for `ExceptionInfo`, data (#325).
-/// `getStackTrace` is empty: native frames are not reported.
-const THROWABLE: HostClass = HostClass {
-    name: "java.lang.Throwable",
-    constructors: &[0, 1, 2],
-    statics: &[],
-    fields: &[],
-    methods: &[("getMessage", 0), ("getCause", 0), ("getStackTrace", 0)],
-    superclass: None,
-    constructor_family: Some("throwable"),
-};
-
-/// `java.lang.ArithmeticException`: only `()` and `(message)`, as on the JVM.
-const ARITHMETIC_EXCEPTION: HostClass = HostClass {
-    constructors: &[0, 1],
-    ..throwable_class(
-        "java.lang.ArithmeticException",
-        "java.lang.RuntimeException",
-    )
-};
-
-/// `clojure.lang.ExceptionInfo`, the class of `ex-info`: `(message data)` and
-/// `(message data cause)`, and `getData`.
-const EXCEPTION_INFO: HostClass = HostClass {
-    name: "clojure.lang.ExceptionInfo",
-    constructors: &[2, 3],
-    statics: &[],
-    fields: &[],
-    methods: &[("getData", 0)],
-    superclass: Some("java.lang.RuntimeException"),
-    constructor_family: None,
-};
-
-/// `java.lang.StackTraceElement`: `(class method file line)` and its readers
-/// (#325); values are constructed by library code, never by native frames.
-const STACK_TRACE_ELEMENT: HostClass = HostClass {
-    name: "java.lang.StackTraceElement",
-    constructors: &[4],
-    statics: &[],
-    fields: &[],
-    methods: &[
-        ("getClassName", 0),
-        ("getMethodName", 0),
-        ("getFileName", 0),
-        ("getLineNumber", 0),
-    ],
-    superclass: None,
-    constructor_family: None,
-};
-
-/// `java.lang.NumberFormatException`, thrown by `Integer/parseInt` and
-/// `Long/parseLong` (#326): `()` and `(message)`, as on the JVM.
-const NUMBER_FORMAT_EXCEPTION: HostClass = HostClass {
-    constructors: &[0, 1],
-    ..throwable_class(
-        "java.lang.NumberFormatException",
-        "java.lang.IllegalArgumentException",
-    )
-};
-
 /// A class registered only for static members (#326).
 const fn static_class(name: &'static str, statics: &'static [(&'static str, usize)]) -> HostClass {
     HostClass {
@@ -238,8 +163,9 @@ const MATH: HostClass = HostClass {
 };
 
 /// `java.lang.Integer`: decimal and radix parsing and the `byteValue`
-/// truncation of ring.util.codec (#452). Integers are fixnums, so `byteValue`
-/// applies to every native integer.
+/// truncation of ring.util.codec (#452), the int range constants (#606) and
+/// the unsigned hexadecimal, binary and octal texts (#1078).
+/// Integers are fixnums, so `byteValue` applies to every native integer.
 const INTEGER: HostClass = HostClass {
     name: "java.lang.Integer",
     constructors: &[],
@@ -249,19 +175,41 @@ const INTEGER: HostClass = HostClass {
         ("valueOf", 2),
         ("toString", 1),
         ("toString", 2),
+        ("toHexString", 1),
+        ("toBinaryString", 1),
+        ("toOctalString", 1),
     ],
-    fields: &[],
+    fields: &["MIN_VALUE", "MAX_VALUE"],
     methods: &[("byteValue", 0)],
     superclass: None,
     constructor_family: None,
 };
 
 /// `java.lang.Long`: decimal parsing and the 64-bit range constants that
-/// tools.reader compares parsed numbers against (ADR-0026, #888).
+/// tools.reader compares parsed numbers against (ADR-0026, #888), and the
+/// constructor and bit statics of test.check's random numbers (#997).
 const LONG: HostClass = HostClass {
     name: "java.lang.Long",
+    constructors: &[1],
+    statics: &[
+        ("parseLong", 1),
+        ("valueOf", 1),
+        ("bitCount", 1),
+        ("numberOfLeadingZeros", 1),
+        ("numberOfTrailingZeros", 1),
+        ("reverse", 1),
+    ],
+    fields: &["MIN_VALUE", "MAX_VALUE"],
+    methods: &[],
+    superclass: None,
+    constructor_family: None,
+};
+
+/// `java.lang.Byte`: the range constants test.check generates bytes within (#997).
+const BYTE: HostClass = HostClass {
+    name: "java.lang.Byte",
     constructors: &[],
-    statics: &[("parseLong", 1), ("valueOf", 1)],
+    statics: &[],
     fields: &["MIN_VALUE", "MAX_VALUE"],
     methods: &[],
     superclass: None,
@@ -316,6 +264,36 @@ const ATOMIC_LONG: HostClass = HostClass {
         ("getAndSet", 1),
         ("compareAndSet", 2),
     ],
+    superclass: None,
+    constructor_family: None,
+};
+
+/// `java.util.concurrent.atomic.AtomicReference`: a mutable native box like
+/// [`ATOMIC_LONG`] whose `compareAndSet` compares by identity (#1079); needs
+/// `:import` or its full name.
+const ATOMIC_REFERENCE: HostClass = HostClass {
+    name: "java.util.concurrent.atomic.AtomicReference",
+    constructors: &[0, 1],
+    statics: &[],
+    fields: &[],
+    methods: &[
+        ("get", 0),
+        ("set", 1),
+        ("getAndSet", 1),
+        ("compareAndSet", 2),
+    ],
+    superclass: None,
+    constructor_family: None,
+};
+
+/// `clojure.lang.SeqIterator`: a `java.util.Iterator` over a seq, with
+/// `hasNext` and `next` (#1079); written by its full name.
+const SEQ_ITERATOR: HostClass = HostClass {
+    name: "clojure.lang.SeqIterator",
+    constructors: &[1],
+    statics: &[],
+    fields: &[],
+    methods: &[("hasNext", 0), ("next", 0)],
     superclass: None,
     constructor_family: None,
 };
@@ -393,7 +371,8 @@ const CLASS_LOADER: HostClass = HostClass {
 const THREAD: HostClass = HostClass {
     name: "java.lang.Thread",
     constructors: &[],
-    statics: &[("currentThread", 0)],
+    // `sleep` suspends the single runtime thread (#606).
+    statics: &[("currentThread", 0), ("sleep", 1), ("sleep", 2)],
     fields: &[],
     methods: &[
         ("getName", 0),
@@ -493,13 +472,21 @@ const SLF4J_MDC_ADAPTER: HostClass = HostClass {
 /// of the native engine; `compile` takes no flags.
 /// `java.io.Writer` (#391): the native writers (`*out*`, `*err*`, string and
 /// file writers) as received by `print-method`, with `.write`, `.flush` and
-/// `.close` (#413).
+/// `.close` (#413), and the chainable `.append` of a character or a
+/// CharSequence range (#1080).
 const WRITER: HostClass = HostClass {
     name: "java.io.Writer",
     constructors: &[],
     statics: &[],
     fields: &[],
-    methods: &[("write", 1), ("write", 3), ("flush", 0), ("close", 0)],
+    methods: &[
+        ("write", 1),
+        ("write", 3),
+        ("append", 1),
+        ("append", 3),
+        ("flush", 0),
+        ("close", 0),
+    ],
     superclass: None,
     constructor_family: None,
 };
@@ -548,66 +535,14 @@ const ASYNC_READ_PORT: &str = "clojure.core.async.impl.protocols.ReadPort";
 /// The class of every core.async channel.
 const ASYNC_CHANNEL: &str = "clojure.core.async.impl.channels.ManyToManyChannel";
 
-/// Every registered class outside `java.io`, `java.nio` and the `java.util`
-/// codec classes; see [`registry`].
+/// Every registered class outside the Throwable family, `java.io`, `java.nio`
+/// and the `java.util` codec classes; see [`registry`].
 pub(crate) const REGISTRY: &[HostClass] = &[
     STRING,
     STRING_BUILDER,
-    THROWABLE,
-    throwable_class("java.lang.Exception", "java.lang.Throwable"),
-    throwable_class("java.lang.RuntimeException", "java.lang.Exception"),
-    throwable_class(
-        "java.lang.IllegalArgumentException",
-        "java.lang.RuntimeException",
-    ),
-    throwable_class(
-        "java.lang.IllegalStateException",
-        "java.lang.RuntimeException",
-    ),
-    // Thrown by tools.reader's syntax-quote of an unknown collection (#902).
-    throwable_class(
-        "java.lang.UnsupportedOperationException",
-        "java.lang.RuntimeException",
-    ),
-    // Thrown by `reset-meta!`/`alter-meta!` on a value that is not a reference (#903).
-    throwable_class("java.lang.ClassCastException", "java.lang.RuntimeException"),
-    // Thrown by a `$n` replacement naming a group the pattern lacks (#357).
-    throwable_class(
-        "java.lang.IndexOutOfBoundsException",
-        "java.lang.RuntimeException",
-    ),
-    // Thrown by `aget`/`aset` outside a byte array (#452).
-    throwable_class(
-        "java.lang.StringIndexOutOfBoundsException",
-        "java.lang.IndexOutOfBoundsException",
-    ),
-    throwable_class(
-        "java.lang.ArrayIndexOutOfBoundsException",
-        "java.lang.IndexOutOfBoundsException",
-    ),
-    // Thrown by `bigint`/`biginteger` of nil (ADR-0027, #911).
-    throwable_class(
-        "java.lang.NullPointerException",
-        "java.lang.RuntimeException",
-    ),
-    ARITHMETIC_EXCEPTION,
-    EXCEPTION_INFO,
-    STACK_TRACE_ELEMENT,
-    NUMBER_FORMAT_EXCEPTION,
-    throwable_class(
-        "java.lang.ReflectiveOperationException",
-        "java.lang.Exception",
-    ),
-    throwable_class(
-        "java.lang.ClassNotFoundException",
-        "java.lang.ReflectiveOperationException",
-    ),
-    // What `deref` of a failed single-threaded `future` throws (#432).
-    throwable_class(
-        "java.util.concurrent.ExecutionException",
-        "java.lang.Exception",
-    ),
     ATOMIC_LONG,
+    ATOMIC_REFERENCE,
+    SEQ_ITERATOR,
     OBJECT,
     CLASS,
     THREAD,
@@ -656,6 +591,7 @@ pub(crate) const REGISTRY: &[HostClass] = &[
     INTEGER,
     DOUBLE,
     LONG,
+    BYTE,
     static_class("java.lang.Boolean", &[("valueOf", 1)]),
     static_class(
         "java.lang.Character",
@@ -677,6 +613,14 @@ pub(crate) const REGISTRY: &[HostClass] = &[
             ("getProperty", 1),
             ("getProperty", 2),
             ("console", 0),
+            // The clock of `time` (#999).
+            ("nanoTime", 0),
+            // The wall clock and process exit (#606).
+            ("currentTimeMillis", 0),
+            ("exit", 1),
+            // Identity hashes and array copies (#1078).
+            ("identityHashCode", 1),
+            ("arraycopy", 5),
         ],
     ),
     // The running process, as rewrite-clj's reader-leak test reads its pid (#993).
@@ -691,13 +635,15 @@ pub(crate) const REGISTRY: &[HostClass] = &[
     },
 ];
 
-/// Every registered class: [`REGISTRY`], the `java.io` stream views (#413),
+/// Every registered class: the `java.lang` Throwable family, [`REGISTRY`], the
+/// `java.io` stream views (#413),
 /// the `java.nio` buffers, channels and charsets (#422, #452), the `java.util`
 /// codec classes (#452, #453) and the emulated JDK classes (#893), whatever the
 /// [`JdkEmulation`] of the build.
 pub(crate) fn registry() -> impl Iterator<Item = &'static HostClass> {
-    REGISTRY
+    throwables::CLASSES
         .iter()
+        .chain(REGISTRY.iter())
         .chain(java_io::CLASSES.iter())
         .chain(java_nio::CLASSES.iter())
         .chain(java_util::CLASSES.iter())
@@ -766,6 +712,9 @@ mod java_io;
 mod java_nio;
 #[path = "host_classes/java_util.rs"]
 mod java_util;
+#[path = "host_classes/throwables.rs"]
+mod throwables;
+use throwables::throwable_class;
 
 #[cfg(test)]
 #[path = "../tests/unit/host_classes/mod.rs"]

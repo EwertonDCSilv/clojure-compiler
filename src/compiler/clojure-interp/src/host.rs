@@ -2,18 +2,22 @@
 //!
 //! User macros and the definitions they read run in this interpreter while the
 //! build expands. Pedestal reads configuration there (`System/getProperty`,
-//! `System/getenv`, classpath resources). The interpreter resolves a qualified
-//! call by its name, so these natives are installed under their simple names:
+//! `System/getenv`, classpath resources). Host members are installed under
+//! `Class/member` and `java.lang.Class/member`, since a class-qualified symbol
+//! never resolves to a simple name (#870); `resource` keeps its simple name,
+//! which `io/resource` reaches through any namespace qualifier:
 //!
-//! - `getProperty`: the JVM names of the build host's `os.name` (`Linux`,
+//! - `System/getProperty`: the JVM names of the build host's `os.name` (`Linux`,
 //!   `Mac OS X`) and `os.arch` (`amd64`, `aarch64`) and `java.version` `21`,
 //!   as compiled code answers them (#993, #994); nil for any other property;
-//! - `getenv`: the build process's environment variable, or nil;
+//! - `System/getenv`: the build process's environment variable, or nil;
 //! - `resource`: nil, since no classpath resources are bundled;
-//! - `valueOf`: `Boolean/valueOf`, true only for `"true"` ignoring case.
+//! - `Boolean/valueOf`: true only for `"true"` ignoring case;
+//! - `Integer/parseInt`: of a string, in radix 10 or the given one.
 //!
 //! Configuration is therefore read at build time, once, from the build environment.
-//! The module also provides `boolean?`, `qualified-symbol?` and the `when-let` macro.
+//! The module also provides `boolean?`, `qualified-symbol?` and the conditional
+//! binding macros `if-let`, `when-let`, `if-some` and `when-some` (#1073).
 
 use crate::Interp;
 use clojure_span::{Span, Spanned};
@@ -27,6 +31,20 @@ fn install(
     f: impl Fn(&[Value]) -> Result<Value, String> + 'static,
 ) {
     it.define(name, Value::Native(NativeFn::new(name, f)));
+}
+
+/// Defines the native `Class/member` under `class` and `java.lang.class`, the
+/// names [`Interp::global`] resolves a class-qualified call by (#870).
+fn install_member<F>(it: &mut Interp, class: &str, member: &'static str, f: F)
+where
+    F: Fn(&[Value]) -> Result<Value, String> + Copy + 'static,
+{
+    for qualifier in [class.to_string(), format!("java.lang.{class}")] {
+        it.define(
+            format!("{qualifier}/{member}"),
+            Value::Native(NativeFn::new(member, f)),
+        );
+    }
 }
 
 /// The single argument of `name`, or an arity error.
@@ -61,14 +79,16 @@ fn system_property(name: &str) -> Option<&'static str> {
 
 /// Installs the build-time host natives into `it`.
 pub(crate) fn install_natives(it: &mut Interp) {
-    install(it, "getProperty", |a| match one("System/getProperty", a)? {
-        Value::Str(name) => Ok(system_property(name).map_or(Value::Nil, Value::str)),
-        _ => Ok(Value::Nil),
+    install_member(it, "System", "getProperty", |a| {
+        match one("System/getProperty", a)? {
+            Value::Str(name) => Ok(system_property(name).map_or(Value::Nil, Value::str)),
+            _ => Ok(Value::Nil),
+        }
     });
     install(it, "resource", |a| {
         one("io/resource", a).map(|_| Value::Nil)
     });
-    install(it, "getenv", |a| match one("System/getenv", a)? {
+    install_member(it, "System", "getenv", |a| match one("System/getenv", a)? {
         Value::Str(name) => Ok(std::env::var(name.as_ref())
             .map(Value::str)
             .unwrap_or(Value::Nil)),
@@ -77,12 +97,22 @@ pub(crate) fn install_natives(it: &mut Interp) {
             other.type_name()
         )),
     });
-    install(it, "valueOf", |a| match one("Boolean/valueOf", a)? {
-        Value::Str(text) => Ok(Value::Bool(text.eq_ignore_ascii_case("true"))),
-        Value::Nil => Ok(Value::Bool(false)),
-        other => Err(format!(
-            "Boolean/valueOf: esperava string, recebeu {}",
-            other.type_name()
+    install_member(it, "Boolean", "valueOf", |a| {
+        match one("Boolean/valueOf", a)? {
+            Value::Str(text) => Ok(Value::Bool(text.eq_ignore_ascii_case("true"))),
+            Value::Nil => Ok(Value::Bool(false)),
+            other => Err(format!(
+                "Boolean/valueOf: esperava string, recebeu {}",
+                other.type_name()
+            )),
+        }
+    });
+    install_member(it, "Integer", "parseInt", |a| match a {
+        [Value::Str(text)] => parse_int(text, 10).map(Value::Int),
+        [Value::Str(text), Value::Int(radix)] => parse_int(text, *radix).map(Value::Int),
+        _ => Err(format!(
+            "Integer/parseInt: argumentos inválidos ({})",
+            a.len()
         )),
     });
     install(it, "boolean?", |a| {
@@ -95,14 +125,44 @@ pub(crate) fn install_natives(it: &mut Interp) {
     });
 }
 
-/// Expands the build-time macros this module owns, or returns `None`.
-///
-/// `(when-let [b v] body...)` becomes `(let* [t v] (if t (let [b t] body...) nil))`.
-pub(crate) fn expand_macro(name: &str, args: &[SForm], span: Span, temp: String) -> Option<SForm> {
-    if name != "when-let" {
-        return None;
+/// `Integer/parseInt`: an optional sign followed by digits of `radix`, within
+/// the 32-bit `int` range; anything else is Java's `NumberFormatException`
+/// message.
+fn parse_int(text: &str, radix: i64) -> Result<i64, String> {
+    let invalid = || format!("For input string: \"{text}\"");
+    let radix = u32::try_from(radix)
+        .ok()
+        .filter(|radix| (2..=36).contains(radix))
+        .ok_or_else(|| {
+            format!("radix {radix} fora do intervalo de Character.MIN_RADIX a MAX_RADIX")
+        })?;
+    let digits = text.strip_prefix(['+', '-']).unwrap_or(text);
+    if digits.is_empty() || !digits.chars().all(|c| c.is_digit(radix)) {
+        return Err(invalid());
     }
-    let (binding, body) = args.split_first()?;
+    i32::from_str_radix(text, radix)
+        .map(i64::from)
+        .map_err(|_| invalid())
+}
+
+/// The conditional binding macros: `if-let`, `when-let`, `if-some` and
+/// `when-some` (#1073).
+pub(crate) const BINDING_MACROS: [&str; 4] = ["if-let", "when-let", "if-some", "when-some"];
+
+/// Expands the build-time macros this module owns, or the multimethod macros
+/// of [`crate::multimethods`], or returns `None`.
+///
+/// A conditional binding binds the value to the fresh local `temp` and tests
+/// it once: `(if-let [b v] then else)` becomes
+/// `(let* [t v] (if t (let [b t] then) else))`. The `-some` forms test
+/// `(clojure.core/nil? t)` instead and swap the branches; the `when-` forms
+/// take a body and have a nil else branch. A malformed binding vector, or a
+/// wrong number of branches, gives `None`.
+pub(crate) fn expand_macro(name: &str, args: &[SForm], span: Span, temp: String) -> Option<SForm> {
+    if !BINDING_MACROS.contains(&name) {
+        return crate::multimethods::expand(name, args, span);
+    }
+    let (binding, rest) = args.split_first()?;
     let Form::Vector(pair) = binding.node.strip_meta() else {
         return None;
     };
@@ -111,20 +171,42 @@ pub(crate) fn expand_macro(name: &str, args: &[SForm], span: Span, temp: String)
     };
     let node = |form: Form| Spanned::new(form, span);
     let local = node(Form::sym(&temp));
-    let mut inner = vec![
+    let (then, otherwise) = branches(name, rest, span)?;
+    let bound = node(Form::List(vec![
         node(Form::sym("let")),
         node(Form::Vector(vec![pattern.clone(), local.clone()])),
-    ];
-    inner.extend(body.iter().cloned());
-    let test = node(Form::List(vec![
-        node(Form::sym("if")),
-        local.clone(),
-        node(Form::List(inner)),
-        node(Form::Nil),
+        then,
     ]));
+    let test = if name.ends_with("-some") {
+        let is_nil = Form::List(vec![node(Form::sym("clojure.core/nil?")), local.clone()]);
+        vec![node(Form::sym("if")), node(is_nil), otherwise, bound]
+    } else {
+        vec![node(Form::sym("if")), local.clone(), bound, otherwise]
+    };
     Some(node(Form::List(vec![
         node(Form::sym("let*")),
         node(Form::Vector(vec![local, value.clone()])),
-        test,
+        node(Form::List(test)),
     ])))
 }
+
+/// The bound and the unbound branch of conditional binding `name`: a `when-`
+/// body becomes one `do` with a nil else branch; an `if-` form takes a then
+/// and an optional else form.
+fn branches(name: &str, rest: &[SForm], span: Span) -> Option<(SForm, SForm)> {
+    let node = |form: Form| Spanned::new(form, span);
+    if name.starts_with("when-") {
+        let mut body = vec![node(Form::sym("do"))];
+        body.extend(rest.iter().cloned());
+        return Some((node(Form::List(body)), node(Form::Nil)));
+    }
+    match rest {
+        [then] => Some((then.clone(), node(Form::Nil))),
+        [then, otherwise] => Some((then.clone(), otherwise.clone())),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/unit/host/mod.rs"]
+mod tests;

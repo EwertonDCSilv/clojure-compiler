@@ -1,0 +1,11 @@
+id = "b.exceptions.arity_exception"
+level = "B"
+area = "semantics/exceptions"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = false
+reason = "A run-time call that no arity accepts throws clojure.lang.ArityException, an IllegalArgumentException naming the defn or the called keyword, map, set, vector or symbol, as on the JVM (#1064)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1064"

@@ -85,15 +85,22 @@ forms). The result replaces the literal before `quote`, syntax quote and the
 enclosing collection see it, as on the JVM. The namespace must be loaded before
 the file, a failing or nil result is E0047, and the interpreters share the
 build's gensym counter with macro expansion. A file without registered tags is
-read once.
+read once. Right after reading, the CLI rewrites each prefix list of a file's
+`ns` `:require`/`:use` clauses into its libspecs (#872), so dependency loading,
+macro expansion and analysis read flat libspecs; a malformed prefix list is
+E0137.
 
 Before that analysis, the CLI expands same-namespace user macros at build time
 (issue #212, ADR-0004): each source file and `ns` group that defines `defmacro`
 gets its own bootstrap interpreter, which evaluates the macros as functions of
 `&form`, `&env` (`nil`) and their parameters, plus earlier `def`/`defn` helpers.
 Calls are expanded to a fixed point (at most 256 nested expansions, E0131),
-`quote` is not traversed, and results are converted back to forms with the call's
-span (functions are rejected with E0132). `defmacro` forms are removed from the
+`quote` and `ns` forms are not traversed (#871), and results are converted back to forms with the call's
+span (functions are rejected with E0132). A list, vector, map or set that the
+macro returns unchanged from its arguments or `&form` keeps its own span, found by
+identity (#1065), so a nested macro call and a diagnostic inside it keep their
+source position. `(meta &form)` is `{:line l :column c}` of the call, and `*file*`
+is the name its source was registered under. `defmacro` forms are removed from the
 compiled program. Since issue #213 a namespace can call the public macros of the
 namespaces it requires, through an alias, the full name (as syntax quote emits),
 `:refer` or `:refer :all`/`:use`; each macro runs in the interpreter of its defining
@@ -101,13 +108,49 @@ namespace. Calls before a `defmacro` report E0134 and calls to another namespace
 private macro report E0135. The bootstrap interpreter provides eager finite
 `(repeatedly n f)` and two-collection `interleave` to build lists in macros (#745).
 Macros can construct qualified operators with `(symbol "ns" "name")`.
-**Planned:** a non-nil `&env` and helper functions of
-another namespace inside a macro body.
+Macro bodies and helpers can also use `condp` (with `:>>` and a default),
+`(re-find re s)` over the build-time regex subset, `Integer/parseInt` with an
+optional radix, and keyword, map, set and vector values called as functions
+(#1055). The one-argument `re-find` of a matcher is not available.
+They can also `throw` exceptions built with `ex-info` or a constructor of the
+common `java.lang` exception classes, catch them with `try`/`catch` by class or
+superclass, and run `finally` (#921); `ex-message`, `ex-data` and `ex-cause`
+read them. An error of the interpreter itself is caught as a
+`java.lang.RuntimeException`, whatever the JVM class would be. An uncaught
+exception fails the expansion with E0130 and the exception's message.
+They can dispatch through a `defmulti` defined earlier in their namespace, with
+its `defmethod`s, `:default` or a custom default, `methods`, `get-method` and
+`remove-method` (#1090). Dispatch values compare with `=`, element by element
+for vectors; there are no hierarchies (`derive`, `isa?`, `prefer-method`). A
+missing method throws the JVM's IllegalArgumentException `No method in
+multimethod 'name' for dispatch value: v`.
+A top-level `defmethod` of a multimethod that another macro namespace defined,
+such as `(defmethod t/assert-expr 'roughly ...)` for `clojure.test/is`, is also
+registered in that namespace's interpreter (#1091): its method and dispatch
+value are evaluated in the defining namespace's interpreter, or in a scratch one
+with its preceding definitions when it defines no macros, and the multimethod
+runs the method there.
+A top-level `do`, written or returned by a macro, is replaced by its forms, which
+are handled as top-level forms in order. A top-level macro call expands one step
+at a time, so a definition in a returned `do` is available to the macros of its
+later forms (#967).
+A macro body, and the helpers it calls, can call the public functions of the
+namespaces its namespace requires, by alias, `:refer` or full name (#923). Each
+such namespace that defines no macros gets its own build-time interpreter on
+first use, built from its `ns` form and top-level definitions with its own
+requires imported first; only required namespaces that a symbol names are
+built. Calling a private function of another namespace fails with E0130 and
+the JVM's `var: #'ns/name is not public`.
+**Planned:** a non-nil `&env`.
 
 ## 3. Analyzer
 
 [`clojure-analyzer`](../src/compiler/clojure-analyzer/src/lib.rs):
 
+- splices each top-level `do` into its forms before core-macro expansion, so
+  `def`, `defn`, `defprotocol` and `extend-protocol` inside it are top-level
+  forms, as on the JVM. A `def` inside a `do` in any other position still
+  reports E0100 (#967).
 - resolves local slots and direct or transitive lexical captures;
 - registers direct `defn` and `defn-` forms in a top-level `let` as namespace
   functions backed by global slots. Each closure is installed at its original
@@ -117,8 +160,13 @@ another namespace inside a macro body.
   namespace binding. This applies to static source initialization (#749).
 - consumes top-level `(set! *warn-on-reflection* true)` and the corresponding
   `false` directive before code generation (#754). The native build does not
-  issue the JVM compiler's reflection warnings. Other assignments are outside
-  this directive's scope.
+  issue the JVM compiler's reflection warnings. Elsewhere, and for
+  `*unchecked-math*` everywhere, `(set! flag value)` is analyzed as `value`
+  (#1001). The top-level forms are analyzed in order with the file's
+  `*unchecked-math*` setting: while a truthy top-level assignment is in effect,
+  a call of `+ - * inc dec` resolving to the core primitive is analyzed as the
+  `unchecked-*` call of the compiled core, after the analyzer's own macros
+  expand; `+` as a value stays checked (#1095).
 - resolves deftype dot constructors in the current namespace and its imports.
   An imported host class stays available for normal interop lowering (#823).
   Explicit receiver hints resolve immutable public deftype fields in `(.field r)`

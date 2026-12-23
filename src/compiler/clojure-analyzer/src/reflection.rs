@@ -102,8 +102,9 @@ fn alias_table_source(forms: &[SForm]) -> String {
     format!("{{{}}}", namespaces.join(" "))
 }
 
-/// The Clojure source of the synthesized table functions for `forms`.
-fn table_source(forms: &[SForm]) -> String {
+/// The Clojure source of the synthesized table functions for `forms`, without
+/// the `ns/name` definitions in `unmapped` ([`crate::ns_unmap`]).
+fn table_source(forms: &[SForm], unmapped: &BTreeSet<String>) -> String {
     let mut namespace = String::from("user");
     let mut namespaces: BTreeSet<String> = ["user", "clojure.core"].map(String::from).into();
     let mut vars: BTreeSet<String> = BTreeSet::new();
@@ -117,6 +118,7 @@ fn table_source(forms: &[SForm]) -> String {
             vars.insert(format!("{namespace}/{}", decl.name));
         }
     }
+    vars.retain(|var| !unmapped.contains(var));
     let entries: Vec<String> = vars.iter().map(|v| format!("(quote {v}) {v}")).collect();
     let names: Vec<String> = namespaces.iter().map(|n| format!("(quote {n})")).collect();
     format!(
@@ -125,18 +127,22 @@ fn table_source(forms: &[SForm]) -> String {
         entries.join(" "),
         names.join(" "),
         alias_table_source(forms),
-        crate::ns_mappings::table_source(forms)
+        crate::ns_mappings::table_source(forms, unmapped)
     )
 }
 
 /// The synthesized top-level forms for `forms`, whose `deftype`s and emulated
-/// JDK classes `classes` describes, or none when no form uses reflection or
-/// `Class/forName`.
-pub(crate) fn table_forms(forms: &[SForm], classes: &BuildClasses<'_>) -> Vec<SForm> {
+/// JDK classes `classes` describes and whose `ns/name` definitions in `unmapped`
+/// are left out, or none when no form uses reflection or `Class/forName`.
+pub(crate) fn table_forms(
+    forms: &[SForm],
+    classes: &BuildClasses<'_>,
+    unmapped: &BTreeSet<String>,
+) -> Vec<SForm> {
     if !forms.iter().any(uses_reflection) {
         return Vec::new();
     }
-    let source = table_source(forms) + &crate::class_names::table_source(forms, classes);
+    let source = table_source(forms, unmapped) + &crate::class_names::table_source(forms, classes);
     // INVARIANT: the source is built from symbols and class names the reader
     // produced or the registry holds.
     clojure_reader::read_all(0, &source).expect("synthesized reflection table reads")

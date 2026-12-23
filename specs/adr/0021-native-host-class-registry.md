@@ -238,6 +238,11 @@ types:
    writer (class code 1025 in `105_class_hierarchy.c`), and the emulated
    `java.nio.file.Path` is a `sun.nio.fs.UnixPath` host object over a path
    with `java.nio.file.Files/delete` (IO_SPEC).
+   *Implementation note (#1080):* `java.io.Writer` registers `.append` of a
+   character or CharSequence (nil appends `"null"`) and of a CharSequence
+   range `(.append w csq start end)`, which returns the writer for chaining and
+   throws StringIndexOutOfBoundsException for bounds outside the text, as
+   `String.subSequence` does.
    *Implementation note (#897):* the emulated `GregorianCalendar` is a host
    object over its field vector, its `TimeZone` and the cached instant; the
    compiled core computes instants with the hybrid Julian/Gregorian calendar of
@@ -276,6 +281,20 @@ For reader numeric diagnostics (#816), `Integer/toString` formats a native
 integer in Java's signed 32-bit range. Radices 2 through 36 use lowercase
 digits, and other Java int radices use decimal. `Double/POSITIVE_INFINITY`,
 `Double/NEGATIVE_INFINITY`, and `Double/NaN` are native double constants.
+`Integer/toHexString`, `toBinaryString` and `toOctalString` format the unsigned
+32-bit value of an int (#1078). `System/identityHashCode` is 0 for nil and an
+object's address otherwise, stable because the native GC does not move objects.
+`System/arraycopy` copies between native arrays of one type through a temporary
+copy, so overlapping ranges work, and throws HotSpot's ArrayStoreException and
+ArrayIndexOutOfBoundsException messages; a Java array handle is unsupported.
+
+`AtomicReference` (#1079) is a host object like `AtomicLong` with `get`, `set`,
+`getAndSet` and a `compareAndSet` that compares by identity. A
+`clojure.lang.SeqIterator` holds the seq of its remaining items; `next` at the
+end throws `NoSuchElementException`. `(instance? java.util.Map$Entry x)` is true
+for a native map entry, a `[k v]` vector, so also for any two-item vector, where
+the JVM's literal vectors are not entries. `extend` of `java.util.Map$Entry` is
+not supported, since it would dispatch every vector.
 
 The reader factories in #822 use native collections. `PersistentList/create`
 preserves input order, `PersistentHashSet/createWithCheck` rejects duplicate

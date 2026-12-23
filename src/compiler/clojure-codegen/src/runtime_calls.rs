@@ -60,6 +60,7 @@ impl FnGen<'_> {
             Prim::Query(QueryOp::LazyFilter) => self.bin(self.rt.lazy_filter, args),
             Prim::Query(QueryOp::ClassIsa) => self.bin(self.rt.class_isa, args),
             Prim::Query(QueryOp::Identical) => self.bin(self.rt.identical, args),
+            Prim::Query(QueryOp::SetReaderClass) => self.bin(self.rt.reader_class, args),
             Prim::Query(QueryOp::BitAnd) => self.bin(self.rt.bit_and, args),
             Prim::Query(QueryOp::Bits) => self.tern(self.rt.bits, args),
             Prim::Query(QueryOp::LongOf) => self.una(self.rt.long_of, args),
@@ -70,11 +71,21 @@ impl FnGen<'_> {
             Prim::Query(QueryOp::IntegerToString) => self.bin(self.rt.integer_to_string, args),
             Prim::Query(QueryOp::PromotingArith) => self.tern(self.rt.promoting_arith, args),
             Prim::Query(QueryOp::Math) => self.tern(self.rt.math, args),
+            Prim::Query(QueryOp::HashEq) => self.tern(self.rt.hasheq, args),
+            Prim::Query(QueryOp::ProcessControl) => self.tern(self.rt.process_control, args),
+            Prim::Query(QueryOp::MultiMethod) => self.bin(self.rt.multi_method, args),
             Prim::Query(QueryOp::DoubleToInteger) => self.bin(self.rt.double_to_integer, args),
             Prim::Query(QueryOp::RatioPart) => self.bin(self.rt.ratio_part, args),
+            Prim::Query(QueryOp::SortedEmptyBy) => self.bin(self.rt.sorted_empty_by, args),
             Prim::Query(QueryOp::ToBigDec) => self.una(self.rt.to_bigdec, args),
             Prim::Query(QueryOp::BigDecInteger) => self.una(self.rt.bigdec_integer, args),
             Prim::Query(QueryOp::SetNotFnHook) => self.una(self.rt.set_not_fn_hook, args),
+            Prim::Query(QueryOp::SetNoMethodHook) => self.una(self.rt.set_no_method_hook, args),
+            Prim::Query(QueryOp::SetCastHook) => self.una(self.rt.set_cast_hook, args),
+            Prim::Query(QueryOp::SetArityHook) => self.una(self.rt.set_arity_hook, args),
+            Prim::Query(QueryOp::SetStackOverflowHook) => {
+                self.una(self.rt.set_stack_overflow_hook, args)
+            }
             Prim::Query(QueryOp::VecMeta) => self.una(self.rt.vec_meta, args),
             Prim::Query(QueryOp::VecWithMeta) => self.bin(self.rt.vec_with_meta, args),
             Prim::Query(QueryOp::PersistentVectorP) | Prim::HostObject(HostObjectOp::IsHost) => {

@@ -88,6 +88,34 @@ fn source_resolution_honors_core_exclusions_and_renamed_refers() {
     }
 }
 
+#[test]
+fn source_resolution_honors_core_exclusions_written_as_a_list() {
+    let source = "(ns a (:refer-clojure :exclude (map update))) `[map update inc]";
+    let forms = read_source(0, source, &Resolver::new("user").with_clojure_core()).unwrap();
+    let result = forms[1].node.to_string();
+    for expected in [
+        "(quote a/map)",
+        "(quote a/update)",
+        "(quote clojure.core/inc)",
+    ] {
+        assert!(result.contains(expected), "missing {expected}: {result}");
+    }
+}
+
+#[test]
+fn source_resolution_reads_aliases_of_prefix_vectors_and_lists() {
+    let source = "(ns a (:require [clojure [set :as s] [string :as str]] (clojure [walk :as w]))) `[s/union str/join w/walk]";
+    let forms = read_source(0, source, &Resolver::new("user").with_clojure_core()).unwrap();
+    let result = forms[1].node.to_string();
+    for expected in [
+        "(quote clojure.set/union)",
+        "(quote clojure.string/join)",
+        "(quote clojure.walk/walk)",
+    ] {
+        assert!(result.contains(expected), "missing {expected}: {result}");
+    }
+}
+
 fn canonicalize(
     form: &mut clojure_syntax::SForm,
     identities: &mut std::collections::BTreeMap<String, String>,

@@ -194,3 +194,199 @@
   bootstrap is single-threaded, so `f` runs exactly once."
   [a f & args]
   (reset! a (apply f (deref a) args)))
+
+;; Collection and function helpers of build-time macros (#1070, #1072). They
+;; are eager: a JVM lazy sequence is a list here.
+
+(defn boolean "`x` coerced to a boolean: false only for nil and false (#1071)." [x]
+  (if x true false))
+
+(defn ffirst "`(first (first coll))` (#1072)." [coll] (first (first coll)))
+
+(defn key "The key of map entry `e`, a `[key value]` vector here (#1070)." [e] (nth e 0))
+
+(defn val "The value of map entry `e`, a `[key value]` vector here (#1070)." [e] (nth e 1))
+
+(defn into
+  "`to` with every item of `from` added by `conj`; with no arguments `[]`, with
+  one `to`. The transducer arity is unavailable (#1070)."
+  ([] [])
+  ([to] to)
+  ([to from] (reduce conj to from)))
+
+(defn list*
+  "A seq of the leading items followed by the items of the last argument; nil
+  when the only argument is empty (#1070)."
+  ([args] (seq args))
+  ([x args] (cons x args))
+  ([x y & more] (cons x (apply list* y more))))
+
+(defn merge
+  "The maps conjoined left to right, a later key replacing an earlier one; nil
+  when every argument is nil or there are none (#1070)."
+  [& maps]
+  (when (some identity maps)
+    (reduce (fn [acc m] (conj (or acc {}) m)) maps)))
+
+(defn flatten
+  "The non-sequential leaves of nested sequential collections, depth first, as
+  a list; empty for a value that is not sequential (#1070)."
+  [x]
+  (if (sequential? x)
+    (mapcat (fn [item] (if (sequential? item) (flatten item) (list item))) x)
+    (list)))
+
+(defn group-by
+  "A map from each `(f item)` to the vector of the items that give it, in
+  order (#1070)."
+  [f coll]
+  (reduce (fn [acc item]
+            (let [k (f item)]
+              (assoc acc k (conj (get acc k []) item))))
+          {}
+          coll))
+
+(defn partial
+  "A function that calls `f` with `args` followed by its own arguments (#1072)."
+  [f & args]
+  (fn [& more] (apply f (concat args more))))
+
+(defn comp
+  "The composition of the functions, applied right to left; `identity` with
+  none (#1072)."
+  ([] identity)
+  ([f] f)
+  ([f & fs]
+   (let [g (apply comp fs)]
+     (fn [& args] (f (apply g args))))))
+
+(defn complement
+  "A function returning the logical negation of `f` (#1072)."
+  [f]
+  (fn [& args] (not (apply f args))))
+
+(defn map-indexed
+  "A list of `(f index item)` for each item of `coll`, indexes from 0 (#1072)."
+  [f coll]
+  (loop [i 0 xs (seq coll) acc []]
+    (if xs
+      (recur (inc i) (next xs) (conj acc (f i (first xs))))
+      (apply list acc))))
+
+(defn filterv
+  "A vector of the items for which `pred` is truthy (#1072)."
+  [pred coll]
+  (reduce (fn [acc x] (if (pred x) (conj acc x) acc)) [] coll))
+
+(defn drop-while
+  "The items of `coll` from the first one for which `pred` is falsey, as a
+  seq; empty when there is none (#1072)."
+  [pred coll]
+  (loop [xs (seq coll)]
+    (cond
+      (nil? xs) (list)
+      (pred (first xs)) (recur (next xs))
+      :else xs)))
+
+(defn take-nth
+  "A list of every `n`th item of `coll`, from the first. A nonpositive `n`, an
+  infinite lazy sequence on the JVM, fails here (#1072)."
+  [n coll]
+  (assert (pos? n) "take-nth requer passo positivo no bootstrap")
+  (loop [xs (seq coll) acc []]
+    (if xs
+      (recur (nthnext xs n) (conj acc (first xs)))
+      (apply list acc))))
+
+;; Realizing and chunking helpers (#922). Bootstrap sequences are already
+;; eager, so doall and dorun only return.
+
+(defn doall
+  "Returns `coll`, already realized in the eager bootstrap; the count `n` is
+  ignored (#922)."
+  ([coll] coll)
+  ([_n coll] coll))
+
+(defn dorun
+  "Returns nil; bootstrap sequences are already realized (#922)."
+  ([_coll] nil)
+  ([_n _coll] nil))
+
+(defn partition-all
+  "A list of lists of `n` items each, starting every `step` items (default
+  `n`); the last ones may be shorter. Eager; a nonpositive size or step, an
+  infinite sequence on the JVM, fails here (#922)."
+  ([n coll] (partition-all n n coll))
+  ([n step coll]
+   (assert (pos? n) "partition-all requer tamanho positivo no bootstrap")
+   (assert (pos? step) "partition-all requer passo positivo no bootstrap")
+   (loop [xs (seq coll) acc []]
+     (if xs
+       (recur (nthnext xs step) (conj acc (take n xs)))
+       (apply list acc)))))
+
+;; Multimethods (#1090). `defmulti` and `defmethod` expand to `__multi-fn` and
+;; `__add-method` (see multimethods.rs).
+;; INVARIANT: a multimethod is a fn closing over an atom of
+;; `{:name :default :methods}`; called with the single argument
+;; `__multi-table` it returns that atom instead of dispatching.
+
+(def __multi-table :clojure.core/__multi-table)
+
+(defn __multi-method
+  "The method of multimethod state `state` for `dispatch-value`, else its
+  default method, else nil. Bootstrap helper."
+  [state dispatch-value]
+  (let [table (:methods state)]
+    (if (contains? table dispatch-value)
+      (get table dispatch-value)
+      (get table (:default state)))))
+
+(defn __multi-call
+  "Calls the method of multimethod state `state` for `args`; without one,
+  throws the JVM's IllegalArgumentException. Bootstrap helper."
+  [state dispatch args]
+  (let [dispatch-value (apply dispatch args)
+        method (__multi-method state dispatch-value)]
+    (if method
+      (apply method args)
+      (throw (IllegalArgumentException.
+              (str "No method in multimethod '" (:name state)
+                   "' for dispatch value: " dispatch-value))))))
+
+(defn __multi-fn
+  "A multimethod named `mname` that dispatches on `(apply dispatch args)`;
+  `default` is the dispatch value of its fallback method. Bootstrap helper
+  of `defmulti`."
+  [mname dispatch default]
+  (let [state (atom {:name mname :default default :methods {}})]
+    (fn [& args]
+      (if (= args (list __multi-table))
+        state
+        (__multi-call (deref state) dispatch args)))))
+
+(defn __add-method
+  "Makes `method` the method of `multifn` for `dispatch-value` and returns
+  `multifn`. Bootstrap helper of `defmethod`."
+  [multifn dispatch-value method]
+  (swap! (multifn __multi-table)
+         (fn [state] (assoc state :methods (assoc (:methods state) dispatch-value method))))
+  multifn)
+
+(defn methods
+  "The map of dispatch values to methods of multimethod `multifn`."
+  [multifn]
+  (:methods (deref (multifn __multi-table))))
+
+(defn get-method
+  "The method of `multifn` for `dispatch-value`, else its default method, else
+  nil. Dispatch values compare with `=`; there are no hierarchies."
+  [multifn dispatch-value]
+  (__multi-method (deref (multifn __multi-table)) dispatch-value))
+
+(defn remove-method
+  "Removes the method of `multifn` for `dispatch-value` and returns `multifn`."
+  [multifn dispatch-value]
+  (swap! (multifn __multi-table)
+         (fn [state] (assoc state :methods (dissoc (:methods state) dispatch-value))))
+  multifn)

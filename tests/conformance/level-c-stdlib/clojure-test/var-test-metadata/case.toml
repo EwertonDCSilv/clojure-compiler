@@ -1,0 +1,12 @@
+id = "c.clojure_test.var_test_metadata"
+level = "C"
+area = "stdlib/clojure-test"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "A def or defn whose name has :test metadata, written directly or by a macro through vary-meta as test.check's defspec does, is a test that run-tests runs and counts beside deftest (#1093)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1093"
+namespace = "clojure.test"

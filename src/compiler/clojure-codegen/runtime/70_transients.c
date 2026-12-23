@@ -9,6 +9,9 @@
  *
  * INVARIANT: mutation after vector persistent! is rejected. The analyzer only
  * threads transient receivers along uniqueness-proven paths.
+ *
+ * A receiver that is not a transient throws the JVM's ClassCastException, or
+ * for nil its NullPointerException, through the core's cast hook (#1063).
  */
 /* Convert a persistent collection to its transient representation. O(1). */
 Value cljn_transient(Value coll) {
@@ -43,8 +46,8 @@ static void tv_check(TVec *tv, const char *op) {
 /*
  * Mutate transient `t` by adjoining `x` and return the same transient.
  *
- * Complexity: amortized O(1) for vectors. Invalid receivers or invalidated
- * vector tokens terminate through the fatal path.
+ * Complexity: amortized O(1) for vectors. An invalid receiver throws the JVM's
+ * exception (#1063); an invalidated vector token is fatal.
  */
 Value cljn_conj_bang(Value t, Value x) {
     if (obj_type(t) == T_TVEC) {
@@ -86,7 +89,9 @@ Value cljn_conj_bang(Value t, Value x) {
         b->inner = cljn_conj(b->inner, x);
         return t;
     }
-    die("conj!: não é um transient");
+    die_cast("clojure.lang.ITransientCollection",
+             "Cannot invoke \"clojure.lang.ITransientCollection.conj(Object)\" because \"coll\" is null",
+             t, "conj!: não é um transient");
     return t;
 }
 /* Mutate one transient association and return the same transient. O(log32 n)
@@ -117,7 +122,9 @@ Value cljn_assoc_bang(Value t, Value k, Value v) {
         b->inner = cljn_assoc(b->inner, k, v);
         return t;
     }
-    die("assoc!: não é um transient");
+    die_cast("clojure.lang.ITransientAssociative",
+             "Cannot invoke \"clojure.lang.ITransientAssociative.assoc(Object, Object)\" because \"coll\" is null",
+             t, "assoc!: não é um transient");
     return t;
 }
 /* Remove a key from a boxed transient map and return the same box. */
@@ -127,7 +134,9 @@ Value cljn_dissoc_bang(Value t, Value k) {
         b->inner = cljn_map_dissoc(b->inner, k);
         return t;
     }
-    die("dissoc!: requer um mapa transiente");
+    die_cast("clojure.lang.ITransientMap",
+             "Cannot invoke \"clojure.lang.ITransientMap.without(Object)\" because \"map\" is null",
+             t, "dissoc!: requer um mapa transiente");
     return t;
 }
 /*
@@ -155,6 +164,8 @@ Value cljn_persistent_bang(Value t) {
         gc_disabled--;
         return (Value)nv;
     }
-    die("persistent!: não é um transient");
+    die_cast("clojure.lang.ITransientCollection",
+             "Cannot invoke \"clojure.lang.ITransientCollection.persistent()\" because \"coll\" is null",
+             t, "persistent!: não é um transient");
     return t;
 }

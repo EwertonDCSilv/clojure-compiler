@@ -1,0 +1,12 @@
+id = "c.clojure_core.type_predicates"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "any?, seqable?, indexed?, associative?, double? and not-any? follow the JVM over every native value kind, also as values (#1075)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1075"
+namespace = "clojure.core"

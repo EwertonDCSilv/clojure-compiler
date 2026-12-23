@@ -518,6 +518,26 @@ fn status_transitions_are_counted() {
     assert_eq!(summary.skipped, 1);
 }
 
+#[test]
+fn blocking_cases_are_listed_with_the_first_message_line() {
+    let mut failed = report(CaseStatus::Active, ResultKind::Fail);
+    failed.id = "a.fail".into();
+    failed.message = "stdout differs\nexpected: 1".into();
+    let mut unexpected = report(CaseStatus::Xfail, ResultKind::UnexpectedPass);
+    unexpected.id = "b.xpass".into();
+    let cases = vec![
+        report(CaseStatus::Active, ResultKind::Pass),
+        failed,
+        report(CaseStatus::Xfail, ResultKind::ExpectedFailure),
+        unexpected,
+    ];
+    assert_eq!(
+        blocking_case_lines(&cases),
+        ["FAIL a.fail: stdout differs", "UNEXPECTED PASS b.xpass"]
+    );
+    assert!(blocking_case_lines(&cases[..1]).is_empty());
+}
+
 #[cfg(unix)]
 #[test]
 fn verify_executes_all_targets_and_writes_reports() {

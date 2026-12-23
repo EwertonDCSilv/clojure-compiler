@@ -103,7 +103,9 @@ make compatibility-list CONFORMANCE_ARGS="--namespace clojure.string"
 `verify` builds the release CLI once and reuses it for every case. At most four cases
 run concurrently. The machine-readable report is
 `target/conformance/report.json`; the human summary is
-`target/conformance/report-summary.txt`.
+`target/conformance/report-summary.txt`. Standard output lists each blocking case
+as `FAIL <id>: <first line of the reason>` or `UNEXPECTED PASS <id>`, then the
+one-line summary.
 
 `reader-syntax-coverage` validates the frozen reader catalog independently of the
 number of fixtures that currently exist. It reports traceability, native executable

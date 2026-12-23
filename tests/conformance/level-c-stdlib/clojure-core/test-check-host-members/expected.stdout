@@ -1,0 +1,14 @@
+"boom"
+java.lang.ThreadDeath
+true false
+4 1180591620717411303424
+-110680464442257309696 128
+18446744073709551616N
+#uuid "00000000-0000-0001-0000-000000000002"
+#uuid "ffffffff-ffff-ffff-ffff-ffffffffffff" #uuid "00000000-0000-0000-0000-000000000000"
+#uuid "12345678-9abc-def0-edcb-a9876543210f"
+true
+true false
+"circle 2"
+"other :square"
+true :a

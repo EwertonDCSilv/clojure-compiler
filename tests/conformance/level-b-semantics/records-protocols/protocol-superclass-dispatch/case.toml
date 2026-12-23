@@ -1,0 +1,11 @@
+id = "b.records_protocols.protocol_superclass_dispatch"
+level = "B"
+area = "semantics/records-protocols"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "A protocol method without an implementation for the exact emulated JDK reader class dispatches to the nearest superclass with one (LineNumberingPushbackReader, PushbackReader, FilterReader, Reader), the exact class keeps precedence, and java.io.Reader is accepted by extend-type, extend-protocol and extend (#1056)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1056"

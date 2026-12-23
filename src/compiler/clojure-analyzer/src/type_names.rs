@@ -67,14 +67,17 @@ pub(crate) fn dispatch_code(typename: &str) -> Option<i64> {
     Some(code)
 }
 
-/// Registered classes whose instances are always host objects of exactly that
-/// class, so their class name symbol is a sound `extend-type` dispatch key.
-/// Dispatch is by exact class: unlike the JVM, an extension of
-/// `java.io.PushbackReader` does not reach its subclass
-/// `clojure.lang.LineNumberingPushbackReader` (#906). A `clojure.lang.LazySeq`
-/// extension is tried before a `clojure.lang.ISeq` one (#977), whose fixnum key
-/// the runtime lookup falls back to for lazy seqs.
-const HOST_OBJECT_CLASSES: [&str; 12] = [
+/// Registered classes whose instances are host objects of that class or of a
+/// registered subclass, so their class name symbol is a sound `extend-type`
+/// dispatch key. A class without its own implementation uses the one of its
+/// nearest ancestor in the runtime class table, as the JVM does (#1056): an
+/// extension of `java.io.Reader` reaches `java.io.StringReader`,
+/// `java.io.PushbackReader` and `clojure.lang.LineNumberingPushbackReader`.
+/// The native readers of `*in*`, `with-in-str`, `clojure.java.io/reader` and
+/// `InputStreamReader.` report the same class name symbols (#1085). A `clojure.lang.LazySeq` extension is tried
+/// before a `clojure.lang.ISeq` one (#977), whose fixnum key the runtime lookup
+/// falls back to for lazy seqs.
+const HOST_OBJECT_CLASSES: [&str; 19] = [
     "clojure.lang.Var",
     "java.util.regex.Pattern",
     "clojure.core.async.impl.channels.ManyToManyChannel",
@@ -84,6 +87,13 @@ const HOST_OBJECT_CLASSES: [&str; 12] = [
     "java.lang.Thread",
     "java.lang.StackTraceElement",
     "java.util.concurrent.atomic.AtomicLong",
+    "java.util.concurrent.atomic.AtomicReference",
+    "clojure.lang.SeqIterator",
+    "java.io.Reader",
+    "java.io.FilterReader",
+    "java.io.StringReader",
+    "java.io.BufferedReader",
+    "java.io.InputStreamReader",
     "java.io.PushbackReader",
     "clojure.lang.LineNumberingPushbackReader",
     "clojure.lang.LazySeq",
@@ -151,6 +161,8 @@ fn type_predicate(full: &str) -> Option<&'static str> {
         "clojure.lang.IPersistentSet" => "set?",
         "clojure.lang.ISeq" => "seq?",
         "clojure.lang.Fn" => "fn?",
+        // Native map entries are `[k v]` vectors (#1079).
+        "java.util.Map$Entry" => "__cljn-map-entry-instance?",
         "java.io.Closeable" => "__cljn-closeable-instance?",
         _ => return None,
     };

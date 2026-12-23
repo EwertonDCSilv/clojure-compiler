@@ -1,0 +1,5 @@
+[2 1]
+3
+[:info "info" {:code 7}] [:arg "bad arg"] [:runtime "bad state"] :no-throw
+3 :k 2
+["outer" {:depth 2} "inner"]
