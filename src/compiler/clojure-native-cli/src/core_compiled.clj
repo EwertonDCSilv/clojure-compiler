@@ -2101,16 +2101,19 @@
     (neg? x) (host-negative-size x)
     :else (__cljn-sb-new x)))
 
+(declare writer-append!)
+
 (defn __cljn-host-append-1
   "`(.append sb x)`: appends the text of `x` to StringBuilder `sb` and returns
   `sb`, mutated in place. The text is `(str x)`, except nil appends \"null\" as
   on the JVM; a high surrogate ending the content joins a low surrogate starting
-  the text. Grows capacity to max(needed, 2 * old + 2). Amortized O(text). Other
-  receivers throw `:unsupported-host-call`."
+  the text. Grows capacity to max(needed, 2 * old + 2). Amortized O(text). On a
+  java.io.Writer, see `writer-append!` (#1080). Other receivers throw
+  `:unsupported-host-call`."
   [sb x]
   (if (__cljn-sb? sb)
     (__cljn-sb-append sb (if (nil? x) "null" (str x)))
-    (host-unsupported "append" sb)))
+    (writer-append! sb x)))
 
 (declare byte-buffer?)
 
@@ -6575,6 +6578,45 @@
       (throw (host-throwable 'java.lang.IndexOutOfBoundsException
                              "write: intervalo fora da string" nil nil)))
     (__cljn-host-write-1 writer (subs text offset end))))
+
+(defn- appended-text
+  "The text java.io.Writer.append writes for `x`: a character, a CharSequence
+  (string or StringBuilder), or \"null\" for nil. Other values throw
+  `:unsupported-host-call`, as no JVM overload accepts them."
+  [x]
+  (cond
+    (nil? x) "null"
+    (string? x) x
+    (or (char? x) (__cljn-sb? x)) (str x)
+    :else (host-unsupported "append" x)))
+
+(defn- writer-append!
+  "`(.append w x)` on java.io.Writer `w` (#1080): writes `(appended-text x)` and
+  returns `w`, so appends chain as on the JVM. Other receivers throw
+  `:unsupported-host-call`."
+  [w x]
+  (when-not (writer? w)
+    (host-unsupported "append" w))
+  (write-to w (appended-text x))
+  w)
+
+(defn __cljn-host-append-3
+  "`(.append w csq start end)` on java.io.Writer `w` (#1080): writes the UTF-16
+  units `start` (inclusive) to `end` (exclusive) of CharSequence `csq`, nil
+  standing for \"null\", and returns `w`. Bounds outside `0 <= start <= end <=
+  length` throw StringIndexOutOfBoundsException before writing, as
+  String.subSequence does. Other receivers or arguments throw
+  `:unsupported-host-call`."
+  [w csq start end]
+  (let [text (appended-text csq)
+        length (count text)]
+    (when-not (and (java-int? start) (java-int? end))
+      (host-unsupported "append" start))
+    (when (or (neg? start) (> start end) (> end length))
+      (throw (host-throwable 'java.lang.StringIndexOutOfBoundsException
+                             (str "begin " start ", end " end ", length " length)
+                             nil nil)))
+    (writer-append! w (subs text start end))))
 
 (defn- unread-pushback-unit!
   "Pushes the low 16 bits of unit, or throws IOException if the buffer is full."

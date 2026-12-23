@@ -175,6 +175,37 @@ fn a_def_initialized_from_build_configuration_evaluates() {
     assert_eq!(eval(source), "false");
 }
 
+fn eval_error(source: &str) -> String {
+    let mut interpreter = Interp::with_core().expect("core");
+    match interpreter.eval_source("test.clj", source) {
+        Ok(value) => panic!("{source} evaluated to {}", pr_str(&value)),
+        Err(error) => error.msg,
+    }
+}
+
+#[test]
+fn a_class_member_never_resolves_to_a_namesake_function() {
+    // Issue #870: no.en.core defines (defn pow [n x] (Math/pow n x)).
+    let pow = eval_error("(defn pow [n x] (Math/pow n x)) (pow 2 3)");
+    assert!(pow.contains("símbolo não resolvido: Math/pow"), "{pow}");
+    let abs = eval_error("(defn abs [x] (java.lang.Math/abs x)) (abs -5)");
+    assert!(
+        abs.contains("símbolo não resolvido: java.lang.Math/abs"),
+        "{abs}"
+    );
+    assert_eq!(
+        eval("[(java.lang.Boolean/valueOf \"true\") (java.lang.Integer/parseInt \"12\")]"),
+        "[true 12]"
+    );
+    assert_eq!(eval("(Integer/parseInt \"ff\" 16)"), "255");
+    let simple = eval_error("(getProperty \"os.name\")");
+    assert!(
+        simple.contains("símbolo não resolvido: getProperty"),
+        "{simple}"
+    );
+    assert_eq!(eval("(defn twice [x] (* 2 x)) (user/twice 2)"), "4");
+}
+
 fn spanned(node: Form, start: u32) -> SForm {
     clojure_span::Spanned::new(node, Span::new(0, start, start + 1))
 }

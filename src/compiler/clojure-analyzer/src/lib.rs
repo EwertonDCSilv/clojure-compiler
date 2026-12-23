@@ -57,6 +57,7 @@ mod multi_queries;
 mod mutable_fields;
 mod named_fn;
 mod ns_mappings;
+mod ns_unmap;
 mod optimizations;
 mod prim_values;
 mod primitives;

@@ -382,6 +382,10 @@ impl<'a> Analyzer<'a> {
                 self.analyze_reflection(name, args, span)
             }
             "def" | "defn" | "defn-" => Err(destructure::definition_error(args, span)),
+            "ns-unmap" => Err(crate::primitives::unsupported(
+                crate::ns_unmap::UNSUPPORTED,
+                span,
+            )),
             name => self.call_named(op.ns.as_deref(), name, args, span),
         }
     }

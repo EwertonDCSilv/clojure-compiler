@@ -23,11 +23,14 @@ fn defn_dash_and_private_metadata_mark_definitions_private() {
 
 #[test]
 fn each_namespace_lists_interns_refers_and_classes() {
-    let tables = namespace_tables(&forms(
-        "(ns a (:require [s :refer [j]] [t :refer :all]) (:use u) (:import (java.util Date)))
+    let tables = namespace_tables(
+        &forms(
+            "(ns a (:require [s :refer [j]] [t :refer :all]) (:use u) (:import (java.util Date)))
          (defrecord P [x]) (defn f [] 1) (defn- g [] 2) (def x 3)
          (ns b) (def y 4)",
-    ));
+        ),
+        &BTreeSet::new(),
+    );
     let a = tables["a"].source();
     assert!(
         a.contains(":interns {(quote f) (var a/f) (quote g) (var a/g) (quote x) (var a/x)}"),
@@ -48,13 +51,16 @@ fn each_namespace_lists_interns_refers_and_classes() {
 
 #[test]
 fn definitions_before_any_ns_form_belong_to_user() {
-    let tables = namespace_tables(&forms("(defn f [] 1)"));
+    let tables = namespace_tables(&forms("(defn f [] 1)"), &BTreeSet::new());
     assert!(tables["user"].source().contains("(quote f) (var user/f)"));
 }
 
 #[test]
 fn the_table_has_java_lang_classes_and_record_classes() {
-    let source = table_source(&forms("(ns a) (defrecord P [x]) (defrecord Q [y])"));
+    let source = table_source(
+        &forms("(ns a) (defrecord P [x]) (defrecord Q [y])"),
+        &BTreeSet::new(),
+    );
     assert!(source.contains(":java-lang {"), "{source}");
     assert!(
         source.contains("(quote String) (quote java.lang.String)"),

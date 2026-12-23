@@ -10,6 +10,19 @@ tags.
 
 ### Fixed
 
+- `ns` forms accept prefix lists in `:require` and `:use`, as
+  `[clojure [set :as set] [string :as str]]` or `(clojure walk)` (#872),
+  which failed with `namespace não encontrado no source-path: clojure`; a bare
+  lib name with a period inside one is E0137, as on the JVM.
+  `(:refer-clojure :exclude (update))` written as a list no longer counts as a
+  call of a later `defmacro update` (E0134), and `:refer-clojure :rename`
+  renames core functions (#871). In the build-time interpreter, `Math/pow` no
+  longer calls a namespace's own `pow`, which overflowed the compiler's stack
+  (#870). Fixtures `b.namespaces.require_prefix_lists`,
+  `b.namespaces.require_prefix_list_period`,
+  `b.namespaces.refer_clojure_exclude_list`,
+  `b.namespaces.refer_clojure_only_rename_lists` and
+  `b.macros.class_members_and_user_names` cover them.
 - Run more of clojure.core while user macros expand at build time
   (#1070, #1071, #1072, #1073, #874), where these calls failed with
   `símbolo não resolvido`: `into`, `list*`, `merge`, `empty`, `key`, `val`,
@@ -374,6 +387,11 @@ tags.
 
 ### Added
 
+- `.append` on `java.io.Writer` (#1080), chainable, of a character, a
+  CharSequence or a CharSequence range, as clojure.data.json writes, and
+  top-level `ns-unmap` of the current namespace (#1077), as tools.reader hides
+  its record factories; `b.interop.string_writer_append` and
+  `b.namespaces.top_level_ns_unmap` cover them.
 - `disj`, `hash` with the JVM's values (Murmur3 hasheq of numbers, strings,
   keywords, symbols and collections), `hash-ordered-coll`,
   `hash-unordered-coll`, `mix-collection-hash` and `ifn?` (#1074);

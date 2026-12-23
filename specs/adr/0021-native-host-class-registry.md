@@ -238,6 +238,11 @@ types:
    writer (class code 1025 in `105_class_hierarchy.c`), and the emulated
    `java.nio.file.Path` is a `sun.nio.fs.UnixPath` host object over a path
    with `java.nio.file.Files/delete` (IO_SPEC).
+   *Implementation note (#1080):* `java.io.Writer` registers `.append` of a
+   character or CharSequence (nil appends `"null"`) and of a CharSequence
+   range `(.append w csq start end)`, which returns the writer for chaining and
+   throws StringIndexOutOfBoundsException for bounds outside the text, as
+   `String.subSequence` does.
    *Implementation note (#897):* the emulated `GregorianCalendar` is a host
    object over its field vector, its `TimeZone` and the cached instant; the
    compiled core computes instants with the hybrid Julian/Gregorian calendar of

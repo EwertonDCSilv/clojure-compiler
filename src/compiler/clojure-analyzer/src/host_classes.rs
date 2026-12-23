@@ -472,13 +472,21 @@ const SLF4J_MDC_ADAPTER: HostClass = HostClass {
 /// of the native engine; `compile` takes no flags.
 /// `java.io.Writer` (#391): the native writers (`*out*`, `*err*`, string and
 /// file writers) as received by `print-method`, with `.write`, `.flush` and
-/// `.close` (#413).
+/// `.close` (#413), and the chainable `.append` of a character or a
+/// CharSequence range (#1080).
 const WRITER: HostClass = HostClass {
     name: "java.io.Writer",
     constructors: &[],
     statics: &[],
     fields: &[],
-    methods: &[("write", 1), ("write", 3), ("flush", 0), ("close", 0)],
+    methods: &[
+        ("write", 1),
+        ("write", 3),
+        ("append", 1),
+        ("append", 3),
+        ("flush", 0),
+        ("close", 0),
+    ],
     superclass: None,
     constructor_family: None,
 };

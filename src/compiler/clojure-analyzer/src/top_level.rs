@@ -70,13 +70,14 @@ pub(crate) fn analyze_expanded(
     // Protocol interfaces and `:impls` need the inline implementors (#905).
     let forms = &crate::protocol_values::rewrite(forms);
     let (lowered, deftypes) = crate::deftypes::lower(forms);
+    let (lowered, unmapped) = crate::ns_unmap::apply(&lowered);
     let interfaces = crate::protocol_interfaces::expand_interface_targets(&lowered);
     let split = normalize_top_level(&interfaces, &mut diags);
     let classes = crate::class_names::BuildClasses {
         deftypes: &deftypes,
         emulation: options.jdk_emulation,
     };
-    let extra = crate::reflection::table_forms(&split, &classes);
+    let extra = crate::reflection::table_forms(&split, &classes, &unmapped);
     let with_table: Vec<SForm> = split.into_iter().chain(extra).collect();
     let forms = &with_table[..];
 

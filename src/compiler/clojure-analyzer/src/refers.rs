@@ -10,9 +10,11 @@
 //! are expanded before analysis and never reach this lookup.
 //!
 //! `:rename {orig new}` makes `new` stand for `target/orig` in calls and values,
-//! after locals, and hides `orig` from the explicit refers (#924). Renaming a
-//! core macro is not supported: core macros expand before analysis. `:exclude`
-//! is not interpreted.
+//! after locals, and hides `orig` from the explicit refers (#924);
+//! `(:refer-clojure :rename {orig new})` does the same for `clojure.core/orig`
+//! (#871). Renaming a core macro is not supported: core macros expand before
+//! analysis. `:exclude` and `:only` are not interpreted: a namespace's own
+//! definitions already take precedence over `clojure.core`.
 //!
 //! The same pass records `(:import pkg.Class)`, `(:import (pkg A B))` and
 //! `[pkg A B]` specs as short class names of that namespace, which
@@ -121,13 +123,20 @@ impl NamespaceRefers {
     }
 
     /// Records every spec of one `(:require ...)`, `(:use ...)` or `(:import ...)`
-    /// clause.
+    /// clause, and the `:rename` map of a `(:refer-clojure ...)` clause (#871).
     fn add_clause(&mut self, clause: &[SForm]) {
         if clause
             .first()
             .is_some_and(|head| keyword_is(head, "import"))
         {
             clause[1..].iter().for_each(|spec| self.add_import(spec));
+            return;
+        }
+        if clause
+            .first()
+            .is_some_and(|head| keyword_is(head, "refer-clojure"))
+        {
+            self.add_renames(clause, "clojure.core");
             return;
         }
         let names_key = match clause.first() {

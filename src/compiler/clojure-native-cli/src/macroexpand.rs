@@ -24,7 +24,7 @@
 //! namespace that defines it (syntax quote emits the latter). Each macro runs in
 //! the interpreter of the namespace that defined it, so its helpers stay
 //! available. Results are converted back to syntax with the call's span, and
-//! `quote` forms are never traversed. A core threading macro (`->`, `->>`,
+//! `quote` and `ns` forms are never traversed. A core threading macro (`->`, `->>`,
 //! `some->`, `some->>`, `cond->`, `cond->>`) is threaded before its steps are
 //! expanded, as the JVM expands the outer form first, so a user macro used as a
 //! step receives the threaded argument (#379). Expansion does not track lexical locals,
@@ -51,7 +51,7 @@ use clojure_span::{SourceMap, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 use clojure_value::Value;
 use definition::{
-    declared_namespace, definition_name, head_is, head_is_quote, macro_arity, parse_defmacro,
+    declared_namespace, definition_name, head_is, head_is_unexpanded, macro_arity, parse_defmacro,
     symbol, DEFINITION_HEADS,
 };
 use helpers::Helpers;
@@ -310,7 +310,7 @@ impl GroupExpander<'_> {
                 if let Some(threaded) = self.thread(&items, span) {
                     return self.expand(threaded, depth + 1);
                 }
-                if head_is_quote(&items) {
+                if head_is_unexpanded(&items) {
                     Form::List(items)
                 } else {
                     Form::List(self.expand_all(items, depth)?)

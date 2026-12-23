@@ -18,6 +18,7 @@ mod command_thread;
 mod data_readers;
 mod jdk_emulation;
 mod jvm_link;
+mod libspecs;
 mod macroexpand;
 mod project;
 mod resources;

@@ -2,16 +2,18 @@
 //!
 //! User macros and the definitions they read run in this interpreter while the
 //! build expands. Pedestal reads configuration there (`System/getProperty`,
-//! `System/getenv`, classpath resources). The interpreter resolves a qualified
-//! call by its name, so these natives are installed under their simple names:
+//! `System/getenv`, classpath resources). Host members are installed under
+//! `Class/member` and `java.lang.Class/member`, since a class-qualified symbol
+//! never resolves to a simple name (#870); `resource` keeps its simple name,
+//! which `io/resource` reaches through any namespace qualifier:
 //!
-//! - `getProperty`: the JVM names of the build host's `os.name` (`Linux`,
+//! - `System/getProperty`: the JVM names of the build host's `os.name` (`Linux`,
 //!   `Mac OS X`) and `os.arch` (`amd64`, `aarch64`) and `java.version` `21`,
 //!   as compiled code answers them (#993, #994); nil for any other property;
-//! - `getenv`: the build process's environment variable, or nil;
+//! - `System/getenv`: the build process's environment variable, or nil;
 //! - `resource`: nil, since no classpath resources are bundled;
-//! - `valueOf`: `Boolean/valueOf`, true only for `"true"` ignoring case;
-//! - `parseInt`: `Integer/parseInt` of a string, in radix 10 or the given one.
+//! - `Boolean/valueOf`: true only for `"true"` ignoring case;
+//! - `Integer/parseInt`: of a string, in radix 10 or the given one.
 //!
 //! Configuration is therefore read at build time, once, from the build environment.
 //! The module also provides `boolean?`, `qualified-symbol?` and the conditional
@@ -29,6 +31,20 @@ fn install(
     f: impl Fn(&[Value]) -> Result<Value, String> + 'static,
 ) {
     it.define(name, Value::Native(NativeFn::new(name, f)));
+}
+
+/// Defines the native `Class/member` under `class` and `java.lang.class`, the
+/// names [`Interp::global`] resolves a class-qualified call by (#870).
+fn install_member<F>(it: &mut Interp, class: &str, member: &'static str, f: F)
+where
+    F: Fn(&[Value]) -> Result<Value, String> + Copy + 'static,
+{
+    for qualifier in [class.to_string(), format!("java.lang.{class}")] {
+        it.define(
+            format!("{qualifier}/{member}"),
+            Value::Native(NativeFn::new(member, f)),
+        );
+    }
 }
 
 /// The single argument of `name`, or an arity error.
@@ -63,14 +79,16 @@ fn system_property(name: &str) -> Option<&'static str> {
 
 /// Installs the build-time host natives into `it`.
 pub(crate) fn install_natives(it: &mut Interp) {
-    install(it, "getProperty", |a| match one("System/getProperty", a)? {
-        Value::Str(name) => Ok(system_property(name).map_or(Value::Nil, Value::str)),
-        _ => Ok(Value::Nil),
+    install_member(it, "System", "getProperty", |a| {
+        match one("System/getProperty", a)? {
+            Value::Str(name) => Ok(system_property(name).map_or(Value::Nil, Value::str)),
+            _ => Ok(Value::Nil),
+        }
     });
     install(it, "resource", |a| {
         one("io/resource", a).map(|_| Value::Nil)
     });
-    install(it, "getenv", |a| match one("System/getenv", a)? {
+    install_member(it, "System", "getenv", |a| match one("System/getenv", a)? {
         Value::Str(name) => Ok(std::env::var(name.as_ref())
             .map(Value::str)
             .unwrap_or(Value::Nil)),
@@ -79,15 +97,17 @@ pub(crate) fn install_natives(it: &mut Interp) {
             other.type_name()
         )),
     });
-    install(it, "valueOf", |a| match one("Boolean/valueOf", a)? {
-        Value::Str(text) => Ok(Value::Bool(text.eq_ignore_ascii_case("true"))),
-        Value::Nil => Ok(Value::Bool(false)),
-        other => Err(format!(
-            "Boolean/valueOf: esperava string, recebeu {}",
-            other.type_name()
-        )),
+    install_member(it, "Boolean", "valueOf", |a| {
+        match one("Boolean/valueOf", a)? {
+            Value::Str(text) => Ok(Value::Bool(text.eq_ignore_ascii_case("true"))),
+            Value::Nil => Ok(Value::Bool(false)),
+            other => Err(format!(
+                "Boolean/valueOf: esperava string, recebeu {}",
+                other.type_name()
+            )),
+        }
     });
-    install(it, "parseInt", |a| match a {
+    install_member(it, "Integer", "parseInt", |a| match a {
         [Value::Str(text)] => parse_int(text, 10).map(Value::Int),
         [Value::Str(text), Value::Int(radix)] => parse_int(text, *radix).map(Value::Int),
         _ => Err(format!(

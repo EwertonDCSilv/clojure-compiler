@@ -10,7 +10,9 @@
 //! Globals stay in one flat table; the few library functions the interpreter
 //! provides by qualified name (`clojure.string/join`) are stored under that
 //! name, and a qualified symbol resolves to them through the alias or the full
-//! namespace before falling back to its simple name.
+//! namespace before falling back to its simple name. A class qualifier such as
+//! `Math` never falls back (#870): the host members the interpreter provides
+//! are stored under their `Class/member` names.
 
 use crate::Interp;
 use clojure_syntax::{Form, Name, SForm};
@@ -74,6 +76,23 @@ impl Interp {
             .get(qualifier)
             .map_or(qualifier, String::as_str);
         self.globals.get(&format!("{ns}/{}", n.name))
+    }
+
+    /// The global `n` names: its qualified entry, else the simple name of `n`,
+    /// unless its qualifier names a Java class. `Math/pow` never resolves to a
+    /// `pow` of the namespace, which may call `Math/pow` itself (#870).
+    pub(crate) fn global(&self, n: &Name) -> Option<&Value> {
+        self.qualified_global(n).or_else(|| {
+            let class = n.ns.as_deref().is_some_and(|q| self.names_class(q));
+            (!class).then(|| self.globals.get(&n.name)).flatten()
+        })
+    }
+
+    /// Whether `qualifier` is a class name rather than a namespace or an alias:
+    /// its last segment is capitalized, as `Math` and `java.lang.Math`.
+    fn names_class(&self, qualifier: &str) -> bool {
+        let last = qualifier.rsplit('.').next().unwrap_or(qualifier);
+        !self.aliases.contains_key(qualifier) && last.starts_with(|c: char| c.is_ascii_uppercase())
     }
 }
 

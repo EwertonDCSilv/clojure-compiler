@@ -128,12 +128,15 @@ pub(super) fn head_is(form: &SForm, names: &[&str]) -> bool {
     )
 }
 
-/// Whether a list is a `quote` form.
-pub(super) fn head_is_quote(items: &[SForm]) -> bool {
-    matches!(
-        items.first().map(|head| head.node.strip_meta()),
-        Some(Form::Symbol(Name { ns: None, name })) if name == "quote"
-    )
+/// Whether a list is a form whose operands are never expanded: `quote`, or an
+/// `ns` declaration, whose clauses are data, so `(:refer-clojure :exclude
+/// (update))` is no call of a macro `update` (#871).
+pub(super) fn head_is_unexpanded(items: &[SForm]) -> bool {
+    match items.first().map(|head| head.node.strip_meta()) {
+        Some(Form::Symbol(Name { ns: None, name })) => name == "quote" || name == "ns",
+        Some(Form::Symbol(Name { ns: Some(ns), name })) => ns == "clojure.core" && name == "ns",
+        _ => false,
+    }
 }
 
 /// The defined name of a `def`/`defn` form, for diagnostics.

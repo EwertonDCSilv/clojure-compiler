@@ -54,6 +54,16 @@ fn quoted_forms_and_other_namespaces_are_not_expanded() {
 }
 
 #[test]
+fn ns_clauses_are_data_even_when_they_name_a_later_macro() {
+    let source =
+        "(ns m (:refer-clojure :exclude (update))) (defmacro update [x] `(inc ~x)) (update 41)";
+    assert_eq!(
+        expanded(source),
+        "(ns m (:refer-clojure :exclude (update)))\n(clojure.core/inc 41)"
+    );
+}
+
+#[test]
 fn macros_are_local_to_the_namespace_that_defines_them() {
     let source = "(ns a) (defmacro one [] 1) (one) (ns b) (one)";
     assert_eq!(expanded(source), "(ns a)\n1\n(ns b)\n(one)");

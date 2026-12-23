@@ -1,0 +1,11 @@
+id = "b.macros.class_members_and_user_names"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Math/pow and Math/abs never resolve to the namespace's pow and abs in the build-time interpreter, which evaluates the definitions of a file with a defmacro, as no.en.core defines pow (#870)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/870"

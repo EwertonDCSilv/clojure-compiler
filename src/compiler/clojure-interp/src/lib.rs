@@ -291,8 +291,7 @@ impl Interp {
                 }
             }
         }
-        let qualified = self.qualified_global(n);
-        if let Some(v) = qualified.or_else(|| self.globals.get(&n.name)) {
+        if let Some(v) = self.global(n) {
             return Ok(v.clone());
         }
         Err(Control::Err(EvalError::at(

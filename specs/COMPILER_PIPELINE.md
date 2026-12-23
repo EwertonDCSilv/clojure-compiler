@@ -85,14 +85,17 @@ forms). The result replaces the literal before `quote`, syntax quote and the
 enclosing collection see it, as on the JVM. The namespace must be loaded before
 the file, a failing or nil result is E0047, and the interpreters share the
 build's gensym counter with macro expansion. A file without registered tags is
-read once.
+read once. Right after reading, the CLI rewrites each prefix list of a file's
+`ns` `:require`/`:use` clauses into its libspecs (#872), so dependency loading,
+macro expansion and analysis read flat libspecs; a malformed prefix list is
+E0137.
 
 Before that analysis, the CLI expands same-namespace user macros at build time
 (issue #212, ADR-0004): each source file and `ns` group that defines `defmacro`
 gets its own bootstrap interpreter, which evaluates the macros as functions of
 `&form`, `&env` (`nil`) and their parameters, plus earlier `def`/`defn` helpers.
 Calls are expanded to a fixed point (at most 256 nested expansions, E0131),
-`quote` is not traversed, and results are converted back to forms with the call's
+`quote` and `ns` forms are not traversed (#871), and results are converted back to forms with the call's
 span (functions are rejected with E0132). A list, vector, map or set that the
 macro returns unchanged from its arguments or `&form` keeps its own span, found by
 identity (#1065), so a nested macro call and a diagnostic inside it keep their
