@@ -1,0 +1,11 @@
+id = "b.macros.expansion_predicates"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Build-time macros call sequential?, instance?, class?, identical?, boolean and namespace, unqualified and as clojure.core/..., while they expand (#1071)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1071"

@@ -195,6 +195,109 @@
   [a f & args]
   (reset! a (apply f (deref a) args)))
 
+;; Collection and function helpers of build-time macros (#1070, #1072). They
+;; are eager: a JVM lazy sequence is a list here.
+
+(defn boolean "`x` coerced to a boolean: false only for nil and false (#1071)." [x]
+  (if x true false))
+
+(defn ffirst "`(first (first coll))` (#1072)." [coll] (first (first coll)))
+
+(defn key "The key of map entry `e`, a `[key value]` vector here (#1070)." [e] (nth e 0))
+
+(defn val "The value of map entry `e`, a `[key value]` vector here (#1070)." [e] (nth e 1))
+
+(defn into
+  "`to` with every item of `from` added by `conj`; with no arguments `[]`, with
+  one `to`. The transducer arity is unavailable (#1070)."
+  ([] [])
+  ([to] to)
+  ([to from] (reduce conj to from)))
+
+(defn list*
+  "A seq of the leading items followed by the items of the last argument; nil
+  when the only argument is empty (#1070)."
+  ([args] (seq args))
+  ([x args] (cons x args))
+  ([x y & more] (cons x (apply list* y more))))
+
+(defn merge
+  "The maps conjoined left to right, a later key replacing an earlier one; nil
+  when every argument is nil or there are none (#1070)."
+  [& maps]
+  (when (some identity maps)
+    (reduce (fn [acc m] (conj (or acc {}) m)) maps)))
+
+(defn flatten
+  "The non-sequential leaves of nested sequential collections, depth first, as
+  a list; empty for a value that is not sequential (#1070)."
+  [x]
+  (if (sequential? x)
+    (mapcat (fn [item] (if (sequential? item) (flatten item) (list item))) x)
+    (list)))
+
+(defn group-by
+  "A map from each `(f item)` to the vector of the items that give it, in
+  order (#1070)."
+  [f coll]
+  (reduce (fn [acc item]
+            (let [k (f item)]
+              (assoc acc k (conj (get acc k []) item))))
+          {}
+          coll))
+
+(defn partial
+  "A function that calls `f` with `args` followed by its own arguments (#1072)."
+  [f & args]
+  (fn [& more] (apply f (concat args more))))
+
+(defn comp
+  "The composition of the functions, applied right to left; `identity` with
+  none (#1072)."
+  ([] identity)
+  ([f] f)
+  ([f & fs]
+   (let [g (apply comp fs)]
+     (fn [& args] (f (apply g args))))))
+
+(defn complement
+  "A function returning the logical negation of `f` (#1072)."
+  [f]
+  (fn [& args] (not (apply f args))))
+
+(defn map-indexed
+  "A list of `(f index item)` for each item of `coll`, indexes from 0 (#1072)."
+  [f coll]
+  (loop [i 0 xs (seq coll) acc []]
+    (if xs
+      (recur (inc i) (next xs) (conj acc (f i (first xs))))
+      (apply list acc))))
+
+(defn filterv
+  "A vector of the items for which `pred` is truthy (#1072)."
+  [pred coll]
+  (reduce (fn [acc x] (if (pred x) (conj acc x) acc)) [] coll))
+
+(defn drop-while
+  "The items of `coll` from the first one for which `pred` is falsey, as a
+  seq; empty when there is none (#1072)."
+  [pred coll]
+  (loop [xs (seq coll)]
+    (cond
+      (nil? xs) (list)
+      (pred (first xs)) (recur (next xs))
+      :else xs)))
+
+(defn take-nth
+  "A list of every `n`th item of `coll`, from the first. A nonpositive `n`, an
+  infinite lazy sequence on the JVM, fails here (#1072)."
+  [n coll]
+  (assert (pos? n) "take-nth requer passo positivo no bootstrap")
+  (loop [xs (seq coll) acc []]
+    (if xs
+      (recur (nthnext xs n) (conj acc (first xs)))
+      (apply list acc))))
+
 ;; Multimethods (#1090). `defmulti` and `defmethod` expand to `__multi-fn` and
 ;; `__add-method` (see multimethods.rs).
 ;; INVARIANT: a multimethod is a fn closing over an atom of

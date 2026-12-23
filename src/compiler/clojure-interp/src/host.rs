@@ -14,7 +14,8 @@
 //! - `parseInt`: `Integer/parseInt` of a string, in radix 10 or the given one.
 //!
 //! Configuration is therefore read at build time, once, from the build environment.
-//! The module also provides `boolean?`, `qualified-symbol?` and the `when-let` macro.
+//! The module also provides `boolean?`, `qualified-symbol?` and the conditional
+//! binding macros `if-let`, `when-let`, `if-some` and `when-some` (#1073).
 
 use crate::Interp;
 use clojure_span::{Span, Spanned};
@@ -124,15 +125,24 @@ fn parse_int(text: &str, radix: i64) -> Result<i64, String> {
         .map_err(|_| invalid())
 }
 
+/// The conditional binding macros: `if-let`, `when-let`, `if-some` and
+/// `when-some` (#1073).
+pub(crate) const BINDING_MACROS: [&str; 4] = ["if-let", "when-let", "if-some", "when-some"];
+
 /// Expands the build-time macros this module owns, or the multimethod macros
 /// of [`crate::multimethods`], or returns `None`.
 ///
-/// `(when-let [b v] body...)` becomes `(let* [t v] (if t (let [b t] body...) nil))`.
+/// A conditional binding binds the value to the fresh local `temp` and tests
+/// it once: `(if-let [b v] then else)` becomes
+/// `(let* [t v] (if t (let [b t] then) else))`. The `-some` forms test
+/// `(clojure.core/nil? t)` instead and swap the branches; the `when-` forms
+/// take a body and have a nil else branch. A malformed binding vector, or a
+/// wrong number of branches, gives `None`.
 pub(crate) fn expand_macro(name: &str, args: &[SForm], span: Span, temp: String) -> Option<SForm> {
-    if name != "when-let" {
+    if !BINDING_MACROS.contains(&name) {
         return crate::multimethods::expand(name, args, span);
     }
-    let (binding, body) = args.split_first()?;
+    let (binding, rest) = args.split_first()?;
     let Form::Vector(pair) = binding.node.strip_meta() else {
         return None;
     };
@@ -141,22 +151,40 @@ pub(crate) fn expand_macro(name: &str, args: &[SForm], span: Span, temp: String)
     };
     let node = |form: Form| Spanned::new(form, span);
     let local = node(Form::sym(&temp));
-    let mut inner = vec![
+    let (then, otherwise) = branches(name, rest, span)?;
+    let bound = node(Form::List(vec![
         node(Form::sym("let")),
         node(Form::Vector(vec![pattern.clone(), local.clone()])),
-    ];
-    inner.extend(body.iter().cloned());
-    let test = node(Form::List(vec![
-        node(Form::sym("if")),
-        local.clone(),
-        node(Form::List(inner)),
-        node(Form::Nil),
+        then,
     ]));
+    let test = if name.ends_with("-some") {
+        let is_nil = Form::List(vec![node(Form::sym("clojure.core/nil?")), local.clone()]);
+        vec![node(Form::sym("if")), node(is_nil), otherwise, bound]
+    } else {
+        vec![node(Form::sym("if")), local.clone(), bound, otherwise]
+    };
     Some(node(Form::List(vec![
         node(Form::sym("let*")),
         node(Form::Vector(vec![local, value.clone()])),
-        test,
+        node(Form::List(test)),
     ])))
+}
+
+/// The bound and the unbound branch of conditional binding `name`: a `when-`
+/// body becomes one `do` with a nil else branch; an `if-` form takes a then
+/// and an optional else form.
+fn branches(name: &str, rest: &[SForm], span: Span) -> Option<(SForm, SForm)> {
+    let node = |form: Form| Spanned::new(form, span);
+    if name.starts_with("when-") {
+        let mut body = vec![node(Form::sym("do"))];
+        body.extend(rest.iter().cloned());
+        return Some((node(Form::List(body)), node(Form::Nil)));
+    }
+    match rest {
+        [then] => Some((then.clone(), node(Form::Nil))),
+        [then, otherwise] => Some((then.clone(), otherwise.clone())),
+        _ => None,
+    }
 }
 
 #[cfg(test)]

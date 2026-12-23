@@ -10,6 +10,18 @@ tags.
 
 ### Fixed
 
+- Run more of clojure.core while user macros expand at build time
+  (#1070, #1071, #1072, #1073, #874), where these calls failed with
+  `símbolo não resolvido`: `into`, `list*`, `merge`, `empty`, `key`, `val`,
+  `flatten`, `group-by`, `clojure.set/union`, `difference` and
+  `intersection`; `sequential?`, `instance?`, `class?`, `identical?`,
+  `boolean` and `namespace`; `partial`, `comp`, `complement`, `map-indexed`,
+  `filterv`, `drop-while`, `take-nth` and `ffirst`; `if-let`, `if-some`,
+  `when-some`, `macroexpand-1`, `macroexpand` and `ns-resolve`; and `eval`,
+  so `compile-if` of clojure.data.priority-map expands. Maps are now
+  sequences of entries in the interpreter. The `b.macros.expansion_*`
+  cases `collection_helpers`, `predicates`, `function_helpers`,
+  `conditional_bindings` and `eval_resolve` cover them.
 - Bind `*ns*` to the namespace whose top-level forms are running (#1087),
   where it was always `user` at run time; each `ns` form sets it, as `in-ns`
   does while the JVM loads a file, so `(run-tests)` without arguments runs

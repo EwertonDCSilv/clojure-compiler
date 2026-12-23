@@ -11,6 +11,8 @@ use std::rc::Rc;
 
 #[path = "primitives/bits.rs"]
 mod bits;
+#[path = "primitives/collections.rs"]
+mod collections;
 #[path = "primitives/numbers.rs"]
 mod numbers;
 #[path = "primitives/partition.rs"]
@@ -45,6 +47,7 @@ pub(crate) fn install(it: &mut Interp) {
     numbers::install(it);
     bits::install(it);
     partition::install(it);
+    collections::install(it);
 
     // -- Comparison -------------------------------------------------------
     install_fn(it, "=", |a| Ok(Value::Bool(all_eq(a))));
@@ -364,6 +367,7 @@ fn first(v: &Value) -> Value {
         Value::List(l) => l.iter().next().cloned().unwrap_or(Value::Nil),
         Value::Vector(v) => v.first().cloned().unwrap_or(Value::Nil),
         Value::Set(s) => s.first().cloned().unwrap_or(Value::Nil),
+        Value::Map(m) => m.first().map(map_entry).unwrap_or(Value::Nil),
         Value::Str(s) => s.chars().next().map(Value::Char).unwrap_or(Value::Nil),
         _ => Value::Nil,
     }
@@ -375,6 +379,7 @@ fn rest(v: &Value) -> Value {
         Value::List(l) => l.iter().skip(1).cloned().collect(),
         Value::Vector(v) => v.iter().skip(1).cloned().collect(),
         Value::Set(s) => s.iter().skip(1).cloned().collect(),
+        Value::Map(m) => m.iter().skip(1).map(map_entry).collect(),
         Value::Str(s) => s.chars().skip(1).map(Value::Char).collect(),
         _ => vec![],
     };
@@ -590,14 +595,22 @@ fn seq_or_err(v: &Value) -> Result<Vec<Value>, String> {
     seq_items_opt(v).ok_or_else(|| format!("não é sequenciável: {}", v.type_name()))
 }
 
-/// Items of nil, a list, vector, set or string; None otherwise.
+/// Items of nil, a list, vector, set, map (its entries) or string; None
+/// otherwise.
 fn seq_items_opt(v: &Value) -> Option<Vec<Value>> {
     match v {
         Value::Nil => Some(vec![]),
         Value::List(l) => Some(l.iter().cloned().collect()),
         Value::Vector(v) => Some(v.as_ref().clone()),
         Value::Set(s) => Some(s.as_ref().clone()),
+        Value::Map(m) => Some(m.iter().map(map_entry).collect()),
         Value::Str(s) => Some(s.chars().map(Value::Char).collect()),
         _ => None,
     }
+}
+
+/// A map entry as the bootstrap represents it: the vector `[key value]`, which
+/// `key`, `val` and destructuring read as the JVM's `MapEntry`.
+fn map_entry((key, value): &(Value, Value)) -> Value {
+    Value::Vector(Rc::new(vec![key.clone(), value.clone()]))
 }

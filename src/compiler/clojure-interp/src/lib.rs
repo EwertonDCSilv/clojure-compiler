@@ -120,9 +120,10 @@ impl Interp {
             globals: HashMap::new(),
             macros: [
                 "defn", "defn-", "let", "when", "when-not", "if-not", "cond", "and", "or", "->",
-                "->>", "when-let", "condp",
+                "->>", "condp",
             ]
             .into_iter()
+            .chain(host::BINDING_MACROS)
             .chain(multimethods::MACROS)
             .collect(),
             current_ns: "user".to_string(),
@@ -327,7 +328,7 @@ impl Interp {
                     "binding" => return self.sf_binding(args, env, span),
                     "try" => return self.sf_try(args, env, span),
                     "throw" => return self.sf_throw(args, env, span),
-                    "resolve" => return self.sf_resolve(args, env, span),
+                    n if expansion_state::reflective(n) => return self.reflect(n, args, env, span),
                     "assert" => return self.sf_assert(args, env, span),
                     "quote*" => return self.sf_quote(args, span),
                     n if self.macros.contains(n) => {
@@ -770,9 +771,9 @@ impl Interp {
             }
             "condp" => condp::expand(self, args, span)
                 .ok_or_else(|| Control::Err(EvalError::at("condp requer pred e expr", span))),
-            _ => host::expand_macro(name, args, span, self.next_gensym("when-let")).ok_or_else(
-                || Control::Err(EvalError::at(format!("macro desconhecida: {name}"), span)),
-            ),
+            _ => host::expand_macro(name, args, span, self.next_gensym(name)).ok_or_else(|| {
+                Control::Err(EvalError::at(format!("macro desconhecida: {name}"), span))
+            }),
         }
     }
 }

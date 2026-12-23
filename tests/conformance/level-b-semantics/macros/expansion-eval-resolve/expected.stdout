@@ -1,0 +1,6 @@
+:novo
+:antigo
+soma
+:sim :nao
+[3 7 [1 2] 4 a1 :vazio nil 1]
+[true nil true nil true]

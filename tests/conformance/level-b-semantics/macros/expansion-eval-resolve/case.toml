@@ -1,0 +1,11 @@
+id = "b.macros.expansion_eval_resolve"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "Build-time macros evaluate a form with eval and test a symbol with resolve while they expand, as the compile-if of clojure.data.priority-map does (#874)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/874"
