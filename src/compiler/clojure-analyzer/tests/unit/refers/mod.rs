@@ -93,3 +93,42 @@ fn refer_clojure_excludes_are_recorded() {
         .core_excludes
         .is_empty());
 }
+
+#[test]
+fn refer_clojure_exclusions_and_renames_build_the_core_mappings() {
+    let refers = refers_of(
+        "(ns a (:refer-clojure :exclude [when] :rename {cond c}) (:require [b :rename {x y}]))",
+    );
+    assert!(refers.core_env.shadows_core("when"));
+    assert!(refers.core_env.shadows_core("cond"));
+    assert_eq!(refers.core_env.renamed_core("c"), Some("cond"));
+    assert_eq!(refers.core_env.renamed_core("y"), None);
+    assert!(!refers.core_env.shadows_core("x"));
+}
+
+/// The diagnostics of analyzing `source`, as `code message` lines.
+fn codes(source: &str) -> Vec<String> {
+    let forms = read_all(0, source).expect("reader");
+    match crate::analyze(&forms) {
+        Ok(_) => Vec::new(),
+        Err(diagnostics) => diagnostics
+            .items
+            .iter()
+            .map(|d| format!("{} {}", d.code, d.message))
+            .collect(),
+    }
+}
+
+#[test]
+fn a_local_or_an_exclusion_turns_a_recognized_core_name_into_a_call() {
+    assert_eq!(
+        codes("(let [satisfies? (fn [& a] a)] (satisfies? 1 2))"),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        codes("(ns a (:refer-clojure :exclude [satisfies?])) (defn satisfies? [p x] x) (satisfies? 1 2)"),
+        Vec::<String>::new()
+    );
+    let core = codes("(satisfies? 1 2)");
+    assert!(core[0].starts_with("E0100"), "{core:?}");
+}

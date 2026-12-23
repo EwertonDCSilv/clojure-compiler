@@ -180,6 +180,25 @@ impl Analyzer<'_> {
         slot
     }
 
+    /// Whether `name` is a visible lexical local, as [`Self::resolve`] would
+    /// find it, without recording a capture.
+    pub(crate) fn binds_local(&self, name: &str) -> bool {
+        for frame in self.frames.iter().rev() {
+            let bound = frame.locals.iter().any(|local| local.name == name)
+                || frame
+                    .capture_names
+                    .iter()
+                    .any(|(capture, _)| capture == name);
+            if bound {
+                return true;
+            }
+            if !frame.is_lambda {
+                return false;
+            }
+        }
+        false
+    }
+
     /// Resolves a lexical value, adding transitive captures as needed.
     pub(crate) fn resolve(&mut self, name: &str) -> Option<Ast> {
         self.resolve_binding(self.frames.len() - 1, name)

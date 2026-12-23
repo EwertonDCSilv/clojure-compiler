@@ -1,0 +1,11 @@
+id = "b.macros.local_shadows_core_macro"
+level = "B"
+area = "semantics/macros"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = true
+reason = "A local, a parameter, a named fn, a destructured name, a loop, letfn or for binding, a record field and a defmethod parameter named like a core macro or a core function that the compiler rewrites (when, ->, and, cond, or, dissoc, satisfies?, binding) shadow it in operator position, as Compiler.isMacro does on the JVM; the special form if is never shadowed and clojure.core/when still names the macro (#1147)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1147"

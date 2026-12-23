@@ -13,14 +13,20 @@
 //! [`crate::host_macros`] (#999). Other special forms are kept, and quoted data
 //! is never traversed.
 //!
+//! A head expands only when it still names the core macro: a local, a
+//! parameter, a field or the namespace's exclusion, rename or definition
+//! shadows it, as on the JVM ([`scoped`], ADR-0029, #1147).
+//!
 //! Core-macro expansion mirrors the bootstrap interpreter without creating a
 //! dependency on it; destructuring is implemented only for the compiled pipeline.
 //! Generated symbols use a deterministic per-call counter.
 
 use crate::destructure;
-use clojure_expand::{builtin_name, core_symbol, names_form};
+use clojure_expand::{core_symbol, names_form, LexicalScope, NsEnv};
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, SForm};
+
+mod scoped;
 
 /// Recursively expands supported macros in all top-level forms.
 ///
@@ -28,7 +34,11 @@ use clojure_syntax::{Form, SForm};
 /// Malformed macro forms remain unexpanded so semantic analysis can issue the
 /// appropriate source diagnostic.
 pub fn expand_all(forms: &[SForm]) -> Vec<SForm> {
-    let mut ex = Expander { g: 0 };
+    let mut ex = Expander {
+        g: 0,
+        ns: NsEnv::default(),
+        ns_name: String::from("user"),
+    };
     let arities = crate::extend_maps::protocol_arities(forms);
     let mut extensions = 0;
     let extended: Vec<SForm> = forms
@@ -41,7 +51,7 @@ pub fn expand_all(forms: &[SForm]) -> Vec<SForm> {
     extended
         .iter()
         .flat_map(|form| expand_protocol(form).unwrap_or_else(|| vec![form.clone()]))
-        .map(|form| ex.expand(form))
+        .map(|form| ex.expand_top_level(form))
         .collect()
 }
 
@@ -121,6 +131,10 @@ fn method_arities_ok(forms: &[SForm]) -> bool {
 /// Core-macro expander; `g` numbers its generated symbols.
 struct Expander {
     g: u64,
+    /// The core mappings of the namespace being expanded ([`scoped`]).
+    ns: NsEnv,
+    /// The name of that namespace.
+    ns_name: String,
 }
 
 impl Expander {
@@ -132,33 +146,25 @@ impl Expander {
 
     /// Expands `f` and its subforms until no supported macro remains; quoted forms
     /// are left intact.
-    fn expand(&mut self, f: SForm) -> SForm {
+    fn expand(&mut self, f: SForm, scope: &mut LexicalScope) -> SForm {
         match &f.node {
-            Form::List(items) if !items.is_empty() => {
-                if let Form::Symbol(n) = items[0].node.strip_meta() {
-                    // `clojure.core/when` (syntax-quote output) expands like `when`.
-                    if let Some(name) = builtin_name(n) {
-                        if name == "quote" {
-                            return f; // Quoted data is an expansion boundary.
-                        }
-                        let args = items[1..].to_vec();
-                        if let Some(expanded) = self.try_expand(name, &args, f.span) {
-                            return self.expand(expanded); // Reach a fixed point.
-                        }
-                    }
-                }
-                let span = f.span;
-                let new_items = items.iter().cloned().map(|it| self.expand(it)).collect();
-                Spanned::new(Form::List(new_items), span)
-            }
+            Form::List(items) if !items.is_empty() => self.expand_list(f, scope),
             Form::Vector(items) => {
                 let span = f.span;
-                let v = items.iter().cloned().map(|it| self.expand(it)).collect();
+                let v = items
+                    .iter()
+                    .cloned()
+                    .map(|it| self.expand(it, scope))
+                    .collect();
                 Spanned::new(Form::Vector(v), span)
             }
             Form::Set(items) => {
                 let span = f.span;
-                let v = items.iter().cloned().map(|it| self.expand(it)).collect();
+                let v = items
+                    .iter()
+                    .cloned()
+                    .map(|it| self.expand(it, scope))
+                    .collect();
                 Spanned::new(Form::Set(v), span)
             }
             Form::Map(pairs) => {
@@ -166,13 +172,13 @@ impl Expander {
                 let v = pairs
                     .iter()
                     .cloned()
-                    .map(|(k, val)| (self.expand(k), self.expand(val)))
+                    .map(|(k, val)| (self.expand(k, scope), self.expand(val, scope)))
                     .collect();
                 Spanned::new(Form::Map(v), span)
             }
             Form::Meta { meta, form } => {
                 let span = f.span;
-                let form = Box::new(self.expand((**form).clone()));
+                let form = Box::new(self.expand((**form).clone(), scope));
                 Spanned::new(
                     Form::Meta {
                         meta: meta.clone(),

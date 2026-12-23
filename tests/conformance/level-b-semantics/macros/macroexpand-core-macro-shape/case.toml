@@ -1,0 +1,11 @@
+id = "b.macros.macroexpand_core_macro_shape"
+level = "B"
+area = "semantics/macros"
+status = "xfail"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "Expected failure until #1153: a macro body cannot call macroexpand-1 on a core macro (E0130, unresolved symbol), and the compiler's own core-macro expansions use let* and if rather than the form the JVM's macro returns (clojure.core/let)."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1153"

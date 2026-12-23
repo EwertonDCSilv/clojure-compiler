@@ -238,3 +238,41 @@ fn dissoc_with_several_keys_nests_one_key_calls() {
     assert_eq!(expanded("(dissoc m :a)"), "(dissoc m :a)");
     assert_eq!(expanded("(dissoc m)"), "m");
 }
+
+#[test]
+fn a_local_shadows_a_core_macro_but_not_its_qualified_name() {
+    assert_eq!(
+        expanded("(let* [when f] (when 1 2) (clojure.core/when 1 2))"),
+        "(let* [when f] (when 1 2) (if 1 (do 2)))"
+    );
+    assert_eq!(expanded("(fn* [and] (and 1 2))"), "(fn* [and] (and 1 2))");
+    assert_eq!(expanded("(when 1 2)"), "(if 1 (do 2))");
+}
+
+#[test]
+fn namespace_exclusions_renames_and_definitions_shadow_core_macros_in_order() {
+    assert_eq!(
+        expanded(
+            "(ns a (:refer-clojure :exclude [when] :rename {cond c}))\n\
+             (when 1 2) (c :else 3) (cond 4 5)"
+        ),
+        "(ns a (:refer-clojure :exclude [when] :rename {cond c}))\n(when 1 2)\n3\n(cond 4 5)"
+    );
+    assert_eq!(
+        expanded("(ns b) (when 1 2) (defn when [a b] (when a b)) (when 3 4)"),
+        "(ns b)\n(if 1 (do 2))\n(defn when [a b] (when a b))\n(when 3 4)"
+    );
+}
+
+#[test]
+fn clojure_core_definitions_and_a_later_namespace_keep_the_macros() {
+    assert_eq!(
+        expanded("(ns clojure.core) (defn when [] 1) (when 1 2) (ns c) (when 3 4)"),
+        "(ns clojure.core)\n(defn when [] 1)\n(if 1 (do 2))\n(ns c)\n(if 3 (do 4))"
+    );
+}
+
+#[test]
+fn an_expression_in_operator_position_is_expanded() {
+    assert_eq!(expanded("((when 1 2) 3)"), "((if 1 (do 2)) 3)");
+}

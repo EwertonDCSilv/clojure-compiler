@@ -230,6 +230,13 @@ fundamental deve criar uma nova ADR que substitua explicitamente a anterior.
     iterative sequence functions;
   - then metadata on symbols and lists, run-time `read-string` parity,
     interpreter parity, and host members registered by kind (#979–#1005).
+- [0029](adr/0029-unified-form-resolution-and-macro-expansion.md) — **Proposed**:
+  one form vocabulary for both engines, in the `clojure-expand` crate:
+  - `classify_head` recognizes special forms first, then lets locals and the
+    namespace's exclusions, renames and definitions shadow core macros, as on
+    the JVM (#1147);
+  - planned: one macro-expansion engine, destructuring and `macroexpand` for
+    the analyzer and the bootstrap interpreter (#1148–#1154).
 
 ## Resumo das decisões
 

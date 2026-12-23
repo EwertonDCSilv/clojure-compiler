@@ -1,0 +1,11 @@
+id = "b.macros.local_shadows_user_macro"
+level = "B"
+area = "semantics/macros"
+status = "xfail"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 15000
+gc_stress = false
+reason = "Expected failure until #1152: build-time user-macro expansion does not track locals, so a local or parameter that shadows a user macro is still expanded."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1152"

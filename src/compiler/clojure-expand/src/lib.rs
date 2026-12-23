@@ -3,15 +3,26 @@
 //! Both engines decide what a list head names before they analyze or evaluate
 //! it. This crate holds that decision so the analyzer (AOT), the bootstrap
 //! interpreter and the CLI's build-time macro expansion read the same rules,
-//! instead of each comparing symbol text on its own (epic
+//! instead of each comparing symbol text on its own (ADR-0029, epic
 //! #1143). It sits between `clojure-syntax` and those engines and depends on
 //! neither of them.
 //!
-//! Currently it provides [`core_names`]: how a `clojure.core`-qualified or
-//! unqualified symbol spells a built-in form, macro or function. **Planned**
-//! (#1147 and later): head classification that respects locals and namespace
-//! mappings, and one macro-expansion engine for both engines.
+//! It provides:
+//!
+//! - [`core_names`]: how a `clojure.core`-qualified or unqualified symbol
+//!   spells a built-in form, macro or function;
+//! - [`head`]: [`classify_head`], what an operator symbol names given the
+//!   visible locals and the namespace's mappings, in the JVM's order;
+//! - [`scope`]: the locals each binding form makes visible to its operands
+//!   while a pass rewrites them.
+//!
+//! **Planned** (ADR-0029): the core-macro expanders and one macro-expansion
+//! engine for both engines move here (#1148 to #1153).
 
 pub mod core_names;
+pub mod head;
+pub mod scope;
 
 pub use core_names::{builtin_name, core_symbol, is_core, names_form, CORE_NS};
+pub use head::{classify_head, Head, LexicalView, NsEnv, SpecialForm};
+pub use scope::{binder, pattern_names, rewrite_operands, Binder, LexicalScope, ScopedRewrite};

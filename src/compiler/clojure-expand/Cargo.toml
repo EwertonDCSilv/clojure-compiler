@@ -8,5 +8,8 @@ license.workspace = true
 clojure-span.workspace = true
 clojure-syntax.workspace = true
 
+[dev-dependencies]
+clojure-reader.workspace = true
+
 [lints.rust]
 unsafe_code = "forbid"

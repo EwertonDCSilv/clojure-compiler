@@ -271,6 +271,9 @@ impl<'a> Analyzer<'a> {
         if op.ns.is_some() && !is_core(op.ns.as_deref()) {
             return self.resolve_call(op.ns.as_deref(), &op.name, args, span);
         }
+        if self.shadows_core_operator(op) {
+            return self.call_named(None, &op.name, args, span);
+        }
         match op.name.as_str() {
             "if" => {
                 if args.len() < 2 || args.len() > 3 {

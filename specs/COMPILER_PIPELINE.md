@@ -65,7 +65,14 @@ when  when-not  if-not  cond  and  or  ->  ->>  doto
 when-let  if-let  when-some  if-some  cond->  cond->>  some->  some->>  condp  declare
 ```
 
-Expansion produces special forms before semantic analysis. A `clojure.core/`-qualified
+Expansion produces special forms before semantic analysis. A head expands only when
+it still names the core macro (ADR-0029, #1147): the special forms are recognized
+first and are never shadowed; then a local, a parameter, a named `fn`, a `letfn`
+name, a record field or a method parameter shadows a macro of the same name; then
+the namespace's `(:refer-clojure :exclude ..)`, `(:refer-clojure :rename ..)` and
+own definitions do, a definition from its position in the file on. A renamed core
+macro expands under its new name. The analyzer's recognized core names (`apply`,
+`satisfies?`, `binding`, ...) follow the same locals and namespace mappings. A `clojure.core/`-qualified
 head (`clojure.core/when`, `clojure.core/let`, as syntax quote emits) expands and
 analyzes like its unqualified spelling; qualified names never resolve to locals or
 to same-named user definitions (issue #218). `and` and `or`

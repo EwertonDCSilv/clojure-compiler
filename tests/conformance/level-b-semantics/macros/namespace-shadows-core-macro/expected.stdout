@@ -1,0 +1,4 @@
+[:mine 1 2] [:my-cond 3] :core
+:renamed 2 nil
+:before
+[:redefined 1 2]

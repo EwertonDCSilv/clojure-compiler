@@ -10,6 +10,19 @@ tags.
 
 ### Fixed
 
+- A local, a parameter, a named `fn`, a destructured name, a `loop`,
+  `letfn` or `for` binding, a record field or a method parameter named like a
+  core macro (`when`, `->`, `and`, `cond`, ...) or a core function the
+  compiler recognizes (`dissoc`, `satisfies?`, `binding`, ...) shadows it in
+  operator position, as on the JVM (#1147); the call ran the macro and
+  printed another value or failed to build. So do a namespace's
+  `(:refer-clojure :exclude ..)` and its own definitions, from their position
+  on, and `(:refer-clojure :rename ..)` of a core macro works under the new
+  name, where it failed with E0101. Special forms are never shadowed.
+  `b.macros.local_shadows_core_macro` and
+  `b.macros.namespace_shadows_core_macro` cover it; three `xfail` cases record
+  the shadowing that user macros, macro bodies and `macroexpand-1` still miss
+  (#1145, #1151–#1153).
 - Map entries are `clojure.lang.MapEntry` values, distinct from vectors
   (#1116). The entries that `seq`, `first`, `find`, sorted maps, records,
   `group-by`, `reverse` and `(MapEntry. k v)` produce have type key 1027, so
@@ -447,6 +460,11 @@ tags.
 
 ### Added
 
+- ADR-0029 unifies form resolution and macro expansion in the `clojure-expand`
+  crate (#1144, epic #1143). The crate now classifies list heads
+  (`classify_head`, `SpecialForm`, `NsEnv`) and tracks the locals that binding
+  forms and destructuring patterns introduce (`LexicalScope`,
+  `rewrite_operands`) for the analyzer's core-macro expansion (#1147).
 - The embedded `clojure.core.protocols` namespace (#1133): `CollReduce`,
   `InternalReduce`, `IKVReduce`, `Datafiable` and `Navigable`, extended to
   nil and every native value, so `coll-reduce`, `kv-reduce`, `datafy` and

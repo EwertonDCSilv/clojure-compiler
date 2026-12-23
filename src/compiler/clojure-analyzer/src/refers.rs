@@ -12,11 +12,13 @@
 //! `:rename {orig new}` makes `new` stand for `target/orig` in calls and values,
 //! after locals, and hides `orig` from the explicit refers (#924);
 //! `(:refer-clojure :rename {orig new})` does the same for `clojure.core/orig`
-//! (#871). Renaming a core macro is not supported: core macros expand before
-//! analysis. `:exclude` and `:only` are not interpreted: a namespace's own
-//! definitions already take precedence over `clojure.core`. The `:exclude`
-//! names are recorded for the namespace mapping tables of `ns-map` and
-//! `resolve` (#1115).
+//! (#871). `:only` is not interpreted: a namespace's own definitions already
+//! take precedence over `clojure.core`. The `:exclude` names are recorded for
+//! the namespace mapping tables of `ns-map` and `resolve` (#1115). The core
+//! exclusions and renames also form the namespace's [`NsEnv`], with which
+//! core-macro expansion and [`Analyzer::shadows_core_operator`] decide whether
+//! an operator still names `clojure.core`; a renamed core macro expands under
+//! its new name (#1147).
 //!
 //! The same pass records `(:import pkg.Class)`, `(:import (pkg A B))` and
 //! `[pkg A B]` specs as short class names of that namespace, which
@@ -27,6 +29,7 @@ use crate::analysis::Analyzer;
 use crate::ast::Ast;
 use crate::top_level::mangle;
 use clojure_diagnostics::Diagnostic;
+use clojure_expand::{classify_head, Head, NsEnv, CORE_NS};
 use clojure_span::Span;
 use clojure_syntax::{Form, Name, SForm};
 use std::collections::HashMap;
@@ -45,6 +48,9 @@ pub(crate) struct NamespaceRefers {
     /// The `(:refer-clojure :exclude [names])` names, which only the namespace
     /// mapping tables read (#1115).
     pub(crate) core_excludes: Vec<String>,
+    /// The core mappings of [`Self::core_excludes`] and the `clojure.core`
+    /// renames, which decide what an operator symbol names (#1147).
+    pub(crate) core_env: NsEnv,
 }
 
 /// Whether `form` is the unqualified keyword `name`.
@@ -174,6 +180,23 @@ impl NamespaceRefers {
     }
 }
 
+impl NamespaceRefers {
+    /// The core mappings these clauses make: every `(:refer-clojure :exclude
+    /// [..])` name and every `(:refer-clojure :rename {..})` pair (#1147).
+    fn build_core_env(&self) -> NsEnv {
+        let mut env = NsEnv::default();
+        for name in &self.core_excludes {
+            env.exclude_core(name);
+        }
+        for (new, (target, original)) in &self.renames {
+            if target == CORE_NS {
+                env.rename_core(original, new);
+            }
+        }
+        env
+    }
+}
+
 /// The names `(ns name clauses...)` refers, or an empty set for other forms.
 pub(crate) fn form_refers(f: &SForm) -> NamespaceRefers {
     let mut refers = NamespaceRefers::default();
@@ -185,10 +208,27 @@ pub(crate) fn form_refers(f: &SForm) -> NamespaceRefers {
             refers.add_clause(clause);
         }
     }
+    refers.core_env = refers.build_core_env();
     refers
 }
 
 impl Analyzer<'_> {
+    /// Whether operator `op` does not name the core form it spells here: a
+    /// local or the current namespace's exclusion or rename shadows it
+    /// ([`classify_head`], #1147). The list is then an ordinary call.
+    pub(crate) fn shadows_core_operator(&self, op: &Name) -> bool {
+        let empty = NsEnv::default();
+        let env = self
+            .refers
+            .get(&self.cur_ns)
+            .map_or(&empty, |refers| &refers.core_env);
+        let is_local = |name: &str| self.binds_local(name);
+        matches!(
+            classify_head(op, &is_local, env),
+            Head::Local | Head::Namespace
+        )
+    }
+
     /// The target namespace and original name that unqualified `name` stands
     /// for through `:rename`, unless a local shadows it.
     fn renamed(&mut self, ns: Option<&str>, name: &str) -> Option<(String, String)> {
