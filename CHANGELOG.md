@@ -1107,6 +1107,11 @@ tags.
 
 ### Changed
 
+- The bootstrap interpreter's closure-method parsing and argument binding
+  (`parse_method`, `bind_params`) moved unchanged from `clojure-interp`'s
+  `lib.rs` (896 of its 897 allowed lines) to `fn_method.rs`, leaving room for
+  the interpreter parity work of #1118; the interpreter tests are unchanged
+  (tidy for #1126).
 - The agent book references in `AGENTS.md` add *Computer Architecture: A
   Quantitative Approach* (Hennessy and Patterson, 5th edition) for processor
   design, memory hierarchy, parallelism and performance modeling.

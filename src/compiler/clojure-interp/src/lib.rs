@@ -8,7 +8,8 @@
 
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
-use clojure_value::{Closure, FnMethod, List, Scope, Value};
+use clojure_value::{Closure, List, Scope, Value};
+use fn_method::{bind_params, parse_method};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -19,6 +20,7 @@ mod core_regex;
 mod destructure;
 mod exceptions;
 mod expansion_state;
+mod fn_method;
 mod gensym;
 mod host;
 mod multimethods;
@@ -802,78 +804,6 @@ fn thread_into(step: &SForm, expr: SForm, first: bool, span: Span) -> SForm {
         // A symbol step such as (-> x f) becomes (f x).
         _ => Spanned::new(Form::List(vec![step.clone(), expr]), span),
     }
-}
-
-/// Parses `([params] body...)`. Pattern parameters become generated names
-/// destructured around the body; `& rest` names the variadic parameter.
-fn parse_method(items: &[SForm], span: Span) -> Result<FnMethod, EvalError> {
-    let params_form = items
-        .first()
-        .ok_or_else(|| EvalError::at("fn: faltam parâmetros", span))?;
-    let params_vec = match params_form.node.strip_meta() {
-        Form::Vector(p) => p,
-        _ => {
-            return Err(EvalError::at(
-                "fn: parâmetros devem ser um vetor",
-                params_form.span,
-            ))
-        }
-    };
-    let mut params = Vec::new();
-    let mut rest = None;
-    // Pattern parameters become generated names destructured around the body.
-    let mut patterns = destructure::ParameterPatterns::default();
-    let mut it = params_vec.iter();
-    while let Some(p) = it.next() {
-        match p.node.strip_meta() {
-            Form::Symbol(n) if n.ns.is_none() && n.name == "&" => {
-                let r = it
-                    .next()
-                    .ok_or_else(|| EvalError::at("fn: `&` sem símbolo de rest", p.span))?;
-                rest = Some(patterns.name(r));
-            }
-            _ => params.push(patterns.name(p)),
-        }
-    }
-    Ok(FnMethod {
-        params,
-        rest,
-        body: patterns.wrap(&items[1..], span),
-    })
-}
-
-/// Pairs `args` with the parameters of `method` after the arity check; the rest
-/// arguments bind as a list, or nil when there are none.
-fn bind_params(method: &FnMethod, args: &[Value]) -> Result<Vec<(String, Value)>, EvalError> {
-    if method.rest.is_some() {
-        if args.len() < method.params.len() {
-            return Err(EvalError::new(format!(
-                "aridade errada: esperava ao menos {}, recebeu {}",
-                method.params.len(),
-                args.len()
-            )));
-        }
-    } else if args.len() != method.params.len() {
-        return Err(EvalError::new(format!(
-            "aridade errada: esperava {}, recebeu {}",
-            method.params.len(),
-            args.len()
-        )));
-    }
-    let mut bindings = Vec::with_capacity(method.params.len() + 1);
-    for (p, a) in method.params.iter().zip(args.iter()) {
-        bindings.push((p.clone(), a.clone()));
-    }
-    if let Some(rest) = &method.rest {
-        let rest_vals: Vec<Value> = args[method.params.len()..].to_vec();
-        let rest_list = if rest_vals.is_empty() {
-            Value::Nil
-        } else {
-            Value::List(List::from_vec(rest_vals))
-        };
-        bindings.push((rest.clone(), rest_list));
-    }
-    Ok(bindings)
 }
 
 /// Materializes a sequential bootstrap value for `apply` and rest binding.
