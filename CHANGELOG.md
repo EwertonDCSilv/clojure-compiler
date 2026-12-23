@@ -10,6 +10,33 @@ tags.
 
 ### Fixed
 
+- Bind `*ns*` to the namespace whose top-level forms are running (#1087),
+  where it was always `user` at run time; each `ns` form sets it, as `in-ns`
+  does while the JVM loads a file, so `(run-tests)` without arguments runs
+  that namespace as on the JVM. `c.clojure_test.run_tests_current_namespace`
+  covers it.
+- Evaluate every argument of `print`, `println`, `pr` and `prn` before
+  printing (#1086), where a later argument's output appeared in the middle of
+  the line. `c.clojure_core.print_evaluates_arguments_first` covers it.
+- Report the JVM class of native character readers (#1085): `*in*` is a
+  `clojure.lang.LineNumberingPushbackReader`, `clojure.java.io/reader` a
+  `java.io.BufferedReader` and `InputStreamReader.` an
+  `java.io.InputStreamReader`, for `class`, `instance?` and protocol dispatch,
+  where they were `java.lang.Object`; `extend-type java.io.BufferedReader` and
+  `java.io.InputStreamReader` compile. `c.clojure_core.reader_jvm_classes`
+  covers it.
+- Keep one entry per key in `hash-map` and `hash-set` when keys are equal
+  only at run time, the last value winning, and throw the JVM's
+  IllegalArgumentException `Duplicate key: k` from such a map or set literal
+  (#1082), where the map kept both pairs and the literal built it silently.
+  Literals whose keys are distinct constants, such as keyword keys, skip the
+  check. `c.clojure_core.runtime_duplicate_keys` covers it.
+- Return a seq from `drop`, `()` when nothing remains, where it returned a
+  string, vector or nil unchanged; truncate a fractional count in
+  `(repeat n x)` and accept a fractional or non-positive `take-nth` step as
+  the JVM does; and `conj` a later nil onto a seq or vector accumulator in
+  `merge` (#1060). `list?` and `ex-data` of a map still differ (#1109, #1110).
+  `c.clojure_core.drop_repeat_take_nth_merge_values` covers it.
 - Throw the JVM's catchable `clojure.lang.ArityException` from a run-time call
   that no arity accepts (#1064), where the process exited with
   `erro: aridade errada`. It is an `IllegalArgumentException` whose message

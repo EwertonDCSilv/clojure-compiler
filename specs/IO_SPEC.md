@@ -331,6 +331,15 @@ classes, and `instance?` follows their JVM superclasses (`runtime/105_class_hier
   `LineNumberingPushbackReader` and both `PushbackReader` constructors, and
   `instance?` of `java.io.Reader` holds. The three-argument `.read` is not
   provided: there are no native char arrays.
+- Native character readers report the class of the JVM reader they stand for
+  (#1085): `*in*` and `with-in-str`'s `*in*` are
+  `clojure.lang.LineNumberingPushbackReader`, `clojure.java.io/reader` of a
+  file or input stream is `java.io.BufferedReader`, and `InputStreamReader.` is
+  `java.io.InputStreamReader`. `class`, `type`, `instance?` and protocol
+  dispatch, which falls back through the `java.io.Reader` hierarchy, use that
+  class. `(PushbackReader. r)` of a native reader returns `r` with its own
+  class, where the JVM's is `java.io.PushbackReader`. Byte input streams keep
+  `java.io.ByteArrayInputStream`.
 - `instance? java.io.Closeable` is true for native streams, readers and writers,
   PushbackInputStream and PipedInputStream objects, channels, and types with
   an inline `java.io.Closeable` method (#800).

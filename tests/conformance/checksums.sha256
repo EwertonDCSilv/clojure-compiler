@@ -2121,6 +2121,9 @@ d9736bcd8bd834a4963beb95edb20b8775e6fd7d066fa7bc8a6f9b9ace4a0a68  level-c-stdlib
 2750afb4d7696c28000126f8c6d8de18082ded9d1d6545bc05d5a5781a2dc698  level-c-stdlib/clojure-core/drop-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/drop-invalid-arity/expected.stderr
 bc8c7c8f1a3f0baee462f5afebedb4279f2b8d07a6102ed8b588d4e05856d462  level-c-stdlib/clojure-core/drop-invalid-arity/input.clj
+c5d5e0a2958cace8fc3a292385350735fe6d6e6cf3b6d0a7e0499b20b4f0796f  level-c-stdlib/clojure-core/drop-repeat-take-nth-merge-values/case.toml
+bbfad387d9dedf9ec1bc07973e3912d8b250da109a10e82673e5b634b452329f  level-c-stdlib/clojure-core/drop-repeat-take-nth-merge-values/expected.stdout
+1d60e3420903762398049cb072c4747e6087651ab1bd41dc2086492f3cb4355b  level-c-stdlib/clojure-core/drop-repeat-take-nth-merge-values/input.clj
 f5fb27437f0fb49bb40c50cb91c8044fb84cca821256a5ce3ff492da6b343dc9  level-c-stdlib/clojure-core/drop/case.toml
 50bb7b7a0067d42de62dc9c6fb5db86c69ba9ea329d4df49f1e186da7f21ea65  level-c-stdlib/clojure-core/drop/expected.stdout
 60ca57a39403de56858d568a341ebc60845d88dd4fc01f5a0106637c53ddec4f  level-c-stdlib/clojure-core/drop/input.clj
@@ -2479,6 +2482,9 @@ f2841a177a29ff64eb770a5f61efbd1a881d0a38ed5db489297382366ec07466  level-c-stdlib
 10f6a7c25b114084e1492a2365d2df721240b40db9d55fda7838e76c5f0ac37f  level-c-stdlib/clojure-core/print-dup/case.toml
 7624e933604b6d4e7e15767d962dbb1fed07187b456e77266b97bd811f114683  level-c-stdlib/clojure-core/print-dup/expected.stdout
 e090d07f00ae11f1599d0a465a66d9a911807ce4900c08e64e45fba9bf478902  level-c-stdlib/clojure-core/print-dup/input.clj
+085ec2acc61ad477cb74af5f057632bd2ca45dcf839c297b563563254b6d6e8d  level-c-stdlib/clojure-core/print-evaluates-arguments-first/case.toml
+4f3539c21d66c04275a0769c963bdb3ba8dac0d8d416e5a0f3ca4e892aa7331b  level-c-stdlib/clojure-core/print-evaluates-arguments-first/expected.stdout
+cb187db1ae8542c621c62615e704f25963d836110842062dc5b01dd8fb98c406  level-c-stdlib/clojure-core/print-evaluates-arguments-first/input.clj
 e54fb260271c1aec3f7911e8488af522c354214fadb8dcdf8c7f14966b81ef85  level-c-stdlib/clojure-core/print-method-records/case.toml
 2a7b1b2c48b2d394180a4e6e16a7f3fa00e0eb966d9180da8a54e0c464920d2a  level-c-stdlib/clojure-core/print-method-records/expected.stdout
 d633f3b6533873511a9b1cc097fa84ab7ae6b1225bb97a48a16ca2e9b8e247d8  level-c-stdlib/clojure-core/print-method-records/input.clj
@@ -2515,6 +2521,9 @@ e3310e5ca770693f306f206d42eb7418a737b91182e827011592ce18e3a57eb7  level-c-stdlib
 0c061bad1cb4070f8fe06abdb6a91cb8262b78620599fb760cf8a009da65d877  level-c-stdlib/clojure-core/reader-conditional/case.toml
 82344ff1a47675781d0733e0d5ba736d6367e665c3f6b02dc921b37d907303b6  level-c-stdlib/clojure-core/reader-conditional/expected.stdout
 e2fe4c2386087903320557af777b7c161cb512f50eae9a4ecd605afba0033acb  level-c-stdlib/clojure-core/reader-conditional/input.clj
+662458dc29cc94c2b6ca3950f8cbc40c2f11cc9f4832a3c9ab442cdedb61c1ae  level-c-stdlib/clojure-core/reader-jvm-classes/case.toml
+86543d07c43cbd233e0045255b9d9111fe690fed50cee06c0f59841f1a800496  level-c-stdlib/clojure-core/reader-jvm-classes/expected.stdout
+3dfff1d832863d619c7832e2db727182c418ea1de7d741a8c9c211ef88052bad  level-c-stdlib/clojure-core/reader-jvm-classes/input.clj
 959566ccec65bb6d1a549cbf261fe89b861f85c814e9768215345733fb463ee9  level-c-stdlib/clojure-core/reader/read/boundary/case.toml
 5fec154aef7e8bf7d1e4dd739a96dc97e74c007eacc80c0339440e1ca2f84132  level-c-stdlib/clojure-core/reader/read/boundary/expected.stdout
 c846be0ddde19ea06e7e8a150d337de0b279b8438a6e823318eedbb53a885583  level-c-stdlib/clojure-core/reader/read/boundary/input.clj
@@ -2599,6 +2608,9 @@ c561c711f32417fb64b9fc78df4d68a65d485713ee672e4e25593240671ed93f  level-c-stdlib
 34554a9fddb52dd1846742da7aeb3fe4bccc5396126c3e92cdeda21c896484bf  level-c-stdlib/clojure-core/rseq/case.toml
 8f88aef2f58235a8173142f735950d81c5d9e57474a3665fac9fbf216689f34c  level-c-stdlib/clojure-core/rseq/expected.stdout
 509aeb2678bac5ffaa0387dea21e58430830fda6d467422353c59cbba266938e  level-c-stdlib/clojure-core/rseq/input.clj
+9d74bb6aa3eb5fdf5b918fb4975e85dfdadfa9f4a81d3e4c7099e67dceed8867  level-c-stdlib/clojure-core/runtime-duplicate-keys/case.toml
+7f0b992fc8a82afcdaee530338fbf41d94c3ea7a8ab94e4b047d1529b6391dd0  level-c-stdlib/clojure-core/runtime-duplicate-keys/expected.stdout
+7ff048dd7cd4b44e05de576e71d7652772c1020b249f7edaf9a585e434b65144  level-c-stdlib/clojure-core/runtime-duplicate-keys/input.clj
 fd304328aa9128db82ac75184485306490c04454f9a166c21901903abbb528b7  level-c-stdlib/clojure-core/second-invalid-arity/case.toml
 8435446b33a8c4715bfb369098cc3aebae38109bbdd88c72d69f8ed7b816173a  level-c-stdlib/clojure-core/second-invalid-arity/expected.stderr
 31e308736bde9165815e20a49f82c63957e69e57c97ad52316657a522df8ece0  level-c-stdlib/clojure-core/second-invalid-arity/input.clj
@@ -2939,6 +2951,9 @@ b3cb7774d67a23676477976a13678417409f470bbe8ebab4821ed00e03853b53  level-c-stdlib
 248c2d793b24999327983990e802cc3c11596592f6bbc87cb80216d2a5a98620  level-c-stdlib/clojure-test/report/case.toml
 7f5d69cd08ebb2b6ade4d570a36b5264729a64ad8b2596ded4ed01e13d4747ab  level-c-stdlib/clojure-test/report/expected.stdout
 39239f8bf4d616a31d4c5d3282914e335bf9b709d4035f188b8e71dbe23fb374  level-c-stdlib/clojure-test/report/input.clj
+982669a937972daadd022e1302dd95c6bcc099c2bf124a09eb7b6a09589835d8  level-c-stdlib/clojure-test/run-tests-current-namespace/case.toml
+ecb505ee28684861036838875e9808775356015d224be435f7b66d3decb6c79c  level-c-stdlib/clojure-test/run-tests-current-namespace/expected.stdout
+9aae66cdb7481b74954dfc63ff76f9ced51d796ff3243a7e669206119eafc148  level-c-stdlib/clojure-test/run-tests-current-namespace/input.clj
 73b914d55bf53e838a0ef18d8e6bd75ab4ef4ab4c5c1306fde5b8cb78cf50592  level-c-stdlib/clojure-test/run-tests/case.toml
 3481c0e9ed08e900b9e2e150db62a80db96c40d9b84742864e05efebea4fef58  level-c-stdlib/clojure-test/run-tests/expected.stdout
 65f916fd69ddd172354516f6b1387e639a95752d41ed581ee72a2e531836f624  level-c-stdlib/clojure-test/run-tests/input.clj

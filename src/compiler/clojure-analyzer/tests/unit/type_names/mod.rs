@@ -224,11 +224,16 @@ fn reader_classes_are_dispatch_keys_inherited_through_the_class_table() {
         host_object_key("java.io.StringReader"),
         Some("java.io.StringReader")
     );
+    // The native readers of io/reader and InputStreamReader. report these (#1085).
     assert_eq!(
         host_object_key("java.io.BufferedReader"),
-        None,
-        "no instances"
+        Some("java.io.BufferedReader")
     );
+    assert_eq!(
+        host_object_key("InputStreamReader"),
+        Some("java.io.InputStreamReader")
+    );
+    assert_eq!(host_object_key("java.io.FileReader"), None, "no instances");
 }
 
 #[test]

@@ -1857,6 +1857,88 @@ static int test_wrong_arity_calls_throw_through_the_arity_hook(void) {
     return 0;
 }
 
+/* A flat map of the pairs (1 :a) (1 :b) (2 :c), filled as generated code
+ * does. GC: the map is rooted while the keywords are built; the result is
+ * not rooted. */
+static Value map_with_repeated_key(void) {
+    cljn_gc_push(cljn_map_alloc(3));
+    cljn_map_set(gc_stack[gc_sp - 1], 0, MK_FIX(1), cljn_kw("a", 1));
+    cljn_map_set(gc_stack[gc_sp - 1], 1, MK_FIX(1), cljn_kw("b", 1));
+    cljn_map_set(gc_stack[gc_sp - 1], 2, MK_FIX(2), cljn_kw("c", 1));
+    Value m = gc_stack[gc_sp - 1];
+    cljn_gc_popn(1);
+    return m;
+}
+
+/* `{1 :a 1 :b 2 :c}` as a literal, ignoring its argument. */
+static Value unique_literal_map(Value unused) {
+    (void)unused;
+    return cljn_map_unique(map_with_repeated_key(), 1);
+}
+
+/* A flat set of the members 1 1 2, filled as generated code does. */
+static Value set_with_repeated_member(void) {
+    Value s = cljn_set_alloc(3);
+    cljn_set_push(s, MK_FIX(1));
+    cljn_set_push(s, MK_FIX(1));
+    cljn_set_push(s, MK_FIX(2));
+    return s;
+}
+
+/* `#{1 1 2}` as a literal, ignoring its argument. */
+static Value unique_literal_set(Value unused) {
+    (void)unused;
+    return cljn_set_unique(set_with_repeated_member(), 1);
+}
+
+/* Construction keeps one entry per run-time key, the last value winning, or
+ * for a literal throws IllegalArgumentException `Duplicate key: 1` (#1082). */
+static int test_construction_makes_keys_unique(void) {
+    Value base = cljn_gc_enter(1);
+    cljn_gc_set(base, cljn_map_unique(map_with_repeated_key(), 0));
+    Map *m = (Map *)gc_stack[base];
+    CHECK(m->n == 2 && m->kv[0] == MK_FIX(1) && m->kv[2] == MK_FIX(2));
+    CHECK(m->kv[1] == cljn_kw("b", 1) && m->kv[4] == NIL);
+    cljn_gc_set(base, cljn_set_unique(set_with_repeated_member(), 0));
+    Vec *s = (Vec *)gc_stack[base];
+    CHECK(s->len == 2 && s->items[0] == MK_FIX(1) && s->items[1] == MK_FIX(2));
+    Value thrown = thrown_for(unique_literal_map, NIL);
+    CHECK(str_is(cljn_to_str(((HostObject *)thrown)->cls), "java.lang.IllegalArgumentException"));
+    CHECK(str_is(((HostObject *)thrown)->slots[0], "Duplicate key: 1"));
+    thrown = thrown_for(unique_literal_set, NIL);
+    CHECK(str_is(((HostObject *)thrown)->slots[0], "Duplicate key: 1"));
+    cljn_gc_leave(base);
+    return 0;
+}
+
+/* True when `v` is the symbol named by NUL-terminated `text`. */
+static int sym_is(Value v, const char *text) {
+    return obj_type(v) == T_SYM && cljn_equal_raw(v, cljn_sym(text, (long)strlen(text)));
+}
+
+/* Native character readers carry the JVM class that cljn_type_key reports:
+ * a file reader is a BufferedReader, a string reader a
+ * LineNumberingPushbackReader, cljn_reader_class replaces it, and a byte
+ * stream keeps the generic key (#1085). */
+static int test_readers_report_their_jvm_class(void) {
+    Value base = cljn_gc_enter(1);
+    cljn_gc_set(base, cljn_reader(cljn_str_from("/dev/null", 9)));
+    CHECK(sym_is(cljn_type_key(gc_stack[base]), "java.io.BufferedReader"));
+    cljn_close(gc_stack[base]);
+    cljn_gc_set(base, cljn_string_reader(cljn_str_from("x", 1)));
+    CHECK(sym_is(cljn_type_key(gc_stack[base]), "clojure.lang.LineNumberingPushbackReader"));
+    Value cls = cljn_sym("java.io.InputStreamReader", 25);
+    CHECK(cljn_reader_class(gc_stack[base], cls) == gc_stack[base]);
+    CHECK(cljn_type_key(gc_stack[base]) == cls);
+    cljn_gc_force();
+    CHECK(sym_is(cljn_type_key(gc_stack[base]), "java.io.InputStreamReader"));
+    CHECK(cljn_reader_class(MK_FIX(1), cls) == MK_FIX(1));
+    cljn_gc_set(base, cljn_byte_input_stream(cljn_bytes(cljn_str_from("", 0))));
+    CHECK(cljn_type_key(gc_stack[base]) == MK_FIX(1099));
+    cljn_gc_leave(base);
+    return 0;
+}
+
 /* A protocol lookup fills its cache entry with the resolved implementation,
  * fallbacks and "no implementation" included, and registering a method
  * empties the cache, so an `extend` after a lookup is seen (#1106). */
@@ -3778,6 +3860,8 @@ int main(void) {
     CHECK(test_apply_spreads_a_string_through_seq() == 0);
     CHECK(test_non_number_operands_throw_through_the_cast_hook() == 0);
     CHECK(test_wrong_arity_calls_throw_through_the_arity_hook() == 0);
+    CHECK(test_construction_makes_keys_unique() == 0);
+    CHECK(test_readers_report_their_jvm_class() == 0);
     CHECK(test_wrong_receivers_throw_through_the_hooks() == 0);
     CHECK(test_map_metadata_follows_updates() == 0);
     CHECK(test_host_objects_keep_slots_and_print() == 0);

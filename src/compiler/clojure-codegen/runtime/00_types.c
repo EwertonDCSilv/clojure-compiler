@@ -131,8 +131,13 @@ enum { WR_STDOUT = 0, WR_STDERR = 1, WR_STRING = 2, WR_FILE = 3, WR_BYTES = 4 };
 typedef struct { Obj h; int64_t kind; char *buf; size_t len; size_t cap; void *fp; int64_t closed; } Writer; /* T_WRITER; fp=FILE* p/ WR_FILE */
 /* Reader source for stdin, an in-memory Str cursor, or FILE*. */
 enum { RD_STDIN = 0, RD_STRING = 1, RD_FILE = 2, RD_BYTES = 3 };
-/* `pushback` holds one unread immediate Char (or NIL); `closed` gates further I/O. */
-typedef struct { Obj h; int64_t kind; Value src; int64_t pos; void *fp; Value pushback; int64_t closed; } Reader; /* T_READER; fp=FILE* p/ RD_FILE */
+/* `pushback` holds one unread immediate Char (or NIL); `closed` gates further I/O.
+ * `jclass` is the JVM class name symbol that `class`, `instance?` and protocol
+ * dispatch report for a character reader (#1085), or NIL for java.lang.Object;
+ * a GC edge. `kind` and `closed` share one word, keeping the 64-byte layout:
+ * a larger Reader changed GCC's constant-propagation clones of obj_alloc and
+ * slowed allocation-heavy programs by up to 4% (#1085). */
+typedef struct { Obj h; int32_t kind; int32_t closed; Value src; int64_t pos; void *fp; Value pushback; Value jclass; } Reader; /* T_READER; fp=FILE* p/ RD_FILE */
 /* Binary array, mutable only through `aset` (#452). GC treats it as a leaf and
  * sweep frees `data`. */
 typedef struct { Obj h; int64_t len; uint8_t *data; } Bytes; /* T_BYTES */

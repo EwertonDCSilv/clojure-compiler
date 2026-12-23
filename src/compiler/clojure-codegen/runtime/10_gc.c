@@ -380,6 +380,7 @@ static void gc_mark(Value v) {
             gc_mark(((Ref *)v)->meta); /* the atom's metadata map (#903) */
             v = ((Ref *)v)->value; /* the referenced value or delay thunk (#280) */
         } else if (o->type == T_READER) {
+            gc_mark(((Reader *)v)->jclass); /* class name symbol (#1085) */
             v = ((Reader *)v)->src;
         } else if (o->type == T_TNODE) {
             TNode *nd = (TNode *)v;

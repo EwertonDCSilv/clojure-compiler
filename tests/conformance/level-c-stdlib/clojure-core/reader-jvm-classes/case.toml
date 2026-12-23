@@ -1,0 +1,12 @@
+id = "c.clojure_core.reader_jvm_classes"
+level = "C"
+area = "stdlib/clojure-core"
+status = "active"
+class = "spec"
+target = "build-run"
+oracle = "equal"
+timeout_ms = 10000
+gc_stress = true
+reason = "The native readers of *in*, with-in-str, clojure.java.io/reader and InputStreamReader. report the JVM classes LineNumberingPushbackReader, BufferedReader and InputStreamReader for class, instance? and protocol dispatch through the java.io.Reader hierarchy."
+tracking = "https://github.com/EwertonDCSilv/clojure-compiler/issues/1085"
+namespace = "clojure.core"

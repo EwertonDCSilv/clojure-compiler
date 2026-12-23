@@ -73,11 +73,11 @@ pub(crate) fn dispatch_code(typename: &str) -> Option<i64> {
 /// nearest ancestor in the runtime class table, as the JVM does (#1056): an
 /// extension of `java.io.Reader` reaches `java.io.StringReader`,
 /// `java.io.PushbackReader` and `clojure.lang.LineNumberingPushbackReader`.
-/// The native readers of `*in*` and `clojure.java.io/reader` are not host
-/// objects and do not reach them. A `clojure.lang.LazySeq` extension is tried
+/// The native readers of `*in*`, `with-in-str`, `clojure.java.io/reader` and
+/// `InputStreamReader.` report the same class name symbols (#1085). A `clojure.lang.LazySeq` extension is tried
 /// before a `clojure.lang.ISeq` one (#977), whose fixnum key the runtime lookup
 /// falls back to for lazy seqs.
-const HOST_OBJECT_CLASSES: [&str; 15] = [
+const HOST_OBJECT_CLASSES: [&str; 17] = [
     "clojure.lang.Var",
     "java.util.regex.Pattern",
     "clojure.core.async.impl.channels.ManyToManyChannel",
@@ -90,6 +90,8 @@ const HOST_OBJECT_CLASSES: [&str; 15] = [
     "java.io.Reader",
     "java.io.FilterReader",
     "java.io.StringReader",
+    "java.io.BufferedReader",
+    "java.io.InputStreamReader",
     "java.io.PushbackReader",
     "clojure.lang.LineNumberingPushbackReader",
     "clojure.lang.LazySeq",

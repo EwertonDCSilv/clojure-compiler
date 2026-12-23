@@ -129,6 +129,10 @@ pub enum QueryOp {
     /// that throws `java.lang.StackOverflowError` and arms the native stack
     /// guard; returns nil (#1100).
     SetStackOverflowHook,
+    /// `__cljn-reader-class!`: makes the class name symbol its second argument
+    /// the JVM class of the native reader its first argument, and returns the
+    /// reader (#1085).
+    SetReaderClass,
 }
 
 impl QueryOp {
@@ -168,7 +172,8 @@ impl QueryOp {
             | QueryOp::DoubleToInteger
             | QueryOp::MultiMethod
             | QueryOp::RatioPart
-            | QueryOp::SortedEmptyBy => 2,
+            | QueryOp::SortedEmptyBy
+            | QueryOp::SetReaderClass => 2,
             QueryOp::BigIntParse
             | QueryOp::PromotingArith
             | QueryOp::Math

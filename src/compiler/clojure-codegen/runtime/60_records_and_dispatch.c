@@ -151,6 +151,8 @@ Value cljn_type_key(Value v) {
         case T_MAP: case T_HMAP: case T_SMAP: return MK_FIX(1006);
         case T_SET: case T_HSET: case T_SSET: return MK_FIX(1007);
         case T_RECORD: return ((Record *)v)->type_name;
+        case T_READER: /* class name symbol of a character reader (#1085) */
+            return ((Reader *)v)->jclass != NIL ? ((Reader *)v)->jclass : MK_FIX(1099);
     }
     return MK_FIX(1099);
 }

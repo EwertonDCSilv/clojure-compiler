@@ -18,16 +18,14 @@
 ;; - an ERROR prints the exception class, message, `ex-data` and `Caused by:`
 ;;   chain, but no stack frames; its `(file:line)` is the `is` form (the JVM
 ;;   names the frame that threw), and an uncaught error names the `deftest` form;
-;; - `(run-tests)` and `run-all-tests` run the namespaces that registered tests,
-;;   because the runtime `*ns*` is always `user` (#1087); `(run-tests)` falls
-;;   back to `*ns*` when none did; an unknown namespace runs no tests instead of
+;; - `run-all-tests` runs the namespaces that registered tests, where the JVM
+;;   scans every loaded namespace; an unknown namespace runs no tests instead of
 ;;   throwing;
 ;; - `is` treats any list whose head is not a special form, a listed core macro or
 ;;   a Java member as a predicate call; the JVM asks whether the head resolves to
 ;;   a function Var;
 ;; - `use-fixtures` is a macro that records the fixtures of the namespace it
-;;   expands in, because the runtime `*ns*` is `user` (#1087); the JVM's is a
-;;   multimethod storing them in namespace metadata;
+;;   expands in; the JVM's is a multimethod storing them in namespace metadata;
 ;; - `report` maps of `:begin-test-ns`/`:end-test-ns` carry the namespace symbol
 ;;   in `:ns`, not a Namespace; `do-report` takes the `:file` and `:line` of a
 ;;   `:fail` or `:error` from the `is` form or the running `deftest` instead of a
@@ -545,15 +543,15 @@
 
 (defn run-tests
   "Runs `test-ns` on each of `namespaces`, prints the summary and returns the
-  total counts with `:type :summary`. With no argument it runs the namespaces
-  that registered tests, or `*ns*` when none did (the JVM always runs `*ns*`)."
-  ([] (run-namespaces (or (seq (tested-namespaces)) [*ns*])))
+  total counts with `:type :summary`. With no argument it runs `*ns*`, the
+  namespace whose top-level forms are running (#1087), as on the JVM."
+  ([] (run-namespaces [*ns*]))
   ([& namespaces] (run-namespaces namespaces)))
 
 (defn run-all-tests
   "Runs the namespaces that registered tests, or those whose name matches `re`
   with `re-matches`, as `run-tests` does. The JVM scans every loaded namespace."
-  ([] (run-tests))
+  ([] (run-namespaces (tested-namespaces)))
   ([re]
    (run-namespaces (filter (fn [n] (re-matches re (str n))) (tested-namespaces)))))
 

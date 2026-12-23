@@ -370,6 +370,135 @@ void cljn_map_set(Value map, Value i, Value k, Value v) {
     m->kv[2 * idx] = k;
     m->kv[2 * idx + 1] = v;
 }
+Value cljn_to_str(Value v); /* fwd (90_print.c) */
+
+/* The message buffer of throw_duplicate_key, grown on demand and reused.
+ * INVARIANT: NULL or a malloc-owned NUL-terminated string of the last message;
+ * it lives until process exit. */
+static char *duplicate_key_text = NULL;
+
+/* Throw the JVM's IllegalArgumentException `Duplicate key: k` of a map or
+ * set literal whose run-time keys repeat (#1082); a nil key prints as
+ * `null`, as Java's string concatenation does. The message goes through
+ * host_exception, which copies it, so this cold path adds no allocation call
+ * site to the hot allocator. GC: `k` is rooted by the caller. Fatal when the
+ * buffer cannot grow. Does not return. */
+static void throw_duplicate_key(Value k) {
+    static const char prefix[] = "Duplicate key: ";
+    Str *text = k == NIL ? NULL : (Str *)cljn_to_str(k);
+    size_t len = text == NULL ? 4 : text->len;
+    char *buf = realloc(duplicate_key_text, sizeof prefix + len);
+    if (buf == NULL) {
+        die("sem memória para a mensagem de chave duplicada");
+    }
+    duplicate_key_text = buf;
+    memcpy(buf, prefix, sizeof prefix - 1);
+    memcpy(buf + sizeof prefix - 1, text == NULL ? "null" : text->data, len);
+    buf[sizeof prefix - 1 + len] = '\0';
+    host_exception("java.lang.IllegalArgumentException", buf);
+}
+
+/* Index of the first of the `n` leading pairs of flat map `m` whose key
+ * equals `k`, or -1. GC: equality may realize lazy keys; the caller roots
+ * `m`. O(n). */
+static int64_t map_prefix_index(Map *m, int64_t n, Value k) {
+    for (int64_t i = 0; i < n; i++) {
+        if (cljn_equal_raw(m->kv[2 * i], k)) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+/*
+ * Make the keys of flat map `map`, freshly filled by cljn_map_set, distinct
+ * (#1082). A nonzero raw `literal` throws `Duplicate key: k` at the first
+ * repeated key, as a JVM map literal does; zero keeps the first position of
+ * each key with its last value, as `hash-map` does. Compacts in place and
+ * returns `map`.
+ * GC: roots `map` while key equality realizes lazy keys. ABI: counterpart
+ * `map_unique` in clojure-codegen/src/runtime_abi.rs. O(n^2) in the pairs.
+ */
+Value cljn_map_unique(Value map, Value literal) {
+    Map *m = (Map *)map; /* the collector does not move objects */
+    cljn_gc_push(map);
+    int64_t kept = 0;
+    /* INVARIANT: m->n stays the pair count during the scan, so the collector
+     * marks the pairs not yet compared. */
+    for (int64_t i = 0; i < m->n; i++) {
+        int64_t j = map_prefix_index(m, kept, m->kv[2 * i]);
+        if (j < 0) {
+            m->kv[2 * kept] = m->kv[2 * i];
+            m->kv[2 * kept + 1] = m->kv[2 * i + 1];
+            kept++;
+            continue;
+        }
+        if (literal != 0) {
+            throw_duplicate_key(m->kv[2 * i]);
+        }
+        m->kv[2 * j + 1] = m->kv[2 * i + 1];
+    }
+    for (int64_t i = kept; i < m->n; i++) {
+        m->kv[2 * i] = NIL;
+        m->kv[2 * i + 1] = NIL;
+    }
+    m->n = kept;
+    cljn_gc_popn(1);
+    return map;
+}
+
+/* Whether one of the `n` leading members of flat set `s` equals `x`.
+ * GC: equality may realize lazy members; the caller roots `s`. O(n). */
+static int set_prefix_member(Vec *s, int64_t n, Value x) {
+    for (int64_t i = 0; i < n; i++) {
+        if (cljn_equal_raw(s->items[i], x)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* Append `x` to construction-time flat set storage without checking
+ * membership; cljn_set_unique then removes or rejects repeats. Does not
+ * allocate. ABI: counterpart `set_push` in clojure-codegen/src/runtime_abi.rs. */
+void cljn_set_push(Value set, Value x) {
+    Vec *s = (Vec *)set;
+    s->items[s->len++] = x;
+}
+
+/*
+ * Make the members of flat set `set`, filled by cljn_set_push, distinct
+ * (#1082). A nonzero raw `literal` throws `Duplicate key: x` at the first
+ * repeated member, as a JVM set literal does; zero keeps the first of equal
+ * members, as `hash-set` does. Compacts in place and returns `set`.
+ * GC: roots `set` while equality realizes lazy members. ABI: counterpart
+ * `set_unique` in clojure-codegen/src/runtime_abi.rs. O(n^2) in the members.
+ */
+Value cljn_set_unique(Value set, Value literal) {
+    Vec *s = (Vec *)set; /* the collector does not move objects */
+    cljn_gc_push(set);
+    int64_t kept = 0;
+    /* INVARIANT: s->len stays n during the scan, so the collector marks the
+     * members not yet compared. */
+    for (int64_t i = 0; i < s->len; i++) {
+        Value x = s->items[i];
+        if (!set_prefix_member(s, kept, x)) {
+            s->items[kept++] = x;
+            continue;
+        }
+        if (literal != 0) {
+            cljn_gc_push(x);
+            throw_duplicate_key(x);
+        }
+    }
+    for (int64_t i = kept; i < s->len; i++) {
+        s->items[i] = NIL;
+    }
+    s->len = kept;
+    cljn_gc_popn(1);
+    return set;
+}
+
 /* Index of the pair whose key equals `k` in array-map `m`, or -1. An interned
  * keyword (#478) is found by pointer alone. Pure; O(n). */
 static int64_t map_index(Map *m, Value k) {

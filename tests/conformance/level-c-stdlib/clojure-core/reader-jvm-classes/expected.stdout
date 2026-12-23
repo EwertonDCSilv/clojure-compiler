@@ -1,0 +1,5 @@
+clojure.lang.LineNumberingPushbackReader true true
+java.io.BufferedReader true true :buffered "x"
+java.io.InputStreamReader true :reader
+:reader :object
+clojure.lang.LineNumberingPushbackReader :reader "z"

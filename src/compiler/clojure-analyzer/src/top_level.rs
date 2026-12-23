@@ -9,7 +9,8 @@ use crate::global_defs::{self, match_def, GlobalDefs};
 use crate::optimizations::*;
 use crate::primitives::*;
 use clojure_diagnostics::Diagnostics;
-use clojure_syntax::{Form, SForm};
+use clojure_span::{Span, Spanned};
+use clojure_syntax::{Form, Name, SForm};
 use std::collections::HashMap;
 
 /// Expands and analyzes top-level forms into a compilable program.
@@ -172,6 +173,12 @@ pub(crate) fn analyze_expanded(
         an.unchecked_math.track(f);
         if let Some(ns) = form_ns(f) {
             an.cur_ns = ns; // subsequent def/defn names are mangled by this namespace
+            if sigs.contains_key(ENTER_NS) && an.cur_ns != "clojure.core" {
+                match an.analyze(&enter_ns_form(&an.cur_ns, f.span), false) {
+                    Ok(a) => main_body.push(a),
+                    Err(d) => diags.push(d),
+                }
+            }
             continue;
         }
         if let Some(decl) = match_def(f) {
@@ -392,6 +399,26 @@ pub(crate) fn match_defn(f: &SForm) -> Option<(String, Vec<MethodDecl>)> {
 /// names stay global (project-wide unique) in the current P1 subset.
 pub(crate) fn mangle(ns: &str, name: &str) -> String {
     format!("{}__{}", ns.replace('.', "_"), name)
+}
+
+/// Linkage name of the compiled-core function that makes a namespace the root
+/// value of `*ns*` (#1087).
+const ENTER_NS: &str = "clojure_core____cljn-enter-ns";
+
+/// `(clojure.core/__cljn-enter-ns 'ns)` at `span`: the run-time effect of a
+/// `(ns ns ...)` form on `*ns*`, as `in-ns` has on the JVM while the forms
+/// that follow load (#1087).
+fn enter_ns_form(ns: &str, span: Span) -> SForm {
+    let symbol = |name: Name| Spanned::new(Form::Symbol(name), span);
+    let quoted = Spanned::new(
+        Form::List(vec![
+            symbol(Name::simple("quote")),
+            symbol(Name::simple(ns)),
+        ]),
+        span,
+    );
+    let head = symbol(Name::qualified("clojure.core", "__cljn-enter-ns"));
+    Spanned::new(Form::List(vec![head, quoted]), span)
 }
 
 /// The namespace name declared by a `(ns name ...)` form, if this form is one.

@@ -397,12 +397,13 @@
   that `first`, `rest`, `next`, `seq`, `take`, `interleave`, `map` and `zipmap`
   consume item by item; `count`, `str` and printing throw `{:kind
   :infinite-sequence}` where the JVM never returns. `(repeat n x)` eagerly
-  returns a list of `n` copies of `x`; non-positive `n` returns an empty list.
-  The one-argument form needs no realization thunk."
+  returns a list of `n` copies of `x`, `n` truncated to a long as on the JVM
+  (#1060); a count below 1 returns an empty list. The one-argument form needs
+  no realization thunk."
   ([x] (__cljn-host-object 'clojure.lang.Repeat [x]))
   ([n x]
    ;; loop/recur builds the list from its end without consuming the native stack.
-   (loop [i n
+   (loop [i (long n)
           acc (list)]
      (if (pos? i)
        (recur (dec i) (cons x acc))
@@ -435,9 +436,11 @@
     (if (pos? k) result (rf result input))))
 
 (defn drop
-  "Traverses at most `n` items and returns the remaining collection.
+  "Traverses at most `n` items and returns the rest of `coll` as a seq, `()`
+  when nothing remains (#1060).
 
-  Non-positive `n` returns `coll` unchanged. Traversal is eager even though the
+  Non-positive `n` returns `coll` itself when it is a seq, and its seq
+  otherwise. Traversal is eager, where the JVM returns a lazy seq; the
   returned tail may share structure with the input. `(drop n)` returns a
   stateful transducer (#881) that skips the first n inputs; each application to
   a reducing function starts a new count."
@@ -450,7 +453,7 @@
          ([result input] (drop-step rf left result input))))))
   ([n coll]
    (if (if (empty? coll) true (<= n 0))
-     coll
+     (if (seq? coll) coll (or (seq coll) ()))
      (recur (dec n) (rest coll)))))
 
 (defn range
@@ -675,12 +678,11 @@
   "Returns a lazy seq of every `n`th item of `coll`, starting with its first
   item; nil or empty input yields `()`.
 
-  Realizing the next cell traverses the `n` items before it. Supports two
-  arguments. A step other than a positive integer throws `ex-info` with `:kind
-  :invalid-input` when called, where the JVM accepts any number."
+  Realizing the next cell drops `n` items with `drop`, so a fractional step
+  counts as the next integer and a step below 1 repeats the first item
+  forever, as on the JVM (#1060). A step that is not a number throws when the
+  second cell is realized. Supports two arguments."
   [n coll]
-  (when-not (and (int? n) (pos? n))
-    (throw (ex-info "take-nth: o passo deve ser um inteiro positivo" {:kind :invalid-input})))
   (lazy-take-nth n coll))
 
 (defn split-with
@@ -5260,10 +5262,18 @@
   (= 'clojure.lang.Namespace (__cljn-host-object-class x)))
 
 (def ^:dynamic *ns*
-  "The current namespace at run time: the Namespace `user` (#901), as in a JVM
-  program started through `-main`. Unlike the JVM, loading a namespace does not
-  bind it."
+  "The current namespace at run time: the Namespace of the `ns` form whose
+  top-level forms are running (#1087), as `in-ns` sets it while the JVM loads a
+  file, and `user` before the first one (#901). Afterwards it keeps the
+  namespace of the last `ns` form run, as when `clojure.main` runs a file."
   (__cljn-namespace 'user))
+
+(defn __cljn-enter-ns
+  "Internal: makes the Namespace of symbol `sym` the root value of `*ns*` and
+  returns it. The analyzer calls it for each `ns` form outside `clojure.core`
+  (#1087)."
+  [sym]
+  (alter-var-root (var *ns*) (constantly (__cljn-namespace sym))))
 
 (defn ns-name
   "Returns the name symbol of namespace `n`, a Namespace object (#901) or a
@@ -6573,15 +6583,19 @@
   [w]
   (if (writer? w) (flush-writer w) (host-unsupported "flush" w)))
 
+(declare __cljn-reader-class!)
+
 (defn __cljn-host-new-InputStreamReader-2
   "`(InputStreamReader. in charset)`: a reader over the rest of input stream `in`
   decoded as UTF-8, malformed input replaced by U+FFFD as on the JVM. The bytes
-  are read eagerly into a native string reader. Charsets other than UTF-8
+  are read eagerly into a native string reader of class InputStreamReader
+  (#1085). Charsets other than UTF-8
   throw `:unsupported-host-call`."
   [in charset]
   (url-utf-8! "InputStreamReader." charset)
   (if (input-stream? in)
-    (string-reader (utf8-decode-replacing (remaining-bytes! in)))
+    (__cljn-reader-class! (string-reader (utf8-decode-replacing (remaining-bytes! in)))
+                          'java.io.InputStreamReader)
     (host-unsupported "InputStreamReader." in)))
 
 (defn __cljn-host-new-InputStreamReader-1
@@ -7103,15 +7117,17 @@
 (defn merge
   "Returns a map with the entries of each map in `maps`, later keys winning.
 
-  Nil maps are skipped; with no non-nil map the result is nil, as on the JVM.
+  A nil map adds nothing to a map; with no non-nil map the result is nil, as
+  on the JVM.
   The first non-nil map is the starting value, so the result keeps its
   metadata (#962). Eager; copies the later entries with `assoc`. A first
   vector, seq, set or scalar is `conj`ed onto, as on the JVM, so a vector gains
-  the map as an item and a scalar throws ClassCastException (#1063)."
+  the map as an item and a scalar throws ClassCastException (#1063); a later
+  nil is `conj`ed onto such an accumulator too (#1060)."
   [& maps]
   (reduce (fn [acc m]
             (cond
-              (nil? m) acc
+              (and (nil? m) (not (conj-merged? acc))) acc
               (nil? acc) m
               (conj-merged? acc) (conj acc m)
               :else (reduce (fn [a k] (assoc a k (get m k))) acc (keys m))))
