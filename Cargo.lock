@@ -86,6 +86,7 @@ dependencies = [
 name = "clojure-expand"
 version = "0.0.1"
 dependencies = [
+ "clojure-diagnostics",
  "clojure-reader",
  "clojure-span",
  "clojure-syntax",

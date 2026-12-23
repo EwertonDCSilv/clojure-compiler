@@ -14,11 +14,10 @@
 //! A map that is the only body form stays the return value. A condition map without
 //! conditions is dropped and the rest of the body is kept in a `do`, so a following
 //! map literal is never mistaken for another condition map. This rewrite runs before
-//! self-reference ([`crate::named_fn`]) and destructuring ([`crate::destructure`]),
+//! self-reference ([`super::named_fn`]) and destructuring (the analyzer's `destructure`),
 //! which both wrap the body and would hide the map; destructured names are therefore
 //! visible to the conditions, as on the JVM.
 
-use crate::destructure;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 
@@ -27,11 +26,11 @@ use clojure_syntax::{Form, Name, SForm};
 ///
 /// `head` must be `fn`, `defn`, or `defn-`; other heads return `None`. The name,
 /// docstring, and attribute map before the methods are kept unchanged.
-pub(crate) fn expand(head: &str, args: &[SForm], span: Span) -> Option<SForm> {
+pub fn expand(head: &str, args: &[SForm], span: Span) -> Option<SForm> {
     if !matches!(head, "fn" | "defn" | "defn-") {
         return None;
     }
-    let prefix = destructure::prefix_len(args);
+    let prefix = super::prefix_len(args);
     let methods = rewrite_methods(&args[prefix..])?;
     let mut items = vec![Spanned::new(Form::sym(head), span)];
     items.extend(args[..prefix].iter().cloned());
@@ -146,5 +145,5 @@ fn do_form(body: &[SForm], span: Span) -> SForm {
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/fn_conditions/mod.rs"]
+#[path = "../../tests/unit/macros/fn_conditions/mod.rs"]
 mod tests;

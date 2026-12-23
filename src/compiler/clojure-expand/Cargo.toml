@@ -7,6 +7,7 @@ license.workspace = true
 [dependencies]
 clojure-span.workspace = true
 clojure-syntax.workspace = true
+clojure-diagnostics.workspace = true
 
 [dev-dependencies]
 clojure-reader.workspace = true

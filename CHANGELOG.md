@@ -1242,6 +1242,11 @@ tags.
   moved from the analyzer to `clojure_expand::macros`, unchanged (#1148,
   epic #1143). The CLI's user-macro stage threads through
   `clojure_expand::expand_threading`; the generated binaries are identical.
+- The `for`/`doseq`, `letfn`, named `fn`, `fn` condition-map, `case*`,
+  `reify`, `proxy` and host-macro (`time`, `memfn`, `locking`,
+  `with-redefs`) expanders moved to `clojure_expand::macros` too, unchanged
+  (#1149). `with-bindings`/`with-local-vars` and literal `extend` maps stay
+  in the analyzer, which they need; the generated binaries are identical.
 - The runtime fragment `40_hash_collections.c` split by responsibility,
   unchanged, into hashing and the HAMT shared by both collections
   (`40_hash_collections.c`), flat and hash sets (`41_hash_sets.c`) and array

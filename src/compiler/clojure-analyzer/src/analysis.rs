@@ -11,7 +11,10 @@ use crate::primitives::*;
 use crate::regex_dialect;
 use crate::top_level::*;
 use clojure_diagnostics::Diagnostic;
-use clojure_expand::is_core;
+use clojure_expand::{
+    is_core,
+    macros::{case_star, letfn, reify},
+};
 use clojure_span::Span;
 use clojure_syntax::{Form, SForm};
 use std::collections::HashMap;
@@ -297,15 +300,12 @@ impl<'a> Analyzer<'a> {
             "recur" => self.analyze_recur(args, span, tail),
             "fn" | "fn*" => self.analyze_fn(args, span),
             // INVARIANT: the expander rewrites every well-formed `letfn*`.
-            "letfn*" => Err(crate::letfn::star_error(args, span)),
+            "letfn*" => Err(letfn::star_error(args, span)),
             // INVARIANT: the expander rewrites every well-formed `case*`.
-            "case*" => Err(crate::case_star::error(args, span)),
+            "case*" => Err(case_star::error(args, span)),
             // A supported `reify` was already expanded (#462).
-            "reify" => Err(unsupported(crate::reify::unsupported_message(args), span)),
-            "reify*" => Err(unsupported(
-                crate::reify::star_unsupported_message(args),
-                span,
-            )),
+            "reify" => Err(unsupported(reify::unsupported_message(args), span)),
+            "reify*" => Err(unsupported(reify::star_unsupported_message(args), span)),
             "deftype" | "deftype*" => Err(crate::deftypes::unsupported(&op.name, span)),
             "try" => self.analyze_try(args, span),
             "set!" if crate::compiler_control::is_flag_assignment(args) => {

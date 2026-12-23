@@ -17,7 +17,7 @@
 //! yield `[k v]` entries. A malformed binding vector returns `None` and stays
 //! unexpanded.
 
-use crate::destructure::Gensym;
+use super::Gensym;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 
@@ -43,12 +43,7 @@ struct Level<'f> {
 }
 
 /// Expands `(for [bindings] body)` or `(doseq [bindings] body...)`, or returns `None`.
-pub(crate) fn expand(
-    name: &str,
-    args: &[SForm],
-    span: Span,
-    gensym: &mut Gensym<'_>,
-) -> Option<SForm> {
+pub fn expand(name: &str, args: &[SForm], span: Span, gensym: &mut Gensym<'_>) -> Option<SForm> {
     let kind = match name {
         "for" => Kind::For,
         "doseq" => Kind::Doseq,
@@ -286,5 +281,5 @@ impl Builder<'_, '_, '_> {
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/comprehension/mod.rs"]
+#[path = "../../tests/unit/macros/comprehension/mod.rs"]
 mod tests;

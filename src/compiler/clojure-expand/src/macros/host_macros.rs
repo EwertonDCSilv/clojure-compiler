@@ -19,18 +19,13 @@
 //! A malformed call returns `None` and stays unexpanded, so the analyzer reports
 //! it as an unresolved call.
 
-use crate::destructure::Gensym;
+use super::Gensym;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 
 /// Expands `time`, `memfn`, `locking` or `with-redefs`, or returns `None` for
 /// any other name or a malformed call.
-pub(crate) fn expand(
-    name: &str,
-    args: &[SForm],
-    span: Span,
-    gensym: &mut Gensym<'_>,
-) -> Option<SForm> {
+pub fn expand(name: &str, args: &[SForm], span: Span, gensym: &mut Gensym<'_>) -> Option<SForm> {
     let mut b = Builder { span, gensym };
     match name {
         "time" => b.time(args),
@@ -155,7 +150,7 @@ impl Builder<'_, '_> {
 
     /// The core symbol `clojure.core/name` at the expansion span.
     fn core(&self, name: &str) -> SForm {
-        clojure_expand::core_symbol(name, self.span)
+        crate::core_symbol(name, self.span)
     }
 
     /// String literal at the expansion span.
@@ -175,5 +170,5 @@ impl Builder<'_, '_> {
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/host_macros/mod.rs"]
+#[path = "../../tests/unit/macros/host_macros/mod.rs"]
 mod tests;

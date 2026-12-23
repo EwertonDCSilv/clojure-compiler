@@ -37,6 +37,7 @@ use pattern::{
     Emitter,
 };
 
+pub(crate) use clojure_expand::macros::prefix_len;
 pub(crate) use pattern::{validate, Gensym};
 
 /// Rewrites a `let` whose bindings contain patterns into one flat `let*`.
@@ -280,18 +281,6 @@ fn pattern_bindings(args: &[SForm]) -> Option<&[SForm]> {
         .step_by(2)
         .any(|pattern| !is_symbol(pattern));
     (bindings.len() % 2 == 0 && has_pattern).then_some(bindings.as_slice())
-}
-
-/// Counts the leading name, docstring, and attribute-map forms before methods.
-pub(crate) fn prefix_len(args: &[SForm]) -> usize {
-    args.iter()
-        .take_while(|form| {
-            matches!(
-                form.node.strip_meta(),
-                Form::Symbol(_) | Form::Str(_) | Form::Map(_)
-            )
-        })
-        .count()
 }
 
 #[cfg(test)]

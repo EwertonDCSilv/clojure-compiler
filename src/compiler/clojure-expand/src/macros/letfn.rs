@@ -3,7 +3,7 @@
 //! `(letfn [(f params body...) ...] body...)` binds each name to its function in
 //! the body and inside every function. A native closure captures values when it
 //! is created, so a function that mentions a `letfn` name reads it from a cell,
-//! as a self-referring named `fn` does ([`crate::named_fn`]). The cells are
+//! as a self-referring named `fn` does ([`super::named_fn`]). The cells are
 //! filled before the body runs:
 //!
 //! ```text
@@ -26,8 +26,8 @@
 //! A malformed `letfn` stays unexpanded and is reported by the analyzer; a
 //! malformed `letfn*` is reported as E0115 by [`star_error`].
 
-use crate::destructure::Gensym;
-use crate::named_fn::mentions;
+use super::named_fn::mentions;
+use super::Gensym;
 use clojure_diagnostics::Diagnostic;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
@@ -209,12 +209,7 @@ fn is_referenced(specs: &[FnSpec<'_>], name: &str) -> bool {
 
 /// Rewrites `(letfn [fnspecs...] body...)` or `(letfn* [name fn ...] body...)`,
 /// or returns `None` for another head or a malformed call.
-pub(crate) fn expand(
-    head: &str,
-    args: &[SForm],
-    span: Span,
-    gensym: &mut Gensym<'_>,
-) -> Option<SForm> {
+pub fn expand(head: &str, args: &[SForm], span: Span, gensym: &mut Gensym<'_>) -> Option<SForm> {
     let (bindings, body) = args.split_first()?;
     let Form::Vector(forms) = bindings.node.strip_meta() else {
         return None;
@@ -258,7 +253,7 @@ fn lower(specs: &[FnSpec<'_>], body: &[SForm], span: Span, gensym: &mut Gensym<'
 /// E0115 for a `letfn*` call that [`expand`] left unexpanded, at the first
 /// offending form: the bindings, an odd vector, a name, or a value that is not
 /// a `fn` form.
-pub(crate) fn star_error(args: &[SForm], span: Span) -> Diagnostic {
+pub fn star_error(args: &[SForm], span: Span) -> Diagnostic {
     let error = |message: String, at: Span| Diagnostic::error("E0115", message).with_span(at);
     let Some(bindings) = args.first() else {
         return error("letfn* requer vetor de bindings".into(), span);
@@ -283,5 +278,5 @@ pub(crate) fn star_error(args: &[SForm], span: Span) -> Diagnostic {
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/letfn/mod.rs"]
+#[path = "../../tests/unit/macros/letfn/mod.rs"]
 mod tests;

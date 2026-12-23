@@ -59,7 +59,7 @@ de topo; ausência de prova mantém o caminho persistente.
 
 - `span`, `diagnostics` e `syntax` são crates de dados.
 - O reader não depende do analyzer nem do codegen.
-- `clojure-expand` depende só de `span` e `syntax`; o analyzer, o interpretador e a CLI
+- `clojure-expand` depende só de `span`, `syntax` e `diagnostics`; o analyzer, o interpretador e a CLI
   dependem dele, e ele não depende de nenhum dos três.
 - O interpretador usa `clojure-value`; ele não compartilha a ABI de `Value` do runtime C.
 - O analyzer recebe forms e produz a representação consumida pelo codegen.

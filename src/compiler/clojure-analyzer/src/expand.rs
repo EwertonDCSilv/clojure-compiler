@@ -9,9 +9,9 @@
 //! ([`crate::extend_maps`], #905). `let`, `loop`, `fn`, `defn`, and `defn-` with vector or map binding
 //! patterns are rewritten by [`crate::destructure`]; without patterns they remain
 //! intact. Condition maps of `fn`/`defn`/`defn-` are rewritten first by
-//! [`crate::fn_conditions`]. `proxy` of a ThreadLocal is rewritten by
-//! [`crate::proxy`] (#899), and `time`, `memfn`, `locking` and `with-redefs` by
-//! [`crate::host_macros`] (#999). Other special forms are kept, and quoted data
+//! [`clojure_expand::macros::fn_conditions`]. `proxy` of a ThreadLocal is rewritten by
+//! [`clojure_expand::macros::proxy`] (#899), and `time`, `memfn`, `locking` and `with-redefs` by
+//! [`clojure_expand::macros::host_macros`] (#999). Other special forms are kept, and quoted data
 //! is never traversed.
 //!
 //! A head expands only when it still names the core macro: a local, a
@@ -202,35 +202,43 @@ impl Expander {
         {
             return Some(expanded);
         }
-        if let Some(expanded) = crate::comprehension::expand(name, args, span, &mut gensym) {
+        if let Some(expanded) =
+            clojure_expand::macros::comprehension::expand(name, args, span, &mut gensym)
+        {
             return Some(expanded);
         }
-        if let Some(expanded) = crate::fn_conditions::expand(name, args, span) {
+        if let Some(expanded) = clojure_expand::macros::fn_conditions::expand(name, args, span) {
             return Some(expanded);
         }
-        if let Some(expanded) = crate::named_fn::expand(name, args, span, &mut gensym) {
+        if let Some(expanded) =
+            clojure_expand::macros::named_fn::expand(name, args, span, &mut gensym)
+        {
             return Some(expanded);
         }
-        if let Some(expanded) = crate::case_star::expand(name, args, span) {
+        if let Some(expanded) = clojure_expand::macros::case_star::expand(name, args, span) {
             return Some(expanded);
         }
-        if let Some(expanded) = crate::letfn::expand(name, args, span, &mut gensym) {
+        if let Some(expanded) = clojure_expand::macros::letfn::expand(name, args, span, &mut gensym)
+        {
             return Some(expanded);
         }
-        if let Some(expanded) = crate::reify::expand(name, args, span, &mut gensym) {
+        if let Some(expanded) = clojure_expand::macros::reify::expand(name, args, span, &mut gensym)
+        {
             return Some(expanded);
         }
         if let Some(expanded) = clojure_expand::macros::loops::expand(name, args, span, &mut gensym)
         {
             return Some(expanded);
         }
-        if let Some(expanded) = crate::host_macros::expand(name, args, span, &mut gensym) {
+        if let Some(expanded) =
+            clojure_expand::macros::host_macros::expand(name, args, span, &mut gensym)
+        {
             return Some(expanded);
         }
         if let Some(expanded) = crate::var_objects::expand(name, args, span) {
             return Some(expanded);
         }
-        if let Some(expanded) = crate::proxy::expand(name, args, span) {
+        if let Some(expanded) = clojure_expand::macros::proxy::expand(name, args, span) {
             return Some(expanded);
         }
         let destructured = match name {

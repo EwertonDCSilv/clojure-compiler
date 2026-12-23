@@ -18,7 +18,7 @@ use clojure_syntax::{Form, Name, SForm};
 
 /// Expands `(proxy [ThreadLocal] [] (initialValue [] body...))` (see the module
 /// docs); returns `None` for another name or any other `proxy` form.
-pub(crate) fn expand(name: &str, args: &[SForm], span: Span) -> Option<SForm> {
+pub fn expand(name: &str, args: &[SForm], span: Span) -> Option<SForm> {
     if name != "proxy" {
         return None;
     }
@@ -70,5 +70,5 @@ fn initial_value_body(method: &SForm) -> Option<&[SForm]> {
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/proxy/mod.rs"]
+#[path = "../../tests/unit/macros/proxy/mod.rs"]
 mod tests;

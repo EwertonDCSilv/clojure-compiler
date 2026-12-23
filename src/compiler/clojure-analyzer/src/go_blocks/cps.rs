@@ -331,7 +331,7 @@ impl Rewriter<'_> {
         // self-reference cell of #308, since this pass runs after that expansion;
         // a loop without `recur` stays a plain function.
         let mut gensym = |prefix: &str| self.fresh(prefix);
-        let function = crate::named_fn::expand("fn", &named, span, &mut gensym)
+        let function = clojure_expand::macros::named_fn::expand("fn", &named, span, &mut gensym)
             .unwrap_or_else(|| at.lambda(params.clone(), body));
         let mut call = vec![function];
         call.extend(params);

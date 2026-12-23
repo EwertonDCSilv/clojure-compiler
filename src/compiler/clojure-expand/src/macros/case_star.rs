@@ -45,7 +45,7 @@ struct CaseStar<'a> {
 
 /// Rewrites `(case* ...)` as an equality chain, or returns `None` for another
 /// head or a malformed call.
-pub(crate) fn expand(head: &str, args: &[SForm], span: Span) -> Option<SForm> {
+pub fn expand(head: &str, args: &[SForm], span: Span) -> Option<SForm> {
     if head != "case*" {
         return None;
     }
@@ -55,7 +55,7 @@ pub(crate) fn expand(head: &str, args: &[SForm], span: Span) -> Option<SForm> {
 
 /// E0116 for a `case*` call that [`expand`] left unexpanded, at the first
 /// offending operand.
-pub(crate) fn error(args: &[SForm], span: Span) -> Diagnostic {
+pub fn error(args: &[SForm], span: Span) -> Diagnostic {
     match parse(args, span) {
         Err(diagnostic) => diagnostic,
         Ok(_) => fail("case* malformado", span),
@@ -239,5 +239,5 @@ fn lower(parsed: &CaseStar<'_>, span: Span) -> SForm {
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/case_star/mod.rs"]
+#[path = "../../tests/unit/macros/case_star/mod.rs"]
 mod tests;

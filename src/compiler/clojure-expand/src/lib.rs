@@ -5,7 +5,8 @@
 //! interpreter and the CLI's build-time macro expansion read the same rules,
 //! instead of each comparing symbol text on its own (ADR-0029, epic
 //! #1143). It sits between `clojure-syntax` and those engines and depends on
-//! neither of them.
+//! neither of them; besides the syntax it uses only `clojure-diagnostics`, for
+//! the grammar errors of `case*` and `letfn*`.
 //!
 //! It provides:
 //!
@@ -15,11 +16,12 @@
 //!   visible locals and the namespace's mappings, in the JVM's order;
 //! - [`scope`]: the locals each binding form makes visible to its operands
 //!   while a pass rewrites them;
-//! - [`macros`]: the core-macro expanders for conditionals, threading and
-//!   loops (#1148).
+//! - [`macros`]: the core-macro expanders: conditionals, threading, loops,
+//!   `for`/`doseq`, `letfn`, named `fn`, `case*`, `reify`, `proxy` and the
+//!   host macros (#1148, #1149).
 //!
-//! **Planned** (ADR-0029): the remaining core-macro expanders and one
-//! macro-expansion engine for both engines move here (#1149 to #1153).
+//! **Planned** (ADR-0029): destructuring and one macro-expansion engine for
+//! both engines move here (#1150 to #1153).
 
 pub mod core_names;
 pub mod head;

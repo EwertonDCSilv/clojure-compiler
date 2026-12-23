@@ -5,7 +5,7 @@
 //! a closure of `[f init]`; `reduce` with an init value calls it, as
 //! `clojure.core/reduce` reaches `IReduceInit.reduce`. When the body mentions
 //! `this`, the closure reads the object from a cell filled right after it is
-//! created, as a self-referring named `fn` does ([`crate::named_fn`]):
+//! created, as a self-referring named `fn` does ([`super::named_fn`]):
 //!
 //! ```text
 //! (let* [cell (clojure.core/atom nil)]
@@ -21,14 +21,14 @@
 //! Any other interface, method or arity stays unexpanded; the analyzer then
 //! reports the unsupported `reify` or `reify*` by its interface.
 
-use crate::destructure::Gensym;
-use crate::named_fn::mentions;
-use clojure_expand::core_symbol;
+use super::named_fn::mentions;
+use super::Gensym;
+use crate::core_symbol;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 
 /// The class of reified `IReduceInit` objects, which `reduce` recognizes.
-pub(crate) const REDUCE_INIT_CLASS: &str = "clojure.lang.IReduceInit";
+const REDUCE_INIT_CLASS: &str = "clojure.lang.IReduceInit";
 
 /// Whether `form` names `clojure.lang.IReduceInit`, qualified or by its
 /// default-imported short name.
@@ -60,7 +60,7 @@ fn reduce_method(form: &SForm) -> Option<(&SForm, Vec<SForm>, &[SForm])> {
 
 /// The diagnostic of a `reify` that [`expand`] does not support, naming its
 /// first interface.
-pub(crate) fn unsupported_message(args: &[SForm]) -> String {
+pub fn unsupported_message(args: &[SForm]) -> String {
     let interface = args
         .first()
         .map_or_else(|| "(nenhuma)".to_string(), |f| f.node.to_string());
@@ -72,7 +72,7 @@ pub(crate) fn unsupported_message(args: &[SForm]) -> String {
 
 /// The diagnostic of a `reify*` that [`expand`] does not support, naming its
 /// interface vector.
-pub(crate) fn star_unsupported_message(args: &[SForm]) -> String {
+pub fn star_unsupported_message(args: &[SForm]) -> String {
     let interfaces = args
         .first()
         .map_or_else(|| "(nenhuma)".to_string(), |f| f.node.to_string());
@@ -98,12 +98,7 @@ fn interface_and_method<'a>(head: &str, args: &'a [SForm]) -> Option<(&'a SForm,
 /// Rewrites `(reify clojure.lang.IReduceInit (reduce [this f init] body...))` or
 /// `(reify* [clojure.lang.IReduceInit] (reduce [this f init] body...))`, or
 /// returns `None` for another head, interface or shape.
-pub(crate) fn expand(
-    head: &str,
-    args: &[SForm],
-    span: Span,
-    gensym: &mut Gensym<'_>,
-) -> Option<SForm> {
+pub fn expand(head: &str, args: &[SForm], span: Span, gensym: &mut Gensym<'_>) -> Option<SForm> {
     let (interface, method) = interface_and_method(head, args)?;
     if !is_reduce_init(interface) {
         return None;
@@ -148,5 +143,5 @@ pub(crate) fn expand(
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/reify/mod.rs"]
+#[path = "../../tests/unit/macros/reify/mod.rs"]
 mod tests;

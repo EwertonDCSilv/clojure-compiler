@@ -14,13 +14,13 @@
 //! targets the method, because the `let*` wraps the whole body. A named `fn` whose
 //! body never uses its name keeps the plain unnamed form.
 
-use crate::destructure::Gensym;
-use clojure_expand::core_symbol;
+use super::Gensym;
+use crate::core_symbol;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, Name, SForm};
 
 /// Whether `form` mentions the unqualified symbol `name`; also used by
-/// [`crate::letfn`].
+/// [`super::letfn`].
 pub(crate) fn mentions(form: &SForm, name: &str) -> bool {
     match form.node.strip_meta() {
         Form::Symbol(n) => n.ns.is_none() && n.name == name,
@@ -35,12 +35,7 @@ pub(crate) fn mentions(form: &SForm, name: &str) -> bool {
 }
 
 /// Rewrites `(fn name ...)` whose body uses `name`, or returns `None`.
-pub(crate) fn expand(
-    head: &str,
-    args: &[SForm],
-    span: Span,
-    gensym: &mut Gensym<'_>,
-) -> Option<SForm> {
+pub fn expand(head: &str, args: &[SForm], span: Span, gensym: &mut Gensym<'_>) -> Option<SForm> {
     if head != "fn" {
         return None;
     }
@@ -93,5 +88,5 @@ pub(crate) fn expand(
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/named_fn/mod.rs"]
+#[path = "../../tests/unit/macros/named_fn/mod.rs"]
 mod tests;
