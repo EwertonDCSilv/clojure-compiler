@@ -7,7 +7,7 @@
 //! rewritten by analyzer modules. Top-level `extend-protocol` becomes ordered `extend-type`
 //! declarations, and so does `extend` with literal method maps
 //! ([`crate::extend_maps`], #905). `let`, `loop`, `fn`, `defn`, and `defn-` with vector or map binding
-//! patterns are rewritten by [`crate::destructure`]; without patterns they remain
+//! patterns are rewritten by [`clojure_expand::destructure`]; without patterns they remain
 //! intact. Condition maps of `fn`/`defn`/`defn-` are rewritten first by
 //! [`clojure_expand::macros::fn_conditions`]. `proxy` of a ThreadLocal is rewritten by
 //! [`clojure_expand::macros::proxy`] (#899), and `time`, `memfn`, `locking` and `with-redefs` by
@@ -22,7 +22,7 @@
 //! dependency on it; destructuring is implemented only for the compiled pipeline.
 //! Generated symbols use a deterministic per-call counter.
 
-use crate::destructure;
+use clojure_expand::destructure;
 use clojure_expand::{names_form, LexicalScope, NsEnv};
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, SForm};

@@ -18,7 +18,7 @@
 //! exactly as on the JVM.
 
 use super::pattern::{is_keyword, is_local_name, malformed};
-use crate::primitives::unsupported;
+use crate::subset::unsupported;
 use clojure_diagnostics::Diagnostic;
 use clojure_span::Spanned;
 use clojure_syntax::{Form, Name, SForm};

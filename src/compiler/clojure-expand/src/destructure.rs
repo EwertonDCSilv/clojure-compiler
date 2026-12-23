@@ -27,9 +27,9 @@
 mod associative;
 mod pattern;
 
-use crate::primitives::unsupported;
+use crate::core_symbol;
+use crate::subset::unsupported;
 use clojure_diagnostics::Diagnostic;
-use clojure_expand::core_symbol;
 use clojure_span::{Span, Spanned};
 use clojure_syntax::{Form, SForm};
 use pattern::{
@@ -37,8 +37,9 @@ use pattern::{
     Emitter,
 };
 
-pub(crate) use clojure_expand::macros::prefix_len;
-pub(crate) use pattern::{validate, Gensym};
+use crate::macros::prefix_len;
+use crate::Gensym;
+pub(crate) use pattern::validate;
 
 /// Rewrites a `let` whose bindings contain patterns into one flat `let*`.
 ///
@@ -48,7 +49,7 @@ pub(crate) use pattern::{validate, Gensym};
 /// # Errors
 ///
 /// Returns the E0110/E0100 diagnostic of the first invalid pattern.
-pub(crate) fn expand_let(
+pub fn expand_let(
     args: &[SForm],
     span: Span,
     gensym: &mut Gensym<'_>,
@@ -73,7 +74,7 @@ pub(crate) fn expand_let(
 /// # Errors
 ///
 /// Returns the E0110/E0100 diagnostic of the first invalid pattern.
-pub(crate) fn expand_loop(
+pub fn expand_loop(
     args: &[SForm],
     span: Span,
     gensym: &mut Gensym<'_>,
@@ -122,7 +123,7 @@ pub(crate) fn expand_loop(
 /// # Errors
 ///
 /// Returns the E0110/E0100 diagnostic of the first invalid parameter.
-pub(crate) fn expand_fn(
+pub fn expand_fn(
     head: &str,
     args: &[SForm],
     span: Span,
@@ -142,7 +143,7 @@ pub(crate) fn expand_fn(
 ///
 /// Invalid patterns report their grammar error. A valid vector pattern can only
 /// reach the analyzer under `let*` or `loop*`, which do not destructure.
-pub(crate) fn binding_error(form: &str, pattern: &SForm) -> Diagnostic {
+pub fn binding_error(form: &str, pattern: &SForm) -> Diagnostic {
     match validate(pattern) {
         Err(diagnostic) => diagnostic,
         Ok(()) => malformed(
@@ -153,7 +154,7 @@ pub(crate) fn binding_error(form: &str, pattern: &SForm) -> Diagnostic {
 }
 
 /// Diagnoses an `fn` whose method list could not be parsed.
-pub(crate) fn fn_form_error(methods: &[SForm], span: Span) -> Diagnostic {
+pub fn fn_form_error(methods: &[SForm], span: Span) -> Diagnostic {
     first_parameter_error(methods).unwrap_or_else(|| {
         unsupported(
             "fn: forma inválida (esperava [params] corpo ou aridades)",
@@ -166,7 +167,7 @@ pub(crate) fn fn_form_error(methods: &[SForm], span: Span) -> Diagnostic {
 ///
 /// An invalid parameter pattern is reported first; otherwise the definition is
 /// misplaced, because a well-formed top-level `defn` never reaches the analyzer.
-pub(crate) fn definition_error(args: &[SForm], span: Span) -> Diagnostic {
+pub fn definition_error(args: &[SForm], span: Span) -> Diagnostic {
     let methods = args.get(prefix_len(args)..).unwrap_or_default();
     first_parameter_error(methods)
         .unwrap_or_else(|| unsupported("def/defn só é permitido no nível de topo", span))

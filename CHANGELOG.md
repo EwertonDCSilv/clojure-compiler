@@ -1283,6 +1283,11 @@ tags.
   and the project website.
 
 ### Changed
+- The vector and map destructuring of `let`, `loop`, `fn` and `defn` moved
+  from `clojure-analyzer` into `clojure-expand` (`destructure`), with the
+  shared E0100 diagnostic (`subset`), so the bootstrap interpreter can use
+  the same expansion (#1150). The generated code and diagnostics are
+  unchanged.
 
 - The new `clojure-expand` crate holds the form vocabulary that the analyzer,
   the bootstrap interpreter and build-time macro expansion share (#1146,

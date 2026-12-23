@@ -548,13 +548,7 @@ pub(crate) fn check_prim_arity(prim: Prim, n: usize, span: Span) -> Result<(), D
     }
 }
 
-/// E0100 for a construct outside the compilable subset, with a help line that
-/// points to the scope specifications.
-pub(crate) fn unsupported(msg: impl Into<String>, span: Span) -> Diagnostic {
-    Diagnostic::error("E0100", msg)
-        .with_span(span)
-        .with_help("fora do subconjunto compilável atual; ver specs/LANGUAGE_SCOPE.md e IMPLEMENTATION_PLAN.md")
-}
+pub(crate) use clojure_expand::subset::unsupported;
 
 /// Rejects a structural literal without a native representation or engine.
 pub(crate) fn unsupported_literal(form: &clojure_syntax::Form, span: Span) -> Diagnostic {

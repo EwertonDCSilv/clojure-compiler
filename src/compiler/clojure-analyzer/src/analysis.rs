@@ -5,12 +5,12 @@
 
 use crate::ast::*;
 use crate::catch_clauses::{catch_handler, split_try};
-use crate::destructure;
 use crate::int_literal::int_literal;
 use crate::primitives::*;
 use crate::regex_dialect;
 use crate::top_level::*;
 use clojure_diagnostics::Diagnostic;
+use clojure_expand::destructure;
 use clojure_expand::{
     is_core,
     macros::{case_star, letfn, reify},

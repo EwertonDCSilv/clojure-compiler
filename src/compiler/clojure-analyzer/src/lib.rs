@@ -11,8 +11,7 @@
 //! primitive table), `top_level` (top-level form recognition: `def`/`defn`/
 //! `defrecord`/`defprotocol`/`extend-type`/`defmulti`/`defmethod`), `analysis`
 //! (scopes, captures, and the expression analyzer -- the cohesive core, not
-//! split further), `destructure` (vector and map binding patterns rewritten during
-//! expansion), `optimizations` (the transient-accumulator rewrite),
+//! split further), `optimizations` (the transient-accumulator rewrite),
 //! `primitives` (the primitive name table and arity checks), and `host_classes`/
 //! `interop` (the ADR-0021 host-class registry and Java interop lowering). Submodules share
 //! crate-internal helpers freely; only the historical public surface below is
@@ -33,7 +32,6 @@ mod constructor_table;
 mod core_aliases;
 mod defonce;
 mod deftypes;
-mod destructure;
 mod global_defs;
 mod go_blocks;
 mod host_classes;
